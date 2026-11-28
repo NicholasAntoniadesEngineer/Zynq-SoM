@@ -104,9 +104,11 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
     return text + out.str() + "\n" + board_text.substr(end);
 }
 
-RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class, const std::map<std::string, double>& amps) {
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class, const std::map<std::string, double>& amps,
+                     const std::map<std::string, std::string>& taps) {
     Board board = board_from_pcb(sexpr_loads(board_text), project);
     state_currents(board, amps);
+    state_taps(board, taps);
     const World world(board);
     std::size_t layer = board.rules.layers.size();
     for (std::size_t index = 0; index < board.rules.layers.size(); ++index)
@@ -237,8 +239,8 @@ void state_currents(Board& board, const std::map<std::string, double>& amps) {
     }
 }
 
-void keep_to_layers(Board& board, const RunSetup& setup) {
-    for (const auto& tap : setup.taps) {
+void state_taps(Board& board, const std::map<std::string, std::string>& taps) {
+    for (const auto& tap : taps) {
         const auto pad_of = [&](const std::string& name) {
             return std::find_if(board.fixed.begin(), board.fixed.end(), [&](const Item& item) { return item.kind == ItemKind::pad && item.owner == name; });
         };
@@ -247,6 +249,10 @@ void keep_to_layers(Board& board, const RunSetup& setup) {
         if (from->net != onto->net || from->net == no_net) throw RouteError("route setup: taps joins " + tap.first + " to " + tap.second + ", which are not on one net");
         board.taps[tap.first] = tap.second;
     }
+}
+
+void keep_to_layers(Board& board, const RunSetup& setup) {
+    state_taps(board, setup.taps);
     for (const std::string& name : setup.bound) {
         const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == name; });
         if (net == board.nets.end()) throw RouteError("route setup: continuous_reference names the net " + name + ", which the board does not have");
@@ -368,7 +374,7 @@ std::optional<int> run_route_command(int argc, char** argv) {
         return explain(world, read_setup(parse_json_file(argv[4])), argv[5]);
     }
     if (argc == 8 && std::string(argv[1]) == "route-power") {
-        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), argv[4], argv[5], read_setup(parse_json_file(argv[6])).pin_current);
+        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), argv[4], argv[5], read_setup(parse_json_file(argv[6])).pin_current, read_setup(parse_json_file(argv[6])).taps);
         std::cout << pours.report;
         std::ofstream(argv[7], std::ios::binary) << pours.board_text;
         std::cout << "  rail pours written into " << argv[7] << "\n";

@@ -21,13 +21,15 @@ RunSetup read_setup(const JsonNode& root);
 std::string setup_text(const RunSetup& setup);
 void keep_to_layers(Board& board, const RunSetup& setup);
 void state_currents(Board& board, const std::map<std::string, double>& amps);
+void state_taps(Board& board, const std::map<std::string, std::string>& taps);
 std::string with_copper(const std::string& board_text, const Board& board, const std::vector<Item>& copper);
 struct RailPours {
     std::string board_text, report;
     bool ample = true;
 };
 
-RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class, const std::map<std::string, double>& amps);
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class, const std::map<std::string, double>& amps,
+                     const std::map<std::string, std::string>& taps);
 struct RoutedBoard {
     std::string board_text, report, left;
     bool complete = false;

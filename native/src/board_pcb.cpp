@@ -125,7 +125,7 @@ PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& pro
     const RailPinCurrents currents = board_pin_currents(stage);
     for (const CopperLayer& layer : board_stackup().copper) {
         if (layer.role != CopperRole::power) continue;
-        route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layer.name, policy.power_class, currents.pins);
+        route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layer.name, policy.power_class, currents.pins, currents.taps);
         out.board_text = std::move(pours.board_text);
         out.report += pours.report;
         out.ample = out.ample && pours.ample;

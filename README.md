@@ -78,7 +78,14 @@ current needs at some point, and the report says where.
 
 A part with a pin on each side of a series resistor measures across it. When the
 board is routed, each such pin runs on its own track to the resistor's pad and
-does not touch the pour on the way.
+does not touch the pour on the way; the rail's pour is kept clear of the pin so
+that its via has a place, and these tracks are laid before any other rail pin is
+joined.
+
+The pours are planned on a quarter-millimetre grid, fine enough for a pour to
+pass between the two pads of a shunt, and a pour counts only where it is at
+least as wide as the fabricator's minimum once the neighbouring pours' clearance
+is taken off.
 
 A rail on three or more sheets no longer pulls its parts together in the board
 plan, since its pour reaches them wherever they stand.

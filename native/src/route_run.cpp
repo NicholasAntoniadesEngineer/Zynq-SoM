@@ -132,8 +132,9 @@ void note_walls(const World& world, const std::vector<std::size_t>& blockers, st
     }
 }
 
-void route_state(World& world, const RunSetup& stated, State& state, std::size_t fixed, std::size_t& opened) {
+void route_state(World& world, const RunSetup& stated, State& state, std::size_t fixed, std::size_t& opened, bool senses_only = false) {
     if (state.coupled) return;
+    if (senses_only && (!state.job.plane || std::all_of(state.taps.begin(), state.taps.end(), [](const std::vector<std::size_t>& tap) { return tap.empty(); }))) return;
     RunSetup setup = stated;
     setup.search.budget *= state.boost;
     const Job& job = state.job;
@@ -192,7 +193,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             state.drops[index] = added;
         }
         for (std::size_t index = 0; index < job.terminals.size(); ++index) {
-            if (state.done[index] || (!state.taps.empty() && !state.taps[index].empty())) continue;
+            if (senses_only || state.done[index] || (!state.taps.empty() && !state.taps[index].empty())) continue;
             const double amps = state.amps.empty() ? 0 : state.amps[index];
             const std::size_t wanted = vias_for(amps, board.rules.vias[entry.via].drill);
             const SearchSetup drop = sized(index);
@@ -229,7 +230,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             state.drops[index] = laid;
         }
         for (std::size_t index = 0; index < job.terminals.size(); ++index) {
-            if (state.done[index] || (!state.taps.empty() && !state.taps[index].empty())) continue;
+            if (senses_only || state.done[index] || (!state.taps.empty() && !state.taps[index].empty())) continue;
             std::vector<std::size_t> tree;
             for (std::size_t other = 0; other < job.terminals.size(); ++other)
                 if (state.done[other] && (state.taps.empty() || state.taps[other].empty())) {
@@ -873,6 +874,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         return report;
     }
+    for (State& state : states) route_state(world, setup, state, fixed, report.opened, true);
     for (State& state : states) route_state(world, setup, state, fixed, report.opened);
     const auto joined_now = [&] {
         std::size_t total = 0;
