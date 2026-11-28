@@ -1,3 +1,4 @@
+#include "schgen/layout_geometry.hpp"
 #include "schgen/pack.hpp"
 #include "schgen/turn.hpp"
 #include "schgen/stackup.hpp"
@@ -46,6 +47,7 @@ DrcFloors drc_floors_of(const FabricationSelection &selection) {
 PcbEmitPolicy pcb_emit_policy(const ProjectConfig &c) {
     auto p = default_pcb_emit_policy();
     p.drc_floors = drc_floors_of(board_fabrication());
+    p.signal_via_size = layout::to_mm(layout::to_nm(p.signal_via_drill) + layout::to_nm(board_fabrication().profile.number(fabricator_key::via_over_hole_preferred)));
     p.silk_to_floor = true;
     p.title_inside = true;
     p.interface_reference_labels_only = true;
