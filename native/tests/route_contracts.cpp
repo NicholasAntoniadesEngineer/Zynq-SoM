@@ -314,6 +314,19 @@ void power_layer_is_shared() {
         for (std::size_t other = one + 1; other < rail_vias.size(); ++other)
             require(length_of(rail_vias[one], rail_vias[other]) >= static_cast<double>(fed.rules.vias.front().drill + fed.rules.hole_spacing), "the vias of one pin are separate holes");
     require(widest >= width_for(2, copper, false), "the track from such a pin to its vias is as wide as two amperes need on an outer layer");
+    std::vector<Item> thinned = heavy_world.routed();
+    bool dropped = false;
+    thinned.erase(std::remove_if(thinned.begin(), thinned.end(), [&](const Item& item) {
+        if (dropped || item.net != first_net || item.kind != ItemKind::via) return false;
+        dropped = true;
+        return true;
+    }), thinned.end());
+    const CheckReport short_of_vias = verify(fed_laid, thinned);
+    require(short_of_vias.starved.size() == 1 && !short_of_vias.ok(), "the check counts a pin's vias against its current: " + short_of_vias.summary());
+    std::vector<Item> narrowed = heavy_world.routed();
+    for (Item& item : narrowed)
+        if (item.net == first_net && item.kind == ItemKind::track) item.shape.radius = track_width / 4;
+    require(!verify(fed_laid, narrowed).starved.empty(), "the check measures a pin's track against its current");
     Board parted = board_of(six);
     parted.nets = {{"signal", 0}, {"rail left", 0}, {"ground", 0}, {"rail right", 0}};
     const int rail_left = 1, rail_right = 3;

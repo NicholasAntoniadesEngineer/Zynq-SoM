@@ -14,9 +14,9 @@ inline constexpr std::array route_check_registry{split_probe};
 }
 
 struct CheckReport {
-    std::vector<std::string> shorts, clearances, holes, edges, keepouts, opens, strays, splits;
+    std::vector<std::string> shorts, clearances, holes, edges, keepouts, opens, strays, splits, starved;
     std::size_t items = 0, nets = 0, joined = 0;
-    bool ok() const { return shorts.empty() && clearances.empty() && holes.empty() && edges.empty() && keepouts.empty() && opens.empty() && strays.empty() && splits.empty(); }
+    bool ok() const { return shorts.empty() && clearances.empty() && holes.empty() && edges.empty() && keepouts.empty() && opens.empty() && strays.empty() && splits.empty() && starved.empty(); }
     std::string summary() const;
 };
 
