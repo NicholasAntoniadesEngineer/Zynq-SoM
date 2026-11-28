@@ -93,7 +93,8 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
 RailPinCurrents board_pin_currents(const BoardPcbStage& stage) {
     return rail_pin_currents(stage.placement.model.insts, analyze_power(stage.circuits, stage.inputs.floorplan.power), stage.inputs.floorplan.sheet_index, pcb_ground_plane_net);
 }
-RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text) {
+namespace {
+route::RunSetup route_setup_of(const BoardPcbStage& stage) {
     route::RunSetup setup;
     std::vector<std::string> faces;
     for (const bool rear : {false, true})
@@ -116,6 +117,12 @@ RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string
         if (found == stage.placement.model.netclass_of.end() || setup.class_layers.count(found->second) == 0 || pair.intra_pair_skew_mil <= 0) continue;
         setup.pair_skew[pair.net_p] = layout::to_nm(pair.intra_pair_skew_mm());
     }
+    return setup;
+}
+}
+std::string board_route_setup(const BoardPcbStage& stage) { return route::setup_text(route_setup_of(stage)); }
+RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text) {
+    const route::RunSetup setup = route_setup_of(stage);
     route::RoutedBoard routed = route::route_board(board_text, parse_json_text(project_text), setup);
     return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), std::move(routed.left), routed.complete};
 }

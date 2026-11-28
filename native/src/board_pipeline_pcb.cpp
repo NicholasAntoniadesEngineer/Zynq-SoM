@@ -380,8 +380,9 @@ void pcb_stages(Context& c){
             row<<kept.seed<<" | "<<(kept.published?std::string(". (the published board)"):"seeds/seed_"+std::to_string(kept.seed))<<" | "<<model.board_w<<" x "<<model.board_h<<" | "<<(kept.ample?"wide enough":"TOO NARROW somewhere");
             if(asked&&!kept.published){
                 const auto board=kept.folder/board_file_name(stem,BoardFileKind::Pcb),project=kept.folder/board_file_name(stem,BoardFileKind::Project);
-                const RoutedBoardFiles routed=route_board_files(kept.stage,read(board),read(project));
                 const auto folder=kept.folder/"routed";fs::create_directories(folder);
+                publish_text(folder/"route_setup.json",board_route_setup(kept.stage));
+                const RoutedBoardFiles routed=route_board_files(kept.stage,read(board),read(project));
                 const auto path=folder/board_file_name(stem,BoardFileKind::Pcb);
                 publish_text(path,routed.board_text);publish_text(folder/"route_setup.json",routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),read(project));
                 publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(kept.folder/board_file_name(stem,BoardFileKind::ProjectRules)));
@@ -401,8 +402,9 @@ void pcb_stages(Context& c){
         if(!asked){c.report("routing.txt","ROUTING: not asked for (run setting 'route' is false); the board is published unrouted");
             seeds_table({});c.gate("routing",true,"not asked for in this run");return;}
         const auto project_path=c.out/board_file_name(stem,BoardFileKind::Project);
-        const RoutedBoardFiles routed=c.measure("pcb_routing",[&]{return route_board_files(*c.pcb,read(pcb_path),read(project_path));});
         const auto folder=c.out/"routed";fs::create_directories(folder);
+        publish_text(folder/"route_setup.json",board_route_setup(*c.pcb));
+        const RoutedBoardFiles routed=c.measure("pcb_routing",[&]{return route_board_files(*c.pcb,read(pcb_path),read(project_path));});
         const auto routed_path=folder/board_file_name(stem,BoardFileKind::Pcb);
         publish_text(routed_path,routed.board_text);c.routed_board=routed_path;publish_text(folder/"route_setup.json",routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),read(project_path));
         publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(c.out/board_file_name(stem,BoardFileKind::ProjectRules)));

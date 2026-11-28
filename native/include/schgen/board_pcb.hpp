@@ -33,6 +33,7 @@ struct RoutedBoardFiles {
     std::string board_text, report, setup_text, left;
     bool complete = false;
 };
+std::string board_route_setup(const BoardPcbStage& stage);
 RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text);
 PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy);
 PouredBoard publish_board_pcb(const BoardPcbStage&, const std::filesystem::path&,
