@@ -103,6 +103,11 @@ RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string
         setup.class_layers[name] = faces;
     }
     setup.pin_current = board_pin_currents(stage).pins;
+    for (const PairSignalSpec& pair : stage.inputs.floorplan.si_pairs) {
+        const auto found = stage.placement.model.netclass_of.find(pair.net_p);
+        if (found == stage.placement.model.netclass_of.end() || setup.class_layers.count(found->second) == 0 || pair.intra_pair_skew_mil <= 0) continue;
+        setup.pair_skew[pair.net_p] = layout::to_nm(pair.intra_pair_skew_mm());
+    }
     route::RoutedBoard routed = route::route_board(board_text, parse_json_text(project_text), setup);
     return {std::move(routed.board_text), std::move(routed.report), routed.complete};
 }
