@@ -62,6 +62,7 @@ struct NetClass {
     std::size_t via = 0;
     Nm pair_width = 0, pair_gap = 0;
     std::vector<char> layers = {};
+    Nm pair_skew = 0;
 };
 
 struct Net {

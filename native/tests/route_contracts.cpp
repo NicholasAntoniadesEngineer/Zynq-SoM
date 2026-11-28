@@ -458,6 +458,19 @@ void pairs_run_coupled() {
     World inner(deep);
     const RunReport buried = route_all(inner, RunSetup{});
     require(buried.coupled_pairs == 1 && buried.complete(), "with both faces fenced a pair on drilled pads runs on an inner layer: " + buried.summary(deep));
+    require(!buried.pair_skews.empty() && buried.pair_skews.front().first > unit / 5, "the buried pair differs by more than 0.2 mm when nothing asks for a match: " + buried.pair_skews.front().second);
+    Board matched = deep;
+    matched.rules.classes.back().pair_skew = unit / 5;
+    World evened(matched);
+    const RunReport even = route_all(evened, RunSetup{});
+    const CheckReport even_check = verify(matched, evened.routed());
+    require(even.coupled_pairs == 1 && even.complete() && even_check.ok() && even.unmatched_pairs == 0 && even.pair_skews.front().first <= unit / 5 &&
+                even.pair_skews.front().second.find("bumps") != std::string::npos,
+            "a class that allows 0.2 mm of difference gets bumps on its shorter track until it is met: " + even.summary(matched) + even_check.summary());
+    double first_copper = 0, second_copper = 0;
+    for (const Item& item : evened.routed())
+        if (item.kind == ItemKind::track && item.shape.count > 1 && item.net != ground) (item.net == 0 ? first_copper : second_copper) += length_of(item.shape.core[0], item.shape.core[1]);
+    require(std::abs(first_copper - second_copper) <= unit / 5, "the copper itself, measured afresh, is matched within the limit");
     Board faced = deep;
     RunSetup outer_only;
     outer_only.class_layers["pair"] = {deep.rules.layers.front().name, deep.rules.layers.back().name};

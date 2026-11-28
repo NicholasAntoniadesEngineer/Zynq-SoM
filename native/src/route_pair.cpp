@@ -63,6 +63,76 @@ bool pair_names(const std::string& first, const std::string& second) {
     return false;
 }
 
+void even_out(World& world, const NetClass& entry, PairResult& result, bool first_short_at_near) {
+    const double limit = static_cast<double>(entry.pair_skew);
+    double gap = result.first_length - result.second_length;
+    if (limit <= 0 || std::abs(gap) <= limit) return;
+    const bool lengthen_first = gap < 0;
+    const std::size_t slot = lengthen_first ? 0 : 1;
+    std::vector<std::size_t>& items = lengthen_first ? result.first_items : result.second_items;
+    double& length = lengthen_first ? result.first_length : result.second_length;
+    const bool from_near = lengthen_first == first_short_at_near;
+    const double height = static_cast<double>(entry.pair_gap), flat = constants::pair_flat.value * static_cast<double>(entry.pair_width);
+    const double gain = 2 * height * (std::sqrt(2.0) - 1), stride = 2 * height + 2 * flat;
+    for (std::size_t step = 0; step < result.runs.size() && std::abs(gap) > limit / 2; ++step) {
+        const std::array<std::size_t, 2>& run = result.runs[from_near ? step : result.runs.size() - 1 - step];
+        const Item straight = world.item(run[slot]);
+        const Item& partner = world.item(run[1 - slot]);
+        const Point from = straight.shape.core[from_near ? 0 : 1], to = straight.shape.core[from_near ? 1 : 0];
+        const double span = length_of(from, to);
+        if (span < flat + stride) continue;
+        const double along_x = static_cast<double>(to.x - from.x) / span, along_y = static_cast<double>(to.y - from.y) / span;
+        double out_x = -along_y, out_y = along_x;
+        const Point beside = partner.shape.core[0];
+        if (out_x * static_cast<double>(from.x - beside.x) + out_y * static_cast<double>(from.y - beside.y) < 0) {
+            out_x = -out_x;
+            out_y = -out_y;
+        }
+        const auto at = [&](double along, double out) {
+            return Point{from.x + static_cast<Nm>(std::llround(along_x * along + out_x * out)), from.y + static_cast<Nm>(std::llround(along_y * along + out_y * out))};
+        };
+        const double owed = std::abs(gap) - limit / 2;
+        const std::size_t wanted = static_cast<std::size_t>(std::ceil(owed / gain));
+        for (std::size_t count = std::min(wanted, static_cast<std::size_t>((span - flat) / stride)); count > 0; --count) {
+            const double rise = std::min(height, owed / (static_cast<double>(count) * 2 * (std::sqrt(2.0) - 1)));
+            std::vector<Point> line{from};
+            for (std::size_t bump = 0; bump < count; ++bump) {
+                const double start = flat + static_cast<double>(bump) * stride;
+                line.push_back(at(start, 0));
+                line.push_back(at(start + rise, rise));
+                line.push_back(at(start + rise + flat, rise));
+                line.push_back(at(start + 2 * rise + flat, 0));
+            }
+            line.push_back(to);
+            const std::size_t mark = world.mark();
+            world.remove(run[slot]);
+            std::vector<std::size_t> laid;
+            double total = 0;
+            bool clear = true;
+            for (std::size_t point = 0; clear && point + 1 < line.size(); ++point) {
+                if (line[point].x == line[point + 1].x && line[point].y == line[point + 1].y) continue;
+                const Item piece{ItemKind::track, straight.net, straight.first, straight.last, capsule(line[point], line[point + 1], straight.shape.radius), 0, {}, 0};
+                clear = !world.conflict(piece);
+                if (!clear) break;
+                laid.push_back(world.add(piece));
+                total += length_of(line[point], line[point + 1]);
+            }
+            if (!clear) {
+                world.rollback(mark);
+                continue;
+            }
+            const auto place = std::find(items.begin(), items.end(), run[slot]);
+            const std::size_t where = static_cast<std::size_t>(place - items.begin());
+            items.erase(place);
+            items.insert(items.begin() + static_cast<std::ptrdiff_t>(where), laid.begin(), laid.end());
+            length += total - span;
+            gap += lengthen_first ? total - span : span - total;
+            result.bumps += count;
+            break;
+        }
+    }
+}
+
 PairResult route_pair(World& world, const SearchSetup& setup, int first, int second, const PairEnds& ends) {
     PairResult result;
     const Board& board = world.board();
@@ -206,9 +276,11 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         }
         if (landing && (!lay(track(first, landing->first, first_line.front()), result.first_items) || !lay(track(second, landing->second, second_line.front()), result.second_items)))
             return fail("the pair does not clear its neighbours where it leaves its vias" + blocked);
-        for (std::size_t point = 0; point + 1 < first_line.size(); ++point)
+        for (std::size_t point = 0; point + 1 < first_line.size(); ++point) {
             if (!lay(track(first, first_line[point], first_line[point + 1]), result.first_items) || !lay(track(second, second_line[point], second_line[point + 1]), result.second_items))
                 return fail("the two coupled tracks do not clear their neighbours" + blocked);
+            result.runs.push_back({result.first_items.back(), result.second_items.back()});
+        }
         first_end = first_line.back();
         second_end = second_line.back();
         if (index + 1 == legs.size()) break;
@@ -224,6 +296,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         ++result.vias;
     }
     std::string stuck;
+    std::vector<double> joined;
     const auto join = [&](int net, const std::vector<std::size_t>& pads, Point anchor, std::size_t on, std::vector<std::size_t>& items) {
         const SearchResult found = find_path_to(world, setup, net, pads, anchor, on);
         result.opened += found.opened;
@@ -239,6 +312,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             items.push_back(world.add(item));
         }
         result.loose_length += found.path->length;
+        joined.push_back(found.path->length);
         return true;
     };
     const std::size_t layer = legs.front().layer, far_layer = legs.back().layer;
@@ -258,6 +332,8 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     result.second_length = copper_length(result.second_items, ends.near_second, ends.far_second);
     result.coupled = true;
     result.coupled_length = spine.path->length;
+    result.skew_before = std::abs(result.first_length - result.second_length);
+    even_out(world, entry, result, joined[0] - joined[1] <= joined[2] - joined[3]);
     return result;
 }
 

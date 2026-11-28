@@ -702,6 +702,12 @@ RunReport route_all(World& world, const RunSetup& stated) {
         row << std::fixed << std::setprecision(2) << board.nets[static_cast<std::size_t>(one.job.net)].name << " " << laid.first_length / layout::constants::nano_scale.value << " mm, "
             << board.nets[static_cast<std::size_t>(two.job.net)].name << " " << laid.second_length / layout::constants::nano_scale.value << " mm, apart by "
             << std::abs(laid.first_length - laid.second_length) / layout::constants::nano_scale.value << " mm";
+        const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(one.job.net)].net_class];
+        if (laid.bumps > 0) row << " after " << laid.bumps << " bumps on the shorter track (was " << laid.skew_before / layout::constants::nano_scale.value << " mm)";
+        if (entry.pair_skew > 0 && std::abs(laid.first_length - laid.second_length) > static_cast<double>(entry.pair_skew)) {
+            row << "; OVER the " << layout::to_mm(entry.pair_skew) << " mm its class allows, no room for more bumps";
+            ++report.unmatched_pairs;
+        }
         report.pair_skews.emplace_back(std::abs(laid.first_length - laid.second_length), row.str());
         for (const auto& [state, items] : {std::make_pair(&one, &laid.first_items), std::make_pair(&two, &laid.second_items)}) {
             state->coupled = true;
