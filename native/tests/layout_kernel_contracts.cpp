@@ -898,6 +898,65 @@ void blocked_plug_paths_are_repaired() {
             "the kept step is reported against the plug path");
 }
 
+void pin_exits_stay_clear() {
+    const Nm unit = fixture::unit;
+    const Nm chip_half = 2 * unit, pin_reach = 2 * unit / 5, pin_half = unit / 8, pin_pitch = unit / 2, dot_half = unit / 5, dot_body = 3 * unit / 10;
+    const int side_pins = 4;
+    Variant chip;
+    chip.gate_box = {-chip_half, -chip_half, chip_half, chip_half};
+    chip.body_box = chip.gate_box;
+    chip.court_boxes.push_back(chip.gate_box);
+    for (const Nm side : {Nm{-1}, Nm{1}})
+        for (int pin = 0; pin < side_pins; ++pin) {
+            const Point centre{side * chip_half, -3 * pin_pitch / 2 + pin * pin_pitch};
+            const Box box{centre.x - pin_reach, centre.y - pin_half, centre.x + pin_reach, centre.y + pin_half};
+            chip.pads.push_back({std::to_string(chip.pads.size() + 1), centre, box, false, 0});
+            chip.pad_hull = chip.pad_hull ? united(*chip.pad_hull, box) : box;
+        }
+    index_names(chip);
+    Variant dot;
+    dot.gate_box = {-dot_body, -dot_body, dot_body, dot_body};
+    dot.body_box = dot.gate_box;
+    dot.court_boxes.push_back(dot.gate_box);
+    dot.pads.push_back({"1", {0, 0}, {-dot_half, -dot_half, dot_half, dot_half}, false, 0});
+    dot.pad_hull = dot.pads.front().box;
+    index_names(dot);
+    const Point chip_site{20 * unit, 20 * unit};
+    const Point ahead{17 * unit, chip_site.y - pin_pitch / 2}, far_ahead{16 * unit, ahead.y}, beside{17 * unit, chip_site.y - 3 * unit};
+    const auto scene_with = [&](Point dot_site, bool same_net, bool dot_named, bool pin_named) {
+        Scene scene;
+        scene.problem.rules.copper_clearance = 3 * unit / 20;
+        scene.problem.rules.exit_width = unit / 5;
+        scene.problem.rules.exit_reach = 3 * unit / 4;
+        scene.problem.rules.exit_crowd = unit / 2;
+        scene.problem.rules.exit_pins = static_cast<std::size_t>(2 * side_pins);
+        const auto chip_shape = scene.footprint("chip", chip);
+        const auto dot_shape = scene.footprint("dot", dot);
+        const auto signal = scene.net("SIGNAL", Category::signal);
+        const auto other = scene.net("OTHER", Category::signal);
+        scene.add("U1", "one", chip_shape, chip_site);
+        scene.add("C1", "one", dot_shape, dot_site);
+        if (pin_named) {
+            scene.problem.parts[0].pad_nets[1] = static_cast<int>(signal);
+            scene.problem.nets[signal].pins.push_back({0, 1});
+        }
+        if (dot_named) scene.connect(same_net ? signal : other, 1);
+        return scene;
+    };
+    const auto shut = [&](const Scene& scene) { return has(Kernel(scene.problem, scene.placement).violations(), Breach::exit); };
+    require(shut(scene_with(ahead, false, true, true)), "a pad of another net straight ahead of a crowded pin shuts its way out");
+    require(shut(scene_with(ahead, false, false, true)), "a pad of no net straight ahead of a crowded pin shuts its way out");
+    require(!shut(scene_with(ahead, true, true, true)), "a pad of the pin's own net may stand ahead of it");
+    require(!shut(scene_with(far_ahead, false, true, true)), "a pad beyond the reach of one via site is no bar");
+    require(!shut(scene_with(beside, false, true, true)), "a pad beside the row is no bar");
+    require(!shut(scene_with(ahead, false, true, false)), "a pin of no net needs no way out");
+    Scene scene = scene_with(far_ahead, false, true, true);
+    Kernel kernel(scene.problem, scene.placement);
+    const auto refused = kernel.rejection(1, {ahead, Turn::none, Face::top});
+    require(refused && refused->kind == Breach::exit && refused->other == 0, "a part may not move into a pin's way out");
+    require(std::string(breach_name(Breach::exit)) == "exit", "the breach has a name");
+}
+
 int main() {
     try {
         test_points_stay_on_their_net();
@@ -922,6 +981,7 @@ int main() {
         round_courtyards_keep_the_gap();
         via_sites_stay_clear();
         walks_repeat_exactly();
+        pin_exits_stay_clear();
         std::cout << "layout kernel contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

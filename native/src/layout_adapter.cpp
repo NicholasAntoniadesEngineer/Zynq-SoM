@@ -1,4 +1,5 @@
 #include "schgen/layout_adapter.hpp"
+#include "schgen/route_run.hpp"
 #include "schgen/layout_kernel.hpp"
 
 #include "schgen/board_schematic.hpp"
@@ -689,6 +690,10 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
     }
 
     problem.rules.copper_clearance = to_nm(std::max(policy.default_clearance, policy.power_clearance));
+    problem.rules.exit_width = ceil_nm(policy.default_track);
+    problem.rules.exit_reach = ceil_nm(policy.thermal_via_size + policy.default_clearance);
+    problem.rules.exit_crowd = ceil_nm(policy.default_track + 2 * policy.default_clearance);
+    problem.rules.exit_pins = static_cast<std::size_t>(route::constants::dense_pins.value);
     problem.rules.edge_clearance = to_nm(options.edge_clearance);
     problem.rules.plane_margin = to_nm(policy.gnd_plane_edge_back + constants::relief_reach.value);
     for (const auto& copper : model.copper) {
