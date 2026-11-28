@@ -32,6 +32,7 @@ struct Region {
     int net = no_net;
     std::vector<Point> outline;
     int priority = 0;
+    Nm clearance = 0, least = 0;
 };
 
 struct Layer {
@@ -44,6 +45,7 @@ struct Layer {
     int net_at(Point at) const;
     bool carries(int net) const;
     bool holds(int net, Point at, Nm margin) const;
+    bool pierced_safely(int net, Point at, Nm reach) const;
 };
 
 struct ViaKind {

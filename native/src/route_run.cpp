@@ -142,7 +142,6 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             opened += found.opened;
             std::vector<std::size_t> added;
             if (!found.path || !commit(world, *found.path, added)) {
-                state.outcome.failure += (state.outcome.failure.empty() ? "no place for a via to its plane: " : ", ") + world.item(job.terminals[index].items.front()).owner;
                 note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally);
                 continue;
             }
@@ -151,6 +150,33 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             state.outcome.length += found.path->length;
             state.outcome.vias += found.path->vias;
             state.items.insert(state.items.end(), added.begin(), added.end());
+        }
+        for (std::size_t index = 0; index < job.terminals.size(); ++index) {
+            if (state.done[index]) continue;
+            std::vector<std::size_t> tree = state.items;
+            for (std::size_t other = 0; other < job.terminals.size(); ++other)
+                if (state.done[other]) tree.insert(tree.end(), job.terminals[other].items.begin(), job.terminals[other].items.end());
+            std::vector<std::size_t> added;
+            if (tree.empty()) {
+                state.done[index] = 1;
+                ++state.outcome.joined;
+                continue;
+            }
+            {
+                const SearchResult found = find_path(world, setup.search, job.net, job.terminals[index].items, tree);
+                opened += found.opened;
+                if (found.path && commit(world, *found.path, added)) {
+                    state.done[index] = 1;
+                    ++state.outcome.joined;
+                    state.outcome.length += found.path->length;
+                    state.outcome.vias += found.path->vias;
+                    state.items.insert(state.items.end(), added.begin(), added.end());
+                    continue;
+                }
+                note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally);
+            }
+            state.outcome.failure += (state.outcome.failure.empty() ? "no place for a via to its plane, nor a track to copper that has one: " : ", ") +
+                                     world.item(job.terminals[index].items.front()).owner;
         }
     } else {
         state.outcome.links = job.terminals.size() - 1;

@@ -78,6 +78,16 @@ bool Layer::holds(int net, Point at, Nm margin) const {
     return true;
 }
 
+bool Layer::pierced_safely(int net, Point at, Nm reach) const {
+    if (kind != LayerKind::plane || regions.size() < 2) return true;
+    const std::optional<std::size_t> home = region_at(at);
+    if (!home || regions[*home].net == net) return true;
+    const Nm far = reach + regions[*home].clearance + regions[*home].least;
+    for (const Point by : {Point{far, 0}, Point{-far, 0}, Point{0, far}, Point{0, -far}, Point{far, far}, Point{-far, far}, Point{far, -far}, Point{-far, -far}})
+        if (region_at({at.x + by.x, at.y + by.y}) != home) return false;
+    return true;
+}
+
 void Rules::validate() const {
     if (layers.empty() || layers.size() > static_cast<std::size_t>(constants::layer_limit.value))
         throw RouteError("route: a board states between 1 and " + std::to_string(static_cast<int>(constants::layer_limit.value)) + " copper layers, not " +

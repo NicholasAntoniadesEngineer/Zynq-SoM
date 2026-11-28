@@ -323,7 +323,11 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         const Sexpr* priority = child(*zone, "priority");
         for (const std::size_t layer : on) {
             if (layer == 0 || layer == rear) continue;
-            Region region{net, {}, priority ? static_cast<int>(need(*priority, 1, "zone priority")) : 0};
+            const Sexpr* joins = child(*zone, "connect_pads");
+            const Sexpr* spacing = joins ? child(*joins, "clearance") : nullptr;
+            const Sexpr* thinnest = child(*zone, "min_thickness");
+            Region region{net, {}, priority ? static_cast<int>(need(*priority, 1, "zone priority")) : 0, spacing ? nm(need(*spacing, 1, "zone clearance")) : 0,
+                          thinnest ? nm(need(*thinnest, 1, "zone thickness")) : 0};
             for (const Sexpr* at : children(*points, "xy")) region.outline.push_back({nm(need(*at, 1, "zone corner")), nm(need(*at, 2, "zone corner"))});
             Layer& plane = board.rules.layers[layer];
             if (plane.kind != LayerKind::plane) ++read.planes;
