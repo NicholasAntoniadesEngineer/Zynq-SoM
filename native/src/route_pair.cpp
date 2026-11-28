@@ -43,7 +43,7 @@ bool ends_with(const std::string& text, const std::string& tail) {
 }
 
 std::optional<std::string> pair_partner(const std::string& name) {
-    for (const auto& [one, other] : std::vector<std::pair<std::string, std::string>>{{"_P", "_N"}, {"_N", "_P"}, {"+", "-"}, {"-", "+"}})
+    for (const auto& [one, other] : std::vector<std::pair<std::string, std::string>>{{"_P", "_N"}, {"_N", "_P"}, {"+", "-"}, {"-", "+"}, {"_DP", "_DM"}, {"_DM", "_DP"}})
         if (ends_with(name, one)) return name.substr(0, name.size() - one.size()) + other;
     return std::nullopt;
 }
@@ -58,7 +58,9 @@ bool pair_names(const std::string& first, const std::string& second) {
     }
     if (differing == first.size()) return false;
     const char one = first[differing], other = second[differing];
-    return (one == 'P' && other == 'N') || (one == 'N' && other == 'P') || (one == '+' && other == '-') || (one == '-' && other == '+');
+    for (const auto& [plus, minus] : {std::make_pair('P', 'N'), std::make_pair('+', '-'), std::make_pair('P', 'M')})
+        if ((one == plus && other == minus) || (one == minus && other == plus)) return true;
+    return false;
 }
 
 PairResult route_pair(World& world, const SearchSetup& setup, int first, int second, const PairEnds& ends) {
