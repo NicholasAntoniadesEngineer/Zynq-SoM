@@ -76,8 +76,9 @@ It needs no network and no other program.
 
 The report names every connection left open and why, every pair that could not be
 routed as a coupled pair, and every fine-pitch pin whose straight way out is shut
-by another part's pad. `route-explain BOARD PROJECT SETUP REFERENCE.PAD` says what
-stops one pad in each direction.
+by another part's pad. `route-exits BOARD PROJECT` lists only those shut pins, without
+routing. `route-explain BOARD PROJECT SETUP REFERENCE.PAD` says what stops one pad in
+each direction.
 
 To judge the copper, run `kicad-cli pcb drc --severity-error --refill-zones` on the
 output. Give the output the same file name as its project file, or KiCad judges it

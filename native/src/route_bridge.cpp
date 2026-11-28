@@ -16,6 +16,7 @@ namespace {
 
 const char* const setup_schema = "schgen.route.setup/1";
 const char* const usage = "usage: schgen route-try BOARD PROJECT SETUP [BOARD_OUT]\n"
+                          "       schgen route-exits BOARD PROJECT\n"
                           "  routes a KiCad board file under the rules and net classes of its project file, with the search\n"
                           "  settings of a route setup file, then judges the copper with the independent route check.\n"
                           "  The layer count, plane layers, net classes and clearances are all read from the two KiCad files.\n"
@@ -131,6 +132,14 @@ std::optional<int> run_route_command(int argc, char** argv) {
         const Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
         const World world(board);
         return explain(world, read_setup(parse_json_file(argv[4])), argv[5]);
+    }
+    if (argc == 4 && std::string(argv[1]) == "route-exits") {
+        const Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
+        const World world(board);
+        const std::vector<ShutExit> shut = shut_exits(world);
+        std::cout << "PIN EXITS: " << shut.size() << " crowded pins have their straight way out shut by a fixed item\n";
+        for (const ShutExit& row : shut) std::cout << "  " << row.pin << " by " << row.blocker << "\n";
+        return shut.empty() ? 0 : 1;
     }
     if (argc < 2 || std::string(argv[1]) != "route-try") return std::nullopt;
     if (argc != 5 && argc != 6) {

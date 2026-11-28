@@ -57,6 +57,11 @@ struct RunReport {
     std::string summary(const Board& board) const;
 };
 
+struct ShutExit {
+    std::string pin, blocker;
+};
+
+std::vector<ShutExit> shut_exits(const World& world);
 RunReport route_all(World& world, const RunSetup& setup);
 
 }

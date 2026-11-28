@@ -333,6 +333,35 @@ void pairs_run_coupled() {
             "two nets of a pair class are a pair when their names differ by one P or N, or one plus or minus");
 }
 
+
+void shut_exits_are_named() {
+    using namespace fixture;
+    const Nm long_half = 2 * unit / 5, short_half = unit / 8, row_pitch = unit / 2;
+    const int rows = 4;
+    const auto chip = [&](int blocker_net, Point blocker_at) {
+        Board board = board_of(2);
+        board.nets = {{"SIGNAL", 0}, {"OTHER", 0}};
+        board.fixed.clear();
+        for (const Nm column : {10 * unit, 14 * unit})
+            for (int row = 0; row < rows; ++row) {
+                const Point at{column, 10 * unit + row * row_pitch};
+                const bool named = column == 10 * unit && row == 1;
+                board.fixed.push_back({ItemKind::pad, named ? 0 : no_net, 0, 0, rectangle({at.x - long_half, at.y - short_half, at.x + long_half, at.y + short_half}), 0,
+                                       "U1." + std::to_string(board.fixed.size() + 1)});
+            }
+        board.fixed.push_back({ItemKind::pad, blocker_net, 0, 0,
+                               rectangle({blocker_at.x - short_half, blocker_at.y - short_half, blocker_at.x + short_half, blocker_at.y + short_half}), 0, "C1.1"});
+        return board;
+    };
+    const Point ahead{9 * unit, 10 * unit + row_pitch}, far_ahead{7 * unit, 10 * unit + row_pitch};
+    const Board blocked = chip(1, ahead);
+    const std::vector<ShutExit> shut = shut_exits(World(blocked));
+    require(shut.size() == 1 && shut.front().pin == "U1.2" && shut.front().blocker == "pad C1.1", "a pad of another net straight ahead of a crowded pin is named as shutting it");
+    const Board own = chip(0, ahead);
+    require(shut_exits(World(own)).empty(), "a pad of the pin's own net does not shut its way out");
+    const Board clear = chip(1, far_ahead);
+    require(shut_exits(World(clear)).empty(), "a pad beyond one via site does not shut the way out");
+}
 }
 
 int main() {
@@ -344,6 +373,7 @@ int main() {
         router_joins_a_board();
         board_file_is_the_input();
         pairs_run_coupled();
+        shut_exits_are_named();
         std::cout << "route contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

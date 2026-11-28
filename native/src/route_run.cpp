@@ -219,7 +219,14 @@ void route_state(World& world, const RunSetup& setup, State& state, std::size_t 
         if (std::find(state.walls.begin(), state.walls.end(), entry.second) == state.walls.end()) state.walls.push_back(entry.second);
 }
 
-std::size_t lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lanes, std::vector<std::string>& shut) {
+struct Exit {
+    std::size_t pad = 0;
+    Point centre, end;
+    bool along_x = false;
+    Nm sign = 1, narrow = 0;
+};
+
+std::vector<Exit> crowded_exits(const World& world) {
     const Board& board = world.board();
     std::map<std::string, std::vector<std::size_t>> parts, every;
     for (std::size_t id = 0; id < board.fixed.size(); ++id) {
@@ -229,8 +236,7 @@ std::size_t lay_stubs(World& world, std::vector<State>& states, std::vector<Lane
         every[part].push_back(id);
         if (item.first == item.last) parts[part].push_back(id);
     }
-    std::map<std::size_t, Item> stub_of;
-    std::map<std::size_t, Lane> lane_of;
+    std::vector<Exit> exits;
     for (const auto& [name, ids] : parts) {
         if (ids.size() < static_cast<std::size_t>(constants::dense_pins.value)) continue;
         double middle_x = 0, middle_y = 0;
@@ -248,7 +254,6 @@ std::size_t lay_stubs(World& world, std::vector<State>& states, std::vector<Lane
             const Nm wide = bound.x1 - bound.x0, tall = bound.y1 - bound.y0;
             if (wide == tall) continue;
             const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(pad.net)].net_class];
-            const Nm narrow = std::min(wide, tall);
             bool crowded = false;
             for (const std::size_t other : ids)
                 if (other != id && !apart(pad.shape, board.fixed[other].shape, entry.track + 2 * entry.clearance)) crowded = true;
@@ -257,21 +262,35 @@ std::size_t lay_stubs(World& world, std::vector<State>& states, std::vector<Lane
             const bool along_x = wide > tall;
             const Nm sign = (along_x ? static_cast<double>(centre.x) >= middle_x : static_cast<double>(centre.y) >= middle_y) ? 1 : -1;
             const Nm reach = std::max(wide, tall) / 2 + board.rules.vias[entry.via].pad + entry.clearance;
-            const Point end = along_x ? Point{centre.x + sign * reach, centre.y} : Point{centre.x, centre.y + sign * reach};
-            const Item slimmest{ItemKind::track, pad.net, pad.first, pad.first, capsule(centre, end, board.rules.least_track / 2), 0, {}, 0};
-            if (const auto hit = world.conflict(slimmest))
-                shut.push_back(pad.owner + " (" + (hit->edge ? std::string("the board edge") : std::string(kind_name(world.item(hit->item).kind)) + " " + world.item(hit->item).owner) + ")");
-            for (Nm width = std::min(entry.track, narrow); width >= board.rules.least_track; width -= static_cast<Nm>(constants::stub_step.value)) {
-                const Item stub{ItemKind::track, pad.net, pad.first, pad.first, capsule(centre, end, width / 2), 0, {}, 0};
-                if (world.conflict(stub)) continue;
-                stub_of.emplace(id, stub);
-                const Nm far = static_cast<Nm>(constants::lane_length.value), side = narrow / 2 + entry.clearance;
-                const Point beyond = along_x ? Point{end.x + sign * far, end.y} : Point{end.x, end.y + sign * far};
-                lane_of.emplace(id, Lane{Box{std::min(end.x, beyond.x) - (along_x ? 0 : side), std::min(end.y, beyond.y) - (along_x ? side : 0),
-                                             std::max(end.x, beyond.x) + (along_x ? 0 : side), std::max(end.y, beyond.y) + (along_x ? side : 0)},
-                                         pad.first, pad.net});
-                break;
-            }
+            exits.push_back({id, centre, along_x ? Point{centre.x + sign * reach, centre.y} : Point{centre.x, centre.y + sign * reach}, along_x, sign, std::min(wide, tall)});
+        }
+    }
+    return exits;
+}
+
+std::optional<Conflict> shut_by(const World& world, const Exit& exit) {
+    const Item& pad = world.board().fixed[exit.pad];
+    return world.conflict(Item{ItemKind::track, pad.net, pad.first, pad.first, capsule(exit.centre, exit.end, world.board().rules.least_track / 2), 0, {}, 0});
+}
+
+std::size_t lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lanes) {
+    const Board& board = world.board();
+    std::map<std::size_t, Item> stub_of;
+    std::map<std::size_t, Lane> lane_of;
+    for (const Exit& exit : crowded_exits(world)) {
+        const Item& pad = board.fixed[exit.pad];
+        const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(pad.net)].net_class];
+        for (Nm width = std::min(entry.track, exit.narrow); width >= board.rules.least_track; width -= static_cast<Nm>(constants::stub_step.value)) {
+            const Item stub{ItemKind::track, pad.net, pad.first, pad.first, capsule(exit.centre, exit.end, width / 2), 0, {}, 0};
+            if (world.conflict(stub)) continue;
+            stub_of.emplace(exit.pad, stub);
+            const Nm far = static_cast<Nm>(constants::lane_length.value), side = exit.narrow / 2 + entry.clearance;
+            const Point end = exit.end;
+            const Point beyond = exit.along_x ? Point{end.x + exit.sign * far, end.y} : Point{end.x, end.y + exit.sign * far};
+            lane_of.emplace(exit.pad, Lane{Box{std::min(end.x, beyond.x) - (exit.along_x ? 0 : side), std::min(end.y, beyond.y) - (exit.along_x ? side : 0),
+                                               std::max(end.x, beyond.x) + (exit.along_x ? 0 : side), std::max(end.y, beyond.y) + (exit.along_x ? side : 0)},
+                                           pad.first, pad.net});
+            break;
         }
     }
     std::size_t laid = 0;
@@ -299,6 +318,14 @@ void lift(World& world, State& state) {
 
 }
 
+std::vector<ShutExit> shut_exits(const World& world) {
+    std::vector<ShutExit> shut;
+    for (const Exit& exit : crowded_exits(world))
+        if (const auto hit = shut_by(world, exit))
+            shut.push_back({world.board().fixed[exit.pad].owner, hit->edge ? std::string("the board edge") : std::string(kind_name(world.item(hit->item).kind)) + " " + world.item(hit->item).owner});
+    return shut;
+}
+
 RunReport route_all(World& world, const RunSetup& stated) {
     const Board& board = world.board();
     std::vector<State> states;
@@ -312,7 +339,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
     });
     RunReport report;
     RunSetup setup = stated;
-    report.stubs = lay_stubs(world, states, setup.search.lanes, report.shut_pins);
+    for (const ShutExit& shut : shut_exits(world)) report.shut_pins.push_back(shut.pin + " (" + shut.blocker + ")");
+    report.stubs = lay_stubs(world, states, setup.search.lanes);
     std::vector<std::pair<std::size_t, std::size_t>> couples;
     std::vector<bool> taken(states.size(), false);
     for (std::size_t index = 0; index < states.size(); ++index) {
