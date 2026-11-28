@@ -18,9 +18,22 @@ inline constexpr NamedConstant ipc_most_current{"ipc_most_current", 35, "A", "so
 inline constexpr NamedConstant mil_length{"mil_length", 25400, "nm", "definition", "one thousandth of an inch, the unit the IPC-2221 formula is stated in"};
 inline constexpr NamedConstant copper_rise{"copper_rise", 10, "K", "policy",
     "temperature rise above the board that a conductor is sized for: the lowest rise the IPC-2221 curves cover (10 to 100 K per the same source)"};
+struct ViaRating {
+    NamedConstant hole, amps;
+};
+inline constexpr std::array<ViaRating, 5> via_ratings{{
+    {{"via_hole_first", 6, "mil", "source", "first hole size of TI SLVA959B table 3-1, via current capacity for a 10 C rise on a 1 oz board per IPC-2152; read 2026-11-28"},
+     {"via_amps_first", 0.2, "A", "source", "capacity of a 6 mil via in the same table"}},
+    {{"via_hole_second", 8, "mil", "source", "second hole size of the same table"}, {"via_amps_second", 0.55, "A", "source", "capacity of an 8 mil via in the same table"}},
+    {{"via_hole_third", 10, "mil", "source", "third hole size of the same table"}, {"via_amps_third", 0.81, "A", "source", "capacity of a 10 mil via in the same table"}},
+    {{"via_hole_fourth", 12, "mil", "source", "fourth hole size of the same table"}, {"via_amps_fourth", 0.84, "A", "source", "capacity of a 12 mil via in the same table"}},
+    {{"via_hole_fifth", 16, "mil", "source", "fifth hole size of the same table"}, {"via_amps_fifth", 1.1, "A", "source", "capacity of a 16 mil via in the same table"}},
+}};
 inline constexpr std::array route_ampacity_registry{ipc_outer, ipc_inner, ipc_rise_power, ipc_area_power, ipc_most_current, mil_length, copper_rise};
 }
 
 Nm width_for(double amps, Nm copper, bool inner);
+double via_amps(Nm hole);
+std::size_t vias_for(double amps, Nm hole);
 
 }

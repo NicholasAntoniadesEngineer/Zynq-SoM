@@ -286,6 +286,34 @@ void power_layer_is_shared() {
     gated.pin_current = {{"R.1", 5.0}, {"L.1", -4.9}, {"L.2", -0.1}};
     const PowerPlan uneven = plan_power(World(gated), power_layer, {second_net, first_net}, power_cell);
     require(uneven.ample() && uneven.rails.back().current == 5, "the copper is sized stretch by stretch, for the current that passes each: " + uneven.summary(gated));
+    require(std::abs(via_amps(12 * static_cast<Nm>(constants::mil_length.value)) - constants::via_ratings[3].amps.value) < 1e-9 && via_amps(3 * unit / 10) > constants::via_ratings[2].amps.value &&
+                via_amps(3 * unit / 10) < constants::via_ratings[3].amps.value && vias_for(0, 3 * unit / 10) == 1 && vias_for(2, 3 * unit / 10) == 3,
+            "a 0.3 mm via carries a little under the table's 12 mil figure, so two amperes need three of them");
+    refuses([&] { via_amps(unit / 10); }, "a hole smaller than any the via table rates is refused");
+    Board fed = board_of(six);
+    fed.rules.vias.front().drill = 3 * unit / 10;
+    for (Layer& layer : fed.rules.layers) layer.copper = copper;
+    fed.fixed.erase(std::remove_if(fed.fixed.begin(), fed.fixed.end(), [](const Item& item) { return item.net != ground; }), fed.fixed.end());
+    fed.fixed.push_back(pad(first_net, {10 * unit, 10 * unit}, "L.1"));
+    fed.fixed.push_back(pad(first_net, {30 * unit, 10 * unit}, "J.1"));
+    fed.pin_current = {{"L.1", 2.0}, {"J.1", -2.0}};
+    const PowerPlan rail = plan_power(World(fed), power_layer, {first_net}, power_cell);
+    const Board fed_laid = powered(fed, rail);
+    World heavy_world(fed_laid);
+    const RunReport heavy_run = route_all(heavy_world, RunSetup{});
+    const CheckReport heavy_check = verify(fed_laid, heavy_world.routed());
+    std::vector<Point> rail_vias;
+    Nm widest = 0;
+    for (const Item& item : heavy_world.routed()) {
+        if (item.net != first_net) continue;
+        if (item.kind == ItemKind::via) rail_vias.push_back(item.shape.core[0]);
+        else widest = std::max(widest, 2 * item.shape.radius);
+    }
+    require(heavy_run.complete() && heavy_check.ok() && rail_vias.size() == 6, "a pin that carries two amperes gets three vias into its rail, at each end: " + heavy_run.summary(fed_laid) + heavy_check.summary());
+    for (std::size_t one = 0; one < rail_vias.size(); ++one)
+        for (std::size_t other = one + 1; other < rail_vias.size(); ++other)
+            require(length_of(rail_vias[one], rail_vias[other]) >= static_cast<double>(fed.rules.vias.front().drill + fed.rules.hole_spacing), "the vias of one pin are separate holes");
+    require(widest >= width_for(2, copper, false), "the track from such a pin to its vias is as wide as two amperes need on an outer layer");
     refuses([&] { plan_power(World(walled), six, {first_net}, power_cell); }, "a power plan on a layer the board does not have is refused");
     refuses([&] { plan_power(World(walled), power_layer, {first_net}, 0); }, "a power plan without a cell size is refused");
 }
