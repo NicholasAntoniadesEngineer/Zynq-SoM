@@ -73,12 +73,12 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     const Item& near_two = world.item(ends.near_second.front());
     const Item& far_one = world.item(ends.far_first.front());
     const Item& far_two = world.item(ends.far_second.front());
-    const std::size_t layer = near_one.first;
-    for (const Item* pad : {&near_one, &near_two, &far_one, &far_two})
-        if (pad->first != pad->last || pad->first != layer) {
-            result.why = "its four pads are not on one layer";
-            return result;
-        }
+    const std::size_t layer = near_one.first, far_layer = far_one.first;
+    if (near_one.first != near_one.last || near_two.first != near_two.last || near_two.first != layer || far_one.first != far_one.last || far_two.first != far_two.last ||
+        far_two.first != far_layer) {
+        result.why = "the two pads at one end are not on one layer";
+        return result;
+    }
     const auto middle = [](Point a, Point b) { return Point{(a.x + b.x) / 2, (a.y + b.y) / 2}; };
     const auto tip = [&](const std::vector<std::size_t>& items) {
         const Point pad = centre_of(world.item(items.front()));
@@ -93,47 +93,100 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     };
     const Point from = middle(tip(ends.near_first), tip(ends.near_second)), to = middle(tip(ends.far_first), tip(ends.far_second));
     const Nm reach = static_cast<Nm>(constants::pair_reach.value);
-    const SearchResult spine = find_spine(world, setup, first, second, entry.pair_width + entry.pair_gap / 2, layer, from, to, reach);
+    const ViaKind& drilled = board.rules.vias[entry.via];
+    const Nm apart_by = std::max(drilled.pad + entry.clearance, drilled.drill + board.rules.hole_spacing);
+    const SearchResult spine = find_spine(world, setup, first, second, entry.pair_width + entry.pair_gap / 2, (apart_by + drilled.pad) / 2, drilled.drill + apart_by, layer,
+                                          far_layer, from, to, reach);
     result.opened = spine.opened;
     if (!spine.path || spine.path->items.empty()) {
-        result.why = spine.exhausted ? "search budget spent on the coupled run" : "no room for the coupled run on its layer";
+        result.why = spine.exhausted ? "search budget spent on the coupled run" : "no room for the coupled run";
         return result;
     }
-    std::vector<Point> points{spine.path->items.front().shape.core[0]};
-    for (const Item& item : spine.path->items) points.push_back(item.shape.core[item.shape.count > 1 ? 1 : 0]);
-    points.erase(std::unique(points.begin(), points.end()), points.end());
-    if (points.size() < 2) {
-        result.why = "the pads are too close for a coupled run";
-        return result;
+    struct Leg {
+        std::size_t layer = 0;
+        std::vector<Point> points;
+    };
+    std::vector<Leg> legs;
+    for (const Item& item : spine.path->items) {
+        if (item.kind == ItemKind::via) {
+            legs.push_back({});
+            continue;
+        }
+        if (legs.empty() || legs.back().points.empty()) {
+            if (legs.empty()) legs.push_back({});
+            legs.back().layer = item.first;
+            legs.back().points.push_back(item.shape.core[0]);
+        }
+        const Point next = item.shape.core[item.shape.count > 1 ? 1 : 0];
+        if (!(next == legs.back().points.back())) legs.back().points.push_back(next);
     }
+    for (std::size_t index = 0; index < legs.size(); ++index)
+        if (legs[index].points.size() < 2 && (index + 1 != legs.size() || index == 0)) {
+            result.why = "a stretch of the coupled run between two layer changes is too short to lay";
+            return result;
+        }
+    const bool lands_at_end = legs.back().points.size() < 2;
     const double away = static_cast<double>(entry.pair_width + entry.pair_gap) / 2;
-    const double start_side = side_of(unit(points[0], points[1]), centre_of(near_one), centre_of(near_two));
-    const double end_side = side_of(unit(points[points.size() - 2], points.back()), centre_of(far_one), centre_of(far_two));
+    const std::vector<Point>& opening = legs.front().points;
+    const std::vector<Point>& closing = lands_at_end ? legs[legs.size() - 2].points : legs.back().points;
+    const double start_side = side_of(unit(opening[0], opening[1]), centre_of(near_one), centre_of(near_two));
+    const double end_side = side_of(unit(closing[closing.size() - 2], closing.back()), centre_of(far_one), centre_of(far_two));
     if (start_side == 0 || end_side == 0 || (start_side > 0) != (end_side > 0)) {
         result.why = "the pair would have to cross itself to reach its far pads";
         return result;
     }
     const double sign = start_side > 0 ? 1 : -1;
-    const std::vector<Point> first_line = offset(points, sign * away), second_line = offset(points, -sign * away);
     const std::size_t mark = world.mark();
-    const auto lay = [&](const std::vector<Point>& line, int net, std::vector<std::size_t>& items) {
-        for (std::size_t index = 0; index + 1 < line.size(); ++index) {
-            const Item track{ItemKind::track, net, layer, layer, capsule(line[index], line[index + 1], entry.pair_width / 2), 0, {}, 0};
-            if (world.conflict(track)) return false;
-            items.push_back(world.add(track));
-        }
+    const auto fail = [&](const std::string& why) {
+        world.rollback(mark);
+        const std::size_t opened = result.opened;
+        result = {};
+        result.opened = opened;
+        result.why = why;
+        return result;
+    };
+    const auto lay = [&](const Item& item, std::vector<std::size_t>& items) {
+        if (world.conflict(item)) return false;
+        items.push_back(world.add(item));
         return true;
     };
-    if (!lay(first_line, first, result.first_items) || !lay(second_line, second, result.second_items)) {
-        world.rollback(mark);
-        result = {};
-        result.opened = spine.opened;
-        result.why = "the two coupled tracks do not clear their neighbours";
-        return result;
+    Point first_start, second_start, first_end, second_end;
+    std::optional<std::pair<Point, Point>> landing;
+    for (std::size_t index = 0; index < legs.size(); ++index) {
+        const Leg& leg = legs[index];
+        if (leg.points.size() < 2) {
+            first_end = landing->first;
+            second_end = landing->second;
+            break;
+        }
+        const std::vector<Point> first_line = offset(leg.points, sign * away), second_line = offset(leg.points, -sign * away);
+        const auto track = [&](int net, Point a, Point b) { return Item{ItemKind::track, net, leg.layer, leg.layer, capsule(a, b, entry.pair_width / 2), 0, {}, 0}; };
+        if (index == 0) {
+            first_start = first_line.front();
+            second_start = second_line.front();
+        }
+        if (landing && (!lay(track(first, landing->first, first_line.front()), result.first_items) || !lay(track(second, landing->second, second_line.front()), result.second_items)))
+            return fail("the pair does not clear its neighbours where it leaves its vias");
+        for (std::size_t point = 0; point + 1 < first_line.size(); ++point)
+            if (!lay(track(first, first_line[point], first_line[point + 1]), result.first_items) || !lay(track(second, second_line[point], second_line[point + 1]), result.second_items))
+                return fail("the two coupled tracks do not clear their neighbours");
+        first_end = first_line.back();
+        second_end = second_line.back();
+        if (index + 1 == legs.size()) break;
+        const Spot heading = unit(leg.points[leg.points.size() - 2], leg.points.back());
+        const double half = sign * static_cast<double>(apart_by) / 2;
+        const Point hub = leg.points.back();
+        const Point first_via{hub.x + static_cast<Nm>(std::llround(-heading.y * half)), hub.y + static_cast<Nm>(std::llround(heading.x * half))};
+        const Point second_via{hub.x - static_cast<Nm>(std::llround(-heading.y * half)), hub.y - static_cast<Nm>(std::llround(heading.x * half))};
+        if (!lay(track(first, first_line.back(), first_via), result.first_items) || !lay(track(second, second_line.back(), second_via), result.second_items) ||
+            !lay(via(board, first, first_via), result.first_items) || !lay(via(board, second, second_via), result.second_items))
+            return fail("no room for the pair's two vias side by side");
+        landing = std::make_pair(first_via, second_via);
+        ++result.vias;
     }
     std::string stuck;
-    const auto join = [&](int net, const std::vector<std::size_t>& pads, Point anchor, std::vector<std::size_t>& items) {
-        const SearchResult found = find_path_to(world, setup, net, pads, anchor, layer);
+    const auto join = [&](int net, const std::vector<std::size_t>& pads, Point anchor, std::size_t on, std::vector<std::size_t>& items) {
+        const SearchResult found = find_path_to(world, setup, net, pads, anchor, on);
         result.opened += found.opened;
         if (!found.path) stuck = world.item(pads.front()).owner + (found.exhausted ? " (search budget spent)" : " (walled in)");
         if (!found.path) return false;
@@ -147,15 +200,9 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         result.loose_length += found.path->length;
         return true;
     };
-    if (!join(first, ends.near_first, first_line.front(), result.first_items) || !join(second, ends.near_second, second_line.front(), result.second_items) ||
-        !join(first, ends.far_first, first_line.back(), result.first_items) || !join(second, ends.far_second, second_line.back(), result.second_items)) {
-        world.rollback(mark);
-        const std::size_t opened = result.opened;
-        result = {};
-        result.opened = opened;
-        result.why = "no way from " + stuck + " to its end of the coupled run";
-        return result;
-    }
+    if (!join(first, ends.near_first, first_start, layer, result.first_items) || !join(second, ends.near_second, second_start, layer, result.second_items) ||
+        !join(first, ends.far_first, first_end, far_layer, result.first_items) || !join(second, ends.far_second, second_end, far_layer, result.second_items))
+        return fail("no way from " + stuck + " to its end of the coupled run");
     result.coupled = true;
     result.coupled_length = spine.path->length;
     return result;

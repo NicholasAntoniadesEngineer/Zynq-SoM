@@ -294,6 +294,17 @@ void pairs_run_coupled() {
                 ++beside;
     require(beside >= 1, "the two tracks of the coupled run keep the stated gap");
     require(run.coupled_length > run.breakout_length, "most of the pair's length is coupled");
+    Board through = board;
+    through.fixed[2] = pad(0, {30 * unit, 20 * unit}, "B.1", 1, 1);
+    through.fixed[3] = pad(1, {30 * unit, 20 * unit + pitch}, "B.2", 1, 1);
+    World other_side(through);
+    const RunReport crossed = route_all(other_side, RunSetup{});
+    const CheckReport crossed_check = verify(through, other_side.routed());
+    require(crossed.coupled_pairs == 1 && crossed.complete() && crossed_check.ok(), "a pair whose far pads are on the other face changes layer as a pair: " + crossed.summary(through) + crossed_check.summary());
+    std::size_t drilled = 0;
+    for (const Item& item : other_side.routed())
+        if (item.kind == ItemKind::via && (item.net == 0 || item.net == 1)) ++drilled;
+    require(drilled == 2, "the pair changes layer through exactly two vias, one for each net");
     require(pair_partner("USB_D+") == std::optional<std::string>("USB_D-") && pair_partner("CLK_N") == std::optional<std::string>("CLK_P") && !pair_partner("RESET"),
             "pair partners follow the KiCad suffixes");
     require(pair_names("BUS_DP_OUT", "BUS_DN_OUT") && pair_names("A+", "A-") && !pair_names("BUS_DP_OUT", "BUS_DP_OUT") && !pair_names("NET_P1", "NET_N2") && !pair_names("AP", "AX"),

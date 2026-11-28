@@ -93,9 +93,11 @@ public:
         necks_.push_back({bound, std::max(wide, board_.rules.least_track) / 2});
     }
 
-    void as_spine(int partner, Nm half) {
+    void as_spine(int partner, Nm half, Nm via_half, Nm via_drill) {
         partner_ = partner;
         spine_half_ = half;
+        spine_via_ = via_half;
+        spine_drill_ = via_drill;
     }
 
     Nm half_at(const Cell& cell) const {
@@ -174,12 +176,18 @@ public:
         const Key key = cell_key({cell.column, cell.row, 0});
         const auto known = drill_.find(key);
         if (known != drill_.end()) return known->second;
-        const Item probe = via(board_, net_, point(cell));
+        Item probe = via(board_, net_, point(cell));
+        if (spine_via_ > 0) {
+            probe.shape = disc(point(cell), spine_via_);
+            probe.drill = spine_drill_;
+        }
         bool free = within(probe.shape, board_.outline, board_.rules.edge_clearance);
         for (std::size_t layer = probe.first; free && layer <= probe.last; ++layer)
             if (toll({cell.column, cell.row, layer}) > 0) free = false;
         if (free) {
-            const std::vector<std::size_t> found = world_.conflicts(probe);
+            std::vector<std::size_t> found = world_.conflicts(probe);
+            if (partner_ != no_net)
+                found.erase(std::remove_if(found.begin(), found.end(), [&](std::size_t id) { return world_.item(id).net == partner_; }), found.end());
             free = found.empty();
             for (const std::size_t id : found) blockers_.insert(id);
             if (!free && soft(found)) {
@@ -242,12 +250,12 @@ public:
                 if (!goal(cell) && !open_cell(cell)) continue;
                 relax(cell, heading, here.cost + (heading % 2 == 0 ? straight : diagonal) + bend * turn_ + toll(cell) + crossing(cell));
             }
-            if (drop || spine_half_ > 0 || here.cell.layer < low || here.cell.layer > high || !via_fits(here.cell)) continue;
+            if (drop || (spine_half_ > 0 && spine_via_ == 0) || here.start || here.cell.layer < low || here.cell.layer > high || !via_fits(here.cell)) continue;
             for (std::size_t layer = low; layer <= high; ++layer) {
                 if (layer == here.cell.layer || board_.rules.layers[layer].kind == LayerKind::plane) continue;
                 const Cell cell{here.cell.column, here.cell.row, layer};
                 if (!goal(cell) && !open_cell(cell)) continue;
-                relax(cell, undirected, here.cost + via_ + crossing(cell) + (soft_drill_.count(cell_key({cell.column, cell.row, 0})) ? cross_ : 0));
+                relax(cell, spine_half_ > 0 ? here.heading : undirected, here.cost + via_ + crossing(cell) + (soft_drill_.count(cell_key({cell.column, cell.row, 0})) ? cross_ : 0));
             }
         }
         return std::nullopt;
@@ -330,7 +338,7 @@ private:
     const SearchSetup& setup_;
     int net_;
     const Board& board_;
-    Nm half_ = 0, sag_ = 0, spine_half_ = 0;
+    Nm half_ = 0, sag_ = 0, spine_half_ = 0, spine_via_ = 0, spine_drill_ = 0;
     int partner_ = no_net;
     std::vector<std::pair<Box, Nm>> necks_;
     std::int64_t turn_ = 0, via_ = 0, greed_ = 0, cross_ = 0;
@@ -434,16 +442,17 @@ SearchResult find_path_to(const World& world, const SearchSetup& setup, int net,
     return guarded;
 }
 
-SearchResult find_spine(const World& world, const SearchSetup& setup, int net, int partner, Nm half, std::size_t layer, Point from, Point to, Nm reach) {
+SearchResult find_spine(const World& world, const SearchSetup& setup, int net, int partner, Nm half, Nm via_half, Nm via_drill, std::size_t layer, std::size_t far_layer,
+                        Point from, Point to, Nm reach) {
     Search engine(world, setup, net, true);
-    engine.as_spine(partner, half);
+    engine.as_spine(partner, half, via_half, via_drill);
     const Box span{std::min(from.x, to.x), std::min(from.y, to.y), std::max(from.x, to.x), std::max(from.y, to.y)};
-    const auto near = [&](Point centre) {
+    const auto near = [&](Point centre, std::size_t on) {
         std::vector<Cell> cells;
         const Box& outline = engine.outline();
         for (Nm x = centre.x - reach; x <= centre.x + reach; x += setup.pitch)
             for (Nm y = centre.y - reach; y <= centre.y + reach; y += setup.pitch) {
-                const Cell cell{(x - outline.x0) / setup.pitch, (y - outline.y0) / setup.pitch, layer};
+                const Cell cell{(x - outline.x0) / setup.pitch, (y - outline.y0) / setup.pitch, on};
                 const Point at = engine.point(cell);
                 if (length_of(at, centre) <= static_cast<double>(reach) && engine.open_cell(cell)) cells.push_back(cell);
             }
@@ -453,7 +462,7 @@ SearchResult find_spine(const World& world, const SearchSetup& setup, int net, i
     for (;;) {
         const Box window = grown_within(span, margin, engine.outline());
         engine.set_window(window);
-        const std::vector<Cell> starts = near(from), ends = near(to);
+        const std::vector<Cell> starts = near(from, layer), ends = near(to, far_layer);
         if (starts.empty() || ends.empty()) return engine.result(std::nullopt);
         std::unordered_set<Key> wanted;
         for (const Cell& cell : ends) wanted.insert(cell_key(cell));

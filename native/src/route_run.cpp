@@ -341,6 +341,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
             state->outcome.links = 1;
             state->outcome.joined = 1;
             state->outcome.length = made.coupled_length + made.loose_length / 2;
+            state->outcome.vias = made.vias;
         }
     }
     const std::size_t fixed = world.size();
