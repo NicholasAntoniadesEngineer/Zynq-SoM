@@ -17,7 +17,9 @@ inline constexpr NamedConstant layer_limit{"layer_limit", 12, "layers", "policy"
     "most copper layers a board may state; user ruling 2026-11-27 (any count from 1 to 12)"};
 inline constexpr NamedConstant index_cell{"index_cell", 2e6, "nm", "policy",
     "side of one cell of the copper index; a few track pitches, so a query touches few cells and a cell holds few items"};
-inline constexpr std::array route_board_registry{layer_limit, index_cell};
+inline constexpr NamedConstant plane_cell{"plane_cell", 250000, "nm", "policy",
+    "side of one cell of the lookup that says which pour of a plane layer lies at a point; a cell that no pour outline touches has one answer for every point in it, and only the cells an outline touches are tested against the outlines themselves"};
+inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell};
 }
 
 inline constexpr int no_net = -1;
@@ -36,6 +38,8 @@ struct Region {
     Nm clearance = 0, least = 0, relief = 0;
 };
 
+class PlaneGrid;
+
 struct Layer {
     std::string name;
     LayerKind kind = LayerKind::signal;
@@ -44,11 +48,24 @@ struct Layer {
     std::vector<Box> voids = {};
     Nm copper = 0, below = 0;
     std::optional<std::size_t> region_at(Point at) const;
-    int net_at(Point at) const;
+    std::optional<std::size_t> pour_at(Point at, const PlaneGrid* grid) const;
+    int net_at(Point at, const PlaneGrid* grid = nullptr) const;
     bool carries(int net) const;
-    bool holds(int net, Point at, Nm margin) const;
-    bool pierced_safely(int net, Point at, Nm reach) const;
-    bool meets(int net, Point at, Nm reach) const;
+    bool holds(int net, Point at, Nm margin, const PlaneGrid* grid = nullptr) const;
+    bool pierced_safely(int net, Point at, Nm reach, const PlaneGrid* grid = nullptr) const;
+    bool meets(int net, Point at, Nm reach, const PlaneGrid* grid = nullptr) const;
+};
+
+class PlaneGrid {
+public:
+    PlaneGrid() = default;
+    PlaneGrid(const Layer& layer, Box outline);
+    std::optional<std::size_t> region_at(const Layer& layer, Point at) const;
+
+private:
+    Box box_{};
+    Nm columns_ = 0, rows_ = 0;
+    mutable std::vector<std::int32_t> cells_;
 };
 
 struct ViaKind {
@@ -132,6 +149,7 @@ public:
     std::vector<std::size_t> conflicts(const Item& candidate) const;
     std::size_t add(const Item& item);
     void remove(std::size_t id);
+    const PlaneGrid* plane(std::size_t layer) const { return &planes_[layer]; }
     std::size_t mark() const { return journal_.size(); }
     void rollback(std::size_t mark);
     std::vector<Item> routed() const;
@@ -150,6 +168,7 @@ private:
     std::size_t fixed_ = 0;
     std::unordered_map<Key, std::vector<std::size_t>> cells_;
     std::vector<std::pair<std::size_t, bool>> journal_;
+    std::vector<PlaneGrid> planes_;
     Nm reach_ = 0;
 };
 

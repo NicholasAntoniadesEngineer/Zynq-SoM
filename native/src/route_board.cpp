@@ -31,6 +31,8 @@ bool inside_outline(const std::vector<Point>& outline, Point at) {
     return inside;
 }
 
+constexpr std::int32_t unseen = -3, crossed = -2, bare = -1;
+
 __int128 doubled_area(const std::vector<Point>& outline) {
     __int128 sum = 0;
     for (std::size_t index = 0, last = outline.size() - 1; index < outline.size(); last = index++)
@@ -52,12 +54,44 @@ std::optional<std::size_t> Layer::region_at(Point at) const {
     return best;
 }
 
-int Layer::net_at(Point at) const {
+std::optional<std::size_t> Layer::pour_at(Point at, const PlaneGrid* grid) const { return grid ? grid->region_at(*this, at) : region_at(at); }
+
+PlaneGrid::PlaneGrid(const Layer& layer, Box outline) : box_(outline) {
+    if (layer.kind != LayerKind::plane || layer.regions.empty() || outline.x1 <= outline.x0 || outline.y1 <= outline.y0) return;
+    const Nm cell = static_cast<Nm>(constants::plane_cell.value);
+    columns_ = (outline.x1 - outline.x0) / cell + 1;
+    rows_ = (outline.y1 - outline.y0) / cell + 1;
+    cells_.assign(static_cast<std::size_t>(columns_ * rows_), unseen);
+    const auto column_of = [&](Nm x) { return std::clamp<Nm>((x - box_.x0) / cell - (x < box_.x0 ? 1 : 0), 0, columns_ - 1); };
+    const auto row_of = [&](Nm y) { return std::clamp<Nm>((y - box_.y0) / cell - (y < box_.y0 ? 1 : 0), 0, rows_ - 1); };
+    for (const Region& region : layer.regions)
+        for (std::size_t index = 0, last = region.outline.size() - 1; index < region.outline.size(); last = index++) {
+            const Point a = region.outline[index], b = region.outline[last];
+            for (Nm column = column_of(std::min(a.x, b.x) - 1); column <= column_of(std::max(a.x, b.x) + 1); ++column)
+                for (Nm row = row_of(std::min(a.y, b.y) - 1); row <= row_of(std::max(a.y, b.y) + 1); ++row)
+                    cells_[static_cast<std::size_t>(row * columns_ + column)] = crossed;
+        }
+}
+
+std::optional<std::size_t> PlaneGrid::region_at(const Layer& layer, Point at) const {
+    const Nm cell = static_cast<Nm>(constants::plane_cell.value);
+    if (columns_ == 0 || at.x < box_.x0 || at.y < box_.y0 || at.x >= box_.x0 + columns_ * cell || at.y >= box_.y0 + rows_ * cell) return layer.region_at(at);
+    std::int32_t& known = cells_[static_cast<std::size_t>((at.y - box_.y0) / cell * columns_ + (at.x - box_.x0) / cell)];
+    if (known == crossed) return layer.region_at(at);
+    if (known == unseen) {
+        const std::optional<std::size_t> found = layer.region_at(at);
+        known = found ? static_cast<std::int32_t>(*found) : bare;
+    }
+    if (known == bare) return std::nullopt;
+    return static_cast<std::size_t>(known);
+}
+
+int Layer::net_at(Point at, const PlaneGrid* grid) const {
     if (kind != LayerKind::plane) return no_net;
     for (const Box& box : voids)
         if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return no_net;
     if (regions.empty()) return plane_net;
-    const auto found = region_at(at);
+    const auto found = pour_at(at, grid);
     return found ? regions[*found].net : no_net;
 }
 
@@ -67,32 +101,32 @@ bool Layer::carries(int net) const {
     return std::any_of(regions.begin(), regions.end(), [&](const Region& region) { return region.net == net; });
 }
 
-bool Layer::holds(int net, Point at, Nm margin) const {
-    if (net_at(at) != net) return false;
-    const std::optional<std::size_t> home = regions.empty() ? std::nullopt : region_at(at);
+bool Layer::holds(int net, Point at, Nm margin, const PlaneGrid* grid) const {
+    if (net_at(at, grid) != net) return false;
+    const std::optional<std::size_t> home = regions.empty() ? std::nullopt : pour_at(at, grid);
     for (const Point by : {Point{margin, 0}, Point{-margin, 0}, Point{0, margin}, Point{0, -margin}, Point{margin, margin}, Point{-margin, margin}, Point{margin, -margin},
                            Point{-margin, -margin}}) {
         const Point near{at.x + by.x, at.y + by.y};
-        if (net_at(near) != net || (!regions.empty() && region_at(near) != home)) return false;
+        if (net_at(near, grid) != net || (!regions.empty() && pour_at(near, grid) != home)) return false;
     }
     return true;
 }
 
-bool Layer::pierced_safely(int net, Point at, Nm reach) const {
+bool Layer::pierced_safely(int net, Point at, Nm reach, const PlaneGrid* grid) const {
     if (kind != LayerKind::plane || regions.size() < 2) return true;
-    const std::optional<std::size_t> home = region_at(at);
+    const std::optional<std::size_t> home = pour_at(at, grid);
     if (!home || regions[*home].net == net) return true;
     const Nm far = reach + regions[*home].clearance + regions[*home].least;
     for (const Point by : {Point{far, 0}, Point{-far, 0}, Point{0, far}, Point{0, -far}, Point{far, far}, Point{-far, far}, Point{far, -far}, Point{-far, -far}})
-        if (region_at({at.x + by.x, at.y + by.y}) != home) return false;
+        if (pour_at({at.x + by.x, at.y + by.y}, grid) != home) return false;
     return true;
 }
 
-bool Layer::meets(int net, Point at, Nm reach) const {
+bool Layer::meets(int net, Point at, Nm reach, const PlaneGrid* grid) const {
     if (kind != LayerKind::plane || !carries(net)) return false;
     for (const Point by : {Point{0, 0}, Point{reach, 0}, Point{-reach, 0}, Point{0, reach}, Point{0, -reach}, Point{reach, reach}, Point{-reach, reach}, Point{reach, -reach},
                            Point{-reach, -reach}})
-        if (net_at({at.x + by.x, at.y + by.y}) == net) return true;
+        if (net_at({at.x + by.x, at.y + by.y}, grid) == net) return true;
     return false;
 }
 
@@ -208,6 +242,7 @@ World::World(const Board& board) : board_(board) {
     }
     fixed_ = items_.size();
     journal_.clear();
+    for (const Layer& layer : board.rules.layers) planes_.emplace_back(layer, board.outline);
 }
 
 World::Key World::key(std::size_t layer, Nm column, Nm row) {

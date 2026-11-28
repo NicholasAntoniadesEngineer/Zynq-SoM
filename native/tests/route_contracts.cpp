@@ -679,6 +679,32 @@ void lanes_are_kept_until_left() {
     require(through.path && through.path->length <= straight_run, "once the pin's own track has left the stub the lane is open to every net");
 }
 
+void plane_lookup_is_exact() {
+    using namespace fixture;
+    Board board = board_of(six);
+    board.nets = {{"signal", 0}, {"rail left", 0}, {"ground", 0}, {"rail right", 0}};
+    const int rail_left = 1, rail_right = 3;
+    Layer& power = board.rules.layers[power_layer];
+    power = Layer{"power", LayerKind::plane, rail_left};
+    power.regions = {Region{rail_left, {{unit, unit}, {19 * unit, unit}, {19 * unit, 12 * unit}, {9 * unit, 12 * unit}, {9 * unit, 29 * unit}, {unit, 29 * unit}}, 1, clearance, track_width},
+                     Region{rail_right, {{21 * unit, unit}, {39 * unit, unit}, {39 * unit, 29 * unit}, {21 * unit, 29 * unit}}, 1, clearance, track_width},
+                     Region{rail_right, {{5 * unit, 3 * unit}, {30 * unit, 20 * unit}, {5 * unit, 20 * unit}}, 2, clearance, track_width}};
+    const PlaneGrid grid(power, board.outline);
+    const Nm step = unit / 8;
+    std::size_t differing = 0, seen = 0;
+    for (int round = 0; round < 2; ++round)
+        for (Nm x = -unit; x <= outline.x1 + unit; x += step)
+            for (Nm y = -unit; y <= outline.y1 + unit; y += step) {
+                ++seen;
+                if (grid.region_at(power, {x, y}) != power.region_at({x, y})) ++differing;
+            }
+    require(seen > 0 && differing == 0, "the plane lookup names the same pour as the outlines at every point, on outlines, at corners, off the board, and when asked twice: " + std::to_string(differing) + " differ");
+    const World world(board);
+    require(power.pierced_safely(rail_left, {30 * unit, 15 * unit}, unit / 4, world.plane(power_layer)) == power.pierced_safely(rail_left, {30 * unit, 15 * unit}, unit / 4) &&
+                power.holds(rail_left, {5 * unit, 25 * unit}, unit / 4, world.plane(power_layer)) && power.meets(rail_right, {20 * unit, 10 * unit}, unit, world.plane(power_layer)),
+            "the layer's questions give the same answers through the lookup");
+}
+
 void spokes_are_kept_clear() {
     using namespace fixture;
     Board board = board_of(six);
@@ -699,6 +725,7 @@ void spokes_are_kept_clear() {
 
 int main() {
     try {
+        plane_lookup_is_exact();
         spokes_are_kept_clear();
         lanes_are_kept_until_left();
         geometry_is_exact();

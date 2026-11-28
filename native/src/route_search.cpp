@@ -348,7 +348,7 @@ public:
         const ViaKind& kind = board_.rules.vias[board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].via];
         const Nm margin = kind.pad / 2 + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance;
         for (std::size_t layer = kind.first; layer <= kind.last; ++layer)
-            if (board_.rules.layers[layer].holds(net_, point(cell), margin)) return true;
+            if (board_.rules.layers[layer].holds(net_, point(cell), margin, world_.plane(layer))) return true;
         return false;
     }
 
@@ -363,8 +363,9 @@ public:
         }
         bool free = within(probe.shape, board_.outline, board_.rules.edge_clearance);
         for (std::size_t layer = probe.first; free && layer <= probe.last; ++layer)
-            if (!board_.rules.layers[layer].pierced_safely(net_, point(cell), probe.shape.radius) ||
-                (setup_.off_plane && board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance)))
+            if (!board_.rules.layers[layer].pierced_safely(net_, point(cell), probe.shape.radius, world_.plane(layer)) ||
+                (setup_.off_plane &&
+                 board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance, world_.plane(layer))))
                 free = false;
         if (free && in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe)) free = false;
         if (free) {
