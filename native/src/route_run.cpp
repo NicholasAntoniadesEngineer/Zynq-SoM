@@ -174,6 +174,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             if (state.done[index] || state.taps.empty() || state.taps[index].empty()) continue;
             SearchSetup own = setup.search;
             own.off_plane = true;
+            own.sense = world.item(job.terminals[index].items.front()).owner;
             const SearchResult found = find_path(world, own, job.net, with_stubs(index), state.taps[index]);
             opened += found.opened;
             std::vector<std::size_t> added;
@@ -438,7 +439,7 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
             const Point beyond = exit.along_x ? Point{end.x + exit.sign * far, end.y} : Point{end.x, end.y + exit.sign * far};
             lane_of.emplace(exit.pad, Lane{Box{std::min(end.x, beyond.x) - (exit.along_x ? 0 : side), std::min(end.y, beyond.y) - (exit.along_x ? side : 0),
                                                std::max(end.x, beyond.x) + (exit.along_x ? 0 : side), std::max(end.y, beyond.y) + (exit.along_x ? side : 0)},
-                                           pad.first, pad.net});
+                                           pad.first, pad.net, 0, end});
             break;
         }
     }
@@ -498,8 +499,14 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
                     }
                 }
                 const auto found = stub_of.find(id);
-                if (found == stub_of.end() || world.conflict(found->second)) continue;
-                const std::size_t stub = world.add(found->second);
+                if (found == stub_of.end()) continue;
+                Item laid = found->second;
+                if (tapped) {
+                    laid.sense = true;
+                    laid.owner = board.fixed[id].owner;
+                }
+                if (world.conflict(laid)) continue;
+                const std::size_t stub = world.add(laid);
                 ++made.laid;
                 if (paired.count(state.job.net) == 0 && single && exit->second.rank % 2 == 1) {
                     const Item drilled = via(board, state.job.net, exit->second.end);
@@ -526,7 +533,16 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
                     }
                 }
                 state.stubs[index].push_back(stub);
-                lanes.push_back(lane_of.at(id));
+                Lane lane = lane_of.at(id);
+                lane.stub = stub;
+                const Exit& way = exit->second;
+                const Nm far = way.along_x ? lane.box.x1 - lane.box.x0 : lane.box.y1 - lane.box.y0;
+                const Point beyond = way.along_x ? Point{way.end.x + way.sign * far, way.end.y} : Point{way.end.x, way.end.y + way.sign * far};
+                const Item ahead{ItemKind::track, state.job.net, lane.layer, lane.layer, capsule(way.end, beyond, board.rules.least_track / 2), 0, {}, 0};
+                const std::vector<std::size_t> met = world.conflicts(ahead);
+                if (!within(ahead.shape, board.outline, board.rules.edge_clearance) || std::any_of(met.begin(), met.end(), [&](std::size_t other) { return other < board.fixed.size(); }))
+                    continue;
+                lanes.push_back(lane);
             }
     }
     return made;

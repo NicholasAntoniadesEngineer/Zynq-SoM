@@ -33,7 +33,7 @@ struct Region {
     int net = no_net;
     std::vector<Point> outline;
     int priority = 0;
-    Nm clearance = 0, least = 0;
+    Nm clearance = 0, least = 0, relief = 0;
 };
 
 struct Layer {
@@ -48,6 +48,7 @@ struct Layer {
     bool carries(int net) const;
     bool holds(int net, Point at, Nm margin) const;
     bool pierced_safely(int net, Point at, Nm reach) const;
+    bool meets(int net, Point at, Nm reach) const;
 };
 
 struct ViaKind {
@@ -92,6 +93,8 @@ struct Item {
     Nm drill = 0;
     std::string owner;
     Nm clearance = 0;
+    bool sense = false;
+    Nm guard = 0;
 };
 
 struct Board {
@@ -138,6 +141,7 @@ private:
     static Key key(std::size_t layer, Nm column, Nm row);
     template <typename Visit> void each_cell(const Item& item, const Visit& visit) const;
     bool clash(const Item& candidate, const Item& other) const;
+    bool kept_apart(const Item& candidate, const Item& other) const;
     void index(std::size_t id, bool insert);
 
     const Board& board_;

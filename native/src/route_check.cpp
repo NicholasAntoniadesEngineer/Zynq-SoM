@@ -76,7 +76,7 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         const int net = reached.front()->net;
         std::vector<char> taken(wires.size(), 0);
         bool arrived = false;
-        std::string leak;
+        std::string leak, joint;
         while (!reached.empty() && !arrived) {
             const Item* from = reached.back();
             reached.pop_back();
@@ -87,14 +87,18 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
                 if (taken[index] || other.net != net || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
                 taken[index] = 1;
                 reached.push_back(&other);
+                for (const Item& pad : board.fixed)
+                    if (pad.kind == ItemKind::pad && pad.net == net && pad.owner != tap.first && pad.owner != tap.second && shares_layer(other, pad) && touching(other.shape, pad.shape))
+                        joint = pad.owner;
                 if (other.kind != ItemKind::via) continue;
                 for (std::size_t layer = other.first; layer <= other.last; ++layer)
-                    if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(other.shape.core[0]) == net) leak = where(other);
+                    if (board.rules.layers[layer].meets(net, other.shape.core[0], other.shape.radius)) leak = where(other);
             }
         }
         for (std::size_t index = 0; index < wires.size(); ++index) sensing[index] = sensing[index] || (arrived && taken[index]);
         if (!arrived) report.taps.push_back(tap.first + " does not reach " + tap.second + " by tracks of its own");
         else if (!leak.empty()) report.taps.push_back(tap.first + " meets its plane at a " + leak + " before it reaches " + tap.second);
+        else if (!joint.empty()) report.taps.push_back(tap.first + " touches " + joint + " of its own net before it reaches " + tap.second);
     }
     std::map<std::string, std::size_t> pads_named;
     for (const Item& item : board.fixed)

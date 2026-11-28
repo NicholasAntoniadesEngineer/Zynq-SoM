@@ -37,7 +37,7 @@ nothing needs recompiling. A misspelt or unknown key stops the run with an error
 | `construct` | `false` | Before repair and squeezing, take every part that belongs to an owner off the board and seat it again by the layout rules; needs `squeeze` |
 | `plan` | `true` | After the start is repaired, lift every group of tied parts that is free to move and seat it again, sheet by sheet, nearest the pins it connects to, with power and fast nets counted more heavily; then offer each group a nearer place. Every layout rule is checked on each seat. `reports/board_plan.txt` lists the wiring between sheets and how compact each sheet is; needs `squeeze` |
 | `route` | `false` | Route the published board: pairs kept to the outer layers their width was solved for, rail pins dropped into their pours, copper sized from the power tree. The routed board goes to `routed/` beside the unrouted one, with `route_setup.json`, the exact setup it was routed with (`schgen route-try` takes it as it is), `reports/routing.txt` names every connection left open and why, and the gate `routing` passes only when every connection is made and KiCad, with the pours filled, reports no error and nothing unconnected. Minutes on a small board, far longer on a large one |
-| `seed_boards` | `false` | Keep the board of every seed whose layout passed, not only the chosen one. Each goes to `seeds/seed_N/` as an unrouted board and, when `route` is on, a routed one in `seeds/seed_N/routed/`; `reports/seeds.txt` lists them side by side (size, rail copper, connections made, KiCad verdict) so one can be picked. Routing time is spent once per seed |
+| `seed_boards` | `false` | Keep the board of every seed whose layout passed, not only the chosen one. Each goes to `seeds/seed_N/` as an unrouted board and, when `route` is on, a routed one in `seeds/seed_N/routed/`; `reports/seeds.txt` lists them side by side (size, rail copper, what routing left unfinished if anything, KiCad verdict) so one can be picked. Routing time is spent once per seed |
 | `renders` | `true` | Produce the 3D and per-sheet images |
 | `labels` | `false` | After the layout is final, seat each part's reference label beside it on its own face and draw the function labels. Parts never move for a label; one with no free seat is hidden and listed in `reports/label_seats.txt` |
 | `timing` | `true` | Print how long each stage took |
@@ -105,9 +105,15 @@ It needs no network and no other program.
 | `pin_current_a` | `{"L4001.2": 2.2, "J8001.1": -0.08}` | Amperes each named pin feeds into its net (positive) or draws from it (negative). The power layer plan sizes each stretch of a rail's copper for the current through it, by IPC-2221 at a 10 K rise; `{}` when none is stated |
 | `pair_skew_mm` | `{"USB_D+": 3.81}` | For either net of a pair, the most its two tracks may differ in length. A pair over it gets small bumps on its shorter track, starting at the end where the lengths part, until it is within the limit; the report says how many, or that there was no room; `{}` when no pair is matched |
 | `continuous_reference` | `["SDIO_CLK", "USB_D+"]` | Nets whose tracks may not cross from one pour of their reference plane to another, nor run where that plane has no pour. The reference of a signal layer is the plane nearest to it through the dielectric, read from the board's stack-up; `[]` when no net is held to this |
-| `taps` | `{"U5001.15": "RS5002.1"}` | Pins that sense at another pin of their net. Such a pin is taken on its own track to the named pad and is not dropped into its rail's pour, so a shunt is measured at its own pads (a four-wire connection); `{}` when no pin senses |
+| `taps` | `{"U5001.15": "RS5002.1"}` | Pins that sense at another pin of their net. Such a pin is taken on its own track to the named pad and is not dropped into its rail's pour, so a shunt is measured at its own pads (a four-wire connection). Its track keeps the class clearance from every other pad, track and via of its own net and meets them only at the named pad.; `{}` when no pin senses |
 
-The report names every connection left open, why, and what was tried for it; every
+A fine-pitch pin gets a short exit stub before anything else is routed, and the
+three millimetres in front of that stub stay closed to every other net, tracks and
+vias alike, until the pin's own track has left it. No via of another net is placed where its
+hole in a plane would cut the spokes that join a through-hole pin to that plane
+(the zone's thermal gap plus its clearance, read from the board file). The report
+names every connection
+left open, why, and what was tried for it; every
 pair that could not be routed as a coupled pair, changes layer without return vias
 or is over its length limit; and every fine-pitch pin whose straight way out is shut
 by another part's pad. `route-exits BOARD PROJECT` lists only those shut pins, without

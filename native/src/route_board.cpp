@@ -88,6 +88,14 @@ bool Layer::pierced_safely(int net, Point at, Nm reach) const {
     return true;
 }
 
+bool Layer::meets(int net, Point at, Nm reach) const {
+    if (kind != LayerKind::plane || !carries(net)) return false;
+    for (const Point by : {Point{0, 0}, Point{reach, 0}, Point{-reach, 0}, Point{0, reach}, Point{0, -reach}, Point{reach, reach}, Point{-reach, reach}, Point{reach, -reach},
+                           Point{-reach, -reach}})
+        if (net_at({at.x + by.x, at.y + by.y}) == net) return true;
+    return false;
+}
+
 void Rules::validate() const {
     if (layers.empty() || layers.size() > static_cast<std::size_t>(constants::layer_limit.value))
         throw RouteError("route: a board states between 1 and " + std::to_string(static_cast<int>(constants::layer_limit.value)) + " copper layers, not " +
@@ -194,7 +202,10 @@ World::World(const Board& board) : board_(board) {
     for (const NetClass& entry : board.rules.classes) reach_ = std::max(reach_, entry.clearance);
     for (const Item& item : board.fixed) reach_ = std::max(reach_, item.clearance);
     reach_ = std::max({reach_, board.rules.hole_clearance, board.rules.hole_spacing});
-    for (const Item& item : board.fixed) add(item);
+    for (Item item : board.fixed) {
+        item.sense = item.sense || (item.kind == ItemKind::pad && board.taps.count(item.owner) != 0);
+        add(item);
+    }
     fixed_ = items_.size();
     journal_.clear();
 }
@@ -223,17 +234,29 @@ void World::index(std::size_t id, bool insert) {
             }
 }
 
+bool World::kept_apart(const Item& candidate, const Item& other) const {
+    if (candidate.sense == other.sense) return false;
+    const Item& sensing = candidate.sense ? candidate : other;
+    const Item& met = candidate.sense ? other : candidate;
+    if (met.kind != ItemKind::pad) return true;
+    if (met.owner == sensing.owner) return false;
+    const auto tap = board_.taps.find(sensing.owner);
+    return tap == board_.taps.end() || tap->second != met.owner;
+}
+
 bool World::clash(const Item& candidate, const Item& other) const {
     if (candidate.kind == ItemKind::keepout || other.kind == ItemKind::keepout) {
         if (candidate.kind == other.kind) return false;
         return touching(candidate.shape, other.shape);
     }
-    const bool same = candidate.net != no_net && candidate.net == other.net;
+    const bool same = candidate.net != no_net && candidate.net == other.net && !kept_apart(candidate, other);
     if (candidate.drill > 0 && other.drill > 0 && !(same && candidate.shape.core[0] == other.shape.core[0])) {
         const Shape first = disc(candidate.shape.core[0], candidate.drill / 2), second = disc(other.shape.core[0], other.drill / 2);
         if (!apart(first, second, board_.rules.hole_spacing)) return true;
     }
     if (same) return false;
+    if (candidate.drill > 0 && other.guard > 0 && !apart(candidate.shape, other.shape, other.guard)) return true;
+    if (other.drill > 0 && candidate.guard > 0 && !apart(candidate.shape, other.shape, candidate.guard)) return true;
     if (!apart(candidate.shape, other.shape, board_.rules.between(candidate, other, board_.nets))) return true;
     if (candidate.drill > 0 && !apart(disc(candidate.shape.core[0], candidate.drill / 2), other.shape, board_.rules.hole_clearance)) return true;
     return other.drill > 0 && !apart(disc(other.shape.core[0], other.drill / 2), candidate.shape, board_.rules.hole_clearance);

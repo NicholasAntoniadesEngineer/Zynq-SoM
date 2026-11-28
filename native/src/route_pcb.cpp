@@ -344,13 +344,37 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             const Sexpr* spacing = joins ? child(*joins, "clearance") : nullptr;
             const Sexpr* thinnest = child(*zone, "min_thickness");
             Region region{net, {}, priority ? static_cast<int>(need(*priority, 1, "zone priority")) : 0, spacing ? nm(need(*spacing, 1, "zone clearance")) : 0,
-                          thinnest ? nm(need(*thinnest, 1, "zone thickness")) : 0};
+                          thinnest ? nm(need(*thinnest, 1, "zone thickness")) : 0, 0};
+            bool spoked = true;
+            if (const SexprList* stated = joins ? std::get_if<SexprList>(&joins->v) : nullptr; stated && stated->size() > 1) {
+                const Sexpr& mode = (*stated)[1];
+                if (const auto* word = std::get_if<Sexpr::Sym>(&mode.v)) spoked = word->name == "thru_hole_only";
+                else if (!std::holds_alternative<SexprList>(mode.v)) spoked = false;
+            }
+            if (spoked) {
+                const Sexpr* fill = child(*zone, "fill");
+                const Sexpr* gap = fill ? child(*fill, "thermal_gap") : nullptr;
+                if (!gap) throw RouteError("route: a zone on " + board.rules.layers[layer].name + " joins pads by spokes and states no thermal gap");
+                region.relief = nm(need(*gap, 1, "zone thermal gap"));
+            }
             for (const Sexpr* at : children(*points, "xy")) region.outline.push_back({nm(need(*at, 1, "zone corner")), nm(need(*at, 2, "zone corner"))});
             Layer& plane = board.rules.layers[layer];
             if (plane.kind != LayerKind::plane) ++read.planes;
             plane.kind = LayerKind::plane;
             if (plane.plane_net == no_net) plane.plane_net = net;
             plane.regions.push_back(std::move(region));
+        }
+    }
+    for (Item& item : board.fixed) {
+        if (item.kind != ItemKind::pad || item.drill <= 0 || item.net == no_net) continue;
+        const Box bound = item.shape.bound();
+        const Point centre{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
+        for (std::size_t layer = item.first; layer <= item.last; ++layer) {
+            const Layer& plane = board.rules.layers[layer];
+            if (plane.kind != LayerKind::plane) continue;
+            const std::optional<std::size_t> home = plane.region_at(centre);
+            if (home && plane.regions[*home].net == item.net && plane.regions[*home].relief > 0)
+                item.guard = std::max(item.guard, plane.regions[*home].relief + plane.regions[*home].clearance);
         }
     }
     board.validate();

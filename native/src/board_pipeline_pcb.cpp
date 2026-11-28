@@ -388,7 +388,7 @@ void pcb_stages(Context& c){
                 publish_text(kept.folder/"reports"/"routing.txt",routed.report);
                 const auto judged=drc(path,c.options.extraction.kicad_cli,true);
                 const auto errors=judged.n_errors?*judged.n_errors:judged.n_violations;
-                row<<" | "<<(routed.complete?"complete":"INCOMPLETE")<<" | "<<errors<<" errors, "<<judged.n_unconnected<<" unconnected";
+                row<<" | "<<(routed.complete?"complete":"INCOMPLETE: "+routed.left)<<" | "<<errors<<" errors, "<<judged.n_unconnected<<" unconnected";
             }
             kept.power=row.str();
         }
@@ -408,9 +408,9 @@ void pcb_stages(Context& c){
         publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(c.out/board_file_name(stem,BoardFileKind::ProjectRules)));
         const auto judged=drc(routed_path,c.options.extraction.kicad_cli,true);
         const auto errors=judged.n_errors?*judged.n_errors:judged.n_violations;
-        const std::string verdict="ROUTING: "+std::string(routed.complete&&errors==0&&judged.n_unconnected==0?"COMPLETE":"INCOMPLETE")+"; KiCad on the routed board with its pours filled: "+
+        const std::string verdict="ROUTING: "+std::string(routed.complete&&errors==0&&judged.n_unconnected==0?"COMPLETE":routed.left.empty()?"INCOMPLETE":"INCOMPLETE ("+routed.left+")")+"; KiCad on the routed board with its pours filled: "+
             std::to_string(errors)+" errors, "+std::to_string(judged.n_unconnected)+" unconnected\n"+routed.report;
-        seeds_table(" | "+std::string(routed.complete?"complete":"INCOMPLETE")+" | "+std::to_string(errors)+" errors, "+std::to_string(judged.n_unconnected)+" unconnected");
+        seeds_table(" | "+std::string(routed.complete?"complete":"INCOMPLETE: "+routed.left)+" | "+std::to_string(errors)+" errors, "+std::to_string(judged.n_unconnected)+" unconnected");
         c.report("routing.txt",verdict);c.gate("routing",routed.complete&&errors==0&&judged.n_unconnected==0,verdict);});
     c.attempt("pcb_geometry",[&]{if(!c.pcb_published)throw ProjectError("no board emitted this invocation");
         const auto bp=c.options.fanout_baseline.empty()?c.paths.reports_dir/"fanout_baseline.json":c.options.fanout_baseline;

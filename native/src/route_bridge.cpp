@@ -344,7 +344,21 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     for (const std::string& row : judged.starved) out << "    " << row << "\n";
     out << "  sense pins not taken to the pad they sense at: " << judged.taps.size() << "\n";
     for (const std::string& row : judged.taps) out << "    " << row << "\n";
-    return {with_copper(board_text, board, world.routed()), out.str(), run.complete() && judged.ok()};
+    std::string left;
+    const auto count = [&](std::size_t found, const std::string& what) {
+        if (found != 0) left += (left.empty() ? "" : "; ") + std::to_string(found) + " " + what;
+    };
+    count(run.links - run.joined, "of " + std::to_string(run.links) + " connections open");
+    count(judged.shorts.size(), "shorts");
+    count(judged.clearances.size(), "clearances broken");
+    count(judged.holes.size(), "holes too close");
+    count(judged.edges.size(), "items too near the board edge");
+    count(judged.keepouts.size(), "items in a keep-out");
+    count(judged.strays.size(), "pieces of stray copper");
+    count(judged.splits.size(), "tracks across a split in their reference plane");
+    count(judged.starved.size(), "pins with too little copper for their current");
+    count(judged.taps.size(), "sense pins not taken to the pad they sense at");
+    return {with_copper(board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok()};
 }
 
 std::optional<int> run_route_command(int argc, char** argv) {

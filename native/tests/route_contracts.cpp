@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -376,6 +377,15 @@ void power_layer_is_shared() {
     for (const Item& item : tapped_world.routed())
         if (item.net == first_net && item.kind == ItemKind::track && item.shape.count > 1) sense_track += length_of(item.shape.core[0], item.shape.core[1]);
     require(sense_track >= length_of(Point{30 * unit, 22 * unit}, Point{20 * unit, 10 * unit}) - unit, "that track runs the whole way from the sense pin to the pad");
+    Board crowded = kelvin;
+    crowded.fixed.push_back(pad(first_net, {25 * unit, 16 * unit}, "C.1"));
+    const CheckReport across = verify(crowded, tapped_world.routed());
+    require(across.taps.size() == 1 && !across.ok(), "the check reports a sense track that touches another pad of its net on the way: " + across.summary());
+    World crowded_world(crowded);
+    const RunReport apart_run = route_all(crowded_world, RunSetup{});
+    const CheckReport apart_check = verify(crowded, crowded_world.routed());
+    require(apart_run.complete() && apart_check.ok() && apart_check.taps.empty(),
+            "a sense track keeps clear of every other pad and track of its own net and meets them only at the pad it senses at: " + apart_run.summary(crowded) + apart_check.summary());
     refuses([&] {
         RunSetup wrong;
         wrong.taps = {{"U.5", "A.3"}};
@@ -416,8 +426,9 @@ const char* const sample_board = R"board((kicad_pcb
 		(pad "2" smd oval (at 0 1) (size 0.8 0.4) (layers "B.Cu") (net 1 "GND"))
 		(pad "3" thru_hole circle (at 2 0) (size 1.2 1.2) (drill 0.6) (layers "*.Cu") (net 3 "RAIL"))
 		(pad "" np_thru_hole circle (at -3 0) (size 1 1) (drill 1) (layers "*.Cu"))
+		(pad "4" thru_hole circle (at -2 6) (size 1.2 1.2) (drill 0.6) (layers "*.Cu") (net 1 "GND"))
 	)
-	(zone (net 1) (net_name "GND") (layer "In1.Cu") (polygon (pts (xy 0 0) (xy 30 0) (xy 30 20) (xy 0 20))))
+	(zone (net 1) (net_name "GND") (layer "In1.Cu") (connect_pads (clearance 0.3)) (fill yes (thermal_gap 0.5) (thermal_bridge_width 0.5)) (polygon (pts (xy 0 0) (xy 30 0) (xy 30 20) (xy 0 20))))
 	(zone (net 0) (net_name "") (layers "F.Cu") (name "fence") (keepout (tracks not_allowed) (vias allowed)) (polygon (pts (xy 14 0) (xy 16 0) (xy 16 12) (xy 14 12))))
 )
 )board";
@@ -440,12 +451,14 @@ void board_file_is_the_input() {
     require(board.rules.layers.size() == 4 && notes.planes == 1 && board.rules.layers[1].kind == LayerKind::plane, "four copper layers are read and the inner zone makes its layer a plane");
     require(board.rules.classes.front().name == "Default" && board.rules.classes.size() == 2 && board.nets.size() == 3, "classes and nets come from the two files");
     require(board.rules.classes[board.nets[2].net_class].name == "WIDE" && board.rules.classes[board.nets[1].net_class].name == "Default", "a net takes the class its pattern names");
-    require(notes.pads == 7 && notes.keepouts == 1 && notes.footprints == 2, "pads, footprints and track keep-outs are counted");
+    require(notes.pads == 8 && notes.keepouts == 1 && notes.footprints == 2, "pads, footprints and track keep-outs are counted");
     const auto pad_named = [&](const std::string& owner) {
         for (const Item& item : board.fixed)
             if (item.owner == owner) return item;
         throw std::runtime_error("route contract failed: no pad " + owner);
     };
+    require(pad_named("U2.4").guard == 4 * unit / 5 && pad_named("U2.3").guard == 0 && pad_named("U2.2").guard == 0,
+            "a drilled pin of the plane's net is guarded by the zone's thermal gap and clearance; a pin of another net and a surface pad are not");
     const Box turned_pad = pad_named("U1.1").shape.bound();
     require(turned_pad.x0 == 4 * unit - unit / 5 && turned_pad.x1 == 4 * unit + unit / 5 && turned_pad.y0 == 10 * unit - 3 * unit / 10 && turned_pad.y1 == 10 * unit + 3 * unit / 10,
             "a pad of a footprint turned a quarter is where KiCad puts it");
@@ -648,8 +661,46 @@ void shut_exits_are_named() {
 }
 }
 
+void lanes_are_kept_until_left() {
+    using namespace fixture;
+    Board board = board_of(1);
+    board.fixed = {pad(first_net, left, "A.1"), pad(first_net, right, "B.1")};
+    const Point mouth{15 * unit, 4 * unit};
+    SearchSetup setup;
+    setup.lanes = {Lane{Box{14 * unit, 5 * unit, 16 * unit, 15 * unit}, 0, second_net, std::numeric_limits<std::size_t>::max(), mouth}};
+    const double straight_run = length_of(left, right);
+    World kept(board);
+    const SearchResult round = find_path(kept, setup, first_net, {0}, {1});
+    require(round.path && round.path->length > straight_run + 2 * static_cast<double>(unit),
+            "a track of another net goes round a pin's lane while that pin has not left its stub");
+    World gone(board);
+    gone.add({ItemKind::track, second_net, 0, 0, capsule(mouth, Point{mouth.x, mouth.y - unit}, track_width / 2), 0, {}, 0});
+    const SearchResult through = find_path(gone, setup, first_net, {0}, {1});
+    require(through.path && through.path->length <= straight_run, "once the pin's own track has left the stub the lane is open to every net");
+}
+
+void spokes_are_kept_clear() {
+    using namespace fixture;
+    Board board = board_of(six);
+    const Point at{15 * unit, 10 * unit};
+    Item pin = pad(ground, at, "J.1", 0, six - 1);
+    pin.drill = unit / 2;
+    pin.guard = unit;
+    board.fixed = {pin};
+    const World world(board);
+    const Nm beside = pad_half + via_pad / 2 + unit / 2, beyond = pad_half + via_pad / 2 + unit + unit / 10;
+    require(world.conflict(via(board, first_net, {at.x + beside, at.y})).has_value(),
+            "a via of another net is refused where its hole in the plane would cut the spokes that join a drilled pin to that plane");
+    require(!world.conflict(via(board, first_net, {at.x + beyond, at.y})).has_value(), "the same via is taken once it stands clear of the spokes");
+    require(!world.conflict(via(board, ground, {at.x + beside, at.y})).has_value(), "a via of the pin's own net cuts nothing and may stand beside it");
+    require(!world.conflict(Item{ItemKind::track, first_net, 0, 0, disc({at.x + beside, at.y}, track_width / 2), 0, {}, 0}).has_value(),
+            "a track makes no hole in the plane and keeps only its own clearance from the pin");
+}
+
 int main() {
     try {
+        spokes_are_kept_clear();
+        lanes_are_kept_until_left();
         geometry_is_exact();
         layer_counts_are_input();
         world_judges_and_undoes();

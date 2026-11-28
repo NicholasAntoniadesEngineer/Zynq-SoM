@@ -84,7 +84,7 @@ public:
         const Box bound = pad.shape.bound();
         const Point centre{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
         const auto fits = [&](Nm width) {
-            Item probe{ItemKind::track, net_, pad.first, pad.first, disc(centre, width / 2), 0, {}, 0};
+            Item probe = own({ItemKind::track, net_, pad.first, pad.first, disc(centre, width / 2), 0, {}, 0});
             for (std::size_t layer = pad.first; layer <= pad.last; ++layer) {
                 if (board_.rules.layers[layer].kind == LayerKind::plane) continue;
                 probe.first = probe.last = layer;
@@ -112,10 +112,24 @@ public:
         lanes_.clear();
         for (std::size_t index = 0; index < setup_.lanes.size(); ++index) {
             const Lane& lane = setup_.lanes[index];
-            if (lane.net == net_ || (partner_ != no_net && lane.net == partner_)) continue;
+            if (lane.net == net_ || (partner_ != no_net && lane.net == partner_) || left(lane)) continue;
             for (Nm column = lane.box.x0 / lane_cell; column <= lane.box.x1 / lane_cell; ++column)
                 for (Nm row = lane.box.y0 / lane_cell; row <= lane.box.y1 / lane_cell; ++row) lanes_[cell_key({column, row, lane.layer})].push_back(index);
         }
+    }
+
+    Item own(Item item) const {
+        if (setup_.sense.empty()) return item;
+        item.sense = true;
+        item.owner = setup_.sense;
+        return item;
+    }
+
+    bool left(const Lane& lane) const {
+        const Item probe{ItemKind::track, no_net, lane.layer, lane.layer, disc(lane.mouth, board_.rules.least_track / 2), 0, {}, 0};
+        for (const std::size_t id : world_.conflicts(probe))
+            if (id != lane.stub && world_.item(id).net == lane.net && world_.item(id).kind != ItemKind::pad) return true;
+        return false;
     }
 
     void stay_flat() { flat_ = true; }
@@ -192,16 +206,16 @@ public:
         return half;
     }
 
-    std::int64_t toll(const Cell& cell) const {
-        if (lanes_.empty()) return 0;
+    bool barred(const Cell& cell) const {
+        if (lanes_.empty()) return false;
         const Point at = point(cell);
         const auto bucket = lanes_.find(cell_key({at.x / lane_cell, at.y / lane_cell, cell.layer}));
-        if (bucket == lanes_.end()) return 0;
+        if (bucket == lanes_.end()) return false;
         for (const std::size_t index : bucket->second) {
             const Box& box = setup_.lanes[index].box;
-            if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return static_cast<std::int64_t>(constants::lane_weight.value) * straight;
+            if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return true;
         }
-        return 0;
+        return false;
     }
 
     Point point(const Cell& cell) const { return {board_.outline.x0 + cell.column * setup_.pitch, board_.outline.y0 + cell.row * setup_.pitch}; }
@@ -246,7 +260,7 @@ public:
         const auto known = legal_.find(key);
         if (known != legal_.end()) return known->second;
         const Point at = point(cell);
-        Item probe{ItemKind::track, net_, cell.layer, cell.layer, disc(at, half_at(cell) + sag_), 0, {}, 0};
+        Item probe = own({ItemKind::track, net_, cell.layer, cell.layer, disc(at, half_at(cell) + sag_), 0, {}, 0});
         bool free = at.x >= window_.x0 && at.x <= window_.x1 && at.y >= window_.y0 && at.y <= window_.y1;
         if (free) {
             if (!within(probe.shape, board_.outline, board_.rules.edge_clearance)) free = false;
@@ -342,7 +356,7 @@ public:
         const Key key = cell_key({cell.column, cell.row, 0});
         const auto known = drill_.find(key);
         if (known != drill_.end()) return known->second;
-        Item probe = via(board_, net_, point(cell));
+        Item probe = own(via(board_, net_, point(cell)));
         if (spine_via_ > 0) {
             probe.shape = disc(point(cell), spine_via_);
             probe.drill = spine_drill_;
@@ -350,7 +364,7 @@ public:
         bool free = within(probe.shape, board_.outline, board_.rules.edge_clearance);
         for (std::size_t layer = probe.first; free && layer <= probe.last; ++layer)
             if (!board_.rules.layers[layer].pierced_safely(net_, point(cell), probe.shape.radius) ||
-                (setup_.off_plane && board_.rules.layers[layer].kind == LayerKind::plane && board_.rules.layers[layer].net_at(point(cell)) == net_))
+                (setup_.off_plane && board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance)))
                 free = false;
         if (free && in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe)) free = false;
         if (free) {
@@ -447,7 +461,7 @@ public:
                     if (bend > 0 && here.straight_steps < least_run_) continue;
                 }
                 const Cell cell{here.cell.column + step_x[heading], here.cell.row + step_y[heading], here.cell.layer};
-                if (!goal(cell) && !open_cell(cell)) continue;
+                if (!goal(cell) && (barred(cell) || !open_cell(cell))) continue;
                 if (bound_ && parts(here.cell, cell)) continue;
                 if (oriented_) {
                     const int side = here.side != 0 ? here.side : facing(heading, near_axis_);
@@ -456,7 +470,7 @@ public:
                     if (here.heading == undirected && !pair_clear(here.cell, heading, side)) continue;
                     if (bend > 0 && !corner_clear(here.cell, here.heading, heading, side)) continue;
                 }
-                relax(cell, heading, here.cost + (heading % 2 == 0 ? straight : diagonal) + bend * turn_ + toll(cell) + crossing(cell));
+                relax(cell, heading, here.cost + (heading % 2 == 0 ? straight : diagonal) + bend * turn_ + crossing(cell));
             }
             if (spine_half_ > 0) {
                 if (spine_via_ == 0 || here.start || here.heading == undirected || here.cell.layer < low || here.cell.layer > high) continue;
@@ -529,7 +543,7 @@ public:
             const Point a = point(chain[from]->cell), b = point(chain[to]->cell);
             Nm half = half_;
             for (std::size_t step = from; step <= to; ++step) half = std::min(half, half_at(chain[step]->cell));
-            path.items.push_back({ItemKind::track, net_, chain[from]->cell.layer, chain[from]->cell.layer, capsule(a, b, half), 0, {}, 0});
+            path.items.push_back(own({ItemKind::track, net_, chain[from]->cell.layer, chain[from]->cell.layer, capsule(a, b, half), 0, {}, 0}));
             path.least_width = path.least_width == 0 ? 2 * half : std::min(path.least_width, 2 * half);
             path.length += length_of(a, b);
             from = to;
@@ -539,12 +553,12 @@ public:
                 flush(index - 1);
                 if (chain[index]->jumped) {
                     const Point before = point(chain[index - 1]->cell), hub = point(chain[index]->hub), after = point(chain[index]->cell);
-                    path.items.push_back({ItemKind::track, net_, chain[index - 1]->cell.layer, chain[index - 1]->cell.layer, capsule(before, hub, half_at(chain[index - 1]->cell)), 0, {}, 0});
-                    path.items.push_back(via(board_, net_, hub));
-                    path.items.push_back({ItemKind::track, net_, chain[index]->cell.layer, chain[index]->cell.layer, capsule(hub, after, half_at(chain[index]->cell)), 0, {}, 0});
+                    path.items.push_back(own({ItemKind::track, net_, chain[index - 1]->cell.layer, chain[index - 1]->cell.layer, capsule(before, hub, half_at(chain[index - 1]->cell)), 0, {}, 0}));
+                    path.items.push_back(own(via(board_, net_, hub)));
+                    path.items.push_back(own({ItemKind::track, net_, chain[index]->cell.layer, chain[index]->cell.layer, capsule(hub, after, half_at(chain[index]->cell)), 0, {}, 0}));
                     path.length += length_of(before, hub) + length_of(hub, after);
                 } else {
-                    path.items.push_back(via(board_, net_, point(chain[index]->cell)));
+                    path.items.push_back(own(via(board_, net_, point(chain[index]->cell))));
                 }
                 ++path.vias;
                 from = index;
@@ -556,7 +570,7 @@ public:
             flush(index);
         }
         if (drop) {
-            path.items.push_back(via(board_, net_, point(chain.back()->cell)));
+            path.items.push_back(own(via(board_, net_, point(chain.back()->cell))));
             ++path.vias;
         }
         return path;
