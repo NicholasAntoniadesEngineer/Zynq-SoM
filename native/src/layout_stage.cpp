@@ -124,13 +124,18 @@ bool follow_taps(Kernel& kernel, const SqueezeOptions& settings, const std::vect
         left.push_back(violation.part);
     }
     if (left.empty()) return false;
+    const Snapshot held = kernel.snapshot();
+    bool lifted = true;
     for (const std::size_t part : left) {
         if (kernel.parked(part)) continue;
-        if (!kernel.movable_alone(part) && !kernel.release(part)) return false;
+        lifted = lifted && (kernel.movable_alone(part) || kernel.release(part));
+        if (!lifted) break;
         kernel.park(part);
     }
-    seat_taps(kernel, settings);
-    return std::none_of(left.begin(), left.end(), [&](std::size_t part) { return kernel.parked(part); });
+    if (lifted) seat_taps(kernel, settings);
+    if (lifted && std::none_of(left.begin(), left.end(), [&](std::size_t part) { return kernel.parked(part); })) return true;
+    kernel.restore(held);
+    return false;
 }
 
 std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& settings, const Bundles& clusters,
