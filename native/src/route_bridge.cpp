@@ -161,7 +161,7 @@ RunSetup read_setup(const JsonNode& root) {
     }
     const JsonNode* skews = object_field(root, "pair_skew_mm");
     if (!skews || skews->kind != JsonKind::Object)
-        throw RouteError("route setup: 'pair_skew_mm' must be an object giving, for each net class of pairs, the most its two tracks may differ in length; empty when no pair is matched");
+        throw RouteError("route setup: 'pair_skew_mm' must be an object giving, for either net of a pair, the most its two tracks may differ in length; empty when no pair is matched");
     for (const auto& [name, value] : skews->object_value) {
         if (value.kind != JsonKind::Number || value.number_value <= 0) throw RouteError("route setup: pair_skew_mm '" + name + "' must be a positive length in millimetres");
         setup.pair_skew[name] = layout::to_nm(value.number_value);
@@ -179,10 +179,10 @@ void state_currents(Board& board, const std::map<std::string, double>& amps) {
 
 void keep_to_layers(Board& board, const RunSetup& setup) {
     for (const auto& matched : setup.pair_skew) {
-        const auto entry = std::find_if(board.rules.classes.begin(), board.rules.classes.end(), [&](const NetClass& candidate) { return candidate.name == matched.first; });
-        if (entry == board.rules.classes.end()) throw RouteError("route setup: pair_skew_mm names the net class " + matched.first + ", which the board does not have");
-        if (entry->pair_width <= 0) throw RouteError("route setup: pair_skew_mm names " + matched.first + ", which is not a class of pairs");
-        entry->pair_skew = matched.second;
+        const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == matched.first; });
+        if (net == board.nets.end()) throw RouteError("route setup: pair_skew_mm names the net " + matched.first + ", which the board does not have");
+        if (board.rules.classes[net->net_class].pair_width <= 0) throw RouteError("route setup: pair_skew_mm names " + matched.first + ", whose class is not a class of pairs");
+        board.pair_skew[matched.first] = matched.second;
     }
     for (const auto& kept : setup.class_layers) {
         const std::string& name = kept.first;

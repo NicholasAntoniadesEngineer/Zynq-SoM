@@ -108,6 +108,15 @@ void Rules::validate() const {
     if (edge_clearance < 0 || hole_clearance < 0 || hole_spacing < 0) throw RouteError("route: clearances cannot be negative");
 }
 
+Nm Board::skew_of(int first, int second) const {
+    Nm limit = 0;
+    for (const int net : {first, second}) {
+        const auto stated = pair_skew.find(nets[static_cast<std::size_t>(net)].name);
+        if (stated != pair_skew.end()) limit = limit == 0 ? stated->second : std::min(limit, stated->second);
+    }
+    return limit;
+}
+
 bool Board::routable(int net, std::size_t layer) const {
     if (rules.layers[layer].kind != LayerKind::signal) return false;
     const std::vector<char>& allowed = rules.classes[nets[static_cast<std::size_t>(net)].net_class].layers;

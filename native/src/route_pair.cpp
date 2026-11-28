@@ -63,8 +63,8 @@ bool pair_names(const std::string& first, const std::string& second) {
     return false;
 }
 
-void even_out(World& world, const NetClass& entry, PairResult& result, bool first_short_at_near) {
-    const double limit = static_cast<double>(entry.pair_skew);
+void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, bool first_short_at_near) {
+    const double limit = static_cast<double>(most);
     double gap = result.first_length - result.second_length;
     if (limit <= 0 || std::abs(gap) <= limit) return;
     const bool lengthen_first = gap < 0;
@@ -333,7 +333,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     result.coupled = true;
     result.coupled_length = spine.path->length;
     result.skew_before = std::abs(result.first_length - result.second_length);
-    even_out(world, entry, result, joined[0] - joined[1] <= joined[2] - joined[3]);
+    even_out(world, entry, board.skew_of(first, second), result, joined[0] - joined[1] <= joined[2] - joined[3]);
     return result;
 }
 
