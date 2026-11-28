@@ -28,8 +28,9 @@ bool shares_a_net(const PcbCheckInstance& first, const PcbCheckInstance& second,
 
 }
 
-RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, const PowerCheckResult& power, const SheetIndex& index) {
+RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, const PowerCheckResult& power, const SheetIndex& index, const std::string& ground) {
     RailPinCurrents out;
+    std::map<const PcbCheckInstance*, double> balance;
     std::ostringstream text;
     text << std::fixed << std::setprecision(3);
     std::map<std::string, std::int64_t> band;
@@ -54,6 +55,7 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
             const std::vector<std::string> pads = pads_on(part, rail);
             if (pads.empty() || amps == 0) return false;
             for (const std::string& pad : pads) out.pins[part.ref + "." + pad] += amps / static_cast<double>(pads.size());
+            balance[&part] += amps;
             taken.insert(&part);
             text << "    " << (amps > 0 ? "feeds " : "draws ") << std::abs(amps) << " A: " << part.ref << " (" << role << "), over " << pads.size() << " pads\n";
             return true;
@@ -69,6 +71,10 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
                     if (candidate.sheet == regulator.sheet && part_class_of(candidate) == PartClass::inductor && !pads_on(candidate, rail).empty() && shares_a_net(candidate, *part, rail))
                         coil = &candidate;
                 fed = share(coil ? *coil : *part, regulator.i_out, coil ? "inductor of a regulator" : "regulator output") || fed;
+                if (coil && !pads_on(*coil, rail).empty()) {
+                    balance[coil] -= regulator.i_out;
+                    balance[part] += regulator.i_out;
+                }
             }
             if (regulator.vin == rail && regulator.i_in > 0) share(*part, -regulator.i_in, "regulator input");
         }
@@ -97,7 +103,10 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
                     continue;
                 }
                 for (const PcbCheckInstance* load : loads)
-                    for (const std::string& pad : pads_on(*load, rail)) out.pins[load->ref + "." + pad] -= draw.amps / static_cast<double>(pads);
+                    for (const std::string& pad : pads_on(*load, rail)) {
+                        out.pins[load->ref + "." + pad] -= draw.amps / static_cast<double>(pads);
+                        balance[load] -= draw.amps / static_cast<double>(pads);
+                    }
                 text << "    draws " << draw.amps << " A: sheet " << draw.sheet << ", shared equally by " << pads << " pads of " << loads.size() << " parts\n";
             }
         if (!fed) {
@@ -115,6 +124,14 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
             else text << "    no pin is known to feed this rail (" << inlets.size() << " connectors on it); its copper is sized from the pins that draw\n";
         }
         for (const std::string& sheet : unplaced) text << "    the draw declared on sheet " << sheet << " has no pin to stand at\n";
+    }
+    text << "  " << ground << ", the return of every part: what a part draws from its rails, less what it feeds, comes back through its pads on " << ground << "\n";
+    for (const PcbCheckInstance& part : parts) {
+        const auto owed = balance.find(&part);
+        const std::vector<std::string> pads = pads_on(part, ground);
+        if (owed == balance.end() || owed->second == 0 || pads.empty()) continue;
+        for (const std::string& pad : pads) out.pins[part.ref + "." + pad] += std::abs(owed->second) / static_cast<double>(pads.size());
+        text << "    returns " << std::abs(owed->second) << " A: " << part.ref << ", over " << pads.size() << " pads\n";
     }
     for (auto pin = out.pins.begin(); pin != out.pins.end();) pin = pin->second == 0 ? out.pins.erase(pin) : std::next(pin);
     out.report = "RAIL PIN CURRENTS, from the power tree (" + std::to_string(out.pins.size()) + " pins)\n" + text.str();

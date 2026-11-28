@@ -91,7 +91,7 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
     return out;
 }
 RailPinCurrents board_pin_currents(const BoardPcbStage& stage) {
-    return rail_pin_currents(stage.placement.model.insts, analyze_power(stage.circuits, stage.inputs.floorplan.power), stage.inputs.floorplan.sheet_index);
+    return rail_pin_currents(stage.placement.model.insts, analyze_power(stage.circuits, stage.inputs.floorplan.power), stage.inputs.floorplan.sheet_index, pcb_ground_plane_net);
 }
 RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text) {
     route::RunSetup setup;
