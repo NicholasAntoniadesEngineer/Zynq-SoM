@@ -29,7 +29,7 @@ Key cell_key(const Cell& cell) {
            (static_cast<std::uint64_t>(cell.row) & mask);
 }
 
-Key state_key(const Cell& cell, int) { return cell_key(cell); }
+Key state_key(const Cell& cell, int side) { return (cell_key(cell) << 2) | static_cast<std::uint64_t>(side == 0 ? 0 : side > 0 ? 1 : 2); }
 
 struct Visit {
     std::int64_t cost = 0;
@@ -37,6 +37,7 @@ struct Visit {
     Cell cell;
     int heading = undirected;
     bool start = false, closed = false;
+    int side = 0;
 };
 
 struct Open {
@@ -91,6 +92,17 @@ public:
             }
         }
         necks_.push_back({bound, std::max(wide, board_.rules.least_track) / 2});
+    }
+
+    void orient(Point near_axis, Point far_axis) {
+        oriented_ = true;
+        near_axis_ = near_axis;
+        far_axis_ = far_axis;
+    }
+
+    static int facing(int heading, Point axis) {
+        const Nm value = static_cast<Nm>(step_x[static_cast<std::size_t>(heading)]) * axis.y - static_cast<Nm>(step_y[static_cast<std::size_t>(heading)]) * axis.x;
+        return value > 0 ? 1 : value < 0 ? -1 : 0;
     }
 
     void as_spine(int partner, Nm half, Nm via_half, Nm via_drill) {
@@ -209,10 +221,10 @@ public:
         std::priority_queue<Open, std::vector<Open>, std::greater<Open>> open;
         std::uint64_t serial = 0;
         for (const Cell& cell : starts) {
-            const Key key = state_key(cell, undirected);
+            const Key key = state_key(cell, 0);
             if (visits_.count(key)) continue;
             legal_[cell_key(cell)] = true;
-            visits_[key] = {0, key, cell, undirected, true, false};
+            visits_[key] = {0, key, cell, undirected, true, false, 0};
             open.push({greed_ * estimate(cell) / greed_base, serial++, key});
         }
         const auto [low, high] = *span();
@@ -229,14 +241,19 @@ public:
             const Visit here = visit;
             if (drop) {
                 if (!here.start && here.cell.layer >= low && here.cell.layer <= high && via_fits(here.cell)) return next.key;
-            } else if (goal(here.cell)) {
+            } else if (goal(here.cell) && (!oriented_ || (here.heading != undirected && here.side != 0 && facing(here.heading, far_axis_) == here.side))) {
                 return next.key;
             }
             const auto relax = [&](const Cell& cell, int heading, std::int64_t cost) {
-                const Key key = state_key(cell, heading);
+                int side = here.side;
+                if (oriented_ && side == 0) {
+                    side = heading == undirected ? 0 : facing(heading, near_axis_);
+                    if (side == 0) return;
+                }
+                const Key key = state_key(cell, side);
                 const auto found = visits_.find(key);
                 if (found != visits_.end() && found->second.cost <= cost) return;
-                visits_[key] = {cost, next.key, cell, heading, false, false};
+                visits_[key] = {cost, next.key, cell, heading, false, false, side};
                 open.push({cost + greed_ * estimate(cell) / greed_base, serial++, key});
             };
             for (int heading = 0; heading < directions; ++heading) {
@@ -340,6 +357,8 @@ private:
     const Board& board_;
     Nm half_ = 0, sag_ = 0, spine_half_ = 0, spine_via_ = 0, spine_drill_ = 0;
     int partner_ = no_net;
+    bool oriented_ = false;
+    Point near_axis_, far_axis_;
     std::vector<std::pair<Box, Nm>> necks_;
     std::int64_t turn_ = 0, via_ = 0, greed_ = 0, cross_ = 0;
     Box window_;
@@ -443,9 +462,10 @@ SearchResult find_path_to(const World& world, const SearchSetup& setup, int net,
 }
 
 SearchResult find_spine(const World& world, const SearchSetup& setup, int net, int partner, Nm half, Nm via_half, Nm via_drill, std::size_t layer, std::size_t far_layer,
-                        Point from, Point to, Nm reach) {
+                        Point from, Point to, Nm reach, Point near_axis, Point far_axis) {
     Search engine(world, setup, net, true);
     engine.as_spine(partner, half, via_half, via_drill);
+    engine.orient(near_axis, far_axis);
     const Box span{std::min(from.x, to.x), std::min(from.y, to.y), std::max(from.x, to.x), std::max(from.y, to.y)};
     const auto near = [&](Point centre, std::size_t on) {
         std::vector<Cell> cells;

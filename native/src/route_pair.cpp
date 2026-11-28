@@ -102,7 +102,9 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     const ViaKind& drilled = board.rules.vias[entry.via];
     const Nm apart_by = std::max(drilled.pad + entry.clearance, drilled.drill + board.rules.hole_spacing);
     const SearchResult spine = find_spine(world, setup, first, second, entry.pair_width + entry.pair_gap / 2, (apart_by + drilled.pad) / 2, drilled.drill + apart_by, layer,
-                                          far_layer, from, to, reach);
+                                          far_layer, from, to, reach,
+                                          Point{centre_of(near_one).x - centre_of(near_two).x, centre_of(near_one).y - centre_of(near_two).y},
+                                          Point{centre_of(far_one).x - centre_of(far_two).x, centre_of(far_one).y - centre_of(far_two).y});
     result.opened = spine.opened;
     if (!spine.path || spine.path->items.empty()) {
         result.why = spine.exhausted ? "search budget spent on the coupled run" : "no room for the coupled run";
