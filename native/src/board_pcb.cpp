@@ -6,6 +6,7 @@
 #include "schgen/atomic_file.hpp"
 #include "schgen/validation.hpp"
 #include "schgen/label_seats.hpp"
+#include "schgen/rail_currents.hpp"
 #include "schgen/route_bridge.hpp"
 #include "schgen/stackup.hpp"
 
@@ -88,18 +89,23 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
     out.emission = render_pcb(out.placement.model, policy, nullptr, seats ? &*seats : nullptr);
     return out;
 }
-PouredBoard pour_power_layers(const std::string& board_text, const std::string& project_text, const PcbEmitPolicy& policy) {
-    PouredBoard out{board_text, {}};
+PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy) {
+    PouredBoard out{stage.emission.pcb, {}};
+    if (std::none_of(board_stackup().copper.begin(), board_stackup().copper.end(), [](const CopperLayer& layer) { return layer.role == CopperRole::power; })) return out;
+    std::vector<ProjectCircuit> circuits = stage.circuits;
+    const RailPinCurrents currents = rail_pin_currents(stage.placement.model.insts, analyze_power(circuits, stage.inputs.floorplan.power), stage.inputs.floorplan.sheet_index);
     for (const CopperLayer& layer : board_stackup().copper) {
         if (layer.role != CopperRole::power) continue;
-        route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layer.name, policy.power_class);
+        route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layer.name, policy.power_class, currents.pins);
         out.board_text = std::move(pours.board_text);
         out.report += pours.report;
+        out.ample = out.ample && pours.ample;
     }
+    out.report += currents.report;
     return out;
 }
-void publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& directory,
-                       QuantizationCounts* counts) {
+PouredBoard publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& directory,
+                              QuantizationCounts* counts) {
     if (directory.empty()) throw ProjectError("PCB stage requires an output directory");
     const auto policy = pcb_emit_policy(stage.inputs.floorplan.project);
     const auto& stem = stage.inputs.floorplan.project.file_stem;
@@ -112,7 +118,7 @@ void publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& 
     const auto publish = [&](const std::string& name, const std::string& text) {
         write_atomic_file((directory / name).string(), {text.begin(), text.end()});
     };
-    const PouredBoard poured = pour_power_layers(stage.emission.pcb, project, policy);
+    const PouredBoard poured = pour_power_layers(stage, project, policy);
     publish(board_file_name(stem, BoardFileKind::Pcb), poured.board_text);
     if (!poured.report.empty()) publish("reports/power_layer.txt", poured.report);
     publish(board_file_name(stem, BoardFileKind::Project), project);
@@ -125,5 +131,6 @@ void publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& 
     for (const auto& message : stage.emission.diagnostics) diagnostics += message + '\n';
     publish("reports/pcb_emission.txt", diagnostics);
     write_floorplan_documents(stage.placement.floorplan.documents, directory / "docs");
+    return poured;
 }
 }

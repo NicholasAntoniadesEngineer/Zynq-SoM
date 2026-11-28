@@ -340,8 +340,10 @@ void pcb_stages(Context& c){
             return c.measure("pcb_render",[&]{return render_pcb(stage.placement.model,emit_policy,&counts,seats?&*seats:nullptr);});});
         c.inbox.merge_once("pcb/emission",NativeAccountingBatch{{},stage.emission.fallback_events});
         c.pcb=std::move(stage);
-        precision_receipt(c,"pcb/publication/precision",[&](auto& counts){publish_board_pcb(*c.pcb,c.out,&counts);return true;});
+        PouredBoard poured;
+        precision_receipt(c,"pcb/publication/precision",[&](auto& counts){poured=publish_board_pcb(*c.pcb,c.out,&counts);return true;});
         c.pcb_published=true;
+        c.gate("power_layer",poured.ample,poured.report.empty()?"the stack-up has no power layer":poured.report);
         if(c.pcb->placement.model.escape_plan_record){auto sidecar=*c.pcb->placement.model.escape_plan_record;
             JsonNode meta;meta.kind=JsonKind::Object;for(const auto* key:{"worst_cover_mm","vias","coverage_mm","escape_region","plane","coexistence","som_interface_sha256","constants"})if(const auto* value=object_field(c.pcb->placement.model.escape_meta,key))meta.object_value.emplace_back(key,*value);
             sidecar.object_value.emplace_back("escape_meta",meta);publish_text(c.out/"escape_block.json",json(sidecar)+"\n");}

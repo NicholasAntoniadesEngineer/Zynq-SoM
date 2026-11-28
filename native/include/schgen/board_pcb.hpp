@@ -27,8 +27,9 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths&,
 // preserve caller settings. Files are individually atomically replaced.
 struct PouredBoard {
     std::string board_text, report;
+    bool ample = true;
 };
-PouredBoard pour_power_layers(const std::string& board_text, const std::string& project_text, const PcbEmitPolicy& policy);
-void publish_board_pcb(const BoardPcbStage&, const std::filesystem::path&,
-                       QuantizationCounts* = nullptr);
+PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy);
+PouredBoard publish_board_pcb(const BoardPcbStage&, const std::filesystem::path&,
+                              QuantizationCounts* = nullptr);
 }

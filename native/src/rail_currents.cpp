@@ -1,0 +1,124 @@
+#include "schgen/rail_currents.hpp"
+
+#include "schgen/board_schematic.hpp"
+
+#include <algorithm>
+#include <iomanip>
+#include <set>
+#include <sstream>
+
+namespace schgen {
+namespace {
+
+std::vector<std::string> pads_on(const PcbCheckInstance& part, const std::string& rail) {
+    std::vector<std::string> pads;
+    for (const auto& [pad, net] : part.pad_nets)
+        if (net.second == rail) pads.push_back(pad);
+    return pads;
+}
+
+bool shares_a_net(const PcbCheckInstance& first, const PcbCheckInstance& second, const std::string& other_than) {
+    for (const auto& [pad, net] : first.pad_nets) {
+        if (net.second.empty() || net.second == other_than) continue;
+        for (const auto& [far_pad, far_net] : second.pad_nets)
+            if (far_net.second == net.second) return true;
+    }
+    return false;
+}
+
+}
+
+RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, const PowerCheckResult& power, const SheetIndex& index) {
+    RailPinCurrents out;
+    std::ostringstream text;
+    text << std::fixed << std::setprecision(3);
+    std::map<std::string, std::int64_t> band;
+    for (const auto& [sheet, number] : index) band.emplace(sheet, number);
+    const auto placed = [&](const std::string& sheet, const std::string& reference) -> const PcbCheckInstance* {
+        const auto found = band.find(sheet);
+        if (found == band.end()) return nullptr;
+        const std::string name = board_renamed_ref(reference, found->second, sheet);
+        const auto part = std::find_if(parts.begin(), parts.end(), [&](const PcbCheckInstance& candidate) { return candidate.ref == name; });
+        return part == parts.end() ? nullptr : &*part;
+    };
+    const auto total_of = [&](const std::string& rail) {
+        const auto found = std::find_if(power.rails.begin(), power.rails.end(), [&](const auto& entry) { return entry.first == rail; });
+        return found == power.rails.end() ? 0.0 : found->second;
+    };
+    for (const auto& entry : power.rails) {
+        const std::string& rail = entry.first;
+        const double total = entry.second;
+        std::set<const PcbCheckInstance*> taken;
+        std::vector<std::string> unplaced;
+        const auto share = [&](const PcbCheckInstance& part, double amps, const std::string& role) {
+            const std::vector<std::string> pads = pads_on(part, rail);
+            if (pads.empty() || amps == 0) return false;
+            for (const std::string& pad : pads) out.pins[part.ref + "." + pad] += amps / static_cast<double>(pads.size());
+            taken.insert(&part);
+            text << "    " << (amps > 0 ? "feeds " : "draws ") << std::abs(amps) << " A: " << part.ref << " (" << role << "), over " << pads.size() << " pads\n";
+            return true;
+        };
+        text << "  " << rail << ", " << total << " A in all\n";
+        bool fed = false;
+        for (const PowerReg& regulator : power.regs) {
+            const PcbCheckInstance* part = placed(regulator.sheet, regulator.ref);
+            if (!part) continue;
+            if (regulator.vout == rail && regulator.i_out > 0) {
+                const PcbCheckInstance* coil = nullptr;
+                for (const PcbCheckInstance& candidate : parts)
+                    if (candidate.sheet == regulator.sheet && part_class_of(candidate) == PartClass::inductor && !pads_on(candidate, rail).empty() && shares_a_net(candidate, *part, rail))
+                        coil = &candidate;
+                fed = share(coil ? *coil : *part, regulator.i_out, coil ? "inductor of a regulator" : "regulator output") || fed;
+            }
+            if (regulator.vin == rail && regulator.i_in > 0) share(*part, -regulator.i_in, "regulator input");
+        }
+        for (const PowerBridge& bridge : power.bridges) {
+            const PcbCheckInstance* part = placed(bridge.sheet, bridge.ref);
+            if (!part) continue;
+            if (bridge.to == rail) fed = share(*part, total, "series element from " + bridge.from) || fed;
+            if (bridge.from == rail) share(*part, -total_of(bridge.to), "series element to " + bridge.to);
+        }
+        const auto draws = std::find_if(power.draws.begin(), power.draws.end(), [&](const auto& stated) { return stated.first == rail; });
+        if (draws != power.draws.end())
+            for (const PowerDraw& draw : draws->second) {
+                std::vector<const PcbCheckInstance*> loads;
+                std::size_t pads = 0;
+                for (const PcbCheckInstance& candidate : parts) {
+                    if (candidate.sheet != draw.sheet || taken.count(&candidate) != 0) continue;
+                    const PartClass kind = part_class_of(candidate);
+                    if (kind == PartClass::capacitor || kind == PartClass::test_point) continue;
+                    const std::size_t here = pads_on(candidate, rail).size();
+                    if (here == 0) continue;
+                    loads.push_back(&candidate);
+                    pads += here;
+                }
+                if (loads.empty()) {
+                    unplaced.push_back(draw.sheet);
+                    continue;
+                }
+                for (const PcbCheckInstance* load : loads)
+                    for (const std::string& pad : pads_on(*load, rail)) out.pins[load->ref + "." + pad] -= draw.amps / static_cast<double>(pads);
+                text << "    draws " << draw.amps << " A: sheet " << draw.sheet << ", shared equally by " << pads << " pads of " << loads.size() << " parts\n";
+            }
+        if (!fed) {
+            std::vector<const PcbCheckInstance*> inlets;
+            for (const PcbCheckInstance& candidate : parts) {
+                const PartClass kind = part_class_of(candidate);
+                if ((kind == PartClass::connector || kind == PartClass::header || kind == PartClass::module_connector) && taken.count(&candidate) == 0 && !pads_on(candidate, rail).empty())
+                    inlets.push_back(&candidate);
+            }
+            std::vector<const PcbCheckInstance*> modules;
+            for (const PcbCheckInstance* inlet : inlets)
+                if (part_class_of(*inlet) == PartClass::module_connector) modules.push_back(inlet);
+            if (inlets.size() == 1) share(*inlets.front(), total, "the one connector on a rail no regulator feeds");
+            else if (modules.size() == 1) share(*modules.front(), total, "the one module connector on a rail no regulator feeds");
+            else text << "    no pin is known to feed this rail (" << inlets.size() << " connectors on it); its copper is sized from the pins that draw\n";
+        }
+        for (const std::string& sheet : unplaced) text << "    the draw declared on sheet " << sheet << " has no pin to stand at\n";
+    }
+    for (auto pin = out.pins.begin(); pin != out.pins.end();) pin = pin->second == 0 ? out.pins.erase(pin) : std::next(pin);
+    out.report = "RAIL PIN CURRENTS, from the power tree (" + std::to_string(out.pins.size()) + " pins)\n" + text.str();
+    return out;
+}
+
+}
