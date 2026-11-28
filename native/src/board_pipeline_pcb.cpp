@@ -361,7 +361,7 @@ void pcb_stages(Context& c){
         const RoutedBoardFiles routed=c.measure("pcb_routing",[&]{return route_board_files(*c.pcb,read(pcb_path),read(project_path));});
         const auto folder=c.out/"routed";fs::create_directories(folder);
         const auto routed_path=folder/board_file_name(stem,BoardFileKind::Pcb);
-        publish_text(routed_path,routed.board_text);publish_text(folder/"route_setup.json",routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),read(project_path));
+        publish_text(routed_path,routed.board_text);c.routed_board=routed_path;publish_text(folder/"route_setup.json",routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),read(project_path));
         publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(c.out/board_file_name(stem,BoardFileKind::ProjectRules)));
         const auto judged=drc(routed_path,c.options.extraction.kicad_cli,true);
         const auto errors=judged.n_errors?*judged.n_errors:judged.n_violations;
@@ -436,7 +436,7 @@ void pcb_stages(Context& c){
         const auto verdict=check_order_files(files.bom,files.cpl,files.unplaced,selection.profile);c.report("order_files.txt",verdict.report());c.gate("order_files",verdict.ok(),verdict.summary());
         const auto parts=check_assembly_parts(c.sheets,files,facts,default_part_facts(),selection.config.build_count);
         c.report("assembly_parts.txt",parts.report());c.gate("assembly_parts",parts.ok(),parts.summary());});
-    c.attempt("fab_profile",[&]{if(!c.pcb_published)throw ProjectError("PCB unavailable");const auto r=run_manufacturing_fab(c.reports,pcb_path,c.manufacturing/board_file_name(c.paths.file_stem,BoardFileKind::DesignRules),c.out/board_file_name(c.paths.file_stem,BoardFileKind::Project));c.gate("fab_profile",r.ok,r.report());});
+    c.attempt("fab_profile",[&]{if(!c.pcb_published)throw ProjectError("PCB unavailable");const auto r=run_manufacturing_fab(c.reports,c.routed_board?*c.routed_board:pcb_path,c.manufacturing/board_file_name(c.paths.file_stem,BoardFileKind::DesignRules),c.out/board_file_name(c.paths.file_stem,BoardFileKind::Project));c.gate("fab_profile",r.ok,r.report());});
     c.attempt("stage_movement",[&]{if(!c.pcb)throw ProjectError("tracker did not run");const auto& moves=c.pcb->placement.model.stage_moves;
         for(const auto* name:{"l4_pull","edge_seat","breathe","refit_facing","reorder","corridor_eviction","instantiate","escape_copper"})if(!moves.count(name))throw ProjectError(std::string("tracker missing stage ")+name);
         if(moves.at("instantiate")!=0||moves.at("escape_copper")!=0)throw ProjectError("frozen stage moved a part");
