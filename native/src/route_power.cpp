@@ -160,7 +160,12 @@ public:
         for (std::size_t index = 0; index < order.size(); ++index) order[index] = index;
         for (Rail& rail : rails_) lift(rail);
         for (Rail& rail : rails_) rail.settled = true;
-        std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return rails_[a].sought > rails_[b].sought; });
+        std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+            const Rail& one = rails_[a];
+            const Rail& two = rails_[b];
+            if ((one.trunk > least_) != (two.trunk > least_)) return one.trunk > least_;
+            return one.trunk > least_ && one.trunk != two.trunk ? one.trunk > two.trunk : one.sought > two.sought;
+        });
         for (const std::size_t index : order) {
             Rail& rail = rails_[index];
             if (!root_again(rail)) continue;
