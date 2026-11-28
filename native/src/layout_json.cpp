@@ -433,6 +433,10 @@ std::string document_json(const Problem& problem, const Placement& placement) {
                           {"via_ground", integer(problem.rules.via_ground)},
                           {"via_hole", integer(problem.rules.via_hole)},
                           {"via_net", integer(problem.rules.via_net)},
+                          {"exit_width", integer(problem.rules.exit_width)},
+                          {"exit_reach", integer(problem.rules.exit_reach)},
+                          {"exit_crowd", integer(problem.rules.exit_crowd)},
+                          {"exit_pins", integer(static_cast<long long>(problem.rules.exit_pins))},
                           {"dispersion_limit", json_text::number(problem.rules.dispersion_limit)},
                           {"dispersion_floor", integer(static_cast<long long>(problem.rules.dispersion_floor))}})},
         {"nets", array(nets)},
@@ -468,6 +472,7 @@ Document read_document(const JsonNode& root) {
                                 "tall_module_clearance", "copper_clearance",
                                 "edge_clearance", "edge_setback", "plane_margin", "dispersion_limit",
                                 "via_pad", "via_ground", "via_hole", "via_net",
+                                "exit_width", "exit_reach", "exit_crowd", "exit_pins",
                                 "dispersion_floor"},
                         "layout rules");
     problem.rules.compare_guard = whole(field(rules, "compare_guard", JsonKind::Number));
@@ -481,6 +486,12 @@ Document read_document(const JsonNode& root) {
         problem.rules.via_ground = whole(field(rules, "via_ground", JsonKind::Number));
         problem.rules.via_hole = whole(field(rules, "via_hole", JsonKind::Number));
         problem.rules.via_net = static_cast<int>(whole(field(rules, "via_net", JsonKind::Number)));
+    }
+    if (object_field(rules, "exit_reach")) {
+        problem.rules.exit_width = whole(field(rules, "exit_width", JsonKind::Number));
+        problem.rules.exit_reach = whole(field(rules, "exit_reach", JsonKind::Number));
+        problem.rules.exit_crowd = whole(field(rules, "exit_crowd", JsonKind::Number));
+        problem.rules.exit_pins = static_cast<std::size_t>(whole(field(rules, "exit_pins", JsonKind::Number)));
     }
     problem.rules.module_clearance = whole(field(rules, "module_clearance", JsonKind::Number));
     problem.rules.module_stack_height = whole(field(rules, "module_stack_height", JsonKind::Number));

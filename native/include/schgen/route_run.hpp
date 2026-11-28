@@ -2,6 +2,7 @@
 
 #include "schgen/route_search.hpp"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -24,12 +25,34 @@ inline constexpr NamedConstant tidy_rounds{"tidy_rounds", 2, "rounds", "policy",
     "rounds in which every finished net is lifted and routed again by the shortest path with the rest in place, and kept only if it is shorter or has fewer vias"};
 inline constexpr NamedConstant tidy_greed{"tidy_greed", 1.2, "ratio", "policy",
     "weight of the remaining-distance estimate when a finished net is routed again alone; nearer one than the first search, so the path found is within a fifth of the shortest"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed};
+inline constexpr NamedConstant pair_rounds{"pair_rounds", 4, "rounds", "policy",
+    "times the pairs are laid over, each time with the pairs that failed moved to the front; two pairs that leave one connector between each other's pins only both fit in one order"};
+inline constexpr NamedConstant budget_growth{"budget_growth", 4, "times", "policy",
+    "factor by which the search budget of a net grows each round it ran out of budget without being shut in by another net; long connections on a crowded board need more looking than the common case"};
+inline constexpr NamedConstant budget_cap{"budget_cap", 16, "times", "policy",
+    "largest multiple of the stated search budget one net may be given, so a connection that cannot be made stops costing time"};
+inline constexpr NamedConstant rip_depth{"rip_depth", 3, "times", "policy",
+    "times in one attempt the nets shutting a connection in are pulled out, each time those found once the last were gone; a pin is often shut in by one track at its tip and another a little further on"};
+inline constexpr NamedConstant rip_chain{"rip_chain", 4, "links", "policy",
+    "times in a row a net that was pulled out and could not be laid again has the nets in its own way pulled out in turn, before the whole exchange is undone; one exchange only swaps which net is left open"};
+inline constexpr NamedConstant return_reach{"return_reach", 5080000, "nm", "source",
+    "farthest a return via may stand, centre to centre, from the via of a pair that changes layer: 200 mil, 'closer is better' (TI SPRAAR7J, text above figure 2-11, read 2026-11-28). The pair's return current changes plane there and needs a path between the two planes"};
+inline constexpr NamedConstant half_turn{"half_turn", 0.70710678118654752, "ratio", "geometry", "sine and cosine of 45 degrees, for trying the two diagonals beside a pair's vias when the straight way across is taken"};
+inline constexpr NamedConstant clear_reach{"clear_reach", 3000000, "nm", "policy",
+    "distance round the open pins of a net within which every other routed net is lifted so the open net can be laid first, when pulling out the nets in its way one after another has not joined it; tried again at clear_growth times this"};
+inline constexpr NamedConstant clear_growth{"clear_growth", 2, "ratio", "policy", "growth of the cleared distance for the second and last such attempt"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn, clear_reach, clear_growth};
 }
 
 struct RunSetup {
     SearchSetup search;
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
+    bool pairs_only = false;
+    std::map<std::string, std::vector<std::string>> class_layers = {};
+    std::map<std::string, double> pin_current = {};
+    std::map<std::string, Nm> pair_skew = {};
+    std::vector<std::string> bound = {};
+    std::map<std::string, std::string> taps = {};
 };
 
 struct NetOutcome {
@@ -38,18 +61,30 @@ struct NetOutcome {
     double length = 0;
     Nm least_width = 0;
     std::string failure;
+    bool spent = false;
 };
 
 struct RunReport {
     std::vector<NetOutcome> nets;
-    std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, tidied = 0;
+    std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, inward = 0, drilled_stubs = 0, tidied = 0;
     double tidy_saved = 0;
+    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, unmatched_pairs = 0, cleared = 0;
+    std::vector<std::string> bare_changes;
+    double coupled_length = 0, breakout_length = 0;
+    std::vector<std::string> loose_pairs;
+    std::vector<std::string> shut_pins;
+    std::vector<std::pair<double, std::string>> pair_skews;
     double length = 0;
     std::vector<std::size_t> pass_failures;
     bool complete() const { return links == joined; }
     std::string summary(const Board& board) const;
 };
 
+struct ShutExit {
+    std::string pin, blocker;
+};
+
+std::vector<ShutExit> shut_exits(const World& world);
 RunReport route_all(World& world, const RunSetup& setup);
 
 }

@@ -439,10 +439,12 @@ void probes(const std::filesystem::path &root, const std::string &project) {
     std::cout<<project<<": independent complete stage report passed\n";
 }
 bool reviewed_projection_sheet(const std::string &project, const std::string &name) {
-    const std::set<std::string> carrier{"board_aux","board_services","bringup_modules","motor_pwm","board_qwiic","lcd","pd_input","bringup_rails","ethernet","fmc","usb_jtag","motor_sense"};
+    const std::set<std::string> carrier{"board_aux","board_services","bringup_modules","motor_pwm","board_qwiic","lcd","pd_input","bringup_rails","ethernet","fmc","usb_jtag","motor_sense",
+                                        "hdmi_rx","hdmi_tx","mechanical","rj45_connector","usb_jtag_connector","usb_uart_connector","usbc_otg","power"};
+    const std::set<std::string> devkit{"pd_input","mechanical","usb_uart_connector","power"};
     const std::set<std::string> module{"som_j1","som_j2","som_j3"};
     if (module.count(name)) return true;
-    return project=="carrier" ? carrier.count(name)!=0 : project=="devkit_mini" && name=="pd_input";
+    return project=="carrier" ? carrier.count(name)!=0 : project=="devkit_mini" && devkit.count(name)!=0;
 }
 void catalogs(const std::filesystem::path &root) {
     require(open_part_catalog((root/"native/catalog.bin").string()),"open existing part catalog read-only");

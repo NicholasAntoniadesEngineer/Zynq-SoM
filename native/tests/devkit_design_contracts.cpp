@@ -154,7 +154,6 @@ void check_waivers(const Board& board) {
         {"power_mon:+5V_REG", "reg-side of RS2 — probe across the shunt (the +5V TP is the post-shunt/load side)"},
         {"power_mon:+3V3_REG", "reg-side of RS3 — probe across the shunt (the +3V3 TP is the post-shunt/load side)"},
         {"power_mon:+1V8_REG", "reg-side of RS4 — probe across the shunt (the +1V8 TP is the post-shunt/load side)"},
-        {"pd_input:CHASSIS_GND", "chassis island is probeable at every connector shell tab (USB-C/HDMI/magjack); no pad needed"},
     };
     require(actual == original, "existing testpoint waivers changed or new waiver added");
 }

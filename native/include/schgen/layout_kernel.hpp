@@ -17,7 +17,7 @@ inline constexpr std::array kernel_registry{hash_cell, key_shift};
 
 enum class Breach : std::uint8_t {
     overlap, off_board, fanout, module_core, bottom_face, dispersion, copper, contract, group_bound,
-    edge_mount, connector_gap, reserved, locked, corner, under_inductor, via_field, spacing, plug_path, stub
+    edge_mount, connector_gap, reserved, locked, corner, under_inductor, via_field, spacing, plug_path, stub, exit
 };
 
 struct Violation {
@@ -105,8 +105,17 @@ private:
         Disc disc;
         Nm drill = 0;
     };
+    struct Exit {
+        Box box;
+        int net = no_net;
+    };
+    struct ExitPad {
+        std::size_t pad = 0;
+        Point out;
+    };
     struct Shape {
         Box gate, body, bound;
+        std::vector<Exit> exits;
         std::array<bool, edge_count> escape{};
         std::vector<Land> lands;
         std::vector<Box> named;
@@ -121,6 +130,9 @@ private:
     using Key = std::uint64_t;
 
     Shape shape_of(std::size_t part, const Pose& pose) const;
+    std::vector<ExitPad> exit_pads_of(const Variant& variant) const;
+    bool exits_clear(const Shape& subject, const Shape& other, bool same_face) const;
+    bool held_together(std::size_t first, std::size_t second) const;
     Nm net_length(std::size_t net, std::size_t moved, const Pose* pose) const;
     std::vector<std::size_t> routed_nets(std::size_t part) const;
     std::vector<Key> keys_of(Box box) const;
@@ -179,6 +191,7 @@ private:
     std::vector<std::vector<std::size_t>> fields_, freed_;
     std::vector<char> absent_;
     Placement placement_;
+    std::vector<std::array<std::vector<ExitPad>, 2>> exit_pads_;
     std::vector<Shape> shapes_;
     std::unordered_map<Key, std::vector<std::size_t>> cells_;
     std::unordered_map<Key, Nm> spacing_limits_;

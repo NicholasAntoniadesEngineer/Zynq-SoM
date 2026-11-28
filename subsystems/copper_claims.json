@@ -85,9 +85,9 @@
     },
     {
       "id": "CD-04",
-      "title": "CHASSIS_GND island + single-point GND bond",
-      "assumes": "a CHASSIS_GND copper island (connector shells + mounting ring) joined to signal GND at EXACTLY ONE point (bonding pad / 0R / via stitch near power entry)",
-      "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted",
+      "title": "Chassis on board ground: mounting holes and connector shells in the ground planes",
+      "assumes": "the mounting holes and connector shells are pads of the board ground net and sit directly in its ground planes (ruling of 2026-11-28: chassis ground is always connected to board ground, on every board)",
+      "risk": "a shell or mounting hole left on a net of its own has no DC reference (ESD return path open) and can only be joined by long thin tracks",
       "checks": [
         {"kind": "part_count", "scopes": ["carrier", "devkit_mini", "motor_carrier"], "sheet": "mechanical", "count": 4},
         {
@@ -97,16 +97,16 @@
           "refs": ["H1", "H2", "H3", "H4"],
           "lib_id": "Mechanical:MountingHole_Pad",
           "pins": [
-            {"pin": "1", "net": "CHASSIS_GND"}
+            {"pin": "1", "net": "GND"}
           ]
         }
       ],
-      "measure": {"kind": "net_island", "net": "CHASSIS_GND", "emits": "CHASSIS_GND board-level copper: {zones} zones, {vias} vias (pads only otherwise); no bond stitch emitted"}
+      "measure": {"kind": "net_island", "net": "GND", "emits": "GND board-level copper: {zones} zones, {vias} vias; the mounting holes and shells are pads of it"}
     },
     {
       "id": "CD-05",
       "title": "Bob-Smith trunk copper (BS_COMMON island)",
-      "assumes": "a Bob-Smith common trunk (4 x 75R || 1n/2kV into BS_COMMON) laid in copper on the chassis-side island, spaced for the 2kV surge rating (IEEE 802.3 40.7.1)",
+      "assumes": "a Bob-Smith common trunk (4 x 75R || 1n/2kV into BS_COMMON) laid in copper on the ground side of the isolation gap, spaced for the 2kV surge rating (IEEE 802.3 40.7.1)",
       "risk": "without trunk copper + spacing the 2kV HF termination exists only as parts; surge creepage and return-path behaviour are unproven until the routing wave draws the island",
       "checks": [
         {"kind": "part", "scopes": ["library", "carrier", "motor_carrier"], "sheet": "ethernet", "refs": ["T1"], "value_prefix": "HX5008"},
@@ -180,12 +180,22 @@
         },
         {
           "kind": "part",
-          "scopes": ["library", "carrier", "motor_carrier"],
+          "scopes": ["library"],
           "sheet": "ethernet",
           "refs": ["C5"],
           "pins": [
             {"pin": "1", "net": "BS_COMMON"},
             {"pin": "2", "net": "CHASSIS_GND"}
+          ]
+        },
+        {
+          "kind": "part",
+          "scopes": ["carrier", "motor_carrier"],
+          "sheet": "ethernet",
+          "refs": ["C5"],
+          "pins": [
+            {"pin": "1", "net": "BS_COMMON"},
+            {"pin": "2", "net": "GND"}
           ]
         }
       ],

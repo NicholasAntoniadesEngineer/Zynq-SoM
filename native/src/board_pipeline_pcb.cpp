@@ -340,8 +340,26 @@ void pcb_stages(Context& c){
             return c.measure("pcb_render",[&]{return render_pcb(stage.placement.model,emit_policy,&counts,seats?&*seats:nullptr);});});
         c.inbox.merge_once("pcb/emission",NativeAccountingBatch{{},stage.emission.fallback_events});
         c.pcb=std::move(stage);
-        precision_receipt(c,"pcb/publication/precision",[&](auto& counts){publish_board_pcb(*c.pcb,c.out,&counts);return true;});
+        PouredBoard poured;
+        precision_receipt(c,"pcb/publication/precision",[&](auto& counts){poured=publish_board_pcb(*c.pcb,c.out,&counts);return true;});
         c.pcb_published=true;
+        c.gate("power_layer",poured.ample,poured.report.empty()?"the stack-up has no power layer":poured.report);
+        if(c.pcb->inputs.floorplan.project.seed_boards&&chosen){
+            c.seed_boards.push_back({attempts[*chosen].seed,true,{},c.out,{},poured.ample});
+            for(auto& a:attempts){
+                if(&a==&attempts[*chosen]||a.same_as||!a.correct||!a.placement||!a.layout)continue;
+                Context::SeedBoard kept{a.seed,false,{},c.out/"seeds"/("seed_"+std::to_string(a.seed)),{},true};
+                kept.stage.circuits=c.pcb->circuits;kept.stage.inputs=c.pcb->inputs;kept.stage.placement=std::move(*a.placement);
+                kept.stage.placement.model=std::move(a.layout->model);kept.stage.reached=rules::Stage::layout;
+                std::optional<labels::LabelSeating> own;
+                if(emit_policy.labels)own=labels::seat_labels(kept.stage.placement.model,emit_policy);
+                kept.stage.emission=render_pcb(kept.stage.placement.model,emit_policy,nullptr,own?&*own:nullptr);
+                fs::create_directories(kept.folder);
+                const PouredBoard laid=publish_board_pcb(kept.stage,kept.folder);
+                kept.ample=laid.ample;
+                c.seed_boards.push_back(std::move(kept));
+            }
+        }
         if(c.pcb->placement.model.escape_plan_record){auto sidecar=*c.pcb->placement.model.escape_plan_record;
             JsonNode meta;meta.kind=JsonKind::Object;for(const auto* key:{"worst_cover_mm","vias","coverage_mm","escape_region","plane","coexistence","som_interface_sha256","constants"})if(const auto* value=object_field(c.pcb->placement.model.escape_meta,key))meta.object_value.emplace_back(key,*value);
             sidecar.object_value.emplace_back("escape_meta",meta);publish_text(c.out/"escape_block.json",json(sidecar)+"\n");}
@@ -351,6 +369,51 @@ void pcb_stages(Context& c){
         auto r=drc(pcb_path,c.options.extraction.kicad_cli,true);const auto errors=r.n_errors?*r.n_errors:drc(pcb_path,c.options.extraction.kicad_cli,false).n_violations;
         const auto report=std::to_string(errors)+" non-unrouted errors; "+std::to_string(r.n_unconnected)+" unrouted (expected); "+r.stderr_tail;
         c.report("pcb_drc.txt",report);c.gate("pcb_drc",errors==0,report);});
+    c.attempt("routing",[&]{if(!c.pcb_published)throw ProjectError("no board emitted this invocation");
+        const auto& stem=c.pcb->inputs.floorplan.project.file_stem;
+        const bool asked=c.pcb->inputs.floorplan.project.route;
+        std::string table="SEED BOARDS: every seed whose layout passed, as an unrouted board"+std::string(asked?" and a routed one":"")+
+            "\nseed | folder | outline mm | rail copper | routed | KiCad on the routed board\n";
+        for(auto& kept:c.seed_boards){
+            const PcbModel& model=kept.published?c.pcb->placement.model:kept.stage.placement.model;
+            std::ostringstream row;
+            row<<kept.seed<<" | "<<(kept.published?std::string(". (the published board)"):"seeds/seed_"+std::to_string(kept.seed))<<" | "<<model.board_w<<" x "<<model.board_h<<" | "<<(kept.ample?"wide enough":"TOO NARROW somewhere");
+            if(asked&&!kept.published){
+                const auto board=kept.folder/board_file_name(stem,BoardFileKind::Pcb),project=kept.folder/board_file_name(stem,BoardFileKind::Project);
+                const auto folder=kept.folder/"routed";fs::create_directories(folder);
+                publish_text(folder/"route_setup.json",board_route_setup(kept.stage));
+                const RoutedBoardFiles routed=route_board_files(kept.stage,read(board),read(project));
+                const auto path=folder/board_file_name(stem,BoardFileKind::Pcb);
+                publish_text(path,routed.board_text);publish_text(folder/"route_setup.json",routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),read(project));
+                publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(kept.folder/board_file_name(stem,BoardFileKind::ProjectRules)));
+                publish_text(kept.folder/"reports"/"routing.txt",routed.report);
+                const auto judged=drc(path,c.options.extraction.kicad_cli,true);
+                const auto errors=judged.n_errors?*judged.n_errors:judged.n_violations;
+                row<<" | "<<(routed.complete?"complete":"INCOMPLETE: "+routed.left)<<" | "<<errors<<" errors, "<<judged.n_unconnected<<" unconnected";
+            }
+            kept.power=row.str();
+        }
+        const auto seeds_table=[&](const std::string& published){
+            if(c.seed_boards.empty())return;
+            std::string text=table;
+            for(const auto& kept:c.seed_boards)text+=kept.power+(kept.published?published:std::string())+"\n";
+            c.report("seeds.txt",text);
+        };
+        if(!asked){c.report("routing.txt","ROUTING: not asked for (run setting 'route' is false); the board is published unrouted");
+            seeds_table({});c.gate("routing",true,"not asked for in this run");return;}
+        const auto project_path=c.out/board_file_name(stem,BoardFileKind::Project);
+        const auto folder=c.out/"routed";fs::create_directories(folder);
+        publish_text(folder/"route_setup.json",board_route_setup(*c.pcb));
+        const RoutedBoardFiles routed=c.measure("pcb_routing",[&]{return route_board_files(*c.pcb,read(pcb_path),read(project_path));});
+        const auto routed_path=folder/board_file_name(stem,BoardFileKind::Pcb);
+        publish_text(routed_path,routed.board_text);c.routed_board=routed_path;publish_text(folder/"route_setup.json",routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),read(project_path));
+        publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(c.out/board_file_name(stem,BoardFileKind::ProjectRules)));
+        const auto judged=drc(routed_path,c.options.extraction.kicad_cli,true);
+        const auto errors=judged.n_errors?*judged.n_errors:judged.n_violations;
+        const std::string verdict="ROUTING: "+std::string(routed.complete&&errors==0&&judged.n_unconnected==0?"COMPLETE":routed.left.empty()?"INCOMPLETE":"INCOMPLETE ("+routed.left+")")+"; KiCad on the routed board with its pours filled: "+
+            std::to_string(errors)+" errors, "+std::to_string(judged.n_unconnected)+" unconnected\n"+routed.report;
+        seeds_table(" | "+std::string(routed.complete?"complete":"INCOMPLETE: "+routed.left)+" | "+std::to_string(errors)+" errors, "+std::to_string(judged.n_unconnected)+" unconnected");
+        c.report("routing.txt",verdict);c.gate("routing",routed.complete&&errors==0&&judged.n_unconnected==0,verdict);});
     c.attempt("pcb_geometry",[&]{if(!c.pcb_published)throw ProjectError("no board emitted this invocation");
         const auto bp=c.options.fanout_baseline.empty()?c.paths.reports_dir/"fanout_baseline.json":c.options.fanout_baseline;
         const auto ceiling=fanout_ceiling(bp);
@@ -419,7 +482,7 @@ void pcb_stages(Context& c){
         const auto verdict=check_order_files(files.bom,files.cpl,files.unplaced,selection.profile);c.report("order_files.txt",verdict.report());c.gate("order_files",verdict.ok(),verdict.summary());
         const auto parts=check_assembly_parts(c.sheets,files,facts,default_part_facts(),selection.config.build_count);
         c.report("assembly_parts.txt",parts.report());c.gate("assembly_parts",parts.ok(),parts.summary());});
-    c.attempt("fab_profile",[&]{if(!c.pcb_published)throw ProjectError("PCB unavailable");const auto r=run_manufacturing_fab(c.reports,pcb_path,c.manufacturing/board_file_name(c.paths.file_stem,BoardFileKind::DesignRules),c.out/board_file_name(c.paths.file_stem,BoardFileKind::Project));c.gate("fab_profile",r.ok,r.report());});
+    c.attempt("fab_profile",[&]{if(!c.pcb_published)throw ProjectError("PCB unavailable");const auto r=run_manufacturing_fab(c.reports,c.routed_board?*c.routed_board:pcb_path,c.manufacturing/board_file_name(c.paths.file_stem,BoardFileKind::DesignRules),c.out/board_file_name(c.paths.file_stem,BoardFileKind::Project));c.gate("fab_profile",r.ok,r.report());});
     c.attempt("stage_movement",[&]{if(!c.pcb)throw ProjectError("tracker did not run");const auto& moves=c.pcb->placement.model.stage_moves;
         for(const auto* name:{"l4_pull","edge_seat","breathe","refit_facing","reorder","corridor_eviction","instantiate","escape_copper"})if(!moves.count(name))throw ProjectError(std::string("tracker missing stage ")+name);
         if(moves.at("instantiate")!=0||moves.at("escape_copper")!=0)throw ProjectError("frozen stage moved a part");

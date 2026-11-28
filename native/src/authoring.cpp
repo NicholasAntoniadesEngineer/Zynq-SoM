@@ -310,6 +310,27 @@ void CircuitAuthor::validate(const std::vector<std::pair<std::string,std::vector
         throw CircuitAuthoringError(out);
     }
 }
+void CircuitAuthor::tie(const AuthoringStrings& mapping) {
+    for(const auto& joined:mapping) {
+        const std::string& from=joined.first;
+        const std::string& onto=joined.second;
+        const auto found=[&](const std::string& name){return std::find_if(circuit_.nets.begin(),circuit_.nets.end(),[&](const CircuitNetIr& n){return n.name==name;});};
+        const auto source=found(from),target=found(onto);
+        if(source==circuit_.nets.end()||target==circuit_.nets.end())throw CircuitAuthoringError("tie: "+repr(from)+" and "+repr(onto)+" must both be nets on circuit "+repr(circuit_.name));
+        if(from==onto)throw CircuitAuthoringError("tie: "+repr(from)+" cannot be joined to itself");
+        if(source->net_class!="ground"||target->net_class!="ground")throw CircuitAuthoringError("tie: "+repr(from)+" -> "+repr(onto)+" joins two nets, which only the board may say of two GROUND nets (a chassis ground onto the board's ground); any other pair is a short");
+        target->pins.insert(target->pins.end(),source->pins.begin(),source->pins.end());
+        circuit_.nets.erase(found(from));
+        const auto rename=[&](std::string& s){if(s==from)s=onto;};
+        for(auto& p:circuit_.port_types){rename(p.net);if(p.has_pair_with)rename(p.pair_with);}
+        circuit_.port_types.erase(std::remove_if(circuit_.port_types.begin(),circuit_.port_types.end(),[&,seen=false](const CircuitPortIr& p)mutable{if(p.net!=onto)return false;const bool again=seen;seen=true;return again;}),circuit_.port_types.end());
+        for(auto& l:circuit_.loads)rename(l.rail);
+        for(auto& h:circuit_.hints)rename(h.net);
+        for(auto& s:circuit_.layout.serves)if(!s.net.empty())rename(s.net);
+        circuit_.waivers.erase(std::remove_if(circuit_.waivers.begin(),circuit_.waivers.end(),[&](const CircuitWaiverIr& w){return w.kind!="thermal_waivers"&&w.kind!="part_rule_waivers"&&w.key==from;}),circuit_.waivers.end());
+        for(auto& p:circuit_.parts)if(p.lib_id=="Connector:TestPoint"||p.lib_id=="Mechanical:MountingHole_Pad")rename(p.value);
+    }
+}
 void CircuitAuthor::bind(const AuthoringStrings& mapping) {
     std::set<std::string> sources,targets;
     for(const auto& [from,to]:mapping) {
@@ -390,7 +411,7 @@ SubsystemMeta::SubsystemMeta(const JsonNode& value) {
     if(value.kind!=JsonKind::Object)throw CircuitAuthoringError("subsystem meta must be a dict");
     std::set<std::string> keys;
     for(const auto& [key,items]:value.object_value) {
-        if(key!="bind"&&key!="expects"&&key!="buses"&&key!="notes")throw CircuitAuthoringError("unknown subsystem meta key(s) ["+repr(key)+"] — legal keys are ['bind', 'expects', 'buses', 'notes']");
+        if(key!="bind"&&key!="tie"&&key!="expects"&&key!="buses"&&key!="notes")throw CircuitAuthoringError("unknown subsystem meta key(s) ["+repr(key)+"] — legal keys are ['bind', 'tie', 'expects', 'buses', 'notes']");
         if(!keys.insert(key).second)throw CircuitAuthoringError("duplicate subsystem meta key "+repr(key));
         if(items.kind==JsonKind::Null)continue;
         if(items.kind!=JsonKind::Object)throw CircuitAuthoringError("subsystem meta["+repr(key)+"] must be a dict");
@@ -399,7 +420,7 @@ SubsystemMeta::SubsystemMeta(const JsonNode& value) {
             if(!seen.insert(k).second)throw CircuitAuthoringError("duplicate subsystem meta item "+repr(k));
             if(v.kind!=JsonKind::String && !(key=="expects"&&v.kind==JsonKind::Null))throw CircuitAuthoringError("subsystem meta["+repr(key)+"]["+repr(k)+"] must be a string"+(key=="expects"?" or null":""));
             if(key=="expects")expects_.emplace_back(k,v.kind==JsonKind::Null?std::nullopt:std::optional<std::string>(v.string_value));
-            else (key=="bind"?bind_:key=="buses"?buses_:notes_).emplace_back(k,v.string_value);
+            else (key=="bind"?bind_:key=="tie"?tie_:key=="buses"?buses_:notes_).emplace_back(k,v.string_value);
         }
     }
 }
@@ -407,5 +428,5 @@ std::string SubsystemMeta::bus(const std::string& role,const std::string& fallba
 std::string SubsystemMeta::note(const std::string& key,const std::string& fallback) const {auto v=authoring_values::find(notes_,key);return v?*v:fallback;}
 std::optional<std::string> SubsystemMeta::expect(const std::string& port,std::optional<std::string> fallback) const {auto v=authoring_values::find(expects_,port);return v?*v:fallback;}
 std::optional<std::string> SubsystemMeta::expect_kw(const std::string& port) const {auto v=expect(port);return v&&!v->empty()?v:std::nullopt;}
-CircuitSheetIr SubsystemMeta::finish(CircuitAuthor& c) const {c.bind(bind_);return c.finish();}
+CircuitSheetIr SubsystemMeta::finish(CircuitAuthor& c) const {c.tie(tie_);c.bind(bind_);return c.finish();}
 } // namespace schgen

@@ -18,6 +18,118 @@ Nm Rules::between(const Item& first, const Item& second, const std::vector<Net>&
     return std::max({clearance(class_of(first), class_of(second)), first.clearance, second.clearance});
 }
 
+namespace {
+
+bool inside_outline(const std::vector<Point>& outline, Point at) {
+    bool inside = false;
+    for (std::size_t index = 0, last = outline.size() - 1; index < outline.size(); last = index++) {
+        const Point a = outline[index], b = outline[last];
+        if ((a.y > at.y) == (b.y > at.y)) continue;
+        const __int128 cross = static_cast<__int128>(b.x - a.x) * (at.y - a.y) - static_cast<__int128>(at.x - a.x) * (b.y - a.y);
+        if ((b.y > a.y) == (cross > 0)) inside = !inside;
+    }
+    return inside;
+}
+
+constexpr std::int32_t unseen = -3, crossed = -2, bare = -1;
+
+__int128 doubled_area(const std::vector<Point>& outline) {
+    __int128 sum = 0;
+    for (std::size_t index = 0, last = outline.size() - 1; index < outline.size(); last = index++)
+        sum += static_cast<__int128>(outline[last].x) * outline[index].y - static_cast<__int128>(outline[index].x) * outline[last].y;
+    return sum < 0 ? -sum : sum;
+}
+
+}
+
+std::optional<std::size_t> Layer::region_at(Point at) const {
+    std::optional<std::size_t> best;
+    for (std::size_t index = 0; index < regions.size(); ++index) {
+        const Region& region = regions[index];
+        if (region.outline.empty() || !inside_outline(region.outline, at)) continue;
+        if (!best || region.priority > regions[*best].priority ||
+            (region.priority == regions[*best].priority && doubled_area(region.outline) < doubled_area(regions[*best].outline)))
+            best = index;
+    }
+    return best;
+}
+
+std::optional<std::size_t> Layer::pour_at(Point at, const PlaneGrid* grid) const { return grid ? grid->region_at(*this, at) : region_at(at); }
+
+PlaneGrid::PlaneGrid(const Layer& layer, Box outline) : box_(outline) {
+    if (layer.kind != LayerKind::plane || layer.regions.empty() || outline.x1 <= outline.x0 || outline.y1 <= outline.y0) return;
+    const Nm cell = static_cast<Nm>(constants::plane_cell.value);
+    columns_ = (outline.x1 - outline.x0) / cell + 1;
+    rows_ = (outline.y1 - outline.y0) / cell + 1;
+    cells_.assign(static_cast<std::size_t>(columns_ * rows_), unseen);
+    const auto column_of = [&](Nm x) { return std::clamp<Nm>((x - box_.x0) / cell - (x < box_.x0 ? 1 : 0), 0, columns_ - 1); };
+    const auto row_of = [&](Nm y) { return std::clamp<Nm>((y - box_.y0) / cell - (y < box_.y0 ? 1 : 0), 0, rows_ - 1); };
+    for (const Region& region : layer.regions)
+        for (std::size_t index = 0, last = region.outline.size() - 1; index < region.outline.size(); last = index++) {
+            const Point a = region.outline[index], b = region.outline[last];
+            for (Nm column = column_of(std::min(a.x, b.x) - 1); column <= column_of(std::max(a.x, b.x) + 1); ++column)
+                for (Nm row = row_of(std::min(a.y, b.y) - 1); row <= row_of(std::max(a.y, b.y) + 1); ++row)
+                    cells_[static_cast<std::size_t>(row * columns_ + column)] = crossed;
+        }
+}
+
+std::optional<std::size_t> PlaneGrid::region_at(const Layer& layer, Point at) const {
+    const Nm cell = static_cast<Nm>(constants::plane_cell.value);
+    if (columns_ == 0 || at.x < box_.x0 || at.y < box_.y0 || at.x >= box_.x0 + columns_ * cell || at.y >= box_.y0 + rows_ * cell) return layer.region_at(at);
+    std::int32_t& known = cells_[static_cast<std::size_t>((at.y - box_.y0) / cell * columns_ + (at.x - box_.x0) / cell)];
+    if (known == crossed) return layer.region_at(at);
+    if (known == unseen) {
+        const std::optional<std::size_t> found = layer.region_at(at);
+        known = found ? static_cast<std::int32_t>(*found) : bare;
+    }
+    if (known == bare) return std::nullopt;
+    return static_cast<std::size_t>(known);
+}
+
+int Layer::net_at(Point at, const PlaneGrid* grid) const {
+    if (kind != LayerKind::plane) return no_net;
+    for (const Box& box : voids)
+        if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return no_net;
+    if (regions.empty()) return plane_net;
+    const auto found = pour_at(at, grid);
+    return found ? regions[*found].net : no_net;
+}
+
+bool Layer::carries(int net) const {
+    if (kind != LayerKind::plane) return false;
+    if (regions.empty()) return plane_net == net;
+    return std::any_of(regions.begin(), regions.end(), [&](const Region& region) { return region.net == net; });
+}
+
+bool Layer::holds(int net, Point at, Nm margin, const PlaneGrid* grid) const {
+    if (net_at(at, grid) != net) return false;
+    const std::optional<std::size_t> home = regions.empty() ? std::nullopt : pour_at(at, grid);
+    for (const Point by : {Point{margin, 0}, Point{-margin, 0}, Point{0, margin}, Point{0, -margin}, Point{margin, margin}, Point{-margin, margin}, Point{margin, -margin},
+                           Point{-margin, -margin}}) {
+        const Point near{at.x + by.x, at.y + by.y};
+        if (net_at(near, grid) != net || (!regions.empty() && pour_at(near, grid) != home)) return false;
+    }
+    return true;
+}
+
+bool Layer::pierced_safely(int net, Point at, Nm reach, const PlaneGrid* grid) const {
+    if (kind != LayerKind::plane || regions.size() < 2) return true;
+    const std::optional<std::size_t> home = pour_at(at, grid);
+    if (!home || regions[*home].net == net) return true;
+    const Nm far = reach + regions[*home].clearance + regions[*home].least;
+    for (const Point by : {Point{far, 0}, Point{-far, 0}, Point{0, far}, Point{0, -far}, Point{far, far}, Point{-far, far}, Point{far, -far}, Point{-far, -far}})
+        if (pour_at({at.x + by.x, at.y + by.y}, grid) != home) return false;
+    return true;
+}
+
+bool Layer::meets(int net, Point at, Nm reach, const PlaneGrid* grid) const {
+    if (kind != LayerKind::plane || !carries(net)) return false;
+    for (const Point by : {Point{0, 0}, Point{reach, 0}, Point{-reach, 0}, Point{0, reach}, Point{0, -reach}, Point{reach, reach}, Point{-reach, reach}, Point{reach, -reach},
+                           Point{-reach, -reach}})
+        if (net_at({at.x + by.x, at.y + by.y}, grid) == net) return true;
+    return false;
+}
+
 void Rules::validate() const {
     if (layers.empty() || layers.size() > static_cast<std::size_t>(constants::layer_limit.value))
         throw RouteError("route: a board states between 1 and " + std::to_string(static_cast<int>(constants::layer_limit.value)) + " copper layers, not " +
@@ -28,12 +140,60 @@ void Rules::validate() const {
             throw RouteError("route: layer " + layer.name + " must state a plane net exactly when it is a plane");
     for (const NetClass& entry : classes) {
         if (entry.track <= 0 || entry.clearance <= 0) throw RouteError("route: net class " + entry.name + " needs a positive track width and clearance");
+        if (!entry.layers.empty() && entry.layers.size() != layers.size())
+            throw RouteError("route: net class " + entry.name + " must say for every copper layer whether its tracks may lie there, or say nothing");
         if (entry.via >= vias.size()) throw RouteError("route: net class " + entry.name + " names a via kind that is not stated");
     }
     for (const ViaKind& entry : vias)
         if (entry.pad <= entry.drill || entry.drill <= 0 || entry.first > entry.last || entry.last >= layers.size())
             throw RouteError("route: via kind " + entry.name + " needs a drill, a larger pad and a layer span inside the stack");
     if (edge_clearance < 0 || hole_clearance < 0 || hole_spacing < 0) throw RouteError("route: clearances cannot be negative");
+}
+
+Nm Board::skew_of(int first, int second) const {
+    Nm limit = 0;
+    for (const int net : {first, second}) {
+        const auto stated = pair_skew.find(nets[static_cast<std::size_t>(net)].name);
+        if (stated != pair_skew.end()) limit = limit == 0 ? stated->second : std::min(limit, stated->second);
+    }
+    return limit;
+}
+
+std::optional<std::size_t> Board::reference_of(std::size_t layer) const {
+    std::optional<std::size_t> nearest;
+    Nm least = 0;
+    for (const bool down : {false, true}) {
+        Nm away = 0;
+        for (std::size_t steps = 1; down ? layer + steps < rules.layers.size() : steps <= layer; ++steps) {
+            const std::size_t other = down ? layer + steps : layer - steps;
+            const Nm gap = rules.layers[down ? other - 1 : other].below;
+            away += gap > 0 ? gap : 1;
+            if (rules.layers[other].kind != LayerKind::plane) continue;
+            if (!nearest || away < least) {
+                nearest = other;
+                least = away;
+            }
+            break;
+        }
+    }
+    return nearest;
+}
+
+int Board::ground_under(std::size_t layer, Point at) const {
+    const std::optional<std::size_t> plane = reference_of(layer);
+    if (!plane) return 0;
+    const Layer& under = rules.layers[*plane];
+    if (under.regions.empty()) return 0;
+    for (const Box& box : under.voids)
+        if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return 0;
+    const std::optional<std::size_t> region = under.region_at(at);
+    return region ? static_cast<int>(*region) + 1 : -1;
+}
+
+bool Board::routable(int net, std::size_t layer) const {
+    if (rules.layers[layer].kind != LayerKind::signal) return false;
+    const std::vector<char>& allowed = rules.classes[nets[static_cast<std::size_t>(net)].net_class].layers;
+    return allowed.empty() || allowed[layer] != 0;
 }
 
 void Board::validate() const {
@@ -76,9 +236,13 @@ World::World(const Board& board) : board_(board) {
     for (const NetClass& entry : board.rules.classes) reach_ = std::max(reach_, entry.clearance);
     for (const Item& item : board.fixed) reach_ = std::max(reach_, item.clearance);
     reach_ = std::max({reach_, board.rules.hole_clearance, board.rules.hole_spacing});
-    for (const Item& item : board.fixed) add(item);
+    for (Item item : board.fixed) {
+        item.sense = item.sense || (item.kind == ItemKind::pad && board.taps.count(item.owner) != 0);
+        add(item);
+    }
     fixed_ = items_.size();
     journal_.clear();
+    for (const Layer& layer : board.rules.layers) planes_.emplace_back(layer, board.outline);
 }
 
 World::Key World::key(std::size_t layer, Nm column, Nm row) {
@@ -105,17 +269,29 @@ void World::index(std::size_t id, bool insert) {
             }
 }
 
+bool World::kept_apart(const Item& candidate, const Item& other) const {
+    if (candidate.sense == other.sense) return false;
+    const Item& sensing = candidate.sense ? candidate : other;
+    const Item& met = candidate.sense ? other : candidate;
+    if (met.kind != ItemKind::pad) return true;
+    if (met.owner == sensing.owner) return false;
+    const auto tap = board_.taps.find(sensing.owner);
+    return tap == board_.taps.end() || tap->second != met.owner;
+}
+
 bool World::clash(const Item& candidate, const Item& other) const {
     if (candidate.kind == ItemKind::keepout || other.kind == ItemKind::keepout) {
         if (candidate.kind == other.kind) return false;
         return touching(candidate.shape, other.shape);
     }
-    const bool same = candidate.net != no_net && candidate.net == other.net;
+    const bool same = candidate.net != no_net && candidate.net == other.net && !kept_apart(candidate, other);
     if (candidate.drill > 0 && other.drill > 0 && !(same && candidate.shape.core[0] == other.shape.core[0])) {
         const Shape first = disc(candidate.shape.core[0], candidate.drill / 2), second = disc(other.shape.core[0], other.drill / 2);
         if (!apart(first, second, board_.rules.hole_spacing)) return true;
     }
     if (same) return false;
+    if (candidate.drill > 0 && other.guard > 0 && !apart(candidate.shape, other.shape, other.guard)) return true;
+    if (other.drill > 0 && candidate.guard > 0 && !apart(candidate.shape, other.shape, candidate.guard)) return true;
     if (!apart(candidate.shape, other.shape, board_.rules.between(candidate, other, board_.nets))) return true;
     if (candidate.drill > 0 && !apart(disc(candidate.shape.core[0], candidate.drill / 2), other.shape, board_.rules.hole_clearance)) return true;
     return other.drill > 0 && !apart(disc(other.shape.core[0], other.drill / 2), candidate.shape, board_.rules.hole_clearance);

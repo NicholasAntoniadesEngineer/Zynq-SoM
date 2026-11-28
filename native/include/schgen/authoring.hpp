@@ -49,6 +49,7 @@ public:
     void nc(const std::vector<std::string>& pins);
     void renumber_pins(const std::string& ref, const std::string& lib_id, const std::map<std::string, std::string>& numbers);
     void bind(const AuthoringStrings& mapping);
+    void tie(const AuthoringStrings& mapping);
     void hint(const std::string& net, const std::string& style);
     void draws(const std::string& rail, double amps, const std::string& note = {});
     void waive(const std::string& kind, const std::string& key, const std::string& reason);
@@ -96,7 +97,7 @@ public:
     CircuitSheetIr finish(CircuitAuthor& circuit) const;
     const AuthoringStrings& bindings() const { return bind_; }
 private:
-    AuthoringStrings bind_, buses_, notes_;
+    AuthoringStrings bind_, tie_, buses_, notes_;
     std::vector<std::pair<std::string, std::optional<std::string>>> expects_;
 };
 

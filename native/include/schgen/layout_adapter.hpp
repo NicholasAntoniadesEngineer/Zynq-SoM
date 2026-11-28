@@ -51,6 +51,8 @@ inline constexpr NamedConstant fast_pull{"fast_pull", 4, "ratio", "policy",
     "weight of a millimetre of airwire on a net whose port kind is a differential pair or a clocked bus, against one for a general signal; the published guides rank such nets first without giving a figure, so the figure is the integrator's"};
 inline constexpr NamedConstant power_pull{"power_pull", 2, "ratio", "policy",
     "weight of a millimetre of airwire on a power net that is not a plane, against one for a general signal; a rail's copper is wide and its drop grows with length, and the figure is the integrator's"};
+inline constexpr NamedConstant rail_spread{"rail_spread", 3, "sheets", "policy",
+    "sheets a power net must reach to count as distribution on a board whose stack-up has a power layer: such a rail is poured on that layer wherever its loads are, so its airwire is no wiring and pulls nothing together; a rail on one or two sheets is a supply between a source and its load and keeps its pull, which keeps its pour compact"};
 inline constexpr NamedConstant hole_inset{"hole_inset", 5.0, "mm", "policy",
     "distance of a corner mounting hole from both edges of its corner, before the fixed-part grid"};
 inline constexpr NamedConstant mark_inset{"mark_inset", 9.0, "mm", "policy",
@@ -63,7 +65,7 @@ inline constexpr NamedConstant escape_tie{"escape_tie", 2e-3, "mm", "policy",
     "tie width when choosing a pad's nearest courtyard side; twice the gate's, so the kernel never rings fewer sides"};
 inline constexpr NamedConstant area_guard{"area_guard", 1e-6, "mm2", "policy",
     "slack demanded of a module-core overlap so the mechanical gate's floating-point area cannot disagree at the limit"};
-inline constexpr std::array adapter_registry{module_clearance, module_stack_height, tall_module_clearance, fanout_floor, relief_reach, edge_reach, owner_reach, tap_reach, fast_tap_reach, fast_pull, power_pull,
+inline constexpr std::array adapter_registry{module_clearance, module_stack_height, tall_module_clearance, fanout_floor, relief_reach, edge_reach, owner_reach, tap_reach, fast_tap_reach, fast_pull, power_pull, rail_spread,
                                              connector_overlap, band_share, overmold_gap, boot_gap,
                                              compare_guard, group_guard, hole_inset, mark_inset, area_guard,
                                              escape_tie, hold_slack, tether_slack, bypass_reach, reservoir_reach,

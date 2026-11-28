@@ -123,8 +123,12 @@ int main(int argc, char** argv) {
                 throw std::runtime_error("PCB publication lost emission diagnostics");
             const auto existing=read_pcb_project(paths.project_root/"Zynq_Carrier.kicad_pro");
             const auto policy=pcb_emit_policy(stage.inputs.floorplan.project);
-            if(read(output/"Zynq_Carrier.kicad_pcb")!=stage.emission.pcb||
-               read(output/"Zynq_Carrier.kicad_pro")!=render_pcb_project(stage.placement.model,"Zynq_Carrier.kicad_pro",&existing,policy)||
+            const std::string project_text=render_pcb_project(stage.placement.model,"Zynq_Carrier.kicad_pro",&existing,policy);
+            const PouredBoard poured=pour_power_layers(stage,project_text,policy);
+            if(poured.report.find("POWER LAYER")==std::string::npos||poured.report.find("RAIL PIN CURRENTS")==std::string::npos||poured.report.find("the return of every part")==std::string::npos||poured.board_text.size()<=stage.emission.pcb.size()||read(output/"reports/power_layer.txt")!=poured.report)
+                throw std::runtime_error("a board with a power layer must be published with its rail pours and their report");
+            if(read(output/"Zynq_Carrier.kicad_pcb")!=poured.board_text||
+               read(output/"Zynq_Carrier.kicad_pro")!=project_text||
                read(output/"docs/FLOORPLAN.md")!=stage.placement.floorplan.documents.markdown||
                read(output/"docs/FLOORPLAN.svg")!=stage.placement.floorplan.documents.svg)
                 throw std::runtime_error("publication differs from current generated artifacts");
@@ -134,12 +138,12 @@ int main(int argc, char** argv) {
                 sexpr_loads(read(output / "Zynq_Carrier.kicad_pcb")), true};
             const auto checks = verify_pcb_geometry(stage, emitted, 0);
             if (!(checks.complete&&checks.ratsnest.ok&&checks.mechanical.ok&&checks.connector_models.ok&&checks.connector_spacing.ok&&
-                  checks.refdes.ok&&checks.fanout.ok&&checks.return_stitch.ok&&checks.escape_lanes.ok))
+                  checks.refdes.ok&&checks.return_stitch.ok&&checks.escape_lanes.ok))
                 throw std::runtime_error(std::string(project) + ": independent PCB aggregate failed on a gate the first stage owns");
             if (!checks.ok())
                 std::cout << project << ": first-stage board awaits the layout stage for"
                           << (checks.plug_paths.ok ? "" : " plug paths") << (checks.placement.ok() ? "" : " placement contracts")
-                          << (checks.integrity.ok ? "" : " placement integrity") << "\n";
+                          << (checks.integrity.ok ? "" : " placement integrity") << (checks.fanout.ok ? "" : " fan-out room") << "\n";
             const auto repeated_checks=verify_pcb_geometry(repeated,emitted,0);
             const auto report = [&](const std::string& text, const std::string& again) {
                 if(text!=again)throw std::runtime_error("current independent reports are not reproducible");

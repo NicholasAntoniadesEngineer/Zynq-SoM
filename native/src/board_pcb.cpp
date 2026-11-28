@@ -6,6 +6,10 @@
 #include "schgen/atomic_file.hpp"
 #include "schgen/validation.hpp"
 #include "schgen/label_seats.hpp"
+#include "schgen/layout_adapter.hpp"
+#include "schgen/rail_currents.hpp"
+#include "schgen/route_bridge.hpp"
+#include "schgen/stackup.hpp"
 
 namespace schgen {
 void validate_board_input_connectivity(const std::vector<ProjectCircuit>& circuits,
@@ -86,8 +90,58 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
     out.emission = render_pcb(out.placement.model, policy, nullptr, seats ? &*seats : nullptr);
     return out;
 }
-void publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& directory,
-                       QuantizationCounts* counts) {
+RailPinCurrents board_pin_currents(const BoardPcbStage& stage) {
+    return rail_pin_currents(stage.placement.model.insts, analyze_power(stage.circuits, stage.inputs.floorplan.power), stage.inputs.floorplan.sheet_index, pcb_ground_plane_net);
+}
+namespace {
+route::RunSetup route_setup_of(const BoardPcbStage& stage) {
+    route::RunSetup setup;
+    std::vector<std::string> faces;
+    for (const bool rear : {false, true})
+        if (board_stackup().ground_referenced(rear)) faces.push_back(rear ? board_stackup().copper.back().name : board_stackup().copper.front().name);
+    for (const auto& [name, geometry] : stage.placement.model.classes) {
+        if (!geometry) continue;
+        if (faces.empty()) throw ProjectError("net class " + name + " has a pair geometry solved for an outer layer over ground, and the stack-up has no such layer to route it on");
+        setup.class_layers[name] = faces;
+    }
+    const RailPinCurrents currents = board_pin_currents(stage);
+    setup.pin_current = currents.pins;
+    setup.taps = currents.taps;
+    std::set<std::string> bound = layout::authored_intent(stage.inputs).fast_nets;
+    for (const auto& [net, name] : stage.placement.model.netclass_of)
+        if (setup.class_layers.count(name) != 0) bound.insert(net);
+    for (const std::string& net : bound)
+        if (stage.placement.model.net_numbers.count(net) != 0) setup.bound.push_back(net);
+    for (const PairSignalSpec& pair : stage.inputs.floorplan.si_pairs) {
+        const auto found = stage.placement.model.netclass_of.find(pair.net_p);
+        if (found == stage.placement.model.netclass_of.end() || setup.class_layers.count(found->second) == 0 || pair.intra_pair_skew_mil <= 0) continue;
+        setup.pair_skew[pair.net_p] = layout::to_nm(pair.intra_pair_skew_mm());
+    }
+    return setup;
+}
+}
+std::string board_route_setup(const BoardPcbStage& stage) { return route::setup_text(route_setup_of(stage)); }
+RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text) {
+    const route::RunSetup setup = route_setup_of(stage);
+    route::RoutedBoard routed = route::route_board(board_text, parse_json_text(project_text), setup);
+    return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), std::move(routed.left), routed.complete};
+}
+PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy) {
+    PouredBoard out{stage.emission.pcb, {}};
+    if (std::none_of(board_stackup().copper.begin(), board_stackup().copper.end(), [](const CopperLayer& layer) { return layer.role == CopperRole::power; })) return out;
+    const RailPinCurrents currents = board_pin_currents(stage);
+    for (const CopperLayer& layer : board_stackup().copper) {
+        if (layer.role != CopperRole::power) continue;
+        route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layer.name, policy.power_class, currents.pins, currents.taps);
+        out.board_text = std::move(pours.board_text);
+        out.report += pours.report;
+        out.ample = out.ample && pours.ample;
+    }
+    out.report += currents.report;
+    return out;
+}
+PouredBoard publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& directory,
+                              QuantizationCounts* counts) {
     if (directory.empty()) throw ProjectError("PCB stage requires an output directory");
     const auto policy = pcb_emit_policy(stage.inputs.floorplan.project);
     const auto& stem = stage.inputs.floorplan.project.file_stem;
@@ -100,7 +154,9 @@ void publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& 
     const auto publish = [&](const std::string& name, const std::string& text) {
         write_atomic_file((directory / name).string(), {text.begin(), text.end()});
     };
-    publish(board_file_name(stem, BoardFileKind::Pcb), stage.emission.pcb);
+    const PouredBoard poured = pour_power_layers(stage, project, policy);
+    publish(board_file_name(stem, BoardFileKind::Pcb), poured.board_text);
+    if (!poured.report.empty()) publish("reports/power_layer.txt", poured.report);
     publish(board_file_name(stem, BoardFileKind::Project), project);
     publish(board_file_name(stem, BoardFileKind::ProjectRules),
             land_spacing_kicad_rules(judge_land_spacing(PcbCheckInput(stage.placement.model))));
@@ -111,5 +167,6 @@ void publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& 
     for (const auto& message : stage.emission.diagnostics) diagnostics += message + '\n';
     publish("reports/pcb_emission.txt", diagnostics);
     write_floorplan_documents(stage.placement.floorplan.documents, directory / "docs");
+    return poured;
 }
 }

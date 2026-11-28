@@ -1,12 +1,14 @@
 #include "schgen/route_bridge.hpp"
 
 #include "schgen/route_check.hpp"
+#include "schgen/route_power.hpp"
 
 #include <array>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <regex>
 #include <sstream>
@@ -16,6 +18,8 @@ namespace {
 
 const char* const setup_schema = "schgen.route.setup/1";
 const char* const usage = "usage: schgen route-try BOARD PROJECT SETUP [BOARD_OUT]\n"
+                          "       schgen route-exits BOARD PROJECT\n"
+                          "       schgen route-power BOARD PROJECT LAYER CLASS SETUP BOARD_OUT\n"
                           "  routes a KiCad board file under the rules and net classes of its project file, with the search\n"
                           "  settings of a route setup file, then judges the copper with the independent route check.\n"
                           "  The layer count, plane layers, net classes and clearances are all read from the two KiCad files.\n"
@@ -58,10 +62,79 @@ std::string copper_text(const Board& board, const std::vector<Item>& copper, con
 
 }
 
+std::string with_regions(const std::string& board_text, const Board& board, const PowerPlan& plan) {
+    std::map<std::string, int> numbers;
+    static const std::regex net(R"rx(\n\t\(net (\d+) "([^"]*)"\))rx");
+    for (std::sregex_iterator match(board_text.begin(), board_text.end(), net), last; match != last; ++match) numbers[(*match)[2].str()] = std::stoi((*match)[1].str());
+    std::string pattern;
+    for (std::size_t at = board_text.find("\n\t(zone"); at != std::string::npos && pattern.empty(); at = board_text.find("\n\t(zone", at + 1)) {
+        const std::size_t outline = board_text.find("\n\t\t(polygon", at), next = board_text.find("\n\t(zone", at + 1);
+        if (outline == std::string::npos || (next != std::string::npos && outline > next)) continue;
+        const std::string head = board_text.substr(at, outline - at);
+        if (head.find("(keepout") == std::string::npos && head.find("(net_name") != std::string::npos && head.find("(connect_pads") != std::string::npos) pattern = head;
+    }
+    if (pattern.empty()) throw RouteError("route: the board has no pour to take the settings of the rail pours from");
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(6);
+    std::size_t serial = 0;
+    for (const Region& region : plan.regions) {
+        const std::string& name = board.nets.at(static_cast<std::size_t>(region.net)).name;
+        const auto number = numbers.find(name);
+        if (number == numbers.end()) throw RouteError("route: the board file has no net named " + name);
+        std::ostringstream identity;
+        identity << "5c68656e-726f-4575-9000-" << std::hex << std::setw(12) << std::setfill('0') << ++serial;
+        std::string head = pattern;
+        head = std::regex_replace(head, std::regex(R"rx(\(net \d+\))rx"), "(net " + std::to_string(number->second) + ")");
+        head = std::regex_replace(head, std::regex(R"rx(\(net_name "[^"]*"\))rx"), "(net_name \"" + name + "\")");
+        head = std::regex_replace(head, std::regex(R"rx(\(layer "[^"]*"\))rx"), "(layer \"" + board.rules.layers[plan.layer].name + "\")");
+        head = std::regex_replace(head, std::regex(R"rx(\(uuid "[^"]*"\))rx"), "(uuid \"" + identity.str() + "\")");
+        head = std::regex_replace(head, std::regex(R"rx(\n\t\t\(name "[^"]*"\))rx"), "");
+        head = std::regex_replace(head, std::regex(R"rx(\n\t\t\(priority \d+\))rx"), "");
+        head = std::regex_replace(head, std::regex(R"rx(\(connect_pads(?:\s+(?:yes|no|thru_hole_only))?)rx"), "(connect_pads yes");
+        const std::size_t after = head.find("\n\t\t(connect_pads");
+        head.insert(after, "\n\t\t(priority " + std::to_string(region.priority) + ")");
+        out << head << "\n\t\t(polygon\n\t\t\t(pts";
+        for (const Point& corner : region.outline) out << "\n\t\t\t\t(xy " << layout::to_mm(corner.x) << " " << layout::to_mm(corner.y) << ")";
+        out << "\n\t\t\t)\n\t\t)\n\t)";
+    }
+    const std::size_t end = board_text.rfind(')');
+    if (end == std::string::npos) throw RouteError("route: the board file is not a KiCad board");
+    std::string text = board_text.substr(0, end);
+    while (!text.empty() && text.back() == '\n') text.pop_back();
+    return text + out.str() + "\n" + board_text.substr(end);
+}
+
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class, const std::map<std::string, double>& amps,
+                     const std::map<std::string, std::string>& taps) {
+    Board board = board_from_pcb(sexpr_loads(board_text), project);
+    state_currents(board, amps);
+    state_taps(board, taps);
+    const World world(board);
+    std::size_t layer = board.rules.layers.size();
+    for (std::size_t index = 0; index < board.rules.layers.size(); ++index)
+        if (board.rules.layers[index].name == layer_name) layer = index;
+    if (layer == board.rules.layers.size()) throw RouteError("route: the board has no copper layer named " + layer_name);
+    std::map<int, Box> pins;
+    for (const Item& item : board.fixed) {
+        if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class) continue;
+        const auto found = pins.find(item.net);
+        pins[item.net] = found == pins.end() ? item.shape.bound() : layout::united(found->second, item.shape.bound());
+    }
+    const auto span = [&](int rail) { return (pins.at(rail).x1 - pins.at(rail).x0) + (pins.at(rail).y1 - pins.at(rail).y0); };
+    std::vector<int> rails;
+    for (const auto& entry : pins) {
+        const int rail = entry.first;
+        if (std::none_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& plane) { return plane.carries(rail); })) rails.push_back(rail);
+    }
+    std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
+    const PowerPlan plan = plan_power(world, layer, rails, static_cast<Nm>(constants::power_cell.value));
+    return {plan.regions.empty() ? board_text : with_regions(board_text, board, plan), plan.summary(board), plan.ample()};
+}
+
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "class_layers", "pin_current_a", "pair_skew_mm", "continuous_reference", "taps"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -71,7 +144,139 @@ RunSetup read_setup(const JsonNode& root) {
     setup.search.pitch = layout::to_nm(number("pitch_mm"));
     setup.search.budget = static_cast<std::size_t>(number("search_budget"));
     setup.passes = static_cast<std::size_t>(number("passes"));
+    const JsonNode* only = object_field(root, "pairs_only");
+    if (!only || only->kind != JsonKind::Bool) throw RouteError("route setup: 'pairs_only' must be true or false");
+    setup.pairs_only = only->bool_value;
+    const JsonNode* kept = object_field(root, "class_layers");
+    if (!kept || kept->kind != JsonKind::Object) throw RouteError("route setup: 'class_layers' must be an object naming, for each net class kept to certain layers, those layers; empty when none is");
+    for (const auto& [name, layers] : kept->object_value) {
+        if (layers.kind != JsonKind::Array || layers.array_value.empty()) throw RouteError("route setup: class_layers '" + name + "' must list at least one layer");
+        for (const JsonNode& layer : layers.array_value) {
+            if (layer.kind != JsonKind::String) throw RouteError("route setup: class_layers '" + name + "' must list layer names");
+            setup.class_layers[name].push_back(layer.string_value);
+        }
+    }
+    const JsonNode* amps = object_field(root, "pin_current_a");
+    if (!amps || amps->kind != JsonKind::Object)
+        throw RouteError("route setup: 'pin_current_a' must be an object giving, for each pin named REFERENCE.PAD, the amperes it feeds into its net (positive) or draws from it (negative); empty when none is stated");
+    for (const auto& [name, value] : amps->object_value) {
+        if (value.kind != JsonKind::Number || value.number_value == 0) throw RouteError("route setup: pin_current_a '" + name + "' must be a number of amperes other than zero");
+        setup.pin_current[name] = value.number_value;
+    }
+    const JsonNode* skews = object_field(root, "pair_skew_mm");
+    if (!skews || skews->kind != JsonKind::Object)
+        throw RouteError("route setup: 'pair_skew_mm' must be an object giving, for either net of a pair, the most its two tracks may differ in length; empty when no pair is matched");
+    for (const auto& [name, value] : skews->object_value) {
+        if (value.kind != JsonKind::Number || value.number_value <= 0) throw RouteError("route setup: pair_skew_mm '" + name + "' must be a positive length in millimetres");
+        setup.pair_skew[name] = layout::to_nm(value.number_value);
+    }
+    const JsonNode* bound = object_field(root, "continuous_reference");
+    if (!bound || bound->kind != JsonKind::Array)
+        throw RouteError("route setup: 'continuous_reference' must be a list of the nets whose tracks may not cross from one pour of their reference plane to another; empty when no net is held to that");
+    for (const JsonNode& name : bound->array_value) {
+        if (name.kind != JsonKind::String) throw RouteError("route setup: 'continuous_reference' must list net names");
+        setup.bound.push_back(name.string_value);
+    }
+    const JsonNode* taps = object_field(root, "taps");
+    if (!taps || taps->kind != JsonKind::Object)
+        throw RouteError("route setup: 'taps' must be an object giving, for each pin that senses at another pin of its net, that other pin, both as REFERENCE.PAD; empty when no pin senses");
+    for (const auto& [name, value] : taps->object_value) {
+        if (value.kind != JsonKind::String || value.string_value.empty()) throw RouteError("route setup: taps '" + name + "' must name the pad it senses at");
+        setup.taps[name] = value.string_value;
+    }
     return setup;
+}
+
+std::string setup_text(const RunSetup& setup) {
+    std::ostringstream out;
+    out << std::setprecision(std::numeric_limits<double>::max_digits10);
+    const auto quoted = [](const std::string& text) {
+        std::string result = "\"";
+        for (const char letter : text) {
+            if (letter == '"' || letter == '\\') result += '\\';
+            result += letter;
+        }
+        return result + "\"";
+    };
+    out << "{\n \"schema\": \"" << setup_schema << "\",\n \"pitch_mm\": " << layout::to_mm(setup.search.pitch) << ",\n \"passes\": " << setup.passes << ",\n \"search_budget\": "
+        << setup.search.budget << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"class_layers\": {";
+    bool first = true;
+    for (const auto& kept : setup.class_layers) {
+        out << (first ? "\n  " : ",\n  ") << quoted(kept.first) << ": [";
+        for (std::size_t index = 0; index < kept.second.size(); ++index) out << (index ? ", " : "") << quoted(kept.second[index]);
+        out << "]";
+        first = false;
+    }
+    out << (first ? "" : "\n ") << "},\n \"pin_current_a\": {";
+    first = true;
+    for (const auto& pin : setup.pin_current) {
+        out << (first ? "\n  " : ",\n  ") << quoted(pin.first) << ": " << pin.second;
+        first = false;
+    }
+    out << (first ? "" : "\n ") << "},\n \"pair_skew_mm\": {";
+    first = true;
+    for (const auto& pair : setup.pair_skew) {
+        out << (first ? "\n  " : ",\n  ") << quoted(pair.first) << ": " << layout::to_mm(pair.second);
+        first = false;
+    }
+    out << (first ? "" : "\n ") << "},\n \"continuous_reference\": [";
+    for (std::size_t index = 0; index < setup.bound.size(); ++index) out << (index ? ", " : "") << quoted(setup.bound[index]);
+    out << "],\n \"taps\": {";
+    first = true;
+    for (const auto& tap : setup.taps) {
+        out << (first ? "\n  " : ",\n  ") << quoted(tap.first) << ": " << quoted(tap.second);
+        first = false;
+    }
+    out << (first ? "" : "\n ") << "}\n}\n";
+    return out.str();
+}
+
+void state_currents(Board& board, const std::map<std::string, double>& amps) {
+    for (const auto& stated : amps) {
+        if (std::none_of(board.fixed.begin(), board.fixed.end(), [&](const Item& item) { return item.kind == ItemKind::pad && item.owner == stated.first; }))
+            throw RouteError("route: a current is stated for the pin " + stated.first + ", which the board does not have");
+        board.pin_current[stated.first] = stated.second;
+    }
+}
+
+void state_taps(Board& board, const std::map<std::string, std::string>& taps) {
+    for (const auto& tap : taps) {
+        const auto pad_of = [&](const std::string& name) {
+            return std::find_if(board.fixed.begin(), board.fixed.end(), [&](const Item& item) { return item.kind == ItemKind::pad && item.owner == name; });
+        };
+        const auto from = pad_of(tap.first), onto = pad_of(tap.second);
+        if (from == board.fixed.end() || onto == board.fixed.end()) throw RouteError("route setup: taps names " + tap.first + " and " + tap.second + ", and the board does not have both");
+        if (from->net != onto->net || from->net == no_net) throw RouteError("route setup: taps joins " + tap.first + " to " + tap.second + ", which are not on one net");
+        board.taps[tap.first] = tap.second;
+    }
+}
+
+void keep_to_layers(Board& board, const RunSetup& setup) {
+    state_taps(board, setup.taps);
+    for (const std::string& name : setup.bound) {
+        const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == name; });
+        if (net == board.nets.end()) throw RouteError("route setup: continuous_reference names the net " + name + ", which the board does not have");
+        net->bound = true;
+    }
+    for (const auto& matched : setup.pair_skew) {
+        const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == matched.first; });
+        if (net == board.nets.end()) throw RouteError("route setup: pair_skew_mm names the net " + matched.first + ", which the board does not have");
+        if (board.rules.classes[net->net_class].pair_width <= 0) throw RouteError("route setup: pair_skew_mm names " + matched.first + ", whose class is not a class of pairs");
+        board.pair_skew[matched.first] = matched.second;
+    }
+    for (const auto& kept : setup.class_layers) {
+        const std::string& name = kept.first;
+        const std::vector<std::string>& layers = kept.second;
+        const auto entry = std::find_if(board.rules.classes.begin(), board.rules.classes.end(), [&](const NetClass& candidate) { return candidate.name == name; });
+        if (entry == board.rules.classes.end()) throw RouteError("route setup: class_layers names the net class " + name + ", which the board does not have");
+        entry->layers.assign(board.rules.layers.size(), 0);
+        for (const std::string& layer : layers) {
+            const auto found = std::find_if(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& candidate) { return candidate.name == layer; });
+            if (found == board.rules.layers.end()) throw RouteError("route setup: class_layers of " + name + " names the layer " + layer + ", which the board does not have");
+            if (found->kind != LayerKind::signal) throw RouteError("route setup: class_layers of " + name + " names " + layer + ", which carries a plane and no tracks");
+            entry->layers[static_cast<std::size_t>(found - board.rules.layers.begin())] = 1;
+        }
+    }
 }
 
 std::string with_copper(const std::string& board_text, const Board& board, const std::vector<Item>& copper) {
@@ -123,36 +328,78 @@ int explain(const World& world, const RunSetup& setup, const std::string& owner)
     return 1;
 }
 
+RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
+    ReadNotes notes;
+    Board board = board_from_pcb(sexpr_loads(board_text), project, &notes);
+    keep_to_layers(board, setup);
+    state_currents(board, setup.pin_current);
+    World world(board);
+    std::ostringstream out;
+    out << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
+        << " classes, " << notes.footprints << " footprints, " << notes.pads << " pads, " << notes.tracks << " tracks and " << notes.vias << " vias already on the board, "
+        << notes.keepouts << " keep-outs\n";
+    for (const std::string& note : notes.approximated) out << "  approximated: " << note << "\n";
+    const RunReport run = route_all(world, setup);
+    out << run.summary(board);
+    const CheckReport judged = verify(board, world.routed());
+    const std::string report = judged.summary();
+    out << report.substr(0, report.find("  open nets")) << "  open nets: " << judged.opens.size() << "\n  stray copper: " << judged.strays.size() << "\n";
+    out << "  tracks that cross a split in their reference plane: " << judged.splits.size() << "\n";
+    for (const std::string& row : judged.splits) out << "    " << row << "\n";
+    out << "  pins whose copper is too little for their current: " << judged.starved.size() << "\n";
+    for (const std::string& row : judged.starved) out << "    " << row << "\n";
+    out << "  sense pins not taken to the pad they sense at: " << judged.taps.size() << "\n";
+    for (const std::string& row : judged.taps) out << "    " << row << "\n";
+    std::string left;
+    const auto count = [&](std::size_t found, const std::string& what) {
+        if (found != 0) left += (left.empty() ? "" : "; ") + std::to_string(found) + " " + what;
+    };
+    count(run.links - run.joined, "of " + std::to_string(run.links) + " connections open");
+    count(judged.shorts.size(), "shorts");
+    count(judged.clearances.size(), "clearances broken");
+    count(judged.holes.size(), "holes too close");
+    count(judged.edges.size(), "items too near the board edge");
+    count(judged.keepouts.size(), "items in a keep-out");
+    count(judged.strays.size(), "pieces of stray copper");
+    count(judged.splits.size(), "tracks across a split in their reference plane");
+    count(judged.starved.size(), "pins with too little copper for their current");
+    count(judged.taps.size(), "sense pins not taken to the pad they sense at");
+    return {with_copper(board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok()};
+}
+
 std::optional<int> run_route_command(int argc, char** argv) {
     if (argc == 6 && std::string(argv[1]) == "route-explain") {
         const Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
         const World world(board);
         return explain(world, read_setup(parse_json_file(argv[4])), argv[5]);
     }
+    if (argc == 8 && std::string(argv[1]) == "route-power") {
+        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), argv[4], argv[5], read_setup(parse_json_file(argv[6])).pin_current, read_setup(parse_json_file(argv[6])).taps);
+        std::cout << pours.report;
+        std::ofstream(argv[7], std::ios::binary) << pours.board_text;
+        std::cout << "  rail pours written into " << argv[7] << "\n";
+        return 0;
+    }
+    if (argc == 4 && std::string(argv[1]) == "route-exits") {
+        const Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
+        const World world(board);
+        const std::vector<ShutExit> shut = shut_exits(world);
+        std::cout << "PIN EXITS: " << shut.size() << " crowded pins have their straight way out shut by a fixed item\n";
+        for (const ShutExit& row : shut) std::cout << "  " << row.pin << " by " << row.blocker << "\n";
+        return shut.empty() ? 0 : 1;
+    }
     if (argc < 2 || std::string(argv[1]) != "route-try") return std::nullopt;
     if (argc != 5 && argc != 6) {
         std::cout << usage;
         return argc == 3 && std::string(argv[2]) == "--help" ? 0 : 2;
     }
-    const std::string text = slurp(argv[2]);
-    ReadNotes notes;
-    const Board board = board_from_pcb(sexpr_loads(text), parse_json_file(argv[3]), &notes);
-    const RunSetup setup = read_setup(parse_json_file(argv[4]));
-    World world(board);
-    std::cout << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
-              << " classes, " << notes.footprints << " footprints, " << notes.pads << " pads, " << notes.tracks << " tracks and " << notes.vias << " vias already on the board, "
-              << notes.keepouts << " keep-outs\n";
-    for (const std::string& note : notes.approximated) std::cout << "  approximated: " << note << "\n";
-    const RunReport run = route_all(world, setup);
-    std::cout << run.summary(board);
-    const CheckReport judged = verify(board, world.routed());
-    const std::string report = judged.summary();
-    std::cout << report.substr(0, report.find("  open nets")) << "  open nets: " << judged.opens.size() << "\n  stray copper: " << judged.strays.size() << "\n";
+    const RoutedBoard routed = route_board(slurp(argv[2]), parse_json_file(argv[3]), read_setup(parse_json_file(argv[4])));
+    std::cout << routed.report;
     if (argc == 6) {
-        std::ofstream(argv[5], std::ios::binary) << with_copper(text, board, world.routed());
+        std::ofstream(argv[5], std::ios::binary) << routed.board_text;
         std::cout << "  copper written into " << argv[5] << "\n";
     }
-    return run.complete() && judged.ok() ? 0 : 1;
+    return routed.complete ? 0 : 1;
 }
 
 }

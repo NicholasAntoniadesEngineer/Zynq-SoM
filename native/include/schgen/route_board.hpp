@@ -3,6 +3,7 @@
 #include "schgen/named_constant.hpp"
 #include "schgen/route_geometry.hpp"
 
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -16,7 +17,9 @@ inline constexpr NamedConstant layer_limit{"layer_limit", 12, "layers", "policy"
     "most copper layers a board may state; user ruling 2026-11-27 (any count from 1 to 12)"};
 inline constexpr NamedConstant index_cell{"index_cell", 2e6, "nm", "policy",
     "side of one cell of the copper index; a few track pitches, so a query touches few cells and a cell holds few items"};
-inline constexpr std::array route_board_registry{layer_limit, index_cell};
+inline constexpr NamedConstant plane_cell{"plane_cell", 250000, "nm", "policy",
+    "side of one cell of the lookup that says which pour of a plane layer lies at a point; a cell that no pour outline touches has one answer for every point in it, and only the cells an outline touches are tested against the outlines themselves"};
+inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell};
 }
 
 inline constexpr int no_net = -1;
@@ -28,10 +31,41 @@ public:
 
 enum class LayerKind : std::uint8_t { signal, plane };
 
+struct Region {
+    int net = no_net;
+    std::vector<Point> outline;
+    int priority = 0;
+    Nm clearance = 0, least = 0, relief = 0;
+};
+
+class PlaneGrid;
+
 struct Layer {
     std::string name;
     LayerKind kind = LayerKind::signal;
     int plane_net = no_net;
+    std::vector<Region> regions = {};
+    std::vector<Box> voids = {};
+    Nm copper = 0, below = 0;
+    std::optional<std::size_t> region_at(Point at) const;
+    std::optional<std::size_t> pour_at(Point at, const PlaneGrid* grid) const;
+    int net_at(Point at, const PlaneGrid* grid = nullptr) const;
+    bool carries(int net) const;
+    bool holds(int net, Point at, Nm margin, const PlaneGrid* grid = nullptr) const;
+    bool pierced_safely(int net, Point at, Nm reach, const PlaneGrid* grid = nullptr) const;
+    bool meets(int net, Point at, Nm reach, const PlaneGrid* grid = nullptr) const;
+};
+
+class PlaneGrid {
+public:
+    PlaneGrid() = default;
+    PlaneGrid(const Layer& layer, Box outline);
+    std::optional<std::size_t> region_at(const Layer& layer, Point at) const;
+
+private:
+    Box box_{};
+    Nm columns_ = 0, rows_ = 0;
+    mutable std::vector<std::int32_t> cells_;
 };
 
 struct ViaKind {
@@ -44,11 +78,14 @@ struct NetClass {
     std::string name;
     Nm track = 0, clearance = 0;
     std::size_t via = 0;
+    Nm pair_width = 0, pair_gap = 0;
+    std::vector<char> layers = {};
 };
 
 struct Net {
     std::string name;
     std::size_t net_class = 0;
+    bool bound = false;
 };
 
 struct Item;
@@ -73,6 +110,8 @@ struct Item {
     Nm drill = 0;
     std::string owner;
     Nm clearance = 0;
+    bool sense = false;
+    Nm guard = 0;
 };
 
 struct Board {
@@ -80,7 +119,14 @@ struct Board {
     Rules rules;
     std::vector<Net> nets;
     std::vector<Item> fixed;
+    std::map<std::string, double> pin_current = {};
+    std::map<std::string, Nm> pair_skew = {};
+    std::map<std::string, std::string> taps = {};
+    Nm skew_of(int first, int second) const;
+    std::optional<std::size_t> reference_of(std::size_t layer) const;
+    int ground_under(std::size_t layer, Point at) const;
     void validate() const;
+    bool routable(int net, std::size_t layer) const;
 };
 
 Item track(const Board& board, int net, std::size_t layer, Point from, Point to);
@@ -103,6 +149,7 @@ public:
     std::vector<std::size_t> conflicts(const Item& candidate) const;
     std::size_t add(const Item& item);
     void remove(std::size_t id);
+    const PlaneGrid* plane(std::size_t layer) const { return &planes_[layer]; }
     std::size_t mark() const { return journal_.size(); }
     void rollback(std::size_t mark);
     std::vector<Item> routed() const;
@@ -112,6 +159,7 @@ private:
     static Key key(std::size_t layer, Nm column, Nm row);
     template <typename Visit> void each_cell(const Item& item, const Visit& visit) const;
     bool clash(const Item& candidate, const Item& other) const;
+    bool kept_apart(const Item& candidate, const Item& other) const;
     void index(std::size_t id, bool insert);
 
     const Board& board_;
@@ -120,6 +168,7 @@ private:
     std::size_t fixed_ = 0;
     std::unordered_map<Key, std::vector<std::size_t>> cells_;
     std::vector<std::pair<std::size_t, bool>> journal_;
+    std::vector<PlaneGrid> planes_;
     Nm reach_ = 0;
 };
 

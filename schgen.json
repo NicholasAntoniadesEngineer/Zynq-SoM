@@ -6,6 +6,8 @@
   "arrange": true,
   "construct": false,
   "plan": true,
+  "route": false,
+  "seed_boards": false,
   "renders": true,
   "labels": false,
   "timing": true,

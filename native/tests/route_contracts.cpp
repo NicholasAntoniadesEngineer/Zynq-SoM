@@ -1,10 +1,14 @@
+#include "schgen/route_ampacity.hpp"
 #include "schgen/route_board.hpp"
 #include "schgen/route_bridge.hpp"
 #include "schgen/route_check.hpp"
+#include "schgen/route_pair.hpp"
+#include "schgen/route_power.hpp"
 #include "schgen/route_run.hpp"
 
 #include <algorithm>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -19,7 +23,9 @@ constexpr Nm via_pad = 9 * unit / 20, via_drill = unit / 5;
 constexpr Nm edge = 3 * unit / 10, hole_clear = unit / 5, hole_space = 9 * unit / 20;
 constexpr Box outline{0, 0, 40 * unit, 30 * unit};
 constexpr Nm wall_inset = unit;
-constexpr std::size_t six = 6, twelve = 12, thirteen = 13, plane_layer = 1;
+constexpr Nm pair_width = 3 * unit / 20, pair_gap = unit / 5, pair_slack = unit / 100;
+constexpr std::size_t six = 6, twelve = 12, thirteen = 13, plane_layer = 1, power_layer = 3;
+constexpr Nm power_cell = unit / 2, copper = 7 * unit / 200;
 constexpr int first_net = 0, second_net = 1, ground = 2;
 constexpr Point left{5 * unit, 10 * unit}, right{25 * unit, 10 * unit};
 constexpr Point low_left{5 * unit, 14 * unit}, low_right{25 * unit, 14 * unit};
@@ -195,6 +201,201 @@ void router_joins_a_board() {
             "one layer cannot cross: the router reports the open net and leaves no short: " + run.summary(walled) + judged.summary());
 }
 
+Board powered(const Board& bare, const PowerPlan& plan) {
+    using namespace fixture;
+    Board board = bare;
+    Layer& layer = board.rules.layers[plan.layer];
+    layer.kind = LayerKind::plane;
+    layer.plane_net = plan.regions.front().net;
+    layer.regions = plan.regions;
+    for (Region& region : layer.regions) {
+        region.clearance = clearance;
+        region.least = track_width;
+    }
+    return board;
+}
+
+void power_layer_is_shared() {
+    using namespace fixture;
+    Board crossed = board_of(six);
+    crossed.fixed.erase(std::remove_if(crossed.fixed.begin(), crossed.fixed.end(), [](const Item& item) { return item.net != ground; }), crossed.fixed.end());
+    for (const Nm y : {5 * unit, 12 * unit, 19 * unit, 26 * unit}) {
+        crossed.fixed.push_back(pad(first_net, {6 * unit, y}, "L." + std::to_string(y / unit)));
+        crossed.fixed.push_back(pad(first_net, {34 * unit, y}, "R." + std::to_string(y / unit)));
+    }
+    for (const Nm x : {14 * unit, 20 * unit, 26 * unit}) {
+        crossed.fixed.push_back(pad(second_net, {x, 4 * unit}, "T." + std::to_string(x / unit)));
+        crossed.fixed.push_back(pad(second_net, {x, 27 * unit}, "B." + std::to_string(x / unit)));
+    }
+    const PowerPlan plan = plan_power(World(crossed), power_layer, {first_net, second_net}, power_cell);
+    require(plan.rails.size() == 2 && plan.regions.size() == 2, "two rails share the power layer, each in one region: " + plan.summary(crossed));
+    for (const RailReport& rail : plan.rails)
+        require(rail.joined == rail.pins && rail.regions == 1 && rail.stranded.empty(), "rails whose pins lie crosswise both keep every pin: " + plan.summary(crossed));
+    const Board laid = powered(crossed, plan);
+    for (const Item& item : laid.fixed) {
+        if (item.kind != ItemKind::pad || item.net == ground) continue;
+        const Box bound = item.shape.bound();
+        require(laid.rules.layers[power_layer].net_at({(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2}) == item.net, item.owner + " lies over the copper of its own rail");
+    }
+    World world(laid);
+    const RunReport run = route_all(world, RunSetup{});
+    const CheckReport judged = verify(laid, world.routed());
+    require(run.complete() && judged.ok() && run.vias >= plan.rails.front().pins + plan.rails.back().pins,
+            "every rail pin reaches its region through a via and the verifier agrees: " + run.summary(laid) + judged.summary());
+
+    Board walled = board_of(six);
+    walled.fixed.erase(std::remove_if(walled.fixed.begin(), walled.fixed.end(), [](const Item& item) { return item.net != ground; }), walled.fixed.end());
+    for (Nm y = unit; y < outline.y1; y += 2 * unit) walled.fixed.push_back(pad(first_net, {20 * unit, y}, "W." + std::to_string(y / unit)));
+    walled.fixed.push_back(pad(second_net, {6 * unit, 8 * unit}, "L.1"));
+    walled.fixed.push_back(pad(second_net, {6 * unit, 22 * unit}, "L.2"));
+    walled.fixed.push_back(pad(second_net, {34 * unit, 15 * unit}, "R.1"));
+    const PowerPlan split = plan_power(World(walled), power_layer, {first_net, second_net}, power_cell);
+    const RailReport& wall = split.rails.front();
+    const RailReport& cut = split.rails.back();
+    require(wall.joined == wall.pins && cut.joined == 2 && cut.stranded == std::vector<std::string>{"R.1"},
+            "a rail cut in two by another keeps the side with more pins and names the pin left for a track: " + split.summary(walled));
+    const Board halved = powered(walled, split);
+    World second(halved);
+    const RunReport tracked = route_all(second, RunSetup{});
+    const CheckReport checked = verify(halved, second.routed());
+    require(tracked.complete() && checked.ok(), "the pin left out is joined to its rail by a track: " + tracked.summary(halved) + checked.summary());
+    const Nm outer_amp = width_for(1, copper, false), inner_amp = width_for(1, copper, true);
+    require(outer_amp > 29 * unit / 100 && outer_amp < 31 * unit / 100, "one ampere on an outer ounce of copper needs 0.30 mm by IPC-2221, not " + std::to_string(outer_amp) + " nm");
+    require(inner_amp > 77 * unit / 100 && inner_amp < 79 * unit / 100, "the same ampere inside the board needs 0.78 mm, not " + std::to_string(inner_amp) + " nm");
+    require(width_for(0, 0, true) == 0, "a net with no stated current asks for no width");
+    refuses([&] { width_for(40, copper, false); }, "a current beyond the IPC-2221 curves is refused");
+    refuses([&] { width_for(1, 0, true); }, "a current on a layer of unstated copper thickness is refused");
+    Board gated = board_of(six);
+    gated.rules.layers[power_layer].copper = copper;
+    gated.fixed.erase(std::remove_if(gated.fixed.begin(), gated.fixed.end(), [](const Item& item) { return item.net != ground; }), gated.fixed.end());
+    const Nm gap = 3 * unit;
+    gated.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({19 * unit, outline.y0, 21 * unit, (outline.y1 - gap) / 2}), 0, "upper wall"});
+    gated.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({19 * unit, (outline.y1 + gap) / 2, 21 * unit, outline.y1}), 0, "lower wall"});
+    gated.fixed.push_back(pad(first_net, {6 * unit, 10 * unit}, "L.1"));
+    gated.fixed.push_back(pad(first_net, {6 * unit, 20 * unit}, "L.2"));
+    gated.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
+    const PowerPlan slim = plan_power(World(gated), power_layer, {first_net}, power_cell);
+    require(slim.rails.front().joined == 3 && slim.rails.front().current == 0 && slim.ample(), "a rail of unstated current passes a 3 mm gap at the least width: " + slim.summary(gated));
+    gated.pin_current = {{"R.1", 5.0}, {"L.1", -2.5}, {"L.2", -2.5}};
+    const PowerPlan choked = plan_power(World(gated), power_layer, {first_net}, power_cell);
+    const RailReport& heavy = choked.rails.front();
+    require(heavy.joined == 3 && heavy.current == 5 && !choked.ample() && heavy.needed > gap && heavy.corridor <= gap && std::abs(heavy.weakest.x - 20 * unit) <= gap,
+            "five amperes through a 3 mm gap are reported as too narrow, at the gap: " + choked.summary(gated));
+    gated.fixed.erase(std::remove_if(gated.fixed.begin(), gated.fixed.end(), [](const Item& item) { return item.kind == ItemKind::keepout; }), gated.fixed.end());
+    const PowerPlan open_board = plan_power(World(gated), power_layer, {first_net}, power_cell);
+    require(open_board.rails.front().joined == 3 && open_board.ample(), "on an open layer the same five amperes get copper wide enough everywhere: " + open_board.summary(gated));
+    gated.pin_current = {{"R.1", 5.0}, {"L.1", -4.9}, {"L.2", -0.1}};
+    const PowerPlan uneven = plan_power(World(gated), power_layer, {second_net, first_net}, power_cell);
+    require(uneven.ample() && uneven.rails.back().current == 5, "the copper is sized stretch by stretch, for the current that passes each: " + uneven.summary(gated));
+    require(std::abs(via_amps(12 * static_cast<Nm>(constants::mil_length.value)) - constants::via_ratings[3].amps.value) < 1e-9 && via_amps(3 * unit / 10) > constants::via_ratings[2].amps.value &&
+                via_amps(3 * unit / 10) < constants::via_ratings[3].amps.value && vias_for(0, 3 * unit / 10) == 1 && vias_for(2, 3 * unit / 10) == 3,
+            "a 0.3 mm via carries a little under the table's 12 mil figure, so two amperes need three of them");
+    refuses([&] { via_amps(unit / 10); }, "a hole smaller than any the via table rates is refused");
+    Board fed = board_of(six);
+    fed.rules.vias.front().drill = 3 * unit / 10;
+    for (Layer& layer : fed.rules.layers) layer.copper = copper;
+    fed.fixed.erase(std::remove_if(fed.fixed.begin(), fed.fixed.end(), [](const Item& item) { return item.net != ground; }), fed.fixed.end());
+    fed.fixed.push_back(pad(first_net, {10 * unit, 10 * unit}, "L.1"));
+    fed.fixed.push_back(pad(first_net, {30 * unit, 10 * unit}, "J.1"));
+    fed.pin_current = {{"L.1", 2.0}, {"J.1", -2.0}};
+    const PowerPlan rail = plan_power(World(fed), power_layer, {first_net}, power_cell);
+    const Board fed_laid = powered(fed, rail);
+    World heavy_world(fed_laid);
+    const RunReport heavy_run = route_all(heavy_world, RunSetup{});
+    const CheckReport heavy_check = verify(fed_laid, heavy_world.routed());
+    std::vector<Point> rail_vias;
+    Nm widest = 0;
+    for (const Item& item : heavy_world.routed()) {
+        if (item.net != first_net) continue;
+        if (item.kind == ItemKind::via) rail_vias.push_back(item.shape.core[0]);
+        else widest = std::max(widest, 2 * item.shape.radius);
+    }
+    require(heavy_run.complete() && heavy_check.ok() && rail_vias.size() == 6, "a pin that carries two amperes gets three vias into its rail, at each end: " + heavy_run.summary(fed_laid) + heavy_check.summary());
+    for (std::size_t one = 0; one < rail_vias.size(); ++one)
+        for (std::size_t other = one + 1; other < rail_vias.size(); ++other)
+            require(length_of(rail_vias[one], rail_vias[other]) >= static_cast<double>(fed.rules.vias.front().drill + fed.rules.hole_spacing), "the vias of one pin are separate holes");
+    require(widest >= width_for(2, copper, false), "the track from such a pin to its vias is as wide as two amperes need on an outer layer");
+    std::vector<Item> thinned = heavy_world.routed();
+    bool dropped = false;
+    thinned.erase(std::remove_if(thinned.begin(), thinned.end(), [&](const Item& item) {
+        if (dropped || item.net != first_net || item.kind != ItemKind::via) return false;
+        dropped = true;
+        return true;
+    }), thinned.end());
+    const CheckReport short_of_vias = verify(fed_laid, thinned);
+    require(short_of_vias.starved.size() == 1 && !short_of_vias.ok(), "the check counts a pin's vias against its current: " + short_of_vias.summary());
+    std::vector<Item> narrowed = heavy_world.routed();
+    for (Item& item : narrowed)
+        if (item.net == first_net && item.kind == ItemKind::track) item.shape.radius = track_width / 4;
+    require(!verify(fed_laid, narrowed).starved.empty(), "the check measures a pin's track against its current");
+    Board parted = board_of(six);
+    parted.nets = {{"signal", 0}, {"rail left", 0}, {"ground", 0}, {"rail right", 0}};
+    const int rail_left = 1, rail_right = 3;
+    parted.rules.layers[power_layer] = Layer{"power", LayerKind::plane, rail_left};
+    parted.rules.layers[power_layer].regions = {Region{rail_left, {{unit, unit}, {19 * unit, unit}, {19 * unit, 29 * unit}, {unit, 29 * unit}}, 1, clearance, track_width},
+                                               Region{rail_right, {{21 * unit, unit}, {39 * unit, unit}, {39 * unit, 29 * unit}, {21 * unit, 29 * unit}}, 1, clearance, track_width}};
+    for (std::size_t layer = 0; layer + 1 < six; ++layer) parted.rules.layers[layer].below = layer == 2 || layer == 3 ? unit / 10 : unit / 2;
+    const std::size_t last = six - 1;
+    parted.fixed = {pad(first_net, {5 * unit, 15 * unit}, "A.1", 0, last), pad(first_net, {35 * unit, 15 * unit}, "B.1", 0, last), pad(ground, {5 * unit, 5 * unit}, "C.1")};
+    parted.fixed.push_back({ItemKind::keepout, no_net, 0, 0, rectangle({39 * unit / 2, outline.y0, 41 * unit / 2, outline.y1}), 0, "front fence"});
+    parted.fixed.push_back({ItemKind::keepout, no_net, last, last, rectangle({39 * unit / 2, outline.y0, 41 * unit / 2, outline.y1}), 0, "rear fence"});
+    require(parted.reference_of(2) == std::optional<std::size_t>(power_layer) && parted.reference_of(0) == std::optional<std::size_t>(plane_layer),
+            "a signal layer takes the plane nearest through the dielectric as its reference");
+    require(parted.ground_under(2, {5 * unit, 15 * unit}) != parted.ground_under(2, {35 * unit, 15 * unit}) && parted.ground_under(2, {20 * unit, 15 * unit}) < 0 &&
+                parted.ground_under(0, {5 * unit, 15 * unit}) == parted.ground_under(0, {35 * unit, 15 * unit}),
+            "two pours of the power layer are two references for the layer beside it, and the gap between them is none");
+    World free_world(parted);
+    const RunReport crossing = route_all(free_world, RunSetup{});
+    const CheckReport crossing_check = verify(parted, free_world.routed());
+    require(crossing.complete() && crossing_check.ok(), "a net that needs no continuous reference runs on the inner layer across the gap between two pours: " + crossing.summary(parted) + crossing_check.summary());
+    Board held = parted;
+    held.nets[first_net].bound = true;
+    const CheckReport told_off = verify(held, free_world.routed());
+    require(told_off.splits.size() == 1 && !told_off.ok(), "the check reports the same copper when the net needs a continuous reference: " + told_off.summary());
+    World held_world(held);
+    const RunReport stays = route_all(held_world, RunSetup{});
+    const CheckReport stays_check = verify(held, held_world.routed());
+    require(!stays.complete() && stays_check.splits.empty(), "such a net is left open rather than taken across the gap: " + stays.summary(held) + stays_check.summary());
+    Board sensed = board_of(six);
+    sensed.fixed.erase(std::remove_if(sensed.fixed.begin(), sensed.fixed.end(), [](const Item& item) { return item.net != ground; }), sensed.fixed.end());
+    sensed.fixed.push_back(pad(first_net, {8 * unit, 10 * unit}, "L.1"));
+    sensed.fixed.push_back(pad(first_net, {20 * unit, 10 * unit}, "RS.1"));
+    sensed.fixed.push_back(pad(first_net, {30 * unit, 22 * unit}, "U.5"));
+    const Board on_rail = powered(sensed, plan_power(World(sensed), power_layer, {first_net}, power_cell));
+    World plain(on_rail);
+    const RunReport dropped_in = route_all(plain, RunSetup{});
+    require(dropped_in.complete() && verify(on_rail, plain.routed()).ok() && dropped_in.vias >= 3, "with nothing said, each pin of a rail drops into the rail's pour where it stands: " + dropped_in.summary(on_rail));
+    Board kelvin = on_rail;
+    kelvin.taps = {{"U.5", "RS.1"}};
+    const CheckReport untapped = verify(kelvin, plain.routed());
+    require(untapped.taps.size() == 1 && !untapped.ok(), "the check reports a sense pin that is on the pour instead of at the pad it senses: " + untapped.summary());
+    World tapped_world(kelvin);
+    const RunReport tapped = route_all(tapped_world, RunSetup{});
+    const CheckReport tapped_check = verify(kelvin, tapped_world.routed());
+    require(tapped.complete() && tapped_check.ok() && tapped_check.taps.empty(), "a sense pin is taken on its own track to the pad it senses at: " + tapped.summary(kelvin) + tapped_check.summary());
+    double sense_track = 0;
+    for (const Item& item : tapped_world.routed())
+        if (item.net == first_net && item.kind == ItemKind::track && item.shape.count > 1) sense_track += length_of(item.shape.core[0], item.shape.core[1]);
+    require(sense_track >= length_of(Point{30 * unit, 22 * unit}, Point{20 * unit, 10 * unit}) - unit, "that track runs the whole way from the sense pin to the pad");
+    Board crowded = kelvin;
+    crowded.fixed.push_back(pad(first_net, {25 * unit, 16 * unit}, "C.1"));
+    const CheckReport across = verify(crowded, tapped_world.routed());
+    require(across.taps.size() == 1 && !across.ok(), "the check reports a sense track that touches another pad of its net on the way: " + across.summary());
+    World crowded_world(crowded);
+    const RunReport apart_run = route_all(crowded_world, RunSetup{});
+    const CheckReport apart_check = verify(crowded, crowded_world.routed());
+    require(apart_run.complete() && apart_check.ok() && apart_check.taps.empty(),
+            "a sense track keeps clear of every other pad and track of its own net and meets them only at the pad it senses at: " + apart_run.summary(crowded) + apart_check.summary());
+    refuses([&] {
+        RunSetup wrong;
+        wrong.taps = {{"U.5", "A.3"}};
+        Board copy = on_rail;
+        keep_to_layers(copy, wrong);
+    }, "a sense pin and the pad it senses at must be on one net");
+    refuses([&] { plan_power(World(walled), six, {first_net}, power_cell); }, "a power plan on a layer the board does not have is refused");
+    refuses([&] { plan_power(World(walled), power_layer, {first_net}, 0); }, "a power plan without a cell size is refused");
+}
+
 const char* const sample_board = R"board((kicad_pcb
 	(version 20241229)
 	(layers
@@ -225,8 +426,9 @@ const char* const sample_board = R"board((kicad_pcb
 		(pad "2" smd oval (at 0 1) (size 0.8 0.4) (layers "B.Cu") (net 1 "GND"))
 		(pad "3" thru_hole circle (at 2 0) (size 1.2 1.2) (drill 0.6) (layers "*.Cu") (net 3 "RAIL"))
 		(pad "" np_thru_hole circle (at -3 0) (size 1 1) (drill 1) (layers "*.Cu"))
+		(pad "4" thru_hole circle (at -2 6) (size 1.2 1.2) (drill 0.6) (layers "*.Cu") (net 1 "GND"))
 	)
-	(zone (net 1) (net_name "GND") (layer "In1.Cu") (polygon (pts (xy 0 0) (xy 30 0) (xy 30 20) (xy 0 20))))
+	(zone (net 1) (net_name "GND") (layer "In1.Cu") (connect_pads (clearance 0.3)) (fill yes (thermal_gap 0.5) (thermal_bridge_width 0.5)) (polygon (pts (xy 0 0) (xy 30 0) (xy 30 20) (xy 0 20))))
 	(zone (net 0) (net_name "") (layers "F.Cu") (name "fence") (keepout (tracks not_allowed) (vias allowed)) (polygon (pts (xy 14 0) (xy 16 0) (xy 16 12) (xy 14 12))))
 )
 )board";
@@ -249,12 +451,14 @@ void board_file_is_the_input() {
     require(board.rules.layers.size() == 4 && notes.planes == 1 && board.rules.layers[1].kind == LayerKind::plane, "four copper layers are read and the inner zone makes its layer a plane");
     require(board.rules.classes.front().name == "Default" && board.rules.classes.size() == 2 && board.nets.size() == 3, "classes and nets come from the two files");
     require(board.rules.classes[board.nets[2].net_class].name == "WIDE" && board.rules.classes[board.nets[1].net_class].name == "Default", "a net takes the class its pattern names");
-    require(notes.pads == 7 && notes.keepouts == 1 && notes.footprints == 2, "pads, footprints and track keep-outs are counted");
+    require(notes.pads == 8 && notes.keepouts == 1 && notes.footprints == 2, "pads, footprints and track keep-outs are counted");
     const auto pad_named = [&](const std::string& owner) {
         for (const Item& item : board.fixed)
             if (item.owner == owner) return item;
         throw std::runtime_error("route contract failed: no pad " + owner);
     };
+    require(pad_named("U2.4").guard == 4 * unit / 5 && pad_named("U2.3").guard == 0 && pad_named("U2.2").guard == 0,
+            "a drilled pin of the plane's net is guarded by the zone's thermal gap and clearance; a pin of another net and a surface pad are not");
     const Box turned_pad = pad_named("U1.1").shape.bound();
     require(turned_pad.x0 == 4 * unit - unit / 5 && turned_pad.x1 == 4 * unit + unit / 5 && turned_pad.y0 == 10 * unit - 3 * unit / 10 && turned_pad.y1 == 10 * unit + 3 * unit / 10,
             "a pad of a footprint turned a quarter is where KiCad puts it");
@@ -272,16 +476,268 @@ void board_file_is_the_input() {
     refuses([&] { board_from_pcb(schgen::sexpr_loads("(kicad_pcb (net 1 \"A\"))"), schgen::parse_json_text(sample_project)); }, "a board file without layers is refused");
 }
 
+void pairs_run_coupled() {
+    using namespace fixture;
+    Board board = board_of(2);
+    board.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+    board.nets = {{"D_P", 1}, {"D_N", 1}, {"OTHER", 0}};
+    const Nm pitch = unit;
+    board.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1"), pad(1, {5 * unit, 10 * unit + pitch}, "A.2"), pad(0, {30 * unit, 20 * unit}, "B.1"),
+                   pad(1, {30 * unit, 20 * unit + pitch}, "B.2"), pad(2, {17 * unit, 5 * unit}, "C.1"), pad(2, {17 * unit, 25 * unit}, "D.1")};
+    World world(board);
+    const RunReport run = route_all(world, RunSetup{});
+    const CheckReport judged = verify(board, world.routed());
+    require(run.pairs == 1 && run.coupled_pairs == 1 && run.complete() && judged.ok(), "a pair is routed coupled and the board completes: " + run.summary(board) + judged.summary());
+    std::size_t beside = 0;
+    for (const Item& one : world.routed())
+        for (const Item& other : world.routed())
+            if (one.net == 0 && other.net == 1 && one.shape.count == 2 && other.shape.count == 2 && apart(one.shape, other.shape, pair_gap - pair_slack) &&
+                !apart(one.shape, other.shape, pair_gap + pair_slack))
+                ++beside;
+    require(beside >= 1, "the two tracks of the coupled run keep the stated gap");
+    require(run.coupled_length > run.breakout_length, "most of the pair's length is coupled");
+    Board through = board;
+    through.fixed[2] = pad(0, {30 * unit, 20 * unit}, "B.1", 1, 1);
+    through.fixed[3] = pad(1, {30 * unit, 20 * unit + pitch}, "B.2", 1, 1);
+    World other_side(through);
+    const RunReport crossed = route_all(other_side, RunSetup{});
+    const CheckReport crossed_check = verify(through, other_side.routed());
+    require(crossed.coupled_pairs == 1 && crossed.complete() && crossed_check.ok(), "a pair whose far pads are on the other face changes layer as a pair: " + crossed.summary(through) + crossed_check.summary());
+    std::size_t drilled = 0;
+    for (const Item& item : other_side.routed())
+        if (item.kind == ItemKind::via && (item.net == 0 || item.net == 1)) ++drilled;
+    require(drilled == 2, "the pair changes layer through exactly two vias, one for each net");
+    Board swapped = board;
+    swapped.fixed[2] = pad(1, {30 * unit, 20 * unit}, "B.1");
+    swapped.fixed[3] = pad(0, {30 * unit, 20 * unit + pitch}, "B.2");
+    World turned(swapped);
+    const RunReport untwisted = route_all(turned, RunSetup{});
+    const CheckReport untwisted_check = verify(swapped, turned.routed());
+    require(untwisted.coupled_pairs == 1 && untwisted.complete() && untwisted_check.ok(),
+            "a pair whose far pads are the other way round still arrives coupled, each track at its own pad: " + untwisted.summary(swapped) + untwisted_check.summary());
+    Board nested = board_of(2);
+    nested.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+    nested.nets = {{"OUTER_P", 1}, {"OUTER_N", 1}, {"INNER_P", 1}, {"INNER_N", 1}};
+    const Nm row = 2 * unit;
+    nested.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1"),          pad(2, {5 * unit, 10 * unit + row}, "A.2"),
+                    pad(3, {5 * unit, 10 * unit + 2 * row}, "A.3"), pad(1, {5 * unit, 10 * unit + 3 * row}, "A.4"),
+                    pad(0, {30 * unit, 8 * unit}, "B.1"),          pad(1, {30 * unit, 8 * unit + row}, "B.2"),
+                    pad(2, {30 * unit, 18 * unit}, "C.1"),         pad(3, {30 * unit, 18 * unit + row}, "C.2")};
+    World shared_exit(nested);
+    const RunReport both = route_all(shared_exit, RunSetup{});
+    const CheckReport both_check = verify(nested, shared_exit.routed());
+    require(both.pairs == 2 && both.coupled_pairs == 2 && both.complete() && both_check.ok(),
+            "two pairs that leave one part between each other's pins are both coupled: " + both.summary(nested) + both_check.summary());
+    Board deep = board_of(six);
+    deep.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+    deep.nets = {{"D_P", 1}, {"D_N", 1}, {"ground", 0}};
+    const std::size_t rear = six - 1;
+    deep.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1", 0, rear), pad(1, {5 * unit, 10 * unit + 2 * pitch}, "A.2", 0, rear), pad(0, {30 * unit, 20 * unit}, "B.1", 0, rear),
+                  pad(1, {30 * unit, 20 * unit + 2 * pitch}, "B.2", 0, rear), pad(2, {17 * unit, 5 * unit}, "C.1")};
+    deep.fixed.push_back({ItemKind::keepout, no_net, 0, 0, rectangle({17 * unit, outline.y0, 18 * unit, outline.y1}), 0, "front fence"});
+    deep.fixed.push_back({ItemKind::keepout, no_net, rear, rear, rectangle({17 * unit, outline.y0, 18 * unit, outline.y1}), 0, "rear fence"});
+    World inner(deep);
+    const RunReport buried = route_all(inner, RunSetup{});
+    require(buried.coupled_pairs == 1 && buried.complete(), "with both faces fenced a pair on drilled pads runs on an inner layer: " + buried.summary(deep));
+    require(!buried.pair_skews.empty() && buried.pair_skews.front().first > unit / 5, "the buried pair differs by more than 0.2 mm when nothing asks for a match: " + buried.pair_skews.front().second);
+    Board matched = deep;
+    matched.pair_skew = {{"D_N", unit / 5}};
+    World evened(matched);
+    const RunReport even = route_all(evened, RunSetup{});
+    const CheckReport even_check = verify(matched, evened.routed());
+    require(even.coupled_pairs == 1 && even.complete() && even_check.ok() && even.unmatched_pairs == 0 && even.pair_skews.front().first <= unit / 5 &&
+                even.pair_skews.front().second.find("bumps") != std::string::npos,
+            "a pair allowed 0.2 mm of difference gets bumps on its shorter track until it is met: " + even.summary(matched) + even_check.summary());
+    double first_copper = 0, second_copper = 0;
+    for (const Item& item : evened.routed())
+        if (item.kind == ItemKind::track && item.shape.count > 1 && item.net != ground) (item.net == 0 ? first_copper : second_copper) += length_of(item.shape.core[0], item.shape.core[1]);
+    require(std::abs(first_copper - second_copper) <= unit / 5, "the copper itself, measured afresh, is matched within the limit");
+    Board faced = deep;
+    RunSetup outer_only;
+    outer_only.class_layers["pair"] = {deep.rules.layers.front().name, deep.rules.layers.back().name};
+    keep_to_layers(faced, outer_only);
+    World kept(faced);
+    const RunReport held = route_all(kept, outer_only);
+    require(!held.complete() && held.coupled_pairs == 0, "a pair kept to the two faces is left open rather than run on a layer its width was not solved for: " + held.summary(faced));
+    for (const Item& item : kept.routed())
+        require(item.kind != ItemKind::track || item.first == 0 || item.first == rear, "no track of a class kept to the faces lies on an inner layer");
+    refuses([&] {
+        RunSetup wrong;
+        wrong.class_layers["absent"] = {deep.rules.layers.front().name};
+        Board copy = deep;
+        keep_to_layers(copy, wrong);
+    }, "keeping a class the board does not have to a layer is refused");
+    refuses([&] {
+        RunSetup wrong;
+        wrong.class_layers["pair"] = {deep.rules.layers[plane_layer].name};
+        Board copy = deep;
+        keep_to_layers(copy, wrong);
+    }, "keeping a class to a plane layer is refused");
+    Board two_planes = board_of(six);
+    two_planes.rules.layers[six - 2] = Layer{"plane below", LayerKind::plane, ground};
+    two_planes.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+    two_planes.nets = {{"D_P", 1}, {"D_N", 1}, {"ground", 0}};
+    two_planes.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1"), pad(1, {5 * unit, 10 * unit + pitch}, "A.2"), pad(0, {30 * unit, 20 * unit}, "B.1", rear, rear),
+                        pad(1, {30 * unit, 20 * unit + pitch}, "B.2", rear, rear), pad(ground, {17 * unit, 5 * unit}, "C.1")};
+    RunSetup faces_only;
+    faces_only.class_layers["pair"] = {two_planes.rules.layers.front().name, two_planes.rules.layers.back().name};
+    keep_to_layers(two_planes, faces_only);
+    World returned(two_planes);
+    const RunReport stitched = route_all(returned, faces_only);
+    const CheckReport stitched_check = verify(two_planes, returned.routed());
+    std::vector<Point> signal_vias, ground_vias;
+    for (const Item& item : returned.routed())
+        if (item.kind == ItemKind::via) (item.net == ground ? ground_vias : signal_vias).push_back(item.shape.core[0]);
+    require(stitched.coupled_pairs == 1 && stitched.complete() && stitched_check.ok() && stitched.returns == 1 && stitched.bare_changes.empty() && signal_vias.size() == 2 && ground_vias.size() == 3,
+            "a pair that goes from one face to the other between two ground planes gets one return via on each side: " + stitched.summary(two_planes) + stitched_check.summary());
+    ground_vias.erase(std::remove_if(ground_vias.begin(), ground_vias.end(), [&](const Point& at) { return length_of(at, signal_vias[0]) > constants::return_reach.value; }), ground_vias.end());
+    require(ground_vias.size() == 2, "two of the ground vias stand by the pair's vias; the third is the ground pad's own");
+    const Point middle{(signal_vias[0].x + signal_vias[1].x) / 2, (signal_vias[0].y + signal_vias[1].y) / 2};
+    require(std::abs(ground_vias[0].x + ground_vias[1].x - 2 * middle.x) <= pair_slack && std::abs(ground_vias[0].y + ground_vias[1].y - 2 * middle.y) <= pair_slack,
+            "the two return vias stand symmetrically about the pair's own vias");
+    for (const Point& at : ground_vias) {
+        const double nearest = std::min(length_of(at, signal_vias[0]), length_of(at, signal_vias[1]));
+        require(nearest <= constants::return_reach.value, "each return via stands within 200 mil of the pair's via it serves");
+    }
+    RunSetup told;
+    told.class_layers["pair"] = {"signal 0", "signal 5"};
+    told.pin_current = {{"L.1", 2.0}, {"J.1", -0.25}};
+    told.pair_skew = {{"D_P", unit / 5}};
+    told.pairs_only = true;
+    const RunSetup back = read_setup(schgen::parse_json_text(setup_text(told)));
+    require(back.class_layers == told.class_layers && back.pin_current == told.pin_current && back.pair_skew == told.pair_skew && back.pairs_only && back.passes == told.passes &&
+                back.search.pitch == told.search.pitch && back.search.budget == told.search.budget,
+            "a route setup written out reads back the same: " + setup_text(told));
+    require(pair_partner("USB_D+") == std::optional<std::string>("USB_D-") && pair_partner("CLK_N") == std::optional<std::string>("CLK_P") && !pair_partner("RESET"),
+            "pair partners follow the KiCad suffixes");
+    require(pair_names("USB_DP", "USB_DM") && pair_partner("USB_DM") == std::optional<std::string>("USB_DP"), "a pair may be named with P and M");
+    require(pair_names("BUS_DP_OUT", "BUS_DN_OUT") && pair_names("A+", "A-") && !pair_names("BUS_DP_OUT", "BUS_DP_OUT") && !pair_names("NET_P1", "NET_N2") && !pair_names("AP", "AX"),
+            "two nets of a pair class are a pair when their names differ by one P or N, or one plus or minus");
+}
+
+
+void straddled_pins_are_guarded() {
+    using namespace fixture;
+    Board board = board_of(2);
+    board.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+    board.nets = {{"D_P", 1}, {"D_N", 1}, {"SUPPLY", 0}};
+    const Nm row = 2 * unit;
+    board.fixed = {pad(0, {10 * unit, 10 * unit}, "U1.1"),        pad(2, {10 * unit, 10 * unit + row}, "U1.2"), pad(1, {10 * unit, 10 * unit + 2 * row}, "U1.3"),
+                   pad(0, {30 * unit, 12 * unit}, "J1.1"),        pad(1, {30 * unit, 12 * unit + row}, "J1.2"), pad(2, {30 * unit, 26 * unit}, "C1.1")};
+    World world(board);
+    const RunReport run = route_all(world, RunSetup{});
+    const CheckReport judged = verify(board, world.routed());
+    require(run.guarded == 1, "a pin between the two pads of a pair is given its via first: " + run.summary(board));
+    require(run.coupled_pairs == 1 && run.complete() && judged.ok(), "the pair still couples and the pin between its pads is joined: " + run.summary(board) + judged.summary());
+}
+
+void shut_exits_are_named() {
+    using namespace fixture;
+    const Nm long_half = 2 * unit / 5, short_half = unit / 8, row_pitch = unit / 2;
+    const int rows = 4;
+    const auto chip = [&](int blocker_net, Point blocker_at) {
+        Board board = board_of(2);
+        board.nets = {{"SIGNAL", 0}, {"OTHER", 0}};
+        board.fixed.clear();
+        for (const Nm column : {10 * unit, 14 * unit})
+            for (int row = 0; row < rows; ++row) {
+                const Point at{column, 10 * unit + row * row_pitch};
+                const bool named = column == 10 * unit && row == 1;
+                board.fixed.push_back({ItemKind::pad, named ? 0 : no_net, 0, 0, rectangle({at.x - long_half, at.y - short_half, at.x + long_half, at.y + short_half}), 0,
+                                       "U1." + std::to_string(board.fixed.size() + 1)});
+            }
+        board.fixed.push_back({ItemKind::pad, blocker_net, 0, 0,
+                               rectangle({blocker_at.x - short_half, blocker_at.y - short_half, blocker_at.x + short_half, blocker_at.y + short_half}), 0, "C1.1"});
+        return board;
+    };
+    const Point ahead{9 * unit, 10 * unit + row_pitch}, far_ahead{7 * unit, 10 * unit + row_pitch};
+    const Board blocked = chip(1, ahead);
+    const std::vector<ShutExit> shut = shut_exits(World(blocked));
+    require(shut.size() == 1 && shut.front().pin == "U1.2" && shut.front().blocker == "pad C1.1", "a pad of another net straight ahead of a crowded pin is named as shutting it");
+    const Board own = chip(0, ahead);
+    require(shut_exits(World(own)).empty(), "a pad of the pin's own net does not shut its way out");
+    const Board clear = chip(1, far_ahead);
+    require(shut_exits(World(clear)).empty(), "a pad beyond one via site does not shut the way out");
+}
+}
+
+void lanes_are_kept_until_left() {
+    using namespace fixture;
+    Board board = board_of(1);
+    board.fixed = {pad(first_net, left, "A.1"), pad(first_net, right, "B.1")};
+    const Point mouth{15 * unit, 4 * unit};
+    SearchSetup setup;
+    setup.lanes = {Lane{Box{14 * unit, 5 * unit, 16 * unit, 15 * unit}, 0, second_net, std::numeric_limits<std::size_t>::max(), mouth}};
+    const double straight_run = length_of(left, right);
+    World kept(board);
+    const SearchResult round = find_path(kept, setup, first_net, {0}, {1});
+    require(round.path && round.path->length > straight_run + 2 * static_cast<double>(unit),
+            "a track of another net goes round a pin's lane while that pin has not left its stub");
+    World gone(board);
+    gone.add({ItemKind::track, second_net, 0, 0, capsule(mouth, Point{mouth.x, mouth.y - unit}, track_width / 2), 0, {}, 0});
+    const SearchResult through = find_path(gone, setup, first_net, {0}, {1});
+    require(through.path && through.path->length <= straight_run, "once the pin's own track has left the stub the lane is open to every net");
+}
+
+void plane_lookup_is_exact() {
+    using namespace fixture;
+    Board board = board_of(six);
+    board.nets = {{"signal", 0}, {"rail left", 0}, {"ground", 0}, {"rail right", 0}};
+    const int rail_left = 1, rail_right = 3;
+    Layer& power = board.rules.layers[power_layer];
+    power = Layer{"power", LayerKind::plane, rail_left};
+    power.regions = {Region{rail_left, {{unit, unit}, {19 * unit, unit}, {19 * unit, 12 * unit}, {9 * unit, 12 * unit}, {9 * unit, 29 * unit}, {unit, 29 * unit}}, 1, clearance, track_width},
+                     Region{rail_right, {{21 * unit, unit}, {39 * unit, unit}, {39 * unit, 29 * unit}, {21 * unit, 29 * unit}}, 1, clearance, track_width},
+                     Region{rail_right, {{5 * unit, 3 * unit}, {30 * unit, 20 * unit}, {5 * unit, 20 * unit}}, 2, clearance, track_width}};
+    const PlaneGrid grid(power, board.outline);
+    const Nm step = unit / 8;
+    std::size_t differing = 0, seen = 0;
+    for (int round = 0; round < 2; ++round)
+        for (Nm x = -unit; x <= outline.x1 + unit; x += step)
+            for (Nm y = -unit; y <= outline.y1 + unit; y += step) {
+                ++seen;
+                if (grid.region_at(power, {x, y}) != power.region_at({x, y})) ++differing;
+            }
+    require(seen > 0 && differing == 0, "the plane lookup names the same pour as the outlines at every point, on outlines, at corners, off the board, and when asked twice: " + std::to_string(differing) + " differ");
+    const World world(board);
+    require(power.pierced_safely(rail_left, {30 * unit, 15 * unit}, unit / 4, world.plane(power_layer)) == power.pierced_safely(rail_left, {30 * unit, 15 * unit}, unit / 4) &&
+                power.holds(rail_left, {5 * unit, 25 * unit}, unit / 4, world.plane(power_layer)) && power.meets(rail_right, {20 * unit, 10 * unit}, unit, world.plane(power_layer)),
+            "the layer's questions give the same answers through the lookup");
+}
+
+void spokes_are_kept_clear() {
+    using namespace fixture;
+    Board board = board_of(six);
+    const Point at{15 * unit, 10 * unit};
+    Item pin = pad(ground, at, "J.1", 0, six - 1);
+    pin.drill = unit / 2;
+    pin.guard = unit;
+    board.fixed = {pin};
+    const World world(board);
+    const Nm beside = pad_half + via_pad / 2 + unit / 2, beyond = pad_half + via_pad / 2 + unit + unit / 10;
+    require(world.conflict(via(board, first_net, {at.x + beside, at.y})).has_value(),
+            "a via of another net is refused where its hole in the plane would cut the spokes that join a drilled pin to that plane");
+    require(!world.conflict(via(board, first_net, {at.x + beyond, at.y})).has_value(), "the same via is taken once it stands clear of the spokes");
+    require(!world.conflict(via(board, ground, {at.x + beside, at.y})).has_value(), "a via of the pin's own net cuts nothing and may stand beside it");
+    require(!world.conflict(Item{ItemKind::track, first_net, 0, 0, disc({at.x + beside, at.y}, track_width / 2), 0, {}, 0}).has_value(),
+            "a track makes no hole in the plane and keeps only its own clearance from the pin");
 }
 
 int main() {
     try {
+        plane_lookup_is_exact();
+        spokes_are_kept_clear();
+        lanes_are_kept_until_left();
         geometry_is_exact();
         layer_counts_are_input();
         world_judges_and_undoes();
         verifier_finds_every_fault();
         router_joins_a_board();
         board_file_is_the_input();
+        pairs_run_coupled();
+        shut_exits_are_named();
+        straddled_pins_are_guarded();
+        power_layer_is_shared();
         std::cout << "route contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

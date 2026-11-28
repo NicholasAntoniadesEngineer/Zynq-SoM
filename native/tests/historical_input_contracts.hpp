@@ -167,7 +167,53 @@ inline void drop_backup_selector(schgen::CircuitSheetIr& live) {
     live.parts.erase(std::remove_if(live.parts.begin(), live.parts.end(), [](const auto& p) { return p.ref == "J1" || p.ref == "R3"; }),
                      live.parts.end());
 }
+inline void untie_chassis(schgen::CircuitSheetIr& live, const std::vector<schgen::CircuitPinRefIr>& shell, const std::string& before) {
+    require(std::count_if(live.nets.begin(), live.nets.end(), [](const auto& n) { return n.name == "GND"; }) == 1 &&
+            std::none_of(live.nets.begin(), live.nets.end(), [](const auto& n) { return n.name == "CHASSIS_GND"; }),
+            "reviewed chassis tie " + live.name);
+    const auto ground = std::find_if(live.nets.begin(), live.nets.end(), [](const auto& n) { return n.name == "GND"; });
+    require(ground->net_class == "ground" && ground->pins.size() >= shell.size(), "reviewed chassis ground " + live.name);
+    const auto tail = ground->pins.end() - static_cast<std::ptrdiff_t>(shell.size());
+    for (std::size_t i = 0; i < shell.size(); ++i)
+        require((tail + static_cast<std::ptrdiff_t>(i))->ref == shell[i].ref && (tail + static_cast<std::ptrdiff_t>(i))->pin == shell[i].pin,
+                "reviewed chassis pin " + live.name + "." + shell[i].ref + "." + shell[i].pin);
+    ground->pins.erase(tail, ground->pins.end());
+    if (ground->pins.empty()) live.nets.erase(ground);
+    schgen::CircuitNetIr chassis;
+    chassis.name = "CHASSIS_GND"; chassis.net_class = "ground"; chassis.pins = shell;
+    const auto slot = before.empty() ? live.nets.end()
+                                     : std::find_if(live.nets.begin(), live.nets.end(), [&](const auto& n) { return n.name == before; });
+    require(before.empty() || slot != live.nets.end(), "reviewed chassis slot " + live.name);
+    live.nets.insert(slot, chassis);
+}
+inline void restore_chassis_waiver(schgen::CircuitSheetIr& live) {
+    require(std::none_of(live.waivers.begin(), live.waivers.end(), [](const auto& w) { return w.kind == "tp_waivers"; }),
+            "reviewed chassis waiver already present " + live.name);
+    live.waivers.push_back({"tp_waivers", "CHASSIS_GND", "chassis island is probeable at every connector shell tab (USB-C/HDMI/magjack); no pad needed"});
+}
+inline void restore_ground_test_point(schgen::CircuitSheetIr& live) {
+    require(std::none_of(live.parts.begin(), live.parts.end(), [](const auto& p) { return p.ref == "TP4"; }), "reviewed ground test point already present " + live.name);
+    const auto before = std::find_if(live.parts.begin(), live.parts.end(), [](const auto& p) { return p.ref == "TP3"; });
+    require(before != live.parts.end() && before->lib_id == "Connector:TestPoint", "reviewed test point slot " + live.name);
+    auto probe = *before;
+    probe.ref = "TP4";
+    probe.value = "GND";
+    live.parts.insert(std::next(before), probe);
+    require(std::count_if(live.nets.begin(), live.nets.end(), [](const auto& n) { return n.name == "GND"; }) == 1, "unique reviewed ground net " + live.name);
+    std::find_if(live.nets.begin(), live.nets.end(), [](const auto& n) { return n.name == "GND"; })->pins.push_back({"TP4", "1"});
+}
 inline schgen::CircuitSheetIr project_reviewed_circuit(schgen::CircuitSheetIr live, const std::string& project_name) {
+    if (live.name == "power") restore_ground_test_point(live);
+    if (project_name == "carrier" || project_name == "devkit_mini") {
+        if (live.name == "mechanical") untie_chassis(live, {{"H1", "1"}, {"H2", "1"}, {"H3", "1"}, {"H4", "1"}}, "");
+        if (live.name == "pd_input" || live.name == "usb_uart_connector" || live.name == "usb_jtag_connector")
+            untie_chassis(live, {{"J1", "4"}, {"J1", "3"}, {"J1", "2"}, {"J1", "1"}}, "");
+        if (live.name == "pd_input") restore_chassis_waiver(live);
+        if (live.name == "usbc_otg") untie_chassis(live, {{"J2", "4"}, {"J2", "3"}, {"J2", "2"}, {"J2", "1"}}, "");
+        if (live.name == "hdmi_rx" || live.name == "hdmi_tx") untie_chassis(live, {{"J1", "20"}, {"J1", "21"}, {"J1", "22"}, {"J1", "23"}}, "");
+        if (live.name == "rj45_connector") untie_chassis(live, {{"J1", "13"}}, "");
+        if (live.name == "ethernet") untie_chassis(live, {{"C5", "2"}}, "ETH_TCT");
+    }
     if (project_name == "carrier" && live.name == "board_qwiic") restore_wire_connector(live, "J1");
     if (project_name == "carrier" && live.name == "board_services") drop_backup_selector(live);
     if (project_name == "carrier" && live.name == "fmc") drop_code(live, "J1", "C50980");

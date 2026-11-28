@@ -155,8 +155,8 @@ JsonNode class_dict(const std::string &name, const std::optional<DifferentialGeo
                {"schematic_color", j(std::string("rgba(0, 0, 0, 0.000)"))},
                {"track_width", j(pcb_project_class_precision4dp(track, counts))},
                {"tuning_profile", j(std::string())},
-               {"via_diameter", j(.6)},
-               {"via_drill", j(.3)},
+               {"via_diameter", j(p.signal_via_size)},
+               {"via_drill", j(p.signal_via_drill)},
                {"wire_width", j(6)}});
 }
 } // namespace

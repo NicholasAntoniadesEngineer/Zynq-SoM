@@ -102,7 +102,7 @@ int main(int argc,char** argv) {
             },"2kV component substitution");
         }
         for(const auto* scope:{"carrier","devkit_mini"}) {
-            rejects(sources,[&](auto& s){sheet(s,scope,"mechanical").nets[0].name="GND";},"chassis connection");
+            rejects(sources,[&](auto& s){sheet(s,scope,"mechanical").nets[0].name="CHASSIS_GND";},"chassis connection");
             rejects(sources,[&](auto& s){
                 auto& c=sheet(s,scope,"som_decoupling");
                 for(auto& n:c.nets)if(n.name=="GND")n.pins.erase(n.pins.begin());

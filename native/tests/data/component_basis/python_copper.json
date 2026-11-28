@@ -39,19 +39,19 @@
         },
         {
           "eid": "CD-04",
-          "title": "CHASSIS_GND island + single-point GND bond",
-          "assumes": "a CHASSIS_GND copper island (connector shells + mounting ring) joined to signal GND at EXACTLY ONE point (bonding pad / 0R / via stitch near power entry)",
+          "title": "Chassis on board ground: mounting holes and connector shells in the ground planes",
+          "assumes": "the mounting holes and connector shells are pads of the board ground net and sit directly in its ground planes (ruling of 2026-11-28: chassis ground is always connected to board ground, on every board)",
           "where": [
             "carrier/subsystems/mechanical/mechanical.py:9"
           ],
           "emits": "UNMEASURED — no emitted board scanned",
           "status": "UNMEASURED",
-          "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
+          "risk": "a shell or mounting hole left on a net of its own has no DC reference (ESD return path open) and can only be joined by long thin tracks"
         },
         {
           "eid": "CD-05",
           "title": "Bob-Smith trunk copper (BS_COMMON island)",
-          "assumes": "a Bob-Smith common trunk (4 x 75R || 1n/2kV into BS_COMMON) laid in copper on the chassis-side island, spaced for the 2kV surge rating (IEEE 802.3 40.7.1)",
+          "assumes": "a Bob-Smith common trunk (4 x 75R || 1n/2kV into BS_COMMON) laid in copper on the ground side of the isolation gap, spaced for the 2kV surge rating (IEEE 802.3 40.7.1)",
           "where": [
             "subsystems/ethernet/ethernet.py:69"
           ],
@@ -138,19 +138,19 @@
         },
         {
           "eid": "CD-04",
-          "title": "CHASSIS_GND island + single-point GND bond",
-          "assumes": "a CHASSIS_GND copper island (connector shells + mounting ring) joined to signal GND at EXACTLY ONE point (bonding pad / 0R / via stitch near power entry)",
+          "title": "Chassis on board ground: mounting holes and connector shells in the ground planes",
+          "assumes": "the mounting holes and connector shells are pads of the board ground net and sit directly in its ground planes (ruling of 2026-11-28: chassis ground is always connected to board ground, on every board)",
           "where": [
             "carrier/subsystems/mechanical/mechanical.py:9"
           ],
-          "emits": "CHASSIS_GND board-level copper: 0 zones, 0 vias (pads only otherwise); no bond stitch emitted",
-          "status": "NOTHING",
-          "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
+          "emits": "GND board-level copper: 9 zones, 34 vias; the mounting holes and shells are pads of it",
+          "status": "EMITTED",
+          "risk": "a shell or mounting hole left on a net of its own has no DC reference (ESD return path open) and can only be joined by long thin tracks"
         },
         {
           "eid": "CD-05",
           "title": "Bob-Smith trunk copper (BS_COMMON island)",
-          "assumes": "a Bob-Smith common trunk (4 x 75R || 1n/2kV into BS_COMMON) laid in copper on the chassis-side island, spaced for the 2kV surge rating (IEEE 802.3 40.7.1)",
+          "assumes": "a Bob-Smith common trunk (4 x 75R || 1n/2kV into BS_COMMON) laid in copper on the ground side of the isolation gap, spaced for the 2kV surge rating (IEEE 802.3 40.7.1)",
           "where": [
             "subsystems/ethernet/ethernet.py:69"
           ],
@@ -237,19 +237,19 @@
         },
         {
           "eid": "CD-04",
-          "title": "CHASSIS_GND island + single-point GND bond",
-          "assumes": "a CHASSIS_GND copper island (connector shells + mounting ring) joined to signal GND at EXACTLY ONE point (bonding pad / 0R / via stitch near power entry)",
+          "title": "Chassis on board ground: mounting holes and connector shells in the ground planes",
+          "assumes": "the mounting holes and connector shells are pads of the board ground net and sit directly in its ground planes (ruling of 2026-11-28: chassis ground is always connected to board ground, on every board)",
           "where": [
             "carrier/subsystems/mechanical/mechanical.py:9"
           ],
-          "emits": "CHASSIS_GND board-level copper: 0 zones, 0 vias (pads only otherwise); no bond stitch emitted",
-          "status": "NOTHING",
-          "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
+          "emits": "GND board-level copper: 8 zones, 31 vias; the mounting holes and shells are pads of it",
+          "status": "EMITTED",
+          "risk": "a shell or mounting hole left on a net of its own has no DC reference (ESD return path open) and can only be joined by long thin tracks"
         },
         {
           "eid": "CD-05",
           "title": "Bob-Smith trunk copper (BS_COMMON island)",
-          "assumes": "a Bob-Smith common trunk (4 x 75R || 1n/2kV into BS_COMMON) laid in copper on the chassis-side island, spaced for the 2kV surge rating (IEEE 802.3 40.7.1)",
+          "assumes": "a Bob-Smith common trunk (4 x 75R || 1n/2kV into BS_COMMON) laid in copper on the ground side of the isolation gap, spaced for the 2kV surge rating (IEEE 802.3 40.7.1)",
           "where": [
             "subsystems/ethernet/ethernet.py:69"
           ],
