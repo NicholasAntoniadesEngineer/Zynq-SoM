@@ -210,13 +210,18 @@ public:
         const Box bound = item.shape.bound();
         const auto low = [&](Nm value, Nm origin) { return (value - origin + setup_.pitch - 1) / setup_.pitch; };
         const auto high = [&](Nm value, Nm origin) { return (value - origin) / setup_.pitch; };
-        for (std::size_t layer = item.first; layer <= item.last; ++layer) {
-            if (!board_.routable(net_, layer)) continue;
-            for (std::int64_t column = low(bound.x0, board_.outline.x0); column <= high(bound.x1, board_.outline.x0); ++column)
-                for (std::int64_t row = low(bound.y0, board_.outline.y0); row <= high(bound.y1, board_.outline.y0); ++row) {
-                    const Cell cell{column, row, layer};
-                    if (touching(item.shape, disc(point(cell), 0))) cells.push_back(cell);
-                }
+        Shape spine = item.shape;
+        if (item.kind == ItemKind::track) spine.radius = std::min(spine.radius, setup_.pitch / 2);
+        for (const Shape& reach : {spine, item.shape}) {
+            for (std::size_t layer = item.first; layer <= item.last; ++layer) {
+                if (!board_.routable(net_, layer)) continue;
+                for (std::int64_t column = low(bound.x0, board_.outline.x0); column <= high(bound.x1, board_.outline.x0); ++column)
+                    for (std::int64_t row = low(bound.y0, board_.outline.y0); row <= high(bound.y1, board_.outline.y0); ++row) {
+                        const Cell cell{column, row, layer};
+                        if (touching(reach, disc(point(cell), 0))) cells.push_back(cell);
+                    }
+            }
+            if (!cells.empty()) break;
         }
         return cells;
     }

@@ -110,6 +110,7 @@ struct State {
     std::vector<std::vector<std::size_t>> stubs;
     bool coupled = false;
     std::size_t boost = 1;
+    std::string tried;
 };
 
 void note_walls(const World& world, const std::vector<std::size_t>& blockers, std::size_t fixed, int self, Point about, std::map<int, double>& nearest) {
@@ -450,7 +451,7 @@ std::vector<ShutExit> shut_exits(const World& world) {
 RunReport route_all(World& world, const RunSetup& stated) {
     const Board& board = world.board();
     std::vector<State> states;
-    for (Job& job : jobs_of(world)) states.push_back({std::move(job), {}, {}, {}, {}, 0, {}});
+    for (Job& job : jobs_of(world)) states.push_back({std::move(job), {}, {}, {}, {}, 0, {}, false, 1, {}});
     std::stable_sort(states.begin(), states.end(), [&](const State& a, const State& b) {
         if (a.job.plane != b.job.plane) return a.job.plane;
         const bool stated_a = board.nets[static_cast<std::size_t>(a.job.net)].net_class != 0, stated_b = board.nets[static_cast<std::size_t>(b.job.net)].net_class != 0;
@@ -603,7 +604,10 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 return more;
             };
             pulled = pull_more();
-            if (pulled.empty()) continue;
+            if (pulled.empty()) {
+                states[failed].tried = states[failed].walls.empty() ? "; no routed net was found in its way" : "; the nets in its way are planes, pairs or were already pulled out as often as allowed";
+                continue;
+            }
             const std::size_t mark = world.mark();
             std::vector<State> before{states[failed]};
             for (const std::size_t index : pulled) before.push_back(states[index]);
@@ -632,9 +636,16 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 gained = true;
                 continue;
             }
+            std::string tried = "; pulling out";
+            for (const std::size_t index : pulled) tried += " " + world.board().nets[static_cast<std::size_t>(states[index].job.net)].name;
+            tried += states[failed].outcome.joined > before.front().outcome.joined ? " let it through, but then these could not be laid again:" : " did not let it through";
+            if (states[failed].outcome.joined > before.front().outcome.joined)
+                for (std::size_t slot = 0; slot < pulled.size(); ++slot)
+                    if (states[pulled[slot]].outcome.joined < before[slot + 1].outcome.joined) tried += " " + world.board().nets[static_cast<std::size_t>(states[pulled[slot]].job.net)].name;
             world.rollback(mark);
             states[failed] = before.front();
             for (std::size_t slot = 0; slot < pulled.size(); ++slot) states[pulled[slot]] = before[slot + 1];
+            states[failed].tried = tried;
         }
         report.pass_failures.push_back(open_nets);
         report.passes = round + 1;
@@ -668,6 +679,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
         report.vias += state.outcome.vias;
         report.length += state.outcome.length;
         report.nets.push_back(state.outcome);
+        if (state.outcome.joined < state.outcome.links) report.nets.back().failure += state.tried;
     }
     return report;
 }
