@@ -78,7 +78,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     const auto reached = [&](const Item& one, const Item& two) {
         std::vector<std::size_t> layers;
         for (std::size_t on = std::max(one.first, two.first); on <= std::min(one.last, two.last); ++on)
-            if (board.rules.layers[on].kind == LayerKind::signal) layers.push_back(on);
+            if (board.routable(first, on)) layers.push_back(on);
         return layers;
     };
     const std::vector<std::size_t> near_layers = reached(near_one, near_two), far_layers = reached(far_one, far_two);

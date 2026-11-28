@@ -390,6 +390,38 @@ void pairs_run_coupled() {
     const CheckReport both_check = verify(nested, shared_exit.routed());
     require(both.pairs == 2 && both.coupled_pairs == 2 && both.complete() && both_check.ok(),
             "two pairs that leave one part between each other's pins are both coupled: " + both.summary(nested) + both_check.summary());
+    Board deep = board_of(six);
+    deep.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+    deep.nets = {{"D_P", 1}, {"D_N", 1}, {"ground", 0}};
+    const std::size_t rear = six - 1;
+    deep.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1", 0, rear), pad(1, {5 * unit, 10 * unit + 2 * pitch}, "A.2", 0, rear), pad(0, {30 * unit, 20 * unit}, "B.1", 0, rear),
+                  pad(1, {30 * unit, 20 * unit + 2 * pitch}, "B.2", 0, rear), pad(2, {17 * unit, 5 * unit}, "C.1")};
+    deep.fixed.push_back({ItemKind::keepout, no_net, 0, 0, rectangle({17 * unit, outline.y0, 18 * unit, outline.y1}), 0, "front fence"});
+    deep.fixed.push_back({ItemKind::keepout, no_net, rear, rear, rectangle({17 * unit, outline.y0, 18 * unit, outline.y1}), 0, "rear fence"});
+    World inner(deep);
+    const RunReport buried = route_all(inner, RunSetup{});
+    require(buried.coupled_pairs == 1 && buried.complete(), "with both faces fenced a pair on drilled pads runs on an inner layer: " + buried.summary(deep));
+    Board faced = deep;
+    RunSetup outer_only;
+    outer_only.class_layers["pair"] = {deep.rules.layers.front().name, deep.rules.layers.back().name};
+    keep_to_layers(faced, outer_only);
+    World kept(faced);
+    const RunReport held = route_all(kept, outer_only);
+    require(!held.complete() && held.coupled_pairs == 0, "a pair kept to the two faces is left open rather than run on a layer its width was not solved for: " + held.summary(faced));
+    for (const Item& item : kept.routed())
+        require(item.kind != ItemKind::track || item.first == 0 || item.first == rear, "no track of a class kept to the faces lies on an inner layer");
+    refuses([&] {
+        RunSetup wrong;
+        wrong.class_layers["absent"] = {deep.rules.layers.front().name};
+        Board copy = deep;
+        keep_to_layers(copy, wrong);
+    }, "keeping a class the board does not have to a layer is refused");
+    refuses([&] {
+        RunSetup wrong;
+        wrong.class_layers["pair"] = {deep.rules.layers[plane_layer].name};
+        Board copy = deep;
+        keep_to_layers(copy, wrong);
+    }, "keeping a class to a plane layer is refused");
     require(pair_partner("USB_D+") == std::optional<std::string>("USB_D-") && pair_partner("CLK_N") == std::optional<std::string>("CLK_P") && !pair_partner("RESET"),
             "pair partners follow the KiCad suffixes");
     require(pair_names("USB_DP", "USB_DM") && pair_partner("USB_DM") == std::optional<std::string>("USB_DP"), "a pair may be named with P and M");

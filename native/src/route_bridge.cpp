@@ -129,7 +129,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "class_layers"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -142,7 +142,32 @@ RunSetup read_setup(const JsonNode& root) {
     const JsonNode* only = object_field(root, "pairs_only");
     if (!only || only->kind != JsonKind::Bool) throw RouteError("route setup: 'pairs_only' must be true or false");
     setup.pairs_only = only->bool_value;
+    const JsonNode* kept = object_field(root, "class_layers");
+    if (!kept || kept->kind != JsonKind::Object) throw RouteError("route setup: 'class_layers' must be an object naming, for each net class kept to certain layers, those layers; empty when none is");
+    for (const auto& [name, layers] : kept->object_value) {
+        if (layers.kind != JsonKind::Array || layers.array_value.empty()) throw RouteError("route setup: class_layers '" + name + "' must list at least one layer");
+        for (const JsonNode& layer : layers.array_value) {
+            if (layer.kind != JsonKind::String) throw RouteError("route setup: class_layers '" + name + "' must list layer names");
+            setup.class_layers[name].push_back(layer.string_value);
+        }
+    }
     return setup;
+}
+
+void keep_to_layers(Board& board, const RunSetup& setup) {
+    for (const auto& kept : setup.class_layers) {
+        const std::string& name = kept.first;
+        const std::vector<std::string>& layers = kept.second;
+        const auto entry = std::find_if(board.rules.classes.begin(), board.rules.classes.end(), [&](const NetClass& candidate) { return candidate.name == name; });
+        if (entry == board.rules.classes.end()) throw RouteError("route setup: class_layers names the net class " + name + ", which the board does not have");
+        entry->layers.assign(board.rules.layers.size(), 0);
+        for (const std::string& layer : layers) {
+            const auto found = std::find_if(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& candidate) { return candidate.name == layer; });
+            if (found == board.rules.layers.end()) throw RouteError("route setup: class_layers of " + name + " names the layer " + layer + ", which the board does not have");
+            if (found->kind != LayerKind::signal) throw RouteError("route setup: class_layers of " + name + " names " + layer + ", which carries a plane and no tracks");
+            entry->layers[static_cast<std::size_t>(found - board.rules.layers.begin())] = 1;
+        }
+    }
 }
 
 std::string with_copper(const std::string& board_text, const Board& board, const std::vector<Item>& copper) {
@@ -222,8 +247,9 @@ std::optional<int> run_route_command(int argc, char** argv) {
     }
     const std::string text = slurp(argv[2]);
     ReadNotes notes;
-    const Board board = board_from_pcb(sexpr_loads(text), parse_json_file(argv[3]), &notes);
+    Board board = board_from_pcb(sexpr_loads(text), parse_json_file(argv[3]), &notes);
     const RunSetup setup = read_setup(parse_json_file(argv[4]));
+    keep_to_layers(board, setup);
     World world(board);
     std::cout << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
               << " classes, " << notes.footprints << " footprints, " << notes.pads << " pads, " << notes.tracks << " tracks and " << notes.vias << " vias already on the board, "

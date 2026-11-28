@@ -136,9 +136,14 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
     if (job.plane) {
         state.outcome.links = job.terminals.size();
         if (state.done.empty()) state.done.assign(job.terminals.size(), 0);
+        const auto with_stubs = [&](std::size_t terminal) {
+            std::vector<std::size_t> items = job.terminals[terminal].items;
+            items.insert(items.end(), state.stubs[terminal].begin(), state.stubs[terminal].end());
+            return items;
+        };
         for (std::size_t index = 0; index < job.terminals.size(); ++index) {
             if (state.done[index]) continue;
-            const SearchResult found = find_plane_drop(world, setup.search, job.net, job.terminals[index].items);
+            const SearchResult found = find_plane_drop(world, setup.search, job.net, with_stubs(index));
             opened += found.opened;
             std::vector<std::size_t> added;
             if (!found.path || !commit(world, *found.path, added)) {
@@ -155,7 +160,10 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             if (state.done[index]) continue;
             std::vector<std::size_t> tree = state.items;
             for (std::size_t other = 0; other < job.terminals.size(); ++other)
-                if (state.done[other]) tree.insert(tree.end(), job.terminals[other].items.begin(), job.terminals[other].items.end());
+                if (state.done[other]) {
+                    const std::vector<std::size_t> reached = with_stubs(other);
+                    tree.insert(tree.end(), reached.begin(), reached.end());
+                }
             std::vector<std::size_t> added;
             if (tree.empty()) {
                 state.done[index] = 1;
@@ -163,7 +171,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 continue;
             }
             {
-                const SearchResult found = find_path(world, setup.search, job.net, job.terminals[index].items, tree);
+                const SearchResult found = find_path(world, setup.search, job.net, with_stubs(index), tree);
                 opened += found.opened;
                 if (found.path && commit(world, *found.path, added)) {
                     state.done[index] = 1;
@@ -343,7 +351,6 @@ std::size_t lay_stubs(World& world, std::vector<State>& states, std::vector<Lane
     std::size_t laid = 0;
     for (State& state : states) {
         state.stubs.assign(state.job.terminals.size(), {});
-        if (state.job.plane) continue;
         for (std::size_t index = 0; index < state.job.terminals.size(); ++index)
             for (const std::size_t id : state.job.terminals[index].items) {
                 const auto found = stub_of.find(id);
