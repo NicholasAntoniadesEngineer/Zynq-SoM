@@ -219,7 +219,7 @@ void route_state(World& world, const RunSetup& setup, State& state, std::size_t 
         if (std::find(state.walls.begin(), state.walls.end(), entry.second) == state.walls.end()) state.walls.push_back(entry.second);
 }
 
-std::size_t lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lanes) {
+std::size_t lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lanes, std::vector<std::string>& shut) {
     const Board& board = world.board();
     std::map<std::string, std::vector<std::size_t>> parts;
     for (std::size_t id = 0; id < board.fixed.size(); ++id) {
@@ -254,6 +254,9 @@ std::size_t lay_stubs(World& world, std::vector<State>& states, std::vector<Lane
             const Nm sign = (along_x ? static_cast<double>(centre.x) >= middle_x : static_cast<double>(centre.y) >= middle_y) ? 1 : -1;
             const Nm reach = std::max(wide, tall) / 2 + board.rules.vias[entry.via].pad + entry.clearance;
             const Point end = along_x ? Point{centre.x + sign * reach, centre.y} : Point{centre.x, centre.y + sign * reach};
+            const Item slimmest{ItemKind::track, pad.net, pad.first, pad.first, capsule(centre, end, board.rules.least_track / 2), 0, {}, 0};
+            if (const auto hit = world.conflict(slimmest))
+                shut.push_back(pad.owner + " (" + (hit->edge ? std::string("the board edge") : std::string(kind_name(world.item(hit->item).kind)) + " " + world.item(hit->item).owner) + ")");
             for (Nm width = std::min(entry.track, narrow); width >= board.rules.least_track; width -= static_cast<Nm>(constants::stub_step.value)) {
                 const Item stub{ItemKind::track, pad.net, pad.first, pad.first, capsule(centre, end, width / 2), 0, {}, 0};
                 if (world.conflict(stub)) continue;
@@ -305,7 +308,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
     });
     RunReport report;
     RunSetup setup = stated;
-    report.stubs = lay_stubs(world, states, setup.search.lanes);
+    report.stubs = lay_stubs(world, states, setup.search.lanes, report.shut_pins);
     std::vector<std::pair<std::size_t, std::size_t>> couples;
     std::vector<bool> taken(states.size(), false);
     for (std::size_t index = 0; index < states.size(); ++index) {
@@ -478,6 +481,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
 
 std::string RunReport::summary(const Board& board) const {
     std::string out = "ROUTE: " + std::to_string(stubs) + " exit stubs laid at crowded pins first\n";
+    out += "  crowded pins whose straight way out is shut by a fixed item: " + std::to_string(shut_pins.size()) + "\n";
+    for (const std::string& row : shut_pins) out += "    " + row + "\n";
     out += std::to_string(joined) + " of " + std::to_string(links) + " connections made (" + std::to_string(first_joined) + " before any net was pulled out, " +
                       std::to_string(ripped) + " nets pulled out and routed again over " + std::to_string(passes) + " rounds); " +
                       std::to_string(static_cast<long long>(std::llround(length / 1e6))) + " mm of track, " + std::to_string(vias) + " vias; " + std::to_string(opened) +
