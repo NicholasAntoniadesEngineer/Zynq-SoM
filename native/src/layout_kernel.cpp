@@ -781,6 +781,10 @@ std::optional<Breach> Kernel::self_breach(std::size_t part, const Shape& shape, 
     if (!item.edge && problem_.rules.edge_setback > 0 &&
         !inside(shape.gate, grown(board_.outline(), -problem_.rules.edge_setback)))
         return Breach::off_board;
+    if (!item.fixed && !item.edge) {
+        const Box legal = grown(board_.outline(), -problem_.rules.edge_clearance);
+        if (std::any_of(shape.exits.begin(), shape.exits.end(), [&](const Exit& exit) { return !inside(exit.box, legal); })) return Breach::exit;
+    }
     if (item.corner && pose.at != corner_site(board_, *item.corner)) return Breach::corner;
     if (!item.fixed && !copper_clear(shape, pose.face)) return Breach::copper;
     for (std::size_t reserve = 0; reserve < reserve_boxes_.size(); ++reserve) {

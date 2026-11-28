@@ -954,6 +954,10 @@ void pin_exits_stay_clear() {
     Kernel kernel(scene.problem, scene.placement);
     const auto refused = kernel.rejection(1, {ahead, Turn::none, Face::top});
     require(refused && refused->kind == Breach::exit && refused->other == 0, "a part may not move into a pin's way out");
+    Scene edged = scene_with(far_ahead, false, true, true);
+    edged.placement[0].at = {chip_half + pin_reach + unit / 2, chip_site.y};
+    edged.placement[1].at = {chip_site.x, chip_site.y + 10 * unit};
+    require(has(Kernel(edged.problem, edged.placement).violations(), Breach::exit), "a crowded pin may not face the board edge closer than its way out is long");
     require(std::string(breach_name(Breach::exit)) == "exit", "the breach has a name");
 }
 
