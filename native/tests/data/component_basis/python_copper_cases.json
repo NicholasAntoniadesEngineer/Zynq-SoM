@@ -51,7 +51,7 @@
         "where": [
           "carrier/subsystems/mechanical/mechanical.py:9"
         ],
-        "emits": "CHASSIS_GND board-level copper: 0 zones, 0 vias (pads only otherwise); no bond stitch emitted",
+        "emits": "GND board-level copper: 0 zones, 0 vias; the mounting holes and shells are pads of it",
         "status": "NOTHING",
         "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
       },
@@ -187,7 +187,7 @@
         "where": [
           "carrier/subsystems/mechanical/mechanical.py:9"
         ],
-        "emits": "CHASSIS_GND board-level copper: 0 zones, 0 vias (pads only otherwise); no bond stitch emitted",
+        "emits": "GND board-level copper: 0 zones, 0 vias; the mounting holes and shells are pads of it",
         "status": "NOTHING",
         "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
       },
@@ -339,8 +339,8 @@
         "where": [
           "carrier/subsystems/mechanical/mechanical.py:9"
         ],
-        "emits": "CHASSIS_GND board-level copper: 0 zones, 0 vias (pads only otherwise); no bond stitch emitted",
-        "status": "NOTHING",
+        "emits": "GND board-level copper: 1 zones, 0 vias; the mounting holes and shells are pads of it",
+        "status": "PARTIAL",
         "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
       },
       {
@@ -532,8 +532,8 @@
         "where": [
           "carrier/subsystems/mechanical/mechanical.py:9"
         ],
-        "emits": "CHASSIS_GND board-level copper: 0 zones, 0 vias (pads only otherwise); no bond stitch emitted",
-        "status": "NOTHING",
+        "emits": "GND board-level copper: 1 zones, 8 vias; the mounting holes and shells are pads of it",
+        "status": "EMITTED",
         "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
       },
       {
@@ -776,8 +776,8 @@
         "where": [
           "carrier/subsystems/mechanical/mechanical.py:9"
         ],
-        "emits": "CHASSIS_GND board-level copper: 0 zones, 0 vias (pads only otherwise); no bond stitch emitted",
-        "status": "NOTHING",
+        "emits": "GND board-level copper: 3 zones, 8 vias; the mounting holes and shells are pads of it",
+        "status": "EMITTED",
         "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
       },
       {
@@ -1050,8 +1050,8 @@
         "where": [
           "carrier/subsystems/mechanical/mechanical.py:9"
         ],
-        "emits": "CHASSIS_GND board-level copper: 1 zones, 0 vias (pads only otherwise); no bond stitch emitted",
-        "status": "PARTIAL",
+        "emits": "GND board-level copper: 4 zones, 8 vias; the mounting holes and shells are pads of it",
+        "status": "EMITTED",
         "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
       },
       {
@@ -1334,7 +1334,7 @@
         "where": [
           "carrier/subsystems/mechanical/mechanical.py:9"
         ],
-        "emits": "CHASSIS_GND board-level copper: 1 zones, 1 vias (pads only otherwise); no bond stitch emitted",
+        "emits": "GND board-level copper: 4 zones, 9 vias; the mounting holes and shells are pads of it",
         "status": "EMITTED",
         "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
       },
@@ -1633,7 +1633,7 @@
         "where": [
           "carrier/subsystems/mechanical/mechanical.py:9"
         ],
-        "emits": "CHASSIS_GND board-level copper: 1 zones, 1 vias (pads only otherwise); no bond stitch emitted",
+        "emits": "GND board-level copper: 4 zones, 9 vias; the mounting holes and shells are pads of it",
         "status": "EMITTED",
         "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
       },
@@ -1962,7 +1962,7 @@
         "where": [
           "carrier/subsystems/mechanical/mechanical.py:9"
         ],
-        "emits": "CHASSIS_GND board-level copper: 1 zones, 1 vias (pads only otherwise); no bond stitch emitted",
+        "emits": "GND board-level copper: 4 zones, 9 vias; the mounting holes and shells are pads of it",
         "status": "EMITTED",
         "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
       },
@@ -2276,7 +2276,7 @@
         "where": [
           "carrier/subsystems/mechanical/mechanical.py:9"
         ],
-        "emits": "CHASSIS_GND board-level copper: 1 zones, 1 vias (pads only otherwise); no bond stitch emitted",
+        "emits": "GND board-level copper: 3 zones, 9 vias; the mounting holes and shells are pads of it",
         "status": "EMITTED",
         "risk": "fab'd as-is the shields/mounting ring have NO DC reference (ESD return path open) — ERC/DRC cannot see it because the single-point bond is deliberately not netlisted"
       },
