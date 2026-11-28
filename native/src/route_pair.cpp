@@ -100,7 +100,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     const Point from = middle(tip(ends.near_first), tip(ends.near_second)), to = middle(tip(ends.far_first), tip(ends.far_second));
     const Nm reach = static_cast<Nm>(constants::pair_reach.value);
     const ViaKind& drilled = board.rules.vias[entry.via];
-    const Nm apart_by = std::max(drilled.pad + entry.clearance, drilled.drill + board.rules.hole_spacing);
+    const Nm apart_by = std::max(drilled.pad + entry.clearance, drilled.drill + board.rules.hole_spacing) + static_cast<Nm>(constants::pair_via_margin.value);
     const SearchResult spine = find_spine(world, setup, first, second, entry.pair_width + entry.pair_gap / 2, (apart_by + drilled.pad) / 2, drilled.drill + apart_by, layer,
                                           far_layer, from, to, reach,
                                           Point{centre_of(near_one).x - centre_of(near_two).x, centre_of(near_one).y - centre_of(near_two).y},

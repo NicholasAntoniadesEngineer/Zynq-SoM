@@ -11,7 +11,9 @@ namespace schgen::route {
 namespace constants {
 inline constexpr NamedConstant pair_reach{"pair_reach", 2500000, "nm", "policy",
     "distance from the middle of a pair's two pads within which the coupled run may begin and end; the two short tracks from the pads to it are the uncoupled breakout, well inside the 0.25 inch TI allows (SPRAAR7J, read 2026-11-27)"};
-inline constexpr std::array route_pair_registry{pair_reach};
+inline constexpr NamedConstant pair_via_margin{"pair_via_margin", 2000, "nm", "policy",
+    "distance added to the least spacing of a pair's two vias, so that rounding their places on a diagonal run to the nanometre cannot bring them inside the rule"};
+inline constexpr std::array route_pair_registry{pair_reach, pair_via_margin};
 }
 
 struct PairEnds {
