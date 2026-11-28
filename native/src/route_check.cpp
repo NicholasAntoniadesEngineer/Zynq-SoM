@@ -53,7 +53,7 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         for (std::int64_t step = 1; step <= steps; ++step) {
             const Point at{from.x + (to.x - from.x) * step / steps, from.y + (to.y - from.y) * step / steps};
             const int here = board.ground_under(item.first, at);
-            if (before > 0 ? here != before : before < 0 && here < 0) {
+            if (before > 0 && here == 0 ? !board.gap_holds(item.first, at, item.net) : before > 0 ? here != before : before < 0 && here < 0) {
                 report.splits.push_back(net_name(board, item.net) + " on " + board.rules.layers[item.first].name + " near " + std::to_string(layout::to_mm(at.x)) + ", " + std::to_string(layout::to_mm(at.y)));
                 break;
             }

@@ -125,6 +125,7 @@ struct Board {
     Nm skew_of(int first, int second) const;
     std::optional<std::size_t> reference_of(std::size_t layer) const;
     int ground_under(std::size_t layer, Point at) const;
+    bool gap_holds(std::size_t layer, Point at, int net) const;
     void validate() const;
     bool routable(int net, std::size_t layer) const;
 };

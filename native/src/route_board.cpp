@@ -190,6 +190,21 @@ int Board::ground_under(std::size_t layer, Point at) const {
     return region ? static_cast<int>(*region) + 1 : -1;
 }
 
+bool Board::gap_holds(std::size_t layer, Point at, int net) const {
+    const std::optional<std::size_t> plane = reference_of(layer);
+    if (!plane) return false;
+    for (const Box& box : rules.layers[*plane].voids) {
+        if (at.x < box.x0 || at.x > box.x1 || at.y < box.y0 || at.y > box.y1) continue;
+        for (const Item& item : fixed) {
+            if (item.kind != ItemKind::pad || item.net != net) continue;
+            const Box bound = item.shape.bound();
+            const Point centre{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
+            if (centre.x >= box.x0 && centre.x <= box.x1 && centre.y >= box.y0 && centre.y <= box.y1) return true;
+        }
+    }
+    return false;
+}
+
 bool Board::routable(int net, std::size_t layer) const {
     if (rules.layers[layer].kind != LayerKind::signal) return false;
     const std::vector<char>& allowed = rules.classes[nets[static_cast<std::size_t>(net)].net_class].layers;

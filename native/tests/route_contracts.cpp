@@ -356,6 +356,20 @@ void power_layer_is_shared() {
     const RunReport stays = route_all(held_world, RunSetup{});
     const CheckReport stays_check = verify(held, held_world.routed());
     require(!stays.complete() && stays_check.splits.empty(), "such a net is left open rather than taken across the gap: " + stays.summary(held) + stays_check.summary());
+    Board gapped = held;
+    gapped.rules.layers[power_layer].regions = {Region{rail_left, {{unit, unit}, {39 * unit, unit}, {39 * unit, 29 * unit}, {unit, 29 * unit}}, 1, clearance, track_width}};
+    gapped.rules.layers[power_layer].voids = {Box{30 * unit, 10 * unit, 39 * unit, 20 * unit}};
+    World gapped_world(gapped);
+    const RunReport enters = route_all(gapped_world, RunSetup{});
+    const CheckReport enters_check = verify(gapped, gapped_world.routed());
+    require(enters.complete() && enters_check.splits.empty() && enters_check.ok(),
+            "a net held to its reference may leave it into a stated gap of the plane that holds one of its own pads: " + enters.summary(gapped) + enters_check.summary());
+    Board barred = gapped;
+    barred.rules.layers[power_layer].voids = {Box{15 * unit, unit, 25 * unit, 29 * unit}};
+    const Item into_own{ItemKind::track, first_net, 2, 2, capsule({25 * unit, 15 * unit}, {35 * unit, 15 * unit}, track_width / 2), 0, {}, 0};
+    const Item into_bare{ItemKind::track, first_net, 2, 2, capsule({10 * unit, 15 * unit}, {20 * unit, 15 * unit}, track_width / 2), 0, {}, 0};
+    require(verify(gapped, {into_own}).splits.empty() && verify(barred, {into_bare}).splits.size() == 1,
+            "the check passes a track that enters the gap holding its own pad and reports one that enters a gap holding none");
     Board sensed = board_of(six);
     sensed.fixed.erase(std::remove_if(sensed.fixed.begin(), sensed.fixed.end(), [](const Item& item) { return item.net != ground; }), sensed.fixed.end());
     sensed.fixed.push_back(pad(first_net, {8 * unit, 10 * unit}, "L.1"));

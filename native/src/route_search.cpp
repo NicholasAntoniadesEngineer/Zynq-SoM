@@ -252,6 +252,7 @@ public:
 
     bool parts(const Cell& from, const Cell& to) {
         const int before = under(from), after = under(to);
+        if (before > 0 && after == 0) return !board_.gap_holds(to.layer, point(to), net_);
         return before > 0 ? after != before : before < 0 && after < 0;
     }
 
