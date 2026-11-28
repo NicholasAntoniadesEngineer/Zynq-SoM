@@ -17,9 +17,11 @@ inline constexpr NamedConstant power_reach{"power_reach", 1, "cells", "policy",
 inline constexpr NamedConstant power_rounds{"power_rounds", 24, "rounds", "policy",
     "rounds in which every rail lays its tree again while the charge for sharing cells with another rail rises (negotiated congestion, McMurchie and Ebeling 1995); what is still shared after them is settled in favour of the rail with more pins"};
 inline constexpr NamedConstant power_press{"power_press", 2, "ratio", "policy", "growth of the charge for sharing a cell with another rail from one round to the next"};
+inline constexpr NamedConstant power_pinch{"power_pinch", 8, "ratio", "policy",
+    "times dearer a cell is to a rail when the room around it is too tight for the rail's whole current: the rail goes round a tight place when the wider way is less than this many times as long, and squeezes through, reported as too narrow, when it is not"};
 inline constexpr NamedConstant power_memory{"power_memory", 1, "cost", "policy",
     "charge a cell keeps for every round in which two rails wanted it, so that rails learn to go round places that were fought over"};
-inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_memory};
+inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory};
 }
 
 struct RailReport {

@@ -42,7 +42,8 @@ struct Seat {
 struct Rail {
     int net = no_net;
     std::vector<Seat> seats;
-    std::vector<char> open, roomy, wanted, centre, owned, claimed;
+    std::vector<char> open, roomy, broad, wanted, centre, owned, claimed;
+    std::int64_t trunk = 1;
     std::vector<double> draw;
     std::vector<std::int64_t> girth;
     std::vector<std::size_t> parent, trail;
@@ -246,15 +247,18 @@ private:
                 if (clear) around(at, [&](std::size_t beside) { clear = clear && (seat_of_[beside] == unowned || seat_of_[beside] == self); });
                 rail.open[at] = clear;
             }
-            widen(rail);
             rail.sought = 0;
             rail.draw.assign(cells_, 0);
+            double fed = 0;
             for (const Seat& seat : rail.seats)
                 if (seat.seated) {
                     rail.wanted[seat.cell] = 1;
                     rail.draw[seat.cell] += seat.amps;
+                    fed += std::max(seat.amps, 0.0);
                     ++rail.sought;
                 }
+            rail.trunk = girth_for(fed);
+            widen(rail);
         }
     }
 
@@ -265,6 +269,19 @@ private:
             within(at, least_, [&](std::size_t beside) { free += rail.open[beside] ? 1 : 0; });
             rail.roomy[at] = free == static_cast<std::size_t>((2 * least_ + 1) * (2 * least_ + 1));
         }
+        rail.broad = rail.roomy;
+        if (rail.trunk == least_) return;
+        for (std::size_t at = 0; at < cells_; ++at) {
+            if (!rail.roomy[at]) continue;
+            std::size_t free = 0;
+            within(at, rail.trunk, [&](std::size_t beside) { free += rail.open[beside] ? 1 : 0; });
+            rail.broad[at] = free == static_cast<std::size_t>((2 * rail.trunk + 1) * (2 * rail.trunk + 1));
+        }
+    }
+
+    std::int64_t girth_for(double amps) const {
+        const Nm needed = width_for(amps, board_.rules.layers[layer_].copper, layer_ > 0 && layer_ + 1 < board_.rules.layers.size());
+        return std::max<std::int64_t>(least_, ((needed + grid_.cell - 1) / grid_.cell) / 2);
     }
 
     void keep_widest() {
@@ -393,7 +410,7 @@ private:
                         shut += barred(rail, beside);
                     });
                 if (shut > 0) continue;
-                const double reached = spent + (1 + load) * (1 + press_ * crowd);
+                const double reached = spent + (1 + load) * (1 + press_ * crowd) * (pin || rail.broad[next] ? 1 : constants::power_pinch.value);
                 if (reached >= cost[next]) continue;
                 cost[next] = reached;
                 came[next] = at;
@@ -412,11 +429,8 @@ private:
             through[rail.parent[*at]] += through[*at];
             carry[rail.parent[*at]] = std::max(carry[rail.parent[*at]], std::abs(through[*at]));
         }
-        const Nm copper = board_.rules.layers[layer_].copper;
-        const bool inner = layer_ > 0 && layer_ + 1 < board_.rules.layers.size();
         for (const std::size_t at : rail.trail) {
-            const Nm needed = width_for(carry[at], copper, inner);
-            rail.girth[at] = rail.wanted[at] && carry[at] == 0 ? 0 : std::max<std::int64_t>(least_, ((needed + grid_.cell - 1) / grid_.cell) / 2);
+            rail.girth[at] = rail.wanted[at] && carry[at] == 0 ? 0 : girth_for(carry[at]);
             rail.heaviest = std::max(rail.heaviest, carry[at]);
             if (rail.girth[at] <= least_) continue;
             bool room = true;
@@ -505,16 +519,22 @@ private:
             report.net = rail.net;
             report.pins = rail.seats.size();
             report.current = rail.heaviest;
+            const int self = static_cast<int>(&rail - rails_.data());
+            const auto whole = [&](std::size_t centre, std::int64_t reach) {
+                bool held = true;
+                std::size_t count = 0;
+                within(centre, reach, [&](std::size_t beside) {
+                    held = held && owner[beside] == self;
+                    ++count;
+                });
+                return held && count == static_cast<std::size_t>((2 * reach + 1) * (2 * reach + 1));
+            };
             for (const std::size_t at : rail.trail) {
                 std::int64_t fits = rail.girth[at];
                 for (; fits > 0; --fits) {
-                    bool whole = true;
-                    std::size_t held = 0;
-                    within(at, fits, [&](std::size_t beside) {
-                        whole = whole && owner[beside] == static_cast<int>(&rail - rails_.data());
-                        ++held;
-                    });
-                    if (whole && held == static_cast<std::size_t>((2 * fits + 1) * (2 * fits + 1))) break;
+                    bool found = false;
+                    within(at, fits, [&](std::size_t centre) { found = found || whole(centre, fits); });
+                    if (found) break;
                 }
                 const Nm needs = (2 * rail.girth[at] + 1) * grid_.cell, has = (2 * fits + 1) * grid_.cell;
                 if (fits < rail.girth[at] && needs - has > report.needed - report.corridor) {
