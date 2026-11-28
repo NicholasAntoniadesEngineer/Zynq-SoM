@@ -109,7 +109,7 @@ RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string
         setup.pair_skew[pair.net_p] = layout::to_nm(pair.intra_pair_skew_mm());
     }
     route::RoutedBoard routed = route::route_board(board_text, parse_json_text(project_text), setup);
-    return {std::move(routed.board_text), std::move(routed.report), routed.complete};
+    return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), routed.complete};
 }
 PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy) {
     PouredBoard out{stage.emission.pcb, {}};

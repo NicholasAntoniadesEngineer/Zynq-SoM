@@ -361,7 +361,7 @@ void pcb_stages(Context& c){
         const RoutedBoardFiles routed=c.measure("pcb_routing",[&]{return route_board_files(*c.pcb,read(pcb_path),read(project_path));});
         const auto folder=c.out/"routed";fs::create_directories(folder);
         const auto routed_path=folder/board_file_name(stem,BoardFileKind::Pcb);
-        publish_text(routed_path,routed.board_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),read(project_path));
+        publish_text(routed_path,routed.board_text);publish_text(folder/"route_setup.json",routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),read(project_path));
         publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(c.out/board_file_name(stem,BoardFileKind::ProjectRules)));
         const auto judged=drc(routed_path,c.options.extraction.kicad_cli,true);
         const auto errors=judged.n_errors?*judged.n_errors:judged.n_violations;

@@ -30,7 +30,7 @@ struct PouredBoard {
     bool ample = true;
 };
 struct RoutedBoardFiles {
-    std::string board_text, report;
+    std::string board_text, report, setup_text;
     bool complete = false;
 };
 RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text);
