@@ -235,6 +235,25 @@ int explain(const World& world, const RunSetup& setup, const std::string& owner)
     return 1;
 }
 
+RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
+    ReadNotes notes;
+    Board board = board_from_pcb(sexpr_loads(board_text), project, &notes);
+    keep_to_layers(board, setup);
+    state_currents(board, setup.pin_current);
+    World world(board);
+    std::ostringstream out;
+    out << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
+        << " classes, " << notes.footprints << " footprints, " << notes.pads << " pads, " << notes.tracks << " tracks and " << notes.vias << " vias already on the board, "
+        << notes.keepouts << " keep-outs\n";
+    for (const std::string& note : notes.approximated) out << "  approximated: " << note << "\n";
+    const RunReport run = route_all(world, setup);
+    out << run.summary(board);
+    const CheckReport judged = verify(board, world.routed());
+    const std::string report = judged.summary();
+    out << report.substr(0, report.find("  open nets")) << "  open nets: " << judged.opens.size() << "\n  stray copper: " << judged.strays.size() << "\n";
+    return {with_copper(board_text, board, world.routed()), out.str(), run.complete() && judged.ok()};
+}
+
 std::optional<int> run_route_command(int argc, char** argv) {
     if (argc == 6 && std::string(argv[1]) == "route-explain") {
         const Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
@@ -261,27 +280,13 @@ std::optional<int> run_route_command(int argc, char** argv) {
         std::cout << usage;
         return argc == 3 && std::string(argv[2]) == "--help" ? 0 : 2;
     }
-    const std::string text = slurp(argv[2]);
-    ReadNotes notes;
-    Board board = board_from_pcb(sexpr_loads(text), parse_json_file(argv[3]), &notes);
-    const RunSetup setup = read_setup(parse_json_file(argv[4]));
-    keep_to_layers(board, setup);
-    state_currents(board, setup.pin_current);
-    World world(board);
-    std::cout << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
-              << " classes, " << notes.footprints << " footprints, " << notes.pads << " pads, " << notes.tracks << " tracks and " << notes.vias << " vias already on the board, "
-              << notes.keepouts << " keep-outs\n";
-    for (const std::string& note : notes.approximated) std::cout << "  approximated: " << note << "\n";
-    const RunReport run = route_all(world, setup);
-    std::cout << run.summary(board);
-    const CheckReport judged = verify(board, world.routed());
-    const std::string report = judged.summary();
-    std::cout << report.substr(0, report.find("  open nets")) << "  open nets: " << judged.opens.size() << "\n  stray copper: " << judged.strays.size() << "\n";
+    const RoutedBoard routed = route_board(slurp(argv[2]), parse_json_file(argv[3]), read_setup(parse_json_file(argv[4])));
+    std::cout << routed.report;
     if (argc == 6) {
-        std::ofstream(argv[5], std::ios::binary) << with_copper(text, board, world.routed());
+        std::ofstream(argv[5], std::ios::binary) << routed.board_text;
         std::cout << "  copper written into " << argv[5] << "\n";
     }
-    return run.complete() && judged.ok() ? 0 : 1;
+    return routed.complete ? 0 : 1;
 }
 
 }

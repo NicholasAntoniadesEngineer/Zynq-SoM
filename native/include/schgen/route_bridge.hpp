@@ -26,6 +26,12 @@ struct RailPours {
 };
 
 RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class, const std::map<std::string, double>& amps);
+struct RoutedBoard {
+    std::string board_text, report;
+    bool complete = false;
+};
+
+RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup);
 std::optional<int> run_route_command(int argc, char** argv);
 
 }
