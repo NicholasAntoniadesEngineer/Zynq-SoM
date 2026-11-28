@@ -102,6 +102,30 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
     return text + out.str() + "\n" + board_text.substr(end);
 }
 
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class) {
+    const Board board = board_from_pcb(sexpr_loads(board_text), project);
+    const World world(board);
+    std::size_t layer = board.rules.layers.size();
+    for (std::size_t index = 0; index < board.rules.layers.size(); ++index)
+        if (board.rules.layers[index].name == layer_name) layer = index;
+    if (layer == board.rules.layers.size()) throw RouteError("route: the board has no copper layer named " + layer_name);
+    std::map<int, Box> pins;
+    for (const Item& item : board.fixed) {
+        if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class) continue;
+        const auto found = pins.find(item.net);
+        pins[item.net] = found == pins.end() ? item.shape.bound() : layout::united(found->second, item.shape.bound());
+    }
+    const auto span = [&](int rail) { return (pins.at(rail).x1 - pins.at(rail).x0) + (pins.at(rail).y1 - pins.at(rail).y0); };
+    std::vector<int> rails;
+    for (const auto& entry : pins) {
+        const int rail = entry.first;
+        if (std::none_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& plane) { return plane.carries(rail); })) rails.push_back(rail);
+    }
+    std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
+    const PowerPlan plan = plan_power(world, layer, rails, static_cast<Nm>(constants::power_cell.value));
+    return {plan.regions.empty() ? board_text : with_regions(board_text, board, plan), plan.summary(board)};
+}
+
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
@@ -177,29 +201,9 @@ std::optional<int> run_route_command(int argc, char** argv) {
         return explain(world, read_setup(parse_json_file(argv[4])), argv[5]);
     }
     if (argc == 7 && std::string(argv[1]) == "route-power") {
-        const std::string text = slurp(argv[2]);
-        const Board board = board_from_pcb(sexpr_loads(text), parse_json_file(argv[3]));
-        const World world(board);
-        std::size_t layer = board.rules.layers.size();
-        for (std::size_t index = 0; index < board.rules.layers.size(); ++index)
-            if (board.rules.layers[index].name == argv[4]) layer = index;
-        if (layer == board.rules.layers.size()) throw RouteError(std::string("route: the board has no copper layer named ") + argv[4]);
-        std::map<int, Box> pins;
-        for (const Item& item : board.fixed) {
-            if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != argv[5]) continue;
-            const auto found = pins.find(item.net);
-            pins[item.net] = found == pins.end() ? item.shape.bound() : layout::united(found->second, item.shape.bound());
-        }
-        const auto span = [&](int rail) { return (pins.at(rail).x1 - pins.at(rail).x0) + (pins.at(rail).y1 - pins.at(rail).y0); };
-        std::vector<int> rails;
-        for (const auto& entry : pins) {
-            const int rail = entry.first;
-            if (std::none_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& plane) { return plane.carries(rail); })) rails.push_back(rail);
-        }
-        std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
-        const PowerPlan plan = plan_power(world, layer, rails, static_cast<Nm>(constants::power_cell.value));
-        std::cout << plan.summary(board);
-        std::ofstream(argv[6], std::ios::binary) << with_regions(text, board, plan);
+        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), argv[4], argv[5]);
+        std::cout << pours.report;
+        std::ofstream(argv[6], std::ios::binary) << pours.board_text;
         std::cout << "  rail pours written into " << argv[6] << "\n";
         return 0;
     }

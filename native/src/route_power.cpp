@@ -7,7 +7,9 @@
 #include <cmath>
 #include <deque>
 #include <iomanip>
+#include <limits>
 #include <map>
+#include <queue>
 #include <sstream>
 
 namespace schgen::route {
@@ -28,10 +30,18 @@ struct Grid {
     Point corner(std::int64_t column, std::int64_t row) const { return {origin.x + column * cell, origin.y + row * cell}; }
 };
 
-struct Pin {
+struct Seat {
     std::size_t cell = 0;
     std::string owner;
     bool seated = false;
+};
+
+struct Rail {
+    int net = no_net;
+    std::vector<Seat> seats;
+    std::vector<char> open, roomy, wanted, centre, owned, claimed;
+    std::size_t root = 0, sought = 0;
+    bool settled = false;
 };
 
 Box plan_limit(const Board& board) {
@@ -107,175 +117,370 @@ std::vector<Point> outline_of(const Grid& grid, const std::vector<int>& part, in
     return outline;
 }
 
-}
+class Planner {
+public:
+    Planner(const World& world, std::size_t layer, const std::vector<int>& nets, Nm cell) : world_(world), board_(world.board()), layer_(layer) {
+        const Box limit = plan_limit(board_);
+        grid_ = Grid{{limit.x0, limit.y0}, cell, (limit.x1 - limit.x0) / cell, (limit.y1 - limit.y0) / cell};
+        if (grid_.columns <= 0 || grid_.rows <= 0) throw RouteError("route: the board is smaller than one cell of the power plan");
+        cells_ = static_cast<std::size_t>(grid_.columns * grid_.rows);
+        rails_.resize(nets.size());
+        for (std::size_t rail = 0; rail < nets.size(); ++rail) rails_[rail].net = nets[rail];
+    }
 
-PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell) {
-    const Board& board = world.board();
-    if (layer >= board.rules.layers.size() || cell <= 0) throw RouteError("route: a power plan needs a stated layer and a positive cell size");
-    const Box limit = plan_limit(board);
-    Grid grid{{limit.x0, limit.y0}, cell, (limit.x1 - limit.x0) / cell, (limit.y1 - limit.y0) / cell};
-    if (grid.columns <= 0 || grid.rows <= 0) throw RouteError("route: the board is smaller than one cell of the power plan");
-    const std::size_t cells = static_cast<std::size_t>(grid.columns * grid.rows);
-    std::vector<char> shut(cells, 0);
-    std::vector<std::vector<int>> foreign(cells);
-    for (std::int64_t row = 0; row < grid.rows; ++row)
-        for (std::int64_t column = 0; column < grid.columns; ++column) {
-            const std::size_t at = grid.index(column, row);
-            const Point centre = grid.centre(column, row);
-            for (const Box& box : board.rules.layers[layer].voids)
-                if (centre.x >= box.x0 - cell && centre.x <= box.x1 + cell && centre.y >= box.y0 - cell && centre.y <= box.y1 + cell) shut[at] = 1;
-            for (const std::size_t id : world.conflicts(Item{ItemKind::track, no_net, layer, layer, disc(centre, cell / 2), 0, {}, 0})) {
-                const int net = world.item(id).net;
-                if (net == no_net) shut[at] = 1;
-                else if (std::find(foreign[at].begin(), foreign[at].end(), net) == foreign[at].end()) foreign[at].push_back(net);
+    PowerPlan run() {
+        survey();
+        seat();
+        open_up();
+        keep_widest();
+        open_up();
+        claims_.assign(cells_, 0);
+        firm_.assign(cells_, 0);
+        memory_.assign(cells_, 0);
+        for (Rail& rail : rails_) reach(rail);
+        std::vector<std::size_t> disputed;
+        for (std::size_t round = 0; round < static_cast<std::size_t>(constants::power_rounds.value); ++round) {
+            disputed.push_back(contested());
+            if (disputed.back() == 0) break;
+            press_ *= constants::power_press.value;
+            for (Rail& rail : rails_) {
+                lift(rail);
+                reach(rail);
             }
         }
-    std::vector<int> owner(cells, unowned);
-    const auto usable = [&](int rail, int net, std::int64_t column, std::int64_t row) {
-        if (!grid.inside(column, row)) return false;
-        const std::size_t at = grid.index(column, row);
-        if (shut[at] || (owner[at] != unowned && owner[at] != rail)) return false;
-        if (std::any_of(foreign[at].begin(), foreign[at].end(), [&](int other) { return other != net; })) return false;
+        std::vector<std::size_t> order(rails_.size());
+        for (std::size_t index = 0; index < order.size(); ++index) order[index] = index;
+        std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return rails_[a].sought > rails_[b].sought; });
+        for (const std::size_t index : order) {
+            lift(rails_[index]);
+            rails_[index].settled = true;
+            reach(rails_[index]);
+        }
+        PowerPlan plan = spread();
+        plan.disputed = std::move(disputed);
+        return plan;
+    }
+
+private:
+    template <typename Visit>
+    void around(std::size_t at, Visit visit) const {
+        const std::int64_t column = grid_.column_of(at), row = grid_.row_of(at);
         for (std::int64_t down = -1; down <= 1; ++down)
-            for (std::int64_t across = -1; across <= 1; ++across) {
-                if (!grid.inside(column + across, row + down)) continue;
-                const int beside = owner[grid.index(column + across, row + down)];
-                if (beside != unowned && beside != rail) return false;
-            }
-        return true;
-    };
-    PowerPlan plan;
-    plan.layer = layer;
-    std::vector<int> wanted(cells, unowned), seen(cells, 0);
-    std::vector<std::size_t> came(cells, 0);
-    int stamp = 0;
-    for (std::size_t slot = 0; slot < rails.size(); ++slot) {
-        const int rail = static_cast<int>(slot), net = rails[slot];
-        RailReport report;
-        report.net = net;
-        std::vector<Pin> pins;
-        for (const Item& item : board.fixed) {
-            if (item.kind != ItemKind::pad || item.net != net) continue;
-            ++report.pins;
-            const Box bound = item.shape.bound();
-            const std::int64_t column = ((bound.x0 + bound.x1) / 2 - grid.origin.x) / cell, row = ((bound.y0 + bound.y1) / 2 - grid.origin.y) / cell;
-            Pin pin{0, item.owner, false};
-            for (std::int64_t ring = 0; ring <= static_cast<std::int64_t>(constants::power_seek.value) && !pin.seated; ++ring)
-                for (std::int64_t down = -ring; down <= ring && !pin.seated; ++down)
-                    for (std::int64_t across = -ring; across <= ring && !pin.seated; ++across) {
-                        if (std::max(std::abs(down), std::abs(across)) != ring || !usable(rail, net, column + across, row + down)) continue;
-                        pin.cell = grid.index(column + across, row + down);
-                        pin.seated = true;
-                    }
-            if (pin.seated) wanted[pin.cell] = rail;
-            pins.push_back(std::move(pin));
-        }
-        const auto first = std::find_if(pins.begin(), pins.end(), [](const Pin& pin) { return pin.seated; });
-        if (first != pins.end()) owner[first->cell] = rail;
-        const auto roomy = [&](std::int64_t column, std::int64_t row) {
-            for (std::int64_t down = -1; down <= 1; ++down)
-                for (std::int64_t across = -1; across <= 1; ++across)
-                    if (!usable(rail, net, column + across, row + down)) return false;
-            return true;
-        };
-        for (bool grew = first != pins.end(); grew;) {
-            grew = false;
-            ++stamp;
-            std::deque<std::size_t> open;
-            for (std::size_t at = 0; at < cells; ++at)
-                if (owner[at] == rail) {
-                    seen[at] = stamp;
-                    open.push_back(at);
+            for (std::int64_t across = -1; across <= 1; ++across)
+                if (grid_.inside(column + across, row + down)) visit(grid_.index(column + across, row + down));
+    }
+
+    bool bare(const Rail& rail, std::size_t at) const {
+        return !shut_[at] && std::none_of(foreign_[at].begin(), foreign_[at].end(), [&](int other) { return other != rail.net; });
+    }
+
+    void survey() {
+        shut_.assign(cells_, 0);
+        foreign_.assign(cells_, {});
+        const Nm cell = grid_.cell;
+        for (std::int64_t row = 0; row < grid_.rows; ++row)
+            for (std::int64_t column = 0; column < grid_.columns; ++column) {
+                const std::size_t at = grid_.index(column, row);
+                const Point centre = grid_.centre(column, row);
+                for (const Box& box : board_.rules.layers[layer_].voids)
+                    if (centre.x >= box.x0 - cell && centre.x <= box.x1 + cell && centre.y >= box.y0 - cell && centre.y <= box.y1 + cell) shut_[at] = 1;
+                for (const std::size_t id : world_.conflicts(Item{ItemKind::track, no_net, layer_, layer_, disc(centre, cell / 2), 0, {}, 0})) {
+                    const int net = world_.item(id).net;
+                    if (net == no_net) shut_[at] = 1;
+                    else if (std::find(foreign_[at].begin(), foreign_[at].end(), net) == foreign_[at].end()) foreign_[at].push_back(net);
                 }
-            while (!open.empty() && !grew) {
-                const std::size_t at = open.front();
-                open.pop_front();
-                for (std::size_t side = 0; side < side_x.size() && !grew; ++side) {
-                    const std::int64_t column = grid.column_of(at) + side_x[side], row = grid.row_of(at) + side_y[side];
-                    if (!usable(rail, net, column, row)) continue;
-                    const std::size_t next = grid.index(column, row);
-                    const bool arrives = wanted[next] == rail && owner[next] != rail;
-                    if (seen[next] == stamp || (!arrives && !roomy(column, row))) continue;
-                    seen[next] = stamp;
-                    came[next] = at;
-                    if (arrives) {
-                        std::vector<std::size_t> path;
-                        for (std::size_t step = next; owner[step] != rail; step = came[step]) path.push_back(step);
-                        for (const std::size_t step : path) owner[step] = rail;
-                        for (const std::size_t step : path)
-                            for (std::int64_t down = -1; down <= 1; ++down)
-                                for (std::int64_t across = -1; across <= 1; ++across)
-                                    if (usable(rail, net, grid.column_of(step) + across, grid.row_of(step) + down))
-                                        owner[grid.index(grid.column_of(step) + across, grid.row_of(step) + down)] = rail;
-                        grew = true;
-                    } else {
+            }
+    }
+
+    void seat() {
+        seat_of_.assign(cells_, unowned);
+        for (std::size_t index = 0; index < rails_.size(); ++index) {
+            Rail& rail = rails_[index];
+            const int self = static_cast<int>(index);
+            for (const Item& item : board_.fixed) {
+                if (item.kind != ItemKind::pad || item.net != rail.net) continue;
+                const Box bound = item.shape.bound();
+                const std::int64_t column = ((bound.x0 + bound.x1) / 2 - grid_.origin.x) / grid_.cell, row = ((bound.y0 + bound.y1) / 2 - grid_.origin.y) / grid_.cell;
+                Seat seat{0, item.owner, false};
+                for (std::int64_t ring = 0; ring <= static_cast<std::int64_t>(constants::power_seek.value) && !seat.seated; ++ring)
+                    for (std::int64_t down = -ring; down <= ring && !seat.seated; ++down)
+                        for (std::int64_t across = -ring; across <= ring && !seat.seated; ++across) {
+                            if (std::max(std::abs(down), std::abs(across)) != ring || !grid_.inside(column + across, row + down)) continue;
+                            const std::size_t at = grid_.index(column + across, row + down);
+                            bool clear = bare(rail, at);
+                            around(at, [&](std::size_t beside) { clear = clear && (seat_of_[beside] == unowned || seat_of_[beside] == self); });
+                            if (!clear) continue;
+                            seat.cell = at;
+                            seat.seated = true;
+                        }
+                if (seat.seated) seat_of_[seat.cell] = self;
+                rail.seats.push_back(std::move(seat));
+            }
+        }
+    }
+
+    void open_up() {
+        for (std::size_t index = 0; index < rails_.size(); ++index) {
+            Rail& rail = rails_[index];
+            const int self = static_cast<int>(index);
+            rail.open.assign(cells_, 0);
+            rail.roomy.assign(cells_, 0);
+            rail.wanted.assign(cells_, 0);
+            for (std::size_t at = 0; at < cells_; ++at) {
+                bool clear = bare(rail, at);
+                if (clear) around(at, [&](std::size_t beside) { clear = clear && (seat_of_[beside] == unowned || seat_of_[beside] == self); });
+                rail.open[at] = clear;
+            }
+            widen(rail);
+            rail.sought = 0;
+            for (const Seat& seat : rail.seats)
+                if (seat.seated) {
+                    rail.wanted[seat.cell] = 1;
+                    ++rail.sought;
+                }
+        }
+    }
+
+    void widen(Rail& rail) {
+        rail.roomy.assign(cells_, 0);
+        for (std::size_t at = 0; at < cells_; ++at) {
+            std::size_t free = 0;
+            around(at, [&](std::size_t beside) { free += rail.open[beside] ? 1 : 0; });
+            rail.roomy[at] = free == static_cast<std::size_t>(constants::power_block.value);
+        }
+    }
+
+    void keep_widest() {
+        for (std::size_t index = 0; index < rails_.size(); ++index) {
+            Rail& rail = rails_[index];
+            std::vector<int> group(cells_, unowned);
+            std::vector<std::size_t> held;
+            for (const Seat& from : rail.seats) {
+                if (!from.seated || group[from.cell] != unowned) continue;
+                const int id = static_cast<int>(held.size());
+                held.push_back(0);
+                std::deque<std::size_t> open{from.cell};
+                group[from.cell] = id;
+                while (!open.empty()) {
+                    const std::size_t at = open.front();
+                    open.pop_front();
+                    for (std::size_t side = 0; side < side_x.size(); ++side) {
+                        const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
+                        if (!grid_.inside(column, row)) continue;
+                        const std::size_t next = grid_.index(column, row);
+                        if (group[next] != unowned || !(rail.roomy[next] || rail.wanted[next])) continue;
+                        group[next] = id;
                         open.push_back(next);
                     }
                 }
             }
-        }
-        for (const Pin& pin : pins) {
-            if (pin.seated && owner[pin.cell] == rail) ++report.joined;
-            else report.stranded.push_back(pin.owner);
-        }
-        for (const Pin& pin : pins)
-            if (pin.seated && owner[pin.cell] != rail) wanted[pin.cell] = unowned;
-        plan.rails.push_back(std::move(report));
-    }
-    std::deque<std::size_t> open;
-    for (std::size_t slot = 0; slot < rails.size(); ++slot)
-        for (std::size_t at = 0; at < cells; ++at)
-            if (owner[at] == static_cast<int>(slot)) open.push_back(at);
-    while (!open.empty()) {
-        const std::size_t at = open.front();
-        open.pop_front();
-        const int rail = owner[at];
-        for (std::size_t side = 0; side < side_x.size(); ++side) {
-            const std::int64_t column = grid.column_of(at) + side_x[side], row = grid.row_of(at) + side_y[side];
-            if (!grid.inside(column, row) || owner[grid.index(column, row)] != unowned || !usable(rail, rails[static_cast<std::size_t>(rail)], column, row)) continue;
-            owner[grid.index(column, row)] = rail;
-            open.push_back(grid.index(column, row));
-        }
-    }
-    std::vector<int> part(cells, unowned);
-    struct Piece {
-        int rail = 0;
-        std::size_t count = 0;
-    };
-    std::vector<Piece> pieces;
-    for (std::size_t seed = 0; seed < cells; ++seed) {
-        if (owner[seed] == unowned || part[seed] != unowned) continue;
-        const int id = static_cast<int>(pieces.size());
-        pieces.push_back({owner[seed], 0});
-        std::deque<std::size_t> flood{seed};
-        part[seed] = id;
-        while (!flood.empty()) {
-            const std::size_t at = flood.front();
-            flood.pop_front();
-            ++pieces.back().count;
-            for (std::size_t side = 0; side < side_x.size(); ++side) {
-                const std::int64_t column = grid.column_of(at) + side_x[side], row = grid.row_of(at) + side_y[side];
-                if (!grid.inside(column, row)) continue;
-                const std::size_t next = grid.index(column, row);
-                if (owner[next] != owner[seed] || part[next] != unowned) continue;
-                part[next] = id;
-                flood.push_back(next);
+            for (const Seat& seat : rail.seats)
+                if (seat.seated) ++held[static_cast<std::size_t>(group[seat.cell])];
+            if (held.empty()) continue;
+            const int widest = static_cast<int>(std::max_element(held.begin(), held.end()) - held.begin());
+            bool rooted = false;
+            for (Seat& seat : rail.seats) {
+                if (!seat.seated) continue;
+                if (group[seat.cell] != widest) {
+                    seat.seated = false;
+                    seat_of_[seat.cell] = unowned;
+                } else if (!rooted) {
+                    rail.root = seat.cell;
+                    rooted = true;
+                }
             }
         }
     }
-    std::vector<std::size_t> order(pieces.size());
-    for (std::size_t index = 0; index < order.size(); ++index) order[index] = index;
-    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return pieces[a].count > pieces[b].count; });
-    for (std::size_t rank = 0; rank < order.size(); ++rank) {
-        const Piece& piece = pieces[order[rank]];
-        Region region{rails[static_cast<std::size_t>(piece.rail)], outline_of(grid, part, static_cast<int>(order[rank])), static_cast<int>(rank) + 1};
-        if (region.outline.empty()) continue;
-        RailReport& report = plan.rails[static_cast<std::size_t>(piece.rail)];
-        ++report.regions;
-        report.area += static_cast<double>(piece.count) * static_cast<double>(cell) * static_cast<double>(cell);
-        plan.regions.push_back(std::move(region));
+
+    void lift(Rail& rail) {
+        for (std::size_t at = 0; at < cells_; ++at)
+            if (!rail.claimed.empty() && rail.claimed[at]) {
+                --claims_[at];
+                if (rail.settled) --firm_[at];
+            }
+        rail.centre.assign(cells_, 0);
+        rail.owned.assign(cells_, 0);
+        rail.claimed.assign(cells_, 0);
     }
-    return plan;
+
+    int others(const Rail& rail, std::size_t at) const { return claims_[at] - (rail.claimed[at] ? 1 : 0); }
+    int barred(const Rail& rail, std::size_t at) const { return rail.settled ? firm_[at] - (rail.claimed[at] ? 1 : 0) : 0; }
+
+    void own(Rail& rail, std::size_t at) {
+        if (!rail.open[at] || rail.owned[at] || barred(rail, at) > 0) return;
+        rail.owned[at] = 1;
+        around(at, [&](std::size_t beside) {
+            if (rail.claimed[beside]) return;
+            rail.claimed[beside] = 1;
+            ++claims_[beside];
+            if (rail.settled) ++firm_[beside];
+        });
+    }
+
+    void take(Rail& rail, std::size_t centre) {
+        rail.centre[centre] = 1;
+        if (rail.wanted[centre]) own(rail, centre);
+        else around(centre, [&](std::size_t at) { own(rail, at); });
+    }
+
+    void reach(Rail& rail) {
+        if (rail.centre.empty()) lift(rail);
+        if (rail.sought == 0) return;
+        using Entry = std::pair<double, std::size_t>;
+        std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
+        std::vector<double> cost(cells_, std::numeric_limits<double>::infinity());
+        std::vector<std::size_t> came(cells_, 0);
+        take(rail, rail.root);
+        cost[rail.root] = 0;
+        open.push({0, rail.root});
+        std::size_t left = 0;
+        for (std::size_t at = 0; at < cells_; ++at) left += rail.wanted[at] && !rail.centre[at] ? 1 : 0;
+        while (!open.empty() && left > 0) {
+            const auto [spent, at] = open.top();
+            open.pop();
+            if (spent > cost[at]) continue;
+            if (rail.wanted[at] && !rail.centre[at]) {
+                std::vector<std::size_t> path;
+                for (std::size_t step = at; !rail.centre[step]; step = came[step]) path.push_back(step);
+                for (const std::size_t step : path) {
+                    if (rail.wanted[step]) --left;
+                    take(rail, step);
+                    cost[step] = 0;
+                    open.push({0, step});
+                }
+                continue;
+            }
+            for (std::size_t side = 0; side < side_x.size(); ++side) {
+                const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
+                if (!grid_.inside(column, row)) continue;
+                const std::size_t next = grid_.index(column, row);
+                const bool pin = rail.wanted[next] != 0;
+                if (!pin && !rail.roomy[next]) continue;
+                double load = pin ? memory_[next] : 0, crowd = pin ? others(rail, next) : 0;
+                int shut = pin ? barred(rail, next) : 0;
+                if (!pin)
+                    around(next, [&](std::size_t beside) {
+                        load += memory_[beside];
+                        crowd += others(rail, beside);
+                        shut += barred(rail, beside);
+                    });
+                if (shut > 0) continue;
+                const double reached = spent + (1 + load) * (1 + press_ * crowd);
+                if (reached >= cost[next]) continue;
+                cost[next] = reached;
+                came[next] = at;
+                open.push({reached, next});
+            }
+        }
+    }
+
+    std::size_t contested() {
+        std::size_t count = 0;
+        for (const Rail& rail : rails_)
+            for (std::size_t at = 0; at < cells_; ++at)
+                if (rail.owned[at] && others(rail, at) > 0) {
+                    memory_[at] += constants::power_memory.value;
+                    ++count;
+                }
+        return count;
+    }
+
+    PowerPlan spread() {
+        std::vector<int> owner(cells_, unowned);
+        for (std::size_t index = 0; index < rails_.size(); ++index)
+            for (std::size_t at = 0; at < cells_; ++at)
+                if (rails_[index].owned[at]) owner[at] = static_cast<int>(index);
+        const auto usable = [&](int rail, std::size_t at) {
+            if (!bare(rails_[static_cast<std::size_t>(rail)], at) || (owner[at] != unowned && owner[at] != rail)) return false;
+            bool clear = true;
+            around(at, [&](std::size_t beside) { clear = clear && (owner[beside] == unowned || owner[beside] == rail); });
+            return clear;
+        };
+        std::deque<std::size_t> open;
+        for (std::size_t index = 0; index < rails_.size(); ++index)
+            for (std::size_t at = 0; at < cells_; ++at)
+                if (owner[at] == static_cast<int>(index)) open.push_back(at);
+        while (!open.empty()) {
+            const std::size_t at = open.front();
+            open.pop_front();
+            const int rail = owner[at];
+            for (std::size_t side = 0; side < side_x.size(); ++side) {
+                const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
+                if (!grid_.inside(column, row) || owner[grid_.index(column, row)] != unowned || !usable(rail, grid_.index(column, row))) continue;
+                owner[grid_.index(column, row)] = rail;
+                open.push_back(grid_.index(column, row));
+            }
+        }
+        PowerPlan plan;
+        plan.layer = layer_;
+        for (const Rail& rail : rails_) {
+            RailReport report;
+            report.net = rail.net;
+            report.pins = rail.seats.size();
+            for (const Seat& seat : rail.seats) {
+                if (seat.seated && rail.centre[seat.cell]) ++report.joined;
+                else report.stranded.push_back(seat.owner);
+            }
+            plan.rails.push_back(std::move(report));
+        }
+        std::vector<int> part(cells_, unowned);
+        struct Piece {
+            int rail = 0;
+            std::size_t count = 0;
+        };
+        std::vector<Piece> pieces;
+        for (std::size_t seed = 0; seed < cells_; ++seed) {
+            if (owner[seed] == unowned || part[seed] != unowned) continue;
+            const int id = static_cast<int>(pieces.size());
+            pieces.push_back({owner[seed], 0});
+            std::deque<std::size_t> flood{seed};
+            part[seed] = id;
+            while (!flood.empty()) {
+                const std::size_t at = flood.front();
+                flood.pop_front();
+                ++pieces.back().count;
+                for (std::size_t side = 0; side < side_x.size(); ++side) {
+                    const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
+                    if (!grid_.inside(column, row)) continue;
+                    const std::size_t next = grid_.index(column, row);
+                    if (owner[next] != owner[seed] || part[next] != unowned) continue;
+                    part[next] = id;
+                    flood.push_back(next);
+                }
+            }
+        }
+        std::vector<std::size_t> order(pieces.size());
+        for (std::size_t index = 0; index < order.size(); ++index) order[index] = index;
+        std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return pieces[a].count > pieces[b].count; });
+        for (std::size_t rank = 0; rank < order.size(); ++rank) {
+            const Piece& piece = pieces[order[rank]];
+            Region region{rails_[static_cast<std::size_t>(piece.rail)].net, outline_of(grid_, part, static_cast<int>(order[rank])), static_cast<int>(rank) + 1};
+            if (region.outline.empty()) continue;
+            RailReport& report = plan.rails[static_cast<std::size_t>(piece.rail)];
+            ++report.regions;
+            report.area += static_cast<double>(piece.count) * static_cast<double>(grid_.cell) * static_cast<double>(grid_.cell);
+            plan.regions.push_back(std::move(region));
+        }
+        return plan;
+    }
+
+    const World& world_;
+    const Board& board_;
+    std::size_t layer_ = 0, cells_ = 0;
+    Grid grid_;
+    std::vector<Rail> rails_;
+    std::vector<char> shut_;
+    std::vector<std::vector<int>> foreign_;
+    std::vector<int> seat_of_, claims_, firm_;
+    std::vector<double> memory_;
+    double press_ = 1;
+};
+
+}
+
+PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell) {
+    if (layer >= world.board().rules.layers.size() || cell <= 0) throw RouteError("route: a power plan needs a stated layer and a positive cell size");
+    return Planner(world, layer, rails, cell).run();
 }
 
 std::string PowerPlan::summary(const Board& board) const {
@@ -287,6 +492,14 @@ std::string PowerPlan::summary(const Board& board) const {
     const double whole = static_cast<double>(board.outline.x1 - board.outline.x0) * static_cast<double>(board.outline.y1 - board.outline.y0);
     out << "POWER LAYER " << board.rules.layers[layer].name << ": " << rails.size() << " rails in " << regions.size() << " regions over " << covered / square << " mm2 ("
         << (whole > 0 ? covered / whole * 100 : 0) << "% of the board)\n";
+    std::size_t pins = 0, joined = 0;
+    for (const RailReport& rail : rails) {
+        pins += rail.pins;
+        joined += rail.joined;
+    }
+    out << "  " << joined << " of " << pins << " rail pins over their own copper; cells two rails wanted, round by round:";
+    for (const std::size_t count : disputed) out << " " << count;
+    out << "\n";
     for (const RailReport& rail : rails) {
         out << "  " << board.nets[static_cast<std::size_t>(rail.net)].name << ": " << rail.area / square << " mm2 in " << rail.regions << " regions, " << rail.joined << " of " << rail.pins
             << " pins over its copper";
