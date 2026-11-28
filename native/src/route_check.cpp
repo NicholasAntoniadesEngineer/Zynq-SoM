@@ -60,7 +60,11 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             before = here;
         }
     }
-    std::vector<char> sensing(copper.size(), 0);
+    std::vector<const Item*> wires;
+    for (const Item& item : board.fixed)
+        if (item.kind == ItemKind::track || item.kind == ItemKind::via) wires.push_back(&item);
+    for (const Item& item : copper) wires.push_back(&item);
+    std::vector<char> sensing(wires.size(), 0);
     for (const auto& tap : board.taps) {
         std::vector<const Item*> reached, ends;
         for (const Item& item : board.fixed) {
@@ -70,7 +74,7 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         }
         if (reached.empty() || ends.empty()) continue;
         const int net = reached.front()->net;
-        std::vector<char> taken(copper.size(), 0);
+        std::vector<char> taken(wires.size(), 0);
         bool arrived = false;
         std::string leak;
         while (!reached.empty() && !arrived) {
@@ -78,8 +82,8 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             reached.pop_back();
             for (const Item* end : ends)
                 arrived = arrived || (from->kind != ItemKind::pad && shares_layer(*from, *end) && touching(from->shape, end->shape));
-            for (std::size_t index = 0; index < copper.size(); ++index) {
-                const Item& other = copper[index];
+            for (std::size_t index = 0; index < wires.size(); ++index) {
+                const Item& other = *wires[index];
                 if (taken[index] || other.net != net || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
                 taken[index] = 1;
                 reached.push_back(&other);
@@ -88,7 +92,7 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
                     if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(other.shape.core[0]) == net) leak = where(other);
             }
         }
-        for (std::size_t index = 0; index < copper.size(); ++index) sensing[index] = sensing[index] || (arrived && taken[index]);
+        for (std::size_t index = 0; index < wires.size(); ++index) sensing[index] = sensing[index] || (arrived && taken[index]);
         if (!arrived) report.taps.push_back(tap.first + " does not reach " + tap.second + " by tracks of its own");
         else if (!leak.empty()) report.taps.push_back(tap.first + " meets its plane at a " + leak + " before it reaches " + tap.second);
     }
@@ -105,15 +109,15 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             planted = planted || (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(centre) == pad.net);
         if (planted) continue;
         std::vector<const Item*> reached{&pad}, cluster;
-        std::vector<char> taken(copper.size(), 0);
+        std::vector<char> taken(wires.size(), 0);
         bool meets_pad = false;
         std::size_t holes = 0;
         Nm hole = 0;
         while (!reached.empty()) {
             const Item* from = reached.back();
             reached.pop_back();
-            for (std::size_t index = 0; index < copper.size(); ++index) {
-                const Item& other = copper[index];
+            for (std::size_t index = 0; index < wires.size(); ++index) {
+                const Item& other = *wires[index];
                 if (taken[index] || sensing[index] || other.net != pad.net || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
                 taken[index] = 1;
                 cluster.push_back(&other);
