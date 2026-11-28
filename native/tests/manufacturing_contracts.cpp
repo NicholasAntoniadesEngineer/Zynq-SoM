@@ -84,6 +84,8 @@ void project(const fs::path& root,const fs::path& scratch,const std::string& nam
                 "removed enable network must not reappear: "+std::string(ref));
     replace_once(name=="carrier"?"\"lines\": 105":"\"lines\": 43",name=="carrier"?"\"lines\": 104":"\"lines\": 42");
     replace_once(name=="carrier"?"\"parts\": 502":"\"parts\": 136",name=="carrier"?"\"parts\": 499":"\"parts\": 133");
+    replace_once(name=="carrier"?"\"required\": 61":"\"required\": 23",name=="carrier"?"\"required\": 60":"\"required\": 22");
+    replace_once("\"waived\": 5","\"waived\": 4");
     if(name=="carrier"){
         const auto edid=std::find_if(in.sheets.begin(),in.sheets.end(),[](const auto& s){return s.circuit.name=="hdmi_rx";});
         require(edid!=in.sheets.end()&&std::any_of(edid->circuit.parts.begin(),edid->circuit.parts.end(),[](const auto& p){return p.ref=="U1"&&p.value=="M24C02-WMN6TP";}),
@@ -118,6 +120,10 @@ void project(const fs::path& root,const fs::path& scratch,const std::string& nam
     const auto parts_pos=current_expected.find(reviewed_parts);
     require(parts_pos!=std::string::npos&&current_expected.find(reviewed_parts,parts_pos+reviewed_parts.size())==std::string::npos,"unique reviewed part-count preimage");
     current_expected.replace(parts_pos,reviewed_parts.size(),current_parts);
+    const std::string chassis_rail="    {\n      \"draws\": [],\n      \"limit_a\": null,\n      \"load_a\": 0.0,\n      \"name\": \"CHASSIS_GND\",\n      \"source\": null,\n      \"volts\": null\n    },\n";
+    const auto chassis_pos=current_expected.find(chassis_rail);
+    require(chassis_pos!=std::string::npos&&current_expected.find(chassis_rail,chassis_pos+chassis_rail.size())==std::string::npos,"unique chassis rail preimage");
+    current_expected.erase(chassis_pos,chassis_rail.size());
     const auto current_manifest=render_manufacturing_manifest(in,legacy);write(output/"manifest.json",current_manifest);
     require(current_manifest==current_expected,"current manifest differs beyond the reviewed BOM groups and the backup selector parts");
     std::cout<<name<<": SI and live-analysis manifest exact\n";

@@ -440,8 +440,8 @@ void probes(const std::filesystem::path &root, const std::string &project) {
 }
 bool reviewed_projection_sheet(const std::string &project, const std::string &name) {
     const std::set<std::string> carrier{"board_aux","board_services","bringup_modules","motor_pwm","board_qwiic","lcd","pd_input","bringup_rails","ethernet","fmc","usb_jtag","motor_sense",
-                                        "hdmi_rx","hdmi_tx","mechanical","rj45_connector","usb_jtag_connector","usb_uart_connector","usbc_otg"};
-    const std::set<std::string> devkit{"pd_input","mechanical","usb_uart_connector"};
+                                        "hdmi_rx","hdmi_tx","mechanical","rj45_connector","usb_jtag_connector","usb_uart_connector","usbc_otg","power"};
+    const std::set<std::string> devkit{"pd_input","mechanical","usb_uart_connector","power"};
     const std::set<std::string> module{"som_j1","som_j2","som_j3"};
     if (module.count(name)) return true;
     return project=="carrier" ? carrier.count(name)!=0 : project=="devkit_mini" && devkit.count(name)!=0;

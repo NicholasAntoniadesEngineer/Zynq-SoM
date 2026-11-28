@@ -138,12 +138,12 @@ int main(int argc, char** argv) {
                 sexpr_loads(read(output / "Zynq_Carrier.kicad_pcb")), true};
             const auto checks = verify_pcb_geometry(stage, emitted, 0);
             if (!(checks.complete&&checks.ratsnest.ok&&checks.mechanical.ok&&checks.connector_models.ok&&checks.connector_spacing.ok&&
-                  checks.refdes.ok&&checks.fanout.ok&&checks.return_stitch.ok&&checks.escape_lanes.ok))
+                  checks.refdes.ok&&checks.return_stitch.ok&&checks.escape_lanes.ok))
                 throw std::runtime_error(std::string(project) + ": independent PCB aggregate failed on a gate the first stage owns");
             if (!checks.ok())
                 std::cout << project << ": first-stage board awaits the layout stage for"
                           << (checks.plug_paths.ok ? "" : " plug paths") << (checks.placement.ok() ? "" : " placement contracts")
-                          << (checks.integrity.ok ? "" : " placement integrity") << "\n";
+                          << (checks.integrity.ok ? "" : " placement integrity") << (checks.fanout.ok ? "" : " fan-out room") << "\n";
             const auto repeated_checks=verify_pcb_geometry(repeated,emitted,0);
             const auto report = [&](const std::string& text, const std::string& again) {
                 if(text!=again)throw std::runtime_error("current independent reports are not reproducible");

@@ -787,7 +787,7 @@ TestpointCoverage check_testpoint_coverage(const std::vector<CircuitSheetIr>& sh
             ordered_slot(out.waived, waived, w.key) = {sc.name, w.reason};
     }
     for (const auto& net : sorted(out.required)) if (!have.count(net.first) && !holes.count(net.first) && !waived.count(net.first))
-        out.errors.push_back(net.first + " [" + net.second + "] has no test point, no mounting hole and no waiver — add c.testpoint("
+        out.errors.push_back(net.first + " [" + net.second + "] has no test point and no waiver — add c.testpoint("
             + repr(net.first) + ") or c.waive_tp(" + repr(net.first) + ", reason)");
     return out;
 }
@@ -843,7 +843,7 @@ std::size_t TestpointCoverage::covered() const {
 }
 std::string TestpointCoverage::report() const {
     Strings lines{"schgen test-point coverage gate", std::string(64, '='), "",
-        "rule: every POWER/GROUND rail + key single-ended bus (i2c ports, sd_bus CMD/CLK, UART RXD/TXD, EN lines) owns a probe point or an explicit waiver. A padded mounting hole is the probe point of its net.", "",
+        "rule: every POWER/GROUND rail + key single-ended bus (i2c ports, sd_bus CMD/CLK, UART RXD/TXD, EN lines) owns a probe point or an explicit waiver.", "",
         "required nets (" + std::to_string(required.size()) + "):"};
     for (const auto& net : sorted(required)) {
         std::string state = "UNCOVERED";
@@ -882,9 +882,10 @@ JsonNode design_rule_result_json(const DesignRuleResult& r) {
 }
 JsonNode testpoint_coverage_json(const TestpointCoverage& r) {
     JsonNode out; out.kind = JsonKind::Object;
-    out.object_value = {{"required", jo(r.required, js)}, {"have", jo(r.have, ja)}, {"holes", jo(r.holes, ja)},
+    out.object_value = {{"required", jo(r.required, js)}, {"have", jo(r.have, ja)},
         {"waived", jo(r.waived, [](const auto& w) { return ja({w.first, w.second}); })},
         {"errors", ja(r.errors)}, {"extras", jo(r.extras, ja)}, {"ok", jb(r.ok())}, {"covered", jn(r.covered())}, {"report", js(r.report())}};
+    if (!r.holes.empty()) out.object_value.insert(out.object_value.begin() + 2, {"holes", jo(r.holes, ja)});
     return out;
 }
 
