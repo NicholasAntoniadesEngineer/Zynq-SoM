@@ -78,7 +78,7 @@
     {
       "name": "ethernet",
       "settings": {
-        "bind": {"GND": "GND", "CHASSIS_GND": "CHASSIS_GND", "MDI0_P": "ETH_PHY_MDI0_P", "MDI0_N": "ETH_PHY_MDI0_N", "MDI1_P": "ETH_PHY_MDI1_P", "MDI1_N": "ETH_PHY_MDI1_N", "MDI2_P": "ETH_PHY_MDI2_P", "MDI2_N": "ETH_PHY_MDI2_N", "MDI3_P": "ETH_PHY_MDI3_P", "MDI3_N": "ETH_PHY_MDI3_N", "MX0_P": "ETH_LINE_MDI_0_P", "MX0_N": "ETH_LINE_MDI_0_N", "MX1_P": "ETH_LINE_MDI_1_P", "MX1_N": "ETH_LINE_MDI_1_N", "MX2_P": "ETH_LINE_MDI_2_P", "MX2_N": "ETH_LINE_MDI_2_N", "MX3_P": "ETH_LINE_MDI_3_P", "MX3_N": "ETH_LINE_MDI_3_N"},
+        "tie": {"CHASSIS_GND": "GND"}, "bind": {"GND": "GND", "MDI0_P": "ETH_PHY_MDI0_P", "MDI0_N": "ETH_PHY_MDI0_N", "MDI1_P": "ETH_PHY_MDI1_P", "MDI1_N": "ETH_PHY_MDI1_N", "MDI2_P": "ETH_PHY_MDI2_P", "MDI2_N": "ETH_PHY_MDI2_N", "MDI3_P": "ETH_PHY_MDI3_P", "MDI3_N": "ETH_PHY_MDI3_N", "MX0_P": "ETH_LINE_MDI_0_P", "MX0_N": "ETH_LINE_MDI_0_N", "MX1_P": "ETH_LINE_MDI_1_P", "MX1_N": "ETH_LINE_MDI_1_N", "MX2_P": "ETH_LINE_MDI_2_P", "MX2_N": "ETH_LINE_MDI_2_N", "MX3_P": "ETH_LINE_MDI_3_P", "MX3_N": "ETH_LINE_MDI_3_N"},
         "expects": {"MX0_P": "rj45_connector (wave 2)", "MX1_P": "rj45_connector (wave 2)", "MX2_P": "rj45_connector (wave 2)", "MX3_P": "rj45_connector (wave 2)"}
       }
     },
@@ -86,7 +86,7 @@
     {
       "name": "hdmi_rx",
       "settings": {
-        "bind": {"+VDD_LOGIC": "+3V3_HDMI_RX", "GND": "GND", "CHASSIS_GND": "CHASSIS_GND", "TMDS_RX_D2_P": "HDMI_RX_D2_P", "TMDS_RX_D2_N": "HDMI_RX_D2_N", "TMDS_RX_D1_P": "HDMI_RX_D1_P", "TMDS_RX_D1_N": "HDMI_RX_D1_N", "TMDS_RX_D0_P": "HDMI_RX_D0_P", "TMDS_RX_D0_N": "HDMI_RX_D0_N", "TMDS_RX_CLK_P": "HDMI_RX_CLK_P", "TMDS_RX_CLK_N": "HDMI_RX_CLK_N", "HDMI_5V_DET": "HDMI_RX_5V_DET", "CEC": "HDMI_RX_CEC"},
+        "tie": {"CHASSIS_GND": "GND"}, "bind": {"+VDD_LOGIC": "+3V3_HDMI_RX", "GND": "GND", "TMDS_RX_D2_P": "HDMI_RX_D2_P", "TMDS_RX_D2_N": "HDMI_RX_D2_N", "TMDS_RX_D1_P": "HDMI_RX_D1_P", "TMDS_RX_D1_N": "HDMI_RX_D1_N", "TMDS_RX_D0_P": "HDMI_RX_D0_P", "TMDS_RX_D0_N": "HDMI_RX_D0_N", "TMDS_RX_CLK_P": "HDMI_RX_CLK_P", "TMDS_RX_CLK_N": "HDMI_RX_CLK_N", "HDMI_5V_DET": "HDMI_RX_5V_DET", "CEC": "HDMI_RX_CEC"},
         "expects": {"TMDS_RX_D2_P": "som_j2_j3_connector (wave 3 FPGA bank function map)", "TMDS_RX_D1_P": "som_j2_j3_connector (wave 3 FPGA bank function map)", "TMDS_RX_D0_P": "som_j2_j3_connector (wave 3 FPGA bank function map)", "TMDS_RX_CLK_P": "som_j2_j3_connector (wave 3 FPGA bank function map)", "HDMI_5V_DET": "som_j2_j3_connector (wave 3 FPGA bank function map)", "CEC": "som_j2_j3_connector (wave 3 FPGA bank function map)"},
         "notes": {"draws": "CEC 27k pull-up (EEPROM + EDID WC# are cable-5V-fed)"}
       }
@@ -95,7 +95,7 @@
     {
       "name": "hdmi_tx",
       "settings": {
-        "bind": {"+VDD_IO": "+3V3_HDMI_TX", "+5V": "+5V_HDMI_TX", "GND": "GND", "CHASSIS_GND": "CHASSIS_GND", "TMDS_D2_P": "ZYNQ_HDMI_TX_TMDS_2_P", "TMDS_D2_N": "ZYNQ_HDMI_TX_TMDS_2_N", "TMDS_D1_P": "ZYNQ_HDMI_TX_TMDS_1_P", "TMDS_D1_N": "ZYNQ_HDMI_TX_TMDS_1_N", "TMDS_D0_P": "ZYNQ_HDMI_TX_TMDS_0_P", "TMDS_D0_N": "ZYNQ_HDMI_TX_TMDS_0_N", "TMDS_CLK_P": "ZYNQ_HDMI_TX_TMDS_CLK_P", "TMDS_CLK_N": "ZYNQ_HDMI_TX_TMDS_CLK_N", "CEC": "ZYNQ_HDMI_TX_CEC", "DDC_SCL": "ZYNQ_HDMI_TX_SCL", "DDC_SDA": "ZYNQ_HDMI_TX_SDA", "HPD": "ZYNQ_HDMI_TX_HPD"},
+        "tie": {"CHASSIS_GND": "GND"}, "bind": {"+VDD_IO": "+3V3_HDMI_TX", "+5V": "+5V_HDMI_TX", "GND": "GND", "TMDS_D2_P": "ZYNQ_HDMI_TX_TMDS_2_P", "TMDS_D2_N": "ZYNQ_HDMI_TX_TMDS_2_N", "TMDS_D1_P": "ZYNQ_HDMI_TX_TMDS_1_P", "TMDS_D1_N": "ZYNQ_HDMI_TX_TMDS_1_N", "TMDS_D0_P": "ZYNQ_HDMI_TX_TMDS_0_P", "TMDS_D0_N": "ZYNQ_HDMI_TX_TMDS_0_N", "TMDS_CLK_P": "ZYNQ_HDMI_TX_TMDS_CLK_P", "TMDS_CLK_N": "ZYNQ_HDMI_TX_TMDS_CLK_N", "CEC": "ZYNQ_HDMI_TX_CEC", "DDC_SCL": "ZYNQ_HDMI_TX_SCL", "DDC_SDA": "ZYNQ_HDMI_TX_SDA", "HPD": "ZYNQ_HDMI_TX_HPD"},
         "expects": {"TMDS_D2_P": "som_j2_connector (wave 3 PL function map)", "TMDS_D1_P": "som_j2_connector (wave 3 PL function map)", "TMDS_D0_P": "som_j2_connector (wave 3 PL function map)", "TMDS_CLK_P": "som_j2_connector (wave 3 PL function map)", "CEC": "som_j2_connector (wave 3 PL function map)", "DDC_SCL": "som_j2_connector (wave 3 PL function map)", "DDC_SDA": "som_j2_connector (wave 3 PL function map)", "HPD": "som_j2_connector (wave 3 PL function map)"}
       }
     },
@@ -108,7 +108,7 @@
         "notes": {"draws_lcd": "panel logic 25-75 mA + touch <= 25 mA (lcd_backlight.md)", "draws_boost": "SY7201 boost input @133 mA LED string (lcd_backlight.md operating point + margin)"}
       }
     },
-    {"name": "mechanical"},
+    {"name": "mechanical", "settings": {"bind": {"CHASSIS_GND": "GND"}}},
     {
       "name": "microsd",
       "settings": {
@@ -122,7 +122,7 @@
     {
       "name": "pd_input",
       "settings": {
-        "bind": {"+VBUS_CONN": "+VBUS_IN", "+VBUS_OUT": "+VIN", "+VDD_LOGIC": "+3V3_SC", "GND": "GND", "CHASSIS_GND": "CHASSIS_GND", "CC1": "STM32_USB_CC1", "CC2": "STM32_USB_CC2", "USB_D_P": "STM32_USB_D_P", "USB_D_N": "STM32_USB_D_N", "FLT_N": "PD_FLT_N"},
+        "tie": {"CHASSIS_GND": "GND"}, "bind": {"+VBUS_CONN": "+VBUS_IN", "+VBUS_OUT": "+VIN", "+VDD_LOGIC": "+3V3_SC", "GND": "GND", "CC1": "STM32_USB_CC1", "CC2": "STM32_USB_CC2", "USB_D_P": "STM32_USB_D_P", "USB_D_N": "STM32_USB_D_N", "FLT_N": "PD_FLT_N"},
         "expects": {"FLT_N": "bringup (TCA9535 expander port P15)"}
       }
     },
@@ -155,7 +155,7 @@
     {
       "name": "rj45_connector",
       "settings": {
-        "bind": {"+VLED": "+3V3", "GND": "GND", "CHASSIS_GND": "CHASSIS_GND", "RJ45_MDI0_P": "ETH_LINE_MDI_0_P", "RJ45_MDI0_N": "ETH_LINE_MDI_0_N", "RJ45_MDI1_P": "ETH_LINE_MDI_1_P", "RJ45_MDI1_N": "ETH_LINE_MDI_1_N", "RJ45_MDI2_P": "ETH_LINE_MDI_2_P", "RJ45_MDI2_N": "ETH_LINE_MDI_2_N", "RJ45_MDI3_P": "ETH_LINE_MDI_3_P", "RJ45_MDI3_N": "ETH_LINE_MDI_3_N"},
+        "tie": {"CHASSIS_GND": "GND"}, "bind": {"+VLED": "+3V3", "GND": "GND", "RJ45_MDI0_P": "ETH_LINE_MDI_0_P", "RJ45_MDI0_N": "ETH_LINE_MDI_0_N", "RJ45_MDI1_P": "ETH_LINE_MDI_1_P", "RJ45_MDI1_N": "ETH_LINE_MDI_1_N", "RJ45_MDI2_P": "ETH_LINE_MDI_2_P", "RJ45_MDI2_N": "ETH_LINE_MDI_2_N", "RJ45_MDI3_P": "ETH_LINE_MDI_3_P", "RJ45_MDI3_N": "ETH_LINE_MDI_3_N"},
         "notes": {"draws": "RJ45 housing LEDs (2x 330R port-present indicator)"}
       }
     },
@@ -182,7 +182,7 @@
     {
       "name": "usb_jtag_connector",
       "settings": {
-        "bind": {"+VBUS": "+5V_DBG", "GND": "GND", "CHASSIS_GND": "CHASSIS_GND", "USB_DP": "DBG_USB_DP", "USB_DM": "DBG_USB_DM"},
+        "tie": {"CHASSIS_GND": "GND"}, "bind": {"+VBUS": "+5V_DBG", "GND": "GND", "USB_DP": "DBG_USB_DP", "USB_DM": "DBG_USB_DM"},
         "expects": {"USB_DP": "usb_jtag (CH347T bridge)"}
       }
     },
@@ -198,13 +198,13 @@
     {
       "name": "usb_uart_connector",
       "settings": {
-        "bind": {"GND": "GND", "CHASSIS_GND": "CHASSIS_GND", "VBUS": "USB_UART_VBUS", "USB_DP": "USB_UART_DP", "USB_DM": "USB_UART_DM"}
+        "tie": {"CHASSIS_GND": "GND"}, "bind": {"GND": "GND", "VBUS": "USB_UART_VBUS", "USB_DP": "USB_UART_DP", "USB_DM": "USB_UART_DM"}
       }
     },
     {
       "name": "usbc_otg",
       "settings": {
-        "bind": {"+VBUS_SUPPLY": "+5V_USB", "+VDD_LOGIC": "+3V3_SC", "GND": "GND", "CHASSIS_GND": "CHASSIS_GND", "USB_DP": "USB_D+", "USB_DM": "USB_D-", "VBUS": "USB_VBUS", "VBUS_EN": "VBUS_OUT_EN", "FLT_N": "USBOTG_FLT_N", "USB_ID": "USB_ID"},
+        "tie": {"CHASSIS_GND": "GND"}, "bind": {"+VBUS_SUPPLY": "+5V_USB", "+VDD_LOGIC": "+3V3_SC", "GND": "GND", "USB_DP": "USB_D+", "USB_DM": "USB_D-", "VBUS": "USB_VBUS", "VBUS_EN": "VBUS_OUT_EN", "FLT_N": "USBOTG_FLT_N", "USB_ID": "USB_ID"},
         "expects": {"VBUS_EN": "som_j1_connector (STM32 GPIO function map)", "USB_ID": "som_j1_connector (STM32 GPIO function map)", "FLT_N": "bringup (TCA9535 expander port P14)"},
         "notes": {"draws_vbus": "downstream USB device budget, TPS2051C current-limited", "draws_flt": "USBOTG_FLT# 100k pull-up (G4 re-rail)"}
       }

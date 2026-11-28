@@ -118,11 +118,11 @@
         ]
       }
     },
-    {"name": "mechanical"},
+    {"name": "mechanical", "settings": {"bind": {"CHASSIS_GND": "GND"}}},
     {
       "name": "pd_input",
       "settings": {
-        "bind": {"+VBUS_CONN": "+VBUS_IN", "+VBUS_OUT": "+VIN", "+VDD_LOGIC": "+3V3_SC", "GND": "GND", "CHASSIS_GND": "CHASSIS_GND", "CC1": "STM32_USB_CC1", "CC2": "STM32_USB_CC2", "USB_D_P": "STM32_USB_D_P", "USB_D_N": "STM32_USB_D_N", "FLT_N": "PD_FLT_N"},
+        "tie": {"CHASSIS_GND": "GND"}, "bind": {"+VBUS_CONN": "+VBUS_IN", "+VBUS_OUT": "+VIN", "+VDD_LOGIC": "+3V3_SC", "GND": "GND", "CC1": "STM32_USB_CC1", "CC2": "STM32_USB_CC2", "USB_D_P": "STM32_USB_D_P", "USB_D_N": "STM32_USB_D_N", "FLT_N": "PD_FLT_N"},
         "expects": {"FLT_N": "bringup (TCA9535 expander port P15)"}
       }
     },
@@ -246,7 +246,7 @@
     {
       "name": "usb_uart_connector",
       "settings": {
-        "bind": {"GND": "GND", "CHASSIS_GND": "CHASSIS_GND", "VBUS": "USB_UART_VBUS", "USB_DP": "USB_UART_DP", "USB_DM": "USB_UART_DM"}
+        "tie": {"CHASSIS_GND": "GND"}, "bind": {"GND": "GND", "VBUS": "USB_UART_VBUS", "USB_DP": "USB_UART_DP", "USB_DM": "USB_UART_DM"}
       }
     }
   ]
