@@ -225,11 +225,12 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
         }
         for (std::size_t index = 0; index < job.terminals.size(); ++index) {
             if (state.done[index] || (!state.taps.empty() && !state.taps[index].empty())) continue;
-            std::vector<std::size_t> tree = state.items;
+            std::vector<std::size_t> tree;
             for (std::size_t other = 0; other < job.terminals.size(); ++other)
-                if (state.done[other]) {
+                if (state.done[other] && (state.taps.empty() || state.taps[other].empty())) {
                     const std::vector<std::size_t> reached = with_stubs(other);
                     tree.insert(tree.end(), reached.begin(), reached.end());
+                    tree.insert(tree.end(), state.drops[other].begin(), state.drops[other].end());
                 }
             std::vector<std::size_t> added;
             if (tree.empty()) {

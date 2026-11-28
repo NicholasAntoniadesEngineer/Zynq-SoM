@@ -60,62 +60,7 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             before = here;
         }
     }
-    std::map<std::string, std::size_t> pads_named;
-    for (const Item& item : board.fixed)
-        if (item.kind == ItemKind::pad) ++pads_named[item.owner];
-    for (const Item& pad : board.fixed) {
-        const auto stated = board.pin_current.find(pad.owner);
-        if (pad.kind != ItemKind::pad || pad.net == no_net || stated == board.pin_current.end()) continue;
-        const double amps = std::abs(stated->second) / static_cast<double>(pads_named[pad.owner]);
-        const Point centre{(pad.shape.bound().x0 + pad.shape.bound().x1) / 2, (pad.shape.bound().y0 + pad.shape.bound().y1) / 2};
-        bool planted = false;
-        for (std::size_t layer = pad.first; layer <= pad.last; ++layer)
-            planted = planted || (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(centre) == pad.net);
-        if (planted) continue;
-        std::vector<const Item*> reached{&pad}, cluster;
-        std::vector<char> taken(copper.size(), 0);
-        bool meets_pad = false;
-        std::size_t holes = 0;
-        Nm hole = 0;
-        while (!reached.empty()) {
-            const Item* from = reached.back();
-            reached.pop_back();
-            for (std::size_t index = 0; index < copper.size(); ++index) {
-                const Item& other = copper[index];
-                if (taken[index] || other.net != pad.net || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
-                taken[index] = 1;
-                cluster.push_back(&other);
-                if (other.kind != ItemKind::via) {
-                    reached.push_back(&other);
-                    continue;
-                }
-                hole = other.drill;
-                for (std::size_t layer = other.first; layer <= other.last; ++layer)
-                    if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(other.shape.core[0]) == pad.net) {
-                        ++holes;
-                        break;
-                    }
-            }
-            if (from->kind == ItemKind::track)
-                for (const Item& fixed : board.fixed)
-                    meets_pad = meets_pad || (&fixed != &pad && fixed.kind == ItemKind::pad && fixed.net == pad.net && fixed.owner != pad.owner && shares_layer(*from, fixed) && touching(from->shape, fixed.shape));
-        }
-        if (cluster.empty()) continue;
-        const Nm narrow = std::min(pad.shape.bound().x1 - pad.shape.bound().x0, pad.shape.bound().y1 - pad.shape.bound().y0);
-        for (const Item* item : cluster) {
-            if (item->kind != ItemKind::track) continue;
-            const std::size_t layer = item->first;
-            if (board.rules.layers[layer].copper <= 0) continue;
-            const Nm needed = std::min(narrow, width_for(amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size()));
-            if (2 * item->shape.radius >= needed) continue;
-            report.starved.push_back(pad.owner + " carries " + std::to_string(amps) + " A through a track " + std::to_string(layout::to_mm(2 * item->shape.radius)) + " mm wide where " +
-                                     std::to_string(layout::to_mm(needed)) + " mm is needed, " + where(*item));
-            break;
-        }
-        if (!meets_pad && hole > 0 && holes < vias_for(amps, hole))
-            report.starved.push_back(pad.owner + " carries " + std::to_string(amps) + " A into its plane through " + std::to_string(holes) + " vias where " + std::to_string(vias_for(amps, hole)) +
-                                     " are needed");
-    }
+    std::vector<char> sensing(copper.size(), 0);
     for (const auto& tap : board.taps) {
         std::vector<const Item*> reached, ends;
         for (const Item& item : board.fixed) {
@@ -143,8 +88,63 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
                     if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(other.shape.core[0]) == net) leak = where(other);
             }
         }
+        for (std::size_t index = 0; index < copper.size(); ++index) sensing[index] = sensing[index] || (arrived && taken[index]);
         if (!arrived) report.taps.push_back(tap.first + " does not reach " + tap.second + " by tracks of its own");
         else if (!leak.empty()) report.taps.push_back(tap.first + " meets its plane at a " + leak + " before it reaches " + tap.second);
+    }
+    std::map<std::string, std::size_t> pads_named;
+    for (const Item& item : board.fixed)
+        if (item.kind == ItemKind::pad) ++pads_named[item.owner];
+    for (const Item& pad : board.fixed) {
+        const auto stated = board.pin_current.find(pad.owner);
+        if (pad.kind != ItemKind::pad || pad.net == no_net || stated == board.pin_current.end()) continue;
+        const double amps = std::abs(stated->second) / static_cast<double>(pads_named[pad.owner]);
+        const Point centre{(pad.shape.bound().x0 + pad.shape.bound().x1) / 2, (pad.shape.bound().y0 + pad.shape.bound().y1) / 2};
+        bool planted = false;
+        for (std::size_t layer = pad.first; layer <= pad.last; ++layer)
+            planted = planted || (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(centre) == pad.net);
+        if (planted) continue;
+        std::vector<const Item*> reached{&pad}, cluster;
+        std::vector<char> taken(copper.size(), 0);
+        bool meets_pad = false;
+        std::size_t holes = 0;
+        Nm hole = 0;
+        while (!reached.empty()) {
+            const Item* from = reached.back();
+            reached.pop_back();
+            for (std::size_t index = 0; index < copper.size(); ++index) {
+                const Item& other = copper[index];
+                if (taken[index] || sensing[index] || other.net != pad.net || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
+                taken[index] = 1;
+                cluster.push_back(&other);
+                reached.push_back(&other);
+                if (other.kind != ItemKind::via) continue;
+                hole = other.drill;
+                for (std::size_t layer = other.first; layer <= other.last; ++layer)
+                    if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(other.shape.core[0]) == pad.net) {
+                        ++holes;
+                        break;
+                    }
+            }
+            if (from->kind != ItemKind::pad)
+                for (const Item& fixed : board.fixed)
+                    meets_pad = meets_pad || (&fixed != &pad && fixed.kind == ItemKind::pad && fixed.net == pad.net && fixed.owner != pad.owner && shares_layer(*from, fixed) && touching(from->shape, fixed.shape));
+        }
+        if (cluster.empty()) continue;
+        const Nm narrow = std::min(pad.shape.bound().x1 - pad.shape.bound().x0, pad.shape.bound().y1 - pad.shape.bound().y0);
+        for (const Item* item : cluster) {
+            if (item->kind != ItemKind::track) continue;
+            const std::size_t layer = item->first;
+            if (board.rules.layers[layer].copper <= 0) continue;
+            const Nm needed = std::min(narrow, width_for(amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size()));
+            if (2 * item->shape.radius >= needed) continue;
+            report.starved.push_back(pad.owner + " carries " + std::to_string(amps) + " A through a track " + std::to_string(layout::to_mm(2 * item->shape.radius)) + " mm wide where " +
+                                     std::to_string(layout::to_mm(needed)) + " mm is needed, " + where(*item));
+            break;
+        }
+        if (!meets_pad && hole > 0 && holes < vias_for(amps, hole))
+            report.starved.push_back(pad.owner + " carries " + std::to_string(amps) + " A into its plane through " + std::to_string(holes) + " vias where " + std::to_string(vias_for(amps, hole)) +
+                                     " are needed");
     }
     report.items = entries.size();
     report.nets = board.nets.size();
