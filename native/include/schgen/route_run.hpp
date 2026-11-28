@@ -52,6 +52,7 @@ struct RunSetup {
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};
     std::vector<std::string> bound = {};
+    std::map<std::string, std::string> taps = {};
 };
 
 struct NetOutcome {

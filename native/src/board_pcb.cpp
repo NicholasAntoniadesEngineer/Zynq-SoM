@@ -103,7 +103,9 @@ RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string
         if (faces.empty()) throw ProjectError("net class " + name + " has a pair geometry solved for an outer layer over ground, and the stack-up has no such layer to route it on");
         setup.class_layers[name] = faces;
     }
-    setup.pin_current = board_pin_currents(stage).pins;
+    const RailPinCurrents currents = board_pin_currents(stage);
+    setup.pin_current = currents.pins;
+    setup.taps = currents.taps;
     std::set<std::string> bound = layout::authored_intent(stage.inputs).fast_nets;
     for (const auto& [net, name] : stage.placement.model.netclass_of)
         if (setup.class_layers.count(name) != 0) bound.insert(net);

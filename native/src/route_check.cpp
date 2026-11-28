@@ -116,6 +116,36 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             report.starved.push_back(pad.owner + " carries " + std::to_string(amps) + " A into its plane through " + std::to_string(holes) + " vias where " + std::to_string(vias_for(amps, hole)) +
                                      " are needed");
     }
+    for (const auto& tap : board.taps) {
+        std::vector<const Item*> reached, ends;
+        for (const Item& item : board.fixed) {
+            if (item.kind != ItemKind::pad) continue;
+            if (item.owner == tap.first) reached.push_back(&item);
+            if (item.owner == tap.second) ends.push_back(&item);
+        }
+        if (reached.empty() || ends.empty()) continue;
+        const int net = reached.front()->net;
+        std::vector<char> taken(copper.size(), 0);
+        bool arrived = false;
+        std::string leak;
+        while (!reached.empty() && !arrived) {
+            const Item* from = reached.back();
+            reached.pop_back();
+            for (const Item* end : ends)
+                arrived = arrived || (from->kind != ItemKind::pad && shares_layer(*from, *end) && touching(from->shape, end->shape));
+            for (std::size_t index = 0; index < copper.size(); ++index) {
+                const Item& other = copper[index];
+                if (taken[index] || other.net != net || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
+                taken[index] = 1;
+                reached.push_back(&other);
+                if (other.kind != ItemKind::via) continue;
+                for (std::size_t layer = other.first; layer <= other.last; ++layer)
+                    if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(other.shape.core[0]) == net) leak = where(other);
+            }
+        }
+        if (!arrived) report.taps.push_back(tap.first + " does not reach " + tap.second + " by tracks of its own");
+        else if (!leak.empty()) report.taps.push_back(tap.first + " meets its plane at a " + leak + " before it reaches " + tap.second);
+    }
     report.items = entries.size();
     report.nets = board.nets.size();
     Nm widest = std::max(board.rules.hole_clearance, board.rules.hole_spacing);
@@ -217,6 +247,7 @@ std::string CheckReport::summary() const {
     section("stray copper", strays);
     section("tracks that cross a split in their reference plane", splits);
     section("pins whose copper is too little for their current", starved);
+    section("sense pins not taken to the pad they sense at", taps);
     return out;
 }
 

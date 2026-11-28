@@ -349,7 +349,9 @@ public:
         }
         bool free = within(probe.shape, board_.outline, board_.rules.edge_clearance);
         for (std::size_t layer = probe.first; free && layer <= probe.last; ++layer)
-            if (!board_.rules.layers[layer].pierced_safely(net_, point(cell), probe.shape.radius)) free = false;
+            if (!board_.rules.layers[layer].pierced_safely(net_, point(cell), probe.shape.radius) ||
+                (setup_.off_plane && board_.rules.layers[layer].kind == LayerKind::plane && board_.rules.layers[layer].net_at(point(cell)) == net_))
+                free = false;
         if (free && in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe)) free = false;
         if (free) {
             std::vector<std::size_t> found = world_.conflicts(probe);

@@ -133,6 +133,25 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
         for (const std::string& pad : pads) out.pins[part.ref + "." + pad] += std::abs(owed->second) / static_cast<double>(pads.size());
         text << "    returns " << std::abs(owed->second) << " A: " << part.ref << ", over " << pads.size() << " pads\n";
     }
+    std::set<const PcbCheckInstance*> regulators;
+    for (const PowerReg& regulator : power.regs)
+        if (const PcbCheckInstance* part = placed(regulator.sheet, regulator.ref)) regulators.insert(part);
+    text << "  sense pins: a part with a pin on each side of a series element measures across it, and each such pin is taken to the element's own pad\n";
+    for (const PowerBridge& bridge : power.bridges) {
+        const PcbCheckInstance* element = placed(bridge.sheet, bridge.ref);
+        if (!element) continue;
+        for (const PcbCheckInstance& part : parts) {
+            if (&part == element || regulators.count(&part) != 0 || part_class_of(part) != PartClass::integrated_circuit || pads_on(part, bridge.from).empty() || pads_on(part, bridge.to).empty()) continue;
+            for (const std::string* rail : {&bridge.from, &bridge.to}) {
+                const std::vector<std::string> ends = pads_on(*element, *rail);
+                if (ends.empty()) continue;
+                for (const std::string& pad : pads_on(part, *rail)) {
+                    out.taps[part.ref + "." + pad] = element->ref + "." + ends.front();
+                    text << "    " << part.ref << "." << pad << " senses " << *rail << " at " << element->ref << "." << ends.front() << "\n";
+                }
+            }
+        }
+    }
     for (auto pin = out.pins.begin(); pin != out.pins.end();) pin = pin->second == 0 ? out.pins.erase(pin) : std::next(pin);
     out.report = "RAIL PIN CURRENTS, from the power tree (" + std::to_string(out.pins.size()) + " pins)\n" + text.str();
     return out;

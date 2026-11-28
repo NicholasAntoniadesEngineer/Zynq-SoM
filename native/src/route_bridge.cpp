@@ -131,7 +131,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "class_layers", "pin_current_a", "pair_skew_mm", "continuous_reference"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "class_layers", "pin_current_a", "pair_skew_mm", "continuous_reference", "taps"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -174,6 +174,13 @@ RunSetup read_setup(const JsonNode& root) {
         if (name.kind != JsonKind::String) throw RouteError("route setup: 'continuous_reference' must list net names");
         setup.bound.push_back(name.string_value);
     }
+    const JsonNode* taps = object_field(root, "taps");
+    if (!taps || taps->kind != JsonKind::Object)
+        throw RouteError("route setup: 'taps' must be an object giving, for each pin that senses at another pin of its net, that other pin, both as REFERENCE.PAD; empty when no pin senses");
+    for (const auto& [name, value] : taps->object_value) {
+        if (value.kind != JsonKind::String || value.string_value.empty()) throw RouteError("route setup: taps '" + name + "' must name the pad it senses at");
+        setup.taps[name] = value.string_value;
+    }
     return setup;
 }
 
@@ -211,7 +218,13 @@ std::string setup_text(const RunSetup& setup) {
     }
     out << (first ? "" : "\n ") << "},\n \"continuous_reference\": [";
     for (std::size_t index = 0; index < setup.bound.size(); ++index) out << (index ? ", " : "") << quoted(setup.bound[index]);
-    out << "]\n}\n";
+    out << "],\n \"taps\": {";
+    first = true;
+    for (const auto& tap : setup.taps) {
+        out << (first ? "\n  " : ",\n  ") << quoted(tap.first) << ": " << quoted(tap.second);
+        first = false;
+    }
+    out << (first ? "" : "\n ") << "}\n}\n";
     return out.str();
 }
 
@@ -224,6 +237,15 @@ void state_currents(Board& board, const std::map<std::string, double>& amps) {
 }
 
 void keep_to_layers(Board& board, const RunSetup& setup) {
+    for (const auto& tap : setup.taps) {
+        const auto pad_of = [&](const std::string& name) {
+            return std::find_if(board.fixed.begin(), board.fixed.end(), [&](const Item& item) { return item.kind == ItemKind::pad && item.owner == name; });
+        };
+        const auto from = pad_of(tap.first), onto = pad_of(tap.second);
+        if (from == board.fixed.end() || onto == board.fixed.end()) throw RouteError("route setup: taps names " + tap.first + " and " + tap.second + ", and the board does not have both");
+        if (from->net != onto->net || from->net == no_net) throw RouteError("route setup: taps joins " + tap.first + " to " + tap.second + ", which are not on one net");
+        board.taps[tap.first] = tap.second;
+    }
     for (const std::string& name : setup.bound) {
         const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == name; });
         if (net == board.nets.end()) throw RouteError("route setup: continuous_reference names the net " + name + ", which the board does not have");
@@ -319,6 +341,8 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     for (const std::string& row : judged.splits) out << "    " << row << "\n";
     out << "  pins whose copper is too little for their current: " << judged.starved.size() << "\n";
     for (const std::string& row : judged.starved) out << "    " << row << "\n";
+    out << "  sense pins not taken to the pad they sense at: " << judged.taps.size() << "\n";
+    for (const std::string& row : judged.taps) out << "    " << row << "\n";
     return {with_copper(board_text, board, world.routed()), out.str(), run.complete() && judged.ok()};
 }
 

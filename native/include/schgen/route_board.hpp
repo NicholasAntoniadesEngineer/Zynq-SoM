@@ -101,6 +101,7 @@ struct Board {
     std::vector<Item> fixed;
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};
+    std::map<std::string, std::string> taps = {};
     Nm skew_of(int first, int second) const;
     std::optional<std::size_t> reference_of(std::size_t layer) const;
     int ground_under(std::size_t layer, Point at) const;

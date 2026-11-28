@@ -53,6 +53,7 @@ struct SearchSetup {
     Nm neck = static_cast<Nm>(constants::neck_reach.value);
     bool narrowest = false;
     Nm width = 0;
+    bool off_plane = false;
     std::vector<Lane> lanes;
     std::size_t soft_from = 0;
     double greed = constants::search_greed.value;

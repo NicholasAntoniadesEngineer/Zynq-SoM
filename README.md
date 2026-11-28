@@ -75,6 +75,10 @@ rail's pour, the pins left to be joined by tracks, and the pin currents used.
 The gate `power_layer` fails the board when a rail's pour is narrower than its
 current needs at some point, and the report says where.
 
+A part with a pin on each side of a series resistor measures across it. When the
+board is routed, each such pin runs on its own track to the resistor's pad and
+does not touch the pour on the way.
+
 A rail on three or more sheets no longer pulls its parts together in the board
 plan, since its pour reaches them wherever they stand.
 
@@ -100,6 +104,7 @@ It needs no network and no other program.
 | `pin_current_a` | `{"L4001.2": 2.2, "J8001.1": -0.08}` | Amperes each named pin feeds into its net (positive) or draws from it (negative). The power layer plan sizes each stretch of a rail's copper for the current through it, by IPC-2221 at a 10 K rise; `{}` when none is stated |
 | `pair_skew_mm` | `{"USB_D+": 3.81}` | For either net of a pair, the most its two tracks may differ in length. A pair over it gets small bumps on its shorter track, starting at the end where the lengths part, until it is within the limit; the report says how many, or that there was no room; `{}` when no pair is matched |
 | `continuous_reference` | `["SDIO_CLK", "USB_D+"]` | Nets whose tracks may not cross from one pour of their reference plane to another, nor run where that plane has no pour. The reference of a signal layer is the plane nearest to it through the dielectric, read from the board's stack-up; `[]` when no net is held to this |
+| `taps` | `{"U5001.15": "RS5002.1"}` | Pins that sense at another pin of their net. Such a pin is taken on its own track to the named pad and is not dropped into its rail's pour, so a shunt is measured at its own pads (a four-wire connection); `{}` when no pin senses |
 
 The report names every connection left open, why, and what was tried for it; every
 pair that could not be routed as a coupled pair, changes layer without return vias

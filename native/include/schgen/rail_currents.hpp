@@ -12,6 +12,7 @@ namespace schgen {
 
 struct RailPinCurrents {
     std::map<std::string, double> pins;
+    std::map<std::string, std::string> taps;
     std::string report;
 };
 

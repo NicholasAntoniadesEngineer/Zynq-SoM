@@ -117,6 +117,7 @@ struct State {
     std::vector<char> leans;
     std::vector<std::size_t> wall_items;
     std::vector<double> amps;
+    std::vector<std::vector<std::size_t>> taps;
 };
 
 void note_walls(const World& world, const std::vector<std::size_t>& blockers, std::size_t fixed, int self, Point about, std::map<int, double>& nearest, std::vector<std::size_t>& seen) {
@@ -166,7 +167,27 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             return drop;
         };
         for (std::size_t index = 0; index < job.terminals.size(); ++index) {
-            if (state.done[index]) continue;
+            if (state.done[index] || state.taps.empty() || state.taps[index].empty()) continue;
+            SearchSetup own = setup.search;
+            own.off_plane = true;
+            const SearchResult found = find_path(world, own, job.net, with_stubs(index), state.taps[index]);
+            opened += found.opened;
+            std::vector<std::size_t> added;
+            if (!found.path || !commit(world, *found.path, added)) {
+                note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally, state.wall_items);
+                state.outcome.failure += (state.outcome.failure.empty() ? "" : "; ") + world.item(job.terminals[index].items.front()).owner + " could not be taken on its own track to " +
+                                         world.item(state.taps[index].front()).owner + ", where it must sense";
+                continue;
+            }
+            state.done[index] = 1;
+            ++state.outcome.joined;
+            state.outcome.length += found.path->length;
+            state.outcome.vias += found.path->vias;
+            state.items.insert(state.items.end(), added.begin(), added.end());
+            state.drops[index] = added;
+        }
+        for (std::size_t index = 0; index < job.terminals.size(); ++index) {
+            if (state.done[index] || (!state.taps.empty() && !state.taps[index].empty())) continue;
             const double amps = state.amps.empty() ? 0 : state.amps[index];
             const std::size_t wanted = vias_for(amps, board.rules.vias[entry.via].drill);
             const SearchSetup drop = sized(index);
@@ -203,7 +224,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             state.drops[index] = laid;
         }
         for (std::size_t index = 0; index < job.terminals.size(); ++index) {
-            if (state.done[index]) continue;
+            if (state.done[index] || (!state.taps.empty() && !state.taps[index].empty())) continue;
             std::vector<std::size_t> tree = state.items;
             for (std::size_t other = 0; other < job.terminals.size(); ++other)
                 if (state.done[other]) {
@@ -452,7 +473,8 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
             for (const std::size_t id : state.job.terminals[index].items) {
                 const auto exit = exit_of.find(id);
                 if (exit == exit_of.end() || !state.stubs[index].empty() || (state.job.plane && state.done[index])) continue;
-                const bool single = !state.job.plane || state.amps.empty() || vias_for(state.amps[index], board.rules.vias[entry.via].drill) == 1;
+                const bool tapped = state.job.plane && !state.taps.empty() && !state.taps[index].empty();
+                const bool single = !tapped && (!state.job.plane || state.amps.empty() || vias_for(state.amps[index], board.rules.vias[entry.via].drill) == 1);
                 if (paired.count(state.job.net) == 0 && single && (state.job.plane || exit->second.rank % 2 == 1)) {
                     const std::vector<std::size_t> escape = turned_in(exit->second, state.job.plane);
                     if (!escape.empty()) {
@@ -699,6 +721,14 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     if (stated != board.pin_current.end()) amps += stated->second / static_cast<double>(pads_named[board.fixed[id].owner]);
                 }
                 state.amps.push_back(std::abs(amps));
+                std::vector<std::size_t> onto;
+                for (const std::size_t id : terminal.items) {
+                    const auto tap = board.taps.find(board.fixed[id].owner);
+                    if (tap == board.taps.end()) continue;
+                    for (std::size_t other = 0; other < board.fixed.size(); ++other)
+                        if (board.fixed[other].kind == ItemKind::pad && board.fixed[other].owner == tap->second && board.fixed[other].net == state.job.net) onto.push_back(other);
+                }
+                state.taps.push_back(std::move(onto));
             }
         states.push_back(std::move(state));
     }

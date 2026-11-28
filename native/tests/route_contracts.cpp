@@ -355,6 +355,33 @@ void power_layer_is_shared() {
     const RunReport stays = route_all(held_world, RunSetup{});
     const CheckReport stays_check = verify(held, held_world.routed());
     require(!stays.complete() && stays_check.splits.empty(), "such a net is left open rather than taken across the gap: " + stays.summary(held) + stays_check.summary());
+    Board sensed = board_of(six);
+    sensed.fixed.erase(std::remove_if(sensed.fixed.begin(), sensed.fixed.end(), [](const Item& item) { return item.net != ground; }), sensed.fixed.end());
+    sensed.fixed.push_back(pad(first_net, {8 * unit, 10 * unit}, "L.1"));
+    sensed.fixed.push_back(pad(first_net, {20 * unit, 10 * unit}, "RS.1"));
+    sensed.fixed.push_back(pad(first_net, {30 * unit, 22 * unit}, "U.5"));
+    const Board on_rail = powered(sensed, plan_power(World(sensed), power_layer, {first_net}, power_cell));
+    World plain(on_rail);
+    const RunReport dropped_in = route_all(plain, RunSetup{});
+    require(dropped_in.complete() && verify(on_rail, plain.routed()).ok() && dropped_in.vias >= 3, "with nothing said, each pin of a rail drops into the rail's pour where it stands: " + dropped_in.summary(on_rail));
+    Board kelvin = on_rail;
+    kelvin.taps = {{"U.5", "RS.1"}};
+    const CheckReport untapped = verify(kelvin, plain.routed());
+    require(untapped.taps.size() == 1 && !untapped.ok(), "the check reports a sense pin that is on the pour instead of at the pad it senses: " + untapped.summary());
+    World tapped_world(kelvin);
+    const RunReport tapped = route_all(tapped_world, RunSetup{});
+    const CheckReport tapped_check = verify(kelvin, tapped_world.routed());
+    require(tapped.complete() && tapped_check.ok() && tapped_check.taps.empty(), "a sense pin is taken on its own track to the pad it senses at: " + tapped.summary(kelvin) + tapped_check.summary());
+    double sense_track = 0;
+    for (const Item& item : tapped_world.routed())
+        if (item.net == first_net && item.kind == ItemKind::track && item.shape.count > 1) sense_track += length_of(item.shape.core[0], item.shape.core[1]);
+    require(sense_track >= length_of(Point{30 * unit, 22 * unit}, Point{20 * unit, 10 * unit}) - unit, "that track runs the whole way from the sense pin to the pad");
+    refuses([&] {
+        RunSetup wrong;
+        wrong.taps = {{"U.5", "A.3"}};
+        Board copy = on_rail;
+        keep_to_layers(copy, wrong);
+    }, "a sense pin and the pad it senses at must be on one net");
     refuses([&] { plan_power(World(walled), six, {first_net}, power_cell); }, "a power plan on a layer the board does not have is refused");
     refuses([&] { plan_power(World(walled), power_layer, {first_net}, 0); }, "a power plan without a cell size is refused");
 }
