@@ -451,6 +451,32 @@ void pairs_run_coupled() {
         Board copy = deep;
         keep_to_layers(copy, wrong);
     }, "keeping a class to a plane layer is refused");
+    Board two_planes = board_of(six);
+    two_planes.rules.layers[six - 2] = Layer{"plane below", LayerKind::plane, ground};
+    two_planes.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+    two_planes.nets = {{"D_P", 1}, {"D_N", 1}, {"ground", 0}};
+    two_planes.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1"), pad(1, {5 * unit, 10 * unit + pitch}, "A.2"), pad(0, {30 * unit, 20 * unit}, "B.1", rear, rear),
+                        pad(1, {30 * unit, 20 * unit + pitch}, "B.2", rear, rear), pad(ground, {17 * unit, 5 * unit}, "C.1")};
+    RunSetup faces_only;
+    faces_only.class_layers["pair"] = {two_planes.rules.layers.front().name, two_planes.rules.layers.back().name};
+    keep_to_layers(two_planes, faces_only);
+    World returned(two_planes);
+    const RunReport stitched = route_all(returned, faces_only);
+    const CheckReport stitched_check = verify(two_planes, returned.routed());
+    std::vector<Point> signal_vias, ground_vias;
+    for (const Item& item : returned.routed())
+        if (item.kind == ItemKind::via) (item.net == ground ? ground_vias : signal_vias).push_back(item.shape.core[0]);
+    require(stitched.coupled_pairs == 1 && stitched.complete() && stitched_check.ok() && stitched.returns == 1 && stitched.bare_changes.empty() && signal_vias.size() == 2 && ground_vias.size() == 3,
+            "a pair that goes from one face to the other between two ground planes gets one return via on each side: " + stitched.summary(two_planes) + stitched_check.summary());
+    ground_vias.erase(std::remove_if(ground_vias.begin(), ground_vias.end(), [&](const Point& at) { return length_of(at, signal_vias[0]) > constants::return_reach.value; }), ground_vias.end());
+    require(ground_vias.size() == 2, "two of the ground vias stand by the pair's vias; the third is the ground pad's own");
+    const Point middle{(signal_vias[0].x + signal_vias[1].x) / 2, (signal_vias[0].y + signal_vias[1].y) / 2};
+    require(std::abs(ground_vias[0].x + ground_vias[1].x - 2 * middle.x) <= pair_slack && std::abs(ground_vias[0].y + ground_vias[1].y - 2 * middle.y) <= pair_slack,
+            "the two return vias stand symmetrically about the pair's own vias");
+    for (const Point& at : ground_vias) {
+        const double nearest = std::min(length_of(at, signal_vias[0]), length_of(at, signal_vias[1]));
+        require(nearest <= constants::return_reach.value, "each return via stands within 200 mil of the pair's via it serves");
+    }
     require(pair_partner("USB_D+") == std::optional<std::string>("USB_D-") && pair_partner("CLK_N") == std::optional<std::string>("CLK_P") && !pair_partner("RESET"),
             "pair partners follow the KiCad suffixes");
     require(pair_names("USB_DP", "USB_DM") && pair_partner("USB_DM") == std::optional<std::string>("USB_DP"), "a pair may be named with P and M");
