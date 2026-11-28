@@ -334,6 +334,21 @@ void pairs_run_coupled() {
 }
 
 
+void straddled_pins_are_guarded() {
+    using namespace fixture;
+    Board board = board_of(2);
+    board.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+    board.nets = {{"D_P", 1}, {"D_N", 1}, {"SUPPLY", 0}};
+    const Nm row = 2 * unit;
+    board.fixed = {pad(0, {10 * unit, 10 * unit}, "U1.1"),        pad(2, {10 * unit, 10 * unit + row}, "U1.2"), pad(1, {10 * unit, 10 * unit + 2 * row}, "U1.3"),
+                   pad(0, {30 * unit, 12 * unit}, "J1.1"),        pad(1, {30 * unit, 12 * unit + row}, "J1.2"), pad(2, {30 * unit, 26 * unit}, "C1.1")};
+    World world(board);
+    const RunReport run = route_all(world, RunSetup{});
+    const CheckReport judged = verify(board, world.routed());
+    require(run.guarded == 1, "a pin between the two pads of a pair is given its via first: " + run.summary(board));
+    require(run.coupled_pairs == 1 && run.complete() && judged.ok(), "the pair still couples and the pin between its pads is joined: " + run.summary(board) + judged.summary());
+}
+
 void shut_exits_are_named() {
     using namespace fixture;
     const Nm long_half = 2 * unit / 5, short_half = unit / 8, row_pitch = unit / 2;
@@ -374,6 +389,7 @@ int main() {
         board_file_is_the_input();
         pairs_run_coupled();
         shut_exits_are_named();
+        straddled_pins_are_guarded();
         std::cout << "route contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {
