@@ -73,12 +73,18 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     const Item& near_two = world.item(ends.near_second.front());
     const Item& far_one = world.item(ends.far_first.front());
     const Item& far_two = world.item(ends.far_second.front());
-    const std::size_t layer = near_one.first, far_layer = far_one.first;
-    if (near_one.first != near_one.last || near_two.first != near_two.last || near_two.first != layer || far_one.first != far_one.last || far_two.first != far_two.last ||
-        far_two.first != far_layer) {
-        result.why = "the two pads at one end are not on one layer";
+    const auto shared = [&](const Item& one, const Item& two) -> std::optional<std::size_t> {
+        for (std::size_t on = std::max(one.first, two.first); on <= std::min(one.last, two.last); ++on)
+            if (board.rules.layers[on].kind == LayerKind::signal) return on;
+        return std::nullopt;
+    };
+    const auto near_on = shared(near_one, near_two), far_on = shared(far_one, far_two);
+    if (!near_on || !far_on) {
+        result.why = "the two pads at one end share no signal layer";
         return result;
     }
+    const bool near_drilled = near_one.first != near_one.last && near_two.first != near_two.last, far_drilled = far_one.first != far_one.last && far_two.first != far_two.last;
+    const std::size_t layer = near_drilled && !far_drilled ? *far_on : *near_on, far_layer = far_drilled ? layer : *far_on;
     const auto middle = [](Point a, Point b) { return Point{(a.x + b.x) / 2, (a.y + b.y) / 2}; };
     const auto tip = [&](const std::vector<std::size_t>& items) {
         const Point pad = centre_of(world.item(items.front()));
