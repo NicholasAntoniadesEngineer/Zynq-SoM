@@ -306,45 +306,94 @@ RunReport route_all(World& world, const RunSetup& stated) {
     RunReport report;
     RunSetup setup = stated;
     report.stubs = lay_stubs(world, states, setup.search.lanes);
+    std::vector<std::pair<std::size_t, std::size_t>> couples;
+    std::vector<bool> taken(states.size(), false);
     for (std::size_t index = 0; index < states.size(); ++index) {
-        State& one = states[index];
+        const State& one = states[index];
         const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(one.job.net)].net_class];
-        if (one.job.plane || one.coupled || entry.pair_width <= 0 || one.job.terminals.size() != 2) continue;
-        std::size_t mate = states.size();
-        for (std::size_t other = index + 1; other < states.size() && mate == states.size(); ++other)
-            if (!states[other].job.plane && !states[other].coupled && states[other].job.terminals.size() == 2 &&
-                board.nets[static_cast<std::size_t>(states[other].job.net)].net_class == board.nets[static_cast<std::size_t>(one.job.net)].net_class &&
-                pair_names(board.nets[static_cast<std::size_t>(one.job.net)].name, board.nets[static_cast<std::size_t>(states[other].job.net)].name))
-                mate = other;
-        if (mate == states.size()) continue;
-        State& two = states[mate];
-        ++report.pairs;
-        const std::size_t near = length_of(one.job.terminals[0].centre, two.job.terminals[0].centre) <= length_of(one.job.terminals[0].centre, two.job.terminals[1].centre) ? 0 : 1;
-        const auto with_stubs = [](const State& state, std::size_t terminal) {
-            std::vector<std::size_t> items = state.job.terminals[terminal].items;
-            items.insert(items.end(), state.stubs[terminal].begin(), state.stubs[terminal].end());
-            return items;
-        };
-        const PairResult made = route_pair(world, setup.search, one.job.net, two.job.net, {with_stubs(one, 0), with_stubs(two, near), with_stubs(one, 1), with_stubs(two, 1 - near)});
-        report.opened += made.opened;
-        if (!made.coupled) {
-            report.loose_pairs.push_back(board.nets[static_cast<std::size_t>(one.job.net)].name + ": " + made.why);
+        if (one.job.plane || taken[index] || entry.pair_width <= 0 || one.job.terminals.size() != 2) continue;
+        for (std::size_t other = index + 1; other < states.size(); ++other) {
+            if (states[other].job.plane || taken[other] || states[other].job.terminals.size() != 2 ||
+                board.nets[static_cast<std::size_t>(states[other].job.net)].net_class != board.nets[static_cast<std::size_t>(one.job.net)].net_class ||
+                !pair_names(board.nets[static_cast<std::size_t>(one.job.net)].name, board.nets[static_cast<std::size_t>(states[other].job.net)].name))
+                continue;
+            couples.emplace_back(index, other);
+            taken[index] = taken[other] = true;
+            break;
+        }
+    }
+    report.pairs = couples.size();
+    const auto with_stubs = [](const State& state, std::size_t terminal) {
+        std::vector<std::size_t> items = state.job.terminals[terminal].items;
+        items.insert(items.end(), state.stubs[terminal].begin(), state.stubs[terminal].end());
+        return items;
+    };
+    const auto lay_pairs = [&](const std::vector<std::size_t>& order) {
+        std::vector<PairResult> made(couples.size());
+        for (const std::size_t couple : order) {
+            const State& one = states[couples[couple].first];
+            const State& two = states[couples[couple].second];
+            const std::size_t near = length_of(one.job.terminals[0].centre, two.job.terminals[0].centre) <= length_of(one.job.terminals[0].centre, two.job.terminals[1].centre) ? 0 : 1;
+            made[couple] = route_pair(world, setup.search, one.job.net, two.job.net, {with_stubs(one, 0), with_stubs(two, near), with_stubs(one, 1), with_stubs(two, 1 - near)});
+            report.opened += made[couple].opened;
+        }
+        return made;
+    };
+    const auto coupled_in = [](const std::vector<PairResult>& made) {
+        return static_cast<std::size_t>(std::count_if(made.begin(), made.end(), [](const PairResult& result) { return result.coupled; }));
+    };
+    std::vector<std::size_t> order(couples.size());
+    for (std::size_t couple = 0; couple < couples.size(); ++couple) order[couple] = couple;
+    const std::size_t before_pairs = world.mark();
+    std::vector<std::size_t> best_order = order;
+    std::vector<PairResult> made = lay_pairs(order);
+    std::size_t best = coupled_in(made);
+    std::vector<std::vector<std::size_t>> tried{order};
+    for (std::size_t round = 1; round < static_cast<std::size_t>(constants::pair_rounds.value) && coupled_in(made) < couples.size(); ++round) {
+        std::stable_partition(order.begin(), order.end(), [&](std::size_t couple) { return !made[couple].coupled; });
+        if (std::find(tried.begin(), tried.end(), order) != tried.end()) break;
+        tried.push_back(order);
+        world.rollback(before_pairs);
+        made = lay_pairs(order);
+        ++report.pair_rounds;
+        if (coupled_in(made) > best) {
+            best = coupled_in(made);
+            best_order = order;
+        }
+    }
+    if (coupled_in(made) < best) {
+        world.rollback(before_pairs);
+        made = lay_pairs(best_order);
+    }
+    for (const std::size_t couple : best_order) {
+        State& one = states[couples[couple].first];
+        State& two = states[couples[couple].second];
+        const PairResult& laid = made[couple];
+        if (!laid.coupled) {
+            report.loose_pairs.push_back(board.nets[static_cast<std::size_t>(one.job.net)].name + ": " + laid.why);
             continue;
         }
         ++report.coupled_pairs;
-        report.coupled_length += made.coupled_length;
-        report.breakout_length += made.loose_length;
-        for (const auto& [state, items] : {std::make_pair(&one, &made.first_items), std::make_pair(&two, &made.second_items)}) {
+        report.coupled_length += laid.coupled_length;
+        report.breakout_length += laid.loose_length;
+        for (const auto& [state, items] : {std::make_pair(&one, &laid.first_items), std::make_pair(&two, &laid.second_items)}) {
             state->coupled = true;
             state->items = *items;
             state->outcome.net = state->job.net;
             state->outcome.links = 1;
             state->outcome.joined = 1;
-            state->outcome.length = made.coupled_length + made.loose_length / 2;
-            state->outcome.vias = made.vias;
+            state->outcome.length = laid.coupled_length + laid.loose_length / 2;
+            state->outcome.vias = laid.vias;
         }
     }
     const std::size_t fixed = world.size();
+    if (setup.pairs_only) {
+        for (const State& state : states) {
+            report.links += state.coupled ? state.outcome.links : 0;
+            report.joined += state.coupled ? state.outcome.joined : 0;
+        }
+        return report;
+    }
     for (State& state : states) route_state(world, setup, state, fixed, report.opened);
     const auto joined_now = [&] {
         std::size_t total = 0;
@@ -437,7 +486,7 @@ std::string RunReport::summary(const Board& board) const {
     out += "\n";
     out += "  differential pairs: " + std::to_string(coupled_pairs) + " of " + std::to_string(pairs) + " routed as coupled pairs, " +
            std::to_string(static_cast<long long>(std::llround(coupled_length / 1e6))) + " mm coupled and " +
-           std::to_string(static_cast<long long>(std::llround(breakout_length / 1e6))) + " mm of breakout\n";
+           std::to_string(static_cast<long long>(std::llround(breakout_length / 1e6))) + " mm of breakout, laid in " + std::to_string(pair_rounds) + " orders\n";
     for (const std::string& row : loose_pairs) out += "    routed as two single tracks: " + row + "\n";
     out += "  nets made shorter or given fewer vias when routed again alone: " + std::to_string(tidied) + ", saving the equal of " +
            std::to_string(static_cast<long long>(std::llround(tidy_saved / 1e6))) + " mm\n";

@@ -24,12 +24,15 @@ inline constexpr NamedConstant tidy_rounds{"tidy_rounds", 2, "rounds", "policy",
     "rounds in which every finished net is lifted and routed again by the shortest path with the rest in place, and kept only if it is shorter or has fewer vias"};
 inline constexpr NamedConstant tidy_greed{"tidy_greed", 1.2, "ratio", "policy",
     "weight of the remaining-distance estimate when a finished net is routed again alone; nearer one than the first search, so the path found is within a fifth of the shortest"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed};
+inline constexpr NamedConstant pair_rounds{"pair_rounds", 4, "rounds", "policy",
+    "times the pairs are laid over, each time with the pairs that failed moved to the front; two pairs that leave one connector between each other's pins only both fit in one order"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds};
 }
 
 struct RunSetup {
     SearchSetup search;
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
+    bool pairs_only = false;
 };
 
 struct NetOutcome {
@@ -44,7 +47,7 @@ struct RunReport {
     std::vector<NetOutcome> nets;
     std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, tidied = 0;
     double tidy_saved = 0;
-    std::size_t pairs = 0, coupled_pairs = 0;
+    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1;
     double coupled_length = 0, breakout_length = 0;
     std::vector<std::string> loose_pairs;
     double length = 0;

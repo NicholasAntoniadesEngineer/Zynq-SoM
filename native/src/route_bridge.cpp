@@ -61,7 +61,7 @@ std::string copper_text(const Board& board, const std::vector<Item>& copper, con
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -71,6 +71,9 @@ RunSetup read_setup(const JsonNode& root) {
     setup.search.pitch = layout::to_nm(number("pitch_mm"));
     setup.search.budget = static_cast<std::size_t>(number("search_budget"));
     setup.passes = static_cast<std::size_t>(number("passes"));
+    const JsonNode* only = object_field(root, "pairs_only");
+    if (!only || only->kind != JsonKind::Bool) throw RouteError("route setup: 'pairs_only' must be true or false");
+    setup.pairs_only = only->bool_value;
     return setup;
 }
 

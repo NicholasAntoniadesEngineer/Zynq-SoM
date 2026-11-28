@@ -305,6 +305,27 @@ void pairs_run_coupled() {
     for (const Item& item : other_side.routed())
         if (item.kind == ItemKind::via && (item.net == 0 || item.net == 1)) ++drilled;
     require(drilled == 2, "the pair changes layer through exactly two vias, one for each net");
+    Board swapped = board;
+    swapped.fixed[2] = pad(1, {30 * unit, 20 * unit}, "B.1");
+    swapped.fixed[3] = pad(0, {30 * unit, 20 * unit + pitch}, "B.2");
+    World turned(swapped);
+    const RunReport untwisted = route_all(turned, RunSetup{});
+    const CheckReport untwisted_check = verify(swapped, turned.routed());
+    require(untwisted.coupled_pairs == 1 && untwisted.complete() && untwisted_check.ok(),
+            "a pair whose far pads are the other way round still arrives coupled, each track at its own pad: " + untwisted.summary(swapped) + untwisted_check.summary());
+    Board nested = board_of(2);
+    nested.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+    nested.nets = {{"OUTER_P", 1}, {"OUTER_N", 1}, {"INNER_P", 1}, {"INNER_N", 1}};
+    const Nm row = 2 * unit;
+    nested.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1"),          pad(2, {5 * unit, 10 * unit + row}, "A.2"),
+                    pad(3, {5 * unit, 10 * unit + 2 * row}, "A.3"), pad(1, {5 * unit, 10 * unit + 3 * row}, "A.4"),
+                    pad(0, {30 * unit, 8 * unit}, "B.1"),          pad(1, {30 * unit, 8 * unit + row}, "B.2"),
+                    pad(2, {30 * unit, 18 * unit}, "C.1"),         pad(3, {30 * unit, 18 * unit + row}, "C.2")};
+    World shared_exit(nested);
+    const RunReport both = route_all(shared_exit, RunSetup{});
+    const CheckReport both_check = verify(nested, shared_exit.routed());
+    require(both.pairs == 2 && both.coupled_pairs == 2 && both.complete() && both_check.ok(),
+            "two pairs that leave one part between each other's pins are both coupled: " + both.summary(nested) + both_check.summary());
     require(pair_partner("USB_D+") == std::optional<std::string>("USB_D-") && pair_partner("CLK_N") == std::optional<std::string>("CLK_P") && !pair_partner("RESET"),
             "pair partners follow the KiCad suffixes");
     require(pair_names("BUS_DP_OUT", "BUS_DN_OUT") && pair_names("A+", "A-") && !pair_names("BUS_DP_OUT", "BUS_DP_OUT") && !pair_names("NET_P1", "NET_N2") && !pair_names("AP", "AX"),
