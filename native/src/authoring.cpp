@@ -327,7 +327,7 @@ void CircuitAuthor::tie(const AuthoringStrings& mapping) {
         for(auto& l:circuit_.loads)rename(l.rail);
         for(auto& h:circuit_.hints)rename(h.net);
         for(auto& s:circuit_.layout.serves)if(!s.net.empty())rename(s.net);
-        circuit_.waivers.erase(std::remove_if(circuit_.waivers.begin(),circuit_.waivers.end(),[&](const CircuitWaiverIr& w){return w.kind!="thermal_waivers"&&w.kind!="part_rule_waivers"&&w.key==from;}),circuit_.waivers.end());
+        for(auto& w:circuit_.waivers)if(w.kind!="thermal_waivers"&&w.kind!="part_rule_waivers")rename(w.key);
         for(auto& p:circuit_.parts)if(p.lib_id=="Connector:TestPoint"||p.lib_id=="Mechanical:MountingHole_Pad")rename(p.value);
     }
 }

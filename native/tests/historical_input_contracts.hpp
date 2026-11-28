@@ -185,18 +185,14 @@ inline void untie_chassis(schgen::CircuitSheetIr& live, const std::vector<schgen
                                      : std::find_if(live.nets.begin(), live.nets.end(), [&](const auto& n) { return n.name == before; });
     require(before.empty() || slot != live.nets.end(), "reviewed chassis slot " + live.name);
     live.nets.insert(slot, chassis);
-}
-inline void restore_chassis_waiver(schgen::CircuitSheetIr& live) {
-    require(std::none_of(live.waivers.begin(), live.waivers.end(), [](const auto& w) { return w.kind == "tp_waivers"; }),
-            "reviewed chassis waiver already present " + live.name);
-    live.waivers.push_back({"tp_waivers", "CHASSIS_GND", "chassis island is probeable at every connector shell tab (USB-C/HDMI/magjack); no pad needed"});
+    for (auto& waiver : live.waivers)
+        if (waiver.key == "GND" && waiver.reason.rfind("chassis island", 0) == 0) waiver.key = "CHASSIS_GND";
 }
 inline schgen::CircuitSheetIr project_reviewed_circuit(schgen::CircuitSheetIr live, const std::string& project_name) {
     if (project_name == "carrier" || project_name == "devkit_mini") {
         if (live.name == "mechanical") untie_chassis(live, {{"H1", "1"}, {"H2", "1"}, {"H3", "1"}, {"H4", "1"}}, "");
         if (live.name == "pd_input" || live.name == "usb_uart_connector" || live.name == "usb_jtag_connector")
             untie_chassis(live, {{"J1", "4"}, {"J1", "3"}, {"J1", "2"}, {"J1", "1"}}, "");
-        if (live.name == "pd_input") restore_chassis_waiver(live);
         if (live.name == "usbc_otg") untie_chassis(live, {{"J2", "4"}, {"J2", "3"}, {"J2", "2"}, {"J2", "1"}}, "");
         if (live.name == "hdmi_rx" || live.name == "hdmi_tx") untie_chassis(live, {{"J1", "20"}, {"J1", "21"}, {"J1", "22"}, {"J1", "23"}}, "");
         if (live.name == "rj45_connector") untie_chassis(live, {{"J1", "13"}}, "");
