@@ -89,11 +89,27 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
     out.emission = render_pcb(out.placement.model, policy, nullptr, seats ? &*seats : nullptr);
     return out;
 }
+RailPinCurrents board_pin_currents(const BoardPcbStage& stage) {
+    return rail_pin_currents(stage.placement.model.insts, analyze_power(stage.circuits, stage.inputs.floorplan.power), stage.inputs.floorplan.sheet_index);
+}
+RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text) {
+    route::RunSetup setup;
+    std::vector<std::string> faces;
+    for (const bool rear : {false, true})
+        if (board_stackup().ground_referenced(rear)) faces.push_back(rear ? board_stackup().copper.back().name : board_stackup().copper.front().name);
+    for (const auto& [name, geometry] : stage.placement.model.classes) {
+        if (!geometry) continue;
+        if (faces.empty()) throw ProjectError("net class " + name + " has a pair geometry solved for an outer layer over ground, and the stack-up has no such layer to route it on");
+        setup.class_layers[name] = faces;
+    }
+    setup.pin_current = board_pin_currents(stage).pins;
+    route::RoutedBoard routed = route::route_board(board_text, parse_json_text(project_text), setup);
+    return {std::move(routed.board_text), std::move(routed.report), routed.complete};
+}
 PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy) {
     PouredBoard out{stage.emission.pcb, {}};
     if (std::none_of(board_stackup().copper.begin(), board_stackup().copper.end(), [](const CopperLayer& layer) { return layer.role == CopperRole::power; })) return out;
-    std::vector<ProjectCircuit> circuits = stage.circuits;
-    const RailPinCurrents currents = rail_pin_currents(stage.placement.model.insts, analyze_power(circuits, stage.inputs.floorplan.power), stage.inputs.floorplan.sheet_index);
+    const RailPinCurrents currents = board_pin_currents(stage);
     for (const CopperLayer& layer : board_stackup().copper) {
         if (layer.role != CopperRole::power) continue;
         route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layer.name, policy.power_class, currents.pins);

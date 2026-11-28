@@ -6,6 +6,7 @@
   "arrange": true,
   "construct": false,
   "plan": true,
+  "route": false,
   "renders": true,
   "labels": false,
   "timing": true,

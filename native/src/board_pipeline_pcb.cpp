@@ -353,6 +353,21 @@ void pcb_stages(Context& c){
         auto r=drc(pcb_path,c.options.extraction.kicad_cli,true);const auto errors=r.n_errors?*r.n_errors:drc(pcb_path,c.options.extraction.kicad_cli,false).n_violations;
         const auto report=std::to_string(errors)+" non-unrouted errors; "+std::to_string(r.n_unconnected)+" unrouted (expected); "+r.stderr_tail;
         c.report("pcb_drc.txt",report);c.gate("pcb_drc",errors==0,report);});
+    c.attempt("routing",[&]{if(!c.pcb_published)throw ProjectError("no board emitted this invocation");
+        if(!c.pcb->inputs.floorplan.project.route){c.report("routing.txt","ROUTING: not asked for (run setting 'route' is false); the board is published unrouted");
+            c.gate("routing",true,"not asked for in this run");return;}
+        const auto& stem=c.pcb->inputs.floorplan.project.file_stem;
+        const auto project_path=c.out/board_file_name(stem,BoardFileKind::Project);
+        const RoutedBoardFiles routed=c.measure("pcb_routing",[&]{return route_board_files(*c.pcb,read(pcb_path),read(project_path));});
+        const auto folder=c.out/"routed";fs::create_directories(folder);
+        const auto routed_path=folder/board_file_name(stem,BoardFileKind::Pcb);
+        publish_text(routed_path,routed.board_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),read(project_path));
+        publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(c.out/board_file_name(stem,BoardFileKind::ProjectRules)));
+        const auto judged=drc(routed_path,c.options.extraction.kicad_cli,true);
+        const auto errors=judged.n_errors?*judged.n_errors:judged.n_violations;
+        const std::string verdict="ROUTING: "+std::string(routed.complete&&errors==0&&judged.n_unconnected==0?"COMPLETE":"INCOMPLETE")+"; KiCad on the routed board with its pours filled: "+
+            std::to_string(errors)+" errors, "+std::to_string(judged.n_unconnected)+" unconnected\n"+routed.report;
+        c.report("routing.txt",verdict);c.gate("routing",routed.complete&&errors==0&&judged.n_unconnected==0,verdict);});
     c.attempt("pcb_geometry",[&]{if(!c.pcb_published)throw ProjectError("no board emitted this invocation");
         const auto bp=c.options.fanout_baseline.empty()?c.paths.reports_dir/"fanout_baseline.json":c.options.fanout_baseline;
         const auto ceiling=fanout_ceiling(bp);
