@@ -305,6 +305,9 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             }
         if (!hull) continue;
         if (const Sexpr* keepout = child(*zone, "keepout")) {
+            const Sexpr* pour = child(*keepout, "copperpour");
+            if (pour && text_at(*pour, 1) == "not_allowed")
+                for (const std::size_t layer : on) board.rules.layers[layer].voids.push_back(*hull);
             const Sexpr* tracks = child(*keepout, "tracks");
             if (!tracks || text_at(*tracks, 1) != "not_allowed") continue;
             const Sexpr* name = child(*zone, "name");
@@ -317,14 +320,16 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         }
         const int net = net_index(*zone);
         if (net == no_net) continue;
+        const Sexpr* priority = child(*zone, "priority");
         for (const std::size_t layer : on) {
             if (layer == 0 || layer == rear) continue;
-            const bool whole = hull->x1 - hull->x0 >= (board.outline.x1 - board.outline.x0) / 2 && hull->y1 - hull->y0 >= (board.outline.y1 - board.outline.y0) / 2;
-            if (!whole) continue;
-            if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].plane_net != net)
-                throw RouteError("route: layer " + board.rules.layers[layer].name + " carries planes of two nets, which is not supported yet");
-            if (board.rules.layers[layer].kind != LayerKind::plane) ++read.planes;
-            board.rules.layers[layer] = {board.rules.layers[layer].name, LayerKind::plane, net};
+            Region region{net, {}, priority ? static_cast<int>(need(*priority, 1, "zone priority")) : 0};
+            for (const Sexpr* at : children(*points, "xy")) region.outline.push_back({nm(need(*at, 1, "zone corner")), nm(need(*at, 2, "zone corner"))});
+            Layer& plane = board.rules.layers[layer];
+            if (plane.kind != LayerKind::plane) ++read.planes;
+            plane.kind = LayerKind::plane;
+            if (plane.plane_net == no_net) plane.plane_net = net;
+            plane.regions.push_back(std::move(region));
         }
     }
     board.validate();

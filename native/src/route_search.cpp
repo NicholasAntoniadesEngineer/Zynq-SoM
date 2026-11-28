@@ -310,6 +310,14 @@ public:
 
     std::int64_t crossing(const Cell& cell) const { return soft_.count(cell_key(cell)) ? cross_ : 0; }
 
+    bool over_plane(const Cell& cell) const {
+        const ViaKind& kind = board_.rules.vias[board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].via];
+        const Nm margin = kind.pad / 2 + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance;
+        for (std::size_t layer = kind.first; layer <= kind.last; ++layer)
+            if (board_.rules.layers[layer].holds(net_, point(cell), margin)) return true;
+        return false;
+    }
+
     bool via_fits(const Cell& cell) {
         const Key key = cell_key({cell.column, cell.row, 0});
         const auto known = drill_.find(key);
@@ -383,7 +391,7 @@ public:
             }
             const Visit here = visit;
             if (drop) {
-                if (!here.start && here.cell.layer >= low && here.cell.layer <= high && via_fits(here.cell)) return trace(next.key, drop);
+                if (!here.start && here.cell.layer >= low && here.cell.layer <= high && via_fits(here.cell) && over_plane(here.cell)) return trace(next.key, drop);
             } else if (goal(here.cell) && (!oriented_ || (here.heading != undirected && here.side != 0 && here.straight_steps >= least_run_ &&
                                                           facing(here.heading, far_axis_) == here.side))) {
                 if (!tolled_ends_) return trace(next.key, drop);

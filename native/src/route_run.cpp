@@ -33,7 +33,7 @@ Point centre_of(const Item& item) {
 
 bool on_own_plane(const Board& board, const Item& item) {
     for (std::size_t layer = item.first; layer <= item.last; ++layer)
-        if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].plane_net == item.net) return true;
+        if (board.rules.layers[layer].net_at(centre_of(item)) == item.net) return true;
     return false;
 }
 
@@ -41,7 +41,8 @@ std::vector<Job> jobs_of(const World& world) {
     const Board& board = world.board();
     std::vector<char> planar(board.nets.size(), 0);
     for (const Layer& layer : board.rules.layers)
-        if (layer.kind == LayerKind::plane) planar[static_cast<std::size_t>(layer.plane_net)] = 1;
+        for (std::size_t net = 0; net < board.nets.size(); ++net)
+            if (layer.carries(static_cast<int>(net))) planar[net] = 1;
     std::map<int, std::vector<std::size_t>> members;
     for (std::size_t id = 0; id < board.fixed.size(); ++id)
         if (board.fixed[id].net != no_net && board.fixed[id].kind != ItemKind::keepout) members[board.fixed[id].net].push_back(id);

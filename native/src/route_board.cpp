@@ -18,6 +18,66 @@ Nm Rules::between(const Item& first, const Item& second, const std::vector<Net>&
     return std::max({clearance(class_of(first), class_of(second)), first.clearance, second.clearance});
 }
 
+namespace {
+
+bool inside_outline(const std::vector<Point>& outline, Point at) {
+    bool inside = false;
+    for (std::size_t index = 0, last = outline.size() - 1; index < outline.size(); last = index++) {
+        const Point a = outline[index], b = outline[last];
+        if ((a.y > at.y) == (b.y > at.y)) continue;
+        const __int128 cross = static_cast<__int128>(b.x - a.x) * (at.y - a.y) - static_cast<__int128>(at.x - a.x) * (b.y - a.y);
+        if ((b.y > a.y) == (cross > 0)) inside = !inside;
+    }
+    return inside;
+}
+
+__int128 doubled_area(const std::vector<Point>& outline) {
+    __int128 sum = 0;
+    for (std::size_t index = 0, last = outline.size() - 1; index < outline.size(); last = index++)
+        sum += static_cast<__int128>(outline[last].x) * outline[index].y - static_cast<__int128>(outline[index].x) * outline[last].y;
+    return sum < 0 ? -sum : sum;
+}
+
+}
+
+std::optional<std::size_t> Layer::region_at(Point at) const {
+    std::optional<std::size_t> best;
+    for (std::size_t index = 0; index < regions.size(); ++index) {
+        const Region& region = regions[index];
+        if (region.outline.empty() || !inside_outline(region.outline, at)) continue;
+        if (!best || region.priority > regions[*best].priority ||
+            (region.priority == regions[*best].priority && doubled_area(region.outline) < doubled_area(regions[*best].outline)))
+            best = index;
+    }
+    return best;
+}
+
+int Layer::net_at(Point at) const {
+    if (kind != LayerKind::plane) return no_net;
+    for (const Box& box : voids)
+        if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return no_net;
+    if (regions.empty()) return plane_net;
+    const auto found = region_at(at);
+    return found ? regions[*found].net : no_net;
+}
+
+bool Layer::carries(int net) const {
+    if (kind != LayerKind::plane) return false;
+    if (regions.empty()) return plane_net == net;
+    return std::any_of(regions.begin(), regions.end(), [&](const Region& region) { return region.net == net; });
+}
+
+bool Layer::holds(int net, Point at, Nm margin) const {
+    if (net_at(at) != net) return false;
+    const std::optional<std::size_t> home = regions.empty() ? std::nullopt : region_at(at);
+    for (const Point by : {Point{margin, 0}, Point{-margin, 0}, Point{0, margin}, Point{0, -margin}, Point{margin, margin}, Point{-margin, margin}, Point{margin, -margin},
+                           Point{-margin, -margin}}) {
+        const Point near{at.x + by.x, at.y + by.y};
+        if (net_at(near) != net || (!regions.empty() && region_at(near) != home)) return false;
+    }
+    return true;
+}
+
 void Rules::validate() const {
     if (layers.empty() || layers.size() > static_cast<std::size_t>(constants::layer_limit.value))
         throw RouteError("route: a board states between 1 and " + std::to_string(static_cast<int>(constants::layer_limit.value)) + " copper layers, not " +
