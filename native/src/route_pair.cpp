@@ -132,7 +132,18 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             legs.back().points.push_back(item.shape.core[0]);
         }
         const Point next = item.shape.core[item.shape.count > 1 ? 1 : 0];
-        if (!(next == legs.back().points.back())) legs.back().points.push_back(next);
+        std::vector<Point>& points = legs.back().points;
+        if (next == points.back()) continue;
+        if (points.size() > 1) {
+            const Point before = points[points.size() - 2], last = points.back();
+            const Nm turn = (last.x - before.x) * (next.y - last.y) - (last.y - before.y) * (next.x - last.x);
+            const Nm ahead = (last.x - before.x) * (next.x - last.x) + (last.y - before.y) * (next.y - last.y);
+            if (turn == 0 && ahead > 0) {
+                points.back() = next;
+                continue;
+            }
+        }
+        points.push_back(next);
     }
     for (std::size_t index = 0; index < legs.size(); ++index)
         if (legs[index].points.size() < 2) {

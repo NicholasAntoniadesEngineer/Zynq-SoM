@@ -26,7 +26,11 @@ inline constexpr NamedConstant tidy_greed{"tidy_greed", 1.2, "ratio", "policy",
     "weight of the remaining-distance estimate when a finished net is routed again alone; nearer one than the first search, so the path found is within a fifth of the shortest"};
 inline constexpr NamedConstant pair_rounds{"pair_rounds", 4, "rounds", "policy",
     "times the pairs are laid over, each time with the pairs that failed moved to the front; two pairs that leave one connector between each other's pins only both fit in one order"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds};
+inline constexpr NamedConstant budget_growth{"budget_growth", 4, "times", "policy",
+    "factor by which the search budget of a net grows each round it ran out of budget without being shut in by another net; long connections on a crowded board need more looking than the common case"};
+inline constexpr NamedConstant budget_cap{"budget_cap", 16, "times", "policy",
+    "largest multiple of the stated search budget one net may be given, so a connection that cannot be made stops costing time"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap};
 }
 
 struct RunSetup {
@@ -41,6 +45,7 @@ struct NetOutcome {
     double length = 0;
     Nm least_width = 0;
     std::string failure;
+    bool spent = false;
 };
 
 struct RunReport {
