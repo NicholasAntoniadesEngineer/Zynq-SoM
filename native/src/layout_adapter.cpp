@@ -1,4 +1,5 @@
 #include "schgen/layout_adapter.hpp"
+#include "schgen/route_run.hpp"
 #include "schgen/layout_kernel.hpp"
 
 #include "schgen/board_schematic.hpp"
@@ -679,14 +680,26 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
     for (const auto& instance : model.insts)
         for (const auto& [pad, net] : instance.pad_nets)
             if (!net.second.empty()) net_index.emplace(net.second, 0);
+    std::map<std::string, std::set<std::string>> net_sheets;
+    for (const auto& instance : model.insts)
+        for (const auto& [pad, net] : instance.pad_nets)
+            if (!net.second.empty()) net_sheets[net.second].insert(instance.sheet);
+    const bool power_layer = std::any_of(board_stackup().copper.begin(), board_stackup().copper.end(), [](const CopperLayer& layer) { return layer.role == CopperRole::power; });
     for (auto& [name, index] : net_index) {
         index = problem.nets.size();
         const Category category = category_of(model, policy, options, name);
         const double clearance = category == Category::power ? policy.power_clearance : policy.default_clearance;
-        problem.nets.push_back({name, category, to_nm(clearance), {}});
+        const bool poured = category == Category::power && power_layer && net_sheets[name].size() >= static_cast<std::size_t>(constants::rail_spread.value);
+        const int pull = options.intent.fast_nets.count(name) != 0 ? static_cast<int>(constants::fast_pull.value)
+                         : poured ? 0 : category == Category::power ? static_cast<int>(constants::power_pull.value) : 1;
+        problem.nets.push_back({name, category, to_nm(clearance), {}, pull});
     }
 
     problem.rules.copper_clearance = to_nm(std::max(policy.default_clearance, policy.power_clearance));
+    problem.rules.exit_width = ceil_nm(policy.default_track);
+    problem.rules.exit_reach = ceil_nm(policy.signal_via_size + policy.default_clearance);
+    problem.rules.exit_crowd = ceil_nm(policy.default_track + 2 * policy.default_clearance);
+    problem.rules.exit_pins = static_cast<std::size_t>(route::constants::dense_pins.value);
     problem.rules.edge_clearance = to_nm(options.edge_clearance);
     problem.rules.plane_margin = to_nm(policy.gnd_plane_edge_back + constants::relief_reach.value);
     for (const auto& copper : model.copper) {
@@ -918,6 +931,12 @@ GateVerdict judge_model(const PcbPlacementInput& inputs, const PcbModel& model) 
     return {check_fanout(input, 0).ok, check_placement_mech(input).ok, ratsnest.off_board.empty(),
             ratsnest.dispersed.empty(), check_pcb_placement_gates(inputs, model).ok(),
             spacing.ok, integrity.ok, integrity.placement_ok, placed_spacing, check_plug_paths(input, model.som_keepout).ok};
+}
+
+PlanFigures plan_of(const PcbPlacementInput& inputs, const PcbModel& model, const PcbEmitPolicy& policy, const AdapterOptions& options) {
+    const PcbPlacementGatePolicy gates = pcb_placement_gate_policy(inputs);
+    const ModelBinding binding = bind_model(model, policy, &gates, options);
+    return plan_figures(binding.problem, binding.placement);
 }
 
 TestPointResult check_test_points(const PcbPlacementInput& inputs, const PcbModel& model, const PcbEmitPolicy& policy,

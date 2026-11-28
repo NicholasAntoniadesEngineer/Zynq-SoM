@@ -17,7 +17,7 @@ inline constexpr std::array kernel_registry{hash_cell, key_shift};
 
 enum class Breach : std::uint8_t {
     overlap, off_board, fanout, module_core, bottom_face, dispersion, copper, contract, group_bound,
-    edge_mount, connector_gap, reserved, locked, corner, under_inductor, via_field, spacing, plug_path, stub
+    edge_mount, connector_gap, reserved, locked, corner, under_inductor, via_field, spacing, plug_path, stub, exit
 };
 
 struct Violation {
@@ -76,6 +76,8 @@ public:
     std::size_t parked_count() const;
     std::optional<Violation> seat_rejection(std::size_t part, const Pose& pose) const;
     bool seat(std::size_t part, const Pose& pose);
+    bool seat_together(const std::vector<Move>& moves);
+    bool covers_via_sites(std::size_t part) const;
     bool release(std::size_t part);
     void restore(const Snapshot& snapshot);
     const std::vector<Box>& reserves() const { return reserve_boxes_; }
@@ -90,6 +92,7 @@ public:
     std::optional<Violation> rejection(std::size_t part, const Pose& pose) const;
     bool move(std::size_t part, const Pose& pose);
     Nm routed_length() const { return routed_; }
+    Nm pulled_length() const { return pulled_; }
     Wirelength measured_wirelength() const;
     void verify() const;
     std::vector<Margin> margins() const;
@@ -102,8 +105,17 @@ private:
         Disc disc;
         Nm drill = 0;
     };
+    struct Exit {
+        Box box;
+        int net = no_net;
+    };
+    struct ExitPad {
+        std::size_t pad = 0;
+        Point out;
+    };
     struct Shape {
         Box gate, body, bound;
+        std::vector<Exit> exits;
         std::array<bool, edge_count> escape{};
         std::vector<Land> lands;
         std::vector<Box> named;
@@ -118,6 +130,9 @@ private:
     using Key = std::uint64_t;
 
     Shape shape_of(std::size_t part, const Pose& pose) const;
+    std::vector<ExitPad> exit_pads_of(const Variant& variant) const;
+    bool exits_clear(const Shape& subject, const Shape& other, bool same_face) const;
+    bool held_together(std::size_t first, std::size_t second) const;
     Nm net_length(std::size_t net, std::size_t moved, const Pose* pose) const;
     std::vector<std::size_t> routed_nets(std::size_t part) const;
     std::vector<Key> keys_of(Box box) const;
@@ -176,6 +191,7 @@ private:
     std::vector<std::vector<std::size_t>> fields_, freed_;
     std::vector<char> absent_;
     Placement placement_;
+    std::vector<std::array<std::vector<ExitPad>, 2>> exit_pads_;
     std::vector<Shape> shapes_;
     std::unordered_map<Key, std::vector<std::size_t>> cells_;
     std::unordered_map<Key, Nm> spacing_limits_;
@@ -184,7 +200,7 @@ private:
     std::vector<std::vector<std::size_t>> pad_rules_, nearest_rules_, face_rules_, order_rules_, tap_rules_;
     std::vector<std::size_t> connectors_, via_owners_, plug_owners_;
     std::vector<Nm> net_lengths_;
-    Nm routed_ = 0, reach_ = 0;
+    Nm routed_ = 0, pulled_ = 0, reach_ = 0;
 };
 
 }
