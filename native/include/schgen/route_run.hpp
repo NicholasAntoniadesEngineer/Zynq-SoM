@@ -38,7 +38,10 @@ inline constexpr NamedConstant rip_chain{"rip_chain", 4, "links", "policy",
 inline constexpr NamedConstant return_reach{"return_reach", 5080000, "nm", "source",
     "farthest a return via may stand, centre to centre, from the via of a pair that changes layer: 200 mil, 'closer is better' (TI SPRAAR7J, text above figure 2-11, read 2026-11-28). The pair's return current changes plane there and needs a path between the two planes"};
 inline constexpr NamedConstant half_turn{"half_turn", 0.70710678118654752, "ratio", "geometry", "sine and cosine of 45 degrees, for trying the two diagonals beside a pair's vias when the straight way across is taken"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn};
+inline constexpr NamedConstant clear_reach{"clear_reach", 3000000, "nm", "policy",
+    "distance round the open pins of a net within which every other routed net is lifted so the open net can be laid first, when pulling out the nets in its way one after another has not joined it; tried again at clear_growth times this"};
+inline constexpr NamedConstant clear_growth{"clear_growth", 2, "ratio", "policy", "growth of the cleared distance for the second and last such attempt"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn, clear_reach, clear_growth};
 }
 
 struct RunSetup {
@@ -62,9 +65,9 @@ struct NetOutcome {
 
 struct RunReport {
     std::vector<NetOutcome> nets;
-    std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, inward = 0, tidied = 0;
+    std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, inward = 0, drilled_stubs = 0, tidied = 0;
     double tidy_saved = 0;
-    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, unmatched_pairs = 0;
+    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, unmatched_pairs = 0, cleared = 0;
     std::vector<std::string> bare_changes;
     double coupled_length = 0, breakout_length = 0;
     std::vector<std::string> loose_pairs;
