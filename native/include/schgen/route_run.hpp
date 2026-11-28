@@ -48,6 +48,7 @@ struct RunSetup {
     std::map<std::string, std::vector<std::string>> class_layers = {};
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};
+    std::vector<std::string> bound = {};
 };
 
 struct NetOutcome {

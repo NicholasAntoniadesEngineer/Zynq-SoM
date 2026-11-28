@@ -115,6 +115,16 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                 const Sexpr* thick = child(*entry, "thickness");
                 if (found != layer_of.end() && thick) board.rules.layers[found->second].copper = nm(need(*thick, 1, "copper thickness"));
             }
+    if (const Sexpr* setup = child(pcb, "setup"))
+        if (const Sexpr* stack = child(*setup, "stackup")) {
+            std::optional<std::size_t> above;
+            for (const Sexpr* entry : children(*stack, "layer")) {
+                const auto found = layer_of.find(text_at(*entry, 1));
+                const Sexpr* thick = child(*entry, "thickness");
+                if (found != layer_of.end()) above = found->second;
+                else if (above && thick && *above + 1 < board.rules.layers.size()) board.rules.layers[*above].below += nm(need(*thick, 1, "dielectric thickness"));
+            }
+        }
     std::map<int, int> net_of;
     std::map<std::string, int> named;
     for (const Sexpr* entry : children(pcb, "net")) {

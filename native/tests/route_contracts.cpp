@@ -314,6 +314,34 @@ void power_layer_is_shared() {
         for (std::size_t other = one + 1; other < rail_vias.size(); ++other)
             require(length_of(rail_vias[one], rail_vias[other]) >= static_cast<double>(fed.rules.vias.front().drill + fed.rules.hole_spacing), "the vias of one pin are separate holes");
     require(widest >= width_for(2, copper, false), "the track from such a pin to its vias is as wide as two amperes need on an outer layer");
+    Board parted = board_of(six);
+    parted.nets = {{"signal", 0}, {"rail left", 0}, {"ground", 0}, {"rail right", 0}};
+    const int rail_left = 1, rail_right = 3;
+    parted.rules.layers[power_layer] = Layer{"power", LayerKind::plane, rail_left};
+    parted.rules.layers[power_layer].regions = {Region{rail_left, {{unit, unit}, {19 * unit, unit}, {19 * unit, 29 * unit}, {unit, 29 * unit}}, 1, clearance, track_width},
+                                               Region{rail_right, {{21 * unit, unit}, {39 * unit, unit}, {39 * unit, 29 * unit}, {21 * unit, 29 * unit}}, 1, clearance, track_width}};
+    for (std::size_t layer = 0; layer + 1 < six; ++layer) parted.rules.layers[layer].below = layer == 2 || layer == 3 ? unit / 10 : unit / 2;
+    const std::size_t last = six - 1;
+    parted.fixed = {pad(first_net, {5 * unit, 15 * unit}, "A.1", 0, last), pad(first_net, {35 * unit, 15 * unit}, "B.1", 0, last), pad(ground, {5 * unit, 5 * unit}, "C.1")};
+    parted.fixed.push_back({ItemKind::keepout, no_net, 0, 0, rectangle({39 * unit / 2, outline.y0, 41 * unit / 2, outline.y1}), 0, "front fence"});
+    parted.fixed.push_back({ItemKind::keepout, no_net, last, last, rectangle({39 * unit / 2, outline.y0, 41 * unit / 2, outline.y1}), 0, "rear fence"});
+    require(parted.reference_of(2) == std::optional<std::size_t>(power_layer) && parted.reference_of(0) == std::optional<std::size_t>(plane_layer),
+            "a signal layer takes the plane nearest through the dielectric as its reference");
+    require(parted.ground_under(2, {5 * unit, 15 * unit}) != parted.ground_under(2, {35 * unit, 15 * unit}) && parted.ground_under(2, {20 * unit, 15 * unit}) < 0 &&
+                parted.ground_under(0, {5 * unit, 15 * unit}) == parted.ground_under(0, {35 * unit, 15 * unit}),
+            "two pours of the power layer are two references for the layer beside it, and the gap between them is none");
+    World free_world(parted);
+    const RunReport crossing = route_all(free_world, RunSetup{});
+    const CheckReport crossing_check = verify(parted, free_world.routed());
+    require(crossing.complete() && crossing_check.ok(), "a net that needs no continuous reference runs on the inner layer across the gap between two pours: " + crossing.summary(parted) + crossing_check.summary());
+    Board held = parted;
+    held.nets[first_net].bound = true;
+    const CheckReport told_off = verify(held, free_world.routed());
+    require(told_off.splits.size() == 1 && !told_off.ok(), "the check reports the same copper when the net needs a continuous reference: " + told_off.summary());
+    World held_world(held);
+    const RunReport stays = route_all(held_world, RunSetup{});
+    const CheckReport stays_check = verify(held, held_world.routed());
+    require(!stays.complete() && stays_check.splits.empty(), "such a net is left open rather than taken across the gap: " + stays.summary(held) + stays_check.summary());
     refuses([&] { plan_power(World(walled), six, {first_net}, power_cell); }, "a power plan on a layer the board does not have is refused");
     refuses([&] { plan_power(World(walled), power_layer, {first_net}, 0); }, "a power plan without a cell size is refused");
 }

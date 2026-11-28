@@ -117,6 +117,37 @@ Nm Board::skew_of(int first, int second) const {
     return limit;
 }
 
+std::optional<std::size_t> Board::reference_of(std::size_t layer) const {
+    std::optional<std::size_t> nearest;
+    Nm least = 0;
+    for (const bool down : {false, true}) {
+        Nm away = 0;
+        for (std::size_t steps = 1; down ? layer + steps < rules.layers.size() : steps <= layer; ++steps) {
+            const std::size_t other = down ? layer + steps : layer - steps;
+            const Nm gap = rules.layers[down ? other - 1 : other].below;
+            away += gap > 0 ? gap : 1;
+            if (rules.layers[other].kind != LayerKind::plane) continue;
+            if (!nearest || away < least) {
+                nearest = other;
+                least = away;
+            }
+            break;
+        }
+    }
+    return nearest;
+}
+
+int Board::ground_under(std::size_t layer, Point at) const {
+    const std::optional<std::size_t> plane = reference_of(layer);
+    if (!plane) return 0;
+    const Layer& under = rules.layers[*plane];
+    if (under.regions.empty()) return 0;
+    for (const Box& box : under.voids)
+        if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return 0;
+    const std::optional<std::size_t> region = under.region_at(at);
+    return region ? static_cast<int>(*region) + 1 : -1;
+}
+
 bool Board::routable(int net, std::size_t layer) const {
     if (rules.layers[layer].kind != LayerKind::signal) return false;
     const std::vector<char>& allowed = rules.classes[nets[static_cast<std::size_t>(net)].net_class].layers;

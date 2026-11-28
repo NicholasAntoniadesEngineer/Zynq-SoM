@@ -70,6 +70,7 @@ public:
     Search(const World& world, const SearchSetup& setup, int net, bool guarded) : world_(world), setup_(setup), net_(net), board_(world.board()) {
         const NetClass& entry = board_.rules.classes[board_.nets[static_cast<std::size_t>(net)].net_class];
         half_ = std::max(entry.track, setup.width) / 2;
+        bound_ = board_.nets[static_cast<std::size_t>(net)].bound;
         const Nm reach = half_ + entry.clearance;
         sag_ = guarded ? setup.pitch * setup.pitch / (4 * std::max<Nm>(reach, 1)) + 1 : 0;
         greed_ = static_cast<std::int64_t>(setup.greed * static_cast<double>(greed_base));
@@ -224,6 +225,20 @@ public:
             if (!cells.empty()) break;
         }
         return cells;
+    }
+
+    int under(const Cell& cell) {
+        const Key key = cell_key(cell);
+        const auto known = under_.find(key);
+        if (known != under_.end()) return known->second;
+        const int ground = board_.ground_under(cell.layer, point(cell));
+        under_.emplace(key, ground);
+        return ground;
+    }
+
+    bool parts(const Cell& from, const Cell& to) {
+        const int before = under(from), after = under(to);
+        return before > 0 ? after != before : before < 0 && after < 0;
     }
 
     bool open_cell(const Cell& cell) {
@@ -431,6 +446,7 @@ public:
                 }
                 const Cell cell{here.cell.column + step_x[heading], here.cell.row + step_y[heading], here.cell.layer};
                 if (!goal(cell) && !open_cell(cell)) continue;
+                if (bound_ && parts(here.cell, cell)) continue;
                 if (oriented_) {
                     const int side = here.side != 0 ? here.side : facing(heading, near_axis_);
                     if (side == 0 || !pair_clear(cell, heading, side)) continue;
@@ -446,7 +462,9 @@ public:
                 const std::size_t way = static_cast<std::size_t>(here.heading);
                 const Cell hub{here.cell.column + run * step_x[way], here.cell.row + run * step_y[way], here.cell.layer};
                 bool clear = via_fits(hub) && pair_drills(hub, here.heading, here.side);
-                const auto passable = [&](const Cell& cell) { return open_cell(cell) && (!oriented_ || pair_clear(cell, here.heading, here.side)); };
+                const auto passable = [&](const Cell& cell) {
+                    return open_cell(cell) && (!oriented_ || pair_clear(cell, here.heading, here.side)) && !(bound_ && parts(here.cell, cell));
+                };
                 for (std::int64_t step = 1; clear && step <= run; ++step) clear = passable({here.cell.column + step * step_x[way], here.cell.row + step * step_y[way], here.cell.layer});
                 if (!clear) continue;
                 for (std::size_t layer = low; layer <= high; ++layer) {
@@ -587,6 +605,8 @@ private:
     Box window_;
     std::unordered_map<Key, bool> legal_, drill_;
     std::unordered_map<Key, std::vector<std::size_t>> lanes_, soft_, soft_drill_;
+    std::unordered_map<Key, int> under_;
+    bool bound_ = false;
     std::vector<std::size_t> crossed_;
     std::unordered_map<Key, Visit> visits_;
     std::unordered_set<std::size_t> blockers_;

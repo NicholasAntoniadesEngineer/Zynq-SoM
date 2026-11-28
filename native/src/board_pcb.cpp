@@ -6,6 +6,7 @@
 #include "schgen/atomic_file.hpp"
 #include "schgen/validation.hpp"
 #include "schgen/label_seats.hpp"
+#include "schgen/layout_adapter.hpp"
 #include "schgen/rail_currents.hpp"
 #include "schgen/route_bridge.hpp"
 #include "schgen/stackup.hpp"
@@ -103,6 +104,11 @@ RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string
         setup.class_layers[name] = faces;
     }
     setup.pin_current = board_pin_currents(stage).pins;
+    std::set<std::string> bound = layout::authored_intent(stage.inputs).fast_nets;
+    for (const auto& [net, name] : stage.placement.model.netclass_of)
+        if (setup.class_layers.count(name) != 0) bound.insert(net);
+    for (const std::string& net : bound)
+        if (stage.placement.model.net_numbers.count(net) != 0) setup.bound.push_back(net);
     for (const PairSignalSpec& pair : stage.inputs.floorplan.si_pairs) {
         const auto found = stage.placement.model.netclass_of.find(pair.net_p);
         if (found == stage.placement.model.netclass_of.end() || setup.class_layers.count(found->second) == 0 || pair.intra_pair_skew_mil <= 0) continue;

@@ -44,6 +44,19 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             item.kind == ItemKind::pad || item.kind == ItemKind::keepout || item.shape.count == 0)
             throw RouteError("route: routed copper must be tracks and vias on stated nets and layers");
         entries.push_back({&item, item.shape.bound(), entries.size(), true});
+        if (item.kind != ItemKind::track || item.shape.count < 2 || !board.nets[static_cast<std::size_t>(item.net)].bound) continue;
+        const Point from = item.shape.core[0], to = item.shape.core[1];
+        const std::int64_t steps = std::max<std::int64_t>(1, static_cast<std::int64_t>(length_of(from, to) / constants::split_probe.value) + 1);
+        int before = board.ground_under(item.first, from);
+        for (std::int64_t step = 1; step <= steps; ++step) {
+            const Point at{from.x + (to.x - from.x) * step / steps, from.y + (to.y - from.y) * step / steps};
+            const int here = board.ground_under(item.first, at);
+            if (before > 0 ? here != before : before < 0 && here < 0) {
+                report.splits.push_back(net_name(board, item.net) + " on " + board.rules.layers[item.first].name + " near " + std::to_string(layout::to_mm(at.x)) + ", " + std::to_string(layout::to_mm(at.y)));
+                break;
+            }
+            before = here;
+        }
     }
     report.items = entries.size();
     report.nets = board.nets.size();
@@ -144,6 +157,7 @@ std::string CheckReport::summary() const {
     section("keep-outs", keepouts);
     section("open nets", opens);
     section("stray copper", strays);
+    section("tracks that cross a split in their reference plane", splits);
     return out;
 }
 

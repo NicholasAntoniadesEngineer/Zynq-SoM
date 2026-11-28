@@ -513,16 +513,6 @@ void lift_drops(World& world, State& plane, const std::vector<std::size_t>& wall
 
 }
 
-int reference_of(const Board& board, std::size_t layer, Point at) {
-    for (std::size_t away = 1; away < board.rules.layers.size(); ++away)
-        for (const bool below : {false, true}) {
-            if (below ? layer + away >= board.rules.layers.size() : layer < away) continue;
-            const Layer& near = board.rules.layers[below ? layer + away : layer - away];
-            if (near.kind == LayerKind::plane) return near.net_at(at);
-        }
-    return no_net;
-}
-
 void stitch_returns(World& world, const PairResult& laid, const std::string& name, RunReport& report) {
     const Board& board = world.board();
     std::vector<std::size_t> ups, downs;
@@ -547,7 +537,10 @@ void stitch_returns(World& world, const PairResult& laid, const std::string& nam
                 if (track.shape.core[corner].x == one.x && track.shape.core[corner].y == one.y) layers.insert(track.first);
         }
         std::set<int> planes;
-        for (const std::size_t layer : layers) planes.insert(reference_of(board, layer, one));
+        for (const std::size_t layer : layers) {
+            const std::optional<std::size_t> plane = board.reference_of(layer);
+            planes.insert(plane ? board.rules.layers[*plane].net_at(one) : no_net);
+        }
         if (layers.size() < 2 || (planes.size() == 1 && *planes.begin() == no_net)) continue;
         const std::string where = name + " at " + std::to_string(layout::to_mm(one.x)) + ", " + std::to_string(layout::to_mm(one.y));
         if (planes.size() != 1 || planes.count(no_net) != 0) {

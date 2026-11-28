@@ -42,7 +42,7 @@ struct Layer {
     int plane_net = no_net;
     std::vector<Region> regions = {};
     std::vector<Box> voids = {};
-    Nm copper = 0;
+    Nm copper = 0, below = 0;
     std::optional<std::size_t> region_at(Point at) const;
     int net_at(Point at) const;
     bool carries(int net) const;
@@ -67,6 +67,7 @@ struct NetClass {
 struct Net {
     std::string name;
     std::size_t net_class = 0;
+    bool bound = false;
 };
 
 struct Item;
@@ -101,6 +102,8 @@ struct Board {
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};
     Nm skew_of(int first, int second) const;
+    std::optional<std::size_t> reference_of(std::size_t layer) const;
+    int ground_under(std::size_t layer, Point at) const;
     void validate() const;
     bool routable(int net, std::size_t layer) const;
 };
