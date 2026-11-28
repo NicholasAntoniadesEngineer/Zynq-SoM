@@ -52,6 +52,7 @@ struct SearchSetup {
     std::size_t budget = static_cast<std::size_t>(constants::search_budget.value);
     Nm neck = static_cast<Nm>(constants::neck_reach.value);
     bool narrowest = false;
+    Nm width = 0;
     std::vector<Lane> lanes;
     std::size_t soft_from = 0;
     double greed = constants::search_greed.value;

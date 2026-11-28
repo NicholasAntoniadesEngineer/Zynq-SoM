@@ -286,6 +286,34 @@ void power_layer_is_shared() {
     gated.pin_current = {{"R.1", 5.0}, {"L.1", -4.9}, {"L.2", -0.1}};
     const PowerPlan uneven = plan_power(World(gated), power_layer, {second_net, first_net}, power_cell);
     require(uneven.ample() && uneven.rails.back().current == 5, "the copper is sized stretch by stretch, for the current that passes each: " + uneven.summary(gated));
+    require(std::abs(via_amps(12 * static_cast<Nm>(constants::mil_length.value)) - constants::via_ratings[3].amps.value) < 1e-9 && via_amps(3 * unit / 10) > constants::via_ratings[2].amps.value &&
+                via_amps(3 * unit / 10) < constants::via_ratings[3].amps.value && vias_for(0, 3 * unit / 10) == 1 && vias_for(2, 3 * unit / 10) == 3,
+            "a 0.3 mm via carries a little under the table's 12 mil figure, so two amperes need three of them");
+    refuses([&] { via_amps(unit / 10); }, "a hole smaller than any the via table rates is refused");
+    Board fed = board_of(six);
+    fed.rules.vias.front().drill = 3 * unit / 10;
+    for (Layer& layer : fed.rules.layers) layer.copper = copper;
+    fed.fixed.erase(std::remove_if(fed.fixed.begin(), fed.fixed.end(), [](const Item& item) { return item.net != ground; }), fed.fixed.end());
+    fed.fixed.push_back(pad(first_net, {10 * unit, 10 * unit}, "L.1"));
+    fed.fixed.push_back(pad(first_net, {30 * unit, 10 * unit}, "J.1"));
+    fed.pin_current = {{"L.1", 2.0}, {"J.1", -2.0}};
+    const PowerPlan rail = plan_power(World(fed), power_layer, {first_net}, power_cell);
+    const Board fed_laid = powered(fed, rail);
+    World heavy_world(fed_laid);
+    const RunReport heavy_run = route_all(heavy_world, RunSetup{});
+    const CheckReport heavy_check = verify(fed_laid, heavy_world.routed());
+    std::vector<Point> rail_vias;
+    Nm widest = 0;
+    for (const Item& item : heavy_world.routed()) {
+        if (item.net != first_net) continue;
+        if (item.kind == ItemKind::via) rail_vias.push_back(item.shape.core[0]);
+        else widest = std::max(widest, 2 * item.shape.radius);
+    }
+    require(heavy_run.complete() && heavy_check.ok() && rail_vias.size() == 6, "a pin that carries two amperes gets three vias into its rail, at each end: " + heavy_run.summary(fed_laid) + heavy_check.summary());
+    for (std::size_t one = 0; one < rail_vias.size(); ++one)
+        for (std::size_t other = one + 1; other < rail_vias.size(); ++other)
+            require(length_of(rail_vias[one], rail_vias[other]) >= static_cast<double>(fed.rules.vias.front().drill + fed.rules.hole_spacing), "the vias of one pin are separate holes");
+    require(widest >= width_for(2, copper, false), "the track from such a pin to its vias is as wide as two amperes need on an outer layer");
     refuses([&] { plan_power(World(walled), six, {first_net}, power_cell); }, "a power plan on a layer the board does not have is refused");
     refuses([&] { plan_power(World(walled), power_layer, {first_net}, 0); }, "a power plan without a cell size is refused");
 }
@@ -430,6 +458,19 @@ void pairs_run_coupled() {
     World inner(deep);
     const RunReport buried = route_all(inner, RunSetup{});
     require(buried.coupled_pairs == 1 && buried.complete(), "with both faces fenced a pair on drilled pads runs on an inner layer: " + buried.summary(deep));
+    require(!buried.pair_skews.empty() && buried.pair_skews.front().first > unit / 5, "the buried pair differs by more than 0.2 mm when nothing asks for a match: " + buried.pair_skews.front().second);
+    Board matched = deep;
+    matched.pair_skew = {{"D_N", unit / 5}};
+    World evened(matched);
+    const RunReport even = route_all(evened, RunSetup{});
+    const CheckReport even_check = verify(matched, evened.routed());
+    require(even.coupled_pairs == 1 && even.complete() && even_check.ok() && even.unmatched_pairs == 0 && even.pair_skews.front().first <= unit / 5 &&
+                even.pair_skews.front().second.find("bumps") != std::string::npos,
+            "a pair allowed 0.2 mm of difference gets bumps on its shorter track until it is met: " + even.summary(matched) + even_check.summary());
+    double first_copper = 0, second_copper = 0;
+    for (const Item& item : evened.routed())
+        if (item.kind == ItemKind::track && item.shape.count > 1 && item.net != ground) (item.net == 0 ? first_copper : second_copper) += length_of(item.shape.core[0], item.shape.core[1]);
+    require(std::abs(first_copper - second_copper) <= unit / 5, "the copper itself, measured afresh, is matched within the limit");
     Board faced = deep;
     RunSetup outer_only;
     outer_only.class_layers["pair"] = {deep.rules.layers.front().name, deep.rules.layers.back().name};
@@ -451,6 +492,32 @@ void pairs_run_coupled() {
         Board copy = deep;
         keep_to_layers(copy, wrong);
     }, "keeping a class to a plane layer is refused");
+    Board two_planes = board_of(six);
+    two_planes.rules.layers[six - 2] = Layer{"plane below", LayerKind::plane, ground};
+    two_planes.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+    two_planes.nets = {{"D_P", 1}, {"D_N", 1}, {"ground", 0}};
+    two_planes.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1"), pad(1, {5 * unit, 10 * unit + pitch}, "A.2"), pad(0, {30 * unit, 20 * unit}, "B.1", rear, rear),
+                        pad(1, {30 * unit, 20 * unit + pitch}, "B.2", rear, rear), pad(ground, {17 * unit, 5 * unit}, "C.1")};
+    RunSetup faces_only;
+    faces_only.class_layers["pair"] = {two_planes.rules.layers.front().name, two_planes.rules.layers.back().name};
+    keep_to_layers(two_planes, faces_only);
+    World returned(two_planes);
+    const RunReport stitched = route_all(returned, faces_only);
+    const CheckReport stitched_check = verify(two_planes, returned.routed());
+    std::vector<Point> signal_vias, ground_vias;
+    for (const Item& item : returned.routed())
+        if (item.kind == ItemKind::via) (item.net == ground ? ground_vias : signal_vias).push_back(item.shape.core[0]);
+    require(stitched.coupled_pairs == 1 && stitched.complete() && stitched_check.ok() && stitched.returns == 1 && stitched.bare_changes.empty() && signal_vias.size() == 2 && ground_vias.size() == 3,
+            "a pair that goes from one face to the other between two ground planes gets one return via on each side: " + stitched.summary(two_planes) + stitched_check.summary());
+    ground_vias.erase(std::remove_if(ground_vias.begin(), ground_vias.end(), [&](const Point& at) { return length_of(at, signal_vias[0]) > constants::return_reach.value; }), ground_vias.end());
+    require(ground_vias.size() == 2, "two of the ground vias stand by the pair's vias; the third is the ground pad's own");
+    const Point middle{(signal_vias[0].x + signal_vias[1].x) / 2, (signal_vias[0].y + signal_vias[1].y) / 2};
+    require(std::abs(ground_vias[0].x + ground_vias[1].x - 2 * middle.x) <= pair_slack && std::abs(ground_vias[0].y + ground_vias[1].y - 2 * middle.y) <= pair_slack,
+            "the two return vias stand symmetrically about the pair's own vias");
+    for (const Point& at : ground_vias) {
+        const double nearest = std::min(length_of(at, signal_vias[0]), length_of(at, signal_vias[1]));
+        require(nearest <= constants::return_reach.value, "each return via stands within 200 mil of the pair's via it serves");
+    }
     require(pair_partner("USB_D+") == std::optional<std::string>("USB_D-") && pair_partner("CLK_N") == std::optional<std::string>("CLK_P") && !pair_partner("RESET"),
             "pair partners follow the KiCad suffixes");
     require(pair_names("USB_DP", "USB_DM") && pair_partner("USB_DM") == std::optional<std::string>("USB_DP"), "a pair may be named with P and M");

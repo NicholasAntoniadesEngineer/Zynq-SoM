@@ -99,6 +99,8 @@ struct Board {
     std::vector<Net> nets;
     std::vector<Item> fixed;
     std::map<std::string, double> pin_current = {};
+    std::map<std::string, Nm> pair_skew = {};
+    Nm skew_of(int first, int second) const;
     void validate() const;
     bool routable(int net, std::size_t layer) const;
 };

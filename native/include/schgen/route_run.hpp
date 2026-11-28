@@ -35,7 +35,10 @@ inline constexpr NamedConstant rip_depth{"rip_depth", 3, "times", "policy",
     "times in one attempt the nets shutting a connection in are pulled out, each time those found once the last were gone; a pin is often shut in by one track at its tip and another a little further on"};
 inline constexpr NamedConstant rip_chain{"rip_chain", 4, "links", "policy",
     "times in a row a net that was pulled out and could not be laid again has the nets in its own way pulled out in turn, before the whole exchange is undone; one exchange only swaps which net is left open"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain};
+inline constexpr NamedConstant return_reach{"return_reach", 5080000, "nm", "source",
+    "farthest a return via may stand, centre to centre, from the via of a pair that changes layer: 200 mil, 'closer is better' (TI SPRAAR7J, text above figure 2-11, read 2026-11-28). The pair's return current changes plane there and needs a path between the two planes"};
+inline constexpr NamedConstant half_turn{"half_turn", 0.70710678118654752, "ratio", "geometry", "sine and cosine of 45 degrees, for trying the two diagonals beside a pair's vias when the straight way across is taken"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn};
 }
 
 struct RunSetup {
@@ -44,6 +47,7 @@ struct RunSetup {
     bool pairs_only = false;
     std::map<std::string, std::vector<std::string>> class_layers = {};
     std::map<std::string, double> pin_current = {};
+    std::map<std::string, Nm> pair_skew = {};
 };
 
 struct NetOutcome {
@@ -59,7 +63,8 @@ struct RunReport {
     std::vector<NetOutcome> nets;
     std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, tidied = 0;
     double tidy_saved = 0;
-    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0;
+    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, unmatched_pairs = 0;
+    std::vector<std::string> bare_changes;
     double coupled_length = 0, breakout_length = 0;
     std::vector<std::string> loose_pairs;
     std::vector<std::string> shut_pins;

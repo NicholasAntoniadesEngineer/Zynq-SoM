@@ -455,6 +455,73 @@ private:
         return count;
     }
 
+    std::size_t cut(const std::vector<int>& owner, int self, const std::vector<char>& from, const std::vector<char>& to, std::size_t enough, std::vector<std::size_t>& neck) const {
+        std::vector<char> used(cells_, 0);
+        std::vector<std::size_t> feeder(cells_, cells_);
+        std::size_t flow = 0;
+        const auto node = [](std::size_t at, bool leaving) { return 2 * at + (leaving ? 1 : 0); };
+        std::vector<std::size_t> came(2 * cells_, 0);
+        std::vector<int> seen(2 * cells_, 0);
+        int stamp = 0;
+        for (;; ++flow) {
+            ++stamp;
+            std::deque<std::size_t> open;
+            for (std::size_t at = 0; at < cells_; ++at)
+                if (from[at]) {
+                    seen[node(at, true)] = stamp;
+                    came[node(at, true)] = node(at, true);
+                    open.push_back(node(at, true));
+                }
+            std::size_t reached = 2 * cells_;
+            const auto visit = [&](std::size_t next, std::size_t via) {
+                if (seen[next] == stamp) return;
+                seen[next] = stamp;
+                came[next] = via;
+                open.push_back(next);
+            };
+            while (!open.empty() && reached == 2 * cells_) {
+                const std::size_t here = open.front();
+                open.pop_front();
+                const std::size_t at = here / 2;
+                if (here % 2 == 1) {
+                    for (std::size_t side = 0; side < side_x.size(); ++side) {
+                        const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
+                        if (!grid_.inside(column, row)) continue;
+                        const std::size_t next = grid_.index(column, row);
+                        if (owner[next] != self || from[next] || feeder[next] == at) continue;
+                        visit(node(next, false), here);
+                        if (to[next]) {
+                            reached = node(next, false);
+                            break;
+                        }
+                    }
+                    if (used[at] && !from[at]) visit(node(at, false), here);
+                } else {
+                    if (!used[at]) visit(node(at, true), here);
+                    if (feeder[at] != cells_) visit(node(feeder[at], true), here);
+                }
+            }
+            if (reached == 2 * cells_ || flow == enough) {
+                if (reached == 2 * cells_)
+                    for (std::size_t at = 0; at < cells_; ++at)
+                        if (used[at] && seen[node(at, false)] == stamp && seen[node(at, true)] != stamp) neck.push_back(at);
+                return flow;
+            }
+            for (std::size_t step = reached; came[step] != step; step = came[step]) {
+                const std::size_t before = came[step], at = step / 2, behind = before / 2;
+                if (step % 2 == 0 && before % 2 == 1 && at != behind) {
+                    if (!to[at]) feeder[at] = behind;
+                } else if (step % 2 == 1 && before % 2 == 0 && at == behind) {
+                    used[at] = 1;
+                } else if (step % 2 == 0 && before % 2 == 1 && at == behind) {
+                    used[at] = 0;
+                } else if (step % 2 == 1 && before % 2 == 0 && at != behind) {
+                    if (feeder[behind] == at) feeder[behind] = cells_;
+                }
+            }
+        }
+    }
+
     PowerPlan spread() {
         std::vector<int> owner(cells_, unowned);
         for (std::size_t index = 0; index < rails_.size(); ++index)
@@ -520,27 +587,47 @@ private:
             report.pins = rail.seats.size();
             report.current = rail.heaviest;
             const int self = static_cast<int>(&rail - rails_.data());
-            const auto whole = [&](std::size_t centre, std::int64_t reach) {
-                bool held = true;
-                std::size_t count = 0;
-                within(centre, reach, [&](std::size_t beside) {
-                    held = held && owner[beside] == self;
-                    ++count;
-                });
-                return held && count == static_cast<std::size_t>((2 * reach + 1) * (2 * reach + 1));
+            std::vector<char> feeds(cells_, 0), draws(cells_, 0);
+            double fed = 0, drawn = 0;
+            struct End {
+                std::size_t cell;
+                double amps;
             };
+            std::vector<End> ends;
             for (const std::size_t at : rail.trail) {
-                std::int64_t fits = rail.girth[at];
-                for (; fits > 0; --fits) {
-                    bool found = false;
-                    within(at, fits, [&](std::size_t centre) { found = found || whole(centre, fits); });
-                    if (found) break;
+                if (!rail.wanted[at] || rail.draw[at] == 0) continue;
+                ends.push_back({at, rail.draw[at]});
+                (rail.draw[at] > 0 ? fed : drawn) += std::abs(rail.draw[at]);
+            }
+            const auto landing = [&](const End& end, std::vector<char>& mark) {
+                within(end.cell, girth_for(std::abs(end.amps)), [&](std::size_t beside) {
+                    if (owner[beside] == self) mark[beside] = 1;
+                });
+            };
+            for (const End& end : ends) landing(end, end.amps > 0 ? feeds : draws);
+            const auto judge = [&](const std::vector<char>& from, const std::vector<char>& to, double amps) {
+                const Nm needs = width_for(amps, board_.rules.layers[layer_].copper, layer_ > 0 && layer_ + 1 < board_.rules.layers.size());
+                const std::size_t wanted = static_cast<std::size_t>((needs + grid_.cell - 1) / grid_.cell);
+                std::vector<std::size_t> neck;
+                const std::size_t across = cut(owner, self, from, to, wanted, neck);
+                const Nm has = static_cast<Nm>(across) * grid_.cell;
+                if (across >= wanted || neck.empty() || needs - has <= report.needed - report.corridor) return;
+                report.needed = needs;
+                report.corridor = has;
+                std::int64_t column = 0, row = 0;
+                for (const std::size_t at : neck) {
+                    column += grid_.column_of(at);
+                    row += grid_.row_of(at);
                 }
-                const Nm needs = (2 * rail.girth[at] + 1) * grid_.cell, has = (2 * fits + 1) * grid_.cell;
-                if (fits < rail.girth[at] && needs - has > report.needed - report.corridor) {
-                    report.needed = needs;
-                    report.corridor = has;
-                    report.weakest = grid_.centre(grid_.column_of(at), grid_.row_of(at));
+                report.weakest = grid_.centre(column / static_cast<std::int64_t>(neck.size()), row / static_cast<std::int64_t>(neck.size()));
+            };
+            if (fed > 0 && drawn > 0) {
+                judge(feeds, draws, std::min(fed, drawn));
+                for (const End& end : ends) {
+                    std::vector<char> one(cells_, 0);
+                    landing(end, one);
+                    if (end.amps > 0) judge(one, draws, std::min(end.amps, drawn));
+                    else judge(feeds, one, std::min(-end.amps, fed));
                 }
             }
             for (const Seat& seat : rail.seats) {

@@ -69,7 +69,7 @@ class Search {
 public:
     Search(const World& world, const SearchSetup& setup, int net, bool guarded) : world_(world), setup_(setup), net_(net), board_(world.board()) {
         const NetClass& entry = board_.rules.classes[board_.nets[static_cast<std::size_t>(net)].net_class];
-        half_ = entry.track / 2;
+        half_ = std::max(entry.track, setup.width) / 2;
         const Nm reach = half_ + entry.clearance;
         sag_ = guarded ? setup.pitch * setup.pitch / (4 * std::max<Nm>(reach, 1)) + 1 : 0;
         greed_ = static_cast<std::int64_t>(setup.greed * static_cast<double>(greed_base));
