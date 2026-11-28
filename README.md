@@ -60,6 +60,27 @@ To compare builds side by side, run `native/bin/schgen study layers` (optionally
 `out/study/<build>/<board>/` and the comparison to `out/study/layers_<board>.txt`
 and `.json`. A build that fails a gate is recorded in its column; the rest still run.
 
+## Power layer
+
+A build-up with a power layer (role `P`, In3 on the six-layer build) gets that
+layer divided among the board's power rails when the board is published; ground
+keeps its own two layers. Each rail gets one pour that reaches as many of its
+pins as it can, and each stretch of a pour is as wide as the current through it
+needs (IPC-2221, 10 K rise, on that layer's copper).
+
+The currents come from the power tree: what each regulator, series resistor,
+connector and load feeds into a rail or draws from it, pin by pin, and what each
+part returns through its ground pins. `reports/power_layer.txt` lists every
+rail's pour, the pins left to be joined by tracks, and the pin currents used.
+The gate `power_layer` fails the board when a rail's pour is narrower than its
+current needs at some point, and the report says where.
+
+A rail on three or more sheets no longer pulls its parts together in the board
+plan, since its pour reaches them wherever they stand.
+
+`native/bin/schgen route-power BOARD.kicad_pcb PROJECT.kicad_pro LAYER CLASS SETUP.json OUT.kicad_pcb`
+plans the pours for one board file outside the pipeline.
+
 ## Routing trial
 
 `native/bin/schgen route-try BOARD.kicad_pcb PROJECT.kicad_pro SETUP.json [OUT.kicad_pcb]`
@@ -80,8 +101,9 @@ It needs no network and no other program.
 | `pair_skew_mm` | `{"USB_D+": 3.81}` | For either net of a pair, the most its two tracks may differ in length. A pair over it gets small bumps on its shorter track, starting at the end where the lengths part, until it is within the limit; the report says how many, or that there was no room; `{}` when no pair is matched |
 | `continuous_reference` | `["SDIO_CLK", "USB_D+"]` | Nets whose tracks may not cross from one pour of their reference plane to another, nor run where that plane has no pour. The reference of a signal layer is the plane nearest to it through the dielectric, read from the board's stack-up; `[]` when no net is held to this |
 
-The report names every connection left open and why, every pair that could not be
-routed as a coupled pair, and every fine-pitch pin whose straight way out is shut
+The report names every connection left open, why, and what was tried for it; every
+pair that could not be routed as a coupled pair, changes layer without return vias
+or is over its length limit; and every fine-pitch pin whose straight way out is shut
 by another part's pad. `route-exits BOARD PROJECT` lists only those shut pins, without
 routing. `route-explain BOARD PROJECT SETUP REFERENCE.PAD` says what stops one pad in
 each direction.
