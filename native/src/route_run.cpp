@@ -163,6 +163,10 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             if (amps > 0) {
                 const std::size_t layer = world.item(job.terminals[terminal].items.front()).first;
                 drop.width = width_for(amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size());
+                for (std::size_t other = 0; other < board.rules.layers.size(); ++other)
+                    if (other != layer && board.routable(job.net, other) &&
+                        width_for(amps, board.rules.layers[other].copper, other > 0 && other + 1 < board.rules.layers.size()) > std::max(drop.width, entry.track))
+                        drop.surface = true;
             }
             return drop;
         };

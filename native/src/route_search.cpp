@@ -495,7 +495,7 @@ public:
                 }
                 continue;
             }
-            if (drop || flat_ || here.start || here.cell.layer < low || here.cell.layer > high || !via_fits(here.cell)) continue;
+            if (drop || flat_ || setup_.surface || here.start || here.cell.layer < low || here.cell.layer > high || !via_fits(here.cell)) continue;
             for (std::size_t layer = low; layer <= high; ++layer) {
                 if (layer == here.cell.layer || !board_.routable(net_, layer)) continue;
                 const Cell cell{here.cell.column, here.cell.row, layer};
