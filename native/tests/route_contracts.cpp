@@ -518,6 +518,15 @@ void pairs_run_coupled() {
         const double nearest = std::min(length_of(at, signal_vias[0]), length_of(at, signal_vias[1]));
         require(nearest <= constants::return_reach.value, "each return via stands within 200 mil of the pair's via it serves");
     }
+    RunSetup told;
+    told.class_layers["pair"] = {"signal 0", "signal 5"};
+    told.pin_current = {{"L.1", 2.0}, {"J.1", -0.25}};
+    told.pair_skew = {{"D_P", unit / 5}};
+    told.pairs_only = true;
+    const RunSetup back = read_setup(schgen::parse_json_text(setup_text(told)));
+    require(back.class_layers == told.class_layers && back.pin_current == told.pin_current && back.pair_skew == told.pair_skew && back.pairs_only && back.passes == told.passes &&
+                back.search.pitch == told.search.pitch && back.search.budget == told.search.budget,
+            "a route setup written out reads back the same: " + setup_text(told));
     require(pair_partner("USB_D+") == std::optional<std::string>("USB_D-") && pair_partner("CLK_N") == std::optional<std::string>("CLK_P") && !pair_partner("RESET"),
             "pair partners follow the KiCad suffixes");
     require(pair_names("USB_DP", "USB_DM") && pair_partner("USB_DM") == std::optional<std::string>("USB_DP"), "a pair may be named with P and M");
