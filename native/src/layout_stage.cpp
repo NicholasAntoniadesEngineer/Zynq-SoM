@@ -11,6 +11,9 @@
 #include <tuple>
 
 namespace schgen::layout {
+
+std::vector<RepairRow> seat_taps(Kernel& kernel, const SqueezeOptions& settings);
+
 namespace {
 
 inline constexpr double percent = 100;
@@ -108,6 +111,28 @@ bool reface(Kernel& kernel, const PadGap& rule, Nm pitch, Nm radius, std::size_t
     return false;
 }
 
+bool follow_taps(Kernel& kernel, const SqueezeOptions& settings, const std::vector<Violation>& known) {
+    const auto key = [](const Violation& violation) {
+        return std::make_tuple(static_cast<int>(violation.kind), std::min(violation.part, violation.other), std::max(violation.part, violation.other));
+    };
+    std::set<std::tuple<int, std::size_t, std::size_t>> before;
+    for (const Violation& violation : known) before.insert(key(violation));
+    std::vector<std::size_t> left;
+    for (const Violation& violation : kernel.violations()) {
+        if (before.count(key(violation))) continue;
+        if (violation.kind != Breach::stub) return false;
+        left.push_back(violation.part);
+    }
+    if (left.empty()) return false;
+    for (const std::size_t part : left) {
+        if (kernel.parked(part)) continue;
+        if (!kernel.movable_alone(part) && !kernel.release(part)) return false;
+        kernel.park(part);
+    }
+    seat_taps(kernel, settings);
+    return std::none_of(left.begin(), left.end(), [&](std::size_t part) { return kernel.parked(part); });
+}
+
 std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& settings, const Bundles& clusters,
                                         std::size_t& inherited) {
     const Problem& problem = kernel.problem();
@@ -121,6 +146,7 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
         const std::vector<Violation> known = kernel.violations();
         const Snapshot snap = kernel.snapshot();
         const bool done = step();
+        if (done && follow_taps(kernel, settings, known)) row.action += "; the test points it left behind seated again on their nets";
         row.after = unmet_count(kernel);
         const std::string added = done ? added_breach(kernel, known, kernel.violations()) : std::string();
         row.kept = done && row.after < row.before && added.empty();
@@ -189,6 +215,10 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
         const std::string subject = problem.parts[rule.lead].reference + " -> " + problem.parts[rule.anchor].reference;
         if (attempt({"1", "protection order", subject, "seat the protection part first and move the parts nearer than it back"},
                     [&] { return seat_first(kernel, rule, settings.pitch); }))
+            continue;
+        rows.back().action += "; " + order_obstacles(kernel, rule, settings.pitch);
+        if (attempt({"2", "protection order", subject, "move the parts that crowd the pin back with the parts tied to them and seat the protection part"},
+                    [&] { return clear_first(kernel, rule, settings.pitch); }))
             continue;
         attempt({"4", "protection order", subject, "widen every side one step at a time and reorder"}, [&] {
             for (std::size_t step = 0; step < static_cast<std::size_t>(constants::widen_steps.value); ++step) {
@@ -601,7 +631,7 @@ std::vector<RepairRow> clear_plug_paths(Kernel& kernel, const SqueezeOptions& se
         for (const std::size_t mover : movers) {
             if (problem.parts[mover].edge) continue;
             done = attempt({"2", rule, subject, "move " + problem.parts[mover].reference + " to the nearest legal seat"},
-                           [&] { return steps_aside(kernel, mover, near) || steps_aside(kernel, mover, wide); });
+                           [&] { return (kernel.movable_alone(mover) || kernel.release(mover)) && (steps_aside(kernel, mover, near) || steps_aside(kernel, mover, wide)); });
             if (done) break;
         }
         if (done) continue;
@@ -734,12 +764,14 @@ std::vector<RepairRow> legalise_rest(Kernel& kernel, const SqueezeOptions& setti
             row.before = kernel.violations().size();
             const std::vector<Violation> known = kernel.violations();
             const Snapshot snap = kernel.snapshot();
-            const bool done = steps_aside(kernel, mover, near) || steps_aside(kernel, mover, wide);
+            const bool freed = kernel.movable_alone(mover) || kernel.release(mover);
+            const bool done = freed && (steps_aside(kernel, mover, near) || steps_aside(kernel, mover, wide));
             row.after = kernel.violations().size();
             const std::string added = done ? added_breach(kernel, known, kernel.violations()) : std::string();
             row.kept = done && row.after < row.before && added.empty();
             if (done && !added.empty()) row.action += "; refused: it adds " + added;
-            if (!done) row.action += "; seats nearby refused by " + refusals(kernel, mover, near);
+            if (!freed) row.action += "; it owns a copper pour and cannot leave it";
+            else if (!done) row.action += "; seats nearby refused by " + refusals(kernel, mover, near);
             if (!row.kept) {
                 kernel.restore(snap);
                 row.after = row.before;
@@ -943,6 +975,16 @@ void repair_start(Kernel& kernel, const SqueezeOptions& settings, StageResult& r
     result.repairs.insert(result.repairs.end(), paths.begin(), paths.end());
     std::vector<RepairRow> taps = seat_taps(kernel, settings);
     result.repairs.insert(result.repairs.end(), taps.begin(), taps.end());
+    for (std::size_t round = 1; round < static_cast<std::size_t>(constants::repair_rounds.value) && unmet_count(kernel) > 0; ++round) {
+        const std::size_t before = unmet_count(kernel);
+        std::size_t again = 0;
+        for (std::vector<RepairRow> rows : {repair_inherited(kernel, settings, bundle(kernel.problem()), again), legalise_rest(kernel, settings),
+                                            clear_plug_paths(kernel, settings, bundle(kernel.problem()))})
+            result.repairs.insert(result.repairs.end(), rows.begin(), rows.end());
+        taps = seat_taps(kernel, settings);
+        result.repairs.insert(result.repairs.end(), taps.begin(), taps.end());
+        if (unmet_count(kernel) >= before) break;
+    }
     std::string waiting;
     for (const Tap& rule : kernel.problem().constraints.taps)
         if (kernel.parked(rule.part)) waiting += " " + kernel.problem().parts[rule.part].reference;
@@ -1157,6 +1199,7 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
     result.rear_after = rear(kernel.placement());
     const std::vector<RepairRow> settled = seat_taps(kernel, settings);
     result.repairs.insert(result.repairs.end(), settled.begin(), settled.end());
+    follow_taps(kernel, settings, {});
     kernel.verify();
     if (!kernel.violations().empty() || !kernel.outline_holds()) {
         std::string left;

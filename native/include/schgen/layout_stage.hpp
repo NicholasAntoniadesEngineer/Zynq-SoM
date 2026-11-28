@@ -15,7 +15,9 @@ inline constexpr NamedConstant spread_rounds{"spread_rounds", 24, "rounds", "pol
     "times the outline is opened by the widest density gap on every side, each followed by moving the crowded clusters apart, before the gaps a density below the densest asks for are reported as impossible"};
 inline constexpr NamedConstant tap_evictions{"tap_evictions", 256, "seats", "policy",
     "seats at which a test point may move small neighbours aside to reach its net; a test point is one small pad, so more seats are worth trying than for a part with its own rules"};
-inline constexpr std::array stage_registry{widen_steps, spread_rounds, tap_evictions};
+inline constexpr NamedConstant repair_rounds{"repair_rounds", 4, "rounds", "policy",
+    "times the staged repairs of the starting placement are gone through: a face pair or protection order that could not be met while other parts stood in breach is tried again once those have been moved; a round that meets no further rule ends it"};
+inline constexpr std::array stage_registry{widen_steps, spread_rounds, tap_evictions, repair_rounds};
 }
 
 struct RepairRow {

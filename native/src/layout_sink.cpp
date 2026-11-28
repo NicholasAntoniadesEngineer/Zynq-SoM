@@ -881,6 +881,100 @@ std::string seat_obstacles(const Kernel& placed_kernel, const PadGap& rule, Nm p
     return text;
 }
 
+bool clear_first(Kernel& kernel, const NetOrder& rule, Nm pitch) {
+    const Problem& problem = kernel.problem();
+    const Pose anchor = kernel.placement()[rule.anchor];
+    const std::vector<Box> pins = named_boxes(problem, rule.anchor, anchor, rule.anchor_names);
+    if (pins.empty()) return false;
+    Box pin = pins.front();
+    for (const auto& box : pins) pin = united(pin, box);
+    const Nm near = static_cast<Nm>(constants::ring_limit.value);
+    const std::vector<Point> ring = seat_ring(static_cast<Nm>(constants::far_pitch.value), near, {0, 0});
+    std::vector<std::pair<Nm, std::size_t>> crowd;
+    for (std::size_t part = 0; part < problem.parts.size(); ++part) {
+        const Part& item = problem.parts[part];
+        if (part == rule.anchor || part == rule.lead || kernel.parked(part) || item.fixed || item.edge || item.corner || item.connector ||
+            !item.fanout_subject || (part < problem.ownership.size() && problem.ownership[part].owner && *problem.ownership[part].owner == rule.anchor))
+            continue;
+        const Nm apart = squared_gap(pin, gate_at(problem, part, kernel.placement()[part]));
+        if (apart <= squared(near)) crowd.emplace_back(apart, part);
+    }
+    std::sort(crowd.begin(), crowd.end());
+    for (const auto& entry : crowd) {
+        std::vector<std::size_t> set{entry.second};
+        for (std::size_t index = 0; index < set.size(); ++index) {
+            const auto follow = [&](const PadGap& tie) {
+                if (tie.anchor == set[index] && tie.member != rule.lead && tie.member != rule.anchor && !problem.parts[tie.member].fixed &&
+                    std::find(set.begin(), set.end(), tie.member) == set.end())
+                    set.push_back(tie.member);
+            };
+            for (const PadGap& tie : problem.constraints.pad_gaps) follow(tie);
+            for (const PadGap& tie : problem.constraints.soft_gaps) follow(tie);
+        }
+        std::size_t tries = 0;
+        for (const Point by : ring) {
+            if (tries >= static_cast<std::size_t>(constants::order_tries.value)) break;
+            Pose moved = kernel.placement()[entry.second];
+            moved.at = shifted(moved.at, by);
+            if (squared_gap(pin, gate_at(problem, entry.second, moved)) <= entry.first) continue;
+            std::vector<Move> moves;
+            for (const std::size_t member : set) {
+                Pose pose = kernel.placement()[member];
+                pose.at = shifted(pose.at, by);
+                moves.push_back({member, pose});
+            }
+            const Snapshot before = kernel.snapshot();
+            if (!kernel.force(moves) ||
+                std::any_of(set.begin(), set.end(), [&](std::size_t member) { return kernel.breach(member).has_value(); })) {
+                kernel.restore(before);
+                continue;
+            }
+            ++tries;
+            if (seat_first(kernel, rule, pitch)) return true;
+            kernel.restore(before);
+        }
+    }
+    return false;
+}
+
+std::string order_obstacles(const Kernel& kernel, const NetOrder& rule, Nm pitch) {
+    const Problem& problem = kernel.problem();
+    const Pose anchor = kernel.placement()[rule.anchor];
+    const Pose from = kernel.placement()[rule.lead];
+    const std::vector<Box> pins = named_boxes(problem, rule.anchor, anchor, rule.anchor_names);
+    if (pins.empty()) return "the served pin has no pad";
+    Box pin = pins.front();
+    for (const auto& box : pins) pin = united(pin, box);
+    const Point target{(pin.x0 + pin.x1) / 2, (pin.y0 + pin.y1) / 2};
+    const Nm bound = rival_bound(problem, rule, kernel.placement());
+    std::map<std::string, std::size_t> tally;
+    std::size_t seats = 0;
+    for (const Point by : seat_ring(pitch, static_cast<Nm>(constants::ring_limit.value), {0, 0}))
+        for (int turn = 0; turn < turn_count; ++turn) {
+            const Pose pose{shifted(target, by), static_cast<Turn>(turn), from.face};
+            if (squared_net_gap(problem, rule.anchor, anchor, rule.anchor_names, rule.lead, pose, rule.net) > bound) continue;
+            ++seats;
+            if (crowds_escape(problem, kernel.placement(), rule.lead, pose)) {
+                ++tally["crowds an escape on the other face"];
+            } else if (const auto found = kernel.rejection(rule.lead, pose)) {
+                const std::size_t other = found->part == rule.lead ? found->other : found->part;
+                ++tally[std::string(breach_name(found->kind)) +
+                        (other < problem.parts.size() && other != rule.lead ? " against " + problem.parts[other].reference : std::string())];
+            } else {
+                ++tally["open seat"];
+            }
+        }
+    std::vector<std::pair<std::size_t, std::string>> ranked;
+    for (const auto& [reason, count] : tally) ranked.emplace_back(count, reason);
+    std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) {
+        return a.first != b.first ? a.first > b.first : a.second < b.second;
+    });
+    std::string text = std::to_string(seats) + " seats nearer the pin than every other part on the net";
+    for (std::size_t index = 0; index < ranked.size() && index < static_cast<std::size_t>(constants::obstacle_rows.value); ++index)
+        text += "; " + std::to_string(ranked[index].first) + " " + ranked[index].second;
+    return text;
+}
+
 OrderReport lead_first(Kernel& kernel, Nm pitch) {
     const Problem& problem = kernel.problem();
     OrderReport report;
