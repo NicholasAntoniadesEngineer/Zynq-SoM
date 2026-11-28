@@ -416,7 +416,7 @@ private:
         const bool inner = layer_ > 0 && layer_ + 1 < board_.rules.layers.size();
         for (const std::size_t at : rail.trail) {
             const Nm needed = width_for(carry[at], copper, inner);
-            rail.girth[at] = std::max<std::int64_t>(least_, ((needed + grid_.cell - 1) / grid_.cell) / 2);
+            rail.girth[at] = rail.wanted[at] && carry[at] == 0 ? 0 : std::max<std::int64_t>(least_, ((needed + grid_.cell - 1) / grid_.cell) / 2);
             rail.heaviest = std::max(rail.heaviest, carry[at]);
             if (rail.girth[at] <= least_) continue;
             bool room = true;
@@ -467,6 +467,37 @@ private:
                 open.push_back(grid_.index(column, row));
             }
         }
+        std::vector<int> part(cells_, unowned);
+        struct Piece {
+            int rail = 0;
+            std::size_t count = 0;
+        };
+        std::vector<Piece> pieces;
+        for (std::size_t seed = 0; seed < cells_; ++seed) {
+            if (owner[seed] == unowned || part[seed] != unowned) continue;
+            const int id = static_cast<int>(pieces.size());
+            pieces.push_back({owner[seed], 0});
+            std::deque<std::size_t> flood{seed};
+            part[seed] = id;
+            while (!flood.empty()) {
+                const std::size_t at = flood.front();
+                flood.pop_front();
+                ++pieces.back().count;
+                for (std::size_t side = 0; side < side_x.size(); ++side) {
+                    const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
+                    if (!grid_.inside(column, row)) continue;
+                    const std::size_t next = grid_.index(column, row);
+                    if (owner[next] != owner[seed] || part[next] != unowned) continue;
+                    part[next] = id;
+                    flood.push_back(next);
+                }
+            }
+        }
+        for (std::size_t at = 0; at < cells_; ++at) {
+            if (owner[at] == unowned) continue;
+            const Rail& rail = rails_[static_cast<std::size_t>(owner[at])];
+            if (rail.sought == 0 || part[at] != part[rail.root]) owner[at] = unowned;
+        }
         PowerPlan plan;
         plan.layer = layer_;
         for (const Rail& rail : rails_) {
@@ -498,38 +529,14 @@ private:
             }
             plan.rails.push_back(std::move(report));
         }
-        std::vector<int> part(cells_, unowned);
-        struct Piece {
-            int rail = 0;
-            std::size_t count = 0;
-        };
-        std::vector<Piece> pieces;
-        for (std::size_t seed = 0; seed < cells_; ++seed) {
-            if (owner[seed] == unowned || part[seed] != unowned) continue;
-            const int id = static_cast<int>(pieces.size());
-            pieces.push_back({owner[seed], 0});
-            std::deque<std::size_t> flood{seed};
-            part[seed] = id;
-            while (!flood.empty()) {
-                const std::size_t at = flood.front();
-                flood.pop_front();
-                ++pieces.back().count;
-                for (std::size_t side = 0; side < side_x.size(); ++side) {
-                    const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
-                    if (!grid_.inside(column, row)) continue;
-                    const std::size_t next = grid_.index(column, row);
-                    if (owner[next] != owner[seed] || part[next] != unowned) continue;
-                    part[next] = id;
-                    flood.push_back(next);
-                }
-            }
-        }
         std::vector<std::size_t> order(pieces.size());
         for (std::size_t index = 0; index < order.size(); ++index) order[index] = index;
         std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return pieces[a].count > pieces[b].count; });
         for (std::size_t rank = 0; rank < order.size(); ++rank) {
             const Piece& piece = pieces[order[rank]];
-            Region region{rails_[static_cast<std::size_t>(piece.rail)].net, outline_of(grid_, part, static_cast<int>(order[rank])), static_cast<int>(rank) + 1};
+            const Rail& rail = rails_[static_cast<std::size_t>(piece.rail)];
+            if (rail.sought == 0 || part[rail.root] != static_cast<int>(order[rank])) continue;
+            Region region{rail.net, outline_of(grid_, part, static_cast<int>(order[rank])), static_cast<int>(rank) + 1};
             if (region.outline.empty()) continue;
             RailReport& report = plan.rails[static_cast<std::size_t>(piece.rail)];
             ++report.regions;
