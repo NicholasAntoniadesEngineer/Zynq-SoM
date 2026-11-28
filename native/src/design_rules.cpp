@@ -736,7 +736,7 @@ bool is_power_pin_name(const std::string& name) {
 
 TestpointCoverage check_testpoint_coverage(const std::vector<CircuitSheetIr>& sheets) {
     TestpointCoverage out;
-    std::unordered_map<std::string, std::size_t> required, have, waived;
+    std::unordered_map<std::string, std::size_t> required, have, waived, holes;
     for (const auto& sc : sheets) {
         std::unordered_map<std::string, std::string> port_types, first_net;
         for (const auto& pt : sc.port_types) port_types[pt.net] = pt.kind;
@@ -776,11 +776,18 @@ TestpointCoverage check_testpoint_coverage(const std::vector<CircuitSheetIr>& sh
             if (net == first_net.end()) throw UnnettedTestpoint(sc.name + ":" + p->ref + ": test point carries no net");
             ordered_slot(out.have, have, net->second).push_back(sc.name + ":" + p->ref);
         }
+        std::vector<const CircuitPartIr*> drilled;
+        for (const auto& p : sc.parts) if (p.lib_id == "Mechanical:MountingHole_Pad") drilled.push_back(&p);
+        std::sort(drilled.begin(), drilled.end(), [](const auto* a, const auto* b) { return a->ref < b->ref; });
+        for (const auto* p : drilled) {
+            const auto net = first_net.find(p->ref);
+            if (net != first_net.end()) ordered_slot(out.holes, holes, net->second).push_back(sc.name + ":" + p->ref);
+        }
         for (const auto& w : sc.waivers) if (w.kind == "tp_waivers")
             ordered_slot(out.waived, waived, w.key) = {sc.name, w.reason};
     }
-    for (const auto& net : sorted(out.required)) if (!have.count(net.first) && !waived.count(net.first))
-        out.errors.push_back(net.first + " [" + net.second + "] has no test point and no waiver — add c.testpoint("
+    for (const auto& net : sorted(out.required)) if (!have.count(net.first) && !holes.count(net.first) && !waived.count(net.first))
+        out.errors.push_back(net.first + " [" + net.second + "] has no test point, no mounting hole and no waiver — add c.testpoint("
             + repr(net.first) + ") or c.waive_tp(" + repr(net.first) + ", reason)");
     return out;
 }
@@ -831,16 +838,17 @@ std::string DesignRuleResult::report() const {
 bool TestpointCoverage::ok() const { return errors.empty(); }
 std::size_t TestpointCoverage::covered() const {
     std::size_t count = 0;
-    for (const auto& net : required) if (lookup(have, net.first)) ++count;
+    for (const auto& net : required) if (lookup(have, net.first) || lookup(holes, net.first)) ++count;
     return count;
 }
 std::string TestpointCoverage::report() const {
     Strings lines{"schgen test-point coverage gate", std::string(64, '='), "",
-        "rule: every POWER/GROUND rail + key single-ended bus (i2c ports, sd_bus CMD/CLK, UART RXD/TXD, EN lines) owns a probe point or an explicit waiver.", "",
+        "rule: every POWER/GROUND rail + key single-ended bus (i2c ports, sd_bus CMD/CLK, UART RXD/TXD, EN lines) owns a probe point or an explicit waiver. A padded mounting hole is the probe point of its net.", "",
         "required nets (" + std::to_string(required.size()) + "):"};
     for (const auto& net : sorted(required)) {
         std::string state = "UNCOVERED";
         if (const auto* loc = lookup(have, net.first)) state = "TP @ " + join(*loc, ", ");
+        else if (const auto* at = lookup(holes, net.first)) state = "MOUNTING HOLE @ " + join(*at, ", ");
         else if (const auto* w = lookup(waived, net.first)) state = "WAIVED (" + w->first + "): " + w->second;
         lines.push_back("  " + padded(net.first, 22) + " [" + padded(net.second, 9) + "] " + state);
     }
@@ -874,7 +882,7 @@ JsonNode design_rule_result_json(const DesignRuleResult& r) {
 }
 JsonNode testpoint_coverage_json(const TestpointCoverage& r) {
     JsonNode out; out.kind = JsonKind::Object;
-    out.object_value = {{"required", jo(r.required, js)}, {"have", jo(r.have, ja)},
+    out.object_value = {{"required", jo(r.required, js)}, {"have", jo(r.have, ja)}, {"holes", jo(r.holes, ja)},
         {"waived", jo(r.waived, [](const auto& w) { return ja({w.first, w.second}); })},
         {"errors", ja(r.errors)}, {"extras", jo(r.extras, ja)}, {"ok", jb(r.ok())}, {"covered", jn(r.covered())}, {"report", js(r.report())}};
     return out;

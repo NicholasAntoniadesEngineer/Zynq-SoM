@@ -27,6 +27,7 @@ struct DesignRuleResult {
 struct TestpointCoverage {
     std::vector<std::pair<std::string, std::string>> required;
     std::vector<std::pair<std::string, std::vector<std::string>>> have;
+    std::vector<std::pair<std::string, std::vector<std::string>>> holes;
     std::vector<std::pair<std::string, std::pair<std::string, std::string>>> waived;
     std::vector<std::string> errors;
     // Legacy field is intentionally empty after check; report derives extras

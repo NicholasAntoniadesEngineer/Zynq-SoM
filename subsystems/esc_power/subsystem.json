@@ -353,15 +353,6 @@
       }
     },
     {
-      "ref": "TP4",
-      "symbol": "Connector:TestPoint",
-      "value": "GND",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-      "fields": {
-        "BOM": "exclude"
-      }
-    },
-    {
       "ref": "TP5",
       "symbol": "Connector:TestPoint",
       "value": "+VBAT_F",
@@ -519,8 +510,7 @@
         "U1.2",
         "C2.2",
         "R13.2",
-        "C10.2",
-        "TP4.1"
+        "C10.2"
       ]
     },
     {
@@ -969,10 +959,6 @@
     },
     {
       "part": "TP3",
-      "reason": "probe point; it follows its net"
-    },
-    {
-      "part": "TP4",
       "reason": "probe point; it follows its net"
     },
     {
