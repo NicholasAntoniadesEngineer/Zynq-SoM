@@ -90,6 +90,7 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
         head = std::regex_replace(head, std::regex(R"rx(\(uuid "[^"]*"\))rx"), "(uuid \"" + identity.str() + "\")");
         head = std::regex_replace(head, std::regex(R"rx(\n\t\t\(name "[^"]*"\))rx"), "");
         head = std::regex_replace(head, std::regex(R"rx(\n\t\t\(priority \d+\))rx"), "");
+        head = std::regex_replace(head, std::regex(R"rx(\(connect_pads(?:\s+(?:yes|no|thru_hole_only))?)rx"), "(connect_pads yes");
         const std::size_t after = head.find("\n\t\t(connect_pads");
         head.insert(after, "\n\t\t(priority " + std::to_string(region.priority) + ")");
         out << head << "\n\t\t(polygon\n\t\t\t(pts";
