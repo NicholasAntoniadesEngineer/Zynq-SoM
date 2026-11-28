@@ -59,6 +59,7 @@ struct NetClass {
     Nm track = 0, clearance = 0;
     std::size_t via = 0;
     Nm pair_width = 0, pair_gap = 0;
+    std::vector<char> layers = {};
 };
 
 struct Net {
@@ -96,6 +97,7 @@ struct Board {
     std::vector<Net> nets;
     std::vector<Item> fixed;
     void validate() const;
+    bool routable(int net, std::size_t layer) const;
 };
 
 Item track(const Board& board, int net, std::size_t layer, Point from, Point to);

@@ -2,6 +2,7 @@
 
 #include "schgen/route_search.hpp"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -39,6 +40,7 @@ struct RunSetup {
     SearchSetup search;
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
     bool pairs_only = false;
+    std::map<std::string, std::vector<std::string>> class_layers = {};
 };
 
 struct NetOutcome {

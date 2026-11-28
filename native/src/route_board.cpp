@@ -98,12 +98,20 @@ void Rules::validate() const {
             throw RouteError("route: layer " + layer.name + " must state a plane net exactly when it is a plane");
     for (const NetClass& entry : classes) {
         if (entry.track <= 0 || entry.clearance <= 0) throw RouteError("route: net class " + entry.name + " needs a positive track width and clearance");
+        if (!entry.layers.empty() && entry.layers.size() != layers.size())
+            throw RouteError("route: net class " + entry.name + " must say for every copper layer whether its tracks may lie there, or say nothing");
         if (entry.via >= vias.size()) throw RouteError("route: net class " + entry.name + " names a via kind that is not stated");
     }
     for (const ViaKind& entry : vias)
         if (entry.pad <= entry.drill || entry.drill <= 0 || entry.first > entry.last || entry.last >= layers.size())
             throw RouteError("route: via kind " + entry.name + " needs a drill, a larger pad and a layer span inside the stack");
     if (edge_clearance < 0 || hole_clearance < 0 || hole_spacing < 0) throw RouteError("route: clearances cannot be negative");
+}
+
+bool Board::routable(int net, std::size_t layer) const {
+    if (rules.layers[layer].kind != LayerKind::signal) return false;
+    const std::vector<char>& allowed = rules.classes[nets[static_cast<std::size_t>(net)].net_class].layers;
+    return allowed.empty() || allowed[layer] != 0;
 }
 
 void Board::validate() const {

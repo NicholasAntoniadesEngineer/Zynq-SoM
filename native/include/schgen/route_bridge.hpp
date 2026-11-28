@@ -17,6 +17,7 @@ struct ReadNotes {
 
 Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes = nullptr);
 RunSetup read_setup(const JsonNode& root);
+void keep_to_layers(Board& board, const RunSetup& setup);
 std::string with_copper(const std::string& board_text, const Board& board, const std::vector<Item>& copper);
 struct RailPours {
     std::string board_text, report;

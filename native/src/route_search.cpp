@@ -211,7 +211,7 @@ public:
         const auto low = [&](Nm value, Nm origin) { return (value - origin + setup_.pitch - 1) / setup_.pitch; };
         const auto high = [&](Nm value, Nm origin) { return (value - origin) / setup_.pitch; };
         for (std::size_t layer = item.first; layer <= item.last; ++layer) {
-            if (board_.rules.layers[layer].kind == LayerKind::plane) continue;
+            if (!board_.routable(net_, layer)) continue;
             for (std::int64_t column = low(bound.x0, board_.outline.x0); column <= high(bound.x1, board_.outline.x0); ++column)
                 for (std::int64_t row = low(bound.y0, board_.outline.y0); row <= high(bound.y1, board_.outline.y0); ++row) {
                     const Cell cell{column, row, layer};
@@ -445,7 +445,7 @@ public:
                 for (std::int64_t step = 1; clear && step <= run; ++step) clear = passable({here.cell.column + step * step_x[way], here.cell.row + step * step_y[way], here.cell.layer});
                 if (!clear) continue;
                 for (std::size_t layer = low; layer <= high; ++layer) {
-                    if (layer == here.cell.layer || board_.rules.layers[layer].kind == LayerKind::plane) continue;
+                    if (layer == here.cell.layer || !board_.routable(net_, layer)) continue;
                     for (const bool back : {false, true}) {
                         if (back && !oriented_) continue;
                         const int out = back ? (here.heading + directions / 2) % directions : here.heading;
@@ -472,7 +472,7 @@ public:
             }
             if (drop || flat_ || here.start || here.cell.layer < low || here.cell.layer > high || !via_fits(here.cell)) continue;
             for (std::size_t layer = low; layer <= high; ++layer) {
-                if (layer == here.cell.layer || board_.rules.layers[layer].kind == LayerKind::plane) continue;
+                if (layer == here.cell.layer || !board_.routable(net_, layer)) continue;
                 const Cell cell{here.cell.column, here.cell.row, layer};
                 if (!goal(cell) && !open_cell(cell)) continue;
                 relax(cell, undirected, here.cost + via_ + crossing(cell) + (soft_drill_.count(cell_key({cell.column, cell.row, 0})) ? cross_ : 0));
