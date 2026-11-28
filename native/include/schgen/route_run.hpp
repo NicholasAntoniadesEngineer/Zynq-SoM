@@ -30,7 +30,9 @@ inline constexpr NamedConstant budget_growth{"budget_growth", 4, "times", "polic
     "factor by which the search budget of a net grows each round it ran out of budget without being shut in by another net; long connections on a crowded board need more looking than the common case"};
 inline constexpr NamedConstant budget_cap{"budget_cap", 16, "times", "policy",
     "largest multiple of the stated search budget one net may be given, so a connection that cannot be made stops costing time"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap};
+inline constexpr NamedConstant rip_depth{"rip_depth", 3, "times", "policy",
+    "times in one attempt the nets shutting a connection in are pulled out, each time those found once the last were gone; a pin is often shut in by one track at its tip and another a little further on"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth};
 }
 
 struct RunSetup {
