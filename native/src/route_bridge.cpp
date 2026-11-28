@@ -124,7 +124,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     }
     std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
     const PowerPlan plan = plan_power(world, layer, rails, static_cast<Nm>(constants::power_cell.value));
-    return {plan.regions.empty() ? board_text : with_regions(board_text, board, plan), plan.summary(board)};
+    return {plan.regions.empty() ? board_text : with_regions(board_text, board, plan), plan.summary(board), plan.ample()};
 }
 
 RunSetup read_setup(const JsonNode& root) {
