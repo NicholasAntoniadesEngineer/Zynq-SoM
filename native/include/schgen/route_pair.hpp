@@ -23,7 +23,7 @@ struct PairEnds {
 struct PairResult {
     bool coupled = false;
     std::vector<std::size_t> first_items, second_items;
-    double coupled_length = 0, loose_length = 0;
+    double coupled_length = 0, loose_length = 0, first_length = 0, second_length = 0;
     std::size_t opened = 0, vias = 0;
     std::string why;
 };

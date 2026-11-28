@@ -51,6 +51,7 @@ struct RunReport {
     double coupled_length = 0, breakout_length = 0;
     std::vector<std::string> loose_pairs;
     std::vector<std::string> shut_pins;
+    std::vector<std::pair<double, std::string>> pair_skews;
     double length = 0;
     std::vector<std::size_t> pass_failures;
     bool complete() const { return links == joined; }

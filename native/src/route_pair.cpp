@@ -234,6 +234,17 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     if (!join(first, ends.near_first, first_start, layer, result.first_items) || !join(second, ends.near_second, second_start, layer, result.second_items) ||
         !join(first, ends.far_first, first_end, far_layer, result.first_items) || !join(second, ends.far_second, second_end, far_layer, result.second_items))
         return fail("no way from " + stuck + ", its end of the coupled run");
+    const auto copper_length = [&](const std::vector<std::size_t>& laid, const std::vector<std::size_t>& near_end, const std::vector<std::size_t>& far_end) {
+        double total = 0;
+        for (const std::vector<std::size_t>* group : {&laid, &near_end, &far_end})
+            for (const std::size_t id : *group) {
+                const Item& item = world.item(id);
+                if (item.kind == ItemKind::track && item.shape.count > 1) total += length_of(item.shape.core[0], item.shape.core[1]);
+            }
+        return total;
+    };
+    result.first_length = copper_length(result.first_items, ends.near_first, ends.far_first);
+    result.second_length = copper_length(result.second_items, ends.near_second, ends.far_second);
     result.coupled = true;
     result.coupled_length = spine.path->length;
     return result;

@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
+#include <sstream>
 #include <map>
 #include <numeric>
 
@@ -411,6 +413,11 @@ RunReport route_all(World& world, const RunSetup& stated) {
         ++report.coupled_pairs;
         report.coupled_length += laid.coupled_length;
         report.breakout_length += laid.loose_length;
+        std::ostringstream row;
+        row << std::fixed << std::setprecision(2) << board.nets[static_cast<std::size_t>(one.job.net)].name << " " << laid.first_length / layout::constants::nano_scale.value << " mm, "
+            << board.nets[static_cast<std::size_t>(two.job.net)].name << " " << laid.second_length / layout::constants::nano_scale.value << " mm, apart by "
+            << std::abs(laid.first_length - laid.second_length) / layout::constants::nano_scale.value << " mm";
+        report.pair_skews.emplace_back(std::abs(laid.first_length - laid.second_length), row.str());
         for (const auto& [state, items] : {std::make_pair(&one, &laid.first_items), std::make_pair(&two, &laid.second_items)}) {
             state->coupled = true;
             state->items = *items;
@@ -525,6 +532,10 @@ std::string RunReport::summary(const Board& board) const {
            std::to_string(static_cast<long long>(std::llround(coupled_length / 1e6))) + " mm coupled and " +
            std::to_string(static_cast<long long>(std::llround(breakout_length / 1e6))) + " mm of breakout, laid in " + std::to_string(pair_rounds) + " orders\n";
     for (const std::string& row : loose_pairs) out += "    routed as two single tracks: " + row + "\n";
+    std::vector<std::pair<double, std::string>> ranked = pair_skews;
+    std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
+    if (!ranked.empty()) out += "  track lengths of each coupled pair, the least equal first (exit stubs counted, vias not):\n";
+    for (const auto& [gap, row] : ranked) out += "    " + row + "\n";
     out += "  nets made shorter or given fewer vias when routed again alone: " + std::to_string(tidied) + ", saving the equal of " +
            std::to_string(static_cast<long long>(std::llround(tidy_saved / 1e6))) + " mm\n";
     std::size_t necked = 0;
