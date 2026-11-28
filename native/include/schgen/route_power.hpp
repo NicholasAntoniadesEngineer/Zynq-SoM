@@ -1,0 +1,42 @@
+#pragma once
+
+#include "schgen/route_board.hpp"
+
+#include <string>
+#include <vector>
+
+namespace schgen::route {
+
+namespace constants {
+inline constexpr NamedConstant power_cell{"power_cell", 500000, "nm", "policy",
+    "side of one cell of the power layer plan; a rail's region is built from these cells, so its edge is known to half a millimetre while the regions are many millimetres wide"};
+inline constexpr NamedConstant power_seek{"power_seek", 3, "cells", "policy",
+    "cells around a pin searched for one the rail may own when the cell under the pin is taken by other copper"};
+inline constexpr NamedConstant power_block{"power_block", 9, "cells", "geometry",
+    "cells in the three by three block a corridor of a rail's region must own, so the copper is three cells wide and survives the fabricator's minimum width after the pour is cut back from its neighbours"};
+inline constexpr NamedConstant power_rounds{"power_rounds", 24, "rounds", "policy",
+    "rounds in which every rail lays its tree again while the charge for sharing cells with another rail rises (negotiated congestion, McMurchie and Ebeling 1995); what is still shared after them is settled in favour of the rail with more pins"};
+inline constexpr NamedConstant power_press{"power_press", 2, "ratio", "policy", "growth of the charge for sharing a cell with another rail from one round to the next"};
+inline constexpr NamedConstant power_memory{"power_memory", 1, "cost", "policy",
+    "charge a cell keeps for every round in which two rails wanted it, so that rails learn to go round places that were fought over"};
+inline constexpr std::array route_power_registry{power_cell, power_seek, power_block, power_rounds, power_press, power_memory};
+}
+
+struct RailReport {
+    int net = no_net;
+    std::size_t pins = 0, joined = 0, regions = 0;
+    double area = 0;
+    std::vector<std::string> stranded;
+};
+
+struct PowerPlan {
+    std::size_t layer = 0;
+    std::vector<Region> regions;
+    std::vector<RailReport> rails;
+    std::vector<std::size_t> disputed;
+    std::string summary(const Board& board) const;
+};
+
+PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell);
+
+}

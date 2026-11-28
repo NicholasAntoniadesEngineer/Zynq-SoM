@@ -59,6 +59,32 @@ To compare builds side by side, run `native/bin/schgen study layers` (optionally
 `out/study/<build>/<board>/` and the comparison to `out/study/layers_<board>.txt`
 and `.json`. A build that fails a gate is recorded in its column; the rest still run.
 
+## Routing trial
+
+`native/bin/schgen route-try BOARD.kicad_pcb PROJECT.kicad_pro SETUP.json [OUT.kicad_pcb]`
+routes a placed board and reports what it joined; with `OUT` it also writes the
+copper into a copy of the board. The layer count (1 to 12), the plane layers, the
+net classes, the via sizes and every clearance are read from the two KiCad files.
+It needs no network and no other program.
+
+| Key in `SETUP.json` | Usual value | Meaning |
+|---|---|---|
+| `schema` | `"schgen.route.setup/1"` | Format of the file |
+| `pitch_mm` | `0.05` | Spacing of the points a track may pass through |
+| `passes` | `6` | Rounds of pulling blocking nets out and routing them again |
+| `search_budget` | `400000` | Points one search for one connection may open |
+| `pairs_only` | `false` | Stop after the differential pairs |
+
+The report names every connection left open and why, every pair that could not be
+routed as a coupled pair, and every fine-pitch pin whose straight way out is shut
+by another part's pad. `route-exits BOARD PROJECT` lists only those shut pins, without
+routing. `route-explain BOARD PROJECT SETUP REFERENCE.PAD` says what stops one pad in
+each direction.
+
+To judge the copper, run `kicad-cli pcb drc --severity-error --refill-zones` on the
+output. Give the output the same file name as its project file, or KiCad judges it
+by default rules.
+
 ## Where things are
 
 | Folder | Holds |

@@ -28,10 +28,24 @@ public:
 
 enum class LayerKind : std::uint8_t { signal, plane };
 
+struct Region {
+    int net = no_net;
+    std::vector<Point> outline;
+    int priority = 0;
+    Nm clearance = 0, least = 0;
+};
+
 struct Layer {
     std::string name;
     LayerKind kind = LayerKind::signal;
     int plane_net = no_net;
+    std::vector<Region> regions = {};
+    std::vector<Box> voids = {};
+    std::optional<std::size_t> region_at(Point at) const;
+    int net_at(Point at) const;
+    bool carries(int net) const;
+    bool holds(int net, Point at, Nm margin) const;
+    bool pierced_safely(int net, Point at, Nm reach) const;
 };
 
 struct ViaKind {
@@ -44,6 +58,7 @@ struct NetClass {
     std::string name;
     Nm track = 0, clearance = 0;
     std::size_t via = 0;
+    Nm pair_width = 0, pair_gap = 0;
 };
 
 struct Net {

@@ -39,6 +39,7 @@ struct PcbEmitPolicy {
     double gnd_plane_edge_back = 0.5, gnd_plane_clearance = 0.3;
     double pour_clearance = 0.2, zone_min_thickness = 0.25;
     double thermal_via_size = 0.6, thermal_via_drill = 0.3;
+    double signal_via_size = 0.6, signal_via_drill = 0.3;
     double thermal_via_clear = 0.25, hole_samenet_pad = 0.1;
     double thermal_via_h2h = 0.45, thermal_via_edge = 1.0;
     double thermal_via_spacing = 0.8, thermal_lattice_pitch = 0.25;

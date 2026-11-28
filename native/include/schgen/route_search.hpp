@@ -2,6 +2,7 @@
 
 #include "schgen/route_board.hpp"
 
+#include <string>
 #include <optional>
 #include <vector>
 
@@ -30,7 +31,11 @@ inline constexpr NamedConstant lane_weight{"lane_weight", 4, "ratio", "policy",
     "extra cost, in step lengths, of each step another net takes inside a pin's lane; a track crosses a lane when it must and does not run along a row of them"};
 inline constexpr NamedConstant cross_length{"cross_length", 2500000, "nm", "policy",
     "track length a probing search will add to avoid one lattice step inside another routed net's copper; a track crossing costs about ten such steps, so the probe crosses as few nets as it can"};
-inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, lane_weight, cross_length};
+inline constexpr NamedConstant pair_turn{"pair_turn", 8, "ratio", "policy",
+    "factor on the cost of a turn when the path is a pair's coupled run; two turns close together cannot be drawn as two parallel tracks, so a pair takes few and well separated turns"};
+inline constexpr NamedConstant pair_budget{"pair_budget", 4000000, "points", "policy",
+    "lattice points one search for a pair's coupled run may open; a pair must arrive the right way round and run straight between turns, which takes far more looking than a single track, and a board has few pairs"};
+inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, lane_weight, cross_length, pair_turn, pair_budget};
 }
 
 struct Lane {
@@ -64,9 +69,23 @@ struct SearchResult {
     std::vector<std::size_t> blockers, crossed;
     std::size_t opened = 0;
     bool exhausted = false;
+    std::string note;
 };
 
 SearchResult find_path(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals);
+SearchResult find_path_to(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, Point goal, std::size_t layer);
+struct PairShape {
+    int partner = no_net;
+    Nm half = 0, track_half = 0, offset = 0;
+    Nm via_half = 0, via_drill = 0, via_apart = 0, via_run = 0;
+};
+
+struct PairTips {
+    Point near_first, near_second, far_first, far_second;
+};
+
+SearchResult find_spine(const World& world, const SearchSetup& setup, int net, const PairShape& shape, const std::vector<std::size_t>& layers,
+                        const std::vector<std::size_t>& far_layers, const PairTips& tips, Nm reach);
 SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources);
 
 }

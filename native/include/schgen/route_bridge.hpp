@@ -18,6 +18,11 @@ struct ReadNotes {
 Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes = nullptr);
 RunSetup read_setup(const JsonNode& root);
 std::string with_copper(const std::string& board_text, const Board& board, const std::vector<Item>& copper);
+struct RailPours {
+    std::string board_text, report;
+};
+
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class);
 std::optional<int> run_route_command(int argc, char** argv);
 
 }

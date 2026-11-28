@@ -1,6 +1,7 @@
 #include "schgen/route_bridge.hpp"
 
 #include "schgen/route_check.hpp"
+#include "schgen/route_power.hpp"
 
 #include <array>
 #include <fstream>
@@ -16,6 +17,8 @@ namespace {
 
 const char* const setup_schema = "schgen.route.setup/1";
 const char* const usage = "usage: schgen route-try BOARD PROJECT SETUP [BOARD_OUT]\n"
+                          "       schgen route-exits BOARD PROJECT\n"
+                          "       schgen route-power BOARD PROJECT LAYER CLASS BOARD_OUT\n"
                           "  routes a KiCad board file under the rules and net classes of its project file, with the search\n"
                           "  settings of a route setup file, then judges the copper with the independent route check.\n"
                           "  The layer count, plane layers, net classes and clearances are all read from the two KiCad files.\n"
@@ -58,10 +61,75 @@ std::string copper_text(const Board& board, const std::vector<Item>& copper, con
 
 }
 
+std::string with_regions(const std::string& board_text, const Board& board, const PowerPlan& plan) {
+    std::map<std::string, int> numbers;
+    static const std::regex net(R"rx(\n\t\(net (\d+) "([^"]*)"\))rx");
+    for (std::sregex_iterator match(board_text.begin(), board_text.end(), net), last; match != last; ++match) numbers[(*match)[2].str()] = std::stoi((*match)[1].str());
+    std::string pattern;
+    for (std::size_t at = board_text.find("\n\t(zone"); at != std::string::npos && pattern.empty(); at = board_text.find("\n\t(zone", at + 1)) {
+        const std::size_t outline = board_text.find("\n\t\t(polygon", at), next = board_text.find("\n\t(zone", at + 1);
+        if (outline == std::string::npos || (next != std::string::npos && outline > next)) continue;
+        const std::string head = board_text.substr(at, outline - at);
+        if (head.find("(keepout") == std::string::npos && head.find("(net_name") != std::string::npos && head.find("(connect_pads") != std::string::npos) pattern = head;
+    }
+    if (pattern.empty()) throw RouteError("route: the board has no pour to take the settings of the rail pours from");
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(6);
+    std::size_t serial = 0;
+    for (const Region& region : plan.regions) {
+        const std::string& name = board.nets.at(static_cast<std::size_t>(region.net)).name;
+        const auto number = numbers.find(name);
+        if (number == numbers.end()) throw RouteError("route: the board file has no net named " + name);
+        std::ostringstream identity;
+        identity << "5c68656e-726f-4575-9000-" << std::hex << std::setw(12) << std::setfill('0') << ++serial;
+        std::string head = pattern;
+        head = std::regex_replace(head, std::regex(R"rx(\(net \d+\))rx"), "(net " + std::to_string(number->second) + ")");
+        head = std::regex_replace(head, std::regex(R"rx(\(net_name "[^"]*"\))rx"), "(net_name \"" + name + "\")");
+        head = std::regex_replace(head, std::regex(R"rx(\(layer "[^"]*"\))rx"), "(layer \"" + board.rules.layers[plan.layer].name + "\")");
+        head = std::regex_replace(head, std::regex(R"rx(\(uuid "[^"]*"\))rx"), "(uuid \"" + identity.str() + "\")");
+        head = std::regex_replace(head, std::regex(R"rx(\n\t\t\(name "[^"]*"\))rx"), "");
+        head = std::regex_replace(head, std::regex(R"rx(\n\t\t\(priority \d+\))rx"), "");
+        const std::size_t after = head.find("\n\t\t(connect_pads");
+        head.insert(after, "\n\t\t(priority " + std::to_string(region.priority) + ")");
+        out << head << "\n\t\t(polygon\n\t\t\t(pts";
+        for (const Point& corner : region.outline) out << "\n\t\t\t\t(xy " << layout::to_mm(corner.x) << " " << layout::to_mm(corner.y) << ")";
+        out << "\n\t\t\t)\n\t\t)\n\t)";
+    }
+    const std::size_t end = board_text.rfind(')');
+    if (end == std::string::npos) throw RouteError("route: the board file is not a KiCad board");
+    std::string text = board_text.substr(0, end);
+    while (!text.empty() && text.back() == '\n') text.pop_back();
+    return text + out.str() + "\n" + board_text.substr(end);
+}
+
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class) {
+    const Board board = board_from_pcb(sexpr_loads(board_text), project);
+    const World world(board);
+    std::size_t layer = board.rules.layers.size();
+    for (std::size_t index = 0; index < board.rules.layers.size(); ++index)
+        if (board.rules.layers[index].name == layer_name) layer = index;
+    if (layer == board.rules.layers.size()) throw RouteError("route: the board has no copper layer named " + layer_name);
+    std::map<int, Box> pins;
+    for (const Item& item : board.fixed) {
+        if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class) continue;
+        const auto found = pins.find(item.net);
+        pins[item.net] = found == pins.end() ? item.shape.bound() : layout::united(found->second, item.shape.bound());
+    }
+    const auto span = [&](int rail) { return (pins.at(rail).x1 - pins.at(rail).x0) + (pins.at(rail).y1 - pins.at(rail).y0); };
+    std::vector<int> rails;
+    for (const auto& entry : pins) {
+        const int rail = entry.first;
+        if (std::none_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& plane) { return plane.carries(rail); })) rails.push_back(rail);
+    }
+    std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
+    const PowerPlan plan = plan_power(world, layer, rails, static_cast<Nm>(constants::power_cell.value));
+    return {plan.regions.empty() ? board_text : with_regions(board_text, board, plan), plan.summary(board)};
+}
+
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -71,6 +139,9 @@ RunSetup read_setup(const JsonNode& root) {
     setup.search.pitch = layout::to_nm(number("pitch_mm"));
     setup.search.budget = static_cast<std::size_t>(number("search_budget"));
     setup.passes = static_cast<std::size_t>(number("passes"));
+    const JsonNode* only = object_field(root, "pairs_only");
+    if (!only || only->kind != JsonKind::Bool) throw RouteError("route setup: 'pairs_only' must be true or false");
+    setup.pairs_only = only->bool_value;
     return setup;
 }
 
@@ -128,6 +199,21 @@ std::optional<int> run_route_command(int argc, char** argv) {
         const Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
         const World world(board);
         return explain(world, read_setup(parse_json_file(argv[4])), argv[5]);
+    }
+    if (argc == 7 && std::string(argv[1]) == "route-power") {
+        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), argv[4], argv[5]);
+        std::cout << pours.report;
+        std::ofstream(argv[6], std::ios::binary) << pours.board_text;
+        std::cout << "  rail pours written into " << argv[6] << "\n";
+        return 0;
+    }
+    if (argc == 4 && std::string(argv[1]) == "route-exits") {
+        const Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
+        const World world(board);
+        const std::vector<ShutExit> shut = shut_exits(world);
+        std::cout << "PIN EXITS: " << shut.size() << " crowded pins have their straight way out shut by a fixed item\n";
+        for (const ShutExit& row : shut) std::cout << "  " << row.pin << " by " << row.blocker << "\n";
+        return shut.empty() ? 0 : 1;
     }
     if (argc < 2 || std::string(argv[1]) != "route-try") return std::nullopt;
     if (argc != 5 && argc != 6) {
