@@ -174,7 +174,8 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                       " on " + board.rules.layers[item.first].name + " against " +
                       (hit->edge ? std::string("the board edge")
                                  : std::string(kind_name(world.item(hit->item).kind)) + " " + world.item(hit->item).owner + " of " +
-                                       (world.item(hit->item).net == no_net ? std::string("no net") : board.nets[static_cast<std::size_t>(world.item(hit->item).net)].name)) +
+                                       (world.item(hit->item).net == no_net ? std::string("no net") : board.nets[static_cast<std::size_t>(world.item(hit->item).net)].name) +
+                                       " at " + std::to_string(layout::to_mm(centre_of(world.item(hit->item)).x)) + "," + std::to_string(layout::to_mm(centre_of(world.item(hit->item)).y))) +
                       ")";
             return false;
         }
