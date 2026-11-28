@@ -6,6 +6,8 @@
 #include "schgen/atomic_file.hpp"
 #include "schgen/validation.hpp"
 #include "schgen/label_seats.hpp"
+#include "schgen/route_bridge.hpp"
+#include "schgen/stackup.hpp"
 
 namespace schgen {
 void validate_board_input_connectivity(const std::vector<ProjectCircuit>& circuits,
@@ -100,7 +102,15 @@ void publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& 
     const auto publish = [&](const std::string& name, const std::string& text) {
         write_atomic_file((directory / name).string(), {text.begin(), text.end()});
     };
-    publish(board_file_name(stem, BoardFileKind::Pcb), stage.emission.pcb);
+    std::string board_text = stage.emission.pcb, power_report;
+    for (const CopperLayer& layer : board_stackup().copper) {
+        if (layer.role != CopperRole::power) continue;
+        route::RailPours pours = route::pour_rails(board_text, parse_json_text(project), layer.name, policy.power_class);
+        board_text = std::move(pours.board_text);
+        power_report += pours.report;
+    }
+    publish(board_file_name(stem, BoardFileKind::Pcb), board_text);
+    if (!power_report.empty()) publish("reports/power_layer.txt", power_report);
     publish(board_file_name(stem, BoardFileKind::Project), project);
     publish(board_file_name(stem, BoardFileKind::ProjectRules),
             land_spacing_kicad_rules(judge_land_spacing(PcbCheckInput(stage.placement.model))));
