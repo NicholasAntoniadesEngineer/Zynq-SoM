@@ -221,22 +221,26 @@ void route_state(World& world, const RunSetup& setup, State& state, std::size_t 
 
 std::size_t lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lanes, std::vector<std::string>& shut) {
     const Board& board = world.board();
-    std::map<std::string, std::vector<std::size_t>> parts;
+    std::map<std::string, std::vector<std::size_t>> parts, every;
     for (std::size_t id = 0; id < board.fixed.size(); ++id) {
         const Item& item = board.fixed[id];
-        if (item.kind == ItemKind::pad && item.first == item.last) parts[item.owner.substr(0, item.owner.find('.'))].push_back(id);
+        if (item.kind != ItemKind::pad) continue;
+        const std::string part = item.owner.substr(0, item.owner.find('.'));
+        every[part].push_back(id);
+        if (item.first == item.last) parts[part].push_back(id);
     }
     std::map<std::size_t, Item> stub_of;
     std::map<std::size_t, Lane> lane_of;
     for (const auto& [name, ids] : parts) {
         if (ids.size() < static_cast<std::size_t>(constants::dense_pins.value)) continue;
         double middle_x = 0, middle_y = 0;
-        for (const std::size_t id : ids) {
+        const std::vector<std::size_t>& all = every.at(name);
+        for (const std::size_t id : all) {
             middle_x += static_cast<double>(centre_of(board.fixed[id]).x);
             middle_y += static_cast<double>(centre_of(board.fixed[id]).y);
         }
-        middle_x /= static_cast<double>(ids.size());
-        middle_y /= static_cast<double>(ids.size());
+        middle_x /= static_cast<double>(all.size());
+        middle_y /= static_cast<double>(all.size());
         for (const std::size_t id : ids) {
             const Item& pad = board.fixed[id];
             if (pad.net == no_net) continue;
