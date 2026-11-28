@@ -123,8 +123,12 @@ int main(int argc, char** argv) {
                 throw std::runtime_error("PCB publication lost emission diagnostics");
             const auto existing=read_pcb_project(paths.project_root/"Zynq_Carrier.kicad_pro");
             const auto policy=pcb_emit_policy(stage.inputs.floorplan.project);
-            if(read(output/"Zynq_Carrier.kicad_pcb")!=stage.emission.pcb||
-               read(output/"Zynq_Carrier.kicad_pro")!=render_pcb_project(stage.placement.model,"Zynq_Carrier.kicad_pro",&existing,policy)||
+            const std::string project_text=render_pcb_project(stage.placement.model,"Zynq_Carrier.kicad_pro",&existing,policy);
+            const PouredBoard poured=pour_power_layers(stage.emission.pcb,project_text,policy);
+            if(poured.report.find("POWER LAYER")==std::string::npos||poured.board_text.size()<=stage.emission.pcb.size()||read(output/"reports/power_layer.txt")!=poured.report)
+                throw std::runtime_error("a board with a power layer must be published with its rail pours and their report");
+            if(read(output/"Zynq_Carrier.kicad_pcb")!=poured.board_text||
+               read(output/"Zynq_Carrier.kicad_pro")!=project_text||
                read(output/"docs/FLOORPLAN.md")!=stage.placement.floorplan.documents.markdown||
                read(output/"docs/FLOORPLAN.svg")!=stage.placement.floorplan.documents.svg)
                 throw std::runtime_error("publication differs from current generated artifacts");

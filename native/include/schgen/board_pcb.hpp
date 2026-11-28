@@ -25,6 +25,10 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths&,
     const std::filesystem::path& schematic = {});
 // Explicit destination; project configuration is read from the destination to
 // preserve caller settings. Files are individually atomically replaced.
+struct PouredBoard {
+    std::string board_text, report;
+};
+PouredBoard pour_power_layers(const std::string& board_text, const std::string& project_text, const PcbEmitPolicy& policy);
 void publish_board_pcb(const BoardPcbStage&, const std::filesystem::path&,
                        QuantizationCounts* = nullptr);
 }

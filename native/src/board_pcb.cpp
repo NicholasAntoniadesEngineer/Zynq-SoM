@@ -88,6 +88,16 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
     out.emission = render_pcb(out.placement.model, policy, nullptr, seats ? &*seats : nullptr);
     return out;
 }
+PouredBoard pour_power_layers(const std::string& board_text, const std::string& project_text, const PcbEmitPolicy& policy) {
+    PouredBoard out{board_text, {}};
+    for (const CopperLayer& layer : board_stackup().copper) {
+        if (layer.role != CopperRole::power) continue;
+        route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layer.name, policy.power_class);
+        out.board_text = std::move(pours.board_text);
+        out.report += pours.report;
+    }
+    return out;
+}
 void publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& directory,
                        QuantizationCounts* counts) {
     if (directory.empty()) throw ProjectError("PCB stage requires an output directory");
@@ -102,15 +112,9 @@ void publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& 
     const auto publish = [&](const std::string& name, const std::string& text) {
         write_atomic_file((directory / name).string(), {text.begin(), text.end()});
     };
-    std::string board_text = stage.emission.pcb, power_report;
-    for (const CopperLayer& layer : board_stackup().copper) {
-        if (layer.role != CopperRole::power) continue;
-        route::RailPours pours = route::pour_rails(board_text, parse_json_text(project), layer.name, policy.power_class);
-        board_text = std::move(pours.board_text);
-        power_report += pours.report;
-    }
-    publish(board_file_name(stem, BoardFileKind::Pcb), board_text);
-    if (!power_report.empty()) publish("reports/power_layer.txt", power_report);
+    const PouredBoard poured = pour_power_layers(stage.emission.pcb, project, policy);
+    publish(board_file_name(stem, BoardFileKind::Pcb), poured.board_text);
+    if (!poured.report.empty()) publish("reports/power_layer.txt", poured.report);
     publish(board_file_name(stem, BoardFileKind::Project), project);
     publish(board_file_name(stem, BoardFileKind::ProjectRules),
             land_spacing_kicad_rules(judge_land_spacing(PcbCheckInput(stage.placement.model))));
