@@ -3,6 +3,7 @@
 #include "schgen/named_constant.hpp"
 #include "schgen/route_geometry.hpp"
 
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -41,6 +42,7 @@ struct Layer {
     int plane_net = no_net;
     std::vector<Region> regions = {};
     std::vector<Box> voids = {};
+    Nm copper = 0;
     std::optional<std::size_t> region_at(Point at) const;
     int net_at(Point at) const;
     bool carries(int net) const;
@@ -96,6 +98,7 @@ struct Board {
     Rules rules;
     std::vector<Net> nets;
     std::vector<Item> fixed;
+    std::map<std::string, double> pin_current = {};
     void validate() const;
     bool routable(int net, std::size_t layer) const;
 };

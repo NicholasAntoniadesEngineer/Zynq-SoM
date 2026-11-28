@@ -18,7 +18,7 @@ namespace {
 const char* const setup_schema = "schgen.route.setup/1";
 const char* const usage = "usage: schgen route-try BOARD PROJECT SETUP [BOARD_OUT]\n"
                           "       schgen route-exits BOARD PROJECT\n"
-                          "       schgen route-power BOARD PROJECT LAYER CLASS BOARD_OUT\n"
+                          "       schgen route-power BOARD PROJECT LAYER CLASS SETUP BOARD_OUT\n"
                           "  routes a KiCad board file under the rules and net classes of its project file, with the search\n"
                           "  settings of a route setup file, then judges the copper with the independent route check.\n"
                           "  The layer count, plane layers, net classes and clearances are all read from the two KiCad files.\n"
@@ -102,8 +102,9 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
     return text + out.str() + "\n" + board_text.substr(end);
 }
 
-RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class) {
-    const Board board = board_from_pcb(sexpr_loads(board_text), project);
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class, const std::map<std::string, double>& amps) {
+    Board board = board_from_pcb(sexpr_loads(board_text), project);
+    state_currents(board, amps);
     const World world(board);
     std::size_t layer = board.rules.layers.size();
     for (std::size_t index = 0; index < board.rules.layers.size(); ++index)
@@ -129,7 +130,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "class_layers"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "class_layers", "pin_current_a"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -151,7 +152,22 @@ RunSetup read_setup(const JsonNode& root) {
             setup.class_layers[name].push_back(layer.string_value);
         }
     }
+    const JsonNode* amps = object_field(root, "pin_current_a");
+    if (!amps || amps->kind != JsonKind::Object)
+        throw RouteError("route setup: 'pin_current_a' must be an object giving, for each pin named REFERENCE.PAD, the amperes it feeds into its net (positive) or draws from it (negative); empty when none is stated");
+    for (const auto& [name, value] : amps->object_value) {
+        if (value.kind != JsonKind::Number || value.number_value == 0) throw RouteError("route setup: pin_current_a '" + name + "' must be a number of amperes other than zero");
+        setup.pin_current[name] = value.number_value;
+    }
     return setup;
+}
+
+void state_currents(Board& board, const std::map<std::string, double>& amps) {
+    for (const auto& stated : amps) {
+        if (std::none_of(board.fixed.begin(), board.fixed.end(), [&](const Item& item) { return item.kind == ItemKind::pad && item.owner == stated.first; }))
+            throw RouteError("route: a current is stated for the pin " + stated.first + ", which the board does not have");
+        board.pin_current[stated.first] = stated.second;
+    }
 }
 
 void keep_to_layers(Board& board, const RunSetup& setup) {
@@ -225,11 +241,11 @@ std::optional<int> run_route_command(int argc, char** argv) {
         const World world(board);
         return explain(world, read_setup(parse_json_file(argv[4])), argv[5]);
     }
-    if (argc == 7 && std::string(argv[1]) == "route-power") {
-        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), argv[4], argv[5]);
+    if (argc == 8 && std::string(argv[1]) == "route-power") {
+        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), argv[4], argv[5], read_setup(parse_json_file(argv[6])).pin_current);
         std::cout << pours.report;
-        std::ofstream(argv[6], std::ios::binary) << pours.board_text;
-        std::cout << "  rail pours written into " << argv[6] << "\n";
+        std::ofstream(argv[7], std::ios::binary) << pours.board_text;
+        std::cout << "  rail pours written into " << argv[7] << "\n";
         return 0;
     }
     if (argc == 4 && std::string(argv[1]) == "route-exits") {
@@ -250,6 +266,7 @@ std::optional<int> run_route_command(int argc, char** argv) {
     Board board = board_from_pcb(sexpr_loads(text), parse_json_file(argv[3]), &notes);
     const RunSetup setup = read_setup(parse_json_file(argv[4]));
     keep_to_layers(board, setup);
+    state_currents(board, setup.pin_current);
     World world(board);
     std::cout << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
               << " classes, " << notes.footprints << " footprints, " << notes.pads << " pads, " << notes.tracks << " tracks and " << notes.vias << " vias already on the board, "
