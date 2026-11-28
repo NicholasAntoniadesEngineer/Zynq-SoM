@@ -33,7 +33,9 @@ inline constexpr NamedConstant budget_cap{"budget_cap", 16, "times", "policy",
     "largest multiple of the stated search budget one net may be given, so a connection that cannot be made stops costing time"};
 inline constexpr NamedConstant rip_depth{"rip_depth", 3, "times", "policy",
     "times in one attempt the nets shutting a connection in are pulled out, each time those found once the last were gone; a pin is often shut in by one track at its tip and another a little further on"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth};
+inline constexpr NamedConstant rip_chain{"rip_chain", 4, "links", "policy",
+    "times in a row a net that was pulled out and could not be laid again has the nets in its own way pulled out in turn, before the whole exchange is undone; one exchange only swaps which net is left open"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain};
 }
 
 struct RunSetup {
@@ -41,6 +43,7 @@ struct RunSetup {
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
     bool pairs_only = false;
     std::map<std::string, std::vector<std::string>> class_layers = {};
+    std::map<std::string, double> pin_current = {};
 };
 
 struct NetOutcome {

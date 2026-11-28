@@ -111,11 +111,15 @@ struct State {
     bool coupled = false;
     std::size_t boost = 1;
     std::string tried;
+    std::vector<std::vector<std::size_t>> drops;
+    std::vector<char> leans;
+    std::vector<std::size_t> wall_items;
 };
 
-void note_walls(const World& world, const std::vector<std::size_t>& blockers, std::size_t fixed, int self, Point about, std::map<int, double>& nearest) {
+void note_walls(const World& world, const std::vector<std::size_t>& blockers, std::size_t fixed, int self, Point about, std::map<int, double>& nearest, std::vector<std::size_t>& seen) {
     for (const std::size_t id : blockers) {
         if (id < fixed || !world.present(id) || world.item(id).net == self) continue;
+        seen.push_back(id);
         const Item& item = world.item(id);
         double away = length_of(item.shape.core[0], about);
         for (std::size_t corner = 1; corner < item.shape.count; ++corner) away = std::min(away, length_of(item.shape.core[corner], about));
@@ -134,9 +138,14 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
     state.outcome.net = job.net;
     state.outcome.failure.clear();
     state.outcome.spent = false;
+    state.wall_items.clear();
     if (job.plane) {
         state.outcome.links = job.terminals.size();
-        if (state.done.empty()) state.done.assign(job.terminals.size(), 0);
+        if (state.done.empty()) {
+            state.done.assign(job.terminals.size(), 0);
+            state.drops.assign(job.terminals.size(), {});
+            state.leans.assign(job.terminals.size(), 0);
+        }
         const auto with_stubs = [&](std::size_t terminal) {
             std::vector<std::size_t> items = job.terminals[terminal].items;
             items.insert(items.end(), state.stubs[terminal].begin(), state.stubs[terminal].end());
@@ -148,7 +157,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             opened += found.opened;
             std::vector<std::size_t> added;
             if (!found.path || !commit(world, *found.path, added)) {
-                note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally);
+                note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally, state.wall_items);
                 continue;
             }
             state.done[index] = 1;
@@ -156,6 +165,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             state.outcome.length += found.path->length;
             state.outcome.vias += found.path->vias;
             state.items.insert(state.items.end(), added.begin(), added.end());
+            state.drops[index] = added;
         }
         for (std::size_t index = 0; index < job.terminals.size(); ++index) {
             if (state.done[index]) continue;
@@ -180,9 +190,11 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     state.outcome.length += found.path->length;
                     state.outcome.vias += found.path->vias;
                     state.items.insert(state.items.end(), added.begin(), added.end());
+                    state.drops[index] = added;
+                    state.leans[index] = 1;
                     continue;
                 }
-                note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally);
+                note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally, state.wall_items);
             }
             state.outcome.failure += (state.outcome.failure.empty() ? "no place for a via to its plane, nor a track to copper that has one: " : ", ") +
                                      world.item(job.terminals[index].items.front()).owner;
@@ -244,6 +256,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     std::vector<int> through_nets;
                     for (const std::size_t id : probed.crossed)
                         if (world.present(id) && world.item(id).net != job.net) {
+                            state.wall_items.push_back(id);
                             if (std::find(crossers.begin(), crossers.end(), world.item(id).net) == crossers.end()) crossers.push_back(world.item(id).net);
                             if (std::find(through_nets.begin(), through_nets.end(), world.item(id).net) == through_nets.end()) through_nets.push_back(world.item(id).net);
                         }
@@ -252,7 +265,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 } else {
                     state.outcome.spent = state.outcome.spent || probed.exhausted;
                     state.outcome.failure += probed.exhausted ? ", and no way found even through routed copper before the budget was spent" : ", shut in by parts and fixed copper alone";
-                    note_walls(world, walled ? wall : found.blockers, fixed, job.net, job.terminals[pick].centre, tally);
+                    note_walls(world, walled ? wall : found.blockers, fixed, job.net, job.terminals[pick].centre, tally, state.wall_items);
                 }
                 continue;
             }
@@ -371,6 +384,30 @@ void lift(World& world, State& state) {
     if (!state.job.plane) state.outcome.joined = 0;
 }
 
+bool stands_in(const State& plane, const std::vector<std::size_t>& walls) {
+    for (const std::vector<std::size_t>& drop : plane.drops)
+        for (const std::size_t id : drop)
+            if (std::find(walls.begin(), walls.end(), id) != walls.end()) return true;
+    return false;
+}
+
+void lift_drops(World& world, State& plane, const std::vector<std::size_t>& walls) {
+    std::set<std::size_t> gone;
+    for (std::size_t index = 0; index < plane.drops.size(); ++index) {
+        const bool hit = std::any_of(plane.drops[index].begin(), plane.drops[index].end(), [&](std::size_t id) { return std::find(walls.begin(), walls.end(), id) != walls.end(); });
+        if (!plane.done[index] || !(hit || plane.leans[index])) continue;
+        for (const std::size_t id : plane.drops[index]) {
+            world.remove(id);
+            gone.insert(id);
+        }
+        plane.drops[index].clear();
+        plane.done[index] = 0;
+        plane.leans[index] = 0;
+        --plane.outcome.joined;
+    }
+    plane.items.erase(std::remove_if(plane.items.begin(), plane.items.end(), [&](std::size_t id) { return gone.count(id) != 0; }), plane.items.end());
+}
+
 }
 
 std::size_t guard_straddled(World& world, std::vector<State>& states, const std::vector<std::pair<std::size_t, std::size_t>>& couples, const SearchSetup& setup) {
@@ -451,7 +488,11 @@ std::vector<ShutExit> shut_exits(const World& world) {
 RunReport route_all(World& world, const RunSetup& stated) {
     const Board& board = world.board();
     std::vector<State> states;
-    for (Job& job : jobs_of(world)) states.push_back({std::move(job), {}, {}, {}, {}, 0, {}, false, 1, {}});
+    for (Job& job : jobs_of(world)) {
+        State state;
+        state.job = std::move(job);
+        states.push_back(std::move(state));
+    }
     std::stable_sort(states.begin(), states.end(), [&](const State& a, const State& b) {
         if (a.job.plane != b.job.plane) return a.job.plane;
         const bool stated_a = board.nets[static_cast<std::size_t>(a.job.net)].net_class != 0, stated_b = board.nets[static_cast<std::size_t>(b.job.net)].net_class != 0;
@@ -589,62 +630,82 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     slow.boost = boost;
                 }
             }
-            std::vector<std::size_t> pulled;
-            const auto pull_more = [&] {
+            std::vector<std::size_t> touched{failed};
+            std::vector<State> before{states[failed]};
+            const std::size_t mark = world.mark();
+            const auto walls_of = [&](std::size_t stuck) {
                 std::vector<std::size_t> more;
-                for (const int net : states[failed].walls) {
+                for (const int net : states[stuck].walls) {
                     const auto found = index_of.find(net);
-                    if (found == index_of.end() || states[found->second].job.plane || states[found->second].coupled ||
-                        states[found->second].rips >= static_cast<std::size_t>(constants::rip_cap.value) ||
-                        std::find(pulled.begin(), pulled.end(), found->second) != pulled.end())
-                        continue;
+                    if (found == index_of.end() || states[found->second].coupled || std::find(touched.begin(), touched.end(), found->second) != touched.end()) continue;
+                    const State& wall = states[found->second];
+                    if (wall.job.plane ? !stands_in(wall, states[stuck].wall_items) : wall.rips >= static_cast<std::size_t>(constants::rip_cap.value)) continue;
                     more.push_back(found->second);
                     if (more.size() == static_cast<std::size_t>(constants::rip_nets.value)) break;
                 }
                 return more;
             };
-            pulled = pull_more();
-            if (pulled.empty()) {
-                states[failed].tried = states[failed].walls.empty() ? "; no routed net was found in its way" : "; the nets in its way are planes, pairs or were already pulled out as often as allowed";
+            const auto pull = [&](const std::vector<std::size_t>& more, const std::vector<std::size_t>& walls) {
+                for (const std::size_t index : more) {
+                    touched.push_back(index);
+                    before.push_back(states[index]);
+                    if (states[index].job.plane) lift_drops(world, states[index], walls);
+                    else lift(world, states[index]);
+                }
+            };
+            std::string tried;
+            const auto name_of = [&](std::size_t index) { return world.board().nets[static_cast<std::size_t>(states[index].job.net)].name; };
+            std::vector<std::size_t> stuck{failed};
+            for (std::size_t link = 0; link < static_cast<std::size_t>(constants::rip_chain.value) && !stuck.empty(); ++link) {
+                std::vector<std::size_t> next;
+                for (const std::size_t one : stuck) {
+                    std::vector<std::size_t> pulled = walls_of(one);
+                    if (pulled.empty()) {
+                        if (one == failed) tried = states[failed].walls.empty() ? "; no routed net was found in its way" : "; the nets in its way are pairs, or were already pulled out as often as allowed";
+                        continue;
+                    }
+                    const std::size_t had = states[one].outcome.joined;
+                    pull(pulled, std::vector<std::size_t>(states[one].wall_items));
+                    if (!states[one].job.plane) lift(world, states[one]);
+                    route_state(world, setup, states[one], fixed, report.opened);
+                    for (std::size_t depth = 1; depth < static_cast<std::size_t>(constants::rip_depth.value) && states[one].outcome.joined < states[one].outcome.links; ++depth) {
+                        const std::vector<std::size_t> more = walls_of(one);
+                        if (more.empty()) break;
+                        pull(more, std::vector<std::size_t>(states[one].wall_items));
+                        pulled.insert(pulled.end(), more.begin(), more.end());
+                        if (!states[one].job.plane) lift(world, states[one]);
+                        route_state(world, setup, states[one], fixed, report.opened);
+                    }
+                    tried += std::string("; pulling out");
+                    for (const std::size_t index : pulled) tried += " " + name_of(index);
+                    tried += states[one].outcome.joined > had ? " let " + name_of(one) + " through" : " did not let " + name_of(one) + " through";
+                    for (const std::size_t index : pulled) {
+                        const std::size_t whole = before[static_cast<std::size_t>(std::find(touched.begin(), touched.end(), index) - touched.begin())].outcome.joined;
+                        route_state(world, setup, states[index], fixed, report.opened);
+                        if (states[index].outcome.joined < whole) {
+                            next.push_back(index);
+                            tried += ", then " + name_of(index) + " could not be laid again";
+                        }
+                    }
+                }
+                stuck = std::move(next);
+            }
+            if (touched.size() == 1) {
+                states[failed].tried = tried;
                 continue;
             }
-            const std::size_t mark = world.mark();
-            std::vector<State> before{states[failed]};
-            for (const std::size_t index : pulled) before.push_back(states[index]);
-            if (!states[failed].job.plane) lift(world, states[failed]);
-            for (const std::size_t index : pulled) lift(world, states[index]);
-            route_state(world, setup, states[failed], fixed, report.opened);
-            for (std::size_t depth = 1; depth < static_cast<std::size_t>(constants::rip_depth.value) && states[failed].outcome.joined < states[failed].outcome.links; ++depth) {
-                const std::vector<std::size_t> more = pull_more();
-                if (more.empty()) break;
-                for (const std::size_t index : more) {
-                    before.push_back(states[index]);
-                    lift(world, states[index]);
-                    pulled.push_back(index);
-                }
-                if (!states[failed].job.plane) lift(world, states[failed]);
-                route_state(world, setup, states[failed], fixed, report.opened);
-            }
-            for (const std::size_t index : pulled) route_state(world, setup, states[index], fixed, report.opened);
-            std::size_t had = 0;
+            std::size_t had = 0, have = 0;
             for (const State& state : before) had += state.outcome.joined;
-            std::size_t have = states[failed].outcome.joined;
-            for (const std::size_t index : pulled) have += states[index].outcome.joined;
+            for (const std::size_t index : touched) have += states[index].outcome.joined;
             if (have > had) {
-                for (const std::size_t index : pulled) ++states[index].rips;
-                report.ripped += pulled.size();
+                for (std::size_t slot = 1; slot < touched.size(); ++slot)
+                    if (!states[touched[slot]].job.plane) ++states[touched[slot]].rips;
+                report.ripped += touched.size() - 1;
                 gained = true;
                 continue;
             }
-            std::string tried = "; pulling out";
-            for (const std::size_t index : pulled) tried += " " + world.board().nets[static_cast<std::size_t>(states[index].job.net)].name;
-            tried += states[failed].outcome.joined > before.front().outcome.joined ? " let it through, but then these could not be laid again:" : " did not let it through";
-            if (states[failed].outcome.joined > before.front().outcome.joined)
-                for (std::size_t slot = 0; slot < pulled.size(); ++slot)
-                    if (states[pulled[slot]].outcome.joined < before[slot + 1].outcome.joined) tried += " " + world.board().nets[static_cast<std::size_t>(states[pulled[slot]].job.net)].name;
             world.rollback(mark);
-            states[failed] = before.front();
-            for (std::size_t slot = 0; slot < pulled.size(); ++slot) states[pulled[slot]] = before[slot + 1];
+            for (std::size_t slot = 0; slot < touched.size(); ++slot) states[touched[slot]] = before[slot];
             states[failed].tried = tried;
         }
         report.pass_failures.push_back(open_nets);

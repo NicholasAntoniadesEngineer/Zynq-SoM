@@ -1,3 +1,4 @@
+#include "schgen/route_ampacity.hpp"
 #include "schgen/route_board.hpp"
 #include "schgen/route_bridge.hpp"
 #include "schgen/route_check.hpp"
@@ -23,7 +24,7 @@ constexpr Box outline{0, 0, 40 * unit, 30 * unit};
 constexpr Nm wall_inset = unit;
 constexpr Nm pair_width = 3 * unit / 20, pair_gap = unit / 5, pair_slack = unit / 100;
 constexpr std::size_t six = 6, twelve = 12, thirteen = 13, plane_layer = 1, power_layer = 3;
-constexpr Nm power_cell = unit / 2;
+constexpr Nm power_cell = unit / 2, copper = 7 * unit / 200;
 constexpr int first_net = 0, second_net = 1, ground = 2;
 constexpr Point left{5 * unit, 10 * unit}, right{25 * unit, 10 * unit};
 constexpr Point low_left{5 * unit, 14 * unit}, low_right{25 * unit, 14 * unit};
@@ -257,6 +258,34 @@ void power_layer_is_shared() {
     const RunReport tracked = route_all(second, RunSetup{});
     const CheckReport checked = verify(halved, second.routed());
     require(tracked.complete() && checked.ok(), "the pin left out is joined to its rail by a track: " + tracked.summary(halved) + checked.summary());
+    const Nm outer_amp = width_for(1, copper, false), inner_amp = width_for(1, copper, true);
+    require(outer_amp > 29 * unit / 100 && outer_amp < 31 * unit / 100, "one ampere on an outer ounce of copper needs 0.30 mm by IPC-2221, not " + std::to_string(outer_amp) + " nm");
+    require(inner_amp > 77 * unit / 100 && inner_amp < 79 * unit / 100, "the same ampere inside the board needs 0.78 mm, not " + std::to_string(inner_amp) + " nm");
+    require(width_for(0, 0, true) == 0, "a net with no stated current asks for no width");
+    refuses([&] { width_for(40, copper, false); }, "a current beyond the IPC-2221 curves is refused");
+    refuses([&] { width_for(1, 0, true); }, "a current on a layer of unstated copper thickness is refused");
+    Board gated = board_of(six);
+    gated.rules.layers[power_layer].copper = copper;
+    gated.fixed.erase(std::remove_if(gated.fixed.begin(), gated.fixed.end(), [](const Item& item) { return item.net != ground; }), gated.fixed.end());
+    const Nm gap = 3 * unit;
+    gated.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({19 * unit, outline.y0, 21 * unit, (outline.y1 - gap) / 2}), 0, "upper wall"});
+    gated.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({19 * unit, (outline.y1 + gap) / 2, 21 * unit, outline.y1}), 0, "lower wall"});
+    gated.fixed.push_back(pad(first_net, {6 * unit, 10 * unit}, "L.1"));
+    gated.fixed.push_back(pad(first_net, {6 * unit, 20 * unit}, "L.2"));
+    gated.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
+    const PowerPlan slim = plan_power(World(gated), power_layer, {first_net}, power_cell);
+    require(slim.rails.front().joined == 3 && slim.rails.front().current == 0 && slim.ample(), "a rail of unstated current passes a 3 mm gap at the least width: " + slim.summary(gated));
+    gated.pin_current = {{"R.1", 5.0}, {"L.1", -2.5}, {"L.2", -2.5}};
+    const PowerPlan choked = plan_power(World(gated), power_layer, {first_net}, power_cell);
+    const RailReport& heavy = choked.rails.front();
+    require(heavy.joined == 3 && heavy.current == 5 && !choked.ample() && heavy.needed > gap && heavy.corridor <= gap && std::abs(heavy.weakest.x - 20 * unit) <= gap,
+            "five amperes through a 3 mm gap are reported as too narrow, at the gap: " + choked.summary(gated));
+    gated.fixed.erase(std::remove_if(gated.fixed.begin(), gated.fixed.end(), [](const Item& item) { return item.kind == ItemKind::keepout; }), gated.fixed.end());
+    const PowerPlan open_board = plan_power(World(gated), power_layer, {first_net}, power_cell);
+    require(open_board.rails.front().joined == 3 && open_board.ample(), "on an open layer the same five amperes get copper wide enough everywhere: " + open_board.summary(gated));
+    gated.pin_current = {{"R.1", 5.0}, {"L.1", -4.9}, {"L.2", -0.1}};
+    const PowerPlan uneven = plan_power(World(gated), power_layer, {second_net, first_net}, power_cell);
+    require(uneven.ample() && uneven.rails.back().current == 5, "the copper is sized stretch by stretch, for the current that passes each: " + uneven.summary(gated));
     refuses([&] { plan_power(World(walled), six, {first_net}, power_cell); }, "a power plan on a layer the board does not have is refused");
     refuses([&] { plan_power(World(walled), power_layer, {first_net}, 0); }, "a power plan without a cell size is refused");
 }

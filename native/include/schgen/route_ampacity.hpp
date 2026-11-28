@@ -1,0 +1,26 @@
+#pragma once
+
+#include "schgen/named_constant.hpp"
+#include "schgen/route_geometry.hpp"
+
+#include <array>
+
+namespace schgen::route {
+
+namespace constants {
+inline constexpr NamedConstant ipc_outer{"ipc_outer", 0.048, "ratio", "source",
+    "factor k for an outer layer in the IPC-2221 formula area[mil2] = (I / (k x rise^b))^(1/c); read 2026-11-28 from the Advanced Circuits trace width calculator, which states the formula and its constants"};
+inline constexpr NamedConstant ipc_inner{"ipc_inner", 0.024, "ratio", "source", "factor k for an inner layer in the same IPC-2221 formula; same source, read 2026-11-28"};
+inline constexpr NamedConstant ipc_rise_power{"ipc_rise_power", 0.44, "ratio", "source", "exponent b on the temperature rise in the same IPC-2221 formula; same source, read 2026-11-28"};
+inline constexpr NamedConstant ipc_area_power{"ipc_area_power", 0.725, "ratio", "source", "exponent c on the conductor area in the same IPC-2221 formula; same source, read 2026-11-28"};
+inline constexpr NamedConstant ipc_most_current{"ipc_most_current", 35, "A", "source",
+    "largest current the IPC-2221 curves cover; the same source says the formula only extrapolates beyond it, so a larger current is refused"};
+inline constexpr NamedConstant mil_length{"mil_length", 25400, "nm", "definition", "one thousandth of an inch, the unit the IPC-2221 formula is stated in"};
+inline constexpr NamedConstant copper_rise{"copper_rise", 10, "K", "policy",
+    "temperature rise above the board that a conductor is sized for: the lowest rise the IPC-2221 curves cover (10 to 100 K per the same source)"};
+inline constexpr std::array route_ampacity_registry{ipc_outer, ipc_inner, ipc_rise_power, ipc_area_power, ipc_most_current, mil_length, copper_rise};
+}
+
+Nm width_for(double amps, Nm copper, bool inner);
+
+}

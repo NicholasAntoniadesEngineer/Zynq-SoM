@@ -1,5 +1,7 @@
 #include "schgen/route_power.hpp"
 
+#include "schgen/route_ampacity.hpp"
+
 #include "schgen/layout_geometry.hpp"
 
 #include <algorithm>
@@ -34,13 +36,18 @@ struct Seat {
     std::size_t cell = 0;
     std::string owner;
     bool seated = false;
+    double amps = 0;
 };
 
 struct Rail {
     int net = no_net;
     std::vector<Seat> seats;
     std::vector<char> open, roomy, wanted, centre, owned, claimed;
+    std::vector<double> draw;
+    std::vector<std::int64_t> girth;
+    std::vector<std::size_t> parent, trail;
     std::size_t root = 0, sought = 0;
+    double heaviest = 0;
     bool settled = false;
 };
 
@@ -163,11 +170,16 @@ public:
 
 private:
     template <typename Visit>
-    void around(std::size_t at, Visit visit) const {
+    void within(std::size_t at, std::int64_t reach, Visit visit) const {
         const std::int64_t column = grid_.column_of(at), row = grid_.row_of(at);
-        for (std::int64_t down = -1; down <= 1; ++down)
-            for (std::int64_t across = -1; across <= 1; ++across)
+        for (std::int64_t down = -reach; down <= reach; ++down)
+            for (std::int64_t across = -reach; across <= reach; ++across)
                 if (grid_.inside(column + across, row + down)) visit(grid_.index(column + across, row + down));
+    }
+
+    template <typename Visit>
+    void around(std::size_t at, Visit visit) const {
+        within(at, 1, visit);
     }
 
     bool bare(const Rail& rail, std::size_t at) const {
@@ -194,6 +206,8 @@ private:
 
     void seat() {
         seat_of_.assign(cells_, unowned);
+        for (const Item& item : board_.fixed)
+            if (item.kind == ItemKind::pad) ++pads_of_[item.owner];
         for (std::size_t index = 0; index < rails_.size(); ++index) {
             Rail& rail = rails_[index];
             const int self = static_cast<int>(index);
@@ -201,7 +215,8 @@ private:
                 if (item.kind != ItemKind::pad || item.net != rail.net) continue;
                 const Box bound = item.shape.bound();
                 const std::int64_t column = ((bound.x0 + bound.x1) / 2 - grid_.origin.x) / grid_.cell, row = ((bound.y0 + bound.y1) / 2 - grid_.origin.y) / grid_.cell;
-                Seat seat{0, item.owner, false};
+                const auto stated = board_.pin_current.find(item.owner);
+                Seat seat{0, item.owner, false, stated == board_.pin_current.end() ? 0 : stated->second / static_cast<double>(pads_of_[item.owner])};
                 for (std::int64_t ring = 0; ring <= static_cast<std::int64_t>(constants::power_seek.value) && !seat.seated; ++ring)
                     for (std::int64_t down = -ring; down <= ring && !seat.seated; ++down)
                         for (std::int64_t across = -ring; across <= ring && !seat.seated; ++across) {
@@ -233,9 +248,11 @@ private:
             }
             widen(rail);
             rail.sought = 0;
+            rail.draw.assign(cells_, 0);
             for (const Seat& seat : rail.seats)
                 if (seat.seated) {
                     rail.wanted[seat.cell] = 1;
+                    rail.draw[seat.cell] += seat.amps;
                     ++rail.sought;
                 }
         }
@@ -245,8 +262,8 @@ private:
         rail.roomy.assign(cells_, 0);
         for (std::size_t at = 0; at < cells_; ++at) {
             std::size_t free = 0;
-            around(at, [&](std::size_t beside) { free += rail.open[beside] ? 1 : 0; });
-            rail.roomy[at] = free == static_cast<std::size_t>(constants::power_block.value);
+            within(at, least_, [&](std::size_t beside) { free += rail.open[beside] ? 1 : 0; });
+            rail.roomy[at] = free == static_cast<std::size_t>((2 * least_ + 1) * (2 * least_ + 1));
         }
     }
 
@@ -279,13 +296,15 @@ private:
             if (held.empty()) continue;
             const int widest = static_cast<int>(std::max_element(held.begin(), held.end()) - held.begin());
             bool rooted = false;
+            double most = 0;
             for (Seat& seat : rail.seats) {
                 if (!seat.seated) continue;
                 if (group[seat.cell] != widest) {
                     seat.seated = false;
                     seat_of_[seat.cell] = unowned;
-                } else if (!rooted) {
+                } else if (!rooted || seat.amps > most) {
                     rail.root = seat.cell;
+                    most = seat.amps;
                     rooted = true;
                 }
             }
@@ -301,6 +320,10 @@ private:
         rail.centre.assign(cells_, 0);
         rail.owned.assign(cells_, 0);
         rail.claimed.assign(cells_, 0);
+        rail.heaviest = 0;
+        rail.girth.assign(cells_, 0);
+        rail.parent.assign(cells_, 0);
+        rail.trail.clear();
     }
 
     int others(const Rail& rail, std::size_t at) const { return claims_[at] - (rail.claimed[at] ? 1 : 0); }
@@ -320,7 +343,7 @@ private:
     void take(Rail& rail, std::size_t centre) {
         rail.centre[centre] = 1;
         if (rail.wanted[centre]) own(rail, centre);
-        else around(centre, [&](std::size_t at) { own(rail, at); });
+        else within(centre, least_, [&](std::size_t at) { own(rail, at); });
     }
 
     void reach(Rail& rail) {
@@ -331,6 +354,8 @@ private:
         std::vector<double> cost(cells_, std::numeric_limits<double>::infinity());
         std::vector<std::size_t> came(cells_, 0);
         take(rail, rail.root);
+        rail.parent[rail.root] = rail.root;
+        rail.trail.push_back(rail.root);
         cost[rail.root] = 0;
         open.push({0, rail.root});
         std::size_t left = 0;
@@ -342,9 +367,12 @@ private:
             if (rail.wanted[at] && !rail.centre[at]) {
                 std::vector<std::size_t> path;
                 for (std::size_t step = at; !rail.centre[step]; step = came[step]) path.push_back(step);
+                std::reverse(path.begin(), path.end());
                 for (const std::size_t step : path) {
                     if (rail.wanted[step]) --left;
                     take(rail, step);
+                    rail.parent[step] = came[step];
+                    rail.trail.push_back(step);
                     cost[step] = 0;
                     open.push({0, step});
                 }
@@ -359,7 +387,7 @@ private:
                 double load = pin ? memory_[next] : 0, crowd = pin ? others(rail, next) : 0;
                 int shut = pin ? barred(rail, next) : 0;
                 if (!pin)
-                    around(next, [&](std::size_t beside) {
+                    within(next, least_, [&](std::size_t beside) {
                         load += memory_[beside];
                         crowd += others(rail, beside);
                         shut += barred(rail, beside);
@@ -372,10 +400,38 @@ private:
                 open.push({reached, next});
             }
         }
+        swell(rail);
+    }
+
+    void swell(Rail& rail) {
+        std::vector<double> through(cells_, 0), carry(cells_, 0);
+        for (auto at = rail.trail.rbegin(); at != rail.trail.rend(); ++at) {
+            through[*at] += rail.draw[*at];
+            if (!rail.wanted[*at]) carry[*at] = std::max(carry[*at], std::abs(through[*at]));
+            if (rail.parent[*at] == *at) continue;
+            through[rail.parent[*at]] += through[*at];
+            carry[rail.parent[*at]] = std::max(carry[rail.parent[*at]], std::abs(through[*at]));
+        }
+        const Nm copper = board_.rules.layers[layer_].copper;
+        const bool inner = layer_ > 0 && layer_ + 1 < board_.rules.layers.size();
+        for (const std::size_t at : rail.trail) {
+            const Nm needed = width_for(carry[at], copper, inner);
+            rail.girth[at] = std::max<std::int64_t>(least_, ((needed + grid_.cell - 1) / grid_.cell) / 2);
+            rail.heaviest = std::max(rail.heaviest, carry[at]);
+            if (rail.girth[at] <= least_) continue;
+            bool room = true;
+            within(at, rail.girth[at], [&](std::size_t beside) {
+                room = room && rail.open[beside];
+                own(rail, beside);
+            });
+            if (!room) tight_.push_back(at);
+        }
     }
 
     std::size_t contested() {
-        std::size_t count = 0;
+        std::size_t count = tight_.size();
+        for (const std::size_t at : tight_) memory_[at] += constants::power_memory.value;
+        tight_.clear();
         for (const Rail& rail : rails_)
             for (std::size_t at = 0; at < cells_; ++at)
                 if (rail.owned[at] && others(rail, at) > 0) {
@@ -417,6 +473,25 @@ private:
             RailReport report;
             report.net = rail.net;
             report.pins = rail.seats.size();
+            report.current = rail.heaviest;
+            for (const std::size_t at : rail.trail) {
+                std::int64_t fits = rail.girth[at];
+                for (; fits > 0; --fits) {
+                    bool whole = true;
+                    std::size_t held = 0;
+                    within(at, fits, [&](std::size_t beside) {
+                        whole = whole && owner[beside] == static_cast<int>(&rail - rails_.data());
+                        ++held;
+                    });
+                    if (whole && held == static_cast<std::size_t>((2 * fits + 1) * (2 * fits + 1))) break;
+                }
+                const Nm needs = (2 * rail.girth[at] + 1) * grid_.cell, has = (2 * fits + 1) * grid_.cell;
+                if (fits < rail.girth[at] && needs - has > report.needed - report.corridor) {
+                    report.needed = needs;
+                    report.corridor = has;
+                    report.weakest = grid_.centre(grid_.column_of(at), grid_.row_of(at));
+                }
+            }
             for (const Seat& seat : rail.seats) {
                 if (seat.seated && rail.centre[seat.cell]) ++report.joined;
                 else report.stranded.push_back(seat.owner);
@@ -472,8 +547,11 @@ private:
     std::vector<char> shut_;
     std::vector<std::vector<int>> foreign_;
     std::vector<int> seat_of_, claims_, firm_;
+    std::map<std::string, std::size_t> pads_of_;
+    std::vector<std::size_t> tight_;
     std::vector<double> memory_;
     double press_ = 1;
+    std::int64_t least_ = static_cast<std::int64_t>(constants::power_reach.value);
 };
 
 }
@@ -481,6 +559,10 @@ private:
 PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell) {
     if (layer >= world.board().rules.layers.size() || cell <= 0) throw RouteError("route: a power plan needs a stated layer and a positive cell size");
     return Planner(world, layer, rails, cell).run();
+}
+
+bool PowerPlan::ample() const {
+    return std::all_of(rails.begin(), rails.end(), [](const RailReport& rail) { return rail.needed == 0; });
 }
 
 std::string PowerPlan::summary(const Board& board) const {
@@ -502,7 +584,14 @@ std::string PowerPlan::summary(const Board& board) const {
     out << "\n";
     for (const RailReport& rail : rails) {
         out << "  " << board.nets[static_cast<std::size_t>(rail.net)].name << ": " << rail.area / square << " mm2 in " << rail.regions << " regions, " << rail.joined << " of " << rail.pins
-            << " pins over its copper";
+            << " pins over its copper; ";
+        out << std::setprecision(3);
+        if (rail.current <= 0) out << "no pin current stated, corridors at the least width";
+        else if (rail.needed == 0) out << "up to " << rail.current << " A in one place, copper wide enough for it everywhere";
+        else
+            out << "up to " << rail.current << " A in one place; TOO NARROW at " << layout::to_mm(rail.weakest.x) << ", " << layout::to_mm(rail.weakest.y) << ": " << layout::to_mm(rail.corridor)
+                << " mm where " << layout::to_mm(rail.needed) << " mm is needed";
+        out << std::setprecision(1);
         if (!rail.stranded.empty()) {
             out << "; left for tracks:";
             for (const std::string& name : rail.stranded) out << " " << name;

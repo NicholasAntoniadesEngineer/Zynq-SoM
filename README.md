@@ -74,6 +74,7 @@ It needs no network and no other program.
 | `search_budget` | `400000` | Points one search for one connection may open |
 | `pairs_only` | `false` | Stop after the differential pairs |
 | `class_layers` | `{"DP100_DIFF": ["F.Cu", "B.Cu"]}` | Net classes whose tracks may lie only on the named layers; `{}` when none is kept to a layer. A pair's width and gap give its impedance only on the layers they were solved for |
+| `pin_current_a` | `{"L4001.2": 2.2, "J8001.1": -0.08}` | Amperes each named pin feeds into its net (positive) or draws from it (negative). The power layer plan sizes each stretch of a rail's copper for the current through it, by IPC-2221 at a 10 K rise; `{}` when none is stated |
 
 The report names every connection left open and why, every pair that could not be
 routed as a coupled pair, and every fine-pitch pin whose straight way out is shut
