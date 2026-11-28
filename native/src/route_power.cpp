@@ -145,7 +145,7 @@ public:
         claims_.assign(cells_, 0);
         firm_.assign(cells_, 0);
         memory_.assign(cells_, 0);
-        for (Rail& rail : rails_) reach(rail);
+        for (Rail& rail : rails_) grow(rail);
         std::vector<std::size_t> disputed;
         for (std::size_t round = 0; round < static_cast<std::size_t>(constants::power_rounds.value); ++round) {
             disputed.push_back(contested());
@@ -153,16 +153,19 @@ public:
             press_ *= constants::power_press.value;
             for (Rail& rail : rails_) {
                 lift(rail);
-                reach(rail);
+                grow(rail);
             }
         }
         std::vector<std::size_t> order(rails_.size());
         for (std::size_t index = 0; index < order.size(); ++index) order[index] = index;
+        for (Rail& rail : rails_) lift(rail);
+        for (Rail& rail : rails_) rail.settled = true;
         std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return rails_[a].sought > rails_[b].sought; });
         for (const std::size_t index : order) {
-            lift(rails_[index]);
-            rails_[index].settled = true;
-            reach(rails_[index]);
+            Rail& rail = rails_[index];
+            if (!root_again(rail)) continue;
+            reach(rail, std::numeric_limits<std::size_t>::max());
+            swell(rail);
         }
         PowerPlan plan = spread();
         plan.disputed = std::move(disputed);
@@ -284,48 +287,71 @@ private:
         return std::max<std::int64_t>(least_, ((needed + grid_.cell - 1) / grid_.cell) / 2);
     }
 
-    void keep_widest() {
-        for (std::size_t index = 0; index < rails_.size(); ++index) {
-            Rail& rail = rails_[index];
-            std::vector<int> group(cells_, unowned);
-            std::vector<std::size_t> held;
-            for (const Seat& from : rail.seats) {
-                if (!from.seated || group[from.cell] != unowned) continue;
-                const int id = static_cast<int>(held.size());
-                held.push_back(0);
-                std::deque<std::size_t> open{from.cell};
-                group[from.cell] = id;
-                while (!open.empty()) {
-                    const std::size_t at = open.front();
-                    open.pop_front();
-                    for (std::size_t side = 0; side < side_x.size(); ++side) {
-                        const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
-                        if (!grid_.inside(column, row)) continue;
-                        const std::size_t next = grid_.index(column, row);
-                        if (group[next] != unowned || !(rail.roomy[next] || rail.wanted[next])) continue;
-                        group[next] = id;
-                        open.push_back(next);
-                    }
-                }
-            }
-            for (const Seat& seat : rail.seats)
-                if (seat.seated) ++held[static_cast<std::size_t>(group[seat.cell])];
-            if (held.empty()) continue;
-            const int widest = static_cast<int>(std::max_element(held.begin(), held.end()) - held.begin());
-            bool rooted = false;
-            double most = 0;
-            for (Seat& seat : rail.seats) {
-                if (!seat.seated) continue;
-                if (group[seat.cell] != widest) {
-                    seat.seated = false;
-                    seat_of_[seat.cell] = unowned;
-                } else if (!rooted || seat.amps > most) {
-                    rail.root = seat.cell;
-                    most = seat.amps;
-                    rooted = true;
+    template <typename Passable>
+    std::vector<int> groups_of(const Rail& rail, Passable passable, std::vector<std::size_t>& held) const {
+        std::vector<int> group(cells_, unowned);
+        for (const Seat& from : rail.seats) {
+            if (!from.seated || group[from.cell] != unowned || !passable(from.cell)) continue;
+            const int id = static_cast<int>(held.size());
+            held.push_back(0);
+            std::deque<std::size_t> open{from.cell};
+            group[from.cell] = id;
+            while (!open.empty()) {
+                const std::size_t at = open.front();
+                open.pop_front();
+                for (std::size_t side = 0; side < side_x.size(); ++side) {
+                    const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
+                    if (!grid_.inside(column, row)) continue;
+                    const std::size_t next = grid_.index(column, row);
+                    if (group[next] != unowned || !passable(next)) continue;
+                    group[next] = id;
+                    open.push_back(next);
                 }
             }
         }
+        for (const Seat& seat : rail.seats)
+            if (seat.seated && group[seat.cell] != unowned) ++held[static_cast<std::size_t>(group[seat.cell])];
+        return group;
+    }
+
+    void root_in(Rail& rail, const std::vector<int>& group, int widest) {
+        bool rooted = false;
+        double most = 0;
+        for (const Seat& seat : rail.seats) {
+            if (!seat.seated || group[seat.cell] != widest || (rooted && seat.amps <= most)) continue;
+            rail.root = seat.cell;
+            most = seat.amps;
+            rooted = true;
+        }
+    }
+
+    void keep_widest() {
+        for (Rail& rail : rails_) {
+            std::vector<std::size_t> held;
+            const std::vector<int> group = groups_of(rail, [&](std::size_t at) { return rail.roomy[at] || rail.wanted[at]; }, held);
+            if (held.empty()) continue;
+            const int widest = static_cast<int>(std::max_element(held.begin(), held.end()) - held.begin());
+            for (Seat& seat : rail.seats)
+                if (seat.seated && group[seat.cell] != widest) {
+                    seat.seated = false;
+                    seat_of_[seat.cell] = unowned;
+                }
+            root_in(rail, group, widest);
+        }
+    }
+
+    bool root_again(Rail& rail) {
+        std::vector<std::size_t> held;
+        const std::vector<int> group = groups_of(rail, [&](std::size_t at) {
+            if (rail.wanted[at]) return barred(rail, at) == 0;
+            if (!rail.roomy[at]) return false;
+            int shut = 0;
+            within(at, least_, [&](std::size_t beside) { shut += barred(rail, beside); });
+            return shut == 0;
+        }, held);
+        if (held.empty()) return false;
+        root_in(rail, group, static_cast<int>(std::max_element(held.begin(), held.end()) - held.begin()));
+        return true;
     }
 
     void lift(Rail& rail) {
@@ -363,21 +389,25 @@ private:
         else within(centre, least_, [&](std::size_t at) { own(rail, at); });
     }
 
-    void reach(Rail& rail) {
+    std::size_t reach(Rail& rail, std::size_t most) {
         if (rail.centre.empty()) lift(rail);
-        if (rail.sought == 0) return;
+        if (rail.sought == 0) return 0;
         using Entry = std::pair<double, std::size_t>;
         std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
         std::vector<double> cost(cells_, std::numeric_limits<double>::infinity());
         std::vector<std::size_t> came(cells_, 0);
-        take(rail, rail.root);
-        rail.parent[rail.root] = rail.root;
-        rail.trail.push_back(rail.root);
-        cost[rail.root] = 0;
-        open.push({0, rail.root});
-        std::size_t left = 0;
+        if (rail.trail.empty()) {
+            take(rail, rail.root);
+            rail.parent[rail.root] = rail.root;
+            rail.trail.push_back(rail.root);
+        }
+        for (const std::size_t at : rail.trail) {
+            cost[at] = 0;
+            open.push({0, at});
+        }
+        std::size_t left = 0, joined = 0;
         for (std::size_t at = 0; at < cells_; ++at) left += rail.wanted[at] && !rail.centre[at] ? 1 : 0;
-        while (!open.empty() && left > 0) {
+        while (!open.empty() && left > 0 && joined < most) {
             const auto [spent, at] = open.top();
             open.pop();
             if (spent > cost[at]) continue;
@@ -393,6 +423,7 @@ private:
                     cost[step] = 0;
                     open.push({0, step});
                 }
+                ++joined;
                 continue;
             }
             for (std::size_t side = 0; side < side_x.size(); ++side) {
@@ -417,6 +448,11 @@ private:
                 open.push({reached, next});
             }
         }
+        return joined;
+    }
+
+    void grow(Rail& rail) {
+        reach(rail, std::numeric_limits<std::size_t>::max());
         swell(rail);
     }
 
