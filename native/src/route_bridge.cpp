@@ -8,6 +8,7 @@
 #include <iomanip>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <regex>
 #include <sstream>
@@ -167,6 +168,42 @@ RunSetup read_setup(const JsonNode& root) {
         setup.pair_skew[name] = layout::to_nm(value.number_value);
     }
     return setup;
+}
+
+std::string setup_text(const RunSetup& setup) {
+    std::ostringstream out;
+    out << std::setprecision(std::numeric_limits<double>::max_digits10);
+    const auto quoted = [](const std::string& text) {
+        std::string result = "\"";
+        for (const char letter : text) {
+            if (letter == '"' || letter == '\\') result += '\\';
+            result += letter;
+        }
+        return result + "\"";
+    };
+    out << "{\n \"schema\": \"" << setup_schema << "\",\n \"pitch_mm\": " << layout::to_mm(setup.search.pitch) << ",\n \"passes\": " << setup.passes << ",\n \"search_budget\": "
+        << setup.search.budget << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"class_layers\": {";
+    bool first = true;
+    for (const auto& kept : setup.class_layers) {
+        out << (first ? "\n  " : ",\n  ") << quoted(kept.first) << ": [";
+        for (std::size_t index = 0; index < kept.second.size(); ++index) out << (index ? ", " : "") << quoted(kept.second[index]);
+        out << "]";
+        first = false;
+    }
+    out << (first ? "" : "\n ") << "},\n \"pin_current_a\": {";
+    first = true;
+    for (const auto& pin : setup.pin_current) {
+        out << (first ? "\n  " : ",\n  ") << quoted(pin.first) << ": " << pin.second;
+        first = false;
+    }
+    out << (first ? "" : "\n ") << "},\n \"pair_skew_mm\": {";
+    first = true;
+    for (const auto& pair : setup.pair_skew) {
+        out << (first ? "\n  " : ",\n  ") << quoted(pair.first) << ": " << layout::to_mm(pair.second);
+        first = false;
+    }
+    out << (first ? "" : "\n ") << "}\n}\n";
+    return out.str();
 }
 
 void state_currents(Board& board, const std::map<std::string, double>& amps) {

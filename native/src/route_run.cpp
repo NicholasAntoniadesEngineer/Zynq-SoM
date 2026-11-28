@@ -216,8 +216,8 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 ++state.outcome.joined;
                 continue;
             }
-            if (state.amps.empty() || state.amps[index] == 0) {
-                const SearchResult found = find_path(world, setup.search, job.net, with_stubs(index), tree);
+            {
+                const SearchResult found = find_path(world, sized(index), job.net, with_stubs(index), tree);
                 opened += found.opened;
                 if (found.path && commit(world, *found.path, added)) {
                     state.done[index] = 1;
