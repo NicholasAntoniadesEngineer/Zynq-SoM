@@ -315,6 +315,10 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     const CheckReport judged = verify(board, world.routed());
     const std::string report = judged.summary();
     out << report.substr(0, report.find("  open nets")) << "  open nets: " << judged.opens.size() << "\n  stray copper: " << judged.strays.size() << "\n";
+    out << "  tracks that cross a split in their reference plane: " << judged.splits.size() << "\n";
+    for (const std::string& row : judged.splits) out << "    " << row << "\n";
+    out << "  pins whose copper is too little for their current: " << judged.starved.size() << "\n";
+    for (const std::string& row : judged.starved) out << "    " << row << "\n";
     return {with_copper(board_text, board, world.routed()), out.str(), run.complete() && judged.ok()};
 }
 
