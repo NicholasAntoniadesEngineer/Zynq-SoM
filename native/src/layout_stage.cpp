@@ -684,6 +684,26 @@ std::string squeeze_summary(const SqueezeReport& report) {
     return text.str();
 }
 
+std::string refusals(const Kernel& kernel, std::size_t part, const std::vector<Point>& offsets) {
+    const Problem& problem = kernel.problem();
+    const Pose from = kernel.placement()[part];
+    std::map<std::string, std::size_t> tally;
+    for (const Point by : offsets) {
+        if (by.x == 0 && by.y == 0) continue;
+        const auto refused = kernel.rejection(part, {shifted(from.at, by), from.turn, from.face});
+        if (!refused) continue;
+        const std::size_t against = refused->part == part ? refused->other : refused->part;
+        ++tally[std::string(breach_name(refused->kind)) + (against < problem.parts.size() && against != part ? " against " + problem.parts[against].reference : std::string())];
+    }
+    std::vector<std::pair<std::size_t, std::string>> ranked;
+    for (const auto& [what, count] : tally) ranked.emplace_back(count, what);
+    std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
+    std::string text;
+    for (std::size_t index = 0; index < ranked.size() && index < straggler_rows; ++index)
+        text += (index ? ", " : "") + ranked[index].second + " (" + std::to_string(ranked[index].first) + " seats)";
+    return text;
+}
+
 std::vector<RepairRow> legalise_rest(Kernel& kernel, const SqueezeOptions& settings) {
     const Problem& problem = kernel.problem();
     std::vector<RepairRow> rows;
@@ -719,6 +739,7 @@ std::vector<RepairRow> legalise_rest(Kernel& kernel, const SqueezeOptions& setti
             const std::string added = done ? added_breach(kernel, known, kernel.violations()) : std::string();
             row.kept = done && row.after < row.before && added.empty();
             if (done && !added.empty()) row.action += "; refused: it adds " + added;
+            if (!done) row.action += "; seats nearby refused by " + refusals(kernel, mover, near);
             if (!row.kept) {
                 kernel.restore(snap);
                 row.after = row.before;
