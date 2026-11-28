@@ -54,6 +54,15 @@ struct Context {
     NativeAccountingInbox inbox;
     bool loaded = false, pcb_published = false;
     std::optional<std::filesystem::path> routed_board;
+    struct SeedBoard {
+        std::uint64_t seed = 0;
+        bool published = false;
+        BoardPcbStage stage;
+        std::filesystem::path folder;
+        std::string power;
+        bool ample = true;
+    };
+    std::vector<SeedBoard> seed_boards;
     ExecutionTimings* timing = nullptr;
     Context(const ProjectPaths&, const BoardPipelineOptions&);
     const SheetRoles& require_roles() const { if(!roles) throw ProjectError("sheet roles unavailable; the inputs stage did not run"); return *roles; }
