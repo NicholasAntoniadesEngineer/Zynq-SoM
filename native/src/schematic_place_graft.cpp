@@ -339,7 +339,7 @@ bool Engine::_graft(const std::string& ref, bool plant, int reach) {
         const auto near_tip = pin_page_position(near_pin, 0.0, 0.0, rotation), far_tip = pin_page_position(far_pin, 0.0, 0.0, rotation);
         const auto near_stem = stem_dir(near_pin.rotation, rotation), far_stem = stem_dir(far_pin.rotation, rotation);
         const double dx = far_tip.first - near_tip.first, dy = far_tip.second - near_tip.second;
-        const bool rises = far->net_class == "power";
+        const bool rises = far->net_class == "power" || near->net_class == "ground";
         const bool upright = std::fabs(dy) >= std::fabs(dx);
         const int rank = upright ? ((dy > 0) != rises ? 0 : 1) : 2;
         poses.push_back({rotation, near_tip, far_tip, {-near_stem.first, -near_stem.second}, {-far_stem.first, -far_stem.second}, rank});
@@ -352,27 +352,31 @@ bool Engine::_graft(const std::string& ref, bool plant, int reach) {
     if (!rail(*far)) for (const auto& p : c.parts)
         if (p.ref != ref && !_done.count(p.ref) && _graftable(p.ref)
             && std::any_of(far->pins.begin(), far->pins.end(), [&](const auto& pin_ref) { return pin_ref.ref == p.ref; })) followers.push_back(p.ref);
-    for (const auto& offset : offsets) for (const auto& from : points) {
-        if (std::abs(offset.i) + std::abs(offset.j) > reach) return false;
-        if (offset.i == 0 && offset.j == 0 && hubs.count(from)) continue;
-        const Point seat{r3(from.first + offset.i * GRAFT_STEP), r3(from.second + offset.j * GRAFT_STEP)};
-        std::vector<std::vector<Point>> ways;
-        if (planted || (offset.i == 0 && offset.j == 0)) ways.push_back({});
-        else if (offset.i == 0 || offset.j == 0) ways.push_back({from, seat});
-        else { ways.push_back({from, {seat.first, from.second}, seat}); ways.push_back({from, {from.first, seat.second}, seat}); }
-        for (const auto& pose : poses) for (const auto& way : ways) for (const std::string side : {"right", "left"}) {
-            if (!way.empty()) pl.plan(near->name, way);
-            if (planted) _graft_end(near->name, ref, seat, pose.near_out);
-            const Point centre{r3(seat.first - pose.near_tip.first), r3(seat.second - pose.near_tip.second)};
-            passive(ref, centre.first, centre.second, pose.rotation, side);
-            const auto pin_texts = pin_text_boxes(symbol, pl.parts.back());
-            pl.boxes.insert(pl.boxes.end(), pin_texts.begin(), pin_texts.end());
-            _graft_end(far->name, ref, {r3(centre.first + pose.far_tip.first), r3(centre.second + pose.far_tip.second)}, pose.far_out);
-            bool settled = !_fault_since(saved.mark, base);
-            for (std::size_t k = 0; settled && k < followers.size(); ++k)
-                settled = _done.count(followers[k]) != 0 || _graft(followers[k], false, static_cast<int>(GRAFT_NEAR.value));
-            if (settled) return true;
-            _rollback(saved);
+    for (const auto& pose : poses) for (const auto& offset : offsets) {
+        if (std::abs(offset.i) + std::abs(offset.j) > reach) break;
+        for (const auto& from : points) {
+            if (offset.i == 0 && offset.j == 0 && hubs.count(from)) continue;
+            const Point seat{r3(from.first + offset.i * GRAFT_STEP), r3(from.second + offset.j * GRAFT_STEP)};
+            std::vector<std::vector<Point>> ways;
+            if (planted || (offset.i == 0 && offset.j == 0)) ways.push_back({});
+            else if (offset.i == 0 || offset.j == 0) ways.push_back({from, seat});
+            else { ways.push_back({from, {seat.first, from.second}, seat}); ways.push_back({from, {from.first, seat.second}, seat}); }
+            for (const auto& way : ways) for (const std::string side : {"right", "left"}) {
+                const double rise = pose.near_tip.second - pose.far_tip.second;
+                const Point anchor = planted && rise > 0 ? Point{seat.first, r3(seat.second + rise + GRAFT_STEP)} : seat;
+                if (!way.empty()) pl.plan(near->name, way);
+                if (planted) _graft_end(near->name, ref, anchor, pose.near_out);
+                const Point centre{r3(anchor.first - pose.near_tip.first), r3(anchor.second - pose.near_tip.second)};
+                passive(ref, centre.first, centre.second, pose.rotation, side);
+                const auto pin_texts = pin_text_boxes(symbol, pl.parts.back());
+                pl.boxes.insert(pl.boxes.end(), pin_texts.begin(), pin_texts.end());
+                _graft_end(far->name, ref, {r3(centre.first + pose.far_tip.first), r3(centre.second + pose.far_tip.second)}, pose.far_out);
+                bool settled = !_fault_since(saved.mark, base);
+                for (std::size_t k = 0; settled && k < followers.size(); ++k)
+                    settled = _done.count(followers[k]) != 0 || _graft(followers[k], false, static_cast<int>(GRAFT_NEAR.value));
+                if (settled) return true;
+                _rollback(saved);
+            }
         }
     }
     return false;
