@@ -57,9 +57,9 @@
       "note": "PS UART + flow control"
     },
     {
-      "pattern": "ESC_(PWM_IN\\d|BUF_OE_N|FAULT_N)",
+      "pattern": "FAN_(PWM|TACH)",
       "class": "LOW",
-      "note": "ESC PWM (50-490 Hz class) + buffer control"
+      "note": "fan PWM (25 kHz class) and tachometer"
     },
     {
       "pattern": "CAM_(EN|LED|SCL|SDA)",
