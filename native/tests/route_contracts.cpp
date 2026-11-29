@@ -36,6 +36,7 @@ constexpr std::uint64_t variant_draws = 64;
 constexpr std::size_t sample_power_seeds = 4;
 constexpr double heavy_scale = 3, crowd_scale = 0.3, sample_scale = 0.33, light_scale = 0.3;
 constexpr std::uint64_t crowd_seed = 2;
+constexpr double trickle = 0.01;
 constexpr Point left{5 * unit, 10 * unit}, right{25 * unit, 10 * unit};
 constexpr Point low_left{5 * unit, 14 * unit}, low_right{25 * unit, 14 * unit};
 constexpr Point ground_left{5 * unit, 20 * unit}, ground_right{25 * unit, 20 * unit};
@@ -1080,6 +1081,11 @@ void corridors_are_kept() {
     require(!holed_world.pierces_safely(via(holed, second_net, Point{20 * unit + unit / 2, middle + 3 * roomy / 4})),
             "a second via beside the first is refused once the first has used the spare room, though no straight line crosses both");
     require(holed_world.pierces_safely(via(holed, second_net, Point{30 * unit, middle + 3 * roomy / 4})), "a via elsewhere along the corridor, where the copper is still whole, is allowed");
+    Board beside = strip(snug, true);
+    beside.fixed.push_back(pad(first_net, {7 * unit, middle + snug / 2}, "T.1"));
+    beside.pin_current = {{"F.1", amps}, {"D.1", -amps * (1 - trickle)}, {"T.1", -amps * trickle}};
+    require(!World(beside).pierces_safely(via(beside, second_net, centre)),
+            "a pin of little current beside the one that feeds the rail does not stand in for the far pin that draws nearly all of it");
     const Board lonely = strip(snug, false);
     refuses([&] { World(lonely).pierces_safely(via(lonely, second_net, centre)); }, "a pour whose current no pin draws cannot be kept while routing and is refused, never passed");
 }

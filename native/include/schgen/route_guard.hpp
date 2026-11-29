@@ -28,8 +28,11 @@ public:
 private:
     struct Judge {
         std::size_t need = 0, cap = 0, flow = 0;
-        std::vector<char> sources, sinks, used;
-        std::vector<std::int32_t> feeder, path, after;
+        std::vector<std::int32_t> source_of, sink_of;
+        std::vector<std::size_t> source_room, sink_room, emitted, absorbed;
+        std::vector<char> used;
+        std::vector<std::int32_t> feeder, path, after, outlet;
+        std::vector<std::pair<std::size_t, std::size_t>> direct;
     };
     struct Hole {
         std::size_t id = 0;
@@ -49,8 +52,8 @@ private:
     };
 
     struct Scratch {
-        std::vector<char> open, used, sources, sinks, limited_start, limited_end;
-        std::vector<std::int32_t> feeder;
+        std::vector<char> open, used, limited_start, limited_end;
+        std::vector<std::int32_t> feeder, source_of, sink_of;
         std::vector<std::uint32_t> came, seen;
         std::uint32_t stamp = 0;
     };
