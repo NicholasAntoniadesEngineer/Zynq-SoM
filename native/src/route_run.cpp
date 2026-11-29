@@ -1,6 +1,7 @@
 #include "schgen/route_run.hpp"
 
 #include "schgen/route_ampacity.hpp"
+#include "schgen/route_check.hpp"
 
 #include "schgen/route_pair.hpp"
 
@@ -24,6 +25,7 @@ struct Job {
     int net = no_net;
     bool plane = false;
     std::vector<Terminal> terminals;
+    std::vector<std::size_t> planted;
     double span = 0;
     std::size_t failures = 0;
 };
@@ -73,9 +75,13 @@ std::vector<Job> jobs_of(const World& world) {
         }
         if (job.plane) {
             std::vector<Terminal> kept;
-            for (Terminal& terminal : job.terminals)
-                if (std::none_of(terminal.items.begin(), terminal.items.end(), [&](std::size_t id) { return on_own_plane(board, board.fixed[id]); }))
+            for (Terminal& terminal : job.terminals) {
+                if (std::none_of(terminal.items.begin(), terminal.items.end(), [&](std::size_t id) { return on_own_plane(board, board.fixed[id]); })) {
                     kept.push_back(std::move(terminal));
+                    continue;
+                }
+                job.planted.insert(job.planted.end(), terminal.items.begin(), terminal.items.end());
+            }
             job.terminals = std::move(kept);
             if (job.terminals.empty()) continue;
         } else if (job.terminals.size() < 2) {
@@ -87,6 +93,59 @@ std::vector<Job> jobs_of(const World& world) {
         jobs.push_back(std::move(job));
     }
     return jobs;
+}
+
+double pad_load(const Board& board, const Item& pad) {
+    const auto stated = board.pin_current.find(pad.owner);
+    if (pad.kind != ItemKind::pad || stated == board.pin_current.end() || board.taps.count(pad.owner) != 0) return 0;
+    const Point centre = centre_of(pad);
+    for (std::size_t layer = pad.first; layer <= pad.last; ++layer)
+        if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(centre) == pad.net) return 0;
+    const auto named = std::count_if(board.fixed.begin(), board.fixed.end(), [&](const Item& item) { return item.kind == ItemKind::pad && item.owner == pad.owner; });
+    return std::abs(stated->second) / static_cast<double>(named);
+}
+
+struct Load {
+    bool sound = true, narrow_new = false, narrow_old = false;
+    double amps = 0;
+    std::vector<std::size_t> touched;
+};
+
+Load load_of(const World& world, const std::vector<std::size_t>& added) {
+    Load load;
+    const Board& board = world.board();
+    const auto wire = [&](const Item& item) { return (item.kind == ItemKind::track || item.kind == ItemKind::via) && !item.sense; };
+    std::vector<std::size_t> queue, pads;
+    std::set<std::size_t> seen;
+    for (const std::size_t id : added)
+        if (wire(world.item(id)) && seen.insert(id).second) queue.push_back(id);
+    if (queue.empty()) return load;
+    const int net = world.item(queue.front()).net;
+    const std::set<std::size_t> fresh(added.begin(), added.end());
+    for (std::size_t next = 0; next < queue.size(); ++next) {
+        const bool first = fresh.count(queue[next]) != 0;
+        for (const std::size_t id : world.meeting(world.item(queue[next]))) {
+            const Item& other = world.item(id);
+            if (other.net != net) continue;
+            if (first && fresh.count(id) == 0) load.touched.push_back(id);
+            if (other.kind == ItemKind::pad) {
+                if (seen.insert(id).second) pads.push_back(id);
+                continue;
+            }
+            if (wire(other) && seen.insert(id).second) queue.push_back(id);
+        }
+    }
+    std::sort(load.touched.begin(), load.touched.end());
+    load.touched.erase(std::unique(load.touched.begin(), load.touched.end()), load.touched.end());
+    for (const std::size_t id : pads) load.amps = std::max(load.amps, pad_load(board, world.item(id)));
+    if (load.amps <= 0) return load;
+    for (const std::size_t id : queue) {
+        const Item& item = world.item(id);
+        if (item.kind != ItemKind::track || 2 * item.shape.radius >= carry_width(board, item, load.amps)) continue;
+        load.sound = false;
+        (fresh.count(id) != 0 ? load.narrow_new : load.narrow_old) = true;
+    }
+    return load;
 }
 
 bool commit(World& world, const Path& path, std::vector<std::size_t>& added) {
@@ -117,6 +176,7 @@ struct State {
     std::vector<char> leans;
     std::vector<std::size_t> wall_items;
     std::vector<double> amps;
+    double load = 0;
     std::vector<std::vector<std::size_t>> taps;
     std::vector<std::vector<std::size_t>> sensed;
     double sensed_length = 0;
@@ -133,6 +193,46 @@ void note_walls(const World& world, const std::vector<std::size_t>& blockers, st
         const auto found = nearest.find(item.net);
         if (found == nearest.end() || away < found->second) nearest[item.net] = away;
     }
+}
+
+bool lay_loaded(World& world, SearchSetup setup, int net, const std::vector<std::size_t>& sources, std::vector<std::size_t> goals, bool drop, bool merge,
+                std::vector<std::size_t>& added, SearchResult& found, std::size_t& opened) {
+    const std::set<std::size_t> own(sources.begin(), sources.end());
+    for (std::size_t attempt = 0; attempt < static_cast<std::size_t>(constants::merge_tries.value); ++attempt) {
+        found = drop ? find_plane_drop(world, setup, net, sources) : find_path(world, setup, net, sources, goals);
+        opened += found.opened;
+        added.clear();
+        const std::size_t mark = world.mark();
+        if (!found.path || !commit(world, *found.path, added)) return false;
+        const Load load = load_of(world, added);
+        if (load.sound) return true;
+        world.rollback(mark);
+        added.clear();
+        if (merge && load.narrow_new) setup.amps = std::max(setup.amps, load.amps);
+        if (!merge || load.narrow_old || !load.narrow_new)
+            for (const std::size_t id : load.touched)
+                if (own.count(id) == 0) setup.shun.push_back(id);
+        std::sort(setup.shun.begin(), setup.shun.end());
+        setup.shun.erase(std::unique(setup.shun.begin(), setup.shun.end()), setup.shun.end());
+        goals.erase(std::remove_if(goals.begin(), goals.end(), [&](std::size_t id) { return std::binary_search(setup.shun.begin(), setup.shun.end(), id); }), goals.end());
+        if (!drop && goals.empty()) break;
+    }
+    found.path.reset();
+    return false;
+}
+
+bool laid_sound(World& world, std::size_t mark, const std::vector<std::size_t>& added) {
+    if (load_of(world, added).sound) return true;
+    world.rollback(mark);
+    return false;
+}
+
+bool commit_sound(World& world, const Path& path, std::vector<std::size_t>& added) {
+    const std::size_t mark = world.mark();
+    if (!commit(world, path, added)) return false;
+    if (laid_sound(world, mark, added)) return true;
+    added.clear();
+    return false;
 }
 
 void route_state(World& world, const RunSetup& stated, State& state, std::size_t fixed, std::size_t& opened, bool senses_only = false) {
@@ -166,10 +266,11 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             const double amps = state.amps.empty() ? 0 : state.amps[terminal];
             if (amps > 0) {
                 const std::size_t layer = world.item(job.terminals[terminal].items.front()).first;
-                drop.width = width_for(amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size());
+                drop.amps = amps;
+                const Nm here = width_for(amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size());
                 for (std::size_t other = 0; other < board.rules.layers.size(); ++other)
                     if (other != layer && board.routable(job.net, other) &&
-                        width_for(amps, board.rules.layers[other].copper, other > 0 && other + 1 < board.rules.layers.size()) > std::max(drop.width, entry.track))
+                        width_for(amps, board.rules.layers[other].copper, other > 0 && other + 1 < board.rules.layers.size()) > std::max(here, entry.track))
                         drop.surface = true;
             }
             return drop;
@@ -184,6 +285,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             std::vector<std::size_t> added;
             if (!found.path || !commit(world, *found.path, added)) {
                 note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally, state.wall_items);
+                state.outcome.spent = state.outcome.spent || found.exhausted;
                 state.outcome.failure += (state.outcome.failure.empty() ? "" : "; ") + world.item(job.terminals[index].items.front()).owner + " could not be taken on its own track to " +
                                          world.item(state.taps[index].front()).owner + ", where it must sense";
                 continue;
@@ -207,11 +309,11 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             for (std::size_t count = 0; count < wanted; ++count) {
                 std::vector<std::size_t> from = with_stubs(index);
                 from.insert(from.end(), laid.begin(), laid.end());
-                const SearchResult found = find_plane_drop(world, drop, job.net, from);
-                opened += found.opened;
+                SearchResult found;
                 std::vector<std::size_t> added;
-                if (!found.path || found.path->vias == 0 || !commit(world, *found.path, added)) {
+                if (!lay_loaded(world, drop, job.net, from, {}, true, false, added, found, opened)) {
                     note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally, state.wall_items);
+                    state.outcome.spent = state.outcome.spent || found.exhausted;
                     break;
                 }
                 laid.insert(laid.end(), added.begin(), added.end());
@@ -234,7 +336,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
         }
         for (std::size_t index = 0; index < job.terminals.size(); ++index) {
             if (senses_only || state.done[index] || (!state.taps.empty() && !state.taps[index].empty())) continue;
-            std::vector<std::size_t> tree;
+            std::vector<std::size_t> tree = job.planted;
             for (std::size_t other = 0; other < job.terminals.size(); ++other)
                 if (state.done[other] && (state.taps.empty() || state.taps[other].empty())) {
                     const std::vector<std::size_t> reached = with_stubs(other);
@@ -248,9 +350,8 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 continue;
             }
             {
-                const SearchResult found = find_path(world, sized(index), job.net, with_stubs(index), tree);
-                opened += found.opened;
-                if (found.path && commit(world, *found.path, added)) {
+                SearchResult found;
+                if (lay_loaded(world, sized(index), job.net, with_stubs(index), tree, false, true, added, found, opened)) {
                     state.done[index] = 1;
                     ++state.outcome.joined;
                     state.outcome.length += found.path->length;
@@ -261,6 +362,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     continue;
                 }
                 note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally, state.wall_items);
+                state.outcome.spent = state.outcome.spent || found.exhausted;
             }
             state.outcome.failure += (state.outcome.failure.empty() ? "no place for a via to its plane, nor a track to copper that has one: " : ", ") +
                                      world.item(job.terminals[index].items.front()).owner;
@@ -292,6 +394,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             std::vector<std::size_t> added;
             if (!found.path || !commit(world, *found.path, added)) {
                 note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally, state.wall_items);
+                state.outcome.spent = state.outcome.spent || found.exhausted;
                 state.outcome.failure += (state.outcome.failure.empty() ? "" : "; ") + world.item(job.terminals[index].items.front()).owner + " could not be taken on its own track to " +
                                          world.item(state.taps[index].front()).owner + ", where it must sense";
                 continue;
@@ -329,7 +432,9 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 }
             }
             joined[pick] = 1;
-            SearchSetup probe = setup.search;
+            SearchSetup loaded = setup.search;
+            loaded.amps = state.load;
+            SearchSetup probe = loaded;
             probe.budget = static_cast<std::size_t>(constants::probe_budget.value);
             const std::vector<std::size_t>& ends = stubbed[pick].empty() ? job.terminals[pick].items : stubbed[pick];
             SearchResult found = find_path(world, probe, job.net, ends, tree);
@@ -337,21 +442,21 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             const bool walled = !found.path && !found.exhausted;
             const std::vector<std::size_t> wall = found.blockers;
             if (!found.path && !walled) {
-                found = find_path(world, setup.search, job.net, tree, ends);
+                found = find_path(world, loaded, job.net, tree, ends);
                 opened += found.opened;
             }
             std::vector<std::size_t> added;
-            if (!found.path || !commit(world, *found.path, added)) {
-                SearchSetup slim = walled ? probe : setup.search;
+            if (!found.path || !commit_sound(world, *found.path, added)) {
+                SearchSetup slim = walled ? probe : loaded;
                 slim.narrowest = true;
                 found = find_path(world, slim, job.net, walled ? ends : tree, walled ? tree : ends);
                 opened += found.opened;
             }
-            if (added.empty() && (!found.path || !commit(world, *found.path, added))) {
+            if (added.empty() && (!found.path || !commit_sound(world, *found.path, added))) {
                 state.outcome.failure += (state.outcome.failure.empty() ? "" : "; ") + std::string(found.exhausted ? "search budget spent" : "no path") + " to " +
                                          world.item(job.terminals[pick].items.front()).owner;
                 state.outcome.spent = state.outcome.spent || found.exhausted;
-                SearchSetup through = setup.search;
+                SearchSetup through = loaded;
                 through.soft_from = fixed;
                 through.narrowest = true;
                 const SearchResult probed = find_path(world, through, job.net, tree, ends);
@@ -400,7 +505,17 @@ struct Exit {
     std::size_t rank = 0;
 };
 
-std::vector<Exit> crowded_exits(const World& world) {
+std::optional<Conflict> shut_by(const World& world, const Exit& exit) {
+    const Item& pad = world.board().fixed[exit.pad];
+    Item stub{ItemKind::track, pad.net, pad.first, pad.first, capsule(exit.centre, exit.end, world.board().rules.least_track / 2), 0, {}, 0};
+    if (world.item(exit.pad).sense) {
+        stub.sense = true;
+        stub.owner = pad.owner;
+    }
+    return world.conflict(stub);
+}
+
+std::vector<Exit> crowded_exits(const World& world, bool turn) {
     const Board& board = world.board();
     std::map<std::string, std::vector<std::size_t>> parts, every;
     for (std::size_t id = 0; id < board.fixed.size(); ++id) {
@@ -433,10 +548,17 @@ std::vector<Exit> crowded_exits(const World& world) {
                 if (other != id && !apart(pad.shape, board.fixed[other].shape, entry.track + 2 * entry.clearance)) crowded = true;
             if (!crowded) continue;
             const Point centre = centre_of(pad);
-            const bool along_x = wide > tall;
-            const Nm sign = (along_x ? static_cast<double>(centre.x) >= middle_x : static_cast<double>(centre.y) >= middle_y) ? 1 : -1;
-            const Nm reach = std::max(wide, tall) / 2 + board.rules.vias[entry.via].pad + entry.clearance;
-            exits.push_back({id, centre, along_x ? Point{centre.x + sign * reach, centre.y} : Point{centre.x, centre.y + sign * reach}, along_x, sign, std::min(wide, tall), std::max(wide, tall), 0});
+            const bool long_x = wide > tall;
+            const auto outward = [&](bool along_x) { return (along_x ? static_cast<double>(centre.x) >= middle_x : static_cast<double>(centre.y) >= middle_y) ? Nm{1} : Nm{-1}; };
+            const auto exit_along = [&](bool along_x, Nm sign) {
+                const Nm length = along_x ? wide : tall;
+                const Nm reach = length / 2 + board.rules.vias[entry.via].pad + entry.clearance;
+                return Exit{id, centre, along_x ? Point{centre.x + sign * reach, centre.y} : Point{centre.x, centre.y + sign * reach}, along_x, sign, std::min(wide, tall), length, 0};
+            };
+            const std::array tried{exit_along(long_x, outward(long_x)), exit_along(!long_x, outward(!long_x)), exit_along(!long_x, -outward(!long_x)),
+                                   exit_along(long_x, -outward(long_x))};
+            const auto open = std::find_if(tried.begin(), tried.end(), [&](const Exit& exit) { return !shut_by(world, exit); });
+            exits.push_back(!turn || open == tried.end() ? tried.front() : *open);
         }
     }
     std::map<std::tuple<std::string, bool, Nm, Nm>, std::vector<std::size_t>> rows;
@@ -454,16 +576,6 @@ std::vector<Exit> crowded_exits(const World& world) {
     return exits;
 }
 
-std::optional<Conflict> shut_by(const World& world, const Exit& exit) {
-    const Item& pad = world.board().fixed[exit.pad];
-    Item stub{ItemKind::track, pad.net, pad.first, pad.first, capsule(exit.centre, exit.end, world.board().rules.least_track / 2), 0, {}, 0};
-    if (world.item(exit.pad).sense) {
-        stub.sense = true;
-        stub.owner = pad.owner;
-    }
-    return world.conflict(stub);
-}
-
 struct Stubs {
     std::size_t laid = 0, inward = 0, drilled = 0;
 };
@@ -473,7 +585,7 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
     std::map<std::size_t, Item> stub_of;
     std::map<std::size_t, Lane> lane_of;
     std::map<std::size_t, Exit> exit_of;
-    for (const Exit& exit : crowded_exits(world)) {
+    for (const Exit& exit : crowded_exits(world, true)) {
         exit_of.emplace(exit.pad, exit);
         const Item& pad = board.fixed[exit.pad];
         const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(pad.net)].net_class];
@@ -494,10 +606,31 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
             break;
         }
     }
-    const auto turned_in = [&](const Exit& exit, bool to_plane) -> std::vector<std::size_t> {
+    const auto open_ahead = [&](const Exit& way, const Lane& lane, int net) {
+        const Nm far = way.along_x ? lane.box.x1 - lane.box.x0 : lane.box.y1 - lane.box.y0;
+        const Point beyond = way.along_x ? Point{way.end.x + way.sign * far, way.end.y} : Point{way.end.x, way.end.y + way.sign * far};
+        const Item ahead{ItemKind::track, net, lane.layer, lane.layer, capsule(way.end, beyond, board.rules.least_track / 2), 0, {}, 0};
+        const std::vector<std::size_t> met = world.conflicts(ahead);
+        return within(ahead.shape, board.outline, board.rules.edge_clearance) && std::none_of(met.begin(), met.end(), [&](std::size_t other) { return other < board.fixed.size(); });
+    };
+    const auto turned_in = [&](const Exit& exit, bool to_plane, const std::vector<std::size_t>& planted) -> std::vector<std::size_t> {
         const Item& pad = board.fixed[exit.pad];
         const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(pad.net)].net_class];
         const Nm width = std::max(board.rules.least_track, std::min(entry.track, exit.narrow));
+        for (Nm reach = exit.length / 2 + setup.pitch; to_plane && reach <= exit.length / 2 + setup.neck; reach += setup.pitch) {
+            const Point at = exit.along_x ? Point{exit.centre.x - exit.sign * reach, exit.centre.y} : Point{exit.centre.x, exit.centre.y - exit.sign * reach};
+            const auto joins = std::find_if(planted.begin(), planted.end(), [&](std::size_t id) {
+                const Item& item = board.fixed[id];
+                return item.kind == ItemKind::pad && item.first <= pad.first && pad.first <= item.last && touching(disc(at, width / 2), item.shape);
+            });
+            if (joins == planted.end()) continue;
+            const Item link{ItemKind::track, pad.net, pad.first, pad.first, capsule(exit.centre, at, width / 2), 0, {}, 0};
+            if (world.conflict(link)) break;
+            const std::size_t mark = world.mark();
+            const std::vector<std::size_t> joined{world.add(link)};
+            if (laid_sound(world, mark, joined)) return joined;
+            break;
+        }
         const Nm start = exit.length / 2 + board.rules.vias[entry.via].pad / 2;
         for (Nm reach = start; reach <= start + setup.neck; reach += setup.pitch) {
             const Point at = exit.along_x ? Point{exit.centre.x - exit.sign * reach, exit.centre.y} : Point{exit.centre.x, exit.centre.y - exit.sign * reach};
@@ -511,8 +644,10 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
                 if (on.kind == LayerKind::plane && on.carries(pad.net) && on.holds(pad.net, at, drilled.shape.radius + entry.clearance)) lands = true;
             }
             if (fouls || (to_plane && !lands)) continue;
+            const std::size_t mark = world.mark();
             const std::size_t first = world.add(link);
-            return {first, world.add(drilled)};
+            const std::vector<std::size_t> escape{first, world.add(drilled)};
+            if (laid_sound(world, mark, escape)) return escape;
         }
         return {};
     };
@@ -531,8 +666,10 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
                 if (exit == exit_of.end() || !state.stubs[index].empty() || (state.job.plane && state.done[index])) continue;
                 const bool tapped = !state.taps.empty() && !state.taps[index].empty();
                 const bool single = !tapped && (!state.job.plane || state.amps.empty() || vias_for(state.amps[index], board.rules.vias[entry.via].drill) == 1);
-                if (paired.count(state.job.net) == 0 && single && (state.job.plane || exit->second.rank % 2 == 1)) {
-                    const std::vector<std::size_t> escape = turned_in(exit->second, state.job.plane);
+                const auto planned = lane_of.find(id);
+                const bool cut = planned != lane_of.end() && !open_ahead(exit->second, planned->second, state.job.net);
+                if (paired.count(state.job.net) == 0 && single && (state.job.plane || exit->second.rank % 2 == 1 || cut)) {
+                    const std::vector<std::size_t> escape = turned_in(exit->second, state.job.plane, state.job.planted);
                     if (!escape.empty()) {
                         ++made.laid;
                         ++made.inward;
@@ -541,7 +678,7 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
                             state.drops[index] = escape;
                             state.items.insert(state.items.end(), escape.begin(), escape.end());
                             ++state.outcome.joined;
-                            ++state.outcome.vias;
+                            state.outcome.vias += static_cast<std::size_t>(std::count_if(escape.begin(), escape.end(), [&](std::size_t id) { return world.item(id).kind == ItemKind::via; }));
                         } else {
                             state.stubs[index] = escape;
                         }
@@ -556,7 +693,9 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
                     laid.owner = board.fixed[id].owner;
                 }
                 if (world.conflict(laid)) continue;
+                const std::size_t before = world.mark();
                 const std::size_t stub = world.add(laid);
+                if (!laid_sound(world, before, {stub})) continue;
                 ++made.laid;
                 if (paired.count(state.job.net) == 0 && single && exit->second.rank % 2 == 1) {
                     const Item drilled = via(board, state.job.net, exit->second.end);
@@ -566,8 +705,14 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
                         const Layer& on = board.rules.layers[layer];
                         if (on.kind == LayerKind::plane && on.carries(state.job.net) && on.holds(state.job.net, exit->second.end, drilled.shape.radius + entry.clearance)) lands = true;
                     }
+                    bool seated = false;
+                    std::size_t hole = 0;
                     if (!fouls) {
-                        const std::size_t hole = world.add(drilled);
+                        const std::size_t holed = world.mark();
+                        hole = world.add(drilled);
+                        seated = laid_sound(world, holed, {stub, hole});
+                    }
+                    if (seated) {
                         ++made.drilled;
                         if (state.job.plane && lands) {
                             state.done[index] = 1;
@@ -584,13 +729,7 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
                 state.stubs[index].push_back(stub);
                 Lane lane = lane_of.at(id);
                 lane.stub = stub;
-                const Exit& way = exit->second;
-                const Nm far = way.along_x ? lane.box.x1 - lane.box.x0 : lane.box.y1 - lane.box.y0;
-                const Point beyond = way.along_x ? Point{way.end.x + way.sign * far, way.end.y} : Point{way.end.x, way.end.y + way.sign * far};
-                const Item ahead{ItemKind::track, state.job.net, lane.layer, lane.layer, capsule(way.end, beyond, board.rules.least_track / 2), 0, {}, 0};
-                const std::vector<std::size_t> met = world.conflicts(ahead);
-                if (!within(ahead.shape, board.outline, board.rules.edge_clearance) || std::any_of(met.begin(), met.end(), [&](std::size_t other) { return other < board.fixed.size(); }))
-                    continue;
+                if (cut) continue;
                 lanes.push_back(lane);
             }
     }
@@ -688,12 +827,12 @@ void stitch_returns(World& world, const PairResult& laid, const std::string& nam
                 };
                 if (!fits(first) || !fits(second)) continue;
                 const std::size_t mark = world.mark();
-                world.add(first);
+                const std::size_t one_via = world.add(first);
                 if (world.conflict(second)) {
                     world.rollback(mark);
                     continue;
                 }
-                world.add(second);
+                if (!laid_sound(world, mark, {one_via, world.add(second)})) continue;
                 seated = 2;
             }
             if (seated != 0) break;
@@ -735,7 +874,7 @@ std::size_t guard_straddled(World& world, std::vector<State>& states, const std:
                     const Item& pad = board.fixed[id];
                     if (pad.kind != ItemKind::pad || pad.net == no_net || paired.count(pad.net) || pad.first != pad.last || pad.first != first.first || part_of(pad) != part_of(first)) continue;
                     const auto found = state_of.find(pad.net);
-                    if (found == state_of.end() || states[found->second].job.plane) continue;
+                    if (found == state_of.end()) continue;
                     const Point centre = centre_of(pad);
                     const double along = (static_cast<double>(centre.x - a.x) * along_x + static_cast<double>(centre.y - a.y) * along_y) / span;
                     const double off = std::abs(static_cast<double>(centre.x - a.x) * along_y - static_cast<double>(centre.y - a.y) * along_x);
@@ -745,7 +884,9 @@ std::size_t guard_straddled(World& world, std::vector<State>& states, const std:
                     std::size_t terminal = owner.job.terminals.size();
                     for (std::size_t index = 0; index < owner.job.terminals.size(); ++index)
                         if (std::find(owner.job.terminals[index].items.begin(), owner.job.terminals[index].items.end(), id) != owner.job.terminals[index].items.end()) terminal = index;
-                    if (terminal == owner.job.terminals.size() || !owner.stubs[terminal].empty()) continue;
+                    if (terminal == owner.job.terminals.size() || !owner.stubs[terminal].empty() || (!owner.taps.empty() && !owner.taps[terminal].empty()) ||
+                        (owner.job.plane && owner.done[terminal]))
+                        continue;
                     const double side = (static_cast<double>(centre.x) - middle_x / count) * -along_y + (static_cast<double>(centre.y) - middle_y / count) * along_x >= 0 ? 1 : -1;
                     const double out_x = -along_y * side, out_y = along_x * side;
                     const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(pad.net)].net_class];
@@ -758,8 +899,24 @@ std::size_t guard_straddled(World& world, std::vector<State>& states, const std:
                             const Item drilled = via(board, pad.net, at);
                             const Item link{ItemKind::track, pad.net, pad.first, pad.first, capsule(centre, at, width / 2), 0, {}, 0};
                             if (!within(drilled.shape, board.outline, board.rules.edge_clearance) || world.conflict(drilled) || world.conflict(link) || !world.pierces_safely(drilled)) continue;
-                            owner.stubs[terminal].push_back(world.add(link));
-                            owner.stubs[terminal].push_back(world.add(drilled));
+                            const std::size_t mark = world.mark();
+                            const std::vector<std::size_t> seated{world.add(link), world.add(drilled)};
+                            if (!laid_sound(world, mark, seated)) continue;
+                            bool lands = false;
+                            for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
+                                const Layer& on = board.rules.layers[layer];
+                                if (on.kind == LayerKind::plane && on.carries(pad.net) && on.holds(pad.net, at, drilled.shape.radius + entry.clearance, world.plane(layer))) lands = true;
+                            }
+                            const bool single = owner.amps.empty() || vias_for(owner.amps[terminal], board.rules.vias[entry.via].drill) == 1;
+                            if (owner.job.plane && lands && single) {
+                                owner.done[terminal] = 1;
+                                owner.drops[terminal] = seated;
+                                owner.items.insert(owner.items.end(), seated.begin(), seated.end());
+                                ++owner.outcome.joined;
+                                ++owner.outcome.vias;
+                                return true;
+                            }
+                            owner.stubs[terminal].insert(owner.stubs[terminal].end(), seated.begin(), seated.end());
                             return true;
                         }
                         return false;
@@ -772,7 +929,7 @@ std::size_t guard_straddled(World& world, std::vector<State>& states, const std:
 
 std::vector<ShutExit> shut_exits(const World& world) {
     std::vector<ShutExit> shut;
-    for (const Exit& exit : crowded_exits(world))
+    for (const Exit& exit : crowded_exits(world, false))
         if (const auto hit = shut_by(world, exit))
             shut.push_back({world.board().fixed[exit.pad].owner, hit->edge ? std::string("the board edge") : std::string(kind_name(world.item(hit->item).kind)) + " " + world.item(hit->item).owner});
     return shut;
@@ -796,6 +953,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 }
                 state.amps.push_back(std::abs(amps));
             }
+            if (!state.job.plane)
+                for (const std::size_t id : terminal.items) state.load = std::max(state.load, pad_load(board, board.fixed[id]));
             std::vector<std::size_t> onto;
             for (const std::size_t id : terminal.items) {
                 const auto tap = board.taps.find(board.fixed[id].owner);
@@ -807,7 +966,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         states.push_back(std::move(state));
     }
+    const auto local = [&](const State& state) { return !state.job.plane && state.job.span <= constants::local_span.value; };
     std::stable_sort(states.begin(), states.end(), [&](const State& a, const State& b) {
+        if (local(a) != local(b)) return local(a);
         if (a.job.plane != b.job.plane) return a.job.plane;
         const bool stated_a = board.nets[static_cast<std::size_t>(a.job.net)].net_class != 0, stated_b = board.nets[static_cast<std::size_t>(b.job.net)].net_class != 0;
         if (stated_a != stated_b) return stated_a;
@@ -927,8 +1088,37 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         return report;
     }
-    for (State& state : states) route_state(world, setup, state, fixed, report.opened, true);
-    for (State& state : states) route_state(world, setup, state, fixed, report.opened);
+    std::map<std::size_t, std::pair<std::size_t, std::size_t>> lane_owner;
+    for (std::size_t index = 0; index < states.size(); ++index)
+        for (std::size_t terminal = 0; terminal < states[index].stubs.size(); ++terminal)
+            for (const std::size_t id : states[index].stubs[terminal]) lane_owner[id] = {index, terminal};
+    const auto route = [&](const RunSetup& base, State& state, bool senses_only) {
+        RunSetup live = base;
+        live.search.lanes.erase(std::remove_if(live.search.lanes.begin(), live.search.lanes.end(),
+                                               [&](const Lane& lane) {
+                                                   const auto owner = lane_owner.find(lane.stub);
+                                                   if (owner == lane_owner.end()) return false;
+                                                   const State& held = states[owner->second.first];
+                                                   if (held.coupled) return true;
+                                                   if (held.job.plane) return owner->second.second < held.done.size() && held.done[owner->second.second] != 0;
+                                                   return held.outcome.links > 0 && held.outcome.joined == held.outcome.links;
+                                               }),
+                                live.search.lanes.end());
+        route_state(world, live, state, fixed, report.opened, senses_only);
+    };
+    std::vector<std::pair<double, std::size_t>> sensing;
+    for (std::size_t index = 0; index < states.size(); ++index) {
+        double nearest = -1;
+        for (std::size_t terminal = 0; terminal < states[index].taps.size(); ++terminal)
+            for (const std::size_t tap : states[index].taps[terminal]) {
+                const double away = length_of(states[index].job.terminals[terminal].centre, centre_of(world.item(tap)));
+                if (nearest < 0 || away < nearest) nearest = away;
+            }
+        if (nearest >= 0) sensing.emplace_back(nearest, index);
+    }
+    std::stable_sort(sensing.begin(), sensing.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& [away, index] : sensing) route(setup, states[index], true);
+    for (State& state : states) route(setup, state, false);
     const auto joined_now = [&] {
         std::size_t total = 0;
         for (const State& state : states) total += state.outcome.joined;
@@ -943,21 +1133,27 @@ RunReport route_all(World& world, const RunSetup& stated) {
         for (std::size_t failed = 0; failed < states.size(); ++failed) {
             if (states[failed].outcome.joined == states[failed].outcome.links) continue;
             ++open_nets;
-            if (State& slow = states[failed]; slow.outcome.spent && !slow.job.plane && slow.boost < static_cast<std::size_t>(constants::budget_cap.value)) {
-                const std::size_t mark = world.mark();
-                const State kept = slow;
-                slow.boost *= static_cast<std::size_t>(constants::budget_growth.value);
-                raised = true;
-                lift(world, slow);
-                route_state(world, setup, slow, fixed, report.opened);
-                if (slow.outcome.joined > kept.outcome.joined) {
+            {
+                State& open = states[failed];
+                if (open.outcome.spent && open.boost < static_cast<std::size_t>(constants::budget_cap.value)) {
+                    open.boost *= static_cast<std::size_t>(constants::budget_growth.value);
+                    raised = true;
+                }
+                const std::size_t look = world.mark();
+                const State kept = open;
+                if (!open.job.plane) lift(world, open);
+                route(setup, open, false);
+                if (open.outcome.joined > kept.outcome.joined) {
                     gained = true;
-                    if (slow.outcome.joined == slow.outcome.links) continue;
+                    if (open.outcome.joined == open.outcome.links) continue;
                 } else {
-                    const std::size_t boost = slow.boost;
-                    world.rollback(mark);
-                    slow = kept;
-                    slow.boost = boost;
+                    const State seen = open;
+                    world.rollback(look);
+                    open = kept;
+                    open.walls = seen.walls;
+                    open.wall_items = seen.wall_items;
+                    open.outcome.failure = seen.outcome.failure;
+                    open.outcome.spent = seen.outcome.spent;
                 }
             }
             std::vector<std::size_t> touched{failed};
@@ -997,21 +1193,21 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     const std::size_t had = states[one].outcome.joined;
                     pull(pulled, std::vector<std::size_t>(states[one].wall_items));
                     if (!states[one].job.plane) lift(world, states[one]);
-                    route_state(world, setup, states[one], fixed, report.opened);
+                    route(setup, states[one], false);
                     for (std::size_t depth = 1; depth < static_cast<std::size_t>(constants::rip_depth.value) && states[one].outcome.joined < states[one].outcome.links; ++depth) {
                         const std::vector<std::size_t> more = walls_of(one);
                         if (more.empty()) break;
                         pull(more, std::vector<std::size_t>(states[one].wall_items));
                         pulled.insert(pulled.end(), more.begin(), more.end());
                         if (!states[one].job.plane) lift(world, states[one]);
-                        route_state(world, setup, states[one], fixed, report.opened);
+                        route(setup, states[one], false);
                     }
                     tried += std::string("; pulling out");
                     for (const std::size_t index : pulled) tried += " " + name_of(index);
                     tried += states[one].outcome.joined > had ? " let " + name_of(one) + " through" : " did not let " + name_of(one) + " through";
                     for (const std::size_t index : pulled) {
                         const std::size_t whole = before[static_cast<std::size_t>(std::find(touched.begin(), touched.end(), index) - touched.begin())].outcome.joined;
-                        route_state(world, setup, states[index], fixed, report.opened);
+                        route(setup, states[index], false);
                         if (states[index].outcome.joined < whole) {
                             next.push_back(index);
                             tried += ", then " + name_of(index) + " could not be laid again";
@@ -1074,9 +1270,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 else lift(world, states[index]);
             }
             if (!stuck.job.plane) lift(world, stuck);
-            route_state(world, setup, stuck, fixed, report.opened);
+            route(setup, stuck, false);
             std::stable_sort(cleared.begin(), cleared.end(), [&](std::size_t a, std::size_t b) { return states[a].job.span < states[b].job.span; });
-            for (const std::size_t index : cleared) route_state(world, setup, states[index], fixed, report.opened);
+            for (const std::size_t index : cleared) route(setup, states[index], false);
             std::size_t had = 0, have = stuck.outcome.joined;
             for (const State& state : before) had += state.outcome.joined;
             for (const std::size_t index : cleared) have += states[index].outcome.joined;
@@ -1101,7 +1297,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
             const std::size_t mark = world.mark();
             const State before = state;
             lift(world, state);
-            route_state(world, exact, state, fixed, report.opened);
+            route(exact, state, false);
             if (state.outcome.joined == before.outcome.joined && weight(state.outcome) < weight(before.outcome)) {
                 report.tidy_saved += weight(before.outcome) - weight(state.outcome);
                 ++better;
@@ -1112,6 +1308,19 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         report.tidied += better;
         if (better == 0) break;
+    }
+    for (State& state : states) {
+        if (state.coupled || state.outcome.joined == state.outcome.links) continue;
+        const std::size_t mark = world.mark();
+        const State before = state;
+        if (!state.job.plane) lift(world, state);
+        route(setup, state, false);
+        if (state.outcome.joined > before.outcome.joined) {
+            ++report.late;
+            continue;
+        }
+        world.rollback(mark);
+        state = before;
     }
     for (const State& state : states) {
         report.links += state.outcome.links;
@@ -1149,6 +1358,7 @@ std::string RunReport::summary(const Board& board) const {
     for (const auto& [gap, row] : ranked) out += "    " + row + "\n";
     out += "  nets made shorter or given fewer vias when routed again alone: " + std::to_string(tidied) + ", saving the equal of " +
            std::to_string(static_cast<long long>(std::llround(tidy_saved / 1e6))) + " mm\n";
+    out += "  open nets that joined more when tried once more after that: " + std::to_string(late) + "\n";
     std::size_t necked = 0;
     for (const NetOutcome& outcome : nets) {
         const Nm stated = board.rules.classes[board.nets[static_cast<std::size_t>(outcome.net)].net_class].track;

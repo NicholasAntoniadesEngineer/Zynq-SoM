@@ -1,5 +1,7 @@
 #include "schgen/route_search.hpp"
 
+#include "schgen/route_ampacity.hpp"
+
 #include <algorithm>
 #include <queue>
 #include <unordered_map>
@@ -69,7 +71,17 @@ class Search {
 public:
     Search(const World& world, const SearchSetup& setup, int net, bool guarded) : world_(world), setup_(setup), net_(net), board_(world.board()) {
         const NetClass& entry = board_.rules.classes[board_.nets[static_cast<std::size_t>(net)].net_class];
-        half_ = (std::max(entry.track, setup.width) + 1) / 2;
+        half_ = (entry.track + 1) / 2;
+        needs_.assign(board_.rules.layers.size(), 0);
+        halves_.assign(board_.rules.layers.size(), half_);
+        for (std::size_t layer = 0; layer < board_.rules.layers.size(); ++layer) {
+            if (setup.amps <= 0 || !board_.routable(net, layer)) continue;
+            needs_[layer] = width_for(setup.amps, board_.rules.layers[layer].copper, layer > 0 && layer + 1 < board_.rules.layers.size());
+            halves_[layer] = (std::max(entry.track, needs_[layer]) + 1) / 2;
+        }
+        clearance_ = entry.clearance;
+        for (const std::size_t id : setup.shun)
+            if (world_.present(id)) shunned_.push_back(id);
         bound_ = board_.nets[static_cast<std::size_t>(net)].bound;
         const Nm reach = half_ + entry.clearance;
         sag_ = guarded ? setup.pitch * setup.pitch / (4 * std::max<Nm>(reach, 1)) + 1 : 0;
@@ -92,9 +104,10 @@ public:
             }
             return false;
         };
-        Nm wide = std::min(2 * half_, std::min(bound.x1 - bound.x0, bound.y1 - bound.y0)), narrow = board_.rules.least_track;
+        const Nm least = std::min(bound.x1 - bound.x0, bound.y1 - bound.y0);
+        Nm wide = std::min(2 * halves_[pad.first], least), narrow = board_.rules.least_track;
         if (setup_.narrowest) wide = narrow;
-        if (wide >= 2 * half_ && fits(wide)) return;
+        if (wide >= 2 * halves_[pad.first] && fits(wide)) return;
         if (wide > narrow && !fits(wide)) {
             if (!fits(narrow)) wide = narrow;
             else {
@@ -105,7 +118,17 @@ public:
                 wide = narrow;
             }
         }
-        necks_.push_back({bound, std::max(wide, board_.rules.least_track) / 2});
+        necks_.push_back({bound, std::max(wide, board_.rules.least_track) / 2, least});
+    }
+
+    Nm floor_at(std::size_t layer, Nm least) const { return (std::max(board_.rules.least_track, std::min(needs_[layer], least)) + 1) / 2; }
+
+    bool shunned(const Item& probe) const {
+        for (const std::size_t id : shunned_) {
+            const Item& item = world_.item(id);
+            if (item.first <= probe.last && probe.first <= item.last && !apart(probe.shape, item.shape, clearance_)) return true;
+        }
+        return false;
     }
 
     void index_lanes() {
@@ -198,10 +221,11 @@ public:
     Nm half_at(const Cell& cell) const {
         if (spine_half_ > 0) return spine_half_;
         const Point at = point(cell);
-        Nm half = half_;
-        for (const auto& [bound, narrow] : necks_) {
+        Nm half = halves_[cell.layer];
+        for (const Neck& neck : necks_) {
+            const Box& bound = neck.bound;
             const Nm dx = std::max<Nm>({bound.x0 - at.x, at.x - bound.x1, 0}), dy = std::max<Nm>({bound.y0 - at.y, at.y - bound.y1, 0});
-            if (dx * dx + dy * dy <= setup_.neck * setup_.neck) half = std::min(half, narrow);
+            if (dx * dx + dy * dy <= setup_.neck * setup_.neck) half = std::min(half, std::max(neck.half, floor_at(cell.layer, neck.least)));
         }
         return half;
     }
@@ -275,6 +299,7 @@ public:
                     free = true;
                     soft_[key] = found;
                 }
+                if (free && shunned(probe)) free = false;
             }
         }
         legal_.emplace(key, free);
@@ -362,19 +387,11 @@ public:
             probe.shape = disc(point(cell), spine_via_);
             probe.drill = spine_drill_;
         }
-        bool free = within(probe.shape, board_.outline, board_.rules.edge_clearance) && world_.pierces_safely(probe);
+        bool free = within(probe.shape, board_.outline, board_.rules.edge_clearance) && world_.pierces_safely(probe) && !shunned(probe);
         for (std::size_t layer = probe.first; free && setup_.off_plane && layer <= probe.last; ++layer)
             if (board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance, world_.plane(layer)))
                 free = false;
         if (free && in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe)) free = false;
-        if (free && !setup_.pad_vias) {
-            const Point at = point(cell);
-            for (const std::size_t id : world_.conflicts(Item{ItemKind::via, no_net, probe.first, probe.last, disc(at, 0), 0, {}, 0})) {
-                const Item& item = world_.item(id);
-                const Box bound = item.shape.bound();
-                if (item.kind == ItemKind::pad && item.first == item.last && item.net == net_ && at.x >= bound.x0 && at.x <= bound.x1 && at.y >= bound.y0 && at.y <= bound.y1) free = false;
-            }
-        }
         if (free) {
             std::vector<std::size_t> found = world_.conflicts(probe);
             if (partner_ != no_net) {
@@ -549,7 +566,7 @@ public:
         const auto flush = [&](std::size_t to) {
             if (to == from) return;
             const Point a = point(chain[from]->cell), b = point(chain[to]->cell);
-            Nm half = half_;
+            Nm half = halves_[chain[from]->cell.layer];
             for (std::size_t step = from; step <= to; ++step) half = std::min(half, half_at(chain[step]->cell));
             path.items.push_back(own({ItemKind::track, net_, chain[from]->cell.layer, chain[from]->cell.layer, capsule(a, b, half), 0, {}, 0}));
             path.least_width = path.least_width == 0 ? 2 * half : std::min(path.least_width, 2 * half);
@@ -608,6 +625,7 @@ public:
     }
 
     bool exhausted() const { return exhausted_; }
+
     Nm width() const { return 2 * half_; }
     const Box& outline() const { return board_.outline; }
 
@@ -624,7 +642,14 @@ private:
     bool oriented_ = false, tolled_ends_ = false, flat_ = false;
     Point end_from_, end_to_;
     Point near_axis_, far_axis_;
-    std::vector<std::pair<Box, Nm>> necks_;
+    struct Neck {
+        Box bound;
+        Nm half = 0, least = 0;
+    };
+    std::vector<Neck> necks_;
+    std::vector<Nm> needs_, halves_;
+    std::vector<std::size_t> shunned_;
+    Nm clearance_ = 0;
     std::int64_t turn_ = 0, via_ = 0, greed_ = 0, cross_ = 0;
     Box window_;
     std::unordered_map<Key, bool> legal_, drill_;
@@ -705,10 +730,22 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
     }
 }
 
+bool sound_path(const World& world, const SearchSetup& setup, const Path& path) {
+    return std::none_of(path.items.begin(), path.items.end(), [&](const Item& item) {
+        if (world.conflict(item)) return true;
+        for (const std::size_t id : setup.shun) {
+            if (!world.present(id)) continue;
+            const Item& other = world.item(id);
+            if (other.first <= item.last && item.first <= other.last && touching(item.shape, other.shape)) return true;
+        }
+        return false;
+    });
+}
+
 SearchResult checked(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals, bool drop) {
     SearchResult exact = search(world, setup, net, sources, goals, drop, false);
     if (!exact.path || setup.soft_from != 0) return exact;
-    const bool sound = std::none_of(exact.path->items.begin(), exact.path->items.end(), [&](const Item& item) { return world.conflict(item).has_value(); });
+    const bool sound = sound_path(world, setup, *exact.path);
     if (sound) return exact;
     SearchResult guarded = search(world, setup, net, sources, goals, drop, true);
     guarded.opened += exact.opened;
@@ -722,7 +759,7 @@ SearchResult find_path_to(const World& world, const SearchSetup& setup, int net,
     const std::pair<Point, std::size_t> spot{goal, layer};
     SearchResult exact = search(world, setup, net, sources, {}, false, false, &spot);
     if (!exact.path) return exact;
-    const bool sound = std::none_of(exact.path->items.begin(), exact.path->items.end(), [&](const Item& item) { return world.conflict(item).has_value(); });
+    const bool sound = sound_path(world, setup, *exact.path);
     if (sound) return exact;
     SearchResult guarded = search(world, setup, net, sources, {}, false, true, &spot);
     guarded.opened += exact.opened;

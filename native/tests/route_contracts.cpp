@@ -897,6 +897,64 @@ void shut_exits_are_named() {
     Board sensing = chip(0, far_ahead);
     sensing.taps = {{"U1.2", "C1.1"}};
     require(shut_exits(World(sensing)).empty(), "a pin that senses at another pad is not shut by its own pad");
+    Board turned = chip(1, ahead);
+    turned.fixed.push_back(pad(0, {20 * unit, 20 * unit}, "J1.1"));
+    World turned_world(turned);
+    const RunReport turned_run = route_all(turned_world, RunSetup{});
+    require(turned_run.stubs == 1 && turned_run.complete(), "a crowded pin whose straight way out is shut is given its exit stub on a side that is open: " + turned_run.summary(turned));
+}
+
+void plane_pins_join_planted_copper() {
+    using namespace fixture;
+    const Nm long_half = 2 * unit / 5, short_half = unit / 8, row_pitch = unit / 2;
+    const int rows = 4;
+    Board board = board_of(six);
+    board.fixed.clear();
+    for (const Nm column : {10 * unit, 14 * unit})
+        for (int row = 0; row < rows; ++row) {
+            const Point at{column, 10 * unit + row * row_pitch};
+            const bool grounded = column == 10 * unit && row == 1;
+            board.fixed.push_back({ItemKind::pad, grounded ? ground : no_net, 0, 0, rectangle({at.x - long_half, at.y - short_half, at.x + long_half, at.y + short_half}), 0,
+                                   "U1." + std::to_string(board.fixed.size() + 1)});
+        }
+    const Point middle{12 * unit, 10 * unit + 3 * row_pitch / 2};
+    board.fixed.push_back(pad(ground, middle, "U1.9"));
+    board.fixed.push_back({ItemKind::via, ground, 0, six - 1, disc(middle, via_pad / 2), via_drill, "via"});
+    World world(board);
+    const RunReport run = route_all(world, RunSetup{});
+    const std::vector<Item> copper = world.routed();
+    const CheckReport judged = verify(board, copper);
+    const bool drilled = std::any_of(copper.begin(), copper.end(), [](const Item& item) { return item.kind == ItemKind::via; });
+    require(run.complete() && judged.ok() && run.inward == 1 && !drilled,
+            "a plane pin facing an exposed pad of its net that already reaches the plane joins it by a track and drills nothing: " + run.summary(board) + judged.summary());
+}
+
+void tracks_carry_their_current() {
+    using namespace fixture;
+    Board board = board_of(six);
+    for (Layer& layer : board.rules.layers) layer.copper = copper;
+    board.rules.layers[2].copper = copper / 2;
+    board.fixed = {pad(first_net, left, "A.1"), pad(first_net, right, "B.1"), pad(first_net, {10 * unit, 20 * unit}, "C.1")};
+    board.pin_current = {{"A.1", 1.5}, {"B.1", -1.5}};
+    World world(board);
+    const RunReport run = route_all(world, RunSetup{});
+    const CheckReport judged = verify(board, world.routed());
+    require(run.complete() && judged.ok(), "every track of a net without a pour is as wide as its heaviest pin needs, the branch to a pin of no current too: " + run.summary(board) + judged.summary());
+    Nm narrowest = 0;
+    for (const Item& item : world.routed())
+        if (item.kind == ItemKind::track && item.first == 0) narrowest = narrowest == 0 ? 2 * item.shape.radius : std::min(narrowest, 2 * item.shape.radius);
+    require(narrowest >= std::min(width_for(1.5, copper, false), 2 * pad_half), "no track on the outer layer is narrower than the current allows next to a pad");
+    Board blocked = board;
+    for (std::size_t layer : {std::size_t{0}, six - 1})
+        blocked.fixed.push_back({ItemKind::keepout, no_net, layer, layer, rectangle({14 * unit, outline.y0, 16 * unit, outline.y1}), 0, "wall"});
+    World inner_world(blocked);
+    const RunReport inner_run = route_all(inner_world, RunSetup{});
+    const CheckReport inner_check = verify(blocked, inner_world.routed());
+    Nm inner = 0;
+    for (const Item& item : inner_world.routed())
+        if (item.kind == ItemKind::track && item.first == 2) inner = std::max(inner, 2 * item.shape.radius);
+    require(inner_run.complete() && inner_check.ok(), "a current-carrying net routed past a wall on the outer layers passes the check: " + inner_run.summary(blocked) + inner_check.summary());
+    require(inner >= width_for(1.5, copper / 2, true), "a track on an inner layer of thinner copper is as wide as the current needs there");
 }
 }
 
@@ -1016,8 +1074,8 @@ void pad_vias_follow_the_setup() {
     using namespace fixture;
     Board board = board_of(six);
     board.fixed = {pad(first_net, left, "A.1"), pad(first_net, right, "B.1", six - 1, six - 1)};
+    board.rules.pad_vias = false;
     RunSetup setup;
-    setup.search.pad_vias = false;
     World world(board);
     const RunReport run = route_all(world, setup);
     std::size_t padded = 0, drilled = 0;
@@ -1031,6 +1089,24 @@ void pad_vias_follow_the_setup() {
         }
     }
     require(run.complete() && drilled > 0 && padded == 0, "with vias in pads refused by the setup, a net that must change layer drills beside its pads: " + run.summary(board));
+    const Item inside = via(board, first_net, left);
+    const Item foreign = via(board, second_net, Point{left.x, left.y + 4 * unit});
+    require(World(board).conflict(inside).has_value(), "a via in a pad of its own net is refused wherever it is placed when the fabricator does not fill and cap vias");
+    Board capped = board;
+    capped.rules.pad_vias = true;
+    require(!World(capped).conflict(inside).has_value(), "a via in a pad of its own net is allowed when the fabricator fills and caps vias");
+    const Item beside = via(board, first_net, Point{left.x + pad_half + via_pad / 2, left.y});
+    require(!World(board).conflict(beside).has_value(), "a via whose hole stays off the pad is not a via in the pad");
+    Board lone = board;
+    lone.fixed = {pad(first_net, left, "A.1")};
+    Board lone_capped = capped;
+    lone_capped.fixed = lone.fixed;
+    const std::vector<Item> copper{inside};
+    const CheckReport refused = verify(lone, copper);
+    require(refused.padded.size() == 1 && !refused.ok(), "the check fails a via in a pad of its own net when the fabricator does not fill and cap vias");
+    const CheckReport kept = verify(lone_capped, copper);
+    require(kept.padded.size() == 1 && kept.ok(), "the check counts but allows a via in a pad of its own net when the fabricator fills and caps vias");
+    require(!in_own_pad(foreign, board.fixed.front()), "a via of another net is never a via in this pad");
 }
 
 void spokes_are_kept_clear() {
@@ -1147,6 +1223,8 @@ int main() {
         board_file_is_the_input();
         pairs_run_coupled();
         shut_exits_are_named();
+        tracks_carry_their_current();
+        plane_pins_join_planted_copper();
         straddled_pins_are_guarded();
         power_layer_is_shared();
         power_seeds_vary_the_plan();
