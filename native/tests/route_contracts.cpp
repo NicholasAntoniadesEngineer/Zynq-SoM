@@ -672,6 +672,9 @@ void shut_exits_are_named() {
     require(shut_exits(World(own)).empty(), "a pad of the pin's own net does not shut its way out");
     const Board clear = chip(1, far_ahead);
     require(shut_exits(World(clear)).empty(), "a pad beyond one via site does not shut the way out");
+    Board sensing = chip(0, far_ahead);
+    sensing.taps = {{"U1.2", "C1.1"}};
+    require(shut_exits(World(sensing)).empty(), "a pin that senses at another pad is not shut by its own pad");
 }
 }
 
