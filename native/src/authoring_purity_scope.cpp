@@ -64,6 +64,7 @@ AuthoringPurityScope native_authoring_purity_scope() {
         "native/src/copper_debt.cpp::schgen::sheet | const schgen::CircuitSheetIr &(const schgen::CopperDebtSources &, const std::string &, const std::string &)",
         "native/src/schematic_place_pages.cpp::schgen::schematic_place::split_auxiliary | std::pair<schgen::CircuitSheetIr, std::vector<std::string>> (const schgen::CircuitSheetIr &)",
         "native/src/schematic_place_pages.cpp::schgen::schematic_place::subset_page | schgen::CircuitSheetIr (const schgen::CircuitSheetIr &, const std::set<std::string> &, int)",
+        "native/src/schematic_place_core.cpp::schgen::schematic_place::split_label_nets | schgen::CircuitSheetIr (const schgen::CircuitSheetIr &)",
         "native/src/selftest.cpp::schgen::selftest_rail_decoupling_fixture | schgen::CircuitSheetIr ()",
         "native/src/selftest.cpp::schgen::selftest_esd_clamp_fixture | schgen::CircuitSheetIr ()",
         "native/src/selftest_full_models.cpp::schgen::delete_part | void (schgen::CircuitSheetIr &, const std::string &)",

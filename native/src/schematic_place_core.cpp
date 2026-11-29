@@ -99,6 +99,9 @@ int priority(const std::string& kind) {
 template <typename T, typename Predicate> void remove_if(std::vector<T>& values, Predicate predicate) {
     values.erase(std::remove_if(values.begin(), values.end(), predicate), values.end());
 }
+std::string pin_net_name(const std::string& net, std::size_t index) {
+    return net + std::string(PIN_NET_MARK) + std::to_string(index + 1);
+}
 }  // namespace
 
 std::pair<double, double> text_wh(const std::string& text) {
@@ -160,9 +163,63 @@ std::string side_of_rotation(int rotation) {
     }
 }
 
+std::set<std::string> label_drawn_nets(const CircuitSheetIr& circuit) {
+    std::set<std::string> out;
+    for (const auto& hint : circuit.hints) {
+        if (hint.style != LABEL_STYLE) continue;
+        const auto found = std::find_if(circuit.nets.begin(), circuit.nets.end(),
+            [&](const auto& n) { return n.name == hint.net; });
+        if (found == circuit.nets.end())
+            throw std::invalid_argument("sheet " + py_quote(circuit.name) + ": label hint on " + py_quote(hint.net)
+                + ", which is not a net of the sheet");
+        if (found->net_class != "signal")
+            throw std::invalid_argument("sheet " + py_quote(circuit.name) + ": label hint on " + py_quote(hint.net)
+                + ": only a signal net is drawn by labels, and it is a " + found->net_class + " net");
+        out.insert(hint.net);
+    }
+    return out;
+}
+
+std::map<std::string, std::string> label_pin_nets(const CircuitSheetIr& circuit) {
+    const auto drawn = label_drawn_nets(circuit);
+    std::set<std::string> taken;
+    for (const auto& n : circuit.nets) taken.insert(n.name);
+    std::map<std::string, std::string> out;
+    for (const auto& n : circuit.nets) {
+        if (!drawn.count(n.name)) continue;
+        for (std::size_t k = 0; k < n.pins.size(); ++k) {
+            const auto name = pin_net_name(n.name, k);
+            if (!taken.insert(name).second)
+                throw std::invalid_argument("sheet " + py_quote(circuit.name) + ": label-drawn net " + py_quote(n.name)
+                    + " cannot name its pin " + n.pins[k].ref + "." + n.pins[k].pin + " " + py_quote(name)
+                    + ", which is already a net of the sheet");
+            out.emplace(name, n.name);
+        }
+    }
+    return out;
+}
+
+CircuitSheetIr split_label_nets(const CircuitSheetIr& circuit) {
+    const auto names = label_pin_nets(circuit);
+    if (names.empty()) return circuit;
+    std::set<std::string> drawn;
+    for (const auto& entry : names) drawn.insert(entry.second);
+    CircuitSheetIr out = circuit;
+    out.nets.clear();
+    for (const auto& n : circuit.nets) {
+        if (!drawn.count(n.name)) { out.nets.push_back(n); continue; }
+        for (std::size_t k = 0; k < n.pins.size(); ++k)
+            out.nets.push_back({pin_net_name(n.name, k), n.net_class, {n.pins[k]}});
+    }
+    out.hints.erase(std::remove_if(out.hints.begin(), out.hints.end(),
+        [&](const auto& hint) { return drawn.count(hint.net) != 0; }), out.hints.end());
+    return out;
+}
+
 Engine::Engine(const CircuitSheetIr& circuit, SymbolLibrary& library, const SchematicSpacing& spacing,
         QuantizationCounts* invocation_counts)
-    : counts(invocation_counts ? invocation_counts : &owned_counts), c(circuit), lib(library), sp(spacing) {
+    : counts(invocation_counts ? invocation_counts : &owned_counts), c(split_label_nets(circuit)),
+      label_of(label_pin_nets(circuit)), lib(library), sp(spacing) {
     for (std::size_t i = 0; i < c.parts.size(); ++i) {
         if (!parts_.emplace(c.parts[i].ref, i).second)
             throw SchematicPlaceError("duplicate part reference " + c.parts[i].ref);
@@ -314,6 +371,7 @@ void Engine::_classify() {
         const auto* n1 = net_of(p.ref, *pins.begin());
         const auto* n2 = net_of(p.ref, *std::next(pins.begin()));
         if (!n1 || !n2) throw SchematicPlaceError(p.ref + ": unnetted passive");
+        if (label_of.count(n1->name) || label_of.count(n2->name)) continue;
         const auto& a = n1->net_class; const auto& b = n2->net_class;
         if ((a == "power" && b == "ground") || (a == "ground" && b == "power")) {
             cluster[a == "power" ? n1->name : n2->name].push_back(p.ref);
@@ -394,6 +452,14 @@ void Engine::_extract_float_chains() {
         if (floating.count(s.b)) legs.at(s.b).push_back({s.ref, s.a, kind_of(s.a)});
     }
     float_chains.clear();
+    std::set<std::string> beside_labels;
+    for (const auto& p : c.parts) {
+        if (std::find(multi.begin(), multi.end(), p.ref) != multi.end()) continue;
+        std::vector<const CircuitNetIr*> ends;
+        for (const auto& number : lib.pin_numbers(p.lib_id)) ends.push_back(net_of(p.ref, number));
+        if (std::none_of(ends.begin(), ends.end(), [&](const auto* n) { return n && label_of.count(n->name); })) continue;
+        for (const auto* n : ends) if (n && !label_of.count(n->name)) beside_labels.insert(n->name);
+    }
     std::set<std::string> seen, unmatched;
     for (const auto& f : floating) {
         if (seen.count(f) || legs.at(f).empty()) continue;
@@ -405,6 +471,10 @@ void Engine::_extract_float_chains() {
                 if (leg.kind == "float" && component.insert(leg.far).second) todo.push_back(leg.far);
         }
         seen.insert(component.begin(), component.end());
+        if (std::any_of(component.begin(), component.end(), [&](const auto& n) { return beside_labels.count(n) != 0; })) {
+            for (const auto& n : component) for (const auto& leg : legs.at(n)) unmatched.insert(leg.ref);
+            continue;
+        }
         if (component.size() == 1 && net(f).net_class == "port" && legs.at(f).size() == 1
             && legs.at(f).front().kind == "pin") continue;
         try { float_chains.push_back(_linearise(component, legs)); }
@@ -518,6 +588,49 @@ ChainPtr Engine::_linearise_port_strap(const std::set<std::string>& component,
     }
     std::reverse(chain->legs.begin(), chain->legs.end());
     return chain;
+}
+
+void Engine::_restore_label_nets(SchematicPlacement& out) {
+    if (label_of.empty()) return;
+    const auto drawn = [&](const std::string& name) {
+        const auto found = label_of.find(name);
+        return found == label_of.end() ? name : found->second;
+    };
+    for (const auto& h : out.hlabels)
+        if (label_of.count(h.name)) throw SchematicPlaceError("label-drawn pin net " + py_quote(h.name) + " was given a sheet label");
+    const std::string owner_tag = "label:";
+    std::map<std::string, std::vector<std::size_t>> boxes;
+    for (std::size_t i = 0; i < out.boxes.size(); ++i) {
+        const auto& box = out.boxes[i];
+        if (box.kind != "label" || box.owner.compare(0, owner_tag.size(), owner_tag) != 0) continue;
+        const auto name = box.owner.substr(owner_tag.size());
+        if (label_of.count(name)) boxes[name].push_back(i);
+    }
+    std::map<std::string, std::size_t> used;
+    for (auto& l : out.llabels) {
+        if (!label_of.count(l.name)) continue;
+        auto& next = used[l.name];
+        const auto& slots = boxes[l.name];
+        if (next >= slots.size()) throw SchematicPlaceError("label-drawn pin net " + py_quote(l.name) + " has a label without its box");
+        const auto target = drawn(l.name);
+        out.boxes[slots[next++]] = visual(llabel_box(target, l.x, l.y, l.rotation), "label", owner_tag + target);
+        l.name = target;
+    }
+    for (const auto& [name, slots] : boxes)
+        if (used[name] != slots.size()) throw SchematicPlaceError("label-drawn pin net " + py_quote(name) + " has a label box without its label");
+    decltype(out.plans) plans;
+    for (auto& [name, paths] : out.plans) {
+        const auto target = drawn(name);
+        const auto found = std::find_if(plans.begin(), plans.end(), [&](const auto& entry) { return entry.first == target; });
+        if (found == plans.end()) plans.push_back({target, std::move(paths)});
+        else found->second.insert(found->second.end(), std::make_move_iterator(paths.begin()), std::make_move_iterator(paths.end()));
+    }
+    out.plans = std::move(plans);
+    std::set<std::string> bridged;
+    for (const auto& name : out.label_bridged) bridged.insert(drawn(name));
+    for (const auto& entry : label_of) bridged.insert(entry.second);
+    out.label_bridged = std::move(bridged);
+    for (auto& stub : _open_stubs) stub.net = drawn(stub.net);
 }
 
 }  // namespace schematic_place

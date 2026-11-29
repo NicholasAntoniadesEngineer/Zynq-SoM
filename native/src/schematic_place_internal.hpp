@@ -9,6 +9,8 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
+#include <string_view>
 #include <tuple>
 
 namespace schgen::schematic_place {
@@ -42,6 +44,9 @@ inline constexpr Tuned LABEL_LEFT{180, "rotation in degrees of a label closing a
 inline constexpr Tuned QUARTER_TURN{90, "degrees between the orientations a schematic symbol can be drawn in"};
 inline constexpr Tuned FULL_TURN{360, "degrees in one turn, the end of the orientations tried for a seated part"};
 inline constexpr double GRAFT_STEP = 2 * U;
+inline constexpr std::string_view LABEL_STYLE = "label";
+inline constexpr std::string_view PIN_NET_MARK = "~";
+inline constexpr Tuned LABEL_ROUNDS{4, "signal nets the label fallback may draw by labels on one page, one per round: the feedback loop of a cross-coupled transistor pair runs through at most four nets, the input and the output net of each transistor, so four rounds can cut every net of such a loop (the motor carrier's battery cut-off latch needed two); each round costs one more full placement of the page"};
 // Count attempted scalar entry, including a throwing quantizer; no arithmetic replay.
 inline double gsnap(double v, QuantizationCounts* counts) {
     return schematic_grid::gsnap(v, U, counts);
@@ -212,6 +217,7 @@ public:
     double gfloor(double v) const { return schematic_place::gfloor(v, counts); }
     double gceil(double v) const { return schematic_place::gceil(v, counts); }
     const CircuitSheetIr c;
+    const std::map<std::string, std::string> label_of;
     SymbolLibrary& lib;
     SchematicSpacing sp;
     SchematicPlacement pl;
@@ -321,6 +327,7 @@ public:
     void _stack_from_pin(const FloatChain&, Point, const std::string& side,
                           const std::string& text_side = "right");
     void _signal_islet_drop(const std::string&, Point, const std::string& side);
+    void _top_port_rise(const std::string&, const SymbolPin&, Point);
     void _chain_mid_features(const FloatChain&, const std::string&, Point);
     void _chain_mid_features_left(const FloatChain&, const std::string&, Point);
     void _bridge(const std::string& net);
@@ -413,6 +420,7 @@ public:
     void _stack_or_defer(const FloatChain&, Point, const std::string& side);
     void _graft_pending();
     void _graft_unplaced();
+    void _restore_label_nets(SchematicPlacement&);
     SchematicPlacement run();
 
 private:
@@ -423,6 +431,10 @@ private:
 // schematic_place_pages.cpp: auxiliary split/add, centering, visual retries and
 // partitioning. These future definitions implement the public entry points.
 std::pair<CircuitSheetIr, Refs> split_auxiliary(const CircuitSheetIr&);
+std::set<std::string> label_drawn_nets(const CircuitSheetIr&);
+CircuitSheetIr split_label_nets(const CircuitSheetIr&);
+std::map<std::string, std::string> label_pin_nets(const CircuitSheetIr&);
+std::vector<std::string> named_signal_nets(const CircuitSheetIr&, const std::string& failure);
 void add_probe_row(Engine&, const CircuitSheetIr& original, const Refs&);
 void translate(SchematicPlacement&, double dx, double dy);
 void center_on_sheet(SchematicPlacement&, QuantizationCounts* counts = nullptr);
@@ -446,7 +458,11 @@ struct PagePlan {
 PagePlan plan_pages_with_fit(const CircuitSheetIr&, SymbolLibrary&,
     const std::function<bool(const CircuitSheetIr&)>& fits);
 using PagePlacer = std::function<SchematicPlacedPage(const CircuitSheetIr&, int max_attempts)>;
-SchematicPages paginate_with(const CircuitSheetIr&, SymbolLibrary&, int max_attempts, const PagePlacer&);
+using PageRescue = std::function<SchematicPlacedPage(const CircuitSheetIr&, const std::string& failure)>;
+SchematicPlacedPage rescue_with_labels(const CircuitSheetIr&, const std::string& failure,
+    const std::function<SchematicPlacedPage(const CircuitSheetIr&)>& place);
+SchematicPages paginate_with(const CircuitSheetIr&, SymbolLibrary&, int max_attempts, const PagePlacer&,
+    const PageRescue& rescue = {});
 SchematicPlacedPage place_and_route_with(const CircuitSheetIr&, SymbolLibrary&,
     const SchematicSpacing&, int max_attempts, const PageOperations&, QuantizationCounts* counts = nullptr);
 

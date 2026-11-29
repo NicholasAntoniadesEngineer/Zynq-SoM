@@ -726,6 +726,11 @@ std::optional<FloatChain> Engine::_local_drop_chain(const std::string& name, con
     const auto& far = required_net(net_of(local, other_pin(local, _pin_of_net(local, name))), local);
     return FloatChain{"pin", name, {{local, name, far.name}}, {}};
 }
+void Engine::_top_port_rise(const std::string& name, const SymbolPin& ppin, Point pt) {
+    const Point end{pt.first, py_round(pt.second - sp.port_run, 3)};
+    pl.plan(name, {pt, end});
+    label(name, end.first, end.second, static_cast<int>(LABEL_ABOVE.value), label_shape(ppin.etype));
+}
 void Engine::_signal_islet_drop(const std::string& name, Point pt, const std::string& side) {
     const Point end{pt.first, py_round(pt.second + (side == "top" ? -1 : 1) * sp.port_run, 3)};
     pl.plan(name, {pt, end}); llabel(name, end.first, end.second, 0); _bridge(name);
@@ -812,6 +817,9 @@ void Engine::_cell(const std::string& ref, double ax, double ay, Handled& handle
                 continue;
             }
             if (pin_stacks.contains(n->name)) { const auto chain = take(pin_stacks, n->name); _stack_or_defer(*chain, pt, side); continue; }
+            if (n->net_class == "port" && side == "top" && !pull.contains(n->name) && !hang.contains(n->name)) {
+                _top_port_rise(n->name, *item.pin, pt); continue;
+            }
             if (n->net_class == "port") { ports.push_back(item); continue; }
             if (const auto local = _local_drop_chain(n->name, ref)) { _stack_or_defer(*local, pt, side); continue; }
             if (n->net_class == "signal") { _signal_islet_drop(n->name, pt, side); continue; }

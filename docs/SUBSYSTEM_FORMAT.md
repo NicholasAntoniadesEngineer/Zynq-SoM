@@ -176,9 +176,13 @@ For a pair kind, the complement net is typed automatically with the same kind, `
 
 ### 3.6 `hints`
 
-Entry keys `net` (name, required) and `style` (name, required). Calls `CircuitAuthor::hint`. The styles are `trunk` and `path`: `hint('N'): unknown style 'S' (known: ['trunk', 'path'])`. The net must exist: `hint('N'): not a declared net`. A second hint for a net replaces the first.
+Entry keys `net` (name, required) and `style` (name, required). Calls `CircuitAuthor::hint`. The styles are `trunk`, `path` and `label`: `hint('N'): unknown style 'S' (known: ['trunk', 'path', 'label'])`. The net must exist: `hint('N'): not a declared net`. A second hint for a net replaces the first.
 
 `trunk` draws a signal net as one bar that its pins tap. `path` marks a power rail as a segment of the sheet's power path: the hinted rails must form one chain joined by series elements (a two-pin part, or a part whose power pins sit on exactly two of the hinted rails), and the schematic draws that chain as one left-to-right row at the top of the sheet, from the connector on the first rail to the connector on the last, with each rail's capacitors and rail-to-ground chains hanging below it. A `path` hint on a net that is not a power rail fails with `power path: hinted net N is not a power rail`; rails that do not form one chain fail with `power path: the hinted rails are not one chain of series elements`.
+
+`label` draws a signal net without wires between its pins: each pin gets a short wire ending in a local label with the net name, seated where it overlaps nothing, and KiCad joins the pins through the equal labels on the sheet. The placer lays out the rest of the sheet as if the net were absent: no wiring pattern sees it, and a two-pin part on it is seated beside its other net (or apart from the drawing when that net is a rail or is also drawn by labels) with the label at its free end. Use it to cut a feedback loop, such as the cross-coupled pair of a latch, that the wiring patterns cannot draw. Only a signal net takes it: `hint('N'): style 'label' draws a signal net by its labels, and 'N' is a <class> net` (power and ground nets already have their symbols and port nets their sheet labels).
+
+The schematic placer also draws nets by labels on its own, as a reported last resort. When a page cannot be placed and the failure names signal nets of the page (a pin with no free escape lane, a contested grid cell, a wire into a symbol), the placer draws the first named signal net by labels and places the page again, up to four nets per page; power, ground and port nets are never chosen. The board's `sheet_gates` report lists every page drawn this way with its nets and the failure that caused it. When the page still cannot be placed, it fails with `sheet 'S' cannot be placed even with signal nets drawn by labels: the label fallback drew [...] by labels in turn`, followed by the last failure and the first one.
 
 ### 3.7 `draws`
 

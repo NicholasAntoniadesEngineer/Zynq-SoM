@@ -38,11 +38,19 @@ struct SchematicPlacement : SchematicRoutePlacement {
     void plan(const std::string& net, const std::vector<RoutePoint>& points);
 };
 
+struct SchematicLabelRescue {
+    std::vector<std::string> nets;
+    std::string failure;
+    bool used() const { return !nets.empty(); }
+    std::string summary(const std::string& page) const;
+};
+
 struct SchematicPlacedPage {
     CircuitSheetIr circuit;
     SchematicPlacement placement;
     SchematicRoutedSheet routed;
     SheetGeometry geometry;
+    SchematicLabelRescue rescue;
 };
 
 struct SchematicPages {

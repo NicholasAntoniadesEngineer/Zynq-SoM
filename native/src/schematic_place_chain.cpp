@@ -690,6 +690,8 @@ SchematicPlacement Engine::run() {
     Refs missing; for (const auto& p : c.parts) if (!_done.count(p.ref)) missing.push_back(p.ref);
     std::sort(missing.begin(), missing.end());
     require(missing.empty(), "engine left parts unplaced: " + ref_list(missing) + " — no topology pattern matched them");
+    _restore_label_nets(result);
+    pl = result;
     return result;
 }
 

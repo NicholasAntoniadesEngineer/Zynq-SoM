@@ -72,9 +72,10 @@ void schematic_stage(Context& c){
             const auto band=std::find_if(c.index.begin(),c.index.end(),[&](const auto& x){return x.first==sc.name;});
             if(band==c.index.end())throw ProjectError("missing stable reference band "+sc.name);
             const auto page_of=split.paged()?std::optional<std::string>(sc.name):std::nullopt;
-            std::vector<std::string> sheet_cc,drawn;std::vector<SheetCheck> sheet_checks;std::vector<BoardSheetInput> sheet_inputs;bool sheet_cc_ok=true;
+            std::vector<std::string> sheet_cc,drawn,rescued;std::vector<SheetCheck> sheet_checks;std::vector<BoardSheetInput> sheet_inputs;bool sheet_cc_ok=true;
             for(auto& page:split.pages){
                 const auto& name=page.circuit.name;
+                if(page.rescue.used())rescued.push_back(page.rescue.summary(name));
                 const auto cc=c.measure("sheet_cc_validation",[&]{return check_board_sheet_cc(page.circuit,page.placement,page.routed,resolve);});
                 sheet_cc_ok=sheet_cc_ok&&cc.ok();sheet_cc.push_back(cc.summary());
                 SchematicDesign d;d.circuit=page.circuit;const auto& p=page.placement;
@@ -89,6 +90,7 @@ void schematic_stage(Context& c){
             }
             cc_ok=cc_ok&&sheet_cc_ok;cc_reports.insert(cc_reports.end(),sheet_cc.begin(),sheet_cc.end());
             if(!split.blobs.empty())sheet_reports.push_back(sheet_pages_report(sc.circuit,split));
+            sheet_reports.insert(sheet_reports.end(),rescued.begin(),rescued.end());
             for(auto& check:sheet_checks){check.report_index=sheet_reports.size();sheet_reports.emplace_back();checks.push_back(std::move(check));}
             for(auto& in:sheet_inputs)inputs.push_back(std::move(in));
             c.pages[sc.name]=std::move(drawn);++placed;
