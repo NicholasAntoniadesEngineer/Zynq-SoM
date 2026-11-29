@@ -344,7 +344,12 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     tree.insert(tree.end(), state.drops[other].begin(), state.drops[other].end());
                 }
             std::vector<std::size_t> added;
-            if (!tree.empty()) {
+            if (tree.empty()) {
+                state.done[index] = 1;
+                ++state.outcome.joined;
+                continue;
+            }
+            {
                 SearchResult found;
                 if (lay_loaded(world, sized(index), job.net, with_stubs(index), tree, false, true, added, found, opened)) {
                     state.done[index] = 1;

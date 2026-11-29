@@ -112,7 +112,7 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
     const auto& fabricator = board_fabrication().profile;
     const PcbEmitPolicy policy = pcb_emit_policy(stage.inputs.floorplan.project);
     setup.pad_vias = static_cast<double>(board_stackup().copper.size()) >= fabricator.number(fabricator_key::via_capped_layers) &&
-                            std::max(policy.signal_via_size, policy.thermal_via_size) <= fabricator.number(fabricator_key::via_capped_diameter);
+                     std::max(policy.signal_via_size, policy.thermal_via_size) <= fabricator.number(fabricator_key::via_capped_diameter);
     const RailPinCurrents currents = board_pin_currents(stage);
     setup.pin_current = currents.pins;
     setup.taps = currents.taps;
