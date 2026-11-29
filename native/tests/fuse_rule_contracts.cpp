@@ -70,7 +70,7 @@ ProjectCircuit fused_sheet(const std::string& lcsc = fixture::lcsc) {
 
 PowerPolicy policy_at(double volts) {
     PowerPolicy policy = default_power_policy();
-    policy.rails = {{fixture::upstream, {volts, "fixture"}}, {fixture::downstream, {volts, "fixture"}}};
+    policy.rails = {{fixture::upstream, {volts, "fixture", std::nullopt}}, {fixture::downstream, {volts, "fixture", std::nullopt}}};
     return policy;
 }
 
