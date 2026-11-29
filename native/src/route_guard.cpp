@@ -41,7 +41,7 @@ double distance_to(Point at, const Box& box) {
 
 }
 
-PourGuard::PourGuard(const World& world) : world_(world), seen_(world.board().fixed.size()) {
+PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers) : world_(world), seen_(world.board().fixed.size()) {
     const Board& board = world.board();
     std::vector<const Item*> drilled, joined;
     for (const Item& item : board.fixed) {
@@ -55,7 +55,7 @@ PourGuard::PourGuard(const World& world) : world_(world), seen_(world.board().fi
     for (const ViaKind& kind : board.rules.vias) widest = std::max(widest, kind.pad);
     for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
         const Layer& on = board.rules.layers[layer];
-        if (on.kind != LayerKind::plane || on.copper <= 0 || on.regions.empty()) continue;
+        if (on.kind != LayerKind::plane || on.copper <= 0 || on.regions.empty() || std::find(layers.begin(), layers.end(), layer) == layers.end()) continue;
         std::vector<const PourLoad*> carried;
         for (const PourLoad& load : loads)
             if (load.amps != 0 && !load.pads.empty() && board.references.count(load.net) == 0 && on.carries(load.net)) carried.push_back(&load);
@@ -138,8 +138,9 @@ PourGuard::PourGuard(const World& world) : world_(world), seen_(world.board().fi
                 std::string pins;
                 for (const Side& side : feeds.empty() ? draws : feeds)
                     for (const std::string& pin : side.load->pins) pins += (pins.empty() ? "" : ", ") + pin;
-                throw RouteError("route: " + board.nets[static_cast<std::size_t>(islands.net(island))].name + " on " + on.name + ": " + pins + " put " + std::to_string(alone) +
-                                 " A into a piece of its pour that no pin " + (feeds.empty() ? "feeds" : "draws from") + ", so the width that current needs cannot be kept while routing");
+                lonely_.push_back("route: " + board.nets[static_cast<std::size_t>(islands.net(island))].name + " on " + on.name + ": " + pins + " put " + std::to_string(alone) +
+                                  " A into a piece of its pour that no pin " + (feeds.empty() ? "feeds" : "draws from") + ", so the width that current needs cannot be kept while routing");
+                continue;
             }
             Pour pour;
             pour.layer = layer;
@@ -188,6 +189,19 @@ PourGuard::PourGuard(const World& world) : world_(world), seen_(world.board().fi
             pours_.push_back(std::move(pour));
         }
     }
+}
+
+std::vector<PourShortfall> PourGuard::shortfalls(Nm spare) const {
+    std::vector<PourShortfall> out;
+    for (const Pour& pour : pours_)
+        for (const Judge& judge : pour.judges) {
+            const Nm step = pour.picture.step, needs = static_cast<Nm>(judge.need) * step, has = static_cast<Nm>(judge.flow) * step;
+            if (has >= needs + spare) continue;
+            PourShortfall gap{pour.net, pour.layer, needs + spare, has, {}};
+            for (const std::size_t at : judge.neck) gap.neck.push_back(pour.picture.centre(at));
+            out.push_back(std::move(gap));
+        }
+    return out;
 }
 
 void PourGuard::discover() {
@@ -546,7 +560,12 @@ void PourGuard::augment(const Pour& pour, Judge& judge, std::size_t goal) {
                 if (judge.feeder[at] != none) visit(node(static_cast<std::size_t>(judge.feeder[at]), true), here);
             }
         }
-        if (reached == 2 * count) return;
+        if (reached == 2 * count) {
+            judge.neck.clear();
+            for (std::size_t at = 0; at < count; ++at)
+                if (judge.used[at] && stamps_[node(at, false)] == stamp_ && stamps_[node(at, true)] != stamp_) judge.neck.push_back(at);
+            return;
+        }
         const std::size_t end = reached / 2, last = came_[reached] / 2;
         std::size_t origin = reached;
         for (std::size_t step = reached; came_[step] != step; step = came_[step]) {

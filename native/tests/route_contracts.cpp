@@ -34,7 +34,7 @@ constexpr int first_net = 0, second_net = 1, ground = 2, third = 3, fourth = 4;
 constexpr std::uint64_t fnv_offset = 0xcbf29ce484222325ULL, fnv_prime = 0x100000001b3ULL;
 constexpr std::uint64_t variant_draws = 64;
 constexpr std::size_t sample_power_seeds = 4;
-constexpr double heavy_scale = 3, crowd_scale = 0.3, sample_scale = 0.33, light_scale = 0.3;
+constexpr double heavy_scale = 3, crowd_scale = 0.23, sample_scale = 0.33, light_scale = 0.3;
 constexpr std::uint64_t crowd_seed = 2;
 constexpr double trickle = 0.01;
 constexpr Point left{5 * unit, 10 * unit}, right{25 * unit, 10 * unit};

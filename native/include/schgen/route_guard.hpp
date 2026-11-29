@@ -19,11 +19,20 @@ inline constexpr NamedConstant diagonal_share{"diagonal_share", 0.70710678118654
 inline constexpr std::array route_guard_registry{reroute_reach, diagonal_share};
 }
 
+struct PourShortfall {
+    int net = no_net;
+    std::size_t layer = 0;
+    Nm needs = 0, has = 0;
+    std::vector<Point> neck;
+};
+
 class PourGuard {
 public:
-    explicit PourGuard(const World& world);
+    PourGuard(const World& world, const std::vector<std::size_t>& layers);
     bool admits(const Item& drilled);
     std::size_t pours() const { return pours_.size(); }
+    const std::vector<std::string>& lonely() const { return lonely_; }
+    std::vector<PourShortfall> shortfalls(Nm spare) const;
 
 private:
     struct Judge {
@@ -33,6 +42,7 @@ private:
         std::vector<char> used;
         std::vector<std::int32_t> feeder, path, after, outlet;
         std::vector<std::pair<std::size_t, std::size_t>> direct;
+        std::vector<std::size_t> neck;
     };
     struct Hole {
         std::size_t id = 0;
@@ -68,6 +78,7 @@ private:
 
     const World& world_;
     std::vector<Pour> pours_;
+    std::vector<std::string> lonely_;
     std::size_t seen_ = 0;
     std::vector<std::uint32_t> came_, stamps_;
     std::uint32_t stamp_ = 0;
