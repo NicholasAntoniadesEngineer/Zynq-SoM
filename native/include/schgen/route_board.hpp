@@ -4,6 +4,7 @@
 #include "schgen/route_geometry.hpp"
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -42,7 +43,7 @@ struct Region {
     int net = no_net;
     std::vector<Point> outline;
     int priority = 0;
-    Nm clearance = 0, least = 0, relief = 0, carry = 0;
+    Nm clearance = 0, least = 0, relief = 0;
 };
 
 class PlaneGrid;
@@ -147,6 +148,8 @@ Item track(const Board& board, int net, std::size_t layer, Point from, Point to)
 Item via(const Board& board, int net, Point at);
 const char* kind_name(ItemKind kind);
 
+class PourGuard;
+
 struct Conflict {
     std::size_t item = 0;
     bool edge = false;
@@ -162,7 +165,6 @@ public:
     std::optional<Conflict> conflict(const Item& candidate) const;
     std::vector<std::size_t> conflicts(const Item& candidate) const;
     bool pierces_safely(const Item& drilled) const;
-    bool corridor_kept(const Item& drilled, std::size_t layer) const;
     std::size_t add(const Item& item);
     void remove(std::size_t id);
     const PlaneGrid* plane(std::size_t layer) const { return &planes_[layer]; }
@@ -186,6 +188,7 @@ private:
     std::vector<std::pair<std::size_t, bool>> journal_;
     std::vector<PlaneGrid> planes_;
     Nm reach_ = 0;
+    mutable std::shared_ptr<PourGuard> guard_;
 };
 
 }

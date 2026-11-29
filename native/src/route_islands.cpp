@@ -54,6 +54,7 @@ Islands::Islands(const Board& board, std::size_t layer, const std::vector<const 
             for (Nm column = first_column; column <= last_column; ++column) visit(column, row);
     };
     const Nm reach = gap + least / 2;
+    reach_ = reach;
     for (const Item* item : drilled) {
         if (item->first > layer || item->last < layer) continue;
         each_cell(*item, reach, [&](Nm column, Nm row) {
@@ -111,6 +112,50 @@ std::vector<std::size_t> Islands::under(const Item& item) const {
         }
     std::sort(found.begin(), found.end());
     found.erase(std::unique(found.begin(), found.end()), found.end());
+    return found;
+}
+
+IslandPicture Islands::picture(std::size_t island) const {
+    const Nm coarse = static_cast<Nm>(constants::current_cell.value), ratio = std::max<Nm>(1, coarse / cell);
+    const Box& extent = extents_.at(island);
+    IslandPicture out;
+    out.origin = {box_.x0 + extent.x0 * cell, box_.y0 + extent.y0 * cell};
+    out.step = ratio * cell;
+    out.columns = (extent.x1 - extent.x0 + ratio) / ratio;
+    out.rows = (extent.y1 - extent.y0 + ratio) / ratio;
+    out.copper.assign(static_cast<std::size_t>(out.columns * out.rows), 0);
+    for (Nm row = 0; row < out.rows; ++row)
+        for (Nm column = 0; column < out.columns; ++column) {
+            bool whole = true;
+            for (Nm down = 0; down < ratio && whole; ++down)
+                for (Nm across = 0; across < ratio && whole; ++across) {
+                    const Nm fine_column = extent.x0 + column * ratio + across, fine_row = extent.y0 + row * ratio + down;
+                    whole = fine_column < columns_ && fine_row < rows_ && label_[static_cast<std::size_t>(fine_row * columns_ + fine_column)] == static_cast<std::int32_t>(island);
+                }
+            out.copper[static_cast<std::size_t>(row * out.columns + column)] = whole ? 1 : 0;
+        }
+    return out;
+}
+
+std::vector<std::size_t> pierced(const IslandPicture& picture, const Item& hole, Nm reach) {
+    std::vector<std::size_t> found;
+    if (picture.columns == 0) return found;
+    const Nm ratio = picture.step / cell;
+    const Box bound = hole.shape.bound();
+    const Nm first_column = std::max<Nm>(0, (bound.x0 - reach - picture.origin.x) / picture.step - 1), last_column = std::min(picture.columns - 1, (bound.x1 + reach - picture.origin.x) / picture.step + 1);
+    const Nm first_row = std::max<Nm>(0, (bound.y0 - reach - picture.origin.y) / picture.step - 1), last_row = std::min(picture.rows - 1, (bound.y1 + reach - picture.origin.y) / picture.step + 1);
+    for (Nm row = first_row; row <= last_row; ++row)
+        for (Nm column = first_column; column <= last_column; ++column) {
+            const std::size_t at = static_cast<std::size_t>(row * picture.columns + column);
+            if (!picture.copper[at]) continue;
+            bool cut = false;
+            for (Nm down = 0; down < ratio && !cut; ++down)
+                for (Nm across = 0; across < ratio && !cut; ++across) {
+                    const Point fine{picture.origin.x + (column * ratio + across) * cell + cell / 2, picture.origin.y + (row * ratio + down) * cell + cell / 2};
+                    cut = !apart(disc(fine, 0), hole.shape, reach);
+                }
+            if (cut) found.push_back(at);
+        }
     return found;
 }
 
