@@ -12,7 +12,8 @@
     "+VPRE",
     "+VIN_USB",
     "+VIN",
-    "BAT_KILL"
+    "BAT_KILL",
+    "BAT_SHDN"
   ],
   "placement": {
     "region": "board",
@@ -859,6 +860,7 @@
     },
     {
       "name": "BAT_SHDN",
+      "class": "port",
       "pins": [
         "U1.13",
         "Q5.3",
@@ -899,6 +901,13 @@
     },
     {
       "net": "BAT_KILL",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "BAT_SHDN",
       "kind": "single",
       "expect": {
         "instance": "non_empty"

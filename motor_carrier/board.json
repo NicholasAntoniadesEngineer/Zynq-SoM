@@ -227,6 +227,7 @@
           "IMON": "ESC_IMON",
           "VBAT_SENSE": "ESC_VBAT_SENSE",
           "PWR_FLT_N": "ESC_PWR_FLT_N",
+          "PWR_EN": "ESC_PWR_EN",
           "+5V": "+5V",
           "+3V3": "+3V3",
           "+5V_SERVO": "+5V_MOTOR_IO",
@@ -259,6 +260,7 @@
           "IMON": "som_j1_connector (bank 35 pin, tester ADC)",
           "VBAT_SENSE": "som_j1_connector (bank 35 pin, tester ADC)",
           "PWR_FLT_N": "board_control (TCA9535 P15)",
+          "PWR_EN": "esc_power_and_control (ESC POWER switch SW1 to the LM74930 EN; crosses the sheet's pages)",
           "OE_N": "som_j2_connector (bank 13 PL)",
           "OE_SENSE_N": "board_control (TCA9535 P04)",
           "IDLE_SEL": "som_j2_connector (bank 33 PL)",
@@ -490,11 +492,13 @@
           "GND": "GND",
           "+VDD_LOGIC": "+3V3_SC",
           "FLT_N": "VBAT_FLT_N",
-          "BAT_KILL": "VBAT_KILL"
+          "BAT_KILL": "VBAT_KILL",
+          "BAT_SHDN": "VBAT_SHDN"
         },
         "expects": {
           "FLT_N": "board_control (TCA9535 P02)",
-          "BAT_KILL": "board_control (TCA9535 P16)"
+          "BAT_KILL": "board_control (TCA9535 P16)",
+          "BAT_SHDN": "vbat_supply (cut-off latch output to the TPS26631 SHDN; crosses the sheet's pages)"
         }
       }
     }
