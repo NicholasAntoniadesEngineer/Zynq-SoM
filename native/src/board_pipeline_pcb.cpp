@@ -30,10 +30,7 @@
 namespace schgen::board_pipeline_detail {
 namespace {
 inline constexpr SearchConstant axis_edges{"axis_edges",1,"search axis A1, the edge assignment of derived edge sheets"};
-inline constexpr SearchConstant axis_plans{"axis_plans",7,"search axis A7, the arrangement finalists a seed skips"};
-inline constexpr SearchConstant axis_orders{"axis_orders",8,"search axis A8, the base edge order the squeeze rotates and reverses"};
-inline constexpr SearchConstant plan_skips{"plan_skips",4,"most arrangement finalists a seed skips: one per board side"};
-inline constexpr std::array layout_registry{axis_edges,axis_plans,axis_orders,plan_skips};
+inline constexpr std::array layout_registry{axis_edges,layout::axis_plans,layout::axis_orders,layout::plan_skips};
 inline constexpr double seconds_per_minute=60;
 inline constexpr double median_half=0.5;
 std::map<std::string,std::size_t> edge_choice_of(const FloorplanInput& in,std::uint64_t seed){
@@ -46,18 +43,6 @@ std::map<std::string,std::size_t> edge_choice_of(const FloorplanInput& in,std::u
         if(pick)out[sheet]=pick;
     }
     return out;
-}
-std::pair<layout::SearchChoice,std::size_t> tuning_of(std::uint64_t seed){
-    layout::SearchChoice choice;
-    if(!seed)return {choice,0};
-    std::size_t permutations=1;
-    for(std::size_t k=2;k<=choice.order.size();++k)permutations*=k;
-    const auto pick=static_cast<std::size_t>(seed_draw(seed,axis_orders.value,0)%permutations);
-    auto base=choice.order;
-    for(std::size_t k=0;k<pick;++k)std::next_permutation(base.begin(),base.end());
-    choice.order=base;
-    choice.plan_skip=static_cast<std::size_t>(seed_draw(seed,axis_plans.value,0)%plan_skips.value);
-    return {choice,pick};
 }
 struct SearchAttempt {
     std::uint64_t seed=0;std::size_t order=0;std::map<std::string,std::size_t> choice;layout::SearchChoice tuning;std::size_t permutation=0;std::optional<std::size_t> same_as,placed_by;
@@ -209,7 +194,7 @@ void pcb_stages(Context& c){
         const std::size_t seeds=c.options.layout?search.layout_seeds:1;
         for(std::size_t k=0;k<seeds;++k){
             SearchAttempt a;a.seed=k;a.order=k;a.choice=edge_choice_of(stage.inputs.floorplan,a.seed);
-            std::tie(a.tuning,a.permutation)=tuning_of(a.seed);
+            std::tie(a.tuning,a.permutation)=layout::search_choice_of(a.seed);
             if(!c.options.layout||!stage.inputs.floorplan.project.arrange)a.tuning.plan_skip=0;
             for(std::size_t j=0;j<k;++j)if(attempts[j].choice==a.choice&&!attempts[j].placed_by){a.placed_by=j;break;}
             for(std::size_t j=0;j<k;++j)if(attempts[j].choice==a.choice&&attempts[j].tuning.order==a.tuning.order&&
@@ -311,7 +296,9 @@ void pcb_stages(Context& c){
             for(const auto& a:attempts)if(!a.same_as&&!a.handed.empty()){
                 const std::string name="failed_seed_"+std::to_string(a.seed)+".layout.json";
                 c.report(name,a.handed);
-                text<<"REPLAY seed "<<a.seed<<": schgen layout-"<<(stage.inputs.floorplan.project.construct?"arrange":"check")<<" reports/"<<name<<"\n";
+                const auto& project=stage.inputs.floorplan.project;
+                text<<"REPLAY seed "<<a.seed<<": schgen layout-stage reports/"<<name<<" --seed "<<a.seed<<(project.construct?" --construct":"")
+                    <<(project.plan?" --plan":"")<<(project.arrange?" --arrange":"")<<"\n";
             }
             if(chosen)text<<"CHOSEN seed "<<attempts[*chosen].seed<<" by "<<(search.mode=="quick"?"objective among the first batch laid out":"objective")<<"\n";
             if(!areas.empty()&&ran){

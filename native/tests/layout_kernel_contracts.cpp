@@ -718,20 +718,12 @@ void parts_wait_off_the_board() {
     require(kernel.seat(1, {fixture::cluster_second, Turn::none, Face::top}) && !kernel.parked(1), "a legal seat puts the part on the board");
     const auto far = kernel.seat_rejection(2, {fixture::remote_site, Turn::none, Face::top});
     require(far && far->kind == Breach::contract, "a seat beyond the part's tie is refused");
-    bool threw = false;
-    try {
-        kernel.move(2, {fixture::remote_site, Turn::none, Face::top});
-    } catch (const LayoutError&) {
-        threw = true;
-    }
-    require(threw, "a part off the board cannot be moved, only seated");
-    threw = false;
-    try {
-        kernel.force({{2, {fixture::remote_site, Turn::none, Face::top}}});
-    } catch (const LayoutError&) {
-        threw = true;
-    }
-    require(threw, "a part off the board cannot be forced into place either");
+    const Pose nominal{fixture::crossing_site, Turn::none, Face::top};
+    require(kernel.move(2, nominal) && kernel.parked(2) && kernel.placement()[2] == nominal && kernel.violations().empty(),
+            "a part off the board rides with a move as a nominal pose and stays off the board until it is seated");
+    const Pose forced{fixture::remote_site, Turn::none, Face::top};
+    require(kernel.force({{2, forced}}) && kernel.parked(2) && kernel.placement()[2] == forced && kernel.violations().empty(),
+            "a forced move carries a waiting part's nominal pose without seating it");
     kernel.restore(start);
     require(kernel.parked_count() == 0 && has(kernel.violations(), Breach::overlap), "a snapshot restores which parts are on the board");
 }

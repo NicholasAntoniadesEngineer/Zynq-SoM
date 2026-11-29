@@ -406,19 +406,28 @@ bool Kernel::reserves_follow(const std::vector<Move>& moves, const std::vector<c
     return true;
 }
 
-bool Kernel::force(const std::vector<Move>& moves) {
+std::vector<Move> Kernel::waiting_moves(const std::vector<Move>& moves, std::vector<Move>& on_board) const {
+    std::vector<Move> waiting;
+    for (const auto& move : moves) (absent_.at(move.part) ? waiting : on_board).push_back(move);
+    return waiting;
+}
+
+void Kernel::carry_waiting(const std::vector<Move>& waiting) {
+    for (const auto& move : waiting) placement_[move.part] = move.pose;
+}
+
+bool Kernel::force(const std::vector<Move>& all) {
+    std::vector<Move> moves;
+    const std::vector<Move> waiting = waiting_moves(all, moves);
     std::vector<char> moved(placement_.size(), 0);
-    for (const auto& move : moves) {
-        if (absent_.at(move.part))
-            throw LayoutError("layout: " + problem_.parts[move.part].reference + " is off the board and must be seated before it moves");
-        moved.at(move.part) = 1;
-    }
+    for (const auto& move : moves) moved.at(move.part) = 1;
     std::vector<Box> boxes = reserve_boxes_;
     std::vector<std::size_t> carried;
     if (!reserves_follow(moves, moved, boxes, carried)) return false;
     for (const auto& move : moves) place(move.part, move.pose);
     reserve_boxes_ = std::move(boxes);
     refresh_nets(moves);
+    carry_waiting(waiting);
     return true;
 }
 
@@ -426,11 +435,12 @@ std::optional<Violation> Kernel::breach_at(std::size_t part, Nm guard, const std
     return first_breach(part, shapes_[part], placement_[part], guard, moved);
 }
 
-bool Kernel::attempt(const std::vector<Move>& moves, std::vector<std::size_t>* blockers, bool keep) {
+bool Kernel::attempt(const std::vector<Move>& all, std::vector<std::size_t>* blockers, bool keep) {
+    std::vector<Move> moves;
+    const std::vector<Move> waiting = waiting_moves(all, moves);
     std::vector<char> moved(placement_.size(), 0);
     for (const auto& move : moves) {
         const Part& item = problem_.parts.at(move.part);
-        if (absent_[move.part]) throw LayoutError("layout: " + item.reference + " is off the board and must be seated before it moves");
         if (item.fixed || moved[move.part]) return false;
         if (move.pose.face != placement_[move.part].face && !problem_.footprints[item.footprint].flippable)
             return false;
@@ -482,6 +492,7 @@ bool Kernel::attempt(const std::vector<Move>& moves, std::vector<std::size_t>* b
     }
     if (sound && keep) {
         refresh_nets(moves);
+        carry_waiting(waiting);
         return true;
     }
     for (std::size_t index = 0; index < moves.size(); ++index) {

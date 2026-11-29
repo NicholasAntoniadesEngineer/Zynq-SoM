@@ -1,5 +1,6 @@
 #pragma once
 
+#include "schgen/seed_draw.hpp"
 #include "schgen/layout_construct.hpp"
 #include "schgen/layout_adapter.hpp"
 #include "schgen/layout_sink.hpp"
@@ -80,6 +81,24 @@ struct SearchChoice {
     std::size_t plan_skip = 0;
 };
 
+inline constexpr SearchConstant axis_plans{"axis_plans", 7, "search axis A7, the arrangement finalists a seed skips"};
+inline constexpr SearchConstant axis_orders{"axis_orders", 8, "search axis A8, the base edge order the squeeze rotates and reverses"};
+inline constexpr SearchConstant plan_skips{"plan_skips", 4, "most arrangement finalists a seed skips: one per board side"};
+
+std::pair<SearchChoice, std::size_t> search_choice_of(std::uint64_t seed);
+
+struct LayFlags {
+    bool construct = false, plan = false, arrange = false;
+};
+
+struct LaidProblem {
+    StageResult result;
+    Problem held;
+    Placement placement;
+    Board board;
+};
+
+LaidProblem lay_problem(const Problem& problem, const Placement& placement, const LayFlags& flags, const SearchChoice& choice = SearchChoice{});
 void open_spacing(Kernel& kernel, const SqueezeOptions& settings, SpreadReport& report);
 void repair_start(Kernel& kernel, const SqueezeOptions& settings, StageResult& result, const std::function<void(bool)>& mark);
 std::size_t start_debt(const Kernel& kernel);
