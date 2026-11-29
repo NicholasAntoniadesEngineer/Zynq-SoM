@@ -282,7 +282,7 @@ CircuitSheetIr subset_page(const CircuitSheetIr& c, const std::set<std::string>&
         if (n.net_class == "port") for (const auto& p : c.port_types) if (p.net == n.name) out.port_types.push_back(p);
         for (const auto& h : c.hints) if (h.net == n.name) out.hints.push_back(h);
     }
-    for (const auto& l : c.loads) if (nets.count(l.rail)) out.loads.push_back(l);
+    for (const auto& l : c.loads) if (nets.count(l.rail) && (!l.at || refs.count(*l.at))) out.loads.push_back(l);
     for (const auto& w : c.waivers)
         if (refs.count(w.key.substr(0, w.key.find('.'))) || nets.count(w.key)) out.waivers.push_back(w);
     return out;

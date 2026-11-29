@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -71,6 +72,7 @@ struct CircuitLoadIr {
     std::string rail;
     double amps = 0.0;
     std::string note;
+    std::optional<std::string> at;
 };
 
 struct CircuitWaiverIr {

@@ -128,6 +128,18 @@ PowerSupply supply_of(const JsonNode& row, const std::string& where) {
     return {text(row, "rail", where), volts_of(row, where), positive(row, "amps", where), text(row, "basis", where)};
 }
 
+std::optional<double> volts_min_of(const JsonNode& row, const std::optional<double>& volts, const std::string& rail, const std::string& where) {
+    const JsonNode* stated = object_field(row, "volts_min");
+    if (!stated) return std::nullopt;
+    if (stated->kind != JsonKind::Number || !std::isfinite(stated->number_value))
+        fail(where, "rail " + rail + " field 'volts_min' is not a finite number");
+    if (!volts) fail(where, "rail " + rail + " states volts_min but no volts");
+    const double value = stated->number_value;
+    if (!(value > 0) || value > *volts)
+        fail(where, "rail " + rail + " field 'volts_min' must be above zero and at most its volts");
+    return value;
+}
+
 BoardSource source_of(const JsonNode& row, const std::string& where) {
     BoardSource source;
     if (object_field(row, "supplier")) {
@@ -137,21 +149,22 @@ BoardSource source_of(const JsonNode& row, const std::string& where) {
         source.from_module = true;
         return source;
     }
-    reject_unknown_keys(row, {"rail", "volts", "amps", "basis"}, where + " source");
-    const PowerSupply own = supply_of(row, where);
-    source.rail = own.rail;
-    source.volts = own.volts;
-    source.amps = own.amps;
-    source.basis = own.basis;
+    reject_unknown_keys(row, {"rail", "volts", "volts_min", "amps", "basis"}, where + " source");
+    source.rail = text(row, "rail", where);
+    source.volts = volts_of(row, where);
+    source.amps = positive(row, "amps", where);
+    source.basis = text(row, "basis", where);
+    source.volts_min = volts_min_of(row, source.volts, source.rail, where);
     return source;
 }
 
 BoardRail rail_of(const JsonNode& row, const std::string& where) {
-    reject_unknown_keys(row, {"rail", "volts", "basis"}, where + " rail");
-    BoardRail rail{text(row, "rail", where), std::nullopt, text(row, "basis", where)};
+    reject_unknown_keys(row, {"rail", "volts", "volts_min", "basis"}, where + " rail");
+    BoardRail rail{text(row, "rail", where), std::nullopt, text(row, "basis", where), std::nullopt};
     const JsonNode* volts = object_field(row, "volts");
     if (!volts) fail(where, "rail " + rail.rail + " has no 'volts' (state null for a rail with no voltage)");
     if (volts->kind != JsonKind::Null) rail.volts = volts_of(row, where + " rail " + rail.rail);
+    rail.volts_min = volts_min_of(row, rail.volts, rail.rail, where);
     return rail;
 }
 

@@ -51,7 +51,8 @@ public:
     void bind(const AuthoringStrings& mapping);
     void tie(const AuthoringStrings& mapping);
     void hint(const std::string& net, const std::string& style);
-    void draws(const std::string& rail, double amps, const std::string& note = {});
+    void draws(const std::string& rail, double amps, const std::string& note = {},
+               const std::optional<std::string>& at = std::nullopt);
     void waive(const std::string& kind, const std::string& key, const std::string& reason);
     std::string testpoint(const std::string& net, const std::optional<std::string>& ref = std::nullopt);
     std::string mounting_hole(const std::string& net = "CHASSIS_GND",

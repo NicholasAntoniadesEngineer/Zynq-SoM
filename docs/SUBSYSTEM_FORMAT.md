@@ -182,7 +182,11 @@ Entry keys `net` (name, required) and `style` (name, required). Calls `CircuitAu
 
 ### 3.7 `draws`
 
-Entry keys `rail` (name, required), `amps` (number, required), `note` (required; text or per-board object, section 4.3). A missing `note` fails with `a draw lacks its note`. Calls `CircuitAuthor::draws`: `draws('R'): not a declared net`; `draws('R'): not a POWER rail (<class>)`; `draws('R'): amps must be > 0`.
+Entry keys `rail` (name, required), `amps` (number, required), `note` (required; text or per-board object, section 4.3) and `at` (optional name: the reference of the part of this subsystem that draws the current, such as the outlet connector of a motor drive). A missing `note` fails with `a draw lacks its note`; an `at` that is not text fails with `field 'at' is not text`, an empty one with `field 'at' is empty`. Calls `CircuitAuthor::draws`: `draws('R'): not a declared net`; `draws('R'): not a POWER rail (<class>)`; `draws('R'): amps must be > 0`; `draws('R'): at 'P' is not a part of circuit 'N'`; `draws('R'): at 'P' has no pin on that rail`.
+
+In the circuit IR a draw is `[amps, note]`, or `[amps, note, part]` when it names a part; loading the IR fails with `loads('R'): the draw stands at 'P', which is not a part of the circuit` or `..., which has no pin on that rail`. A rail rename (`bind`, `tie`) keeps the part. When a sheet is split into pages, a draw that names a part goes only to the page that holds the part.
+
+For the routing currents (`reports/power_layer.txt`), a draw that names a part puts its whole current on that part's pads on the rail and is listed as `draws I A: <ref>, the part the draw on sheet S names, over N pads`; the board fails with `rail currents: the draw on R stands at P of sheet S, which the board does not place` when the part is not on the board. A draw that names no part is shared equally by the pads on the rail of the sheet's parts that are not capacitors or test points and have not already been given current on the rail: a regulator, a series element, or a part another draw on the rail names.
 
 ### 3.8 `waivers`
 
@@ -374,19 +378,23 @@ The table is built from the board definition, the library, the module interface 
 
 | Key | Contents |
 |---|---|
-| `sources` | The board's power sources in report order. A row is either `{"rail", "volts", "amps", "basis"}` (a source the board owns, such as a USB-C PD contract) or `{"rail", "supplier": "module"}` (a rail from the module's `supplies`; its values come only from `module.json`). |
-| `rails` | `{"rail", "volts", "basis"}` rows: `volts` is a number or `null` (a rail stated to have no voltage). Use a row for a rail the tool cannot compute: the target of an adjustable regulator, a connector-supplied or cable-supplied net, a part with no `regulators` row. |
+| `sources` | The board's power sources in report order. A row is either `{"rail", "volts", "amps", "basis"}` with an optional `volts_min` (a source the board owns, such as a USB-C PD contract or a battery pack) or `{"rail", "supplier": "module"}` (a rail from the module's `supplies`; its values come only from `module.json`). |
+| `rails` | `{"rail", "volts", "basis"}` rows with an optional `volts_min`: `volts` is a number or `null` (a rail stated to have no voltage). Use a row for a rail the tool cannot compute: the target of an adjustable regulator, a connector-supplied or cable-supplied net, a part with no `regulators` row, a rail behind a transistor. |
 | `inlet` | `{"rail", "bulk"}`: the receptacle rail and the bulk rail behind its eFuse, for the pre-contract capacitance audit; or `null` for a board with no such inlet. |
 
 Every row needs a `basis`; unknown keys are rejected and a rail may appear once in `sources` and `rails` together. Example: `{"rail": "+5V_REG", "volts": 5.0, "basis": "LM61460 power:U1 set-point target; ..."}`.
+
+`volts` is the highest voltage of the rail; ratings and spacing checks use it. `volts_min` is the lowest, for a rail whose voltage varies, such as a battery from full charge to its cut-off: `{"rail": "+VBAT", "volts": 25.2, "volts_min": 9.0, "amps": 30, "basis": "..."}`. It must be a number above zero and at most `volts` (`rail R field 'volts_min' is not a finite number`, `rail R field 'volts_min' must be above zero and at most its volts`), and a row with `volts: null` cannot state it (`rail R states volts_min but no volts`). The power tree draws a buck's input current at the lowest input voltage, `Vout x Iout / (Vin_min x efficiency)`, and at `volts` when no minimum is stated; the report shows `(min V)` beside the voltage of a source and of each rail total.
 
 The voltage of every net is resolved in this order, and each rail has exactly one home:
 
 1. a source row;
 2. a `rails` row;
-3. a producer, repeated until nothing changes: a regulator with `out_v` in `parts/part_facts.json` gives that voltage; a regulator of kind `load_switch` or `efuse` passes its input rail's voltage; a power-tree bridge (a part on exactly two power nets) whose part class is `resistor`, `inductor` or `ferrite` passes the voltage of its other end.
+3. a producer, repeated until nothing changes: a regulator with `out_v` in `parts/part_facts.json` gives that voltage; a regulator of kind `load_switch` or `efuse` passes its input rail's voltage and its minimum; a power-tree bridge whose part class is `resistor`, `inductor` or `ferrite` passes the voltage and the minimum of its other end. A transistor passes no voltage: a rail behind one, or the common rail of an OR of two inputs at different voltages, needs a `rails` row.
 
-A regulator with `fb_vref` (an adjustable output) is not a home: its output needs a `rails` row stating the target, and the spice gate checks the divider set point (`fb_vref x (1 + Rtop/Rbottom)`) against that target. The load fails, naming the rails, when: a power-class net has no home; an adjustable output has no target (the message gives the divider value); a rail has two homes; a bridge joins two different voltages; a row names a net no sheet of the board has; a `supplier: module` row names no module supply; or a module supply is not taken by the board. A net of another class has a voltage only from a `rails` row.
+A power-tree bridge is a series element between two power rails: a two-pin part with a pin on each of two power nets, or a part whose class in the part facts is `transistor` with pins on exactly two power nets (its gate on a signal net). A part with pins on exactly two power nets whose symbol has no class fails with `S:R: its symbol L has no class in the part facts, ...`. The power tree directs each bridge from the rail that supplies it to the rail it supplies, repeated along whole chains until nothing changes: current flows away from a rail that is fed (a source, a regulator output, or the downstream end of a directed bridge from a fed rail) into one that is not, and otherwise toward a rail that carries load (a draw, a regulator input, or the upstream end of a directed bridge into a loaded rail) from one that does not. Each bridge carries the whole total of its downstream rail, so each input of an OR carries the full load, the worst case for that source alone. The report lists every bridge upstream first. A bridge that neither rule directs (both rails fed and loaded alike) books no current and is a finding: `BRIDGE DIRECTION UNRESOLVED: S:R joins A and B: ...`.
+
+A regulator with `fb_vref` (an adjustable output) is not a home: its output needs a `rails` row stating the target, and the spice gate checks the divider set point (`fb_vref x (1 + Rtop/Rbottom)`) against that target. The load fails, naming the rails, when: a power-class net has no home; an adjustable output has no target (the message gives the divider value); a rail has two homes; a bridge joins two different voltages or two different minimums; a row names a net no sheet of the board has; a `supplier: module` row names no module supply; or a module supply is not taken by the board. A net of another class has a voltage only from a `rails` row.
 
 ## 11. Copper claims
 

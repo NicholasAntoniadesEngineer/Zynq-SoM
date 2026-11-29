@@ -78,8 +78,9 @@ their own current needs and no pin loses its copper. Each rail gets one pour tha
 pins as it can, and each stretch of a pour is as wide as the current through it
 needs (IPC-2221, 10 K rise, on that layer's copper).
 
-The currents come from the power tree: what each regulator, series resistor,
-connector and load feeds into a rail or draws from it, pin by pin, and what each
+The currents come from the power tree: what each regulator, series element
+(a resistor, fuse or transistor between two rails), connector and load feeds
+into a rail or draws from it, pin by pin, and what each
 part returns through its ground pins. `reports/power_layer.txt` lists every
 rail's pour, the pins left to be joined by tracks, and the pin currents used.
 Pins that carry current are given their place on the layer first, before any
@@ -90,8 +91,8 @@ narrower than its current needs at some point, and the report says where. A rail
 whose current-carrying pin the pour does not reach is marked not measured in the
 plan; its copper is measured on the routed board instead.
 
-A part with a pin on each side of a series resistor measures across it. When the
-board is routed, each such pin runs on its own track to the resistor's pad and
+A part with a pin on each side of a series element measures across it. When the
+board is routed, each such pin runs on its own track to the element's pad and
 does not touch the pour on the way; the rail's pour is kept clear of the pin so
 that its via has a place, and these tracks are laid before any other rail pin is
 joined.

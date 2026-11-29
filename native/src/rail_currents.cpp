@@ -6,6 +6,7 @@
 #include <iomanip>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 
 namespace schgen {
 namespace {
@@ -87,6 +88,19 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
         const auto draws = std::find_if(power.draws.begin(), power.draws.end(), [&](const auto& stated) { return stated.first == rail; });
         if (draws != power.draws.end())
             for (const PowerDraw& draw : draws->second) {
+                if (!draw.at) continue;
+                const PcbCheckInstance* load = placed(draw.sheet, *draw.at);
+                if (!load) throw std::runtime_error("rail currents: the draw on " + rail + " stands at " + *draw.at + " of sheet " + draw.sheet + ", which the board does not place");
+                const std::vector<std::string> pads = pads_on(*load, rail);
+                if (pads.empty()) throw std::runtime_error("rail currents: the draw on " + rail + " stands at " + load->ref + ", which has no pad on " + rail);
+                for (const std::string& pad : pads) out.pins[load->ref + "." + pad] -= draw.amps / static_cast<double>(pads.size());
+                balance[load] -= draw.amps;
+                taken.insert(load);
+                text << "    draws " << draw.amps << " A: " << load->ref << ", the part the draw on sheet " << draw.sheet << " names, over " << pads.size() << " pads\n";
+            }
+        if (draws != power.draws.end())
+            for (const PowerDraw& draw : draws->second) {
+                if (draw.at) continue;
                 std::vector<const PcbCheckInstance*> loads;
                 std::size_t pads = 0;
                 for (const PcbCheckInstance& candidate : parts) {

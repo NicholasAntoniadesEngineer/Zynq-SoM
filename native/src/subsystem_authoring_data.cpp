@@ -277,11 +277,13 @@ void apply_sections(CircuitAuthor& circuit, const JsonNode& document, const Subs
         circuit.hint(text(row, "net", where), text(row, "style", where));
     }
     for (const JsonNode& row : listed(document, "draws", where, complete)) {
-        reject_unknown_keys(row, {"rail", "amps", "note"}, where + " draw");
+        reject_unknown_keys(row, {"rail", "amps", "note", "at"}, where + " draw");
         const JsonNode* stated = object_field(row, "note");
         if (!stated) fail(where, "a draw lacks its note");
         const std::string note = per_board(*stated, where, meta, Setting::note);
-        circuit.draws(text(row, "rail", where), member(row, "amps", JsonKind::Number, where).number_value, note);
+        const std::optional<std::string> at = optional_text(row, "at", where);
+        if (at && at->empty()) fail(where, "field 'at' is empty");
+        circuit.draws(text(row, "rail", where), member(row, "amps", JsonKind::Number, where).number_value, note, at);
     }
     for (const JsonNode& row : listed(document, "waivers", where, complete)) {
         reject_unknown_keys(row, {"kind", "key", "reason"}, where + " waiver");

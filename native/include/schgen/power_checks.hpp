@@ -12,13 +12,14 @@ public:
     using std::runtime_error::runtime_error;
 };
 
-struct PowerSource { double volts = 0.0, amps = 0.0; std::string note; };
-struct PowerRail { std::optional<double> volts; std::string basis; };
+struct PowerSource { double volts = 0.0, amps = 0.0; std::string note; std::optional<double> volts_min; };
+struct PowerRail { std::optional<double> volts; std::string basis; std::optional<double> volts_min; };
 struct PowerInlet { std::string rail, bulk; };
 struct PowerPolicy {
     RegulatorFacts regulators;
     ZenerFacts zeners;
     ReferencePinFacts reference_pins;
+    std::map<std::string, PartClass> classes;
     std::vector<std::pair<std::string, PowerSource>> sources;
     std::vector<std::pair<std::string, PowerRail>> rails;
     std::optional<PowerInlet> inlet;
@@ -30,6 +31,7 @@ const PowerPolicy& default_power_policy();
 std::string catalogue_part_number(const CircuitPartIr& part);
 std::optional<double> parse_si_value(const std::string& text);
 std::optional<double> rail_volts(const std::string& name, const PowerPolicy& policy);
+std::optional<double> rail_volts_min(const std::string& name, const PowerPolicy& policy);
 
 struct FeedbackDivider {
     std::string top_ref, bottom_ref;
@@ -45,7 +47,7 @@ struct PowerReg {
     std::string note;
     double i_out = 0.0, i_in = 0.0;
 };
-struct PowerDraw { std::string sheet; double amps = 0.0; std::string note; };
+struct PowerDraw { std::string sheet; double amps = 0.0; std::string note; std::optional<std::string> at; };
 struct PowerBridge { std::string sheet, ref, from, to; };
 struct PowerCheckResult {
     std::vector<PowerReg> regs;
