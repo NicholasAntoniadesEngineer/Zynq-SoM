@@ -190,6 +190,22 @@ symbol snapshots and intermediate page metadata without reloading sources.
 Native mutation proofs exercise missing-decoupler and incorrect clamp-layout
 failures through the real completeness, routing and visual gates.
 
+A sheet too congested for one A3 page is paged automatically in the board
+pipeline and in `board-schematic`. Its parts are grouped into signal blobs (the
+series elements of a power path stay together, and a lone two-pin part joins the
+blob of the part its purpose row says it serves before one that only shares its
+rail) and packed into pages that each pass a placement fit test; pages are cut only along
+power, ground and port nets, which merge by name or through the root sheet.
+Pages are named `<sheet>.<page>` (for example `esc_power_and_control.1`) and are
+child sheets of the board hierarchy with the sheet's reference band, so part
+references are those of the unpaginated circuit and `sheet_index.json` stays
+keyed by sheet. Each page is emitted, netlist-checked, ERC-checked, visually
+checked, CC-checked and rendered like a single sheet; the PCB stage maps page
+paths in the extracted netlist back to the sheet (`board_sheet_netlist`). A page
+keeps a power-path hint only when it holds every series element of that path. A
+sheet whose signal blob cannot be drawn on one page fails with that blob's parts
+listed.
+
 Design-rule verification (decoupling, I2C pull-ups, reset RC, configuration straps,
 exposed pads), test-point coverage and their reports also run in C++. The native
 commands print diagnostics, return nonzero on findings, and write a report only

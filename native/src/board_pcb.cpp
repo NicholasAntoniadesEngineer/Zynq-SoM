@@ -64,6 +64,11 @@ void validate_board_input_connectivity(const std::vector<ProjectCircuit>& circui
             fail("public net identity changed: "+key.second+" -> "+name);
     }
 }
+KicadNetlist board_circuit_netlist(const KicadNetlist& extracted, const std::vector<ProjectCircuit>& circuits) {
+    std::set<std::string> sheets;
+    for (const auto& circuit : circuits) sheets.insert(circuit.name);
+    return board_sheet_netlist(extracted, sheets);
+}
 BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
         const NetlistExtractOptions& extraction, const BoardInputOptions& options,
         const std::filesystem::path& schematic) {
@@ -78,7 +83,7 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
     const auto link = link_sheets(sheets, sheet_module_connectors(roles), parse_json_file(paths.som_interface_file.string()),
         parse_json_file((paths.project_root / "som_mapping.json").string()), paths.module.do_not_load_straps);
     if (!link.ok()) throw ProjectError(link.report());
-    const auto nets = extract_netlist(schematic.empty()?paths.project_root / board_file_name(paths.file_stem, BoardFileKind::Schematic):schematic, extraction);
+    const auto nets = board_circuit_netlist(extract_netlist(schematic.empty()?paths.project_root / board_file_name(paths.file_stem, BoardFileKind::Schematic):schematic, extraction), circuits);
     validate_board_input_connectivity(circuits,load_sheet_index(paths),nets);
     BoardPcbStage out;
     out.circuits = circuits;

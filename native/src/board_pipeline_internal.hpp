@@ -33,6 +33,7 @@ struct Context {
     std::optional<BoardAuthoredProject> authored;
     std::vector<CircuitSheetIr> sheets;
     SheetIndex index;
+    BoardSheetPages pages;
     std::optional<SheetRoles> roles;
     std::optional<PowerPolicy> power_policy;
     std::optional<LinkResult> link;

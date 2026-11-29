@@ -1330,6 +1330,12 @@ if(BUILD_TESTING)
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_schematic_place_pages_contracts COMMAND schgen_schematic_place_pages_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_executable(schgen_board_pages_contracts tests/board_pages_contracts.cpp)
+    target_link_libraries(schgen_board_pages_contracts PRIVATE schgen_core)
+    target_compile_options(schgen_board_pages_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
+    add_test(NAME native_board_pages_contracts COMMAND schgen_board_pages_contracts "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_test(NAME native_board_pages_live_contracts COMMAND schgen_board_pages_contracts "${CMAKE_CURRENT_SOURCE_DIR}/.." --live)
+    set_tests_properties(native_board_pages_live_contracts PROPERTIES LABELS "live-kicad")
     add_executable(schgen_schematic_place_core_contracts tests/schematic_place_core_contracts.cpp)
     target_link_libraries(schgen_schematic_place_core_contracts PRIVATE schgen_core)
     target_compile_options(schgen_schematic_place_core_contracts PRIVATE

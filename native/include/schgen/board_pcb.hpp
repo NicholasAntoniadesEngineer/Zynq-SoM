@@ -9,6 +9,7 @@ namespace schgen {
 // Internal net names may change; public rail/port identities may not.
 void validate_board_input_connectivity(const std::vector<ProjectCircuit>&,
     const SheetIndex&, const KicadNetlist&);
+KicadNetlist board_circuit_netlist(const KicadNetlist& extracted, const std::vector<ProjectCircuit>& circuits);
 struct BoardPcbStage {
     std::vector<ProjectCircuit> circuits;
     PcbPlacementInput inputs;

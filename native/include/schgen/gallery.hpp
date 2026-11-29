@@ -1,10 +1,12 @@
 #pragma once
 #include "schgen/project.hpp"
+#include <map>
 #include <set>
 
 namespace schgen {
 struct GallerySheet {
     std::string name, title;
+    std::vector<std::string> pages = {};
 };
 // Snapshot of live inputs, not rendered/frozen output. Names in the two file
 // collections are basenames relative to renders/ and renders/ratsnest/.
@@ -17,6 +19,8 @@ struct GalleryInput {
     std::set<std::string> wired_sheets;
 };
 GalleryInput load_gallery_input(const ProjectPaths &, const std::vector<ProjectCircuit> &);
+GalleryInput load_gallery_input(const ProjectPaths &, const std::vector<ProjectCircuit> &,
+                                const std::map<std::string, std::vector<std::string>> &pages);
 GalleryInput load_gallery_input(const ProjectPaths &); // canonical JSON loader only
 std::string render_gallery_full(const GalleryInput &, const std::filesystem::path &readme_dir);
 std::string render_gallery_compact(const GalleryInput &, const std::filesystem::path &readme_dir);
