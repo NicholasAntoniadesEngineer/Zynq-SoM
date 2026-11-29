@@ -1,0 +1,31 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "0458010.DR",
+  "safe_name": "0458010.DR",
+  "lcsc": "C187564",
+  "description": "0458010.DR (F1206)",
+  "manufacturer": "Littelfuse(美国力特)",
+  "package": "F1206",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C187564.pdf",
+  "product_url": "https://lcsc.com/product-detail/Blade-Fuses_Littelfuse_0458010-DR_Littelfuse-0458010-DR_C187564.html",
+  "lib_id": "0458010.DR:0458010.DR",
+  "footprint": "0458010.DR:0458010.DR",
+  "models_3d": [
+    "0458010.DR.wrl",
+    "0458010.DR.step"
+  ],
+  "pins": [
+    {
+      "num": "2",
+      "name": "2",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "1",
+      "etype": "passive"
+    }
+  ]
+}

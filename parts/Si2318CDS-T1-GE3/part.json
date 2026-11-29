@@ -1,0 +1,36 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "Si2318CDS-T1-GE3",
+  "safe_name": "Si2318CDS-T1-GE3",
+  "lcsc": "C14498",
+  "description": "SI2318CDS",
+  "manufacturer": "VISHAY(威世)",
+  "package": "SOT-23_L2.9-W1.3-P1.90-LS2.4-BR",
+  "jlc_class": "Extended Part",
+  "prefix": "Q",
+  "datasheet": "https://www.lcsc.com/datasheet/C14498.pdf",
+  "product_url": "https://lcsc.com/product-detail/MOSFET_VISHAY_Si2318CDS-T1-GE3_Si2318CDS-T1-GE3_C14498.html",
+  "lib_id": "Si2318CDS-T1-GE3:Si2318CDS-T1-GE3",
+  "footprint": "Si2318CDS-T1-GE3:Si2318CDS-T1-GE3",
+  "models_3d": [
+    "Si2318CDS-T1-GE3.wrl",
+    "Si2318CDS-T1-GE3.step"
+  ],
+  "pins": [
+    {
+      "num": "3",
+      "name": "D",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "G",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "S",
+      "etype": "passive"
+    }
+  ]
+}

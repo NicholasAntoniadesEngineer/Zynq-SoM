@@ -1,0 +1,51 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "LM74700QDBVRQ1",
+  "safe_name": "LM74700QDBVRQ1",
+  "lcsc": "C2941042",
+  "description": "LM74700QDBVRQ1 (SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL)",
+  "manufacturer": "TI(德州仪器)",
+  "package": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C2941042.pdf",
+  "product_url": "",
+  "lib_id": "LM74700QDBVRQ1:LM74700QDBVRQ1",
+  "footprint": "LM74700QDBVRQ1:LM74700QDBVRQ1",
+  "models_3d": [
+    "LM74700QDBVRQ1.wrl",
+    "LM74700QDBVRQ1.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "VCAP",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "GND",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "EN",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "CATHODE",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "GATE",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "ANODE",
+      "etype": "passive"
+    }
+  ]
+}

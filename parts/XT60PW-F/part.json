@@ -1,0 +1,41 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "XT60PW-F",
+  "safe_name": "XT60PW-F",
+  "lcsc": "C428722",
+  "description": "XT60PW-F_C428722 (TH_2P-XT60PW-F)",
+  "manufacturer": "AMASS(艾迈斯)",
+  "package": "TH_2P-XT60PW-F",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C428722.pdf",
+  "product_url": "",
+  "lib_id": "XT60PW-F:XT60PW-F",
+  "footprint": "XT60PW-F:XT60PW-F",
+  "models_3d": [
+    "XT60PW-F.wrl",
+    "XT60PW-F.step"
+  ],
+  "pins": [
+    {
+      "num": "2",
+      "name": "2",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "1",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "-",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "+",
+      "etype": "passive"
+    }
+  ]
+}
