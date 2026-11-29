@@ -279,6 +279,11 @@ Item via(const Board& board, int net, Point at) {
     return {ItemKind::via, net, kind.first, kind.last, disc(at, half), kind.drill, {}};
 }
 
+bool in_own_pad(const Item& drilled, const Item& pad) {
+    return drilled.kind == ItemKind::via && pad.kind == ItemKind::pad && pad.first == pad.last && drilled.net != no_net && pad.net == drilled.net && drilled.first <= pad.first &&
+           pad.first <= drilled.last && touching(disc(drilled.shape.core[0], drilled.drill / 2), pad.shape);
+}
+
 const char* kind_name(ItemKind kind) {
     switch (kind) {
     case ItemKind::pad: return "pad";
@@ -342,6 +347,7 @@ bool World::clash(const Item& candidate, const Item& other) const {
         if (candidate.kind == other.kind) return false;
         return touching(candidate.shape, other.shape);
     }
+    if (!board_.rules.pad_vias && (in_own_pad(candidate, other) || in_own_pad(other, candidate))) return true;
     const bool same = candidate.net != no_net && candidate.net == other.net && !kept_apart(candidate, other);
     if (candidate.drill > 0 && other.drill > 0 && !(same && candidate.shape.core[0] == other.shape.core[0])) {
         const Shape first = disc(candidate.shape.core[0], candidate.drill / 2), second = disc(other.shape.core[0], other.drill / 2);
@@ -362,6 +368,23 @@ std::vector<std::size_t> World::conflicts(const Item& candidate) const {
         if (bucket == cells_.end()) return;
         for (const std::size_t id : bucket->second)
             if (live_[id] && clash(candidate, items_[id])) found.push_back(id);
+    });
+    std::sort(found.begin(), found.end());
+    found.erase(std::unique(found.begin(), found.end()), found.end());
+    return found;
+}
+
+std::vector<std::size_t> World::meeting(const Item& candidate) const {
+    std::vector<std::size_t> found;
+    each_cell(candidate, [&](Key cell_key) {
+        const auto bucket = cells_.find(cell_key);
+        if (bucket == cells_.end()) return;
+        for (const std::size_t id : bucket->second) {
+            const Item& other = items_[id];
+            if (live_[id] && other.kind != ItemKind::keepout && other.first <= candidate.last && candidate.first <= other.last &&
+                touching(candidate.shape, other.shape))
+                found.push_back(id);
+        }
     });
     std::sort(found.begin(), found.end());
     found.erase(std::unique(found.begin(), found.end()), found.end());

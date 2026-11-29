@@ -1023,12 +1023,20 @@ void repair_start(Kernel& kernel, const SqueezeOptions& settings, StageResult& r
 
 std::size_t start_debt(const Kernel& kernel) { return unmet_count(kernel) + gap_count(kernel) + shut_count(kernel); }
 
-StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model, const PcbEmitPolicy& policy,
-                          const AdapterOptions& options, const SearchChoice& choice) {
-    const PcbPlacementGatePolicy gates = pcb_placement_gate_policy(inputs);
-    const ModelBinding binding = bind_model(model, policy, &gates, options);
-    const Problem dense = without_density(binding.problem);
-    Kernel attracted(dense, binding.placement);
+std::pair<SearchChoice, std::size_t> search_choice_of(std::uint64_t seed) {
+    SearchChoice choice;
+    if (!seed) return {choice, 0};
+    std::size_t permutations = 1;
+    for (std::size_t k = 2; k <= choice.order.size(); ++k) permutations *= k;
+    const auto pick = static_cast<std::size_t>(seed_draw(seed, axis_orders.value, 0) % permutations);
+    for (std::size_t k = 0; k < pick; ++k) std::next_permutation(choice.order.begin(), choice.order.end());
+    choice.plan_skip = static_cast<std::size_t>(seed_draw(seed, axis_plans.value, 0) % plan_skips.value);
+    return {choice, pick};
+}
+
+LaidProblem lay_problem(const Problem& problem, const Placement& placement, const LayFlags& flags, const SearchChoice& choice) {
+    const Problem dense = without_density(problem);
+    Kernel attracted(dense, placement);
     const auto rear = [](const Placement& placement) {
         return static_cast<std::size_t>(std::count_if(placement.begin(), placement.end(),
             [](const Pose& pose) { return pose.face == Face::bottom; }));
@@ -1050,7 +1058,7 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
         return text + " (" + std::to_string(attracted.violations().size()) + ")\n";
     };
     std::string illegal_entry, illegal_separated;
-    if (inputs.floorplan.project.construct) {
+    if (flags.construct) {
         result.construct = construct_owned(attracted, settings.pitch, static_cast<Nm>(constants::construct_reach.value), true);
         if (!result.construct->unseated.empty())
             throw LayoutError("layout: no seat by rule for some owned parts\n" + construct_summary(*result.construct));
@@ -1106,12 +1114,12 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
             throw LayoutError("layout: " + std::to_string(left) +
                               " face pairs or protection orders could not be repaired within the stated budget\n" + result.convergence);
     }
-    Problem held = binding.problem;
-    for (NetOrder& rule : net_orders_of(binding.problem))
-        if (net_order_met(binding.problem, rule, attracted.placement(), rule.lead, nullptr))
+    Problem held = problem;
+    for (NetOrder& rule : net_orders_of(problem))
+        if (net_order_met(problem, rule, attracted.placement(), rule.lead, nullptr))
             held.constraints.net_orders.push_back(std::move(rule));
-    for (const PadGap& rule : binding.problem.constraints.soft_gaps)
-        if (rule.same_face && pair_faced(binding.problem, attracted.board(), rule.anchor,
+    for (const PadGap& rule : problem.constraints.soft_gaps)
+        if (rule.same_face && pair_faced(problem, attracted.board(), rule.anchor,
                                           attracted.placement()[rule.anchor], rule.member,
                                           attracted.placement()[rule.member], rule.or_under)) {
             held.constraints.face_pairs.push_back({rule.anchor, rule.member, "face of " + rule.source, rule.or_under});
@@ -1145,13 +1153,13 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
         if (!why.empty()) throw LayoutError("layout: test points lost their net when other parts moved and have no seat within the stub limit" + why);
         return squeeze_best(kernel, settings);
     };
-    if (inputs.floorplan.project.plan) {
+    if (flags.plan) {
         result.lay = lay_out(kernel);
         seat_taps(kernel, settings);
         result.draw = draw_in(kernel);
         seat_taps(kernel, settings);
     }
-    if (inputs.floorplan.project.arrange) result.arrange = arrange(kernel, settings, [&] { seat_taps(kernel, settings); });
+    if (flags.arrange) result.arrange = arrange(kernel, settings, [&] { seat_taps(kernel, settings); });
     const Snapshot seated = kernel.snapshot();
     SqueezeReport plain = squeeze_seated();
     const Snapshot plain_state = kernel.snapshot();
@@ -1235,6 +1243,20 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
         }
         throw LayoutError("layout: the squeeze left an illegal placement:" + left + (kernel.outline_holds() ? "" : " outline"));
     }
+    return LaidProblem{std::move(result), std::move(held), kernel.placement(), kernel.board()};
+}
+
+StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model, const PcbEmitPolicy& policy,
+                          const AdapterOptions& options, const SearchChoice& choice) {
+    const PcbPlacementGatePolicy gates = pcb_placement_gate_policy(inputs);
+    const ModelBinding binding = bind_model(model, policy, &gates, options);
+    const LayFlags flags{inputs.floorplan.project.construct, inputs.floorplan.project.plan, inputs.floorplan.project.arrange};
+    LaidProblem laid = lay_problem(binding.problem, binding.placement, flags, choice);
+    StageResult result = std::move(laid.result);
+    const Problem& held = laid.held;
+    Kernel kernel(held, laid.placement);
+    kernel.set_board(laid.board);
+    const SqueezeOptions settings = default_squeeze();
     result.model = model_with(model, binding, kernel.placement(), kernel.board());
     std::vector<Box> fields;
     for (const auto& reserve : bind_model(result.model, policy, nullptr, options).problem.reserves)
@@ -1288,14 +1310,18 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
              << to_mm(result.draw->pulled_before) << " to " << to_mm(result.draw->pulled_after) << "\n";
     text << "CLUSTER ARRANGEMENT: " << result.arrange.clusters << " tied clusters; parts and module span "
          << to_mm(result.arrange.before.width()) << " x " << to_mm(result.arrange.before.height())
-         << " mm as placed; squeezes to " << result.arrange.unarranged << " mm2 without rearranging\n";
+         << " mm as placed; ";
+    if (std::isinf(result.arrange.unarranged)) text << "leaves test points with no seat";
+    else text << "squeezes to " << result.arrange.unarranged << " mm2";
+    text << " without rearranging\n";
     for (std::size_t index = 0; index < result.arrange.plans.size(); ++index) {
         const ArrangePlan& plan = result.arrange.plans[index];
         text << (index + 1 == result.arrange.chosen ? "  TAKEN " : "        ") << "keep " << plan.kept_sides << ": span "
              << to_mm(plan.span.width()) << " x " << to_mm(plan.span.height()) << " mm, " << plan.moved
              << " clusters moved after opening " << to_mm(plan.widened) << " mm on the kept sides, " << plan.tightened
              << " tightening moves";
-        if (plan.squeezed > 0) text << ", squeezes to " << plan.squeezed << " mm2";
+        if (std::isinf(plan.squeezed)) text << ", leaves test points with no seat, so it is not squeezed";
+        else if (plan.squeezed > 0) text << ", squeezes to " << plan.squeezed << " mm2";
         text << ", " << plan.stuck.size() << " could not leave";
         for (std::size_t stuck = 0; stuck < plan.stuck.size() && stuck < stuck_rows; ++stuck)
             text << (stuck ? ", " : ": ") << plan.stuck[stuck];

@@ -311,6 +311,13 @@ SchematicPlacedPage latch_fallback(SymbolLibrary& lib) {
     require(page.rescue.nets.size() <= static_cast<std::size_t>(LABEL_ROUNDS.value), "the fallback exceeded its bound");
     require_gates(c, page, lib);
     for (const auto& name : page.rescue.nets) require_drawn_by_labels(c, page, lib, name);
+    for (const auto& power : page.placement.powers) {
+        if (power.lib_id == "power:PWR_FLAG") continue;
+        const auto net = std::find_if(c.nets.begin(), c.nets.end(), [&](const auto& n) { return n.name == power.net_name(); });
+        require(net != c.nets.end(), "a power symbol on the latch page names no net: " + power.net_name());
+        require(power.rotation == 0, power.ref + " on " + power.net_name() + " is drawn turned " + std::to_string(power.rotation) +
+                                         ": ground symbols point down and supply symbols up");
+    }
     return page;
 }
 }

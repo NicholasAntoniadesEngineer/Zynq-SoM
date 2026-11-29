@@ -14,6 +14,11 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+class RailSeatError : public SchematicPlaceError {
+public:
+    using SchematicPlaceError::SchematicPlaceError;
+};
+
 inline constexpr int placement_attempts = 8;
 
 struct SchematicSpacing {

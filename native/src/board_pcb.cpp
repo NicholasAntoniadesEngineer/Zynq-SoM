@@ -111,8 +111,8 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
     }
     const auto& fabricator = board_fabrication().profile;
     const PcbEmitPolicy policy = pcb_emit_policy(stage.inputs.floorplan.project);
-    setup.search.pad_vias = static_cast<double>(board_stackup().copper.size()) >= fabricator.number(fabricator_key::via_capped_layers) &&
-                            std::max(policy.signal_via_size, policy.thermal_via_size) <= fabricator.number(fabricator_key::via_capped_diameter);
+    setup.pad_vias = static_cast<double>(board_stackup().copper.size()) >= fabricator.number(fabricator_key::via_capped_layers) &&
+                     std::max(policy.signal_via_size, policy.thermal_via_size) <= fabricator.number(fabricator_key::via_capped_diameter);
     const RailPinCurrents currents = board_pin_currents(stage);
     setup.pin_current = currents.pins;
     setup.taps = currents.taps;
@@ -148,7 +148,7 @@ PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& pro
     std::vector<std::string> layers;
     for (const CopperLayer& layer : board_stackup().copper)
         if (layer.role == CopperRole::power) layers.push_back(layer.name);
-    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, currents.pins, currents.taps, power_seeds, route_setup_of(stage).search.pad_vias);
+    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, currents.pins, currents.taps, power_seeds, route_setup_of(stage).pad_vias);
     out.board_text = std::move(pours.board_text);
     out.report += pours.report;
     out.plane = {true, pours.ample, pours.power_seed, pours.tried, pours.asked, layout::to_mm(pours.missing), pours.outcome};

@@ -1,3 +1,4 @@
+#include "schgen/layout_arrange.hpp"
 #include "schgen/layout_construct.hpp"
 #include "schgen/layout_density.hpp"
 #include "schgen/layout_json.hpp"
@@ -717,15 +718,32 @@ void parts_wait_off_the_board() {
     require(kernel.seat(1, {fixture::cluster_second, Turn::none, Face::top}) && !kernel.parked(1), "a legal seat puts the part on the board");
     const auto far = kernel.seat_rejection(2, {fixture::remote_site, Turn::none, Face::top});
     require(far && far->kind == Breach::contract, "a seat beyond the part's tie is refused");
-    bool threw = false;
-    try {
-        kernel.move(2, {fixture::remote_site, Turn::none, Face::top});
-    } catch (const LayoutError&) {
-        threw = true;
-    }
-    require(threw, "a part off the board cannot be moved, only seated");
+    const Pose nominal{fixture::crossing_site, Turn::none, Face::top};
+    require(kernel.move(2, nominal) && kernel.parked(2) && kernel.placement()[2] == nominal && kernel.violations().empty(),
+            "a part off the board rides with a move as a nominal pose and stays off the board until it is seated");
+    const Pose forced{fixture::remote_site, Turn::none, Face::top};
+    require(kernel.force({{2, forced}}) && kernel.parked(2) && kernel.placement()[2] == forced && kernel.violations().empty(),
+            "a forced move carries a waiting part's nominal pose without seating it");
     kernel.restore(start);
     require(kernel.parked_count() == 0 && has(kernel.violations(), Breach::overlap), "a snapshot restores which parts are on the board");
+}
+
+void waiting_parts_stay_off_the_board_while_others_move() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    const auto smd = scene.footprint("smd", square_variant(fixture::pad_half, fixture::passive_pins, false));
+    scene.add("A", "one", smd, fixture::first_site);
+    scene.add("B", "two", smd, fixture::remote_site);
+    scene.add("C", "three", smd, fixture::subject_site);
+    const auto signal = scene.net("signal", Category::signal);
+    for (std::size_t part = 0; part < scene.problem.parts.size(); ++part) scene.connect(signal, part);
+    Kernel kernel(scene.problem, scene.placement);
+    kernel.park(1);
+    const Pose waiting = kernel.placement()[1];
+    const DrawReport drawn = draw_in(kernel);
+    require(kernel.parked(1) && kernel.placement()[1] == waiting, "a part waiting off the board is left for its own seater");
+    require(drawn.clusters == scene.problem.parts.size() - 1, "only parts on the board are drawn in");
+    require(kernel.violations().empty(), "drawing the others in breaks no rule");
 }
 
 void owned_parts_are_seated_by_rule() {
@@ -975,6 +993,7 @@ int main() {
         plug_paths_stay_clear();
         blocked_plug_paths_are_repaired();
         parts_wait_off_the_board();
+        waiting_parts_stay_off_the_board_while_others_move();
         owned_parts_are_seated_by_rule();
         courtyards_block_their_face();
         round_courtyards_use_their_shape();

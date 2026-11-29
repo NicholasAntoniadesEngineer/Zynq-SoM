@@ -59,6 +59,12 @@ public:
         if (options_.pitch <= 0 || options_.last_step <= 0 || options_.first_step < options_.last_step ||
             options_.rounds == 0)
             throw LayoutError("layout: squeeze options are not usable");
+        if (kernel_.parked_count() > 0) {
+            std::string waiting;
+            for (std::size_t part = 0; part < problem_.parts.size(); ++part)
+                if (kernel_.parked(part)) waiting += " " + problem_.parts[part].reference;
+            throw LayoutError("layout: the squeeze needs every part on the board, and these still wait for a seat:" + waiting);
+        }
         if (!kernel_.outline_holds()) throw LayoutError("layout: the starting outline loses the module or fixed copper");
         SqueezeReport report;
         report.before = kernel_.board();
@@ -303,10 +309,16 @@ private:
         return kept;
     }
 
+    bool waiting(std::size_t unit) const {
+        const auto& members = bundles_.units[unit];
+        return std::all_of(members.begin(), members.end(), [&](std::size_t member) { return kernel_.parked(member); });
+    }
+
     std::vector<Move> carried(std::size_t unit, Point by) const {
         std::vector<Move> moves;
         moves.reserve(bundles_.units[unit].size());
         for (const std::size_t member : bundles_.units[unit]) {
+            if (kernel_.parked(member)) continue;
             Pose pose = kernel_.placement()[member];
             pose.at = shifted(pose.at, by);
             moves.push_back({member, pose});
@@ -345,6 +357,7 @@ private:
     }
 
     bool move_part(std::size_t part, const std::vector<Point>& offsets) {
+        if (kernel_.parked(part)) return false;
         const Pose from = kernel_.placement()[part];
         for (const Point by : offsets) {
             Pose pose = from;
@@ -355,12 +368,14 @@ private:
     }
 
     bool move_unit(std::size_t unit, const std::vector<Point>& offsets) {
+        if (waiting(unit)) return false;
         for (const Point by : offsets)
             if (kernel_.move_many(carried(unit, by))) return true;
         return false;
     }
 
     std::optional<std::vector<std::size_t>> push_unit(std::size_t unit, const std::vector<Point>& offsets) {
+        if (waiting(unit)) return std::nullopt;
         for (const Point by : offsets) {
             const std::vector<Move> moves = carried(unit, by);
             const Probe probe = kernel_.probe(moves);
@@ -378,7 +393,7 @@ private:
     bool eject(std::size_t unit, std::size_t depth, std::vector<char>& busy, const std::vector<Point>& offsets,
                std::size_t& budget) {
         const auto& members = bundles_.units[unit];
-        if (std::any_of(members.begin(), members.end(), [&](std::size_t part) { return problem_.parts[part].fixed; }))
+        if (waiting(unit) || std::any_of(members.begin(), members.end(), [&](std::size_t part) { return problem_.parts[part].fixed; }))
             return false;
         std::size_t branches = 0;
         for (const Point by : offsets) {

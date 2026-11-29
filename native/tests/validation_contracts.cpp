@@ -245,6 +245,40 @@ void visual_contracts(Suite& suite, const fs::path& fixtures) {
             require(check_visual_geometry(geo).findings == std::vector<std::string>{"wire(A) over " + kind + "(U1)"}, "text category escaped gate");
         });
     }
+    suite.run("wires keep off power symbols of other rails", [&] {
+        SheetGeometry geo;
+        VisualBox ground{4, 0, 6, 2, "body", "#PWR01"};
+        ground.rail = "GND";
+        geo.boxes = {ground};
+        geo.wires = {{0, 2, 10, 2, "A"}};
+        require(contains(check_visual_geometry(geo).findings, "runs through or along the GND symbol #PWR01"),
+                "a signal wire along the edge of a ground symbol escaped the gate");
+        geo.wires = {{0, 1, 10, 1, "A"}};
+        require(contains(check_visual_geometry(geo).findings, "runs through or along the GND symbol #PWR01"),
+                "a signal wire through a ground symbol escaped the gate");
+        geo.wires = {{0, 0, 5, 0, "GND"}};
+        require(check_visual_geometry(geo).ok, "a ground wire ending on its own ground symbol is legal");
+        geo.wires = {{5, -10, 5, 0, "A"}};
+        require(contains(check_visual_geometry(geo).findings, "runs through or along the GND symbol #PWR01"),
+                "a signal wire ending on a ground symbol escaped the gate");
+        geo.wires = {{0, 3, 10, 3, "A"}};
+        require(check_visual_geometry(geo).ok, "a wire clear of the symbol is legal");
+    });
+    suite.run("rail symbols are never drawn upside down", [&] {
+        SheetGeometry geo;
+        VisualBox ground{4, 0, 6, 2, "body", "#PWR01"};
+        ground.rail = "GND";
+        geo.boxes = {ground};
+        require(check_visual_geometry(geo).ok, "an upright ground symbol is legal");
+        geo.boxes.front().turn = 90;
+        require(check_visual_geometry(geo).ok, "a ground symbol turned to meet a sideways pin is legal");
+        geo.boxes.front().turn = 180;
+        require(contains(check_visual_geometry(geo).findings, "the GND symbol #PWR01 is drawn upside down"), "an upside-down ground symbol escaped the gate");
+        VisualBox flag{4, 0, 6, 2, "body", "#FLG01"};
+        flag.turn = 180;
+        geo.boxes = {flag};
+        require(check_visual_geometry(geo).ok, "a box that is no rail symbol is not judged by its turn");
+    });
     suite.run("clearance and crossing epsilon boundaries", [&] {
         SheetGeometry geo;
         geo.wires = {{0, 5, 10, 5, "A"}, {1e-6, 0, 1e-6, 10, "A"}};
@@ -310,7 +344,7 @@ void repository_contracts(Suite& suite, const fs::path& repo) {
         suite.run("real electrical census " + project, [&] {
             SymbolLibrary library = project_symbol_library(resolve_project_paths(repo, project));
             const auto circuits = load_project_circuits(resolve_project_paths(repo, project));
-            require(circuits.size() == (project == "carrier" ? 37u : 12u), "real circuit count changed");
+            require(circuits.size() == (project == "carrier" ? 35u : 12u), "real circuit count changed: " + std::to_string(circuits.size()));
             std::size_t parts = 0, pins = 0, assigned = 0, nc = 0;
             std::size_t source_parts = 0, source_assigned = 0, source_nc = 0;
             for (const auto& item : circuits) {

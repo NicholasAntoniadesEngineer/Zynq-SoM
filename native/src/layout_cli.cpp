@@ -32,12 +32,15 @@ const char* const usage =
     "       schgen layout-arrange FILE\n"
     "       schgen layout-repair FILE\n"
     "       schgen layout-plan FILE\n"
+    "       schgen layout-stage FILE --seed N [--construct] [--plan] [--arrange]\n"
     "  layout-export builds the current placed board and writes it as a layout problem.\n"
     "  layout-check replays a layout problem and reports every hard-rule violation.\n"
     "  layout-construct takes every owned part off the board, seats it again by rule and reports the result.\n"
     "  layout-arrange also takes every free unowned part off the board and places it afresh with its owned parts.\n"
     "  layout-repair runs only the start repair on the placement as handed over and reports what is left.\n"
-    "  layout-plan reports how the blocks of a placement sit: wiring between blocks, spread of each block, links that cross.\n";
+    "  layout-plan reports how the blocks of a placement sit: wiring between blocks, spread of each block, links that cross.\n"
+    "  layout-stage runs the whole layout stage of a run on a handed-over problem, with the seed's edge order and plan skip,\n"
+    "  and the stage switches the run used; a failed seed's search report prints this command.\n";
 
 struct ExportArguments {
     std::filesystem::path repository = std::filesystem::current_path();
@@ -112,10 +115,38 @@ int export_problem(int argc, char** argv) {
 
 }
 
+int replay_stage(int argc, char** argv) {
+    if (argc < 3) throw LayoutError("layout-stage: a problem file is required");
+    std::optional<std::uint64_t> seed;
+    layout::LayFlags flags;
+    for (int index = 3; index < argc; ++index) {
+        const std::string option = argv[index];
+        if (option == "--seed" && index + 1 < argc) seed = std::stoull(argv[++index]);
+        else if (option == "--construct") flags.construct = true;
+        else if (option == "--plan") flags.plan = true;
+        else if (option == "--arrange") flags.arrange = true;
+        else throw LayoutError("layout-stage: unknown option " + option);
+    }
+    if (!seed) throw LayoutError("layout-stage: --seed is required, as the failed seed's search report gives it");
+    const auto document = layout::read_document(parse_json_file(argv[2]));
+    auto [choice, permutation] = layout::search_choice_of(*seed);
+    if (!flags.arrange) choice.plan_skip = 0;
+    std::cout << "layout-stage: seed " << *seed << ", edge order " << permutation << ", plan skip " << choice.plan_skip << "\n";
+    try {
+        const layout::LaidProblem laid = layout::lay_problem(document.problem, document.placement, flags, choice);
+        std::cout << laid.result.convergence << "outline " << layout::to_mm(laid.board.width) << " x " << layout::to_mm(laid.board.height) << " mm\n"
+                  << "layout-stage: PASS\n";
+        return 0;
+    } catch (const LayoutError& error) {
+        std::cout << error.what() << "\nlayout-stage: FAIL\n";
+        return 1;
+    }
+}
+
 std::optional<int> run_layout_command(int argc, char** argv) {
     if (argc < 2) return std::nullopt;
     const std::string command = argv[1];
-    if (command != "layout-export" && command != "layout-check" && command != "layout-construct" && command != "layout-arrange" && command != "layout-repair" && command != "layout-plan" && command != "layout-draw" && command != "layout-lay") return std::nullopt;
+    if (command != "layout-export" && command != "layout-check" && command != "layout-construct" && command != "layout-arrange" && command != "layout-repair" && command != "layout-plan" && command != "layout-draw" && command != "layout-lay" && command != "layout-stage") return std::nullopt;
     if (std::any_of(argv + 2, argv + argc, [](const char* value) {
             return std::string(value) == "--help" || std::string(value) == "-h";
         })) {
@@ -123,6 +154,7 @@ std::optional<int> run_layout_command(int argc, char** argv) {
         return 0;
     }
     if (command == "layout-export") return export_problem(argc, argv);
+    if (command == "layout-stage") return replay_stage(argc, argv);
     if (argc != 3) throw LayoutError(command + ": exactly one problem file is required");
     const auto document = layout::read_document(parse_json_file(argv[2]));
     if (command == "layout-plan") {

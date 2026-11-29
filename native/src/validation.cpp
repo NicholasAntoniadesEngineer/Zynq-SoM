@@ -198,10 +198,20 @@ std::string point(double x, double y) {
     return out.str();
 }
 
+constexpr double wire_half_width = 0.127;
+
 VisualBox segment_box(const VisualSegment& s) {
-    constexpr double half = 0.127;
-    return {std::min(s.x0, s.x1) - half, std::min(s.y0, s.y1) - half,
-            std::max(s.x0, s.x1) + half, std::max(s.y0, s.y1) + half, "wire", "net:" + s.net};
+    return {std::min(s.x0, s.x1) - wire_half_width, std::min(s.y0, s.y1) - wire_half_width,
+            std::max(s.x0, s.x1) + wire_half_width, std::max(s.y0, s.y1) + wire_half_width, "wire", "net:" + s.net};
+}
+
+constexpr int upside_down = 180;
+
+bool rail_upside_down(const VisualBox& box) { return box.kind == "body" && !box.rail.empty() && box.turn == upside_down; }
+
+bool wire_along_body(const VisualSegment& wire, const VisualBox& box) {
+    if (box.kind != "body" || box.rail.empty() || box.rail == wire.net) return false;
+    return segment_box(wire).intersects(box);
 }
 
 }  // namespace
@@ -284,10 +294,14 @@ VisualResult check_visual_geometry(const SheetGeometry& geo, double clearance_mm
             if (a.intersects(b, clearance_mm)) finding(a.kind + "(" + a.owner + ") overlaps " + b.kind + "(" + b.owner + ")");
         }
     }
+    for (const auto& box : geo.boxes)
+        if (rail_upside_down(box)) finding("the " + box.rail + " symbol " + box.owner + " is drawn upside down @" + point(box.x0, box.y0) + "-" + point(box.x1, box.y1));
     for (const auto& wire : geo.wires) {
         const auto wb = segment_box(wire);
         for (const auto& box : geo.boxes) {
             if (wire_box_over_text(wb, wire.net, box)) finding("wire(" + wire.net + ") over " + box.kind + "(" + box.owner + ")");
+            if (wire_along_body(wire, box))
+                finding("wire(" + wire.net + ") runs through or along the " + box.rail + " symbol " + box.owner + " @" + point(wire.x0, wire.y0) + "-" + point(wire.x1, wire.y1));
         }
     }
     for (std::size_t i = 0; i < geo.wires.size(); ++i) {

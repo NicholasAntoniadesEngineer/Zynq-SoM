@@ -216,9 +216,6 @@ mirrors were checked read-only and shared source/artifact writes were avoided.
   demonstrably effective, while controlled-impedance costs remain unchanged.
 - `devkit_mini_via_vectors.json`: independently records that this spec offers
   no bottom variants; it is not used as a vacuous passing vector contract.
-- `catalog_reference.json`: exact byte lengths/SHA256 for all 37 carrier and
-  12 devkit dumps. Expected bytes were independently formatted from immutable
-  original-Python authoring-gate IR, whose source hashes are recorded.
 - `probe_format_reference.json`: independent complete stdout byte hashes.
 
 ## Validation and test integration
