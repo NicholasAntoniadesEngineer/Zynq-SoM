@@ -353,8 +353,10 @@ void CircuitAuthor::bind(const AuthoringStrings& mapping) {
     for(auto& p:circuit_.parts)if(p.lib_id=="Connector:TestPoint"||p.lib_id=="Mechanical:MountingHole_Pad")rename(p.value);
 }
 void CircuitAuthor::hint(const std::string& name,const std::string& style) {
-    if(style!="trunk"&&style!="path")throw CircuitAuthoringError("hint("+repr(name)+"): unknown style "+repr(style)+" (known: ['trunk', 'path'])");
-    if(!find_net(name))throw CircuitAuthoringError("hint("+repr(name)+"): not a declared net");
+    if(style!="trunk"&&style!="path"&&style!="label")throw CircuitAuthoringError("hint("+repr(name)+"): unknown style "+repr(style)+" (known: ['trunk', 'path', 'label'])");
+    const auto* n=find_net(name);
+    if(!n)throw CircuitAuthoringError("hint("+repr(name)+"): not a declared net");
+    if(style=="label"&&n->net_class!="signal")throw CircuitAuthoringError("hint("+repr(name)+"): style 'label' draws a signal net by its labels, and "+repr(name)+" is a "+n->net_class+" net");
     auto i=by_net(circuit_.hints,name);if(i!=circuit_.hints.end())i->style=style;else circuit_.hints.push_back({name,style});
 }
 void CircuitAuthor::draws(const std::string& rail,double amps,const std::string& note,const std::optional<std::string>& at) {

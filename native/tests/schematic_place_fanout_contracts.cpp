@@ -163,6 +163,8 @@ void run_case(const J& spec,SymbolLibrary& library) {
             returns.array_value.push_back(result);
         }
     }catch(const SchematicPlaceError& err){error=s(err.what());}
+    if(const auto* why=object_field(spec,"revised");why&&(why->kind!=JsonKind::String||why->string_value.empty()))
+        throw std::runtime_error("a revised frozen state carries no stated reason");
     compare(error,f(spec,"error"),"error");compare(returns,f(spec,"returns"),"returns");compare(snapshot(e),f(spec,"expected"),"state");
 }
 }  // namespace

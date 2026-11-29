@@ -400,12 +400,12 @@ SchematicPlacedPage place_and_route_with(const CircuitSheetIr& c, SymbolLibrary&
             last = result.ok ? oversized(w, h) : result.summary(); spacing.compact = true; continue;
         }
         if (result.ok) {
-            if (w <= 272.0 && h <= 180.0) return {c, std::move(pl), std::move(routed), std::move(geometry)};
+            if (w <= 272.0 && h <= 180.0) return {c, std::move(pl), std::move(routed), std::move(geometry), {}};
             if (w <= A3_FIT_W && h <= A3_FIT_H) {
                 const double dx = gsnap(A3_CENTER.first - A4_CENTER.first, counts), dy = gsnap(A3_CENTER.second - A4_CENTER.second, counts);
                 translate(pl, dx, dy); translate_route(routed, dx, dy);
                 geometry = schematic_route_geometry(pl, routed); pl.paper = "A3";
-                return {c, std::move(pl), std::move(routed), std::move(geometry)};
+                return {c, std::move(pl), std::move(routed), std::move(geometry), {}};
             }
             last = oversized(w, h);
         } else last = result.summary();
@@ -414,15 +414,75 @@ SchematicPlacedPage place_and_route_with(const CircuitSheetIr& c, SymbolLibrary&
     throw SchematicPlaceError("placement infeasible after " + std::to_string(max_attempts) + " expansions; last failure:\n" + last);
 }
 
-SchematicPages paginate_with(const CircuitSheetIr& c, SymbolLibrary& lib, int attempts, const PagePlacer& place) {
+std::vector<std::string> named_signal_nets(const CircuitSheetIr& c, const std::string& failure) {
+    struct Hit { std::size_t at, end; const CircuitNetIr* net; };
+    const auto name_char = [](char ch) { return std::isalnum(static_cast<unsigned char>(ch)) != 0 || ch == '_'; };
+    std::vector<Hit> hits;
+    for (const auto& n : c.nets) {
+        if (n.name.empty()) continue;
+        for (auto at = failure.find(n.name); at != std::string::npos; at = failure.find(n.name, at + 1)) {
+            const auto end = at + n.name.size();
+            if ((at == 0 || !name_char(failure[at - 1])) && (end == failure.size() || !name_char(failure[end])))
+                hits.push_back({at, end, &n});
+        }
+    }
+    const auto drawn = label_drawn_nets(c);
+    std::vector<Hit> kept;
+    for (const auto& hit : hits) {
+        const bool inside = std::any_of(hits.begin(), hits.end(), [&](const Hit& other) {
+            return other.at <= hit.at && hit.end <= other.end && other.end - other.at > hit.end - hit.at;
+        });
+        if (!inside && hit.net->net_class == "signal" && hit.net->pins.size() > 1 && !drawn.count(hit.net->name)) kept.push_back(hit);
+    }
+    std::stable_sort(kept.begin(), kept.end(), [](const Hit& a, const Hit& b) { return a.at < b.at; });
+    std::vector<std::string> out;
+    for (const auto& hit : kept)
+        if (std::find(out.begin(), out.end(), hit.net->name) == out.end()) out.push_back(hit.net->name);
+    return out;
+}
+
+SchematicPlacedPage rescue_with_labels(const CircuitSheetIr& c, const std::string& failure,
+        const std::function<SchematicPlacedPage(const CircuitSheetIr&)>& place) {
+    std::vector<std::string> tried;
+    std::string last = failure;
+    CircuitSheetIr candidate = c;
+    for (int round = 0; round < static_cast<int>(LABEL_ROUNDS.value); ++round) {
+        const auto named = named_signal_nets(candidate, last);
+        if (named.empty()) break;
+        tried.push_back(named.front());
+        candidate.hints.erase(std::remove_if(candidate.hints.begin(), candidate.hints.end(),
+            [&](const auto& hint) { return hint.net == named.front(); }), candidate.hints.end());
+        candidate.hints.push_back({named.front(), std::string(LABEL_STYLE)});
+        try {
+            auto page = place(candidate);
+            page.circuit = c;
+            page.rescue = {tried, failure};
+            return page;
+        } catch (const SchematicPlaceError& e) { last = e.what(); }
+    }
+    if (tried.empty()) throw SchematicPlaceError(failure);
+    throw SchematicPlaceError("sheet " + repr(c.name) + " cannot be placed even with signal nets drawn by labels: the label fallback drew "
+        + repr_list(tried) + " by labels in turn (at most " + std::to_string(static_cast<int>(LABEL_ROUNDS.value))
+        + " per page) and the last attempt failed:\n" + last + "\nfirst failure, before any net was drawn by labels:\n" + failure);
+}
+
+SchematicPages paginate_with(const CircuitSheetIr& c, SymbolLibrary& lib, int attempts, const PagePlacer& place,
+        const PageRescue& rescue) {
     try { SchematicPages single; single.pages.push_back(place(c, attempts)); return single; }
     catch (const SchematicPlaceError& e) {
-        if (!is_congestion(e.what())) throw;
+        if (!is_congestion(e.what())) {
+            if (!rescue) throw;
+            SchematicPages single; single.pages.push_back(rescue(c, e.what())); return single;
+        }
         const auto plan = plan_pages_with_fit(c, lib, [&](const CircuitSheetIr& candidate) {
             try { place(candidate, FIT_ATTEMPTS); return true; }
             catch (const SchematicPlaceError&) { return false; }
         });
-        if (plan.blobs.size() < 2) throw SchematicPlaceError(unsplittable(c, plan.blobs, e.what()));
+        if (plan.blobs.size() < 2) {
+            if (!rescue) throw SchematicPlaceError(unsplittable(c, plan.blobs, e.what()));
+            try { SchematicPages single; single.pages.push_back(rescue(c, e.what())); return single; }
+            catch (const SchematicPlaceError& f) { throw SchematicPlaceError(unsplittable(c, plan.blobs, f.what())); }
+        }
         SchematicPages out;
         out.blobs = plan.blobs; out.page_blobs = plan.members;
         const bool whole = plan.bins.size() == 1;
@@ -430,7 +490,11 @@ SchematicPages paginate_with(const CircuitSheetIr& c, SymbolLibrary& lib, int at
             auto page = subset_page(c, plan.bins[i], whole ? 0 : static_cast<int>(i + 1));
             if (whole) page.name = c.name;
             try { out.pages.push_back(place(page, attempts)); }
-            catch (const SchematicPlaceError& f) { throw SchematicPlaceError(unplaceable(c, plan, i, f.what())); }
+            catch (const SchematicPlaceError& f) {
+                if (!rescue) throw SchematicPlaceError(unplaceable(c, plan, i, f.what()));
+                try { out.pages.push_back(rescue(page, f.what())); }
+                catch (const SchematicPlaceError& g) { throw SchematicPlaceError(unplaceable(c, plan, i, g.what())); }
+            }
         }
         require_page_cover(c, out.pages);
         return out;
@@ -447,6 +511,15 @@ schematic_place::PageOperations native_page_operations(QuantizationCounts* count
         [](const auto& c, const auto& pl, auto& lib) { return route_schematic(c, pl, lib); },
         [](const auto& geometry) { return check_visual_geometry(geometry); }};
 }
+SchematicPlacedPage place_page(const CircuitSheetIr& c, SymbolLibrary& lib,
+        const SchematicSpacing& spacing, int attempts, QuantizationCounts* counts) {
+    try { return schematic_place::place_and_route_with(c, lib, spacing, attempts, native_page_operations(counts), counts); }
+    catch (const SchematicPlaceError&) {
+        if (spacing.refine) throw;
+        auto refined = spacing; refined.refine = true;
+        return schematic_place::place_and_route_with(c, lib, refined, attempts, native_page_operations(counts), counts);
+    }
+}
 }  // namespace
 SchematicPlacement build_schematic_placement(const CircuitSheetIr& c, SymbolLibrary& lib, const SchematicSpacing& spacing, QuantizationCounts* counts) {
     auto split = schematic_place::split_auxiliary(c);
@@ -460,20 +533,26 @@ SchematicPlacedPage place_and_route_schematic(const CircuitSheetIr& c, SymbolLib
         const SchematicSpacing& spacing, int attempts, QuantizationCounts* counts) {
     QuantizationCounts owned_counts;
     if (!counts) counts = &owned_counts;
-    try { return schematic_place::place_and_route_with(c, lib, spacing, attempts, native_page_operations(counts), counts); }
-    catch (const SchematicPlaceError&) {
-        if (spacing.refine) throw;
-        auto refined = spacing; refined.refine = true;
-        return schematic_place::place_and_route_with(c, lib, refined, attempts, native_page_operations(counts), counts);
-    }
+    const auto plain = [&](const CircuitSheetIr& sheet) { return place_page(sheet, lib, spacing, attempts, counts); };
+    try { return plain(c); }
+    catch (const SchematicPlaceError& e) { return schematic_place::rescue_with_labels(c, e.what(), plain); }
 }
 SchematicPages place_schematic_pages(const CircuitSheetIr& c, SymbolLibrary& lib,
         const SchematicSpacing& spacing, int attempts, QuantizationCounts* counts) {
     QuantizationCounts owned_counts;
     if (!counts) counts = &owned_counts;
-    return schematic_place::paginate_with(c, lib, attempts, [&](const CircuitSheetIr& sheet, int budget) {
-        return place_and_route_schematic(sheet, lib, spacing, budget, counts);
-    });
+    const auto plain = [&](const CircuitSheetIr& sheet) { return place_page(sheet, lib, spacing, attempts, counts); };
+    return schematic_place::paginate_with(c, lib, attempts,
+        [&](const CircuitSheetIr& sheet, int budget) { return place_page(sheet, lib, spacing, budget, counts); },
+        [&](const CircuitSheetIr& sheet, const std::string& failure) { return schematic_place::rescue_with_labels(sheet, failure, plain); });
+}
+std::string SchematicLabelRescue::summary(const std::string& page) const {
+    if (nets.empty()) return page + ": no net drawn by labels in place of wires";
+    std::string names;
+    for (const auto& name : nets) names += (names.empty() ? "" : ", ") + name;
+    const auto trimmed = failure.substr(0, failure.find_last_not_of('\n') + 1);
+    const auto reason = trimmed.substr(trimmed.rfind('\n') == std::string::npos ? 0 : trimmed.rfind('\n') + 1);
+    return page + ": drawn with " + names + " joined by local labels instead of wires, because placing it with wires failed: " + reason;
 }
 std::string schematic_page_name(const std::string& sheet, int page) {
     return sheet + "." + std::to_string(page);

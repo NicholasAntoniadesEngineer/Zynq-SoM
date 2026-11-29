@@ -15572,6 +15572,7 @@
     null
    ],
    "error": null,
+   "revised": "revised 2026-11-29: the frozen state drew the top-edge port pin U1.3 straight down through U1's body to the bottom-drop row (wire (50.8, 45.72) -> (50.8, 60.96) across the body box 48.26..53.34), which the router refuses as a wire into a symbol; a top-edge port pin with no pull or hang now rises one port run to a sheet label above the part, and pin U1.4 takes the first bottom-drop row",
    "expected": {
     "parts": [
      [
@@ -15612,15 +15613,15 @@
      ],
      [
       "3",
-      72.39,
-      60.96,
-      0,
+      50.8,
+      35.56,
+      90,
       "bidirectional"
      ],
      [
       "4",
-      78.74,
-      66.04,
+      72.39,
+      60.96,
       0,
       "bidirectional"
      ]
@@ -15733,18 +15734,18 @@
       "label:2"
      ],
      [
-      72.644,
-      59.563,
-      76.1365,
-      62.357,
+      49.403,
+      31.8135,
+      52.196999999999996,
+      35.306000000000004,
       "label",
       "label:3"
      ],
      [
-      78.994,
-      64.643,
-      82.48649999999999,
-      67.43700000000001,
+      72.644,
+      59.563,
+      76.1365,
+      62.357,
       "label",
       "label:4"
      ],
@@ -15806,17 +15807,7 @@
         ],
         [
          50.8,
-         60.96
-        ]
-       ],
-       [
-        [
-         50.8,
-         60.96
-        ],
-        [
-         72.39,
-         60.96
+         35.56
         ]
        ]
       ]
@@ -15831,17 +15822,17 @@
         ],
         [
          50.8,
-         66.04
+         60.96
         ]
        ],
        [
         [
          50.8,
-         66.04
+         60.96
         ],
         [
-         78.74,
-         66.04
+         72.39,
+         60.96
         ]
        ]
       ]
@@ -15942,6 +15933,7 @@
     null
    ],
    "error": null,
+   "revised": "revised 2026-11-29: the frozen state drew the top-edge port pin U1.3 straight down through U1's body to the bottom-drop row (wire (50.8, 45.72) -> (50.8, 60.96) across the body box 48.26..53.34), which the router refuses as a wire into a symbol; a top-edge port pin with no pull or hang now rises one port run to a sheet label above the part, and pin U1.4 takes the first bottom-drop row",
    "expected": {
     "parts": [
      [
@@ -15974,15 +15966,15 @@
      ],
      [
       "3",
-      29.21,
-      60.96,
-      180,
+      50.8,
+      35.56,
+      90,
       "bidirectional"
      ],
      [
       "4",
-      22.86,
-      66.04,
+      29.21,
+      60.96,
       180,
       "bidirectional"
      ]
@@ -16095,18 +16087,18 @@
       "label:2"
      ],
      [
-      25.4635,
-      59.563,
-      28.956,
-      62.357,
+      49.403,
+      31.8135,
+      52.196999999999996,
+      35.306000000000004,
       "label",
       "label:3"
      ],
      [
-      19.1135,
-      64.643,
-      22.605999999999998,
-      67.43700000000001,
+      25.4635,
+      59.563,
+      28.956,
+      62.357,
       "label",
       "label:4"
      ]
@@ -16152,17 +16144,7 @@
         ],
         [
          50.8,
-         60.96
-        ]
-       ],
-       [
-        [
-         50.8,
-         60.96
-        ],
-        [
-         29.21,
-         60.96
+         35.56
         ]
        ]
       ]
@@ -16177,17 +16159,17 @@
         ],
         [
          50.8,
-         66.04
+         60.96
         ]
        ],
        [
         [
          50.8,
-         66.04
+         60.96
         ],
         [
-         22.86,
-         66.04
+         29.21,
+         60.96
         ]
        ]
       ]

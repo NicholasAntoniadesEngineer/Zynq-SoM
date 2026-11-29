@@ -150,7 +150,7 @@ void require_cover(const CircuitSheetIr& sheet, const std::vector<CircuitSheetIr
         if (net_pages[n.name].size() > 1)
             require(n.net_class != "signal", where + ": signal net " + n.name + " cut across pages");
 }
-SchematicPlacedPage stub(const CircuitSheetIr& c) { return {c, {}, {}, {}}; }
+SchematicPlacedPage stub(const CircuitSheetIr& c) { return {c, {}, {}, {}, {}}; }
 SchematicPlaceError congested() { return SchematicPlaceError("placement infeasible after 8 expansions; last failure:\nroute: congested"); }
 void policy_contracts(SymbolLibrary& lib) {
     const auto pager = circuit(pager_json);
