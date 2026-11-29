@@ -258,16 +258,27 @@ void partition_contracts(const JsonNode& baseline, SymbolLibrary& lib) {
     }
     for (const auto& record : field(fixture,"bins").array_value) {
         std::vector<Refs> calls;
-        const auto pages = partition_pages_with_fit(c,lib,[&](const auto& candidate) {
+        const auto plan = plan_pages_with_fit(c,lib,[&](const auto& candidate) {
             Refs names; for (const auto& p : candidate.parts) names.push_back(p.ref);
             calls.push_back(names); return names.size() <= static_cast<std::size_t>(integer(field(record,"limit")));
         });
         equal(each(calls,[](const auto& names) { return strings(names); }),field(record,"fit_calls"),"greedy fit call order");
         const auto& expected = field(record,"pages").array_value;
-        require(pages.size() == expected.size(),"greedy page count");
-        for (std::size_t i=0;i<pages.size();++i)
-            equal(complete_circuit(pages[i]),complete_circuit(parse_circuit_ir(expected[i])),"greedy page contents");
+        require(plan.bins.size() == expected.size(),"greedy page count");
+        require(plan.members.size() == plan.bins.size(),"every bin lists its blobs");
+        if (plan.bins.size() == 1) {
+            const auto whole = parse_circuit_ir(expected.front());
+            std::set<std::string> refs; for (const auto& p : whole.parts) refs.insert(p.ref);
+            require(plan.bins.front() == refs && plan.members.front().size() == plan.blobs.size(),
+                "one bin that passed the fit test holds every blob: it is now drawn as the regrouped sheet, "
+                "where the frozen Python partition returned the unchanged circuit and pagination then rethrew");
+            continue;
+        }
+        for (std::size_t i=0;i<plan.bins.size();++i)
+            equal(complete_circuit(subset_page(c,plan.bins[i],static_cast<int>(i+1))),complete_circuit(parse_circuit_ir(expected[i])),"greedy page contents");
     }
+    require(str(field(fixture,"cut_error")).find("; pagination must keep SIGNAL-connected parts on one page.") != std::string::npos,
+        "the frozen cut diagnostic was updated to name pagination instead of the removed partition_pages entry point");
     rejects<std::invalid_argument>([&] { subset_page(c,{"U1"},1); },str(field(fixture,"cut_error")));
     rejects<std::invalid_argument>([&] { subset_page(c,{"UNKNOWN"},1); },"unknown page part 'UNKNOWN'");
     for (const auto& entry : field(baseline,"congestion").array_value)
@@ -342,7 +353,8 @@ void pagination_contracts(const JsonNode& baseline,SymbolLibrary& lib) {
             return sized(100,100);
         }, [](const auto&,const auto&,auto&) { return SchematicRoutedSheet{}; },
         [](const auto&) { return VisualResult{}; }};
-    const auto pages=paginate_and_route_with(c,lib,{},3,ops);
+    const auto placer=[&](const CircuitSheetIr& sheet,int budget) { return place_and_route_with(sheet,lib,{},budget,ops); };
+    const auto pages=paginate_with(c,lib,3,placer).pages;
     require(pages.size()==2 && pages[0].circuit.name==c.name+".1" && pages[1].circuit.name==c.name+".2",
         "congestion must paginate and route child circuits");
     require(std::count(calls.begin(),calls.end(),c.name)==3,"full circuit attempt budget");
@@ -351,13 +363,16 @@ void pagination_contracts(const JsonNode& baseline,SymbolLibrary& lib) {
     ops.build=[&](const auto& sheet,auto&,const auto&) -> SchematicPlacement {
         calls.push_back(sheet.name); throw SchematicPlaceError("no power symbol mapped for rail 'BAD'");
     };
-    rejects([&] { paginate_and_route_with(c,lib,{},2,ops); },
+    rejects([&] { paginate_with(c,lib,2,placer); },
         "placement infeasible after 2 expansions; last failure:\nroute: no power symbol mapped for rail 'BAD'");
     require(calls.size()==seen+2,"structural errors must not trigger pagination");
     CircuitSheetIr one; one.parts.push_back(c.parts.front());
     ops.build=[](const auto&,auto&,const auto&) -> SchematicPlacement { throw SchematicPlaceError("blocked"); };
-    rejects([&] { paginate_and_route_with(one,lib,{},1,ops); },
-        "placement infeasible after 1 expansions; last failure:\nroute: blocked");
+    std::string named;
+    try { paginate_with(one,lib,1,placer); } catch (const SchematicPlaceError& e) { named = e.what(); }
+    require(named == "sheet '' cannot be paged: one signal blob of 1 part ['U2'] holds the whole sheet, and a page is cut only along power, ground "
+        "and port nets; single-page failure:\nplacement infeasible after 1 expansions; last failure:\nroute: blocked",
+        "a sheet that is one signal blob is named, where the frozen Python pagination rethrew the bare single-page failure: " + named);
 }
 JsonNode segments_json(const std::vector<VisualSegment>& segs) {
     return each(segs,[](const auto& s) {
@@ -385,7 +400,7 @@ void full_entry_contracts(const fs::path& repo,SymbolLibrary& lib) {
         require(check_visual_geometry(page.geometry).ok,name+" real visual gate");
         equal(complete_circuit(c),before,name+" input unchanged");
         if (name=="single_port_probe") {
-            const auto pages=paginate_and_route_schematic(c,lib);
+            const auto pages=place_schematic_pages(c,lib).pages;
             require(pages.size()==1 && pages.front().placement.hlabels.size()==1,"public probe-only pagination/hierarchy");
             equal(placement(pages.front().placement),field(record,"placement"),"public single-page pagination");
         }

@@ -49,7 +49,7 @@ void document_stages(Context& c){
         ro.source_project_directory=c.paths.project_root;
         const auto r=render_board_3d(c.out/board_file_name(c.paths.file_stem,BoardFileKind::Pcb),c.renders,ro);c.gate("render3d",r.ok(),r.summary());});
     c.attempt("gallery",[&]{auto paths=c.paths;paths.project_root=c.out;if(c.out!=c.paths.project_root){paths.root_readme=false;paths.repository_root=c.out.parent_path();}
-        const auto input=load_gallery_input(paths,c.circuits);const auto changed=write_gallery(input);c.gate("gallery",true,gallery_summary(input,changed));});
+        const auto input=load_gallery_input(paths,c.circuits,c.pages);const auto changed=write_gallery(input);c.gate("gallery",true,gallery_summary(input,changed));});
     c.attempt("si",[&]{if(!c.pcb_published)throw ProjectError("PCB emission must precede SI extension");const auto r=run_si_constraints(c.circuits,c.paths.project_root/"research/si_spec.json",c.manufacturing/board_file_name(c.paths.file_stem,BoardFileKind::DesignRules),c.manufacturing/"SI_CONSTRAINTS.md");c.gate("si",r.verdict.ok,r.verdict.summary());});
     c.attempt("i2c_bus_map",[&]{const PartFacts& facts=default_part_facts();const auto inventory=build_i2c_inventory(c.circuits,facts);
         publish_text(c.reports/"i2c_bus_map.txt",inventory.text());

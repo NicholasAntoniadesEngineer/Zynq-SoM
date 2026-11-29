@@ -427,7 +427,6 @@ void add_probe_row(Engine&, const CircuitSheetIr& original, const Refs&);
 void translate(SchematicPlacement&, double dx, double dy);
 void center_on_sheet(SchematicPlacement&, QuantizationCounts* counts = nullptr);
 std::vector<std::set<std::string>> signal_blobs(const CircuitSheetIr&, SymbolLibrary&);
-std::vector<CircuitSheetIr> partition_pages(const CircuitSheetIr&, SymbolLibrary&, QuantizationCounts* counts = nullptr);
 
 // Page orchestration dependencies are explicit so retry/pagination policy can
 // be tested without substituting a fake Engine::run or changing production
@@ -439,11 +438,16 @@ struct PageOperations {
 };
 CircuitSheetIr subset_page(const CircuitSheetIr&, const std::set<std::string>& refs, int page);
 bool is_congestion(const std::string& message);
-std::vector<CircuitSheetIr> partition_pages_with_fit(const CircuitSheetIr&, SymbolLibrary&,
+inline constexpr int FIT_ATTEMPTS = 2;
+struct PagePlan {
+    std::vector<std::set<std::string>> blobs, bins;
+    std::vector<std::vector<std::size_t>> members;
+};
+PagePlan plan_pages_with_fit(const CircuitSheetIr&, SymbolLibrary&,
     const std::function<bool(const CircuitSheetIr&)>& fits);
+using PagePlacer = std::function<SchematicPlacedPage(const CircuitSheetIr&, int max_attempts)>;
+SchematicPages paginate_with(const CircuitSheetIr&, SymbolLibrary&, int max_attempts, const PagePlacer&);
 SchematicPlacedPage place_and_route_with(const CircuitSheetIr&, SymbolLibrary&,
-    const SchematicSpacing&, int max_attempts, const PageOperations&, QuantizationCounts* counts = nullptr);
-std::vector<SchematicPlacedPage> paginate_and_route_with(const CircuitSheetIr&, SymbolLibrary&,
     const SchematicSpacing&, int max_attempts, const PageOperations&, QuantizationCounts* counts = nullptr);
 
 }  // namespace schgen::schematic_place

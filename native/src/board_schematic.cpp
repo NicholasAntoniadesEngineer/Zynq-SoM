@@ -158,6 +158,19 @@ std::string dump(const JsonNode& j, std::size_t indent = 0) {
     }
     return out + std::string(indent, ' ') + (object ? '}' : ']');
 }
+void renumber_page_powers(SchematicDesign& d, std::map<std::string, std::int64_t>& used) {
+    static const std::regex pattern("^(#?[A-Za-z_]+?)0*([0-9]+)$");
+    std::map<std::string, std::int64_t> highest;
+    for (auto& p : d.powers) {
+        std::smatch match;
+        if (!std::regex_match(p.ref, match, pattern)) throw BoardSchematicError("cannot number power reference " + repr(p.ref) + " on page " + repr(d.circuit.name));
+        const auto prefix = match[1].str();
+        const auto number = std::stoll(match[2].str()) + used[prefix];
+        p.ref = prefix + std::to_string(number);
+        highest[prefix] = std::max(highest[prefix], number);
+    }
+    for (const auto& [prefix, number] : highest) used[prefix] = std::max(used[prefix], number);
+}
 JsonNode object(std::vector<std::pair<std::string, JsonNode>> values = {}) { JsonNode n; n.kind = JsonKind::Object; n.object_value = std::move(values); return n; }
 JsonNode string(const std::string& s) { JsonNode n; n.kind = JsonKind::String; n.string_value = s; return n; }
 JsonNode number(double v) { JsonNode n; n.kind = JsonKind::Number; n.number_value = v; return n; }
@@ -274,22 +287,38 @@ BoardHierarchy make_board_hierarchy(const std::vector<BoardSheetDesign>& inputs,
     BoardHierarchy out; out.root_uuid = schematic_stable_uuid({root_name, "root"});
     out.root.circuit.schema = "schgen.circuit/1"; out.root.circuit.name = root_name;
     out.root.circuit.title = "carrier board root";
-    std::vector<SchematicDesign> designs; std::set<std::string> names, all_refs;
-    std::set<std::int64_t> bands;
+    std::vector<SchematicDesign> designs; std::set<std::string> names, all_refs, whole, paged;
+    std::map<std::int64_t, std::string> band_sheet; std::map<std::string, std::int64_t> sheet_band;
+    std::map<std::string, std::map<std::string, std::int64_t>> page_powers;
     for (const auto& in : inputs) {
         const auto& name = in.design.circuit.name; safe_leaf(name, "sheet");
         (void)board_renamed_ref("X0", in.reference_band, name);
         if (!names.insert(name).second) throw BoardSchematicError("duplicate board sheet " + repr(name));
         if (subdir.empty() && name == root_name) throw BoardSchematicError("board root collides with child sheet " + repr(name));
-        if (!bands.insert(in.reference_band).second) throw BoardSchematicError("duplicate board reference band " + std::to_string(in.reference_band));
-        designs.push_back(uniquify_board_design(in.design, in.reference_band));
+        if (in.page_of && schematic_page_owner(name) != in.page_of)
+            throw BoardSchematicError("board page " + repr(name) + " is not named as a page of sheet " + repr(*in.page_of));
+        const auto& sheet = in.page_of ? *in.page_of : name;
+        if ((in.page_of ? whole : paged).count(sheet))
+            throw BoardSchematicError("board sheet " + repr(sheet) + " is drawn both whole and as pages");
+        (in.page_of ? paged : whole).insert(sheet);
+        const auto band = band_sheet.emplace(in.reference_band, sheet);
+        if (!band.second && band.first->second != sheet) throw BoardSchematicError("duplicate board reference band " + std::to_string(in.reference_band));
+        const auto owner = sheet_band.emplace(sheet, in.reference_band);
+        if (!owner.second && owner.first->second != in.reference_band)
+            throw BoardSchematicError("pages of board sheet " + repr(sheet) + " carry different reference bands");
+        auto drawn = in.design;
+        if (in.page_of) renumber_page_powers(drawn, page_powers[sheet]);
+        designs.push_back(uniquify_board_design(drawn, in.reference_band));
         for (const auto& p : designs.back().circuit.parts) if (!all_refs.insert(p.ref).second)
+            throw BoardSchematicError("duplicate board reference " + repr(p.ref));
+        for (const auto& p : designs.back().powers) if (!all_refs.insert(p.ref).second)
             throw BoardSchematicError("duplicate board reference " + repr(p.ref));
     }
     strip_duplicate_board_flags(designs, lib);
     struct Entry { std::string name, uuid; std::vector<std::string> ports; std::map<std::string, std::string> shapes; double w, h; };
     std::vector<Entry> entries;
-    for (auto& d : designs) {
+    for (std::size_t index = 0; index < designs.size(); ++index) {
+        auto& d = designs[index];
         Entry e; e.name = d.circuit.name; e.uuid = schematic_stable_uuid({root_name, "sheet-symbol", e.name});
         for (const auto& n : d.circuit.nets) if (n.net_class == "port") e.ports.push_back(n.name);
         std::sort(e.ports.begin(), e.ports.end());
@@ -297,7 +326,7 @@ BoardHierarchy make_board_hierarchy(const std::vector<BoardSheetDesign>& inputs,
         double max_width = e.ports.empty() ? 10.0 : 0.0;
         for (const auto& p : e.ports) max_width = std::max(max_width, width(p));
         e.w = up(max_width + 12.7, counts); e.h = pitch * (e.ports.size() + 1);
-        out.sheets.push_back({e.name, std::move(d), e.uuid}); entries.push_back(std::move(e));
+        out.sheets.push_back({e.name, std::move(d), e.uuid, inputs[index].page_of}); entries.push_back(std::move(e));
     }
     struct Paper { const char* name; double w, h; };
     std::vector<std::pair<double, std::vector<std::size_t>>> geometry;
@@ -352,6 +381,11 @@ BoardNetlistResult check_board_netlist(const std::vector<BoardPlacedSheet>& shee
     using Member = std::pair<std::string, CircuitPinRefIr>;
     using Table = std::map<std::string, std::vector<Member>>;
     Table ports, rails; std::set<std::string> has_input, deferred;
+    std::map<std::string, std::string> owner_of;
+    for (const auto& sheet : sheets) {
+        const auto owner = owner_of.emplace(sheet.name, sheet.sheet());
+        if (owner.first->second != sheet.sheet()) throw BoardSchematicError("board sheet " + repr(sheet.name) + " draws two different sheets");
+    }
     for (const auto& sheet : sheets) {
         const auto& c = sheet.design.circuit;
         for (const auto& n : c.nets) {
@@ -391,7 +425,7 @@ BoardNetlistResult check_board_netlist(const std::vector<BoardPlacedSheet>& shee
         }
     }
     for (const auto& [name, members] : ports) if (has_input.count(name) && !deferred.count(name)) {
-        std::set<std::string> sheets_in; for (const auto& m : members) sheets_in.insert(m.first);
+        std::set<std::string> sheets_in; for (const auto& m : members) sheets_in.insert(owner_of.at(m.first));
         if (sheets_in.size() < 2) {
             ++out.failures; out.lines.push_back("  FAIL port " + repr(name) + ": undriven input — carries an input pin but resolves to a single sheet " +
                 list_repr(sheets_in) + " with no cross-sheet driver (silent OPEN); drive it, add its peer sheet, or declare expect= on the port");
@@ -433,27 +467,73 @@ std::string board_project_json(const JsonNode& existing, const std::string& root
     put(result, "erc", object({{"rule_severities",object({{"pin_not_driven",string("warning")}})}}));
     return dump(result) + "\n";
 }
+std::size_t remove_stale_sheet_pages(const fs::path& directory, const std::string& suffix, const BoardSheetPages& drawn) {
+    if (suffix.empty()) throw BoardSchematicError("stale page cleanup needs a file suffix");
+    if (!fs::is_directory(directory)) return 0;
+    std::vector<fs::path> stale;
+    for (const auto& entry : fs::directory_iterator(directory)) {
+        const auto file = entry.path().filename().string();
+        if (!entry.is_regular_file() || file.size() <= suffix.size() || file.compare(file.size() - suffix.size(), suffix.size(), suffix) != 0) continue;
+        const auto stem = file.substr(0, file.size() - suffix.size());
+        const auto owner = drawn.count(stem) ? std::optional<std::string>(stem) : schematic_page_owner(stem);
+        if (!owner) continue;
+        const auto found = drawn.find(*owner);
+        if (found == drawn.end() || std::find(found->second.begin(), found->second.end(), stem) != found->second.end()) continue;
+        stale.push_back(entry.path());
+    }
+    for (const auto& path : stale) fs::remove(path);
+    return stale.size();
+}
+KicadNetlist board_sheet_netlist(const KicadNetlist& extracted, const std::set<std::string>& sheets) {
+    std::set<std::string> names;
+    for (const auto& net : extracted) names.insert(net.first);
+    KicadNetlist out; std::set<std::string> renamed;
+    for (const auto& [name, pins] : extracted) {
+        const auto slash = starts(name, "/") ? name.find('/', 1) : std::string::npos;
+        const auto child = slash == std::string::npos ? std::string{} : name.substr(1, slash - 1);
+        const auto owner = child.empty() || sheets.count(child) ? std::nullopt : schematic_page_owner(child);
+        if (!owner || !sheets.count(*owner)) { out.emplace_back(name, pins); continue; }
+        auto sheet_name = "/" + *owner + name.substr(slash);
+        if (names.count(sheet_name) || !renamed.insert(sheet_name).second)
+            throw BoardSchematicError("board netlist: page net " + repr(name) + " collides with " + repr(sheet_name));
+        out.emplace_back(std::move(sheet_name), pins);
+    }
+    return out;
+}
 bool BoardSchematicResult::ok() const {
     return per_sheet_failures.empty() && board.ok() &&
         std::all_of(per_sheet.begin(), per_sheet.end(), [](const auto& s) { return s.ok(); });
 }
 BoardSchematicResult build_board_schematic(const std::vector<BoardSheetInput>& inputs, SymbolLibrary& library,
                                          const fs::path& outdir, const BoardSchematicOptions& options) {
-    BoardSchematicResult out; std::vector<BoardSheetDesign> designs;
+    BoardSchematicResult out; std::vector<BoardSheetDesign> designs; BoardSheetPages drawn;
     for (const auto& in : inputs) {
-        BoardSheetGateResult gate; gate.name = in.circuit.name;
-        gate.electrical = check_circuit_electrical(in.circuit, library);
+        const auto whole = check_circuit_electrical(in.circuit, library);
         // Bad pin tables cannot safely enter the placer; retain the full native
         // completeness diagnostics rather than failing inside geometry lookup.
-        if (!gate.electrical.completeness_errors.empty()) throw BoardSchematicError(gate.electrical.completeness_summary());
-        BoardPreparedSheet prepared;
-        if (in.prepared) prepared = *in.prepared;
-        else { auto page = place_and_route_schematic(in.circuit, library, {}, 8, options.counts); prepared.placement = std::move(page.placement); prepared.routed = std::move(page.routed); }
-        gate.visual = check_visual_geometry(schematic_route_geometry(prepared.placement, prepared.routed));
-        const auto& p = prepared.placement; SchematicDesign d; d.circuit = in.circuit;
-        d.parts = p.parts; d.powers = p.powers; d.hlabels = p.hlabels; d.llabels = p.llabels;
-        d.no_connects = p.no_connects; d.paper = p.paper; apply_schematic_route(d, prepared.routed);
-        designs.push_back({std::move(d), in.reference_band}); out.per_sheet.push_back(std::move(gate));
+        if (!whole.completeness_errors.empty()) throw BoardSchematicError(whole.completeness_summary());
+        std::vector<CircuitSheetIr> circuits; std::vector<BoardPreparedSheet> prepared;
+        auto page_of = in.page_of;
+        if (in.prepared) { circuits.push_back(in.circuit); prepared.push_back(*in.prepared); }
+        else {
+            auto split = in.page_of ? SchematicPages{} : place_schematic_pages(in.circuit, library, {}, placement_attempts, options.counts);
+            if (in.page_of) split.pages.push_back(place_and_route_schematic(in.circuit, library, {}, placement_attempts, options.counts));
+            if (split.paged()) page_of = in.circuit.name;
+            for (auto& page : split.pages) {
+                circuits.push_back(std::move(page.circuit));
+                prepared.push_back({std::move(page.placement), std::move(page.routed)});
+            }
+        }
+        for (std::size_t k = 0; k < circuits.size(); ++k) {
+            BoardSheetGateResult gate; gate.name = circuits[k].name;
+            gate.electrical = circuits.size() == 1 ? whole : check_circuit_electrical(circuits[k], library);
+            gate.visual = check_visual_geometry(schematic_route_geometry(prepared[k].placement, prepared[k].routed));
+            const auto& p = prepared[k].placement; SchematicDesign d; d.circuit = circuits[k];
+            d.parts = p.parts; d.powers = p.powers; d.hlabels = p.hlabels; d.llabels = p.llabels;
+            d.no_connects = p.no_connects; d.paper = p.paper; apply_schematic_route(d, prepared[k].routed);
+            drawn[page_of ? *page_of : circuits[k].name].push_back(circuits[k].name);
+            designs.push_back({std::move(d), in.reference_band, page_of}); out.per_sheet.push_back(std::move(gate));
+        }
     }
     auto hierarchy = make_board_hierarchy(designs, library, options.root_name, options.sheet_subdir, options.counts);
     const auto sheet_dir = outdir / options.sheet_subdir;
@@ -469,6 +549,7 @@ BoardSchematicResult build_board_schematic(const std::vector<BoardSheetInput>& i
         write(vpath, emit_schematic(verify, resolver(library), {"","","",options.project_name}).text);
         checks.push_back(vpath);
     }
+    remove_stale_sheet_pages(sheet_dir, ".kicad_sch", drawn);
     // All symbol resolution and emission above is sequential. Each worker only
     // reads immutable IR/files and uses the exporter's private process scratch.
     // Collect, don't short-circuit: Python executor.map waits for all submitted
