@@ -415,7 +415,12 @@ std::vector<Exit> crowded_exits(const World& world) {
 
 std::optional<Conflict> shut_by(const World& world, const Exit& exit) {
     const Item& pad = world.board().fixed[exit.pad];
-    return world.conflict(Item{ItemKind::track, pad.net, pad.first, pad.first, capsule(exit.centre, exit.end, world.board().rules.least_track / 2), 0, {}, 0});
+    Item stub{ItemKind::track, pad.net, pad.first, pad.first, capsule(exit.centre, exit.end, world.board().rules.least_track / 2), 0, {}, 0};
+    if (world.item(exit.pad).sense) {
+        stub.sense = true;
+        stub.owner = pad.owner;
+    }
+    return world.conflict(stub);
 }
 
 struct Stubs {
@@ -432,7 +437,11 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
         const Item& pad = board.fixed[exit.pad];
         const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(pad.net)].net_class];
         for (Nm width = std::min(entry.track, exit.narrow); width >= board.rules.least_track; width -= static_cast<Nm>(constants::stub_step.value)) {
-            const Item stub{ItemKind::track, pad.net, pad.first, pad.first, capsule(exit.centre, exit.end, width / 2), 0, {}, 0};
+            Item stub{ItemKind::track, pad.net, pad.first, pad.first, capsule(exit.centre, exit.end, width / 2), 0, {}, 0};
+            if (world.item(exit.pad).sense) {
+                stub.sense = true;
+                stub.owner = pad.owner;
+            }
             if (world.conflict(stub)) continue;
             stub_of.emplace(exit.pad, stub);
             const Nm far = static_cast<Nm>(constants::lane_length.value), side = exit.narrow / 2 + entry.clearance;
