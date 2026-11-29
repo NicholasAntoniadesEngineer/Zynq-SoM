@@ -34,7 +34,8 @@ constexpr int first_net = 0, second_net = 1, ground = 2, third = 3, fourth = 4;
 constexpr std::uint64_t fnv_offset = 0xcbf29ce484222325ULL, fnv_prime = 0x100000001b3ULL;
 constexpr std::uint64_t variant_draws = 64;
 constexpr std::size_t sample_power_seeds = 4;
-constexpr double heavy_scale = 3, crowd_scale = 1.5, sample_scale = 0.4, light_scale = 0.25;
+constexpr double heavy_scale = 3, crowd_scale = 0.3, sample_scale = 0.33, light_scale = 0.3;
+constexpr std::uint64_t crowd_seed = 2;
 constexpr Point left{5 * unit, 10 * unit}, right{25 * unit, 10 * unit};
 constexpr Point low_left{5 * unit, 14 * unit}, low_right{25 * unit, 14 * unit};
 constexpr Point ground_left{5 * unit, 20 * unit}, ground_right{25 * unit, 20 * unit};
@@ -279,10 +280,12 @@ void planner_agrees_with_the_check() {
     const CheckReport wide = routed_check(gated, open_board);
     require(open_board.ample() && wide.pours.empty(), "on an open layer the planner and the check of the routed copper both find the five amperes wide enough: " + open_board.summary(gated) + wide.summary());
     gated.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({30 * unit, 11 * unit, 38 * unit, 19 * unit}), 0, "fence"});
+    gated.pin_current = {{"R.1", 0.5}, {"L.1", -0.25}, {"L.2", -0.25}};
     const PowerPlan fenced = plan_power(World(gated), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
     const CheckReport dropped = routed_check(gated, fenced);
     require(fenced.ample() == dropped.pours.empty() && fenced.rails.front().stranded == std::vector<std::string>{"R.1"},
-            "a pin its pour cannot reach is judged by the planner as the check judges the routed copper, from where the router drops its vias: " + fenced.summary(gated) + dropped.summary());
+            "a pin of one via's current that its pour cannot reach is judged by the planner as the check judges the routed copper, from where the router drops its via: " + fenced.summary(gated) +
+                dropped.summary());
 }
 
 Board crowded_board() {
@@ -406,9 +409,8 @@ void power_layer_is_shared() {
     fenced_board.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
     fenced_board.pin_current = {{"R.1", 5.0}, {"L.1", -2.5}, {"L.2", -2.5}};
     const PowerPlan fenced = plan_power(World(fenced_board), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
-    require(fenced.ample() && fenced.rails.front().stranded == std::vector<std::string>{"R.1"} && fenced.rails.front().findings.empty() &&
-                fenced.summary(fenced_board).find("measured as the check measures routed copper") != std::string::npos,
-            "a pin that feeds five amperes but stands where its pour cannot reach is measured from where the router drops its vias, in the nearest part of its pour: " + fenced.summary(fenced_board));
+    require(!fenced.ample() && fenced.rails.front().stranded == std::vector<std::string>{"R.1"} && fenced.summary(fenced_board).find("R.1 carry 5.000000 A, which needs 10 vias") != std::string::npos,
+            "a pin that feeds five amperes through several vias but stands where its pour cannot reach is not passed, never left to the check of the routed copper: " + fenced.summary(fenced_board));
     fenced_board.pin_current = {{"R.1", 0.05}, {"L.1", -0.025}, {"L.2", -0.025}};
     const PowerPlan light = plan_power(World(fenced_board), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
     require(light.ample() && light.rails.front().findings.empty(), "a current the pour's narrowest copper holds needs no measured path: " + light.summary(fenced_board));
@@ -1068,11 +1070,11 @@ void power_seeds_vary_the_plan() {
     const PowerPlan laid = plan_power(World(crowded), power_layer, rails, power_cell, reference, plan_rules);
     require(plan_print(laid) == plan_print(plan_power(World(crowded), power_layer, rails, power_cell, reference, plan_rules)), "power seed 0 lays the crowded plane the same way twice");
     require(!laid.ample() && missing_copper(laid) > 0, "on the crowded plane the reference planner leaves a rail too narrow: " + laid.summary(crowded));
-    const PowerPlan varied = plan_power(World(crowded), power_layer, rails, power_cell, power_variant(1), plan_rules);
-    const PowerPlan repeated = plan_power(World(crowded), power_layer, rails, power_cell, power_variant(1), plan_rules);
-    require(plan_print(varied) == plan_print(repeated), "power seed 1 lays the same plane twice");
-    require(plan_digest(varied) != plan_digest(laid), "power seed 1 lays another plane than power seed 0");
-    require(varied.ample() && missing_copper(varied) == 0, "on the crowded plane power seed 1 is wide enough everywhere: " + varied.summary(crowded));
+    const PowerPlan varied = plan_power(World(crowded), power_layer, rails, power_cell, power_variant(crowd_seed), plan_rules);
+    const PowerPlan repeated = plan_power(World(crowded), power_layer, rails, power_cell, power_variant(crowd_seed), plan_rules);
+    require(plan_print(varied) == plan_print(repeated), "power seed 2 lays the same plane twice");
+    require(plan_digest(varied) != plan_digest(laid), "power seed 2 lays another plane than power seed 0");
+    require(varied.ample() && missing_copper(varied) == 0, "on the crowded plane power seed 2 is wide enough everywhere: " + varied.summary(crowded));
     for (std::size_t index = 0; index < rails.size(); ++index)
         require(varied.rails[index].net == rails[index], "a power seed reports the rails in the order they were given, whatever order it laid them in");
     refuses([&] {

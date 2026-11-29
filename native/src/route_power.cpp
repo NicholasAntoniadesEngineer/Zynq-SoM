@@ -822,8 +822,21 @@ private:
                 std::vector<Spot> legal;
                 for (const Spot& spot : landings_[index])
                     if (on.holds(load.net, spot.first, margin, &grid)) legal.push_back(spot);
-                const bool near = !legal.empty();
-                if (!near) legal = far_spots(load, static_cast<int>(rail_of_.at(load.net)), owner, on, grid);
+                const bool near = !legal.empty(), heavy = load.amps != 0 && needs_of(std::abs(load.amps)) > rules_.least && vias_for(std::abs(load.amps), via_kind(load.net).drill) > 1;
+                if (!near && heavy) {
+                    PourFinding finding;
+                    finding.net = load.net;
+                    finding.measured = false;
+                    finding.amps = std::abs(load.amps);
+                    for (const Item* pad : load.pads) finding.neck.push_back(centre_of(*pad));
+                    std::string pins;
+                    for (const std::string& pin : load.pins) pins += (pins.empty() ? "" : ", ") + pin;
+                    finding.text = base.name + ": " + pins + " carry " + std::to_string(finding.amps) + " A, which needs " + std::to_string(vias_for(finding.amps, via_kind(load.net).drill)) +
+                                   " vias into their pour, and none can land within " + std::to_string(layout::to_mm(site_.reach)) +
+                                   " mm of them, so the router would take that current along a track to a place the plan cannot foresee";
+                    findings.push_back(std::move(finding));
+                }
+                if (!near && !heavy) legal = far_spots(load, static_cast<int>(rail_of_.at(load.net)), owner, on, grid);
                 if (!legal.empty()) {
                     landed[index] = 1;
                     Nm nearest = legal.front().second;
