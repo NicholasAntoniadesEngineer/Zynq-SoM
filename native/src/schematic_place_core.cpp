@@ -275,6 +275,12 @@ Point Engine::_dodge_value_off_nc(const std::string& text, Point value, double a
                                U, CHAR_W, LINE_H, TEXT_SIZE, _nc_boxes(), 0.2);
 }
 std::size_t Engine::power(const std::string& name, double x, double y, int rotation, bool show_value) {
+    if (rotation == static_cast<int>(HALF_TURN.value)) {
+        const Point seat = _upright_seat(name, {x, y}, show_value);
+        x = seat.first;
+        y = seat.second;
+        rotation = 0;
+    }
     ++_pwr;
     const auto id = _power_lib(name);
     const auto& symbol = lib.get(id);
@@ -285,6 +291,7 @@ std::size_t Engine::power(const std::string& name, double x, double y, int rotat
                         SchematicTextPosition{value.first, value.second, 0}, show_value});
     pl.boxes.push_back(body_box_page(symbol, x, y, rotation, "body", ref));
     pl.boxes.back().rail = name;
+    pl.boxes.back().turn = rotation;
     if (show_value) pl.boxes.push_back(visual(centered_box(name, value.first, value.second), "value", ref));
     return pl.powers.size() - 1;
 }

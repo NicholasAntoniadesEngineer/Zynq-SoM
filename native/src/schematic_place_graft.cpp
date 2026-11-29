@@ -364,14 +364,20 @@ bool Engine::_graft(const std::string& ref, bool plant, int reach) {
             for (const auto& way : ways) for (const std::string side : {"right", "left"}) {
                 const double rise = pose.near_tip.second - pose.far_tip.second;
                 const Point anchor = planted && rise > 0 ? Point{seat.first, r3(seat.second + rise + GRAFT_STEP)} : seat;
-                if (!way.empty()) pl.plan(near->name, way);
-                if (planted) _graft_end(near->name, ref, anchor, pose.near_out);
-                const Point centre{r3(anchor.first - pose.near_tip.first), r3(anchor.second - pose.near_tip.second)};
-                passive(ref, centre.first, centre.second, pose.rotation, side);
-                const auto pin_texts = pin_text_boxes(symbol, pl.parts.back());
-                pl.boxes.insert(pl.boxes.end(), pin_texts.begin(), pin_texts.end());
-                _graft_end(far->name, ref, {r3(centre.first + pose.far_tip.first), r3(centre.second + pose.far_tip.second)}, pose.far_out);
-                bool settled = !_fault_since(saved.mark, base);
+                bool settled = false;
+                try {
+                    if (!way.empty()) pl.plan(near->name, way);
+                    if (planted) _graft_end(near->name, ref, anchor, pose.near_out);
+                    const Point centre{r3(anchor.first - pose.near_tip.first), r3(anchor.second - pose.near_tip.second)};
+                    passive(ref, centre.first, centre.second, pose.rotation, side);
+                    const auto pin_texts = pin_text_boxes(symbol, pl.parts.back());
+                    pl.boxes.insert(pl.boxes.end(), pin_texts.begin(), pin_texts.end());
+                    _graft_end(far->name, ref, {r3(centre.first + pose.far_tip.first), r3(centre.second + pose.far_tip.second)}, pose.far_out);
+                    settled = !_fault_since(saved.mark, base);
+                } catch (const RailSeatError&) {
+                    _rollback(saved);
+                    continue;
+                }
                 for (std::size_t k = 0; settled && k < followers.size(); ++k)
                     settled = _done.count(followers[k]) != 0 || _graft(followers[k], false, static_cast<int>(GRAFT_NEAR.value));
                 if (settled) return true;

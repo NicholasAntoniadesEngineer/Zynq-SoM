@@ -205,6 +205,10 @@ VisualBox segment_box(const VisualSegment& s) {
             std::max(s.x0, s.x1) + wire_half_width, std::max(s.y0, s.y1) + wire_half_width, "wire", "net:" + s.net};
 }
 
+constexpr int upside_down = 180;
+
+bool rail_upside_down(const VisualBox& box) { return box.kind == "body" && !box.rail.empty() && box.turn == upside_down; }
+
 bool wire_along_body(const VisualSegment& wire, const VisualBox& box) {
     if (box.kind != "body" || box.rail.empty() || box.rail == wire.net) return false;
     return segment_box(wire).intersects(box);
@@ -290,6 +294,8 @@ VisualResult check_visual_geometry(const SheetGeometry& geo, double clearance_mm
             if (a.intersects(b, clearance_mm)) finding(a.kind + "(" + a.owner + ") overlaps " + b.kind + "(" + b.owner + ")");
         }
     }
+    for (const auto& box : geo.boxes)
+        if (rail_upside_down(box)) finding("the " + box.rail + " symbol " + box.owner + " is drawn upside down @" + point(box.x0, box.y0) + "-" + point(box.x1, box.y1));
     for (const auto& wire : geo.wires) {
         const auto wb = segment_box(wire);
         for (const auto& box : geo.boxes) {

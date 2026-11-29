@@ -47,6 +47,10 @@ inline constexpr double GRAFT_STEP = 2 * U;
 inline constexpr std::string_view LABEL_STYLE = "label";
 inline constexpr std::string_view PIN_NET_MARK = "~";
 inline constexpr Tuned LABEL_ROUNDS{4, "signal nets the label fallback may draw by labels on one page, one per round: the feedback loop of a cross-coupled transistor pair runs through at most four nets, the input and the output net of each transistor, so four rounds can cut every net of such a loop (the motor carrier's battery cut-off latch needed two); each round costs one more full placement of the page"};
+inline constexpr Tuned HALF_TURN{180, "degrees between a rail symbol drawn upright, ground body below its pin and supply body above, and the same symbol drawn upside down"};
+inline constexpr Tuned HOOK_RISE{4, "grid steps a rail stub may run on along its own way before it turns to seat its symbol upright: 10.16 mm, room for a ground symbol body and its value text (about 5 mm) twice over beside the stub it leaves"};
+inline constexpr Tuned HOOK_REACH{10, "pin pitches a rail stub may turn aside to seat its symbol upright: 25.4 mm, the farthest the rail stub spot search turns aside from its pin"};
+inline constexpr Tuned HOOK_PROBE{0.2, "mm a probe of a planned wire keeps short of its own ends, so the wire it continues does not count against it, as the rail stub search probes its stubs"};
 // Count attempted scalar entry, including a throwing quantizer; no arithmetic replay.
 inline double gsnap(double v, QuantizationCounts* counts) {
     return schematic_grid::gsnap(v, U, counts);
@@ -334,6 +338,9 @@ public:
     int _power_rot(const std::string&, bool downward) const;
     int _rail_rot(const std::string&, const std::string& side) const;
     void _rail_stub(const std::string&, Point, const std::string& side);
+    Point _upright_seat(const std::string&, Point end, bool show_value);
+    int _back_side(const std::string&, Point end) const;
+    bool _boxes_clear_since(const PlacementMark&) const;
     void _rail_bus(const std::string&, const std::vector<Point>&, const std::string& side);
     double _cell_floor(double x0, double x1) const;
 
