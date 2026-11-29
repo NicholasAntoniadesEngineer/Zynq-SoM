@@ -306,6 +306,23 @@ void power_layer_is_shared() {
     const auto [cramped, cramped_text] = squeezed_through(6 * unit);
     require(!cramped.ample() && cramped.rails.front().needed == 0 && cramped.rails.back().needed > cramped.rails.back().corridor,
             "where the opening cannot hold both, a rail gives no width it needs itself and the other is reported too narrow: " + cramped_text);
+    Board fenced_board = board_of(six);
+    fenced_board.rules.layers[power_layer].copper = copper;
+    fenced_board.fixed.erase(std::remove_if(fenced_board.fixed.begin(), fenced_board.fixed.end(), [](const Item& item) { return item.net != ground; }), fenced_board.fixed.end());
+    fenced_board.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({30 * unit, 11 * unit, 38 * unit, 19 * unit}), 0, "fence"});
+    fenced_board.fixed.push_back(pad(first_net, {6 * unit, 10 * unit}, "L.1"));
+    fenced_board.fixed.push_back(pad(first_net, {6 * unit, 20 * unit}, "L.2"));
+    fenced_board.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
+    fenced_board.pin_current = {{"R.1", 5.0}, {"L.1", -2.5}, {"L.2", -2.5}};
+    const PowerPlan fenced = plan_power(World(fenced_board), power_layer, {first_net}, power_cell);
+    require(!fenced.ample() && fenced.rails.front().unmeasured == std::vector<std::string>{"R.1"} && fenced.summary(fenced_board).find("wide enough") == std::string::npos,
+            "a pin that feeds five amperes but stands where its pour cannot reach is reported as not measured, never as wide enough: " + fenced.summary(fenced_board));
+    fenced_board.pin_current = {{"R.1", 0.05}, {"L.1", -0.025}, {"L.2", -0.025}};
+    const PowerPlan light = plan_power(World(fenced_board), power_layer, {first_net}, power_cell);
+    require(light.ample() && light.rails.front().unmeasured.empty(), "a current the pour's narrowest copper holds needs no measured path: " + light.summary(fenced_board));
+    fenced_board.pin_current = {{"L.1", -2.5}, {"L.2", -2.5}};
+    const PowerPlan unfed = plan_power(World(fenced_board), power_layer, {first_net}, power_cell);
+    require(!unfed.ample() && unfed.rails.front().unmeasured_path, "a rail whose loads are stated but no pin feeds it is not measured, never wide enough: " + unfed.summary(fenced_board));
     require(std::abs(via_amps(12 * static_cast<Nm>(constants::mil_length.value)) - constants::via_ratings[3].amps.value) < 1e-9 && via_amps(3 * unit / 10) > constants::via_ratings[2].amps.value &&
                 via_amps(3 * unit / 10) < constants::via_ratings[3].amps.value && vias_for(0, 3 * unit / 10) == 1 && vias_for(2, 3 * unit / 10) == 3,
             "a 0.3 mm via carries a little under the table's 12 mil figure, so two amperes need three of them");
@@ -347,6 +364,14 @@ void power_layer_is_shared() {
     for (Item& item : narrowed)
         if (item.net == first_net && item.kind == ItemKind::track) item.shape.radius = track_width / 4;
     require(!verify(fed_laid, narrowed).starved.empty(), "the check measures a pin's track against its current");
+    Board twinned = fed_laid;
+    twinned.fixed.push_back(pad(first_net, {10 * unit, 13 * unit}, "M.1"));
+    twinned.pin_current["M.1"] = 2.0;
+    std::vector<Item> bridged = heavy_world.routed();
+    bridged.push_back(track(twinned, first_net, 0, {10 * unit, 10 * unit}, {10 * unit, 13 * unit}));
+    const CheckReport shared = verify(twinned, bridged);
+    require(std::any_of(shared.starved.begin(), shared.starved.end(), [](const std::string& row) { return row.find("L.1, M.1 carry 4.0") != std::string::npos; }),
+            "two pins joined by a track are counted together against the vias they share: " + shared.summary());
     Board parted = board_of(six);
     parted.nets = {{"signal", 0}, {"rail left", 0}, {"ground", 0}, {"rail right", 0}};
     const int rail_left = 1, rail_right = 3;

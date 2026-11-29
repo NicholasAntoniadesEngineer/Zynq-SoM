@@ -1136,7 +1136,8 @@ std::string RunReport::summary(const Board& board) const {
     out += "\n";
     out += "  pins between the two pads of a pair given their via before the pair was laid: " + std::to_string(guarded) + "\n";
     out += "  layer changes of coupled pairs given a return via on each side: " + std::to_string(returns) + "\n";
-    out += "  nets joined at last by clearing the ground round them and laying them first: " + std::to_string(cleared) + "\n";
+    out += "  nets joined at last by lifting every other net within " + std::to_string(layout::to_mm(static_cast<Nm>(constants::clear_reach.value))) + " mm of them, then within " +
+           std::to_string(layout::to_mm(static_cast<Nm>(constants::clear_reach.value * constants::clear_growth.value))) + " mm, and laying them first: " + std::to_string(cleared) + "\n";
     for (const std::string& bare : bare_changes) out += "    WITHOUT return vias: " + bare + "\n";
     out += "  differential pairs: " + std::to_string(coupled_pairs) + " of " + std::to_string(pairs) + " routed as coupled pairs, " +
            std::to_string(static_cast<long long>(std::llround(coupled_length / 1e6))) + " mm coupled and " +

@@ -38,6 +38,7 @@ struct Seat {
     bool seated = false;
     double amps = 0;
     bool senses = false;
+    std::size_t pin = 0;
 };
 
 struct Rail {
@@ -243,7 +244,8 @@ private:
                 const Box bound = item.shape.bound();
                 const std::int64_t column = ((bound.x0 + bound.x1) / 2 - grid_.origin.x) / grid_.cell, row = ((bound.y0 + bound.y1) / 2 - grid_.origin.y) / grid_.cell;
                 const auto stated = board_.pin_current.find(item.owner);
-                Seat seat{0, item.owner, false, stated == board_.pin_current.end() ? 0 : stated->second / static_cast<double>(pads_of_[item.owner]), board_.taps.count(item.owner) != 0};
+                Seat seat{0, item.owner, false, stated == board_.pin_current.end() ? 0 : stated->second / static_cast<double>(pads_of_[item.owner]), board_.taps.count(item.owner) != 0,
+                          grid_.index(std::clamp<std::int64_t>(column, 0, grid_.columns - 1), std::clamp<std::int64_t>(row, 0, grid_.rows - 1))};
                 if (seat.senses) {
                     rail.seats.push_back(std::move(seat));
                     continue;
@@ -741,32 +743,68 @@ private:
             report.current = rail.heaviest;
             const int self = static_cast<int>(&rail - rails_.data());
             std::vector<char> feeds(cells_, 0), draws(cells_, 0);
-            double fed = 0, drawn = 0;
             struct End {
                 std::size_t cell;
                 double amps;
+                std::vector<std::string> pins;
             };
             std::vector<End> ends;
-            for (const std::size_t at : rail.trail) {
-                if (!rail.wanted[at] || rail.draw[at] == 0) continue;
-                ends.push_back({at, rail.draw[at]});
-                (rail.draw[at] > 0 ? fed : drawn) += std::abs(rail.draw[at]);
+            std::map<std::size_t, std::size_t> slot;
+            for (const Seat& seat : rail.seats) {
+                if (seat.senses || seat.amps == 0) continue;
+                const auto found = slot.emplace(seat.seated ? seat.cell : seat.pin, ends.size());
+                if (found.second) ends.push_back({found.first->first, 0, {}});
+                ends[found.first->second].amps += seat.amps;
+                ends[found.first->second].pins.push_back(seat.owner);
             }
+            ends.erase(std::remove_if(ends.begin(), ends.end(), [](const End& end) { return end.amps == 0; }), ends.end());
+            double fed = 0, drawn = 0;
+            for (const End& end : ends) (end.amps > 0 ? fed : drawn) += std::abs(end.amps);
+            const Nm least = static_cast<Nm>(std::max<std::int64_t>(1, solid_)) * grid_.cell;
+            const auto needs_of = [&](double amps) { return width_for(amps, board_.rules.layers[layer_].copper, layer_ > 0 && layer_ + 1 < board_.rules.layers.size()); };
+            const std::int64_t seek = static_cast<std::int64_t>(constants::power_seek.value);
+            report.searched = static_cast<Nm>(seek) * grid_.cell;
             const auto landing = [&](const End& end, std::vector<char>& mark) {
+                bool met = false;
                 within(end.cell, girth_for(std::abs(end.amps)), [&](std::size_t beside) {
+                    if (owner[beside] != self) return;
+                    mark[beside] = 1;
+                    met = true;
+                });
+                if (met) return true;
+                std::optional<std::size_t> nearest;
+                std::int64_t best = 0;
+                within(end.cell, seek, [&](std::size_t beside) {
+                    if (owner[beside] != self) return;
+                    const std::int64_t across = grid_.column_of(beside) - grid_.column_of(end.cell), down = grid_.row_of(beside) - grid_.row_of(end.cell);
+                    if (nearest && across * across + down * down >= best) return;
+                    nearest = beside;
+                    best = across * across + down * down;
+                });
+                if (!nearest) return false;
+                within(*nearest, girth_for(std::abs(end.amps)), [&](std::size_t beside) {
                     if (owner[beside] == self) mark[beside] = 1;
                 });
+                return true;
             };
-            for (const End& end : ends) landing(end, end.amps > 0 ? feeds : draws);
             const auto judge = [&](const std::vector<char>& from, const std::vector<char>& to, double amps) {
-                const Nm needs = width_for(amps, board_.rules.layers[layer_].copper, layer_ > 0 && layer_ + 1 < board_.rules.layers.size());
+                const Nm needs = needs_of(amps);
                 const std::size_t wanted = static_cast<std::size_t>((needs + grid_.cell - 1) / grid_.cell);
                 std::vector<std::size_t> neck;
                 const std::size_t across = cut(owner, self, from, to, wanted, neck);
                 const Nm has = static_cast<Nm>(across) * grid_.cell;
-                if (across >= wanted || neck.empty() || needs - has <= report.needed - report.corridor) return;
+                if (across >= wanted || needs - has <= report.needed - report.corridor) return;
                 report.needed = needs;
                 report.corridor = has;
+                if (neck.empty()) {
+                    for (std::size_t at = 0; at < cells_; ++at)
+                        if (to[at]) {
+                            report.weakest = grid_.centre(grid_.column_of(at), grid_.row_of(at));
+                            break;
+                        }
+                    necks[static_cast<std::size_t>(self)].clear();
+                    return;
+                }
                 std::int64_t column = 0, row = 0;
                 for (const std::size_t at : neck) {
                     column += grid_.column_of(at);
@@ -775,14 +813,30 @@ private:
                 report.weakest = grid_.centre(column / static_cast<std::int64_t>(neck.size()), row / static_cast<std::int64_t>(neck.size()));
                 necks[static_cast<std::size_t>(self)] = neck;
             };
-            if (fed > 0 && drawn > 0) {
-                judge(feeds, draws, std::min(fed, drawn));
-                for (const End& end : ends) {
-                    std::vector<char> one(cells_, 0);
-                    landing(end, one);
-                    if (end.amps > 0) judge(one, draws, std::min(end.amps, drawn));
-                    else judge(feeds, one, std::min(-end.amps, fed));
+            std::vector<std::vector<char>> lands;
+            bool feeding = false, drawing = false;
+            for (const End& end : ends) {
+                std::vector<char> one(cells_, 0);
+                if (!landing(end, one)) {
+                    if (needs_of(std::abs(end.amps)) > least) report.unmeasured.insert(report.unmeasured.end(), end.pins.begin(), end.pins.end());
+                    lands.emplace_back();
+                    continue;
                 }
+                std::vector<char>& side = end.amps > 0 ? feeds : draws;
+                for (std::size_t at = 0; at < cells_; ++at)
+                    if (one[at]) side[at] = 1;
+                (end.amps > 0 ? feeding : drawing) = true;
+                lands.push_back(std::move(one));
+            }
+            if (fed > 0 && drawn > 0 && feeding && drawing) {
+                judge(feeds, draws, std::min(fed, drawn));
+                for (std::size_t index = 0; index < ends.size(); ++index) {
+                    if (lands[index].empty()) continue;
+                    if (ends[index].amps > 0) judge(lands[index], draws, std::min(ends[index].amps, drawn));
+                    else judge(feeds, lands[index], std::min(-ends[index].amps, fed));
+                }
+            } else if ((fed > 0 || drawn > 0) && needs_of(fed > 0 && drawn > 0 ? std::min(fed, drawn) : std::max(fed, drawn)) > least) {
+                report.unmeasured_path = true;
             }
             for (const Seat& seat : rail.seats) {
                 if (seat.senses) report.sensing.push_back(seat.owner);
@@ -832,7 +886,7 @@ PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<in
 }
 
 bool PowerPlan::ample() const {
-    return std::all_of(rails.begin(), rails.end(), [](const RailReport& rail) { return rail.needed == 0; });
+    return std::all_of(rails.begin(), rails.end(), [](const RailReport& rail) { return rail.needed == 0 && rail.unmeasured.empty() && !rail.unmeasured_path; });
 }
 
 std::string PowerPlan::summary(const Board& board) const {
@@ -856,11 +910,18 @@ std::string PowerPlan::summary(const Board& board) const {
         out << "  " << board.nets[static_cast<std::size_t>(rail.net)].name << ": " << rail.area / square << " mm2 in " << rail.regions << " regions, " << rail.joined << " of " << rail.pins
             << " pins over its copper; ";
         out << std::setprecision(3);
-        if (rail.current <= 0) out << "no pin current stated, corridors at the least width";
-        else if (rail.needed == 0) out << "up to " << rail.current << " A in one place, copper wide enough for it everywhere";
+        const bool measured = rail.unmeasured.empty() && !rail.unmeasured_path;
+        if (rail.current <= 0 && measured) out << "no pin current stated, corridors at the least width";
+        else if (rail.needed == 0 && measured) out << "up to " << rail.current << " A in one place, copper wide enough for it everywhere";
+        else if (rail.needed == 0) out << "up to " << rail.current << " A in one place";
         else
             out << "up to " << rail.current << " A in one place; TOO NARROW at " << layout::to_mm(rail.weakest.x) << ", " << layout::to_mm(rail.weakest.y) << ": " << layout::to_mm(rail.corridor)
                 << " mm where " << layout::to_mm(rail.needed) << " mm is needed";
+        if (!rail.unmeasured.empty()) {
+            out << "; NOT MEASURED, these pins carry more current than its narrowest copper holds and none of its copper lies within " << layout::to_mm(rail.searched) << " mm of them:";
+            for (const std::string& name : rail.unmeasured) out << " " << name;
+        }
+        if (rail.unmeasured_path) out << "; NOT MEASURED, no pin that feeds it or none that draws from it lies on its copper, so the copper between them was not checked";
         out << std::setprecision(1);
         if (!rail.stranded.empty()) {
             out << "; left for tracks:";

@@ -35,6 +35,9 @@ struct RailReport {
     Nm needed = 0, corridor = 0;
     Point weakest;
     std::vector<std::string> stranded, sensing;
+    std::vector<std::string> unmeasured = {};
+    bool unmeasured_path = false;
+    Nm searched = 0;
 };
 
 struct PowerPlan {
