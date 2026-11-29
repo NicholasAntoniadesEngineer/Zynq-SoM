@@ -48,10 +48,17 @@ private:
         std::map<std::array<Nm, 3>, bool> verdicts;
     };
 
+    struct Scratch {
+        std::vector<char> open, used, sources, sinks, limited_start, limited_end;
+        std::vector<std::int32_t> feeder;
+        std::vector<std::uint32_t> came, seen;
+        std::uint32_t stamp = 0;
+    };
+
     void discover();
     void refresh(Pour& pour);
     bool keeps(const Pour& pour, const Item& drilled);
-    bool reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted) const;
+    bool reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths);
     void cut(const Pour& pour, Judge& judge) const;
     void label(Judge& judge) const;
     void augment(const Pour& pour, Judge& judge, std::size_t goal);
@@ -61,6 +68,7 @@ private:
     std::size_t seen_ = 0;
     std::vector<std::uint32_t> came_, stamps_;
     std::uint32_t stamp_ = 0;
+    Scratch scratch_;
 };
 
 }

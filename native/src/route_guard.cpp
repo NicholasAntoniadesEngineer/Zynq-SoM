@@ -243,7 +243,11 @@ bool PourGuard::keeps(const Pour& pour, const Item& drilled) {
         std::sort(crossed.begin(), crossed.end());
         const std::size_t crossing = static_cast<std::size_t>(std::unique(crossed.begin(), crossed.end()) - crossed.begin());
         if (crossing == 0 || judge.flow >= judge.need + crossing) continue;
-        if (judge.flow < judge.need || !reroutes(pour, judge, cells, crossing - (judge.flow - judge.need))) return false;
+        if (judge.flow < judge.need) return false;
+        bool kept = false;
+        for (std::size_t widths = 1; widths <= static_cast<std::size_t>(constants::reroute_reach.value) && !kept; ++widths)
+            kept = reroutes(pour, judge, cells, crossing - (judge.flow - judge.need), widths);
+        if (!kept) return false;
     }
     return true;
 }
@@ -289,7 +293,7 @@ void PourGuard::cut(const Pour& pour, Judge& judge) const {
     judge.flow = flow;
 }
 
-bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted) const {
+bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths) {
     const IslandPicture& picture = pour.picture;
     const Nm columns = picture.columns, rows = picture.rows;
     std::vector<std::size_t> hole = cells;
@@ -302,7 +306,7 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
         low_row = std::min(low_row, static_cast<Nm>(at) / columns);
         high_row = std::max(high_row, static_cast<Nm>(at) / columns);
     }
-    const Nm reach = static_cast<Nm>(constants::reroute_reach.value) * (std::max(high_column - low_column, high_row - low_row) + 1);
+    const Nm reach = static_cast<Nm>(widths) * (std::max(high_column - low_column, high_row - low_row) + 1);
     low_column = std::max<Nm>(0, low_column - reach);
     low_row = std::max<Nm>(0, low_row - reach);
     high_column = std::min(columns - 1, high_column + reach);
@@ -315,8 +319,21 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
         if (column < low_column || column > high_column || row < low_row || row > high_row) return none;
         return static_cast<std::int32_t>((row - low_row) * wide + column - low_column);
     };
-    std::vector<char> open(count, 0), used(count, 0), sources(count, 0), sinks(count, 0), limited_start(count, 0), limited_end(count, 0);
-    std::vector<std::int32_t> feeder(count, none);
+    Scratch& work = scratch_;
+    work.open.assign(count, 0);
+    work.used.assign(count, 0);
+    work.sources.assign(count, 0);
+    work.sinks.assign(count, 0);
+    work.limited_start.assign(count, 0);
+    work.limited_end.assign(count, 0);
+    work.feeder.assign(count, none);
+    if (work.came.size() < 2 * count) {
+        work.came.assign(2 * count, 0);
+        work.seen.assign(2 * count, 0);
+        work.stamp = 0;
+    }
+    std::vector<char>&open = work.open, &used = work.used, &sources = work.sources, &sinks = work.sinks, &limited_start = work.limited_start, &limited_end = work.limited_end;
+    std::vector<std::int32_t>& feeder = work.feeder;
     for (std::size_t local = 0; local < count; ++local) {
         const std::size_t at = global(local);
         open[local] = picture.copper[at] && pour.blocked[at] == 0 && !in_hole(at);
@@ -356,12 +373,15 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
             feeder[after] = none;
         }
     }
-    std::vector<std::uint32_t> came(2 * count, 0), seen(2 * count, 0);
-    std::uint32_t stamp = 0;
+    std::vector<std::uint32_t>&came = work.came, &seen = work.seen;
+    std::uint32_t& stamp = work.stamp;
     const auto node = [](std::size_t at, bool leaving) { return 2 * at + (leaving ? 1 : 0); };
     std::deque<std::size_t> queue;
     for (std::size_t mended = 0; mended < wanted; ++mended) {
-        ++stamp;
+        if (++stamp == 0) {
+            std::fill(seen.begin(), seen.end(), 0);
+            stamp = 1;
+        }
         queue.clear();
         for (std::size_t local = 0; local < count; ++local) {
             if (!(limited_start[local] || (any_source && sources[local] && open[local]))) continue;
