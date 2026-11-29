@@ -658,7 +658,7 @@ std::optional<int> run_route_command(int argc, char** argv) {
         if (seeds.empty() || seeds.find_first_not_of("0123456789") != std::string::npos || seeds.front() == '0' ||
             seeds.size() > std::to_string(std::numeric_limits<std::uint32_t>::max()).size() || std::stoull(seeds) > std::numeric_limits<std::uint32_t>::max())
             throw RouteError("route-power: POWER_SEEDS must be a whole number of at least one, not '" + seeds + "'");
-        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), names, argv[5], setup.pin_current, setup.taps, static_cast<std::size_t>(std::stoull(seeds)), setup.search.pad_vias);
+        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), names, argv[5], setup.pin_current, setup.taps, static_cast<std::size_t>(std::stoull(seeds)), setup.pad_vias);
         std::cout << pours.report;
         std::ofstream(argv[8], std::ios::binary) << pours.board_text;
         std::cout << "  rail pours written into " << argv[8] << "\n";
