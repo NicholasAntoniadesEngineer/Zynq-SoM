@@ -58,7 +58,9 @@ SheetRoles reference_roles(const std::vector<ProjectCircuit>& sheets,bool with_w
     return roles;
 }
 SpiceResult extract_stated(const std::vector<ProjectCircuit>& sheets,const PowerPolicy& policy){return extract_spice_checks(sheets,policy,reference_roles(sheets));}
-SpiceResult runnable(){SpiceResult out;out.checks.push_back({"divider TEST","sheet","divider","+3V3 -[R1=10000R]- TEST -[R2=10000R]- GND @ 3.3 V",1.65,"V",0.0,3.3,"analytic",{}});return out;}
+SpiceResult runnable(){SpiceResult out;out.checks.push_back({"divider TEST","sheet","divider","+3V3 -[R1=10000R]- TEST -[R2=10000R]- GND @ 3.3 V",1.65,"V",0.0,3.3,"analytic",{},SpiceLadder{3.3,{10000},{10000}}});return out;}
+SpiceResult runnable_ladder(){SpiceResult out;out.checks.push_back({"divider LADDER","sheet","divider","+3V3 -[R1=5000R]- U -[R2=5000R]- LADDER -[R3=10000R]- GND @ 3.3 V",1.65,"V",0.0,3.3,"analytic",{},SpiceLadder{3.3,{5000,5000},{10000}}});return out;}
+const char* const ladder_deck="* schgen divider check: divider LADDER\nV1 in 0 3.3\nR1 in u1 5000.0\nR2 u1 mid 5000.0\nR3 mid 0 10000.0\n.op\n.print op v(mid)\n.end\n";
 const std::string no_coverage="No supported analytic checks were extracted; electrical behavior is unverified.";
 std::string coverage_report(std::string historical){
     for(const auto& replacement:std::vector<std::pair<std::string,std::string>>{
@@ -406,6 +408,7 @@ int main(int argc,char** argv) {
         if(test=="small_measurement"){std::cout<<"mid = 0.00001\n";return 0;}
         if(test=="sleep"){std::this_thread::sleep_for(std::chrono::seconds(5));return 0;}
         if(test=="argv"){std::cout<<argv[2];return 0;}
+        if(test=="ladder_deck"){std::ifstream deck(argv[2]);std::stringstream text;text<<deck.rdbuf();if(text.str()==ladder_deck){std::cout<<"mid = 1.65\n";return 0;}std::cout<<text.str();return 4;}
         std::cout<<"no measurement\n";return 3;
     }
     try {
@@ -519,6 +522,9 @@ int main(int argc,char** argv) {
             catch(const ProcessError&){rejected=true;}
             require(rejected,std::string("untrustworthy simulator result accepted: ")+mode);
         }
+        ::setenv("SCHGEN_SELFTEST_PROCESS_MODE","ladder_deck",1);
+        {auto ladder=runnable_ladder();run_ngspice_crosschecks(ladder,opts);require(ladder.checks.front().spice_value==1.65&&ladder.ok(),"a ladder divider is simulated as its whole resistor chain");}
+        {auto bare=runnable();bare.checks.front().ladder.reset();run_ngspice_crosschecks(bare,opts);require(!bare.checks.front().spice_value,"a divider check without ladder data is not simulated from its text");}
         ::setenv("SCHGEN_SELFTEST_PROCESS_MODE","precise_measurement",1);
         auto precise=runnable();run_ngspice_crosschecks(precise,opts);
         require(precise.checks.front().spice_value==1.65004,"measurement precision discarded before validation");

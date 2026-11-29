@@ -4,6 +4,10 @@
 #include <chrono>
 
 namespace schgen {
+struct SpiceLadder {
+    double source_volts = 0;
+    std::vector<double> upper, lower;
+};
 struct SpiceCheck {
     std::string name, sheet, kind, detail;
     double value = 0; // Full calculated value; round only for presentation.
@@ -11,6 +15,7 @@ struct SpiceCheck {
     std::optional<double> lo, hi;
     std::string engine = "analytic";
     std::optional<double> spice_value;
+    std::optional<SpiceLadder> ladder;
     bool ok() const;
 };
 struct SpiceResult {

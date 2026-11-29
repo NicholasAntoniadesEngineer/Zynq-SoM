@@ -85,8 +85,11 @@ void ladder_divider(const std::string& sheet,const SpiceIndex& idx,SpiceResult& 
         for(const auto& [leg,reached]:below->steps)path+=" -["+resistor_description(leg)+"]- "+(ground(*reached)?std::string("GND"):reached->name);
         const double ratio=divide(below->ohms,above->ohms+below->ohms);
         extracted_named.insert(net.name);
+        std::vector<double> upper,lower;
+        for(auto step=above->steps.rbegin();step!=above->steps.rend();++step)upper.push_back(step->first.value);
+        for(const auto& [leg,reached]:below->steps)lower.push_back(leg.value);
         for(const auto& sub:named.limits)
-            out.checks.push_back({"divider "+net.name+" ["+sub.tag+"]",sheet,"divider",path+" @ "+g(sub.volts)+" V: "+named.why,sub.volts*ratio,"V",sub.lo,sub.hi,"analytic",{}});
+            out.checks.push_back({"divider "+net.name+" ["+sub.tag+"]",sheet,"divider",path+" @ "+g(sub.volts)+" V: "+named.why,sub.volts*ratio,"V",sub.lo,sub.hi,"analytic",{},SpiceLadder{sub.volts,upper,lower}});
         return;
     }
 }
@@ -108,14 +111,14 @@ void auto_dividers(const std::string& sheet,const SpiceIndex& idx,SpiceResult& o
         const auto prefix=src.name+" -["+resistor_description(top)+"]- "+net.name+" -["+resistor_description(bot)+"]- GND"+unloaded+" @ ";
         if(!named) {
             const double v=volts(src.name,policy);if(v==0)continue;
-            out.checks.push_back({"divider "+net.name,sheet,"divider",prefix+g(v)+" V (informational, no named threshold)",v*ratio,"V",{}, {},"analytic",{}});continue;
+            out.checks.push_back({"divider "+net.name,sheet,"divider",prefix+g(v)+" V (informational, no named threshold)",v*ratio,"V",{}, {},"analytic",{},SpiceLadder{v,{top.value},{bot.value}}});continue;
         }
         const bool source_ok=src.name==named->source;
         if(!source_ok)throw ModelCheckError("required divider "+net.name+": source "+src.name+", expected "+named->source);
         extracted_named.insert(net.name);
         for(const auto& sub:named->limits) {
             auto v=sub.volts;auto tag=sub.tag;
-            out.checks.push_back({"divider "+net.name+" ["+tag+"]",sheet,"divider",prefix+g(v)+" V: "+named->why,v*ratio,"V",sub.lo,sub.hi,"analytic",{}});
+            out.checks.push_back({"divider "+net.name+" ["+tag+"]",sheet,"divider",prefix+g(v)+" V: "+named->why,v*ratio,"V",sub.lo,sub.hi,"analytic",{},SpiceLadder{v,{top.value},{bot.value}}});
         }
     }
 }
@@ -134,7 +137,7 @@ void rc_networks(const std::string& sheet,const SpiceIndex& idx,SpiceResult& out
         else continue;
         double farads=0;std::vector<std::string> refs;for(const auto& cap:caps){farads+=cap.value;refs.push_back(cap.ref);}
         out.checks.push_back({"RC "+net.name,sheet,"rc","debounce/reset ramp: "+src+" with "+join(refs,"+")+"="+g(farads*1e9)+"n -> tau must mask >=0.2 ms bounce, release <20 ms",
-            ohms*farads*1e3,"ms",0.2,20.0,"analytic",{}});
+            ohms*farads*1e3,"ms",0.2,20.0,"analytic",{},{}});
     }
 }
 const RegulatorFact* regulator_fact(const SpiceIndex& idx,const std::string& ref,const PowerPolicy& policy) {
@@ -151,7 +154,7 @@ void led_boost_iset(const std::string& sheet,const SpiceIndex& idx,SpiceResult& 
         if(rs.empty())throw ModelCheckError("SPICE unverified: "+sheet+":"+ref+" "+fact->label+" ISET resistor not found on "+fb->name);
         if(!stated.iset_window_ma||!stated.iset_basis)throw ModelCheckError("SPICE unverified: "+sheet+":"+ref+" "+fact->label+" has no checks.iset_window_ma in its subsystem file");
         const auto& window=*stated.iset_window_ma;
-        const auto& r=rs[0];out.checks.push_back({fact->label+" ISET ("+r.ref+")",sheet,"iset","I_LED = "+g(*fact->iset_v)+" V / "+g(r.value)+"R; panel-class window "+g(window.low_ma)+"-"+g(window.high_ma)+" mA ("+*stated.iset_basis+")",divide(*fact->iset_v,r.value)*1e3,"mA",window.low_ma,window.high_ma,"analytic",{}});
+        const auto& r=rs[0];out.checks.push_back({fact->label+" ISET ("+r.ref+")",sheet,"iset","I_LED = "+g(*fact->iset_v)+" V / "+g(r.value)+"R; panel-class window "+g(window.low_ma)+"-"+g(window.high_ma)+" mA ("+*stated.iset_basis+")",divide(*fact->iset_v,r.value)*1e3,"mA",window.low_ma,window.high_ma,"analytic",{},{}});
     }
 }
 void buck_fb(const std::string& sheet,const SpiceIndex& idx,const std::vector<PowerReg>& regs,SpiceResult& out,const PowerPolicy& policy) {
@@ -163,7 +166,7 @@ void buck_fb(const std::string& sheet,const SpiceIndex& idx,const std::vector<Po
         if(!divider)throw ModelCheckError("SPICE unverified: "+sheet+":"+reg.ref+" FB divider not found");
         const double value=divider->volts,nominal=rail_volts(reg.vout,policy).value_or(0);
         out.checks.push_back({reg.value+" FB ("+reg.vout+")",sheet,"fb_divider","Vout = "+(*vref==1?"1.0":g(*vref))+" * (1 + "+divider->top_ref+"/"+divider->bottom_ref+" = "+g(divider->top_ohms)+"/"+g(divider->bottom_ohms)+") vs nominal "+g(nominal)+" V +/-3%",
-            value,"V",nominal*0.97,nominal*1.03,"analytic",{}});
+            value,"V",nominal*0.97,nominal*1.03,"analytic",{},{}});
     }
 }
 std::string modelled_enable_label(const PowerPolicy& policy) {
@@ -191,7 +194,7 @@ void en_clamp(const std::string& sheet,const SpiceIndex& idx,const std::vector<P
                 out.engine="analytic spot checks + netlist topology";
                 out.checks.push_back({fact->label+" direct VIN enable ("+reg.ref+")",sheet,"enable_topology",
                     direct.cite+" self-start topology: EN/SYNC pin "+direct.en_pin+" and VIN pins "+join(direct.vin_pins,"/")+" share one power net; connectivity only, not input-envelope or transient qualification",
-                    1,"match",1.0,1.0,"netlist topology",{}});
+                    1,"match",1.0,1.0,"netlist topology",{},{}});
                 continue;
             }
             // This named always-on rail must not lose the missing-model
@@ -219,7 +222,7 @@ void en_clamp(const std::string& sheet,const SpiceIndex& idx,const std::vector<P
             const auto bots=select(idx.on(en->name),ground);double ceiling;std::string topo;
             if(!bots.empty()){const auto& b=bots[0];ceiling=divide(21.0*b.value,r.value+b.value);topo="divider "+resistor_description(r)+"/"+resistor_description(b);}
             else{ceiling=21.0-network.ihys_a*r.value;topo="series "+resistor_description(r)+" only (no shunt)";}
-            out.checks.push_back({"EN clamp ceiling ("+reg.ref+")",sheet,"en_clamp",rail.name+"="+g(v)+"V EN strap "+topo+", NO clamp zener: EN at VIN=21.0V must stay <= the EN recommended-max "+g(network.recommended_max_v)+"V ("+fact->label+" has NO internal EN clamp — "+network.cite+"; PWR-1)",ceiling,"V",{},network.recommended_max_v,"analytic",{}});continue;
+            out.checks.push_back({"EN clamp ceiling ("+reg.ref+")",sheet,"en_clamp",rail.name+"="+g(v)+"V EN strap "+topo+", NO clamp zener: EN at VIN=21.0V must stay <= the EN recommended-max "+g(network.recommended_max_v)+"V ("+fact->label+" has NO internal EN clamp — "+network.cite+"; PWR-1)",ceiling,"V",{},network.recommended_max_v,"analytic",{},{}});continue;
         }
         const auto& [zref,zval]=zeners[0];
         const auto* zener=part_fact(policy.zeners,zval);
@@ -228,15 +231,15 @@ void en_clamp(const std::string& sheet,const SpiceIndex& idx,const std::vector<P
             const double iz=divide(vin-test+zener->izt_a*zener->zzt_ohm-r.value*network.ihys_a,r.value+zener->zzt_ohm);return test+(iz-zener->izt_a)*zener->zzt_ohm;};
         const double turnon=std::min(en_at(4.75,zener->vz_min_v),en_at(4.75,zener->vz_max_v)),ceiling=en_at(21.0,zener->vz_max_v);
         const auto pre=rail.name+"="+g(v)+"V -["+resistor_description(r)+"]- EN, "+zref+"="+zval+" zener->GND: EN at VIN=";
-        out.checks.push_back({"EN clamp turn-on ("+reg.ref+")",sheet,"en_clamp",pre+"4.75V (5V contract low) must exceed enable+margin 1.5V (threshold 1.21V typ, "+network.cite+") so the always-on buck is sure to start",turnon,"V",network.threshold_v,{},"analytic",{}});
-        out.checks.push_back({"EN clamp ceiling ("+reg.ref+")",sheet,"en_clamp",pre+"21.0V (20V+5%) worst-case (Vz 5.355V) must stay <= the EN recommended-max 5.5V (no internal clamp, I_hys 1.55uA only — "+network.cite+")",ceiling,"V",{},network.recommended_max_v,"analytic",{}});
+        out.checks.push_back({"EN clamp turn-on ("+reg.ref+")",sheet,"en_clamp",pre+"4.75V (5V contract low) must exceed enable+margin 1.5V (threshold 1.21V typ, "+network.cite+") so the always-on buck is sure to start",turnon,"V",network.threshold_v,{},"analytic",{},{}});
+        out.checks.push_back({"EN clamp ceiling ("+reg.ref+")",sheet,"en_clamp",pre+"21.0V (20V+5%) worst-case (Vz 5.355V) must stay <= the EN recommended-max 5.5V (no internal clamp, I_hys 1.55uA only — "+network.cite+")",ceiling,"V",{},network.recommended_max_v,"analytic",{},{}});
     }
 }
 void boot0(const std::string& sheet,const SpiceIndex& idx,SpiceResult& out) {
     if(std::none_of(idx.c.nets.begin(),idx.c.nets.end(),[](const auto& n){return n.name=="BOOT0_SET";}))return;
     const auto rs=select(idx.on("BOOT0_SET"),power);if(rs.empty())return;const auto& r=rs[0];
     out.checks.push_back({"BOOT0 strap VIH",sheet,"divider","DIP closed: 3.3 V through "+resistor_description(r)+" vs the SoM 1k5 pull-down (contract) -> must exceed STM32 VIH = 0.7*VDD = "+f(stm32_vih,2)+" V",
-        divide(stm32_vdd*1500,1500+r.value),"V",stm32_vih,stm32_vdd,"analytic",{}});
+        divide(stm32_vdd*1500,1500+r.value),"V",stm32_vih,stm32_vdd,"analytic",{},{}});
 }
 std::string reported_value(const SpiceCheck& check){
     const auto compact=g(check.value);
