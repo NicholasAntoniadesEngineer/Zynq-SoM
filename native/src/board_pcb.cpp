@@ -131,35 +131,65 @@ RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string
     route::RoutedBoard routed = route::route_board(board_text, parse_json_text(project_text), setup);
     return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), std::move(routed.left), routed.complete};
 }
-PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy) {
-    PouredBoard out{stage.emission.pcb, {}};
-    if (std::none_of(board_stackup().copper.begin(), board_stackup().copper.end(), [](const CopperLayer& layer) { return layer.role == CopperRole::power; })) return out;
+PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy, std::size_t power_seeds) {
+    if (power_seeds == 0) throw ProjectError("power layer: at least one power seed must be planned");
+    PouredBoard out{stage.emission.pcb, {}, {}};
+    out.plane.asked = power_seeds;
+    if (std::none_of(board_stackup().copper.begin(), board_stackup().copper.end(), [](const CopperLayer& layer) { return layer.role == CopperRole::power; })) {
+        out.plane.outcome = "the stack-up has no power layer";
+        return out;
+    }
     const RailPinCurrents currents = board_pin_currents(stage);
     std::vector<std::string> layers;
     for (const CopperLayer& layer : board_stackup().copper)
         if (layer.role == CopperRole::power) layers.push_back(layer.name);
-    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, currents.pins, currents.taps);
+    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, currents.pins, currents.taps, power_seeds);
     out.board_text = std::move(pours.board_text);
     out.report += pours.report;
-    out.ample = pours.ample;
+    out.plane = {true, pours.ample, pours.power_seed, pours.tried, pours.asked, layout::to_mm(pours.missing), pours.outcome};
     out.report += currents.report;
     return out;
 }
-PouredBoard publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& directory,
+PourMemo::PourMemo(std::size_t power_seeds) : seeds_(power_seeds) {
+    if (power_seeds == 0) throw ProjectError("power layer: at least one power seed must be planned");
+}
+const PouredBoard& PourMemo::pour(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy) {
+    for (const Row& row : rows_)
+        if (row.board == stage.emission.pcb && row.project == project_text) return row.poured;
+    rows_.push_back({stage.emission.pcb, project_text, pour_power_layers(stage, project_text, policy, seeds_)});
+    return rows_.back().poured;
+}
+LayoutSeedChoice choose_layout_seed(const std::vector<std::size_t>& order, const std::function<PlaneChoice(std::size_t)>& plan) {
+    if (order.empty()) throw ProjectError("power layer: no layout seed passed layout, so none has a power plane to judge");
+    LayoutSeedChoice out;
+    out.chosen = order.front();
+    for (const std::size_t seed : order) {
+        out.planned.push_back(seed);
+        if (!plan(seed).ample) continue;
+        out.chosen = seed;
+        out.ample = true;
+        break;
+    }
+    return out;
+}
+std::string board_project_text(const BoardPcbStage& stage, const std::filesystem::path& directory, QuantizationCounts* counts) {
+    if (directory.empty()) throw ProjectError("PCB stage requires an output directory");
+    const auto project_path = directory / board_file_name(stage.inputs.floorplan.project.file_stem, BoardFileKind::Project);
+    std::optional<PcbProjectDocument> existing;
+    if (std::filesystem::exists(project_path)) existing = read_pcb_project(project_path);
+    return render_pcb_project(stage.placement.model, project_path.filename().string(), existing ? &*existing : nullptr, pcb_emit_policy(stage.inputs.floorplan.project), counts);
+}
+PouredBoard publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& directory, PourMemo& pours,
                               QuantizationCounts* counts) {
     if (directory.empty()) throw ProjectError("PCB stage requires an output directory");
     const auto policy = pcb_emit_policy(stage.inputs.floorplan.project);
     const auto& stem = stage.inputs.floorplan.project.file_stem;
-    const auto project_path = directory / board_file_name(stem, BoardFileKind::Project);
-    std::optional<PcbProjectDocument> existing;
-    if (std::filesystem::exists(project_path)) existing = read_pcb_project(project_path);
-    const auto project = render_pcb_project(stage.placement.model, project_path.filename().string(),
-        existing ? &*existing : nullptr, policy, counts);
+    const auto project = board_project_text(stage, directory, counts);
     const auto rules = render_pcb_design_rules(stage.placement.model, policy);
     const auto publish = [&](const std::string& name, const std::string& text) {
         write_atomic_file((directory / name).string(), {text.begin(), text.end()});
     };
-    const PouredBoard poured = pour_power_layers(stage, project, policy);
+    const PouredBoard poured = pours.pour(stage, project, policy);
     publish(board_file_name(stem, BoardFileKind::Pcb), poured.board_text);
     if (!poured.report.empty()) publish("reports/power_layer.txt", poured.report);
     publish(board_file_name(stem, BoardFileKind::Project), project);

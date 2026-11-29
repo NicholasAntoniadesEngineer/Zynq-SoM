@@ -28,10 +28,14 @@ std::string with_copper(const std::string& board_text, const Board& board, const
 struct RailPours {
     std::string board_text, report;
     bool ample = true;
+    std::uint64_t power_seed = 0;
+    std::size_t tried = 0, asked = 0;
+    Nm missing = 0;
+    std::string outcome;
 };
 
 RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const std::map<std::string, double>& amps,
-                     const std::map<std::string, std::string>& taps);
+                     const std::map<std::string, std::string>& taps, std::size_t power_seeds);
 struct RoutedBoard {
     std::string board_text, report, left;
     bool complete = false;

@@ -110,7 +110,8 @@ A board is a folder of data; the compiled application builds it unchanged. Write
    entry (1 to 10; 10 is the densest and lets courtyards touch), an
    `overmold_parts` entry, and a `fabrication` entry (`fabricator`, `copper.outer_oz`/`inner_oz` equal to
    what the stack-up was published for, `finish`, `assembly_service`, `build_count`); see
-   [FABRICATION.md](FABRICATION.md).
+   [FABRICATION.md](FABRICATION.md). The `search` block is shared by every board: `layout_seeds` (layout
+   seeds 0 to N-1) and `power_seeds` (power-plane variants per layout seed) are required counts.
 5. `<board>/som_mapping.json` (`schema`, `function_map`, `pudc_straps`, `vcco_rail_map`,
    `rebound_som_rails`, `isolated_som_rails`; optional `rail_aliases`).
 6. `<board>/escape_triage.json`.

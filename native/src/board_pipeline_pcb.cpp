@@ -18,6 +18,7 @@
 #include "schgen/stackup.hpp"
 #include "schgen/run_config.hpp"
 #include "schgen/layout_json.hpp"
+#include "schgen/seed_draw.hpp"
 #include <chrono>
 #include <cmath>
 #include <climits>
@@ -28,34 +29,20 @@
 
 namespace schgen::board_pipeline_detail {
 namespace {
-struct SearchConstant {const char* name;std::uint64_t value;const char* basis;};
-inline constexpr SearchConstant splitmix_gamma{"splitmix_gamma",0x9e3779b97f4a7c15ULL,"SplitMix64 increment (Steele, Lea, Flood 2014, the golden-ratio odd constant)"};
-inline constexpr SearchConstant splitmix_first{"splitmix_first",0xbf58476d1ce4e5b9ULL,"SplitMix64 first finaliser multiplier (Stafford variant 13)"};
-inline constexpr SearchConstant splitmix_second{"splitmix_second",0x94d049bb133111ebULL,"SplitMix64 second finaliser multiplier (Stafford variant 13)"};
-inline constexpr SearchConstant splitmix_shift_a{"splitmix_shift_a",30,"SplitMix64 first xor-shift (Stafford variant 13)"};
-inline constexpr SearchConstant splitmix_shift_b{"splitmix_shift_b",27,"SplitMix64 second xor-shift (Stafford variant 13)"};
-inline constexpr SearchConstant splitmix_shift_c{"splitmix_shift_c",31,"SplitMix64 final xor-shift (Stafford variant 13)"};
 inline constexpr SearchConstant axis_edges{"axis_edges",1,"search axis A1, the edge assignment of derived edge sheets"};
 inline constexpr SearchConstant axis_plans{"axis_plans",7,"search axis A7, the arrangement finalists a seed skips"};
 inline constexpr SearchConstant axis_orders{"axis_orders",8,"search axis A8, the base edge order the squeeze rotates and reverses"};
 inline constexpr SearchConstant plan_skips{"plan_skips",4,"most arrangement finalists a seed skips: one per board side"};
-inline constexpr std::array search_registry{splitmix_gamma,splitmix_first,splitmix_second,splitmix_shift_a,splitmix_shift_b,splitmix_shift_c,axis_edges,axis_plans,axis_orders,plan_skips};
+inline constexpr std::array layout_registry{axis_edges,axis_plans,axis_orders,plan_skips};
 inline constexpr double seconds_per_minute=60;
 inline constexpr double median_half=0.5;
-std::uint64_t splitmix(std::uint64_t x){
-    x+=splitmix_gamma.value;
-    x=(x^(x>>splitmix_shift_a.value))*splitmix_first.value;
-    x=(x^(x>>splitmix_shift_b.value))*splitmix_second.value;
-    return x^(x>>splitmix_shift_c.value);
-}
-std::uint64_t draw(std::uint64_t seed,std::uint64_t axis,std::uint64_t index){return splitmix(splitmix(splitmix(seed)^axis)^index);}
 std::map<std::string,std::size_t> edge_choice_of(const FloorplanInput& in,std::uint64_t seed){
     std::map<std::string,std::size_t> out;
     if(!seed)return out;
     std::uint64_t index=0;
     for(const auto& [sheet,row]:floorplan_sheet_edges(in)){
         if(row.stated||row.candidates.size()<2)continue;
-        const auto pick=static_cast<std::size_t>(draw(seed,axis_edges.value,index++)%row.candidates.size());
+        const auto pick=static_cast<std::size_t>(seed_draw(seed,axis_edges.value,index++)%row.candidates.size());
         if(pick)out[sheet]=pick;
     }
     return out;
@@ -65,11 +52,11 @@ std::pair<layout::SearchChoice,std::size_t> tuning_of(std::uint64_t seed){
     if(!seed)return {choice,0};
     std::size_t permutations=1;
     for(std::size_t k=2;k<=choice.order.size();++k)permutations*=k;
-    const auto pick=static_cast<std::size_t>(draw(seed,axis_orders.value,0)%permutations);
+    const auto pick=static_cast<std::size_t>(seed_draw(seed,axis_orders.value,0)%permutations);
     auto base=choice.order;
     for(std::size_t k=0;k<pick;++k)std::next_permutation(base.begin(),base.end());
     choice.order=base;
-    choice.plan_skip=static_cast<std::size_t>(draw(seed,axis_plans.value,0)%plan_skips.value);
+    choice.plan_skip=static_cast<std::size_t>(seed_draw(seed,axis_plans.value,0)%plan_skips.value);
     return {choice,pick};
 }
 struct SearchAttempt {
@@ -77,8 +64,17 @@ struct SearchAttempt {
     std::string reached="-",first_finding,detail,handed;bool correct=false,promoted=false;
     std::optional<PcbPlacementResult> placement;std::optional<layout::StageResult> layout;ExecutionFailureReceipt receipt;
     double screen_area=0,area=0,long_side=0,airwire=0;std::size_t rear=0;
+    std::optional<PlaneChoice> plane;
+    std::string plane_failure;
 };
 std::string first_line(const std::string& text){const auto end=text.find('\n');return end==std::string::npos?text:text.substr(0,end);}
+std::string plane_text(const PlaneChoice& plane){
+    if(!plane.planned)return plane.outcome;
+    std::ostringstream text;
+    if(plane.ample)text<<"power seed "<<plane.power_seed<<": wide enough everywhere";
+    else text<<"TOO NARROW with every power seed ("<<plane.tried<<" tried); power seed "<<plane.power_seed<<" kept, "<<plane.missing_mm<<" mm missing in all";
+    return text.str();
+}
 // Import only observations produced by this invocation, even if rendering or
 // checking throws. This helper never evaluates a registered operation itself.
 template<class F> auto precision_receipt(Context& c,const std::string& id,F&& run) {
@@ -210,9 +206,9 @@ void pcb_stages(Context& c){
         const auto started=std::chrono::steady_clock::now();
         const auto out_of_time=[&]{return search.max_minutes&&std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count()>*search.max_minutes*seconds_per_minute;};
         std::vector<SearchAttempt> attempts;
-        const std::size_t seeds=c.options.layout?search.seeds.size():1;
+        const std::size_t seeds=c.options.layout?search.layout_seeds:1;
         for(std::size_t k=0;k<seeds;++k){
-            SearchAttempt a;a.seed=search.seeds[k];a.order=k;a.choice=edge_choice_of(stage.inputs.floorplan,a.seed);
+            SearchAttempt a;a.seed=k;a.order=k;a.choice=edge_choice_of(stage.inputs.floorplan,a.seed);
             std::tie(a.tuning,a.permutation)=tuning_of(a.seed);
             if(!c.options.layout||!stage.inputs.floorplan.project.arrange)a.tuning.plan_skip=0;
             for(std::size_t j=0;j<k;++j)if(attempts[j].choice==a.choice&&!attempts[j].placed_by){a.placed_by=j;break;}
@@ -297,7 +293,8 @@ void pcb_stages(Context& c){
             for(const auto& a:attempts)text<<" "<<a.seed;
             text<<"; screened "<<unique.size()<<" distinct ("<<screened.size()<<" passed S1-S2); laid out "<<ran<<"; correct "<<passed<<"; threads "<<search.threads<<"\n";
             text<<"axes searched: A1 edge assignment of derived edge sheets, A7 arrangement finalists skipped, A8 base squeeze edge order; seed 0 takes every first candidate; a seed whose edge assignment repeats an earlier one reuses that placement\n";
-            for(const auto& constant:search_registry)text<<"  constant "<<constant.name<<" = "<<constant.value<<": "<<constant.basis<<"\n";
+            for(const auto& constant:splitmix_registry)text<<"  constant "<<constant.name<<" = "<<constant.value<<": "<<constant.basis<<"\n";
+            for(const auto& constant:layout_registry)text<<"  constant "<<constant.name<<" = "<<constant.value<<": "<<constant.basis<<"\n";
             text<<"seed | reuses | edge choices | plan skip | order | reached | outline mm | correct | airwire mm | first finding\n";
             for(const auto& a:attempts){
                 text<<a.seed<<" | "<<(a.same_as?std::to_string(attempts[*a.same_as].seed):"-")<<" | ";
@@ -340,40 +337,84 @@ void pcb_stages(Context& c){
             }
             throw ProjectError(why+"\nCLOSEST seed "+std::to_string(closest->seed)+":\n"+closest->detail);
         }
-        if(c.options.layout&&stage.inputs.floorplan.project.route)c.measure("pcb_seed_routing",[&]{
-            std::vector<std::size_t> order;
-            for(std::size_t k=0;k<attempts.size();++k){const auto& a=attempts[k];if(!a.same_as&&a.correct&&a.placement&&a.layout)order.push_back(k);}
-            std::stable_sort(order.begin(),order.end(),[&](std::size_t a,std::size_t b){return better(attempts[a],attempts[b]);});
-            const auto policy=pcb_emit_policy(stage.inputs.floorplan.project);
+        const auto policy=pcb_emit_policy(stage.inputs.floorplan.project);
+        PourMemo pours(search.power_seeds);
+        std::vector<std::size_t> order;
+        for(std::size_t k=0;k<attempts.size();++k){const auto& a=attempts[k];if(!a.same_as&&a.correct&&a.placement&&a.layout)order.push_back(k);}
+        std::stable_sort(order.begin(),order.end(),[&](std::size_t a,std::size_t b){return better(attempts[a],attempts[b]);});
+        const auto trial_of=[&](const SearchAttempt& a){
+            BoardPcbStage trial;trial.circuits=stage.circuits;trial.inputs=stage.inputs;trial.placement=*a.placement;trial.placement.model=a.layout->model;trial.reached=rules::Stage::layout;
+            std::optional<labels::LabelSeating> own;
+            if(policy.labels)own=labels::seat_labels(trial.placement.model,policy);
+            trial.emission=render_pcb(trial.placement.model,policy,nullptr,own?&*own:nullptr);
+            return trial;
+        };
+        const auto folder_of=[&](const SearchAttempt& a){return c.out/"seeds"/("seed_"+std::to_string(a.seed));};
+        const auto power_block=[&](const std::string& published){
             std::ostringstream text;
-            text<<"SEED ROUTING: the seeds whose layout passed are routed in the order of the objective; the first whose rail copper is wide enough and whose routed board is complete and clean in KiCad is published\nseed | rail copper | routed | KiCad on the routed board\n";
-            std::optional<std::size_t> clean;
+            text<<"POWER SEEDS: each layout seed tried, in the order of the objective, has its power plane planned with power seeds 0 to "<<search.power_seeds-1<<" in turn (search.power_seeds "<<search.power_seeds
+                <<"); the first plane wide enough everywhere is kept, else the one with the least copper missing; seeds/seed_N/reports/power_layer.txt lists every variant of a layout seed passed over\n";
+            text<<"layout seed | power seeds tried | plane\n";
             for(const std::size_t k:order){
                 const auto& a=attempts[k];
-                BoardPcbStage trial;trial.circuits=stage.circuits;trial.inputs=stage.inputs;trial.placement=*a.placement;trial.placement.model=a.layout->model;trial.reached=rules::Stage::layout;
-                const auto folder=c.out/"seeds"/("seed_"+std::to_string(a.seed));
+                if(a.plane)text<<a.seed<<" | "<<a.plane->tried<<" | "<<plane_text(*a.plane)<<"\n";
+                else if(!a.plane_failure.empty())text<<a.seed<<" | 0 | NOT PLANNED: "<<a.plane_failure<<"\n";
+                else text<<a.seed<<" | 0 | not planned: a layout seed before it in the order of the objective was taken\n";
+            }
+            return text.str()+published;
+        };
+        std::string power_note;
+        if(c.options.layout&&!stage.inputs.floorplan.project.route)c.measure("pcb_power_seeds",[&]{
+            const LayoutSeedChoice picked=choose_layout_seed(order,[&](std::size_t k){
+                auto& a=attempts[k];
+                const BoardPcbStage trial=trial_of(a);
+                fs::create_directories(folder_of(a));
+                a.plane=publish_board_pcb(trial,folder_of(a),pours).plane;
+                return *a.plane;
+            });
+            chosen=picked.chosen;
+            fs::remove_all(folder_of(attempts[*chosen]));
+            const auto& kept=attempts[*chosen];
+            const std::string published=picked.ample?"PUBLISHED layout seed "+std::to_string(kept.seed)+" with power seed "+std::to_string(kept.plane->power_seed)+": the best by objective whose plane is wide enough everywhere\n":
+                "NO layout seed tried has a plane wide enough everywhere with any power seed; layout seed "+std::to_string(kept.seed)+", the best by objective, is published with power seed "+
+                std::to_string(kept.plane->power_seed)+", the one with the least copper missing, and the power_layer gate fails\n";
+            power_note=power_block(published);
+            c.report("search.txt",search_text+power_note);
+            return true;});
+        if(c.options.layout&&stage.inputs.floorplan.project.route)c.measure("pcb_seed_routing",[&]{
+            std::ostringstream text;
+            text<<"SEED ROUTING: the layout seeds whose layout passed are routed in the order of the objective; the first whose rail copper is wide enough with one of its power seeds and whose routed board is complete and clean in KiCad is published\n"
+                  "layout seed | power plane | routed | KiCad on the routed board\n";
+            std::optional<std::size_t> clean;
+            for(const std::size_t k:order){
+                auto& a=attempts[k];
+                const auto folder=folder_of(a);
                 try{
-                    std::optional<labels::LabelSeating> own;
-                    if(policy.labels)own=labels::seat_labels(trial.placement.model,policy);
-                    trial.emission=render_pcb(trial.placement.model,policy,nullptr,own?&*own:nullptr);
+                    const BoardPcbStage trial=trial_of(a);
                     fs::create_directories(folder);
-                    if(!publish_board_pcb(trial,folder).ample){
-                        text<<a.seed<<" | TOO NARROW somewhere (seeds/seed_"<<a.seed<<"/reports/power_layer.txt) | not routed | -\n";
+                    a.plane=publish_board_pcb(trial,folder,pours).plane;
+                    if(!a.plane->ample){
+                        text<<a.seed<<" | "<<plane_text(*a.plane)<<" (seeds/seed_"<<a.seed<<"/reports/power_layer.txt) | not routed | -\n";
                         continue;
                     }
                     const auto& judged=route_judged(c,trial,folder,folder/"routed");
                     publish_text(folder/"reports"/"routing.txt",judged.routed.report);
-                    text<<a.seed<<" | wide enough | "<<(judged.routed.complete?"complete":"INCOMPLETE: "+judged.routed.left)<<" | "<<judged.errors<<" errors, "<<judged.unconnected<<" unconnected\n";
+                    text<<a.seed<<" | "<<plane_text(*a.plane)<<" | "<<(judged.routed.complete?"complete":"INCOMPLETE: "+judged.routed.left)<<" | "<<judged.errors<<" errors, "<<judged.unconnected<<" unconnected\n";
                     if(!judged.routed.complete||judged.errors!=0||judged.unconnected!=0)continue;
                 }catch(const std::exception& error){
-                    text<<a.seed<<" | - | NOT ROUTED: "<<first_line(error.what())<<" | -\n";
+                    if(!a.plane)a.plane_failure=first_line(error.what());
+                    text<<a.seed<<" | "<<(a.plane?plane_text(*a.plane):std::string("-"))<<" | NOT ROUTED: "<<first_line(error.what())<<" | -\n";
                     continue;
                 }
                 clean=k;fs::remove_all(folder);break;
             }
-            if(clean){text<<"PUBLISHED seed "<<attempts[*clean].seed<<"\n";chosen=clean;
-                c.report("search.txt",search_text+"PUBLISHED seed "+std::to_string(attempts[*clean].seed)+": the first in the order of the objective whose routed board is complete and clean in KiCad (reports/seed_routing.txt)\n");}
-            else text<<"NO seed has rail copper wide enough and routes complete and clean; seed "<<attempts[*chosen].seed<<", the best by layout, is published as it is and the routing gate fails\n";
+            std::string published;
+            if(clean){chosen=clean;const auto& kept=attempts[*clean];
+                published="PUBLISHED layout seed "+std::to_string(kept.seed)+" with power seed "+std::to_string(kept.plane->power_seed)+": the first in the order of the objective whose routed board is complete and clean in KiCad (reports/seed_routing.txt)\n";}
+            else published="NO layout seed has rail copper wide enough with any of its power seeds and routes complete and clean; layout seed "+std::to_string(attempts[*chosen].seed)+", the best by layout, is published as it is and the routing gate fails\n";
+            text<<published;
+            power_note=power_block(published);
+            c.report("search.txt",search_text+power_note);
             c.report("seed_routing.txt",text.str());
             return true;});
         auto& best=attempts[*chosen];
@@ -400,22 +441,26 @@ void pcb_stages(Context& c){
         c.inbox.merge_once("pcb/emission",NativeAccountingBatch{{},stage.emission.fallback_events});
         c.pcb=std::move(stage);
         PouredBoard poured;
-        precision_receipt(c,"pcb/publication/precision",[&](auto& counts){poured=publish_board_pcb(*c.pcb,c.out,&counts);return true;});
+        precision_receipt(c,"pcb/publication/precision",[&](auto& counts){poured=publish_board_pcb(*c.pcb,c.out,pours,&counts);return true;});
         c.pcb_published=true;
-        c.gate("power_layer",poured.ample,poured.report.empty()?"the stack-up has no power layer":poured.report);
+        const auto& planned=attempts[*chosen].plane;
+        if(planned&&(planned->ample!=poured.plane.ample||planned->power_seed!=poured.plane.power_seed||planned->tried!=poured.plane.tried))
+            throw ProjectError("power layer: the published board of layout seed "+std::to_string(attempts[*chosen].seed)+" has "+plane_text(poured.plane)+", but the seed was chosen with "+plane_text(*planned));
+        std::string verdict=poured.report.empty()?poured.plane.outcome:poured.report;
+        if(!poured.plane.ample&&!power_note.empty())verdict="POWER LAYER: layout seed "+std::to_string(attempts[*chosen].seed)+" is published with "+plane_text(poured.plane)+"\n"+power_note+verdict;
+        c.gate("power_layer",poured.plane.ample,verdict);
         if(c.pcb->inputs.floorplan.project.seed_boards&&chosen){
-            c.seed_boards.push_back({attempts[*chosen].seed,true,{},c.out,{},poured.ample});
+            c.seed_boards.push_back({attempts[*chosen].seed,true,{},c.out,{},poured.plane});
             for(auto& a:attempts){
                 if(&a==&attempts[*chosen]||a.same_as||!a.correct||!a.placement||!a.layout)continue;
-                Context::SeedBoard kept{a.seed,false,{},c.out/"seeds"/("seed_"+std::to_string(a.seed)),{},true};
+                Context::SeedBoard kept{a.seed,false,{},folder_of(a),{},{}};
                 kept.stage.circuits=c.pcb->circuits;kept.stage.inputs=c.pcb->inputs;kept.stage.placement=std::move(*a.placement);
                 kept.stage.placement.model=std::move(a.layout->model);kept.stage.reached=rules::Stage::layout;
                 std::optional<labels::LabelSeating> own;
                 if(emit_policy.labels)own=labels::seat_labels(kept.stage.placement.model,emit_policy);
                 kept.stage.emission=render_pcb(kept.stage.placement.model,emit_policy,nullptr,own?&*own:nullptr);
                 fs::create_directories(kept.folder);
-                const PouredBoard laid=publish_board_pcb(kept.stage,kept.folder);
-                kept.ample=laid.ample;
+                kept.plane=publish_board_pcb(kept.stage,kept.folder,pours).plane;
                 c.seed_boards.push_back(std::move(kept));
             }
         }
@@ -432,11 +477,11 @@ void pcb_stages(Context& c){
         const auto& stem=c.pcb->inputs.floorplan.project.file_stem;
         const bool asked=c.pcb->inputs.floorplan.project.route;
         std::string table="SEED BOARDS: every seed whose layout passed, as an unrouted board"+std::string(asked?" and a routed one":"")+
-            "\nseed | folder | outline mm | rail copper | routed | KiCad on the routed board\n";
+            "\nlayout seed | folder | outline mm | power plane | routed | KiCad on the routed board\n";
         for(auto& kept:c.seed_boards){
             const PcbModel& model=kept.published?c.pcb->placement.model:kept.stage.placement.model;
             std::ostringstream row;
-            row<<kept.seed<<" | "<<(kept.published?std::string(". (the published board)"):"seeds/seed_"+std::to_string(kept.seed))<<" | "<<model.board_w<<" x "<<model.board_h<<" | "<<(kept.ample?"wide enough":"TOO NARROW somewhere");
+            row<<kept.seed<<" | "<<(kept.published?std::string(". (the published board)"):"seeds/seed_"+std::to_string(kept.seed))<<" | "<<model.board_w<<" x "<<model.board_h<<" | "<<plane_text(kept.plane);
             if(asked&&!kept.published){
                 const auto& judged=route_judged(c,kept.stage,kept.folder,kept.folder/"routed");
                 publish_text(kept.folder/"reports"/"routing.txt",judged.routed.report);
