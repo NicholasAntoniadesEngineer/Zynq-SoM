@@ -64,6 +64,7 @@ public:
     PlaneGrid() = default;
     PlaneGrid(const Layer& layer, Box outline);
     std::optional<std::size_t> region_at(const Layer& layer, Point at) const;
+    bool uniform(const Layer& layer, Box box) const;
 
 private:
     std::optional<std::size_t> exact(const Layer& layer, Point at) const;
