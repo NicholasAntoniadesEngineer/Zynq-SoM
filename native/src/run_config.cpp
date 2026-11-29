@@ -46,29 +46,24 @@ double number(const JsonNode& node, const std::string& key, const std::string& w
 
 std::size_t count(const JsonNode& node, const std::string& key, const std::string& where) {
     const double value = number(node, key, where);
-    if (value < 1 || std::floor(value) != value) fail("'" + where + key + "' must be a whole number of at least one");
+    if (value < 1 || std::floor(value) != value || value > static_cast<double>(std::numeric_limits<std::uint32_t>::max()))
+        fail("'" + where + key + "' must be a whole number of at least one");
     return static_cast<std::size_t>(value);
 }
 
 SearchConfig parse_search(const JsonNode& node) {
     const std::string where = "search.";
-    reject_unknown_keys(node, {"mode", "seeds", "promote", "threads", "objective", "max_minutes", "max_outline_mm", "reliability"},
+    if (object_field(node, "seeds"))
+        fail("'search.seeds' is gone: state 'search.layout_seeds', the number of layout seeds (seeds 0 to N-1), and 'search.power_seeds', the number of power-plane variants tried per layout seed");
+    reject_unknown_keys(node, {"mode", "layout_seeds", "power_seeds", "promote", "threads", "objective", "max_minutes", "max_outline_mm", "reliability"},
                         std::string(run_config_file) + " 'search'");
     SearchConfig out;
     out.mode = member(node, "mode", JsonKind::String).string_value;
     if (out.mode != "quick" && out.mode != "release") fail("'search.mode' must be quick or release");
-    std::set<std::uint64_t> seen;
-    for (const JsonNode& item : member(node, "seeds", JsonKind::Array).array_value) {
-        if (item.kind != JsonKind::Number || item.number_value < 0 || std::floor(item.number_value) != item.number_value ||
-            item.number_value > static_cast<double>(std::numeric_limits<std::uint32_t>::max()))
-            fail("'search.seeds' holds a value that is not a whole number");
-        const auto seed = static_cast<std::uint64_t>(item.number_value);
-        if (!seen.insert(seed).second) fail("'search.seeds' repeats seed " + std::to_string(seed));
-        out.seeds.push_back(seed);
-    }
-    if (out.seeds.empty() || out.seeds.front() != 0) fail("'search.seeds' must start with the reference seed 0");
+    out.layout_seeds = count(node, "layout_seeds", where);
+    out.power_seeds = count(node, "power_seeds", where);
     out.promote = count(node, "promote", where);
-    if (out.promote > out.seeds.size()) fail("'search.promote' exceeds the number of seeds");
+    if (out.promote > out.layout_seeds) fail("'search.promote' exceeds 'search.layout_seeds'");
     out.threads = count(node, "threads", where);
     const std::set<std::string> keys{"area", "long_side", "airwire", "rear_parts"};
     std::set<std::string> used;
@@ -273,7 +268,9 @@ std::vector<std::string> chosen_boards(const RunConfig& config, const std::vecto
 std::string run_usage() {
     return "usage: schgen [run] [BOARD ...] [--config FILE]\n"
            "  Builds every board named in schgen.json, or only the boards named here.\n"
-           "  Every setting lives in schgen.json; see README.md for the table.\n"
+           "  Every setting lives in schgen.json; see README.md for the table. Two of them set the search:\n"
+           "  'search.layout_seeds' N lays the board out with layout seeds 0 to N-1, and 'search.power_seeds' P plans\n"
+           "  the power plane of each layout seed with power seeds 0 to P-1 until one is wide enough everywhere.\n"
            "usage: schgen study layers [BOARD ...] [--config FILE] [--stackups NAME,NAME,...]\n"
            "  Builds the same boards once per stack-up into <output>/study/ and writes one comparison per board.\n"
            "  The stack-ups come from --stackups, or from 'study.stackups' in schgen.json.\n"

@@ -1,7 +1,9 @@
 #pragma once
 
 #include "schgen/route_board.hpp"
+#include "schgen/seed_draw.hpp"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -25,8 +27,38 @@ inline constexpr NamedConstant share_rounds{"share_rounds", 4, "rounds", "policy
     "times the rail whose pour is narrowest for its current, or a rail whose pins lie over the same ground, is tried on another power layer; each round plans two layers again for every rail tried, and a round that finds no move leaving less copper missing ends the search"};
 inline constexpr NamedConstant power_relief{"power_relief", 4, "rounds", "policy",
     "times a rail too narrow for its current takes one cell along its whole boundary with one neighbour; a round is kept only when less copper is missing over all rails and no pin loses its copper, so a neighbour gives only width it can spare: up to one millimetre at the stated cell"};
-inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds, power_relief};
+inline constexpr NamedConstant press_spread{"press_spread", 1.5, "ratio", "policy",
+    "a power seed above 0 draws the growth of the sharing charge between the reference growth divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from four thirds to three, every draw still growing the charge each round"};
+inline constexpr NamedConstant pinch_spread{"pinch_spread", 4, "ratio", "policy",
+    "a power seed above 0 draws how much dearer a tight cell is between the reference ratio divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from two, where a rail squeezes through a tight place unless the wide way is under twice as long, to thirty-two, where it goes round almost any tight place"};
+inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds, power_relief, press_spread, pinch_spread};
+inline constexpr SearchConstant axis_lay{"axis_lay", 9, "search axis A9, the order a power seed lays the rails of one power layer in every round and settles them in, rails that need more than the least width first"};
+inline constexpr SearchConstant axis_offer{"axis_offer", 10, "search axis A10, the order a power seed gives the rails a power layer in and offers them another"};
+inline constexpr SearchConstant axis_press{"axis_press", 11, "search axis A11, the growth of the sharing charge a power seed draws"};
+inline constexpr SearchConstant axis_pinch{"axis_pinch", 12, "search axis A12, how much dearer a tight cell is under a power seed"};
+inline constexpr std::array power_seed_registry{axis_lay, axis_offer, axis_press, axis_pinch};
 }
+
+struct PowerVariant {
+    std::uint64_t seed = 0;
+    double press = constants::power_press.value, pinch = constants::power_pinch.value;
+    bool settle_laid = false;
+};
+
+PowerVariant power_variant(std::uint64_t seed);
+
+struct PowerSeedTrial {
+    std::uint64_t seed = 0;
+    bool ample = false;
+    Nm missing = 0;
+};
+
+struct PowerSeedChoice {
+    std::vector<PowerSeedTrial> tried;
+    std::size_t kept = 0;
+};
+
+PowerSeedChoice choose_power_seed(std::size_t seeds, const std::function<PowerSeedTrial(std::uint64_t)>& plan);
 
 struct RailReport {
     int net = no_net;
@@ -50,6 +82,7 @@ struct PowerPlan {
     bool ample() const;
 };
 
-PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell);
+PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant);
+Nm missing_copper(const PowerPlan& plan);
 
 }

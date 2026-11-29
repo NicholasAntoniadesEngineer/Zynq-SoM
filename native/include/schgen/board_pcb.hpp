@@ -4,6 +4,9 @@
 #include "schgen/pcb_emit.hpp"
 #include "schgen/rules.hpp"
 
+#include <functional>
+#include <list>
+
 namespace schgen {
 // Validate complete connected-pin partitions against live authored circuits.
 // Internal net names may change; public rail/port identities may not.
@@ -26,9 +29,16 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths&,
     const std::filesystem::path& schematic = {});
 // Explicit destination; project configuration is read from the destination to
 // preserve caller settings. Files are individually atomically replaced.
+struct PlaneChoice {
+    bool planned = false, ample = true;
+    std::uint64_t power_seed = 0;
+    std::size_t tried = 0, asked = 0;
+    double missing_mm = 0;
+    std::string outcome;
+};
 struct PouredBoard {
     std::string board_text, report;
-    bool ample = true;
+    PlaneChoice plane;
 };
 struct RoutedBoardFiles {
     std::string board_text, report, setup_text, left;
@@ -36,7 +46,27 @@ struct RoutedBoardFiles {
 };
 std::string board_route_setup(const BoardPcbStage& stage);
 RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text);
-PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy);
-PouredBoard publish_board_pcb(const BoardPcbStage&, const std::filesystem::path&,
+PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy, std::size_t power_seeds);
+class PourMemo {
+public:
+    explicit PourMemo(std::size_t power_seeds);
+    std::size_t power_seeds() const { return seeds_; }
+    const PouredBoard& pour(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy);
+private:
+    struct Row {
+        std::string board, project;
+        PouredBoard poured;
+    };
+    std::size_t seeds_ = 0;
+    std::list<Row> rows_;
+};
+struct LayoutSeedChoice {
+    std::size_t chosen = 0;
+    std::vector<std::size_t> planned;
+    bool ample = false;
+};
+LayoutSeedChoice choose_layout_seed(const std::vector<std::size_t>& order, const std::function<PlaneChoice(std::size_t)>& plan);
+std::string board_project_text(const BoardPcbStage& stage, const std::filesystem::path& directory, QuantizationCounts* counts = nullptr);
+PouredBoard publish_board_pcb(const BoardPcbStage&, const std::filesystem::path&, PourMemo& pours,
                               QuantizationCounts* = nullptr);
 }

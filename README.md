@@ -36,8 +36,8 @@ nothing needs recompiling. A misspelt or unknown key stops the run with an error
 | `arrange` | `true` | Before squeezing, move clusters of parts off sides of the module so those sides can close up; needs `squeeze` |
 | `construct` | `false` | Before repair and squeezing, take every part that belongs to an owner off the board and seat it again by the layout rules; needs `squeeze` |
 | `plan` | `true` | After the start is repaired, lift every group of tied parts that is free to move and seat it again, sheet by sheet, nearest the pins it connects to, with power and fast nets counted more heavily; then offer each group a nearer place. Every layout rule is checked on each seat. `reports/board_plan.txt` lists the wiring between sheets and how compact each sheet is; needs `squeeze` |
-| `route` | `false` | Route the published board: pairs kept to the outer layers their width was solved for, rail pins dropped into their pours, copper sized from the power tree. The routed board goes to `routed/` beside the unrouted one, with `route_setup.json`, the exact setup it was routed with (`schgen route-try` takes it as it is; it is written before routing starts, so a long routing that is stopped can be run again on its own), `reports/routing.txt` names every connection left open and why, and the gate `routing` passes only when every connection is made and KiCad, with the pours filled, reports no error and nothing unconnected. When several seeds passed layout they are taken in the order of the search objective, and the first whose rail copper is wide enough and whose routed board is complete and clean in KiCad is the one published (a seed with a rail too narrow is not routed); `reports/seed_routing.txt` lists each seed tried, and a seed tried and passed over keeps its boards in `seeds/seed_N/`. If none is clean the best by layout is published and the gate fails. Minutes on a small board, far longer on a large one |
-| `seed_boards` | `false` | Keep the board of every seed whose layout passed, not only the chosen one. Each goes to `seeds/seed_N/` as an unrouted board and, when `route` is on, a routed one in `seeds/seed_N/routed/`; `reports/seeds.txt` lists them side by side (size, rail copper, what routing left unfinished if anything, KiCad verdict) so one can be picked. Routing time is spent once per seed |
+| `route` | `false` | Route the published board: pairs kept to the outer layers their width was solved for, rail pins dropped into their pours, copper sized from the power tree. The routed board goes to `routed/` beside the unrouted one, with `route_setup.json`, the exact setup it was routed with (`schgen route-try` takes it as it is; it is written before routing starts, so a long routing that is stopped can be run again on its own), `reports/routing.txt` names every connection left open and why, and the gate `routing` passes only when every connection is made and KiCad, with the pours filled, reports no error and nothing unconnected. When several layout seeds passed layout they are taken in the order of the search objective, and the first whose rail copper is wide enough with one of its power seeds and whose routed board is complete and clean in KiCad is the one published (a layout seed whose plane is too narrow with every power seed is not routed); `reports/seed_routing.txt` lists each layout seed tried with the power seed it kept, and a seed tried and passed over keeps its boards in `seeds/seed_N/`. If none is clean the best by layout is published and the gate fails. Minutes on a small board, far longer on a large one |
+| `seed_boards` | `false` | Keep the board of every seed whose layout passed, not only the chosen one. Each goes to `seeds/seed_N/` as an unrouted board and, when `route` is on, a routed one in `seeds/seed_N/routed/`; `reports/seeds.txt` lists them side by side (size, the power seed kept and whether its plane is wide enough, what routing left unfinished if anything, KiCad verdict) so one can be picked. Routing time is spent once per seed |
 | `renders` | `true` | Produce the 3D and per-sheet images |
 | `labels` | `false` | After the layout is final, seat each part's reference label beside it on its own face and draw the function labels. Parts never move for a label; one with no free seat is hidden and listed in `reports/label_seats.txt` |
 | `timing` | `true` | Print how long each stage took |
@@ -48,6 +48,15 @@ nothing needs recompiling. A misspelt or unknown key stops the run with an error
 | `overmold_parts` | `["HDMI-019S"]` on the carrier | Connectors whose cable overmould needs side clearance |
 | `fabrication` | per board: `fabricator`, `copper`, `finish`, `assembly_service`, `build_count` | Which fabricator profile (`fabricators/<name>.json`) judges the board and orders it; see [docs/FABRICATION.md](docs/FABRICATION.md) |
 | `study` | four builds, one per layer count | Optional: `stackups` lists the builds `study layers` compares |
+| `search.layout_seeds` | `8` | Number of layout seeds, a whole number of at least 1: the board is laid out with seeds 0 to N-1. Seed 0 takes every first candidate; every other seed draws its own edge assignment, arrangement finalist and squeeze edge order. `reports/search.txt` lists every seed, what it reached and which was chosen |
+| `search.power_seeds` | `4` | Number of power-plane variants tried for each layout seed, a whole number of at least 1. Power seed 0 is the reference planner; each further seed draws the order the rails are laid and offered another layer, the growth of the charge for sharing a cell and how much dearer a tight cell is. The seeds are tried from 0 up and the first plane wide enough everywhere is kept, else the one with the least copper missing; see [Power layer](#power-layer) |
+| `search.mode` | `"quick"` | `quick` lays out `threads` seeds at a time; `release` lays out `promote` seeds first. Either stops after the first batch that holds a correct seed |
+| `search.promote` | `3` | Seeds laid out in the first batch in `release` mode; at most `layout_seeds` |
+| `search.threads` | `4` | Seeds laid out side by side |
+| `search.objective` | `["area", "airwire"]` | Keys that rank the correct seeds, the first deciding: `area`, `long_side`, `airwire`, `rear_parts`, smaller first |
+| `search.max_minutes` | `null` | Ceiling on the layout search; past it nothing is published. `null` for none |
+| `search.max_outline_mm` | `null` | `{"w": W, "h": H}`: a seed whose outline is larger is not correct. `null` for no bound |
+| `search.reliability` | pass rate 0.8, area spread 0.05 | `pass_rate`, `area_spread` and their `basis`: `reports/search.txt` calls the sweep HANDLED when at least that share of the seeds laid out is correct and their median area is within that spread of the best, FRAGILE otherwise |
 
 ## Layer build-ups
 
@@ -91,6 +100,26 @@ narrower than its current needs at some point, and the report says where. A rail
 whose current-carrying pin the pour does not reach is marked not measured in the
 plan; its copper is measured on the routed board instead.
 
+The planner is tried more than once per layout, as `search.power_seeds` says.
+Power seed 0 is the planner described above. Each further power seed draws, from
+the seed with the same SplitMix64 generator the layout search uses, the order the
+rails are laid in every round and settled in (rails that need more than the least
+width still settle first), the order they are given a power layer and offered
+another, the growth of the charge for sharing a cell (between 4/3 and 3 times a
+round, 2 for seed 0) and how much dearer a tight cell is (between 2 and 32 times,
+8 for seed 0). The seeds are tried from 0 up; the first plane that is wide enough
+everywhere is kept, and when none is, the one with the least copper missing (the
+lower seed on a tie). `reports/power_layer.txt` opens with the kept seed and lists
+every seed tried with its draws, the copper it left missing and where each rail
+came out too narrow.
+
+With `route` off, the board published is the best layout seed by the search
+objective among those whose kept plane is wide enough everywhere: the layout seeds
+are planned in that order until one is. When none is, the best by objective is
+published and the gate fails, naming every layout seed and power seed tried.
+`reports/search.txt` names the power seed used for each layout seed, and a layout
+seed planned and passed over keeps its board and report in `seeds/seed_N/`.
+
 A part with a pin on each side of a series element measures across it. When the
 board is routed, each such pin runs on its own track to the element's pad and
 does not touch the pour on the way; the rail's pour is kept clear of the pin so
@@ -105,9 +134,10 @@ is taken off.
 A rail on three or more sheets no longer pulls its parts together in the board
 plan, since its pour reaches them wherever they stand.
 
-`native/bin/schgen route-power BOARD.kicad_pcb PROJECT.kicad_pro LAYER[,LAYER...] CLASS SETUP.json OUT.kicad_pcb`
+`native/bin/schgen route-power BOARD.kicad_pcb PROJECT.kicad_pro LAYER[,LAYER...] CLASS SETUP.json POWER_SEEDS OUT.kicad_pcb`
 plans the pours for one board file outside the pipeline; name every power layer,
 separated by commas, to have the rails shared between them as the pipeline does.
+`POWER_SEEDS` is the number of power seeds to try, as `search.power_seeds`.
 
 ## Routing trial
 

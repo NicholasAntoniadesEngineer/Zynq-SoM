@@ -62,7 +62,7 @@ struct Context {
         BoardPcbStage stage;
         std::filesystem::path folder;
         std::string power;
-        bool ample = true;
+        PlaneChoice plane;
     };
     std::vector<SeedBoard> seed_boards;
     struct RoutedTrial {

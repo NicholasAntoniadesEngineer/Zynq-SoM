@@ -20,8 +20,7 @@ struct SearchReliability {
 
 struct SearchConfig {
     std::string mode;
-    std::vector<std::uint64_t> seeds;
-    std::size_t promote = 0, threads = 0;
+    std::size_t layout_seeds = 0, power_seeds = 0, promote = 0, threads = 0;
     std::vector<std::string> objective;
     std::optional<double> max_minutes;
     std::optional<std::pair<double, double>> max_outline_mm;

@@ -129,7 +129,7 @@ std::vector<Point> outline_of(const Grid& grid, const std::vector<int>& part, in
 
 class Planner {
 public:
-    Planner(const World& world, std::size_t layer, const std::vector<int>& nets, Nm cell) : world_(world), board_(world.board()), layer_(layer) {
+    Planner(const World& world, std::size_t layer, const std::vector<int>& nets, Nm cell, const PowerVariant& variant) : world_(world), board_(world.board()), variant_(variant), layer_(layer) {
         const Box limit = plan_limit(board_);
         grid_ = Grid{{limit.x0, limit.y0}, cell, (limit.x1 - limit.x0) / cell, (limit.y1 - limit.y0) / cell};
         if (grid_.columns <= 0 || grid_.rows <= 0) throw RouteError("route: the board is smaller than one cell of the power plan");
@@ -159,7 +159,7 @@ public:
         for (std::size_t round = 0; round < static_cast<std::size_t>(constants::power_rounds.value); ++round) {
             disputed.push_back(contested());
             if (disputed.back() == 0) break;
-            press_ *= constants::power_press.value;
+            press_ *= variant_.press;
             for (Rail& rail : rails_) {
                 lift(rail);
                 grow(rail);
@@ -173,6 +173,7 @@ public:
             const Rail& one = rails_[a];
             const Rail& two = rails_[b];
             if ((one.trunk > least_) != (two.trunk > least_)) return one.trunk > least_;
+            if (variant_.settle_laid) return false;
             return one.trunk > least_ && one.trunk != two.trunk ? one.trunk > two.trunk : one.sought > two.sought;
         });
         for (const std::size_t index : order) {
@@ -470,7 +471,7 @@ private:
                         shut += barred(rail, beside);
                     });
                 if (shut > 0) continue;
-                const double reached = spent + (1 + load) * (1 + press_ * crowd) * (pin || rail.broad[next] ? 1 : constants::power_pinch.value);
+                const double reached = spent + (1 + load) * (1 + press_ * crowd) * (pin || rail.broad[next] ? 1 : variant_.pinch);
                 if (reached >= cost[next]) continue;
                 cost[next] = reached;
                 came[next] = at;
@@ -864,6 +865,7 @@ private:
 
     const World& world_;
     const Board& board_;
+    const PowerVariant variant_;
     std::size_t layer_ = 0, cells_ = 0;
     Grid grid_;
     std::vector<Rail> rails_;
@@ -880,9 +882,48 @@ private:
 
 }
 
-PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell) {
+PowerVariant power_variant(std::uint64_t seed) {
+    PowerVariant variant;
+    variant.seed = seed;
+    if (seed == 0) return variant;
+    variant.press = constants::power_press.value * std::pow(constants::press_spread.value, 2 * seed_fraction(seed, constants::axis_press.value, 0) - 1);
+    variant.pinch = constants::power_pinch.value * std::pow(constants::pinch_spread.value, 2 * seed_fraction(seed, constants::axis_pinch.value, 0) - 1);
+    variant.settle_laid = true;
+    return variant;
+}
+
+PowerSeedChoice choose_power_seed(std::size_t seeds, const std::function<PowerSeedTrial(std::uint64_t)>& plan) {
+    if (seeds == 0) throw RouteError("route: at least one power seed must be planned");
+    PowerSeedChoice choice;
+    for (std::uint64_t seed = 0; seed < seeds; ++seed) {
+        choice.tried.push_back(plan(seed));
+        const PowerSeedTrial& trial = choice.tried.back();
+        if (trial.seed != seed) throw RouteError("route: the plan of power seed " + std::to_string(seed) + " came back as power seed " + std::to_string(trial.seed));
+        if (trial.ample != (trial.missing == 0)) throw RouteError("route: power seed " + std::to_string(seed) + " is judged wide enough while copper is missing, or the other way round");
+        if (trial.ample) {
+            choice.kept = choice.tried.size() - 1;
+            break;
+        }
+        if (trial.missing < choice.tried[choice.kept].missing) choice.kept = choice.tried.size() - 1;
+    }
+    return choice;
+}
+
+PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant) {
     if (layer >= world.board().rules.layers.size() || cell <= 0) throw RouteError("route: a power plan needs a stated layer and a positive cell size");
-    return Planner(world, layer, rails, cell).run();
+    if (!(variant.press > 1) || !(variant.pinch >= 1)) throw RouteError("route: a power seed must grow the sharing charge each round and make a tight cell no cheaper than a roomy one");
+    std::vector<int> laid = rails;
+    seed_shuffle(laid, variant.seed, constants::axis_lay.value, layer);
+    PowerPlan plan = Planner(world, layer, laid, cell, variant).run();
+    const auto rank = [&](int net) { return std::find(rails.begin(), rails.end(), net) - rails.begin(); };
+    std::stable_sort(plan.rails.begin(), plan.rails.end(), [&](const RailReport& one, const RailReport& two) { return rank(one.net) < rank(two.net); });
+    return plan;
+}
+
+Nm missing_copper(const PowerPlan& plan) {
+    Nm sum = 0;
+    for (const RailReport& rail : plan.rails) sum += std::max<Nm>(0, rail.needed - rail.corridor);
+    return sum;
 }
 
 bool PowerPlan::ample() const {
