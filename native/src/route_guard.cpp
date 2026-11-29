@@ -298,7 +298,6 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
     high_row = std::min(rows - 1, high_row + reach);
     const Nm wide = high_column - low_column + 1, tall = high_row - low_row + 1;
     const std::size_t count = static_cast<std::size_t>(wide * tall);
-    const auto global = [&](std::size_t local) { return static_cast<std::size_t>((static_cast<Nm>(local) / wide + low_row) * columns + static_cast<Nm>(local) % wide + low_column); };
     const auto local_of = [&](std::size_t at) -> std::int32_t {
         const Nm column = static_cast<Nm>(at) % columns, row = static_cast<Nm>(at) / columns;
         if (column < low_column || column > high_column || row < low_row || row > high_row) return none;
@@ -319,30 +318,47 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
     }
     std::vector<char>&open = work.open, &used = work.used, &limited_start = work.limited_start, &limited_end = work.limited_end;
     std::vector<std::int32_t>&feeder = work.feeder, &source_of = work.source_of, &sink_of = work.sink_of;
-    for (std::size_t local = 0; local < count; ++local) {
-        const std::size_t at = global(local);
-        open[local] = picture.copper[at] && pour.blocked[at] == 0 && !in_hole(at);
-        used[local] = judge.used[at];
-        source_of[local] = judge.source_of[at];
-        sink_of[local] = judge.sink_of[at];
-        if (judge.feeder[at] != none) feeder[local] = local_of(static_cast<std::size_t>(judge.feeder[at]));
+    for (Nm row = 0; row < tall; ++row) {
+        const std::size_t base = static_cast<std::size_t>((row + low_row) * columns + low_column), line = static_cast<std::size_t>(row * wide);
+        for (Nm column = 0; column < wide; ++column) {
+            const std::size_t at = base + static_cast<std::size_t>(column), local = line + static_cast<std::size_t>(column);
+            open[local] = picture.copper[at] && pour.blocked[at] == 0;
+            used[local] = judge.used[at];
+            source_of[local] = judge.source_of[at];
+            sink_of[local] = judge.sink_of[at];
+            if (judge.feeder[at] != none) feeder[local] = local_of(static_cast<std::size_t>(judge.feeder[at]));
+        }
     }
-    std::vector<std::size_t> free_source(judge.source_room.size(), 0), free_sink(judge.sink_room.size(), 0);
-    std::map<std::int32_t, std::size_t> crossing;
+    for (const std::size_t at : cells) open[static_cast<std::size_t>(local_of(at))] = 0;
+    std::vector<std::size_t>&free_source = work.free_source, &free_sink = work.free_sink;
+    free_source.assign(judge.source_room.size(), 0);
+    free_sink.assign(judge.sink_room.size(), 0);
+    std::vector<std::pair<std::int32_t, std::size_t>>& crossing = work.crossing;
+    crossing.clear();
     for (const std::size_t at : cells)
-        if (judge.used[at]) crossing.emplace(judge.path[at], at);
-    for (const auto& entry : crossing) {
-        const std::size_t inside = entry.second;
-        std::vector<std::size_t> chain{inside};
-        for (std::int32_t at = judge.feeder[inside]; at != none && judge.used[static_cast<std::size_t>(at)]; at = judge.feeder[static_cast<std::size_t>(at)]) chain.push_back(static_cast<std::size_t>(at));
+        if (judge.used[at]) crossing.emplace_back(judge.path[at], at);
+    std::sort(crossing.begin(), crossing.end());
+    std::vector<std::size_t>& chain = work.chain;
+    for (std::size_t group = 0; group < crossing.size();) {
+        std::size_t following = group;
+        while (following < crossing.size() && crossing[following].first == crossing[group].first) ++following;
+        const std::size_t inside = crossing[group].second, holed = following - group;
+        group = following;
+        chain.assign(1, inside);
+        for (std::int32_t at = judge.feeder[inside]; at != none && judge.used[static_cast<std::size_t>(at)] && local_of(static_cast<std::size_t>(at)) != none; at = judge.feeder[static_cast<std::size_t>(at)])
+            chain.push_back(static_cast<std::size_t>(at));
+        const bool from_source = judge.feeder[chain.back()] != none && !judge.used[static_cast<std::size_t>(judge.feeder[chain.back()])];
         std::reverse(chain.begin(), chain.end());
-        for (std::int32_t at = judge.after[inside]; at != none; at = judge.after[static_cast<std::size_t>(at)]) chain.push_back(static_cast<std::size_t>(at));
-        std::size_t first = chain.size(), last = 0;
+        for (std::int32_t at = judge.after[inside]; at != none && local_of(static_cast<std::size_t>(at)) != none; at = judge.after[static_cast<std::size_t>(at)]) chain.push_back(static_cast<std::size_t>(at));
+        const bool to_sink = judge.after[chain.back()] == none;
+        std::size_t first = chain.size(), last = 0, found = 0;
         for (std::size_t index = 0; index < chain.size(); ++index)
             if (in_hole(chain[index])) {
                 first = std::min(first, index);
                 last = index;
+                ++found;
             }
+        if (found < holed || (first == 0 && !from_source) || (last + 1 == chain.size() && !to_sink)) return false;
         for (std::size_t index = first; index <= last; ++index) {
             const std::int32_t local = local_of(chain[index]);
             if (local == none) continue;

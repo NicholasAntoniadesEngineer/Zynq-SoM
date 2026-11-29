@@ -66,6 +66,8 @@ private:
         std::vector<std::int32_t> feeder, source_of, sink_of;
         std::vector<std::uint32_t> came, seen;
         std::uint32_t stamp = 0;
+        std::vector<std::size_t> free_source, free_sink, chain;
+        std::vector<std::pair<std::int32_t, std::size_t>> crossing;
     };
 
     void discover();
