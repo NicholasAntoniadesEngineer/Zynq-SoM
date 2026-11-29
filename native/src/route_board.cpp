@@ -64,22 +64,55 @@ PlaneGrid::PlaneGrid(const Layer& layer, Box outline) : box_(outline) {
     cells_.assign(static_cast<std::size_t>(columns_ * rows_), unseen);
     const auto column_of = [&](Nm x) { return std::clamp<Nm>((x - box_.x0) / cell - (x < box_.x0 ? 1 : 0), 0, columns_ - 1); };
     const auto row_of = [&](Nm y) { return std::clamp<Nm>((y - box_.y0) / cell - (y < box_.y0 ? 1 : 0), 0, rows_ - 1); };
-    for (const Region& region : layer.regions)
+    bands_.resize(layer.regions.size());
+    for (std::size_t which = 0; which < layer.regions.size(); ++which) {
+        const Region& region = layer.regions[which];
+        bands_[which].resize(static_cast<std::size_t>(rows_));
+        areas_.push_back(doubled_area(region.outline));
+        Box bound{0, 0, -1, -1};
         for (std::size_t index = 0, last = region.outline.size() - 1; index < region.outline.size(); last = index++) {
             const Point a = region.outline[index], b = region.outline[last];
+            bound = index == 0 ? Box{std::min(a.x, b.x), std::min(a.y, b.y), std::max(a.x, b.x), std::max(a.y, b.y)}
+                               : Box{std::min({bound.x0, a.x, b.x}), std::min({bound.y0, a.y, b.y}), std::max({bound.x1, a.x, b.x}), std::max({bound.y1, a.y, b.y})};
+            for (Nm row = row_of(std::min(a.y, b.y)); row <= row_of(std::max(a.y, b.y)); ++row) bands_[which][static_cast<std::size_t>(row)].push_back(static_cast<std::uint32_t>(index));
             for (Nm column = column_of(std::min(a.x, b.x) - 1); column <= column_of(std::max(a.x, b.x) + 1); ++column)
                 for (Nm row = row_of(std::min(a.y, b.y) - 1); row <= row_of(std::max(a.y, b.y) + 1); ++row)
                     cells_[static_cast<std::size_t>(row * columns_ + column)] = crossed;
         }
+        bounds_.push_back(bound);
+    }
+}
+
+std::optional<std::size_t> PlaneGrid::exact(const Layer& layer, Point at) const {
+    const Nm cell = static_cast<Nm>(constants::plane_cell.value);
+    const auto row = static_cast<std::size_t>((at.y - box_.y0) / cell);
+    std::optional<std::size_t> best;
+    for (std::size_t which = 0; which < layer.regions.size(); ++which) {
+        const Box& bound = bounds_[which];
+        if (at.x < bound.x0 || at.x > bound.x1 || at.y < bound.y0 || at.y > bound.y1) continue;
+        const std::vector<Point>& outline = layer.regions[which].outline;
+        bool inside = false;
+        for (const std::uint32_t index : bands_[which][row]) {
+            const Point a = outline[index], b = outline[index == 0 ? outline.size() - 1 : index - 1];
+            if ((a.y > at.y) == (b.y > at.y)) continue;
+            const __int128 cross = static_cast<__int128>(b.x - a.x) * (at.y - a.y) - static_cast<__int128>(at.x - a.x) * (b.y - a.y);
+            if ((b.y > a.y) == (cross > 0)) inside = !inside;
+        }
+        if (!inside) continue;
+        if (!best || layer.regions[which].priority > layer.regions[*best].priority ||
+            (layer.regions[which].priority == layer.regions[*best].priority && areas_[which] < areas_[*best]))
+            best = which;
+    }
+    return best;
 }
 
 std::optional<std::size_t> PlaneGrid::region_at(const Layer& layer, Point at) const {
     const Nm cell = static_cast<Nm>(constants::plane_cell.value);
     if (columns_ == 0 || at.x < box_.x0 || at.y < box_.y0 || at.x >= box_.x0 + columns_ * cell || at.y >= box_.y0 + rows_ * cell) return layer.region_at(at);
     std::int32_t& known = cells_[static_cast<std::size_t>((at.y - box_.y0) / cell * columns_ + (at.x - box_.x0) / cell)];
-    if (known == crossed) return layer.region_at(at);
+    if (known == crossed) return exact(layer, at);
     if (known == unseen) {
-        const std::optional<std::size_t> found = layer.region_at(at);
+        const std::optional<std::size_t> found = exact(layer, at);
         known = found ? static_cast<std::int32_t>(*found) : bare;
     }
     if (known == bare) return std::nullopt;

@@ -63,9 +63,14 @@ public:
     std::optional<std::size_t> region_at(const Layer& layer, Point at) const;
 
 private:
+    std::optional<std::size_t> exact(const Layer& layer, Point at) const;
+
     Box box_{};
     Nm columns_ = 0, rows_ = 0;
     mutable std::vector<std::int32_t> cells_;
+    std::vector<Box> bounds_;
+    std::vector<std::vector<std::vector<std::uint32_t>>> bands_;
+    std::vector<__int128> areas_;
 };
 
 struct ViaKind {
