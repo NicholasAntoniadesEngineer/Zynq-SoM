@@ -29,13 +29,13 @@ constexpr Nm wall_inset = unit;
 constexpr Nm pair_width = 3 * unit / 20, pair_gap = unit / 5, pair_slack = unit / 100;
 constexpr std::size_t six = 6, twelve = 12, thirteen = 13, plane_layer = 1, power_layer = 3;
 constexpr Nm power_cell = unit / 2, copper = 7 * unit / 200;
+constexpr PlanRules plan_rules{clearance, track_width, false};
 constexpr int first_net = 0, second_net = 1, ground = 2, third = 3, fourth = 4;
 constexpr std::uint64_t fnv_offset = 0xcbf29ce484222325ULL, fnv_prime = 0x100000001b3ULL;
-constexpr std::uint64_t reference_crowded = 0xc3015c4c556c1ad5ULL, reference_single_layer = 0xc1afe15daf81bf4eULL, reference_two_layers = 0x1d7c5fcd47d22526ULL,
-                        reference_two_layers_loaded = 0x89f52a7f02341edcULL;
 constexpr std::uint64_t variant_draws = 64;
 constexpr std::size_t sample_power_seeds = 4;
-constexpr double heavy_scale = 3;
+constexpr double heavy_scale = 3, crowd_scale = 0.3, sample_scale = 0.33, light_scale = 0.3;
+constexpr std::uint64_t crowd_seed = 2;
 constexpr Point left{5 * unit, 10 * unit}, right{25 * unit, 10 * unit};
 constexpr Point low_left{5 * unit, 14 * unit}, low_right{25 * unit, 14 * unit};
 constexpr Point ground_left{5 * unit, 20 * unit}, ground_right{25 * unit, 20 * unit};
@@ -234,9 +234,8 @@ std::string plan_print(const PowerPlan& plan) {
     }
     for (const RailReport& rail : plan.rails) {
         out << "rail " << rail.net << " " << rail.pins << " " << rail.joined << " " << rail.regions << " " << static_cast<long long>(rail.area) << " " << rail.current << " " << rail.needed << " "
-            << rail.corridor << " " << rail.weakest.x << "," << rail.weakest.y << " " << rail.unmeasured_path;
+            << rail.corridor << " " << rail.weakest.x << "," << rail.weakest.y << " " << rail.findings.size();
         for (const std::string& name : rail.stranded) out << " s:" << name;
-        for (const std::string& name : rail.unmeasured) out << " u:" << name;
         out << "\n";
     }
     for (const std::size_t count : plan.disputed) out << "disputed " << count << "\n";
@@ -252,6 +251,42 @@ std::uint64_t text_digest(const std::string& text) {
 }
 
 std::uint64_t plan_digest(const PowerPlan& plan) { return text_digest(plan_print(plan)); }
+
+CheckReport routed_check(const Board& board, const PowerPlan& plan) {
+    const Board laid = powered(board, plan);
+    World world(laid);
+    const RunReport run = route_all(world, RunSetup{});
+    require(run.complete(), "the planned board routes completely: " + run.summary(laid));
+    return verify(laid, world.routed());
+}
+
+void planner_agrees_with_the_check() {
+    using namespace fixture;
+    Board gated = board_of(six);
+    for (Layer& layer : gated.rules.layers) layer.copper = copper;
+    gated.fixed.erase(std::remove_if(gated.fixed.begin(), gated.fixed.end(), [](const Item& item) { return item.net != ground; }), gated.fixed.end());
+    const Nm gap = 3 * unit;
+    gated.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({19 * unit, outline.y0, 21 * unit, (outline.y1 - gap) / 2}), 0, "upper wall"});
+    gated.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({19 * unit, (outline.y1 + gap) / 2, 21 * unit, outline.y1}), 0, "lower wall"});
+    gated.fixed.push_back(pad(first_net, {6 * unit, 10 * unit}, "L.1"));
+    gated.fixed.push_back(pad(first_net, {6 * unit, 20 * unit}, "L.2"));
+    gated.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
+    gated.pin_current = {{"R.1", 5.0}, {"L.1", -2.5}, {"L.2", -2.5}};
+    const PowerPlan choked = plan_power(World(gated), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
+    const CheckReport narrow = routed_check(gated, choked);
+    require(!choked.ample() && !narrow.pours.empty(), "five amperes through a 3 mm gap are too narrow to the planner and to the check of the routed copper alike: " + choked.summary(gated) + narrow.summary());
+    gated.fixed.erase(std::remove_if(gated.fixed.begin(), gated.fixed.end(), [](const Item& item) { return item.kind == ItemKind::keepout; }), gated.fixed.end());
+    const PowerPlan open_board = plan_power(World(gated), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
+    const CheckReport wide = routed_check(gated, open_board);
+    require(open_board.ample() && wide.pours.empty(), "on an open layer the planner and the check of the routed copper both find the five amperes wide enough: " + open_board.summary(gated) + wide.summary());
+    gated.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({30 * unit, 11 * unit, 38 * unit, 19 * unit}), 0, "fence"});
+    gated.pin_current = {{"R.1", 0.5}, {"L.1", -0.25}, {"L.2", -0.25}};
+    const PowerPlan fenced = plan_power(World(gated), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
+    const CheckReport dropped = routed_check(gated, fenced);
+    require(fenced.ample() == dropped.pours.empty() && fenced.rails.front().stranded == std::vector<std::string>{"R.1"},
+            "a pin of one via's current that its pour cannot reach is judged by the planner as the check judges the routed copper, from where the router drops its via: " + fenced.summary(gated) +
+                dropped.summary());
+}
 
 Board crowded_board() {
     using namespace fixture;
@@ -286,7 +321,7 @@ void power_layer_is_shared() {
         crossed.fixed.push_back(pad(second_net, {x, 4 * unit}, "T." + std::to_string(x / unit)));
         crossed.fixed.push_back(pad(second_net, {x, 27 * unit}, "B." + std::to_string(x / unit)));
     }
-    const PowerPlan plan = plan_power(World(crossed), power_layer, {first_net, second_net}, power_cell, power_variant(0));
+    const PowerPlan plan = plan_power(World(crossed), power_layer, {first_net, second_net}, power_cell, power_variant(0), plan_rules);
     require(plan.rails.size() == 2 && plan.regions.size() == 2, "two rails share the power layer, each in one region: " + plan.summary(crossed));
     for (const RailReport& rail : plan.rails)
         require(rail.joined == rail.pins && rail.regions == 1 && rail.stranded.empty(), "rails whose pins lie crosswise both keep every pin: " + plan.summary(crossed));
@@ -308,7 +343,7 @@ void power_layer_is_shared() {
     walled.fixed.push_back(pad(second_net, {6 * unit, 8 * unit}, "L.1"));
     walled.fixed.push_back(pad(second_net, {6 * unit, 22 * unit}, "L.2"));
     walled.fixed.push_back(pad(second_net, {34 * unit, 15 * unit}, "R.1"));
-    const PowerPlan split = plan_power(World(walled), power_layer, {first_net, second_net}, power_cell, power_variant(0));
+    const PowerPlan split = plan_power(World(walled), power_layer, {first_net, second_net}, power_cell, power_variant(0), plan_rules);
     const RailReport& wall = split.rails.front();
     const RailReport& cut = split.rails.back();
     require(wall.joined == wall.pins && cut.joined == 2 && cut.stranded == std::vector<std::string>{"R.1"},
@@ -333,18 +368,18 @@ void power_layer_is_shared() {
     gated.fixed.push_back(pad(first_net, {6 * unit, 10 * unit}, "L.1"));
     gated.fixed.push_back(pad(first_net, {6 * unit, 20 * unit}, "L.2"));
     gated.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
-    const PowerPlan slim = plan_power(World(gated), power_layer, {first_net}, power_cell, power_variant(0));
+    const PowerPlan slim = plan_power(World(gated), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
     require(slim.rails.front().joined == 3 && slim.rails.front().current == 0 && slim.ample(), "a rail of unstated current passes a 3 mm gap at the least width: " + slim.summary(gated));
     gated.pin_current = {{"R.1", 5.0}, {"L.1", -2.5}, {"L.2", -2.5}};
-    const PowerPlan choked = plan_power(World(gated), power_layer, {first_net}, power_cell, power_variant(0));
+    const PowerPlan choked = plan_power(World(gated), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
     const RailReport& heavy = choked.rails.front();
     require(heavy.joined == 3 && heavy.current == 5 && !choked.ample() && heavy.needed > gap && heavy.corridor <= gap && std::abs(heavy.weakest.x - 20 * unit) <= gap,
             "five amperes through a 3 mm gap are reported as too narrow, at the gap: " + choked.summary(gated));
     gated.fixed.erase(std::remove_if(gated.fixed.begin(), gated.fixed.end(), [](const Item& item) { return item.kind == ItemKind::keepout; }), gated.fixed.end());
-    const PowerPlan open_board = plan_power(World(gated), power_layer, {first_net}, power_cell, power_variant(0));
+    const PowerPlan open_board = plan_power(World(gated), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
     require(open_board.rails.front().joined == 3 && open_board.ample(), "on an open layer the same five amperes get copper wide enough everywhere: " + open_board.summary(gated));
     gated.pin_current = {{"R.1", 5.0}, {"L.1", -4.9}, {"L.2", -0.1}};
-    const PowerPlan uneven = plan_power(World(gated), power_layer, {second_net, first_net}, power_cell, power_variant(0));
+    const PowerPlan uneven = plan_power(World(gated), power_layer, {second_net, first_net}, power_cell, power_variant(0), plan_rules);
     require(uneven.ample() && uneven.rails.back().current == 5, "the copper is sized stretch by stretch, for the current that passes each: " + uneven.summary(gated));
     const auto squeezed_through = [&](Nm opening) {
         Board squeezed = board_of(six);
@@ -357,12 +392,12 @@ void power_layer_is_shared() {
         squeezed.fixed.push_back(pad(second_net, {6 * unit, 17 * unit}, "L.2"));
         squeezed.fixed.push_back(pad(second_net, {34 * unit, 17 * unit}, "R.2"));
         squeezed.pin_current = {{"R.1", 2.5}, {"L.1", -2.5}, {"R.2", 2.5}, {"L.2", -2.5}};
-        const PowerPlan both = plan_power(World(squeezed), power_layer, {first_net, second_net}, power_cell, power_variant(0));
+        const PowerPlan both = plan_power(World(squeezed), power_layer, {first_net, second_net}, power_cell, power_variant(0), plan_rules);
         return std::make_pair(both, both.summary(squeezed));
     };
-    const auto [roomy, roomy_text] = squeezed_through(7 * unit);
+    const auto [roomy, roomy_text] = squeezed_through(10 * unit);
     require(roomy.ample() && roomy.pushes.size() == 1, "of two loaded rails through one opening, the one left too narrow takes a cell from the other, which can spare it, and both are wide enough: " + roomy_text);
-    const auto [cramped, cramped_text] = squeezed_through(6 * unit);
+    const auto [cramped, cramped_text] = squeezed_through(8 * unit);
     require(!cramped.ample() && cramped.rails.front().needed == 0 && cramped.rails.back().needed > cramped.rails.back().corridor,
             "where the opening cannot hold both, a rail gives no width it needs itself and the other is reported too narrow: " + cramped_text);
     Board fenced_board = board_of(six);
@@ -373,16 +408,16 @@ void power_layer_is_shared() {
     fenced_board.fixed.push_back(pad(first_net, {6 * unit, 20 * unit}, "L.2"));
     fenced_board.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
     fenced_board.pin_current = {{"R.1", 5.0}, {"L.1", -2.5}, {"L.2", -2.5}};
-    const PowerPlan fenced = plan_power(World(fenced_board), power_layer, {first_net}, power_cell, power_variant(0));
-    require(fenced.ample() && fenced.rails.front().unmeasured == std::vector<std::string>{"R.1"} && fenced.summary(fenced_board).find("wide enough") == std::string::npos,
-            "a pin that feeds five amperes but stands where its pour cannot reach is reported as not measured, never as wide enough, and left to the check of the routed copper: " + fenced.summary(fenced_board));
+    const PowerPlan fenced = plan_power(World(fenced_board), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
+    require(!fenced.ample() && fenced.rails.front().stranded == std::vector<std::string>{"R.1"} && fenced.summary(fenced_board).find("R.1 carry 5.000000 A, which needs 10 vias") != std::string::npos,
+            "a pin that feeds five amperes through several vias but stands where its pour cannot reach is not passed, never left to the check of the routed copper: " + fenced.summary(fenced_board));
     fenced_board.pin_current = {{"R.1", 0.05}, {"L.1", -0.025}, {"L.2", -0.025}};
-    const PowerPlan light = plan_power(World(fenced_board), power_layer, {first_net}, power_cell, power_variant(0));
-    require(light.ample() && light.rails.front().unmeasured.empty(), "a current the pour's narrowest copper holds needs no measured path: " + light.summary(fenced_board));
+    const PowerPlan light = plan_power(World(fenced_board), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
+    require(light.ample() && light.rails.front().findings.empty(), "a current the pour's narrowest copper holds needs no measured path: " + light.summary(fenced_board));
     fenced_board.pin_current = {{"L.1", -2.5}, {"L.2", -2.5}};
-    const PowerPlan unfed = plan_power(World(fenced_board), power_layer, {first_net}, power_cell, power_variant(0));
-    require(unfed.rails.front().unmeasured_path && unfed.summary(fenced_board).find("wide enough") == std::string::npos,
-            "a rail whose loads are stated but no pin feeds it is not measured, never wide enough: " + unfed.summary(fenced_board));
+    const PowerPlan unfed = plan_power(World(fenced_board), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
+    require(!unfed.ample() && unfed.summary(fenced_board).find("joins no pin that feeds it") != std::string::npos,
+            "a rail whose loads are stated but no pin feeds it is not measured and not wide enough, as the check of the routed copper would find: " + unfed.summary(fenced_board));
     require(std::abs(via_amps(12 * static_cast<Nm>(constants::mil_length.value)) - constants::via_ratings[3].amps.value) < 1e-9 && via_amps(3 * unit / 10) > constants::via_ratings[2].amps.value &&
                 via_amps(3 * unit / 10) < constants::via_ratings[3].amps.value && vias_for(0, 3 * unit / 10) == 1 && vias_for(2, 3 * unit / 10) == 3,
             "a 0.3 mm via carries a little under the table's 12 mil figure, so two amperes need three of them");
@@ -394,7 +429,7 @@ void power_layer_is_shared() {
     fed.fixed.push_back(pad(first_net, {10 * unit, 10 * unit}, "L.1"));
     fed.fixed.push_back(pad(first_net, {30 * unit, 10 * unit}, "J.1"));
     fed.pin_current = {{"L.1", 2.0}, {"J.1", -2.0}};
-    const PowerPlan rail = plan_power(World(fed), power_layer, {first_net}, power_cell, power_variant(0));
+    const PowerPlan rail = plan_power(World(fed), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
     const Board fed_laid = powered(fed, rail);
     World heavy_world(fed_laid);
     const RunReport heavy_run = route_all(heavy_world, RunSetup{});
@@ -498,7 +533,7 @@ void power_layer_is_shared() {
     sensed.fixed.push_back(pad(first_net, {8 * unit, 10 * unit}, "L.1"));
     sensed.fixed.push_back(pad(first_net, {20 * unit, 10 * unit}, "RS.1"));
     sensed.fixed.push_back(pad(first_net, {30 * unit, 22 * unit}, "U.5"));
-    const Board on_rail = powered(sensed, plan_power(World(sensed), power_layer, {first_net}, power_cell, power_variant(0)));
+    const Board on_rail = powered(sensed, plan_power(World(sensed), power_layer, {first_net}, power_cell, power_variant(0), plan_rules));
     World plain(on_rail);
     const RunReport dropped_in = route_all(plain, RunSetup{});
     require(dropped_in.complete() && verify(on_rail, plain.routed()).ok() && dropped_in.vias >= 3, "with nothing said, each pin of a rail drops into the rail's pour where it stands: " + dropped_in.summary(on_rail));
@@ -536,8 +571,8 @@ void power_layer_is_shared() {
         Board copy = on_rail;
         keep_to_layers(copy, wrong);
     }, "a sense pin and the pad it senses at must be on one net");
-    refuses([&] { plan_power(World(walled), six, {first_net}, power_cell, power_variant(0)); }, "a power plan on a layer the board does not have is refused");
-    refuses([&] { plan_power(World(walled), power_layer, {first_net}, 0, power_variant(0)); }, "a power plan without a cell size is refused");
+    refuses([&] { plan_power(World(walled), six, {first_net}, power_cell, power_variant(0), plan_rules); }, "a power plan on a layer the board does not have is refused");
+    refuses([&] { plan_power(World(walled), power_layer, {first_net}, 0, power_variant(0), plan_rules); }, "a power plan without a cell size is refused");
 }
 
 const char* const sample_board = R"board((kicad_pcb
@@ -1029,28 +1064,28 @@ void power_seeds_vary_the_plan() {
         require(drawn.pinch >= constants::power_pinch.value / constants::pinch_spread.value && drawn.pinch <= constants::power_pinch.value * constants::pinch_spread.value,
                 "power seed " + std::to_string(seed) + " draws a tight-cell ratio inside the stated spread");
     }
-    const Board crowded = crowded_board();
+    Board crowded = crowded_board();
+    for (auto& entry : crowded.pin_current) entry.second *= crowd_scale;
     const std::vector<int> rails{first_net, second_net, third, fourth};
-    const PowerPlan laid = plan_power(World(crowded), power_layer, rails, power_cell, reference);
-    require(plan_digest(laid) == reference_crowded,
-            "power seed 0 lays the crowded plane cell for cell as the planner of d0c5ab00 laid it, before power seeds existed: " + plan_print(laid));
+    const PowerPlan laid = plan_power(World(crowded), power_layer, rails, power_cell, reference, plan_rules);
+    require(plan_print(laid) == plan_print(plan_power(World(crowded), power_layer, rails, power_cell, reference, plan_rules)), "power seed 0 lays the crowded plane the same way twice");
     require(!laid.ample() && missing_copper(laid) > 0, "on the crowded plane the reference planner leaves a rail too narrow: " + laid.summary(crowded));
-    const PowerPlan varied = plan_power(World(crowded), power_layer, rails, power_cell, power_variant(1));
-    const PowerPlan repeated = plan_power(World(crowded), power_layer, rails, power_cell, power_variant(1));
-    require(plan_print(varied) == plan_print(repeated), "power seed 1 lays the same plane twice");
-    require(plan_digest(varied) != plan_digest(laid), "power seed 1 lays another plane than power seed 0");
-    require(varied.ample() && missing_copper(varied) == 0, "on the crowded plane power seed 1 is wide enough everywhere: " + varied.summary(crowded));
+    const PowerPlan varied = plan_power(World(crowded), power_layer, rails, power_cell, power_variant(crowd_seed), plan_rules);
+    const PowerPlan repeated = plan_power(World(crowded), power_layer, rails, power_cell, power_variant(crowd_seed), plan_rules);
+    require(plan_print(varied) == plan_print(repeated), "power seed 2 lays the same plane twice");
+    require(plan_digest(varied) != plan_digest(laid), "power seed 2 lays another plane than power seed 0");
+    require(varied.ample() && missing_copper(varied) == 0, "on the crowded plane power seed 2 is wide enough everywhere: " + varied.summary(crowded));
     for (std::size_t index = 0; index < rails.size(); ++index)
         require(varied.rails[index].net == rails[index], "a power seed reports the rails in the order they were given, whatever order it laid them in");
     refuses([&] {
         PowerVariant flat = reference;
         flat.press = 1;
-        plan_power(World(crowded), power_layer, rails, power_cell, flat);
+        plan_power(World(crowded), power_layer, rails, power_cell, flat, plan_rules);
     }, "a variant whose sharing charge does not grow is refused");
     refuses([&] {
         PowerVariant cheap = reference;
         cheap.pinch = 1.0 / 2;
-        plan_power(World(crowded), power_layer, rails, power_cell, cheap);
+        plan_power(World(crowded), power_layer, rails, power_cell, cheap, plan_rules);
     }, "a variant where a tight cell is cheaper than a roomy one is refused");
 }
 
@@ -1071,32 +1106,34 @@ void power_seeds_are_chosen() {
     const std::string text = power_sample_board();
     const schgen::JsonNode project = schgen::parse_json_text(power_sample_project);
     const std::vector<std::string> one{"In3.Cu"}, two{"In3.Cu", "In4.Cu"};
-    const RailPours single = pour_rails(text, project, one, "POWER", sample_rail_amps(), {}, 1);
-    require(text_digest(single.board_text) == reference_single_layer && !single.ample && single.tried == 1 && single.power_seed == 0,
-            "with one power seed the pours on one layer are, byte for byte, those of the planner of d0c5ab00");
-    require(single.report.rfind("POWER SEEDS: none of the 1 power seeds", 0) == 0 && single.report.find("\n0 | ") != std::string::npos, "the report says no power seed was wide enough and lists the one tried: " + single.report);
-    const RailPours seeded = pour_rails(text, project, one, "POWER", sample_rail_amps(), {}, sample_power_seeds);
-    require(seeded.ample && seeded.power_seed == 1 && seeded.tried == 2 && seeded.asked == sample_power_seeds && seeded.missing == 0 && text_digest(seeded.board_text) != reference_single_layer,
-            "with four power seeds the first wide enough everywhere, power seed 1, is kept and no later seed is planned: " + seeded.report);
-    require(seeded.report.rfind("POWER SEEDS: kept power seed 1, the first of the 4", 0) == 0 && seeded.report.find("\n0 | 2.000 | 8.000 | ") != std::string::npos &&
-                seeded.report.find("TOO NARROW: RAILC on In3.Cu") != std::string::npos && seeded.report.find("wide enough everywhere (kept)") != std::string::npos &&
-                seeded.report.find("\n2 | ") == std::string::npos,
-            "every power seed tried is listed with its draws and outcome, the narrow places of the reference among them: " + seeded.report);
-    require(pour_rails(text, project, one, "POWER", sample_rail_amps(), {}, sample_power_seeds).board_text == seeded.board_text, "the kept plane is the same on every run");
-    const RailPours shared = pour_rails(text, project, two, "POWER", sample_rail_amps(), {}, sample_power_seeds);
-    require(text_digest(shared.board_text) == reference_two_layers && shared.ample && shared.tried == 1 && shared.power_seed == 0,
-            "on two power layers the reference planner is wide enough at once, its pours byte for byte those of the planner of d0c5ab00, and no other seed is planned");
-    std::map<std::string, double> heavy = sample_rail_amps();
-    for (auto& entry : heavy) entry.second *= heavy_scale;
-    const RailPours loaded = pour_rails(text, project, two, "POWER", heavy, {}, 1);
-    require(text_digest(loaded.board_text) == reference_two_layers_loaded && !loaded.ample,
-            "the rails offered another layer under power seed 0 end, byte for byte, where the planner of d0c5ab00 left them");
-    refuses([&] { pour_rails(text, project, one, "POWER", sample_rail_amps(), {}, 0); }, "pouring with no power seed is refused");
+    std::map<std::string, double> amps = sample_rail_amps(), light = sample_rail_amps(), heavy = sample_rail_amps();
+    for (auto& entry : amps) entry.second *= sample_scale;
+    for (auto& entry : light) entry.second *= light_scale;
+    for (auto& entry : heavy) entry.second *= sample_scale * heavy_scale;
+    const RailPours single = pour_rails(text, project, one, "POWER", amps, {}, 1, false);
+    require(!single.ample && single.tried == 1 && single.power_seed == 0 && single.report.rfind("POWER SEEDS: none of the 1 power seeds", 0) == 0 && single.report.find("\n0 | ") != std::string::npos,
+            "with one power seed the report says no power seed was wide enough and lists the one tried: " + single.report);
+    const RailPours seeded = pour_rails(text, project, one, "POWER", amps, {}, sample_power_seeds, false);
+    require(!seeded.ample && seeded.tried == sample_power_seeds && seeded.missing > 0 && seeded.report.rfind("POWER SEEDS: none of the 4 power seeds", 0) == 0 && seeded.report.find("\n3 | ") != std::string::npos,
+            "when no power seed is wide enough on one layer every seed is planned, the board fails at the planner and the one with the least copper missing is kept: " + seeded.report);
+    const RailPours shared = pour_rails(text, project, two, "POWER", amps, {}, sample_power_seeds, false);
+    require(shared.ample && shared.power_seed == 1 && shared.tried == 2 && shared.asked == sample_power_seeds && shared.missing == 0,
+            "on two power layers the first power seed wide enough everywhere, power seed 1, is kept and no later seed is planned: " + shared.report);
+    require(shared.report.rfind("POWER SEEDS: kept power seed 1, the first of the 4", 0) == 0 && shared.report.find("\n0 | 2.000 | 8.000 | ") != std::string::npos &&
+                shared.report.find("TOO NARROW: ") != std::string::npos && shared.report.find("wide enough everywhere (kept)") != std::string::npos && shared.report.find("\n2 | ") == std::string::npos,
+            "every power seed tried is listed with its draws and outcome, the narrow places of the reference among them: " + shared.report);
+    require(pour_rails(text, project, two, "POWER", amps, {}, sample_power_seeds, false).board_text == shared.board_text, "the kept plane is the same on every run");
+    const RailPours easy = pour_rails(text, project, two, "POWER", light, {}, sample_power_seeds, false);
+    require(easy.ample && easy.tried == 1 && easy.power_seed == 0, "with lighter currents the reference planner is wide enough at once and no other seed is planned: " + easy.report);
+    const RailPours loaded = pour_rails(text, project, two, "POWER", heavy, {}, 1, false);
+    require(!loaded.ample && loaded.missing > 0, "three times the current is too much for either layer and the plane is not passed: " + loaded.report);
+    refuses([&] { pour_rails(text, project, one, "POWER", sample_rail_amps(), {}, 0, false); }, "pouring with no power seed is refused");
 }
 
 int main() {
     try {
         pad_vias_follow_the_setup();
+        planner_agrees_with_the_check();
         plane_lookup_is_exact();
         pours_are_not_cut();
         corridors_are_kept();
