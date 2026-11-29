@@ -52,8 +52,9 @@ struct SearchSetup {
     std::size_t budget = static_cast<std::size_t>(constants::search_budget.value);
     Nm neck = static_cast<Nm>(constants::neck_reach.value);
     bool narrowest = false;
-    Nm width = 0;
-    bool off_plane = false, surface = false, pad_vias = true;
+    double amps = 0;
+    bool off_plane = false, surface = false;
+    std::vector<std::size_t> shun = {};
     std::string sense;
     std::vector<Lane> lanes;
     std::size_t soft_from = 0;

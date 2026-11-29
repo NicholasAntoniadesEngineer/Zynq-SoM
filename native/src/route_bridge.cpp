@@ -306,7 +306,7 @@ RunSetup read_setup(const JsonNode& root) {
     setup.pairs_only = only->bool_value;
     const JsonNode* padded = object_field(root, "via_in_pad");
     if (!padded || padded->kind != JsonKind::Bool) throw RouteError("route setup: 'via_in_pad' must be true or false: whether the fabricator fills and caps vias, so that one may stand in a pad");
-    setup.search.pad_vias = padded->bool_value;
+    setup.pad_vias = padded->bool_value;
     const JsonNode* references = object_field(root, "reference_nets");
     if (!references || references->kind != JsonKind::Array) throw RouteError("route setup: 'reference_nets' must list the nets of the ground planes, whose currents are returns and are not measured as rails");
     for (const JsonNode& name : references->array_value) {
@@ -365,7 +365,7 @@ std::string setup_text(const RunSetup& setup) {
         return result + "\"";
     };
     out << "{\n \"schema\": \"" << setup_schema << "\",\n \"pitch_mm\": " << layout::to_mm(setup.search.pitch) << ",\n \"passes\": " << setup.passes << ",\n \"search_budget\": "
-        << setup.search.budget << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"via_in_pad\": " << (setup.search.pad_vias ? "true" : "false") << ",\n \"reference_nets\": [";
+        << setup.search.budget << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"via_in_pad\": " << (setup.pad_vias ? "true" : "false") << ",\n \"reference_nets\": [";
     for (std::size_t index = 0; index < setup.references.size(); ++index) out << (index ? ", " : "") << quoted(setup.references[index]);
     out << "],\n \"class_layers\": {";
     bool first = true;
@@ -452,6 +452,7 @@ void state_taps(Board& board, const std::map<std::string, std::string>& taps) {
 
 void keep_to_layers(Board& board, const RunSetup& setup) {
     state_taps(board, setup.taps);
+    board.rules.pad_vias = setup.pad_vias;
     for (const std::string& name : setup.bound) {
         const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == name; });
         if (net == board.nets.end()) throw RouteError("route setup: continuous_reference names the net " + name + ", which the board does not have");
@@ -588,18 +589,9 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     for (const std::string& row : judged.taps) out << "    " << row << "\n";
     out << "  pours too narrow for the current they carry, or not measured: " << judged.pours.size() << "\n";
     for (const std::string& row : judged.pours) out << "    " << row << "\n";
-    std::size_t padded = 0;
-    for (const Item& item : world.routed()) {
-        if (item.kind != ItemKind::via) continue;
-        const Point at = item.shape.core[0];
-        for (const Item& pad : board.fixed) {
-            const Box bound = pad.shape.bound();
-            if (pad.kind != ItemKind::pad || pad.first != pad.last || pad.net != item.net || at.x < bound.x0 || at.x > bound.x1 || at.y < bound.y0 || at.y > bound.y1) continue;
-            ++padded;
-            break;
-        }
-    }
-    out << "  vias standing in a pad of their own net, which the fabricator must fill and cap: " << padded << (setup.search.pad_vias ? "" : " (none allowed by the setup)") << "\n";
+    const std::string capped = judged.capped ? "vias standing in a pad of their own net, which the fabricator fills and caps" : "vias standing in a pad of their own net, where the fabricator does not fill and cap them";
+    out << "  " << capped << ": " << judged.padded.size() << "\n";
+    for (const std::string& row : judged.padded) out << "    " << row << "\n";
     std::string left;
     const auto count = [&](std::size_t found, const std::string& what) {
         if (found != 0) left += (left.empty() ? "" : "; ") + std::to_string(found) + " " + what;
@@ -615,6 +607,7 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     count(judged.starved.size(), "pins with too little copper for their current");
     count(judged.taps.size(), "sense pins not taken to the pad they sense at");
     count(judged.pours.size(), "pours too narrow for their current or not measured");
+    if (!judged.capped) count(judged.padded.size(), "vias in pads of their own net, which the fabricator will not fill and cap");
     return {with_copper(board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok()};
 }
 

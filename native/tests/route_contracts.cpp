@@ -981,8 +981,8 @@ void pad_vias_follow_the_setup() {
     using namespace fixture;
     Board board = board_of(six);
     board.fixed = {pad(first_net, left, "A.1"), pad(first_net, right, "B.1", six - 1, six - 1)};
+    board.rules.pad_vias = false;
     RunSetup setup;
-    setup.search.pad_vias = false;
     World world(board);
     const RunReport run = route_all(world, setup);
     std::size_t padded = 0, drilled = 0;
@@ -996,6 +996,24 @@ void pad_vias_follow_the_setup() {
         }
     }
     require(run.complete() && drilled > 0 && padded == 0, "with vias in pads refused by the setup, a net that must change layer drills beside its pads: " + run.summary(board));
+    const Item inside = via(board, first_net, left);
+    const Item foreign = via(board, second_net, Point{left.x, left.y + 4 * unit});
+    require(World(board).conflict(inside).has_value(), "a via in a pad of its own net is refused wherever it is placed when the fabricator does not fill and cap vias");
+    Board capped = board;
+    capped.rules.pad_vias = true;
+    require(!World(capped).conflict(inside).has_value(), "a via in a pad of its own net is allowed when the fabricator fills and caps vias");
+    const Item beside = via(board, first_net, Point{left.x + pad_half + via_pad / 2, left.y});
+    require(!World(board).conflict(beside).has_value(), "a via whose hole stays off the pad is not a via in the pad");
+    Board lone = board;
+    lone.fixed = {pad(first_net, left, "A.1")};
+    Board lone_capped = capped;
+    lone_capped.fixed = lone.fixed;
+    const std::vector<Item> copper{inside};
+    const CheckReport refused = verify(lone, copper);
+    require(refused.padded.size() == 1 && !refused.ok(), "the check fails a via in a pad of its own net when the fabricator does not fill and cap vias");
+    const CheckReport kept = verify(lone_capped, copper);
+    require(kept.padded.size() == 1 && kept.ok(), "the check counts but allows a via in a pad of its own net when the fabricator fills and caps vias");
+    require(!in_own_pad(foreign, board.fixed.front()), "a via of another net is never a via in this pad");
 }
 
 void spokes_are_kept_clear() {

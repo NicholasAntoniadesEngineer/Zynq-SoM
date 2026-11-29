@@ -52,6 +52,16 @@ bool necked(const Item& pad, const Item& track) {
 
 }
 
+Nm carry_width(const Board& board, const Item& track, double amps) {
+    const std::size_t layer = track.first;
+    if (amps <= 0 || board.rules.layers[layer].copper <= 0) return 0;
+    Nm needed = width_for(amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size());
+    for (const Item& other : board.fixed)
+        if (other.kind == ItemKind::pad && other.net == track.net && necked(other, track))
+            needed = std::min(needed, std::min(other.shape.bound().x1 - other.shape.bound().x0, other.shape.bound().y1 - other.shape.bound().y0));
+    return needed;
+}
+
 CheckReport verify(const Board& board, const std::vector<Item>& copper) {
     board.validate();
     CheckReport report;
@@ -150,12 +160,7 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         }
         for (const Item* item : cluster) {
             if (item->kind != ItemKind::track) continue;
-            const std::size_t layer = item->first;
-            if (board.rules.layers[layer].copper <= 0) continue;
-            Nm needed = width_for(amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size());
-            for (const Item& other : board.fixed)
-                if (other.kind == ItemKind::pad && other.net == pad.net && necked(other, *item))
-                    needed = std::min(needed, std::min(other.shape.bound().x1 - other.shape.bound().x0, other.shape.bound().y1 - other.shape.bound().y0));
+            const Nm needed = carry_width(board, *item, amps);
             if (2 * item->shape.radius >= needed) continue;
             report.starved.push_back(pad.owner + " carries " + std::to_string(amps) + " A through a track " + std::to_string(layout::to_mm(2 * item->shape.radius)) + " mm wide where " +
                                      std::to_string(layout::to_mm(needed)) + " mm is needed, " + where(*item));
@@ -234,6 +239,15 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         for (const std::string& pin : load.pins) pins += (pins.empty() ? "" : ", ") + pin;
         report.starved.push_back(pins + (load.pins.size() == 1 ? " carries " : " carry ") + std::to_string(std::abs(load.carried())) + " A into " + (load.pins.size() == 1 ? "its" : "their") +
                                  " plane through " + std::to_string(load.holes) + " vias where " + std::to_string(needed) + " are needed");
+    }
+    report.capped = board.rules.pad_vias;
+    for (const Item& item : copper) {
+        if (item.kind != ItemKind::via) continue;
+        for (const Item& pad : board.fixed)
+            if (in_own_pad(item, pad)) {
+                report.padded.push_back(where(item) + " on " + net_name(board, item.net) + " in " + pad.owner);
+                break;
+            }
     }
     report.items = entries.size();
     report.nets = board.nets.size();
@@ -396,6 +410,8 @@ std::string CheckReport::summary() const {
     section("pins whose copper is too little for their current", starved);
     section("sense pins not taken to the pad they sense at", taps);
     section("pours too narrow for the current they carry, or not measured", pours);
+    section(capped ? "vias standing in a pad of their own net, which the fabricator fills and caps" : "vias standing in a pad of their own net, where the fabricator does not fill and cap them",
+            padded);
     return out;
 }
 

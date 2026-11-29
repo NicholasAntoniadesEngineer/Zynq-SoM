@@ -107,6 +107,7 @@ struct Rules {
     std::vector<NetClass> classes;
     std::vector<ViaKind> vias;
     Nm edge_clearance = 0, hole_clearance = 0, hole_spacing = 0, least_track = 0;
+    bool pad_vias = true;
     Nm clearance(std::size_t first, std::size_t second) const;
     Nm between(const Item& first, const Item& second, const std::vector<Net>& nets) const;
     void validate() const;
@@ -144,6 +145,7 @@ struct Board {
 };
 
 Item track(const Board& board, int net, std::size_t layer, Point from, Point to);
+bool in_own_pad(const Item& drilled, const Item& pad);
 Item via(const Board& board, int net, Point at);
 const char* kind_name(ItemKind kind);
 
@@ -161,6 +163,7 @@ public:
     bool present(std::size_t id) const { return live_[id] != 0; }
     std::optional<Conflict> conflict(const Item& candidate) const;
     std::vector<std::size_t> conflicts(const Item& candidate) const;
+    std::vector<std::size_t> meeting(const Item& candidate) const;
     bool pierces_safely(const Item& drilled) const;
     bool corridor_kept(const Item& drilled, std::size_t layer) const;
     std::size_t add(const Item& item);

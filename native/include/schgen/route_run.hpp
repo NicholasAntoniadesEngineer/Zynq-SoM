@@ -41,13 +41,15 @@ inline constexpr NamedConstant half_turn{"half_turn", 0.70710678118654752, "rati
 inline constexpr NamedConstant clear_reach{"clear_reach", 3000000, "nm", "policy",
     "distance round the open pins of a net within which every other routed net is lifted so the open net can be laid first, when pulling out the nets in its way one after another has not joined it; tried again at clear_growth times this"};
 inline constexpr NamedConstant clear_growth{"clear_growth", 2, "ratio", "policy", "growth of the cleared distance for the second and last such attempt"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn, clear_reach, clear_growth};
+inline constexpr NamedConstant merge_tries{"merge_tries", 4, "tries", "policy",
+    "times one connection is searched again when the copper it laid joins copper of its net that is too narrow for the current of a pin the joined copper reaches; each try keeps clear of the copper the last one met, or widens a joining track to that current"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn, clear_reach, clear_growth, merge_tries};
 }
 
 struct RunSetup {
     SearchSetup search;
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
-    bool pairs_only = false;
+    bool pairs_only = false, pad_vias = true;
     std::map<std::string, std::vector<std::string>> class_layers = {};
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};
@@ -67,7 +69,7 @@ struct NetOutcome {
 
 struct RunReport {
     std::vector<NetOutcome> nets;
-    std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, inward = 0, drilled_stubs = 0, tidied = 0;
+    std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, inward = 0, drilled_stubs = 0, tidied = 0, late = 0;
     double tidy_saved = 0;
     std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, unmatched_pairs = 0, cleared = 0;
     std::vector<std::string> bare_changes;
