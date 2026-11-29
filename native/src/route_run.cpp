@@ -454,12 +454,11 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
             const Item drilled = via(board, pad.net, at);
             const Item link{ItemKind::track, pad.net, pad.first, pad.first, capsule(exit.centre, at, width / 2), 0, {}, 0};
             if (!within(drilled.shape, board.outline, board.rules.edge_clearance) || world.conflict(drilled) || world.conflict(link)) continue;
-            bool lands = false, fouls = false;
+            bool lands = false;
+            const bool fouls = !world.pierces_safely(drilled);
             for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
                 const Layer& on = board.rules.layers[layer];
-                if (on.kind != LayerKind::plane) continue;
-                if (on.carries(pad.net) && on.holds(pad.net, at, drilled.shape.radius + entry.clearance)) lands = true;
-                else if (!on.pierced_safely(pad.net, at, drilled.shape.radius)) fouls = true;
+                if (on.kind == LayerKind::plane && on.carries(pad.net) && on.holds(pad.net, at, drilled.shape.radius + entry.clearance)) lands = true;
             }
             if (fouls || (to_plane && !lands)) continue;
             const std::size_t first = world.add(link);
@@ -511,12 +510,11 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
                 ++made.laid;
                 if (paired.count(state.job.net) == 0 && single && exit->second.rank % 2 == 1) {
                     const Item drilled = via(board, state.job.net, exit->second.end);
-                    bool lands = false, fouls = !within(drilled.shape, board.outline, board.rules.edge_clearance) || world.conflict(drilled).has_value();
+                    bool lands = false;
+                    const bool fouls = !within(drilled.shape, board.outline, board.rules.edge_clearance) || world.conflict(drilled).has_value() || !world.pierces_safely(drilled);
                     for (std::size_t layer = drilled.first; layer <= drilled.last && !fouls; ++layer) {
                         const Layer& on = board.rules.layers[layer];
-                        if (on.kind != LayerKind::plane) continue;
-                        if (on.carries(state.job.net) && on.holds(state.job.net, exit->second.end, drilled.shape.radius + entry.clearance)) lands = true;
-                        else if (!on.pierced_safely(state.job.net, exit->second.end, drilled.shape.radius)) fouls = true;
+                        if (on.kind == LayerKind::plane && on.carries(state.job.net) && on.holds(state.job.net, exit->second.end, drilled.shape.radius + entry.clearance)) lands = true;
                     }
                     if (!fouls) {
                         const std::size_t hole = world.add(drilled);

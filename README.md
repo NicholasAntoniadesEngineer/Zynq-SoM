@@ -36,7 +36,7 @@ nothing needs recompiling. A misspelt or unknown key stops the run with an error
 | `arrange` | `true` | Before squeezing, move clusters of parts off sides of the module so those sides can close up; needs `squeeze` |
 | `construct` | `false` | Before repair and squeezing, take every part that belongs to an owner off the board and seat it again by the layout rules; needs `squeeze` |
 | `plan` | `true` | After the start is repaired, lift every group of tied parts that is free to move and seat it again, sheet by sheet, nearest the pins it connects to, with power and fast nets counted more heavily; then offer each group a nearer place. Every layout rule is checked on each seat. `reports/board_plan.txt` lists the wiring between sheets and how compact each sheet is; needs `squeeze` |
-| `route` | `false` | Route the published board: pairs kept to the outer layers their width was solved for, rail pins dropped into their pours, copper sized from the power tree. The routed board goes to `routed/` beside the unrouted one, with `route_setup.json`, the exact setup it was routed with (`schgen route-try` takes it as it is; it is written before routing starts, so a long routing that is stopped can be run again on its own), `reports/routing.txt` names every connection left open and why, and the gate `routing` passes only when every connection is made and KiCad, with the pours filled, reports no error and nothing unconnected. Minutes on a small board, far longer on a large one |
+| `route` | `false` | Route the published board: pairs kept to the outer layers their width was solved for, rail pins dropped into their pours, copper sized from the power tree. The routed board goes to `routed/` beside the unrouted one, with `route_setup.json`, the exact setup it was routed with (`schgen route-try` takes it as it is; it is written before routing starts, so a long routing that is stopped can be run again on its own), `reports/routing.txt` names every connection left open and why, and the gate `routing` passes only when every connection is made and KiCad, with the pours filled, reports no error and nothing unconnected. When several seeds passed layout they are routed in the order of the search objective, and the first whose routed board is complete and clean in KiCad is the one published; `reports/seed_routing.txt` lists each seed tried, and a seed tried and passed over keeps its boards in `seeds/seed_N/`. If none is clean the best by layout is published and the gate fails. Minutes on a small board, far longer on a large one |
 | `seed_boards` | `false` | Keep the board of every seed whose layout passed, not only the chosen one. Each goes to `seeds/seed_N/` as an unrouted board and, when `route` is on, a routed one in `seeds/seed_N/routed/`; `reports/seeds.txt` lists them side by side (size, rail copper, what routing left unfinished if anything, KiCad verdict) so one can be picked. Routing time is spent once per seed |
 | `renders` | `true` | Produce the 3D and per-sheet images |
 | `labels` | `false` | After the layout is final, seat each part's reference label beside it on its own face and draw the function labels. Parts never move for a label; one with no free seat is hidden and listed in `reports/label_seats.txt` |
@@ -122,7 +122,13 @@ A fine-pitch pin gets a short exit stub before anything else is routed, and the
 three millimetres in front of that stub stay closed to every other net, tracks and
 vias alike, until the pin's own track has left it. No via of another net is placed where its
 hole in a plane would cut the spokes that join a through-hole pin to that plane
-(the zone's thermal gap plus its clearance, read from the board file). The report
+(the zone's thermal gap plus its clearance, read from the board file). Nor is a
+via placed where its clearance hole, alone or joined to the holes already there
+or to the edge of a pour, would cut a pour in two: a hole may bite the edge of a
+pour or stand in the gap between two, but not close off a neck or finish a row
+of holes across one. The check draws each plane layer with every clearance hole
+cut and the copper too narrow to survive removed, and counts pins as joined by a
+pour only when they stand on the same piece of it. The report
 names every connection
 left open, why, and what was tried for it; every
 pair that could not be routed as a coupled pair, changes layer without return vias

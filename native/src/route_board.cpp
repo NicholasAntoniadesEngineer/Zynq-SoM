@@ -1,6 +1,7 @@
 #include "schgen/route_board.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace schgen::route {
 namespace {
@@ -142,16 +143,6 @@ bool Layer::holds(int net, Point at, Nm margin, const PlaneGrid* grid) const {
         const Point near{at.x + by.x, at.y + by.y};
         if (net_at(near, grid) != net || (!regions.empty() && pour_at(near, grid) != home)) return false;
     }
-    return true;
-}
-
-bool Layer::pierced_safely(int net, Point at, Nm reach, const PlaneGrid* grid) const {
-    if (kind != LayerKind::plane || regions.size() < 2) return true;
-    const std::optional<std::size_t> home = pour_at(at, grid);
-    if (!home || regions[*home].net == net) return true;
-    const Nm far = reach + regions[*home].clearance + regions[*home].least;
-    for (const Point by : {Point{far, 0}, Point{-far, 0}, Point{0, far}, Point{0, -far}, Point{far, far}, Point{-far, far}, Point{far, -far}, Point{-far, -far}})
-        if (pour_at({at.x + by.x, at.y + by.y}, grid) != home) return false;
     return true;
 }
 
@@ -363,6 +354,65 @@ std::optional<Conflict> World::conflict(const Item& candidate) const {
     const std::vector<std::size_t> found = conflicts(candidate);
     if (found.empty()) return std::nullopt;
     return Conflict{found.front(), false};
+}
+
+bool World::pierces_safely(const Item& drilled) const {
+    static const std::vector<std::pair<double, double>> ring = [] {
+        const std::size_t count = static_cast<std::size_t>(constants::ring_points.value);
+        std::vector<std::pair<double, double>> out;
+        for (std::size_t index = 0; index < count; ++index) {
+            const double turn = std::acos(-1.0) * 2 * static_cast<double>(index) / static_cast<double>(count);
+            out.emplace_back(std::cos(turn), std::sin(turn));
+        }
+        return out;
+    }();
+    const Point at = drilled.shape.core[0];
+    for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
+        const Layer& on = board_.rules.layers[layer];
+        if (on.kind != LayerKind::plane || on.regions.size() < 2) continue;
+        Nm gap = 0, least = 0;
+        for (const Region& region : on.regions) {
+            gap = std::max(gap, region.clearance);
+            least = std::max(least, region.least);
+        }
+        const Nm far = drilled.shape.radius + gap + least + 2 * static_cast<Nm>(constants::island_cell.value);
+        const PlaneGrid* grid = &planes_[layer];
+        const auto pour = [&](Point point) -> std::optional<std::size_t> {
+            for (const Box& box : on.voids)
+                if (point.x >= box.x0 && point.x <= box.x1 && point.y >= box.y0 && point.y <= box.y1) return std::nullopt;
+            return on.pour_at(point, grid);
+        };
+        std::vector<const Item*> holes;
+        for (Nm column = floor_cell(at.x - far - gap); column <= floor_cell(at.x + far + gap); ++column)
+            for (Nm row = floor_cell(at.y - far - gap); row <= floor_cell(at.y + far + gap); ++row) {
+                const auto bucket = cells_.find(key(layer, column, row));
+                if (bucket == cells_.end()) continue;
+                for (const std::size_t id : bucket->second) {
+                    const Item& item = items_[id];
+                    if (!live_[id] || item.kind == ItemKind::keepout || (item.drill == 0 && item.first == item.last)) continue;
+                    if (item.net == drilled.net && item.shape.core[0] == at) continue;
+                    if (std::find(holes.begin(), holes.end(), &item) == holes.end()) holes.push_back(&item);
+                }
+            }
+        std::vector<std::int32_t> held(ring.size(), no_net);
+        for (std::size_t index = 0; index < ring.size(); ++index) {
+            const Point point{at.x + static_cast<Nm>(std::llround(static_cast<double>(far) * ring[index].first)), at.y + static_cast<Nm>(std::llround(static_cast<double>(far) * ring[index].second))};
+            const std::optional<std::size_t> region = pour(point);
+            if (!region || on.regions[*region].net == drilled.net) continue;
+            held[index] = static_cast<std::int32_t>(*region);
+            for (const Item* hole : holes)
+                if (hole->net != on.regions[*region].net && !apart(disc(point, 0), hole->shape, gap)) {
+                    held[index] = no_net;
+                    break;
+                }
+        }
+        std::vector<char> arcs(on.regions.size(), 0);
+        for (std::size_t index = 0; index < held.size(); ++index) {
+            if (held[index] == no_net || held[index] == held[(index + held.size() - 1) % held.size()]) continue;
+            if (++arcs[static_cast<std::size_t>(held[index])] > 1) return false;
+        }
+    }
+    return true;
 }
 
 std::size_t World::add(const Item& item) {

@@ -19,7 +19,11 @@ inline constexpr NamedConstant index_cell{"index_cell", 2e6, "nm", "policy",
     "side of one cell of the copper index; a few track pitches, so a query touches few cells and a cell holds few items"};
 inline constexpr NamedConstant plane_cell{"plane_cell", 250000, "nm", "policy",
     "side of one cell of the lookup that says which pour of a plane layer lies at a point; a cell that no pour outline touches has one answer for every point in it, and only the cells an outline touches are tested against the outlines themselves"};
-inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell};
+inline constexpr NamedConstant island_cell{"island_cell", 50000, "nm", "policy",
+    "side of one cell of the picture drawn of a plane layer's copper once every clearance hole is cut; a fifth of the narrowest copper a pour keeps, so a strip the fill keeps always spans whole cells"};
+inline constexpr NamedConstant ring_points{"ring_points", 32, "points", "policy",
+    "points asked around a new hole to see whether a pour lies on two sides of it with nothing joining them; at the widest ring a via draws they are under 0.2 mm apart, closer than the narrowest gap between two pours or the narrowest copper a pour keeps"};
+inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell, island_cell, ring_points};
 }
 
 inline constexpr int no_net = -1;
@@ -52,7 +56,6 @@ struct Layer {
     int net_at(Point at, const PlaneGrid* grid = nullptr) const;
     bool carries(int net) const;
     bool holds(int net, Point at, Nm margin, const PlaneGrid* grid = nullptr) const;
-    bool pierced_safely(int net, Point at, Nm reach, const PlaneGrid* grid = nullptr) const;
     bool meets(int net, Point at, Nm reach, const PlaneGrid* grid = nullptr) const;
 };
 
@@ -153,6 +156,7 @@ public:
     bool present(std::size_t id) const { return live_[id] != 0; }
     std::optional<Conflict> conflict(const Item& candidate) const;
     std::vector<std::size_t> conflicts(const Item& candidate) const;
+    bool pierces_safely(const Item& drilled) const;
     std::size_t add(const Item& item);
     void remove(std::size_t id);
     const PlaneGrid* plane(std::size_t layer) const { return &planes_[layer]; }

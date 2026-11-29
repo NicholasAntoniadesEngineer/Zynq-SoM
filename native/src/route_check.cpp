@@ -1,6 +1,7 @@
 #include "schgen/route_check.hpp"
 
 #include "schgen/route_ampacity.hpp"
+#include "schgen/route_islands.hpp"
 
 #include <algorithm>
 #include <map>
@@ -162,11 +163,16 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
     std::vector<std::size_t> order(entries.size());
     std::iota(order.begin(), order.end(), std::size_t{0});
     std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return entries[a].bound.x0 < entries[b].bound.x0; });
+    std::vector<const Item*> drilled;
+    for (const Entry& entry : entries)
+        if (entry.item->kind != ItemKind::keepout && (entry.item->drill > 0 || entry.item->first != entry.item->last)) drilled.push_back(entry.item);
+    std::vector<Islands> islands;
     std::vector<std::size_t> plane_base(board.rules.layers.size(), entries.size());
     std::size_t plane_nodes = 0;
     for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
+        islands.emplace_back(board, layer, drilled);
         plane_base[layer] = entries.size() + plane_nodes;
-        plane_nodes += std::max<std::size_t>(board.rules.layers[layer].regions.size(), 1);
+        plane_nodes += islands.back().count();
     }
     std::vector<std::size_t> parent(entries.size() + plane_nodes);
     std::iota(parent.begin(), parent.end(), std::size_t{0});
@@ -177,13 +183,8 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         if (entry.routed && item.kind == ItemKind::track && board.rules.layers[item.first].kind == LayerKind::plane)
             report.strays.push_back(where(item) + " on " + net_name(board, item.net) + " is a track on the plane layer " + board.rules.layers[item.first].name);
         if (item.net == no_net || (item.kind != ItemKind::via && !(item.kind == ItemKind::pad && item.first != item.last))) continue;
-        const Point middle{(entry.bound.x0 + entry.bound.x1) / 2, (entry.bound.y0 + entry.bound.y1) / 2};
-        for (std::size_t layer = item.first; layer <= item.last; ++layer) {
-            const Layer& plane = board.rules.layers[layer];
-            if (plane.net_at(middle) != item.net) continue;
-            const std::optional<std::size_t> region = plane.regions.empty() ? std::nullopt : plane.region_at(middle);
-            parent[root(parent, entry.index)] = root(parent, plane_base[layer] + (region ? *region : 0));
-        }
+        for (std::size_t layer = item.first; layer <= item.last; ++layer)
+            for (const std::size_t island : islands[layer].under(item)) parent[root(parent, entry.index)] = root(parent, plane_base[layer] + island);
     }
     for (std::size_t first = 0; first < order.size(); ++first) {
         const Entry& a = entries[order[first]];
