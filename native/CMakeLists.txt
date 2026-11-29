@@ -122,7 +122,7 @@ set_source_files_properties(src/experiment_observers.cpp src/experiment_floorpla
 target_sources(schgen_core PRIVATE src/part_import.cpp src/part_import_symbol.cpp
     src/part_import_footprint.cpp src/part_import_io.cpp src/part_import_cli.cpp src/footprint_courtyard.cpp)
 target_sources(schgen_core PRIVATE
-    src/board_pipeline.cpp src/board_pipeline_authoring.cpp src/board_pipeline_audits.cpp
+    src/board_pipeline.cpp src/board_entry.cpp src/board_pipeline_authoring.cpp src/board_pipeline_audits.cpp
     src/board_pipeline_cc.cpp src/board_pipeline_checks.cpp src/board_pipeline_coverage.cpp
     src/board_pipeline_documents.cpp src/board_pipeline_golden.cpp
     src/board_pipeline_pcb.cpp src/board_pipeline_schematic.cpp)
@@ -1172,6 +1172,11 @@ if(BUILD_TESTING)
     target_link_libraries(schgen_i2c_bus_map_contracts PRIVATE schgen_core)
     target_compile_options(schgen_i2c_bus_map_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME native_i2c_bus_map_contracts COMMAND schgen_i2c_bus_map_contracts
+        "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_executable(schgen_board_entry_contracts tests/board_entry_contracts.cpp)
+    target_link_libraries(schgen_board_entry_contracts PRIVATE schgen_core)
+    target_compile_options(schgen_board_entry_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME native_board_entry_contracts COMMAND schgen_board_entry_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_executable(schgen_module_pin_map_contracts tests/module_pin_map_contracts.cpp)
     target_link_libraries(schgen_module_pin_map_contracts PRIVATE schgen_core)

@@ -1,7 +1,9 @@
 #include "schgen/run_config.hpp"
 
+#include "schgen/board_entry.hpp"
 #include "schgen/catalog.hpp"
 #include "schgen/project_catalog.hpp"
+#include "schgen/project.hpp"
 #include "schgen/project_cli.hpp"
 
 #include <filesystem>
@@ -23,13 +25,39 @@ int run_board(const RunConfig& config, const std::string& board, const std::file
     return *result;
 }
 
+std::vector<std::string> failed_entry_boards(const std::vector<std::string>& boards, const std::filesystem::path& file) {
+    std::vector<std::string> failed;
+    for (const std::string& board : boards) {
+        const ProjectCatalogPaths catalogue = project_catalog_paths(std::filesystem::current_path(), board);
+        if (!compile_part_catalog(catalogue.parts_dir.string(), catalogue.part_catalog.string()))
+            throw std::runtime_error("the part catalogue could not be compiled from " + catalogue.parts_dir.string());
+        if (!open_part_catalog(catalogue.part_catalog.string()))
+            throw std::runtime_error("the part catalogue could not be opened at " + catalogue.part_catalog.string());
+        auto paths = resolve_project_paths(std::filesystem::current_path(), board);
+        paths.run_config = std::filesystem::absolute(file);
+        const auto checks = check_board_entry(paths);
+        close_part_catalog();
+        std::cout << board_entry_report(board, checks) << "\n";
+        if (!board_entry_ok(checks)) failed.push_back(board);
+    }
+    return failed;
+}
+
 std::optional<int> run_config_command(int argc, char** argv) {
     const bool bare = argc == 1;
     if (!bare && std::string(argv[1]) != "run") return std::nullopt;
     const RunArguments request = parse_run_arguments(bare ? std::vector<std::string>{} : std::vector<std::string>(argv + 2, argv + argc), {});
     const RunConfig config = load_run_config(request.file);
+    const auto boards = chosen_boards(config, request.boards);
+    const auto failed = failed_entry_boards(boards, request.file);
+    if (!failed.empty()) {
+        std::cout << "ENTRY CHECKS FAILED on";
+        for (const auto& board : failed) std::cout << " " << board;
+        std::cout << ": no board was run\n";
+        return 1;
+    }
     int status = 0;
-    for (const std::string& board : chosen_boards(config, request.boards)) {
+    for (const std::string& board : boards) {
         const int result = run_board(config, board, request.file);
         if (result != 0) status = result;
     }
