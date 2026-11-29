@@ -114,9 +114,17 @@ std::vector<std::size_t> Islands::under(const Item& item) const {
     return found;
 }
 
-Nm Islands::width_between(std::size_t island, const std::vector<const Item*>& from, const std::vector<const Item*>& to, Nm enough) const {
+Nm Islands::width_between(std::size_t island, const std::vector<const Item*>& from, const std::vector<const Item*>& to, Nm enough, std::vector<Point>* neck, const Box* window) const {
     const Nm coarse = static_cast<Nm>(constants::current_cell.value), ratio = std::max<Nm>(1, coarse / cell);
-    const Box& extent = extents_.at(island);
+    Box extent = extents_.at(island);
+    if (window) {
+        const Nm first_column = (window->x0 - box_.x0) / cell, first_row = (window->y0 - box_.y0) / cell;
+        if (first_column > extent.x0) extent.x0 += (first_column - extent.x0) / ratio * ratio;
+        if (first_row > extent.y0) extent.y0 += (first_row - extent.y0) / ratio * ratio;
+        extent.x1 = std::min(extent.x1, (window->x1 - box_.x0) / cell);
+        extent.y1 = std::min(extent.y1, (window->y1 - box_.y0) / cell);
+        if (extent.x1 < extent.x0 || extent.y1 < extent.y0) return 0;
+    }
     const Nm columns = (extent.x1 - extent.x0 + ratio) / ratio, rows = (extent.y1 - extent.y0 + ratio) / ratio;
     const std::size_t cells = static_cast<std::size_t>(columns * rows);
     std::vector<char> copper(cells, 0), sources(cells, 0), sinks(cells, 0);
@@ -200,7 +208,13 @@ Nm Islands::width_between(std::size_t island, const std::vector<const Item*>& fr
                 if (feeder[at] != cells) visit(node(feeder[at], true), here);
             }
         }
-        if (reached == 2 * cells) return static_cast<Nm>(flow) * coarse;
+        if (reached == 2 * cells) {
+            if (neck)
+                for (std::size_t at = 0; at < cells; ++at)
+                    if (used[at] && seen[node(at, false)] == stamp && seen[node(at, true)] != stamp)
+                        neck->push_back(centre(static_cast<Nm>(at) % columns, static_cast<Nm>(at) / columns));
+            return static_cast<Nm>(flow) * coarse;
+        }
         for (std::size_t step = reached; came[step] != step; step = came[step]) {
             const std::size_t before = came[step], at = step / 2, behind = before / 2;
             if (step % 2 == 0 && before % 2 == 1 && at != behind) {

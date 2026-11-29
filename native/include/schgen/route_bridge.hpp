@@ -35,7 +35,7 @@ struct RailPours {
 };
 
 RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const std::map<std::string, double>& amps,
-                     const std::map<std::string, std::string>& taps, std::size_t power_seeds);
+                     const std::map<std::string, std::string>& taps, std::size_t power_seeds, bool pad_vias);
 struct RoutedBoard {
     std::string board_text, report, left;
     bool complete = false;

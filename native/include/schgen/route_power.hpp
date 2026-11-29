@@ -1,9 +1,11 @@
 #pragma once
 
 #include "schgen/route_board.hpp"
+#include "schgen/route_check.hpp"
 #include "schgen/seed_draw.hpp"
 
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -60,16 +62,29 @@ struct PowerSeedChoice {
 
 PowerSeedChoice choose_power_seed(std::size_t seeds, const std::function<PowerSeedTrial(std::uint64_t)>& plan);
 
+struct PlanRules {
+    Nm clearance = 0, least = 0;
+    bool pad_vias = false;
+};
+
+struct PowerSite {
+    Nm reach = 0;
+    std::vector<const Item*> drilled;
+    std::vector<PourLoad> loads;
+    std::vector<std::vector<std::pair<Point, Nm>>> landings;
+    std::map<int, std::vector<Box>> surface_pads;
+};
+
+PowerSite power_site(const World& world, const std::vector<int>& nets, Nm cell, const PlanRules& rules);
+
 struct RailReport {
     int net = no_net;
     std::size_t pins = 0, joined = 0, regions = 0;
-    double area = 0, current = 0;
+    double area = 0, current = 0, stated = 0;
     Nm needed = 0, corridor = 0;
     Point weakest;
     std::vector<std::string> stranded, sensing;
-    std::vector<std::string> unmeasured = {};
-    bool unmeasured_path = false;
-    Nm searched = 0;
+    std::vector<std::string> findings = {};
 };
 
 struct PowerPlan {
@@ -78,11 +93,13 @@ struct PowerPlan {
     std::vector<RailReport> rails;
     std::vector<std::size_t> disputed;
     std::vector<std::pair<int, int>> pushes = {};
+    Nm reserve = 0;
     std::string summary(const Board& board) const;
     bool ample() const;
 };
 
-PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant);
+PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant, const PlanRules& rules);
+PowerPlan plan_power(const World& world, const PowerSite& site, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant, const PlanRules& rules);
 Nm missing_copper(const PowerPlan& plan);
 
 }

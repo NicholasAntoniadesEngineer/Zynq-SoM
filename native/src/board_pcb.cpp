@@ -148,7 +148,7 @@ PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& pro
     std::vector<std::string> layers;
     for (const CopperLayer& layer : board_stackup().copper)
         if (layer.role == CopperRole::power) layers.push_back(layer.name);
-    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, currents.pins, currents.taps, power_seeds);
+    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, currents.pins, currents.taps, power_seeds, route_setup_of(stage).search.pad_vias);
     out.board_text = std::move(pours.board_text);
     out.report += pours.report;
     out.plane = {true, pours.ample, pours.power_seed, pours.tried, pours.asked, layout::to_mm(pours.missing), pours.outcome};

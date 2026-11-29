@@ -50,6 +50,141 @@ bool necked(const Item& pad, const Item& track) {
     return true;
 }
 
+std::vector<std::size_t> grouped(const std::vector<const Item*>& joined) {
+    Nm thickest = 0;
+    for (const Item* item : joined) thickest = std::max(thickest, item->shape.radius);
+    std::vector<std::size_t> group(joined.size()), sweep(joined.size());
+    std::iota(group.begin(), group.end(), std::size_t{0});
+    std::iota(sweep.begin(), sweep.end(), std::size_t{0});
+    std::stable_sort(sweep.begin(), sweep.end(), [&](std::size_t a, std::size_t b) { return joined[a]->shape.bound().x0 < joined[b]->shape.bound().x0; });
+    for (std::size_t first = 0; first < sweep.size(); ++first) {
+        const Item& one = *joined[sweep[first]];
+        const Box near = one.shape.bound();
+        for (std::size_t second = first + 1; second < sweep.size(); ++second) {
+            const Item& other = *joined[sweep[second]];
+            const Box far = other.shape.bound();
+            if (far.x0 > near.x1 + 2 * thickest + 1) break;
+            if (one.net != other.net || far.y0 > near.y1 + 2 * thickest + 1 || near.y0 > far.y1 + 2 * thickest + 1 || !shares_layer(one, other) || !touching(one.shape, other.shape)) continue;
+            group[root(group, sweep[first])] = root(group, sweep[second]);
+        }
+    }
+    return group;
+}
+
+std::optional<double> stated_amps(const Board& board, const std::map<std::string, std::size_t>& pads_named, const Item& pad) {
+    const auto stated = board.pin_current.find(pad.owner);
+    if (stated == board.pin_current.end() || board.taps.count(pad.owner) != 0) return std::nullopt;
+    return stated->second / static_cast<double>(pads_named.at(pad.owner));
+}
+
+std::map<std::string, std::size_t> pads_by_name(const Board& board) {
+    std::map<std::string, std::size_t> named;
+    for (const Item& item : board.fixed)
+        if (item.kind == ItemKind::pad) ++named[item.owner];
+    return named;
+}
+
+}
+
+std::vector<PourLoad> pour_loads(const Board& board, const std::vector<const Item*>& joined) {
+    const std::map<std::string, std::size_t> pads_named = pads_by_name(board);
+    std::vector<std::size_t> group = grouped(joined);
+    struct Gathered {
+        PourLoad load;
+        double magnitude = 0;
+    };
+    std::map<std::size_t, Gathered> gathered;
+    for (std::size_t index = 0; index < joined.size(); ++index) {
+        const Item& item = *joined[index];
+        Gathered& entry = gathered[root(group, index)];
+        entry.load.net = item.net;
+        if (item.kind == ItemKind::pad) {
+            entry.load.pads.push_back(&item);
+            if (item.first != item.last) entry.load.drills.push_back(&item);
+            const std::optional<double> stated = stated_amps(board, pads_named, item);
+            if (!stated) continue;
+            entry.load.amps += *stated;
+            entry.magnitude += std::abs(*stated);
+            entry.load.pins.push_back(item.owner);
+            continue;
+        }
+        if (item.kind == ItemKind::via) entry.load.drills.push_back(&item);
+    }
+    std::vector<PourLoad> out;
+    for (auto& [key, entry] : gathered) {
+        if (std::abs(entry.load.amps) <= entry.magnitude * static_cast<double>(entry.load.pins.size()) * std::numeric_limits<double>::epsilon()) entry.load.amps = 0;
+        out.push_back(std::move(entry.load));
+    }
+    return out;
+}
+
+std::vector<PourFinding> judge_pours(const Board& board, std::size_t layer, const Islands& islands, const std::vector<PourLoad>& loads, Nm reserve) {
+    std::vector<PourFinding> findings;
+    const Layer& on = board.rules.layers.at(layer);
+    std::map<std::size_t, std::vector<const PourLoad*>> feeding, drawing;
+    for (const PourLoad& load : loads) {
+        if (load.amps == 0 || board.references.count(load.net) != 0) continue;
+        std::set<std::size_t> touched;
+        for (const Item* item : load.drills)
+            if (item->first <= layer && layer <= item->last)
+                for (const std::size_t island : islands.under(*item)) touched.insert(island);
+        for (const std::size_t island : touched) (load.amps > 0 ? feeding : drawing)[island].push_back(&load);
+    }
+    std::set<std::size_t> carrying;
+    for (const auto& entry : feeding) carrying.insert(entry.first);
+    for (const auto& entry : drawing) carrying.insert(entry.first);
+    const auto pins_of = [](const std::vector<const PourLoad*>& side) {
+        std::string out;
+        for (const PourLoad* load : side)
+            for (const std::string& pin : load->pins) out += (out.empty() ? "" : ", ") + pin;
+        return out;
+    };
+    const auto total = [](const std::vector<const PourLoad*>& side) {
+        double sum = 0;
+        for (const PourLoad* load : side) sum += std::abs(load->amps);
+        return sum;
+    };
+    const auto drills_on = [&](const std::vector<const PourLoad*>& side) {
+        std::vector<const Item*> out;
+        for (const PourLoad* load : side)
+            for (const Item* item : load->drills)
+                if (item->first <= layer && layer <= item->last) out.push_back(item);
+        return out;
+    };
+    for (const std::size_t island : carrying) {
+        const std::vector<const PourLoad*>& feeds = feeding[island];
+        const std::vector<const PourLoad*>& draws = drawing[island];
+        const std::string place = net_name(board, islands.net(island)) + " on " + on.name;
+        if (feeds.empty() || draws.empty()) {
+            const std::vector<const PourLoad*>& side = feeds.empty() ? draws : feeds;
+            PourFinding finding;
+            finding.net = islands.net(island);
+            finding.measured = false;
+            finding.amps = total(side);
+            finding.text = place + ": " + pins_of(side) + " put " + std::to_string(total(side)) + " A into this pour, which joins no pin that " +
+                           (feeds.empty() ? "feeds it" : "draws from it") + ", so the copper their current crosses was not measured";
+            findings.push_back(std::move(finding));
+            continue;
+        }
+        const double fed = total(feeds), drawn = total(draws);
+        const auto judge = [&](const std::vector<const PourLoad*>& from, const std::vector<const PourLoad*>& to, double amps, const std::string& who) {
+            const Nm needs = width_for(amps, on.copper, layer > 0 && layer + 1 < board.rules.layers.size());
+            if (needs <= islands.least()) return;
+            PourFinding finding;
+            finding.has = islands.width_between(island, drills_on(from), drills_on(to), needs + reserve, &finding.neck);
+            if (finding.has >= needs + reserve) return;
+            finding.net = islands.net(island);
+            finding.amps = amps;
+            finding.needs = needs + reserve;
+            finding.text = place + ": " + std::to_string(amps) + " A " + who + " crosses copper " + std::to_string(layout::to_mm(finding.has)) + " mm wide where " +
+                           std::to_string(layout::to_mm(needs)) + " mm is needed" + (reserve > 0 ? " and " + std::to_string(layout::to_mm(reserve)) + " mm more is kept for the hole of one via of another net" : "");
+            findings.push_back(std::move(finding));
+        };
+        judge(feeds, draws, std::min(fed, drawn), "between the pins that feed it and those that draw from it");
+        for (const PourLoad* feed : feeds) judge({feed}, draws, std::min(std::abs(feed->amps), drawn), "from " + pins_of({feed}));
+        for (const PourLoad* draw : draws) judge(feeds, {draw}, std::min(std::abs(draw->amps), fed), "to " + pins_of({draw}));
+    }
+    return findings;
 }
 
 CheckReport verify(const Board& board, const std::vector<Item>& copper) {
@@ -116,14 +251,8 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         else if (!leak.empty()) report.taps.push_back(tap.first + " meets its plane at a " + leak + " before it reaches " + tap.second);
         else if (!joint.empty()) report.taps.push_back(tap.first + " touches " + joint + " of its own net before it reaches " + tap.second);
     }
-    std::map<std::string, std::size_t> pads_named;
-    for (const Item& item : board.fixed)
-        if (item.kind == ItemKind::pad) ++pads_named[item.owner];
-    const auto amps_of = [&](const Item& pad) {
-        const auto stated = board.pin_current.find(pad.owner);
-        if (stated == board.pin_current.end() || board.taps.count(pad.owner) != 0) return std::optional<double>{};
-        return std::optional<double>{stated->second / static_cast<double>(pads_named[pad.owner])};
-    };
+    const std::map<std::string, std::size_t> pads_named = pads_by_name(board);
+    const auto amps_of = [&](const Item& pad) { return stated_amps(board, pads_named, pad); };
     const auto planted_in = [&](const Item& pad) {
         const Point centre{(pad.shape.bound().x0 + pad.shape.bound().x1) / 2, (pad.shape.bound().y0 + pad.shape.bound().y1) / 2};
         for (std::size_t layer = pad.first; layer <= pad.last; ++layer)
@@ -167,23 +296,7 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         if (item.kind == ItemKind::pad && item.net != no_net) joined.push_back(&item);
     for (std::size_t index = 0; index < wires.size(); ++index)
         if (!sensing[index]) joined.push_back(wires[index]);
-    Nm thickest = 0;
-    for (const Item* item : joined) thickest = std::max(thickest, item->shape.radius);
-    std::vector<std::size_t> group(joined.size()), sweep(joined.size());
-    std::iota(group.begin(), group.end(), std::size_t{0});
-    std::iota(sweep.begin(), sweep.end(), std::size_t{0});
-    std::stable_sort(sweep.begin(), sweep.end(), [&](std::size_t a, std::size_t b) { return joined[a]->shape.bound().x0 < joined[b]->shape.bound().x0; });
-    for (std::size_t first = 0; first < sweep.size(); ++first) {
-        const Item& one = *joined[sweep[first]];
-        const Box near = one.shape.bound();
-        for (std::size_t second = first + 1; second < sweep.size(); ++second) {
-            const Item& other = *joined[sweep[second]];
-            const Box far = other.shape.bound();
-            if (far.x0 > near.x1 + 2 * thickest + 1) break;
-            if (one.net != other.net || far.y0 > near.y1 + 2 * thickest + 1 || near.y0 > far.y1 + 2 * thickest + 1 || !shares_layer(one, other) || !touching(one.shape, other.shape)) continue;
-            group[root(group, sweep[first])] = root(group, sweep[second]);
-        }
-    }
+    std::vector<std::size_t> group = grouped(joined);
     struct Load {
         int net = no_net;
         double amps = 0;
@@ -254,63 +367,11 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         plane_base[layer] = entries.size() + plane_nodes;
         plane_nodes += islands.back().count();
     }
+    const std::vector<PourLoad> poured = pour_loads(board, joined);
     for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
         const Layer& on = board.rules.layers[layer];
         if (on.kind != LayerKind::plane || on.copper <= 0 || on.regions.empty()) continue;
-        std::map<std::size_t, std::vector<const Load*>> feeding, drawing;
-        for (const auto& entry : loads) {
-            const Load& load = entry.second;
-            if (load.carried() == 0 || board.references.count(load.net) != 0) continue;
-            std::set<std::size_t> touched;
-            for (const Item* item : load.drills)
-                if (item->first <= layer && layer <= item->last)
-                    for (const std::size_t island : islands[layer].under(*item)) touched.insert(island);
-            for (const std::size_t island : touched) (load.carried() > 0 ? feeding : drawing)[island].push_back(&load);
-        }
-        std::set<std::size_t> carrying;
-        for (const auto& entry : feeding) carrying.insert(entry.first);
-        for (const auto& entry : drawing) carrying.insert(entry.first);
-        const auto pins_of = [](const std::vector<const Load*>& side) {
-            std::string out;
-            for (const Load* load : side)
-                for (const std::string& pin : load->pins) out += (out.empty() ? "" : ", ") + pin;
-            return out;
-        };
-        const auto total = [](const std::vector<const Load*>& side) {
-            double sum = 0;
-            for (const Load* load : side) sum += std::abs(load->carried());
-            return sum;
-        };
-        const auto drills_on = [&](const std::vector<const Load*>& side) {
-            std::vector<const Item*> out;
-            for (const Load* load : side)
-                for (const Item* item : load->drills)
-                    if (item->first <= layer && layer <= item->last) out.push_back(item);
-            return out;
-        };
-        for (const std::size_t island : carrying) {
-            const std::vector<const Load*>& feeds = feeding[island];
-            const std::vector<const Load*>& draws = drawing[island];
-            const std::string place = net_name(board, islands[layer].net(island)) + " on " + on.name;
-            if (feeds.empty() || draws.empty()) {
-                const std::vector<const Load*>& side = feeds.empty() ? draws : feeds;
-                report.pours.push_back(place + ": " + pins_of(side) + " put " + std::to_string(total(side)) + " A into this pour, which joins no pin that " +
-                                       (feeds.empty() ? "feeds it" : "draws from it") + ", so the copper their current crosses was not measured");
-                continue;
-            }
-            const double fed = total(feeds), drawn = total(draws);
-            const auto judge = [&](const std::vector<const Load*>& from, const std::vector<const Load*>& to, double amps, const std::string& who) {
-                const Nm needs = width_for(amps, on.copper, layer > 0 && layer + 1 < board.rules.layers.size());
-                if (needs <= islands[layer].least()) return;
-                const Nm has = islands[layer].width_between(island, drills_on(from), drills_on(to), needs);
-                if (has >= needs) return;
-                report.pours.push_back(place + ": " + std::to_string(amps) + " A " + who + " crosses copper " + std::to_string(layout::to_mm(has)) + " mm wide where " +
-                                       std::to_string(layout::to_mm(needs)) + " mm is needed");
-            };
-            judge(feeds, draws, std::min(fed, drawn), "between the pins that feed it and those that draw from it");
-            for (const Load* feed : feeds) judge({feed}, draws, std::min(std::abs(feed->carried()), drawn), "from " + pins_of({feed}));
-            for (const Load* draw : draws) judge(feeds, {draw}, std::min(std::abs(draw->carried()), fed), "to " + pins_of({draw}));
-        }
+        for (const PourFinding& finding : judge_pours(board, layer, islands[layer], poured, 0)) report.pours.push_back(finding.text);
     }
     std::vector<std::size_t> parent(entries.size() + plane_nodes);
     std::iota(parent.begin(), parent.end(), std::size_t{0});

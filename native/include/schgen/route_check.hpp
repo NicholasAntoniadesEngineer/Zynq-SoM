@@ -1,6 +1,7 @@
 #pragma once
 
 #include "schgen/route_board.hpp"
+#include "schgen/route_islands.hpp"
 
 #include <string>
 #include <vector>
@@ -20,6 +21,25 @@ struct CheckReport {
     std::string summary() const;
 };
 
+struct PourLoad {
+    int net = no_net;
+    double amps = 0;
+    std::vector<std::string> pins = {};
+    std::vector<const Item*> drills = {};
+    std::vector<const Item*> pads = {};
+};
+
+struct PourFinding {
+    int net = no_net;
+    bool measured = true;
+    double amps = 0;
+    Nm has = 0, needs = 0;
+    std::vector<Point> neck = {};
+    std::string text;
+};
+
+std::vector<PourLoad> pour_loads(const Board& board, const std::vector<const Item*>& joined);
+std::vector<PourFinding> judge_pours(const Board& board, std::size_t layer, const Islands& islands, const std::vector<PourLoad>& loads, Nm reserve);
 CheckReport verify(const Board& board, const std::vector<Item>& copper);
 
 }

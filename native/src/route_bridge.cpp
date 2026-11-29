@@ -66,10 +66,9 @@ std::string copper_text(const Board& board, const std::vector<Item>& copper, con
 
 }
 
-std::string with_regions(const std::string& board_text, const Board& board, const PowerPlan& plan) {
-    std::map<std::string, int> numbers;
-    static const std::regex net(R"rx(\n\t\(net (\d+) "([^"]*)"\))rx");
-    for (std::sregex_iterator match(board_text.begin(), board_text.end(), net), last; match != last; ++match) numbers[(*match)[2].str()] = std::stoi((*match)[1].str());
+namespace {
+
+std::string pour_pattern(const std::string& board_text) {
     std::string pattern;
     for (std::size_t at = board_text.find("\n\t(zone"); at != std::string::npos && pattern.empty(); at = board_text.find("\n\t(zone", at + 1)) {
         const std::size_t outline = board_text.find("\n\t\t(polygon", at), next = board_text.find("\n\t(zone", at + 1);
@@ -78,6 +77,24 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
         if (head.find("(keepout") == std::string::npos && head.find("(net_name") != std::string::npos && head.find("(connect_pads") != std::string::npos) pattern = head;
     }
     if (pattern.empty()) throw RouteError("route: the board has no pour to take the settings of the rail pours from");
+    return pattern;
+}
+
+PlanRules pour_rules(const std::string& board_text, bool pad_vias) {
+    const std::string pattern = pour_pattern(board_text);
+    std::smatch gap, thinnest;
+    static const std::regex spaced(R"rx(\(connect_pads[^()]*\(clearance ([0-9.]+)\))rx"), least(R"rx(\(min_thickness ([0-9.]+)\))rx");
+    const bool spaced_found = std::regex_search(pattern, gap, spaced), least_found = std::regex_search(pattern, thinnest, least);
+    return {spaced_found ? layout::to_nm(std::stod(gap[1].str())) : 0, least_found ? layout::to_nm(std::stod(thinnest[1].str())) : 0, pad_vias};
+}
+
+}
+
+std::string with_regions(const std::string& board_text, const Board& board, const PowerPlan& plan) {
+    std::map<std::string, int> numbers;
+    static const std::regex net(R"rx(\n\t\(net (\d+) "([^"]*)"\))rx");
+    for (std::sregex_iterator match(board_text.begin(), board_text.end(), net), last; match != last; ++match) numbers[(*match)[2].str()] = std::stoi((*match)[1].str());
+    const std::string pattern = pour_pattern(board_text);
     std::ostringstream out;
     out << std::fixed << std::setprecision(6);
     std::size_t serial = 0;
@@ -115,9 +132,7 @@ struct LaidPower {
     std::string moves;
 };
 
-LaidPower lay_power(const Board& board, const World& world, const std::vector<std::size_t>& layers, const std::vector<std::string>& layer_names, const std::string& rail_class,
-                    const PowerVariant& variant) {
-    const std::size_t shares = layers.size();
+std::map<int, Box> rail_pins(const Board& board, const std::string& rail_class) {
     std::map<int, Box> pins;
     for (const Item& item : board.fixed) {
         if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class) continue;
@@ -125,6 +140,13 @@ LaidPower lay_power(const Board& board, const World& world, const std::vector<st
         const auto found = pins.find(item.net);
         pins[item.net] = found == pins.end() ? item.shape.bound() : layout::united(found->second, item.shape.bound());
     }
+    return pins;
+}
+
+LaidPower lay_power(const Board& board, const World& world, const PowerSite& site, const std::vector<std::size_t>& layers, const std::vector<std::string>& layer_names, const std::string& rail_class,
+                    const PowerVariant& variant, const PlanRules& rules) {
+    const std::size_t shares = layers.size();
+    const std::map<int, Box> pins = rail_pins(board, rail_class);
     const auto span = [&](int rail) { return (pins.at(rail).x1 - pins.at(rail).x0) + (pins.at(rail).y1 - pins.at(rail).y0); };
     const auto overlap = [&](int first, int second) {
         const Box& own = pins.at(first);
@@ -153,7 +175,7 @@ LaidPower lay_power(const Board& board, const World& world, const std::vector<st
         for (const auto& entry : shared)
             if (entry.second == share) rails.push_back(entry.first);
         std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
-        return plan_power(world, layers[share], rails, static_cast<Nm>(constants::power_cell.value), variant);
+        return plan_power(world, site, layers[share], rails, static_cast<Nm>(constants::power_cell.value), variant, rules);
     };
     const auto lacking = [](const std::vector<PowerPlan>& plans) {
         Nm sum = 0;
@@ -228,8 +250,9 @@ std::string narrow_rails(const Board& board, const LaidPower& laid) {
 }
 
 RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const std::map<std::string, double>& amps,
-                     const std::map<std::string, std::string>& taps, std::size_t power_seeds) {
+                     const std::map<std::string, std::string>& taps, std::size_t power_seeds, bool pad_vias) {
     if (layer_names.empty()) throw RouteError("route: no power layer is named");
+    const PlanRules rules = pour_rules(board_text, pad_vias);
     if (power_seeds == 0) throw RouteError("route: at least one power seed must be planned");
     Board board = board_from_pcb(sexpr_loads(board_text), project);
     state_currents(board, amps);
@@ -243,11 +266,14 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         if (layer == board.rules.layers.size()) throw RouteError("route: the board has no copper layer named " + name);
         layers.push_back(layer);
     }
+    std::vector<int> nets;
+    for (const auto& entry : rail_pins(board, rail_class)) nets.push_back(entry.first);
+    const PowerSite site = power_site(world, nets, static_cast<Nm>(constants::power_cell.value), rules);
     std::vector<PowerVariant> variants;
     std::vector<LaidPower> laid;
     const PowerSeedChoice choice = choose_power_seed(power_seeds, [&](std::uint64_t seed) {
         variants.push_back(power_variant(seed));
-        laid.push_back(lay_power(board, world, layers, layer_names, rail_class, variants.back()));
+        laid.push_back(lay_power(board, world, site, layers, layer_names, rail_class, variants.back(), rules));
         PowerSeedTrial trial{seed, true, 0};
         for (const PowerPlan& plan : laid.back().plans) {
             trial.ample = trial.ample && plan.ample();
@@ -639,7 +665,7 @@ std::optional<int> run_route_command(int argc, char** argv) {
         if (seeds.empty() || seeds.find_first_not_of("0123456789") != std::string::npos || seeds.front() == '0' ||
             seeds.size() > std::to_string(std::numeric_limits<std::uint32_t>::max()).size() || std::stoull(seeds) > std::numeric_limits<std::uint32_t>::max())
             throw RouteError("route-power: POWER_SEEDS must be a whole number of at least one, not '" + seeds + "'");
-        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), names, argv[5], setup.pin_current, setup.taps, static_cast<std::size_t>(std::stoull(seeds)));
+        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), names, argv[5], setup.pin_current, setup.taps, static_cast<std::size_t>(std::stoull(seeds)), setup.search.pad_vias);
         std::cout << pours.report;
         std::ofstream(argv[8], std::ios::binary) << pours.board_text;
         std::cout << "  rail pours written into " << argv[8] << "\n";

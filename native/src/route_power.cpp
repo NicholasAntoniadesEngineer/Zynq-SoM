@@ -1,6 +1,8 @@
 #include "schgen/route_power.hpp"
 
 #include "schgen/route_ampacity.hpp"
+#include "schgen/route_check.hpp"
+#include "schgen/route_islands.hpp"
 
 #include "schgen/layout_geometry.hpp"
 
@@ -12,6 +14,7 @@
 #include <limits>
 #include <map>
 #include <queue>
+#include <set>
 #include <sstream>
 
 namespace schgen::route {
@@ -40,6 +43,23 @@ struct Seat {
     bool senses = false;
     std::size_t pin = 0;
 };
+
+Point centre_of(const Item& item) {
+    const Box bound = item.shape.bound();
+    return {(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
+}
+
+Nm apart_from(Point at, const Box& box) {
+    const double across = static_cast<double>(std::max<Nm>({0, box.x0 - at.x, at.x - box.x1})), down = static_cast<double>(std::max<Nm>({0, box.y0 - at.y, at.y - box.y1}));
+    return static_cast<Nm>(std::llround(std::sqrt(across * across + down * down)));
+}
+
+Nm spacing(Point one, Point two) {
+    const double across = static_cast<double>(one.x - two.x), down = static_cast<double>(one.y - two.y);
+    return static_cast<Nm>(std::llround(std::sqrt(across * across + down * down)));
+}
+
+using Spot = std::pair<Point, Nm>;
 
 struct Rail {
     int net = no_net;
@@ -127,22 +147,37 @@ std::vector<Point> outline_of(const Grid& grid, const std::vector<int>& part, in
     return outline;
 }
 
+bool lands(const World& world, const std::map<int, std::vector<Box>>& surface_pads, const PlanRules& rules, int net, Point at) {
+    const auto own = surface_pads.find(net);
+    if (!rules.pad_vias && own != surface_pads.end())
+        for (const Box& box : own->second)
+            if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return false;
+    const Item probe = via(world.board(), net, at);
+    return within(probe.shape, world.board().outline, world.board().rules.edge_clearance) && world.conflicts(probe).empty();
+}
+
 class Planner {
 public:
-    Planner(const World& world, std::size_t layer, const std::vector<int>& nets, Nm cell, const PowerVariant& variant) : world_(world), board_(world.board()), variant_(variant), layer_(layer) {
+    Planner(const World& world, const PowerSite& site, std::size_t layer, const std::vector<int>& nets, Nm cell, const PowerVariant& variant, const PlanRules& rules)
+        : world_(world), board_(world.board()), site_(site), variant_(variant), rules_(rules), layer_(layer) {
+        if (rules.clearance < 0 || rules.least < 0) throw RouteError("route: the clearance and the narrowest copper of the pours a power plan lays cannot be negative");
         const Box limit = plan_limit(board_);
         grid_ = Grid{{limit.x0, limit.y0}, cell, (limit.x1 - limit.x0) / cell, (limit.y1 - limit.y0) / cell};
         if (grid_.columns <= 0 || grid_.rows <= 0) throw RouteError("route: the board is smaller than one cell of the power plan");
         cells_ = static_cast<std::size_t>(grid_.columns * grid_.rows);
-        for (const Layer& plane : board_.rules.layers) {
-            if (plane.kind != LayerKind::plane || plane.regions.empty()) continue;
-            keep_ = plane.regions.front().clearance;
-            const Nm lost = std::max<Nm>(0, keep_ - cell);
-            solid_ = std::max<std::int64_t>(1, (plane.regions.front().least + lost + cell - 1) / cell);
-            break;
-        }
+        keep_ = rules.clearance;
+        solid_ = std::max<std::int64_t>(1, (rules.least + std::max<Nm>(0, keep_ - cell) + cell - 1) / cell);
+        const Nm fine = static_cast<Nm>(constants::island_cell.value);
+        loss_ = 2 * (rules.least / 2 / fine) * fine + 2 * static_cast<Nm>(constants::current_cell.value);
+        Nm widest = 0;
+        for (const ViaKind& kind : board_.rules.vias) widest = std::max(widest, kind.pad);
+        reserve_ = widest + 2 * rules.clearance + rules.least;
         rails_.resize(nets.size());
-        for (std::size_t rail = 0; rail < nets.size(); ++rail) rails_[rail].net = nets[rail];
+        for (std::size_t rail = 0; rail < nets.size(); ++rail) {
+            rails_[rail].net = nets[rail];
+            rail_of_[nets[rail]] = rail;
+        }
+        gather();
     }
 
     PowerPlan run() {
@@ -184,6 +219,7 @@ public:
         }
         PowerPlan plan = spread();
         plan.disputed = std::move(disputed);
+        plan.reserve = reserve_;
         return plan;
     }
 
@@ -312,9 +348,64 @@ private:
         }
     }
 
+    bool inner() const { return layer_ > 0 && layer_ + 1 < board_.rules.layers.size(); }
+
+    Nm needs_of(double amps) const { return width_for(amps, board_.rules.layers[layer_].copper, inner()); }
+
     std::int64_t girth_for(double amps) const {
-        const Nm needed = width_for(amps, board_.rules.layers[layer_].copper, layer_ > 0 && layer_ + 1 < board_.rules.layers.size());
-        return std::max<std::int64_t>(least_, ((needed + grid_.cell - 1) / grid_.cell) / 2);
+        const Nm needed = needs_of(amps);
+        if (needed == 0) return least_;
+        const Nm target = needed + loss_ + (needed > rules_.least ? reserve_ : 0);
+        return std::max<std::int64_t>(least_, ((target + grid_.cell - 1) / grid_.cell) / 2);
+    }
+
+    const ViaKind& via_kind(int net) const { return board_.rules.vias[board_.rules.classes[board_.nets[static_cast<std::size_t>(net)].net_class].via]; }
+
+    Nm landing_margin(int net) const { return via_kind(net).pad / 2 + board_.rules.classes[board_.nets[static_cast<std::size_t>(net)].net_class].clearance; }
+
+    void gather() {
+        if (site_.reach != static_cast<Nm>(constants::power_seek.value) * grid_.cell) throw RouteError("route: the landing places of the power site were found for another cell size than the plan's");
+        for (std::size_t index = 0; index < site_.loads.size(); ++index) {
+            if (rail_of_.count(site_.loads[index].net) == 0) continue;
+            loads_.push_back(site_.loads[index]);
+            landings_.push_back(site_.landings[index]);
+        }
+        for (const auto& entry : rail_of_) {
+            const int net = entry.first;
+            if (std::none_of(loads_.begin(), loads_.end(), [&](const PourLoad& load) { return load.net == net; }) &&
+                std::any_of(board_.fixed.begin(), board_.fixed.end(), [&](const Item& item) { return item.kind == ItemKind::pad && item.net == net; }))
+                throw RouteError("route: the power site was found without the rail " + board_.nets[static_cast<std::size_t>(net)].name);
+        }
+        carrying_ = std::any_of(loads_.begin(), loads_.end(), [](const PourLoad& load) { return load.amps != 0; });
+    }
+
+    bool fits(int net, Point at) const { return lands(world_, site_.surface_pads, rules_, net, at); }
+
+    std::vector<Spot> far_spots(const PourLoad& load, int self, const std::vector<int>& owner, const Layer& on, const PlaneGrid& grid) const {
+        Box box = load.pads.front()->shape.bound();
+        for (const Item* pad : load.pads) box = layout::united(box, pad->shape.bound());
+        std::vector<std::pair<Nm, std::size_t>> cells;
+        for (std::size_t at = 0; at < cells_; ++at)
+            if (owner[at] == self) cells.emplace_back(apart_from(grid_.centre(grid_.column_of(at), grid_.row_of(at)), box), at);
+        std::stable_sort(cells.begin(), cells.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        const Nm margin = landing_margin(load.net);
+        for (const auto& [distance, at] : cells) {
+            const Point first = grid_.centre(grid_.column_of(at), grid_.row_of(at));
+            if (!on.holds(load.net, first, margin, &grid) || !fits(load.net, first)) continue;
+            const ViaKind& kind = via_kind(load.net);
+            const Nm step = static_cast<Nm>(constants::current_cell.value);
+            const Nm reach = static_cast<Nm>(vias_for(std::abs(load.amps), kind.drill)) * (kind.drill + board_.rules.hole_spacing);
+            std::vector<Spot> spots;
+            for (Nm y = first.y - reach; y <= first.y + reach; y += step)
+                for (Nm x = first.x - reach; x <= first.x + reach; x += step) {
+                    const Point at{x, y};
+                    const Nm away = apart_from(at, box);
+                    if (spacing(at, first) > reach || away > distance + kind.pad + reach || !on.holds(load.net, at, margin, &grid) || !fits(load.net, at)) continue;
+                    spots.emplace_back(at, away);
+                }
+            return spots;
+        }
+        return {};
     }
 
     template <typename Passable>
@@ -521,73 +612,6 @@ private:
         return count;
     }
 
-    std::size_t cut(const std::vector<int>& owner, int self, const std::vector<char>& from, const std::vector<char>& to, std::size_t enough, std::vector<std::size_t>& neck) const {
-        std::vector<char> used(cells_, 0);
-        std::vector<std::size_t> feeder(cells_, cells_);
-        std::size_t flow = 0;
-        const auto node = [](std::size_t at, bool leaving) { return 2 * at + (leaving ? 1 : 0); };
-        std::vector<std::size_t> came(2 * cells_, 0);
-        std::vector<int> seen(2 * cells_, 0);
-        int stamp = 0;
-        for (;; ++flow) {
-            ++stamp;
-            std::deque<std::size_t> open;
-            for (std::size_t at = 0; at < cells_; ++at)
-                if (from[at]) {
-                    seen[node(at, true)] = stamp;
-                    came[node(at, true)] = node(at, true);
-                    open.push_back(node(at, true));
-                }
-            std::size_t reached = 2 * cells_;
-            const auto visit = [&](std::size_t next, std::size_t via) {
-                if (seen[next] == stamp) return;
-                seen[next] = stamp;
-                came[next] = via;
-                open.push_back(next);
-            };
-            while (!open.empty() && reached == 2 * cells_) {
-                const std::size_t here = open.front();
-                open.pop_front();
-                const std::size_t at = here / 2;
-                if (here % 2 == 1) {
-                    for (std::size_t side = 0; side < side_x.size(); ++side) {
-                        const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
-                        if (!grid_.inside(column, row)) continue;
-                        const std::size_t next = grid_.index(column, row);
-                        if (owner[next] != self || from[next] || feeder[next] == at) continue;
-                        visit(node(next, false), here);
-                        if (to[next]) {
-                            reached = node(next, false);
-                            break;
-                        }
-                    }
-                    if (used[at] && !from[at]) visit(node(at, false), here);
-                } else {
-                    if (!used[at]) visit(node(at, true), here);
-                    if (feeder[at] != cells_) visit(node(feeder[at], true), here);
-                }
-            }
-            if (reached == 2 * cells_ || flow == enough) {
-                if (reached == 2 * cells_)
-                    for (std::size_t at = 0; at < cells_; ++at)
-                        if (used[at] && seen[node(at, false)] == stamp && seen[node(at, true)] != stamp) neck.push_back(at);
-                return flow;
-            }
-            for (std::size_t step = reached; came[step] != step; step = came[step]) {
-                const std::size_t before = came[step], at = step / 2, behind = before / 2;
-                if (step % 2 == 0 && before % 2 == 1 && at != behind) {
-                    if (!to[at]) feeder[at] = behind;
-                } else if (step % 2 == 1 && before % 2 == 0 && at == behind) {
-                    used[at] = 1;
-                } else if (step % 2 == 0 && before % 2 == 1 && at == behind) {
-                    used[at] = 0;
-                } else if (step % 2 == 1 && before % 2 == 0 && at != behind) {
-                    if (feeder[behind] == at) feeder[behind] = cells_;
-                }
-            }
-        }
-    }
-
     PowerPlan spread() {
         std::vector<int> owner(cells_, unowned);
         for (std::size_t index = 0; index < rails_.size(); ++index)
@@ -743,103 +767,8 @@ private:
             report.pins = rail.seats.size();
             report.current = rail.heaviest;
             const int self = static_cast<int>(&rail - rails_.data());
-            std::vector<char> feeds(cells_, 0), draws(cells_, 0);
-            struct End {
-                std::size_t cell;
-                double amps;
-                std::vector<std::string> pins;
-            };
-            std::vector<End> ends;
-            std::map<std::size_t, std::size_t> slot;
             for (const Seat& seat : rail.seats) {
-                if (seat.senses || seat.amps == 0) continue;
-                const auto found = slot.emplace(seat.seated ? seat.cell : seat.pin, ends.size());
-                if (found.second) ends.push_back({found.first->first, 0, {}});
-                ends[found.first->second].amps += seat.amps;
-                ends[found.first->second].pins.push_back(seat.owner);
-            }
-            ends.erase(std::remove_if(ends.begin(), ends.end(), [](const End& end) { return end.amps == 0; }), ends.end());
-            double fed = 0, drawn = 0;
-            for (const End& end : ends) (end.amps > 0 ? fed : drawn) += std::abs(end.amps);
-            const Nm least = static_cast<Nm>(std::max<std::int64_t>(1, solid_)) * grid_.cell;
-            const auto needs_of = [&](double amps) { return width_for(amps, board_.rules.layers[layer_].copper, layer_ > 0 && layer_ + 1 < board_.rules.layers.size()); };
-            const std::int64_t seek = static_cast<std::int64_t>(constants::power_seek.value);
-            report.searched = static_cast<Nm>(seek) * grid_.cell;
-            const auto landing = [&](const End& end, std::vector<char>& mark) {
-                bool met = false;
-                within(end.cell, girth_for(std::abs(end.amps)), [&](std::size_t beside) {
-                    if (owner[beside] != self) return;
-                    mark[beside] = 1;
-                    met = true;
-                });
-                if (met) return true;
-                std::optional<std::size_t> nearest;
-                std::int64_t best = 0;
-                within(end.cell, seek, [&](std::size_t beside) {
-                    if (owner[beside] != self) return;
-                    const std::int64_t across = grid_.column_of(beside) - grid_.column_of(end.cell), down = grid_.row_of(beside) - grid_.row_of(end.cell);
-                    if (nearest && across * across + down * down >= best) return;
-                    nearest = beside;
-                    best = across * across + down * down;
-                });
-                if (!nearest) return false;
-                within(*nearest, girth_for(std::abs(end.amps)), [&](std::size_t beside) {
-                    if (owner[beside] == self) mark[beside] = 1;
-                });
-                return true;
-            };
-            const auto judge = [&](const std::vector<char>& from, const std::vector<char>& to, double amps) {
-                const Nm needs = needs_of(amps);
-                const std::size_t wanted = static_cast<std::size_t>((needs + grid_.cell - 1) / grid_.cell);
-                std::vector<std::size_t> neck;
-                const std::size_t across = cut(owner, self, from, to, wanted, neck);
-                const Nm has = static_cast<Nm>(across) * grid_.cell;
-                if (across >= wanted || needs - has <= report.needed - report.corridor) return;
-                report.needed = needs;
-                report.corridor = has;
-                if (neck.empty()) {
-                    for (std::size_t at = 0; at < cells_; ++at)
-                        if (to[at]) {
-                            report.weakest = grid_.centre(grid_.column_of(at), grid_.row_of(at));
-                            break;
-                        }
-                    necks[static_cast<std::size_t>(self)].clear();
-                    return;
-                }
-                std::int64_t column = 0, row = 0;
-                for (const std::size_t at : neck) {
-                    column += grid_.column_of(at);
-                    row += grid_.row_of(at);
-                }
-                report.weakest = grid_.centre(column / static_cast<std::int64_t>(neck.size()), row / static_cast<std::int64_t>(neck.size()));
-                necks[static_cast<std::size_t>(self)] = neck;
-            };
-            std::vector<std::vector<char>> lands;
-            bool feeding = false, drawing = false;
-            for (const End& end : ends) {
-                std::vector<char> one(cells_, 0);
-                if (!landing(end, one)) {
-                    if (needs_of(std::abs(end.amps)) > least) report.unmeasured.insert(report.unmeasured.end(), end.pins.begin(), end.pins.end());
-                    lands.emplace_back();
-                    continue;
-                }
-                std::vector<char>& side = end.amps > 0 ? feeds : draws;
-                for (std::size_t at = 0; at < cells_; ++at)
-                    if (one[at]) side[at] = 1;
-                (end.amps > 0 ? feeding : drawing) = true;
-                lands.push_back(std::move(one));
-            }
-            if (fed > 0 && drawn > 0 && feeding && drawing) {
-                judge(feeds, draws, std::min(fed, drawn));
-                for (std::size_t index = 0; index < ends.size(); ++index) {
-                    if (lands[index].empty()) continue;
-                    if (ends[index].amps > 0) judge(lands[index], draws, std::min(ends[index].amps, drawn));
-                    else judge(feeds, lands[index], std::min(-ends[index].amps, fed));
-                }
-            } else if ((fed > 0 || drawn > 0) && needs_of(fed > 0 && drawn > 0 ? std::min(fed, drawn) : std::max(fed, drawn)) > least) {
-                report.unmeasured_path = true;
-            }
-            for (const Seat& seat : rail.seats) {
+                if (!seat.senses) report.stated += std::max(seat.amps, 0.0);
                 if (seat.senses) report.sensing.push_back(seat.owner);
                 else if (seat.seated && rail.centre[seat.cell] && owner[seat.cell] == self) ++report.joined;
                 else report.stranded.push_back(seat.owner);
@@ -853,19 +782,196 @@ private:
             const Piece& piece = pieces[order[rank]];
             const Rail& rail = rails_[static_cast<std::size_t>(piece.rail)];
             if (rail.sought == 0 || part[rail.root] != static_cast<int>(order[rank])) continue;
-            Region region{rail.net, outline_of(grid_, part, static_cast<int>(order[rank])), static_cast<int>(rank) + 1};
+            Region region{rail.net, outline_of(grid_, part, static_cast<int>(order[rank])), static_cast<int>(rank) + 1, rules_.clearance, rules_.least};
             if (region.outline.empty()) continue;
             RailReport& report = plan.rails[static_cast<std::size_t>(piece.rail)];
             ++report.regions;
             report.area += static_cast<double>(piece.count) * static_cast<double>(grid_.cell) * static_cast<double>(grid_.cell);
             plan.regions.push_back(std::move(region));
         }
+        judge(plan, owner, necks);
         return plan;
+    }
+
+    void judge(PowerPlan& plan, const std::vector<int>& owner, std::vector<std::vector<std::size_t>>& necks) const {
+        if (!carrying_) return;
+        const Layer& base = board_.rules.layers[layer_];
+        if (base.copper <= 0) throw RouteError("route: rail currents are stated, but not the copper thickness of " + base.name + ", so its pours cannot be sized");
+        Board probe = board_;
+        Layer& on = probe.rules.layers[layer_];
+        on.kind = LayerKind::plane;
+        on.regions = plan.regions;
+        on.plane_net = plan.regions.empty() ? no_net : plan.regions.front().net;
+        const PlaneGrid grid(on, probe.outline);
+        const Islands islands(probe, layer_, site_.drilled);
+        std::deque<Item> made;
+        std::vector<PourLoad> loads;
+        std::vector<PourFinding> findings;
+        std::vector<std::pair<std::size_t, std::vector<Spot>>> entries;
+        std::vector<char> landed(loads_.size(), 0);
+        std::vector<double> magnitude(loads_.size(), 0);
+        for (std::size_t index = 0; index < loads_.size(); ++index) {
+            PourLoad load = loads_[index];
+            magnitude[index] = std::abs(load.amps);
+            const bool planted = std::any_of(load.drills.begin(), load.drills.end(), [&](const Item* item) {
+                return item->first <= layer_ && layer_ <= item->last && on.net_at(centre_of(*item), &grid) == load.net;
+            });
+            landed[index] = planted;
+            if (!planted) {
+                const Nm margin = landing_margin(load.net);
+                std::vector<Spot> legal;
+                for (const Spot& spot : landings_[index])
+                    if (on.holds(load.net, spot.first, margin, &grid)) legal.push_back(spot);
+                const bool near = !legal.empty();
+                if (!near) legal = far_spots(load, static_cast<int>(rail_of_.at(load.net)), owner, on, grid);
+                if (!legal.empty()) {
+                    landed[index] = 1;
+                    Nm nearest = legal.front().second;
+                    for (const Spot& spot : legal) nearest = std::min(nearest, spot.second);
+                    for (const Spot& spot : legal) {
+                        if (near && spot.second > nearest + via_kind(load.net).pad) continue;
+                        made.push_back(via(board_, load.net, spot.first));
+                        load.drills.push_back(&made.back());
+                    }
+                    if (load.amps != 0 && needs_of(std::abs(load.amps)) > rules_.least) entries.emplace_back(index, std::move(legal));
+                }
+            }
+            loads.push_back(std::move(load));
+        }
+        for (std::size_t index = 0; index < loads.size(); ++index) {
+            if (landed[index] || loads[index].amps == 0) continue;
+            std::optional<std::size_t> onto;
+            Nm best = 0;
+            for (std::size_t other = 0; other < loads.size(); ++other) {
+                if (!landed[other] || loads[other].net != loads[index].net) continue;
+                for (const Item* mine : loads[index].pads)
+                    for (const Item* theirs : loads[other].pads) {
+                        const Nm away = apart_from(centre_of(*mine), theirs->shape.bound());
+                        if (onto && away >= best) continue;
+                        onto = other;
+                        best = away;
+                    }
+            }
+            if (!onto) continue;
+            PourLoad& target = loads[*onto];
+            target.amps += loads[index].amps;
+            magnitude[*onto] += magnitude[index];
+            target.pins.insert(target.pins.end(), loads[index].pins.begin(), loads[index].pins.end());
+            if (std::abs(target.amps) <= magnitude[*onto] * static_cast<double>(target.pins.size()) * std::numeric_limits<double>::epsilon()) target.amps = 0;
+            loads[index].amps = 0;
+        }
+        for (auto& [index, envelope] : entries)
+            if (loads[index].amps == 0 || needs_of(std::abs(loads[index].amps)) <= rules_.least) envelope.clear();
+        for (PourFinding& finding : judge_pours(probe, layer_, islands, loads, reserve_)) findings.push_back(std::move(finding));
+        for (const auto& [index, envelope] : entries) {
+            if (envelope.empty()) continue;
+            const PourLoad& load = loads[index];
+            double opposite = 0;
+            std::vector<const Item*> far;
+            for (const PourLoad& other : loads) {
+                if (other.net != load.net || other.amps == 0 || (other.amps > 0) == (load.amps > 0)) continue;
+                opposite += std::abs(other.amps);
+                for (const Item* item : other.drills)
+                    if (item->first <= layer_ && layer_ <= item->last) far.push_back(item);
+            }
+            if (opposite == 0) continue;
+            const double amps = std::min(std::abs(load.amps), opposite);
+            const Nm needs = needs_of(amps);
+            if (needs <= rules_.least) continue;
+            const ViaKind& kind = via_kind(load.net);
+            const std::size_t count = vias_for(std::abs(load.amps), kind.drill);
+            const Nm pitch = kind.drill + board_.rules.hole_spacing, depth = (needs + loss_ + 1) / 2;
+            std::vector<Spot> ordered = envelope;
+            std::stable_sort(ordered.begin(), ordered.end(), [](const Spot& a, const Spot& b) {
+                return a.second != b.second ? a.second < b.second : a.first.y != b.first.y ? a.first.y < b.first.y : a.first.x < b.first.x;
+            });
+            const Nm nearest = ordered.front().second;
+            std::vector<Point> starts;
+            for (const Spot& spot : ordered)
+                if (spot.second <= nearest + kind.pad && std::all_of(starts.begin(), starts.end(), [&](Point start) { return spacing(start, spot.first) >= kind.pad / 2; })) starts.push_back(spot.first);
+            std::optional<PourFinding> worst;
+            for (const Point start : starts) {
+                std::vector<Point> cluster{start};
+                while (cluster.size() < count) {
+                    std::optional<Point> next;
+                    std::pair<Nm, Nm> best{0, 0};
+                    for (const Spot& spot : ordered) {
+                        if (spacing(start, spot.first) > static_cast<Nm>(count) * pitch || std::any_of(cluster.begin(), cluster.end(), [&](Point taken) { return spacing(taken, spot.first) < pitch; })) continue;
+                        const std::pair<Nm, Nm> rank{(spot.second - nearest) / pitch, spacing(start, spot.first)};
+                        if (next && rank >= best) continue;
+                        next = spot.first;
+                        best = rank;
+                    }
+                    if (!next) break;
+                    cluster.push_back(*next);
+                }
+                std::vector<const Item*> from;
+                Box hull{start.x, start.y, start.x, start.y};
+                for (const Point at : cluster) {
+                    made.push_back(via(board_, load.net, at));
+                    from.push_back(&made.back());
+                    hull = layout::united(hull, Box{at.x, at.y, at.x, at.y});
+                }
+                PourFinding finding;
+                finding.net = load.net;
+                finding.amps = amps;
+                finding.needs = needs;
+                const std::vector<std::size_t> under = islands.under(*from.front());
+                if (under.empty()) finding.neck.push_back(start);
+                else {
+                    const Nm out = kind.pad / 2 + depth;
+                    const Point corners[] = {{hull.x0 - out, hull.y0 - out}, {hull.x1 + out, hull.y0 - out}, {hull.x1 + out, hull.y1 + out}, {hull.x0 - out, hull.y1 + out}};
+                    std::vector<const Item*> to = far;
+                    for (std::size_t side = 0; side < std::size(corners); ++side) {
+                        made.push_back(Item{ItemKind::track, load.net, layer_, layer_, capsule(corners[side], corners[(side + 1) % std::size(corners)], 0), 0, {}, 0});
+                        to.push_back(&made.back());
+                    }
+                    const Nm margin = static_cast<Nm>(constants::current_cell.value);
+                    const Box window{hull.x0 - out - margin, hull.y0 - out - margin, hull.x1 + out + margin, hull.y1 + out + margin};
+                    finding.has = islands.width_between(under.front(), from, to, needs, &finding.neck, &window);
+                }
+                if (finding.has >= needs || (worst && needs - finding.has <= worst->needs - worst->has)) continue;
+                std::string pins;
+                for (const std::string& pin : load.pins) pins += (pins.empty() ? "" : ", ") + pin;
+                finding.text = base.name + ": " + std::to_string(amps) + " A from " + pins + " through " + std::to_string(cluster.size()) + " vias at " + std::to_string(layout::to_mm(start.x)) + "," +
+                               std::to_string(layout::to_mm(start.y)) + ", where its vias can land, crosses copper " + std::to_string(layout::to_mm(finding.has)) + " mm wide within " +
+                               std::to_string(layout::to_mm(depth)) + " mm of them where " + std::to_string(layout::to_mm(needs)) + " mm is needed";
+                worst = std::move(finding);
+            }
+            if (worst) findings.push_back(std::move(*worst));
+        }
+        for (const PourFinding& finding : findings) {
+            const auto found = rail_of_.find(finding.net);
+            if (found == rail_of_.end()) continue;
+            RailReport& report = plan.rails[found->second];
+            report.findings.push_back(finding.text);
+            const Nm needs = finding.measured ? finding.needs : std::max<Nm>(1, needs_of(finding.amps)), has = finding.measured ? finding.has : 0;
+            if (needs - has <= report.needed - report.corridor) continue;
+            report.needed = needs;
+            report.corridor = has;
+            std::vector<std::size_t>& neck = necks[found->second];
+            neck.clear();
+            Nm column_sum = 0, row_sum = 0;
+            for (const Point at : finding.neck) {
+                column_sum += at.x;
+                row_sum += at.y;
+                const std::int64_t column = (at.x - grid_.origin.x) / grid_.cell, row = (at.y - grid_.origin.y) / grid_.cell;
+                if (grid_.inside(column, row)) neck.push_back(grid_.index(column, row));
+            }
+            if (!finding.neck.empty()) report.weakest = {column_sum / static_cast<Nm>(finding.neck.size()), row_sum / static_cast<Nm>(finding.neck.size())};
+        }
     }
 
     const World& world_;
     const Board& board_;
+    const PowerSite& site_;
     const PowerVariant variant_;
+    const PlanRules rules_;
+    std::map<int, std::size_t> rail_of_;
+    std::vector<PourLoad> loads_;
+    std::vector<std::vector<Spot>> landings_;
+    bool carrying_ = false;
+    Nm loss_ = 0, reserve_ = 0;
     std::size_t layer_ = 0, cells_ = 0;
     Grid grid_;
     std::vector<Rail> rails_;
@@ -909,12 +1015,54 @@ PowerSeedChoice choose_power_seed(std::size_t seeds, const std::function<PowerSe
     return choice;
 }
 
-PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant) {
+PowerSite power_site(const World& world, const std::vector<int>& nets, Nm cell, const PlanRules& rules) {
+    if (cell <= 0) throw RouteError("route: a power site needs a positive cell size");
+    const Board& board = world.board();
+    PowerSite site;
+    site.reach = static_cast<Nm>(constants::power_seek.value) * cell;
+    std::vector<const Item*> joined;
+    for (const Item& item : board.fixed) {
+        if (item.kind == ItemKind::keepout) continue;
+        if (item.drill > 0 || item.first != item.last) site.drilled.push_back(&item);
+        if (item.net == no_net || std::find(nets.begin(), nets.end(), item.net) == nets.end()) continue;
+        joined.push_back(&item);
+        if (item.kind == ItemKind::pad && item.first == item.last) site.surface_pads[item.net].push_back(item.shape.bound());
+    }
+    for (PourLoad& load : pour_loads(board, joined))
+        if (!load.pads.empty()) site.loads.push_back(std::move(load));
+    const Nm step = static_cast<Nm>(constants::current_cell.value);
+    const auto snap = [&](Nm value) { return (value >= 0 ? value / step : (value - step + 1) / step) * step; };
+    for (const PourLoad& load : site.loads) {
+        std::map<std::pair<Nm, Nm>, Nm> nearest;
+        for (const Item* pad : load.pads) {
+            const Box bound = pad->shape.bound();
+            for (Nm y = snap(bound.y0 - site.reach); y <= bound.y1 + site.reach; y += step)
+                for (Nm x = snap(bound.x0 - site.reach); x <= bound.x1 + site.reach; x += step) {
+                    const Nm distance = apart_from({x, y}, bound);
+                    if (distance > site.reach) continue;
+                    const auto placed = nearest.emplace(std::make_pair(x, y), distance);
+                    if (!placed.second) placed.first->second = std::min(placed.first->second, distance);
+                }
+        }
+        std::vector<Spot> spots;
+        for (const auto& [key, distance] : nearest)
+            if (lands(world, site.surface_pads, rules, load.net, {key.first, key.second})) spots.emplace_back(Point{key.first, key.second}, distance);
+        site.landings.push_back(std::move(spots));
+    }
+    return site;
+}
+
+PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant, const PlanRules& rules) {
+    if (cell <= 0) throw RouteError("route: a power plan needs a stated layer and a positive cell size");
+    return plan_power(world, power_site(world, rails, cell, rules), layer, rails, cell, variant, rules);
+}
+
+PowerPlan plan_power(const World& world, const PowerSite& site, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant, const PlanRules& rules) {
     if (layer >= world.board().rules.layers.size() || cell <= 0) throw RouteError("route: a power plan needs a stated layer and a positive cell size");
     if (!(variant.press > 1) || !(variant.pinch >= 1)) throw RouteError("route: a power seed must grow the sharing charge each round and make a tight cell no cheaper than a roomy one");
     std::vector<int> laid = rails;
     seed_shuffle(laid, variant.seed, constants::axis_lay.value, layer);
-    PowerPlan plan = Planner(world, layer, laid, cell, variant).run();
+    PowerPlan plan = Planner(world, site, layer, laid, cell, variant, rules).run();
     const auto rank = [&](int net) { return std::find(rails.begin(), rails.end(), net) - rails.begin(); };
     std::stable_sort(plan.rails.begin(), plan.rails.end(), [&](const RailReport& one, const RailReport& two) { return rank(one.net) < rank(two.net); });
     return plan;
@@ -946,23 +1094,20 @@ std::string PowerPlan::summary(const Board& board) const {
     }
     out << "  " << joined << " of " << pins << " rail pins over their own copper; cells two rails wanted, round by round:";
     for (const std::size_t count : disputed) out << " " << count;
-    out << "\n";
+    out << "\n  each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, and a rail whose current needs more than the narrowest copper keeps "
+        << layout::to_mm(reserve) << " mm more in every crossing for the hole one via of another net cuts there (largest via pad, the pour clearance on each side, and the narrowest copper)\n";
     for (const RailReport& rail : rails) {
         out << "  " << board.nets[static_cast<std::size_t>(rail.net)].name << ": " << rail.area / square << " mm2 in " << rail.regions << " regions, " << rail.joined << " of " << rail.pins
             << " pins over its copper; ";
         out << std::setprecision(3);
-        const bool measured = rail.unmeasured.empty() && !rail.unmeasured_path;
-        if (rail.current <= 0 && measured) out << "no pin current stated, corridors at the least width";
-        else if (rail.needed == 0 && measured) out << "up to " << rail.current << " A in one place, copper wide enough for it everywhere";
-        else if (rail.needed == 0) out << "up to " << rail.current << " A in one place";
-        else
-            out << "up to " << rail.current << " A in one place; TOO NARROW at " << layout::to_mm(rail.weakest.x) << ", " << layout::to_mm(rail.weakest.y) << ": " << layout::to_mm(rail.corridor)
-                << " mm where " << layout::to_mm(rail.needed) << " mm is needed";
-        if (!rail.unmeasured.empty()) {
-            out << "; not measured in the plan, left to the check of the routed copper, these pins carry more current than its narrowest copper holds and none of its copper lies within " << layout::to_mm(rail.searched) << " mm of them:";
-            for (const std::string& name : rail.unmeasured) out << " " << name;
-        }
-        if (rail.unmeasured_path) out << "; not measured in the plan, left to the check of the routed copper, no pin that feeds it or none that draws from it lies on its copper";
+        if (rail.current > 0) out << "up to " << rail.current << " A in one place";
+        else if (rail.stated > 0) out << rail.stated << " A stated, none of it laid across its copper";
+        else out << "no pin current stated, corridors at the least width";
+        if (rail.needed == 0 && (rail.current > 0 || rail.stated > 0)) out << ", copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land";
+        else if (rail.needed > 0)
+            out << "; TOO NARROW at " << layout::to_mm(rail.weakest.x) << ", " << layout::to_mm(rail.weakest.y) << ": " << layout::to_mm(rail.corridor) << " mm where " << layout::to_mm(rail.needed)
+                << " mm is needed";
+        for (const std::string& finding : rail.findings) out << "; " << finding;
         out << std::setprecision(1);
         if (!rail.stranded.empty()) {
             out << "; left for tracks:";

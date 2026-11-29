@@ -16,7 +16,7 @@ public:
     std::size_t cells(std::size_t island) const { return sizes_[island]; }
     Nm least() const { return least_; }
     std::vector<std::size_t> under(const Item& item) const;
-    Nm width_between(std::size_t island, const std::vector<const Item*>& from, const std::vector<const Item*>& to, Nm enough) const;
+    Nm width_between(std::size_t island, const std::vector<const Item*>& from, const std::vector<const Item*>& to, Nm enough, std::vector<Point>* neck = nullptr, const Box* window = nullptr) const;
 
 private:
     Box box_{};
