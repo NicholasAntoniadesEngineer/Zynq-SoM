@@ -611,6 +611,80 @@ private:
                 open.push_back(grid_.index(column, row));
             }
         }
+        std::vector<std::vector<std::size_t>> necks;
+        PowerPlan plan = settle(owner, necks);
+        const auto lacking = [](const PowerPlan& judged) {
+            Nm sum = 0;
+            for (const RailReport& rail : judged.rails) sum += std::max<Nm>(0, rail.needed - rail.corridor);
+            return sum;
+        };
+        const auto seated = [](const PowerPlan& judged) {
+            std::size_t sum = 0;
+            for (const RailReport& rail : judged.rails) sum += rail.joined;
+            return sum;
+        };
+        std::vector<std::pair<int, int>> pushes;
+        for (std::size_t round = 0; round < static_cast<std::size_t>(constants::power_relief.value); ++round) {
+            int tight = unowned;
+            Nm worst = 0;
+            for (std::size_t index = 0; index < plan.rails.size(); ++index)
+                if (plan.rails[index].needed - plan.rails[index].corridor > worst) {
+                    worst = plan.rails[index].needed - plan.rails[index].corridor;
+                    tight = static_cast<int>(index);
+                }
+            if (tight == unowned) break;
+            std::vector<int> beside;
+            for (const std::size_t at : necks[static_cast<std::size_t>(tight)])
+                within(at, 2, [&](std::size_t near) {
+                    if (owner[near] != unowned && owner[near] != tight && std::find(beside.begin(), beside.end(), owner[near]) == beside.end()) beside.push_back(owner[near]);
+                });
+            std::sort(beside.begin(), beside.end());
+            int into = unowned;
+            PowerPlan best;
+            std::vector<int> best_owner;
+            std::vector<std::vector<std::size_t>> best_necks;
+            for (const int other : beside) {
+                std::vector<std::size_t> gained;
+                for (std::size_t at = 0; at < cells_; ++at) {
+                    if (owner[at] != unowned || !bare(rails_[static_cast<std::size_t>(tight)], at)) continue;
+                    bool mine = false, theirs = false, third = false;
+                    around(at, [&](std::size_t near) {
+                        mine = mine || owner[near] == tight;
+                        theirs = theirs || owner[near] == other;
+                        third = third || (owner[near] != unowned && owner[near] != tight && owner[near] != other);
+                    });
+                    if (mine && theirs && !third) gained.push_back(at);
+                }
+                if (gained.empty()) continue;
+                std::vector<int> trial = owner;
+                for (const std::size_t at : gained) trial[at] = tight;
+                for (const std::size_t at : gained)
+                    around(at, [&](std::size_t near) {
+                        if (trial[near] == other) trial[near] = unowned;
+                    });
+                std::vector<std::vector<std::size_t>> trial_necks;
+                PowerPlan judged = settle(trial, trial_necks);
+                bool spared = true;
+                for (std::size_t index = 0; index < plan.rails.size(); ++index)
+                    spared = spared && (static_cast<int>(index) == tight || judged.rails[index].needed - judged.rails[index].corridor <= plan.rails[index].needed - plan.rails[index].corridor);
+                if (!spared || seated(judged) < seated(plan) || lacking(judged) >= lacking(into == unowned ? plan : best)) continue;
+                into = other;
+                best = std::move(judged);
+                best_owner = std::move(trial);
+                best_necks = std::move(trial_necks);
+            }
+            if (into == unowned) break;
+            pushes.emplace_back(rails_[static_cast<std::size_t>(tight)].net, rails_[static_cast<std::size_t>(into)].net);
+            owner = std::move(best_owner);
+            plan = std::move(best);
+            necks = std::move(best_necks);
+        }
+        plan.pushes = std::move(pushes);
+        return plan;
+    }
+
+    PowerPlan settle(std::vector<int> owner, std::vector<std::vector<std::size_t>>& necks) const {
+        necks.assign(rails_.size(), {});
         if (solid_ > 1) {
             std::vector<char> kept(cells_, 0);
             for (std::int64_t row = 0; row + solid_ <= grid_.rows; ++row)
@@ -699,6 +773,7 @@ private:
                     row += grid_.row_of(at);
                 }
                 report.weakest = grid_.centre(column / static_cast<std::int64_t>(neck.size()), row / static_cast<std::int64_t>(neck.size()));
+                necks[static_cast<std::size_t>(self)] = neck;
             };
             if (fed > 0 && drawn > 0) {
                 judge(feeds, draws, std::min(fed, drawn));
@@ -797,6 +872,9 @@ std::string PowerPlan::summary(const Board& board) const {
         }
         out << "\n";
     }
+    for (const auto& [tight, other] : pushes)
+        out << "  " << board.nets[static_cast<std::size_t>(tight)].name << " was too narrow for its current and took one cell along its whole boundary with " << board.nets[static_cast<std::size_t>(other)].name
+            << ", which keeps the width its own current needs\n";
     return out.str();
 }
 

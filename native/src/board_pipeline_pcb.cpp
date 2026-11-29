@@ -346,7 +346,7 @@ void pcb_stages(Context& c){
             std::stable_sort(order.begin(),order.end(),[&](std::size_t a,std::size_t b){return better(attempts[a],attempts[b]);});
             const auto policy=pcb_emit_policy(stage.inputs.floorplan.project);
             std::ostringstream text;
-            text<<"SEED ROUTING: the seeds whose layout passed are routed in the order of the objective; the first whose routed board is complete and clean in KiCad is published\nseed | routed | KiCad on the routed board\n";
+            text<<"SEED ROUTING: the seeds whose layout passed are routed in the order of the objective; the first whose rail copper is wide enough and whose routed board is complete and clean in KiCad is published\nseed | rail copper | routed | KiCad on the routed board\n";
             std::optional<std::size_t> clean;
             for(const std::size_t k:order){
                 const auto& a=attempts[k];
@@ -357,20 +357,23 @@ void pcb_stages(Context& c){
                     if(policy.labels)own=labels::seat_labels(trial.placement.model,policy);
                     trial.emission=render_pcb(trial.placement.model,policy,nullptr,own?&*own:nullptr);
                     fs::create_directories(folder);
-                    publish_board_pcb(trial,folder);
+                    if(!publish_board_pcb(trial,folder).ample){
+                        text<<a.seed<<" | TOO NARROW somewhere (seeds/seed_"<<a.seed<<"/reports/power_layer.txt) | not routed | -\n";
+                        continue;
+                    }
                     const auto& judged=route_judged(c,trial,folder,folder/"routed");
                     publish_text(folder/"reports"/"routing.txt",judged.routed.report);
-                    text<<a.seed<<" | "<<(judged.routed.complete?"complete":"INCOMPLETE: "+judged.routed.left)<<" | "<<judged.errors<<" errors, "<<judged.unconnected<<" unconnected\n";
+                    text<<a.seed<<" | wide enough | "<<(judged.routed.complete?"complete":"INCOMPLETE: "+judged.routed.left)<<" | "<<judged.errors<<" errors, "<<judged.unconnected<<" unconnected\n";
                     if(!judged.routed.complete||judged.errors!=0||judged.unconnected!=0)continue;
                 }catch(const std::exception& error){
-                    text<<a.seed<<" | NOT ROUTED: "<<first_line(error.what())<<" | -\n";
+                    text<<a.seed<<" | - | NOT ROUTED: "<<first_line(error.what())<<" | -\n";
                     continue;
                 }
                 clean=k;fs::remove_all(folder);break;
             }
             if(clean){text<<"PUBLISHED seed "<<attempts[*clean].seed<<"\n";chosen=clean;
                 c.report("search.txt",search_text+"PUBLISHED seed "+std::to_string(attempts[*clean].seed)+": the first in the order of the objective whose routed board is complete and clean in KiCad (reports/seed_routing.txt)\n");}
-            else text<<"NO seed routed complete and clean; seed "<<attempts[*chosen].seed<<", the best by layout, is published as it is and the routing gate fails\n";
+            else text<<"NO seed has rail copper wide enough and routes complete and clean; seed "<<attempts[*chosen].seed<<", the best by layout, is published as it is and the routing gate fails\n";
             c.report("seed_routing.txt",text.str());
             return true;});
         auto& best=attempts[*chosen];

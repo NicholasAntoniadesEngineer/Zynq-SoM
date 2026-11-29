@@ -23,7 +23,9 @@ inline constexpr NamedConstant power_memory{"power_memory", 1, "cost", "policy",
     "charge a cell keeps for every round in which two rails wanted it, so that rails learn to go round places that were fought over"};
 inline constexpr NamedConstant share_rounds{"share_rounds", 4, "rounds", "policy",
     "times the rail whose pour is narrowest for its current, or a rail whose pins lie over the same ground, is tried on another power layer; each round plans two layers again for every rail tried, and a round that finds no move leaving less copper missing ends the search"};
-inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds};
+inline constexpr NamedConstant power_relief{"power_relief", 4, "rounds", "policy",
+    "times a rail too narrow for its current takes one cell along its whole boundary with one neighbour; a round is kept only when less copper is missing over all rails and no pin loses its copper, so a neighbour gives only width it can spare: up to one millimetre at the stated cell"};
+inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds, power_relief};
 }
 
 struct RailReport {
@@ -40,6 +42,7 @@ struct PowerPlan {
     std::vector<Region> regions;
     std::vector<RailReport> rails;
     std::vector<std::size_t> disputed;
+    std::vector<std::pair<int, int>> pushes = {};
     std::string summary(const Board& board) const;
     bool ample() const;
 };

@@ -287,6 +287,25 @@ void power_layer_is_shared() {
     gated.pin_current = {{"R.1", 5.0}, {"L.1", -4.9}, {"L.2", -0.1}};
     const PowerPlan uneven = plan_power(World(gated), power_layer, {second_net, first_net}, power_cell);
     require(uneven.ample() && uneven.rails.back().current == 5, "the copper is sized stretch by stretch, for the current that passes each: " + uneven.summary(gated));
+    const auto squeezed_through = [&](Nm opening) {
+        Board squeezed = board_of(six);
+        squeezed.rules.layers[power_layer].copper = copper;
+        squeezed.fixed.erase(std::remove_if(squeezed.fixed.begin(), squeezed.fixed.end(), [](const Item& item) { return item.net != ground; }), squeezed.fixed.end());
+        squeezed.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({15 * unit, outline.y0, 25 * unit, (outline.y1 - opening) / 2}), 0, "upper wall"});
+        squeezed.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({15 * unit, (outline.y1 + opening) / 2, 25 * unit, outline.y1}), 0, "lower wall"});
+        squeezed.fixed.push_back(pad(first_net, {6 * unit, 14 * unit}, "L.1"));
+        squeezed.fixed.push_back(pad(first_net, {34 * unit, 14 * unit}, "R.1"));
+        squeezed.fixed.push_back(pad(second_net, {6 * unit, 17 * unit}, "L.2"));
+        squeezed.fixed.push_back(pad(second_net, {34 * unit, 17 * unit}, "R.2"));
+        squeezed.pin_current = {{"R.1", 2.5}, {"L.1", -2.5}, {"R.2", 2.5}, {"L.2", -2.5}};
+        const PowerPlan both = plan_power(World(squeezed), power_layer, {first_net, second_net}, power_cell);
+        return std::make_pair(both, both.summary(squeezed));
+    };
+    const auto [roomy, roomy_text] = squeezed_through(7 * unit);
+    require(roomy.ample() && roomy.pushes.size() == 1, "of two loaded rails through one opening, the one left too narrow takes a cell from the other, which can spare it, and both are wide enough: " + roomy_text);
+    const auto [cramped, cramped_text] = squeezed_through(6 * unit);
+    require(!cramped.ample() && cramped.rails.front().needed == 0 && cramped.rails.back().needed > cramped.rails.back().corridor,
+            "where the opening cannot hold both, a rail gives no width it needs itself and the other is reported too narrow: " + cramped_text);
     require(std::abs(via_amps(12 * static_cast<Nm>(constants::mil_length.value)) - constants::via_ratings[3].amps.value) < 1e-9 && via_amps(3 * unit / 10) > constants::via_ratings[2].amps.value &&
                 via_amps(3 * unit / 10) < constants::via_ratings[3].amps.value && vias_for(0, 3 * unit / 10) == 1 && vias_for(2, 3 * unit / 10) == 3,
             "a 0.3 mm via carries a little under the table's 12 mil figure, so two amperes need three of them");
