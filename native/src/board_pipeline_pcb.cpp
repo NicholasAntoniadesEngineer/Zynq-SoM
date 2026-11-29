@@ -351,16 +351,21 @@ void pcb_stages(Context& c){
             for(const std::size_t k:order){
                 const auto& a=attempts[k];
                 BoardPcbStage trial;trial.circuits=stage.circuits;trial.inputs=stage.inputs;trial.placement=*a.placement;trial.placement.model=a.layout->model;trial.reached=rules::Stage::layout;
-                std::optional<labels::LabelSeating> own;
-                if(policy.labels)own=labels::seat_labels(trial.placement.model,policy);
-                trial.emission=render_pcb(trial.placement.model,policy,nullptr,own?&*own:nullptr);
                 const auto folder=c.out/"seeds"/("seed_"+std::to_string(a.seed));
-                fs::create_directories(folder);
-                publish_board_pcb(trial,folder);
-                const auto& judged=route_judged(c,trial,folder,folder/"routed");
-                publish_text(folder/"reports"/"routing.txt",judged.routed.report);
-                text<<a.seed<<" | "<<(judged.routed.complete?"complete":"INCOMPLETE: "+judged.routed.left)<<" | "<<judged.errors<<" errors, "<<judged.unconnected<<" unconnected\n";
-                if(!judged.routed.complete||judged.errors!=0||judged.unconnected!=0)continue;
+                try{
+                    std::optional<labels::LabelSeating> own;
+                    if(policy.labels)own=labels::seat_labels(trial.placement.model,policy);
+                    trial.emission=render_pcb(trial.placement.model,policy,nullptr,own?&*own:nullptr);
+                    fs::create_directories(folder);
+                    publish_board_pcb(trial,folder);
+                    const auto& judged=route_judged(c,trial,folder,folder/"routed");
+                    publish_text(folder/"reports"/"routing.txt",judged.routed.report);
+                    text<<a.seed<<" | "<<(judged.routed.complete?"complete":"INCOMPLETE: "+judged.routed.left)<<" | "<<judged.errors<<" errors, "<<judged.unconnected<<" unconnected\n";
+                    if(!judged.routed.complete||judged.errors!=0||judged.unconnected!=0)continue;
+                }catch(const std::exception& error){
+                    text<<a.seed<<" | NOT ROUTED: "<<first_line(error.what())<<" | -\n";
+                    continue;
+                }
                 clean=k;fs::remove_all(folder);break;
             }
             if(clean){text<<"PUBLISHED seed "<<attempts[*clean].seed<<"\n";chosen=clean;
