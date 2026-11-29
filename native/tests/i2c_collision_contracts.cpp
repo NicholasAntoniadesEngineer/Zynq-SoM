@@ -21,7 +21,6 @@ const char* const unlisted_text = "which is the net of none of";
 const char* const expander_sheet = "bringup_rails";
 const char* const services_sheet = "board_services";
 const char* const monitor_sheet = "power_mon";
-const char* const motor_sheet = "motor_sense";
 const char* const edid_sheet = "hdmi_rx";
 const char* const expander_strap = "A1";
 const char* const expander_supply = "+3V3_SC";
@@ -37,7 +36,7 @@ const char* const edid_part = "M24C02";
 const char* const edid_low_pin = "1";
 const char* const edid_supply_pin = "8";
 const int edid_raised_address = 0x51;
-const int third_monitor_address = 0x42;
+const int second_monitor_address = 0x41;
 std::size_t assertions = 0;
 void require(bool ok, const std::string& why) { ++assertions; if (!ok) throw std::runtime_error(why); }
 struct Temp {
@@ -102,7 +101,7 @@ int main(int argc, char** argv) {
     try {
         if (argc != expected_arguments) throw std::runtime_error("usage: i2c_collision_contracts REPOSITORY");
         const auto root = fs::absolute(argv[1]);
-        for (const std::string board : {"carrier", "devkit_mini"}) {
+        for (const std::string board : {"carrier", "devkit_mini", "motor_carrier"}) {
             check_i2c_address_collisions(load_project_circuits(resolve_project_paths(root, board)));
             std::cout << board << ": no I2C address collision\n";
         }
@@ -123,15 +122,19 @@ int main(int argc, char** argv) {
         rejected(eeprom, {std::string(services_sheet) + ":" + memory.ref + "=0x52", std::string(services_sheet) + ":U2=0x52"});
         failed_step(root, eeprom);
 
-        auto motor = carrier;
-        auto& sense = sheet(motor, motor_sheet);
-        const auto& third = part_with_id(sense, monitor_part_id);
-        require(device(build_i2c_inventory(carrier, default_part_facts()), motor_sheet, third.ref).address == third_monitor_address,
-                "the third current monitor is seen at 0x42");
-        rewire(sense, third.ref, pin_number(third, monitor_strap), monitor_ground);
-        const auto& first = part_with_id(sheet(motor, monitor_sheet), monitor_part_id);
-        rejected(motor, {std::string(motor_sheet) + ":" + third.ref + "=0x40", std::string(monitor_sheet) + ":" + first.ref + "=0x40"});
-        failed_step(root, motor);
+        auto monitors = carrier;
+        auto& sense = sheet(monitors, monitor_sheet);
+        std::vector<const CircuitPartIr*> found;
+        for (const auto& p : sense.parts)
+            if (p.lib_id.find(monitor_part_id) != std::string::npos || p.value.find(monitor_part_id) != std::string::npos) found.push_back(&p);
+        require(found.size() == 2, "the power monitor sheet carries two current monitors");
+        const auto& first = *found.front();
+        const auto& second = *found.back();
+        require(device(build_i2c_inventory(carrier, default_part_facts()), monitor_sheet, second.ref).address == second_monitor_address,
+                "the second current monitor is seen at 0x41");
+        rewire(sense, second.ref, pin_number(second, monitor_strap), monitor_ground);
+        rejected(monitors, {std::string(monitor_sheet) + ":" + second.ref + "=0x40", std::string(monitor_sheet) + ":" + first.ref + "=0x40"});
+        failed_step(root, monitors);
 
         auto separate = carrier;
         auto& edid = sheet(separate, edid_sheet);
@@ -146,7 +149,7 @@ int main(int argc, char** argv) {
         require(i2c_address_collisions(split).empty(), "same address on separate buses is not a collision");
 
         auto unlisted = carrier;
-        auto& loose = sheet(unlisted, motor_sheet);
+        auto& loose = sheet(unlisted, monitor_sheet);
         const auto& strapped = part_with_id(loose, monitor_part_id);
         std::set<std::string> targets;
         for (const std::string name : {"GND", "VS", "SDA", "SCL"}) targets.insert(net_of(loose, strapped.ref, pin_number(strapped, name)));
@@ -157,7 +160,7 @@ int main(int argc, char** argv) {
         try { (void)build_i2c_inventory(unlisted, default_part_facts()); }
         catch (const I2cBusError& e) {
             refused = std::string(e.what()).find(unlisted_text) != std::string::npos &&
-                      std::string(e.what()).find(std::string(motor_sheet) + ":" + strapped.ref) != std::string::npos;
+                      std::string(e.what()).find(std::string(monitor_sheet) + ":" + strapped.ref) != std::string::npos;
             require(refused, std::string("unexpected failure: ") + e.what());
         }
         require(refused, "a strap tied to an unlisted net was accepted");

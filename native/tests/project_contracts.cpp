@@ -469,7 +469,7 @@ void repository_contracts(Suite& suite, const fs::path& repo) {
     const std::vector<std::string> carrier_names = {
         "board_aux", "board_qwiic", "board_services", "bringup_en", "bringup_en_modules", "bringup_modules", "bringup_rails",
         "camera", "debug_boot", "ethernet", "fmc", "hdmi_rx", "hdmi_rx_term", "hdmi_tx", "lcd", "mechanical", "microsd",
-        "motor_pwm", "motor_sense", "pd_input", "pmod", "pmod_expansion", "power", "power_mon", "power_som", "rj45_connector",
+        "pd_input", "pmod", "pmod_expansion", "power", "power_mon", "power_som", "rj45_connector",
         "som_decoupling", "som_j1", "som_j2", "som_j3", "uart_bridge", "usb_jtag", "usb_jtag_connector", "usb_pd", "usb_uart_connector", "usbc_otg", "user_io"};
     const std::vector<std::string> devkit_names = {"debug_boot", "mechanical", "pd_input", "power", "power_mon", "power_som", "som_decoupling", "som_j1", "som_j2", "som_j3", "uart_bridge", "usb_uart_connector"};
     for (const std::string project : {"carrier", "devkit_mini"}) {
@@ -554,7 +554,7 @@ void repository_contracts(Suite& suite, const fs::path& repo) {
         const auto carrier = load_project_circuit(carrier_paths, "som_j2");
         const auto devkit = load_project_circuit(devkit_paths, "som_j2");
         require(record(carrier.circuit) != record(devkit.circuit), "devkit silently loaded carrier IR");
-        require(circuit_catalog_count() == 37 && record(lookup_circuit_catalog("som_j2")) == before, "direct load changed process-global catalog");
+        require(circuit_catalog_count() == 35 && record(lookup_circuit_catalog("som_j2")) == before, "direct load changed process-global catalog");
     });
     suite.run("real projects with only JSON and no catalog", [&] {
         TempDir tmp;

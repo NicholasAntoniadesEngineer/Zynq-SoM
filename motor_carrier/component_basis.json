@@ -982,203 +982,203 @@
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "C1",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_RAIL_HF",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "C6",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_RAIL_HF",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "C7",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_CP_CAP",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R4",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_DVDT_R",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "C8",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_DVDT_C",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R5",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_RSET",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R6",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_RISCP",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R7",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_RILIM",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "C9",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_TMR",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R8",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_RIMON",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R9",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_ANALOG_SERIES",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R10",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_FLT_PULL",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R11",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_EN_PULL",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R12",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_VSENSE_TOP",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R13",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_VSENSE_BOTTOM",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "C10",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_VSENSE_FILTER",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R14",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_ANALOG_SERIES",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "RS1",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_SHUNT",
-      "type": "RLM25FEGMR50M:RLM25FEGMR50M"
+      "type": "RLP25FEGMR005:RLP25FEGMR005"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "C2",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_MON_BYPASS",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R1",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_ALERT_PULL",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "C3",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_RAIL_BULK",
       "type": "RVT1H471M1213:RVT1H471M1213"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "C4",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_RAIL_BULK",
       "type": "RVT1H471M1213:RVT1H471M1213"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "C5",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_RAIL_HF",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "RT1",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_STAR_TIE",
       "type": "RLM25FEGMR50M:RLM25FEGMR50M"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R2",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_LIVE_LED_R",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "R3",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_LIVE_LED_R",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "C11",
       "attribute": "value",
       "declaration": "subsystems.ESC_POWER_RAIL_HF",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "STM32_I2C2_SDA",
       "attribute": "speed_hz",
       "declaration": "subsystems.ESC_POWER_I2C_SPEED",
       "type": "i2c"
     },
     {
-      "sheet": "esc_power",
+      "sheet": "esc_power_and_control",
       "target": "STM32_I2C2_SCL",
       "attribute": "speed_hz",
       "declaration": "subsystems.ESC_POWER_I2C_SPEED",
@@ -1367,162 +1367,162 @@
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "C1",
+      "sheet": "esc_power_and_control",
+      "target": "C12",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_DRIVER_BYPASS",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_io",
-      "target": "R1",
+      "sheet": "esc_power_and_control",
+      "target": "R17",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_OE_PULLUP",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "R2",
+      "sheet": "esc_power_and_control",
+      "target": "R18",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_SERVO_ISET",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "C2",
+      "sheet": "esc_power_and_control",
+      "target": "C13",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_SERVO_IN",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_io",
-      "target": "C3",
+      "sheet": "esc_power_and_control",
+      "target": "C14",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_SERVO_OUT",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_io",
-      "target": "R3",
+      "sheet": "esc_power_and_control",
+      "target": "R19",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_SERVO_EN_PULL",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "C4",
+      "sheet": "esc_power_and_control",
+      "target": "C15",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_RX_BYPASS",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_io",
-      "target": "C5",
+      "sheet": "esc_power_and_control",
+      "target": "C16",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_RX_BYPASS",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_io",
-      "target": "R4",
+      "sheet": "esc_power_and_control",
+      "target": "R20",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_IDLE_BIAS",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "R5",
+      "sheet": "esc_power_and_control",
+      "target": "R21",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_IDLE_BIAS",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "R6",
+      "sheet": "esc_power_and_control",
+      "target": "R22",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_IDLE_BIAS",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "R7",
+      "sheet": "esc_power_and_control",
+      "target": "R23",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_IDLE_BIAS",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "R8",
+      "sheet": "esc_power_and_control",
+      "target": "R24",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_IDLE_BIAS",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "R9",
+      "sheet": "esc_power_and_control",
+      "target": "R25",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_IDLE_BIAS",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "R10",
+      "sheet": "esc_power_and_control",
+      "target": "R26",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_IDLE_BIAS",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "R11",
+      "sheet": "esc_power_and_control",
+      "target": "R27",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_IDLE_BIAS",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "R12",
+      "sheet": "esc_power_and_control",
+      "target": "R28",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_IDLE_SEL_PULL",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "C6",
+      "sheet": "esc_power_and_control",
+      "target": "C17",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_RX_BYPASS",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_io",
-      "target": "R13",
+      "sheet": "esc_power_and_control",
+      "target": "R29",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_TLM_SERIES",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "R14",
+      "sheet": "esc_power_and_control",
+      "target": "R30",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_TLM_PULL",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "C7",
+      "sheet": "esc_power_and_control",
+      "target": "C18",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_RX_BYPASS",
       "type": "Device:C"
     },
     {
-      "sheet": "esc_io",
-      "target": "R16",
+      "sheet": "esc_power_and_control",
+      "target": "R31",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_LIVE_LED_R",
       "type": "Device:R"
     },
     {
-      "sheet": "esc_io",
-      "target": "R15",
+      "sheet": "esc_power_and_control",
+      "target": "R32",
       "attribute": "value",
       "declaration": "subsystems.ESC_IO_OE_SENSE_SERIES",
       "type": "Device:R"
@@ -1680,6 +1680,118 @@
       "attribute": "speed_hz",
       "declaration": "subsystems.BOARD_CONTROL_I2C_SPEED",
       "type": "i2c"
+    },
+    {
+      "sheet": "esc_power_and_control",
+      "target": "R15",
+      "attribute": "value",
+      "declaration": "subsystems.ESC_POWER_OV_TOP",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "esc_power_and_control",
+      "target": "R16",
+      "attribute": "value",
+      "declaration": "subsystems.ESC_POWER_OV_BOTTOM",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "C15",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_OR_VCAP",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "C17",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_OR_VCAP",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "C16",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "C18",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "R12",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_LATCH_FEED",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "R13",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_LATCH_PNP_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "C19",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_LATCH_PNP_FILTER",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "R14",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_LATCH_NPN_SERIES",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "R15",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_LATCH_NPN_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "C20",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_LATCH_NPN_FILTER",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "R16",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_LATCH_OUT_SERIES",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "R17",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_LATCH_OUT_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "R18",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_KILL_SERIES",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "vbat_supply",
+      "target": "R19",
+      "attribute": "value",
+      "declaration": "subsystems.VBAT_SUPPLY_KILL_PULL",
+      "type": "Device:R"
     }
   ],
   "sheets": [
@@ -1687,8 +1799,7 @@
     "bringup_en",
     "can_bus",
     "debug_boot",
-    "esc_io",
-    "esc_power",
+    "esc_power_and_control",
     "ethernet",
     "mechanical",
     "microsd",

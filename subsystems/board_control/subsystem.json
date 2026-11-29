@@ -23,7 +23,8 @@
     "+5V",
     "+5V_FAN",
     "FAN_PWM",
-    "FAN_TACH"
+    "FAN_TACH",
+    "BAT_KILL"
   ],
   "placement": {
     "region": "board",
@@ -165,7 +166,7 @@
     {
       "ref": "TP1",
       "symbol": "Connector:TestPoint",
-      "value": "XP16",
+      "value": "BAT_KILL",
       "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
       "fields": {
         "BOM": "exclude"
@@ -517,11 +518,12 @@
       ]
     },
     {
-      "name": "XP16",
+      "name": "BAT_KILL",
       "pins": [
         "U1.19",
         "TP1.1"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "XP17",
@@ -708,6 +710,13 @@
     },
     {
       "net": "FAN_TACH",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "BAT_KILL",
       "kind": "single",
       "expect": {
         "instance": "non_empty"

@@ -133,17 +133,6 @@
     {"sheet": "hdmi_rx_term", "target": "R8", "attribute": "value", "declaration": "carrier.hdmi_rx_term.term", "type": "Device:R"},
     {"sheet": "hdmi_rx_term", "target": "C1", "attribute": "value", "declaration": "carrier.hdmi_rx_term.avcc_hf", "type": "Device:C"},
     {"sheet": "hdmi_rx_term", "target": "C2", "attribute": "value", "declaration": "carrier.hdmi_rx_term.avcc_reservoir", "type": "Device:C"},
-    {"sheet": "motor_pwm", "target": "C1", "attribute": "value", "declaration": "carrier.motor_pwm.switch_decap", "type": "Device:C"},
-    {"sheet": "motor_pwm", "target": "R1", "attribute": "value", "declaration": "carrier.motor_pwm.oe_pullup", "type": "Device:R"},
-    {"sheet": "motor_pwm", "target": "R2", "attribute": "value", "declaration": "carrier.motor_pwm.servo_iset", "type": "Device:R"},
-    {"sheet": "motor_pwm", "target": "C2", "attribute": "value", "declaration": "carrier.motor_pwm.in_reservoir", "type": "Device:C"},
-    {"sheet": "motor_pwm", "target": "C3", "attribute": "value", "declaration": "carrier.motor_pwm.servo_holdup", "type": "Device:C"},
-    {"sheet": "motor_sense", "target": "C1", "attribute": "value", "declaration": "carrier.motor_sense.rail_hf", "type": "Device:C"},
-    {"sheet": "motor_sense", "target": "RS1", "attribute": "value", "declaration": "carrier.motor_sense.shunt", "type": "RLM12FTCMR010:RLM12FTCMR010"},
-    {"sheet": "motor_sense", "target": "C2", "attribute": "value", "declaration": "carrier.motor_sense.supply_hf", "type": "Device:C"},
-    {"sheet": "motor_sense", "target": "C3", "attribute": "value", "declaration": "carrier.motor_sense.supply_bulk", "type": "Device:C"},
-    {"sheet": "motor_sense", "target": "R1", "attribute": "value", "declaration": "carrier.motor_sense.fault_pullup", "type": "Device:R"},
-    {"sheet": "motor_sense", "target": "C4", "attribute": "value", "declaration": "carrier.motor_sense.rail_bulk", "type": "Device:C_Polarized"},
     {"sheet": "power_mon", "target": "RS1", "attribute": "value", "declaration": "carrier.power_mon.shunt_3a", "type": "RLM12FTCMR010:RLM12FTCMR010"},
     {"sheet": "power_mon", "target": "RS2", "attribute": "value", "declaration": "carrier.power_mon.shunt_3a", "type": "RLM12FTCMR010:RLM12FTCMR010"},
     {"sheet": "power_mon", "target": "RS3", "attribute": "value", "declaration": "carrier.power_mon.shunt_3a", "type": "RLM12FTCMR010:RLM12FTCMR010"},
@@ -235,8 +224,6 @@
     {"sheet": "fmc", "target": "FMC_LA10_N", "attribute": "impedance", "declaration": "carrier.fmc.pair_impedance", "type": "diff_pair"},
     {"sheet": "fmc", "target": "FMC_LA11_P", "attribute": "impedance", "declaration": "carrier.fmc.pair_impedance", "type": "diff_pair"},
     {"sheet": "fmc", "target": "FMC_LA11_N", "attribute": "impedance", "declaration": "carrier.fmc.pair_impedance", "type": "diff_pair"},
-    {"sheet": "motor_sense", "target": "STM32_I2C2_SDA", "attribute": "speed_hz", "declaration": "carrier.motor_sense.i2c_speed", "type": "i2c"},
-    {"sheet": "motor_sense", "target": "STM32_I2C2_SCL", "attribute": "speed_hz", "declaration": "carrier.motor_sense.i2c_speed", "type": "i2c"},
     {"sheet": "power_mon", "target": "STM32_I2C2_SDA", "attribute": "speed_hz", "declaration": "carrier.power_mon.i2c_speed", "type": "i2c"},
     {"sheet": "power_mon", "target": "STM32_I2C2_SCL", "attribute": "speed_hz", "declaration": "carrier.power_mon.i2c_speed", "type": "i2c"},
     {"sheet": "camera", "target": "R1", "attribute": "value", "declaration": "subsystems.CAMERA_LANE_TERM", "type": "Device:R"},
@@ -409,6 +396,6 @@
     {"sheet": "usbc_otg", "target": "R2", "attribute": "value", "declaration": "subsystems.OTG_CC_RP", "type": "Device:R"},
     {"sheet": "usbc_otg", "target": "R4", "attribute": "value", "declaration": "subsystems.OTG_ID_STRAP", "type": "Device:R"}
   ],
-  "sheets": ["board_aux", "board_qwiic", "board_services", "bringup_en", "bringup_en_modules", "bringup_modules", "bringup_rails", "camera", "debug_boot", "ethernet", "fmc", "hdmi_rx", "hdmi_rx_term", "hdmi_tx", "lcd", "mechanical", "microsd", "motor_pwm", "motor_sense", "pd_input", "pmod", "pmod_expansion", "power", "power_mon", "power_som", "rj45_connector", "som_decoupling", "som_j1", "som_j2", "som_j3", "uart_bridge", "usb_jtag", "usb_jtag_connector", "usb_pd", "usb_uart_connector", "usbc_otg", "user_io"]
+  "sheets": ["board_aux", "board_qwiic", "board_services", "bringup_en", "bringup_en_modules", "bringup_modules", "bringup_rails", "camera", "debug_boot", "ethernet", "fmc", "hdmi_rx", "hdmi_rx_term", "hdmi_tx", "lcd", "mechanical", "microsd", "pd_input", "pmod", "pmod_expansion", "power", "power_mon", "power_som", "rj45_connector", "som_decoupling", "som_j1", "som_j2", "som_j3", "uart_bridge", "usb_jtag", "usb_jtag_connector", "usb_pd", "usb_uart_connector", "usbc_otg", "user_io"]
 }
 

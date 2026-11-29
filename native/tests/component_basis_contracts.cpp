@@ -28,19 +28,17 @@ std::vector<ReviewedMigration> reviewed_migrations() {
         rows.push_back({"carrier","bringup_modules",target,"carrier.bringup_modules.switch_decap","carrier.bringup_modules.in_reservoir"});
     for(const char* target : {"C4","C12","C16","C18"})
         rows.push_back({"carrier","bringup_modules",target,"carrier.bringup_modules.switch_decap","carrier.bringup_modules.out_reservoir"});
-    rows.push_back({"carrier","motor_pwm","C2","carrier.motor_pwm.switch_decap","carrier.motor_pwm.in_reservoir"});
     return rows;
 }
 std::vector<ReviewedBasisText> reviewed_basis_texts() {
     return {
         {"carrier.bringup_modules.switch_decap","Local HF bypass on each SY6280 OUT whose gated rail already carries at least 10uF nominal on the net from the module sheets (dossier 3.2 wiring note). LCSC C14663."},
-        {"carrier.motor_pwm.switch_decap","HCT245 VCC bypass at U1. LCSC C14663."},
         {"carrier.bringup_modules.sd_bleed","ONLY the SD rail gets this. A microSD power-cycle re-init needs VDD below ~0.5 V. The fitted SY6280AAC has an auto output discharge (120 ohm typical, Silergy SY6280/A application note Rev1.0C p.1 ordering table and p.4), so a switched-off output does not strand above 0.5 V; the resistor is kept as a defined bleed path on +3V3_SD, not as the only discharge. 0.33 mA static is far under the 1 A limit and cannot mis-trip (research R5; audit 2026-06-20). LCSC C25804."}};
 }
 std::vector<ReviewedDeclaration> reviewed_new_declarations() {
     return {
         {"carrier.bringup_modules.in_reservoir","10u"},{"carrier.bringup_modules.out_reservoir","10u"},
-        {"carrier.motor_pwm.in_reservoir","10u"},{"carrier.board_qwiic.clamp_bypass","100n"},
+        {"carrier.board_qwiic.clamp_bypass","100n"},
         {"subsystems.LCD_TOUCH_CLAMP_BYPASS","100n"},{"subsystems.PD_INPUT_CLAMP_BYPASS","100n"}};
 }
 const char* const loader_board = "board_x";

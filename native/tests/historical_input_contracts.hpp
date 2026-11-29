@@ -126,14 +126,6 @@ inline void restore_value(schgen::CircuitSheetIr& live, const std::string& ref, 
     require(part.value == current, "reviewed value spelling " + live.name + "." + ref);
     part.value = historical;
 }
-inline void restore_clamp(schgen::CircuitSheetIr& live, const std::string& ref) {
-    auto& part = unique_part(live, ref);
-    require(lcsc_code(part) == "C178227" && part.pin_names.size() == 2 && part.pin_names[0].name == "C" &&
-            part.pin_names[0].numbers == std::vector<std::string>{"1"} && part.pin_names[1].name == "A" &&
-            part.pin_names[1].numbers == std::vector<std::string>{"2"}, "reviewed clamp identity " + live.name + "." + ref);
-    for (auto& field : part.fields) if (field.key == "LCSC") field.value = "C42440491";
-    part.pin_names = {{"A", {"2"}}, {"K", {"1"}}};
-}
 inline void restore_wire_connector(schgen::CircuitSheetIr& live, const std::string& ref) {
     auto& part = unique_part(live, ref);
     require(part.lib_id == "ZX-SH1.0-4PLT:ZX-SH1.0-4PLT" && part.value == "ZX-SH1.0-4PLT" &&
@@ -219,7 +211,6 @@ inline schgen::CircuitSheetIr project_reviewed_circuit(schgen::CircuitSheetIr li
     if (project_name == "carrier" && live.name == "fmc") drop_code(live, "J1", "C50980");
     if (project_name == "carrier" && live.name == "usb_jtag") restore_code(live, "C327125", "C162205", 2);
     if (live.name == "power_som") restore_value(live, "R14", "47k5", "47.5k");
-    if (project_name == "carrier" && live.name == "motor_sense") restore_clamp(live, "D1");
     if (live.name == "som_j1") restore_module_connector(live, "J1");
     if (live.name == "som_j2") restore_module_connector(live, "J2");
     if (live.name == "som_j3") restore_module_connector(live, "J3");
@@ -227,7 +218,6 @@ inline schgen::CircuitSheetIr project_reviewed_circuit(schgen::CircuitSheetIr li
         for (const auto* ref : {"C1", "C3", "C5", "C7", "C9", "C11", "C13", "C15", "C17", "C19", "C4", "C12", "C16", "C18"})
             restore_capacitor(live, ref);
     }
-    if (project_name == "carrier" && live.name == "motor_pwm") restore_capacitor(live, "C2");
     if (project_name == "carrier" && live.name == "board_qwiic") drop_clamp_capacitor(live, "C1", "+3V3");
     if (project_name == "carrier" && live.name == "lcd") drop_clamp_capacitor(live, "C6", "+3V3");
     if (live.name == "pd_input") drop_clamp_capacitor(live, "C4", "+3V3_SC");
