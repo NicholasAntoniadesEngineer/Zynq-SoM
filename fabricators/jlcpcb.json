@@ -487,6 +487,20 @@
         "source_url": "https://jlcpcb.com/capabilities/pcb-capabilities",
         "read_utc": "2026-11-21T12:50:04Z",
         "quote": "Via diameter should be 0.1mm(0.15mm preferred) larger than Via hole size"
+      },
+      "filled_capped_min_layers": {
+        "value": 6,
+        "unit": "pcs",
+        "source_url": "https://jlcpcb.com/capabilities/pcb-capabilities",
+        "read_utc": "2026-11-29T03:40:00Z",
+        "quote": "This process is the default for 6-layer and above multilayer boards."
+      },
+      "filled_capped_max_diameter_mm": {
+        "value": 0.55,
+        "unit": "mm",
+        "source_url": "https://jlcpcb.com/capabilities/pcb-capabilities",
+        "read_utc": "2026-11-29T03:40:00Z",
+        "quote": "Compatible with via diameters from 0.15 to 0.55 mm."
       }
     },
     "plated_slot": {

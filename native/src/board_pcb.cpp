@@ -104,6 +104,10 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
         if (faces.empty()) throw ProjectError("net class " + name + " has a pair geometry solved for an outer layer over ground, and the stack-up has no such layer to route it on");
         setup.class_layers[name] = faces;
     }
+    const auto& fabricator = board_fabrication().profile;
+    const PcbEmitPolicy policy = pcb_emit_policy(stage.inputs.floorplan.project);
+    setup.search.pad_vias = static_cast<double>(board_stackup().copper.size()) >= fabricator.number(fabricator_key::via_capped_layers) &&
+                            std::max(policy.signal_via_size, policy.thermal_via_size) <= fabricator.number(fabricator_key::via_capped_diameter);
     const RailPinCurrents currents = board_pin_currents(stage);
     setup.pin_current = currents.pins;
     setup.taps = currents.taps;

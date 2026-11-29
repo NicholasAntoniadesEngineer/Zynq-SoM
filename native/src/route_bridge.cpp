@@ -154,7 +154,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "class_layers", "pin_current_a", "pair_skew_mm", "continuous_reference", "taps"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "via_in_pad", "class_layers", "pin_current_a", "pair_skew_mm", "continuous_reference", "taps"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -167,6 +167,9 @@ RunSetup read_setup(const JsonNode& root) {
     const JsonNode* only = object_field(root, "pairs_only");
     if (!only || only->kind != JsonKind::Bool) throw RouteError("route setup: 'pairs_only' must be true or false");
     setup.pairs_only = only->bool_value;
+    const JsonNode* padded = object_field(root, "via_in_pad");
+    if (!padded || padded->kind != JsonKind::Bool) throw RouteError("route setup: 'via_in_pad' must be true or false: whether the fabricator fills and caps vias, so that one may stand in a pad");
+    setup.search.pad_vias = padded->bool_value;
     const JsonNode* kept = object_field(root, "class_layers");
     if (!kept || kept->kind != JsonKind::Object) throw RouteError("route setup: 'class_layers' must be an object naming, for each net class kept to certain layers, those layers; empty when none is");
     for (const auto& [name, layers] : kept->object_value) {
@@ -219,7 +222,7 @@ std::string setup_text(const RunSetup& setup) {
         return result + "\"";
     };
     out << "{\n \"schema\": \"" << setup_schema << "\",\n \"pitch_mm\": " << layout::to_mm(setup.search.pitch) << ",\n \"passes\": " << setup.passes << ",\n \"search_budget\": "
-        << setup.search.budget << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"class_layers\": {";
+        << setup.search.budget << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"via_in_pad\": " << (setup.search.pad_vias ? "true" : "false") << ",\n \"class_layers\": {";
     bool first = true;
     for (const auto& kept : setup.class_layers) {
         out << (first ? "\n  " : ",\n  ") << quoted(kept.first) << ": [";
@@ -370,6 +373,18 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     for (const std::string& row : judged.starved) out << "    " << row << "\n";
     out << "  sense pins not taken to the pad they sense at: " << judged.taps.size() << "\n";
     for (const std::string& row : judged.taps) out << "    " << row << "\n";
+    std::size_t padded = 0;
+    for (const Item& item : world.routed()) {
+        if (item.kind != ItemKind::via) continue;
+        const Point at = item.shape.core[0];
+        for (const Item& pad : board.fixed) {
+            const Box bound = pad.shape.bound();
+            if (pad.kind != ItemKind::pad || pad.first != pad.last || pad.net != item.net || at.x < bound.x0 || at.x > bound.x1 || at.y < bound.y0 || at.y > bound.y1) continue;
+            ++padded;
+            break;
+        }
+    }
+    out << "  vias standing in a pad of their own net, which the fabricator must fill and cap: " << padded << (setup.search.pad_vias ? "" : " (none allowed by the setup)") << "\n";
     std::string left;
     const auto count = [&](std::size_t found, const std::string& what) {
         if (found != 0) left += (left.empty() ? "" : "; ") + std::to_string(found) + " " + what;

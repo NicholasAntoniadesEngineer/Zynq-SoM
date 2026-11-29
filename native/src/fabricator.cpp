@@ -79,6 +79,8 @@ std::vector<Row> schema_rows() {
     add("fab.via.min_diameter_mm", unit_length, Kind::number);
     add("fab.via.diameter_over_hole_mm", unit_length, Kind::number);
     add("fab.via.diameter_over_hole_preferred_mm", unit_length, Kind::number);
+    add("fab.via.filled_capped_min_layers", unit_count, Kind::number);
+    add("fab.via.filled_capped_max_diameter_mm", unit_length, Kind::number);
     add("fab.plated_slot.width_min_mm", unit_length, Kind::number);
     add("fab.plated_slot.length_ratio_min", unit_ratio, Kind::number);
     add("fab.npth_slot_min_mm", unit_length, Kind::number);

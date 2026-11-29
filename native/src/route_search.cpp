@@ -369,6 +369,14 @@ public:
                  board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance, world_.plane(layer))))
                 free = false;
         if (free && in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe)) free = false;
+        if (free && !setup_.pad_vias) {
+            const Point at = point(cell);
+            for (const std::size_t id : world_.conflicts(Item{ItemKind::via, no_net, probe.first, probe.last, disc(at, 0), 0, {}, 0})) {
+                const Item& item = world_.item(id);
+                const Box bound = item.shape.bound();
+                if (item.kind == ItemKind::pad && item.first == item.last && item.net == net_ && at.x >= bound.x0 && at.x <= bound.x1 && at.y >= bound.y0 && at.y <= bound.y1) free = false;
+            }
+        }
         if (free) {
             std::vector<std::size_t> found = world_.conflicts(probe);
             if (partner_ != no_net) {

@@ -111,6 +111,7 @@ It needs no network and no other program.
 | `passes` | `6` | Rounds of pulling blocking nets out and routing them again |
 | `search_budget` | `400000` | Points one search for one connection may open |
 | `pairs_only` | `false` | Stop after the differential pairs |
+| `via_in_pad` | `true` | Whether a via may stand in a pad of its own net. The pipeline sets it from the fabricator's data: true where vias are filled and capped as standard (JLCPCB: six layers and up, via diameters to 0.55 mm). The report counts such vias |
 | `class_layers` | `{"DP100_DIFF": ["F.Cu", "B.Cu"]}` | Net classes whose tracks may lie only on the named layers; `{}` when none is kept to a layer. A pair's width and gap give its impedance only on the layers they were solved for |
 | `pin_current_a` | `{"L4001.2": 2.2, "J8001.1": -0.08}` | Amperes each named pin feeds into its net (positive) or draws from it (negative). The power layer plan sizes each stretch of a rail's copper for the current through it, by IPC-2221 at a 10 K rise; `{}` when none is stated |
 | `pair_skew_mm` | `{"USB_D+": 3.81}` | For either net of a pair, the most its two tracks may differ in length. A pair over it gets small bumps on its shorter track, starting at the end where the lengths part, until it is within the limit; the report says how many, or that there was no room; `{}` when no pair is matched |

@@ -719,6 +719,27 @@ void plane_lookup_is_exact() {
             "the layer's questions give the same answers through the lookup");
 }
 
+void pad_vias_follow_the_setup() {
+    using namespace fixture;
+    Board board = board_of(six);
+    board.fixed = {pad(first_net, left, "A.1"), pad(first_net, right, "B.1", six - 1, six - 1)};
+    RunSetup setup;
+    setup.search.pad_vias = false;
+    World world(board);
+    const RunReport run = route_all(world, setup);
+    std::size_t padded = 0, drilled = 0;
+    for (const Item& item : world.routed()) {
+        if (item.kind != ItemKind::via) continue;
+        ++drilled;
+        for (const Item& land : board.fixed) {
+            const Box bound = land.shape.bound();
+            const Point at = item.shape.core[0];
+            if (at.x >= bound.x0 && at.x <= bound.x1 && at.y >= bound.y0 && at.y <= bound.y1) ++padded;
+        }
+    }
+    require(run.complete() && drilled > 0 && padded == 0, "with vias in pads refused by the setup, a net that must change layer drills beside its pads: " + run.summary(board));
+}
+
 void spokes_are_kept_clear() {
     using namespace fixture;
     Board board = board_of(six);
@@ -739,6 +760,7 @@ void spokes_are_kept_clear() {
 
 int main() {
     try {
+        pad_vias_follow_the_setup();
         plane_lookup_is_exact();
         spokes_are_kept_clear();
         lanes_are_kept_until_left();
