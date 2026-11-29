@@ -544,6 +544,25 @@ std::size_t shut_count(const Kernel& kernel) {
         [](const Violation& violation) { return violation.kind == Breach::plug_path; }));
 }
 
+std::pair<std::size_t, Nm> turn_about(Kernel& kernel) {
+    const Problem& problem = kernel.problem();
+    std::size_t turned = 0;
+    const Nm start = kernel.routed_length();
+    for (std::size_t part = 0; part < problem.parts.size(); ++part) {
+        const Part& subject = problem.parts[part];
+        if (subject.fixed || subject.pad_nets.size() != 2 || subject.pad_nets.front() == subject.pad_nets.back()) continue;
+        Pose pose = kernel.placement()[part];
+        pose.turn = combined(pose.turn, Turn::half);
+        if (kernel.rejection(part, pose)) continue;
+        const Nm before = kernel.routed_length();
+        const Snapshot was = kernel.snapshot();
+        if (!kernel.move(part, pose)) continue;
+        if (kernel.routed_length() < before && kernel.violations().empty()) ++turned;
+        else kernel.restore(was);
+    }
+    return {turned, start - kernel.routed_length()};
+}
+
 bool turn_in_place(Kernel& kernel, std::size_t part) {
     const Pose from = kernel.placement()[part];
     const std::size_t shut = shut_count(kernel);
@@ -1202,6 +1221,7 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
     }
     result.reseat = attract(kernel, settings.pitch, static_cast<Nm>(constants::sink_reach.value));
     result.rear_after = rear(kernel.placement());
+    std::tie(result.turned, result.turned_gain) = turn_about(kernel);
     const std::vector<RepairRow> settled = seat_taps(kernel, settings);
     result.repairs.insert(result.repairs.end(), settled.begin(), settled.end());
     follow_taps(kernel, settings, {});
@@ -1346,6 +1366,8 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
          << result.reseat.to_rear << " to the rear, " << result.reseat.far_seated
          << " to the nearest room beyond the first search); preferences met " << result.reseat.met_before << " to "
          << result.reseat.met_after << "\n"
+         << "TURNED ABOUT: " << result.turned << " two-pad parts turned half round where they stood, each because that shortened the wiring and broke no rule; airwire shorter by "
+         << to_mm(result.turned_gain) << " mm\n"
          << "FACES: top "
          << binding.placement.size() - result.rear_before << " to " << binding.placement.size() - result.rear_after
          << ", rear " << result.rear_before << " to " << result.rear_after << "\n";
