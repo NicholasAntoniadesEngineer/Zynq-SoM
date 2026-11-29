@@ -9,7 +9,7 @@ using namespace model_checks;
 namespace {
 const char* const power_class = "power";
 const std::vector<std::string_view> pass_through_kinds{"load_switch", "efuse"};
-const std::vector<PartClass> pass_through_classes{PartClass::resistor, PartClass::inductor, PartClass::ferrite};
+const std::vector<PartClass> pass_through_classes{PartClass::resistor, PartClass::fuse, PartClass::inductor, PartClass::ferrite};
 
 [[noreturn]] void refuse(const std::string& what) { throw ModelCheckError("board power: " + what); }
 

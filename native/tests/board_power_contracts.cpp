@@ -13,7 +13,7 @@ namespace {
 using namespace schgen;
 namespace fs = std::filesystem;
 
-constexpr double input_volts = 20.0, target_volts = 5.0, fixed_volts = 1.8, feedback_vref = 1.0;
+constexpr double input_volts = 20.0, target_volts = 5.0, fixed_volts = 1.8, feedback_vref = 1.0, battery_volts = 16.8;
 constexpr double top_ohms = 40200.0, bottom_ohms = 10000.0, mutated_top_ohms = 33000.0;
 constexpr double esc_amps = 5.0, bias_amps = 0.01, chain_amps = esc_amps + bias_amps, pack_volts = 25.2, pack_min_volts = 9.0;
 constexpr double logic_amps = 1.0, side_amps = 0.5, near_amps = 0.2, tie_amps = 0.3, usb_volts = 20.0, low_volts = 8.0;
@@ -338,6 +338,17 @@ void derivation() {
     require(twice.find("+OUT_T") != std::string::npos && twice.find("two homes") != std::string::npos, "an entry for a derivable rail is a second home: " + twice);
     const auto clash = failure([&] { board_power_policy(power_of(R"({"sources": [{"rail": "+IN_T", "volts": 3.3, "amps": 1, "basis": "bench"}], "rails": [{"rail": "+LINK_T", "volts": 2.5, "basis": "wrong"}], "inlet": null})"), module, {}, {}, ldo_sheets, facts); });
     require(clash.find("+LINK_T") != std::string::npos, "a bridge between two different voltages fails: " + clash);
+
+    CircuitSheetIr fused;
+    fused.name = "fused";
+    fused.parts = {part("F1", "0458010.DR:0458010.DR", "10A")};
+    fused.nets = {net("+BATT_T", "power", {{"F1", "1"}}), net("+FUSED_T", "power", {{"F1", "2"}})};
+    const auto battery = power_of(R"({"sources": [{"rail": "+BATT_T", "volts": 16.8, "amps": 10, "basis": "bench"}], "rails": [], "inlet": null})");
+    const auto through = board_power_policy(battery, module, {}, {}, {{"fused", {}, fused}}, facts);
+    require(rail_volts("+FUSED_T", through) == battery_volts, "a fuse passes its input voltage to the rail behind it");
+    const auto behind = std::find_if(through.rails.begin(), through.rails.end(), [](const auto& rail) { return rail.first == "+FUSED_T"; });
+    require(behind != through.rails.end() && behind->second.basis.find("fused:F1 (fuse)") != std::string::npos,
+            "the rail behind a fuse names the fuse as its pass-through: " + (behind == through.rails.end() ? std::string("none") : behind->second.basis));
 }
 }
 
