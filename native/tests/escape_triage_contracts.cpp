@@ -161,7 +161,7 @@ void carrier_classification(const fs::path& repository) {
          "FMC LVDS user pair (LVDS_25) \xE2\x80\x94 speed set by the mezzanine, budget relaxed vs TMDS"},
         {"LCD_G3", "MODERATE", "LCD parallel RGB data @ ~33 MHz pixel clock, simultaneous-switching bus"},
         {"LCD_CTP_SDA", "LOW", "capacitive-touch-panel I2C + control \xE2\x80\x94 400 kHz class"},
-        {"ESC_PWM_IN2", "LOW", "ESC PWM (50-490 Hz class) + buffer control"},
+        {"FAN_PWM", "LOW", "fan PWM (25 kHz class) and tachometer"},
         {"CAM_SCL", "LOW", "camera control / SCCB I2C"},
         {"SDIO_D3", "LOW", "SDIO @ 50 MHz single-ended, short reach, terminated at the SoM"},
         {"ZYNQ_PS_MIO12", "LOW", "PS MIO GPIO / voltage-monitor strap"},
@@ -174,6 +174,7 @@ void carrier_classification(const fs::path& repository) {
         require(found.klass == item.klass, std::string(item.net) + " class " + found.klass);
         require(found.basis == item.note, std::string(item.net) + " note " + found.basis);
     }
+    rejects([&] { classify_pcb_escape_signal("ESC_PWM_IN2", {}, triage); }, "uncurated DF40 signal net");
 }
 
 void devkit_classification(const fs::path& repository) {
