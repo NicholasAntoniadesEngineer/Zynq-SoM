@@ -54,3 +54,16 @@ For the instrumented run, replace `-DNDEBUG` with
 `-g -fno-omit-frame-pointer -fsanitize=address,undefined`; instrument all sources.
 The chain source implements every chain-seam Engine method and `Engine::run()`
 from `schematic_place_internal.hpp`; it introduces no additional public API.
+
+## Cases re-captured from the native engine (2026-11-30)
+
+49 cases now hold the native result of their operations, because the frozen
+result drew what the engine now refuses:
+
+- All 49 drew a rail symbol upside down where its stub reached it from the
+  side its body belongs on. `Engine::power` now runs such a stub on and turns
+  it aside to an upright symbol (`Engine::_upright_seat`), and the visual gate
+  fails any rail symbol drawn upside down.
+- `032_carrier_lcd_run` also hung R5 about 100 mm from its pin after the hang
+  column search ran out of free spots and kept its last, unchecked spot. The
+  engine now leaves such a part to the seat beside its net.

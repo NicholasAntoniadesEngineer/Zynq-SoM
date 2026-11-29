@@ -431,7 +431,7 @@ int main(int argc,char** argv) {
         }
         mutations(fixtures,library,count);
         std::cout<<count<<" schematic placement template contracts passed ("<<files.size()
-                 <<" immutable originals; 3 named row corrections checked exactly and by independent rigid-translation/contact oracles; mutation and invalid-input checks)\n";
+                 <<" frozen originals; 3 named row corrections checked exactly and by independent rigid-translation/contact oracles; mutation and invalid-input checks)\n";
         return 0;
     } catch(const std::exception& ex) { std::cerr<<ex.what()<<'\n';return 1; }
 }

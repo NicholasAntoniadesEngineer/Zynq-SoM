@@ -95,3 +95,10 @@ canonical circuit-file semantic validation. Do not discard port/NC/waiver/load
 metadata to force intermediate circuits through the canonical loader. For
 Python `Library.paths`, use the exact ordered `SymbolLibrary(vector<path>)`
 constructor; the repository-root overload intentionally adds search defaults.
+
+## Re-captured from the native engine (2026-11-30)
+
+The full builds of `devkit_mini/subsystems/power_som` and
+`devkit_mini/subsystems/usb_uart_connector` in `full_pages.json` drew rail
+symbols upside down; they now hold the native result with every rail symbol
+upright.

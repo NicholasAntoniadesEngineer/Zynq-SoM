@@ -732,18 +732,21 @@ void Engine::_fan_side(const std::string& ref, const std::string& side, const st
             const double b0 = line.attach_div ? py - depth : hang_sign < 0 ? rank_y - depth : std::min(py, rank_y);
             const double b1 = line.attach_div ? py + depth : hang_sign < 0 ? std::max(py, rank_y) : rank_y + depth;
             double tx = is_labeled ? lx - sign * sp.label_tap_gap : lx;
-            for (int k = 0; k < 60; ++k) {
-                if (_spot_free({tx - left, b0, tx + right, b1}, 0.0) && _vband_stem_free(tx, b0, b1, {line.net})
-                    && _corridor_free(py, px + sign * 0.01, tx, {line.net})) break;
-                tx = py_round(tx + sign * 2 * U, 3);
+            bool open = false;
+            for (int k = 0; !open && k < SEAT_SEARCH_STEPS; ++k) {
+                open = _spot_free({tx - left, b0, tx + right, b1}, 0.0) && _vband_stem_free(tx, b0, b1, {line.net})
+                    && _corridor_free(py, px + sign * PIN_CLEAR, tx, {line.net});
+                if (!open) tx = py_round(tx + sign * 2 * U, 3);
             }
-            tap = {tx, py};
-            if (is_labeled) lx = tx + sign * sp.label_tap_gap;
-            for (const auto& [a, b] : _escape_run_legs(line.net, px, py, tap.first)) pl.plan(line.net, {a, b});
-            if (line.attach_div) _divider(line, tap);
-            else if (line.attach) _attach_column(line, tap, rank_y, hang_sign > 0);
-            else _attach_chain(line, tap, rank_y, hang_sign > 0, sign);
-            if (_fault_since(saved.mark)) {
+            if (open) {
+                tap = {tx, py};
+                if (is_labeled) lx = tx + sign * sp.label_tap_gap;
+                for (const auto& [a, b] : _escape_run_legs(line.net, px, py, tap.first)) pl.plan(line.net, {a, b});
+                if (line.attach_div) _divider(line, tap);
+                else if (line.attach) _attach_column(line, tap, rank_y, hang_sign > 0);
+                else _attach_chain(line, tap, rank_y, hang_sign > 0, sign);
+            }
+            if (!open || _fault_since(saved.mark)) {
                 _rollback(saved);
                 _defer(attachments(line));
                 if (line.chain) for (const auto& leg : line.chain->legs) _defer({leg.ref});

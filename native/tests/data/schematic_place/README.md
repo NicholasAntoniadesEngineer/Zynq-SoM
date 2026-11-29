@@ -73,3 +73,9 @@ not required when linking the complete native library. The same source set is
 also tested with `-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer`.
 No repository Python files, shared build outputs, catalogs, or boards are
 created or modified by the contracts.
+
+## Re-captured from the native engine (2026-11-30)
+
+`primitives.json` places a supply symbol at rotation 180. `Engine::power` now
+draws every rail symbol upright, turning the stub aside, so the expected
+placement and the helper segment boxes are the native result.
