@@ -112,6 +112,22 @@ void refuses_bad_files() {
     rejects([&] { load(replaced(widget, "\"amps\": 0.002", "\"amps\": 0")); }, "amps must be > 0");
 }
 
+void draws_stand_at_parts() {
+    const auto load = [](const std::string& text) { return author_subsystem_data(parse_json_text(text), SubsystemMeta{}, {}); };
+    const std::string note = R"("default": "two pull-ups"}})";
+    const std::string named = replaced(widget, note, R"("default": "two pull-ups"}, "at": "R2"})");
+    const CircuitSheetIr sheet = load(named);
+    require(sheet.loads.size() == 1 && sheet.loads.front().at == std::optional<std::string>("R2"), "a draw keeps the part it stands at");
+    require(!load(widget).loads.front().at, "a draw that names no part stands at none");
+    const CircuitSheetIr bound = author_subsystem_data(parse_json_text(named), SubsystemMeta(settings(R"({"bind": {"+VDD": "+3V3"}})")), {});
+    require(bound.loads.front().rail == "+3V3" && bound.loads.front().at == std::optional<std::string>("R2"), "a bound rail keeps the part of its draw");
+    rejects([&] { load(replaced(widget, note, R"("default": "two pull-ups"}, "at": "R9"})")); }, "at 'R9' is not a part of circuit 'widget'");
+    rejects([&] { load(replaced(widget, note, R"("default": "two pull-ups"}, "at": ""})")); }, "field 'at' is empty");
+    rejects([&] { load(replaced(widget, note, R"("default": "two pull-ups"}, "at": 2})")); }, "field 'at' is not text");
+    const std::string split = replaced(named, R"({"name": "+VDD", "pins": ["R1.1", "R2.1"]})", R"({"name": "+VDD", "pins": ["R1.1"]}, {"name": "+VAUX", "pins": ["R2.1"]})");
+    rejects([&] { load(split); }, "at 'R2' has no pin on that rail");
+}
+
 void reads_facts() {
     const SubsystemFacts quiet = subsystem_data_facts(parse_json_text(widget), "widget");
     require(quiet.placement.region == SheetRegion::board && !quiet.placement.silk_label && !quiet.placement.far_guard_mm &&
@@ -252,6 +268,7 @@ int main() {
     try {
         loads_and_resolves();
         refuses_bad_files();
+        draws_stand_at_parts();
         reads_facts();
         refuses_bad_facts();
         finds_files_at_run_time();

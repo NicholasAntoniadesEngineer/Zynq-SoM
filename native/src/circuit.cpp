@@ -29,7 +29,7 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr uint32_t kCircuitMagic = 0x43524353;
-constexpr uint32_t kCircuitVersion = 1;
+constexpr uint32_t kCircuitVersion = 2;
 constexpr uint32_t kHeaderBytes = 128;
 constexpr uint32_t kCircuitRecBytes = 64;
 constexpr uint32_t kPartRecBytes = 40;
@@ -41,7 +41,10 @@ constexpr uint32_t kNetPinRecBytes = 8;
 constexpr uint32_t kNcRecBytes = 8;
 constexpr uint32_t kPortRecBytes = 48;
 constexpr uint32_t kHintRecBytes = 8;
-constexpr uint32_t kLoadRecBytes = 16;
+constexpr uint32_t kLoadRecBytes = 20;
+constexpr uint32_t kLoadAtOffset = 16;
+constexpr std::size_t kLoadFields = 2;
+constexpr std::size_t kLoadFieldsAt = 3;
 constexpr uint32_t kWaiverRecBytes = 12;
 constexpr uint32_t kHashSlotBytes = 8;
 constexpr uint32_t kEmptySlot = 0xFFFFFFFFu;
@@ -363,10 +366,16 @@ std::vector<CircuitLoadIr> parse_loads(const JsonNode& node, const std::string& 
             throw std::runtime_error(prefix + ": loads must map rails to non-empty arrays");
         }
         for (const JsonNode& row : kv.second.array_value) {
-            if (row.kind != JsonKind::Array || row.array_value.size() != 2
+            if (row.kind != JsonKind::Array
+                || (row.array_value.size() != kLoadFields && row.array_value.size() != kLoadFieldsAt)
                 || row.array_value[0].kind != JsonKind::Number
                 || row.array_value[1].kind != JsonKind::String) {
-                throw std::runtime_error(prefix + ": loads entries must be [amps, note]");
+                throw std::runtime_error(prefix + ": loads entries must be [amps, note] or [amps, note, part]");
+            }
+            if (row.array_value.size() == kLoadFieldsAt
+                && (row.array_value[kLoadFields].kind != JsonKind::String
+                    || row.array_value[kLoadFields].string_value.empty())) {
+                throw std::runtime_error(prefix + ": the part a load stands at must be a non-empty name");
             }
             CircuitLoadIr rec;
             rec.rail = kv.first;
@@ -375,6 +384,7 @@ std::vector<CircuitLoadIr> parse_loads(const JsonNode& node, const std::string& 
             }
             rec.amps = row.array_value[0].number_value;
             rec.note = row.array_value[1].string_value;
+            if (row.array_value.size() == kLoadFieldsAt) rec.at = row.array_value[kLoadFields].string_value;
             out.push_back(std::move(rec));
         }
     }
@@ -457,6 +467,19 @@ void validate_circuit_semantics(const CircuitSheetIr& sheet) {
         check_pin(pin);
         if (owners.count({pin.ref, pin.pin}) != 0) {
             throw std::runtime_error(pin.ref + "." + pin.pin + " carries a net, cannot be NC");
+        }
+    }
+    for (const auto& load : sheet.loads) {
+        if (!load.at) continue;
+        const std::string where = "loads('" + load.rail + "'): the draw stands at '" + *load.at + "'";
+        if (pins_by_ref.count(*load.at) == 0) {
+            throw std::runtime_error(where + ", which is not a part of the circuit");
+        }
+        const auto rail = std::find_if(sheet.nets.begin(), sheet.nets.end(),
+            [&](const CircuitNetIr& net) { return net.name == load.rail; });
+        if (rail == sheet.nets.end() || std::none_of(rail->pins.begin(), rail->pins.end(),
+                [&](const CircuitPinRefIr& pin) { return pin.ref == *load.at; })) {
+            throw std::runtime_error(where + ", which has no pin on that rail");
         }
     }
     const std::set<std::string> kinds = {
@@ -984,6 +1007,7 @@ bool compile_circuit_catalog(const std::string& circuits_dir,
                 poke_u32(buf, loff + 0, pool.intern(load.rail));
                 poke_u32(buf, loff + 4, pool.intern(load.note));
                 poke_f64(buf, loff + 8, load.amps);
+                poke_u32(buf, loff + kLoadAtOffset, pool.intern(load.at ? *load.at : std::string()));
                 ++load_i;
             }
             for (const CircuitWaiverIr& waiver : sheet.waivers) {
@@ -1242,6 +1266,8 @@ CircuitSheetIr lookup_circuit_catalog(const std::string& name) {
             load.rail = interned(read_u32(data, loff + 0, size));
             load.note = interned(read_u32(data, loff + 4, size));
             load.amps = read_f64(data, loff + 8, size);
+            std::string at = interned(read_u32(data, loff + kLoadAtOffset, size));
+            if (!at.empty()) load.at = std::move(at);
             sheet.loads.push_back(std::move(load));
         }
         sheet.waivers.reserve(waiver_n);

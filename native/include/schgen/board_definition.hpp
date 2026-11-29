@@ -50,12 +50,14 @@ struct BoardSource {
     bool from_module = false;
     double volts = 0.0, amps = 0.0;
     std::string basis;
+    std::optional<double> volts_min;
 };
 
 struct BoardRail {
     std::string rail;
     std::optional<double> volts;
     std::string basis;
+    std::optional<double> volts_min;
 };
 
 struct BoardInlet {

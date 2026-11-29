@@ -24,7 +24,7 @@ void delete_part(CircuitSheetIr& c,const std::string& ref){
     for(auto& n:c.nets)n.pins.erase(std::remove_if(n.pins.begin(),n.pins.end(),[&](const auto& p){return p.ref==ref;}),n.pins.end());
 }
 void erase_pin(CircuitSheetIr& c,const CircuitPinRefIr& p){for(auto& n:c.nets)n.pins.erase(std::remove_if(n.pins.begin(),n.pins.end(),[&](const auto& x){return x.ref==p.ref&&x.pin==p.pin;}),n.pins.end());}
-void load(CircuitSheetIr& c,double amps,const std::string& note){c.loads.erase(std::remove_if(c.loads.begin(),c.loads.end(),[](const auto& l){return l.rail=="+3V3";}),c.loads.end());c.loads.push_back({"+3V3",amps,note});}
+void load(CircuitSheetIr& c,double amps,const std::string& note){c.loads.erase(std::remove_if(c.loads.begin(),c.loads.end(),[](const auto& l){return l.rail=="+3V3";}),c.loads.end());c.loads.push_back({"+3V3",amps,note,std::nullopt});}
 bool contains(const std::vector<std::string>& v,const std::string& sub){return std::any_of(v.begin(),v.end(),[&](const auto& s){return s.find(sub)!=s.npos;});}
 std::string matching(const std::vector<std::string>& v,const std::string& sub,const std::string& fallback){for(const auto& s:v)if(s.find(sub)!=s.npos)return s;return fallback;}
 SelftestModelProof board_proof(const SelftestModelFixtures& f,SymbolLibrary& lib,const fs::path& tmp,const NetlistExtractOptions& extraction){

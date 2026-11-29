@@ -7,6 +7,8 @@ using namespace model_checks;
 namespace {
 const char* const power_tree_excluded_kind="led_boost";
 const char* const part_number_field="MPN";
+const char* const power_net_class="power";
+constexpr std::size_t draw_fields=3,draw_fields_at=4;
 }
 
 std::string catalogue_part_number(const CircuitPartIr& part) {
@@ -18,7 +20,7 @@ std::string catalogue_part_number(const CircuitPartIr& part) {
 
 const PowerPolicy& default_power_policy() {
     static const PowerPolicy policy=[] {
-        PowerPolicy out;out.regulators=default_part_facts().regulators;out.zeners=default_part_facts().zeners;out.reference_pins=default_part_facts().reference_pins;return out;
+        PowerPolicy out;out.regulators=default_part_facts().regulators;out.zeners=default_part_facts().zeners;out.reference_pins=default_part_facts().reference_pins;out.classes=default_part_facts().classes;return out;
     }();
     return policy;
 }
@@ -53,6 +55,10 @@ std::optional<double> rail_volts(const std::string& name,const PowerPolicy& poli
     const auto* rail=find(policy.rails,name);return rail?rail->volts:std::nullopt;
 }
 
+std::optional<double> rail_volts_min(const std::string& name,const PowerPolicy& policy) {
+    const auto* rail=find(policy.rails,name);return rail?rail->volts_min:std::nullopt;
+}
+
 std::optional<FeedbackDivider> feedback_divider(const CircuitSheetIr& circuit,const std::string& ref,const std::string& vout,double vref) {
     ModelSheetIndex idx(circuit);
     struct Leg {std::string ref;double ohms;const CircuitNetIr* other;};
@@ -76,6 +82,11 @@ std::optional<FeedbackDivider> feedback_divider(const CircuitSheetIr& circuit,co
 }
 
 namespace {
+PartClass symbol_class_of(const PowerPolicy& policy,const CircuitPartIr& part,const std::string& who) {
+    const auto found=policy.classes.find(part.lib_id);
+    if(found==policy.classes.end())throw ModelCheckError(who+": its symbol "+part.lib_id+" has no class in the part facts, so the power tree cannot tell whether it passes current between its two rails");
+    return found->second;
+}
 void detect(const std::vector<ProjectCircuit>& sheets,const PowerPolicy& policy,PowerCheckResult& res) {
     for(const auto& s:sheets) {
         ModelSheetIndex idx(s.circuit);
@@ -116,8 +127,18 @@ void detect(const std::vector<ProjectCircuit>& sheets,const PowerPolicy& policy,
         }
         std::map<std::string,std::vector<const CircuitNetIr*>> nets;
         for(const auto& n:s.circuit.nets)for(const auto& p:n.pins)nets[p.ref].push_back(&n);
-        for(const auto& [ref,ns]:nets)if(ns.size()==2&&ns[0]->net_class=="power"&&ns[1]->net_class=="power"&&ns[0]->name!=ns[1]->name)
-            res.bridges.push_back({s.name,ref,ns[0]->name,ns[1]->name});
+        for(const auto& [ref,ns]:nets) {
+            if(ns.size()==2&&ns[0]->net_class==power_net_class&&ns[1]->net_class==power_net_class&&ns[0]->name!=ns[1]->name) {
+                res.bridges.push_back({s.name,ref,ns[0]->name,ns[1]->name});
+                continue;
+            }
+            std::vector<std::string> rails;
+            for(const auto* n:ns)if(n->net_class==power_net_class&&std::find(rails.begin(),rails.end(),n->name)==rails.end())rails.push_back(n->name);
+            if(rails.size()!=2)continue;
+            const auto* part=idx.part(ref);
+            if(!part)throw ModelCheckError(s.name+":"+ref+": a net of the sheet names a part the sheet does not hold");
+            if(symbol_class_of(policy,*part,s.name+":"+ref)==PartClass::transistor)res.bridges.push_back({s.name,ref,rails[0],rails[1]});
+        }
     }
 }
 struct Cap {std::string sheet,ref,value;double farads;};
@@ -132,6 +153,44 @@ std::vector<Cap> caps_on(const std::vector<ProjectCircuit>& sheets,const std::st
         }
     }
     return out;
+}
+struct BridgeFlow {std::vector<std::optional<bool>> forward;std::set<std::string> loaded,fed;};
+BridgeFlow bridge_flow(const std::vector<PowerBridge>& bridges,std::set<std::string> loaded,std::set<std::string> fed) {
+    BridgeFlow flow{std::vector<std::optional<bool>>(bridges.size()),{},{}};
+    bool decided=true;
+    while(decided) {
+        bool grown=true;
+        while(grown) {
+            grown=false;
+            for(std::size_t i=0;i<bridges.size();++i) {
+                if(!flow.forward[i])continue;
+                const auto& up=*flow.forward[i]?bridges[i].from:bridges[i].to;
+                const auto& down=*flow.forward[i]?bridges[i].to:bridges[i].from;
+                if(loaded.count(down)&&loaded.insert(up).second)grown=true;
+                if(fed.count(up)&&fed.insert(down).second)grown=true;
+            }
+        }
+        std::vector<std::pair<std::size_t,bool>> found;
+        for(std::size_t i=0;i<bridges.size();++i) {
+            if(flow.forward[i])continue;
+            const bool from_fed=fed.count(bridges[i].from)!=0,to_fed=fed.count(bridges[i].to)!=0;
+            const bool from_loaded=loaded.count(bridges[i].from)!=0,to_loaded=loaded.count(bridges[i].to)!=0;
+            if(from_fed!=to_fed)found.emplace_back(i,from_fed);
+            else if(from_loaded!=to_loaded)found.emplace_back(i,to_loaded);
+        }
+        for(const auto& [i,way]:found)flow.forward[i]=way;
+        decided=!found.empty();
+    }
+    flow.loaded=std::move(loaded);flow.fed=std::move(fed);
+    return flow;
+}
+std::string open_bridge_finding(const PowerBridge& b,const BridgeFlow& flow) {
+    const bool from_loaded=flow.loaded.count(b.from)!=0,to_loaded=flow.loaded.count(b.to)!=0;
+    const bool from_fed=flow.fed.count(b.from)!=0;
+    const std::string load=from_loaded&&to_loaded?"both rails carry load":"neither rail carries load";
+    const std::string feed=from_fed?"both are fed":"neither is fed";
+    return "BRIDGE DIRECTION UNRESOLVED: "+b.sheet+":"+b.ref+" joins "+b.from+" and "+b.to+": "+load+" and "+feed+
+           ", so the tool cannot tell which side supplies the other; no current is booked through it — state the supply side (a source, or a regulator output) before layout";
 }
 double cap_sum(const std::vector<Cap>& caps){FloatSum sum;for(const auto& c:caps)sum.add(c.farads);return sum.value()*1e6;}
 std::string cap_detail(const std::vector<Cap>& caps){std::vector<std::string> rows;for(const auto& c:caps)rows.push_back(c.sheet+":"+c.ref+"="+c.value);return join(rows," + ");}
@@ -174,16 +233,24 @@ PowerCheckResult analyze_power(const std::vector<ProjectCircuit>& sheets,const P
         for(const auto& n:s.circuit.nets)if(n.net_class=="power")all_rails.insert(n.name);
         for(const auto& l:s.circuit.loads) {
             auto v=find(res.draws,l.rail);if(!v){res.draws.emplace_back(l.rail,std::vector<PowerDraw>{});v=&res.draws.back().second;}
-            v->push_back({s.name,l.amps,l.note});
+            v->push_back({s.name,l.amps,l.note,l.at});
         }
     }
-    std::map<std::string,std::vector<std::size_t>> by_vin;std::set<std::string> has_load;
+    std::map<std::string,std::vector<std::size_t>> by_vin;std::set<std::string> has_load,has_feed;
     for(const auto& d:res.draws)has_load.insert(d.first);
-    for(std::size_t i=0;i<res.regs.size();++i){by_vin[res.regs[i].vin].push_back(i);has_load.insert(res.regs[i].vin);}
+    for(std::size_t i=0;i<res.regs.size();++i){by_vin[res.regs[i].vin].push_back(i);has_load.insert(res.regs[i].vin);has_feed.insert(res.regs[i].vout);}
+    for(const auto& source:policy.sources)has_feed.insert(source.first);
+    const auto flow=bridge_flow(res.bridges,has_load,has_feed);
+    const auto detected=res.bridges;
+    std::vector<PowerBridge> open;
     std::map<std::string,std::vector<std::string>> bridge_down;
-    for(const auto& b:res.bridges) {
-        bool ad=has_load.count(b.from),bd=has_load.count(b.to);
-        if(bd&&!ad)bridge_down[b.from].push_back(b.to);else if(ad&&!bd)bridge_down[b.to].push_back(b.from);
+    res.bridges.clear();
+    for(std::size_t i=0;i<detected.size();++i) {
+        auto b=detected[i];
+        if(!flow.forward[i]){open.push_back(b);continue;}
+        if(!*flow.forward[i])std::swap(b.from,b.to);
+        bridge_down[b.from].push_back(b.to);
+        res.bridges.push_back(b);
     }
     std::set<std::string> visiting;
     std::function<double(const std::string&)> total=[&](const std::string& rail)->double {
@@ -195,7 +262,8 @@ PowerCheckResult analyze_power(const std::vector<ProjectCircuit>& sheets,const P
         if(auto it=by_vin.find(rail);it!=by_vin.end())for(auto i:it->second) {
             auto& reg=res.regs[i];reg.i_out=total(reg.vout);
             if(reg.kind=="buck") {
-                double vin=rail_volts(reg.vin,policy).value_or(0),vout=rail_volts(reg.vout,policy).value_or(0);
+                const auto lowest=rail_volts_min(reg.vin,policy);
+                double vin=lowest?*lowest:rail_volts(reg.vin,policy).value_or(0),vout=rail_volts(reg.vout,policy).value_or(0);
                 if(vin&&reg.eff==0)throw ModelCheckError("power checks: zero buck efficiency");
                 reg.i_in=vin?vout*reg.i_out/(vin*reg.eff):0;
             }else reg.i_in=reg.i_out;
@@ -212,7 +280,8 @@ PowerCheckResult analyze_power(const std::vector<ProjectCircuit>& sheets,const P
         if(load>src.amps+1e-9)res.errors.push_back("OVERRUN: source "+rail+" ("+src.note+"): load "+f(load,3)+" A > "+f(src.amps,3)+" A");
     }
     for(const auto& r:res.regs)sourced.insert(r.vout);
-    for(const auto& b:res.bridges){sourced.insert(b.from);sourced.insert(b.to);children.insert(b.to);}
+    for(const auto& b:detected){sourced.insert(b.from);sourced.insert(b.to);}
+    for(const auto& b:res.bridges)children.insert(b.to);
     for(const auto& rail:all_rails)if(!sourced.count(rail)) {
         auto p=find(res.rails,rail);double load=p?*p:0;
         if(auto def=find(policy.known_deferred,rail))res.warnings.push_back("unsourced rail "+rail+" (load "+f(load,3)+" A) — KNOWN deferral: "+*def);
@@ -229,6 +298,7 @@ PowerCheckResult analyze_power(const std::vector<ProjectCircuit>& sheets,const P
     for(const auto& r:res.regs)outs.insert(r.vout);
     std::vector<std::string> clash;std::set_intersection(jrails.begin(),jrails.end(),outs.begin(),outs.end(),std::back_inserter(clash));
     if(!clash.empty())res.findings.push_back("PARALLEL-SOURCE QUESTION on "+join(clash,", ")+": "+policy.module_rails_basis);
+    for(const auto& b:open)res.findings.push_back(open_bridge_finding(b,flow));
     return res;
 }
 
@@ -237,16 +307,16 @@ std::string power_report(const PowerCheckResult& res,const std::string& board,co
     std::vector<std::string> ls{"schgen power-tree budget gate",std::string(64,'='),"","sources:"};
     for(const auto& [rail,s]:policy.sources) {
         auto p=find(res.source_load,rail);double load=p?*p:0,pct=s.amps?100*load/s.amps:0;
-        ls.push_back("  "+pad(rail,10)+" "+pad(f(s.volts,1),5,true)+" V  limit "+f(s.amps,2)+" A  load "+f(load,3)+" A  ("+f(pct,0)+"%)  — "+s.note);
+        ls.push_back("  "+pad(rail,10)+" "+pad(f(s.volts,1),5,true)+" V"+(s.volts_min?" (min "+f(*s.volts_min,1)+" V)":"")+"  limit "+f(s.amps,2)+" A  load "+f(load,3)+" A  ("+f(pct,0)+"%)  — "+s.note);
     }
     ls.insert(ls.end(),{"","regulators ("+std::to_string(res.regs.size())+") — numbered as in "+board+"/docs/power_tree.svg:"});
     for(const auto& r:res.regs)ls.push_back("  ("+pad(std::to_string(r.n),2,true)+") "+r.sheet+":"+pad(r.ref,4)+" "+pad(r.value,14)+" "+pad(r.vin,9,true)+" -> "+pad(r.vout,14)+" load "+f(r.i_out,3)+" A / limit "+f(r.limit_a,3)+" A ("+f(r.limit_a?100*r.i_out/r.limit_a:0,0)+"%)  in "+f(r.i_in,3)+" A ["+r.kind+"] "+r.note);
     ls.insert(ls.end(),{"","shunt bridges (series R rail->rail, power_mon):"});
     for(const auto& b:res.bridges)ls.push_back("  "+b.sheet+":"+b.ref+" "+b.from+" -> "+b.to);
     ls.insert(ls.end(),{"","declared draws (c.draws — every number cites its source):"});
-    for(const auto& [rail,ds]:sorted(res.draws))for(const auto& d:ds)ls.push_back("  "+pad(rail,16)+" "+pad(f(d.amps*1000,1),8,true)+" mA  "+pad(d.sheet,18)+" "+d.note);
+    for(const auto& [rail,ds]:sorted(res.draws))for(const auto& d:ds)ls.push_back("  "+pad(rail,16)+" "+pad(f(d.amps*1000,1),8,true)+" mA  "+pad(d.sheet,18)+" "+d.note+(d.at?" [at "+*d.at+"]":""));
     ls.insert(ls.end(),{"","rail totals (declared + child regulator inputs):"});
-    for(const auto& [rail,total]:sorted(res.rails)){auto v=rail_volts(rail,policy);ls.push_back("  "+pad(rail,16)+" "+pad(f(total,3),7,true)+" A"+(v&&*v!=0?"  @ "+f(*v,1)+" V":""));}
+    for(const auto& [rail,total]:sorted(res.rails)){auto v=rail_volts(rail,policy);auto lowest=rail_volts_min(rail,policy);ls.push_back("  "+pad(rail,16)+" "+pad(f(total,3),7,true)+" A"+(v&&*v!=0?"  @ "+f(*v,1)+" V":"")+(lowest?" (min "+f(*lowest,1)+" V)":""));}
     if(!res.notes.empty()){ls.insert(ls.end(),{"","notes — resolved audits, recomputed every run ("+std::to_string(res.notes.size())+"):"});for(const auto& n:res.notes)ls.push_back("  + "+n);}
     if(!res.findings.empty()){ls.insert(ls.end(),{"","FINDINGS — decisions needed ("+std::to_string(res.findings.size())+"):"});for(const auto& n:res.findings)ls.push_back("  * "+n);}
     if(!res.warnings.empty()){ls.insert(ls.end(),{"","warnings ("+std::to_string(res.warnings.size())+"):"});for(const auto& n:res.warnings)ls.push_back("  WARNING: "+n);}
@@ -321,7 +391,7 @@ JsonNode power_result_json(const PowerCheckResult& res) {
     auto regs=arr(),bridges=arr(),draws=obj();
     for(const auto& r:res.regs)regs.array_value.push_back(obj({{"n",j(double(r.n))},{"sheet",j(r.sheet)},{"ref",j(r.ref)},{"value",j(r.value)},{"kind",j(r.kind)},{"vin",j(r.vin)},{"vout",j(r.vout)},{"limit_a",j(r.limit_a)},{"eff",j(r.eff)},{"note",j(r.note)},{"i_out",j(r.i_out)},{"i_in",j(r.i_in)}}));
     for(const auto& b:res.bridges)bridges.array_value.push_back(arr({j(b.sheet),j(b.ref),j(b.from),j(b.to)}));
-    for(const auto& [rail,ds]:res.draws){auto es=arr();for(const auto& d:ds)es.array_value.push_back(arr({j(d.sheet),j(d.amps),j(d.note)}));draws.object_value.emplace_back(rail,std::move(es));}
+    for(const auto& [rail,ds]:res.draws){auto es=arr();for(const auto& d:ds){auto e=arr({j(d.sheet),j(d.amps),j(d.note)});if(d.at)e.array_value.push_back(j(*d.at));es.array_value.push_back(std::move(e));}draws.object_value.emplace_back(rail,std::move(es));}
     return obj({{"regs",regs},{"rails",number_map(res.rails)},{"draws",draws},{"bridges",bridges},{"errors",strings(res.errors)},{"warnings",strings(res.warnings)},{"findings",strings(res.findings)},{"notes",strings(res.notes)},{"source_load",number_map(res.source_load)}});
 }
 
@@ -334,7 +404,20 @@ PowerCheckResult power_result_from_json(const JsonNode& n) {
     }
     r.rails=read_number_map(member(n,"rails"));r.source_load=read_number_map(member(n,"source_load"));
     const auto& draws=member(n,"draws");unique_map(draws);
-    for(const auto& [rail,ds]:draws.object_value){std::vector<PowerDraw> entries;for(const auto& v:array_items(ds)){auto& a=tuple_items(v,3);entries.push_back({string(a[0]),number(a[1]),string(a[2])});}r.draws.emplace_back(rail,std::move(entries));}
+    for(const auto& [rail,ds]:draws.object_value) {
+        std::vector<PowerDraw> entries;
+        for(const auto& v:array_items(ds)) {
+            const auto& a=array_items(v);
+            if(a.size()!=draw_fields&&a.size()!=draw_fields_at)throw ModelCheckError("model result: wrong tuple length");
+            PowerDraw draw{string(a[0]),number(a[1]),string(a[2]),std::nullopt};
+            if(a.size()==draw_fields_at) {
+                draw.at=string(a[draw_fields]);
+                if(draw.at->empty())throw ModelCheckError("power result: a draw names an empty part");
+            }
+            entries.push_back(std::move(draw));
+        }
+        r.draws.emplace_back(rail,std::move(entries));
+    }
     for(const auto& v:array_items(member(n,"bridges"))){auto& a=tuple_items(v,4);r.bridges.push_back({string(a[0]),string(a[1]),string(a[2]),string(a[3])});}
     r.errors=read_strings(member(n,"errors"));r.warnings=read_strings(member(n,"warnings"));r.findings=read_strings(member(n,"findings"));r.notes=read_strings(member(n,"notes"));return r;
 }

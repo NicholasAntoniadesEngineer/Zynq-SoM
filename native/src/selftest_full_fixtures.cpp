@@ -5,8 +5,8 @@ namespace {
 constexpr double fixture_input_volts=20.0,fixture_logic_volts=3.3,fixture_enable_volts=5.0,fixture_cable_volts=5.0;
 PowerPolicy fixture_power() {
     PowerPolicy policy=default_power_policy();
-    policy.rails={{"+VIN",{fixture_input_volts,"selftest buck input"}},{"+3V3",{fixture_logic_volts,"selftest buck output target"}},
-        {"+5V_EN",{fixture_enable_volts,"selftest buck enable strap rail"}},{"HDMI_RX_5V",{fixture_cable_volts,"selftest cable 5 V on the capacitor fixture"}}};
+    policy.rails={{"+VIN",{fixture_input_volts,"selftest buck input",std::nullopt}},{"+3V3",{fixture_logic_volts,"selftest buck output target",std::nullopt}},
+        {"+5V_EN",{fixture_enable_volts,"selftest buck enable strap rail",std::nullopt}},{"HDMI_RX_5V",{fixture_cable_volts,"selftest cable 5 V on the capacitor fixture",std::nullopt}}};
     return policy;
 }
 CircuitSheetIr fixture_design_rules() {
@@ -32,7 +32,7 @@ CircuitSheetIr fixture_buck() {
     c.schema="schgen.circuit/1";c.name="selftest_buck";c.title="selftest power/thermal/spice fixture";
     c.parts={{"U1","Regulator_Switching:TPS54302","TPS54302DDCR","Package_TO_SOT_SMD:SOT-23-6",{},{},{}},{"L1","Device:L","2.2uH","",{},{},{}},{"R1","Device:R","45k3","Resistor_SMD:R_0603_1608Metric",{},{},{}},{"R2","Device:R","10k","Resistor_SMD:R_0603_1608Metric",{},{},{}}};
     c.nets={{"+VIN","power",{{"U1","3"}}},{"SW","signal",{{"U1","2"},{"L1","1"}}},{"+3V3","power",{{"L1","2"},{"R1","1"}}},{"GND","ground",{{"U1","1"},{"R2","2"}}},{"+5V_EN","power",{{"U1","5"}}},{"FB","signal",{{"U1","4"},{"R1","2"},{"R2","1"}}}};
-    c.loads.push_back({"+3V3",0.5,"selftest declared load"});
+    c.loads.push_back({"+3V3",0.5,"selftest declared load",std::nullopt});
     return c;
 }
 CircuitSheetIr fixture_testpoints() {

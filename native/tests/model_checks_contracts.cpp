@@ -84,6 +84,7 @@ void load_fixtures(const fs::path& dir) {
 PowerPolicy fixture_power_policy() {
     PowerPolicy policy=legacy;
     for(const auto& [part,fact]:fixture_facts.regulators)policy.regulators.emplace(part,fact);
+    for(const auto& [symbol,part_class]:fixture_facts.classes)policy.classes.emplace(symbol,part_class);
     return policy;
 }
 ThermalPolicy fixture_thermal_policy() {
@@ -118,12 +119,41 @@ PartCheckResult current_part_expectation(const JsonNode& expected,const std::str
     }
     return result;
 }
+const std::string idle_bridge="neither rail carries load and neither is fed",loaded_bridge="both rails carry load and neither is fed";
+const std::string unloaded_child="shunt-bridge rail DOWN feeds nothing — unloaded bridge";
+std::string unresolved_bridge(const PowerBridge& b,const std::string& state) {
+    return "BRIDGE DIRECTION UNRESOLVED: "+b.sheet+":"+b.ref+" joins "+b.from+" and "+b.to+": "+state+", so the tool cannot tell which side supplies the other; no current is booked through it — state the supply side (a source, or a regulator output) before layout";
+}
+PowerCheckResult current_power_expectation(const JsonNode& expected,const std::string& name,const PowerPolicy& policy) {
+    auto result=power_result_from_json(at(expected,"power"));
+    text_eq(power_report(result,drawing_board,policy),str(at(expected,"power_report")),name+" legacy power report");
+    if(auto svg=object_field(expected,"svg"))text_eq(power_svg(result,drawing_board,policy),str(*svg),name+" legacy SVG");
+    const auto drop=[&](const std::string& warning) {
+        const auto found=std::find(result.warnings.begin(),result.warnings.end(),warning);
+        require(found!=result.warnings.end(),name+" frozen warning to retire: "+warning);
+        result.warnings.erase(found);
+    };
+    const auto open=[&](const std::string& state) {
+        for(const auto& b:result.bridges)result.findings.push_back(unresolved_bridge(b,state));
+        result.bridges.clear();
+    };
+    if(name=="carrier/subsystems/power_mon/circuit.json"||name=="devkit_mini/subsystems/power_mon/circuit.json")open(idle_bridge);
+    if(name=="bridge_reverse") {
+        require(result.bridges.size()==1,"bridge_reverse holds one bridge");
+        std::swap(result.bridges.front().from,result.bridges.front().to);
+        drop(unloaded_child);
+    }
+    if(name=="bridge_ambiguous")open(loaded_bridge);
+    if(name=="bridge_idle"){open(idle_bridge);drop(unloaded_child);}
+    return result;
+}
 void family(const std::vector<ProjectCircuit>& sheets,const JsonNode& expected,const std::string& name,const ThermalCopper* copper=nullptr,const std::string& source="",const PowerPolicy& policy=legacy,const ThermalPolicy& thermal_policy=default_thermal_policy()) {
     eq(power_result_json(detect_power_regulators(sheets,policy)),at(expected,"detection"),name+" detector");
     auto power=analyze_power(sheets,policy);auto pj=power_result_json(power);
-    eq(pj,at(expected,"power"),name+" power");
-    text_eq(power_report(power,drawing_board,policy),str(at(expected,"power_report")),name+" power report");
-    if(auto svg=object_field(expected,"svg"))text_eq(power_svg(power,drawing_board,policy),str(*svg),name+" SVG");
+    const auto current=current_power_expectation(expected,name,policy);
+    eq(pj,power_result_json(current),name+" power");
+    text_eq(power_report(power,drawing_board,policy),power_report(current,drawing_board,policy),name+" power report");
+    if(object_field(expected,"svg"))text_eq(power_svg(power,drawing_board,policy),power_svg(current,drawing_board,policy),name+" SVG");
     else fails([&]{(void)power_svg(power,drawing_board,policy);},name+" reachable cycle must not hang SVG");
     auto power_copy=power_result_from_json(pj);eq(power_result_json(power_copy),pj,name+" power inverse");
     auto thermal=analyze_thermal(sheets,power_copy,policy,copper,source,thermal_policy);
@@ -173,7 +203,7 @@ void mutation_contracts() {
     auto wt=analyze_thermal({sheet},restored,legacy);require(wt.errors.empty()&&wt.waived.size()==1&&wt.waived.front().second.second=="last","last waiver wins");
     require(analyze_part_rules({sheet},restored,legacy).findings.empty(),"part waiver honored");
     auto before=power_result_json(restored);(void)analyze_thermal({sheet},restored,legacy);eq(power_result_json(restored),before,"immutable supplied result");
-    PowerPolicy custom=default_power_policy();custom.rails={{"XYZ",{0.0,"zero entry"}},{"XY",{99.0,"other entry"}}};require(rail_volts("XYZ",custom)==0,"explicit zero voltage entry is a voltage");
+    PowerPolicy custom=default_power_policy();custom.rails={{"XYZ",{0.0,"zero entry",std::nullopt}},{"XY",{99.0,"other entry",std::nullopt}}};require(rail_volts("XYZ",custom)==0,"explicit zero voltage entry is a voltage");
     require(!rail_volts("XYZW",custom),"an entry names one net exactly, never a prefix");
     PowerPolicy copied=legacy;
     require(rail_volts("+5V_SOM\n",copied)==4.65,"copied policy terminal-newline entry");
@@ -182,7 +212,7 @@ void mutation_contracts() {
     require(rail_volts("+5V_SOM",copied)==4.7,"copied entry voltage value honored");
     std::swap(*som,copied.rails.front());
     require(rail_volts("+5V_SOM",copied)==4.7,"reordered entries keep exact-name lookup");
-    sheet.circuit.loads.push_back({"+5V",std::numeric_limits<double>::quiet_NaN(),"detection must not visit"});
+    sheet.circuit.loads.push_back({"+5V",std::numeric_limits<double>::quiet_NaN(),"detection must not visit",std::nullopt});
     auto plain=sheet;plain.circuit.parts[0].fields={{"LCSC","C176944"}};auto det=detect_power_regulators({plain});require(det.regs.empty()&&det.errors.empty()&&det.draws.empty()&&det.rails.empty()&&det.findings.empty()&&det.notes.empty()&&det.source_load.empty(),"detector independent of loads/audits");
     {
         auto variant=sheet;variant.name="variant";variant.circuit.parts[0].value="LM61460_UNREVIEWED_PACKAGE";variant.circuit.parts[0].lib_id="V:V";variant.circuit.parts[0].fields={{"LCSC","C2864505"}};
