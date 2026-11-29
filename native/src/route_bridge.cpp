@@ -391,7 +391,15 @@ int explain(const World& world, const RunSetup& setup, const std::string& owner)
         const Point centre{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
         const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(pad.net)].net_class];
         Nm neck = std::max(board.rules.least_track, std::min(entry.track, std::min(bound.x1 - bound.x0, bound.y1 - bound.y0)));
-        while (neck > board.rules.least_track && world.conflict(Item{ItemKind::track, pad.net, pad.first, pad.first, disc(centre, neck / 2), 0, {}, 0})) neck -= explain_step;
+        const auto probe_at = [&](Point at, Nm width) {
+            Item probe{ItemKind::track, pad.net, pad.first, pad.first, disc(at, width / 2), 0, {}, 0};
+            if (world.item(id).sense) {
+                probe.sense = true;
+                probe.owner = owner;
+            }
+            return probe;
+        };
+        while (neck > board.rules.least_track && world.conflict(probe_at(centre, neck))) neck -= explain_step;
         neck = std::max(neck, board.rules.least_track);
         std::cout << owner << " on " << board.nets[static_cast<std::size_t>(pad.net)].name << " (class " << entry.name << ", track " << layout::to_mm(entry.track) << ", clearance "
                   << layout::to_mm(entry.clearance) << "), pad " << layout::to_mm(bound.x1 - bound.x0) << " x " << layout::to_mm(bound.y1 - bound.y0) << " mm on layers " << pad.first
@@ -400,8 +408,7 @@ int explain(const World& world, const RunSetup& setup, const std::string& owner)
             std::string stop = "free";
             for (int steps = 1; steps <= reach_steps; ++steps) {
                 const Point at{centre.x + step_x[heading] * steps * setup.search.pitch, centre.y + step_y[heading] * steps * setup.search.pitch};
-                const Item probe{ItemKind::track, pad.net, pad.first, pad.first, disc(at, neck / 2), 0, {}, 0};
-                const auto hit = world.conflict(probe);
+                const auto hit = world.conflict(probe_at(at, neck));
                 if (!hit) continue;
                 std::ostringstream text;
                 text << "stopped after " << layout::to_mm(steps * setup.search.pitch) << " mm by ";
@@ -413,6 +420,34 @@ int explain(const World& world, const RunSetup& setup, const std::string& owner)
             }
             std::cout << "  heading " << step_x[heading] << "," << step_y[heading] << ": " << stop << "\n";
         }
+        const auto tap = board.taps.find(owner);
+        std::vector<std::size_t> goals;
+        for (std::size_t other = 0; other < board.fixed.size(); ++other) {
+            const Item& item = board.fixed[other];
+            if (other == id || item.kind != ItemKind::pad || item.net != pad.net || item.owner == owner) continue;
+            if (tap == board.taps.end() || item.owner == tap->second) goals.push_back(other);
+        }
+        if (goals.empty()) return 0;
+        SearchSetup search = setup.search;
+        if (tap != board.taps.end()) {
+            search.off_plane = true;
+            search.sense = owner;
+        }
+        const SearchResult found = find_path(world, search, pad.net, {id}, goals);
+        std::cout << "  search from the pad alone to " << (tap != board.taps.end() ? "the pad it senses at, " + tap->second : std::string("any other pad of its net")) << ", with no lane closed: ";
+        if (found.path) {
+            std::cout << "a path of " << layout::to_mm(static_cast<Nm>(found.path->length)) << " mm with " << found.path->vias << " vias\n";
+            return 0;
+        }
+        std::cout << (found.exhausted ? "the budget was spent" : "no path") << "; stopped by:\n";
+        std::vector<std::string> named;
+        for (const std::size_t blocker : found.blockers) {
+            const Item& item = world.item(blocker);
+            named.push_back(std::string(kind_name(item.kind)) + " " + item.owner + " on " + (item.net == no_net ? std::string("no net") : board.nets[static_cast<std::size_t>(item.net)].name));
+        }
+        std::sort(named.begin(), named.end());
+        named.erase(std::unique(named.begin(), named.end()), named.end());
+        for (const std::string& name : named) std::cout << "    " << name << "\n";
         return 0;
     }
     std::cout << "no pad named " << owner << " on a net\n";
@@ -472,9 +507,13 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
 
 std::optional<int> run_route_command(int argc, char** argv) {
     if (argc == 6 && std::string(argv[1]) == "route-explain") {
-        const Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
+        const RunSetup setup = read_setup(parse_json_file(argv[4]));
+        Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
+        keep_to_layers(board, setup);
+        state_currents(board, setup.pin_current);
+        state_taps(board, setup.taps);
         const World world(board);
-        return explain(world, read_setup(parse_json_file(argv[4])), argv[5]);
+        return explain(world, setup, argv[5]);
     }
     if (argc == 8 && std::string(argv[1]) == "route-power") {
         std::vector<std::string> names;

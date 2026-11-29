@@ -139,7 +139,9 @@ pair that could not be routed as a coupled pair, changes layer without return vi
 or is over its length limit; and every fine-pitch pin whose straight way out is shut
 by another part's pad. `route-exits BOARD PROJECT` lists only those shut pins, without
 routing. `route-explain BOARD PROJECT SETUP REFERENCE.PAD` says what stops one pad in
-each direction.
+each direction, then searches from that pad alone to the rest of its net (or, for
+a pin that senses, to the pad it senses at) with no lane closed, and gives the
+path found or names every item that stopped the search.
 
 To judge the copper, run `kicad-cli pcb drc --severity-error --refill-zones` on the
 output. Give the output the same file name as its project file, or KiCad judges it

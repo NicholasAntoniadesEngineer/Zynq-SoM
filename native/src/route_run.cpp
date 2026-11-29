@@ -118,6 +118,9 @@ struct State {
     std::vector<std::size_t> wall_items;
     std::vector<double> amps;
     std::vector<std::vector<std::size_t>> taps;
+    std::vector<std::vector<std::size_t>> sensed;
+    double sensed_length = 0;
+    std::size_t sensed_vias = 0;
 };
 
 void note_walls(const World& world, const std::vector<std::size_t>& blockers, std::size_t fixed, int self, Point about, std::map<int, double>& nearest, std::vector<std::size_t>& seen) {
@@ -134,7 +137,7 @@ void note_walls(const World& world, const std::vector<std::size_t>& blockers, st
 
 void route_state(World& world, const RunSetup& stated, State& state, std::size_t fixed, std::size_t& opened, bool senses_only = false) {
     if (state.coupled) return;
-    if (senses_only && (!state.job.plane || std::all_of(state.taps.begin(), state.taps.end(), [](const std::vector<std::size_t>& tap) { return tap.empty(); }))) return;
+    if (senses_only && std::all_of(state.taps.begin(), state.taps.end(), [](const std::vector<std::size_t>& tap) { return tap.empty(); })) return;
     RunSetup setup = stated;
     setup.search.budget *= state.boost;
     const Job& job = state.job;
@@ -264,17 +267,55 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
         }
     } else {
         state.outcome.links = job.terminals.size() - 1;
-        state.outcome.joined = 0;
-        state.outcome.length = 0;
-        state.outcome.vias = 0;
         state.outcome.least_width = 0;
         std::vector<char> joined(job.terminals.size(), 0);
         const std::vector<std::vector<std::size_t>>& stubbed = state.stubs;
-        std::vector<std::size_t> tree = job.terminals.front().items;
-        tree.insert(tree.end(), stubbed.front().begin(), stubbed.front().end());
-        std::vector<Point> reached{job.terminals.front().centre};
-        joined.front() = 1;
-        for (std::size_t link = 0; link + 1 < job.terminals.size(); ++link) {
+        if (state.sensed.size() != job.terminals.size()) state.sensed.assign(job.terminals.size(), {});
+        std::size_t taken = 0, root = job.terminals.size();
+        for (std::size_t index = 0; index < job.terminals.size(); ++index) {
+            if (state.taps.empty() || state.taps[index].empty()) {
+                if (root == job.terminals.size()) root = index;
+                continue;
+            }
+            joined[index] = 1;
+            if (!state.sensed[index].empty()) {
+                ++taken;
+                continue;
+            }
+            SearchSetup own = setup.search;
+            own.off_plane = true;
+            own.sense = world.item(job.terminals[index].items.front()).owner;
+            std::vector<std::size_t> from = job.terminals[index].items;
+            from.insert(from.end(), stubbed[index].begin(), stubbed[index].end());
+            const SearchResult found = find_path(world, own, job.net, from, state.taps[index]);
+            opened += found.opened;
+            std::vector<std::size_t> added;
+            if (!found.path || !commit(world, *found.path, added)) {
+                note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally, state.wall_items);
+                state.outcome.failure += (state.outcome.failure.empty() ? "" : "; ") + world.item(job.terminals[index].items.front()).owner + " could not be taken on its own track to " +
+                                         world.item(state.taps[index].front()).owner + ", where it must sense";
+                continue;
+            }
+            ++taken;
+            state.sensed[index] = added;
+            state.sensed_length += found.path->length;
+            state.sensed_vias += found.path->vias;
+            state.items.insert(state.items.end(), added.begin(), added.end());
+        }
+        state.outcome.joined = taken;
+        state.outcome.length = state.sensed_length;
+        state.outcome.vias = state.sensed_vias;
+        std::vector<std::size_t> tree;
+        std::vector<Point> reached;
+        std::size_t plain = 0;
+        for (std::size_t index = 0; index < job.terminals.size(); ++index) plain += joined[index] ? 0 : 1;
+        if (root != job.terminals.size() && !senses_only) {
+            tree = job.terminals[root].items;
+            tree.insert(tree.end(), stubbed[root].begin(), stubbed[root].end());
+            reached.push_back(job.terminals[root].centre);
+            joined[root] = 1;
+        }
+        for (std::size_t link = 0; !senses_only && link + 1 < plain; ++link) {
             std::size_t pick = job.terminals.size();
             double nearest = 0;
             for (std::size_t index = 0; index < job.terminals.size(); ++index) {
@@ -488,7 +529,7 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
             for (const std::size_t id : state.job.terminals[index].items) {
                 const auto exit = exit_of.find(id);
                 if (exit == exit_of.end() || !state.stubs[index].empty() || (state.job.plane && state.done[index])) continue;
-                const bool tapped = state.job.plane && !state.taps.empty() && !state.taps[index].empty();
+                const bool tapped = !state.taps.empty() && !state.taps[index].empty();
                 const bool single = !tapped && (!state.job.plane || state.amps.empty() || vias_for(state.amps[index], board.rules.vias[entry.via].drill) == 1);
                 if (paired.count(state.job.net) == 0 && single && (state.job.plane || exit->second.rank % 2 == 1)) {
                     const std::vector<std::size_t> escape = turned_in(exit->second, state.job.plane);
@@ -560,7 +601,11 @@ void lift(World& world, State& state) {
     if (state.coupled) return;
     for (const std::size_t id : state.items) world.remove(id);
     state.items.clear();
-    if (!state.job.plane) state.outcome.joined = 0;
+    if (state.job.plane) return;
+    state.outcome.joined = 0;
+    state.sensed.clear();
+    state.sensed_length = 0;
+    state.sensed_vias = 0;
 }
 
 bool stands_in(const State& plane, const std::vector<std::size_t>& walls) {
@@ -742,23 +787,24 @@ RunReport route_all(World& world, const RunSetup& stated) {
     for (Job& job : jobs_of(world)) {
         State state;
         state.job = std::move(job);
-        if (state.job.plane)
-            for (const Terminal& terminal : state.job.terminals) {
+        for (const Terminal& terminal : state.job.terminals) {
+            if (state.job.plane) {
                 double amps = 0;
                 for (const std::size_t id : terminal.items) {
                     const auto stated = board.pin_current.find(board.fixed[id].owner);
                     if (stated != board.pin_current.end()) amps += stated->second / static_cast<double>(pads_named[board.fixed[id].owner]);
                 }
                 state.amps.push_back(std::abs(amps));
-                std::vector<std::size_t> onto;
-                for (const std::size_t id : terminal.items) {
-                    const auto tap = board.taps.find(board.fixed[id].owner);
-                    if (tap == board.taps.end()) continue;
-                    for (std::size_t other = 0; other < board.fixed.size(); ++other)
-                        if (board.fixed[other].kind == ItemKind::pad && board.fixed[other].owner == tap->second && board.fixed[other].net == state.job.net) onto.push_back(other);
-                }
-                state.taps.push_back(std::move(onto));
             }
+            std::vector<std::size_t> onto;
+            for (const std::size_t id : terminal.items) {
+                const auto tap = board.taps.find(board.fixed[id].owner);
+                if (tap == board.taps.end()) continue;
+                for (std::size_t other = 0; other < board.fixed.size(); ++other)
+                    if (board.fixed[other].kind == ItemKind::pad && board.fixed[other].owner == tap->second && board.fixed[other].net == state.job.net) onto.push_back(other);
+            }
+            state.taps.push_back(std::move(onto));
+        }
         states.push_back(std::move(state));
     }
     std::stable_sort(states.begin(), states.end(), [&](const State& a, const State& b) {
