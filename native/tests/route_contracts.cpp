@@ -315,14 +315,15 @@ void power_layer_is_shared() {
     fenced_board.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
     fenced_board.pin_current = {{"R.1", 5.0}, {"L.1", -2.5}, {"L.2", -2.5}};
     const PowerPlan fenced = plan_power(World(fenced_board), power_layer, {first_net}, power_cell);
-    require(!fenced.ample() && fenced.rails.front().unmeasured == std::vector<std::string>{"R.1"} && fenced.summary(fenced_board).find("wide enough") == std::string::npos,
-            "a pin that feeds five amperes but stands where its pour cannot reach is reported as not measured, never as wide enough: " + fenced.summary(fenced_board));
+    require(fenced.ample() && fenced.rails.front().unmeasured == std::vector<std::string>{"R.1"} && fenced.summary(fenced_board).find("wide enough") == std::string::npos,
+            "a pin that feeds five amperes but stands where its pour cannot reach is reported as not measured, never as wide enough, and left to the check of the routed copper: " + fenced.summary(fenced_board));
     fenced_board.pin_current = {{"R.1", 0.05}, {"L.1", -0.025}, {"L.2", -0.025}};
     const PowerPlan light = plan_power(World(fenced_board), power_layer, {first_net}, power_cell);
     require(light.ample() && light.rails.front().unmeasured.empty(), "a current the pour's narrowest copper holds needs no measured path: " + light.summary(fenced_board));
     fenced_board.pin_current = {{"L.1", -2.5}, {"L.2", -2.5}};
     const PowerPlan unfed = plan_power(World(fenced_board), power_layer, {first_net}, power_cell);
-    require(!unfed.ample() && unfed.rails.front().unmeasured_path, "a rail whose loads are stated but no pin feeds it is not measured, never wide enough: " + unfed.summary(fenced_board));
+    require(unfed.rails.front().unmeasured_path && unfed.summary(fenced_board).find("wide enough") == std::string::npos,
+            "a rail whose loads are stated but no pin feeds it is not measured, never wide enough: " + unfed.summary(fenced_board));
     require(std::abs(via_amps(12 * static_cast<Nm>(constants::mil_length.value)) - constants::via_ratings[3].amps.value) < 1e-9 && via_amps(3 * unit / 10) > constants::via_ratings[2].amps.value &&
                 via_amps(3 * unit / 10) < constants::via_ratings[3].amps.value && vias_for(0, 3 * unit / 10) == 1 && vias_for(2, 3 * unit / 10) == 3,
             "a 0.3 mm via carries a little under the table's 12 mil figure, so two amperes need three of them");
@@ -372,6 +373,25 @@ void power_layer_is_shared() {
     const CheckReport shared = verify(twinned, bridged);
     require(std::any_of(shared.starved.begin(), shared.starved.end(), [](const std::string& row) { return row.find("L.1, M.1 carry 4.0") != std::string::npos; }),
             "two pins joined by a track are counted together against the vias they share: " + shared.summary());
+    require(heavy_check.pours.empty(), "the routed copper of a planned rail is wide enough for its two amperes: " + heavy_check.summary());
+    Board necked_rail = fed_laid;
+    Region& poured = necked_rail.rules.layers[power_layer].regions.front();
+    const Nm neck_low = 19 * unit / 2, neck_high = 39 * unit / 4;
+    poured.outline = {{unit, unit}, {19 * unit, unit}, {19 * unit, neck_low}, {21 * unit, neck_low}, {21 * unit, unit}, {39 * unit, unit}, {39 * unit, 29 * unit}, {21 * unit, 29 * unit},
+                      {21 * unit, neck_high}, {19 * unit, neck_high}, {19 * unit, 29 * unit}, {unit, 29 * unit}};
+    const CheckReport choked_check = verify(necked_rail, heavy_world.routed());
+    require(std::any_of(choked_check.pours.begin(), choked_check.pours.end(), [](const std::string& row) { return row.find("crosses copper") != std::string::npos; }) && !choked_check.ok(), "the check measures the routed pour between the pins that carry its current and reports a neck too narrow: " + choked_check.summary());
+    Board strung = board_of(2);
+    for (Layer& layer : strung.rules.layers) layer.copper = copper;
+    strung.pin_current = {{"A.1", 5.0}, {"B.1", -5.0}};
+    const Nm full = width_for(5, copper, false);
+    const Item thin{ItemKind::track, first_net, 0, 0, capsule(left, right, pad_half), 0, {}, 0};
+    require(full > 2 * pad_half && !verify(strung, {thin}).starved.empty(), "a track as narrow as its pad but longer than the neck by the pad is too narrow for five amperes");
+    const Point neck_left{left.x + 2 * unit, left.y}, neck_right{right.x - 2 * unit, right.y};
+    const std::vector<Item> stepped{{ItemKind::track, first_net, 0, 0, capsule(left, neck_left, pad_half), 0, {}, 0},
+                                    {ItemKind::track, first_net, 0, 0, capsule(neck_left, neck_right, full / 2 + unit / 100), 0, {}, 0},
+                                    {ItemKind::track, first_net, 0, 0, capsule(neck_right, right, pad_half), 0, {}, 0}};
+    require(verify(strung, stepped).starved.empty(), "a track may be as narrow as its pad within the neck next to it and must be full width beyond: " + verify(strung, stepped).summary());
     Board parted = board_of(six);
     parted.nets = {{"signal", 0}, {"rail left", 0}, {"ground", 0}, {"rail right", 0}};
     const int rail_left = 1, rail_right = 3;

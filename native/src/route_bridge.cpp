@@ -476,6 +476,8 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     for (const std::string& row : judged.starved) out << "    " << row << "\n";
     out << "  sense pins not taken to the pad they sense at: " << judged.taps.size() << "\n";
     for (const std::string& row : judged.taps) out << "    " << row << "\n";
+    out << "  pours too narrow for the current they carry, or not measured: " << judged.pours.size() << "\n";
+    for (const std::string& row : judged.pours) out << "    " << row << "\n";
     std::size_t padded = 0;
     for (const Item& item : world.routed()) {
         if (item.kind != ItemKind::via) continue;
@@ -502,6 +504,7 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     count(judged.splits.size(), "tracks across a split in their reference plane");
     count(judged.starved.size(), "pins with too little copper for their current");
     count(judged.taps.size(), "sense pins not taken to the pad they sense at");
+    count(judged.pours.size(), "pours too narrow for their current or not measured");
     return {with_copper(board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok()};
 }
 

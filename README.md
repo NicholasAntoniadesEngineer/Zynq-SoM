@@ -82,8 +82,13 @@ The currents come from the power tree: what each regulator, series resistor,
 connector and load feeds into a rail or draws from it, pin by pin, and what each
 part returns through its ground pins. `reports/power_layer.txt` lists every
 rail's pour, the pins left to be joined by tracks, and the pin currents used.
-The gate `power_layer` fails the board when a rail's pour is narrower than its
-current needs at some point, and the report says where.
+Pins that carry current are given their place on the layer first, before any
+other pin of any rail, and a rail's copper is grown from the group of pins that
+carries the most current; a pin carrying current is never dropped from its rail.
+The gate `power_layer` fails the board when a rail's planned pour is measurably
+narrower than its current needs at some point, and the report says where. A rail
+whose current-carrying pin the pour does not reach is marked not measured in the
+plan; its copper is measured on the routed board instead.
 
 A part with a pin on each side of a series resistor measures across it. When the
 board is routed, each such pin runs on its own track to the resistor's pad and
@@ -135,7 +140,14 @@ or to the edge of a pour, would cut a pour in two: a hole may bite the edge of a
 pour or stand in the gap between two, but not close off a neck or finish a row
 of holes across one. The check draws each plane layer with every clearance hole
 cut and the copper too narrow to survive removed, and counts pins as joined by a
-pour only when they stand on the same piece of it. The report
+pour only when they stand on the same piece of it. On that same picture it
+measures, for every pour that carries current, the narrowest copper between the
+pins that feed the rail and those that draw from it (each pin's current entering
+through its vias), and fails the routed board where it is narrower than the
+current needs (IPC-2221, on that layer's copper) or where a pour takes current
+from one side only. Vias are counted for each group of pins joined by tracks,
+against the current that group puts into its plane, and a track may be as narrow
+as its pad only within the neck next to that pad. The report
 names every connection
 left open, why, and what was tried for it; every
 pair that could not be routed as a coupled pair, changes layer without return vias

@@ -1,6 +1,7 @@
 #include "schgen/route_islands.hpp"
 
 #include <algorithm>
+#include <deque>
 
 namespace schgen::route {
 namespace {
@@ -24,6 +25,7 @@ Islands::Islands(const Board& board, std::size_t layer, const std::vector<const 
         gap = std::max(gap, region.clearance);
         least = std::max(least, region.least);
     }
+    least_ = least;
     const PlaneGrid grid(on, box_);
     const auto centre = [&](Nm column, Nm row) { return Point{box_.x0 + column * cell + cell / 2, box_.y0 + row * cell + cell / 2}; };
     const auto slot = [&](Nm column, Nm row) { return static_cast<std::size_t>(row * columns_ + column); };
@@ -72,6 +74,7 @@ Islands::Islands(const Board& board, std::size_t layer, const std::vector<const 
         const std::int32_t island = static_cast<std::int32_t>(nets_.size());
         nets_.push_back(net[start]);
         sizes_.push_back(0);
+        extents_.push_back(Box{columns_, rows_, -1, -1});
         label_[start] = island;
         open.assign(1, start);
         while (!open.empty()) {
@@ -79,6 +82,8 @@ Islands::Islands(const Board& board, std::size_t layer, const std::vector<const 
             open.pop_back();
             ++sizes_.back();
             const Nm column = static_cast<Nm>(at) % columns_, row = static_cast<Nm>(at) / columns_;
+            Box& extent = extents_.back();
+            extent = Box{std::min(extent.x0, column), std::min(extent.y0, row), std::max(extent.x1, column), std::max(extent.y1, row)};
             for (Nm by_row = -1; by_row <= 1; ++by_row)
                 for (Nm by_column = -1; by_column <= 1; ++by_column) {
                     const Nm other_column = column + by_column, other_row = row + by_row;
@@ -107,6 +112,108 @@ std::vector<std::size_t> Islands::under(const Item& item) const {
     std::sort(found.begin(), found.end());
     found.erase(std::unique(found.begin(), found.end()), found.end());
     return found;
+}
+
+Nm Islands::width_between(std::size_t island, const std::vector<const Item*>& from, const std::vector<const Item*>& to, Nm enough) const {
+    const Nm coarse = static_cast<Nm>(constants::current_cell.value), ratio = std::max<Nm>(1, coarse / cell);
+    const Box& extent = extents_.at(island);
+    const Nm columns = (extent.x1 - extent.x0 + ratio) / ratio, rows = (extent.y1 - extent.y0 + ratio) / ratio;
+    const std::size_t cells = static_cast<std::size_t>(columns * rows);
+    std::vector<char> copper(cells, 0), sources(cells, 0), sinks(cells, 0);
+    const auto centre = [&](Nm column, Nm row) {
+        return Point{box_.x0 + (extent.x0 + column * ratio) * cell + ratio * cell / 2, box_.y0 + (extent.y0 + row * ratio) * cell + ratio * cell / 2};
+    };
+    for (Nm row = 0; row < rows; ++row)
+        for (Nm column = 0; column < columns; ++column) {
+            bool whole = true;
+            for (Nm down = 0; down < ratio && whole; ++down)
+                for (Nm across = 0; across < ratio && whole; ++across) {
+                    const Nm fine_column = extent.x0 + column * ratio + across, fine_row = extent.y0 + row * ratio + down;
+                    whole = fine_column < columns_ && fine_row < rows_ && label_[static_cast<std::size_t>(fine_row * columns_ + fine_column)] == static_cast<std::int32_t>(island);
+                }
+            copper[static_cast<std::size_t>(row * columns + column)] = whole ? 1 : 0;
+        }
+    const auto mark = [&](const std::vector<const Item*>& items, std::vector<char>& marked) {
+        bool any = false;
+        for (const Item* item : items) {
+            const Box bound = item->shape.bound();
+            const Nm reach = item->shape.radius + ratio * cell;
+            const Nm first_column = std::max<Nm>(0, (bound.x0 - reach - box_.x0) / cell - extent.x0) / ratio, last_column = std::min(columns - 1, ((bound.x1 + reach - box_.x0) / cell - extent.x0) / ratio);
+            const Nm first_row = std::max<Nm>(0, (bound.y0 - reach - box_.y0) / cell - extent.y0) / ratio, last_row = std::min(rows - 1, ((bound.y1 + reach - box_.y0) / cell - extent.y0) / ratio);
+            for (Nm row = first_row; row <= last_row; ++row)
+                for (Nm column = first_column; column <= last_column; ++column) {
+                    const std::size_t at = static_cast<std::size_t>(row * columns + column);
+                    if (!copper[at] || apart(disc(centre(column, row), 0), item->shape, ratio * cell)) continue;
+                    marked[at] = 1;
+                    any = true;
+                }
+        }
+        return any;
+    };
+    if (!mark(from, sources) || !mark(to, sinks)) return 0;
+    for (std::size_t at = 0; at < cells; ++at)
+        if (sources[at] && sinks[at]) return enough;
+    const std::size_t wanted = static_cast<std::size_t>((enough + coarse - 1) / coarse);
+    const auto node = [](std::size_t at, bool leaving) { return 2 * at + (leaving ? 1 : 0); };
+    std::vector<char> used(cells, 0);
+    std::vector<std::size_t> feeder(cells, cells), came(2 * cells, 0);
+    std::vector<std::uint32_t> seen(2 * cells, 0);
+    std::uint32_t stamp = 0;
+    constexpr std::array<Nm, 4> step_x{1, 0, -1, 0}, step_y{0, 1, 0, -1};
+    for (std::size_t flow = 0;; ++flow) {
+        if (flow >= wanted) return static_cast<Nm>(flow) * coarse;
+        ++stamp;
+        std::deque<std::size_t> open;
+        for (std::size_t at = 0; at < cells; ++at)
+            if (sources[at]) {
+                seen[node(at, true)] = stamp;
+                came[node(at, true)] = node(at, true);
+                open.push_back(node(at, true));
+            }
+        std::size_t reached = 2 * cells;
+        const auto visit = [&](std::size_t next, std::size_t via) {
+            if (seen[next] == stamp) return;
+            seen[next] = stamp;
+            came[next] = via;
+            open.push_back(next);
+        };
+        while (!open.empty() && reached == 2 * cells) {
+            const std::size_t here = open.front();
+            open.pop_front();
+            const std::size_t at = here / 2;
+            if (here % 2 == 1) {
+                const Nm column = static_cast<Nm>(at) % columns, row = static_cast<Nm>(at) / columns;
+                for (std::size_t side = 0; side < step_x.size(); ++side) {
+                    const Nm next_column = column + step_x[side], next_row = row + step_y[side];
+                    if (next_column < 0 || next_row < 0 || next_column >= columns || next_row >= rows) continue;
+                    const std::size_t next = static_cast<std::size_t>(next_row * columns + next_column);
+                    if (!copper[next] || sources[next] || feeder[next] == at) continue;
+                    visit(node(next, false), here);
+                    if (sinks[next]) {
+                        reached = node(next, false);
+                        break;
+                    }
+                }
+                if (used[at] && !sources[at]) visit(node(at, false), here);
+            } else {
+                if (!used[at]) visit(node(at, true), here);
+                if (feeder[at] != cells) visit(node(feeder[at], true), here);
+            }
+        }
+        if (reached == 2 * cells) return static_cast<Nm>(flow) * coarse;
+        for (std::size_t step = reached; came[step] != step; step = came[step]) {
+            const std::size_t before = came[step], at = step / 2, behind = before / 2;
+            if (step % 2 == 0 && before % 2 == 1 && at != behind) {
+                if (!sinks[at]) feeder[at] = behind;
+            } else if (step % 2 == 1 && before % 2 == 0 && at == behind) {
+                used[at] = 1;
+            } else if (step % 2 == 0 && before % 2 == 1 && at == behind) {
+                used[at] = 0;
+            } else if (step % 2 == 1 && before % 2 == 0 && at != behind) {
+                if (feeder[behind] == at) feeder[behind] = cells;
+            }
+        }
+    }
 }
 
 }

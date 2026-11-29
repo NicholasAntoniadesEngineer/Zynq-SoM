@@ -2,10 +2,13 @@
 
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_islands.hpp"
+#include "schgen/route_search.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <map>
 #include <numeric>
+#include <set>
 #include <optional>
 
 namespace schgen::route {
@@ -35,6 +38,17 @@ std::size_t root(std::vector<std::size_t>& parent, std::size_t node) {
 }
 
 bool shares_layer(const Item& a, const Item& b) { return a.first <= b.last && b.first <= a.last; }
+
+bool necked(const Item& pad, const Item& track) {
+    const Box bound = pad.shape.bound();
+    const Nm reach = static_cast<Nm>(constants::neck_reach.value);
+    for (std::size_t end = 0; end < track.shape.count; ++end) {
+        const Point at = track.shape.core[end];
+        const Nm across = std::max<Nm>({0, bound.x0 - at.x, at.x - bound.x1}), down = std::max<Nm>({0, bound.y0 - at.y, at.y - bound.y1});
+        if (static_cast<double>(across) * static_cast<double>(across) + static_cast<double>(down) * static_cast<double>(down) > static_cast<double>(reach) * static_cast<double>(reach)) return false;
+    }
+    return true;
+}
 
 }
 
@@ -134,12 +148,14 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
                 reached.push_back(&other);
             }
         }
-        const Nm narrow = std::min(pad.shape.bound().x1 - pad.shape.bound().x0, pad.shape.bound().y1 - pad.shape.bound().y0);
         for (const Item* item : cluster) {
             if (item->kind != ItemKind::track) continue;
             const std::size_t layer = item->first;
             if (board.rules.layers[layer].copper <= 0) continue;
-            const Nm needed = std::min(narrow, width_for(amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size()));
+            Nm needed = width_for(amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size());
+            for (const Item& other : board.fixed)
+                if (other.kind == ItemKind::pad && other.net == pad.net && necked(other, *item))
+                    needed = std::min(needed, std::min(other.shape.bound().x1 - other.shape.bound().x0, other.shape.bound().y1 - other.shape.bound().y0));
             if (2 * item->shape.radius >= needed) continue;
             report.starved.push_back(pad.owner + " carries " + std::to_string(amps) + " A through a track " + std::to_string(layout::to_mm(2 * item->shape.radius)) + " mm wide where " +
                                      std::to_string(layout::to_mm(needed)) + " mm is needed, " + where(*item));
@@ -175,6 +191,9 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         Nm drill = 0;
         bool planted = false;
         std::vector<std::string> pins = {};
+        double magnitude = 0;
+        std::vector<const Item*> drills = {};
+        double carried() const { return std::abs(amps) <= magnitude * static_cast<double>(pins.size()) * std::numeric_limits<double>::epsilon() ? 0.0 : amps; }
     };
     std::map<std::size_t, Load> loads;
     std::map<int, std::size_t> stated_on;
@@ -184,15 +203,18 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         load.net = item.net;
         if (item.kind == ItemKind::pad) {
             load.planted = load.planted || planted_in(item);
+            if (item.first != item.last) load.drills.push_back(&item);
             const std::optional<double> stated = amps_of(item);
             if (!stated) continue;
             load.amps += *stated;
+            load.magnitude += std::abs(*stated);
             ++load.stated;
             ++stated_on[item.net];
             load.pins.push_back(item.owner);
             continue;
         }
         if (item.kind != ItemKind::via) continue;
+        load.drills.push_back(&item);
         for (std::size_t layer = item.first; layer <= item.last; ++layer)
             if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(item.shape.core[0]) == item.net) {
                 ++load.holes;
@@ -206,11 +228,11 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             std::none_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& layer) { return layer.carries(load.net); }))
             continue;
         const Nm drill = load.drill > 0 ? load.drill : board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(load.net)].net_class].via].drill;
-        const std::size_t needed = vias_for(std::abs(load.amps), drill);
+        const std::size_t needed = vias_for(std::abs(load.carried()), drill);
         if (load.holes >= needed) continue;
         std::string pins;
         for (const std::string& pin : load.pins) pins += (pins.empty() ? "" : ", ") + pin;
-        report.starved.push_back(pins + (load.pins.size() == 1 ? " carries " : " carry ") + std::to_string(std::abs(load.amps)) + " A into " + (load.pins.size() == 1 ? "its" : "their") +
+        report.starved.push_back(pins + (load.pins.size() == 1 ? " carries " : " carry ") + std::to_string(std::abs(load.carried())) + " A into " + (load.pins.size() == 1 ? "its" : "their") +
                                  " plane through " + std::to_string(load.holes) + " vias where " + std::to_string(needed) + " are needed");
     }
     report.items = entries.size();
@@ -231,6 +253,65 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         islands.emplace_back(board, layer, drilled);
         plane_base[layer] = entries.size() + plane_nodes;
         plane_nodes += islands.back().count();
+    }
+    for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
+        const Layer& on = board.rules.layers[layer];
+        if (on.kind != LayerKind::plane || on.copper <= 0 || on.regions.empty()) continue;
+        const int reference = on.plane_net;
+        std::map<std::size_t, std::vector<const Load*>> feeding, drawing;
+        for (const auto& entry : loads) {
+            const Load& load = entry.second;
+            if (load.carried() == 0 || load.net == reference) continue;
+            std::set<std::size_t> touched;
+            for (const Item* item : load.drills)
+                if (item->first <= layer && layer <= item->last)
+                    for (const std::size_t island : islands[layer].under(*item)) touched.insert(island);
+            for (const std::size_t island : touched) (load.carried() > 0 ? feeding : drawing)[island].push_back(&load);
+        }
+        std::set<std::size_t> carrying;
+        for (const auto& entry : feeding) carrying.insert(entry.first);
+        for (const auto& entry : drawing) carrying.insert(entry.first);
+        const auto pins_of = [](const std::vector<const Load*>& side) {
+            std::string out;
+            for (const Load* load : side)
+                for (const std::string& pin : load->pins) out += (out.empty() ? "" : ", ") + pin;
+            return out;
+        };
+        const auto total = [](const std::vector<const Load*>& side) {
+            double sum = 0;
+            for (const Load* load : side) sum += std::abs(load->carried());
+            return sum;
+        };
+        const auto drills_on = [&](const std::vector<const Load*>& side) {
+            std::vector<const Item*> out;
+            for (const Load* load : side)
+                for (const Item* item : load->drills)
+                    if (item->first <= layer && layer <= item->last) out.push_back(item);
+            return out;
+        };
+        for (const std::size_t island : carrying) {
+            const std::vector<const Load*>& feeds = feeding[island];
+            const std::vector<const Load*>& draws = drawing[island];
+            const std::string place = net_name(board, islands[layer].net(island)) + " on " + on.name;
+            if (feeds.empty() || draws.empty()) {
+                const std::vector<const Load*>& side = feeds.empty() ? draws : feeds;
+                report.pours.push_back(place + ": " + pins_of(side) + " put " + std::to_string(total(side)) + " A into this pour, which joins no pin that " +
+                                       (feeds.empty() ? "feeds it" : "draws from it") + ", so the copper their current crosses was not measured");
+                continue;
+            }
+            const double fed = total(feeds), drawn = total(draws);
+            const auto judge = [&](const std::vector<const Load*>& from, const std::vector<const Load*>& to, double amps, const std::string& who) {
+                const Nm needs = width_for(amps, on.copper, layer > 0 && layer + 1 < board.rules.layers.size());
+                if (needs <= islands[layer].least()) return;
+                const Nm has = islands[layer].width_between(island, drills_on(from), drills_on(to), needs);
+                if (has >= needs) return;
+                report.pours.push_back(place + ": " + std::to_string(amps) + " A " + who + " crosses copper " + std::to_string(layout::to_mm(has)) + " mm wide where " +
+                                       std::to_string(layout::to_mm(needs)) + " mm is needed");
+            };
+            judge(feeds, draws, std::min(fed, drawn), "between the pins that feed it and those that draw from it");
+            for (const Load* feed : feeds) judge({feed}, draws, std::min(std::abs(feed->carried()), drawn), "from " + pins_of({feed}));
+            for (const Load* draw : draws) judge(feeds, {draw}, std::min(std::abs(draw->carried()), fed), "to " + pins_of({draw}));
+        }
     }
     std::vector<std::size_t> parent(entries.size() + plane_nodes);
     std::iota(parent.begin(), parent.end(), std::size_t{0});
@@ -315,6 +396,7 @@ std::string CheckReport::summary() const {
     section("tracks that cross a split in their reference plane", splits);
     section("pins whose copper is too little for their current", starved);
     section("sense pins not taken to the pad they sense at", taps);
+    section("pours too narrow for the current they carry, or not measured", pours);
     return out;
 }
 

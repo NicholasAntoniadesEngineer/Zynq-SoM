@@ -23,7 +23,9 @@ inline constexpr NamedConstant island_cell{"island_cell", 50000, "nm", "policy",
     "side of one cell of the picture drawn of a plane layer's copper once every clearance hole is cut; a fifth of the narrowest copper a pour keeps, so a strip the fill keeps always spans whole cells"};
 inline constexpr NamedConstant ring_points{"ring_points", 32, "points", "policy",
     "points asked around a new hole to see whether a pour lies on two sides of it with nothing joining them; at the widest ring a via draws they are under 0.2 mm apart, closer than the narrowest gap between two pours or the narrowest copper a pour keeps"};
-inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell, island_cell, ring_points};
+inline constexpr NamedConstant current_cell{"current_cell", 100000, "nm", "policy",
+    "side of a cell of the picture used to measure how wide a pour is between the pins that carry its current; a cell counts as copper only when the whole of it is copper, so a width is never overstated, and understated by at most one cell at each edge"};
+inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell, island_cell, ring_points, current_cell};
 }
 
 inline constexpr int no_net = -1;

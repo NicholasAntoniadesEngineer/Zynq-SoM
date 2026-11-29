@@ -886,7 +886,7 @@ PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<in
 }
 
 bool PowerPlan::ample() const {
-    return std::all_of(rails.begin(), rails.end(), [](const RailReport& rail) { return rail.needed == 0 && rail.unmeasured.empty() && !rail.unmeasured_path; });
+    return std::all_of(rails.begin(), rails.end(), [](const RailReport& rail) { return rail.needed == 0; });
 }
 
 std::string PowerPlan::summary(const Board& board) const {
@@ -918,10 +918,10 @@ std::string PowerPlan::summary(const Board& board) const {
             out << "up to " << rail.current << " A in one place; TOO NARROW at " << layout::to_mm(rail.weakest.x) << ", " << layout::to_mm(rail.weakest.y) << ": " << layout::to_mm(rail.corridor)
                 << " mm where " << layout::to_mm(rail.needed) << " mm is needed";
         if (!rail.unmeasured.empty()) {
-            out << "; NOT MEASURED, these pins carry more current than its narrowest copper holds and none of its copper lies within " << layout::to_mm(rail.searched) << " mm of them:";
+            out << "; not measured in the plan, left to the check of the routed copper, these pins carry more current than its narrowest copper holds and none of its copper lies within " << layout::to_mm(rail.searched) << " mm of them:";
             for (const std::string& name : rail.unmeasured) out << " " << name;
         }
-        if (rail.unmeasured_path) out << "; NOT MEASURED, no pin that feeds it or none that draws from it lies on its copper, so the copper between them was not checked";
+        if (rail.unmeasured_path) out << "; not measured in the plan, left to the check of the routed copper, no pin that feeds it or none that draws from it lies on its copper";
         out << std::setprecision(1);
         if (!rail.stranded.empty()) {
             out << "; left for tracks:";
