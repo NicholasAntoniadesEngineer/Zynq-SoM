@@ -213,7 +213,7 @@ struct Reserve {
 struct Rules {
     Nm compare_guard = 0, group_guard = 0;
     Nm module_clearance = 0, module_stack_height = 0, tall_module_clearance = 0, copper_clearance = 0, edge_clearance = 0, edge_setback = 0, plane_margin = 0;
-    Nm via_pad = 0, via_ground = 0, via_hole = 0;
+    Nm via_pad = 0, via_ground = 0, via_hole = 0, via_edge = 0;
     int via_net = no_net;
     Nm exit_width = 0, exit_reach = 0, exit_crowd = 0;
     std::size_t exit_pins = 0;

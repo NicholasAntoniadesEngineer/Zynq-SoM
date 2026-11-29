@@ -778,6 +778,12 @@ std::optional<Breach> Kernel::self_breach(std::size_t part, const Shape& shape, 
     const Part& item = problem_.parts[part];
     if (shape.pads && !inside(*shape.pads, grown(board_.outline(), -problem_.rules.edge_clearance)))
         return Breach::off_board;
+    if (problem_.rules.via_edge > 0 && !item.via_sites.empty() &&
+        (pose.face == item.via_face || mirrors_across_x(problem_.footprints[item.footprint]))) {
+        const Box inner = grown(board_.outline(), -problem_.rules.via_edge);
+        for (const Point& at : via_sites_at(part, pose))
+            if (!inside(Box{at.x, at.y, at.x, at.y}, inner)) return Breach::via_field;
+    }
     if (!item.edge && problem_.rules.edge_setback > 0 &&
         !inside(shape.gate, grown(board_.outline(), -problem_.rules.edge_setback)))
         return Breach::off_board;

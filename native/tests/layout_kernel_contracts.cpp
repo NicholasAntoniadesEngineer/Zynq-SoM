@@ -48,6 +48,7 @@ constexpr Point inland_site{30 * unit, 3 * unit}, north_slide{20 * unit, 6 * uni
 constexpr Point north_crowd{37 * unit, 6 * unit / 5};
 constexpr Point order_lead{16 * unit, 20 * unit}, order_rival{13 * unit, 20 * unit}, order_past{10 * unit, 20 * unit};
 constexpr Point via_site{3 * unit, 0}, via_near{24 * unit, 20 * unit}, via_clear{241 * unit / 10, 20 * unit};
+constexpr Nm via_edge_reach = 20 * unit;
 constexpr Point via_mirror{16 * unit, 20 * unit};
 constexpr Nm via_pad = 11 * unit / 20, via_ground = unit / 4, via_hole = 3 * unit / 5;
 constexpr Nm construct_pitch = unit / 4, construct_reach = 6 * unit;
@@ -670,6 +671,13 @@ void via_sites_stay_clear() {
     require(!has(clear.violations(), Breach::via_field), "a pad at the via clearance leaves the site free");
     require(clear.rejection(1, {fixture::via_near, Turn::none, Face::bottom})->kind == Breach::via_field,
             "a part may not move onto a planned thermal via");
+    scene.problem.rules.via_edge = fixture::via_edge_reach;
+    require(!has(Kernel(scene.problem, scene.placement).violations(), Breach::via_field),
+            "a planned thermal via exactly at the board-edge keep-back is free");
+    scene.problem.rules.via_edge = fixture::via_edge_reach + 1;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::via_field),
+            "a planned thermal via inside the board-edge keep-back is blocked");
+    scene.problem.rules.via_edge = 0;
     scene.placement.back().at = fixture::via_near;
     scene.placement.front().turn = Turn::quarter;
     require(!has(Kernel(scene.problem, scene.placement).violations(), Breach::via_field),

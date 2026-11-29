@@ -432,6 +432,7 @@ std::string document_json(const Problem& problem, const Placement& placement) {
                           {"via_pad", integer(problem.rules.via_pad)},
                           {"via_ground", integer(problem.rules.via_ground)},
                           {"via_hole", integer(problem.rules.via_hole)},
+                          {"via_edge", integer(problem.rules.via_edge)},
                           {"via_net", integer(problem.rules.via_net)},
                           {"exit_width", integer(problem.rules.exit_width)},
                           {"exit_reach", integer(problem.rules.exit_reach)},
@@ -471,7 +472,7 @@ Document read_document(const JsonNode& root) {
     reject_unknown_keys(rules, {"compare_guard", "group_guard", "module_clearance", "module_stack_height",
                                 "tall_module_clearance", "copper_clearance",
                                 "edge_clearance", "edge_setback", "plane_margin", "dispersion_limit",
-                                "via_pad", "via_ground", "via_hole", "via_net",
+                                "via_pad", "via_ground", "via_hole", "via_edge", "via_net",
                                 "exit_width", "exit_reach", "exit_crowd", "exit_pins",
                                 "dispersion_floor"},
                         "layout rules");
@@ -485,6 +486,7 @@ Document read_document(const JsonNode& root) {
         problem.rules.via_pad = whole(field(rules, "via_pad", JsonKind::Number));
         problem.rules.via_ground = whole(field(rules, "via_ground", JsonKind::Number));
         problem.rules.via_hole = whole(field(rules, "via_hole", JsonKind::Number));
+        problem.rules.via_edge = whole(field(rules, "via_edge", JsonKind::Number));
         problem.rules.via_net = static_cast<int>(whole(field(rules, "via_net", JsonKind::Number)));
     }
     if (object_field(rules, "exit_reach")) {

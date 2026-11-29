@@ -441,6 +441,7 @@ void claim_via_fields(const PcbModel& model, const PcbEmitPolicy& policy, const 
     problem.rules.via_pad = ceil_nm(policy.thermal_via_size / 2 + policy.thermal_via_clear) + guard;
     problem.rules.via_ground = ceil_nm(policy.thermal_via_drill / 2 + policy.hole_samenet_pad) + guard;
     problem.rules.via_hole = ceil_nm(policy.thermal_via_drill / 2 + policy.thermal_via_h2h) + guard;
+    problem.rules.via_edge = ceil_nm(policy.thermal_via_edge) + guard;
     for (std::size_t net = 0; net < problem.nets.size(); ++net)
         if (problem.nets[net].name == thermal_ground_net()) problem.rules.via_net = static_cast<int>(net);
     for (const auto& field : fields) {
