@@ -869,6 +869,31 @@ void shut_exits_are_named() {
     require(turned_run.stubs == 1 && turned_run.complete(), "a crowded pin whose straight way out is shut is given its exit stub on a side that is open: " + turned_run.summary(turned));
 }
 
+void plane_pins_join_planted_copper() {
+    using namespace fixture;
+    const Nm long_half = 2 * unit / 5, short_half = unit / 8, row_pitch = unit / 2;
+    const int rows = 4;
+    Board board = board_of(six);
+    board.fixed.clear();
+    for (const Nm column : {10 * unit, 14 * unit})
+        for (int row = 0; row < rows; ++row) {
+            const Point at{column, 10 * unit + row * row_pitch};
+            const bool grounded = column == 10 * unit && row == 1;
+            board.fixed.push_back({ItemKind::pad, grounded ? ground : no_net, 0, 0, rectangle({at.x - long_half, at.y - short_half, at.x + long_half, at.y + short_half}), 0,
+                                   "U1." + std::to_string(board.fixed.size() + 1)});
+        }
+    const Point middle{12 * unit, 10 * unit + 3 * row_pitch / 2};
+    board.fixed.push_back(pad(ground, middle, "U1.9"));
+    board.fixed.push_back({ItemKind::via, ground, 0, six - 1, disc(middle, via_pad / 2), via_drill, "via"});
+    World world(board);
+    const RunReport run = route_all(world, RunSetup{});
+    const std::vector<Item> copper = world.routed();
+    const CheckReport judged = verify(board, copper);
+    const bool drilled = std::any_of(copper.begin(), copper.end(), [](const Item& item) { return item.kind == ItemKind::via; });
+    require(run.complete() && judged.ok() && run.inward == 1 && !drilled,
+            "a plane pin facing an exposed pad of its net that already reaches the plane joins it by a track and drills nothing: " + run.summary(board) + judged.summary());
+}
+
 void tracks_carry_their_current() {
     using namespace fixture;
     Board board = board_of(six);
@@ -1162,6 +1187,7 @@ int main() {
         pairs_run_coupled();
         shut_exits_are_named();
         tracks_carry_their_current();
+        plane_pins_join_planted_copper();
         straddled_pins_are_guarded();
         power_layer_is_shared();
         power_seeds_vary_the_plan();

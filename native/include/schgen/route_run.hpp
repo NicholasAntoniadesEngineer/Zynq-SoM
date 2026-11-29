@@ -43,7 +43,9 @@ inline constexpr NamedConstant clear_reach{"clear_reach", 3000000, "nm", "policy
 inline constexpr NamedConstant clear_growth{"clear_growth", 2, "ratio", "policy", "growth of the cleared distance for the second and last such attempt"};
 inline constexpr NamedConstant merge_tries{"merge_tries", 4, "tries", "policy",
     "times one connection is searched again when the copper it laid joins copper of its net that is too narrow for the current of a pin the joined copper reaches; each try keeps clear of the copper the last one met, or widens a joining track to that current"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn, clear_reach, clear_growth, merge_tries};
+inline constexpr NamedConstant local_span{"local_span", 4000000, "nm", "policy",
+    "span (the two sides of the box round a net's pins, added) up to which a signal net is laid before the plane drops: such a net joins pins a few millimetres apart by one short way, which a drop placed first can close, while a drop may stand anywhere near its pin"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span};
 }
 
 struct RunSetup {
