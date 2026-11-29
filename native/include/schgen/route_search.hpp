@@ -53,7 +53,7 @@ struct SearchSetup {
     Nm neck = static_cast<Nm>(constants::neck_reach.value);
     bool narrowest = false;
     Nm width = 0;
-    bool off_plane = false, surface = false;
+    bool off_plane = false, surface = false, pad_vias = true;
     std::string sense;
     std::vector<Lane> lanes;
     std::size_t soft_from = 0;

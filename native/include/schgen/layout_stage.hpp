@@ -70,7 +70,8 @@ struct StageResult {
     std::string report, convergence, density;
     SpreadReport spread;
     std::vector<RepairRow> repairs;
-    std::size_t inherited = 0;
+    std::size_t inherited = 0, turned = 0;
+    Nm turned_gain = 0;
 };
 
 std::string squeeze_summary(const SqueezeReport& report);

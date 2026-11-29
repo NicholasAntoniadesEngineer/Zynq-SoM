@@ -9,6 +9,7 @@
 #include "schgen/execution_timing.hpp"
 #include "schgen/project_outputs.hpp"
 #include "schgen/board_power.hpp"
+#include <list>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -63,6 +64,12 @@ struct Context {
         bool ample = true;
     };
     std::vector<SeedBoard> seed_boards;
+    struct RoutedTrial {
+        std::string board, project;
+        RoutedBoardFiles routed;
+        std::size_t errors = 0, unconnected = 0;
+    };
+    std::list<RoutedTrial> routed_trials;
     ExecutionTimings* timing = nullptr;
     Context(const ProjectPaths&, const BoardPipelineOptions&);
     const SheetRoles& require_roles() const { if(!roles) throw ProjectError("sheet roles unavailable; the inputs stage did not run"); return *roles; }

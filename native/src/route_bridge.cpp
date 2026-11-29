@@ -19,7 +19,7 @@ namespace {
 const char* const setup_schema = "schgen.route.setup/1";
 const char* const usage = "usage: schgen route-try BOARD PROJECT SETUP [BOARD_OUT]\n"
                           "       schgen route-exits BOARD PROJECT\n"
-                          "       schgen route-power BOARD PROJECT LAYER CLASS SETUP BOARD_OUT\n"
+                          "       schgen route-power BOARD PROJECT LAYER[,LAYER...] CLASS SETUP BOARD_OUT\n"
                           "  routes a KiCad board file under the rules and net classes of its project file, with the search\n"
                           "  settings of a route setup file, then judges the copper with the independent route check.\n"
                           "  The layer count, plane layers, net classes and clearances are all read from the two KiCad files.\n"
@@ -82,7 +82,7 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
         const auto number = numbers.find(name);
         if (number == numbers.end()) throw RouteError("route: the board file has no net named " + name);
         std::ostringstream identity;
-        identity << "5c68656e-726f-4575-9000-" << std::hex << std::setw(12) << std::setfill('0') << ++serial;
+        identity << "5c68656e-726f-4575-9" << std::hex << std::setw(3) << std::setfill('0') << plan.layer << "-" << std::setw(12) << ++serial;
         std::string head = pattern;
         head = std::regex_replace(head, std::regex(R"rx(\(net \d+\))rx"), "(net " + std::to_string(number->second) + ")");
         head = std::regex_replace(head, std::regex(R"rx(\(net_name "[^"]*"\))rx"), "(net_name \"" + name + "\")");
@@ -104,37 +104,125 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
     return text + out.str() + "\n" + board_text.substr(end);
 }
 
-RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class, const std::map<std::string, double>& amps,
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const std::map<std::string, double>& amps,
                      const std::map<std::string, std::string>& taps) {
+    if (layer_names.empty()) throw RouteError("route: no power layer is named");
     Board board = board_from_pcb(sexpr_loads(board_text), project);
     state_currents(board, amps);
     state_taps(board, taps);
     const World world(board);
-    std::size_t layer = board.rules.layers.size();
-    for (std::size_t index = 0; index < board.rules.layers.size(); ++index)
-        if (board.rules.layers[index].name == layer_name) layer = index;
-    if (layer == board.rules.layers.size()) throw RouteError("route: the board has no copper layer named " + layer_name);
+    std::vector<std::size_t> layers;
+    for (const std::string& name : layer_names) {
+        std::size_t layer = board.rules.layers.size();
+        for (std::size_t index = 0; index < board.rules.layers.size(); ++index)
+            if (board.rules.layers[index].name == name) layer = index;
+        if (layer == board.rules.layers.size()) throw RouteError("route: the board has no copper layer named " + name);
+        layers.push_back(layer);
+    }
+    const std::size_t shares = layers.size();
     std::map<int, Box> pins;
     for (const Item& item : board.fixed) {
         if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class) continue;
+        if (std::any_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& plane) { return plane.carries(item.net); })) continue;
         const auto found = pins.find(item.net);
         pins[item.net] = found == pins.end() ? item.shape.bound() : layout::united(found->second, item.shape.bound());
     }
     const auto span = [&](int rail) { return (pins.at(rail).x1 - pins.at(rail).x0) + (pins.at(rail).y1 - pins.at(rail).y0); };
-    std::vector<int> rails;
-    for (const auto& entry : pins) {
-        const int rail = entry.first;
-        if (std::none_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& plane) { return plane.carries(rail); })) rails.push_back(rail);
+    const auto overlap = [&](int first, int second) {
+        const Box& own = pins.at(first);
+        const Box& box = pins.at(second);
+        const Nm wide = std::min(own.x1, box.x1) - std::max(own.x0, box.x0), tall = std::min(own.y1, box.y1) - std::max(own.y0, box.y0);
+        return wide > 0 && tall > 0 ? static_cast<double>(wide) * static_cast<double>(tall) : 0.0;
+    };
+    std::vector<int> widest;
+    for (const auto& entry : pins) widest.push_back(entry.first);
+    std::stable_sort(widest.begin(), widest.end(), [&](int a, int b) { return span(a) > span(b); });
+    std::map<int, std::size_t> given;
+    std::vector<double> held(shares, 0);
+    for (const int rail : widest) {
+        const Box& own = pins.at(rail);
+        std::vector<double> shared(shares, 0);
+        for (const auto& other : given) shared[other.second] += overlap(rail, other.first);
+        std::size_t best = 0;
+        for (std::size_t other = 1; other < shares; ++other)
+            if (shared[other] < shared[best] || (shared[other] == shared[best] && held[other] < held[best])) best = other;
+        given[rail] = best;
+        held[best] += static_cast<double>(own.x1 - own.x0) * static_cast<double>(own.y1 - own.y0);
     }
-    std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
-    const PowerPlan plan = plan_power(world, layer, rails, static_cast<Nm>(constants::power_cell.value));
-    return {plan.regions.empty() ? board_text : with_regions(board_text, board, plan), plan.summary(board), plan.ample()};
+    const auto planned = [&](const std::map<int, std::size_t>& shared, std::size_t share) {
+        std::vector<int> rails;
+        for (const auto& entry : shared)
+            if (entry.second == share) rails.push_back(entry.first);
+        std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
+        return plan_power(world, layers[share], rails, static_cast<Nm>(constants::power_cell.value));
+    };
+    const auto lacking = [](const std::vector<PowerPlan>& plans) {
+        Nm sum = 0;
+        for (const PowerPlan& plan : plans)
+            for (const RailReport& rail : plan.rails) sum += std::max<Nm>(0, rail.needed - rail.corridor);
+        return sum;
+    };
+    const auto seated = [](const std::vector<PowerPlan>& plans) {
+        std::size_t sum = 0;
+        for (const PowerPlan& plan : plans)
+            for (const RailReport& rail : plan.rails) sum += rail.joined;
+        return sum;
+    };
+    std::vector<PowerPlan> plans;
+    for (std::size_t share = 0; share < shares; ++share) plans.push_back(planned(given, share));
+    std::string moves;
+    for (std::size_t round = 0; shares > 1 && round < static_cast<std::size_t>(constants::share_rounds.value); ++round) {
+        int tight = no_net;
+        Nm worst = 0;
+        std::size_t from = 0;
+        for (std::size_t share = 0; share < shares; ++share)
+            for (const RailReport& rail : plans[share].rails)
+                if (rail.needed - rail.corridor > worst) {
+                    worst = rail.needed - rail.corridor;
+                    tight = rail.net;
+                    from = share;
+                }
+        if (tight == no_net) break;
+        std::vector<int> movers{tight};
+        for (const auto& entry : given)
+            if (entry.first != tight && entry.second == from && overlap(tight, entry.first) > 0) movers.push_back(entry.first);
+        const Nm before = lacking(plans);
+        const std::size_t held_before = seated(plans);
+        std::optional<std::pair<int, std::size_t>> pick;
+        std::vector<PowerPlan> best;
+        for (const int mover : movers)
+            for (std::size_t to = 0; to < shares; ++to) {
+                if (to == from) continue;
+                std::map<int, std::size_t> tried = given;
+                tried[mover] = to;
+                std::vector<PowerPlan> trial = plans;
+                trial[from] = planned(tried, from);
+                trial[to] = planned(tried, to);
+                if (seated(trial) < held_before || lacking(trial) >= (pick ? lacking(best) : before)) continue;
+                pick = std::make_pair(mover, to);
+                best = std::move(trial);
+            }
+        if (!pick) break;
+        moves += "  " + board.nets[static_cast<std::size_t>(pick->first)].name + " moved from " + layer_names[from] + " to " + layer_names[pick->second] + " because " +
+                 board.nets[static_cast<std::size_t>(tight)].name + " was too narrow on " + layer_names[from] + ": copper short by " + std::to_string(layout::to_mm(before)) + " mm in all before, " +
+                 std::to_string(layout::to_mm(lacking(best))) + " mm after, with no fewer pins over their copper\n";
+        given[pick->first] = pick->second;
+        plans = std::move(best);
+    }
+    RailPours out{board_text, {}, true};
+    for (const PowerPlan& plan : plans) {
+        if (!plan.regions.empty()) out.board_text = with_regions(out.board_text, board, plan);
+        out.report += plan.summary(board);
+        out.ample = out.ample && plan.ample();
+    }
+    if (!moves.empty()) out.report += "RAILS MOVED BETWEEN POWER LAYERS: a rail whose pour came out too narrow, or a neighbour over the same ground, is tried on another power layer and stays there when less copper is missing\n" + moves;
+    return out;
 }
 
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "class_layers", "pin_current_a", "pair_skew_mm", "continuous_reference", "taps"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "via_in_pad", "class_layers", "pin_current_a", "pair_skew_mm", "continuous_reference", "taps"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -147,6 +235,9 @@ RunSetup read_setup(const JsonNode& root) {
     const JsonNode* only = object_field(root, "pairs_only");
     if (!only || only->kind != JsonKind::Bool) throw RouteError("route setup: 'pairs_only' must be true or false");
     setup.pairs_only = only->bool_value;
+    const JsonNode* padded = object_field(root, "via_in_pad");
+    if (!padded || padded->kind != JsonKind::Bool) throw RouteError("route setup: 'via_in_pad' must be true or false: whether the fabricator fills and caps vias, so that one may stand in a pad");
+    setup.search.pad_vias = padded->bool_value;
     const JsonNode* kept = object_field(root, "class_layers");
     if (!kept || kept->kind != JsonKind::Object) throw RouteError("route setup: 'class_layers' must be an object naming, for each net class kept to certain layers, those layers; empty when none is");
     for (const auto& [name, layers] : kept->object_value) {
@@ -199,7 +290,7 @@ std::string setup_text(const RunSetup& setup) {
         return result + "\"";
     };
     out << "{\n \"schema\": \"" << setup_schema << "\",\n \"pitch_mm\": " << layout::to_mm(setup.search.pitch) << ",\n \"passes\": " << setup.passes << ",\n \"search_budget\": "
-        << setup.search.budget << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"class_layers\": {";
+        << setup.search.budget << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"via_in_pad\": " << (setup.search.pad_vias ? "true" : "false") << ",\n \"class_layers\": {";
     bool first = true;
     for (const auto& kept : setup.class_layers) {
         out << (first ? "\n  " : ",\n  ") << quoted(kept.first) << ": [";
@@ -300,7 +391,15 @@ int explain(const World& world, const RunSetup& setup, const std::string& owner)
         const Point centre{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
         const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(pad.net)].net_class];
         Nm neck = std::max(board.rules.least_track, std::min(entry.track, std::min(bound.x1 - bound.x0, bound.y1 - bound.y0)));
-        while (neck > board.rules.least_track && world.conflict(Item{ItemKind::track, pad.net, pad.first, pad.first, disc(centre, neck / 2), 0, {}, 0})) neck -= explain_step;
+        const auto probe_at = [&](Point at, Nm width) {
+            Item probe{ItemKind::track, pad.net, pad.first, pad.first, disc(at, width / 2), 0, {}, 0};
+            if (world.item(id).sense) {
+                probe.sense = true;
+                probe.owner = owner;
+            }
+            return probe;
+        };
+        while (neck > board.rules.least_track && world.conflict(probe_at(centre, neck))) neck -= explain_step;
         neck = std::max(neck, board.rules.least_track);
         std::cout << owner << " on " << board.nets[static_cast<std::size_t>(pad.net)].name << " (class " << entry.name << ", track " << layout::to_mm(entry.track) << ", clearance "
                   << layout::to_mm(entry.clearance) << "), pad " << layout::to_mm(bound.x1 - bound.x0) << " x " << layout::to_mm(bound.y1 - bound.y0) << " mm on layers " << pad.first
@@ -309,8 +408,7 @@ int explain(const World& world, const RunSetup& setup, const std::string& owner)
             std::string stop = "free";
             for (int steps = 1; steps <= reach_steps; ++steps) {
                 const Point at{centre.x + step_x[heading] * steps * setup.search.pitch, centre.y + step_y[heading] * steps * setup.search.pitch};
-                const Item probe{ItemKind::track, pad.net, pad.first, pad.first, disc(at, neck / 2), 0, {}, 0};
-                const auto hit = world.conflict(probe);
+                const auto hit = world.conflict(probe_at(at, neck));
                 if (!hit) continue;
                 std::ostringstream text;
                 text << "stopped after " << layout::to_mm(steps * setup.search.pitch) << " mm by ";
@@ -322,6 +420,34 @@ int explain(const World& world, const RunSetup& setup, const std::string& owner)
             }
             std::cout << "  heading " << step_x[heading] << "," << step_y[heading] << ": " << stop << "\n";
         }
+        const auto tap = board.taps.find(owner);
+        std::vector<std::size_t> goals;
+        for (std::size_t other = 0; other < board.fixed.size(); ++other) {
+            const Item& item = board.fixed[other];
+            if (other == id || item.kind != ItemKind::pad || item.net != pad.net || item.owner == owner) continue;
+            if (tap == board.taps.end() || item.owner == tap->second) goals.push_back(other);
+        }
+        if (goals.empty()) return 0;
+        SearchSetup search = setup.search;
+        if (tap != board.taps.end()) {
+            search.off_plane = true;
+            search.sense = owner;
+        }
+        const SearchResult found = find_path(world, search, pad.net, {id}, goals);
+        std::cout << "  search from the pad alone to " << (tap != board.taps.end() ? "the pad it senses at, " + tap->second : std::string("any other pad of its net")) << ", with no lane closed: ";
+        if (found.path) {
+            std::cout << "a path of " << layout::to_mm(static_cast<Nm>(found.path->length)) << " mm with " << found.path->vias << " vias\n";
+            return 0;
+        }
+        std::cout << (found.exhausted ? "the budget was spent" : "no path") << "; stopped by:\n";
+        std::vector<std::string> named;
+        for (const std::size_t blocker : found.blockers) {
+            const Item& item = world.item(blocker);
+            named.push_back(std::string(kind_name(item.kind)) + " " + item.owner + " on " + (item.net == no_net ? std::string("no net") : board.nets[static_cast<std::size_t>(item.net)].name));
+        }
+        std::sort(named.begin(), named.end());
+        named.erase(std::unique(named.begin(), named.end()), named.end());
+        for (const std::string& name : named) std::cout << "    " << name << "\n";
         return 0;
     }
     std::cout << "no pad named " << owner << " on a net\n";
@@ -350,6 +476,18 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     for (const std::string& row : judged.starved) out << "    " << row << "\n";
     out << "  sense pins not taken to the pad they sense at: " << judged.taps.size() << "\n";
     for (const std::string& row : judged.taps) out << "    " << row << "\n";
+    std::size_t padded = 0;
+    for (const Item& item : world.routed()) {
+        if (item.kind != ItemKind::via) continue;
+        const Point at = item.shape.core[0];
+        for (const Item& pad : board.fixed) {
+            const Box bound = pad.shape.bound();
+            if (pad.kind != ItemKind::pad || pad.first != pad.last || pad.net != item.net || at.x < bound.x0 || at.x > bound.x1 || at.y < bound.y0 || at.y > bound.y1) continue;
+            ++padded;
+            break;
+        }
+    }
+    out << "  vias standing in a pad of their own net, which the fabricator must fill and cap: " << padded << (setup.search.pad_vias ? "" : " (none allowed by the setup)") << "\n";
     std::string left;
     const auto count = [&](std::size_t found, const std::string& what) {
         if (found != 0) left += (left.empty() ? "" : "; ") + std::to_string(found) + " " + what;
@@ -369,12 +507,20 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
 
 std::optional<int> run_route_command(int argc, char** argv) {
     if (argc == 6 && std::string(argv[1]) == "route-explain") {
-        const Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
+        const RunSetup setup = read_setup(parse_json_file(argv[4]));
+        Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
+        keep_to_layers(board, setup);
+        state_currents(board, setup.pin_current);
+        state_taps(board, setup.taps);
         const World world(board);
-        return explain(world, read_setup(parse_json_file(argv[4])), argv[5]);
+        return explain(world, setup, argv[5]);
     }
     if (argc == 8 && std::string(argv[1]) == "route-power") {
-        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), argv[4], argv[5], read_setup(parse_json_file(argv[6])).pin_current, read_setup(parse_json_file(argv[6])).taps);
+        std::vector<std::string> names;
+        std::istringstream listed(argv[4]);
+        for (std::string name; std::getline(listed, name, ',');) names.push_back(name);
+        const RunSetup setup = read_setup(parse_json_file(argv[6]));
+        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), names, argv[5], setup.pin_current, setup.taps);
         std::cout << pours.report;
         std::ofstream(argv[7], std::ios::binary) << pours.board_text;
         std::cout << "  rail pours written into " << argv[7] << "\n";

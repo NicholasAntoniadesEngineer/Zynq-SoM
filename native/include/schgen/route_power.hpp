@@ -21,7 +21,9 @@ inline constexpr NamedConstant power_pinch{"power_pinch", 8, "ratio", "policy",
     "times dearer a cell is to a rail when the room around it is too tight for the rail's whole current: the rail goes round a tight place when the wider way is less than this many times as long, and squeezes through, reported as too narrow, when it is not"};
 inline constexpr NamedConstant power_memory{"power_memory", 1, "cost", "policy",
     "charge a cell keeps for every round in which two rails wanted it, so that rails learn to go round places that were fought over"};
-inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory};
+inline constexpr NamedConstant share_rounds{"share_rounds", 4, "rounds", "policy",
+    "times the rail whose pour is narrowest for its current, or a rail whose pins lie over the same ground, is tried on another power layer; each round plans two layers again for every rail tried, and a round that finds no move leaving less copper missing ends the search"};
+inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds};
 }
 
 struct RailReport {

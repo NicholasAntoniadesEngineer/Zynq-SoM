@@ -252,6 +252,7 @@ public:
 
     bool parts(const Cell& from, const Cell& to) {
         const int before = under(from), after = under(to);
+        if (before > 0 && after == 0) return !board_.gap_holds(to.layer, point(to), net_);
         return before > 0 ? after != before : before < 0 && after < 0;
     }
 
@@ -332,7 +333,7 @@ public:
             const double by = static_cast<double>(side * which) * static_cast<double>(pair_apart_) / 2;
             const Point centre = beside(at, heading, by);
             const Item probe = via(board_, which > 0 ? net_ : partner_, centre);
-            if (!within(probe.shape, board_.outline, board_.rules.edge_clearance) || in_lane(probe) || !world_.conflicts(probe).empty()) clear = false;
+            if (!within(probe.shape, board_.outline, board_.rules.edge_clearance) || in_lane(probe) || !world_.conflicts(probe).empty() || !world_.pierces_safely(probe)) clear = false;
         }
         drilled_.emplace(key, clear);
         return clear;
@@ -361,13 +362,19 @@ public:
             probe.shape = disc(point(cell), spine_via_);
             probe.drill = spine_drill_;
         }
-        bool free = within(probe.shape, board_.outline, board_.rules.edge_clearance);
-        for (std::size_t layer = probe.first; free && layer <= probe.last; ++layer)
-            if (!board_.rules.layers[layer].pierced_safely(net_, point(cell), probe.shape.radius, world_.plane(layer)) ||
-                (setup_.off_plane &&
-                 board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance, world_.plane(layer))))
+        bool free = within(probe.shape, board_.outline, board_.rules.edge_clearance) && world_.pierces_safely(probe);
+        for (std::size_t layer = probe.first; free && setup_.off_plane && layer <= probe.last; ++layer)
+            if (board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance, world_.plane(layer)))
                 free = false;
         if (free && in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe)) free = false;
+        if (free && !setup_.pad_vias) {
+            const Point at = point(cell);
+            for (const std::size_t id : world_.conflicts(Item{ItemKind::via, no_net, probe.first, probe.last, disc(at, 0), 0, {}, 0})) {
+                const Item& item = world_.item(id);
+                const Box bound = item.shape.bound();
+                if (item.kind == ItemKind::pad && item.first == item.last && item.net == net_ && at.x >= bound.x0 && at.x <= bound.x1 && at.y >= bound.y0 && at.y <= bound.y1) free = false;
+            }
+        }
         if (free) {
             std::vector<std::size_t> found = world_.conflicts(probe);
             if (partner_ != no_net) {

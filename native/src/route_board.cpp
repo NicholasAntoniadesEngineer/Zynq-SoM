@@ -1,6 +1,7 @@
 #include "schgen/route_board.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace schgen::route {
 namespace {
@@ -64,26 +65,77 @@ PlaneGrid::PlaneGrid(const Layer& layer, Box outline) : box_(outline) {
     cells_.assign(static_cast<std::size_t>(columns_ * rows_), unseen);
     const auto column_of = [&](Nm x) { return std::clamp<Nm>((x - box_.x0) / cell - (x < box_.x0 ? 1 : 0), 0, columns_ - 1); };
     const auto row_of = [&](Nm y) { return std::clamp<Nm>((y - box_.y0) / cell - (y < box_.y0 ? 1 : 0), 0, rows_ - 1); };
-    for (const Region& region : layer.regions)
+    bands_.resize(layer.regions.size());
+    for (std::size_t which = 0; which < layer.regions.size(); ++which) {
+        const Region& region = layer.regions[which];
+        bands_[which].resize(static_cast<std::size_t>(rows_));
+        areas_.push_back(doubled_area(region.outline));
+        Box bound{0, 0, -1, -1};
         for (std::size_t index = 0, last = region.outline.size() - 1; index < region.outline.size(); last = index++) {
             const Point a = region.outline[index], b = region.outline[last];
+            bound = index == 0 ? Box{std::min(a.x, b.x), std::min(a.y, b.y), std::max(a.x, b.x), std::max(a.y, b.y)}
+                               : Box{std::min({bound.x0, a.x, b.x}), std::min({bound.y0, a.y, b.y}), std::max({bound.x1, a.x, b.x}), std::max({bound.y1, a.y, b.y})};
+            for (Nm row = row_of(std::min(a.y, b.y)); row <= row_of(std::max(a.y, b.y)); ++row) bands_[which][static_cast<std::size_t>(row)].push_back(static_cast<std::uint32_t>(index));
             for (Nm column = column_of(std::min(a.x, b.x) - 1); column <= column_of(std::max(a.x, b.x) + 1); ++column)
                 for (Nm row = row_of(std::min(a.y, b.y) - 1); row <= row_of(std::max(a.y, b.y) + 1); ++row)
                     cells_[static_cast<std::size_t>(row * columns_ + column)] = crossed;
         }
+        bounds_.push_back(bound);
+    }
+}
+
+std::optional<std::size_t> PlaneGrid::exact(const Layer& layer, Point at) const {
+    const Nm cell = static_cast<Nm>(constants::plane_cell.value);
+    const auto row = static_cast<std::size_t>((at.y - box_.y0) / cell);
+    std::optional<std::size_t> best;
+    for (std::size_t which = 0; which < layer.regions.size(); ++which) {
+        const Box& bound = bounds_[which];
+        if (at.x < bound.x0 || at.x > bound.x1 || at.y < bound.y0 || at.y > bound.y1) continue;
+        const std::vector<Point>& outline = layer.regions[which].outline;
+        bool inside = false;
+        for (const std::uint32_t index : bands_[which][row]) {
+            const Point a = outline[index], b = outline[index == 0 ? outline.size() - 1 : index - 1];
+            if ((a.y > at.y) == (b.y > at.y)) continue;
+            const __int128 cross = static_cast<__int128>(b.x - a.x) * (at.y - a.y) - static_cast<__int128>(at.x - a.x) * (b.y - a.y);
+            if ((b.y > a.y) == (cross > 0)) inside = !inside;
+        }
+        if (!inside) continue;
+        if (!best || layer.regions[which].priority > layer.regions[*best].priority ||
+            (layer.regions[which].priority == layer.regions[*best].priority && areas_[which] < areas_[*best]))
+            best = which;
+    }
+    return best;
 }
 
 std::optional<std::size_t> PlaneGrid::region_at(const Layer& layer, Point at) const {
     const Nm cell = static_cast<Nm>(constants::plane_cell.value);
     if (columns_ == 0 || at.x < box_.x0 || at.y < box_.y0 || at.x >= box_.x0 + columns_ * cell || at.y >= box_.y0 + rows_ * cell) return layer.region_at(at);
     std::int32_t& known = cells_[static_cast<std::size_t>((at.y - box_.y0) / cell * columns_ + (at.x - box_.x0) / cell)];
-    if (known == crossed) return layer.region_at(at);
+    if (known == crossed) return exact(layer, at);
     if (known == unseen) {
-        const std::optional<std::size_t> found = layer.region_at(at);
+        const std::optional<std::size_t> found = exact(layer, at);
         known = found ? static_cast<std::int32_t>(*found) : bare;
     }
     if (known == bare) return std::nullopt;
     return static_cast<std::size_t>(known);
+}
+
+bool PlaneGrid::uniform(const Layer& layer, Box box) const {
+    const Nm cell = static_cast<Nm>(constants::plane_cell.value);
+    if (columns_ == 0 || box.x0 < box_.x0 || box.y0 < box_.y0 || box.x1 >= box_.x0 + columns_ * cell || box.y1 >= box_.y0 + rows_ * cell) return false;
+    std::int32_t first = unseen;
+    for (Nm row = (box.y0 - box_.y0) / cell; row <= (box.y1 - box_.y0) / cell; ++row)
+        for (Nm column = (box.x0 - box_.x0) / cell; column <= (box.x1 - box_.x0) / cell; ++column) {
+            std::int32_t& known = cells_[static_cast<std::size_t>(row * columns_ + column)];
+            if (known == crossed) return false;
+            if (known == unseen) {
+                const std::optional<std::size_t> found = exact(layer, {box_.x0 + column * cell + cell / 2, box_.y0 + row * cell + cell / 2});
+                known = found ? static_cast<std::int32_t>(*found) : bare;
+            }
+            if (first == unseen) first = known;
+            else if (known != first) return false;
+        }
+    return true;
 }
 
 int Layer::net_at(Point at, const PlaneGrid* grid) const {
@@ -109,16 +161,6 @@ bool Layer::holds(int net, Point at, Nm margin, const PlaneGrid* grid) const {
         const Point near{at.x + by.x, at.y + by.y};
         if (net_at(near, grid) != net || (!regions.empty() && pour_at(near, grid) != home)) return false;
     }
-    return true;
-}
-
-bool Layer::pierced_safely(int net, Point at, Nm reach, const PlaneGrid* grid) const {
-    if (kind != LayerKind::plane || regions.size() < 2) return true;
-    const std::optional<std::size_t> home = pour_at(at, grid);
-    if (!home || regions[*home].net == net) return true;
-    const Nm far = reach + regions[*home].clearance + regions[*home].least;
-    for (const Point by : {Point{far, 0}, Point{-far, 0}, Point{0, far}, Point{0, -far}, Point{far, far}, Point{-far, far}, Point{far, -far}, Point{-far, -far}})
-        if (pour_at({at.x + by.x, at.y + by.y}, grid) != home) return false;
     return true;
 }
 
@@ -188,6 +230,21 @@ int Board::ground_under(std::size_t layer, Point at) const {
         if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return 0;
     const std::optional<std::size_t> region = under.region_at(at);
     return region ? static_cast<int>(*region) + 1 : -1;
+}
+
+bool Board::gap_holds(std::size_t layer, Point at, int net) const {
+    const std::optional<std::size_t> plane = reference_of(layer);
+    if (!plane) return false;
+    for (const Box& box : rules.layers[*plane].voids) {
+        if (at.x < box.x0 || at.x > box.x1 || at.y < box.y0 || at.y > box.y1) continue;
+        for (const Item& item : fixed) {
+            if (item.kind != ItemKind::pad || item.net != net) continue;
+            const Box bound = item.shape.bound();
+            const Point centre{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
+            if (centre.x >= box.x0 && centre.x <= box.x1 && centre.y >= box.y0 && centre.y <= box.y1) return true;
+        }
+    }
+    return false;
 }
 
 bool Board::routable(int net, std::size_t layer) const {
@@ -315,6 +372,69 @@ std::optional<Conflict> World::conflict(const Item& candidate) const {
     const std::vector<std::size_t> found = conflicts(candidate);
     if (found.empty()) return std::nullopt;
     return Conflict{found.front(), false};
+}
+
+bool World::pierces_safely(const Item& drilled) const {
+    static const std::vector<std::pair<double, double>> ring = [] {
+        const std::size_t count = static_cast<std::size_t>(constants::ring_points.value);
+        std::vector<std::pair<double, double>> out;
+        for (std::size_t index = 0; index < count; ++index) {
+            const double turn = std::acos(-1.0) * 2 * static_cast<double>(index) / static_cast<double>(count);
+            out.emplace_back(std::cos(turn), std::sin(turn));
+        }
+        return out;
+    }();
+    const Point at = drilled.shape.core[0];
+    for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
+        const Layer& on = board_.rules.layers[layer];
+        if (on.kind != LayerKind::plane || on.regions.size() < 2) continue;
+        Nm gap = 0, least = 0;
+        for (const Region& region : on.regions) {
+            gap = std::max(gap, region.clearance);
+            least = std::max(least, region.least);
+        }
+        const Nm far = drilled.shape.radius + gap + least + 2 * static_cast<Nm>(constants::island_cell.value);
+        const PlaneGrid* grid = &planes_[layer];
+        const auto pour = [&](Point point) -> std::optional<std::size_t> {
+            for (const Box& box : on.voids)
+                if (point.x >= box.x0 && point.x <= box.x1 && point.y >= box.y0 && point.y <= box.y1) return std::nullopt;
+            return on.pour_at(point, grid);
+        };
+        std::vector<const Item*> holes;
+        for (Nm column = floor_cell(at.x - far - gap); column <= floor_cell(at.x + far + gap); ++column)
+            for (Nm row = floor_cell(at.y - far - gap); row <= floor_cell(at.y + far + gap); ++row) {
+                const auto bucket = cells_.find(key(layer, column, row));
+                if (bucket == cells_.end()) continue;
+                for (const std::size_t id : bucket->second) {
+                    const Item& item = items_[id];
+                    if (!live_[id] || item.kind == ItemKind::keepout || (item.drill == 0 && item.first == item.last)) continue;
+                    if ((item.net == drilled.net && item.shape.core[0] == at) || apart(disc(at, far), item.shape, gap)) continue;
+                    if (std::find(holes.begin(), holes.end(), &item) == holes.end()) holes.push_back(&item);
+                }
+            }
+        const Box around{at.x - far, at.y - far, at.x + far, at.y + far};
+        if (holes.empty() && grid->uniform(on, around) &&
+            std::none_of(on.voids.begin(), on.voids.end(), [&](const Box& box) { return box.x0 <= around.x1 && around.x0 <= box.x1 && box.y0 <= around.y1 && around.y0 <= box.y1; }))
+            continue;
+        std::vector<std::int32_t> held(ring.size(), no_net);
+        for (std::size_t index = 0; index < ring.size(); ++index) {
+            const Point point{at.x + static_cast<Nm>(std::llround(static_cast<double>(far) * ring[index].first)), at.y + static_cast<Nm>(std::llround(static_cast<double>(far) * ring[index].second))};
+            const std::optional<std::size_t> region = pour(point);
+            if (!region || on.regions[*region].net == drilled.net) continue;
+            held[index] = static_cast<std::int32_t>(*region);
+            for (const Item* hole : holes)
+                if (hole->net != on.regions[*region].net && !apart(disc(point, 0), hole->shape, gap)) {
+                    held[index] = no_net;
+                    break;
+                }
+        }
+        std::vector<char> arcs(on.regions.size(), 0);
+        for (std::size_t index = 0; index < held.size(); ++index) {
+            if (held[index] == no_net || held[index] == held[(index + held.size() - 1) % held.size()]) continue;
+            if (++arcs[static_cast<std::size_t>(held[index])] > 1) return false;
+        }
+    }
+    return true;
 }
 
 std::size_t World::add(const Item& item) {
