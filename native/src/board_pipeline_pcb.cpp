@@ -163,11 +163,30 @@ const Context::RoutedTrial& route_judged(Context& c,const BoardPcbStage& stage,c
     }
     publish_text(path,known->routed.board_text);publish_text(folder/"route_setup.json",known->routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),known->project);
     publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(from/board_file_name(stem,BoardFileKind::ProjectRules)));
-    if(fresh){
+    if(!known->judged){
         const auto judged=drc(path,c.options.extraction.kicad_cli,true);
-        known->errors=judged.n_errors?*judged.n_errors:judged.n_violations;known->unconnected=judged.n_unconnected;
+        known->errors=judged.n_errors?*judged.n_errors:judged.n_violations;known->unconnected=judged.n_unconnected;known->judged=true;
     }
     return *known;
+}
+struct RouteJob{const BoardPcbStage* stage;fs::path from;};
+void route_ahead(Context& c,const std::vector<RouteJob>& jobs){
+    struct Pending{const BoardPcbStage* stage;std::string board,project;std::optional<RoutedBoardFiles> routed;};
+    std::vector<Pending> pending;
+    for(const auto& job:jobs){
+        const auto& stem=job.stage->inputs.floorplan.project.file_stem;
+        Pending next{job.stage,read(job.from/board_file_name(stem,BoardFileKind::Pcb)),read(job.from/board_file_name(stem,BoardFileKind::Project)),std::nullopt};
+        const auto same=[&](const auto& known){return known.board==next.board&&known.project==next.project;};
+        if(std::any_of(c.routed_trials.begin(),c.routed_trials.end(),same)||std::any_of(pending.begin(),pending.end(),same))continue;
+        pending.push_back(std::move(next));
+    }
+    for(std::size_t at=0;at<pending.size();at+=c.route_threads){
+        std::vector<std::future<void>> running;
+        for(std::size_t k=at;k<pending.size()&&k<at+c.route_threads;++k)running.push_back(std::async(std::launch::async,[&pending,k]{
+            try{pending[k].routed=route_board_files(*pending[k].stage,pending[k].board,pending[k].project);}catch(const std::exception&){}}));
+        for(auto& run:running)run.get();
+    }
+    for(auto& done:pending)if(done.routed)c.routed_trials.push_back({std::move(done.board),std::move(done.project),std::move(*done.routed),0,0,false});
 }
 void pcb_stages(Context& c){
     const auto pcb_path=c.out/board_file_name(c.paths.file_stem,BoardFileKind::Pcb);
@@ -188,6 +207,7 @@ void pcb_stages(Context& c){
         if(!c.options.layout&&density.spaced())throw ProjectError("a density below the densest level needs the layout squeeze; set 'squeeze' in the run configuration");
         const auto run_file=c.paths.run_config?*c.paths.run_config:c.paths.repository_root/run_config_file;
         const SearchConfig search=load_run_config(run_file).search;
+        c.route_threads=std::max<std::size_t>(search.threads,1);
         const auto started=std::chrono::steady_clock::now();
         const auto out_of_time=[&]{return search.max_minutes&&std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count()>*search.max_minutes*seconds_per_minute;};
         std::vector<SearchAttempt> attempts;
@@ -373,27 +393,44 @@ void pcb_stages(Context& c){
             text<<"SEED ROUTING: the layout seeds whose layout passed are routed in the order of the objective; the first whose rail copper is wide enough with one of its power seeds and whose routed board is complete and clean in KiCad is published\n"
                   "layout seed | power plane | routed | KiCad on the routed board\n";
             std::optional<std::size_t> clean;
+            std::vector<std::optional<BoardPcbStage>> trials(attempts.size());
             for(const std::size_t k:order){
                 auto& a=attempts[k];
-                const auto folder=folder_of(a);
                 try{
-                    const BoardPcbStage trial=trial_of(a);
-                    fs::create_directories(folder);
-                    a.plane=publish_board_pcb(trial,folder,pours).plane;
+                    trials[k]=trial_of(a);
+                    fs::create_directories(folder_of(a));
+                    a.plane=publish_board_pcb(*trials[k],folder_of(a),pours).plane;
+                }catch(const std::exception& error){a.plane_failure=first_line(error.what());}
+            }
+            for(std::size_t at=0;at<order.size()&&!clean;){
+                std::vector<RouteJob> batch;
+                std::size_t next=at;
+                for(;next<order.size()&&batch.size()<c.route_threads;++next){
+                    const auto& a=attempts[order[next]];
+                    if(a.plane&&a.plane->ample)batch.push_back({&*trials[order[next]],folder_of(a)});
+                }
+                route_ahead(c,batch);
+                for(std::size_t i=at;i<next&&!clean;++i){
+                    const std::size_t k=order[i];
+                    auto& a=attempts[k];
+                    const auto folder=folder_of(a);
+                    if(!a.plane){text<<a.seed<<" | - | NOT ROUTED: "<<a.plane_failure<<" | -\n";continue;}
                     if(!a.plane->ample){
                         text<<a.seed<<" | "<<plane_text(*a.plane)<<" (seeds/seed_"<<a.seed<<"/reports/power_layer.txt) | not routed | -\n";
                         continue;
                     }
-                    const auto& judged=route_judged(c,trial,folder,folder/"routed");
-                    publish_text(folder/"reports"/"routing.txt",judged.routed.report);
-                    text<<a.seed<<" | "<<plane_text(*a.plane)<<" | "<<(judged.routed.complete?"complete":"INCOMPLETE: "+judged.routed.left)<<" | "<<judged.errors<<" errors, "<<judged.unconnected<<" unconnected\n";
-                    if(!judged.routed.complete||judged.errors!=0||judged.unconnected!=0)continue;
-                }catch(const std::exception& error){
-                    if(!a.plane)a.plane_failure=first_line(error.what());
-                    text<<a.seed<<" | "<<(a.plane?plane_text(*a.plane):std::string("-"))<<" | NOT ROUTED: "<<first_line(error.what())<<" | -\n";
-                    continue;
+                    try{
+                        const auto& judged=route_judged(c,*trials[k],folder,folder/"routed");
+                        publish_text(folder/"reports"/"routing.txt",judged.routed.report);
+                        text<<a.seed<<" | "<<plane_text(*a.plane)<<" | "<<(judged.routed.complete?"complete":"INCOMPLETE: "+judged.routed.left)<<" | "<<judged.errors<<" errors, "<<judged.unconnected<<" unconnected\n";
+                        if(!judged.routed.complete||judged.errors!=0||judged.unconnected!=0)continue;
+                    }catch(const std::exception& error){
+                        text<<a.seed<<" | "<<plane_text(*a.plane)<<" | NOT ROUTED: "<<first_line(error.what())<<" | -\n";
+                        continue;
+                    }
+                    clean=k;fs::remove_all(folder);
                 }
-                clean=k;fs::remove_all(folder);break;
+                at=next;
             }
             std::string published;
             if(clean){chosen=clean;const auto& kept=attempts[*clean];
@@ -465,6 +502,11 @@ void pcb_stages(Context& c){
         const bool asked=c.pcb->inputs.floorplan.project.route;
         std::string table="SEED BOARDS: every seed whose layout passed, as an unrouted board"+std::string(asked?" and a routed one":"")+
             "\nlayout seed | folder | outline mm | power plane | routed | KiCad on the routed board\n";
+        if(asked){
+            std::vector<RouteJob> boards;
+            for(const auto& kept:c.seed_boards)if(!kept.published)boards.push_back({&kept.stage,kept.folder});
+            route_ahead(c,boards);
+        }
         for(auto& kept:c.seed_boards){
             const PcbModel& model=kept.published?c.pcb->placement.model:kept.stage.placement.model;
             std::ostringstream row;
