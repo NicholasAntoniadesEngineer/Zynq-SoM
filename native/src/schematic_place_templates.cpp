@@ -240,6 +240,7 @@ void Engine::_power_at(const std::string& name, double x, double y, int rotation
         rotation == 90 || rotation == 270 ? 90 : 0};
     pl.powers.push_back(std::move(power));
     pl.boxes.push_back(body_box_page(symbol, x, y, rotation, "body", ref));
+    pl.boxes.back().rail = name;
     // The legacy horizontal-strip value box intentionally uses unrotated text.
     if (value) pl.boxes.push_back(box(centered_box(name, value->first, value->second), "value", ref));
 }

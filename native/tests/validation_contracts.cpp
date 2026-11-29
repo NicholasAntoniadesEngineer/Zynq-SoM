@@ -245,6 +245,25 @@ void visual_contracts(Suite& suite, const fs::path& fixtures) {
             require(check_visual_geometry(geo).findings == std::vector<std::string>{"wire(A) over " + kind + "(U1)"}, "text category escaped gate");
         });
     }
+    suite.run("wires keep off power symbols of other rails", [&] {
+        SheetGeometry geo;
+        VisualBox ground{4, 0, 6, 2, "body", "#PWR01"};
+        ground.rail = "GND";
+        geo.boxes = {ground};
+        geo.wires = {{0, 2, 10, 2, "A"}};
+        require(contains(check_visual_geometry(geo).findings, "runs through or along the GND symbol #PWR01"),
+                "a signal wire along the edge of a ground symbol escaped the gate");
+        geo.wires = {{0, 1, 10, 1, "A"}};
+        require(contains(check_visual_geometry(geo).findings, "runs through or along the GND symbol #PWR01"),
+                "a signal wire through a ground symbol escaped the gate");
+        geo.wires = {{0, 0, 5, 0, "GND"}};
+        require(check_visual_geometry(geo).ok, "a ground wire ending on its own ground symbol is legal");
+        geo.wires = {{5, -10, 5, 0, "A"}};
+        require(contains(check_visual_geometry(geo).findings, "runs through or along the GND symbol #PWR01"),
+                "a signal wire ending on a ground symbol escaped the gate");
+        geo.wires = {{0, 3, 10, 3, "A"}};
+        require(check_visual_geometry(geo).ok, "a wire clear of the symbol is legal");
+    });
     suite.run("clearance and crossing epsilon boundaries", [&] {
         SheetGeometry geo;
         geo.wires = {{0, 5, 10, 5, "A"}, {1e-6, 0, 1e-6, 10, "A"}};

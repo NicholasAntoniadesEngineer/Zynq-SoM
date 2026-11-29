@@ -284,6 +284,7 @@ std::size_t Engine::power(const std::string& name, double x, double y, int rotat
     pl.powers.push_back({id, name, ref, x, y, rotation, name,
                         SchematicTextPosition{value.first, value.second, 0}, show_value});
     pl.boxes.push_back(body_box_page(symbol, x, y, rotation, "body", ref));
+    pl.boxes.back().rail = name;
     if (show_value) pl.boxes.push_back(visual(centered_box(name, value.first, value.second), "value", ref));
     return pl.powers.size() - 1;
 }
@@ -293,6 +294,7 @@ std::size_t Engine::flag(const std::string& name, double x, double y, int rotati
     const auto ref = numbered("#FLG", _flg);
     pl.powers.push_back({"power:PWR_FLAG", "PWR_FLAG", ref, x, y, rotation, name, std::nullopt, false});
     pl.boxes.push_back(body_box_page(symbol, x, y, rotation, "body", ref));
+    pl.boxes.back().rail = name;
     return pl.powers.size() - 1;
 }
 void Engine::passive(const std::string& ref, double x, double y, int rotation, const std::string& side) {
