@@ -52,12 +52,53 @@ bool ground(const CircuitNetIr& n){return n.net_class=="ground";}
 bool power(const CircuitNetIr& n){return n.net_class=="power";}
 bool signal(const CircuitNetIr& n){return n.net_class=="signal"||n.net_class=="port";}
 std::string resistor_description(const Passive& p){return p.ref+"="+g(p.value)+"R";}
+struct Ladder {double ohms=0;const CircuitNetIr* end=nullptr;std::vector<std::pair<Passive,const CircuitNetIr*>> steps;};
+std::optional<Ladder> ladder_from(const SpiceIndex& idx,const SubsystemChecks& stated,const CircuitNetIr& start,const Passive& first,bool upward) {
+    Ladder out;Passive leg=first;std::set<std::string> seen{start.name};
+    for(;;) {
+        out.ohms+=leg.value;out.steps.emplace_back(leg,leg.other);
+        const CircuitNetIr& next=*leg.other;
+        if(upward&&(power(next)||source_override(stated,next.name))){out.end=&next;return out;}
+        if(!upward&&ground(next)){out.end=&next;return out;}
+        if(!signal(next)||!seen.insert(next.name).second)return std::nullopt;
+        const auto& rs=idx.on(next.name);
+        if(rs.size()!=2)return std::nullopt;
+        const auto& onward=rs[0].ref==leg.ref?rs[1]:rs[0];
+        if(onward.ref==leg.ref)return std::nullopt;
+        leg=onward;
+    }
+}
+void ladder_divider(const std::string& sheet,const SpiceIndex& idx,SpiceResult& out,const SubsystemChecks& stated,
+                    const CircuitNetIr& net,const SubsystemDivider& named,std::set<std::string>& extracted_named) {
+    const auto& rs=idx.on(net.name);
+    if(rs.size()!=2)return;
+    for(const auto& [up,down]:{std::make_pair(rs[0],rs[1]),std::make_pair(rs[1],rs[0])}) {
+        const auto above=ladder_from(idx,stated,net,up,true);const auto below=ladder_from(idx,stated,net,down,false);
+        if(!above||!below)continue;
+        const auto& src=*above->end;
+        if(src.name!=named.source)throw ModelCheckError("required divider "+net.name+": source "+src.name+", expected "+named.source);
+        std::string path=src.name;
+        for(auto step=above->steps.rbegin();step!=above->steps.rend();++step) {
+            const auto next=std::next(step);
+            path+=" -["+resistor_description(step->first)+"]- "+(next==above->steps.rend()?net.name:next->second->name);
+        }
+        for(const auto& [leg,reached]:below->steps)path+=" -["+resistor_description(leg)+"]- "+(ground(*reached)?std::string("GND"):reached->name);
+        const double ratio=divide(below->ohms,above->ohms+below->ohms);
+        extracted_named.insert(net.name);
+        for(const auto& sub:named.limits)
+            out.checks.push_back({"divider "+net.name+" ["+sub.tag+"]",sheet,"divider",path+" @ "+g(sub.volts)+" V: "+named.why,sub.volts*ratio,"V",sub.lo,sub.hi,"analytic",{}});
+        return;
+    }
+}
 void auto_dividers(const std::string& sheet,const SpiceIndex& idx,SpiceResult& out,const PowerPolicy& policy,
                    const SubsystemChecks& stated,std::set<std::string>& extracted_named) {
     for(const auto& net:idx.c.nets) {
         if(!signal(net))continue;const auto& rs=idx.on(net.name);
         const auto tops=select(rs,[&](const auto& n){return power(n)||source_override(stated,n.name);});const auto bots=select(rs,ground);
-        if(tops.size()!=1||bots.size()!=1)continue;
+        if(tops.size()!=1||bots.size()!=1) {
+            if(const auto* named=stated_divider(stated,net.name))ladder_divider(sheet,idx,out,stated,net,*named,extracted_named);
+            continue;
+        }
         const auto* named=stated_divider(stated,net.name);
         const auto legs=select(rs,[&](const auto& n){return signal(n)&&!source_override(stated,n.name)&&n.name!=net.name&&idx.on(n.name).size()==1;});
         if(rs.size()!=2&&(!named||legs.size()+2!=rs.size()))continue;

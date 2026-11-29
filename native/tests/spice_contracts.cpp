@@ -367,6 +367,26 @@ void series_leg_dividers(const std::filesystem::path& dir){
     for(auto& net:loaded.front().circuit.nets){if(net.name=="LEG_PIN")net.pins.push_back({"RLOAD","1"});if(net.name=="GND")net.pins.push_back({"RLOAD","2"});}
     rejects_divider(loaded,"required divider HDMI_RX_5V_DET: topology could not be extracted");
 }
+void ladder_dividers(const std::filesystem::path& dir){
+    const auto base=fixture_sheets(dir/"003_HDMI_RX_5V_DET_10k_10k.json");
+    auto ladder=base;auto& circuit=ladder.front().circuit;
+    auto rung=circuit.parts.front();rung.ref="RL";circuit.parts.push_back(rung);
+    for(auto& net:circuit.nets)if(net.name=="GND")net.pins={{"RL","2"}};
+    circuit.nets.push_back({"LADDER_MID","signal",{{"R2","2"},{"RL","1"}}});
+    const auto stated=extract_stated(ladder,legacy);
+    const std::string check="divider HDMI_RX_5V_DET [bank abs-max at 5.25 V cable]";
+    const auto found=std::find_if(stated.checks.begin(),stated.checks.end(),[&](const auto& c){return c.name==check;});
+    require(found!=stated.checks.end(),"a stated divider whose lower leg is a series ladder is extracted");
+    require(std::abs(found->value-5.25*2.0/3.0)<1e-12,"the ladder ratio sums the series rungs");
+    require(!found->ok(),"the summed ladder ratio is judged against the stated limit");
+    require(found->detail.find("HDMI_RX_5V -[R1=10000R]- HDMI_RX_5V_DET -[R2=10000R]- LADDER_MID -[RL=10000R]- GND")!=std::string::npos,"the report draws the whole ladder");
+    auto silent=reference_roles(ladder);silent.begin()->second.checks.dividers.clear();
+    const auto unstated=extract_spice_checks(ladder,legacy,silent);
+    require(std::none_of(unstated.checks.begin(),unstated.checks.end(),[](const auto& c){return c.name.rfind("divider HDMI_RX_5V_DET",0)==0;}),"a ladder no data row names is not read as a divider");
+    auto loaded=ladder;auto load=loaded.front().circuit.parts.front();load.ref="RLOAD";loaded.front().circuit.parts.push_back(load);
+    for(auto& net:loaded.front().circuit.nets){if(net.name=="LADDER_MID")net.pins.push_back({"RLOAD","1"});if(net.name=="GND")net.pins.push_back({"RLOAD","2"});}
+    rejects_divider(loaded,"required divider HDMI_RX_5V_DET: topology could not be extracted");
+}
 int main(int argc,char** argv) {
     if(argc==3&&std::string(argv[1])=="-b") {
         const auto* mode=std::getenv("SCHGEN_SELFTEST_PROCESS_MODE");const std::string test=mode?mode:"";
@@ -390,7 +410,7 @@ int main(int argc,char** argv) {
     }
     try {
         require(argc==2,"usage: spice_contracts <fixture-directory>");const std::filesystem::path dir(argv[1]);legacy=legacy_power_policy((dir/"../../../..").lexically_normal());
-        numeric_safety();empty_coverage();required_divider_coverage(dir);stated_checks_come_from_data(dir);incomplete_model_coverage(dir);divider_threshold_precision(dir);remaining_threshold_precision(dir);direct_enable_topology(dir);series_leg_dividers(dir);
+        numeric_safety();empty_coverage();required_divider_coverage(dir);stated_checks_come_from_data(dir);ladder_dividers(dir);incomplete_model_coverage(dir);divider_threshold_precision(dir);remaining_threshold_precision(dir);direct_enable_topology(dir);series_leg_dividers(dir);
         const auto manifest=parse_json_file((dir/"manifest.json").string());std::size_t passed=0,live=0;
         const auto ngspice=ngspice_available();std::size_t corrected_empty=0,corrected_required=0,corrected_models=0,corrected_device=0;
         for(const auto& file:field(manifest,"cases").array_value) {
