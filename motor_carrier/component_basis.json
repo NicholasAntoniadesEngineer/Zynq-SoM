@@ -1626,45 +1626,45 @@
       "type": "Device:R"
     },
     {
-      "sheet": "board_control",
-      "target": "R10",
+      "sheet": "fan",
+      "target": "R1",
       "attribute": "value",
-      "declaration": "subsystems.BOARD_CONTROL_FAN_ISET",
+      "declaration": "subsystems.FAN_ISET",
       "type": "Device:R"
     },
     {
-      "sheet": "board_control",
+      "sheet": "fan",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.FAN_IN",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "fan",
       "target": "C2",
       "attribute": "value",
-      "declaration": "subsystems.BOARD_CONTROL_FAN_IN",
+      "declaration": "subsystems.FAN_OUT",
       "type": "Device:C"
     },
     {
-      "sheet": "board_control",
-      "target": "C3",
+      "sheet": "fan",
+      "target": "R2",
       "attribute": "value",
-      "declaration": "subsystems.BOARD_CONTROL_FAN_OUT",
-      "type": "Device:C"
-    },
-    {
-      "sheet": "board_control",
-      "target": "R11",
-      "attribute": "value",
-      "declaration": "subsystems.BOARD_CONTROL_FAN_GATE_PULL",
+      "declaration": "subsystems.FAN_GATE_PULL",
       "type": "Device:R"
     },
     {
-      "sheet": "board_control",
-      "target": "R12",
+      "sheet": "fan",
+      "target": "R3",
       "attribute": "value",
-      "declaration": "subsystems.BOARD_CONTROL_TACH_PULL",
+      "declaration": "subsystems.FAN_TACH_PULL",
       "type": "Device:R"
     },
     {
-      "sheet": "board_control",
-      "target": "R13",
+      "sheet": "fan",
+      "target": "R4",
       "attribute": "value",
-      "declaration": "subsystems.BOARD_CONTROL_TACH_SERIES",
+      "declaration": "subsystems.FAN_TACH_SERIES",
       "type": "Device:R"
     },
     {
@@ -1801,6 +1801,7 @@
     "debug_boot",
     "esc_power_and_control",
     "ethernet",
+    "fan",
     "mechanical",
     "microsd",
     "pd_input",

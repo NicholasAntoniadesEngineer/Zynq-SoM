@@ -119,7 +119,9 @@
     "IO_L16_N_34": "LCD_VSYNC",
     "IO_L6_VREF_N_34": "LCD_DE",
     "IO_L17_P_34": "LCD_DISP",
-    "IO_L17_N_34": "LCD_BL_PWM"
+    "IO_L17_N_34": "LCD_BL_PWM",
+    "IO_L1P_13": "FAN_PWM",
+    "IO_L1_N_13": "FAN_TACH"
   },
   "pudc_straps": {
     "IO_L3P_PUDC_34": "PUDC_34"

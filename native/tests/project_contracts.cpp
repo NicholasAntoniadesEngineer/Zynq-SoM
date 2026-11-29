@@ -554,7 +554,7 @@ void repository_contracts(Suite& suite, const fs::path& repo) {
         const auto carrier = load_project_circuit(carrier_paths, "som_j2");
         const auto devkit = load_project_circuit(devkit_paths, "som_j2");
         require(record(carrier.circuit) != record(devkit.circuit), "devkit silently loaded carrier IR");
-        require(circuit_catalog_count() == 35 && record(lookup_circuit_catalog("som_j2")) == before, "direct load changed process-global catalog");
+        require(circuit_catalog_count() == 36 && record(lookup_circuit_catalog("som_j2")) == before, "direct load changed process-global catalog");
     });
     suite.run("real projects with only JSON and no catalog", [&] {
         TempDir tmp;

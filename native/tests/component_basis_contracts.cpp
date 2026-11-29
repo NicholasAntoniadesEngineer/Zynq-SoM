@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <stdexcept>
 #include <unistd.h>
 
@@ -94,9 +95,14 @@ int main(int argc, char** argv) {
         }
         const auto fixture = parse_json_file((root/"native/tests/data/component_basis/python_basis.json").string());
         require(live.size() == 87 && policy.sheets.size() == 87,"complete live coverage");
-        require(policy.declarations.size() == 294 && policy.uses.size() == 929,"expectation coverage: " + std::to_string(policy.declarations.size()) + " declarations, " + std::to_string(policy.uses.size()) + " uses");
+        require(policy.declarations.size() == 296 && policy.uses.size() == 944,"expectation coverage: " + std::to_string(policy.declarations.size()) + " declarations, " + std::to_string(policy.uses.size()) + " uses");
         const std::vector<std::string> retired={"carrier.power_som.en_series_r","carrier.power_som.en_bypass","devkit_mini.power_som.en_series_r","devkit_mini.power_som.en_bypass"};
-        std::size_t reviewed_basis_corrections = 0,reviewed_text_corrections = 0,retired_declarations=0,retired_uses=0;
+        std::size_t reviewed_basis_corrections = 0,reviewed_text_corrections = 0,retired_declarations=0,retired_uses=0,retired_sheet_declarations=0,retired_sheet_uses=0;
+        const std::set<std::string> retired_sheets={"motor_pwm","motor_sense"};
+        const auto retired_declaration=[&](const std::string& name){
+            for(const auto& sheet:retired_sheets)if(name.rfind("carrier."+sheet+".",0)==0)return true;
+            return false;
+        };
         const auto migrations = reviewed_migrations();
         const auto basis_texts = reviewed_basis_texts();
         for(const auto& row : at(fixture,"declarations").array_value) {
@@ -106,6 +112,10 @@ int main(int argc, char** argv) {
             if(std::find(retired.begin(),retired.end(),a[0].string_value)!=retired.end()){
                 require(it==policy.declarations.end(),"removed enable component kept a stale declaration");
                 ++retired_declarations;continue;
+            }
+            if(retired_declaration(a[0].string_value)){
+                require(it==policy.declarations.end(),"a retired carrier motor sheet kept a declaration");
+                ++retired_sheet_declarations;continue;
             }
             require(it != policy.declarations.end(),"missing independently captured declaration");
             const auto value = a[1].kind == JsonKind::Number ? std::to_string(static_cast<int>(a[1].number_value)) : a[1].string_value;
@@ -132,7 +142,7 @@ int main(int argc, char** argv) {
                 it->numeric == (a[1].kind == JsonKind::Number),"declaration differs from original Python");
         }
         require(reviewed_basis_corrections == 1, "exactly one reviewed basis correction");
-        require(reviewed_text_corrections == basis_texts.size() && basis_texts.size() == 3, "exactly three reviewed basis texts");
+        require(reviewed_text_corrections == basis_texts.size() && basis_texts.size() == 2, "exactly two reviewed basis texts");
         for(const auto& expected : reviewed_new_declarations()) {
             const auto found = std::find_if(policy.declarations.begin(),policy.declarations.end(),[&](const auto& d) { return d.name == expected.name; });
             require(found != policy.declarations.end() && found->value == expected.value && found->unit == "F" &&
@@ -156,6 +166,11 @@ int main(int argc, char** argv) {
                         "removed reset capacitor kept a stale value binding");
                 ++retired_uses;continue;
             }
+            if(a[0].string_value=="carrier"&&retired_sheets.count(a[1].string_value)){
+                require(std::none_of(policy.uses.begin(),policy.uses.end(),[&](const auto& u){return u.scope==a[0].string_value&&u.sheet==a[1].string_value;}),
+                        "a retired carrier motor sheet kept a value binding");
+                ++retired_sheet_uses;continue;
+            }
             const auto migration = std::find_if(migrations.begin(),migrations.end(),[&](const auto& m) {
                 return m.scope == a[0].string_value && m.sheet == a[1].string_value && m.target == a[2].string_value; });
             if(migration != migrations.end()) {
@@ -171,7 +186,8 @@ int main(int argc, char** argv) {
             });
             require(match!=policy.uses.end(),"obligation differs from independent Python trace");
         }
-        require(reviewed_migrations == migrations.size() && migrations.size() == 17, "exactly seventeen reviewed capacitor migrations");
+        require(reviewed_migrations == migrations.size() && migrations.size() == 16, "exactly sixteen reviewed capacitor migrations");
+        require(retired_sheet_declarations==11&&retired_sheet_uses==11,"the retired carrier motor sheets leave no declaration or binding behind");
         require(retired_uses==5,"exactly four retired enable uses and the retired reset capacitor");
         const auto filter=std::find_if(policy.declarations.begin(),policy.declarations.end(),
             [](const auto& d){return d.name=="carrier.board_aux.reference_filter";});
@@ -185,16 +201,23 @@ int main(int argc, char** argv) {
             reservoir->klass == "datasheet" && !reservoir->numeric &&
             reservoir->basis == "SY6280 Rev.1.0E p.7 strongly recommends a 10uF ceramic VIN-to-GND supply filter for hot-plug droop and ringing. Nominal 10uF, 0805 25 V X5R, LCSC C15850; effective capacitance under DC bias is not established here.",
             "reviewed input reservoir specification changed");
+        std::size_t retired_sheet_policies=0;
         for(const auto& row : at(fixture,"policies").array_value) {
             const auto& a=row.array_value;
+            if(a[0].string_value=="carrier"&&retired_sheets.count(a[1].string_value)){
+                require(std::none_of(policy.uses.begin(),policy.uses.end(),[&](const auto& u){return u.scope==a[0].string_value&&u.sheet==a[1].string_value;}),
+                        "a retired carrier motor sheet kept a port obligation");
+                ++retired_sheet_policies;continue;
+            }
             require(std::any_of(policy.uses.begin(),policy.uses.end(),[&](const auto& u) {
                 return u.scope==a[0].string_value && u.sheet==a[1].string_value &&
                     u.target==a[2].string_value && u.attribute==a[3].string_value &&
                     u.declaration==a[4].string_value && u.type==a[5].string_value;
             }),"port obligation differs from independent Python trace");
         }
+        require(retired_sheet_policies==2,"the retired carrier motor sheets leave no port obligation behind");
         require(result.ok(), component_basis_report(result));
-        require(result.n_files == 87 && result.n_registered == 294 && result.n_sites == 929,"audit counts");
+        require(result.n_files == 87 && result.n_registered == 296 && result.n_sites == 944,"audit counts: "+std::to_string(result.n_files)+" files, "+std::to_string(result.n_registered)+" registered, "+std::to_string(result.n_sites)+" sites");
         {
             auto old_c1 = live;
             auto& aux = std::find_if(old_c1.begin(),old_c1.end(),[](const auto& x) {

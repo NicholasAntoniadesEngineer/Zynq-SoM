@@ -394,8 +394,14 @@
     {"sheet": "usbc_otg", "target": "C3", "attribute": "value", "declaration": "subsystems.OTG_VBUS_BULK", "type": "RVT1C101M0605_100UF_16V:RVT1C101M0605_100UF_16V"},
     {"sheet": "usbc_otg", "target": "R1", "attribute": "value", "declaration": "subsystems.OTG_CC_RP", "type": "Device:R"},
     {"sheet": "usbc_otg", "target": "R2", "attribute": "value", "declaration": "subsystems.OTG_CC_RP", "type": "Device:R"},
-    {"sheet": "usbc_otg", "target": "R4", "attribute": "value", "declaration": "subsystems.OTG_ID_STRAP", "type": "Device:R"}
+    {"sheet": "usbc_otg", "target": "R4", "attribute": "value", "declaration": "subsystems.OTG_ID_STRAP", "type": "Device:R"},
+    {"sheet": "fan", "target": "R1", "attribute": "value", "declaration": "subsystems.FAN_ISET", "type": "Device:R"},
+    {"sheet": "fan", "target": "C1", "attribute": "value", "declaration": "subsystems.FAN_IN", "type": "Device:C"},
+    {"sheet": "fan", "target": "C2", "attribute": "value", "declaration": "subsystems.FAN_OUT", "type": "Device:C"},
+    {"sheet": "fan", "target": "R2", "attribute": "value", "declaration": "subsystems.FAN_GATE_PULL", "type": "Device:R"},
+    {"sheet": "fan", "target": "R3", "attribute": "value", "declaration": "subsystems.FAN_TACH_PULL", "type": "Device:R"},
+    {"sheet": "fan", "target": "R4", "attribute": "value", "declaration": "subsystems.FAN_TACH_SERIES", "type": "Device:R"}
   ],
-  "sheets": ["board_aux", "board_qwiic", "board_services", "bringup_en", "bringup_en_modules", "bringup_modules", "bringup_rails", "camera", "debug_boot", "ethernet", "fmc", "hdmi_rx", "hdmi_rx_term", "hdmi_tx", "lcd", "mechanical", "microsd", "pd_input", "pmod", "pmod_expansion", "power", "power_mon", "power_som", "rj45_connector", "som_decoupling", "som_j1", "som_j2", "som_j3", "uart_bridge", "usb_jtag", "usb_jtag_connector", "usb_pd", "usb_uart_connector", "usbc_otg", "user_io"]
+  "sheets": ["board_aux", "board_qwiic", "board_services", "bringup_en", "bringup_en_modules", "bringup_modules", "bringup_rails", "camera", "debug_boot", "ethernet", "fan", "fmc", "hdmi_rx", "hdmi_rx_term", "hdmi_tx", "lcd", "mechanical", "microsd", "pd_input", "pmod", "pmod_expansion", "power", "power_mon", "power_som", "rj45_connector", "som_decoupling", "som_j1", "som_j2", "som_j3", "uart_bridge", "usb_jtag", "usb_jtag_connector", "usb_pd", "usb_uart_connector", "usbc_otg", "user_io"]
 }
 

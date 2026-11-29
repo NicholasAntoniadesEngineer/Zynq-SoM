@@ -120,10 +120,6 @@
           "PUDC": "PUDC_34",
           "PWR_REQ": "ESC_PWR_REQ",
           "PWR_FLT_N": "ESC_PWR_FLT_N",
-          "+5V": "+5V",
-          "+5V_FAN": "+5V_FAN",
-          "FAN_PWM": "FAN_PWM",
-          "FAN_TACH": "FAN_TACH",
           "BAT_KILL": "VBAT_KILL"
         },
         "expects": {
@@ -141,8 +137,6 @@
           "PUDC": "som_j3_connector (IO_L3P_PUDC_34)",
           "PWR_REQ": "esc_power_and_control (ESC POWER switch)",
           "PWR_FLT_N": "esc_power_and_control (LM74930 FLT)",
-          "FAN_PWM": "som_j2_connector (bank 33 PL)",
-          "FAN_TACH": "som_j2_connector (bank 33 PL)",
           "BAT_KILL": "vbat_supply (battery-feed cut-off latch)"
         },
         "buses": {
@@ -314,6 +308,23 @@
           "MX1_P": "rj45_connector",
           "MX2_P": "rj45_connector",
           "MX3_P": "rj45_connector"
+        }
+      }
+    },
+    {
+      "name": "fan",
+      "settings": {
+        "bind": {
+          "+5V": "+5V",
+          "+3V3": "+3V3",
+          "GND": "GND",
+          "+5V_FAN": "+5V_FAN",
+          "FAN_PWM": "FAN_PWM",
+          "FAN_TACH": "FAN_TACH"
+        },
+        "expects": {
+          "FAN_PWM": "som_j2_connector (bank 33 PL)",
+          "FAN_TACH": "som_j2_connector (bank 33 PL)"
         }
       }
     },
@@ -532,8 +543,8 @@
         "basis": "motor-carrier design 1a"
       },
       {
-        "part": "board_control.J1",
-        "serves": "fan with tachometer",
+        "part": "fan.J1",
+        "serves": "fan for the SoM heatsink: switched 5 V, PWM and tachometer",
         "basis": "motor-carrier design, board_control"
       },
       {
