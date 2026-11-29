@@ -53,6 +53,7 @@ struct RunSetup {
     std::map<std::string, Nm> pair_skew = {};
     std::vector<std::string> bound = {};
     std::map<std::string, std::string> taps = {};
+    std::vector<std::string> references = {};
 };
 
 struct NetOutcome {

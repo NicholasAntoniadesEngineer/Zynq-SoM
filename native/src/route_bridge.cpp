@@ -1,4 +1,5 @@
 #include "schgen/route_bridge.hpp"
+#include "schgen/route_ampacity.hpp"
 
 #include "schgen/route_check.hpp"
 #include "schgen/route_power.hpp"
@@ -11,6 +12,7 @@
 #include <limits>
 #include <map>
 #include <regex>
+#include <set>
 #include <sstream>
 
 namespace schgen::route {
@@ -222,7 +224,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "via_in_pad", "class_layers", "pin_current_a", "pair_skew_mm", "continuous_reference", "taps"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "via_in_pad", "reference_nets", "class_layers", "pin_current_a", "pair_skew_mm", "continuous_reference", "taps"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -238,6 +240,12 @@ RunSetup read_setup(const JsonNode& root) {
     const JsonNode* padded = object_field(root, "via_in_pad");
     if (!padded || padded->kind != JsonKind::Bool) throw RouteError("route setup: 'via_in_pad' must be true or false: whether the fabricator fills and caps vias, so that one may stand in a pad");
     setup.search.pad_vias = padded->bool_value;
+    const JsonNode* references = object_field(root, "reference_nets");
+    if (!references || references->kind != JsonKind::Array) throw RouteError("route setup: 'reference_nets' must list the nets of the ground planes, whose currents are returns and are not measured as rails");
+    for (const JsonNode& name : references->array_value) {
+        if (name.kind != JsonKind::String) throw RouteError("route setup: 'reference_nets' must list net names");
+        setup.references.push_back(name.string_value);
+    }
     const JsonNode* kept = object_field(root, "class_layers");
     if (!kept || kept->kind != JsonKind::Object) throw RouteError("route setup: 'class_layers' must be an object naming, for each net class kept to certain layers, those layers; empty when none is");
     for (const auto& [name, layers] : kept->object_value) {
@@ -290,7 +298,9 @@ std::string setup_text(const RunSetup& setup) {
         return result + "\"";
     };
     out << "{\n \"schema\": \"" << setup_schema << "\",\n \"pitch_mm\": " << layout::to_mm(setup.search.pitch) << ",\n \"passes\": " << setup.passes << ",\n \"search_budget\": "
-        << setup.search.budget << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"via_in_pad\": " << (setup.search.pad_vias ? "true" : "false") << ",\n \"class_layers\": {";
+        << setup.search.budget << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"via_in_pad\": " << (setup.search.pad_vias ? "true" : "false") << ",\n \"reference_nets\": [";
+    for (std::size_t index = 0; index < setup.references.size(); ++index) out << (index ? ", " : "") << quoted(setup.references[index]);
+    out << "],\n \"class_layers\": {";
     bool first = true;
     for (const auto& kept : setup.class_layers) {
         out << (first ? "\n  " : ",\n  ") << quoted(kept.first) << ": [";
@@ -327,6 +337,37 @@ void state_currents(Board& board, const std::map<std::string, double>& amps) {
         if (std::none_of(board.fixed.begin(), board.fixed.end(), [&](const Item& item) { return item.kind == ItemKind::pad && item.owner == stated.first; }))
             throw RouteError("route: a current is stated for the pin " + stated.first + ", which the board does not have");
         board.pin_current[stated.first] = stated.second;
+    }
+}
+
+
+
+void state_references(Board& board, const std::vector<std::string>& names) {
+    for (const std::string& name : names) {
+        const auto found = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& net) { return net.name == name; });
+        if (found == board.nets.end()) throw RouteError("route setup: reference_nets names " + name + ", which the board does not have");
+        board.references.insert(static_cast<int>(found - board.nets.begin()));
+    }
+}
+
+void state_carry(Board& board) {
+    std::map<int, std::pair<double, double>> flow;
+    std::set<std::string> counted;
+    for (const Item& item : board.fixed) {
+        if (item.kind != ItemKind::pad || item.net == no_net || !counted.insert(item.owner).second) continue;
+        const auto found = board.pin_current.find(item.owner);
+        if (found == board.pin_current.end()) continue;
+        (found->second > 0 ? flow[item.net].first : flow[item.net].second) += std::abs(found->second);
+    }
+    for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
+        Layer& on = board.rules.layers[layer];
+        for (Region& region : on.regions) {
+            const auto found = flow.find(region.net);
+            region.carry = 0;
+            if (found == flow.end() || board.references.count(region.net) != 0 || on.copper <= 0) continue;
+            const auto [fed, drawn] = found->second;
+            region.carry = width_for(fed > 0 && drawn > 0 ? std::min(fed, drawn) : std::max(fed, drawn), on.copper, layer > 0 && layer + 1 < board.rules.layers.size());
+        }
     }
 }
 
@@ -459,6 +500,8 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     Board board = board_from_pcb(sexpr_loads(board_text), project, &notes);
     keep_to_layers(board, setup);
     state_currents(board, setup.pin_current);
+    state_references(board, setup.references);
+    state_carry(board);
     World world(board);
     std::ostringstream out;
     out << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
@@ -514,6 +557,8 @@ std::optional<int> run_route_command(int argc, char** argv) {
         Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
         keep_to_layers(board, setup);
         state_currents(board, setup.pin_current);
+        state_references(board, setup.references);
+        state_carry(board);
         state_taps(board, setup.taps);
         const World world(board);
         return explain(world, setup, argv[5]);

@@ -5,6 +5,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -41,7 +42,7 @@ struct Region {
     int net = no_net;
     std::vector<Point> outline;
     int priority = 0;
-    Nm clearance = 0, least = 0, relief = 0;
+    Nm clearance = 0, least = 0, relief = 0, carry = 0;
 };
 
 class PlaneGrid;
@@ -133,6 +134,7 @@ struct Board {
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};
     std::map<std::string, std::string> taps = {};
+    std::set<int> references = {};
     Nm skew_of(int first, int second) const;
     std::optional<std::size_t> reference_of(std::size_t layer) const;
     int ground_under(std::size_t layer, Point at) const;
@@ -160,6 +162,7 @@ public:
     std::optional<Conflict> conflict(const Item& candidate) const;
     std::vector<std::size_t> conflicts(const Item& candidate) const;
     bool pierces_safely(const Item& drilled) const;
+    bool corridor_kept(const Item& drilled, std::size_t layer) const;
     std::size_t add(const Item& item);
     void remove(std::size_t id);
     const PlaneGrid* plane(std::size_t layer) const { return &planes_[layer]; }

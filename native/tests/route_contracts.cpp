@@ -832,6 +832,35 @@ void pours_are_not_cut() {
     require(narrow.pierces_safely(via(necked, first_net, {across, low - unit / 2})), "a hole beside a neck that leaves it its copper is allowed");
 }
 
+void corridors_are_kept() {
+    using namespace fixture;
+    const auto strip = [&](Nm wide, Nm carry) {
+        Board board = board_of(six);
+        board.nets = {{"rail", 0}, {"signal", 0}, {"ground", 0}};
+        Layer& power = board.rules.layers[power_layer];
+        power = Layer{"power", LayerKind::plane, first_net};
+        power.regions = {Region{first_net, {{2 * unit, 10 * unit}, {38 * unit, 10 * unit}, {38 * unit, 10 * unit + wide}, {2 * unit, 10 * unit + wide}}, 1, clearance, track_width, 0, carry}};
+        board.fixed.clear();
+        return board;
+    };
+    const Nm need = 2 * unit, middle = 10 * unit;
+    const Board tight = strip(need + unit / 5, need);
+    const World tight_world(tight);
+    const Point centre{20 * unit, middle + (need + unit / 5) / 2};
+    require(!tight_world.pierces_safely(via(tight, second_net, centre)), "a via of another net may not take a current corridor below the width its current needs");
+    require(tight_world.pierces_safely(via(tight, first_net, centre)), "a via of the rail's own net joins its copper and takes nothing from it");
+    const Board idle = strip(need + unit / 5, 0);
+    require(World(idle).pierces_safely(via(idle, second_net, centre)), "a pour that carries no stated current keeps no corridor");
+    const Board wide = strip(4 * need, need);
+    require(World(wide).pierces_safely(via(wide, second_net, Point{20 * unit, middle + 2 * need})), "a via where the copper across it stays wide enough is allowed");
+    Board holed = strip(need + 2 * unit, need);
+    World holed_world(holed);
+    const Point first_hole{20 * unit, middle + unit};
+    require(holed_world.pierces_safely(via(holed, second_net, first_hole)), "one via may stand in a corridor with room to spare for it");
+    holed_world.add(via(holed, second_net, first_hole));
+    require(!holed_world.pierces_safely(via(holed, second_net, Point{20 * unit, middle + 3 * unit})), "a second via in the same cross-section is refused once the first has used the spare room");
+}
+
 void pad_vias_follow_the_setup() {
     using namespace fixture;
     Board board = board_of(six);
@@ -876,6 +905,7 @@ int main() {
         pad_vias_follow_the_setup();
         plane_lookup_is_exact();
         pours_are_not_cut();
+        corridors_are_kept();
         spokes_are_kept_clear();
         lanes_are_kept_until_left();
         geometry_is_exact();

@@ -257,11 +257,10 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
     for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
         const Layer& on = board.rules.layers[layer];
         if (on.kind != LayerKind::plane || on.copper <= 0 || on.regions.empty()) continue;
-        const int reference = on.plane_net;
         std::map<std::size_t, std::vector<const Load*>> feeding, drawing;
         for (const auto& entry : loads) {
             const Load& load = entry.second;
-            if (load.carried() == 0 || load.net == reference) continue;
+            if (load.carried() == 0 || board.references.count(load.net) != 0) continue;
             std::set<std::size_t> touched;
             for (const Item* item : load.drills)
                 if (item->first <= layer && layer <= item->last)

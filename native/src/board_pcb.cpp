@@ -111,6 +111,7 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
     const RailPinCurrents currents = board_pin_currents(stage);
     setup.pin_current = currents.pins;
     setup.taps = currents.taps;
+    setup.references = {pcb_ground_plane_net};
     std::set<std::string> bound = layout::authored_intent(stage.inputs).fast_nets;
     for (const auto& [net, name] : stage.placement.model.netclass_of)
         if (setup.class_layers.count(name) != 0) bound.insert(net);
