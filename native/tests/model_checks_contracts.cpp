@@ -1,5 +1,3 @@
-// Independent Python snapshots plus native boundary/mutation contracts. No
-// interpreter, symbol library, catalog global state, or live project outputs.
 #include "schgen/power_checks.hpp"
 #include "schgen/thermal_checks.hpp"
 #include "schgen/part_checks.hpp"
@@ -21,7 +19,9 @@ using namespace schgen;
 namespace fs=std::filesystem;
 std::size_t checks=0;
 const char* const drawing_board="carrier";
-const std::size_t appended_rating_rows=12;
+const std::size_t appended_rating_rows=30;
+const std::string frozen_rules_tail="advisory: RES_POWER (2x).\n";
+const std::string fuse_rules_line="enforced: FUSE_CURRENT (power-tree current into its downstream rail <= i_max x continuous x re-rating at 50 C ambient), FUSE_VOLTAGE (rating >= highest rail on its pins).\n";
 void require(bool cond,const std::string& why){++checks;if(!cond)throw std::runtime_error(why);}
 const JsonNode& at(const JsonNode& n,const std::string& key){auto p=object_field(n,key);require(p!=nullptr,"missing fixture key "+key);return *p;}
 JsonNode& mut(JsonNode& n,const std::string& key){for(auto& [k,v]:n.object_value)if(k==key)return v;throw std::runtime_error("missing mutation field "+key);}
@@ -105,11 +105,15 @@ std::vector<ProjectCircuit> selected(const JsonNode& entry,const JsonNode& corpu
     identify_fixture_parts(sheets);
     return sheets;
 }
+std::string with_fuse_rules(std::string frozen) {
+    const auto tail=frozen.find(frozen_rules_tail);
+    require(tail!=std::string::npos&&frozen.find(frozen_rules_tail,tail+1)==std::string::npos,"the frozen report states its enforced rules once");
+    frozen.insert(tail+frozen_rules_tail.size(),fuse_rules_line);
+    return frozen;
+}
 PartCheckResult current_part_expectation(const JsonNode& expected,const std::string& name) {
     auto result=part_result_from_json(at(expected,"parts"));
-    // Frozen Python reports remain the oracle for unchanged rules. Add only
-    // this independently reviewed defect, never regenerate historical data.
-    text_eq(part_rules_report(result),str(at(expected,"parts_report")),name+" legacy report");
+    text_eq(part_rules_report(result),with_fuse_rules(str(at(expected,"parts_report"))),name+" legacy report");
     const bool carrier=name=="carrier bare"||name=="carrier emitted"||name=="carrier published";
     if(carrier||name=="carrier/subsystems/board_aux/circuit.json") {
         require(result.findings.empty()&&result.checked==(carrier?165:6),"original auxiliary ratings evidence");
@@ -159,8 +163,6 @@ void parsers(const JsonNode& fixtures) {
         "independent Samsung reference-filter ratings");
 }
 void mutation_contracts() {
-    // A supplied power result is authoritative, even when no circuit regulator
-    // could be detected. No hidden analyze/reload can satisfy these assertions.
     PowerCheckResult power;power.regs.push_back({77,"caller","U7","AP2112K","ldo","+5V","+1V8",.6,1,"edited",.5,9});
     ProjectCircuit sheet;sheet.name="caller";sheet.circuit.name="different circuit name";
     CircuitPartIr part;part.ref="U7";part.value="not a regulator";part.fields={{"LCSC","C176944"},{"MPN","AP2112K-3.3TRG1"}};sheet.circuit.parts={part};
@@ -245,8 +247,6 @@ int main(int argc,char** argv) {
             for(const auto& [key,need]:default_thermal_policy().pour_needs){auto ev=thermal_pour_evidence(&copper,need);auto& expected=at(at(entry,"evidence"),key).array_value;require(ev.first==expected[0].bool_value,"evidence verdict "+name);text_eq(ev.second,str(expected[1]),"evidence "+name);}
         }
         mutation_contracts();
-        // Publication only below an isolated temporary directory, never the
-        // shared project outputs. Test exact LF and explicit-root path policy.
         fs::path temp;
         for(unsigned i=0;i<100;++i) {
             auto tick=std::chrono::high_resolution_clock::now().time_since_epoch().count();

@@ -1,6 +1,7 @@
 #include "schgen/json.hpp"
 #include "schgen/part_checks.hpp"
 
+#include <algorithm>
 #include <iostream>
 #include <stdexcept>
 
@@ -8,10 +9,15 @@ namespace {
 
 using namespace schgen;
 
-constexpr std::size_t expected_rows = 100;
+constexpr std::size_t expected_rows = 118;
 const char* const expected_first = "C14663";
-const char* const expected_last = "C124014";
+const char* const expected_last = "C57112";
 const char* const inline_name = "inline.json";
+const char* const fuse_code = "C187564";
+constexpr double fuse_amps = 10, fuse_volts = 63, fuse_continuous = 0.75;
+constexpr std::size_t fuse_points = 5;
+constexpr double coldest_celsius = -60, coldest_fraction = 1.0875, reference_celsius = 25, reference_fraction = 1.0;
+constexpr double hottest_celsius = 125, hottest_fraction = 0.9125;
 
 std::size_t checks = 0;
 
@@ -51,6 +57,17 @@ void real_file_loads() {
     require(table.front().first == expected_first, "the first code is the one the table began with");
     require(table.back().first == expected_last, "the last code is the one the table ended with");
     require(default_part_ratings().size() == expected_rows, "default_part_ratings returns the loaded file");
+    const auto fuse = std::find_if(table.begin(), table.end(), [](const auto& row) { return row.first == fuse_code; });
+    require(fuse != table.end(), "the 0458010.DR fuse has a rating row");
+    const PartRatings& row = fuse->second;
+    require(row.kind == part_rating_fuse_kind && row.i_max == fuse_amps && row.v_max == fuse_volts && row.continuous == fuse_continuous,
+            "the fuse row carries its current, voltage and continuous derating");
+    require(row.rerate.size() == fuse_points, "the fuse row carries the five points of its re-rating curve");
+    require(row.rerate.front().celsius == coldest_celsius && row.rerate.front().fraction == coldest_fraction, "the curve starts at its coldest point");
+    require(row.rerate.back().celsius == hottest_celsius && row.rerate.back().fraction == hottest_fraction, "the curve ends at its hottest point");
+    require(fuse_rerate_at(row.rerate, reference_celsius) == reference_fraction, "the curve passes through full rating at 25 C");
+    for (const auto& [code, rating] : table)
+        require(rating.kind == part_rating_fuse_kind || (!rating.continuous && rating.rerate.empty()), code + " carries fuse keys only if it is a fuse");
 }
 
 void shape_is_enforced() {
@@ -71,12 +88,41 @@ void shape_is_enforced() {
 }
 
 void numbers_are_numbers() {
-    for (const char* key : {"v_max", "i_max", "p_max", "temp_max", "vin_max"}) {
+    for (const char* key : {"v_max", "i_max", "p_max", "temp_max", "vin_max", "continuous"}) {
         const std::string head = "{\"lcsc\": \"C1\", \"kind\": \"mlcc\", \"source\": \"s\", \"" + std::string(key) + "\": ";
         rejects(with_rows(head + "\"50\"}"), key);
         rejects(with_rows(head + "null}"), key);
     }
     rejects(with_rows("{\"lcsc\": \"C1\", \"kind\": \"mlcc\", \"source\": \"s\", \"tol\": 5}"), "tol");
+}
+
+const std::string fuse_head = "{\"lcsc\": \"C2\", \"kind\": \"fuse\", \"source\": \"s\", \"i_max\": 10, \"v_max\": 63";
+const std::string fuse_curve = "\"rerate\": [[25, 1.0], [75, 0.95]]";
+
+std::string fuse_with(const std::string& extra) { return with_rows(fuse_head + (extra.empty() ? "" : ", " + extra) + "}"); }
+
+void fuse_rows_are_checked() {
+    const auto table = parsed(fuse_with("\"continuous\": 0.75, " + fuse_curve));
+    const PartRatings& row = table.front().second;
+    require(row.kind == part_rating_fuse_kind && row.continuous == fuse_continuous && row.rerate.size() == 2, "a complete fuse row loads");
+    rejects(fuse_with(fuse_curve), "continuous");
+    rejects(fuse_with("\"continuous\": 0.75"), "rerate");
+    rejects(with_rows("{\"lcsc\": \"C2\", \"kind\": \"fuse\", \"source\": \"s\", \"v_max\": 63, \"continuous\": 0.75, " + fuse_curve + "}"), "i_max");
+    rejects(with_rows("{\"lcsc\": \"C2\", \"kind\": \"fuse\", \"source\": \"s\", \"i_max\": 10, \"continuous\": 0.75, " + fuse_curve + "}"), "v_max");
+    rejects(with_rows("{\"lcsc\": \"C2\", \"kind\": \"fuse\", \"source\": \"s\", \"i_max\": 0, \"v_max\": 63, \"continuous\": 0.75, " + fuse_curve + "}"), "positive i_max");
+    rejects(with_rows("{\"lcsc\": \"C1\", \"kind\": \"res\", \"source\": \"s\", \"continuous\": 0.75}"), "fuse row only");
+    rejects(with_rows("{\"lcsc\": \"C1\", \"kind\": \"res\", \"source\": \"s\", " + fuse_curve + "}"), "fuse row only");
+    rejects(fuse_with("\"continuous\": 0, " + fuse_curve), "continuous must be a fraction");
+    rejects(fuse_with("\"continuous\": 1.5, " + fuse_curve), "continuous must be a fraction");
+    rejects(fuse_with("\"continuous\": 0.75, \"rerate\": null"), "rerate must be an array");
+    rejects(fuse_with("\"continuous\": 0.75, \"rerate\": \"flat\""), "rerate must be an array");
+    rejects(fuse_with("\"continuous\": 0.75, \"rerate\": [[25, 1.0]]"), "at least 2");
+    rejects(fuse_with("\"continuous\": 0.75, \"rerate\": [[25, 1.0, 3], [75, 0.9]]"), "each rerate point");
+    rejects(fuse_with("\"continuous\": 0.75, \"rerate\": [[25, \"1.0\"], [75, 0.9]]"), "each rerate point");
+    rejects(fuse_with("\"continuous\": 0.75, \"rerate\": [25, 75]"), "each rerate point");
+    rejects(fuse_with("\"continuous\": 0.75, \"rerate\": [[75, 0.9], [25, 1.0]]"), "must rise");
+    rejects(fuse_with("\"continuous\": 0.75, \"rerate\": [[25, 1.0], [25, 0.9]]"), "must rise");
+    rejects(fuse_with("\"continuous\": 0.75, \"rerate\": [[25, 1.0], [75, 0]]"), "above zero");
 }
 
 void absent_optionals_stay_absent() {
@@ -85,6 +131,7 @@ void absent_optionals_stay_absent() {
     const PartRatings& row = table.front().second;
     require(!row.v_max && !row.i_max && !row.p_max && !row.temp_max && !row.vin_max, "absent numbers are nullopt");
     require(!row.tol && !row.dielectric, "absent strings are nullopt");
+    require(!row.continuous && row.rerate.empty(), "absent fuse keys stay absent");
     require(row.kind == "mlcc" && row.source == "fixture", "required fields are carried");
 }
 
@@ -95,6 +142,7 @@ int main() {
         real_file_loads();
         shape_is_enforced();
         numbers_are_numbers();
+        fuse_rows_are_checked();
         absent_optionals_stay_absent();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";

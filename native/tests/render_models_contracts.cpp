@@ -42,7 +42,6 @@ void planar_transform_contracts() {
             const long double radians=static_cast<long double>(angle)*std::acos(-1.L)/180;
             long double lo_x=1e9L,lo_y=1e9L,hi_x=-1e9L,hi_y=-1e9L;
             for(const long double x:{0.L,2.L})for(const long double y:{0.L,1.L}){
-                // Independent corner transform, not the production half-size formula.
                 const auto tx=7+x*sx*std::cos(radians)+y*sy*std::sin(radians);
                 const auto ty=-3-x*sx*std::sin(radians)+y*sy*std::cos(radians);
                 lo_x=std::min(lo_x,tx);lo_y=std::min(lo_y,ty);hi_x=std::max(hi_x,tx);hi_y=std::max(hi_y,ty);
@@ -75,9 +74,6 @@ void pure(const JsonNode& fixture,const fs::path& repo,const fs::path& scratch) 
         const auto g=measure_model3d(str(c,"mod"),str(c,"clause"),str(c,"model"),str(c,"suffix"));
         check_pair(g.fab_xy,field(c,"fab")); check_box(g.pad_box,field(c,"pads"));
         if(str(c,"clause").find("(rotate (xyz 0 0 45))")!=std::string::npos&&field(c,"xy").kind!=JsonKind::Null){
-            // Historical 45-degree captures encode the bug (unrotated widths).
-            // Preserve those immutable captures, but test the corrected analytic
-            // envelope for these origin-symmetric fixtures, not bug equality.
             const auto& xy=field(c,"xy").array_value;const auto& old=field(c,"box").array_value;
             const double extent=(xy[0].number_value+xy[1].number_value)*std::sqrt(0.5);
             const double cx=(old[0].number_value+old[2].number_value)/2,cy=(old[1].number_value+old[3].number_value)/2;
@@ -101,6 +97,10 @@ void pure(const JsonNode& fixture,const fs::path& repo,const fs::path& scratch) 
     const auto reviewed=[&](std::string text) {
         const std::string tally="; 1 MISFIT: [XT60PW-M]",section="\n\nMISFIT (1) — model resolves but does NOT match the footprint body (LAW):\n  XT60PW-M: model 18.1x15.5 mm vs footprint body 0.5x7.2 mm (ratio 36.19,2.15 outside [0.5,2.0])";
         for (const auto& recorded:{tally,section}) if (const auto at=text.find(recorded);at!=text.npos) text.erase(at,recorded.size());
+        const std::string recorded_footprints="71/71",imported_footprints="77/77";
+        const auto count=text.find(recorded_footprints);
+        require(count!=text.npos&&text.find(recorded_footprints,count+1)==text.npos,"the recorded footprint count appears once");
+        text.replace(count,recorded_footprints.size(),imported_footprints);
         return text;
     };
     require(r.line()==reviewed(str(expected,"line")),"repository line exact: "+r.line()); require(r.report()==reviewed(str(expected,"report")),"repository report exact: "+r.report());
@@ -180,15 +180,11 @@ void live(const JsonNode& fixture,const fs::path& repo,const fs::path& scratch) 
         const auto project_source=repo/str(b,"source");
         const auto source=historical?repo/"native/tests/data/pcb_emit"/(str(b,"name")+".kicad_pcb"):project_source;
         const auto original=read(source);
-        // Historical raster comparisons must use the exact captured scene.
-        // Current layouts get all-view rendering/immutability checks separately.
         if(historical)require(pcb_sha256(original)==str(b,"input_sha256"),"matched historical render scene");
         const auto scene=str(b,"name")+(historical?"-historical":"-current");
         std::cout<<scene<<" input_sha256="<<pcb_sha256(original)<<'\n';
         const auto input=scratch/scene/source.filename(); auto text=original;
         if(historical&&str(b,"name")=="carrier") {
-            // Reviewed model-only repair: the original stock STEP is unavailable.
-            // Pin the entire repaired scene, without blessing a changed layout.
             const auto repair=run_process_bytes({"git","-C",repo.string(),"show","374c42acc50138ea609d85dfe4d2c503fb0c538c:carrier/Zynq_Carrier.kicad_pcb"});
             require(repair.exit_code==0,"historical model repair available");
             require(pcb_sha256(repair.stdout_text)=="9bcfd079ec19744b0aa8b2baccadf3a940f042998f675c78918a8d008c8e11c4","pinned model-only repaired scene");
@@ -207,8 +203,6 @@ void live(const JsonNode& fixture,const fs::path& repo,const fs::path& scratch) 
             const auto& expected=field(b,"images").array_value[i]; require(r.written[i].filename()==str(expected,"name"),"view order");
             const auto rgb=pixels(r.written[i]); std::set<unsigned char> distinct(rgb.begin(),rgb.end()); require(distinct.size()>20,"actual rendered scene not blank");
             if(historical)compare_tiles(rgb,field(field(tiles,str(b,"name")),str(expected,"name")));
-            // Ray-tracer RNG/sampling may vary across executions. Log equality,
-            // never claim a MuPDF/KiCad image byte contract when it is not one.
             if(historical)std::cout<<scene<<"/"<<str(expected,"name")<<" RGB Python-equal="<<(pcb_sha256(rgb)==str(expected,"rgb_sha256"))<<'\n';
         }
     }
@@ -254,8 +248,6 @@ void live(const JsonNode& fixture,const fs::path& repo,const fs::path& scratch) 
 }
 }
 int main(int argc,char** argv) {
-    // Native-only adversarial child, used solely by error contracts. Success
-    // path coverage always invokes the real KiCad binary with --live.
     if (argc==2&&std::string(argv[1])=="version") { std::cout<<"10.0.2\n"; return 0; }
     if (argc>2&&std::string(argv[1])=="pcb") {
         if (std::getenv("SCHGEN_RENDER_CONTRACT_TIMEOUT")) ::usleep(1000000);

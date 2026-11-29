@@ -26,6 +26,7 @@ inline constexpr std::array part_fact_registry{vrml_unit, i2c_address_max};
 
 enum class PartClass : std::uint8_t {
     resistor,
+    fuse,
     capacitor,
     inductor,
     ferrite,

@@ -45,6 +45,7 @@ const std::array<std::string_view, 5> regulator_kinds{"buck", "ldo", "load_switc
 
 const std::pair<PartClass, std::string_view> class_names[] = {
     {PartClass::resistor, "resistor"},
+    {PartClass::fuse, "fuse"},
     {PartClass::capacitor, "capacitor"},
     {PartClass::inductor, "inductor"},
     {PartClass::ferrite, "ferrite"},
@@ -245,6 +246,7 @@ bool presents_on_top(PartClass part_class) {
     case PartClass::battery_holder:
         return true;
     case PartClass::resistor:
+    case PartClass::fuse:
     case PartClass::capacitor:
     case PartClass::inductor:
     case PartClass::ferrite:

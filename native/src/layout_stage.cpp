@@ -1414,6 +1414,7 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
             case PartClass::module_connector: return "top-only connectors and headers";
             case PartClass::battery_holder: return "top-only battery holder";
             case PartClass::resistor:
+            case PartClass::fuse:
             case PartClass::capacitor:
             case PartClass::inductor:
             case PartClass::ferrite:

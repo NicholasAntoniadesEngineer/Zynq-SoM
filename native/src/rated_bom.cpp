@@ -215,8 +215,13 @@ std::vector<std::string> verify_rated_bom(const RatedBom& report, const BomOutpu
         if (found != table.end() && line.rating) {
             const PartRatings& want = *found->second;
             const PartRatings& have = *line.rating;
+            const bool same_curve = have.rerate.size() == want.rerate.size() &&
+                                    std::equal(have.rerate.begin(), have.rerate.end(), want.rerate.begin(), [](const FuseRerate& a, const FuseRerate& b) {
+                                        return a.celsius == b.celsius && a.fraction == b.fraction;
+                                    });
             if (have.kind != want.kind || have.v_max != want.v_max || have.i_max != want.i_max || have.p_max != want.p_max || have.temp_max != want.temp_max ||
-                have.vin_max != want.vin_max || have.tol != want.tol || have.dielectric != want.dielectric || have.source != want.source)
+                have.vin_max != want.vin_max || have.tol != want.tol || have.dielectric != want.dielectric || have.continuous != want.continuous || !same_curve ||
+                have.source != want.source)
                 errors.push_back(name + " rating differs from the table row of LCSC " + bom.rows[index].lcsc);
         }
         if (line.checks != checks[index]) errors.push_back(name + " holds " + std::to_string(line.checks) + " checks but the engine evaluated " + std::to_string(checks[index]) + " on it");
