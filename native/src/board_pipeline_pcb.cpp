@@ -251,6 +251,7 @@ void pcb_stages(Context& c){
             return a.order<b.order;
         };
         bool incomplete=false;
+        std::string search_text;
         if(!c.options.layout){
             if(!screened.empty())chosen=screened.front();
         } else {
@@ -324,7 +325,8 @@ void pcb_stages(Context& c){
                     <<"; "<<(rate>=search.reliability.pass_rate&&spread<=search.reliability.area_spread?"HANDLED":"FRAGILE")<<" against pass rate "
                     <<search.reliability.pass_rate<<" and spread "<<search.reliability.area_spread<<" ("<<search.reliability.basis<<")\n";
             }
-            c.report("search.txt",text.str());
+            search_text=text.str();
+            c.report("search.txt",search_text);
         }
         if(incomplete)throw ProjectError("search: INCOMPLETE; search.max_minutes passed before the procedure ended; nothing is published");
         if(!chosen){
@@ -361,7 +363,8 @@ void pcb_stages(Context& c){
                 if(!judged.routed.complete||judged.errors!=0||judged.unconnected!=0)continue;
                 clean=k;fs::remove_all(folder);break;
             }
-            if(clean){text<<"PUBLISHED seed "<<attempts[*clean].seed<<"\n";chosen=clean;}
+            if(clean){text<<"PUBLISHED seed "<<attempts[*clean].seed<<"\n";chosen=clean;
+                c.report("search.txt",search_text+"PUBLISHED seed "+std::to_string(attempts[*clean].seed)+": the first in the order of the objective whose routed board is complete and clean in KiCad (reports/seed_routing.txt)\n");}
             else text<<"NO seed routed complete and clean; seed "<<attempts[*chosen].seed<<", the best by layout, is published as it is and the routing gate fails\n";
             c.report("seed_routing.txt",text.str());
             return true;});

@@ -32,7 +32,7 @@ nothing needs recompiling. A misspelt or unknown key stops the run with an error
 |---|---|---|
 | `boards` | `["carrier", "devkit_mini"]` | Boards to build, each a folder in this repository |
 | `output` | `"out"` | Folder that receives one sub-folder per board |
-| `squeeze` | `true` | Compact the placed board to the smallest outline that passes every rule |
+| `squeeze` | `true` | Compact the placed board to the smallest outline that passes every rule. When the parts have settled, every two-pad part is offered a half turn where it stands and keeps it when that shortens its wiring and breaks no rule, so a resistor or shunt does not sit crossed against the pins it joins |
 | `arrange` | `true` | Before squeezing, move clusters of parts off sides of the module so those sides can close up; needs `squeeze` |
 | `construct` | `false` | Before repair and squeezing, take every part that belongs to an owner off the board and seat it again by the layout rules; needs `squeeze` |
 | `plan` | `true` | After the start is repaired, lift every group of tied parts that is free to move and seat it again, sheet by sheet, nearest the pins it connects to, with power and fast nets counted more heavily; then offer each group a nearer place. Every layout rule is checked on each seat. `reports/board_plan.txt` lists the wiring between sheets and how compact each sheet is; needs `squeeze` |
@@ -68,7 +68,10 @@ layer divided among the board's power rails when the board is published; ground
 keeps its own two layers. A build-up with two power layers (In3 and In4 on the
 eight-layer build) shares the rails between them: each rail lies on one layer,
 and rails whose pins cover the same part of the board are put on different
-layers. Each rail gets one pour that reaches as many of its
+layers. When a rail's pour then comes out too narrow for its current, that rail
+and each rail whose pins lie over the same ground are tried on the other layer,
+and the move that leaves the least copper missing, with no fewer pins over their
+copper, is kept; the report names every rail moved and why. Each rail gets one pour that reaches as many of its
 pins as it can, and each stretch of a pour is as wide as the current through it
 needs (IPC-2221, 10 K rise, on that layer's copper).
 
@@ -93,8 +96,9 @@ is taken off.
 A rail on three or more sheets no longer pulls its parts together in the board
 plan, since its pour reaches them wherever they stand.
 
-`native/bin/schgen route-power BOARD.kicad_pcb PROJECT.kicad_pro LAYER CLASS SETUP.json OUT.kicad_pcb`
-plans the pours for one board file outside the pipeline.
+`native/bin/schgen route-power BOARD.kicad_pcb PROJECT.kicad_pro LAYER[,LAYER...] CLASS SETUP.json OUT.kicad_pcb`
+plans the pours for one board file outside the pipeline; name every power layer,
+separated by commas, to have the rails shared between them as the pipeline does.
 
 ## Routing trial
 

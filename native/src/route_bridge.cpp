@@ -19,7 +19,7 @@ namespace {
 const char* const setup_schema = "schgen.route.setup/1";
 const char* const usage = "usage: schgen route-try BOARD PROJECT SETUP [BOARD_OUT]\n"
                           "       schgen route-exits BOARD PROJECT\n"
-                          "       schgen route-power BOARD PROJECT LAYER CLASS SETUP BOARD_OUT\n"
+                          "       schgen route-power BOARD PROJECT LAYER[,LAYER...] CLASS SETUP BOARD_OUT\n"
                           "  routes a KiCad board file under the rules and net classes of its project file, with the search\n"
                           "  settings of a route setup file, then judges the copper with the independent route check.\n"
                           "  The layer count, plane layers, net classes and clearances are all read from the two KiCad files.\n"
@@ -104,24 +104,36 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
     return text + out.str() + "\n" + board_text.substr(end);
 }
 
-RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class, const std::map<std::string, double>& amps,
-                     const std::map<std::string, std::string>& taps, std::size_t share, std::size_t shares) {
-    if (shares == 0 || share >= shares) throw RouteError("route: a power layer must be one of the stated number of power layers");
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const std::map<std::string, double>& amps,
+                     const std::map<std::string, std::string>& taps) {
+    if (layer_names.empty()) throw RouteError("route: no power layer is named");
     Board board = board_from_pcb(sexpr_loads(board_text), project);
     state_currents(board, amps);
     state_taps(board, taps);
     const World world(board);
-    std::size_t layer = board.rules.layers.size();
-    for (std::size_t index = 0; index < board.rules.layers.size(); ++index)
-        if (board.rules.layers[index].name == layer_name) layer = index;
-    if (layer == board.rules.layers.size()) throw RouteError("route: the board has no copper layer named " + layer_name);
+    std::vector<std::size_t> layers;
+    for (const std::string& name : layer_names) {
+        std::size_t layer = board.rules.layers.size();
+        for (std::size_t index = 0; index < board.rules.layers.size(); ++index)
+            if (board.rules.layers[index].name == name) layer = index;
+        if (layer == board.rules.layers.size()) throw RouteError("route: the board has no copper layer named " + name);
+        layers.push_back(layer);
+    }
+    const std::size_t shares = layers.size();
     std::map<int, Box> pins;
     for (const Item& item : board.fixed) {
         if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class) continue;
+        if (std::any_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& plane) { return plane.carries(item.net); })) continue;
         const auto found = pins.find(item.net);
         pins[item.net] = found == pins.end() ? item.shape.bound() : layout::united(found->second, item.shape.bound());
     }
     const auto span = [&](int rail) { return (pins.at(rail).x1 - pins.at(rail).x0) + (pins.at(rail).y1 - pins.at(rail).y0); };
+    const auto overlap = [&](int first, int second) {
+        const Box& own = pins.at(first);
+        const Box& box = pins.at(second);
+        const Nm wide = std::min(own.x1, box.x1) - std::max(own.x0, box.x0), tall = std::min(own.y1, box.y1) - std::max(own.y0, box.y0);
+        return wide > 0 && tall > 0 ? static_cast<double>(wide) * static_cast<double>(tall) : 0.0;
+    };
     std::vector<int> widest;
     for (const auto& entry : pins) widest.push_back(entry.first);
     std::stable_sort(widest.begin(), widest.end(), [&](int a, int b) { return span(a) > span(b); });
@@ -130,25 +142,81 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     for (const int rail : widest) {
         const Box& own = pins.at(rail);
         std::vector<double> shared(shares, 0);
-        for (const auto& other : given) {
-            const Box& box = pins.at(other.first);
-            const Nm wide = std::min(own.x1, box.x1) - std::max(own.x0, box.x0), tall = std::min(own.y1, box.y1) - std::max(own.y0, box.y0);
-            if (wide > 0 && tall > 0) shared[other.second] += static_cast<double>(wide) * static_cast<double>(tall);
-        }
+        for (const auto& other : given) shared[other.second] += overlap(rail, other.first);
         std::size_t best = 0;
         for (std::size_t other = 1; other < shares; ++other)
             if (shared[other] < shared[best] || (shared[other] == shared[best] && held[other] < held[best])) best = other;
         given[rail] = best;
         held[best] += static_cast<double>(own.x1 - own.x0) * static_cast<double>(own.y1 - own.y0);
     }
-    std::vector<int> rails;
-    for (const auto& entry : pins) {
-        const int rail = entry.first;
-        if (given.at(rail) == share && std::none_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& plane) { return plane.carries(rail); })) rails.push_back(rail);
+    const auto planned = [&](const std::map<int, std::size_t>& shared, std::size_t share) {
+        std::vector<int> rails;
+        for (const auto& entry : shared)
+            if (entry.second == share) rails.push_back(entry.first);
+        std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
+        return plan_power(world, layers[share], rails, static_cast<Nm>(constants::power_cell.value));
+    };
+    const auto lacking = [](const std::vector<PowerPlan>& plans) {
+        Nm sum = 0;
+        for (const PowerPlan& plan : plans)
+            for (const RailReport& rail : plan.rails) sum += std::max<Nm>(0, rail.needed - rail.corridor);
+        return sum;
+    };
+    const auto seated = [](const std::vector<PowerPlan>& plans) {
+        std::size_t sum = 0;
+        for (const PowerPlan& plan : plans)
+            for (const RailReport& rail : plan.rails) sum += rail.joined;
+        return sum;
+    };
+    std::vector<PowerPlan> plans;
+    for (std::size_t share = 0; share < shares; ++share) plans.push_back(planned(given, share));
+    std::string moves;
+    for (std::size_t round = 0; shares > 1 && round < static_cast<std::size_t>(constants::share_rounds.value); ++round) {
+        int tight = no_net;
+        Nm worst = 0;
+        std::size_t from = 0;
+        for (std::size_t share = 0; share < shares; ++share)
+            for (const RailReport& rail : plans[share].rails)
+                if (rail.needed - rail.corridor > worst) {
+                    worst = rail.needed - rail.corridor;
+                    tight = rail.net;
+                    from = share;
+                }
+        if (tight == no_net) break;
+        std::vector<int> movers{tight};
+        for (const auto& entry : given)
+            if (entry.first != tight && entry.second == from && overlap(tight, entry.first) > 0) movers.push_back(entry.first);
+        const Nm before = lacking(plans);
+        const std::size_t held_before = seated(plans);
+        std::optional<std::pair<int, std::size_t>> pick;
+        std::vector<PowerPlan> best;
+        for (const int mover : movers)
+            for (std::size_t to = 0; to < shares; ++to) {
+                if (to == from) continue;
+                std::map<int, std::size_t> tried = given;
+                tried[mover] = to;
+                std::vector<PowerPlan> trial = plans;
+                trial[from] = planned(tried, from);
+                trial[to] = planned(tried, to);
+                if (seated(trial) < held_before || lacking(trial) >= (pick ? lacking(best) : before)) continue;
+                pick = std::make_pair(mover, to);
+                best = std::move(trial);
+            }
+        if (!pick) break;
+        moves += "  " + board.nets[static_cast<std::size_t>(pick->first)].name + " moved from " + layer_names[from] + " to " + layer_names[pick->second] + " because " +
+                 board.nets[static_cast<std::size_t>(tight)].name + " was too narrow on " + layer_names[from] + ": copper short by " + std::to_string(layout::to_mm(before)) + " mm in all before, " +
+                 std::to_string(layout::to_mm(lacking(best))) + " mm after, with no fewer pins over their copper\n";
+        given[pick->first] = pick->second;
+        plans = std::move(best);
     }
-    std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
-    const PowerPlan plan = plan_power(world, layer, rails, static_cast<Nm>(constants::power_cell.value));
-    return {plan.regions.empty() ? board_text : with_regions(board_text, board, plan), plan.summary(board), plan.ample()};
+    RailPours out{board_text, {}, true};
+    for (const PowerPlan& plan : plans) {
+        if (!plan.regions.empty()) out.board_text = with_regions(out.board_text, board, plan);
+        out.report += plan.summary(board);
+        out.ample = out.ample && plan.ample();
+    }
+    if (!moves.empty()) out.report += "RAILS MOVED BETWEEN POWER LAYERS: a rail whose pour came out too narrow, or a neighbour over the same ground, is tried on another power layer and stays there when less copper is missing\n" + moves;
+    return out;
 }
 
 RunSetup read_setup(const JsonNode& root) {
@@ -409,7 +477,11 @@ std::optional<int> run_route_command(int argc, char** argv) {
         return explain(world, read_setup(parse_json_file(argv[4])), argv[5]);
     }
     if (argc == 8 && std::string(argv[1]) == "route-power") {
-        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), argv[4], argv[5], read_setup(parse_json_file(argv[6])).pin_current, read_setup(parse_json_file(argv[6])).taps, 0, 1);
+        std::vector<std::string> names;
+        std::istringstream listed(argv[4]);
+        for (std::string name; std::getline(listed, name, ',');) names.push_back(name);
+        const RunSetup setup = read_setup(parse_json_file(argv[6]));
+        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), names, argv[5], setup.pin_current, setup.taps);
         std::cout << pours.report;
         std::ofstream(argv[7], std::ios::binary) << pours.board_text;
         std::cout << "  rail pours written into " << argv[7] << "\n";
