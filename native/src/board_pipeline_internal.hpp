@@ -69,8 +69,10 @@ struct Context {
         std::string board, project;
         RoutedBoardFiles routed;
         std::size_t errors = 0, unconnected = 0;
+        bool judged = false;
     };
     std::list<RoutedTrial> routed_trials;
+    std::size_t route_threads = 1;
     ExecutionTimings* timing = nullptr;
     Context(const ProjectPaths&, const BoardPipelineOptions&);
     const SheetRoles& require_roles() const { if(!roles) throw ProjectError("sheet roles unavailable; the inputs stage did not run"); return *roles; }
