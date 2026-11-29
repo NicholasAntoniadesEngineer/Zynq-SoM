@@ -630,7 +630,7 @@ void stitch_returns(World& world, const PairResult& laid, const std::string& nam
                     for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer)
                         if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].carries(plane) && !board.rules.layers[layer].holds(plane, drilled.shape.core[0], drilled.shape.radius))
                             return false;
-                    return !world.conflict(drilled);
+                    return !world.conflict(drilled) && world.pierces_safely(drilled);
                 };
                 if (!fits(first) || !fits(second)) continue;
                 const std::size_t mark = world.mark();
@@ -703,7 +703,7 @@ std::size_t guard_straddled(World& world, std::vector<State>& states, const std:
                                            centre.y + static_cast<Nm>(std::llround(way * out_y * static_cast<double>(reach)))};
                             const Item drilled = via(board, pad.net, at);
                             const Item link{ItemKind::track, pad.net, pad.first, pad.first, capsule(centre, at, width / 2), 0, {}, 0};
-                            if (!within(drilled.shape, board.outline, board.rules.edge_clearance) || world.conflict(drilled) || world.conflict(link)) continue;
+                            if (!within(drilled.shape, board.outline, board.rules.edge_clearance) || world.conflict(drilled) || world.conflict(link) || !world.pierces_safely(drilled)) continue;
                             owner.stubs[terminal].push_back(world.add(link));
                             owner.stubs[terminal].push_back(world.add(drilled));
                             return true;

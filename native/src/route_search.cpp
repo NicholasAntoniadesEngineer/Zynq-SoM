@@ -333,7 +333,7 @@ public:
             const double by = static_cast<double>(side * which) * static_cast<double>(pair_apart_) / 2;
             const Point centre = beside(at, heading, by);
             const Item probe = via(board_, which > 0 ? net_ : partner_, centre);
-            if (!within(probe.shape, board_.outline, board_.rules.edge_clearance) || in_lane(probe) || !world_.conflicts(probe).empty()) clear = false;
+            if (!within(probe.shape, board_.outline, board_.rules.edge_clearance) || in_lane(probe) || !world_.conflicts(probe).empty() || !world_.pierces_safely(probe)) clear = false;
         }
         drilled_.emplace(key, clear);
         return clear;
