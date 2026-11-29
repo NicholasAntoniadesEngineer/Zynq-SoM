@@ -408,7 +408,11 @@ bool Kernel::reserves_follow(const std::vector<Move>& moves, const std::vector<c
 
 bool Kernel::force(const std::vector<Move>& moves) {
     std::vector<char> moved(placement_.size(), 0);
-    for (const auto& move : moves) moved.at(move.part) = 1;
+    for (const auto& move : moves) {
+        if (absent_.at(move.part))
+            throw LayoutError("layout: " + problem_.parts[move.part].reference + " is off the board and must be seated before it moves");
+        moved.at(move.part) = 1;
+    }
     std::vector<Box> boxes = reserve_boxes_;
     std::vector<std::size_t> carried;
     if (!reserves_follow(moves, moved, boxes, carried)) return false;

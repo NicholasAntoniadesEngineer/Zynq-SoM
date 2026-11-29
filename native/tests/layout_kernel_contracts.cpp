@@ -725,6 +725,13 @@ void parts_wait_off_the_board() {
         threw = true;
     }
     require(threw, "a part off the board cannot be moved, only seated");
+    threw = false;
+    try {
+        kernel.force({{2, {fixture::remote_site, Turn::none, Face::top}}});
+    } catch (const LayoutError&) {
+        threw = true;
+    }
+    require(threw, "a part off the board cannot be forced into place either");
     kernel.restore(start);
     require(kernel.parked_count() == 0 && has(kernel.violations(), Breach::overlap), "a snapshot restores which parts are on the board");
 }

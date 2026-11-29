@@ -1288,14 +1288,18 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
              << to_mm(result.draw->pulled_before) << " to " << to_mm(result.draw->pulled_after) << "\n";
     text << "CLUSTER ARRANGEMENT: " << result.arrange.clusters << " tied clusters; parts and module span "
          << to_mm(result.arrange.before.width()) << " x " << to_mm(result.arrange.before.height())
-         << " mm as placed; squeezes to " << result.arrange.unarranged << " mm2 without rearranging\n";
+         << " mm as placed; ";
+    if (std::isinf(result.arrange.unarranged)) text << "leaves test points with no seat";
+    else text << "squeezes to " << result.arrange.unarranged << " mm2";
+    text << " without rearranging\n";
     for (std::size_t index = 0; index < result.arrange.plans.size(); ++index) {
         const ArrangePlan& plan = result.arrange.plans[index];
         text << (index + 1 == result.arrange.chosen ? "  TAKEN " : "        ") << "keep " << plan.kept_sides << ": span "
              << to_mm(plan.span.width()) << " x " << to_mm(plan.span.height()) << " mm, " << plan.moved
              << " clusters moved after opening " << to_mm(plan.widened) << " mm on the kept sides, " << plan.tightened
              << " tightening moves";
-        if (plan.squeezed > 0) text << ", squeezes to " << plan.squeezed << " mm2";
+        if (std::isinf(plan.squeezed)) text << ", leaves test points with no seat, so it is not squeezed";
+        else if (plan.squeezed > 0) text << ", squeezes to " << plan.squeezed << " mm2";
         text << ", " << plan.stuck.size() << " could not leave";
         for (std::size_t stuck = 0; stuck < plan.stuck.size() && stuck < stuck_rows; ++stuck)
             text << (stuck ? ", " : ": ") << plan.stuck[stuck];

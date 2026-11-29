@@ -7,6 +7,7 @@
 #include <functional>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <numeric>
 #include <optional>
@@ -794,6 +795,7 @@ ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::
     const auto squeezed = [&](const Snapshot& from) {
         kernel.restore(from);
         if (settle) settle();
+        if (kernel.parked_count() > 0) return std::numeric_limits<double>::infinity();
         const SqueezeReport result = squeeze(kernel, options);
         return to_mm(result.after.width) * to_mm(result.after.height);
     };
