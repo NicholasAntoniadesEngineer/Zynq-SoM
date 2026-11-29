@@ -1,3 +1,4 @@
+#include "schgen/layout_arrange.hpp"
 #include "schgen/layout_construct.hpp"
 #include "schgen/layout_density.hpp"
 #include "schgen/layout_json.hpp"
@@ -728,6 +729,24 @@ void parts_wait_off_the_board() {
     require(kernel.parked_count() == 0 && has(kernel.violations(), Breach::overlap), "a snapshot restores which parts are on the board");
 }
 
+void waiting_parts_stay_off_the_board_while_others_move() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    const auto smd = scene.footprint("smd", square_variant(fixture::pad_half, fixture::passive_pins, false));
+    scene.add("A", "one", smd, fixture::first_site);
+    scene.add("B", "two", smd, fixture::remote_site);
+    scene.add("C", "three", smd, fixture::subject_site);
+    const auto signal = scene.net("signal", Category::signal);
+    for (std::size_t part = 0; part < scene.problem.parts.size(); ++part) scene.connect(signal, part);
+    Kernel kernel(scene.problem, scene.placement);
+    kernel.park(1);
+    const Pose waiting = kernel.placement()[1];
+    const DrawReport drawn = draw_in(kernel);
+    require(kernel.parked(1) && kernel.placement()[1] == waiting, "a part waiting off the board is left for its own seater");
+    require(drawn.clusters == scene.problem.parts.size() - 1, "only parts on the board are drawn in");
+    require(kernel.violations().empty(), "drawing the others in breaks no rule");
+}
+
 void owned_parts_are_seated_by_rule() {
     Scene scene;
     scene.problem.rules.compare_guard = 1;
@@ -975,6 +994,7 @@ int main() {
         plug_paths_stay_clear();
         blocked_plug_paths_are_repaired();
         parts_wait_off_the_board();
+        waiting_parts_stay_off_the_board_while_others_move();
         owned_parts_are_seated_by_rule();
         courtyards_block_their_face();
         round_courtyards_use_their_shape();
