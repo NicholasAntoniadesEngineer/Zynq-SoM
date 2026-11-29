@@ -391,6 +391,13 @@ void power_layer_is_shared() {
     for (const Item& item : tapped_world.routed())
         if (item.net == first_net && item.kind == ItemKind::track && item.shape.count > 1) sense_track += length_of(item.shape.core[0], item.shape.core[1]);
     require(sense_track >= length_of(Point{30 * unit, 22 * unit}, Point{20 * unit, 10 * unit}) - unit, "that track runs the whole way from the sense pin to the pad");
+    Board unpoured = sensed;
+    unpoured.taps = {{"U.5", "RS.1"}};
+    World unpoured_world(unpoured);
+    const RunReport plain_net = route_all(unpoured_world, RunSetup{});
+    const CheckReport plain_check = verify(unpoured, unpoured_world.routed());
+    require(plain_net.complete() && plain_check.ok() && plain_check.taps.empty(),
+            "a sense pin on a rail that has no pour is still taken on its own track to the pad it senses at: " + plain_net.summary(unpoured) + plain_check.summary());
     Board crowded = kelvin;
     crowded.fixed.push_back(pad(first_net, {25 * unit, 16 * unit}, "C.1"));
     const CheckReport across = verify(crowded, tapped_world.routed());
@@ -672,6 +679,9 @@ void shut_exits_are_named() {
     require(shut_exits(World(own)).empty(), "a pad of the pin's own net does not shut its way out");
     const Board clear = chip(1, far_ahead);
     require(shut_exits(World(clear)).empty(), "a pad beyond one via site does not shut the way out");
+    Board sensing = chip(0, far_ahead);
+    sensing.taps = {{"U1.2", "C1.1"}};
+    require(shut_exits(World(sensing)).empty(), "a pin that senses at another pad is not shut by its own pad");
 }
 }
 
@@ -714,9 +724,69 @@ void plane_lookup_is_exact() {
             }
     require(seen > 0 && differing == 0, "the plane lookup names the same pour as the outlines at every point, on outlines, at corners, off the board, and when asked twice: " + std::to_string(differing) + " differ");
     const World world(board);
-    require(power.pierced_safely(rail_left, {30 * unit, 15 * unit}, unit / 4, world.plane(power_layer)) == power.pierced_safely(rail_left, {30 * unit, 15 * unit}, unit / 4) &&
-                power.holds(rail_left, {5 * unit, 25 * unit}, unit / 4, world.plane(power_layer)) && power.meets(rail_right, {20 * unit, 10 * unit}, unit, world.plane(power_layer)),
+    require(power.holds(rail_left, {5 * unit, 25 * unit}, unit / 4, world.plane(power_layer)) && power.meets(rail_right, {20 * unit, 10 * unit}, unit, world.plane(power_layer)),
             "the layer's questions give the same answers through the lookup");
+}
+
+void pours_are_not_cut() {
+    using namespace fixture;
+    Board board = board_of(six);
+    board.nets = {{"signal", 0}, {"rail", 0}, {"ground", 0}, {"other rail", 0}};
+    const int rail = 1, other = 3;
+    const Nm low = 14 * unit, high = 17 * unit, across = 20 * unit, step = 7 * unit / 10, first_hole = low + 9 * unit / 20;
+    Layer& power = board.rules.layers[power_layer];
+    power = Layer{"power", LayerKind::plane, rail};
+    power.regions = {Region{rail, {{unit, unit}, {15 * unit, unit}, {15 * unit, low}, {25 * unit, low}, {25 * unit, unit}, {39 * unit, unit}, {39 * unit, 29 * unit}, {25 * unit, 29 * unit},
+                                   {25 * unit, high}, {15 * unit, high}, {15 * unit, 29 * unit}, {unit, 29 * unit}}, 1, clearance, track_width},
+                     Region{other, {{17 * unit, 2 * unit}, {23 * unit, 2 * unit}, {23 * unit, 8 * unit}, {17 * unit, 8 * unit}}, 1, clearance, track_width}};
+    const Point west{5 * unit, 15 * unit}, east{35 * unit, 15 * unit};
+    board.fixed = {pad(rail, west, "A.1"), pad(rail, east, "B.1")};
+    const std::vector<Item> joined{via(board, rail, west), via(board, rail, east)};
+    require(verify(board, joined).opens.empty(), "two pins that reach one pour are joined by it");
+    World world(board);
+    for (const Item& item : joined) world.add(item);
+    require(world.pierces_safely(via(board, first_net, {8 * unit, 15 * unit})) && world.pierces_safely(via(board, first_net, {15 * unit + unit / 5, 5 * unit})),
+            "a hole in the middle of a wide pour, or one that only bites its edge, is allowed");
+    std::vector<Item> holed = joined;
+    for (std::size_t hole = 0; hole + 1 < 4; ++hole) {
+        const Item drilled = via(board, first_net, {across, first_hole + static_cast<Nm>(hole) * step});
+        require(world.pierces_safely(drilled), "a row of holes may grow across a pour while copper still passes its end");
+        world.add(drilled);
+        holed.push_back(drilled);
+    }
+    require(verify(board, holed).opens.empty(), "a pour with copper left past a row of holes still joins its pins");
+    const Item last = via(board, first_net, {across, first_hole + 3 * step});
+    require(!world.pierces_safely(last), "the hole that would close the row and cut the pour in two is refused");
+    holed.push_back(last);
+    require(verify(board, holed).opens.size() == 1, "the check reports pins left on two pieces of a pour that holes have cut apart");
+    Board necked = board;
+    necked.rules.layers[power_layer].regions[0].outline = {{unit, unit}, {15 * unit, unit}, {15 * unit, low}, {25 * unit, low}, {25 * unit, unit}, {39 * unit, unit}, {39 * unit, 29 * unit}, {25 * unit, 29 * unit},
+                                                           {25 * unit, low + unit / 2}, {15 * unit, low + unit / 2}, {15 * unit, 29 * unit}, {unit, 29 * unit}};
+    const World narrow(necked);
+    require(!narrow.pierces_safely(via(necked, first_net, {across, low - unit / 10})) && !narrow.pierces_safely(via(necked, first_net, {across, low + unit / 4})),
+            "a hole in a narrow neck, or beside it and near enough to leave it too little copper, is refused though it stands outside the pour");
+    require(narrow.pierces_safely(via(necked, first_net, {across, low - unit / 2})), "a hole beside a neck that leaves it its copper is allowed");
+}
+
+void pad_vias_follow_the_setup() {
+    using namespace fixture;
+    Board board = board_of(six);
+    board.fixed = {pad(first_net, left, "A.1"), pad(first_net, right, "B.1", six - 1, six - 1)};
+    RunSetup setup;
+    setup.search.pad_vias = false;
+    World world(board);
+    const RunReport run = route_all(world, setup);
+    std::size_t padded = 0, drilled = 0;
+    for (const Item& item : world.routed()) {
+        if (item.kind != ItemKind::via) continue;
+        ++drilled;
+        for (const Item& land : board.fixed) {
+            const Box bound = land.shape.bound();
+            const Point at = item.shape.core[0];
+            if (at.x >= bound.x0 && at.x <= bound.x1 && at.y >= bound.y0 && at.y <= bound.y1) ++padded;
+        }
+    }
+    require(run.complete() && drilled > 0 && padded == 0, "with vias in pads refused by the setup, a net that must change layer drills beside its pads: " + run.summary(board));
 }
 
 void spokes_are_kept_clear() {
@@ -739,7 +809,9 @@ void spokes_are_kept_clear() {
 
 int main() {
     try {
+        pad_vias_follow_the_setup();
         plane_lookup_is_exact();
+        pours_are_not_cut();
         spokes_are_kept_clear();
         lanes_are_kept_until_left();
         geometry_is_exact();

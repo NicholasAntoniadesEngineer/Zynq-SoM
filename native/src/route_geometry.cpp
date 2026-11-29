@@ -102,6 +102,21 @@ Shape rectangle(Box box) {
 
 bool closer(const Shape& first, const Shape& second, Nm reach) {
     if (reach <= 0) return false;
+    Nm low_x = first.core[0].x, high_x = low_x, low_y = first.core[0].y, high_y = low_y;
+    for (std::size_t point = 1; point < first.count; ++point) {
+        low_x = std::min(low_x, first.core[point].x);
+        high_x = std::max(high_x, first.core[point].x);
+        low_y = std::min(low_y, first.core[point].y);
+        high_y = std::max(high_y, first.core[point].y);
+    }
+    Nm left = second.core[0].x, right = left, top = second.core[0].y, bottom = top;
+    for (std::size_t point = 1; point < second.count; ++point) {
+        left = std::min(left, second.core[point].x);
+        right = std::max(right, second.core[point].x);
+        top = std::min(top, second.core[point].y);
+        bottom = std::max(bottom, second.core[point].y);
+    }
+    if (left - high_x >= reach || low_x - right >= reach || top - high_y >= reach || low_y - bottom >= reach) return false;
     for (std::size_t a = 0; a < edges(first); ++a)
         for (std::size_t b = 0; b < edges(second); ++b) {
             const auto [p, q] = edge(first, a);

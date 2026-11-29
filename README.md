@@ -32,11 +32,11 @@ nothing needs recompiling. A misspelt or unknown key stops the run with an error
 |---|---|---|
 | `boards` | `["carrier", "devkit_mini"]` | Boards to build, each a folder in this repository |
 | `output` | `"out"` | Folder that receives one sub-folder per board |
-| `squeeze` | `true` | Compact the placed board to the smallest outline that passes every rule |
+| `squeeze` | `true` | Compact the placed board to the smallest outline that passes every rule. When the parts have settled, every two-pad part is offered a half turn where it stands and keeps it when that shortens its wiring and breaks no rule, so a resistor or shunt does not sit crossed against the pins it joins |
 | `arrange` | `true` | Before squeezing, move clusters of parts off sides of the module so those sides can close up; needs `squeeze` |
 | `construct` | `false` | Before repair and squeezing, take every part that belongs to an owner off the board and seat it again by the layout rules; needs `squeeze` |
 | `plan` | `true` | After the start is repaired, lift every group of tied parts that is free to move and seat it again, sheet by sheet, nearest the pins it connects to, with power and fast nets counted more heavily; then offer each group a nearer place. Every layout rule is checked on each seat. `reports/board_plan.txt` lists the wiring between sheets and how compact each sheet is; needs `squeeze` |
-| `route` | `false` | Route the published board: pairs kept to the outer layers their width was solved for, rail pins dropped into their pours, copper sized from the power tree. The routed board goes to `routed/` beside the unrouted one, with `route_setup.json`, the exact setup it was routed with (`schgen route-try` takes it as it is; it is written before routing starts, so a long routing that is stopped can be run again on its own), `reports/routing.txt` names every connection left open and why, and the gate `routing` passes only when every connection is made and KiCad, with the pours filled, reports no error and nothing unconnected. Minutes on a small board, far longer on a large one |
+| `route` | `false` | Route the published board: pairs kept to the outer layers their width was solved for, rail pins dropped into their pours, copper sized from the power tree. The routed board goes to `routed/` beside the unrouted one, with `route_setup.json`, the exact setup it was routed with (`schgen route-try` takes it as it is; it is written before routing starts, so a long routing that is stopped can be run again on its own), `reports/routing.txt` names every connection left open and why, and the gate `routing` passes only when every connection is made and KiCad, with the pours filled, reports no error and nothing unconnected. When several seeds passed layout they are routed in the order of the search objective, and the first whose routed board is complete and clean in KiCad is the one published; `reports/seed_routing.txt` lists each seed tried, and a seed tried and passed over keeps its boards in `seeds/seed_N/`. If none is clean the best by layout is published and the gate fails. Minutes on a small board, far longer on a large one |
 | `seed_boards` | `false` | Keep the board of every seed whose layout passed, not only the chosen one. Each goes to `seeds/seed_N/` as an unrouted board and, when `route` is on, a routed one in `seeds/seed_N/routed/`; `reports/seeds.txt` lists them side by side (size, rail copper, what routing left unfinished if anything, KiCad verdict) so one can be picked. Routing time is spent once per seed |
 | `renders` | `true` | Produce the 3D and per-sheet images |
 | `labels` | `false` | After the layout is final, seat each part's reference label beside it on its own face and draw the function labels. Parts never move for a label; one with no free seat is hidden and listed in `reports/label_seats.txt` |
@@ -68,7 +68,10 @@ layer divided among the board's power rails when the board is published; ground
 keeps its own two layers. A build-up with two power layers (In3 and In4 on the
 eight-layer build) shares the rails between them: each rail lies on one layer,
 and rails whose pins cover the same part of the board are put on different
-layers. Each rail gets one pour that reaches as many of its
+layers. When a rail's pour then comes out too narrow for its current, that rail
+and each rail whose pins lie over the same ground are tried on the other layer,
+and the move that leaves the least copper missing, with no fewer pins over their
+copper, is kept; the report names every rail moved and why. Each rail gets one pour that reaches as many of its
 pins as it can, and each stretch of a pour is as wide as the current through it
 needs (IPC-2221, 10 K rise, on that layer's copper).
 
@@ -93,8 +96,9 @@ is taken off.
 A rail on three or more sheets no longer pulls its parts together in the board
 plan, since its pour reaches them wherever they stand.
 
-`native/bin/schgen route-power BOARD.kicad_pcb PROJECT.kicad_pro LAYER CLASS SETUP.json OUT.kicad_pcb`
-plans the pours for one board file outside the pipeline.
+`native/bin/schgen route-power BOARD.kicad_pcb PROJECT.kicad_pro LAYER[,LAYER...] CLASS SETUP.json OUT.kicad_pcb`
+plans the pours for one board file outside the pipeline; name every power layer,
+separated by commas, to have the rails shared between them as the pipeline does.
 
 ## Routing trial
 
@@ -111,6 +115,7 @@ It needs no network and no other program.
 | `passes` | `6` | Rounds of pulling blocking nets out and routing them again |
 | `search_budget` | `400000` | Points one search for one connection may open |
 | `pairs_only` | `false` | Stop after the differential pairs |
+| `via_in_pad` | `true` | Whether a via may stand in a pad of its own net. The pipeline sets it from the fabricator's data: true where vias are filled and capped as standard (JLCPCB: six layers and up, via diameters to 0.55 mm). The report counts such vias |
 | `class_layers` | `{"DP100_DIFF": ["F.Cu", "B.Cu"]}` | Net classes whose tracks may lie only on the named layers; `{}` when none is kept to a layer. A pair's width and gap give its impedance only on the layers they were solved for |
 | `pin_current_a` | `{"L4001.2": 2.2, "J8001.1": -0.08}` | Amperes each named pin feeds into its net (positive) or draws from it (negative). The power layer plan sizes each stretch of a rail's copper for the current through it, by IPC-2221 at a 10 K rise; `{}` when none is stated |
 | `pair_skew_mm` | `{"USB_D+": 3.81}` | For either net of a pair, the most its two tracks may differ in length. A pair over it gets small bumps on its shorter track, starting at the end where the lengths part, until it is within the limit; the report says how many, or that there was no room; `{}` when no pair is matched |
@@ -121,14 +126,22 @@ A fine-pitch pin gets a short exit stub before anything else is routed, and the
 three millimetres in front of that stub stay closed to every other net, tracks and
 vias alike, until the pin's own track has left it. No via of another net is placed where its
 hole in a plane would cut the spokes that join a through-hole pin to that plane
-(the zone's thermal gap plus its clearance, read from the board file). The report
+(the zone's thermal gap plus its clearance, read from the board file). Nor is a
+via placed where its clearance hole, alone or joined to the holes already there
+or to the edge of a pour, would cut a pour in two: a hole may bite the edge of a
+pour or stand in the gap between two, but not close off a neck or finish a row
+of holes across one. The check draws each plane layer with every clearance hole
+cut and the copper too narrow to survive removed, and counts pins as joined by a
+pour only when they stand on the same piece of it. The report
 names every connection
 left open, why, and what was tried for it; every
 pair that could not be routed as a coupled pair, changes layer without return vias
 or is over its length limit; and every fine-pitch pin whose straight way out is shut
 by another part's pad. `route-exits BOARD PROJECT` lists only those shut pins, without
 routing. `route-explain BOARD PROJECT SETUP REFERENCE.PAD` says what stops one pad in
-each direction.
+each direction, then searches from that pad alone to the rest of its net (or, for
+a pin that senses, to the pad it senses at) with no lane closed, and gives the
+path found or names every item that stopped the search.
 
 To judge the copper, run `kicad-cli pcb drc --severity-error --refill-zones` on the
 output. Give the output the same file name as its project file, or KiCad judges it

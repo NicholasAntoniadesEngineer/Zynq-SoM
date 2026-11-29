@@ -167,6 +167,27 @@ void carrier_surface_requirements_stage(Context& c) {
         c.gate(gate_name,hard_ok,hard_report);
     });
 }
+const Context::RoutedTrial& route_judged(Context& c,const BoardPcbStage& stage,const fs::path& from,const fs::path& folder){
+    const auto& stem=stage.inputs.floorplan.project.file_stem;
+    std::string board=read(from/board_file_name(stem,BoardFileKind::Pcb)),project=read(from/board_file_name(stem,BoardFileKind::Project));
+    const auto path=folder/board_file_name(stem,BoardFileKind::Pcb);
+    fs::create_directories(folder);
+    auto known=std::find_if(c.routed_trials.begin(),c.routed_trials.end(),[&](const Context::RoutedTrial& trial){return trial.board==board&&trial.project==project;});
+    const bool fresh=known==c.routed_trials.end();
+    if(fresh){
+        publish_text(folder/"route_setup.json",board_route_setup(stage));
+        RoutedBoardFiles routed=route_board_files(stage,board,project);
+        c.routed_trials.push_back({std::move(board),std::move(project),std::move(routed),0,0});
+        known=std::prev(c.routed_trials.end());
+    }
+    publish_text(path,known->routed.board_text);publish_text(folder/"route_setup.json",known->routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),known->project);
+    publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(from/board_file_name(stem,BoardFileKind::ProjectRules)));
+    if(fresh){
+        const auto judged=drc(path,c.options.extraction.kicad_cli,true);
+        known->errors=judged.n_errors?*judged.n_errors:judged.n_violations;known->unconnected=judged.n_unconnected;
+    }
+    return *known;
+}
 void pcb_stages(Context& c){
     const auto pcb_path=c.out/board_file_name(c.paths.file_stem,BoardFileKind::Pcb);
     const auto report_root=c.out==c.paths.project_root?c.paths.repository_root:c.out;
@@ -230,6 +251,7 @@ void pcb_stages(Context& c){
             return a.order<b.order;
         };
         bool incomplete=false;
+        std::string search_text;
         if(!c.options.layout){
             if(!screened.empty())chosen=screened.front();
         } else {
@@ -303,7 +325,8 @@ void pcb_stages(Context& c){
                     <<"; "<<(rate>=search.reliability.pass_rate&&spread<=search.reliability.area_spread?"HANDLED":"FRAGILE")<<" against pass rate "
                     <<search.reliability.pass_rate<<" and spread "<<search.reliability.area_spread<<" ("<<search.reliability.basis<<")\n";
             }
-            c.report("search.txt",text.str());
+            search_text=text.str();
+            c.report("search.txt",search_text);
         }
         if(incomplete)throw ProjectError("search: INCOMPLETE; search.max_minutes passed before the procedure ended; nothing is published");
         if(!chosen){
@@ -317,6 +340,39 @@ void pcb_stages(Context& c){
             }
             throw ProjectError(why+"\nCLOSEST seed "+std::to_string(closest->seed)+":\n"+closest->detail);
         }
+        if(c.options.layout&&stage.inputs.floorplan.project.route)c.measure("pcb_seed_routing",[&]{
+            std::vector<std::size_t> order;
+            for(std::size_t k=0;k<attempts.size();++k){const auto& a=attempts[k];if(!a.same_as&&a.correct&&a.placement&&a.layout)order.push_back(k);}
+            std::stable_sort(order.begin(),order.end(),[&](std::size_t a,std::size_t b){return better(attempts[a],attempts[b]);});
+            const auto policy=pcb_emit_policy(stage.inputs.floorplan.project);
+            std::ostringstream text;
+            text<<"SEED ROUTING: the seeds whose layout passed are routed in the order of the objective; the first whose routed board is complete and clean in KiCad is published\nseed | routed | KiCad on the routed board\n";
+            std::optional<std::size_t> clean;
+            for(const std::size_t k:order){
+                const auto& a=attempts[k];
+                BoardPcbStage trial;trial.circuits=stage.circuits;trial.inputs=stage.inputs;trial.placement=*a.placement;trial.placement.model=a.layout->model;trial.reached=rules::Stage::layout;
+                const auto folder=c.out/"seeds"/("seed_"+std::to_string(a.seed));
+                try{
+                    std::optional<labels::LabelSeating> own;
+                    if(policy.labels)own=labels::seat_labels(trial.placement.model,policy);
+                    trial.emission=render_pcb(trial.placement.model,policy,nullptr,own?&*own:nullptr);
+                    fs::create_directories(folder);
+                    publish_board_pcb(trial,folder);
+                    const auto& judged=route_judged(c,trial,folder,folder/"routed");
+                    publish_text(folder/"reports"/"routing.txt",judged.routed.report);
+                    text<<a.seed<<" | "<<(judged.routed.complete?"complete":"INCOMPLETE: "+judged.routed.left)<<" | "<<judged.errors<<" errors, "<<judged.unconnected<<" unconnected\n";
+                    if(!judged.routed.complete||judged.errors!=0||judged.unconnected!=0)continue;
+                }catch(const std::exception& error){
+                    text<<a.seed<<" | NOT ROUTED: "<<first_line(error.what())<<" | -\n";
+                    continue;
+                }
+                clean=k;fs::remove_all(folder);break;
+            }
+            if(clean){text<<"PUBLISHED seed "<<attempts[*clean].seed<<"\n";chosen=clean;
+                c.report("search.txt",search_text+"PUBLISHED seed "+std::to_string(attempts[*clean].seed)+": the first in the order of the objective whose routed board is complete and clean in KiCad (reports/seed_routing.txt)\n");}
+            else text<<"NO seed routed complete and clean; seed "<<attempts[*chosen].seed<<", the best by layout, is published as it is and the routing gate fails\n";
+            c.report("seed_routing.txt",text.str());
+            return true;});
         auto& best=attempts[*chosen];
         stage.placement=std::move(*best.placement);
         // One receipt owns all actual plan/zone/placement work, not the legacy
@@ -379,17 +435,9 @@ void pcb_stages(Context& c){
             std::ostringstream row;
             row<<kept.seed<<" | "<<(kept.published?std::string(". (the published board)"):"seeds/seed_"+std::to_string(kept.seed))<<" | "<<model.board_w<<" x "<<model.board_h<<" | "<<(kept.ample?"wide enough":"TOO NARROW somewhere");
             if(asked&&!kept.published){
-                const auto board=kept.folder/board_file_name(stem,BoardFileKind::Pcb),project=kept.folder/board_file_name(stem,BoardFileKind::Project);
-                const auto folder=kept.folder/"routed";fs::create_directories(folder);
-                publish_text(folder/"route_setup.json",board_route_setup(kept.stage));
-                const RoutedBoardFiles routed=route_board_files(kept.stage,read(board),read(project));
-                const auto path=folder/board_file_name(stem,BoardFileKind::Pcb);
-                publish_text(path,routed.board_text);publish_text(folder/"route_setup.json",routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),read(project));
-                publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(kept.folder/board_file_name(stem,BoardFileKind::ProjectRules)));
-                publish_text(kept.folder/"reports"/"routing.txt",routed.report);
-                const auto judged=drc(path,c.options.extraction.kicad_cli,true);
-                const auto errors=judged.n_errors?*judged.n_errors:judged.n_violations;
-                row<<" | "<<(routed.complete?"complete":"INCOMPLETE: "+routed.left)<<" | "<<errors<<" errors, "<<judged.n_unconnected<<" unconnected";
+                const auto& judged=route_judged(c,kept.stage,kept.folder,kept.folder/"routed");
+                publish_text(kept.folder/"reports"/"routing.txt",judged.routed.report);
+                row<<" | "<<(judged.routed.complete?"complete":"INCOMPLETE: "+judged.routed.left)<<" | "<<judged.errors<<" errors, "<<judged.unconnected<<" unconnected";
             }
             kept.power=row.str();
         }
@@ -401,19 +449,14 @@ void pcb_stages(Context& c){
         };
         if(!asked){c.report("routing.txt","ROUTING: not asked for (run setting 'route' is false); the board is published unrouted");
             seeds_table({});c.gate("routing",true,"not asked for in this run");return;}
-        const auto project_path=c.out/board_file_name(stem,BoardFileKind::Project);
-        const auto folder=c.out/"routed";fs::create_directories(folder);
-        publish_text(folder/"route_setup.json",board_route_setup(*c.pcb));
-        const RoutedBoardFiles routed=c.measure("pcb_routing",[&]{return route_board_files(*c.pcb,read(pcb_path),read(project_path));});
-        const auto routed_path=folder/board_file_name(stem,BoardFileKind::Pcb);
-        publish_text(routed_path,routed.board_text);c.routed_board=routed_path;publish_text(folder/"route_setup.json",routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),read(project_path));
-        publish_text(folder/board_file_name(stem,BoardFileKind::ProjectRules),read(c.out/board_file_name(stem,BoardFileKind::ProjectRules)));
-        const auto judged=drc(routed_path,c.options.extraction.kicad_cli,true);
-        const auto errors=judged.n_errors?*judged.n_errors:judged.n_violations;
-        const std::string verdict="ROUTING: "+std::string(routed.complete&&errors==0&&judged.n_unconnected==0?"COMPLETE":routed.left.empty()?"INCOMPLETE":"INCOMPLETE ("+routed.left+")")+"; KiCad on the routed board with its pours filled: "+
-            std::to_string(errors)+" errors, "+std::to_string(judged.n_unconnected)+" unconnected\n"+routed.report;
-        seeds_table(" | "+std::string(routed.complete?"complete":"INCOMPLETE: "+routed.left)+" | "+std::to_string(errors)+" errors, "+std::to_string(judged.n_unconnected)+" unconnected");
-        c.report("routing.txt",verdict);c.gate("routing",routed.complete&&errors==0&&judged.n_unconnected==0,verdict);});
+        const Context::RoutedTrial* judged=c.measure("pcb_routing",[&]{return &route_judged(c,*c.pcb,c.out,c.out/"routed");});
+        const RoutedBoardFiles& routed=judged->routed;
+        const std::size_t errors=judged->errors;
+        c.routed_board=c.out/"routed"/board_file_name(stem,BoardFileKind::Pcb);
+        const std::string verdict="ROUTING: "+std::string(routed.complete&&errors==0&&judged->unconnected==0?"COMPLETE":routed.left.empty()?"INCOMPLETE":"INCOMPLETE ("+routed.left+")")+"; KiCad on the routed board with its pours filled: "+
+            std::to_string(errors)+" errors, "+std::to_string(judged->unconnected)+" unconnected\n"+routed.report;
+        seeds_table(" | "+std::string(routed.complete?"complete":"INCOMPLETE: "+routed.left)+" | "+std::to_string(errors)+" errors, "+std::to_string(judged->unconnected)+" unconnected");
+        c.report("routing.txt",verdict);c.gate("routing",routed.complete&&errors==0&&judged->unconnected==0,verdict);});
     c.attempt("pcb_geometry",[&]{if(!c.pcb_published)throw ProjectError("no board emitted this invocation");
         const auto bp=c.options.fanout_baseline.empty()?c.paths.reports_dir/"fanout_baseline.json":c.options.fanout_baseline;
         const auto ceiling=fanout_ceiling(bp);

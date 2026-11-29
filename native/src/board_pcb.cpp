@@ -104,6 +104,10 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
         if (faces.empty()) throw ProjectError("net class " + name + " has a pair geometry solved for an outer layer over ground, and the stack-up has no such layer to route it on");
         setup.class_layers[name] = faces;
     }
+    const auto& fabricator = board_fabrication().profile;
+    const PcbEmitPolicy policy = pcb_emit_policy(stage.inputs.floorplan.project);
+    setup.search.pad_vias = static_cast<double>(board_stackup().copper.size()) >= fabricator.number(fabricator_key::via_capped_layers) &&
+                            std::max(policy.signal_via_size, policy.thermal_via_size) <= fabricator.number(fabricator_key::via_capped_diameter);
     const RailPinCurrents currents = board_pin_currents(stage);
     setup.pin_current = currents.pins;
     setup.taps = currents.taps;
@@ -130,15 +134,13 @@ PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& pro
     PouredBoard out{stage.emission.pcb, {}};
     if (std::none_of(board_stackup().copper.begin(), board_stackup().copper.end(), [](const CopperLayer& layer) { return layer.role == CopperRole::power; })) return out;
     const RailPinCurrents currents = board_pin_currents(stage);
-    const auto shares = static_cast<std::size_t>(std::count_if(board_stackup().copper.begin(), board_stackup().copper.end(), [](const CopperLayer& layer) { return layer.role == CopperRole::power; }));
-    std::size_t share = 0;
-    for (const CopperLayer& layer : board_stackup().copper) {
-        if (layer.role != CopperRole::power) continue;
-        route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layer.name, policy.power_class, currents.pins, currents.taps, share++, shares);
-        out.board_text = std::move(pours.board_text);
-        out.report += pours.report;
-        out.ample = out.ample && pours.ample;
-    }
+    std::vector<std::string> layers;
+    for (const CopperLayer& layer : board_stackup().copper)
+        if (layer.role == CopperRole::power) layers.push_back(layer.name);
+    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, currents.pins, currents.taps);
+    out.board_text = std::move(pours.board_text);
+    out.report += pours.report;
+    out.ample = pours.ample;
     out.report += currents.report;
     return out;
 }
