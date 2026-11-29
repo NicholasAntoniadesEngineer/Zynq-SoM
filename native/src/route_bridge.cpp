@@ -82,7 +82,7 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
         const auto number = numbers.find(name);
         if (number == numbers.end()) throw RouteError("route: the board file has no net named " + name);
         std::ostringstream identity;
-        identity << "5c68656e-726f-4575-9000-" << std::hex << std::setw(12) << std::setfill('0') << ++serial;
+        identity << "5c68656e-726f-4575-9" << std::hex << std::setw(3) << std::setfill('0') << plan.layer << "-" << std::setw(12) << ++serial;
         std::string head = pattern;
         head = std::regex_replace(head, std::regex(R"rx(\(net \d+\))rx"), "(net " + std::to_string(number->second) + ")");
         head = std::regex_replace(head, std::regex(R"rx(\(net_name "[^"]*"\))rx"), "(net_name \"" + name + "\")");
@@ -105,7 +105,8 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
 }
 
 RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::string& layer_name, const std::string& rail_class, const std::map<std::string, double>& amps,
-                     const std::map<std::string, std::string>& taps) {
+                     const std::map<std::string, std::string>& taps, std::size_t share, std::size_t shares) {
+    if (shares == 0 || share >= shares) throw RouteError("route: a power layer must be one of the stated number of power layers");
     Board board = board_from_pcb(sexpr_loads(board_text), project);
     state_currents(board, amps);
     state_taps(board, taps);
@@ -121,10 +122,29 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         pins[item.net] = found == pins.end() ? item.shape.bound() : layout::united(found->second, item.shape.bound());
     }
     const auto span = [&](int rail) { return (pins.at(rail).x1 - pins.at(rail).x0) + (pins.at(rail).y1 - pins.at(rail).y0); };
+    std::vector<int> widest;
+    for (const auto& entry : pins) widest.push_back(entry.first);
+    std::stable_sort(widest.begin(), widest.end(), [&](int a, int b) { return span(a) > span(b); });
+    std::map<int, std::size_t> given;
+    std::vector<double> held(shares, 0);
+    for (const int rail : widest) {
+        const Box& own = pins.at(rail);
+        std::vector<double> shared(shares, 0);
+        for (const auto& other : given) {
+            const Box& box = pins.at(other.first);
+            const Nm wide = std::min(own.x1, box.x1) - std::max(own.x0, box.x0), tall = std::min(own.y1, box.y1) - std::max(own.y0, box.y0);
+            if (wide > 0 && tall > 0) shared[other.second] += static_cast<double>(wide) * static_cast<double>(tall);
+        }
+        std::size_t best = 0;
+        for (std::size_t other = 1; other < shares; ++other)
+            if (shared[other] < shared[best] || (shared[other] == shared[best] && held[other] < held[best])) best = other;
+        given[rail] = best;
+        held[best] += static_cast<double>(own.x1 - own.x0) * static_cast<double>(own.y1 - own.y0);
+    }
     std::vector<int> rails;
     for (const auto& entry : pins) {
         const int rail = entry.first;
-        if (std::none_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& plane) { return plane.carries(rail); })) rails.push_back(rail);
+        if (given.at(rail) == share && std::none_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& plane) { return plane.carries(rail); })) rails.push_back(rail);
     }
     std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
     const PowerPlan plan = plan_power(world, layer, rails, static_cast<Nm>(constants::power_cell.value));
@@ -374,7 +394,7 @@ std::optional<int> run_route_command(int argc, char** argv) {
         return explain(world, read_setup(parse_json_file(argv[4])), argv[5]);
     }
     if (argc == 8 && std::string(argv[1]) == "route-power") {
-        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), argv[4], argv[5], read_setup(parse_json_file(argv[6])).pin_current, read_setup(parse_json_file(argv[6])).taps);
+        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), argv[4], argv[5], read_setup(parse_json_file(argv[6])).pin_current, read_setup(parse_json_file(argv[6])).taps, 0, 1);
         std::cout << pours.report;
         std::ofstream(argv[7], std::ios::binary) << pours.board_text;
         std::cout << "  rail pours written into " << argv[7] << "\n";

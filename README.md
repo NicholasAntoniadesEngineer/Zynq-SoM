@@ -65,7 +65,10 @@ and `.json`. A build that fails a gate is recorded in its column; the rest still
 
 A build-up with a power layer (role `P`, In3 on the six-layer build) gets that
 layer divided among the board's power rails when the board is published; ground
-keeps its own two layers. Each rail gets one pour that reaches as many of its
+keeps its own two layers. A build-up with two power layers (In3 and In4 on the
+eight-layer build) shares the rails between them: each rail lies on one layer,
+and rails whose pins cover the same part of the board are put on different
+layers. Each rail gets one pour that reaches as many of its
 pins as it can, and each stretch of a pour is as wide as the current through it
 needs (IPC-2221, 10 K rise, on that layer's copper).
 
