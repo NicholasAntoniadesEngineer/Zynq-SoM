@@ -49,6 +49,12 @@ private:
         std::vector<std::pair<std::size_t, std::size_t>> direct;
         std::vector<std::size_t> neck;
     };
+    struct Flow {
+        std::size_t flow = 0;
+        std::vector<char> used;
+        std::vector<std::int32_t> feeder, outlet, after, path;
+        std::vector<std::pair<std::size_t, std::size_t>> direct;
+    };
     struct Hole {
         std::size_t id = 0;
         std::vector<std::size_t> cells;
@@ -87,6 +93,7 @@ private:
     bool touches(const Pour& pour, const Item& drilled) const;
     bool settle(Pour& pour);
     void refresh(Pour& pour);
+    void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved) const;
     bool keeps(const Pour& pour, const Item& drilled);
     void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
     bool reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths, bool& whole);
