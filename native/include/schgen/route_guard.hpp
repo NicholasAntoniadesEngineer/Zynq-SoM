@@ -50,12 +50,11 @@ private:
         std::vector<std::int32_t> feeder, path, after, outlet;
         std::vector<std::pair<std::size_t, std::size_t>> direct;
         std::vector<std::size_t> neck;
+        std::vector<std::size_t> wrote;
     };
     struct Flow {
         std::size_t flow = 0;
-        std::vector<char> used;
-        std::vector<std::int32_t> feeder, outlet, after, path;
-        std::vector<std::pair<std::size_t, std::size_t>> direct;
+        std::vector<std::int32_t> path;
     };
     struct Hole {
         std::size_t id = 0;

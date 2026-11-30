@@ -263,7 +263,10 @@ void PourGuard::refresh(Pour& pour) {
     }
     if (!cutting && !freeing) return;
     std::vector<Flow> before;
-    for (const Judge& judge : pour.judges) before.push_back({judge.flow, judge.used, judge.feeder, judge.outlet, judge.after, judge.path, judge.direct});
+    for (Judge& judge : pour.judges) {
+        judge.wrote.clear();
+        before.push_back({judge.flow, judge.path});
+    }
     for (Judge& judge : pour.judges) {
         if (cutting) cut(pour, judge);
         if (judge.flow < judge.cap) augment(pour, judge, judge.cap);
@@ -286,15 +289,8 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
         std::fill(local.begin(), local.end(), 0);
         std::fill(old_hit.begin(), old_hit.end(), 0);
         std::fill(new_hit.begin(), new_hit.end(), 0);
-        for (std::size_t at = 0; at < count; ++at)
-            local[at] = old.used[at] != now.used[at] || old.feeder[at] != now.feeder[at] || old.outlet[at] != now.outlet[at] || old.after[at] != now.after[at];
-        std::vector<std::pair<std::size_t, std::size_t>> was = old.direct, is = now.direct, gone;
-        std::sort(was.begin(), was.end());
-        std::sort(is.begin(), is.end());
-        std::set_symmetric_difference(was.begin(), was.end(), is.begin(), is.end(), std::back_inserter(gone));
-        for (const auto& [from, to] : gone) local[from] = local[to] = 1;
-        for (std::size_t at = 0; at < count; ++at) {
-            if (!local[at]) continue;
+        for (const std::size_t at : now.wrote) {
+            local[at] = 1;
             if (old.path[at] != none) old_hit[static_cast<std::size_t>(old.path[at])] = 1;
             if (now.path[at] != none) new_hit[static_cast<std::size_t>(now.path[at])] = 1;
         }
@@ -635,11 +631,17 @@ void PourGuard::cut(const Pour& pour, Judge& judge) const {
     }
     for (std::size_t at = 0; at < count; ++at)
         if (!keep[at]) {
+            if (judge.used[at] || judge.feeder[at] != none || judge.outlet[at] != none) judge.wrote.push_back(at);
             judge.used[at] = 0;
             judge.feeder[at] = none;
             judge.outlet[at] = none;
         }
-    judge.direct.erase(std::remove_if(judge.direct.begin(), judge.direct.end(), [&](const std::pair<std::size_t, std::size_t>& unit) { return !open(unit.first) || !open(unit.second); }),
+    judge.direct.erase(std::remove_if(judge.direct.begin(), judge.direct.end(),
+                                      [&](const std::pair<std::size_t, std::size_t>& unit) {
+                                          const bool gone = !open(unit.first) || !open(unit.second);
+                                          if (gone) judge.wrote.insert(judge.wrote.end(), {unit.first, unit.second});
+                                          return gone;
+                                      }),
                        judge.direct.end());
     for (const auto& [from, to] : judge.direct) {
         ++judge.emitted[static_cast<std::size_t>(judge.source_of[from])];
@@ -664,6 +666,7 @@ void PourGuard::label(Judge& judge) const {
     }
     for (std::size_t at = 0; at < count; ++at)
         if (judge.used[at] && judge.path[at] == none) {
+            judge.wrote.push_back(at);
             judge.used[at] = 0;
             judge.feeder[at] = none;
             judge.outlet[at] = none;
@@ -742,6 +745,7 @@ void PourGuard::augment(const Pour& pour, Judge& judge, std::size_t goal) {
         std::size_t origin = reached;
         for (std::size_t step = reached; came_[step] != step; step = came_[step]) {
             const std::size_t before = came_[step], at = step / 2, behind = before / 2;
+            judge.wrote.insert(judge.wrote.end(), {at, behind});
             if (step % 2 == 0 && before % 2 == 1 && at != behind) {
                 if (judge.sink_of[at] == none) judge.feeder[at] = static_cast<std::int32_t>(behind);
             } else if (step % 2 == 1 && before % 2 == 0 && at == behind) {
@@ -753,6 +757,7 @@ void PourGuard::augment(const Pour& pour, Judge& judge, std::size_t goal) {
             }
             origin = came_[step];
         }
+        judge.wrote.insert(judge.wrote.end(), {last, end});
         if (judge.source_of[last] != none) judge.direct.emplace_back(last, end);
         else judge.outlet[last] = static_cast<std::int32_t>(end);
         ++judge.emitted[static_cast<std::size_t>(judge.source_of[origin / 2])];
