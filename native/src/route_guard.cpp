@@ -371,11 +371,13 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
         const std::size_t inside = crossing[group].second, holed = following - group;
         group = following;
         chain.assign(1, inside);
-        for (std::int32_t at = judge.feeder[inside]; at != none && judge.used[static_cast<std::size_t>(at)] && local_of(static_cast<std::size_t>(at)) != none; at = judge.feeder[static_cast<std::size_t>(at)])
+        for (std::int32_t at = judge.feeder[inside]; at != none && judge.used[static_cast<std::size_t>(at)] && local_of(static_cast<std::size_t>(at)) != none && chain.size() <= count; at = judge.feeder[static_cast<std::size_t>(at)])
             chain.push_back(static_cast<std::size_t>(at));
         const bool from_source = judge.feeder[chain.back()] != none && !judge.used[static_cast<std::size_t>(judge.feeder[chain.back()])];
         std::reverse(chain.begin(), chain.end());
-        for (std::int32_t at = judge.after[inside]; at != none && local_of(static_cast<std::size_t>(at)) != none; at = judge.after[static_cast<std::size_t>(at)]) chain.push_back(static_cast<std::size_t>(at));
+        for (std::int32_t at = judge.after[inside]; at != none && local_of(static_cast<std::size_t>(at)) != none && chain.size() <= count; at = judge.after[static_cast<std::size_t>(at)]) chain.push_back(static_cast<std::size_t>(at));
+        if (chain.size() > count)
+            throw RouteError("route: the pour guard's current paths on " + world_.board().nets[static_cast<std::size_t>(pour.net)].name + " on " + world_.board().rules.layers[pour.layer].name + " run round in a loop");
         const bool to_sink = judge.after[chain.back()] == none;
         std::size_t begin = chain.size(), end = 0, found = 0;
         for (std::size_t index = 0; index < chain.size(); ++index)
@@ -537,7 +539,12 @@ void PourGuard::label(Judge& judge) const {
         ++serial;
     }
     for (std::size_t at = 0; at < count; ++at)
-        if (judge.used[at] && judge.path[at] == none) judge.path[at] = serial++;
+        if (judge.used[at] && judge.path[at] == none) {
+            judge.used[at] = 0;
+            judge.feeder[at] = none;
+            judge.outlet[at] = none;
+            next[at] = none;
+        }
 }
 
 void PourGuard::augment(const Pour& pour, Judge& judge, std::size_t goal) {
