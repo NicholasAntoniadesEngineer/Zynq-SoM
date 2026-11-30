@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <deque>
 
 namespace schgen::route {
 namespace {
@@ -239,68 +238,75 @@ Nm Islands::width_between(std::size_t island, const std::vector<const Item*>& fr
         if (sources[at] && sinks[at]) return enough;
     const std::size_t wanted = static_cast<std::size_t>((enough + coarse - 1) / coarse);
     const auto node = [](std::size_t at, bool leaving) { return 2 * at + (leaving ? 1 : 0); };
-    std::vector<char> used(cells, 0);
-    std::vector<std::size_t> feeder(cells, cells), came(2 * cells, 0);
-    std::vector<std::uint32_t> seen(2 * cells, 0);
+    const Nm span = columns + 2;
+    const std::size_t padded = static_cast<std::size_t>(span * (rows + 2));
+    const auto inner = [&](std::size_t at) { return static_cast<std::size_t>((static_cast<Nm>(at) / columns + 1) * span + static_cast<Nm>(at) % columns + 1); };
+    std::vector<char> lit(padded, 0), starts(padded, 0), ends(padded, 0), used(padded, 0);
+    for (std::size_t at = 0; at < cells; ++at) {
+        const std::size_t spot = inner(at);
+        lit[spot] = copper[at];
+        starts[spot] = sources[at];
+        ends[spot] = sinks[at];
+    }
+    std::vector<std::size_t> feeder(padded, padded), came(2 * padded, 0), line(2 * padded, 0);
+    std::vector<std::uint32_t> seen(2 * padded, 0);
     std::uint32_t stamp = 0;
-    constexpr std::array<Nm, 4> step_x{1, 0, -1, 0}, step_y{0, 1, 0, -1};
+    const std::array<std::ptrdiff_t, 4> offsets{1, static_cast<std::ptrdiff_t>(span), -1, -static_cast<std::ptrdiff_t>(span)};
     for (std::size_t flow = 0;; ++flow) {
         if (flow >= wanted) return static_cast<Nm>(flow) * coarse;
         ++stamp;
-        std::deque<std::size_t> open;
-        for (std::size_t at = 0; at < cells; ++at)
-            if (sources[at]) {
+        std::size_t head = 0, tail = 0;
+        for (std::size_t at = 0; at < padded; ++at)
+            if (starts[at]) {
                 seen[node(at, true)] = stamp;
                 came[node(at, true)] = node(at, true);
-                open.push_back(node(at, true));
+                line[tail++] = node(at, true);
             }
-        std::size_t reached = 2 * cells;
+        std::size_t reached = 2 * padded;
         const auto visit = [&](std::size_t next, std::size_t via) {
             if (seen[next] == stamp) return;
             seen[next] = stamp;
             came[next] = via;
-            open.push_back(next);
+            line[tail++] = next;
         };
-        while (!open.empty() && reached == 2 * cells) {
-            const std::size_t here = open.front();
-            open.pop_front();
+        while (head < tail && reached == 2 * padded) {
+            const std::size_t here = line[head++];
             const std::size_t at = here / 2;
             if (here % 2 == 1) {
-                const Nm column = static_cast<Nm>(at) % columns, row = static_cast<Nm>(at) / columns;
-                for (std::size_t side = 0; side < step_x.size(); ++side) {
-                    const Nm next_column = column + step_x[side], next_row = row + step_y[side];
-                    if (next_column < 0 || next_row < 0 || next_column >= columns || next_row >= rows) continue;
-                    const std::size_t next = static_cast<std::size_t>(next_row * columns + next_column);
-                    if (!copper[next] || sources[next] || feeder[next] == at) continue;
+                for (const std::ptrdiff_t offset : offsets) {
+                    const std::size_t next = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + offset);
+                    if (!lit[next] || starts[next] || feeder[next] == at) continue;
                     visit(node(next, false), here);
-                    if (sinks[next]) {
+                    if (ends[next]) {
                         reached = node(next, false);
                         break;
                     }
                 }
-                if (used[at] && !sources[at]) visit(node(at, false), here);
+                if (used[at] && !starts[at]) visit(node(at, false), here);
             } else {
                 if (!used[at]) visit(node(at, true), here);
-                if (feeder[at] != cells) visit(node(feeder[at], true), here);
+                if (feeder[at] != padded) visit(node(feeder[at], true), here);
             }
         }
-        if (reached == 2 * cells) {
+        if (reached == 2 * padded) {
             if (neck)
-                for (std::size_t at = 0; at < cells; ++at)
-                    if (used[at] && seen[node(at, false)] == stamp && seen[node(at, true)] != stamp)
+                for (std::size_t at = 0; at < cells; ++at) {
+                    const std::size_t spot = inner(at);
+                    if (used[spot] && seen[node(spot, false)] == stamp && seen[node(spot, true)] != stamp)
                         neck->push_back(centre(static_cast<Nm>(at) % columns, static_cast<Nm>(at) / columns));
+                }
             return static_cast<Nm>(flow) * coarse;
         }
         for (std::size_t step = reached; came[step] != step; step = came[step]) {
             const std::size_t before = came[step], at = step / 2, behind = before / 2;
             if (step % 2 == 0 && before % 2 == 1 && at != behind) {
-                if (!sinks[at]) feeder[at] = behind;
+                if (!ends[at]) feeder[at] = behind;
             } else if (step % 2 == 1 && before % 2 == 0 && at == behind) {
                 used[at] = 1;
             } else if (step % 2 == 0 && before % 2 == 1 && at == behind) {
                 used[at] = 0;
             } else if (step % 2 == 1 && before % 2 == 0 && at != behind) {
-                if (feeder[behind] == at) feeder[behind] = cells;
+                if (feeder[behind] == at) feeder[behind] = padded;
             }
         }
     }
