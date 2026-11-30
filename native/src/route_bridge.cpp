@@ -5,6 +5,8 @@
 #include "schgen/route_power.hpp"
 
 #include <array>
+#include <cmath>
+#include <deque>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -37,14 +39,14 @@ std::string slurp(const std::string& path) {
     return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
-std::string copper_text(const Board& board, const std::vector<Item>& copper, const std::map<std::string, int>& numbers) {
+std::string copper_text(const Board& board, const std::vector<Item>& copper, const std::map<std::string, int>& numbers, const std::string& family) {
     std::ostringstream out;
     out << std::fixed << std::setprecision(6);
     std::size_t serial = 0;
     const auto mm = [](Nm value) { return layout::to_mm(value); };
     const auto identity = [&] {
         std::ostringstream text;
-        text << "5c68656e-726f-4575-8000-" << std::hex << std::setw(12) << std::setfill('0') << ++serial;
+        text << "5c68656e-726f-4575-" << family << "-" << std::hex << std::setw(12) << std::setfill('0') << ++serial;
         return text.str();
     };
     for (const Item& item : copper) {
@@ -62,6 +64,17 @@ std::string copper_text(const Board& board, const std::vector<Item>& copper, con
             << ")\n\t\t(layer \"" << board.rules.layers[item.first].name << "\")\n\t\t(net " << number->second << ")\n\t\t(uuid \"" << identity() << "\")\n\t)\n";
     }
     return out.str();
+}
+
+const std::string routed_family = "8000", dropped_family = "a000";
+
+std::string copper_into(const std::string& board_text, const Board& board, const std::vector<Item>& copper, const std::string& family) {
+    std::map<std::string, int> numbers;
+    static const std::regex net(R"rx(\n\t\(net (\d+) "([^"]*)"\))rx");
+    for (std::sregex_iterator match(board_text.begin(), board_text.end(), net), last; match != last; ++match) numbers[(*match)[2].str()] = std::stoi((*match)[1].str());
+    const std::size_t end = board_text.rfind(')');
+    if (end == std::string::npos) throw RouteError("route: the board file is not a KiCad board");
+    return board_text.substr(0, end) + copper_text(board, copper, numbers, family) + board_text.substr(end);
 }
 
 }
@@ -236,6 +249,22 @@ LaidPower lay_power(const Board& board, const World& world, const PowerSite& sit
     return out;
 }
 
+std::string drop_summary(const Board& board, const std::vector<PinDrop>& drops) {
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(3);
+    out << "PLANNED PIN DROPS: " << drops.size()
+        << " pins whose vias, dropped beside the pad, would leave their pour too narrow or could not land on it at all take their current along outer copper sized for it to vias "
+           "within the width that current needs of the pad, where the pour has more room; the router keeps this copper as it is, and the plan above is measured from these vias\n";
+    for (const PinDrop& drop : drops) {
+        const Point first = drop.vias.front(), last = drop.vias.back();
+        const double across = static_cast<double>(last.x - drop.from.x), down = static_cast<double>(last.y - drop.from.y);
+        out << "  " << drop.pin << " (" << board.nets.at(static_cast<std::size_t>(drop.net)).name << "): " << drop.vias.size() << " vias from " << layout::to_mm(first.x) << ", "
+            << layout::to_mm(first.y) << " along " << layout::to_mm(static_cast<Nm>(std::llround(std::hypot(across, down)))) << " mm of " << board.rules.layers.at(drop.face).name << " copper "
+            << layout::to_mm(drop.width) << " mm wide; when chosen, " << layout::to_mm(drop.has) << " mm of the power layer around them where " << layout::to_mm(drop.needs) << " mm is needed\n";
+    }
+    return out.str();
+}
+
 std::string narrow_rails(const Board& board, const LaidPower& laid) {
     std::ostringstream out;
     out << std::fixed << std::setprecision(3);
@@ -268,7 +297,8 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     }
     std::vector<int> nets;
     for (const auto& entry : rail_pins(board, rail_class)) nets.push_back(entry.first);
-    const PowerSite site = power_site(world, nets, static_cast<Nm>(constants::power_cell.value), rules);
+    const Nm cell = static_cast<Nm>(constants::power_cell.value);
+    const PowerSite site = power_site(world, nets, cell, rules);
     std::vector<PowerVariant> variants;
     std::vector<LaidPower> laid;
     const PowerSeedChoice choice = choose_power_seed(power_seeds, [&](std::uint64_t seed) {
@@ -308,6 +338,12 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     for (const PowerPlan& plan : kept.plans) {
         if (!plan.regions.empty()) out.board_text = with_regions(out.board_text, board, plan);
         out.report += plan.summary(board);
+    }
+    std::vector<PinDrop> drops;
+    for (const PowerPlan& plan : kept.plans) drops.insert(drops.end(), plan.drops.begin(), plan.drops.end());
+    if (!drops.empty()) {
+        out.board_text = copper_into(out.board_text, board, drop_items(board, drops), dropped_family);
+        out.report += drop_summary(board, drops);
     }
     if (!kept.moves.empty())
         out.report += "RAILS MOVED BETWEEN POWER LAYERS: a rail whose pour came out too narrow, or a neighbour over the same ground, is tried on another power layer and stays there when less copper is missing\n" + kept.moves;
@@ -484,14 +520,7 @@ void keep_to_layers(Board& board, const RunSetup& setup) {
     }
 }
 
-std::string with_copper(const std::string& board_text, const Board& board, const std::vector<Item>& copper) {
-    std::map<std::string, int> numbers;
-    static const std::regex net(R"rx(\n\t\(net (\d+) "([^"]*)"\))rx");
-    for (std::sregex_iterator match(board_text.begin(), board_text.end(), net), last; match != last; ++match) numbers[(*match)[2].str()] = std::stoi((*match)[1].str());
-    const std::size_t end = board_text.rfind(')');
-    if (end == std::string::npos) throw RouteError("route: the board file is not a KiCad board");
-    return board_text.substr(0, end) + copper_text(board, copper, numbers) + board_text.substr(end);
-}
+std::string with_copper(const std::string& board_text, const Board& board, const std::vector<Item>& copper) { return copper_into(board_text, board, copper, routed_family); }
 
 int explain(const World& world, const RunSetup& setup, const std::string& owner) {
     const Board& board = world.board();

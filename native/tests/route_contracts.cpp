@@ -214,6 +214,7 @@ void router_joins_a_board() {
 Board powered(const Board& bare, const PowerPlan& plan) {
     using namespace fixture;
     Board board = bare;
+    for (Item& item : drop_items(bare, plan.drops)) board.fixed.push_back(std::move(item));
     Layer& layer = board.rules.layers[plan.layer];
     layer.kind = LayerKind::plane;
     layer.plane_net = plan.regions.front().net;
@@ -289,10 +290,44 @@ void planner_agrees_with_the_check() {
                 dropped.summary());
 }
 
+void heavy_pins_drop_where_their_pour_has_room() {
+    using namespace fixture;
+    Board fenced = board_of(six);
+    for (Layer& layer : fenced.rules.layers) layer.copper = copper;
+    fenced.fixed.erase(std::remove_if(fenced.fixed.begin(), fenced.fixed.end(), [](const Item& item) { return item.net != ground; }), fenced.fixed.end());
+    const Box fence{30 * unit, 11 * unit, 38 * unit, 19 * unit};
+    fenced.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle(fence), 0, "fence"});
+    fenced.fixed.push_back(pad(first_net, {6 * unit, 10 * unit}, "L.1"));
+    fenced.fixed.push_back(pad(first_net, {6 * unit, 20 * unit}, "L.2"));
+    fenced.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
+    const double amps = 5;
+    fenced.pin_current = {{"R.1", amps}, {"L.1", -amps / 2}, {"L.2", -amps / 2}};
+    const PowerPlan plan = plan_power(World(fenced), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
+    const auto dropped = std::find_if(plan.drops.begin(), plan.drops.end(), [](const PinDrop& drop) { return drop.pin == "R.1"; });
+    require(dropped != plan.drops.end() && plan.ample(),
+            "a pin that feeds five amperes from inside a fence its pour cannot reach takes its current along outer copper to vias beyond the fence, and the plan is wide enough from there: " +
+                plan.summary(fenced));
+    require(dropped->face == 0 && dropped->width == std::max(width_for(amps, copper, false), track_width) && dropped->vias.size() == vias_for(amps, via_drill),
+            "the copper to a planned drop is sized for the pin's current on its own outer layer, with as many vias as the via current table asks for");
+    require(std::all_of(dropped->vias.begin(), dropped->vias.end(), [&](Point at) { return at.x < fence.x0 || at.x > fence.x1 || at.y < fence.y0 || at.y > fence.y1; }),
+            "the vias of a planned drop stand beyond the fence, where the pour can take them");
+    const Board laid = powered(fenced, plan);
+    World world(laid);
+    const RunReport run = route_all(world, RunSetup{});
+    const std::vector<Item> copper_laid = world.routed();
+    const CheckReport judged = verify(laid, copper_laid);
+    require(run.complete() && judged.pours.empty(), "the router keeps a planned drop as fixed copper and the check finds the pour as wide as the plan did: " + run.summary(laid) + judged.summary());
+    require(std::none_of(copper_laid.begin(), copper_laid.end(), [&](const Item& item) {
+                return item.kind == ItemKind::via && item.net == first_net && item.shape.core[0].x >= fence.x0 && item.shape.core[0].x <= fence.x1 && item.shape.core[0].y >= fence.y0 &&
+                       item.shape.core[0].y <= fence.y1;
+            }),
+            "the router lays no via of its own for a pin whose current has a planned drop");
+}
+
 Board crowded_board() {
     using namespace fixture;
     Board board = board_of(six);
-    board.rules.layers[power_layer].copper = copper;
+    for (Layer& layer : board.rules.layers) layer.copper = copper;
     board.nets = {{"first", 0}, {"second", 0}, {"ground", 0}, {"third", 0}, {"fourth", 0}};
     board.fixed.erase(std::remove_if(board.fixed.begin(), board.fixed.end(), [](const Item& item) { return item.net != ground; }), board.fixed.end());
     board.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({19 * unit, outline.y0, 21 * unit, 11 * unit}), 0, "upper wall"});
@@ -361,7 +396,7 @@ void power_layer_is_shared() {
     refuses([&] { width_for(40, copper, false); }, "a current beyond the IPC-2221 curves is refused");
     refuses([&] { width_for(1, 0, true); }, "a current on a layer of unstated copper thickness is refused");
     Board gated = board_of(six);
-    gated.rules.layers[power_layer].copper = copper;
+    for (Layer& layer : gated.rules.layers) layer.copper = copper;
     gated.fixed.erase(std::remove_if(gated.fixed.begin(), gated.fixed.end(), [](const Item& item) { return item.net != ground; }), gated.fixed.end());
     const Nm gap = 3 * unit;
     gated.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({19 * unit, outline.y0, 21 * unit, (outline.y1 - gap) / 2}), 0, "upper wall"});
@@ -384,7 +419,7 @@ void power_layer_is_shared() {
     require(uneven.ample() && uneven.rails.back().current == 5, "the copper is sized stretch by stretch, for the current that passes each: " + uneven.summary(gated));
     const auto squeezed_through = [&](Nm opening) {
         Board squeezed = board_of(six);
-        squeezed.rules.layers[power_layer].copper = copper;
+        for (Layer& layer : squeezed.rules.layers) layer.copper = copper;
         squeezed.fixed.erase(std::remove_if(squeezed.fixed.begin(), squeezed.fixed.end(), [](const Item& item) { return item.net != ground; }), squeezed.fixed.end());
         squeezed.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({15 * unit, outline.y0, 25 * unit, (outline.y1 - opening) / 2}), 0, "upper wall"});
         squeezed.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({15 * unit, (outline.y1 + opening) / 2, 25 * unit, outline.y1}), 0, "lower wall"});
@@ -402,16 +437,16 @@ void power_layer_is_shared() {
     require(!cramped.ample() && cramped.rails.front().needed == 0 && cramped.rails.back().needed > cramped.rails.back().corridor,
             "where the opening cannot hold both, a rail gives no width it needs itself and the other is reported too narrow: " + cramped_text);
     Board fenced_board = board_of(six);
-    fenced_board.rules.layers[power_layer].copper = copper;
+    for (Layer& layer : fenced_board.rules.layers) layer.copper = copper;
     fenced_board.fixed.erase(std::remove_if(fenced_board.fixed.begin(), fenced_board.fixed.end(), [](const Item& item) { return item.net != ground; }), fenced_board.fixed.end());
-    fenced_board.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({30 * unit, 11 * unit, 38 * unit, 19 * unit}), 0, "fence"});
+    fenced_board.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({26 * unit, 7 * unit, outline.x1, 23 * unit}), 0, "fence"});
     fenced_board.fixed.push_back(pad(first_net, {6 * unit, 10 * unit}, "L.1"));
     fenced_board.fixed.push_back(pad(first_net, {6 * unit, 20 * unit}, "L.2"));
     fenced_board.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
     fenced_board.pin_current = {{"R.1", 5.0}, {"L.1", -2.5}, {"L.2", -2.5}};
     const PowerPlan fenced = plan_power(World(fenced_board), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
     require(!fenced.ample() && fenced.rails.front().stranded == std::vector<std::string>{"R.1"} && fenced.summary(fenced_board).find("R.1 carry 5.000000 A, which needs 10 vias") != std::string::npos,
-            "a pin that feeds five amperes through several vias but stands where its pour cannot reach is not passed, never left to the check of the routed copper: " + fenced.summary(fenced_board));
+            "a pin that feeds five amperes through several vias but stands farther from its pour than the width of copper its current needs, so that no planned drop reaches it, is not passed, never left to the check of the routed copper: " + fenced.summary(fenced_board));
     fenced_board.pin_current = {{"R.1", 0.05}, {"L.1", -0.025}, {"L.2", -0.025}};
     const PowerPlan light = plan_power(World(fenced_board), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
     require(light.ample() && light.rails.front().findings.empty(), "a current the pour's narrowest copper holds needs no measured path: " + light.summary(fenced_board));
@@ -1230,6 +1265,7 @@ int main() {
     try {
         pad_vias_follow_the_setup();
         planner_agrees_with_the_check();
+        heavy_pins_drop_where_their_pour_has_room();
         plane_lookup_is_exact();
         pours_are_not_cut();
         corridors_are_kept();
