@@ -100,7 +100,7 @@ public:
             for (std::size_t layer = pad.first; layer <= pad.last; ++layer) {
                 if (board_.rules.layers[layer].kind == LayerKind::plane) continue;
                 probe.first = probe.last = layer;
-                if (world_.conflicts(probe).empty()) return true;
+                if (world_.clear_of(probe)) return true;
             }
             return false;
         };
@@ -158,7 +158,7 @@ public:
     void stay_flat() { flat_ = true; }
 
     bool in_sight(int net, Point from, Point to, std::size_t layer) const {
-        return world_.conflicts(Item{ItemKind::track, net, layer, layer, capsule(from, to, pair_half_), 0, {}, 0}).empty();
+        return world_.clear_of(Item{ItemKind::track, net, layer, layer, capsule(from, to, pair_half_), 0, {}, 0});
     }
 
     bool in_lane(const Item& drilled) const {
@@ -316,7 +316,7 @@ public:
             const double by = static_cast<double>(side * which) * static_cast<double>(pair_offset_);
             const Point centre = beside(at, heading, by);
             const Item probe{ItemKind::track, which > 0 ? net_ : partner_, cell.layer, cell.layer, disc(centre, pair_half_ + pair_sag_), 0, {}, 0};
-            if (!world_.conflicts(probe).empty()) clear = false;
+            if (!world_.clear_of(probe)) clear = false;
         }
         paired_.emplace(key, clear);
         return clear;
@@ -335,7 +335,7 @@ public:
             const double by = static_cast<double>(side * which) * scale;
             const Point centre{at.x + static_cast<Nm>(std::llround(static_cast<double>(before.x + after.x) * by)), at.y + static_cast<Nm>(std::llround(static_cast<double>(before.y + after.y) * by))};
             const Item probe{ItemKind::track, which > 0 ? net_ : partner_, cell.layer, cell.layer, disc(centre, pair_half_ + pair_sag_), 0, {}, 0};
-            if (!world_.conflicts(probe).empty()) clear = false;
+            if (!world_.clear_of(probe)) clear = false;
         }
         cornered_.emplace(key, clear);
         return clear;
@@ -360,7 +360,7 @@ public:
             const double by = static_cast<double>(side * which) * static_cast<double>(pair_apart_) / 2;
             probes[index] = via(board_, which > 0 ? net_ : partner_, beside(at, heading, by));
             const Item& probe = probes[index];
-            open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.conflicts(probe).empty();
+            open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe);
         }
         bool clear = open[0] && open[1];
         for (std::size_t index = 0; index < probes.size(); ++index) {
