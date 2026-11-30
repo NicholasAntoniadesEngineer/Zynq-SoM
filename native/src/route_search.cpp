@@ -385,22 +385,49 @@ public:
         return false;
     }
 
-    bool via_fits(const Cell& cell) {
-        const Key key = cell_key({cell.column, cell.row, 0});
-        const auto known = drill_.find(key);
-        if (known != drill_.end()) return known->second;
+    Item drill_probe(const Cell& cell) const {
         Item probe = own(via(board_, net_, point(cell)));
         if (spine_via_ > 0) {
             probe.shape = disc(point(cell), spine_via_);
             probe.drill = spine_drill_;
         }
+        return probe;
+    }
+
+    bool drill_room(const Cell& cell, const Item& probe) const {
+        if (shunned(probe)) return false;
+        for (std::size_t layer = probe.first; setup_.off_plane && layer <= probe.last; ++layer)
+            if (board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance, world_.plane(layer)))
+                return false;
+        return !in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe);
+    }
+
+    void note_drill(const Cell& cell) {
+        const Key key = cell_key({cell.column, cell.row, 0});
+        if (drill_.count(key) != 0 || !noted_.insert(key).second) return;
+        const Item probe = drill_probe(cell);
+        if (!within(probe.shape, board_.outline, board_.rules.edge_clearance)) return;
+        if (!world_.guard_quiet(probe)) {
+            via_fits(cell);
+            return;
+        }
+        if (!drill_room(cell, probe)) return;
+        const std::vector<std::size_t> found = drill_conflicts(probe);
+        const bool clashes = !found.empty() && !soft(found);
+        if (found.empty() || (clashes && std::all_of(found.begin(), found.end(), [&](std::size_t id) { return blockers_.count(id) != 0; }))) return;
+        if (!world_.pierces_safely(probe)) return;
+        for (const std::size_t id : found) blockers_.insert(id);
+        if (!clashes) soft_drill_[key] = found;
+    }
+
+    bool via_fits(const Cell& cell) {
+        const Key key = cell_key({cell.column, cell.row, 0});
+        const auto known = drill_.find(key);
+        if (known != drill_.end()) return known->second;
+        const Item probe = drill_probe(cell);
         const bool inside = within(probe.shape, board_.outline, board_.rules.edge_clearance);
         const bool quiet = inside && world_.guard_quiet(probe);
-        bool free = inside && (quiet || world_.pierces_safely(probe)) && !shunned(probe);
-        for (std::size_t layer = probe.first; free && setup_.off_plane && layer <= probe.last; ++layer)
-            if (board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance, world_.plane(layer)))
-                free = false;
-        if (free && in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe)) free = false;
+        bool free = inside && (quiet || world_.pierces_safely(probe)) && drill_room(cell, probe);
         if (free) {
             const std::vector<std::size_t> found = drill_conflicts(probe);
             const bool clashes = !found.empty() && !soft(found);
@@ -468,7 +495,10 @@ public:
             }
             const Visit here = visit;
             if (drop) {
-                if (!here.start && here.cell.layer >= low && here.cell.layer <= high && via_fits(here.cell) && over_plane(here.cell)) return trace(next.key, drop);
+                if (!here.start && here.cell.layer >= low && here.cell.layer <= high) {
+                    if (!over_plane(here.cell)) note_drill(here.cell);
+                    else if (via_fits(here.cell)) return trace(next.key, drop);
+                }
             } else if (goal(here.cell) && (!oriented_ || (here.heading != undirected && here.side != 0 && here.straight_steps >= least_run_ &&
                                                           facing(here.heading, far_axis_) == here.side))) {
                 if (!tolled_ends_) return trace(next.key, drop);
@@ -667,6 +697,7 @@ private:
     std::int64_t turn_ = 0, via_ = 0, greed_ = 0, cross_ = 0;
     Box window_;
     std::unordered_map<Key, bool> legal_, drill_;
+    std::unordered_set<Key> noted_;
     std::unordered_map<Key, std::vector<std::size_t>> lanes_, soft_, soft_drill_;
     std::unordered_map<Key, int> under_;
     bool bound_ = false;
