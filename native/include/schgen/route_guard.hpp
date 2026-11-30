@@ -73,6 +73,7 @@ private:
     void discover();
     void refresh(Pour& pour);
     bool keeps(const Pour& pour, const Item& drilled);
+    void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
     bool reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths);
     void cut(const Pour& pour, Judge& judge) const;
     void label(Judge& judge) const;

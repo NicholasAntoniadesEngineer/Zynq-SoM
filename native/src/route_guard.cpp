@@ -261,13 +261,13 @@ bool PourGuard::keeps(const Pour& pour, const Item& drilled) {
     cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());
     if (cells.empty()) return true;
     std::sort(cells.begin(), cells.end());
-    std::vector<std::int32_t> crossed;
+    std::vector<std::pair<std::int32_t, std::size_t>> crossed;
     for (const Judge& judge : pour.judges) {
         crossed.clear();
         for (const std::size_t at : cells)
-            if (judge.used[at]) crossed.push_back(judge.path[at]);
+            cuts(pour, judge, at, crossed);
         std::sort(crossed.begin(), crossed.end());
-        std::size_t crossing = static_cast<std::size_t>(std::unique(crossed.begin(), crossed.end()) - crossed.begin());
+        std::size_t crossing = static_cast<std::size_t>(std::unique(crossed.begin(), crossed.end(), [](const auto& one, const auto& other) { return one.first == other.first; }) - crossed.begin());
         for (const auto& [from, to] : judge.direct)
             if (std::binary_search(cells.begin(), cells.end(), from) || std::binary_search(cells.begin(), cells.end(), to)) ++crossing;
         if (crossing == 0 || judge.flow >= judge.need + crossing) continue;
@@ -278,6 +278,24 @@ bool PourGuard::keeps(const Pour& pour, const Item& drilled) {
         if (!kept) return false;
     }
     return true;
+}
+
+void PourGuard::cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const {
+    if (judge.used[at]) {
+        paths.emplace_back(judge.path[at], at);
+        return;
+    }
+    const bool source = judge.source_of[at] != none, sink = judge.sink_of[at] != none;
+    if (!source && !sink) return;
+    const IslandPicture& picture = pour.picture;
+    const Nm column = static_cast<Nm>(at) % picture.columns, row = static_cast<Nm>(at) / picture.columns;
+    for (std::size_t side = 0; side < step_x.size(); ++side) {
+        const Nm next_column = column + step_x[side], next_row = row + step_y[side];
+        if (next_column < 0 || next_row < 0 || next_column >= picture.columns || next_row >= picture.rows) continue;
+        const std::size_t next = static_cast<std::size_t>(next_row * picture.columns + next_column);
+        if (!judge.used[next]) continue;
+        if ((source && judge.feeder[next] == static_cast<std::int32_t>(at)) || (sink && judge.outlet[next] == static_cast<std::int32_t>(at))) paths.emplace_back(judge.path[next], next);
+    }
 }
 
 bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths) {
@@ -339,7 +357,7 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
     std::vector<std::pair<std::int32_t, std::size_t>>& crossing = work.crossing;
     crossing.clear();
     for (const std::size_t at : cells)
-        if (judge.used[at]) crossing.emplace_back(judge.path[at], at);
+        cuts(pour, judge, at, crossing);
     std::sort(crossing.begin(), crossing.end());
     std::vector<std::size_t>& chain = work.chain;
     for (std::size_t group = 0; group < crossing.size();) {
@@ -354,25 +372,31 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
         std::reverse(chain.begin(), chain.end());
         for (std::int32_t at = judge.after[inside]; at != none && local_of(static_cast<std::size_t>(at)) != none; at = judge.after[static_cast<std::size_t>(at)]) chain.push_back(static_cast<std::size_t>(at));
         const bool to_sink = judge.after[chain.back()] == none;
-        std::size_t first = chain.size(), last = 0, found = 0;
+        std::size_t begin = chain.size(), end = 0, found = 0;
         for (std::size_t index = 0; index < chain.size(); ++index)
             if (in_hole(chain[index])) {
-                first = std::min(first, index);
-                last = index;
+                begin = std::min(begin, index);
+                end = index + 1;
                 ++found;
             }
-        if (found < holed || (first == 0 && !from_source) || (last + 1 == chain.size() && !to_sink)) return false;
-        for (std::size_t index = first; index <= last; ++index) {
+        const bool source_holed = from_source && in_hole(static_cast<std::size_t>(judge.feeder[chain.front()]));
+        const bool sink_holed = to_sink && judge.outlet[chain.back()] != none && in_hole(static_cast<std::size_t>(judge.outlet[chain.back()]));
+        if (source_holed) begin = 0;
+        if (found == 0) end = begin;
+        if (sink_holed) end = chain.size();
+        found += static_cast<std::size_t>(source_holed) + static_cast<std::size_t>(sink_holed);
+        if (found < holed || (begin == 0 && !from_source) || (end == chain.size() && !to_sink)) return false;
+        for (std::size_t index = begin; index < end; ++index) {
             const std::int32_t local = local_of(chain[index]);
             if (local == none) continue;
             used[static_cast<std::size_t>(local)] = 0;
             feeder[static_cast<std::size_t>(local)] = none;
         }
-        if (first == 0) ++free_source[static_cast<std::size_t>(judge.source_of[static_cast<std::size_t>(judge.feeder[chain.front()])])];
-        else limited_start[static_cast<std::size_t>(local_of(chain[first - 1]))] = 1;
-        if (last + 1 == chain.size()) ++free_sink[static_cast<std::size_t>(judge.sink_of[static_cast<std::size_t>(judge.outlet[chain.back()])])];
+        if (begin == 0) ++free_source[static_cast<std::size_t>(judge.source_of[static_cast<std::size_t>(judge.feeder[chain.front()])])];
+        else limited_start[static_cast<std::size_t>(local_of(chain[begin - 1]))] = 1;
+        if (end == chain.size()) ++free_sink[static_cast<std::size_t>(judge.sink_of[static_cast<std::size_t>(judge.outlet[chain.back()])])];
         else {
-            const std::size_t after = static_cast<std::size_t>(local_of(chain[last + 1]));
+            const std::size_t after = static_cast<std::size_t>(local_of(chain[end]));
             limited_end[after] = 1;
             feeder[after] = none;
         }
