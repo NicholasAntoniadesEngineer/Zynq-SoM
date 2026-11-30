@@ -64,6 +64,12 @@ constexpr Point shaped_site{113 * unit / 10, 10 * unit};
 constexpr double fraction_level = 5.5;
 constexpr Nm plug_depth = 6 * unit, plug_clear = unit, tall_height = 2 * unit, low_height = unit / 2, narrow_width = unit;
 constexpr Point in_path_site{16 * unit, 20 * unit}, beside_path_site{16 * unit, 108 * unit / 5};
+constexpr Nm chip_half = 2 * unit, row_reach = 2 * unit / 5, row_half = unit / 8, row_pitch = unit / 2, row_start = -3 * row_pitch / 2;
+constexpr int row_pins = 4;
+constexpr Point chip_site{20 * unit, 20 * unit}, via_owner_site{10 * unit, 10 * unit};
+constexpr Nm escape_clearance = 3 * unit / 20, escape_track = unit / 5, escape_via = 3 * unit / 5, escape_drill = 3 * unit / 10;
+constexpr Nm field_via = 3 * unit / 5, field_clear = unit / 4, field_drill = 3 * unit / 10, field_hole_gap = 9 * unit / 20;
+constexpr Nm seat_offset = 3 * unit / 4, far_offset = 3 * unit / 2, under_offset = 9 * unit / 20, edge_pin = 27 * unit / 20;
 constexpr Nm grip_side = 2 * unit, grip_front = 3 * unit, mated_width = 15 * unit / 2;
 constexpr ConnectorRules connector_rules{unit / 20, 18 * unit, 3 * unit, 0.5};
 constexpr Point north_crowded{37 * unit, 6 * unit / 5};
@@ -1179,6 +1185,92 @@ void pin_exits_stay_clear() {
     require(std::string(breach_name(Breach::exit)) == "exit", "the breach has a name");
 }
 
+Variant row_chip() {
+    Variant chip;
+    chip.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+    chip.body_box = chip.gate_box;
+    chip.court_boxes.push_back(chip.gate_box);
+    for (const Nm side : {Nm{-1}, Nm{1}})
+        for (int pin = 0; pin < fixture::row_pins; ++pin) {
+            const Point centre{side * fixture::chip_half, fixture::row_start + pin * fixture::row_pitch};
+            const Box box{centre.x - fixture::row_reach, centre.y - fixture::row_half, centre.x + fixture::row_reach, centre.y + fixture::row_half};
+            chip.pads.push_back({std::to_string(chip.pads.size() + 1), centre, box, false, 0});
+            chip.pad_hull = chip.pad_hull ? united(*chip.pad_hull, box) : box;
+        }
+    index_names(chip);
+    return chip;
+}
+
+void pin_escapes_keep_room_for_a_via() {
+    struct Escape {
+        Scene scene;
+        std::size_t chip = 0, ground = 0;
+    };
+    const auto escape = [] {
+        Escape made;
+        Scene& scene = made.scene;
+        scene.problem.rules.copper_clearance = fixture::escape_clearance;
+        scene.problem.rules.exit_width = fixture::escape_track;
+        scene.problem.rules.exit_reach = fixture::escape_via + fixture::escape_clearance;
+        scene.problem.rules.exit_crowd = fixture::escape_track + 2 * fixture::escape_clearance;
+        scene.problem.rules.exit_pins = static_cast<std::size_t>(2 * fixture::row_pins);
+        scene.problem.rules.exit_via = fixture::escape_via;
+        scene.problem.rules.exit_drill = fixture::escape_drill;
+        scene.problem.rules.via_pad = fixture::field_via / 2 + fixture::field_clear;
+        scene.problem.rules.via_ground = fixture::field_drill / 2;
+        scene.problem.rules.via_hole = fixture::field_drill / 2 + fixture::field_hole_gap;
+        const auto chip_shape = scene.footprint("chip", row_chip());
+        const auto signal = scene.net("SIGNAL", Category::signal);
+        made.ground = scene.net("GND", Category::plane);
+        scene.problem.rules.via_net = static_cast<int>(made.ground);
+        made.chip = scene.problem.parts.size();
+        scene.add("U", "one", chip_shape, fixture::chip_site);
+        scene.problem.parts[made.chip].pad_nets[1] = static_cast<int>(signal);
+        scene.problem.nets[signal].pins.push_back({made.chip, 1});
+        return made;
+    };
+    const Point pin{fixture::chip_site.x - fixture::chip_half, fixture::chip_site.y + fixture::row_start + fixture::row_pitch};
+    const Point seat{pin.x - fixture::row_reach - fixture::escape_via - fixture::escape_clearance, pin.y};
+    const Point beside_seat{seat.x, seat.y + fixture::seat_offset}, clear_of_seat{seat.x, seat.y + fixture::far_offset};
+    const auto kinds = [](const Scene& scene) { return Kernel(scene.problem, scene.placement).violations(); };
+    require(kinds(escape().scene).empty(), "a crowded pin with nothing in its way out is legal");
+    const auto with_site = [&](Point site, bool own, bool grounded) {
+        Escape made = escape();
+        Scene& scene = made.scene;
+        if (grounded) {
+            scene.problem.parts[made.chip].pad_nets[1] = static_cast<int>(made.ground);
+            scene.problem.nets[made.ground].pins.push_back({made.chip, 1});
+        }
+        std::size_t owner = made.chip;
+        if (!own) {
+            owner = scene.problem.parts.size();
+            scene.add("Q", "two", scene.footprint("dot", square_variant(fixture::pad_half, 1, false)), fixture::via_owner_site);
+        }
+        const Pose at = scene.placement[owner];
+        scene.problem.parts[owner].via_sites = {Point{site.x - at.at.x, site.y - at.at.y}};
+        scene.problem.parts[owner].via_face = Face::top;
+        return scene;
+    };
+    require(has(kinds(with_site(beside_seat, false, false)), Breach::via_field),
+            "a thermal via of another part beside the via seat of a crowded pin closes its way out, though it clears the track");
+    require(has(kinds(with_site(beside_seat, true, false)), Breach::via_field), "the part's own thermal via may not close its own pin's way out");
+    require(!has(kinds(with_site(clear_of_seat, false, false)), Breach::via_field), "a thermal via clear of the seat leaves the way out open");
+    require(!has(kinds(with_site(beside_seat, false, true)), Breach::via_field), "a ground via does not close the way out of a ground pin");
+    Escape edged = escape();
+    edged.scene.placement[edged.chip].at = {fixture::chip_half + fixture::edge_pin, fixture::chip_site.y};
+    require(has(kinds(edged.scene), Breach::exit), "a pin whose track fits short of the board edge but whose via does not is walled in");
+    edged.scene.placement[edged.chip].at.x += fixture::seat_offset;
+    require(kinds(edged.scene).empty(), "with the via clear of the edge the pin has its way out");
+    Escape under = escape();
+    under.scene.add("C", "two", under.scene.footprint("dot", square_variant(fixture::pad_half, 1, false)), {seat.x, seat.y + fixture::under_offset},
+                    Face::bottom);
+    under.scene.connect(under.scene.net("OTHER", Category::signal), under.scene.problem.parts.size() - 1);
+    require(has(kinds(under.scene), Breach::exit), "a pad on the other face under the via seat closes the way out, the via being drilled through");
+    const std::size_t held = under.scene.problem.parts.size() - 1;
+    under.scene.problem.reserves.push_back({grown(Box{seat.x, seat.y, seat.x, seat.y}, fixture::chip_half), {under.chip, held}, "shared field", true, true});
+    require(has(kinds(under.scene), Breach::exit), "sharing a copper field with the pin's part does not let a pad stand under its via seat");
+}
+
 int main() {
     try {
         test_points_stay_on_their_net();
@@ -1210,6 +1302,7 @@ int main() {
         via_sites_stay_clear();
         walks_repeat_exactly();
         pin_exits_stay_clear();
+        pin_escapes_keep_room_for_a_via();
         std::cout << "layout kernel contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

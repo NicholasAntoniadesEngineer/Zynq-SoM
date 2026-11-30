@@ -431,6 +431,36 @@ void thermal_world_obstacles() {
     copper.copper.push_back(obstacle);
     require(sites(copper) == std::pair{104.0, 100.0},
         "escape copper extent cannot be culled by center distance");
+    constexpr double row_x = 102, row_y = 100.25, column_x = 1, row_pitch = 0.5, row_first = -0.75, pad_long = 0.8, pad_short = 0.25;
+    constexpr int row_count = 4;
+    constexpr std::pair<double, double> first_site{100, 100}, second_site{104, 100};
+    std::string rows = "(footprint row (layer F.Cu)";
+    int named = 0;
+    for (const double side : {-column_x, column_x})
+        for (int row = 0; row < row_count; ++row)
+            rows += " (pad " + std::to_string(++named) + " smd rect (at " + std::to_string(side) + " " +
+                    std::to_string(row_first + row * row_pitch) + ") (size " + std::to_string(pad_long) + " " +
+                    std::to_string(pad_short) + ") (layers F.Cu F.Paste F.Mask))";
+    rows += ")";
+    auto escaped = model;
+    auto chip = subject;
+    chip.ref = "U2";
+    chip.value = "ROW_CHIP";
+    chip.x = row_x;
+    chip.y = row_y;
+    chip.mod = pcb_check_footprint("row-chip", rows);
+    const auto pads = scan_mod_pads(chip.mod->document);
+    const auto lead = std::find_if(pads.begin(), pads.end(), [&](const auto &pad) {
+        return std::get<1>(pad) < 0 && std::get<2>(pad) == row_first + row_pitch;
+    });
+    require(lead != pads.end(), "the row chip has a pin facing the preferred site");
+    chip.pad_nets = {{std::get<0>(*lead), {2, "SIGNAL"}}};
+    escaped.insts.push_back(chip);
+    require(sites(escaped) == second_site,
+        "a thermal via is not seated in the way out of a crowded pin, its track and the via at its end, though it clears the pad");
+    auto unnamed = escaped;
+    unnamed.insts.back().pad_nets.clear();
+    require(sites(unnamed) == first_site, "a pin of no net needs no way out, so its pad alone bars the via");
     auto missing_ground = model;
     missing_ground.net_numbers.erase("GND");
     rejects([&] { plan_preferred_thermal_vias(missing_ground,policy); }, "resolved GND");

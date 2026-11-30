@@ -1,6 +1,7 @@
 #include "pcb_emit_internal.hpp"
 #include "schgen/embed_fp.hpp"
 #include "schgen/thermal_via_planning.hpp"
+#include "schgen/route_run.hpp"
 
 namespace schgen::pcb_emission {
 bool interface_label_part(const PcbFootprintInst& i,const PcbEmitPolicy& p) {
@@ -143,7 +144,43 @@ Sexpr embed(const PcbFootprintInst &i, const PcbEmitPolicy &p, const Uid &uid) {
     return out;
 }
 
-std::vector<ViaObstacle> thermal_obstacles(const PcbCheckModel &m, QuantizationCounts* counts) {
+std::vector<ViaObstacle> escape_obstacles(const std::vector<ViaObstacle> &pads, const PcbEmitPolicy &p) {
+    std::vector<ViaObstacle> out;
+    std::vector<const ViaObstacle *> flat;
+    double middle_x = 0, middle_y = 0;
+    for (const auto &pad : pads) {
+        middle_x += pad.cx;
+        middle_y += pad.cy;
+        if (pad.drill <= 0) flat.push_back(&pad);
+    }
+    if (static_cast<double>(flat.size()) < route::constants::dense_pins.value) return out;
+    middle_x /= static_cast<double>(pads.size());
+    middle_y /= static_cast<double>(pads.size());
+    const double crowd = p.default_track + 2 * p.default_clearance;
+    const double reach = p.signal_via_size + p.default_clearance;
+    const double half = p.default_track / 2;
+    const auto gap = [](const ViaObstacle &a, const ViaObstacle &b) {
+        return std::hypot(std::max(0.0, std::fabs(a.cx - b.cx) - a.hx - b.hx), std::max(0.0, std::fabs(a.cy - b.cy) - a.hy - b.hy));
+    };
+    for (const ViaObstacle *pad : flat) {
+        if (pad->nname.empty() || pad->nname == thermal_ground_net() || pad->hx == pad->hy) continue;
+        if (std::none_of(flat.begin(), flat.end(), [&](const ViaObstacle *other) {
+                return other != pad && other->nname != pad->nname && gap(*pad, *other) < crowd;
+            }))
+            continue;
+        const bool along_x = pad->hx > pad->hy;
+        const double sign = (along_x ? pad->cx >= middle_x : pad->cy >= middle_y) ? 1.0 : -1.0;
+        const double seat = (along_x ? pad->hx : pad->hy) + reach;
+        const double run = (seat + half) / 2;
+        const double sx = along_x ? pad->cx + sign * seat : pad->cx, sy = along_x ? pad->cy : pad->cy + sign * seat;
+        out.push_back({along_x ? pad->cx + sign * run : pad->cx, along_x ? pad->cy : pad->cy + sign * run, along_x ? run : half, along_x ? half : run,
+                       pad->nname, 0.0, "escape of " + pad->label});
+        out.push_back({sx, sy, p.signal_via_size / 2, p.signal_via_size / 2, pad->nname, p.signal_via_drill, "escape via seat of " + pad->label});
+    }
+    return out;
+}
+
+std::vector<ViaObstacle> thermal_obstacles(const PcbCheckModel &m, const PcbEmitPolicy &p, QuantizationCounts* counts) {
     std::map<int, std::string> net_names;
     for (const auto &[name, n] : m.net_numbers)
         net_names[n] = name;
@@ -160,14 +197,18 @@ std::vector<ViaObstacle> thermal_obstacles(const PcbCheckModel &m, QuantizationC
         auto found = scans.find(other.mod.get());
         if (found == scans.end())
             found = scans.emplace(other.mod.get(), scan_mod_pads(other.mod->document)).first;
+        std::vector<ViaObstacle> pads;
         for (const auto &[name, x, y, rot, w, h, drill] : found->second) {
             auto [wx, wy] = world_turned_point(other.x, other.y, x, y, other.rotation, 4);
             auto [hx, hy] = pad_half_extent(w, h, other.rotation + rot);
             auto net = other.pad_nets.find(name);
-            obstacles.push_back({wx, wy, hx, hy,
-                                 net == other.pad_nets.end() ? "" : net->second.second,
-                                 drill, other.ref + "." + name});
+            pads.push_back({wx, wy, hx, hy,
+                            net == other.pad_nets.end() ? "" : net->second.second,
+                            drill, other.ref + "." + name});
         }
+        const std::vector<ViaObstacle> escapes = escape_obstacles(pads, p);
+        obstacles.insert(obstacles.end(), pads.begin(), pads.end());
+        obstacles.insert(obstacles.end(), escapes.begin(), escapes.end());
     }
     for (const auto &c : m.copper)
         if (c.kind == "via") {
@@ -194,7 +235,7 @@ ThermalNodes thermal_nodes(const PcbModel &m, const PcbEmitPolicy &p, const Uid 
     auto g = m.net_numbers.find("GND");
     if (g == m.net_numbers.end() || !g->second || !has_thermal_subjects(m, p))
         return out;
-    const auto obstacles = thermal_obstacles(m, counts);
+    const auto obstacles = thermal_obstacles(m, p, counts);
     const auto rule = thermal_rule(m, p);
     std::vector<Points> polygons;
     std::vector<std::string> layers;
@@ -329,7 +370,7 @@ std::vector<PreferredThermalField> plan_preferred_thermal_vias(
     const auto ground = m.net_numbers.find("GND");
     if (ground == m.net_numbers.end() || !ground->second)
         throw PcbEmissionError("thermal planning requires a resolved GND net");
-    const auto obstacles = thermal_obstacles(m,counts);
+    const auto obstacles = thermal_obstacles(m,p,counts);
     const auto rule = thermal_rule(m,p);
     Points occupied;
     for (const auto& i : m.insts) {
@@ -354,7 +395,7 @@ std::vector<ThermalPadMove> thermal_pad_move_candidates(
     if (std::none_of(fields.begin(),fields.end(),[](const auto& field) {
             return field.sites.chosen.size()<field.requested;
         })) return {};
-    const auto obstacles=pcb_emission::thermal_obstacles(model,counts);
+    const auto obstacles=pcb_emission::thermal_obstacles(model,policy,counts);
     const auto rule=pcb_emission::thermal_rule(model,policy);
     std::map<std::string,std::set<std::string>> owners;
     for (const auto& part : model.insts)

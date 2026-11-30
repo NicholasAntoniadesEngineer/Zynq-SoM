@@ -110,14 +110,17 @@ private:
     struct Exit {
         Box box;
         int net = no_net;
+        Disc seat;
     };
     struct ExitPad {
         std::size_t pad = 0;
         Point out;
+        std::vector<std::size_t> crowders;
     };
     struct Shape {
         Box gate, body, bound;
         std::vector<Exit> exits;
+        Box lane;
         std::array<bool, edge_count> escape{};
         std::vector<Land> lands;
         std::vector<Box> named;
@@ -133,8 +136,9 @@ private:
 
     Shape shape_of(std::size_t part, const Pose& pose) const;
     std::vector<ExitPad> exit_pads_of(const Variant& variant) const;
-    bool exits_clear(const Shape& subject, const Shape& other, bool same_face) const;
+    bool exits_clear(const Shape& subject, const Shape& other, bool same_face, bool tracks) const;
     bool held_together(std::size_t first, std::size_t second) const;
+    bool fixed_together(std::size_t first, std::size_t second) const;
     Nm net_length(std::size_t net, std::size_t moved, const Pose* pose) const;
     std::vector<std::size_t> routed_nets(std::size_t part) const;
     std::vector<Key> keys_of(Box box) const;
@@ -180,6 +184,7 @@ private:
     bool owns(std::size_t reserve, std::size_t part) const;
     Nm rules_reach() const;
     bool via_blocked(std::size_t owner, const Pose& pose, const Shape& guest) const;
+    bool via_closes_exit(const std::vector<Point>& sites, const Shape& guest) const;
     std::vector<Move> waiting_moves(const std::vector<Move>& moves, std::vector<Move>& on_board) const;
     void carry_waiting(const std::vector<Move>& waiting);
     std::vector<Point> via_sites_at(std::size_t owner, const Pose& pose) const;
