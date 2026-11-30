@@ -181,6 +181,7 @@ public:
 private:
     template <typename Visit> void each_bucket(std::size_t first, std::size_t last, Box box, const Visit& visit) const;
     template <typename Visit> void each_cell(const Item& item, const Visit& visit) const;
+    template <typename Visit> void each_near(const Item& candidate, const Visit& visit) const;
     bool clash(const Item& candidate, const Item& other) const;
     bool kept_apart(const Item& candidate, const Item& other) const;
     void index(std::size_t id, bool insert);
@@ -189,7 +190,12 @@ private:
     const Board& board_;
     std::vector<Item> items_;
     std::vector<char> live_;
-    std::vector<Box> spans_;
+    struct Reach {
+        Box box;
+        Nm column = 0, row = 0;
+        std::size_t layer = 0;
+    };
+    std::vector<Reach> reaches_;
     std::size_t fixed_ = 0;
     Nm grid_column_ = 0, grid_row_ = 0, grid_columns_ = 0, grid_rows_ = 0;
     std::vector<std::vector<std::size_t>> grid_;

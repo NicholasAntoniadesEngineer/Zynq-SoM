@@ -372,15 +372,28 @@ bool World::clash(const Item& candidate, const Item& other) const {
     return other.drill > 0 && !apart(disc(other.shape.core[0], other.drill / 2), candidate.shape, board_.rules.hole_clearance);
 }
 
+template <typename Visit> void World::each_near(const Item& candidate, const Visit& visit) const {
+    const Box bound = candidate.shape.bound();
+    const Box near = reach_box(candidate, std::max({reach_, candidate.clearance, candidate.guard}) + 1);
+    const Nm low_column = std::clamp<Nm>(floor_cell(bound.x0 - reach_) - grid_column_, 0, grid_columns_ - 1), high_column = std::clamp<Nm>(floor_cell(bound.x1 + reach_) - grid_column_, 0, grid_columns_ - 1);
+    const Nm low_row = std::clamp<Nm>(floor_cell(bound.y0 - reach_) - grid_row_, 0, grid_rows_ - 1), high_row = std::clamp<Nm>(floor_cell(bound.y1 + reach_) - grid_row_, 0, grid_rows_ - 1);
+    for (std::size_t layer = candidate.first; layer <= candidate.last; ++layer)
+        for (Nm column = low_column; column <= high_column; ++column)
+            for (Nm row = low_row; row <= high_row; ++row)
+                for (const std::size_t id : grid_[static_cast<std::size_t>((static_cast<Nm>(layer) * grid_columns_ + column) * grid_rows_ + row)]) {
+                    const Reach& seat = reaches_[id];
+                    if (std::max(candidate.first, seat.layer) != layer || std::max(low_column, seat.column) != column || std::max(low_row, seat.row) != row) continue;
+                    if (live_[id] && within_reach(near, seat.box) && !visit(id)) return;
+                }
+}
+
 std::vector<std::size_t> World::conflicts(const Item& candidate) const {
     std::vector<std::size_t> found;
-    const Box near = reach_box(candidate, std::max({reach_, candidate.clearance, candidate.guard}) + 1);
-    each_cell(candidate, [&](const std::vector<std::size_t>& bucket) {
-        for (const std::size_t id : bucket)
-            if (live_[id] && within_reach(near, spans_[id]) && clash(candidate, items_[id])) found.push_back(id);
+    each_near(candidate, [&](std::size_t id) {
+        if (clash(candidate, items_[id])) found.push_back(id);
+        return true;
     });
     std::sort(found.begin(), found.end());
-    found.erase(std::unique(found.begin(), found.end()), found.end());
     return found;
 }
 
@@ -402,10 +415,9 @@ std::vector<std::size_t> World::meeting(const Item& candidate) const {
 std::optional<Conflict> World::conflict(const Item& candidate) const {
     if (candidate.kind != ItemKind::keepout && !within(candidate.shape, board_.outline, board_.rules.edge_clearance)) return Conflict{0, true};
     std::optional<std::size_t> least;
-    const Box near = reach_box(candidate, std::max({reach_, candidate.clearance, candidate.guard}) + 1);
-    each_cell(candidate, [&](const std::vector<std::size_t>& bucket) {
-        for (const std::size_t id : bucket)
-            if ((!least || id < *least) && live_[id] && within_reach(near, spans_[id]) && clash(candidate, items_[id])) least = id;
+    each_near(candidate, [&](std::size_t id) {
+        if ((!least || id < *least) && clash(candidate, items_[id])) least = id;
+        return true;
     });
     if (!least) return std::nullopt;
     return Conflict{*least, false};
@@ -413,12 +425,9 @@ std::optional<Conflict> World::conflict(const Item& candidate) const {
 
 bool World::clear_of(const Item& candidate) const {
     bool clear = true;
-    const Box near = reach_box(candidate, std::max({reach_, candidate.clearance, candidate.guard}) + 1);
-    each_cell(candidate, [&](const std::vector<std::size_t>& bucket) {
-        for (const std::size_t id : bucket) {
-            if (!clear) return;
-            if (live_[id] && within_reach(near, spans_[id]) && clash(candidate, items_[id])) clear = false;
-        }
+    each_near(candidate, [&](std::size_t id) {
+        clear = !clash(candidate, items_[id]);
+        return clear;
     });
     return clear;
 }
@@ -500,7 +509,9 @@ bool World::pierces_safely(const Item& drilled) const {
 std::size_t World::add(const Item& item) {
     items_.push_back(item);
     live_.push_back(1);
-    spans_.push_back(reach_box(item, std::max(item.clearance, item.guard)));
+    const Box bound = item.shape.bound();
+    reaches_.push_back({reach_box(item, std::max(item.clearance, item.guard)), std::clamp<Nm>(floor_cell(bound.x0) - grid_column_, 0, grid_columns_ - 1),
+                        std::clamp<Nm>(floor_cell(bound.y0) - grid_row_, 0, grid_rows_ - 1), item.first});
     index(items_.size() - 1, true);
     journal_.emplace_back(items_.size() - 1, true);
     ++changes_;
