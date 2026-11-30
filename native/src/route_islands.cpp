@@ -1,6 +1,7 @@
 #include "schgen/route_islands.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <deque>
 
 namespace schgen::route {
@@ -8,6 +9,10 @@ namespace {
 
 const Nm cell = static_cast<Nm>(constants::island_cell.value);
 constexpr std::int32_t bare = -1, fresh = -2;
+
+Nm floor_div(Nm value, Nm by) { return value >= 0 ? value / by : -((-value + by - 1) / by); }
+
+Nm ceil_div(Nm value, Nm by) { return -floor_div(-value, by); }
 
 }
 
@@ -141,6 +146,32 @@ std::vector<std::size_t> pierced(const IslandPicture& picture, const Item& hole,
     std::vector<std::size_t> found;
     if (picture.columns == 0) return found;
     const Nm ratio = picture.step / cell;
+    if (hole.shape.count == 1) {
+        const Point centre = hole.shape.core[0];
+        const Nm range = reach + hole.shape.radius, half = cell / 2;
+        if (range <= 0) return found;
+        const __int128 limit = static_cast<__int128>(range) * range;
+        const Nm fine_columns = picture.columns * ratio, fine_rows = picture.rows * ratio;
+        const Nm first_row = std::max<Nm>(0, floor_div(centre.y - range - picture.origin.y - half, cell)), last_row = std::min(fine_rows - 1, floor_div(centre.y + range - picture.origin.y - half, cell) + 1);
+        for (Nm coarse_row = first_row / ratio; coarse_row <= last_row / ratio; ++coarse_row) {
+            Nm low = fine_columns, high = -1;
+            for (Nm row = std::max(first_row, coarse_row * ratio); row <= std::min(last_row, coarse_row * ratio + ratio - 1); ++row) {
+                const Nm down = picture.origin.y + row * cell + half - centre.y;
+                const __int128 room = limit - static_cast<__int128>(down) * down;
+                if (room <= 0) continue;
+                Nm across = static_cast<Nm>(std::sqrt(static_cast<double>(room)));
+                while (across > 0 && static_cast<__int128>(across) * across >= room) --across;
+                while (static_cast<__int128>(across + 1) * (across + 1) < room) ++across;
+                low = std::min(low, std::max<Nm>(0, ceil_div(centre.x - across - picture.origin.x - half, cell)));
+                high = std::max(high, std::min(fine_columns - 1, floor_div(centre.x + across - picture.origin.x - half, cell)));
+            }
+            if (low > high) continue;
+            const std::size_t line = static_cast<std::size_t>(coarse_row * picture.columns);
+            for (Nm column = low / ratio; column <= high / ratio; ++column)
+                if (picture.copper[line + static_cast<std::size_t>(column)]) found.push_back(line + static_cast<std::size_t>(column));
+        }
+        return found;
+    }
     const Box bound = hole.shape.bound();
     const Nm first_column = std::max<Nm>(0, (bound.x0 - reach - picture.origin.x) / picture.step - 1), last_column = std::min(picture.columns - 1, (bound.x1 + reach - picture.origin.x) / picture.step + 1);
     const Nm first_row = std::max<Nm>(0, (bound.y0 - reach - picture.origin.y) / picture.step - 1), last_row = std::min(picture.rows - 1, (bound.y1 + reach - picture.origin.y) / picture.step + 1);
