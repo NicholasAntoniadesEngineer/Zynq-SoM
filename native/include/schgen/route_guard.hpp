@@ -81,9 +81,13 @@ private:
         std::int32_t feeder, source_of, sink_of;
         char open, used, limited_start, limited_end;
     };
+    struct Mark {
+        std::uint32_t stamp = 0, came = 0;
+    };
     struct Scratch {
         std::vector<Spot> spots;
-        std::vector<std::uint32_t> came, seen, queue, starts;
+        std::vector<Mark> marks;
+        std::vector<std::uint32_t> queue, starts;
         std::uint32_t stamp = 0;
         std::vector<std::size_t> free_source, free_sink, chain;
         std::vector<std::pair<std::int32_t, std::size_t>> crossing;

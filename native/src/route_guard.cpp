@@ -423,9 +423,8 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
     };
     Scratch& work = scratch_;
     work.spots.assign(count, Spot{none, none, none, 0, 0, 0, 0});
-    if (work.came.size() < 2 * count) {
-        work.came.assign(2 * count, 0);
-        work.seen.assign(2 * count, 0);
+    if (work.marks.size() < 2 * count) {
+        work.marks.assign(2 * count, Mark{});
         work.queue.assign(2 * count, 0);
         work.stamp = 0;
     }
@@ -503,20 +502,24 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
         }
     for (std::size_t local = 0; local < count; ++local)
         if (spot[local].limited_start || (spot[local].source_of != none && spot[local].open)) starts.push_back(static_cast<std::uint32_t>(local));
-    std::vector<std::uint32_t>&came = work.came, &seen = work.seen, &queue = work.queue;
+    for (Spot& one : spot) one.open = one.open && one.source_of == none;
+    std::vector<Mark>& marks = work.marks;
+    std::vector<std::uint32_t>& queue = work.queue;
     std::uint32_t& stamp = work.stamp;
     const std::array<std::int32_t, 4> offsets{1, static_cast<std::int32_t>(span), -1, -static_cast<std::int32_t>(span)};
     const std::uint32_t unreached = static_cast<std::uint32_t>(2 * count);
     for (std::size_t mended = 0; mended < wanted; ++mended) {
         if (++stamp == 0) {
-            std::fill(seen.begin(), seen.end(), 0);
+            std::fill(marks.begin(), marks.end(), Mark{});
             stamp = 1;
         }
-        std::size_t head = 0, tail = 0;
+        const std::uint32_t mark = stamp;
+        std::uint32_t head = 0, tail = 0;
         const auto visit = [&](std::uint32_t next, std::uint32_t via) {
-            if (seen[next] == stamp) return;
-            seen[next] = stamp;
-            came[next] = via;
+            Mark& seen = marks[next];
+            if (seen.stamp == mark) return;
+            seen.stamp = mark;
+            seen.came = via;
             queue[tail++] = next;
         };
         for (const std::uint32_t local : starts) {
@@ -525,30 +528,33 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
             visit(leaving, leaving);
         }
         std::uint32_t reached = unreached;
-        while (head < tail && reached == unreached) {
+        while (head < tail) {
             const std::uint32_t here = queue[head++], at = here / 2;
+            const Spot& from = spot[at];
             if (here % 2 == 1) {
                 for (const std::int32_t offset : offsets) {
                     const std::uint32_t next = static_cast<std::uint32_t>(static_cast<std::int32_t>(at) + offset);
-                    if (!spot[next].open || spot[next].source_of != none || spot[next].feeder == static_cast<std::int32_t>(at)) continue;
-                    const bool sink = spot[next].sink_of != none;
-                    if (sink && free_sink[static_cast<std::size_t>(spot[next].sink_of)] == 0) continue;
+                    const Spot& to = spot[next];
+                    if (!to.open || to.feeder == static_cast<std::int32_t>(at)) continue;
+                    const bool sink = to.sink_of != none;
+                    if (sink && free_sink[static_cast<std::size_t>(to.sink_of)] == 0) continue;
                     visit(2 * next, here);
-                    if (sink || spot[next].limited_end) {
+                    if (sink || to.limited_end) {
                         reached = 2 * next;
                         break;
                     }
                 }
-                if (reached == unreached && spot[at].used && spot[at].source_of == none && !spot[at].limited_start) visit(2 * at, here);
+                if (reached != unreached) break;
+                if (from.used && from.source_of == none && !from.limited_start) visit(2 * at, here);
             } else {
-                if (!spot[at].used) visit(here + 1, here);
-                if (spot[at].feeder >= 0) visit(2 * static_cast<std::uint32_t>(spot[at].feeder) + 1, here);
+                if (!from.used) visit(here + 1, here);
+                if (from.feeder >= 0) visit(2 * static_cast<std::uint32_t>(from.feeder) + 1, here);
             }
         }
         if (reached == unreached) return false;
         std::uint32_t origin = reached;
-        for (std::uint32_t step = reached; came[step] != step; step = came[step]) {
-            const std::uint32_t before = came[step], at = step / 2, behind = before / 2;
+        for (std::uint32_t step = reached; marks[step].came != step; step = marks[step].came) {
+            const std::uint32_t before = marks[step].came, at = step / 2, behind = before / 2;
             if (step % 2 == 0 && before % 2 == 1 && at != behind) {
                 if (spot[at].sink_of == none) spot[at].feeder = static_cast<std::int32_t>(behind);
             } else if (step % 2 == 1 && before % 2 == 0 && at == behind) {
@@ -558,7 +564,7 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
             } else if (step % 2 == 1 && before % 2 == 0 && at != behind) {
                 if (spot[behind].feeder == static_cast<std::int32_t>(at)) spot[behind].feeder = none;
             }
-            origin = came[step];
+            origin = marks[step].came;
         }
         const std::uint32_t start = origin / 2, end = reached / 2;
         if (spot[start].limited_start) spot[start].limited_start = 0;
