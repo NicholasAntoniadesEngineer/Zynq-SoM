@@ -275,7 +275,7 @@ void PourGuard::refresh(Pour& pour) {
 void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved) const {
     for (std::size_t one = 0; one < pour.judges.size(); ++one)
         if (before[one].flow != pour.judges[one].flow) {
-            pour.verdicts.clear();
+            for (Tile& tile : pour.tiles) tile.verdicts.clear();
             return;
         }
     const std::size_t count = moved.size();
@@ -309,10 +309,10 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
         for (std::size_t column = 0; column < columns; ++column)
             sum[(row + 1) * (columns + 1) + column + 1] = sum[row * (columns + 1) + column + 1] + sum[(row + 1) * (columns + 1) + column] - sum[row * (columns + 1) + column] +
                                                           static_cast<std::uint32_t>(moved[row * columns + column]);
-    const auto touched = [&](const std::array<Nm, 3>& key) {
-        const Nm range = pour.reach + key[2], step = picture.step;
-        const Nm first_column = floor_of(key[0] - range - picture.origin.x, step) - 1, last_column = floor_of(key[0] + range - picture.origin.x, step) + 1;
-        const Nm first_row = floor_of(key[1] - range - picture.origin.y, step) - 1, last_row = floor_of(key[1] + range - picture.origin.y, step) + 1;
+    const auto touched = [&](const Box& centres, Nm radius) {
+        const Nm range = pour.reach + radius, step = picture.step;
+        const Nm first_column = floor_of(centres.x0 - range - picture.origin.x, step) - 1, last_column = floor_of(centres.x1 + range - picture.origin.x, step) + 1;
+        const Nm first_row = floor_of(centres.y0 - range - picture.origin.y, step) - 1, last_row = floor_of(centres.y1 + range - picture.origin.y, step) + 1;
         const Nm grow = static_cast<Nm>(constants::reroute_reach.value) * (std::max(last_column - first_column, last_row - first_row) + 1) + 1;
         const Nm low_column = std::max<Nm>(0, first_column - grow), high_column = std::min(picture.columns - 1, last_column + grow);
         const Nm low_row = std::max<Nm>(0, first_row - grow), high_row = std::min(picture.rows - 1, last_row + grow);
@@ -320,7 +320,25 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
         const auto at = [&](Nm row, Nm column) { return sum[static_cast<std::size_t>(row) * (columns + 1) + static_cast<std::size_t>(column)]; };
         return at(high_row + 1, high_column + 1) - at(low_row, high_column + 1) - at(high_row + 1, low_column) + at(low_row, low_column) != 0;
     };
-    for (auto entry = pour.verdicts.begin(); entry != pour.verdicts.end();) entry = touched(entry->first) ? pour.verdicts.erase(entry) : std::next(entry);
+    for (Tile& tile : pour.tiles) {
+        if (tile.verdicts.empty() || !touched(tile.centres, tile.radius)) continue;
+        for (auto entry = tile.verdicts.begin(); entry != tile.verdicts.end();) {
+            const std::array<Nm, 3>& key = entry->first;
+            entry = touched({key[0], key[1], key[0], key[1]}, key[2]) ? tile.verdicts.erase(entry) : std::next(entry);
+        }
+    }
+}
+
+PourGuard::Tile& PourGuard::tile_of(Pour& pour, const std::array<Nm, 3>& key) const {
+    const Nm side = static_cast<Nm>(constants::verdict_tile.value) * pour.picture.step;
+    if (pour.tiles.empty()) {
+        pour.tile_columns = (pour.picture.columns * pour.picture.step + side - 1) / side;
+        pour.tile_rows = (pour.picture.rows * pour.picture.step + side - 1) / side;
+        pour.tiles.resize(static_cast<std::size_t>(pour.tile_columns * pour.tile_rows));
+    }
+    const Nm column = std::clamp<Nm>(floor_of(key[0] - pour.picture.origin.x, side), 0, pour.tile_columns - 1);
+    const Nm row = std::clamp<Nm>(floor_of(key[1] - pour.picture.origin.y, side), 0, pour.tile_rows - 1);
+    return pour.tiles[static_cast<std::size_t>(row * pour.tile_columns + column)];
 }
 
 bool PourGuard::admits(const Item& drilled) {
@@ -330,13 +348,16 @@ bool PourGuard::admits(const Item& drilled) {
         if (!touches(pour, drilled)) continue;
         refresh(pour);
         const std::array<Nm, 3> key{drilled.shape.core[0].x, drilled.shape.core[0].y, drilled.shape.radius};
-        const auto known = pour.verdicts.find(key);
-        if (known != pour.verdicts.end()) {
+        Tile& tile = tile_of(pour, key);
+        const auto known = tile.verdicts.find(key);
+        if (known != tile.verdicts.end()) {
             if (!known->second) return false;
             continue;
         }
         const bool kept = keeps(pour, drilled);
-        pour.verdicts.emplace(key, kept);
+        tile.centres = tile.verdicts.empty() ? Box{key[0], key[1], key[0], key[1]} : layout::united(tile.centres, Box{key[0], key[1], key[0], key[1]});
+        tile.radius = tile.verdicts.empty() ? key[2] : std::max(tile.radius, key[2]);
+        tile.verdicts.emplace(key, kept);
         if (!kept) return false;
     }
     return true;

@@ -19,7 +19,9 @@ inline constexpr NamedConstant reroute_reach{"reroute_reach", 2, "holes", "polic
     "how far around a new hole, in widths of that hole, the guard looks for copper to take the current paths the hole would cut; a way round that runs farther off is not sought and the via is refused, which can only keep more copper than the route check needs"};
 inline constexpr NamedConstant diagonal_share{"diagonal_share", 0.70710678118654752, "ratio", "geometry",
     "sine of 45 degrees: paths of single cells that step diagonally lie this far apart across their run, so a hole of a given width can cut one over this many more of them than of paths that run straight; the spare paths kept beside a pour's width cover that many, and one partly cut cell at each side"};
-inline constexpr std::array route_guard_registry{reroute_reach, diagonal_share};
+inline constexpr NamedConstant verdict_tile{"verdict_tile", 32, "cells", "policy",
+    "side, in cells of a pour's current picture, of the squares the guard files its answers about via sites in; when the pour's current paths move, only the squares within a reroute window of the move are looked through. About the reach of the widest window a via hole is rerouted in, so a move reaches few squares"};
+inline constexpr std::array route_guard_registry{reroute_reach, diagonal_share, verdict_tile};
 }
 
 struct PourShortfall {
@@ -63,6 +65,11 @@ private:
     struct SpotHash {
         std::size_t operator()(const std::array<Nm, 3>& key) const { return std::hash<std::string_view>{}(std::string_view(reinterpret_cast<const char*>(key.data()), sizeof(key))); }
     };
+    struct Tile {
+        std::unordered_map<std::array<Nm, 3>, bool, SpotHash> verdicts;
+        Box centres{};
+        Nm radius = 0;
+    };
     struct Pour {
         std::size_t layer = 0;
         int net = no_net;
@@ -73,7 +80,8 @@ private:
         std::vector<std::uint8_t> sides;
         std::vector<Judge> judges;
         std::vector<Hole> holes;
-        std::unordered_map<std::array<Nm, 3>, bool, SpotHash> verdicts;
+        std::vector<Tile> tiles;
+        Nm tile_columns = 0, tile_rows = 0;
         std::optional<std::size_t> settled;
     };
 
@@ -96,6 +104,7 @@ private:
     void discover();
     bool touches(const Pour& pour, const Item& drilled) const;
     bool settle(Pour& pour);
+    Tile& tile_of(Pour& pour, const std::array<Nm, 3>& key) const;
     void refresh(Pour& pour);
     void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved) const;
     bool keeps(const Pour& pour, const Item& drilled);
