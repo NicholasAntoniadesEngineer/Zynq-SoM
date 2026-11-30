@@ -79,6 +79,7 @@ public:
     bool seat_together(const std::vector<Move>& moves);
     bool covers_via_sites(std::size_t part) const;
     bool release(std::size_t part);
+    bool free_field(std::size_t owner);
     void restore(const Snapshot& snapshot);
     const std::vector<Box>& reserves() const { return reserve_boxes_; }
     bool outline_holds() const;
@@ -86,6 +87,7 @@ public:
     bool move_many(const std::vector<Move>& moves) { return attempt(moves, nullptr, true); }
     Probe probe(const std::vector<Move>& moves);
     std::optional<Violation> breach(std::size_t part) const { return breach_at(part, 0, nullptr); }
+    std::vector<Violation> breaches(std::size_t part) const;
     TapFigure tap_figure(const Tap& rule) const;
     Nm tap_room(const Tap& rule) const;
     std::vector<Violation> violations() const;
@@ -108,14 +110,17 @@ private:
     struct Exit {
         Box box;
         int net = no_net;
+        Disc seat;
     };
     struct ExitPad {
         std::size_t pad = 0;
         Point out;
+        std::vector<std::size_t> crowders;
     };
     struct Shape {
         Box gate, body, bound;
         std::vector<Exit> exits;
+        Box lane;
         std::array<bool, edge_count> escape{};
         std::vector<Land> lands;
         std::vector<Box> named;
@@ -131,8 +136,9 @@ private:
 
     Shape shape_of(std::size_t part, const Pose& pose) const;
     std::vector<ExitPad> exit_pads_of(const Variant& variant) const;
-    bool exits_clear(const Shape& subject, const Shape& other, bool same_face) const;
+    bool exits_clear(const Shape& subject, const Shape& other, bool same_face, bool tracks) const;
     bool held_together(std::size_t first, std::size_t second) const;
+    bool fixed_together(std::size_t first, std::size_t second) const;
     Nm net_length(std::size_t net, std::size_t moved, const Pose* pose) const;
     std::vector<std::size_t> routed_nets(std::size_t part) const;
     std::vector<Key> keys_of(Box box) const;
@@ -178,6 +184,7 @@ private:
     bool owns(std::size_t reserve, std::size_t part) const;
     Nm rules_reach() const;
     bool via_blocked(std::size_t owner, const Pose& pose, const Shape& guest) const;
+    bool via_closes_exit(const std::vector<Point>& sites, const Shape& guest) const;
     std::vector<Move> waiting_moves(const std::vector<Move>& moves, std::vector<Move>& on_board) const;
     void carry_waiting(const std::vector<Move>& waiting);
     std::vector<Point> via_sites_at(std::size_t owner, const Pose& pose) const;

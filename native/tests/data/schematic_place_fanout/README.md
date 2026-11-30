@@ -90,3 +90,10 @@ was a defect the engine now refuses:
   engine now draws the first with the pin and seats the others beside the net.
 
 Their expected state is the native result of the same operations.
+
+## Cases re-captured from the native engine (2026-11-30)
+
+Fourteen more cases carry a `revised` reason in `cases.json`: twelve drew a
+rail symbol upside down (now turned aside to an upright symbol), and
+`fan_pull` and `fan_two_pulls` hung R1 160 mm from its pin after the hang
+column search ran out (the part now waits for the seat beside its net).

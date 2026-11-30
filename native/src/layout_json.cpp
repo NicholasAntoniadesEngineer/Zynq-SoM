@@ -3,6 +3,7 @@
 #include "schgen/json_text.hpp"
 
 #include <cmath>
+#include <optional>
 
 namespace schgen::layout {
 namespace {
@@ -14,7 +15,7 @@ using json_text::object;
 using json_text::text_value;
 
 inline constexpr std::size_t reserve_corners = 4;
-const char* const schema_name = "schgen.layout-problem/13";
+const char* const schema_name = "schgen.layout-problem/15";
 inline constexpr std::size_t point_fields = 2, disc_fields = 3, box_fields = 4;
 
 std::string point_json(Point point) { return array({integer(point.x), integer(point.y)}); }
@@ -32,6 +33,8 @@ std::string box_json(Box box) {
 std::string disc_json(Disc disc) {
     return array({integer(disc.centre.x), integer(disc.centre.y), integer(disc.radius)});
 }
+
+std::string length_json(const std::optional<Nm>& length) { return length ? integer(*length) : std::string("null"); }
 
 const char* category_name(Category category) {
     switch (category) {
@@ -98,6 +101,13 @@ Disc disc_of(const JsonNode& node) {
 }
 
 bool flag(const JsonNode& node, const std::string& key) { return field(node, key, JsonKind::Bool).bool_value; }
+
+std::optional<Nm> length_of(const JsonNode& node, const std::string& key) {
+    const JsonNode* value = object_field(node, key);
+    if (!value) throw LayoutError("layout: field " + key + " is missing");
+    if (value->kind == JsonKind::Null) return std::nullopt;
+    return whole(field(node, key, JsonKind::Number));
+}
 
 std::string text(const JsonNode& node, const std::string& key) {
     return field(node, key, JsonKind::String).string_value;
@@ -372,6 +382,16 @@ std::string document_json(const Problem& problem, const Placement& placement) {
                                 {"via_face", text_value(part.via_face == Face::top ? "top" : "bottom")},
                                 {"connector", boolean(part.connector)},
                                 {"overmold", boolean(part.overmold)},
+                                {"access", length_json(part.access)},
+                                {"access_front", length_json(part.access_front)},
+                                {"plug_width", length_json(part.plug_width)},
+                                {"mouth", part.mouth ? point_json(*part.mouth) : "null"},
+                                {"plug", part.plug ? object({{"mouth", point_json(part.plug->mouth)},
+                                                             {"rear_mouth", point_json(part.plug->rear_mouth)},
+                                                             {"depth", integer(part.plug->depth)},
+                                                             {"width", integer(part.plug->width)},
+                                                             {"clear_height", integer(part.plug->clear_height)}})
+                                                   : "null"},
                                 {"edge", part.edge ? object({{"mouth", point_json(part.edge->mouth)},
                                                              {"rear_mouth", point_json(part.edge->rear_mouth)},
                                                              {"reach", integer(part.edge->reach)},
@@ -437,6 +457,8 @@ std::string document_json(const Problem& problem, const Placement& placement) {
                           {"exit_width", integer(problem.rules.exit_width)},
                           {"exit_reach", integer(problem.rules.exit_reach)},
                           {"exit_crowd", integer(problem.rules.exit_crowd)},
+                          {"exit_via", integer(problem.rules.exit_via)},
+                          {"exit_drill", integer(problem.rules.exit_drill)},
                           {"exit_pins", integer(static_cast<long long>(problem.rules.exit_pins))},
                           {"dispersion_limit", json_text::number(problem.rules.dispersion_limit)},
                           {"dispersion_floor", integer(static_cast<long long>(problem.rules.dispersion_floor))}})},
@@ -473,7 +495,7 @@ Document read_document(const JsonNode& root) {
                                 "tall_module_clearance", "copper_clearance",
                                 "edge_clearance", "edge_setback", "plane_margin", "dispersion_limit",
                                 "via_pad", "via_ground", "via_hole", "via_edge", "via_net",
-                                "exit_width", "exit_reach", "exit_crowd", "exit_pins",
+                                "exit_width", "exit_reach", "exit_crowd", "exit_via", "exit_drill", "exit_pins",
                                 "dispersion_floor"},
                         "layout rules");
     problem.rules.compare_guard = whole(field(rules, "compare_guard", JsonKind::Number));
@@ -493,6 +515,8 @@ Document read_document(const JsonNode& root) {
         problem.rules.exit_width = whole(field(rules, "exit_width", JsonKind::Number));
         problem.rules.exit_reach = whole(field(rules, "exit_reach", JsonKind::Number));
         problem.rules.exit_crowd = whole(field(rules, "exit_crowd", JsonKind::Number));
+        problem.rules.exit_via = whole(field(rules, "exit_via", JsonKind::Number));
+        problem.rules.exit_drill = whole(field(rules, "exit_drill", JsonKind::Number));
         problem.rules.exit_pins = static_cast<std::size_t>(whole(field(rules, "exit_pins", JsonKind::Number)));
     }
     problem.rules.module_clearance = whole(field(rules, "module_clearance", JsonKind::Number));
@@ -517,8 +541,8 @@ Document read_document(const JsonNode& root) {
                                     "fanout_pins", "fanout_need", "spacing", "fanout_subject", "escape_top",
                                     "escape_bottom", "never_crowds",
                                     "cluster_passive", "fixed", "top_only", "core_exempt", "cohesion_member", "module",
-                                    "field_source", "field_sensitive", "connector", "overmold", "edge", "corner", "tie", "owner", "via_sites",
-                                    "via_face"},
+                                    "field_source", "field_sensitive", "connector", "overmold", "access", "access_front", "plug_width", "mouth", "plug",
+                                    "edge", "corner", "tie", "owner", "via_sites", "via_face"},
                             "layout part");
         Part part;
         part.reference = text(entry, "reference");
@@ -562,6 +586,20 @@ Document read_document(const JsonNode& root) {
         }
         part.connector = flag(entry, "connector");
         part.overmold = flag(entry, "overmold");
+        part.access = length_of(entry, "access");
+        part.access_front = length_of(entry, "access_front");
+        part.plug_width = length_of(entry, "plug_width");
+        const JsonNode* mouth = object_field(entry, "mouth");
+        if (!mouth) throw LayoutError("layout: field mouth is missing");
+        if (mouth->kind != JsonKind::Null) part.mouth = point_of(*mouth);
+        const JsonNode* plug = object_field(entry, "plug");
+        if (!plug) throw LayoutError("layout: field plug is missing");
+        if (plug->kind != JsonKind::Null) {
+            reject_unknown_keys(*plug, {"mouth", "rear_mouth", "depth", "width", "clear_height"}, "layout plug rule");
+            part.plug = PlugRule{point_of(field(*plug, "mouth", JsonKind::Array)), point_of(field(*plug, "rear_mouth", JsonKind::Array)),
+                                 whole(field(*plug, "depth", JsonKind::Number)), whole(field(*plug, "width", JsonKind::Number)),
+                                 whole(field(*plug, "clear_height", JsonKind::Number))};
+        }
         const JsonNode* edge = object_field(entry, "edge");
         if (!edge) throw LayoutError("layout: field edge is missing");
         if (edge->kind != JsonKind::Null) {
