@@ -189,6 +189,7 @@ private:
     const Board& board_;
     std::vector<Item> items_;
     std::vector<char> live_;
+    std::vector<Box> spans_;
     std::size_t fixed_ = 0;
     Nm grid_column_ = 0, grid_row_ = 0, grid_columns_ = 0, grid_rows_ = 0;
     std::vector<std::vector<std::size_t>> grid_;
