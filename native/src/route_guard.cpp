@@ -340,35 +340,28 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
         return static_cast<std::int32_t>((row - low_row + 1) * span + column - low_column + 1);
     };
     Scratch& work = scratch_;
-    work.open.assign(count, 0);
-    work.used.assign(count, 0);
-    work.limited_start.assign(count, 0);
-    work.limited_end.assign(count, 0);
-    work.feeder.assign(count, none);
-    work.source_of.assign(count, none);
-    work.sink_of.assign(count, none);
+    work.spots.assign(count, Spot{none, none, none, 0, 0, 0, 0});
     if (work.came.size() < 2 * count) {
         work.came.assign(2 * count, 0);
         work.seen.assign(2 * count, 0);
         work.queue.assign(2 * count, 0);
         work.stamp = 0;
     }
-    std::vector<char>&open = work.open, &used = work.used, &limited_start = work.limited_start, &limited_end = work.limited_end;
-    std::vector<std::int32_t>&feeder = work.feeder, &source_of = work.source_of, &sink_of = work.sink_of;
+    std::vector<Spot>& spot = work.spots;
     std::vector<std::uint32_t>& starts = work.starts;
     starts.clear();
     for (Nm row = 0; row < tall; ++row) {
         const std::size_t base = static_cast<std::size_t>((row + low_row) * columns + low_column), line = static_cast<std::size_t>((row + 1) * span + 1);
         for (Nm column = 0; column < wide; ++column) {
             const std::size_t at = base + static_cast<std::size_t>(column), local = line + static_cast<std::size_t>(column);
-            open[local] = picture.copper[at] && pour.blocked[at] == 0;
-            used[local] = judge.used[at];
-            source_of[local] = judge.source_of[at];
-            sink_of[local] = judge.sink_of[at];
-            if (judge.feeder[at] != none) feeder[local] = local_of(static_cast<std::size_t>(judge.feeder[at]));
+            spot[local].open = picture.copper[at] && pour.blocked[at] == 0;
+            spot[local].used = judge.used[at];
+            spot[local].source_of = judge.source_of[at];
+            spot[local].sink_of = judge.sink_of[at];
+            if (judge.feeder[at] != none) spot[local].feeder = local_of(static_cast<std::size_t>(judge.feeder[at]));
         }
     }
-    for (const std::size_t at : cells) open[static_cast<std::size_t>(local_of(at))] = 0;
+    for (const std::size_t at : cells) spot[static_cast<std::size_t>(local_of(at))].open = 0;
     std::vector<std::size_t>&free_source = work.free_source, &free_sink = work.free_sink;
     free_source.assign(judge.source_room.size(), 0);
     free_sink.assign(judge.sink_room.size(), 0);
@@ -409,16 +402,16 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
         for (std::size_t index = begin; index < end; ++index) {
             const std::int32_t local = local_of(chain[index]);
             if (local == none) continue;
-            used[static_cast<std::size_t>(local)] = 0;
-            feeder[static_cast<std::size_t>(local)] = none;
+            spot[static_cast<std::size_t>(local)].used = 0;
+            spot[static_cast<std::size_t>(local)].feeder = none;
         }
         if (begin == 0) ++free_source[static_cast<std::size_t>(judge.source_of[static_cast<std::size_t>(judge.feeder[chain.front()])])];
-        else limited_start[static_cast<std::size_t>(local_of(chain[begin - 1]))] = 1;
+        else spot[static_cast<std::size_t>(local_of(chain[begin - 1]))].limited_start = 1;
         if (end == chain.size()) ++free_sink[static_cast<std::size_t>(judge.sink_of[static_cast<std::size_t>(judge.outlet[chain.back()])])];
         else {
             const std::size_t after = static_cast<std::size_t>(local_of(chain[end]));
-            limited_end[after] = 1;
-            feeder[after] = none;
+            spot[after].limited_end = 1;
+            spot[after].feeder = none;
         }
     }
     for (const auto& [from, to] : judge.direct)
@@ -427,7 +420,7 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
             ++free_sink[static_cast<std::size_t>(judge.sink_of[to])];
         }
     for (std::size_t local = 0; local < count; ++local)
-        if (limited_start[local] || (source_of[local] != none && open[local])) starts.push_back(static_cast<std::uint32_t>(local));
+        if (spot[local].limited_start || (spot[local].source_of != none && spot[local].open)) starts.push_back(static_cast<std::uint32_t>(local));
     std::vector<std::uint32_t>&came = work.came, &seen = work.seen, &queue = work.queue;
     std::uint32_t& stamp = work.stamp;
     const std::array<std::int32_t, 4> offsets{1, static_cast<std::int32_t>(span), -1, -static_cast<std::int32_t>(span)};
@@ -445,7 +438,7 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
             queue[tail++] = next;
         };
         for (const std::uint32_t local : starts) {
-            if (!limited_start[local] && !(source_of[local] != none && free_source[static_cast<std::size_t>(source_of[local])] > 0)) continue;
+            if (!spot[local].limited_start && !(spot[local].source_of != none && free_source[static_cast<std::size_t>(spot[local].source_of)] > 0)) continue;
             const std::uint32_t leaving = 2 * local + 1;
             visit(leaving, leaving);
         }
@@ -455,19 +448,19 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
             if (here % 2 == 1) {
                 for (const std::int32_t offset : offsets) {
                     const std::uint32_t next = static_cast<std::uint32_t>(static_cast<std::int32_t>(at) + offset);
-                    if (!open[next] || source_of[next] != none || feeder[next] == static_cast<std::int32_t>(at)) continue;
-                    const bool sink = sink_of[next] != none;
-                    if (sink && free_sink[static_cast<std::size_t>(sink_of[next])] == 0) continue;
+                    if (!spot[next].open || spot[next].source_of != none || spot[next].feeder == static_cast<std::int32_t>(at)) continue;
+                    const bool sink = spot[next].sink_of != none;
+                    if (sink && free_sink[static_cast<std::size_t>(spot[next].sink_of)] == 0) continue;
                     visit(2 * next, here);
-                    if (sink || limited_end[next]) {
+                    if (sink || spot[next].limited_end) {
                         reached = 2 * next;
                         break;
                     }
                 }
-                if (reached == unreached && used[at] && source_of[at] == none && !limited_start[at]) visit(2 * at, here);
+                if (reached == unreached && spot[at].used && spot[at].source_of == none && !spot[at].limited_start) visit(2 * at, here);
             } else {
-                if (!used[at]) visit(here + 1, here);
-                if (feeder[at] >= 0) visit(2 * static_cast<std::uint32_t>(feeder[at]) + 1, here);
+                if (!spot[at].used) visit(here + 1, here);
+                if (spot[at].feeder >= 0) visit(2 * static_cast<std::uint32_t>(spot[at].feeder) + 1, here);
             }
         }
         if (reached == unreached) return false;
@@ -475,21 +468,21 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
         for (std::uint32_t step = reached; came[step] != step; step = came[step]) {
             const std::uint32_t before = came[step], at = step / 2, behind = before / 2;
             if (step % 2 == 0 && before % 2 == 1 && at != behind) {
-                if (sink_of[at] == none) feeder[at] = static_cast<std::int32_t>(behind);
+                if (spot[at].sink_of == none) spot[at].feeder = static_cast<std::int32_t>(behind);
             } else if (step % 2 == 1 && before % 2 == 0 && at == behind) {
-                used[at] = 1;
+                spot[at].used = 1;
             } else if (step % 2 == 0 && before % 2 == 1 && at == behind) {
-                used[at] = 0;
+                spot[at].used = 0;
             } else if (step % 2 == 1 && before % 2 == 0 && at != behind) {
-                if (feeder[behind] == static_cast<std::int32_t>(at)) feeder[behind] = none;
+                if (spot[behind].feeder == static_cast<std::int32_t>(at)) spot[behind].feeder = none;
             }
             origin = came[step];
         }
         const std::uint32_t start = origin / 2, end = reached / 2;
-        if (limited_start[start]) limited_start[start] = 0;
-        else --free_source[static_cast<std::size_t>(source_of[start])];
-        if (limited_end[end]) limited_end[end] = 0;
-        else --free_sink[static_cast<std::size_t>(sink_of[end])];
+        if (spot[start].limited_start) spot[start].limited_start = 0;
+        else --free_source[static_cast<std::size_t>(spot[start].source_of)];
+        if (spot[end].limited_end) spot[end].limited_end = 0;
+        else --free_sink[static_cast<std::size_t>(spot[end].sink_of)];
     }
     return true;
 }

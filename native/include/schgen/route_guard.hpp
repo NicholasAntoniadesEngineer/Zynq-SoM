@@ -62,9 +62,12 @@ private:
         std::map<std::array<Nm, 3>, bool> verdicts;
     };
 
+    struct Spot {
+        std::int32_t feeder, source_of, sink_of;
+        char open, used, limited_start, limited_end;
+    };
     struct Scratch {
-        std::vector<char> open, used, limited_start, limited_end;
-        std::vector<std::int32_t> feeder, source_of, sink_of;
+        std::vector<Spot> spots;
         std::vector<std::uint32_t> came, seen, queue, starts;
         std::uint32_t stamp = 0;
         std::vector<std::size_t> free_source, free_sink, chain;
