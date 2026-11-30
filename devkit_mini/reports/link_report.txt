@@ -1,13 +1,13 @@
 schgen link report
 ============================================================
-sheets (12): debug_boot, mechanical, pd_input, power, power_mon, power_som, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_uart_connector
+sheets (13): debug_boot, fan, mechanical, pd_input, power, power_mon, power_som, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_uart_connector
 
 alias map (rails only, exact, enumerated):
   (no pure spelling aliases)
   carrier '+5V_SOM' == SoM 'VIN'  (P0 REBIND, not a spelling alias — wave3_function_map.md P0)
   (identity rails +3V3 / +1V8 / GND need no entry; signals are never aliased)
 
-bound ports (235):
+bound ports (237):
   debug_boot:ZYNQ_TMS -> sheet som_j1:ZYNQ_TMS; SoM ZYNQ_TMS (J1.66)
   debug_boot:ZYNQ_TCK -> sheet som_j1:ZYNQ_TCK; SoM ZYNQ_TCK (J1.64)
   debug_boot:ZYNQ_TDO -> sheet som_j1:ZYNQ_TDO; SoM ZYNQ_TDO (J1.68)
@@ -23,6 +23,8 @@ bound ports (235):
   debug_boot:SDIO_CLK [sd_bus] -> sheet som_j1:SDIO_CLK; SoM SDIO_CLK (J1.67)
   debug_boot:SDIO_CMD [sd_bus] -> sheet som_j1:SDIO_CMD; SoM SDIO_CMD (J1.69)
   debug_boot:VBUS_OUT_EN -> sheet som_j1:VBUS_OUT_EN; SoM VBUS_OUT_EN (J1.38)
+  fan:FAN_PWM -> sheet som_j2:FAN_PWM
+  fan:FAN_TACH -> sheet som_j2:FAN_TACH
   pd_input:STM32_USB_CC1 -> sheet som_j1:STM32_USB_CC1; SoM STM32_USB_CC1 (J1.29)
   pd_input:STM32_USB_CC2 -> sheet som_j1:STM32_USB_CC2; SoM STM32_USB_CC2 (J1.31)
   pd_input:STM32_USB_D_P [usb_hs_pair] -> sheet som_j1:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
@@ -118,7 +120,7 @@ bound ports (235):
   som_j2:IO_L14_P_SRCC_13 -> SoM IO_L14_P_SRCC_13 (J2.41)
   som_j2:IO_L11_SRCC_P_13 -> SoM IO_L11_SRCC_P_13 (J2.42)
   som_j2:IO_L3_N_13 -> SoM IO_L3_N_13 (J2.43)
-  som_j2:IO_L20_N_33 -> SoM IO_L20_N_33 (J2.44)
+  som_j2:FAN_TACH -> sheet fan:FAN_TACH
   som_j2:IO_L12_MRCC_N_13 -> SoM IO_L12_MRCC_N_13 (J2.47)
   som_j2:IO_L9_DQS_N_13 -> SoM IO_L9_DQS_N_13 (J2.48)
   som_j2:IO_L12_MRCC_P_13 -> SoM IO_L12_MRCC_P_13 (J2.49)
@@ -129,7 +131,7 @@ bound ports (235):
   som_j2:IO_L15_N_33 -> SoM IO_L15_N_33 (J2.54)
   som_j2:IO_L1P_13 -> SoM IO_L1P_13 (J2.57)
   som_j2:IO_L8_P_13 -> SoM IO_L8_P_13 (J2.58)
-  som_j2:IO_L20_P_33 -> SoM IO_L20_P_33 (J2.59)
+  som_j2:FAN_PWM -> sheet fan:FAN_PWM
   som_j2:IO_L8_N_13 -> SoM IO_L8_N_13 (J2.60)
   som_j2:IO_L4_P_13 -> SoM IO_L4_P_13 (J2.61)
   som_j2:IO_L7_P_13 -> SoM IO_L7_P_13 (J2.62)
@@ -247,17 +249,17 @@ bound ports (235):
 rails (13):
   +1V8 — ISOLATED from SoM '+1V8' pins (round-5 decision: SoM MPM3834 1V8 output on J1.56/58/60 — carrier AP2112K (power:U3) is the only +1V8 source; pins author-NC on the J1 sheet); carrier-local rail (sheets: power, power_mon)
   +1V8_REG — carrier-local rail (sheets: power, power_mon)
-  +3V3 — ISOLATED from SoM '+3V3' pins (round-5 decision: SoM MPM3834 3V3 output on J1.24-27 — carrier LM61460 (power:U2) is the only +3V3 source; pins author-NC on the J1 sheet); carrier-local rail (sheets: debug_boot, power, power_mon, som_decoupling, som_j2, som_j3, uart_bridge)
+  +3V3 — ISOLATED from SoM '+3V3' pins (round-5 decision: SoM MPM3834 3V3 output on J1.24-27 — carrier LM61460 (power:U2) is the only +3V3 source; pins author-NC on the J1 sheet); carrier-local rail (sheets: debug_boot, fan, power, power_mon, som_decoupling, som_j2, som_j3, uart_bridge)
   +3V3_REG — carrier-local rail (sheets: power, power_mon)
   +3V3_SC <- sheets: debug_boot, pd_input, power_mon, som_decoupling, som_j1 -> SoM 1 pins
-  +5V — carrier-local rail (sheets: power, power_mon)
+  +5V — carrier-local rail (sheets: fan, power, power_mon)
+  +5V_FAN — carrier-local rail (sheets: fan)
   +5V_REG — carrier-local rail (sheets: power, power_mon)
   +5V_SOM — P0 REBIND of SoM 'VIN' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: power_som, som_decoupling, som_j1 -> SoM 14 pins
   +VBUS_IN — carrier-local rail (sheets: pd_input)
   +VIN — carrier-local rail (sheets: pd_input, power_mon)
   +VIN_SYS — carrier-local rail (sheets: power, power_mon, power_som)
-  CHASSIS_GND — carrier-local rail (sheets: mechanical, pd_input, usb_uart_connector)
-  GND <- sheets: debug_boot, pd_input, power, power_mon, power_som, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_uart_connector -> SoM 63 pins
+  GND <- sheets: debug_boot, fan, mechanical, pd_input, power, power_mon, power_som, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_uart_connector -> SoM 63 pins
 
 deferred ports — author-declared, awaiting later waves (5) [WARNING]:
   pd_input:PD_FLT_N — awaiting bringup (TCA9535 expander port P15)

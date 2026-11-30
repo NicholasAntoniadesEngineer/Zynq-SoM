@@ -3,7 +3,7 @@ FAB PROFILE GATE  (JLCPCB standard 6-layer (1oz))
 
   metric                    board demands    fab floor   verdict
   ----------------------------------------------------------------
-  min trace width               0.1148 mm    0.0900 mm   PASS
+  min trace width               0.0900 mm    0.0900 mm   PASS
   min clearance                 0.1500 mm    0.0900 mm   PASS
   min drill                     0.3000 mm    0.1500 mm   PASS
   min via diameter              0.4500 mm    0.2500 mm   PASS
@@ -16,7 +16,7 @@ FAB PROFILE GATE  (JLCPCB standard 6-layer (1oz))
   min silk text height          1.0000 mm    1.0000 mm   PASS
   min silk stroke               0.1500 mm    0.1500 mm   PASS
 
-  segments 15, vias 32, drilled holes 66
+  segments 1264, vias 469, drilled holes 503
   (.kicad_pro min_via_annular_width DRC floor: 0.0500 mm — permissive rule, not what the board emits)
 
   VERDICT: PASS — every demanded feature is at or above the fab floor

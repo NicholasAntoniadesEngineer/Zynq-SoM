@@ -1,0 +1,105 @@
+POWER SEEDS: none of the 4 power seeds asked for gives a plane wide enough everywhere; kept power seed 1, the one with the least copper missing (0.587 mm in all)
+  power seed 0 is the reference planner; a power seed above 0 draws the order the rails are laid and settled in (A9), the order they are given a power layer and offered another (A10), the growth of the sharing charge (A11) and how much dearer a tight cell is (A12), each a SplitMix64 draw of the power seed and the axis; seeds are tried from 0 up and the first plane wide enough everywhere is kept, else the one with the least copper missing, the lower seed on a tie
+  constant splitmix_gamma = 11400714819323198485: SplitMix64 increment (Steele, Lea, Flood 2014, the golden-ratio odd constant)
+  constant splitmix_first = 13787848793156543929: SplitMix64 first finaliser multiplier (Stafford variant 13)
+  constant splitmix_second = 10723151780598845931: SplitMix64 second finaliser multiplier (Stafford variant 13)
+  constant splitmix_shift_a = 30: SplitMix64 first xor-shift (Stafford variant 13)
+  constant splitmix_shift_b = 27: SplitMix64 second xor-shift (Stafford variant 13)
+  constant splitmix_shift_c = 31: SplitMix64 final xor-shift (Stafford variant 13)
+  constant axis_lay = 9: search axis A9, the order a power seed lays the rails of one power layer in every round and settles them in, rails that need more than the least width first
+  constant axis_offer = 10: search axis A10, the order a power seed gives the rails a power layer in and offers them another
+  constant axis_press = 11: search axis A11, the growth of the sharing charge a power seed draws
+  constant axis_pinch = 12: search axis A12, how much dearer a tight cell is under a power seed
+  constant press_spread = 1.500: a power seed above 0 draws the growth of the sharing charge between the reference growth divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from four thirds to three, every draw still growing the charge each round
+  constant pinch_spread = 4.000: a power seed above 0 draws how much dearer a tight cell is between the reference ratio divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from two, where a rail squeezes through a tight place unless the wide way is under twice as long, to thirty-two, where it goes round almost any tight place
+power seed | sharing growth | tight cell | copper missing mm | outcome
+0 | 2.000 | 8.000 | 1.087 | TOO NARROW: +VBUS_IN on In3.Cu 1.000 mm where 2.087 mm is needed at 123.600, 30.150
+1 | 1.351 | 10.088 | 0.587 | TOO NARROW: +VIN_SYS on In3.Cu 1.500 mm where 2.087 mm is needed at 76.900, 51.850 (kept)
+2 | 2.329 | 21.705 | 5.304 | TOO NARROW: +5V_SOM on In3.Cu 0.000 mm where 4.216 mm is needed at 113.450, 69.905; +VIN_SYS on In3.Cu 1.000 mm where 2.087 mm is needed at 49.100, 88.400
+3 | 2.215 | 6.364 | 0.675 | TOO NARROW: +VIN on In3.Cu 1.700 mm where 2.087 mm is needed at 84.750, 53.200; +VIN_SYS on In3.Cu 1.800 mm where 2.087 mm is needed at 115.750, 59.450
+POWER LAYER In3.Cu: 12 rails in 12 regions over 4665.4 mm2 (87.8% of the board)
+  114 of 166 rail pins over their own copper; cells two rails wanted, round by round: 5053 4317 5726 7563 5953 6796 8719 9620 8909 11787 8971 9510 8258 7165 6761 6092 5889 6103 6007 5156 5955 5171 5127 4753
+  each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, and a rail whose current needs more than the narrowest copper keeps 1.3 mm more in every crossing for the hole one via of another net cuts there (largest via pad, the pour clearance on each side, and the narrowest copper)
+  +1V8: 9.4 mm2 in 1 regions, 2 of 4 pins over its copper; 0.001 A stated, none of it laid across its copper, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: R4007.1; copper kept clear of the sense pins: U5002.11
+  +1V8_REG: 3.9 mm2 in 1 regions, 2 of 4 pins over its copper; 0.001 A stated, none of it laid across its copper, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: RS5004.1; copper kept clear of the sense pins: U5002.12
+  +5V_FAN: 247.1 mm2 in 1 regions, 4 of 4 pins over its copper; up to 0.200 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +3V3_REG: 142.8 mm2 in 1 regions, 3 of 9 pins over its copper; 0.067 A stated, none of it laid across its copper, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C4010.1 C4011.1 D4002.2 L4002.2 RS5003.1; copper kept clear of the sense pins: U5001.2
+  +5V: 746.6 mm2 in 1 regions, 11 of 12 pins over its copper; up to 0.249 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U5001.14
+  +5V_SOM: 1013.2 mm2 in 1 regions, 28 of 28 pins over its copper; up to 1.853 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +VBUS_IN: 238.1 mm2 in 1 regions, 7 of 11 pins over its copper; up to 0.549 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: D3001.1 J3001.B4A9 J3001.A4B9 TP3001.1
+  +5V_REG: 646.6 mm2 in 1 regions, 9 of 10 pins over its copper; up to 0.253 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U5001.15
+  +VIN: 42.2 mm2 in 1 regions, 4 of 7 pins over its copper; up to 0.366 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: RS5001.1 TP3002.1; copper kept clear of the sense pins: U5001.12
+  +3V3: 731.4 mm2 in 1 regions, 24 of 35 pins over its copper; up to 0.040 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C7009.1 D4003.2 J10003.1 J10003.2 J10003.4 J1001.2 R1001.1 R1002.1 RS5003.2 TP4002.1; copper kept clear of the sense pins: U5001.1
+  +VIN_SYS: 788.7 mm2 in 1 regions, 12 of 15 pins over its copper; up to 0.390 A in one place; TOO NARROW at 76.900, 51.850: 1.500 mm where 2.087 mm is needed; +VIN_SYS on In3.Cu: 0.549256 A between the pins that feed it and those that draw from it crosses copper 1.500000 mm wide where 0.787385 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VIN_SYS on In3.Cu: 0.549256 A from RS5001.2 crosses copper 1.500000 mm wide where 0.787385 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; left for tracks: C4002.1 U6004.7; copper kept clear of the sense pins: U5001.11
+  +3V3_SC: 55.4 mm2 in 1 regions, 8 of 27 pins over its copper; up to 0.004 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C3004.1 C5001.1 C5003.1 C7013.1 C7014.1 C7015.1 C7016.1 C7017.1 C7018.1 J1002.1 J8001.37 R1007.1 R1008.1 R3006.1 R5001.1 TP5001.1 U3002.5 U5001.4 U5001.16
+RAIL PIN CURRENTS, from the power tree (187 pins)
+  +1V8, 0.001 A in all
+    feeds 0.001 A: RS5004 (series element from +1V8_REG), over 1 pads
+    draws 0.001 A: sheet power, shared equally by 1 pads of 1 parts
+  +1V8_REG, 0.001 A in all
+    feeds 0.001 A: U4003 (regulator output), over 1 pads
+    draws 0.001 A: RS5004 (series element to +1V8), over 1 pads
+  +3V3, 0.067 A in all
+    draws 0.001 A: U4003 (regulator input), over 1 pads
+    feeds 0.067 A: RS5003 (series element from +3V3_REG), over 1 pads
+    draws 0.002 A: sheet debug_boot, shared equally by 3 pads of 3 parts
+    draws 0.009 A: sheet power, shared equally by 1 pads of 1 parts
+    draws 0.020 A: sheet som_j2, shared equally by 6 pads of 1 parts
+    draws 0.020 A: sheet som_j3, shared equally by 5 pads of 1 parts
+    draws 0.015 A: sheet uart_bridge, shared equally by 4 pads of 2 parts
+  +3V3_REG, 0.067 A in all
+    feeds 0.067 A: L4002 (inductor of a regulator), over 1 pads
+    draws 0.067 A: RS5003 (series element to +3V3), over 1 pads
+  +3V3_SC, 0.007 A in all
+    draws 0.004 A: sheet debug_boot, shared equally by 7 pads of 7 parts
+    draws 0.002 A: sheet debug_boot, shared equally by 7 pads of 7 parts
+    draws 0.002 A: sheet power_mon, shared equally by 6 pads of 3 parts
+    feeds 0.007 A: J8001 (the one module connector on a rail no regulator feeds), over 1 pads
+  +5V_FAN, 0.200 A in all
+    feeds 0.200 A: U13001 (regulator output), over 1 pads
+    draws 0.200 A: sheet fan, shared equally by 1 pads of 1 parts
+  +5V, 0.253 A in all
+    draws 0.200 A: U13001 (regulator input), over 2 pads
+    draws 0.049 A: U4002 (regulator input), over 2 pads
+    feeds 0.253 A: RS5002 (series element from +5V_REG), over 1 pads
+    the draw declared on sheet power has no pin to stand at
+  +5V_REG, 0.253 A in all
+    feeds 0.253 A: L4001 (inductor of a regulator), over 1 pads
+    draws 0.253 A: RS5002 (series element to +5V), over 1 pads
+  +5V_SOM, 1.854 A in all
+    feeds 1.854 A: L6003 (inductor of a regulator), over 1 pads
+    draws 0.004 A: sheet power_som, shared equally by 3 pads of 3 parts
+    draws 1.850 A: sheet som_j1, shared equally by 14 pads of 1 parts
+  +VIN_SYS, 0.549 A in all
+    draws 0.070 A: U4001 (regulator input), over 2 pads
+    draws 0.479 A: U6004 (regulator input), over 3 pads
+    feeds 0.549 A: RS5001 (series element from +VIN), over 1 pads
+  +VIN, 0.549 A in all
+    feeds 0.549 A: U3001 (regulator output), over 3 pads
+    draws 0.549 A: RS5001 (series element to +VIN_SYS), over 1 pads
+  +VBUS_IN, 0.549 A in all
+    draws 0.549 A: U3001 (regulator input), over 5 pads
+    feeds 0.549 A: J3001 (the one connector on a rail no regulator feeds), over 2 pads
+  GND, the return of every part: what a part draws from its rails, less what it feeds, comes back through its pads on GND
+    returns 0.020 A: J10003, over 21 pads
+    returns 0.001 A: J1001, over 7 pads
+    returns 0.001 A: J1002, over 3 pads
+    returns 0.200 A: J13001, over 3 pads
+    returns 0.549 A: J3001, over 6 pads
+    returns 1.842 A: J8001, over 20 pads
+    returns 0.020 A: J9002, over 22 pads
+    returns 0.011 A: U11001, over 2 pads
+    returns 0.183 A: U4001, over 3 pads
+    returns 0.018 A: U4002, over 3 pads
+    returns 0.001 A: U5001, over 3 pads
+    returns 0.001 A: U5002, over 6 pads
+    returns 1.375 A: U6004, over 3 pads
+  sense pins: a part with a pin on each side of a series element measures across it, and each such pin is taken to the element's own pad
+    U5001.12 senses +VIN at RS5001.1
+    U5001.11 senses +VIN_SYS at RS5001.2
+    U5001.15 senses +5V_REG at RS5002.1
+    U5001.14 senses +5V at RS5002.2
+    U5001.2 senses +3V3_REG at RS5003.1
+    U5001.1 senses +3V3 at RS5003.2
+    U5002.12 senses +1V8_REG at RS5004.1
+    U5002.11 senses +1V8 at RS5004.2
