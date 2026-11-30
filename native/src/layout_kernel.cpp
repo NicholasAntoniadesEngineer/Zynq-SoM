@@ -1370,6 +1370,18 @@ std::vector<Violation> Kernel::violations() const {
     return found;
 }
 
+std::vector<Violation> Kernel::breaches(std::size_t part) const {
+    std::vector<Violation> found;
+    if (absent_.at(part)) return found;
+    const auto keep = [&](const Violation& violation) {
+        found.push_back(violation);
+        return false;
+    };
+    geometry_breaches(part, shapes_[part], placement_[part], 0, false, keep);
+    rule_breaches(part, shapes_[part], placement_[part], 0, nullptr, false, keep);
+    return found;
+}
+
 std::optional<Violation> Kernel::rejection(std::size_t part, const Pose& pose) const {
     const Part& item = problem_.parts.at(part);
     if (item.fixed || !fields_[part].empty()) return Violation{Breach::locked, part, part};

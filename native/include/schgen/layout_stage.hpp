@@ -18,7 +18,9 @@ inline constexpr NamedConstant tap_evictions{"tap_evictions", 256, "seats", "pol
     "seats at which a test point may move small neighbours aside to reach its net; a test point is one small pad, so more seats are worth trying than for a part with its own rules"};
 inline constexpr NamedConstant repair_rounds{"repair_rounds", 4, "rounds", "policy",
     "times the staged repairs of the starting placement are gone through: a face pair or protection order that could not be met while other parts stood in breach is tried again once those have been moved; a round that meets no further rule ends it"};
-inline constexpr std::array stage_registry{widen_steps, spread_rounds, tap_evictions, repair_rounds};
+inline constexpr NamedConstant push_parts{"push_parts", 16, "parts", "policy",
+    "parts a connector may carry with it as it slides along its edge: the parts it holds and the neighbours on that edge it would crowd, each with the parts they hold; a push that needs more is shifting a side of the board, which opening the board between the two connectors does instead"};
+inline constexpr std::array stage_registry{widen_steps, spread_rounds, tap_evictions, repair_rounds, push_parts};
 }
 
 struct RepairRow {

@@ -86,6 +86,7 @@ public:
     bool move_many(const std::vector<Move>& moves) { return attempt(moves, nullptr, true); }
     Probe probe(const std::vector<Move>& moves);
     std::optional<Violation> breach(std::size_t part) const { return breach_at(part, 0, nullptr); }
+    std::vector<Violation> breaches(std::size_t part) const;
     TapFigure tap_figure(const Tap& rule) const;
     Nm tap_room(const Tap& rule) const;
     std::vector<Violation> violations() const;

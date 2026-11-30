@@ -252,11 +252,16 @@ Nm clearing_reach(const Problem& problem, std::size_t first, std::size_t second)
     return static_cast<Nm>(constants::wide_reach.value) + std::max(need(first), need(second));
 }
 
+std::pair<bool, bool> slide_axes(const Part& item, const Pose& pose) {
+    if (!item.edge) return {true, true};
+    const Point out = turned(item.edge->mouth_on(pose.face), pose.turn);
+    return {out.y != 0, out.x != 0};
+}
+
 bool slide(Kernel& kernel, std::size_t part, Nm pitch, Nm reach, std::map<std::string, std::size_t>& blocked) {
     const Part& item = kernel.problem().parts[part];
     const Pose from = kernel.placement()[part];
-    const bool along_x = !item.edge || item.edge->mouth.y != 0;
-    const bool along_y = !item.edge || item.edge->mouth.x != 0;
+    const auto [along_x, along_y] = slide_axes(item, from);
     const std::size_t gaps = gap_count(kernel);
     for (Nm distance = pitch; distance <= reach; distance += pitch)
         for (const Nm sign : {Nm{1}, Nm{-1}})
@@ -297,8 +302,7 @@ bool slide_together(Kernel& kernel, std::size_t part, std::size_t other, Nm pitc
         for (const PadGap& tie : problem.constraints.soft_gaps) follow(tie);
     }
     if (set.size() == 1) return false;
-    const bool along_x = !item.edge || item.edge->mouth.y != 0;
-    const bool along_y = !item.edge || item.edge->mouth.x != 0;
+    const auto [along_x, along_y] = slide_axes(item, kernel.placement()[part]);
     const std::size_t gaps = gap_count(kernel);
     for (Nm distance = pitch; distance <= reach; distance += pitch)
         for (const Nm sign : {Nm{1}, Nm{-1}})
@@ -327,6 +331,65 @@ bool slide_together(Kernel& kernel, std::size_t part, std::size_t other, Nm pitc
                     ++blocked["gap not cleared"];
                 }
                 kernel.restore(before);
+            }
+    return false;
+}
+
+bool push_along(Kernel& kernel, std::size_t part, std::size_t rival, Nm pitch, Nm reach,
+                std::map<std::string, std::size_t>& blocked) {
+    const Problem& problem = kernel.problem();
+    const auto key = [](const Violation& violation) {
+        return std::make_tuple(static_cast<int>(violation.kind), std::min(violation.part, violation.other),
+                               std::max(violation.part, violation.other));
+    };
+    const auto [along_x, along_y] = slide_axes(problem.parts[part], kernel.placement()[part]);
+    const std::size_t gaps = gap_count(kernel);
+    const auto budget = static_cast<std::size_t>(constants::push_parts.value);
+    for (Nm distance = pitch; distance <= reach; distance += pitch)
+        for (const Nm sign : {Nm{1}, Nm{-1}})
+            for (const bool x : {true, false}) {
+                if ((x && !along_x) || (!x && !along_y)) continue;
+                const Point by = x ? Point{sign * distance, 0} : Point{0, sign * distance};
+                std::vector<std::size_t> set{part};
+                for (;;) {
+                    std::set<std::tuple<int, std::size_t, std::size_t>> known;
+                    for (const std::size_t member : set)
+                        for (const Violation& violation : kernel.breaches(member)) known.insert(key(violation));
+                    std::vector<Move> moves;
+                    for (const std::size_t member : set) {
+                        Pose pose = kernel.placement()[member];
+                        pose.at = shifted(pose.at, by);
+                        moves.push_back({member, pose});
+                    }
+                    const Snapshot before = kernel.snapshot();
+                    if (!kernel.force(moves)) {
+                        ++blocked["move refused"];
+                        break;
+                    }
+                    std::optional<Violation> fresh;
+                    for (std::size_t index = 0; !fresh && index < set.size(); ++index)
+                        for (const Violation& violation : kernel.breaches(set[index]))
+                            if (!known.count(key(violation))) {
+                                fresh = violation;
+                                break;
+                            }
+                    if (!fresh && gap_count(kernel) < gaps) return true;
+                    kernel.restore(before);
+                    if (!fresh) {
+                        ++blocked["gap not cleared"];
+                        break;
+                    }
+                    const bool leads = std::find(set.begin(), set.end(), fresh->part) != set.end();
+                    const std::size_t other = leads ? fresh->other : fresh->part;
+                    const bool member = std::find(set.begin(), set.end(), other) != set.end();
+                    if (member || other >= problem.parts.size() || other == rival || problem.parts[other].fixed ||
+                        problem.parts[other].corner || kernel.parked(other) || set.size() >= budget) {
+                        ++blocked[std::string(breach_name(fresh->kind)) + " " +
+                                  (!member && other < problem.parts.size() ? problem.parts[other].reference : "board")];
+                        break;
+                    }
+                    set.push_back(other);
+                }
             }
     return false;
 }
@@ -446,7 +509,7 @@ bool open_gap(Kernel& kernel, const SqueezeOptions& settings, const Bundles& clu
     return false;
 }
 
-std::vector<RepairRow> separate_connectors(Kernel& kernel, const SqueezeOptions& settings, const Bundles& clusters) {
+std::vector<RepairRow> separate_pass(Kernel& kernel, const SqueezeOptions& settings, const Bundles& clusters) {
     const Problem& problem = kernel.problem();
     std::vector<RepairRow> rows;
     std::set<std::pair<std::size_t, std::size_t>> seen;
@@ -476,21 +539,23 @@ std::vector<RepairRow> separate_connectors(Kernel& kernel, const SqueezeOptions&
             rows.push_back(row);
             return row.kept;
         };
+        const auto tell = [&](const std::map<std::string, std::size_t>& blocked) {
+            if (rows.empty()) return;
+            std::vector<std::pair<std::size_t, std::string>> ranked;
+            for (const auto& [reason, count] : blocked) ranked.emplace_back(count, reason);
+            std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) {
+                return a.first != b.first ? a.first > b.first : a.second < b.second;
+            });
+            for (std::size_t index = 0; index < ranked.size() && index < stuck_rows; ++index)
+                rows.back().action += "; " + std::to_string(ranked[index].first) + " " + ranked[index].second;
+        };
         bool done = false;
         for (const std::size_t mover : {next->other, next->part}) {
             if (problem.parts[mover].fixed) continue;
             std::map<std::string, std::size_t> blocked;
             done = attempt({"0", "connector access and envelope", subject, "slide " + problem.parts[mover].reference + " along its edge"},
                            [&] { return slide(kernel, mover, settings.pitch, clearing_reach(problem, next->part, next->other), blocked); });
-            if (!done && !rows.empty()) {
-                std::vector<std::pair<std::size_t, std::string>> ranked;
-                for (const auto& [reason, count] : blocked) ranked.emplace_back(count, reason);
-                std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) {
-                    return a.first != b.first ? a.first > b.first : a.second < b.second;
-                });
-                for (std::size_t index = 0; index < ranked.size() && index < stuck_rows; ++index)
-                    rows.back().action += "; " + std::to_string(ranked[index].first) + " " + ranked[index].second;
-            }
+            if (!done) tell(blocked);
             if (done) break;
         }
         if (done) continue;
@@ -500,15 +565,17 @@ std::vector<RepairRow> separate_connectors(Kernel& kernel, const SqueezeOptions&
             const std::size_t peer = mover == next->other ? next->part : next->other;
             done = attempt({"1", "connector access and envelope", subject, "slide " + problem.parts[mover].reference + " with the parts tied to it"},
                            [&] { return slide_together(kernel, mover, peer, settings.pitch, clearing_reach(problem, next->part, next->other), blocked); });
-            if (!done && !rows.empty()) {
-                std::vector<std::pair<std::size_t, std::string>> ranked;
-                for (const auto& [reason, count] : blocked) ranked.emplace_back(count, reason);
-                std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) {
-                    return a.first != b.first ? a.first > b.first : a.second < b.second;
-                });
-                for (std::size_t index = 0; index < ranked.size() && index < stuck_rows; ++index)
-                    rows.back().action += "; " + std::to_string(ranked[index].first) + " " + ranked[index].second;
-            }
+            if (!done) tell(blocked);
+            if (done) break;
+        }
+        if (done) continue;
+        for (const std::size_t mover : {next->other, next->part}) {
+            if (problem.parts[mover].fixed) continue;
+            std::map<std::string, std::size_t> blocked;
+            const std::size_t peer = mover == next->other ? next->part : next->other;
+            done = attempt({"2", "connector access and envelope", subject, "push " + problem.parts[mover].reference + " along its edge with the parts in its way"},
+                           [&] { return push_along(kernel, mover, peer, settings.pitch, clearing_reach(problem, next->part, next->other), blocked); });
+            if (!done) tell(blocked);
             if (done) break;
         }
         if (done) continue;
@@ -534,6 +601,16 @@ std::vector<RepairRow> separate_connectors(Kernel& kernel, const SqueezeOptions&
                                     [&] { return open_gap(kernel, settings, clusters, next->part, next->other, blocked); });
         if (!opened && !rows.empty())
             for (const auto& [reason, count] : blocked) rows.back().action += "; " + std::to_string(count) + " " + reason;
+    }
+    return rows;
+}
+
+std::vector<RepairRow> separate_connectors(Kernel& kernel, const SqueezeOptions& settings, const Bundles& clusters) {
+    std::vector<RepairRow> rows;
+    for (bool moved = true; moved && gap_count(kernel) > 0;) {
+        const std::vector<RepairRow> pass = separate_pass(kernel, settings, clusters);
+        moved = std::any_of(pass.begin(), pass.end(), [](const RepairRow& row) { return row.kept; });
+        rows.insert(rows.end(), pass.begin(), pass.end());
     }
     return rows;
 }
