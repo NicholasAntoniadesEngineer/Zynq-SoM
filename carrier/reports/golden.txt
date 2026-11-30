@@ -1,12 +1,19 @@
 golden renders: DRIFT (explicit --bless to accept):
-3d_bottom: drift 30/256 bits
-3d_persp: drift 43/256 bits
-3d_persp_rear: drift 50/256 bits
-3d_top: drift 50/256 bits
-board_aux: drift 44/256 bits
-board_qwiic: drift 25/256 bits
+3d_bottom: drift 24/256 bits
+3d_persp: drift 42/256 bits
+3d_persp_rear: drift 46/256 bits
+3d_top: drift 40/256 bits
+board_aux: drift 46/256 bits
+board_qwiic: drift 24/256 bits
 board_services: drift 28/256 bits
-bringup_en_modules: drift 16/256 bits
-bringup_rails: drift 45/256 bits
+bringup_en_modules: drift 15/256 bits
+bringup_rails: drift 47/256 bits
 ethernet: drift 19/256 bits
-fmc: drift 24/256 bits
+fan: NEW sheet (no golden)
+fmc: drift 27/256 bits
+hdmi_tx: drift 35/256 bits
+pd_input: drift 13/256 bits
+pmod: drift 16/256 bits
+uart_bridge: drift 16/256 bits
+motor_pwm: golden exists but no render
+motor_sense: golden exists but no render

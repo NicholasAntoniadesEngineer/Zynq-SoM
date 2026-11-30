@@ -1,0 +1,1 @@
+{"schema":"schgen.subsystem-layout/1","name":"fan","serves":[{"part":"R1","role":"set","pin":"U1.3"},{"part":"C1","role":"bypass","pin":"U1.5"},{"part":"C2","role":"reservoir","pin":"U1.1"},{"part":"R2","role":"pull","pin":"Q1.1"},{"part":"R3","role":"pull","pin":"R4.2"},{"part":"R4","role":"limit","pin":"J1.3"}],"free":[{"part":"TP1","reason":"probe point; it follows its net"}]}

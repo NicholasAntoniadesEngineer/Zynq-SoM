@@ -1,11 +1,11 @@
-LAW-6 PLACEMENT (mechanical) GATE: PASS (board 113.75 x 96 mm)
-  SoM module-body core: (74.2,77.9)..(125.8,121.1) mm — bottom-passives-only, TOP keepout
+LAW-6 PLACEMENT (mechanical) GATE: PASS (board 88 x 131.75 mm)
+  SoM module-body core: (78.8,82.9)..(130.2,126.1) mm — bottom-passives-only, TOP keepout
   off-board connectors: 5 (0 mis-placed)
-    OK  J10001    TYPE-C-31-M-12   edge=W rot=270 mouth->(-1, 0) flush=-1.3mm
+    OK  J10001    TYPE-C-31-M-12   edge=N rot=180 mouth->(0, -1) flush=-1.3mm
     OK  J20001    TYPE-C-31-M-12   edge=N rot=180 mouth->(0, -1) flush=-1.3mm
-    OK  J6001     XT60PW-M         edge=N rot=270 mouth->(0, -1) flush=-8.5mm
-    OK  J6002     XT60PW-M         edge=N rot=270 mouth->(0, -1) flush=-8.5mm
-    OK  J9001     TF-01A           edge=E rot= 90 mouth->(1, 0) flush=-2.9mm
+    OK  J6001     XT60PW-M         edge=S rot= 90 mouth->(0, 1) flush=-8.5mm
+    OK  J6002     XT60PW-F         edge=S rot=180 mouth->(0, 1) flush=-7.9mm
+    OK  J9001     TF-01A           edge=N rot=180 mouth->(0, -1) flush=-2.9mm
   non-passive parts under SoM core: 0
   controls under SoM core: 0
   carrier TOP parts under SoM core (keepout): 0

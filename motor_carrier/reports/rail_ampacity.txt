@@ -7,7 +7,7 @@ model: FAIL when rail_current > n_contacts x 0.3 A x 0.8 derate
 
   rail               V  contacts  current/A    cap/A   util  margin/A  verdict
   ----------------------------------------------------------------------------
-  +5V_SOM         4.65        14      2.150    3.360   0.64    +1.210  ok  [J1:14]
+  +5V_SOM         4.65        14      1.850    3.360   0.55    +1.510  ok  [J1:14]
   +3V3            3.30        11      0.060    2.640   0.02    +2.580  ok  [J2:6+J3:5]
   +3V3_SC         3.30         1      0.000    0.240   0.00    +0.240  ok  [J1:1]
 

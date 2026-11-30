@@ -1,46 +1,48 @@
 TEST POINT GATE: PASS
   a test point sits within its limit of another pad of its net, or adds no more than its limit to the path between two of them, on either face;
   beside a module connector pin the limit counts from the edge of the area kept clear for that connector (the module on top, its escape corridor on the rear)
-  test points on routed nets: 41 (0 over their limit, 36 on the rear face); test points on plane nets connect by a via and are not listed
-    OK   TP10001 (rear) on +VBUS_IN: stub 2.9044 mm to U10001, detour 4.97081 mm, limit 3 mm
-    OK   TP10002 (rear) on +VIN_PD: stub 2.92 mm to J21001, detour 3.70397 mm, limit 3 mm
-    OK   TP1001 (rear) on /board_control/XP16: stub 2.79759 mm to U1001, limit 3 mm
-    OK   TP1002 (rear) on /board_control/XP17: stub 2.81013 mm to U1001, limit 3 mm
-    OK   TP1005 (rear) on STM32_I2C2_SCL: stub 13.7337 mm to J16001, detour 0.464749 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP1006 (rear) on STM32_I2C2_SDA: stub 17.8237 mm to U12001, detour 0.938609 mm, limit 3 mm
-    OK   TP1007 (rear) on +3V3_SC: stub 10.155 mm to C15013, detour 0.000189164 mm, limit 3 mm
-    OK   TP1008 (rear) on SC_INT_N: stub 2.49969 mm to J16001, detour 0.00324698 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP1009 (rear) on PUDC_34: stub 2.11779 mm to R1008, detour 6.91742 mm, limit 3 mm
-    OK   TP1010 (rear) on +5V_FAN: stub 2.2478 mm to U1002, detour 5.09764 mm, limit 3 mm
-    OK   TP1011 (rear) on ESC_PWR_REQ: stub 2.93421 mm to U1001, detour 3.57272 mm, limit 3 mm
-    OK   TP11001 (rear) on +5V: stub 23.5785 mm to C3001, detour 0.000594831 mm, limit 3 mm
-    OK   TP11002 (rear) on +3V3: stub 6.81038 mm to C15009, detour 1.64838e-05 mm, limit 3 mm
-    OK   TP11003 (rear) on +1V8: stub 2.5394 mm to C9001, detour 0.182956 mm, limit 3 mm
-    OK   TP13001 (rear) on +5V_SOM: stub 2.84754 mm to R13014, detour 8.36567e-07 mm, limit 3 mm
-    OK   TP19001 (rear) on ZYNQ_PS_UART0_TXD: stub 7.34451 mm to J16001, detour 0.406272 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP19002 (rear) on ZYNQ_PS_UART0_RXD: stub 8.25487 mm to J16001, detour 1.967 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP2001 (rear) on EN_5V0: stub 27.4302 mm to U2001, detour 0.721736 mm, limit 3 mm
-    OK   TP2002 (rear) on EN_3V3: stub 13.1769 mm to U11002, detour 0.32119 mm, limit 3 mm
-    OK   TP2003 (top) on EN_1V8: stub 9.70236 mm to U11003, detour 1.38823 mm, limit 3 mm
-    OK   TP21001 (top) on +VBAT_SW: stub 2.6849 mm to U21002, detour 0.00963575 mm, limit 3 mm
-    OK   TP21002 (rear) on +VPRE: stub 2.99039 mm to D21001, detour 5.14663 mm, limit 3 mm
-    OK   TP21003 (rear) on +VIN: stub 7.99791 mm to J21001, detour 2.89083 mm, limit 3 mm
-    OK   TP21004 (rear) on +VBAT_D: stub 2.8399 mm to R21001, detour 8.16404 mm, limit 3 mm
-    OK   TP3001 (rear) on /can_bus/CAN_H: stub 0.060995 mm to U3001, detour 0.000866634 mm, limit 3 mm
-    OK   TP3002 (rear) on /can_bus/CAN_L: stub 3.10684 mm to U3001, detour 2.81084 mm, limit 3 mm
-    OK   TP4001 (top) on VBUS_OUT_EN: stub 7.04534 mm to J16001, limit 3 mm plus 9.355 mm to leave the module connector's keep-out
-    OK   TP5001 (rear) on +5V_MOTOR_IO: stub 9.865 mm to C5003, detour 2.07603 mm, limit 3 mm
-    OK   TP5002 (rear) on /esc_io/ESC_BIAS: stub 1.56129 mm to U5006, detour 3.63297 mm, limit 3 mm
-    OK   TP5003 (rear) on /esc_io/OE_BUF_N: stub 2.29672 mm to D5004, detour 6.37261 mm, limit 3 mm
-    OK   TP6001 (rear) on +VESC_IN: stub 3.8224 mm to F6001, detour 2.99989 mm, limit 3 mm
-    OK   TP6002 (rear) on +VESC: stub 13.1501 mm to C6003, detour 0.755368 mm, limit 3 mm
-    OK   TP6003 (rear) on GND_MOTOR: stub 1.75823 mm to C6003, detour 1.44075e-09 mm, limit 3 mm
-    OK   TP6005 (rear) on +VESC_F: stub 2.8925 mm to Q6001, detour 5.41192 mm, limit 3 mm
-    OK   TP6006 (rear) on +VESC_MID: stub 2.94814 mm to Q6001, detour 7.71371 mm, limit 3 mm
-    OK   TP6007 (rear) on +VESC_P: stub 18.7828 mm to Q6002, detour 0.295106 mm, limit 3 mm
-    OK   TP6008 (rear) on ESC_PWR_EN: stub 28.8866 mm to SW5001, detour 1.09681 mm, limit 3 mm
-    OK   TP6009 (top) on /esc_power/PROT_IMON: stub 2.91603 mm to R6008, detour 6.17786 mm, limit 3 mm
-    OK   TP6010 (rear) on /esc_power/VSENSE_DIV: stub 0.607367 mm to R6014, detour 2.51272 mm, limit 3 mm
-    OK   TP9001 (top) on SDIO_CMD: stub 7.01131 mm to U9001, detour 0.106856 mm, limit 1 mm
-    OK   TP9002 (rear) on SDIO_CLK: stub 3.61688 mm to J16001, detour 4.63982 mm, limit 1 mm plus 2.65 mm to leave the module connector's keep-out
+  test points on routed nets: 43 (0 over their limit, 38 on the rear face); test points on plane nets connect by a via and are not listed
+    OK   TP10001 (rear) on +VBUS_IN: stub 4.1017 mm to J10001, detour 2.97513 mm, limit 3 mm
+    OK   TP10002 (rear) on +VIN_PD: stub 20.9991 mm to Q21001, detour 2.57555 mm, limit 3 mm
+    OK   TP1001 (rear) on VBAT_KILL: stub 1.98239 mm to U1001, detour 7.08681 mm, limit 3 mm
+    OK   TP1002 (rear) on /board_control/XP17: stub 0 mm to U1001, limit 3 mm
+    OK   TP1005 (rear) on STM32_I2C2_SCL: stub 18.887 mm to J16001, detour 0.88404 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP1006 (rear) on STM32_I2C2_SDA: stub 18.0157 mm to J16001, detour 0.345938 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP1007 (rear) on +3V3_SC: stub 12.1994 mm to U2002, detour 0.00760275 mm, limit 3 mm
+    OK   TP1008 (rear) on SC_INT_N: stub 20.0252 mm to J16001, detour 1.20914 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP1009 (rear) on PUDC_34: stub 1.89935 mm to R1008, detour 6.4703 mm, limit 3 mm
+    OK   TP1011 (rear) on ESC_PWR_REQ: stub 3.04718 mm to R1009, detour 2.89257 mm, limit 3 mm
+    OK   TP11001 (rear) on +5V: stub 31.0223 mm to U22001, detour 0.00133299 mm, limit 3 mm
+    OK   TP11002 (rear) on +3V3: stub 2.99701 mm to R9004, detour 2.30593e-05 mm, limit 3 mm
+    OK   TP11003 (rear) on +1V8: stub 3.36949 mm to U9001, detour 0.00142659 mm, limit 3 mm
+    OK   TP13001 (rear) on +5V_SOM: stub 6.12808 mm to R13014, detour 1.77681 mm, limit 3 mm
+    OK   TP19001 (rear) on ZYNQ_PS_UART0_TXD: stub 5.21467 mm to U19001, detour 0.501999 mm, limit 3 mm
+    OK   TP19002 (rear) on ZYNQ_PS_UART0_RXD: stub 5.15225 mm to U19001, detour 0.636185 mm, limit 3 mm
+    OK   TP2001 (rear) on EN_5V0: stub 6.83026 mm to U2001, detour 2.83059 mm, limit 3 mm
+    OK   TP2002 (rear) on EN_3V3: stub 2.87272 mm to U2002, detour 8.21948 mm, limit 3 mm
+    OK   TP2003 (rear) on EN_1V8: stub 3.0404 mm to U11003, detour 2.92913 mm, limit 3 mm
+    OK   TP21001 (rear) on +VBAT_SW: stub 2.98469 mm to C21014, detour 4.80029 mm, limit 3 mm
+    OK   TP21002 (rear) on +VPRE: stub 8.48104 mm to U21004, detour 1.87743 mm, limit 3 mm
+    OK   TP21003 (rear) on +VIN: stub 1.93 mm to Q21001, detour 0.00514457 mm, limit 3 mm
+    OK   TP21004 (rear) on +VBAT_D: stub 2.92337 mm to D21002, detour 6.77114 mm, limit 3 mm
+    OK   TP21005 (rear) on VBAT_SHDN: stub 2.85 mm to Q21005, detour 6.86002 mm, limit 3 mm
+    OK   TP21006 (rear) on VBAT_KILL: stub 2.91793 mm to U1001, detour 8.62995 mm, limit 3 mm
+    OK   TP22001 (rear) on +5V_FAN: stub 2.97077 mm to C22002, detour 8.74752 mm, limit 3 mm
+    OK   TP3001 (rear) on /can_bus/CAN_H: stub 9.48886 mm to U3001, detour 2.9718 mm, limit 3 mm
+    OK   TP3002 (rear) on /can_bus/CAN_L: stub 10.5681 mm to SW3001, detour 2.97351 mm, limit 3 mm
+    OK   TP4001 (rear) on VBUS_OUT_EN: stub 5.56511 mm to J16001, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP6001 (rear) on +VESC_IN: stub 53.5514 mm to F6001, detour 0.278446 mm, limit 3 mm
+    OK   TP6002 (top) on +VESC: stub 10.7666 mm to U6002, detour 0.109944 mm, limit 3 mm
+    OK   TP6003 (rear) on GND_MOTOR: stub 6.79556 mm to R6003, detour 0.0171855 mm, limit 3 mm
+    OK   TP6004 (rear) on +5V_MOTOR_IO: stub 2.98709 mm to J6003, detour 3.63175 mm, limit 3 mm
+    OK   TP6005 (top) on +VESC_F: stub 13.112 mm to D6003, detour 2.21668 mm, limit 3 mm
+    OK   TP6006 (top) on +VESC_MID: stub 10.5967 mm to U6002, detour 0.11987 mm, limit 3 mm
+    OK   TP6007 (rear) on +VESC_P: stub 30.4339 mm to C6006, detour 1.07603 mm, limit 3 mm
+    OK   TP6008 (rear) on ESC_PWR_EN: stub 3.75283 mm to U6002, detour 2.74503 mm, limit 3 mm
+    OK   TP6009 (top) on /esc_power_and_control/PROT_IMON: stub 2.87911 mm to R6008, detour 8.93994 mm, limit 3 mm
+    OK   TP6010 (rear) on /esc_power_and_control/VSENSE_DIV: stub 2.78371 mm to R6013, detour 6.10548 mm, limit 3 mm
+    OK   TP6011 (rear) on /esc_power_and_control/ESC_BIAS: stub 7.97209 mm to U6007, detour 0.186821 mm, limit 3 mm
+    OK   TP6012 (top) on /esc_power_and_control/OE_BUF_N: stub 11.5068 mm to SW6001, detour 2.26157 mm, limit 3 mm
+    OK   TP9001 (rear) on SDIO_CMD: stub 8.61729 mm to U9001, detour 0.326633 mm, limit 1 mm
+    OK   TP9002 (rear) on SDIO_CLK: stub 9.10086 mm to U9001, detour 0.997236 mm, limit 1 mm
 

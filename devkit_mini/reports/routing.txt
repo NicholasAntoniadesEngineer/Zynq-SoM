@@ -1,0 +1,38 @@
+ROUTING: COMPLETE; KiCad on the routed board with its pours filled: 0 errors, 0 unconnected
+route: 6 copper layers (3 planes), 268 nets in 6 classes, 170 footprints, 889 pads, 15 tracks and 32 vias already on the board, 0 keep-outs
+  approximated: J12001.A1B12 (custom pad taken as the rectangle around its 16 outline points)
+  approximated: J12001.B1A12 (custom pad taken as the rectangle around its 16 outline points)
+  approximated: J12001.B4A9 (custom pad taken as the rectangle around its 16 outline points)
+  approximated: J12001.A4B9 (custom pad taken as the rectangle around its 16 outline points)
+  approximated: J3001.A1B12 (custom pad taken as the rectangle around its 16 outline points)
+  approximated: J3001.B1A12 (custom pad taken as the rectangle around its 16 outline points)
+  approximated: J3001.B4A9 (custom pad taken as the rectangle around its 16 outline points)
+  approximated: J3001.A4B9 (custom pad taken as the rectangle around its 16 outline points)
+ROUTE: 193 exit stubs laid at crowded pins first, 76 of them turned inward to a via under the part, 24 given a via at their outer end
+  crowded pins whose straight way out is shut by a fixed item: 1
+    U6004.12 (via via)
+445 of 445 connections made (440 before any net was pulled out, 5 nets pulled out and routed again over 2 rounds); 2356 mm of track, 404 vias; 51246275 lattice points opened
+  open nets at the start of each round: 5 0
+  pins between the two pads of a pair given their via before the pair was laid: 2
+  layer changes of coupled pairs given a return via on each side: 0
+  nets joined at last by lifting every other net within 3.000000 mm of them, then within 6.000000 mm, and laying them first: 0
+  differential pairs: 0 of 2 routed as coupled pairs, 0 mm coupled and 0 mm of breakout, laid in 1 orders
+    routed as two single tracks: USB_UART_DM: no way from U11001.4 (walled in) to 110.600000,68.824350 on B.Cu, its end of the coupled run
+    routed as two single tracks: STM32_USB_D_N: no room for the coupled run (no clear point within reach and in straight sight of its far pads)
+  nets made shorter or given fewer vias when routed again alone: 60, saving the equal of 62 mm
+  open nets that joined more when tried once more after that: 0
+  nets with a neck narrower than their class width: 1
+ROUTE CHECK: PASS (2544 copper items, 268 nets joined)
+  shorts: 0
+  clearance: 0
+  holes: 0
+  board edge: 0
+  keep-outs: 0
+  open nets: 0
+  stray copper: 0
+  tracks that cross a split in their reference plane: 0
+  pins whose copper is too little for their current: 0
+  sense pins not taken to the pad they sense at: 0
+  pours too narrow for the current they carry, or not measured: 0
+  vias standing in a pad of their own net, where the fabricator does not fill and cap them: 0
+

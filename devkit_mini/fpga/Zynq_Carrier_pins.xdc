@@ -62,6 +62,8 @@ set_property -dict {PACKAGE_PIN Y4   IOSTANDARD LVCMOS33} [get_ports {ZYNQ_PS_UA
 set_property -dict {PACKAGE_PIN AA4  IOSTANDARD LVCMOS33} [get_ports {ZYNQ_PS_UART0_RTS_N}]  ;# J2.8 IO_L18N_T2_13 <- uart_bridge
 
 # ---- bank 33 — VCCO = +3V3 (39 pins) --------------------
+set_property -dict {PACKAGE_PIN V13  IOSTANDARD LVCMOS33} [get_ports {FAN_PWM}]  ;# J2.59 IO_L20P_T3_33 <- fan
+set_property -dict {PACKAGE_PIN W13  IOSTANDARD LVCMOS33} [get_ports {FAN_TACH}]  ;# J2.44 IO_L20N_T3_33 <- fan
 set_property -dict {PACKAGE_PIN U14  IOSTANDARD LVCMOS33} [get_ports {IO_25_33}]  ;# J2.79 IO_25_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN AB20 IOSTANDARD LVCMOS33} [get_ports {IO_L10_N_33}]  ;# J2.94 IO_L10N_T1_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN AB19 IOSTANDARD LVCMOS33} [get_ports {IO_L10_P_33}]  ;# J2.92 IO_L10P_T1_33 <- unclaimed (wave-3 function map)
@@ -85,8 +87,6 @@ set_property -dict {PACKAGE_PIN V14  IOSTANDARD LVCMOS33} [get_ports {IO_L19_P_3
 set_property -dict {PACKAGE_PIN U15  IOSTANDARD LVCMOS33} [get_ports {IO_L19_VREF_N_33}]  ;# J2.52 IO_L15P_T2_DQS_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN U21  IOSTANDARD LVCMOS33} [get_ports {IO_L1_N_33}]  ;# J3.89 IO_L1N_T0_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN T21  IOSTANDARD LVCMOS33} [get_ports {IO_L1_P_33}]  ;# J3.86 IO_L1P_T0_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN W13  IOSTANDARD LVCMOS33} [get_ports {IO_L20_N_33}]  ;# J2.44 IO_L20N_T3_33 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN V13  IOSTANDARD LVCMOS33} [get_ports {IO_L20_P_33}]  ;# J2.59 IO_L20P_T3_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN Y15  IOSTANDARD LVCMOS33} [get_ports {IO_L21_DQS_N_33}]  ;# J2.73 IO_L21N_T3_DQS_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN W15  IOSTANDARD LVCMOS33} [get_ports {IO_L21_DQS_P_33}]  ;# J2.71 IO_L21P_T3_DQS_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN AA14 IOSTANDARD LVCMOS33} [get_ports {IO_L22_N_33}]  ;# J2.69 IO_L22N_T3_33 <- unclaimed (wave-3 function map)

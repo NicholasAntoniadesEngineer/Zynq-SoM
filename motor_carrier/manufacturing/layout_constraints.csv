@@ -44,17 +44,16 @@ USB_UART_DP,usb_uart_connector,usb_hs_pair,DP90_USB,90,0.1455,0.2032,USB_UART_DM
 BU_DIP_1V8,board_control,single,Default,,,,,,,deferred: bringup_en
 BU_DIP_3V3,board_control,single,Default,,,,,,,deferred: bringup_en
 BU_DIP_5V0,board_control,single,Default,,,,,,,deferred: bringup_en
-ESC_BUF_OE_SENSE_N,board_control,single,Default,,,,,,,deferred: esc_io (driver #OE read-back)
-ESC_FAULT_N,board_control,single,Default,,,,,,,deferred: esc_power (INA237 ALERT)
-ESC_PWR_FLT_N,board_control,single,Default,,,,,,,deferred: esc_power (LM74930 FLT)
-ESC_PWR_REQ,board_control,single,Default,,,,,,,deferred: esc_io (ESC POWER switch)
-FAN_PWM,board_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-FAN_TACH,board_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_BUF_OE_SENSE_N,board_control,single,Default,,,,,,,deferred: esc_power_and_control (driver #OE read-back)
+ESC_FAULT_N,board_control,single,Default,,,,,,,deferred: esc_power_and_control (INA237 ALERT)
+ESC_PWR_FLT_N,board_control,single,Default,,,,,,,deferred: esc_power_and_control (LM74930 FLT)
+ESC_PWR_REQ,board_control,single,Default,,,,,,,deferred: esc_power_and_control (ESC POWER switch)
 PD_FLT_N,board_control,single,Default,,,,,,,deferred: pd_input (TPS26631 FLT)
 PMON_ALERT_N,board_control,single,Default,,,,,,,deferred: power_mon (INA3221 alerts)
 PUDC_34,board_control,single,Default,,,,,,,deferred: som_j3_connector (IO_L3P_PUDC_34)
 SC_INT_N,board_control,single,Default,,,,,,,deferred: som_j1_connector (STM32_GPIO4)
 VBAT_FLT_N,board_control,single,Default,,,,,,,deferred: vbat_supply (TPS26631 FLT)
+VBAT_KILL,board_control,single,Default,,,,,,,deferred: vbat_supply (battery-feed cut-off latch)
 BU_DIP_1V8,bringup_en,single,Default,,,,,,,deferred: bringup_rails (DIP / TCA9535 control surfaces)
 BU_DIP_3V3,bringup_en,single,Default,,,,,,,deferred: bringup_rails (DIP / TCA9535 control surfaces)
 BU_DIP_5V0,bringup_en,single,Default,,,,,,,deferred: bringup_rails (DIP / TCA9535 control surfaces)
@@ -77,33 +76,34 @@ ZYNQ_TCK,debug_boot,single,Default,,,,,,,deferred: som_j1_connector
 ZYNQ_TDI,debug_boot,single,Default,,,,,,,deferred: som_j1_connector
 ZYNQ_TDO,debug_boot,single,Default,,,,,,,deferred: som_j1_connector
 ZYNQ_TMS,debug_boot,single,Default,,,,,,,deferred: som_j1_connector
-ESC_BUF_OE_N,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 13 PL)
-ESC_BUF_OE_SENSE_N,esc_io,single,Default,,,,,,,deferred: board_control (TCA9535 P04)
-ESC_FB0,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_FB1,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_FB2,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_FB3,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_FB4,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_FB5,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_FB6,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_FB7,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_IDLE_SEL,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_PWM_IN0,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_PWM_IN1,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_PWM_IN2,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_PWM_IN3,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_PWM_IN4,esc_io,single,Default,,,,,,,deferred: som_j3_connector (bank 33 PL)
-ESC_PWM_IN5,esc_io,single,Default,,,,,,,deferred: som_j3_connector (bank 33 PL)
-ESC_PWM_IN6,esc_io,single,Default,,,,,,,deferred: som_j3_connector (bank 33 PL)
-ESC_PWM_IN7,esc_io,single,Default,,,,,,,deferred: som_j3_connector (bank 33 PL)
-ESC_PWR_EN,esc_io,single,Default,,,,,,,deferred: esc_power (LM74930 EN)
-ESC_PWR_REQ,esc_io,single,Default,,,,,,,deferred: board_control (TCA9535 P14)
-ESC_TLM_RX,esc_io,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
-ESC_FAULT_N,esc_power,single,Default,,,,,,,deferred: som_j2_connector (bank 13 PL) and board_control (TCA9535 P03)
-ESC_IMON,esc_power,single,Default,,,,,,,"deferred: som_j1_connector (bank 35 pin, tester ADC)"
-ESC_PWR_EN,esc_power,single,Default,,,,,,,deferred: esc_io (ESC POWER switch)
-ESC_PWR_FLT_N,esc_power,single,Default,,,,,,,deferred: board_control (TCA9535 P15)
-ESC_VBAT_SENSE,esc_power,single,Default,,,,,,,"deferred: som_j1_connector (bank 35 pin, tester ADC)"
+ESC_BUF_OE_N,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 13 PL)
+ESC_BUF_OE_SENSE_N,esc_power_and_control,single,Default,,,,,,,deferred: board_control (TCA9535 P04)
+ESC_FAULT_N,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 13 PL) and board_control (TCA9535 P03)
+ESC_FB0,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_FB1,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_FB2,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_FB3,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_FB4,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_FB5,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_FB6,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_FB7,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_IDLE_SEL,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_IMON,esc_power_and_control,single,Default,,,,,,,"deferred: som_j1_connector (bank 35 pin, tester ADC)"
+ESC_PWM_IN0,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_PWM_IN1,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_PWM_IN2,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_PWM_IN3,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_PWM_IN4,esc_power_and_control,single,Default,,,,,,,deferred: som_j3_connector (bank 33 PL)
+ESC_PWM_IN5,esc_power_and_control,single,Default,,,,,,,deferred: som_j3_connector (bank 33 PL)
+ESC_PWM_IN6,esc_power_and_control,single,Default,,,,,,,deferred: som_j3_connector (bank 33 PL)
+ESC_PWM_IN7,esc_power_and_control,single,Default,,,,,,,deferred: som_j3_connector (bank 33 PL)
+ESC_PWR_EN,esc_power_and_control,single,Default,,,,,,,deferred: esc_power_and_control (ESC POWER switch SW1 to the LM74930 EN; crosses the sheet's pages)
+ESC_PWR_FLT_N,esc_power_and_control,single,Default,,,,,,,deferred: board_control (TCA9535 P15)
+ESC_PWR_REQ,esc_power_and_control,single,Default,,,,,,,deferred: board_control (TCA9535 P14)
+ESC_TLM_RX,esc_power_and_control,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+ESC_VBAT_SENSE,esc_power_and_control,single,Default,,,,,,,"deferred: som_j1_connector (bank 35 pin, tester ADC)"
+FAN_PWM,fan,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+FAN_TACH,fan,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
 SD_CARD_DETECT,microsd,single,Default,,,,,,,deferred: som_j2_connector (bank 13 PL)
 PD_FLT_N,pd_input,single,Default,,,,,,,deferred: board_control (TCA9535 P00)
 STM32_USB_CC1,pd_input,single,Default,,,,,,,
@@ -305,10 +305,12 @@ ZYNQ_PS_UART0_RXD,uart_bridge,single,Default,,,,,,,deferred: som_j1_connector
 ZYNQ_PS_UART0_TXD,uart_bridge,single,Default,,,,,,,deferred: som_j1_connector
 USB_UART_VBUS,usb_uart_connector,single,Default,,,,,,,
 VBAT_FLT_N,vbat_supply,single,Default,,,,,,,deferred: board_control (TCA9535 P02)
+VBAT_KILL,vbat_supply,single,Default,,,,,,,deferred: board_control (TCA9535 P16)
+VBAT_SHDN,vbat_supply,single,Default,,,,,,,deferred: vbat_supply (cut-off latch output to the TPS26631 SHDN; crosses the sheet's pages)
 STM32_I2C2_SCL,board_control,i2c,I2C,,,,,,,bus=STM32_I2C2; speed=400000Hz; deferred: som_j1_connector
 STM32_I2C2_SDA,board_control,i2c,I2C,,,,,,,bus=STM32_I2C2; speed=400000Hz; deferred: som_j1_connector
-STM32_I2C2_SCL,esc_power,i2c,I2C,,,,,,,bus=STM32_I2C2; speed=400000Hz; deferred: som_j1_connector
-STM32_I2C2_SDA,esc_power,i2c,I2C,,,,,,,bus=STM32_I2C2; speed=400000Hz; deferred: som_j1_connector
+STM32_I2C2_SCL,esc_power_and_control,i2c,I2C,,,,,,,bus=STM32_I2C2; speed=400000Hz; deferred: som_j1_connector
+STM32_I2C2_SDA,esc_power_and_control,i2c,I2C,,,,,,,bus=STM32_I2C2; speed=400000Hz; deferred: som_j1_connector
 STM32_I2C2_SCL,power_mon,i2c,I2C,,,,,,,bus=STM32_I2C2; speed=400000Hz; deferred: som_j1_connector
 STM32_I2C2_SDA,power_mon,i2c,I2C,,,,,,,bus=STM32_I2C2; speed=400000Hz; deferred: som_j1_connector
 SDIO_CLK,microsd,sd_bus,SD_1V8,,,,,BUS:SD,2.5,level=1.8V

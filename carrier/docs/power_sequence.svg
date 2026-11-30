@@ -28,7 +28,7 @@
 <text x="50" y="550" fill="#374151" font-size="10">load 0.000 A / lim 0.00 A</text>
 <rect x="40" y="602" width="250" height="46" rx="8" fill="#eff6ff" stroke="#1e3a8a" stroke-width="1.5"/>
 <text x="50" y="619" font-weight="bold" font-size="12">+5V_REG  (5 V)</text>
-<text x="50" y="636" fill="#374151" font-size="10">load 2.744 A / lim 6.00 A  ·  EN_5V0</text>
+<text x="50" y="636" fill="#374151" font-size="10">load 2.864 A / lim 6.00 A  ·  EN_5V0</text>
 <rect x="40" y="674" width="250" height="46" rx="8" fill="#eff6ff" stroke="#1e3a8a" stroke-width="1.5"/>
 <text x="50" y="691" font-weight="bold" font-size="12">+3V3_REG  (3.3 V)</text>
 <text x="50" y="708" fill="#374151" font-size="10">load 2.245 A / lim 6.00 A  ·  EN_3V3</text>
@@ -63,14 +63,14 @@
 <text x="420" y="1099" font-weight="bold" font-size="12">+3V3_USER_LED  (3.3 V)</text>
 <text x="420" y="1116" fill="#374151" font-size="10">load 0.016 A / lim 0.52 A  ·  EN_USER_LED</text>
 <rect x="410" y="1142" width="250" height="46" rx="8" fill="#ecfdf5" stroke="#065f46" stroke-width="1.5"/>
-<text x="420" y="1159" font-weight="bold" font-size="12">+5V_HDMI_TX  (5 V)</text>
-<text x="420" y="1176" fill="#374151" font-size="10">load 0.058 A / lim 0.52 A  ·  EN_HDMI_TX_5V</text>
+<text x="420" y="1159" font-weight="bold" font-size="12">+5V_FAN  (5 V)</text>
+<text x="420" y="1176" fill="#374151" font-size="10">load 0.200 A / lim 0.52 A</text>
 <rect x="410" y="1202" width="250" height="46" rx="8" fill="#ecfdf5" stroke="#065f46" stroke-width="1.5"/>
-<text x="420" y="1219" font-weight="bold" font-size="12">+5V_LCD  (5 V)</text>
-<text x="420" y="1236" fill="#374151" font-size="10">load 0.453 A / lim 1.00 A  ·  EN_LCD_5V</text>
+<text x="420" y="1219" font-weight="bold" font-size="12">+5V_HDMI_TX  (5 V)</text>
+<text x="420" y="1236" fill="#374151" font-size="10">load 0.058 A / lim 0.52 A  ·  EN_HDMI_TX_5V</text>
 <rect x="410" y="1262" width="250" height="46" rx="8" fill="#ecfdf5" stroke="#065f46" stroke-width="1.5"/>
-<text x="420" y="1279" font-weight="bold" font-size="12">+5V_MOTOR_IO  (5 V)</text>
-<text x="420" y="1296" fill="#374151" font-size="10">load 0.000 A / lim 0.52 A</text>
+<text x="420" y="1279" font-weight="bold" font-size="12">+5V_LCD  (5 V)</text>
+<text x="420" y="1296" fill="#374151" font-size="10">load 0.453 A / lim 1.00 A  ·  EN_LCD_5V</text>
 <rect x="410" y="1322" width="250" height="46" rx="8" fill="#ecfdf5" stroke="#065f46" stroke-width="1.5"/>
 <text x="420" y="1339" font-weight="bold" font-size="12">+5V_USB  (5 V)</text>
 <text x="420" y="1356" fill="#374151" font-size="10">load 0.503 A / lim 1.00 A  ·  EN_USB</text>

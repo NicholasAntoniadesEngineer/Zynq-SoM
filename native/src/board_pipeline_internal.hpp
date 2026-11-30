@@ -104,6 +104,7 @@ void schematic_stage(Context&);
 void electrical_stages(Context&);
 void pcb_stages(Context&);
 void document_stages(Context&);
+void early_document_stages(Context&);
 void manifest_stage(Context&);
 void golden_stage(Context&);
 void audit_stages(Context&);

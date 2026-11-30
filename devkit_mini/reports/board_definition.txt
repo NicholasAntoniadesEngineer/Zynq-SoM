@@ -1,4 +1,4 @@
-BOARD DEFINITION devkit_mini: 81 rows; 76 present, 0 missing, 0 invalid, 5 absent (optional), 0 blocked
+BOARD DEFINITION devkit_mini: 82 rows; 77 present, 0 missing, 0 invalid, 5 absent (optional), 0 blocked
 status | file | item | message
 present | board.json | file | 
 present | board.json | schema | 
@@ -57,6 +57,7 @@ present | escape_triage.json | file |
 present | escape_triage.json | loads | 
 present | module folder/som_interface.json | loads | 
 present | board.json | sheets.debug_boot | 
+present | board.json | sheets.fan | 
 present | board.json | sheets.mechanical | 
 present | board.json | sheets.pd_input | 
 present | board.json | sheets.power | 

@@ -171,3 +171,11 @@ ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
 The deployment flag matches the supplied macOS archive; omit it on Linux.
 The sanitizer link map confirms no uninstrumented project archive objects were
 pulled in. No shared CMake/build/catalog/module output was touched.
+
+## Re-captured from the native engine (2026-11-30)
+
+The carrier lost its motor_pwm and motor_sense sheets to the motor carrier and
+both boards gained the shared fan sheet. The carrier and devkit gallery
+inputs (sheets, render and ratsnest files, wired sheets), their expected
+gallery texts, the devkit block diagram and `live_carrier_reset_removed.svg`
+are now the native result for the current sheets; SHA256SUMS is updated.

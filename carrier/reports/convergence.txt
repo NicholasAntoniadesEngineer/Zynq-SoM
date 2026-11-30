@@ -1,4 +1,4 @@
-CONVERGENCE: 5 breaches of staged rules (connector spacing, plug paths, face pairs, protection orders) handed over by the placer; 62 repair steps kept of 86 tried; 0 left
+CONVERGENCE: 7 breaches of staged rules (connector spacing, plug paths, face pairs, protection orders) handed over by the placer; 74 repair steps kept of 104 tried; 0 left
 level | rule | subject | action | breaches before>after | kept
 0 | owner of U18001 | U18001 -> R18002 | reseat at the pin on its face | 5>5 | no
 1 | owner of U18001 | U18001 -> R18002 | reseat after moving small parts aside | 5>5 | no
@@ -28,7 +28,24 @@ level | rule | subject | action | breaches before>after | kept
 1 | owner of U18004 | U18004 -> R18014 | take the seat at the pin and reseat the parts in it by their own rules | 2>2 | no
 1 | owner of U18004 | U18004 -> R18014 | seat every part owned by R18014 again by rule, face-bound parts first | 2>2 | no
 2 | owner of U18004 | U18004 -> R18014 | move R18014 and its face-tied set to the other face | 2>1 | yes
-1 | protection order | U16002 -> J16001 | seat the protection part first and move the parts nearer than it back | 1>0 | yes
+1 | protection order | U16002 -> J16001 | seat the protection part first and move the parts nearer than it back; 7274 seats nearer the pin than every other part on the net; 4640 overlap against J16001; 1324 overlap against C16002; 522 overlap against C16003; 235 fanout against J16001; 169 exit against C16002; 151 overlap against R16006; 83 overlap against C16001; 49 exit against C16003 | 1>1 | no
+2 | protection order | U16002 -> J16001 | move the parts that crowd the pin back with the parts tied to them and seat the protection part | 1>1 | no
+4 | protection order | U16002 -> J16001 | widen every side one step at a time and reorder | 1>1 | no
+2 | exit | C16001 / U16001 | move C16001 to the nearest legal seat | 12>11 | yes
+2 | exit | C17002 / U17001 | move C17002 to the nearest legal seat | 11>10 | yes
+2 | exit | C27001 / U27001 | move C27001 to the nearest legal seat | 10>9 | yes
+2 | exit | C27002 / U27001 | move C27002 to the nearest legal seat | 9>8 | yes
+2 | exit | C27003 / U27001 | move C27003 to the nearest legal seat | 8>7 | yes
+2 | exit | R10002 / T10001 | move R10002 to the nearest legal seat | 7>6 | yes
+2 | exit | R10003 / T10001 | move R10003 to the nearest legal seat | 6>5 | yes
+2 | exit | R10004 / T10001 | move R10004 to the nearest legal seat | 5>4 | yes
+2 | exit | R16004 / U16001 | move R16004 to the nearest legal seat | 4>3 | yes
+2 | contract | J8001 / U8002 | move U8002 to the nearest legal seat | 3>2 | yes
+0 | plug path | BT3001 / J9001 | turn BT3001 where it stands | 2>2 | no
+2 | plug path | BT3001 / J9001 | move BT3001 to the nearest legal seat | 2>2 | no
+2 | plug path | BT3001 / J9001 | move J9001 to the nearest legal seat | 2>1 | yes
+0 | plug path | BT3001 / J9002 | turn BT3001 where it stands | 1>1 | no
+2 | plug path | BT3001 / J9002 | move BT3001 to the nearest legal seat | 1>0 | yes
 2 | test point on +3V3_AUX | TP1001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on AUX_I2C_SCL | TP1002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on AUX_I2C_SDA | TP1003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
@@ -55,7 +72,7 @@ level | rule | subject | action | breaches before>after | kept
 2 | test point on DBG_UART_RXD | TP28003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +5V_DBG | TP29001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on VBUS_OUT_EN | TP32001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +5V_MOTOR_IO | TP36001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +5V_FAN | TP36001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on EN_5V0 | TP4001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on EN_3V3 | TP4002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on EN_1V8 | TP4003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
@@ -86,7 +103,8 @@ level | rule | subject | action | breaches before>after | kept
 2 | test point on CAM_SCL | TP8001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on CAM_SDA | TP8002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on CAM_EN | TP8003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-ILLEGAL handed over: (0)
-ILLEGAL after connector separation: (0)
+1 | protection order | U16002 -> J16001 | seat the protection part first and move the parts nearer than it back; the test points it left behind seated again on their nets | 1>0 | yes
+ILLEGAL handed over: exit:C16001/U16001 exit:C16002/U16001 exit:C17002/U17001 exit:C27001/U27001 exit:C27002/U27001 exit:C27003/U27001 module_core:C30003/C30003 exit:R10002/T10001 exit:R10003/T10001 exit:R10004/T10001 exit:R16004/U16001 plug_path:BT3001/J9001 (14)
+ILLEGAL after connector separation: exit:C16001/U16001 exit:C16002/U16001 exit:C17002/U17001 exit:C27001/U27001 exit:C27002/U27001 exit:C27003/U27001 module_core:C30003/C30003 exit:R10002/T10001 exit:R10003/T10001 exit:R10004/T10001 exit:R16004/U16001 plug_path:BT3001/J9001 (14)
 ILLEGAL after repair: (0)
 

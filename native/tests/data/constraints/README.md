@@ -15,3 +15,9 @@ net order, pairing, skew targets and research citations are unchanged.
 
 Reset-button removal (2026-11-20): bringup_rails dropped SW5 and C4, so its
 `STM32_NRST` port row left the carrier CSV; no other byte changed.
+
+## Re-captured from the native engine (2026-11-30)
+
+The carrier and devkit CSVs are the native result for the current sheets:
+the fan sheet's nets are added on both boards and the motor sheets' nets are
+gone from the carrier. The rule files did not change.

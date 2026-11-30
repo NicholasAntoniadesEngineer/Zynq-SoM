@@ -25,7 +25,7 @@ RETURN-STITCH GATE (return-path v2): PASS (radius 2.0 mm, HARD, class-blind)
     [LOW     ] J2 pad  49 IO_L12_MRCC_P_13             -> 1.4819 mm
     [LOW     ] J2 pad  50 IO_L9_DQS_P_13               -> 1.4819 mm
     [LOW     ] J2 pad  51 IO_L10_N_13                  -> 1.6841 mm
-    [LOW     ] J2 pad  59 IO_L20_P_33                  -> 1.6841 mm
+    [LOW     ] J2 pad  59 FAN_PWM                      -> 1.6841 mm
     [LOW     ] J2 pad  60 IO_L8_N_13                   -> 1.6841 mm
     [LOW     ] J2 pad  61 IO_L4_P_13                   -> 1.4819 mm
     [LOW     ] J2 pad  62 IO_L7_P_13                   -> 1.4819 mm

@@ -344,7 +344,7 @@ void repository_contracts(Suite& suite, const fs::path& repo) {
         suite.run("real electrical census " + project, [&] {
             SymbolLibrary library = project_symbol_library(resolve_project_paths(repo, project));
             const auto circuits = load_project_circuits(resolve_project_paths(repo, project));
-            require(circuits.size() == (project == "carrier" ? 35u : 12u), "real circuit count changed: " + std::to_string(circuits.size()));
+            require(circuits.size() == (project == "carrier" ? 36u : 13u), "real circuit count changed: " + std::to_string(circuits.size()));
             std::size_t parts = 0, pins = 0, assigned = 0, nc = 0;
             std::size_t source_parts = 0, source_assigned = 0, source_nc = 0;
             for (const auto& item : circuits) {

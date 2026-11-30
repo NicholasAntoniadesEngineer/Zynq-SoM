@@ -27,20 +27,12 @@ const char* const fixture_folder = "native/tests/data/firmware_docs";
 std::size_t assertions = 0;
 void require(bool ok, const std::string& why) { ++assertions; if (!ok) throw std::runtime_error(why); }
 const JsonNode& field(const JsonNode& n, const std::string& k) { auto p = object_field(n, k); if (!p) throw std::runtime_error("missing fixture field " + k); return *p; }
-std::string str(const JsonNode& n, const std::string& k) { return field(n, k).string_value; }
-double num(const JsonNode& n, const std::string& k) { return field(n, k).number_value; }
 std::vector<std::string> strings(const JsonNode& n) { std::vector<std::string> out; for (const auto& v : n.array_value) out.push_back(v.string_value); return out; }
 std::string read(const fs::path& p) { std::ifstream f(p, std::ios::binary); if (!f) throw std::runtime_error("cannot read " + p.string()); return {std::istreambuf_iterator<char>(f), {}}; }
 template<class F> void throws(F fn, const std::string& fragment) {
     bool caught = false;
     try { fn(); } catch (const std::exception& e) { caught = true; require(std::string(e.what()).find(fragment) != std::string::npos, "unexpected exception: " + std::string(e.what())); }
     require(caught, "expected rejection: " + fragment);
-}
-PowerCheckResult power(const JsonNode& n) {
-    PowerCheckResult out; out.errors = strings(field(n, "errors"));
-    for (const auto& r : field(n, "regs").array_value) out.regs.push_back({static_cast<int>(num(r, "n")), str(r, "sheet"), str(r, "ref"), str(r, "value"), str(r, "kind"), str(r, "vin"), str(r, "vout"), num(r, "limit_a"), num(r, "eff"), str(r, "note"), num(r, "i_out"), num(r, "i_in")});
-    for (const auto& b : field(n, "bridges").array_value) { const auto& a = b.array_value; out.bridges.push_back({a.at(0).string_value, a.at(1).string_value, a.at(2).string_value, a.at(3).string_value}); }
-    return out;
 }
 void exact(const std::string& actual, const fs::path& expected) {
     const auto wanted = read(expected);
@@ -134,15 +126,13 @@ int main(int argc, char** argv) {
             require(board == name, "board name from the project");
             const auto mapping = link_mapping_from_json(parse_json_file((paths.project_root / "som_mapping.json").string()), paths.module.do_not_load_straps);
             const auto module_rail = module_supply_rail(paths.module.draw, mapping);
-            const auto pr = power(field(snapshot, "power"));
-            const auto seq = build_power_sequence(sheets, pr, module_rail, policy);
-            require(seq.stage0 == strings(field(field(snapshot, "sequence"), "stage0")), "stage0 ordering");
-            exact(render_power_sequence_svg(seq, board, pr.ok(), policy), dir / "power_sequence.svg");
-            exact(render_power_sequence_svg(seq, board, false, policy), dir / "power_sequence_fail.svg");
             const auto native_power = analyze_power(sheets, policy);
-            exact(render_power_sequence_svg(build_power_sequence(sheets, native_power, module_rail, policy), board, native_power.ok(), policy), dir / "power_sequence.svg");
+            const auto seq = build_power_sequence(sheets, native_power, module_rail, policy);
+            require(seq.stage0 == strings(field(field(snapshot, "sequence"), "stage0")), "stage0 ordering");
+            exact(render_power_sequence_svg(seq, board, native_power.ok(), policy), dir / "power_sequence.svg");
+            exact(render_power_sequence_svg(seq, board, false, policy), dir / "power_sequence_fail.svg");
             partition_and_determinism(sheets, module_rail, board, policy);
-            if (name == "carrier") mutants(sheets, pr, module_rail, board, policy);
+            if (name == "carrier") mutants(sheets, native_power, module_rail, board, policy);
             std::cout << name << ": power sequence matches the frozen drawings\n";
         }
         std::cout << assertions << " assertions passed\n";

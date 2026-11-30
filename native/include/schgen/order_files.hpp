@@ -18,6 +18,8 @@ struct OrderFiles {
     std::vector<BomRow> lines;
 };
 
+std::vector<BomRow> order_lines(const std::vector<CircuitSheetIr>& sheets, const SheetIndex& index);
+
 struct OrderFilesVerdict {
     std::vector<std::string> failures, advisories, facts;
     bool ok() const { return failures.empty(); }

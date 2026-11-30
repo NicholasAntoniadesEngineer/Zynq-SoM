@@ -21,7 +21,7 @@ int isolated_board(const RunConfig& config, const std::string& board, const std:
         int status = EXIT_FAILURE;
         try {
             study_stackup(config.stackup_of(board));
-            status = run_board(config, board, file);
+            status = run_board(config, board, file, false);
         } catch (const std::exception& error) {
             std::cerr << "schgen: " << error.what() << "\n";
         }

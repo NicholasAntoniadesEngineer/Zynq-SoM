@@ -28,6 +28,8 @@ ZYNQ_TCK,debug_boot,single,Default,,,,,,,deferred: som_j1_connector
 ZYNQ_TDI,debug_boot,single,Default,,,,,,,deferred: som_j1_connector
 ZYNQ_TDO,debug_boot,single,Default,,,,,,,deferred: som_j1_connector
 ZYNQ_TMS,debug_boot,single,Default,,,,,,,deferred: som_j1_connector
+FAN_PWM,fan,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
+FAN_TACH,fan,single,Default,,,,,,,deferred: som_j2_connector (bank 33 PL)
 PD_FLT_N,pd_input,single,Default,,,,,,,deferred: bringup (TCA9535 expander port P15)
 STM32_USB_CC1,pd_input,single,Default,,,,,,,
 STM32_USB_CC2,pd_input,single,Default,,,,,,,
@@ -75,6 +77,8 @@ ZYNQ_TCK,som_j1,single,Default,,,,,,,
 ZYNQ_TDI,som_j1,single,Default,,,,,,,
 ZYNQ_TDO,som_j1,single,Default,,,,,,,
 ZYNQ_TMS,som_j1,single,Default,,,,,,,
+FAN_PWM,som_j2,single,Default,,,,,,,
+FAN_TACH,som_j2,single,Default,,,,,,,
 IO_25_13,som_j2,single,Default,,,,,,,
 IO_25_33,som_j2,single,Default,,,,,,,
 IO_L10_N_13,som_j2,single,Default,,,,,,,
@@ -112,8 +116,6 @@ IO_L19_P_33,som_j2,single,Default,,,,,,,
 IO_L19_VREF_N_33,som_j2,single,Default,,,,,,,
 IO_L1P_13,som_j2,single,Default,,,,,,,
 IO_L1_N_13,som_j2,single,Default,,,,,,,
-IO_L20_N_33,som_j2,single,Default,,,,,,,
-IO_L20_P_33,som_j2,single,Default,,,,,,,
 IO_L21_DQS_N_33,som_j2,single,Default,,,,,,,
 IO_L21_DQS_P_33,som_j2,single,Default,,,,,,,
 IO_L21_P_13,som_j2,single,Default,,,,,,,

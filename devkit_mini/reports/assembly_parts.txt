@@ -1,5 +1,5 @@
 ASSEMBLY PARTS
-  41 BOM lines, 41 codes, facts rows read from 2026-11-22T16:59:01Z
+  43 BOM lines, 43 codes, facts rows read from 2026-11-22T16:59:01Z
   ADVISORY: out of stock today: 1 lines
   ADVISORY:   C2866319 TPS26631PWPR: need 5 (1 per board x 5 boards), JLCPCB stock 0
 ASSEMBLY PARTS: PASS

@@ -12,6 +12,7 @@ SUBSYSTEMS (level, gap added, parts, pairs limited by another rule, smallest gap
     camera: level 10 (board level), 0 mm, 13 parts, 0 limited pairs
     debug_boot: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
     ethernet: level 10 (board level), 0 mm, 11 parts, 0 limited pairs
+    fan: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
     fmc: level 10 (board level), 0 mm, 8 parts, 0 limited pairs
     hdmi_rx: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
     hdmi_rx_term: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
@@ -19,12 +20,10 @@ SUBSYSTEMS (level, gap added, parts, pairs limited by another rule, smallest gap
     lcd: level 10 (board level), 0 mm, 21 parts, 0 limited pairs
     mechanical: level 10 (board level), 0 mm, 9 parts, 0 limited pairs
     microsd: level 10 (board level), 0 mm, 15 parts, 0 limited pairs
-    motor_pwm: level 10 (board level), 0 mm, 13 parts, 0 limited pairs
-    motor_sense: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
     pd_input: level 10 (board level), 0 mm, 14 parts, 0 limited pairs
     pmod: level 10 (board level), 0 mm, 26 parts, 0 limited pairs
     pmod_expansion: level 10 (board level), 0 mm, 15 parts, 0 limited pairs
-    power: level 10 (board level), 0 mm, 51 parts, 0 limited pairs
+    power: level 10 (board level), 0 mm, 50 parts, 0 limited pairs
     power_mon: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
     power_som: level 10 (board level), 0 mm, 20 parts, 0 limited pairs
     rj45_connector: level 10 (board level), 0 mm, 3 parts, 0 limited pairs

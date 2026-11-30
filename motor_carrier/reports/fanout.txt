@@ -1,12 +1,12 @@
 FAN-OUT CLEARANCE GATE (D13, report-first ratchet): PASS
-  multi-pin subjects: 53  starved: 0  baseline(ratchet): 0
+  multi-pin subjects: 59  starved: 0  baseline(ratchet): 0
   intelligent need = pin-count tier; clearance = min courtyard gap to nearest FOREIGN part
   cluster-aware: own-sheet 2-pin R/C/L excluded; DF40 plugs (som_j*, >=40-pin) excluded (no-inflate)
   OFFENDERS (starved, worst slack first):
     (none)
   (tightest PASSING subjects:)
-    ok      J5001     esc_io            24pin clr=2.000 need=2.00 slack=+0.000
-    ok      J21001    vbat_supply        6pin clr=1.501 need=1.50 slack=+0.001
-    ok      U3001     can_bus            8pin clr=1.508 need=1.50 slack=+0.008
-    ok      U6002     esc_power         25pin clr=2.010 need=2.00 slack=+0.010
-    ok      U5005     esc_io            14pin clr=2.012 need=2.00 slack=+0.012
+    ok      Q6001     esc_power_and_control   3pin clr=1.503 need=1.50 slack=+0.003
+    ok      U6008     esc_power_and_control   5pin clr=1.503 need=1.50 slack=+0.003
+    ok      U10001    pd_input          21pin clr=1.521 need=1.50 slack=+0.021
+    ok      U6001     esc_power_and_control  10pin clr=1.525 need=1.50 slack=+0.025
+    ok      U2003     bringup_en         5pin clr=1.535 need=1.50 slack=+0.035

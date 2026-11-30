@@ -3,9 +3,10 @@ LAYOUT DENSITY: board level 10 of 1 to 10; 0 subsystems state their own level
   two parts of different subsystems keep the larger of their two gaps; two fixed parts keep none
 SUBSYSTEMS (level, gap added, parts, pairs limited by another rule, smallest gap measured where the full gap applies):
     debug_boot: level 10 (board level), 0 mm, 15 parts, 0 limited pairs
+    fan: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
     mechanical: level 10 (board level), 0 mm, 9 parts, 0 limited pairs
     pd_input: level 10 (board level), 0 mm, 14 parts, 0 limited pairs
-    power: level 10 (board level), 0 mm, 54 parts, 0 limited pairs
+    power: level 10 (board level), 0 mm, 53 parts, 0 limited pairs
     power_mon: level 10 (board level), 0 mm, 13 parts, 0 limited pairs
     power_som: level 10 (board level), 0 mm, 20 parts, 0 limited pairs
     som_decoupling: level 10 (board level), 0 mm, 18 parts, 0 limited pairs

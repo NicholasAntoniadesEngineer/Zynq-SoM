@@ -1,5 +1,5 @@
 CONTRACT COVERAGE LINT — every wired-sheet part in >=1 contract structure or explicitly free
-CONTRACT COVERAGE LINT (advisory): 12 sheets, 156 parts — 62 structured / 0 free / 94 UNGATED
+CONTRACT COVERAGE LINT (advisory): 13 sheets, 165 parts — 62 structured / 0 free / 103 UNGATED
 
 debug_boot           parts= 15  structured=  0  free= 0  UNGATED= 15  (no contract)
     UNGATED J1     -> J1001    878311420              nets: +3V3, GND, ZYNQ_TCK, ZYNQ_TDI, ZYNQ_TDO, ZYNQ_TMS
@@ -17,16 +17,27 @@ debug_boot           parts= 15  structured=  0  free= 0  UNGATED= 15  (no contra
     UNGATED TP1    -> TP1001   SDIO_CLK               nets: SDIO_CLK
     UNGATED TP2    -> TP1002   SDIO_CMD               nets: SDIO_CMD
     UNGATED TP3    -> TP1003   VBUS_OUT_EN            nets: VBUS_OUT_EN
+fan                  parts= 10  structured=  0  free= 0  UNGATED= 10  (no contract)
+    UNGATED C1     -> C13001   10u                    nets: +5V, GND
+    UNGATED C2     -> C13002   10u                    nets: +5V_FAN, GND
+    UNGATED J1     -> J13001   ZX-SH1.0-4PLT          nets: +5V_FAN, FAN_PWM_OD, FAN_TACH_CONN, GND
+    UNGATED Q1     -> Q13001   AO3400A                nets: FAN_PWM, FAN_PWM_OD, GND
+    UNGATED R1     -> R13001   13k                    nets: FAN_ISET, GND
+    UNGATED R2     -> R13002   100k                   nets: FAN_PWM, GND
+    UNGATED R3     -> R13003   10k                    nets: +3V3, FAN_TACH
+    UNGATED R4     -> R13004   1k                     nets: FAN_TACH, FAN_TACH_CONN
+    UNGATED TP1    -> TP13001  +5V_FAN                nets: +5V_FAN
+    UNGATED U1     -> U13001   SY6280AAC              nets: +5V, +5V_FAN, FAN_ISET, GND
 mechanical           parts=  4  structured=  0  free= 0  UNGATED=  4  (no contract)
-    UNGATED H1     -> H2001    MountingHole_M3        nets: CHASSIS_GND
-    UNGATED H2     -> H2002    MountingHole_M3        nets: CHASSIS_GND
-    UNGATED H3     -> H2003    MountingHole_M3        nets: CHASSIS_GND
-    UNGATED H4     -> H2004    MountingHole_M3        nets: CHASSIS_GND
+    UNGATED H1     -> H2001    MountingHole_M3        nets: GND
+    UNGATED H2     -> H2002    MountingHole_M3        nets: GND
+    UNGATED H3     -> H2003    MountingHole_M3        nets: GND
+    UNGATED H4     -> H2004    MountingHole_M3        nets: GND
 pd_input             parts= 14  structured= 11  free= 0  UNGATED=  3
     UNGATED C4     -> C3004    100n                   nets: +3V3_SC, GND
     UNGATED TP1    -> TP3001   +VBUS_IN               nets: +VBUS_IN
     UNGATED TP2    -> TP3002   +VIN                   nets: +VIN
-power                parts= 54  structured= 38  free= 0  UNGATED= 16
+power                parts= 53  structured= 38  free= 0  UNGATED= 15
     UNGATED D1     -> D4001    red                    nets: +5V_REG, PG_5V0
     UNGATED D2     -> D4002    red                    nets: +3V3_REG, PG_3V3
     UNGATED D3     -> D4003    red                    nets: +3V3, PG_1V8_K
@@ -39,7 +50,6 @@ power                parts= 54  structured= 38  free= 0  UNGATED= 16
     UNGATED TP1    -> TP4001   +5V                    nets: +5V
     UNGATED TP2    -> TP4002   +3V3                   nets: +3V3
     UNGATED TP3    -> TP4003   +1V8                   nets: +1V8
-    UNGATED TP4    -> TP4004   GND                    nets: GND
     UNGATED TP5    -> TP4005   EN_5V0                 nets: EN_5V0
     UNGATED TP6    -> TP4006   EN_3V3                 nets: EN_3V3
     UNGATED TP7    -> TP4007   EN_1V8                 nets: EN_1V8
@@ -100,7 +110,7 @@ som_decoupling       parts= 18  structured=  0  free= 0  UNGATED= 18  (no contra
 som_j1               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
     UNGATED J1     -> J8001    DF40C-100DP-0.4V(51)   nets: +3V3_SC, +5V_SOM, ETH_LED1, ETH_LED2, ETH_PHY_MDI0_N, ETH_PHY_MDI0_P (+55 more)
 som_j2               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
-    UNGATED J2     -> J9002    DF40C-100DP-0.4V(51)   nets: +3V3, GND, IO_25_13, IO_25_33, IO_L10_N_13, IO_L10_N_33 (+68 more)
+    UNGATED J2     -> J9002    DF40C-100DP-0.4V(51)   nets: +3V3, FAN_PWM, FAN_TACH, GND, IO_25_13, IO_25_33 (+68 more)
 som_j3               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
     UNGATED J3     -> J10003   DF40C-100DP-0.4V(51)   nets: +3V3, GND, IO_L10_N_34, IO_L10_N_35, IO_L10_P_34, IO_L10_P_35 (+70 more)
 uart_bridge          parts= 10  structured=  8  free= 0  UNGATED=  2

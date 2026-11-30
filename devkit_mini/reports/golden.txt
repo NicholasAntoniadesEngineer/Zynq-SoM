@@ -8,6 +8,7 @@ golden renders: DRIFT (explicit --bless to accept):
 3d_right: NEW sheet (no golden)
 3d_top: NEW sheet (no golden)
 debug_boot: NEW sheet (no golden)
+fan: NEW sheet (no golden)
 mechanical: NEW sheet (no golden)
 pd_input: NEW sheet (no golden)
 power: NEW sheet (no golden)

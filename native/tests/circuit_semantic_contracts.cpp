@@ -389,7 +389,7 @@ void atomic_contracts(Suite& suite) {
 }
 
 void carrier_contract(Suite& suite, const fs::path& source) {
-    suite.run("all 37 carrier sheets and deterministic catalog", [&] {
+    suite.run("all 36 carrier sheets and deterministic catalog", [&] {
         TempDir tmp;
         CatalogGuard catalog;
         const auto output = tmp.path / "carrier.bin";
@@ -399,13 +399,13 @@ void carrier_contract(Suite& suite, const fs::path& source) {
                 paths.push_back(entry.path());
             }
         }
-        require(paths.size() == 37, "expected exactly 37 carrier JSON sheets");
+        require(paths.size() == 36, "expected exactly 36 carrier JSON sheets");
         std::sort(paths.begin(), paths.end());
         std::vector<std::string> originals;
         for (const auto& path : paths) originals.push_back(read(path));
         compile(source, output);
         schgen::open_circuit_catalog(output.string());
-        require(schgen::circuit_catalog_count() == 37, "carrier sheet disappeared");
+        require(schgen::circuit_catalog_count() == 36, "carrier sheet disappeared");
         for (std::size_t i = 0; i < paths.size(); ++i) {
             const auto ir = schgen::parse_json_file(paths[i].string());
             const auto name = schgen::require_string(ir, "name", false, "carrier");

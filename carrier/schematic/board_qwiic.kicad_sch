@@ -1078,8 +1078,8 @@
 	)
 	(wire
 		(pts
-			(xy 139.7 74.93)
-			(xy 143.51 74.93)
+			(xy 139.7 73.66)
+			(xy 143.51 73.66)
 		)
 		(stroke
 			(width 0)
@@ -1089,8 +1089,8 @@
 	)
 	(wire
 		(pts
-			(xy 198.12 72.39)
-			(xy 194.31 72.39)
+			(xy 198.12 71.12)
+			(xy 194.31 71.12)
 		)
 		(stroke
 			(width 0)
@@ -1100,8 +1100,8 @@
 	)
 	(wire
 		(pts
-			(xy 194.31 72.39)
-			(xy 194.31 67.31)
+			(xy 194.31 71.12)
+			(xy 194.31 66.04)
 		)
 		(stroke
 			(width 0)
@@ -1111,8 +1111,8 @@
 	)
 	(wire
 		(pts
-			(xy 208.28 74.93)
-			(xy 212.09 74.93)
+			(xy 194.31 66.04)
+			(xy 191.77 66.04)
 		)
 		(stroke
 			(width 0)
@@ -1122,8 +1122,8 @@
 	)
 	(wire
 		(pts
-			(xy 208.28 77.47)
-			(xy 212.09 77.47)
+			(xy 208.28 73.66)
+			(xy 212.09 73.66)
 		)
 		(stroke
 			(width 0)
@@ -1133,8 +1133,8 @@
 	)
 	(wire
 		(pts
-			(xy 212.09 74.93)
-			(xy 212.09 77.47)
+			(xy 208.28 76.2)
+			(xy 212.09 76.2)
 		)
 		(stroke
 			(width 0)
@@ -1144,8 +1144,8 @@
 	)
 	(wire
 		(pts
-			(xy 198.12 74.93)
-			(xy 194.31 74.93)
+			(xy 212.09 73.66)
+			(xy 212.09 76.2)
 		)
 		(stroke
 			(width 0)
@@ -1155,8 +1155,8 @@
 	)
 	(wire
 		(pts
-			(xy 139.7 77.47)
-			(xy 168.91 77.47)
+			(xy 198.12 73.66)
+			(xy 194.31 73.66)
 		)
 		(stroke
 			(width 0)
@@ -1166,8 +1166,8 @@
 	)
 	(wire
 		(pts
-			(xy 168.91 77.47)
-			(xy 198.12 77.47)
+			(xy 139.7 76.2)
+			(xy 168.91 76.2)
 		)
 		(stroke
 			(width 0)
@@ -1177,8 +1177,8 @@
 	)
 	(wire
 		(pts
-			(xy 139.7 72.39)
-			(xy 161.29 72.39)
+			(xy 168.91 76.2)
+			(xy 198.12 76.2)
 		)
 		(stroke
 			(width 0)
@@ -1188,8 +1188,8 @@
 	)
 	(wire
 		(pts
-			(xy 208.28 72.39)
-			(xy 229.87 72.39)
+			(xy 139.7 71.12)
+			(xy 161.29 71.12)
 		)
 		(stroke
 			(width 0)
@@ -1199,8 +1199,8 @@
 	)
 	(wire
 		(pts
-			(xy 129.54 72.39)
-			(xy 107.95 72.39)
+			(xy 208.28 71.12)
+			(xy 229.87 71.12)
 		)
 		(stroke
 			(width 0)
@@ -1210,8 +1210,8 @@
 	)
 	(wire
 		(pts
-			(xy 129.54 77.47)
-			(xy 107.95 77.47)
+			(xy 129.54 71.12)
+			(xy 107.95 71.12)
 		)
 		(stroke
 			(width 0)
@@ -1221,8 +1221,8 @@
 	)
 	(wire
 		(pts
-			(xy 129.54 74.93)
-			(xy 125.73 74.93)
+			(xy 129.54 76.2)
+			(xy 107.95 76.2)
 		)
 		(stroke
 			(width 0)
@@ -1230,8 +1230,19 @@
 		)
 		(uuid "58c0dc4b-1296-5e89-9f12-16de75e1d567")
 	)
+	(wire
+		(pts
+			(xy 129.54 73.66)
+			(xy 125.73 73.66)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2c1bef28-c435-5232-b21a-b24032829600")
+	)
 	(junction
-		(at 212.09 77.47)
+		(at 212.09 76.2)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "31233daf-9a4c-5db8-9f78-c4d99ab8e539")
@@ -1239,7 +1250,7 @@
 	(hierarchical_label
 		"AUX_I2C_SDA"
 		(shape bidirectional)
-		(at 107.95 72.39 180)
+		(at 107.95 71.12 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1251,7 +1262,7 @@
 	(hierarchical_label
 		"AUX_I2C_SCL"
 		(shape bidirectional)
-		(at 107.95 77.47 180)
+		(at 107.95 76.2 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1262,7 +1273,7 @@
 	)
 	(label
 		"QWIIC_SCL"
-		(at 161.29 72.39 0)
+		(at 161.29 71.12 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1273,7 +1284,7 @@
 	)
 	(label
 		"QWIIC_SCL"
-		(at 229.87 72.39 0)
+		(at 229.87 71.12 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1284,7 +1295,7 @@
 	)
 	(label
 		"QWIIC_SDA"
-		(at 168.91 77.47 0)
+		(at 168.91 76.2 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1295,7 +1306,7 @@
 	)
 	(symbol
 		(lib_id "USBLC6-2SC6:USBLC6-2SC6")
-		(at 134.62 74.93 180)
+		(at 134.62 73.66 180)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1305,7 +1316,7 @@
 		(property
 			"Reference"
 			"U2001"
-			(at 134.62 67.945 0)
+			(at 134.62 66.675 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1315,7 +1326,7 @@
 		(property
 			"Value"
 			"USBLC6-2SC6"
-			(at 134.62 82.04 0)
+			(at 134.62 80.77 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1325,7 +1336,7 @@
 		(property
 			"Footprint"
 			"USBLC6-2SC6:USBLC6-2SC6"
-			(at 134.62 74.93 0)
+			(at 134.62 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1336,7 +1347,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 134.62 74.93 0)
+			(at 134.62 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1347,7 +1358,7 @@
 		(property
 			"LCSC"
 			"C7519"
-			(at 134.62 74.93 0)
+			(at 134.62 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1392,7 +1403,7 @@
 	)
 	(symbol
 		(lib_id "ZX-SH1.0-4PLT:ZX-SH1.0-4PLT")
-		(at 203.2 74.93 0)
+		(at 203.2 73.66 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1402,7 +1413,7 @@
 		(property
 			"Reference"
 			"J2001"
-			(at 203.2 67.945 0)
+			(at 203.2 66.675 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1412,7 +1423,7 @@
 		(property
 			"Value"
 			"ZX-SH1.0-4PLT"
-			(at 195.58 82.04 0)
+			(at 195.58 80.77 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1422,7 +1433,7 @@
 		(property
 			"Footprint"
 			"ZX-SH1.0-4PLT:ZX-SH1.0-4PLT"
-			(at 203.2 74.93 0)
+			(at 203.2 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1433,7 +1444,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 203.2 74.93 0)
+			(at 203.2 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1444,7 +1455,7 @@
 		(property
 			"LCSC"
 			"C7430453"
-			(at 203.2 74.93 0)
+			(at 203.2 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1489,7 +1500,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 58.42 115.57 0)
+		(at 58.42 114.3 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1499,7 +1510,7 @@
 		(property
 			"Reference"
 			"C2001"
-			(at 62.079 114.3 0)
+			(at 62.079 113.03 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1509,7 +1520,7 @@
 		(property
 			"Value"
 			"100n"
-			(at 63.285 116.84 0)
+			(at 63.285 115.57 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1519,7 +1530,7 @@
 		(property
 			"Footprint"
 			"Capacitor_SMD:C_0603_1608Metric"
-			(at 58.42 115.57 0)
+			(at 58.42 114.3 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1530,7 +1541,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 58.42 115.57 0)
+			(at 58.42 114.3 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1541,7 +1552,7 @@
 		(property
 			"LCSC"
 			"C14663"
-			(at 58.42 115.57 0)
+			(at 58.42 114.3 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1570,7 +1581,7 @@
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 125.73 74.93 90)
+		(at 125.73 73.66 90)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1580,7 +1591,7 @@
 		(property
 			"Reference"
 			"#PWR2001"
-			(at 125.73 72.39 0)
+			(at 125.73 71.12 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1591,7 +1602,7 @@
 		(property
 			"Value"
 			"+3V3"
-			(at 120.357 74.93 90)
+			(at 120.357 73.66 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1601,7 +1612,7 @@
 		(property
 			"Footprint"
 			""
-			(at 125.73 74.93 0)
+			(at 125.73 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1612,7 +1623,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 125.73 74.93 0)
+			(at 125.73 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1637,7 +1648,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 143.51 74.93 90)
+		(at 143.51 73.66 90)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1647,7 +1658,7 @@
 		(property
 			"Reference"
 			"#PWR2002"
-			(at 143.51 72.39 0)
+			(at 143.51 71.12 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1658,7 +1669,7 @@
 		(property
 			"Value"
 			"GND"
-			(at 148.28 74.93 90)
+			(at 148.28 73.66 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1668,7 +1679,7 @@
 		(property
 			"Footprint"
 			""
-			(at 143.51 74.93 0)
+			(at 143.51 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1679,7 +1690,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 143.51 74.93 0)
+			(at 143.51 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1704,7 +1715,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 194.31 67.31 180)
+		(at 191.77 66.04 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1714,7 +1725,7 @@
 		(property
 			"Reference"
 			"#PWR2003"
-			(at 194.31 64.77 0)
+			(at 191.77 63.5 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1725,7 +1736,7 @@
 		(property
 			"Value"
 			"GND"
-			(at 194.31 63.5 0)
+			(at 191.77 69.85 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1735,7 +1746,7 @@
 		(property
 			"Footprint"
 			""
-			(at 194.31 67.31 0)
+			(at 191.77 66.04 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1746,7 +1757,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 194.31 67.31 0)
+			(at 191.77 66.04 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1771,7 +1782,7 @@
 	)
 	(symbol
 		(lib_id "schgen:+3V3_AUX")
-		(at 194.31 74.93 90)
+		(at 194.31 73.66 90)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1781,7 +1792,7 @@
 		(property
 			"Reference"
 			"#PWR2004"
-			(at 194.31 72.39 0)
+			(at 194.31 71.12 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1792,7 +1803,7 @@
 		(property
 			"Value"
 			"+3V3_AUX"
-			(at 186.524 74.93 90)
+			(at 186.524 73.66 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1802,7 +1813,7 @@
 		(property
 			"Footprint"
 			""
-			(at 194.31 74.93 0)
+			(at 194.31 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1813,7 +1824,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 194.31 74.93 0)
+			(at 194.31 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1838,7 +1849,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 212.09 77.47 0)
+		(at 212.09 76.2 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1848,7 +1859,7 @@
 		(property
 			"Reference"
 			"#PWR2005"
-			(at 212.09 74.93 0)
+			(at 212.09 73.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1859,7 +1870,7 @@
 		(property
 			"Value"
 			"GND"
-			(at 212.09 81.28 0)
+			(at 212.09 80.01 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1869,7 +1880,7 @@
 		(property
 			"Footprint"
 			""
-			(at 212.09 77.47 0)
+			(at 212.09 76.2 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1880,7 +1891,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 212.09 77.47 0)
+			(at 212.09 76.2 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1905,7 +1916,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 58.42 119.38 0)
+		(at 58.42 118.11 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1915,7 +1926,7 @@
 		(property
 			"Reference"
 			"#PWR2006"
-			(at 58.42 116.84 0)
+			(at 58.42 115.57 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1926,7 +1937,7 @@
 		(property
 			"Value"
 			"GND"
-			(at 58.42 123.19 0)
+			(at 58.42 121.92 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1936,7 +1947,7 @@
 		(property
 			"Footprint"
 			""
-			(at 58.42 119.38 0)
+			(at 58.42 118.11 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1947,7 +1958,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 58.42 119.38 0)
+			(at 58.42 118.11 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1972,7 +1983,7 @@
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 58.42 111.76 0)
+		(at 58.42 110.49 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1982,7 +1993,7 @@
 		(property
 			"Reference"
 			"#PWR2007"
-			(at 58.42 109.22 0)
+			(at 58.42 107.95 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1993,7 +2004,7 @@
 		(property
 			"Value"
 			"+3V3"
-			(at 58.42 108.204 0)
+			(at 58.42 106.934 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2003,7 +2014,7 @@
 		(property
 			"Footprint"
 			""
-			(at 58.42 111.76 0)
+			(at 58.42 110.49 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2014,7 +2025,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 58.42 111.76 0)
+			(at 58.42 110.49 0)
 			(effects
 				(font
 					(size 1.27 1.27)

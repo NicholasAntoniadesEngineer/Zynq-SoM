@@ -2,35 +2,39 @@ schgen power-tree budget gate
 ================================================================
 
 sources:
-  +VBUS_IN    20.0 V  limit 3.00 A  load 0.000 A  (0%)  — USB-C PD sink contract 20 V / 3 A at the receptacle (pd_input J1; +VIN sits behind the TPS26631 eFuse, round 5)
+  +VBUS_IN    20.0 V  limit 3.00 A  load 1.697 A  (57%)  — USB-C PD sink contract 20 V / 3 A at the receptacle (pd_input J1; +VIN sits behind the TPS26631 eFuse, round 5)
   +3V3_SC      3.3 V  limit 0.30 A  load 0.016 A  (5%)  — SoM TPS7A20 always-on SC LDO U13 (J1.37); 300 mA class — the SoM power_architecture sheet says '3V3 (300mA)'. Envelope shared with the SoM-side SC (STM32G431 ~50 mA); carrier tally only here
-  +VESC_IN    25.2 V  limit 30.00 A  load 0.000 A  (0%)  — ESC battery at the XT60 inlet (esc_power J1): 6S pack at 4.2 V per cell = 25.2 V, the highest supported pack. 30 A continuous is the board design current: the 40 A fuse F1 derated 25 % for continuous operation (Littelfuse 456 series sheet, revised 11/22/19) and inside the XT60PW-M rated current of 35 A at 85 K rise (AMASS product specification XT60PW-M30.G.Y.T, version 2025V0)
+  +VESC_IN    25.2 V (min 8.3 V)  limit 7.30 A  load 6.828 A  (94%)  — ESC battery at the XT60 inlet (esc_power_and_control J1): 6S at 4.2 V per cell = 25.2 V is the highest supported pack; 8.3 V is the lowest voltage the board draws from it (the logic eFuse turns off below it, vbat_supply UVLO ladder). 7.3 A is the continuous limit of the 10 A fuse F1: 75 % continuous derating and 97.6 % temperature re-rating at the 50 C design ambient (Littelfuse 458 series sheet, revised 04/30/15); it carries the 5 A ESC path (user ruling 2026-11-29) plus the logic feed
 
 regulators (9) — numbered as in motor_carrier/docs/power_tree.svg:
-  ( 1) board_control:U2   SY6280AAC            +5V -> +5V_FAN        load 0.200 A / limit 0.523 A (38%)  in 0.200 A [load_switch] ILIM = 6800/13000R = 523 mA
-  ( 2) esc_io:U3   SY6280AAC            +5V -> +5V_MOTOR_IO   load 0.000 A / limit 0.523 A (0%)  in 0.000 A [load_switch] ILIM = 6800/13000R = 523 mA
-  ( 3) pd_input:U1   TPS26631PWPR    +VBUS_IN -> +VIN_PD        load 0.000 A / limit 3.529 A (0%)  in 0.000 A [efuse] ILIM = 18000/5100R = 3529 mA
-  ( 4) power:U1   LM61460AANRJRR  +VIN_SYS -> +5V_REG        load 0.628 A / limit 6.000 A (10%)  in 0.174 A [buck] TI 6 A 3-36V synchronous buck (VIN1=8 ->L<-SW=10 ->rail)
+  ( 1) esc_power_and_control:U4   SY6280AAC            +5V -> +5V_MOTOR_IO   load 0.000 A / limit 0.523 A (0%)  in 0.000 A [load_switch] ILIM = 6800/13000R = 523 mA
+  ( 2) fan:U1   SY6280AAC            +5V -> +5V_FAN        load 0.200 A / limit 0.523 A (38%)  in 0.200 A [load_switch] ILIM = 6800/13000R = 523 mA
+  ( 3) pd_input:U1   TPS26631PWPR    +VBUS_IN -> +VIN_PD        load 1.697 A / limit 3.529 A (48%)  in 1.697 A [efuse] ILIM = 18000/5100R = 3529 mA
+  ( 4) power:U1   LM61460AANRJRR  +VIN_SYS -> +5V_REG        load 0.628 A / limit 6.000 A (10%)  in 0.453 A [buck] TI 6 A 3-36V synchronous buck (VIN1=8 ->L<-SW=10 ->rail)
   ( 5) power:U2   LM61460AANRJRR       +5V -> +3V3_REG       load 0.360 A / limit 6.000 A (6%)  in 0.264 A [buck] TI 6 A 3-36V synchronous buck (VIN1=8 ->L<-SW=10 ->rail)
   ( 6) power:U3   AP2112K-1.8         +3V3 -> +1V8_REG       load 0.006 A / limit 0.600 A (1%)  in 0.006 A [ldo] 600 mA LDO
-  ( 7) power_som:U4   LM61460AANRJRR  +VIN_SYS -> +5V_SOM        load 2.154 A / limit 6.000 A (36%)  in 0.556 A [buck] TI 6 A 3-36V synchronous buck (VIN1=8 ->L<-SW=10 ->rail)
-  ( 8) vbat_supply:U1   TPS26631PWPR     +VBAT_D -> +VBAT_SW       load 0.003 A / limit 3.279 A (0%)  in 0.003 A [efuse] ILIM = 18000/5490R = 3279 mA
-  ( 9) vbat_supply:U2   LM61460AANRJRR  +VBAT_SW -> +VPRE          load 0.007 A / limit 6.000 A (0%)  in 0.002 A [buck] TI 6 A 3-36V synchronous buck (VIN1=8 ->L<-SW=10 ->rail)
+  ( 7) power_som:U4   LM61460AANRJRR  +VIN_SYS -> +5V_SOM        load 1.854 A / limit 6.000 A (31%)  in 1.244 A [buck] TI 6 A 3-36V synchronous buck (VIN1=8 ->L<-SW=10 ->rail)
+  ( 8) vbat_supply:U1   TPS26631PWPR     +VBAT_D -> +VBAT_SW       load 1.825 A / limit 3.279 A (56%)  in 1.825 A [efuse] ILIM = 18000/5490R = 3279 mA
+  ( 9) vbat_supply:U2   LM61460AANRJRR  +VBAT_SW -> +VPRE          load 1.704 A / limit 6.000 A (28%)  in 1.825 A [buck] TI 6 A 3-36V synchronous buck (VIN1=8 ->L<-SW=10 ->rail)
 
 shunt bridges (series R rail->rail, power_mon):
-  esc_power:F1 +VESC_IN -> +VESC_F
-  esc_power:RS1 +VESC_P -> +VESC
+  esc_power_and_control:F1 +VESC_IN -> +VESC_F
+  esc_power_and_control:Q1 +VESC_F -> +VESC_MID
+  esc_power_and_control:Q2 +VESC_MID -> +VESC_P
+  esc_power_and_control:RS1 +VESC_P -> +VESC
   power_mon:RS1 +VIN -> +VIN_SYS
   power_mon:RS2 +5V_REG -> +5V
   power_mon:RS3 +3V3_REG -> +3V3
   power_mon:RS4 +1V8_REG -> +1V8
   vbat_supply:D2 +VESC_F -> +VBAT_D
+  vbat_supply:Q1 +VIN_PD -> +VIN
+  vbat_supply:Q2 +VPRE -> +VIN
 
 declared draws (c.draws — every number cites its source):
   +1V8                  5.0 mA  microsd            TXS02612 VCCA (SoM-side level)
   +1V8                  1.0 mA  power              PG FET gate divider 10k+100k (16 uA), rounded up
   +3V3                  2.0 mA  debug_boot         JTAG TMS/TDI 4k7 insurance pulls when driven
-  +3V3                 10.0 mA  esc_io             2x LVC125 + 2x LVC1G08 + idle bias and telemetry pulls
+  +3V3                 10.0 mA  esc_power_and_control 2x LVC125 + 2x LVC1G08 + idle bias and telemetry pulls
   +3V3                250.0 mA  microsd            SD card write burst ~200 mA + pull-ups + TXS02612 VCCB
   +3V3                  9.0 mA  power              PG LED (330R ~3.9 mA) + 1V8 PG sense LED chain (330R ~3.9 mA) + FB divider 27 uA
   +3V3                  8.0 mA  rj45_connector     RJ45 housing LEDs (2x 330R port-present indicator)
@@ -40,16 +44,17 @@ declared draws (c.draws — every number cites its source):
   +3V3_SC               6.0 mA  board_control      2 user LEDs 1.3 mA each + I2C and INT pulls when low + TCA9535
   +3V3_SC               2.0 mA  bringup_en         3x SN74LVC1G08 + 100k pull networks
   +3V3_SC               4.0 mA  debug_boot         BOOT0 strap ~2 mA closed + BOOTSEL pulls
-  +3V3_SC               2.0 mA  esc_power          INA237 0.64 mA + ALERT and FLT pull-ups
+  +3V3_SC               2.0 mA  esc_power_and_control INA237 0.64 mA + ALERT and FLT pull-ups
   +3V3_SC               2.0 mA  power_mon          2x INA3221 ~0.7 mA + ALERT pull-up
   +5V                  80.0 mA  can_bus            TCAN1042 5 V supply current, dominant, 50 ohm bus load: 80 mA max (TI SLLSES9D electrical characteristics, supply)
-  +5V                  80.0 mA  esc_io             HCT245 driver + light servo allowance (ILIM 523 mA)
+  +5V                  80.0 mA  esc_power_and_control HCT245 driver + light servo allowance (ILIM 523 mA)
   +5V                   4.0 mA  power              PG LED (KT-0603R + 1k, ~3 mA) + FB divider 60 uA
-  +5V_FAN             200.0 mA  board_control      fan allowance (ILIM 523 mA)
+  +5V_FAN             200.0 mA  fan                fan allowance (ILIM 523 mA)
   +5V_SOM               4.0 mA  power_som          PG LED (KT-0603R + 1k, ~3 mA) + FB divider 60 uA (SoM module load declared on som_j1)
-  +5V_SOM            2150.0 mA  som_j1             SoM module (Zynq+DDR3L+PHYs) ~10 W class at the regulated 4.65 V (P0 rebind) — estimate, refine at bring-up
-  +VESC                 3.0 mA  esc_power          rail-live LED / bleeder chain + voltage divider
-  +VPRE                 7.0 mA  vbat_supply        present LED 6.1 mA + FB divider 0.15 mA (the load behind the selector is not visible to the power tree)
+  +5V_SOM            1850.0 mA  som_j1             SoM worst case 8.35 W at the 4.65 V input (1.80 A), 1.85 A at the -3 % 4.51 V set-point: XC7Z020-1CLG484 from NXP AN4991 Rev 2.0 worst-case XPE (Fig 6, process max, +5 % rails) plus hot static (Fig 5); DDR3L IDD7 147 mA (Micron 4Gb DDR3L Rev Q Table 22); eMMC, USB3318, W25Q128JV, oscillator and STM32G431 datasheet maxima; RTL8211F 240 mA at 3.3 V (Realtek Rev 1.1 9.1.4 plus RTL8214FC per-port figure, +50 % allowance); through the TPSM82864A, MPM3822C and MPM3834C efficiency curves at 5 V input. Typical 2.96 W (0.64 A)
+  +VESC                 3.0 mA  esc_power_and_control rail-live LED / bleeder chain + voltage divider
+  +VESC              5000.0 mA  esc_power_and_control ESC allowance at the outlet J2: 5 A continuous (user ruling 2026-11-29); the LM74930 breaker trips at 6.58 A after 14.6 ms (R7 18.2k, RS1 5 mOhm, C9 1 uF; TI SNOSDF6 Eq. 3 and 4) [at J2]
+  +VPRE                 7.0 mA  vbat_supply        present LED 6.1 mA + FB divider 0.15 mA
 
 rail totals (declared + child regulator inputs):
   +1V8               0.006 A  @ 1.8 V
@@ -61,26 +66,23 @@ rail totals (declared + child regulator inputs):
   +5V_FAN            0.200 A  @ 5.0 V
   +5V_MOTOR_IO       0.000 A  @ 5.0 V
   +5V_REG            0.628 A  @ 5.0 V
-  +5V_SOM            2.154 A  @ 4.7 V
-  +VBAT_D            0.003 A  @ 25.2 V
-  +VBAT_SW           0.003 A  @ 25.2 V
-  +VBUS_IN           0.000 A  @ 20.0 V
-  +VESC              0.003 A  @ 25.2 V
-  +VESC_F            0.003 A  @ 25.2 V
-  +VESC_IN           0.000 A  @ 25.2 V
-  +VESC_MID          0.000 A  @ 25.2 V
-  +VESC_P            0.003 A  @ 25.2 V
-  +VIN               0.731 A  @ 20.0 V
-  +VIN_PD            0.000 A  @ 20.0 V
-  +VIN_SYS           0.731 A  @ 20.0 V
-  +VPRE              0.007 A  @ 8.0 V
+  +5V_SOM            1.854 A  @ 4.7 V
+  +VBAT_D            1.825 A  @ 25.2 V (min 8.3 V)
+  +VBAT_SW           1.825 A  @ 25.2 V (min 8.3 V)
+  +VBUS_IN           1.697 A  @ 20.0 V
+  +VESC              5.003 A  @ 25.2 V
+  +VESC_F            6.828 A  @ 25.2 V (min 8.3 V)
+  +VESC_IN           6.828 A  @ 25.2 V (min 8.3 V)
+  +VESC_MID          5.003 A  @ 25.2 V
+  +VESC_P            5.003 A  @ 25.2 V
+  +VIN               1.697 A  @ 20.0 V (min 7.7 V)
+  +VIN_PD            1.697 A  @ 20.0 V
+  +VIN_SYS           1.697 A  @ 20.0 V (min 7.7 V)
+  +VPRE              1.704 A  @ 8.0 V
 
 notes — resolved audits, recomputed every run (1):
-  + VBUS pre-contract audit (round-4 flag, RESOLVED round 5): source sees 0.10 uF at the receptacle (+VBUS_IN) — within the ~10 uF cSnkBulk guidance; 10.0 uF board bulk sits behind the pd_input:U1 TPS26631PWPR eFuse; dVdT 47n -> slew 1.02 V/ms, inrush into the bulk ~10 mA.
-
-FINDINGS — decisions needed (1):
-  * UNSOURCED RAIL +VESC_MID (declared load 0.000 A): no regulator output, no source contract — needs a gate/tie decision before layout
+  + VBUS pre-contract audit (round-4 flag, RESOLVED round 5): source sees 0.10 uF at the receptacle (+VBUS_IN) — within the ~10 uF cSnkBulk guidance; 10.1 uF board bulk sits behind the pd_input:U1 TPS26631PWPR eFuse; dVdT 47n -> slew 1.02 V/ms, inrush into the bulk ~10 mA.
 
 errors: none
 
-POWER TREE: PASS (0 errors, 1 findings, 0 warnings)
+POWER TREE: PASS (0 errors, 0 findings, 0 warnings)

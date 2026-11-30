@@ -1,4 +1,4 @@
-BOARD DEFINITION carrier: 106 rows; 100 present, 0 missing, 0 invalid, 6 absent (optional), 0 blocked
+BOARD DEFINITION carrier: 105 rows; 99 present, 0 missing, 0 invalid, 6 absent (optional), 0 blocked
 status | file | item | message
 present | board.json | file | 
 present | board.json | schema | 
@@ -66,6 +66,7 @@ present | board.json | sheets.bringup_rails |
 present | board.json | sheets.camera | 
 present | board.json | sheets.debug_boot | 
 present | board.json | sheets.ethernet | 
+present | board.json | sheets.fan | 
 present | board.json | sheets.fmc | 
 present | board.json | sheets.hdmi_rx | 
 present | board.json | sheets.hdmi_rx_term | 
@@ -73,8 +74,6 @@ present | board.json | sheets.hdmi_tx |
 present | board.json | sheets.lcd | 
 present | board.json | sheets.mechanical | 
 present | board.json | sheets.microsd | 
-present | board.json | sheets.motor_pwm | 
-present | board.json | sheets.motor_sense | 
 present | board.json | sheets.pd_input | 
 present | board.json | sheets.pmod | 
 present | board.json | sheets.pmod_expansion | 
