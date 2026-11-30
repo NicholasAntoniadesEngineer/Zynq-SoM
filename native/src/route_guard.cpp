@@ -421,7 +421,17 @@ void PourGuard::cuts(const Pour& pour, const Judge& judge, std::size_t at, std::
 bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths, bool& whole) {
     const IslandPicture& picture = pour.picture;
     const Nm columns = picture.columns, rows = picture.rows;
-    const auto in_hole = [&](std::size_t at) { return std::binary_search(cells.begin(), cells.end(), at); };
+    Scratch& work = scratch_;
+    if (work.holed.size() < picture.copper.size()) {
+        work.holed.assign(picture.copper.size(), 0);
+        work.hole_stamp = 0;
+    }
+    if (++work.hole_stamp == 0) {
+        std::fill(work.holed.begin(), work.holed.end(), 0);
+        work.hole_stamp = 1;
+    }
+    for (const std::size_t at : cells) work.holed[at] = work.hole_stamp;
+    const auto in_hole = [&](std::size_t at) { return work.holed[at] == work.hole_stamp; };
     Nm low_column = columns, low_row = rows, high_column = -1, high_row = -1;
     for (const std::size_t at : cells) {
         low_column = std::min(low_column, static_cast<Nm>(at) % columns);
@@ -442,7 +452,6 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
         if (column < low_column || column > high_column || row < low_row || row > high_row) return none;
         return static_cast<std::int32_t>((row - low_row + 1) * span + column - low_column + 1);
     };
-    Scratch& work = scratch_;
     work.spots.assign(count, Spot{none, none, none, 0, 0, 0, 0});
     if (work.marks.size() < 2 * count) {
         work.marks.assign(2 * count, Mark{});
