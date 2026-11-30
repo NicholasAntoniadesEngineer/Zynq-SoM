@@ -3,7 +3,7 @@ schgen test-point coverage gate
 
 rule: every POWER/GROUND rail + key single-ended bus (i2c ports, sd_bus CMD/CLK, UART RXD/TXD, EN lines) owns a probe point or an explicit waiver.
 
-required nets (61):
+required nets (60):
   +1V8                   [rail     ] TP @ power:TP3
   +1V8_REG               [rail     ] WAIVED (power_mon): reg-side of RS4 — probe across the shunt (the +1V8 TP is the post-shunt/load side)
   +2V5_VADJ              [rail     ] TP @ fmc:TP1
@@ -22,9 +22,9 @@ required nets (61):
   +3V3_USER_LED          [rail     ] TP @ bringup_modules:TP8
   +5V                    [rail     ] TP @ power:TP1
   +5V_DBG                [rail     ] TP @ usb_jtag_connector:TP1
+  +5V_FAN                [rail     ] TP @ fan:TP1
   +5V_HDMI_TX            [rail     ] TP @ bringup_modules:TP9, hdmi_tx:TP1
   +5V_LCD                [rail     ] TP @ bringup_modules:TP10, lcd:TP1
-  +5V_MOTOR_IO           [rail     ] TP @ motor_pwm:TP1
   +5V_REG                [rail     ] WAIVED (power_mon): reg-side of RS2 — probe across the shunt (the +5V TP is the post-shunt/load side)
   +5V_SOM                [rail     ] TP @ power_som:TP1
   +5V_USB                [rail     ] TP @ bringup_modules:TP6
@@ -36,7 +36,6 @@ required nets (61):
   CAM_EN                 [enable   ] TP @ camera:TP3
   CAM_SCL                [i2c      ] TP @ camera:TP1
   CAM_SDA                [i2c      ] TP @ camera:TP2
-  CHASSIS_GND            [rail     ] WAIVED (pd_input): chassis island is probeable at every connector shell tab (USB-C/HDMI/magjack); no pad needed
   DBG_UART_RXD           [uart     ] TP @ usb_jtag:TP3
   DBG_UART_TXD           [uart     ] TP @ usb_jtag:TP2
   EN_1V8                 [enable   ] TP @ bringup_en:TP3
@@ -53,7 +52,7 @@ required nets (61):
   EN_SD                  [enable   ] TP @ bringup_en_modules:TP5
   EN_USB                 [enable   ] TP @ bringup_en_modules:TP6
   EN_USER_LED            [enable   ] TP @ bringup_en_modules:TP8
-  GND                    [rail     ] TP @ power:TP4
+  GND                    [rail     ] MOUNTING HOLE @ mechanical:H1, mechanical:H2, mechanical:H3, mechanical:H4
   LCD_CTP_SCL            [i2c      ] TP @ lcd:TP3
   LCD_CTP_SDA            [i2c      ] TP @ lcd:TP2
   SDIO_CLK               [sd_bus   ] TP @ microsd:TP2
@@ -66,13 +65,12 @@ required nets (61):
   ZYNQ_PS_UART0_RXD      [uart     ] TP @ uart_bridge:TP2
   ZYNQ_PS_UART0_TXD      [uart     ] TP @ uart_bridge:TP1
 
-waivers — author-declared, verbatim (5):
+waivers — author-declared, verbatim (4):
   +1V8_REG               (power_mon) reg-side of RS4 — probe across the shunt (the +1V8 TP is the post-shunt/load side)
   +3V3_REG               (power_mon) reg-side of RS3 — probe across the shunt (the +3V3 TP is the post-shunt/load side)
   +5V_REG                (power_mon) reg-side of RS2 — probe across the shunt (the +5V TP is the post-shunt/load side)
   +VIN_SYS               (power_mon) reg-side of RS1 — probe across the shunt (the +VIN @ pd_input TP is the post-shunt/load side)
-  CHASSIS_GND            (pd_input) chassis island is probeable at every connector shell tab (USB-C/HDMI/magjack); no pad needed
 
 errors: none
 
-TESTPOINTS: PASS (56/61 required nets covered, 5 waived)
+TESTPOINTS: PASS (56/60 required nets covered, 4 waived)

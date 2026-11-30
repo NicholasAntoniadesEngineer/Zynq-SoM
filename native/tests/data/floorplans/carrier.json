@@ -10,9 +10,7 @@
       "usb_uart_connector"
     ],
     "E": [
-      "board_qwiic",
-      "motor_sense",
-      "motor_pwm"
+      "board_qwiic"
     ],
     "S": [
       "hdmi_rx",
@@ -115,9 +113,7 @@
       "usb_uart_connector"
     ],
     "E": [
-      "board_qwiic",
-      "motor_sense",
-      "motor_pwm"
+      "board_qwiic"
     ],
     "S": [
       "hdmi_tx",

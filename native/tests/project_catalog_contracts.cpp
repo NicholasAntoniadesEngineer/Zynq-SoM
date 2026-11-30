@@ -199,8 +199,8 @@ int main(int argc, char** argv) {
         CatalogGuard catalogs;
         discovery_contracts(tmp.path / "discovery");
         isolation_contracts(tmp.path / "isolation");
-        real_project_contracts(argv[1], tmp.path / "real", "carrier", 37);
-        real_project_contracts(argv[1], tmp.path / "real", "devkit_mini", 12);
+        real_project_contracts(argv[1], tmp.path / "real", "carrier", 36);
+        real_project_contracts(argv[1], tmp.path / "real", "devkit_mini", 13);
         std::cout << "project catalog contracts passed\n";
         return 0;
     } catch (const std::exception& error) {

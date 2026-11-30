@@ -2,10 +2,10 @@ schgen per-part rule engine (ratings vs netlist usage)
 ==============================================================================
 
 enforced: CAP_VOLTAGE (MLCC 2x / C0G 1.5x / elec 1.5x rail), IC_VIN (abs-max >= input rail). advisory: RES_POWER (2x).
-97 part-checks evaluated; ratings from schgen/ratings.py (LCSC-keyed).
+enforced: FUSE_CURRENT (power-tree current into its downstream rail <= i_max x continuous x re-rating at 50 C ambient), FUSE_VOLTAGE (rating >= highest rail on its pins).
+103 part-checks evaluated; ratings from schgen/ratings.py (LCSC-keyed).
 
-UNSPEC — reported, NOT failing (55):
-  ? board_control:J1 (ZX-SH1.0-4PLT, LCSC C7430453) — no ratings row
+UNSPEC — reported, NOT failing (53):
   ? board_control:SW1 (DIP-4, LCSC C3293144) — no ratings row
   ? board_control:SW2 (USER, LCSC C318884) — no ratings row
   ? can_bus:J1 (ZX-SH1.0-4PLT, LCSC C7430453) — no ratings row
@@ -15,20 +15,17 @@ UNSPEC — reported, NOT failing (55):
   ? debug_boot:J2 (HX_JN1.27-2x5, LCSC C42372555) — no ratings row
   ? debug_boot:SW1 (DIP-4, LCSC C3293144) — no ratings row
   ? debug_boot:SW2 (RESET, LCSC C318884) — no ratings row
-  ? esc_io:J1 (HX PZ2.54-3x8P ZZ, LCSC C32713295) — no ratings row
-  ? esc_io:J2 (ZX-SH1.0-4PLT, LCSC C7430453) — no ratings row
-  ? esc_io:SW1 (DIP-4, LCSC C3293144) — no ratings row
-  ? esc_io:U4 (SN74LVC125ADR, LCSC C7661) — no ratings row
-  ? esc_io:U5 (SN74LVC125ADR, LCSC C7661) — no ratings row
-  ? esc_power:C10 (100n) — cap rail unresolved
-  ? esc_power:C11 (100n/100V) — cap rail unresolved
-  ? esc_power:C7 (1u) — cap rail unresolved
-  ? esc_power:C8 (1u/100V) — cap rail unresolved
-  ? esc_power:C9 (1u) — cap rail unresolved
-  ? esc_power:D1 (SMBJ28A, LCSC C178227) — no ratings row
-  ? esc_power:D2 (SMBJ28A, LCSC C178227) — no ratings row
-  ? esc_power:J1 (XT60PW-M, LCSC C98732) — no ratings row
-  ? esc_power:J2 (XT60PW-M, LCSC C98732) — no ratings row
+  ? esc_power_and_control:C10 (100n) — cap rail unresolved
+  ? esc_power_and_control:C11 (100n/100V) — cap rail unresolved
+  ? esc_power_and_control:C7 (1u) — cap rail unresolved
+  ? esc_power_and_control:C8 (1u/100V) — cap rail unresolved
+  ? esc_power_and_control:C9 (1u) — cap rail unresolved
+  ? esc_power_and_control:J1 (XT60PW-M, LCSC C98732) — no ratings row
+  ? esc_power_and_control:J3 (HX PZ2.54-3x8P ZZ, LCSC C32713295) — no ratings row
+  ? esc_power_and_control:J4 (ZX-SH1.0-4PLT, LCSC C7430453) — no ratings row
+  ? esc_power_and_control:SW1 (DIP-4, LCSC C3293144) — no ratings row
+  ? esc_power_and_control:U5 (SN74LVC125ADR, LCSC C7661) — no ratings row
+  ? esc_power_and_control:U6 (SN74LVC125ADR, LCSC C7661) — no ratings row
   ? ethernet:C1 (1n) — cap rail unresolved
   ? ethernet:C2 (1n) — cap rail unresolved
   ? ethernet:C3 (1n) — cap rail unresolved
@@ -36,6 +33,7 @@ UNSPEC — reported, NOT failing (55):
   ? ethernet:C5 (1n) — cap rail unresolved
   ? ethernet:C6 (100n) — cap rail unresolved
   ? ethernet:T1 (HX5008NLT, LCSC C962544) — no ratings row
+  ? fan:J1 (ZX-SH1.0-4PLT, LCSC C7430453) — no ratings row
   ? microsd:J1 (TF-01A, LCSC C91145) — no ratings row
   ? pd_input:C3 (47n) — cap rail unresolved
   ? pd_input:J1 (TYPE-C-31-M-12, LCSC C165948) — no ratings row
@@ -56,11 +54,12 @@ UNSPEC — reported, NOT failing (55):
   ? som_j3:J3 (DF40C-100DP-0.4V(51), LCSC C531031) — no ratings row
   ? usb_uart_connector:J1 (TYPE-C-31-M-12, LCSC C165948) — no ratings row
   ? vbat_supply:C1 (47n) — cap rail unresolved
+  ? vbat_supply:C19 (10n) — cap rail unresolved
+  ? vbat_supply:C20 (100n) — cap rail unresolved
   ? vbat_supply:C7 (1u) — cap rail unresolved
   ? vbat_supply:C8 (1u) — cap rail unresolved
   ? vbat_supply:C9 (100n) — cap rail unresolved
-  ? vbat_supply:J1 (A2541WV-2x3P, LCSC C225518) — no ratings row
 
 errors: none
 
-PART RULES: PASS (97 checks, 0 findings, 55 unspeced, 0 waived)
+PART RULES: PASS (103 checks, 0 findings, 53 unspeced, 0 waived)

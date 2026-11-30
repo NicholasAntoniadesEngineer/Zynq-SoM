@@ -23,6 +23,8 @@ Report includes: Errors
 
 ***** Sheet /ethernet/
 
+***** Sheet /fan/
+
 ***** Sheet /fmc/
 
 ***** Sheet /hdmi_rx/
@@ -36,10 +38,6 @@ Report includes: Errors
 ***** Sheet /mechanical/
 
 ***** Sheet /microsd/
-
-***** Sheet /motor_pwm/
-
-***** Sheet /motor_sense/
 
 ***** Sheet /pd_input/
 

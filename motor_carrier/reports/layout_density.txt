@@ -2,17 +2,17 @@ LAYOUT DENSITY: board level 10 of 1 to 10; 0 subsystems state their own level
   a lower level only adds a gap between courtyards on the same face; every other rule keeps its limit
   two parts of different subsystems keep the larger of their two gaps; two fixed parts keep none
 SUBSYSTEMS (level, gap added, parts, pairs limited by another rule, smallest gap measured where the full gap applies):
-    board_control: level 10 (board level), 0 mm, 33 parts, 0 limited pairs
+    board_control: level 10 (board level), 0 mm, 23 parts, 0 limited pairs
     bringup_en: level 10 (board level), 0 mm, 15 parts, 0 limited pairs
     can_bus: level 10 (board level), 0 mm, 11 parts, 0 limited pairs
     debug_boot: level 10 (board level), 0 mm, 11 parts, 0 limited pairs
-    esc_io: level 10 (board level), 0 mm, 41 parts, 0 limited pairs
-    esc_power: level 10 (board level), 0 mm, 48 parts, 0 limited pairs
+    esc_power_and_control: level 10 (board level), 0 mm, 91 parts, 0 limited pairs
     ethernet: level 10 (board level), 0 mm, 11 parts, 0 limited pairs
+    fan: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
     mechanical: level 10 (board level), 0 mm, 9 parts, 0 limited pairs
     microsd: level 10 (board level), 0 mm, 15 parts, 0 limited pairs
     pd_input: level 10 (board level), 0 mm, 14 parts, 0 limited pairs
-    power: level 10 (board level), 0 mm, 51 parts, 0 limited pairs
+    power: level 10 (board level), 0 mm, 50 parts, 0 limited pairs
     power_mon: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
     power_som: level 10 (board level), 0 mm, 20 parts, 0 limited pairs
     rj45_connector: level 10 (board level), 0 mm, 3 parts, 0 limited pairs
@@ -22,7 +22,7 @@ SUBSYSTEMS (level, gap added, parts, pairs limited by another rule, smallest gap
     som_j3: level 10 (board level), 0 mm, 1 parts, 0 limited pairs
     uart_bridge: level 10 (board level), 0 mm, 10 parts, 0 limited pairs
     usb_uart_connector: level 10 (board level), 0 mm, 5 parts, 0 limited pairs
-    vbat_supply: level 10 (board level), 0 mm, 35 parts, 0 limited pairs
+    vbat_supply: level 10 (board level), 0 mm, 59 parts, 0 limited pairs
 GAPS NOT KEPT: 0
 TABLE (level: gap added between courtyards on one face):
     10: 0 mm  (the densest level and the stated default: courtyards may touch and nothing is added. PCB Libraries, Footprint Expert Guideline edition 1.8 (2026-11-09), section 10.0: 'In the average case, courtyards can be bumped next to each other')

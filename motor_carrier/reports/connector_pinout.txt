@@ -1,11 +1,5 @@
 connector_pins	order=sheet,ref,pin
 sheet	ref	board_ref	part	pin	pin_name	net	net_type	port	route_class	ohm	declared	protect
-board_control	J1	J1001	ZX-SH1.0-4PLT	1	1	GND	ground	-	-	-	-	-
-board_control	J1	J1001	ZX-SH1.0-4PLT	2	2	+5V_FAN	power	-	-	-	-	-
-board_control	J1	J1001	ZX-SH1.0-4PLT	3	3	FAN_TACH_CONN	signal	-	-	-	-	-
-board_control	J1	J1001	ZX-SH1.0-4PLT	4	4	FAN_PWM_OD	signal	-	-	-	-	-
-board_control	J1	J1001	ZX-SH1.0-4PLT	5	5	GND	ground	-	-	-	-	-
-board_control	J1	J1001	ZX-SH1.0-4PLT	6	6	GND	ground	-	-	-	-	-
 can_bus	J1	J3001	ZX-SH1.0-4PLT	1	1	-	-	-	-	-	nc	-
 can_bus	J1	J3001	ZX-SH1.0-4PLT	2	2	CAN_H	signal	-	-	-	-	D3001:NUP2105LT1G
 can_bus	J1	J3001	ZX-SH1.0-4PLT	3	3	CAN_L	signal	-	-	-	-	D3001:NUP2105LT1G
@@ -42,44 +36,50 @@ debug_boot	J2	J4002	HX_JN1.27-2x5	7	7	-	-	-	-	-	nc	-
 debug_boot	J2	J4002	HX_JN1.27-2x5	8	8	-	-	-	-	-	nc	-
 debug_boot	J2	J4002	HX_JN1.27-2x5	9	9	GND	ground	-	-	-	-	-
 debug_boot	J2	J4002	HX_JN1.27-2x5	10	10	STM32_NRST	port	single	Default	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	1	1	ESC_OUT0	signal	-	-	-	-	D5001:SRV05-4
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	2	2	ESC_OUT1	signal	-	-	-	-	D5001:SRV05-4
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	3	3	ESC_OUT2	signal	-	-	-	-	D5001:SRV05-4
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	4	4	ESC_OUT3	signal	-	-	-	-	D5001:SRV05-4
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	5	5	ESC_OUT4	signal	-	-	-	-	D5002:SRV05-4
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	6	6	ESC_OUT5	signal	-	-	-	-	D5002:SRV05-4
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	7	7	ESC_OUT6	signal	-	-	-	-	D5002:SRV05-4
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	8	8	ESC_OUT7	signal	-	-	-	-	D5002:SRV05-4
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	9	9	+5V_MOTOR_IO	power	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	10	10	+5V_MOTOR_IO	power	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	11	11	+5V_MOTOR_IO	power	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	12	12	+5V_MOTOR_IO	power	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	13	13	+5V_MOTOR_IO	power	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	14	14	+5V_MOTOR_IO	power	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	15	15	+5V_MOTOR_IO	power	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	16	16	+5V_MOTOR_IO	power	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	17	17	GND_MOTOR	ground	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	18	18	GND_MOTOR	ground	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	19	19	GND_MOTOR	ground	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	20	20	GND_MOTOR	ground	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	21	21	GND_MOTOR	ground	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	22	22	GND_MOTOR	ground	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	23	23	GND_MOTOR	ground	-	-	-	-	-
-esc_io	J1	J5001	HX PZ2.54-3x8P ZZ	24	24	GND_MOTOR	ground	-	-	-	-	-
-esc_io	J2	J5002	ZX-SH1.0-4PLT	1	1	GND_MOTOR	ground	-	-	-	-	-
-esc_io	J2	J5002	ZX-SH1.0-4PLT	2	2	TLM_CONN	signal	-	-	-	-	D5003:SRV05-4
-esc_io	J2	J5002	ZX-SH1.0-4PLT	3	3	-	-	-	-	-	nc	-
-esc_io	J2	J5002	ZX-SH1.0-4PLT	4	4	-	-	-	-	-	nc	-
-esc_io	J2	J5002	ZX-SH1.0-4PLT	5	5	GND_MOTOR	ground	-	-	-	-	-
-esc_io	J2	J5002	ZX-SH1.0-4PLT	6	6	GND_MOTOR	ground	-	-	-	-	-
-esc_power	J1	J6001	XT60PW-M	1	-	GND_MOTOR	ground	-	-	-	-	-
-esc_power	J1	J6001	XT60PW-M	2	+	+VESC_IN	power	-	-	-	-	-
-esc_power	J1	J6001	XT60PW-M	3	3	GND_MOTOR	ground	-	-	-	-	-
-esc_power	J1	J6001	XT60PW-M	4	4	GND_MOTOR	ground	-	-	-	-	-
-esc_power	J2	J6002	XT60PW-M	1	-	GND_MOTOR	ground	-	-	-	-	-
-esc_power	J2	J6002	XT60PW-M	2	+	+VESC	power	-	-	-	-	-
-esc_power	J2	J6002	XT60PW-M	3	3	GND_MOTOR	ground	-	-	-	-	-
-esc_power	J2	J6002	XT60PW-M	4	4	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J1	J6001	XT60PW-M	1	-	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J1	J6001	XT60PW-M	2	+	+VESC_IN	power	-	-	-	-	-
+esc_power_and_control	J1	J6001	XT60PW-M	3	3	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J1	J6001	XT60PW-M	4	4	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J2	J6002	XT60PW-F	1	1	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J2	J6002	XT60PW-F	2	2	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J2	J6002	XT60PW-F	3	+	+VESC	power	-	-	-	-	D6005:SMBJ36A-13-F
+esc_power_and_control	J2	J6002	XT60PW-F	4	-	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	1	1	ESC_OUT0	signal	-	-	-	-	D6006:SRV05-4
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	2	2	ESC_OUT1	signal	-	-	-	-	D6006:SRV05-4
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	3	3	ESC_OUT2	signal	-	-	-	-	D6006:SRV05-4
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	4	4	ESC_OUT3	signal	-	-	-	-	D6006:SRV05-4
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	5	5	ESC_OUT4	signal	-	-	-	-	D6007:SRV05-4
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	6	6	ESC_OUT5	signal	-	-	-	-	D6007:SRV05-4
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	7	7	ESC_OUT6	signal	-	-	-	-	D6007:SRV05-4
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	8	8	ESC_OUT7	signal	-	-	-	-	D6007:SRV05-4
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	9	9	+5V_MOTOR_IO	power	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	10	10	+5V_MOTOR_IO	power	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	11	11	+5V_MOTOR_IO	power	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	12	12	+5V_MOTOR_IO	power	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	13	13	+5V_MOTOR_IO	power	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	14	14	+5V_MOTOR_IO	power	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	15	15	+5V_MOTOR_IO	power	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	16	16	+5V_MOTOR_IO	power	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	17	17	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	18	18	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	19	19	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	20	20	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	21	21	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	22	22	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	23	23	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J3	J6003	HX PZ2.54-3x8P ZZ	24	24	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J4	J6004	ZX-SH1.0-4PLT	1	1	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J4	J6004	ZX-SH1.0-4PLT	2	2	TLM_CONN	signal	-	-	-	-	D6008:SRV05-4
+esc_power_and_control	J4	J6004	ZX-SH1.0-4PLT	3	3	-	-	-	-	-	nc	-
+esc_power_and_control	J4	J6004	ZX-SH1.0-4PLT	4	4	-	-	-	-	-	nc	-
+esc_power_and_control	J4	J6004	ZX-SH1.0-4PLT	5	5	GND_MOTOR	ground	-	-	-	-	-
+esc_power_and_control	J4	J6004	ZX-SH1.0-4PLT	6	6	GND_MOTOR	ground	-	-	-	-	-
+fan	J1	J22001	ZX-SH1.0-4PLT	1	1	GND	ground	-	-	-	-	-
+fan	J1	J22001	ZX-SH1.0-4PLT	2	2	+5V_FAN	power	-	-	-	-	-
+fan	J1	J22001	ZX-SH1.0-4PLT	3	3	FAN_TACH_CONN	signal	-	-	-	-	-
+fan	J1	J22001	ZX-SH1.0-4PLT	4	4	FAN_PWM_OD	signal	-	-	-	-	-
+fan	J1	J22001	ZX-SH1.0-4PLT	5	5	GND	ground	-	-	-	-	-
+fan	J1	J22001	ZX-SH1.0-4PLT	6	6	GND	ground	-	-	-	-	-
 microsd	J1	J9001	TF-01A	1	DAT2(RSV)	SD_CARD_D2	signal	-	-	-	-	U9002:TPD6E001RSER
 microsd	J1	J9001	TF-01A	2	CDDAT3(CS)	SD_CARD_D3	signal	-	-	-	-	U9002:TPD6E001RSER
 microsd	J1	J9001	TF-01A	3	CMD(DI)	SD_CARD_CMD	signal	-	-	-	-	U9002:TPD6E001RSER
@@ -93,10 +93,10 @@ microsd	J1	J9001	TF-01A	10	GND	GND	ground	-	-	-	-	-
 microsd	J1	J9001	TF-01A	11	GND	GND	ground	-	-	-	-	-
 microsd	J1	J9001	TF-01A	12	GND	GND	ground	-	-	-	-	-
 microsd	J1	J9001	TF-01A	13	GND	GND	ground	-	-	-	-	-
-pd_input	J1	J10001	TYPE-C-31-M-12	1	EH	CHASSIS_GND	ground	-	-	-	-	-
-pd_input	J1	J10001	TYPE-C-31-M-12	2	EH	CHASSIS_GND	ground	-	-	-	-	-
-pd_input	J1	J10001	TYPE-C-31-M-12	3	EH	CHASSIS_GND	ground	-	-	-	-	-
-pd_input	J1	J10001	TYPE-C-31-M-12	4	EH	CHASSIS_GND	ground	-	-	-	-	-
+pd_input	J1	J10001	TYPE-C-31-M-12	1	EH	GND	ground	-	-	-	-	-
+pd_input	J1	J10001	TYPE-C-31-M-12	2	EH	GND	ground	-	-	-	-	-
+pd_input	J1	J10001	TYPE-C-31-M-12	3	EH	GND	ground	-	-	-	-	-
+pd_input	J1	J10001	TYPE-C-31-M-12	4	EH	GND	ground	-	-	-	-	-
 pd_input	J1	J10001	TYPE-C-31-M-12	A1B12	GND	GND	ground	-	-	-	-	-
 pd_input	J1	J10001	TYPE-C-31-M-12	A4B9	VBUS	+VBUS_IN	power	-	-	-	-	D10001:SMBJ22A
 pd_input	J1	J10001	TYPE-C-31-M-12	A5	CC1	STM32_USB_CC1	port	single	Default	-	-	-
@@ -121,11 +121,11 @@ rj45_connector	J1	J14001	KH-5224-8P8C-D	9	LED-L+	RJ45_LED_L	signal	-	-	-	-	-
 rj45_connector	J1	J14001	KH-5224-8P8C-D	10	LED-L-	GND	ground	-	-	-	-	-
 rj45_connector	J1	J14001	KH-5224-8P8C-D	11	LED-R+	RJ45_LED_R	signal	-	-	-	-	-
 rj45_connector	J1	J14001	KH-5224-8P8C-D	12	LED-R-	GND	ground	-	-	-	-	-
-rj45_connector	J1	J14001	KH-5224-8P8C-D	13	SHELL	CHASSIS_GND	ground	-	-	-	-	-
-usb_uart_connector	J1	J20001	TYPE-C-31-M-12	1	EH	CHASSIS_GND	ground	-	-	-	-	-
-usb_uart_connector	J1	J20001	TYPE-C-31-M-12	2	EH	CHASSIS_GND	ground	-	-	-	-	-
-usb_uart_connector	J1	J20001	TYPE-C-31-M-12	3	EH	CHASSIS_GND	ground	-	-	-	-	-
-usb_uart_connector	J1	J20001	TYPE-C-31-M-12	4	EH	CHASSIS_GND	ground	-	-	-	-	-
+rj45_connector	J1	J14001	KH-5224-8P8C-D	13	SHELL	GND	ground	-	-	-	-	-
+usb_uart_connector	J1	J20001	TYPE-C-31-M-12	1	EH	GND	ground	-	-	-	-	-
+usb_uart_connector	J1	J20001	TYPE-C-31-M-12	2	EH	GND	ground	-	-	-	-	-
+usb_uart_connector	J1	J20001	TYPE-C-31-M-12	3	EH	GND	ground	-	-	-	-	-
+usb_uart_connector	J1	J20001	TYPE-C-31-M-12	4	EH	GND	ground	-	-	-	-	-
 usb_uart_connector	J1	J20001	TYPE-C-31-M-12	A1B12	GND	GND	ground	-	-	-	-	-
 usb_uart_connector	J1	J20001	TYPE-C-31-M-12	A4B9	VBUS	USB_UART_VBUS	port	single	Default	-	-	U20001:USBLC6-2SC6
 usb_uart_connector	J1	J20001	TYPE-C-31-M-12	A5	CC1	USB_UART_R1_CC	signal	-	-	-	-	-

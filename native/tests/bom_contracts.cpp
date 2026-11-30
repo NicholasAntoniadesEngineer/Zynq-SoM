@@ -98,7 +98,7 @@ int main(int argc, char** argv) {
                 require(rejected,"independent BOM inventory accepted a missing, duplicate or altered part");
             }
             require(real.missing_footprints.empty(), "board contains unplaceable BOM rows");
-            require(sheets.size() == (project=="carrier"?37u:12u), "board BOM omitted circuits");
+            require(sheets.size() == (project=="carrier"?36u:13u), "board BOM omitted circuits");
             if(project!="carrier")continue;
             // Retain the reviewed capacitor identities and negative checks,
             // but do not compare projected old inputs with current publication.

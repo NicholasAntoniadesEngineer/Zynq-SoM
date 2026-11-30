@@ -851,167 +851,6 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol
-			"schgen:CHASSIS_GND"
-			(power)
-			(pin_numbers
-				(hide yes)
-			)
-			(pin_names
-				(offset 0)
-				(hide yes)
-			)
-			(exclude_from_sim yes)
-			(in_bom no)
-			(on_board no)
-			(property
-				"Reference"
-				"#PWR"
-				(at 0 -6.35 0)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-					(hide yes)
-				)
-			)
-			(property
-				"Value"
-				"CHASSIS_GND"
-				(at 0 -3.81 0)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property
-				"Footprint"
-				""
-				(at 0 0 0)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-					(hide yes)
-				)
-			)
-			(property
-				"Datasheet"
-				""
-				(at 0 0 0)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-					(hide yes)
-				)
-			)
-			(property
-				"Description"
-				"Power symbol: chassis/frame ground island"
-				(at 0 0 0)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-					(hide yes)
-				)
-			)
-			(symbol
-				"CHASSIS_GND_0_1"
-				(polyline
-					(pts
-						(xy 0 0)
-						(xy 0 -1.27)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.905 -1.27)
-						(xy 1.905 -1.27)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 -1.27)
-						(xy -1.905 -2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 -1.27)
-						(xy -0.635 -2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.905 -1.27)
-						(xy 0.635 -2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-			)
-			(symbol
-				"CHASSIS_GND_1_1"
-				(pin
-					power_in
-					line
-					(at 0 0 270)
-					(length 0)
-					(name
-						"CHASSIS_GND"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number
-						"1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-		)
 	)
 	(wire
 		(pts
@@ -1125,72 +964,6 @@
 	)
 	(wire
 		(pts
-			(xy 168.91 88.9)
-			(xy 172.72 88.9)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "7881d7a3-d4cc-5cae-a0bd-b06c2fa5c2b0")
-	)
-	(wire
-		(pts
-			(xy 172.72 88.9)
-			(xy 172.72 83.82)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "38a99833-fc34-5cc1-8f32-287905687426")
-	)
-	(wire
-		(pts
-			(xy 168.91 101.6)
-			(xy 172.72 101.6)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "0b099fac-ff9b-5fb6-9f6e-6241e2faa6dc")
-	)
-	(wire
-		(pts
-			(xy 172.72 101.6)
-			(xy 172.72 106.68)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "b0e7f6f5-f02f-5396-9a3e-4ce06c202fcc")
-	)
-	(wire
-		(pts
-			(xy 140.97 101.6)
-			(xy 74.93 101.6)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "ea7f382b-99ed-5f26-af64-54c876ef8c8c")
-	)
-	(wire
-		(pts
-			(xy 74.93 101.6)
-			(xy 74.93 86.36)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "9c257a1c-faaf-5969-b8c7-9b1b64750bdb")
-	)
-	(wire
-		(pts
 			(xy 140.97 104.14)
 			(xy 137.16 104.14)
 		)
@@ -1198,7 +971,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e9be2a18-64d5-5d3f-97f6-ce927ea9c7cc")
+		(uuid "7881d7a3-d4cc-5cae-a0bd-b06c2fa5c2b0")
 	)
 	(wire
 		(pts
@@ -1209,7 +982,84 @@
 			(width 0)
 			(type default)
 		)
+		(uuid "38a99833-fc34-5cc1-8f32-287905687426")
+	)
+	(wire
+		(pts
+			(xy 168.91 88.9)
+			(xy 172.72 88.9)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0b099fac-ff9b-5fb6-9f6e-6241e2faa6dc")
+	)
+	(wire
+		(pts
+			(xy 172.72 88.9)
+			(xy 172.72 83.82)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b0e7f6f5-f02f-5396-9a3e-4ce06c202fcc")
+	)
+	(wire
+		(pts
+			(xy 172.72 83.82)
+			(xy 175.26 83.82)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ea7f382b-99ed-5f26-af64-54c876ef8c8c")
+	)
+	(wire
+		(pts
+			(xy 168.91 101.6)
+			(xy 172.72 101.6)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9c257a1c-faaf-5969-b8c7-9b1b64750bdb")
+	)
+	(wire
+		(pts
+			(xy 172.72 101.6)
+			(xy 172.72 106.68)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e9be2a18-64d5-5d3f-97f6-ce927ea9c7cc")
+	)
+	(wire
+		(pts
+			(xy 140.97 101.6)
+			(xy 74.93 101.6)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
 		(uuid "1521633a-498e-5d73-b357-f5de1b8c448a")
+	)
+	(wire
+		(pts
+			(xy 74.93 101.6)
+			(xy 74.93 86.36)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "630d4ff6-1fcd-53fe-9800-aa003664a272")
 	)
 	(hierarchical_label
 		"ETH_LINE_MDI_3_P"
@@ -1329,7 +1179,7 @@
 		(property
 			"Value"
 			"KH-5224-8P8C-D"
-			(at 154.94 108.71 0)
+			(at 147.32 108.71 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1595,7 +1445,7 @@
 		)
 	)
 	(symbol
-		(lib_id "schgen:CHASSIS_GND")
+		(lib_id "power:GND")
 		(at 137.16 109.22 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -1616,7 +1466,7 @@
 		)
 		(property
 			"Value"
-			"CHASSIS_GND"
+			"GND"
 			(at 137.16 113.03 0)
 			(effects
 				(font
@@ -1797,7 +1647,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 172.72 83.82 180)
+		(at 175.26 83.82 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -1807,7 +1657,7 @@
 		(property
 			"Reference"
 			"#PWR14004"
-			(at 172.72 81.28 0)
+			(at 175.26 81.28 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1818,7 +1668,7 @@
 		(property
 			"Value"
 			"GND"
-			(at 172.72 80.01 0)
+			(at 175.26 87.63 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1828,7 +1678,7 @@
 		(property
 			"Footprint"
 			""
-			(at 172.72 83.82 0)
+			(at 175.26 83.82 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1839,7 +1689,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 172.72 83.82 0)
+			(at 175.26 83.82 0)
 			(effects
 				(font
 					(size 1.27 1.27)

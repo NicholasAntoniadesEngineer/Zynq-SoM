@@ -13,8 +13,8 @@
 ##############################################################################
 
 # ---- bank 13 — VCCO = +3V3 (43 pins) --------------------
-set_property -dict {PACKAGE_PIN V10  IOSTANDARD LVCMOS33} [get_ports {ESC_BUF_OE_N}]  ;# J2.57 IO_L1P_T0_13 <- esc_io
-set_property -dict {PACKAGE_PIN V9   IOSTANDARD LVCMOS33} [get_ports {ESC_FAULT_N}]  ;# J2.37 IO_L1N_T0_13 <- board_control, esc_power
+set_property -dict {PACKAGE_PIN V10  IOSTANDARD LVCMOS33} [get_ports {ESC_BUF_OE_N}]  ;# J2.57 IO_L1P_T0_13 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN V9   IOSTANDARD LVCMOS33} [get_ports {ESC_FAULT_N}]  ;# J2.37 IO_L1N_T0_13 <- board_control, esc_power_and_control
 set_property -dict {PACKAGE_PIN U7   IOSTANDARD LVCMOS33} [get_ports {IO_25_13}]  ;# J2.23 IO_25_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN Y10  IOSTANDARD LVCMOS33} [get_ports {IO_L10_N_13}]  ;# J2.51 IO_L10N_T1_13 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN Y11  IOSTANDARD LVCMOS33} [get_ports {IO_L10_P_13}]  ;# J2.53 IO_L10P_T1_13 <- unclaimed (wave-3 function map)
@@ -64,29 +64,29 @@ set_property -dict {PACKAGE_PIN AA4  IOSTANDARD LVCMOS33} [get_ports {ZYNQ_PS_UA
 # ---- bank 33 — VCCO = +3V3 (39 pins) --------------------
 set_property -dict {PACKAGE_PIN U16  IOSTANDARD LVCMOS33} [get_ports {CAN_RX}]  ;# J2.54 IO_L15N_T2_DQS_33 <- can_bus
 set_property -dict {PACKAGE_PIN V15  IOSTANDARD LVCMOS33} [get_ports {CAN_TX}]  ;# J2.77 IO_L19N_T3_VREF_33 <- can_bus
-set_property -dict {PACKAGE_PIN AA17 IOSTANDARD LVCMOS33} [get_ports {ESC_FB0}]  ;# J2.82 IO_L17P_T2_33 <- esc_io
-set_property -dict {PACKAGE_PIN AB17 IOSTANDARD LVCMOS33} [get_ports {ESC_FB1}]  ;# J2.84 IO_L17N_T2_33 <- esc_io
-set_property -dict {PACKAGE_PIN AA16 IOSTANDARD LVCMOS33} [get_ports {ESC_FB2}]  ;# J2.78 IO_L18P_T2_33 <- esc_io
-set_property -dict {PACKAGE_PIN AB16 IOSTANDARD LVCMOS33} [get_ports {ESC_FB3}]  ;# J2.80 IO_L18N_T2_33 <- esc_io
-set_property -dict {PACKAGE_PIN AB19 IOSTANDARD LVCMOS33} [get_ports {ESC_FB4}]  ;# J2.92 IO_L10P_T1_33 <- esc_io
-set_property -dict {PACKAGE_PIN AB20 IOSTANDARD LVCMOS33} [get_ports {ESC_FB5}]  ;# J2.94 IO_L10N_T1_33 <- esc_io
-set_property -dict {PACKAGE_PIN Y18  IOSTANDARD LVCMOS33} [get_ports {ESC_FB6}]  ;# J2.90 IO_L12P_T1_MRCC_33 <- esc_io
+set_property -dict {PACKAGE_PIN AA17 IOSTANDARD LVCMOS33} [get_ports {ESC_FB0}]  ;# J2.82 IO_L17P_T2_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN AB17 IOSTANDARD LVCMOS33} [get_ports {ESC_FB1}]  ;# J2.84 IO_L17N_T2_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN AA16 IOSTANDARD LVCMOS33} [get_ports {ESC_FB2}]  ;# J2.78 IO_L18P_T2_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN AB16 IOSTANDARD LVCMOS33} [get_ports {ESC_FB3}]  ;# J2.80 IO_L18N_T2_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN AB19 IOSTANDARD LVCMOS33} [get_ports {ESC_FB4}]  ;# J2.92 IO_L10P_T1_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN AB20 IOSTANDARD LVCMOS33} [get_ports {ESC_FB5}]  ;# J2.94 IO_L10N_T1_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN Y18  IOSTANDARD LVCMOS33} [get_ports {ESC_FB6}]  ;# J2.90 IO_L12P_T1_MRCC_33 <- esc_power_and_control
 #   ^ MRCC-capable: # create_clock -name ESC_FB6 -period <ns> [get_ports {ESC_FB6}]
-set_property -dict {PACKAGE_PIN AA18 IOSTANDARD LVCMOS33} [get_ports {ESC_FB7}]  ;# J2.88 IO_L12N_T1_MRCC_33 <- esc_io
-set_property -dict {PACKAGE_PIN V17  IOSTANDARD LVCMOS33} [get_ports {ESC_IDLE_SEL}]  ;# J2.87 IO_L16N_T2_33 <- esc_io
-set_property -dict {PACKAGE_PIN W16  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN0}]  ;# J2.81 IO_L14P_T2_SRCC_33 <- esc_io
+set_property -dict {PACKAGE_PIN AA18 IOSTANDARD LVCMOS33} [get_ports {ESC_FB7}]  ;# J2.88 IO_L12N_T1_MRCC_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN V17  IOSTANDARD LVCMOS33} [get_ports {ESC_IDLE_SEL}]  ;# J2.87 IO_L16N_T2_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN W16  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN0}]  ;# J2.81 IO_L14P_T2_SRCC_33 <- esc_power_and_control
 #   ^ SRCC-capable: # create_clock -name ESC_PWM_IN0 -period <ns> [get_ports {ESC_PWM_IN0}]
-set_property -dict {PACKAGE_PIN Y16  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN1}]  ;# J2.83 IO_L14N_T2_SRCC_33 <- esc_io
-set_property -dict {PACKAGE_PIN Y19  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN2}]  ;# J2.93 IO_L11P_T1_SRCC_33 <- esc_io
+set_property -dict {PACKAGE_PIN Y16  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN1}]  ;# J2.83 IO_L14N_T2_SRCC_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN Y19  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN2}]  ;# J2.93 IO_L11P_T1_SRCC_33 <- esc_power_and_control
 #   ^ SRCC-capable: # create_clock -name ESC_PWM_IN2 -period <ns> [get_ports {ESC_PWM_IN2}]
-set_property -dict {PACKAGE_PIN AA19 IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN3}]  ;# J2.91 IO_L11N_T1_SRCC_33 <- esc_io
-set_property -dict {PACKAGE_PIN V22  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN4}]  ;# J3.91 IO_L3P_T0_DQS_33 <- esc_io
-set_property -dict {PACKAGE_PIN W22  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN5}]  ;# J3.93 IO_L3N_T0_DQS_33 <- esc_io
-set_property -dict {PACKAGE_PIN U20  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN6}]  ;# J3.92 IO_L5P_T0_33 <- esc_io
-set_property -dict {PACKAGE_PIN V20  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN7}]  ;# J3.94 IO_L5N_T0_33 <- esc_io
-set_property -dict {PACKAGE_PIN V18  IOSTANDARD LVCMOS33} [get_ports {ESC_TLM_RX}]  ;# J2.89 IO_L6P_T0_33 <- esc_io
-set_property -dict {PACKAGE_PIN V13  IOSTANDARD LVCMOS33} [get_ports {FAN_PWM}]  ;# J2.59 IO_L20P_T3_33 <- board_control
-set_property -dict {PACKAGE_PIN W13  IOSTANDARD LVCMOS33} [get_ports {FAN_TACH}]  ;# J2.44 IO_L20N_T3_33 <- board_control
+set_property -dict {PACKAGE_PIN AA19 IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN3}]  ;# J2.91 IO_L11N_T1_SRCC_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN V22  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN4}]  ;# J3.91 IO_L3P_T0_DQS_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN W22  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN5}]  ;# J3.93 IO_L3N_T0_DQS_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN U20  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN6}]  ;# J3.92 IO_L5P_T0_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN V20  IOSTANDARD LVCMOS33} [get_ports {ESC_PWM_IN7}]  ;# J3.94 IO_L5N_T0_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN V18  IOSTANDARD LVCMOS33} [get_ports {ESC_TLM_RX}]  ;# J2.89 IO_L6P_T0_33 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN V13  IOSTANDARD LVCMOS33} [get_ports {FAN_PWM}]  ;# J2.59 IO_L20P_T3_33 <- fan
+set_property -dict {PACKAGE_PIN W13  IOSTANDARD LVCMOS33} [get_ports {FAN_TACH}]  ;# J2.44 IO_L20N_T3_33 <- fan
 set_property -dict {PACKAGE_PIN U14  IOSTANDARD LVCMOS33} [get_ports {IO_25_33}]  ;# J2.79 IO_25_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN V14  IOSTANDARD LVCMOS33} [get_ports {IO_L19_P_33}]  ;# J2.22 IO_L19P_T3_33 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN U15  IOSTANDARD LVCMOS33} [get_ports {IO_L19_VREF_N_33}]  ;# J2.52 IO_L15P_T2_DQS_33 <- unclaimed (wave-3 function map)
@@ -146,8 +146,8 @@ set_property -dict {PACKAGE_PIN J20  IOSTANDARD LVCMOS33} [get_ports {IO_L9_DQS_
 set_property -dict {PACKAGE_PIN K16  IOSTANDARD LVCMOS33} [get_ports {PUDC_34}]  ;# J3.39 IO_L3P_T0_DQS_PUDC_B_34 <- board_control
 
 # ---- bank 35 — VCCO = +3V3 (40 pins) --------------------
-set_property -dict {PACKAGE_PIN E16  IOSTANDARD LVCMOS33} [get_ports {ESC_IMON}]  ;# J1.92 IO_L1N_T0_AD0N_35 <- esc_power
-set_property -dict {PACKAGE_PIN F16  IOSTANDARD LVCMOS33} [get_ports {ESC_VBAT_SENSE}]  ;# J1.74 IO_L1P_T0_AD0P_35 <- esc_power
+set_property -dict {PACKAGE_PIN E16  IOSTANDARD LVCMOS33} [get_ports {ESC_IMON}]  ;# J1.92 IO_L1N_T0_AD0N_35 <- esc_power_and_control
+set_property -dict {PACKAGE_PIN F16  IOSTANDARD LVCMOS33} [get_ports {ESC_VBAT_SENSE}]  ;# J1.74 IO_L1P_T0_AD0P_35 <- esc_power_and_control
 set_property -dict {PACKAGE_PIN H17  IOSTANDARD LVCMOS33} [get_ports {IO_0_35}]  ;# J1.86 IO_0_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN A19  IOSTANDARD LVCMOS33} [get_ports {IO_L10_N_35}]  ;# J3.7 IO_L10N_T1_AD11N_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN A18  IOSTANDARD LVCMOS33} [get_ports {IO_L10_P_35}]  ;# J3.5 IO_L10P_T1_AD11P_35 <- unclaimed (wave-3 function map)
