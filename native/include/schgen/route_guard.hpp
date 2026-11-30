@@ -1,0 +1,97 @@
+#pragma once
+
+#include "schgen/route_board.hpp"
+#include "schgen/route_islands.hpp"
+
+#include <array>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace schgen::route {
+
+namespace constants {
+inline constexpr NamedConstant reroute_reach{"reroute_reach", 2, "holes", "policy",
+    "how far around a new hole, in widths of that hole, the guard looks for copper to take the current paths the hole would cut; a way round that runs farther off is not sought and the via is refused, which can only keep more copper than the route check needs"};
+inline constexpr NamedConstant diagonal_share{"diagonal_share", 0.70710678118654752, "ratio", "geometry",
+    "sine of 45 degrees: paths of single cells that step diagonally lie this far apart across their run, so a hole of a given width can cut one over this many more of them than of paths that run straight; the spare paths kept beside a pour's width cover that many, and one partly cut cell at each side"};
+inline constexpr std::array route_guard_registry{reroute_reach, diagonal_share};
+}
+
+struct PourShortfall {
+    int net = no_net;
+    std::size_t layer = 0;
+    Nm needs = 0, has = 0;
+    std::vector<Point> neck;
+};
+
+class PourGuard {
+public:
+    PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare);
+    bool admits(const Item& drilled);
+    std::size_t pours() const { return pours_.size(); }
+    const std::vector<std::string>& lonely() const { return lonely_; }
+    std::vector<PourShortfall> shortfalls(Nm spare) const;
+
+private:
+    struct Judge {
+        std::size_t need = 0, cap = 0, flow = 0;
+        bool twin = false;
+        std::vector<std::int32_t> source_of, sink_of;
+        std::vector<std::size_t> source_room, sink_room, emitted, absorbed;
+        std::vector<char> used;
+        std::vector<std::int32_t> feeder, path, after, outlet;
+        std::vector<std::pair<std::size_t, std::size_t>> direct;
+        std::vector<std::size_t> neck;
+    };
+    struct Hole {
+        std::size_t id = 0;
+        std::vector<std::size_t> cells;
+        bool applied = false;
+    };
+    struct Pour {
+        std::size_t layer = 0;
+        int net = no_net;
+        Nm reach = 0;
+        Box bound{};
+        IslandPicture picture;
+        std::vector<std::uint16_t> blocked;
+        std::vector<std::uint8_t> sides;
+        std::vector<Judge> judges;
+        std::vector<Hole> holes;
+        std::map<std::array<Nm, 3>, bool> verdicts;
+    };
+
+    struct Spot {
+        std::int32_t feeder, source_of, sink_of;
+        char open, used, limited_start, limited_end;
+    };
+    struct Scratch {
+        std::vector<Spot> spots;
+        std::vector<std::uint32_t> came, seen, queue, starts;
+        std::uint32_t stamp = 0;
+        std::vector<std::size_t> free_source, free_sink, chain;
+        std::vector<std::pair<std::int32_t, std::size_t>> crossing;
+    };
+
+    void discover();
+    void refresh(Pour& pour);
+    bool keeps(const Pour& pour, const Item& drilled);
+    void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
+    bool reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths, bool& whole);
+    void cut(const Pour& pour, Judge& judge) const;
+    void label(Judge& judge) const;
+    void augment(const Pour& pour, Judge& judge, std::size_t goal);
+
+    const World& world_;
+    std::vector<Pour> pours_;
+    std::vector<std::string> lonely_;
+    std::size_t seen_ = 0;
+    std::array<std::size_t, 2> epoch_{};
+    std::vector<std::uint32_t> came_, stamps_, line_;
+    std::uint32_t stamp_ = 0;
+    Scratch scratch_;
+};
+
+}

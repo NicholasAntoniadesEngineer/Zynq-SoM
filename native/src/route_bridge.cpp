@@ -443,27 +443,6 @@ void state_references(Board& board, const std::vector<std::string>& names) {
     }
 }
 
-void state_carry(Board& board) {
-    std::map<int, std::pair<double, double>> flow;
-    std::set<std::string> counted;
-    for (const Item& item : board.fixed) {
-        if (item.kind != ItemKind::pad || item.net == no_net || !counted.insert(item.owner).second) continue;
-        const auto found = board.pin_current.find(item.owner);
-        if (found == board.pin_current.end()) continue;
-        (found->second > 0 ? flow[item.net].first : flow[item.net].second) += std::abs(found->second);
-    }
-    for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
-        Layer& on = board.rules.layers[layer];
-        for (Region& region : on.regions) {
-            const auto found = flow.find(region.net);
-            region.carry = 0;
-            if (found == flow.end() || board.references.count(region.net) != 0 || on.copper <= 0) continue;
-            const auto [fed, drawn] = found->second;
-            region.carry = width_for(fed > 0 && drawn > 0 ? std::min(fed, drawn) : std::max(fed, drawn), on.copper, layer > 0 && layer + 1 < board.rules.layers.size());
-        }
-    }
-}
-
 void state_taps(Board& board, const std::map<std::string, std::string>& taps) {
     for (const auto& tap : taps) {
         const auto pad_of = [&](const std::string& name) {
@@ -595,7 +574,6 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     keep_to_layers(board, setup);
     state_currents(board, setup.pin_current);
     state_references(board, setup.references);
-    state_carry(board);
     World world(board);
     std::ostringstream out;
     out << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
@@ -644,8 +622,7 @@ std::optional<int> run_route_command(int argc, char** argv) {
         keep_to_layers(board, setup);
         state_currents(board, setup.pin_current);
         state_references(board, setup.references);
-        state_carry(board);
-        state_taps(board, setup.taps);
+            state_taps(board, setup.taps);
         const World world(board);
         return explain(world, setup, argv[5]);
     }

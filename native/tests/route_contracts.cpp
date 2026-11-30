@@ -34,8 +34,9 @@ constexpr int first_net = 0, second_net = 1, ground = 2, third = 3, fourth = 4;
 constexpr std::uint64_t fnv_offset = 0xcbf29ce484222325ULL, fnv_prime = 0x100000001b3ULL;
 constexpr std::uint64_t variant_draws = 64;
 constexpr std::size_t sample_power_seeds = 4;
-constexpr double heavy_scale = 3, crowd_scale = 0.3, sample_scale = 0.33, light_scale = 0.3;
+constexpr double heavy_scale = 3, crowd_scale = 0.23, sample_scale = 0.33, light_scale = 0.3;
 constexpr std::uint64_t crowd_seed = 2;
+constexpr double trickle = 0.01;
 constexpr Point left{5 * unit, 10 * unit}, right{25 * unit, 10 * unit};
 constexpr Point low_left{5 * unit, 14 * unit}, low_right{25 * unit, 14 * unit};
 constexpr Point ground_left{5 * unit, 20 * unit}, ground_right{25 * unit, 20 * unit};
@@ -1043,31 +1044,50 @@ void pours_are_not_cut() {
 
 void corridors_are_kept() {
     using namespace fixture;
-    const auto strip = [&](Nm wide, Nm carry) {
+    const double amps = 2;
+    const Nm needs = width_for(amps, copper, true), middle = 10 * unit, trim = 2 * static_cast<Nm>(constants::current_cell.value);
+    const auto strip = [&](Nm wide, bool drawn) {
         Board board = board_of(six);
         board.nets = {{"rail", 0}, {"signal", 0}, {"ground", 0}};
         Layer& power = board.rules.layers[power_layer];
         power = Layer{"power", LayerKind::plane, first_net};
-        power.regions = {Region{first_net, {{2 * unit, 10 * unit}, {38 * unit, 10 * unit}, {38 * unit, 10 * unit + wide}, {2 * unit, 10 * unit + wide}}, 1, clearance, track_width, 0, carry}};
-        board.fixed.clear();
+        power.copper = copper;
+        power.regions = {Region{first_net, {{2 * unit, middle}, {38 * unit, middle}, {38 * unit, middle + wide}, {2 * unit, middle + wide}}, 1, clearance, track_width}};
+        board.fixed = {pad(first_net, {4 * unit, middle + wide / 2}, "F.1"), pad(first_net, {36 * unit, middle + wide / 2}, "D.1")};
+        board.pin_current = {{"F.1", amps}};
+        if (drawn) board.pin_current["D.1"] = -amps;
         return board;
     };
-    const Nm need = 2 * unit, middle = 10 * unit;
-    const Board tight = strip(need + unit / 5, need);
+    const Nm snug = needs + trim + unit / 5;
+    const Board tight = strip(snug, true);
     const World tight_world(tight);
-    const Point centre{20 * unit, middle + (need + unit / 5) / 2};
-    require(!tight_world.pierces_safely(via(tight, second_net, centre)), "a via of another net may not take a current corridor below the width its current needs");
+    const Point centre{20 * unit, middle + snug / 2};
+    require(!tight_world.pierces_safely(via(tight, second_net, centre)), "a via of another net may not take a current corridor below the width its current needs, as the check measures it");
     require(tight_world.pierces_safely(via(tight, first_net, centre)), "a via of the rail's own net joins its copper and takes nothing from it");
-    const Board idle = strip(need + unit / 5, 0);
+    require(!tight_world.pierces_safely(via(tight, second_net, {20 * unit, middle - via_pad / 2})),
+            "a via outside the pour whose hole bites its edge is refused when the corridor has no width to spare");
+    require(tight_world.pierces_safely(via(tight, second_net, {20 * unit, middle - 2 * unit})), "a via far enough outside the pour takes nothing from it");
+    Board idle = strip(snug, true);
+    idle.pin_current.clear();
     require(World(idle).pierces_safely(via(idle, second_net, centre)), "a pour that carries no stated current keeps no corridor");
-    const Board wide = strip(4 * need, need);
-    require(World(wide).pierces_safely(via(wide, second_net, Point{20 * unit, middle + 2 * need})), "a via where the copper across it stays wide enough is allowed");
-    Board holed = strip(need + 2 * unit, need);
+    const Board wide = strip(4 * needs, true);
+    require(World(wide).pierces_safely(via(wide, second_net, Point{20 * unit, middle + 2 * needs})), "a via where the copper across it stays wide enough is allowed");
+    const Nm roomy = needs + trim + 3 * unit / 2;
+    const Board holed = strip(roomy, true);
     World holed_world(holed);
-    const Point first_hole{20 * unit, middle + unit};
+    const Point first_hole{20 * unit, middle + roomy / 4};
     require(holed_world.pierces_safely(via(holed, second_net, first_hole)), "one via may stand in a corridor with room to spare for it");
     holed_world.add(via(holed, second_net, first_hole));
-    require(!holed_world.pierces_safely(via(holed, second_net, Point{20 * unit, middle + 3 * unit})), "a second via in the same cross-section is refused once the first has used the spare room");
+    require(!holed_world.pierces_safely(via(holed, second_net, Point{20 * unit + unit / 2, middle + 3 * roomy / 4})),
+            "a second via beside the first is refused once the first has used the spare room, though no straight line crosses both");
+    require(holed_world.pierces_safely(via(holed, second_net, Point{30 * unit, middle + 3 * roomy / 4})), "a via elsewhere along the corridor, where the copper is still whole, is allowed");
+    Board beside = strip(snug, true);
+    beside.fixed.push_back(pad(first_net, {7 * unit, middle + snug / 2}, "T.1"));
+    beside.pin_current = {{"F.1", amps}, {"D.1", -amps * (1 - trickle)}, {"T.1", -amps * trickle}};
+    require(!World(beside).pierces_safely(via(beside, second_net, centre)),
+            "a pin of little current beside the one that feeds the rail does not stand in for the far pin that draws nearly all of it");
+    const Board lonely = strip(snug, false);
+    refuses([&] { World(lonely).pierces_safely(via(lonely, second_net, centre)); }, "a pour whose current no pin draws cannot be kept while routing and is refused, never passed");
 }
 
 void pad_vias_follow_the_setup() {

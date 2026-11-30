@@ -1,4 +1,5 @@
 #include "schgen/route_board.hpp"
+#include "schgen/route_guard.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -397,49 +398,6 @@ std::optional<Conflict> World::conflict(const Item& candidate) const {
     return Conflict{found.front(), false};
 }
 
-bool World::corridor_kept(const Item& drilled, std::size_t layer) const {
-    const Layer& on = board_.rules.layers[layer];
-    const Point at = drilled.shape.core[0];
-    const PlaneGrid* grid = &planes_[layer];
-    const auto pour = [&](Point point) -> std::optional<std::size_t> {
-        for (const Box& box : on.voids)
-            if (point.x >= box.x0 && point.x <= box.x1 && point.y >= box.y0 && point.y <= box.y1) return std::nullopt;
-        return on.pour_at(point, grid);
-    };
-    const std::optional<std::size_t> home = pour(at);
-    if (!home) return true;
-    const Region& region = on.regions[*home];
-    if (region.net == drilled.net || region.carry <= region.least) return true;
-    const Nm need = region.carry, step = static_cast<Nm>(constants::current_cell.value);
-    std::vector<const Item*> holes;
-    for (Nm column = floor_cell(at.x - need - reach_); column <= floor_cell(at.x + need + reach_); ++column)
-        for (Nm row = floor_cell(at.y - need - reach_); row <= floor_cell(at.y + need + reach_); ++row) {
-            const auto bucket = cells_.find(key(layer, column, row));
-            if (bucket == cells_.end()) continue;
-            for (const std::size_t id : bucket->second) {
-                const Item& item = items_[id];
-                if (!live_[id] || item.kind == ItemKind::keepout || item.net == region.net || (item.drill == 0 && item.first == item.last)) continue;
-                if (apart(disc(at, need), item.shape, region.clearance)) continue;
-                if (std::find(holes.begin(), holes.end(), &item) == holes.end()) holes.push_back(&item);
-            }
-        }
-    const double slant = std::sqrt(0.5);
-    for (const auto& [across, down] : {std::make_pair(1.0, 0.0), std::make_pair(0.0, 1.0), std::make_pair(slant, slant), std::make_pair(slant, -slant)}) {
-        Nm extent = 0, copper = 0;
-        for (const Nm side : {Nm{1}, Nm{-1}})
-            for (Nm travel = side > 0 ? 0 : step; travel <= need; travel += step) {
-                const Point point{at.x + static_cast<Nm>(std::llround(static_cast<double>(side * travel) * across)), at.y + static_cast<Nm>(std::llround(static_cast<double>(side * travel) * down))};
-                if (pour(point) != home) break;
-                extent += step;
-                bool open = apart(disc(point, 0), drilled.shape, region.clearance);
-                for (const Item* hole : holes) open = open && apart(disc(point, 0), hole->shape, region.clearance);
-                if (open) copper += step;
-            }
-        if (extent >= need && copper < need) return false;
-    }
-    return true;
-}
-
 bool World::pierces_safely(const Item& drilled) const {
     static const std::vector<std::pair<double, double>> ring = [] {
         const std::size_t count = static_cast<std::size_t>(constants::ring_points.value);
@@ -450,11 +408,17 @@ bool World::pierces_safely(const Item& drilled) const {
         }
         return out;
     }();
+    if (!guard_) {
+        std::vector<std::size_t> layers(board_.rules.layers.size());
+        for (std::size_t layer = 0; layer < layers.size(); ++layer) layers[layer] = layer;
+        guard_ = std::make_shared<PourGuard>(*this, layers, true);
+    }
+    if (!guard_->lonely().empty()) throw RouteError(guard_->lonely().front());
+    if (!guard_->admits(drilled)) return false;
     const Point at = drilled.shape.core[0];
     for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
         const Layer& on = board_.rules.layers[layer];
         if (on.kind != LayerKind::plane || on.regions.empty()) continue;
-        if (!corridor_kept(drilled, layer)) return false;
         if (on.regions.size() < 2) continue;
         Nm gap = 0, least = 0;
         for (const Region& region : on.regions) {

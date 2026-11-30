@@ -2,6 +2,7 @@
 
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_check.hpp"
+#include "schgen/route_guard.hpp"
 #include "schgen/route_islands.hpp"
 
 #include "schgen/layout_geometry.hpp"
@@ -952,6 +953,19 @@ private:
                 worst = std::move(finding);
             }
             if (worst) findings.push_back(std::move(*worst));
+        }
+        const World weighed_world(probe);
+        const PourGuard weighed(weighed_world, {layer_}, false);
+        for (const PourShortfall& gap : weighed.shortfalls(0)) {
+            PourFinding finding;
+            finding.net = gap.net;
+            finding.needs = gap.needs;
+            finding.has = gap.has;
+            finding.neck = gap.neck;
+            finding.text = base.name + ": " + board_.nets[static_cast<std::size_t>(gap.net)].name + " brings each pin its share of the current through copper " +
+                           std::to_string(layout::to_mm(gap.has)) + " mm wide where " + std::to_string(layout::to_mm(gap.needs)) +
+                           " mm is needed with room kept for the hole of one via of another net, as the router's guard of the pour measures it";
+            findings.push_back(std::move(finding));
         }
         for (const PourFinding& finding : findings) {
             const auto found = rail_of_.find(finding.net);
