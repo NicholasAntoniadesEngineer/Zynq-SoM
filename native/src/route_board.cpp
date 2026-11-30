@@ -411,7 +411,7 @@ bool World::pierces_safely(const Item& drilled) const {
     if (!guard_) {
         std::vector<std::size_t> layers(board_.rules.layers.size());
         for (std::size_t layer = 0; layer < layers.size(); ++layer) layers[layer] = layer;
-        guard_ = std::make_shared<PourGuard>(*this, layers);
+        guard_ = std::make_shared<PourGuard>(*this, layers, true);
     }
     if (!guard_->lonely().empty()) throw RouteError(guard_->lonely().front());
     if (!guard_->admits(drilled)) return false;

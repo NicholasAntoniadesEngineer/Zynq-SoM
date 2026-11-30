@@ -28,7 +28,7 @@ struct PourShortfall {
 
 class PourGuard {
 public:
-    PourGuard(const World& world, const std::vector<std::size_t>& layers);
+    PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare);
     bool admits(const Item& drilled);
     std::size_t pours() const { return pours_.size(); }
     const std::vector<std::string>& lonely() const { return lonely_; }
@@ -57,6 +57,7 @@ private:
         Box bound{};
         IslandPicture picture;
         std::vector<std::uint16_t> blocked;
+        std::vector<std::uint8_t> sides;
         std::vector<Judge> judges;
         std::vector<Hole> holes;
         std::map<std::array<Nm, 3>, bool> verdicts;
@@ -88,7 +89,7 @@ private:
     std::vector<std::string> lonely_;
     std::size_t seen_ = 0;
     std::array<std::size_t, 2> epoch_{};
-    std::vector<std::uint32_t> came_, stamps_;
+    std::vector<std::uint32_t> came_, stamps_, line_;
     std::uint32_t stamp_ = 0;
     Scratch scratch_;
 };

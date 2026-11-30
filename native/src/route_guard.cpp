@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <deque>
 #include <limits>
 #include <map>
 #include <set>
@@ -41,7 +40,7 @@ double distance_to(Point at, const Box& box) {
 
 }
 
-PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers) : world_(world), seen_(world.board().fixed.size()) {
+PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare) : world_(world), seen_(world.board().fixed.size()) {
     const Board& board = world.board();
     std::vector<const Item*> drilled, joined;
     for (const Item& item : board.fixed) {
@@ -150,6 +149,14 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers)
             const IslandPicture& picture = pour.picture;
             pour.bound = {picture.origin.x, picture.origin.y, picture.origin.x + picture.columns * picture.step, picture.origin.y + picture.rows * picture.step};
             pour.blocked.assign(picture.copper.size(), 0);
+            pour.sides.assign(picture.copper.size(), 0);
+            for (Nm row = 0; row < picture.rows; ++row)
+                for (Nm column = 0; column < picture.columns; ++column)
+                    for (std::size_t side = 0; side < step_x.size(); ++side) {
+                        const Nm next_column = column + step_x[side], next_row = row + step_y[side];
+                        if (next_column >= 0 && next_row >= 0 && next_column < picture.columns && next_row < picture.rows)
+                            pour.sides[static_cast<std::size_t>(row * picture.columns + column)] |= static_cast<std::uint8_t>(1u << side);
+                    }
             const auto judge = [&](const std::vector<Side>& from, const std::vector<Side>& to, double amps) {
                 const Nm needs = width_for(amps, on.copper, inner);
                 if (needs <= least) return;
@@ -190,7 +197,7 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers)
                                   first.source_of == second.source_of && first.sink_of == second.sink_of;
                 }
             for (Judge& one : pour.judges) {
-                augment(pour, one, one.cap);
+                augment(pour, one, spare ? one.cap : one.need);
                 label(one);
             }
             pours_.push_back(std::move(pour));
@@ -567,40 +574,38 @@ void PourGuard::augment(const Pour& pour, Judge& judge, std::size_t goal) {
     if (came_.size() < 2 * count) {
         came_.assign(2 * count, 0);
         stamps_.assign(2 * count, 0);
+        line_.assign(2 * count, 0);
     }
     const auto node = [](std::size_t at, bool leaving) { return 2 * at + (leaving ? 1 : 0); };
-    std::deque<std::size_t> queue;
+    const std::array<std::ptrdiff_t, 4> offsets{1, static_cast<std::ptrdiff_t>(picture.columns), -1, -static_cast<std::ptrdiff_t>(picture.columns)};
     while (judge.flow < goal) {
         if (++stamp_ == 0) {
             std::fill(stamps_.begin(), stamps_.end(), 0);
             stamp_ = 1;
         }
-        queue.clear();
+        std::size_t head = 0, tail = 0;
         for (const std::size_t at : sources) {
             const std::size_t slot = static_cast<std::size_t>(judge.source_of[at]);
             if (judge.emitted[slot] >= judge.source_room[slot]) continue;
             stamps_[node(at, true)] = stamp_;
             came_[node(at, true)] = static_cast<std::uint32_t>(node(at, true));
-            queue.push_back(node(at, true));
+            line_[tail++] = static_cast<std::uint32_t>(node(at, true));
         }
-        if (queue.empty()) return;
+        if (tail == 0) return;
         std::size_t reached = 2 * count;
         const auto visit = [&](std::size_t next, std::size_t via) {
             if (stamps_[next] == stamp_) return;
             stamps_[next] = stamp_;
             came_[next] = static_cast<std::uint32_t>(via);
-            queue.push_back(next);
+            line_[tail++] = static_cast<std::uint32_t>(next);
         };
-        while (!queue.empty() && reached == 2 * count) {
-            const std::size_t here = queue.front();
-            queue.pop_front();
+        while (head < tail && reached == 2 * count) {
+            const std::size_t here = line_[head++];
             const std::size_t at = here / 2;
             if (here % 2 == 1) {
-                const Nm column = static_cast<Nm>(at) % picture.columns, row = static_cast<Nm>(at) / picture.columns;
-                for (std::size_t side = 0; side < step_x.size(); ++side) {
-                    const Nm next_column = column + step_x[side], next_row = row + step_y[side];
-                    if (next_column < 0 || next_row < 0 || next_column >= picture.columns || next_row >= picture.rows) continue;
-                    const std::size_t next = static_cast<std::size_t>(next_row * picture.columns + next_column);
+                for (std::size_t side = 0; side < offsets.size(); ++side) {
+                    if (((pour.sides[at] >> side) & 1u) == 0) continue;
+                    const std::size_t next = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + offsets[side]);
                     if (!open(next) || judge.source_of[next] != none || judge.feeder[next] == static_cast<std::int32_t>(at)) continue;
                     const std::int32_t slot = judge.sink_of[next];
                     if (slot != none && judge.absorbed[static_cast<std::size_t>(slot)] >= judge.sink_room[static_cast<std::size_t>(slot)]) continue;

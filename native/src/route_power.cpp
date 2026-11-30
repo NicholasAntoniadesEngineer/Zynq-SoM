@@ -955,7 +955,7 @@ private:
             if (worst) findings.push_back(std::move(*worst));
         }
         const World weighed_world(probe);
-        const PourGuard weighed(weighed_world, {layer_});
+        const PourGuard weighed(weighed_world, {layer_}, false);
         for (const PourShortfall& gap : weighed.shortfalls(0)) {
             PourFinding finding;
             finding.net = gap.net;
