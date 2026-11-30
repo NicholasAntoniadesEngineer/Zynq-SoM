@@ -37,6 +37,7 @@ public:
 private:
     struct Judge {
         std::size_t need = 0, cap = 0, flow = 0;
+        bool twin = false;
         std::vector<std::int32_t> source_of, sink_of;
         std::vector<std::size_t> source_room, sink_room, emitted, absorbed;
         std::vector<char> used;
@@ -74,7 +75,7 @@ private:
     void refresh(Pour& pour);
     bool keeps(const Pour& pour, const Item& drilled);
     void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
-    bool reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths);
+    bool reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths, bool& whole);
     void cut(const Pour& pour, Judge& judge) const;
     void label(Judge& judge) const;
     void augment(const Pour& pour, Judge& judge, std::size_t goal);

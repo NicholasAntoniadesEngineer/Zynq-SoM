@@ -182,6 +182,13 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers)
             for (const Side& feed : feeds) judge({feed}, draws, std::min(std::abs(feed.load->amps), drawn));
             for (const Side& draw : draws) judge(feeds, {draw}, std::min(std::abs(draw.load->amps), fed));
             if (pour.judges.empty()) continue;
+            for (std::size_t one = 0; one < pour.judges.size(); ++one)
+                for (std::size_t earlier = 0; earlier < one && !pour.judges[one].twin; ++earlier) {
+                    const Judge& first = pour.judges[earlier];
+                    Judge& second = pour.judges[one];
+                    second.twin = !first.twin && first.need == second.need && first.cap == second.cap && first.source_room == second.source_room && first.sink_room == second.sink_room &&
+                                  first.source_of == second.source_of && first.sink_of == second.sink_of;
+                }
             for (Judge& one : pour.judges) {
                 augment(pour, one, one.cap);
                 label(one);
@@ -265,9 +272,10 @@ bool PourGuard::keeps(const Pour& pour, const Item& drilled) {
     std::vector<std::size_t> cells = pierced(pour.picture, drilled, pour.reach);
     cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());
     if (cells.empty()) return true;
-    std::sort(cells.begin(), cells.end());
     std::vector<std::pair<std::int32_t, std::size_t>> crossed;
+    std::vector<std::pair<std::size_t, const Judge*>> mending;
     for (const Judge& judge : pour.judges) {
+        if (judge.twin) continue;
         crossed.clear();
         for (const std::size_t at : cells)
             cuts(pour, judge, at, crossed);
@@ -277,9 +285,13 @@ bool PourGuard::keeps(const Pour& pour, const Item& drilled) {
             if (std::binary_search(cells.begin(), cells.end(), from) || std::binary_search(cells.begin(), cells.end(), to)) ++crossing;
         if (crossing == 0 || judge.flow >= judge.need + crossing) continue;
         if (judge.flow < judge.need) return false;
-        bool kept = false;
-        for (std::size_t widths = 1; widths <= static_cast<std::size_t>(constants::reroute_reach.value) && !kept; ++widths)
-            kept = reroutes(pour, judge, cells, crossing - (judge.flow - judge.need), widths);
+        mending.emplace_back(crossing - (judge.flow - judge.need), &judge);
+    }
+    std::sort(mending.begin(), mending.end(), [](const auto& one, const auto& other) { return one.first > other.first; });
+    for (const auto& [wanted, judge] : mending) {
+        bool kept = false, whole = false;
+        for (std::size_t widths = 1; widths <= static_cast<std::size_t>(constants::reroute_reach.value) && !kept && !whole; ++widths)
+            kept = reroutes(pour, *judge, cells, wanted, widths, whole);
         if (!kept) return false;
     }
     return true;
@@ -303,7 +315,7 @@ void PourGuard::cuts(const Pour& pour, const Judge& judge, std::size_t at, std::
     }
 }
 
-bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths) {
+bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths, bool& whole) {
     const IslandPicture& picture = pour.picture;
     const Nm columns = picture.columns, rows = picture.rows;
     const auto in_hole = [&](std::size_t at) { return std::binary_search(cells.begin(), cells.end(), at); };
@@ -319,6 +331,7 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
     low_row = std::max<Nm>(0, low_row - reach);
     high_column = std::min(columns - 1, high_column + reach);
     high_row = std::min(rows - 1, high_row + reach);
+    whole = low_column == 0 && low_row == 0 && high_column == columns - 1 && high_row == rows - 1;
     const Nm wide = high_column - low_column + 1, tall = high_row - low_row + 1, span = wide + 2;
     const std::size_t count = static_cast<std::size_t>(span * (tall + 2));
     const auto local_of = [&](std::size_t at) -> std::int32_t {
