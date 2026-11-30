@@ -62,11 +62,15 @@ private:
         std::vector<std::size_t> cells;
         bool applied = false;
     };
-    struct SpotHash {
-        std::size_t operator()(const std::array<Nm, 3>& key) const { return std::hash<std::string_view>{}(std::string_view(reinterpret_cast<const char*>(key.data()), sizeof(key))); }
+    struct Site {
+        Nm x = 0, y = 0, radius = 0;
+        bool operator==(const Site& other) const { return x == other.x && y == other.y && radius == other.radius; }
+    };
+    struct SiteHash {
+        std::size_t operator()(const Site& key) const { return std::hash<std::string_view>{}(std::string_view(reinterpret_cast<const char*>(&key), sizeof(key))); }
     };
     struct Tile {
-        std::unordered_map<std::array<Nm, 3>, bool, SpotHash> verdicts;
+        std::unordered_map<Site, bool, SiteHash> verdicts;
         Box centres{};
         Nm radius = 0;
     };
@@ -106,7 +110,7 @@ private:
     void discover();
     bool touches(const Pour& pour, const Item& drilled) const;
     bool settle(Pour& pour);
-    Tile& tile_of(Pour& pour, const std::array<Nm, 3>& key) const;
+    Tile& tile_of(Pour& pour, const Site& key) const;
     void refresh(Pour& pour);
     void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved) const;
     bool keeps(const Pour& pour, const Item& drilled);
