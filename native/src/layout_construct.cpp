@@ -46,10 +46,9 @@ std::size_t depth_of(const Problem& problem, const std::vector<char>& taken, std
     return depth;
 }
 
-bool free_root(const Kernel& kernel, std::size_t part) {
+bool movable_root(const Kernel& kernel, std::size_t part) {
     const Part& item = kernel.problem().parts[part];
-    if (item.fixed || item.connector || item.module || item.corner || item.edge) return false;
-    return kernel.releasable(part);
+    return !(item.fixed || item.connector || item.module || item.corner || item.edge);
 }
 
 }
@@ -344,7 +343,7 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
         }
         std::vector<std::size_t> roots;
         for (std::size_t part = 0; part < count; ++part)
-            if (!taken[part] && free_root(kernel, part)) roots.push_back(part);
+            if (!taken[part] && movable_root(kernel, part) && (!only || (*only)[part])) roots.push_back(part);
         std::vector<std::vector<std::size_t>> members(count);
         std::vector<double> weight(count, 0);
         const auto area = [&](std::size_t member) {
@@ -357,10 +356,13 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
             weight[root_of[part]] += area(part);
         }
         for (const std::size_t part : order)
-            if (!free_root(kernel, root_of[part])) queue.push_back(part);
+            if (!movable_root(kernel, root_of[part]) || (only && !(*only)[root_of[part]])) queue.push_back(part);
         drain(true, true);
         std::stable_sort(roots.begin(), roots.end(), [&](std::size_t a, std::size_t b) { return weight[a] > weight[b]; });
+        std::vector<char> bound(count, 0);
         for (const std::size_t root : roots) {
+            bound[root] = kernel.releasable(root) ? 0 : 1;
+            if (bound[root]) continue;
             if (!kernel.movable_alone(root) && !kernel.release(root))
                 throw LayoutError("layout: " + problem.parts[root].reference + " could not be released from its reserved field");
             kernel.park(root);
@@ -415,7 +417,8 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
                             const Pose pose{at, static_cast<Turn>(turn), face};
                             if (within && !layout::inside(gate_at(problem, root, pose), *within)) continue;
                             if (face == Face::bottom && crowds_escape(problem, kernel.placement(), root, pose)) continue;
-                            if (!kernel.seat(root, pose)) continue;
+                            const Snapshot standing = kernel.snapshot();
+                            if (!(bound[root] ? kernel.move(root, pose) : kernel.seat(root, pose))) continue;
                             legal = true;
                             ++report.trials;
                             stuck = false;
@@ -426,22 +429,26 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
                                 if (!kernel.parked(member)) kernel.park(member);
                                 by_rule[member] = 0;
                             }
-                            kernel.park(root);
+                            if (bound[root]) kernel.restore(standing);
+                            else kernel.park(root);
                         }
                     }
                     if (legal) ++tried;
                 }
                 return false;
             };
-            built = (held && attempt(static_cast<std::size_t>(constants::construct_trials.value), held)) ||
-                    attempt(static_cast<std::size_t>(constants::construct_trials.value), std::nullopt);
+            const Snapshot unfreed = kernel.snapshot();
+            const bool free = !bound[root] || kernel.free_field(root);
+            built = free && ((held && attempt(static_cast<std::size_t>(constants::construct_trials.value), held)) ||
+                             attempt(static_cast<std::size_t>(constants::construct_trials.value), std::nullopt));
             scope = nullptr;
             if (built) {
                 ++report.arranged;
                 continue;
             }
+            if (bound[root]) kernel.restore(unfreed);
             report.kept.push_back(item.reference + " (" + std::to_string(members[root].size()) + " owned parts)");
-            bool back = kernel.seat(root, original[root]);
+            bool back = bound[root] || kernel.seat(root, original[root]);
             for (std::size_t rank = 0; !back && rank < sweep.size(); ++rank)
                 for (int turn = 0; !back && turn < turn_count; ++turn)
                     back = kernel.seat(root, Pose{shifted(original[root].at, sweep[rank]), static_cast<Turn>(turn), original[root].face});
@@ -503,6 +510,21 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
     report.seated = static_cast<std::size_t>(std::count(by_rule.begin(), by_rule.end(), 1));
     report.length_after = kernel.routed_length();
     return report;
+}
+
+std::size_t owner_root(const Problem& problem, std::size_t part) {
+    std::size_t at = part;
+    for (std::size_t depth = 0; !problem.ownership.empty() && problem.ownership[at].owner && depth < problem.parts.size(); ++depth)
+        at = *problem.ownership[at].owner;
+    return at;
+}
+
+ConstructReport construct_afresh(Kernel& kernel, Nm pitch, Nm reach, std::size_t part) {
+    const Problem& problem = kernel.problem();
+    const std::size_t root = owner_root(problem, part);
+    std::vector<char> scope = owned_under(problem, root);
+    scope[root] = 1;
+    return construct_owned(kernel, pitch, reach, true, &scope);
 }
 
 std::string construct_summary(const ConstructReport& report) {

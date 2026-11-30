@@ -335,6 +335,25 @@ bool Kernel::release(std::size_t part) {
     return true;
 }
 
+bool Kernel::free_field(std::size_t owner) {
+    std::vector<std::pair<std::size_t, std::size_t>> holders;
+    for (std::size_t reserve = 0; reserve < problem_.reserves.size(); ++reserve) {
+        const std::optional<PourRule>& pour = problem_.reserves[reserve].pour;
+        if (!pour || pour->owner != owner) continue;
+        for (const std::size_t member : problem_.reserves[reserve].members) {
+            if (member == owner || !owns(reserve, member)) continue;
+            if (!releasable(member)) return false;
+            holders.emplace_back(member, reserve);
+        }
+    }
+    for (const auto& [member, reserve] : holders) {
+        auto& fields = fields_[member];
+        fields.erase(std::find(fields.begin(), fields.end(), reserve));
+        freed_[member].push_back(reserve);
+    }
+    return true;
+}
+
 bool Kernel::releasable(std::size_t part) const {
     if (problem_.parts[part].fixed) return false;
     for (const std::size_t reserve : fields_[part]) {

@@ -206,6 +206,14 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
                        seat_faced(kernel, rule, coarse, wide, true, aside);
             }))
             continue;
+        if (attempt({"3", rule.source, subject, "place " + problem.parts[owner_root(problem, rule.anchor)].reference +
+                                                     " afresh with every part it owns, each seated by rule"},
+                    [&] {
+                        const ConstructReport rebuilt =
+                            construct_afresh(kernel, settings.pitch, static_cast<Nm>(constants::construct_reach.value), rule.anchor);
+                        return rebuilt.arranged == 1 && rebuilt.unseated.empty() && faced();
+                    }))
+            continue;
         attempt({"4", rule.source, subject, "widen every side one step at a time and reseat"}, [&] {
             for (std::size_t step = 0; step < static_cast<std::size_t>(constants::widen_steps.value); ++step) {
                 for (const Side side : {Side::north, Side::south, Side::west, Side::east})

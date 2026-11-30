@@ -67,6 +67,10 @@ constexpr Point in_path_site{16 * unit, 20 * unit}, beside_path_site{16 * unit, 
 constexpr Nm grip_side = 2 * unit, grip_front = 3 * unit, mated_width = 15 * unit / 2;
 constexpr ConnectorRules connector_rules{unit / 20, 18 * unit, 3 * unit, 0.5};
 constexpr Point north_crowded{37 * unit, 6 * unit / 5};
+constexpr Nm wall_long = 4 * unit, wall_thin = unit / 2, tether_limit = 4 * unit;
+constexpr Point boxed_member{21 * unit, 20 * unit}, field_holder{229 * unit / 10, 20 * unit}, holder_anchor{26 * unit, 20 * unit};
+constexpr Point north_wall{109 * unit / 5, 109 * unit / 5}, south_wall{109 * unit / 5, 91 * unit / 5}, west_wall{86 * unit / 5, 20 * unit};
+constexpr double pour_west = -1.7, pour_north = -0.9, pour_east = 2.5, pour_south = 0.9;
 constexpr Nm row_board_width = 14 * unit, revisit_board_width = 27 * unit / 2;
 constexpr Point revisit_stop{107 * unit / 10, 6 * unit / 5};
 constexpr Point row_anchor{3 * unit, 6 * unit / 5}, row_mover{13 * unit / 2, 6 * unit / 5};
@@ -550,6 +554,63 @@ void connector_pairs_are_tried_again_once_a_neighbour_moves() {
     });
     require(first != result.repairs.end() && !first->kept, "the first pair cannot be opened while its far neighbour stands in the way");
     require(kept != result.repairs.end() && kept > first, "it is opened by a plain slide once the neighbour has moved");
+}
+
+Variant block_variant(Nm half_x, Nm half_y) {
+    Variant variant = square_variant(fixture::pad_half, fixture::passive_pins, false);
+    variant.gate_box = {-half_x, -half_y, half_x, half_y};
+    variant.body_box = variant.gate_box;
+    variant.court_boxes = {variant.gate_box};
+    return variant;
+}
+
+void boxed_owners_are_seated_afresh() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    const auto strip = scene.footprint("strip", strip_variant());
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, fixture::passive_pins, false));
+    const auto across = scene.footprint("across", block_variant(fixture::wall_long, fixture::wall_thin));
+    const auto upright = scene.footprint("upright", block_variant(fixture::wall_thin, fixture::wall_long));
+    const std::size_t owner = scene.problem.parts.size();
+    scene.add("U", "one", strip, fixture::subject_site);
+    const std::size_t member = scene.problem.parts.size();
+    scene.add("C", "one", small, fixture::boxed_member, Face::bottom);
+    const std::size_t holder = scene.problem.parts.size();
+    scene.add("B", "two", small, fixture::field_holder);
+    const std::size_t tether_anchor = scene.problem.parts.size();
+    scene.add("F", "two", small, fixture::holder_anchor).fixed = true;
+    scene.add("W", "three", across, fixture::north_wall).fixed = true;
+    scene.add("W", "three", across, fixture::south_wall).fixed = true;
+    scene.add("W", "three", upright, fixture::west_wall).fixed = true;
+    const PourRule rule{owner, {fixture::pour_west, fixture::pour_north, fixture::pour_east, fixture::pour_south}, 0.0, false};
+    scene.problem.reserves.push_back(
+        {pour_box(rule, scene.placement[owner], scene.problem.board), {owner, holder}, "thermal_pour_U_F", true, true, rule, {member}});
+    PadGap faced{owner, member, {1}, fixture::unit, Sense::at_most, "owner of C", true, false, fixture::unit, true};
+    scene.problem.constraints.soft_gaps = {faced};
+    faced.source = "hold of C";
+    faced.limit = 2 * fixture::unit;
+    faced.derived = true;
+    PadGap tether{tether_anchor, holder, {0}, fixture::tether_limit, Sense::at_most, "hold of B", true, true, fixture::tether_limit};
+    scene.problem.constraints.pad_gaps = {faced, tether};
+    scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+    scene.problem.ownership[member] = {Tie::authored, owner};
+    Kernel kernel(scene.problem, scene.placement);
+    require(kernel.violations().empty(), "the boxed scene is legal as handed over");
+    require(!pair_faced(scene.problem, kernel.board(), owner, kernel.placement()[owner], member, kernel.placement()[member], false),
+            "the owned part starts on the far face of its owner");
+    StageResult result;
+    repair_start(kernel, default_squeeze(), result, [](bool) {});
+    require(kernel.violations().empty(), "the repair breaks no rule");
+    require(kernel.placement()[member].face == kernel.placement()[owner].face, "the owned part ends on its owner's face");
+    require(kernel.placement()[owner].at != fixture::subject_site, "the owner left the walls that box it in");
+    require(kernel.placement()[holder] == scene.placement[holder] && kernel.placement()[tether_anchor] == scene.placement[tether_anchor],
+            "the part that held the owner's copper field stays where it stood");
+    require(pad_gap_length(scene.problem, faced, kernel.placement()) <= faced.limit, "the owned part sits within its hold");
+    require(std::any_of(result.repairs.begin(), result.repairs.end(),
+                        [](const RepairRow& row) {
+                            return row.kept && row.level == "3" && row.action.rfind("place U afresh with every part it owns", 0) == 0;
+                        }),
+            "the repair is the owner seated afresh with the parts it owns");
 }
 
 void connector_envelopes_survive_the_export() {
@@ -1141,6 +1202,7 @@ int main() {
         connector_envelopes_survive_the_export();
         turned_connectors_slide_along_their_edge();
         crowded_connectors_push_their_row();
+        boxed_owners_are_seated_afresh();
         connector_pairs_are_tried_again_once_a_neighbour_moves();
         groups_stay_together();
         density_adds_a_gap();

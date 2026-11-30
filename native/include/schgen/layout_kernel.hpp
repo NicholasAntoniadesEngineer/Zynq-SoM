@@ -79,6 +79,7 @@ public:
     bool seat_together(const std::vector<Move>& moves);
     bool covers_via_sites(std::size_t part) const;
     bool release(std::size_t part);
+    bool free_field(std::size_t owner);
     void restore(const Snapshot& snapshot);
     const std::vector<Box>& reserves() const { return reserve_boxes_; }
     bool outline_holds() const;
