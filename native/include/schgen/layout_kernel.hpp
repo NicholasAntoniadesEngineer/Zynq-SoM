@@ -79,6 +79,7 @@ public:
     bool seat_together(const std::vector<Move>& moves);
     bool covers_via_sites(std::size_t part) const;
     bool release(std::size_t part);
+    bool free_field(std::size_t owner);
     void restore(const Snapshot& snapshot);
     const std::vector<Box>& reserves() const { return reserve_boxes_; }
     bool outline_holds() const;
@@ -86,6 +87,7 @@ public:
     bool move_many(const std::vector<Move>& moves) { return attempt(moves, nullptr, true); }
     Probe probe(const std::vector<Move>& moves);
     std::optional<Violation> breach(std::size_t part) const { return breach_at(part, 0, nullptr); }
+    std::vector<Violation> breaches(std::size_t part) const;
     TapFigure tap_figure(const Tap& rule) const;
     Nm tap_room(const Tap& rule) const;
     std::vector<Violation> violations() const;
