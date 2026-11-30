@@ -609,6 +609,15 @@ private:
     std::size_t reach(Rail& rail, std::size_t most) {
         if (rail.centre.empty()) lift(rail);
         if (rail.sought == 0) return 0;
+        if (summed_.size() != cells_) {
+            summed_.assign(cells_, 0);
+            crowding_.assign(cells_, {});
+            sweep_ = 0;
+        }
+        if (++sweep_ == 0) {
+            std::fill(summed_.begin(), summed_.end(), 0);
+            sweep_ = 1;
+        }
         using Entry = std::pair<double, std::size_t>;
         std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
         std::vector<double> cost(cells_, std::numeric_limits<double>::infinity());
@@ -651,12 +660,22 @@ private:
                 if (!pin && !rail.roomy[next]) continue;
                 double load = pin ? memory_[next] : 0, crowd = pin ? others(rail, next) : 0;
                 int shut = pin ? barred(rail, next) : 0;
-                if (!pin)
-                    within(next, least_, [&](std::size_t beside) {
-                        load += memory_[beside];
-                        crowd += others(rail, beside);
-                        shut += barred(rail, beside);
-                    });
+                if (!pin) {
+                    if (summed_[next] != sweep_) {
+                        double near_load = 0, near_crowd = 0;
+                        int near_shut = 0;
+                        within(next, least_, [&](std::size_t beside) {
+                            near_load += memory_[beside];
+                            near_crowd += others(rail, beside);
+                            near_shut += barred(rail, beside);
+                        });
+                        crowding_[next] = {near_load, near_crowd, near_shut};
+                        summed_[next] = sweep_;
+                    }
+                    load = crowding_[next].load;
+                    crowd = crowding_[next].crowd;
+                    shut = crowding_[next].shut;
+                }
                 if (shut > 0) continue;
                 const double reached = spent + (1 + load) * (1 + press_ * crowd) * (pin || rail.broad[next] ? 1 : variant_.pinch);
                 if (reached >= cost[next]) continue;
@@ -1140,6 +1159,13 @@ private:
     std::map<std::string, std::size_t> pads_of_;
     std::vector<std::size_t> tight_;
     std::vector<double> memory_;
+    struct Crowding {
+        double load = 0, crowd = 0;
+        int shut = 0;
+    };
+    std::vector<Crowding> crowding_;
+    std::vector<std::uint32_t> summed_;
+    std::uint32_t sweep_ = 0;
     double press_ = 1;
     std::int64_t least_ = static_cast<std::int64_t>(constants::power_reach.value), solid_ = 1;
     Nm keep_ = 0;
