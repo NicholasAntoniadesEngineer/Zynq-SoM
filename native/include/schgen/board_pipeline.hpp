@@ -24,6 +24,7 @@ struct BoardPipelineResult {
     };
     std::optional<Measurements> measurements;
     std::vector<BoardPipelineGate> gates;
+    bool preflight = false;
     AuditCounts quantization, fallbacks;
     std::string ledger;
     std::filesystem::path output_root;
@@ -72,6 +73,7 @@ void publish_board_pipeline_inputs(BoardAuthoredProject&,
 
 struct BoardPipelineOptions {
     std::optional<layout::StageOptions> layout;
+    bool stop_before_layout = false;
     // Explicit output tree. Empty means paths.project_root, as cmd_board.
     // Inputs remain rooted at ProjectPaths; no chdir/environment modification.
     std::filesystem::path output_root;

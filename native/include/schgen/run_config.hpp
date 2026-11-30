@@ -57,7 +57,7 @@ inline constexpr const char* run_config_file = "schgen.json";
 RunArguments parse_run_arguments(const std::vector<std::string>& arguments, const std::set<std::string>& valued);
 std::vector<std::string> chosen_boards(const RunConfig& config, const std::vector<std::string>& chosen);
 void study_stackup(std::optional<std::string> name);
-int run_board(const RunConfig& config, const std::string& board, const std::filesystem::path& file);
+int run_board(const RunConfig& config, const std::string& board, const std::filesystem::path& file, bool preflight);
 
 RunConfig parse_run_config(const JsonNode& document);
 RunConfig load_run_config(const std::filesystem::path& file);
