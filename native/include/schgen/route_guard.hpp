@@ -64,7 +64,7 @@ private:
     struct Scratch {
         std::vector<char> open, used, limited_start, limited_end;
         std::vector<std::int32_t> feeder, source_of, sink_of;
-        std::vector<std::uint32_t> came, seen;
+        std::vector<std::uint32_t> came, seen, queue, starts;
         std::uint32_t stamp = 0;
         std::vector<std::size_t> free_source, free_sink, chain;
         std::vector<std::pair<std::int32_t, std::size_t>> crossing;

@@ -296,12 +296,12 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
     low_row = std::max<Nm>(0, low_row - reach);
     high_column = std::min(columns - 1, high_column + reach);
     high_row = std::min(rows - 1, high_row + reach);
-    const Nm wide = high_column - low_column + 1, tall = high_row - low_row + 1;
-    const std::size_t count = static_cast<std::size_t>(wide * tall);
+    const Nm wide = high_column - low_column + 1, tall = high_row - low_row + 1, span = wide + 2;
+    const std::size_t count = static_cast<std::size_t>(span * (tall + 2));
     const auto local_of = [&](std::size_t at) -> std::int32_t {
         const Nm column = static_cast<Nm>(at) % columns, row = static_cast<Nm>(at) / columns;
         if (column < low_column || column > high_column || row < low_row || row > high_row) return none;
-        return static_cast<std::int32_t>((row - low_row) * wide + column - low_column);
+        return static_cast<std::int32_t>((row - low_row + 1) * span + column - low_column + 1);
     };
     Scratch& work = scratch_;
     work.open.assign(count, 0);
@@ -314,12 +314,15 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
     if (work.came.size() < 2 * count) {
         work.came.assign(2 * count, 0);
         work.seen.assign(2 * count, 0);
+        work.queue.assign(2 * count, 0);
         work.stamp = 0;
     }
     std::vector<char>&open = work.open, &used = work.used, &limited_start = work.limited_start, &limited_end = work.limited_end;
     std::vector<std::int32_t>&feeder = work.feeder, &source_of = work.source_of, &sink_of = work.sink_of;
+    std::vector<std::uint32_t>& starts = work.starts;
+    starts.clear();
     for (Nm row = 0; row < tall; ++row) {
-        const std::size_t base = static_cast<std::size_t>((row + low_row) * columns + low_column), line = static_cast<std::size_t>(row * wide);
+        const std::size_t base = static_cast<std::size_t>((row + low_row) * columns + low_column), line = static_cast<std::size_t>((row + 1) * span + 1);
         for (Nm column = 0; column < wide; ++column) {
             const std::size_t at = base + static_cast<std::size_t>(column), local = line + static_cast<std::size_t>(column);
             open[local] = picture.copper[at] && pour.blocked[at] == 0;
@@ -379,59 +382,54 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
             ++free_source[static_cast<std::size_t>(judge.source_of[from])];
             ++free_sink[static_cast<std::size_t>(judge.sink_of[to])];
         }
-    std::vector<std::uint32_t>&came = work.came, &seen = work.seen;
+    for (std::size_t local = 0; local < count; ++local)
+        if (limited_start[local] || (source_of[local] != none && open[local])) starts.push_back(static_cast<std::uint32_t>(local));
+    std::vector<std::uint32_t>&came = work.came, &seen = work.seen, &queue = work.queue;
     std::uint32_t& stamp = work.stamp;
-    const auto node = [](std::size_t at, bool leaving) { return 2 * at + (leaving ? 1 : 0); };
-    std::deque<std::size_t> queue;
+    const std::array<std::int32_t, 4> offsets{1, static_cast<std::int32_t>(span), -1, -static_cast<std::int32_t>(span)};
+    const std::uint32_t unreached = static_cast<std::uint32_t>(2 * count);
     for (std::size_t mended = 0; mended < wanted; ++mended) {
         if (++stamp == 0) {
             std::fill(seen.begin(), seen.end(), 0);
             stamp = 1;
         }
-        queue.clear();
-        for (std::size_t local = 0; local < count; ++local) {
-            const bool fresh = source_of[local] != none && open[local] && free_source[static_cast<std::size_t>(source_of[local])] > 0;
-            if (!limited_start[local] && !fresh) continue;
-            seen[node(local, true)] = stamp;
-            came[node(local, true)] = static_cast<std::uint32_t>(node(local, true));
-            queue.push_back(node(local, true));
-        }
-        std::size_t reached = 2 * count;
-        const auto visit = [&](std::size_t next, std::size_t via) {
+        std::size_t head = 0, tail = 0;
+        const auto visit = [&](std::uint32_t next, std::uint32_t via) {
             if (seen[next] == stamp) return;
             seen[next] = stamp;
-            came[next] = static_cast<std::uint32_t>(via);
-            queue.push_back(next);
+            came[next] = via;
+            queue[tail++] = next;
         };
-        while (!queue.empty() && reached == 2 * count) {
-            const std::size_t here = queue.front();
-            queue.pop_front();
-            const std::size_t at = here / 2;
+        for (const std::uint32_t local : starts) {
+            if (!limited_start[local] && !(source_of[local] != none && free_source[static_cast<std::size_t>(source_of[local])] > 0)) continue;
+            const std::uint32_t leaving = 2 * local + 1;
+            visit(leaving, leaving);
+        }
+        std::uint32_t reached = unreached;
+        while (head < tail && reached == unreached) {
+            const std::uint32_t here = queue[head++], at = here / 2;
             if (here % 2 == 1) {
-                const Nm column = static_cast<Nm>(at) % wide, row = static_cast<Nm>(at) / wide;
-                for (std::size_t side = 0; side < step_x.size(); ++side) {
-                    const Nm next_column = column + step_x[side], next_row = row + step_y[side];
-                    if (next_column < 0 || next_row < 0 || next_column >= wide || next_row >= tall) continue;
-                    const std::size_t next = static_cast<std::size_t>(next_row * wide + next_column);
+                for (const std::int32_t offset : offsets) {
+                    const std::uint32_t next = static_cast<std::uint32_t>(static_cast<std::int32_t>(at) + offset);
                     if (!open[next] || source_of[next] != none || feeder[next] == static_cast<std::int32_t>(at)) continue;
                     const bool sink = sink_of[next] != none;
                     if (sink && free_sink[static_cast<std::size_t>(sink_of[next])] == 0) continue;
-                    visit(node(next, false), here);
+                    visit(2 * next, here);
                     if (sink || limited_end[next]) {
-                        reached = node(next, false);
+                        reached = 2 * next;
                         break;
                     }
                 }
-                if (used[at] && source_of[at] == none && !limited_start[at]) visit(node(at, false), here);
+                if (reached == unreached && used[at] && source_of[at] == none && !limited_start[at]) visit(2 * at, here);
             } else {
-                if (!used[at]) visit(node(at, true), here);
-                if (feeder[at] >= 0) visit(node(static_cast<std::size_t>(feeder[at]), true), here);
+                if (!used[at]) visit(here + 1, here);
+                if (feeder[at] >= 0) visit(2 * static_cast<std::uint32_t>(feeder[at]) + 1, here);
             }
         }
-        if (reached == 2 * count) return false;
-        std::size_t origin = reached;
-        for (std::size_t step = reached; came[step] != step; step = came[step]) {
-            const std::size_t before = came[step], at = step / 2, behind = before / 2;
+        if (reached == unreached) return false;
+        std::uint32_t origin = reached;
+        for (std::uint32_t step = reached; came[step] != step; step = came[step]) {
+            const std::uint32_t before = came[step], at = step / 2, behind = before / 2;
             if (step % 2 == 0 && before % 2 == 1 && at != behind) {
                 if (sink_of[at] == none) feeder[at] = static_cast<std::int32_t>(behind);
             } else if (step % 2 == 1 && before % 2 == 0 && at == behind) {
@@ -443,7 +441,7 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
             }
             origin = came[step];
         }
-        const std::size_t start = origin / 2, end = reached / 2;
+        const std::uint32_t start = origin / 2, end = reached / 2;
         if (limited_start[start]) limited_start[start] = 0;
         else --free_source[static_cast<std::size_t>(source_of[start])];
         if (limited_end[end]) limited_end[end] = 0;
