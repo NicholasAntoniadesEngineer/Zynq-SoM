@@ -278,7 +278,7 @@ void squeezed_board_passes(const std::string& project, const PcbPlacementInput& 
         require(!stage.lay->taken || stage.lay->pulled_after < stage.lay->pulled_before, project + " takes a plan only when the weighted airwire falls");
         require(stage.draw->pulled_after <= stage.draw->pulled_before, project + " never lengthens the weighted airwire when it draws groups together");
         const PlanFigures figures = plan_of(inputs, stage.model, policy, options);
-        require(!figures.blocks.empty() && figures.length > 0 && figures.crossing <= figures.length && figures.pulled >= figures.length,
+        require(!figures.blocks.empty() && figures.length > 0 && figures.crossing <= figures.length && figures.pulled_crossing <= figures.pulled,
                 project + " reports the wiring between its sheets: " + figures.summary().substr(0, fixture::plan_text));
     }
     const double before = to_mm(stage.squeeze.before.width) * to_mm(stage.squeeze.before.height);

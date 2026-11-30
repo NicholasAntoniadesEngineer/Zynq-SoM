@@ -64,6 +64,8 @@ bool courts_apart(const std::vector<Box>& boxes, const std::vector<Disc>& discs,
     return true;
 }
 
+Box seat_box(const Disc& seat) { return grown(Box{seat.centre.x, seat.centre.y, seat.centre.x, seat.centre.y}, seat.radius); }
+
 double area_of(Box box) {
     return static_cast<double>(box.width()) * static_cast<double>(box.height());
 }
@@ -103,7 +105,8 @@ Kernel::Kernel(const Problem& problem, Placement placement)
         if (part.fanout_subject) reach_ = std::max(reach_, part.fanout_need);
         reach_ = std::max(reach_, part.spacing);
     }
-    if (problem_.rules.exit_reach > 0) reach_ = std::max(reach_, problem_.rules.exit_reach + problem_.rules.exit_width + problem_.rules.copper_clearance);
+    if (problem_.rules.exit_reach > 0)
+        reach_ = std::max(reach_, problem_.rules.exit_reach + std::max(problem_.rules.exit_width, problem_.rules.exit_via) + problem_.rules.copper_clearance);
     for (const Footprint& footprint : problem_.footprints) exit_pads_.push_back({exit_pads_of(footprint.top), exit_pads_of(footprint.bottom)});
     for (const SpacingLimit& limit : problem_.constraints.spacing_limits) {
         if (limit.first >= placement_.size() || limit.second >= placement_.size() || limit.first == limit.second || limit.limit < 0)
@@ -567,7 +570,9 @@ Kernel::Shape Kernel::shape_of(std::size_t part, const Pose& pose) const {
         if (variant.pads[pad].through) shape.holes.push_back(box);
     }
     for (const ExitPad& exit : exit_pads_[problem_.parts[part].footprint][pose.face == Face::top ? 0 : 1]) {
-        if (nets[exit.pad] == no_net) continue;
+        if (nets[exit.pad] == no_net ||
+            std::all_of(exit.crowders.begin(), exit.crowders.end(), [&](std::size_t other) { return nets[other] == nets[exit.pad]; }))
+            continue;
         const Box land = shape.lands[exit.pad].box;
         const Point out = turned(exit.out, pose.turn);
         const Nm half = problem_.rules.exit_width / 2;
@@ -575,15 +580,19 @@ Kernel::Shape Kernel::shape_of(std::size_t part, const Pose& pose) const {
         const Nm length = std::max(land.x1 - land.x0, land.y1 - land.y0) / 2 + problem_.rules.exit_reach + half;
         const Point end{centre.x + out.x * length, centre.y + out.y * length};
         const Nm across_x = out.x == 0 ? half : 0, across_y = out.y == 0 ? half : 0;
+        const Nm seated = length - half;
+        const Disc seat{{centre.x + out.x * seated, centre.y + out.y * seated}, problem_.rules.exit_via / 2};
         shape.exits.push_back({Box{std::min(centre.x, end.x) - across_x, std::min(centre.y, end.y) - across_y, std::max(centre.x, end.x) + across_x,
                                    std::max(centre.y, end.y) + across_y},
-                               nets[exit.pad]});
+                               nets[exit.pad], seat});
     }
     for (const auto& box : variant.name_boxes) shape.named.push_back(placed(box, pose.at, pose.turn));
     if (variant.pad_hull) {
         shape.pads = placed(*variant.pad_hull, pose.at, pose.turn);
         shape.bound = united(shape.bound, *shape.pads);
     }
+    shape.lane = shape.bound;
+    for (const Exit& exit : shape.exits) shape.lane = united(united(shape.lane, exit.box), seat_box(exit.seat));
     if (const auto& plug = problem_.parts[part].plug) {
         const Point out = turned(plug->mouth_on(pose.face), pose.turn);
         shape.plug = path_ahead(shape.gate, static_cast<int>(out.x), static_cast<int>(out.y), plug->depth, plug->width);
@@ -681,14 +690,19 @@ bool Kernel::crowds(const Part& crowder, const Part& subject) const {
 bool Kernel::copper_clear(const Shape& shape, Face face) const {
     const Nm need = problem_.rules.copper_clearance;
     for (const auto& obstacle : problem_.obstacles) {
-        if (!gap_at_least(shape.bound, obstacle.box, need + 1)) {
-            for (const auto& land : shape.lands) {
-                const bool shares = land.through || (face == Face::top ? obstacle.top : obstacle.bottom);
-                if (!shares || (land.net != no_net && land.net == obstacle.net)) continue;
-                const bool clear = obstacle.disc ? gap_at_least(land.box, *obstacle.disc, need)
-                                                 : gap_at_least(land.box, obstacle.box, need);
-                if (!clear) return false;
-            }
+        if (gap_at_least(shape.lane, obstacle.box, need + 1)) continue;
+        const bool faced = face == Face::top ? obstacle.top : obstacle.bottom;
+        for (const auto& land : shape.lands) {
+            const bool shares = land.through || faced;
+            if (!shares || (land.net != no_net && land.net == obstacle.net)) continue;
+            const bool clear = obstacle.disc ? gap_at_least(land.box, *obstacle.disc, need)
+                                             : gap_at_least(land.box, obstacle.box, need);
+            if (!clear) return false;
+        }
+        for (const Exit& exit : shape.exits) {
+            if (exit.net != no_net && exit.net == obstacle.net) continue;
+            if (faced && !(obstacle.disc ? gap_at_least(exit.box, *obstacle.disc, need) : gap_at_least(exit.box, obstacle.box, need))) return false;
+            if (!(obstacle.disc ? gap_at_least(exit.seat, *obstacle.disc, need) : gap_at_least(obstacle.box, exit.seat, need))) return false;
         }
     }
     return true;
@@ -711,11 +725,29 @@ std::vector<Point> Kernel::via_sites_at(std::size_t owner, const Pose& pose) con
     return out;
 }
 
+bool Kernel::via_closes_exit(const std::vector<Point>& sites, const Shape& guest) const {
+    const Rules& rules = problem_.rules;
+    for (const Point& at : sites) {
+        const Box point{at.x, at.y, at.x, at.y};
+        if (gap_at_least(point, guest.lane, rules_reach() + rules.exit_drill)) continue;
+        for (const Exit& exit : guest.exits) {
+            if (exit.net != no_net && exit.net == rules.via_net) continue;
+            if (!gap_at_least(point, exit.box, rules.via_pad)) return true;
+            if (!gap_at_least(point, exit.seat, rules.via_pad)) return true;
+            if (rules.exit_drill > 0 && !gap_at_least(point, Box{exit.seat.centre.x, exit.seat.centre.y, exit.seat.centre.x, exit.seat.centre.y},
+                                                      rules.via_hole + (rules.exit_drill + 1) / 2))
+                return true;
+        }
+    }
+    return false;
+}
+
 bool Kernel::via_blocked(std::size_t owner, const Pose& pose, const Shape& guest) const {
     const Rules& rules = problem_.rules;
     const std::vector<Point> sites = via_sites_at(owner, pose);
     Box field{pose.at.x, pose.at.y, pose.at.x, pose.at.y};
     for (const Point& at : sites) field = united(field, Box{at.x, at.y, at.x, at.y});
+    if (via_closes_exit(sites, guest)) return true;
     if (gap_at_least(field, guest.bound, rules_reach())) return false;
     for (const Point& at : sites) {
         const Box point{at.x, at.y, at.x, at.y};
@@ -748,14 +780,18 @@ std::vector<Kernel::ExitPad> Kernel::exit_pads_of(const Variant& variant) const 
         const Box box = variant.pads[pad].copper();
         const Nm wide = box.x1 - box.x0, tall = box.y1 - box.y0;
         if (wide == tall) continue;
-        const bool crowded = std::any_of(flat.begin(), flat.end(), [&](std::size_t other) {
-            return other != pad && !gap_at_least(box, variant.pads[other].copper(), rules.exit_crowd);
-        });
-        if (!crowded) continue;
+        std::vector<std::size_t> crowders;
+        for (const std::size_t other : flat)
+            if (other != pad && !gap_at_least(box, variant.pads[other].copper(), rules.exit_crowd)) crowders.push_back(other);
+        if (crowders.empty()) continue;
         const Nm sign = (wide > tall ? (box.x0 + box.x1) * count >= across : (box.y0 + box.y1) * count >= down) ? 1 : -1;
-        found.push_back({pad, wide > tall ? Point{sign, 0} : Point{0, sign}});
+        found.push_back({pad, wide > tall ? Point{sign, 0} : Point{0, sign}, std::move(crowders)});
     }
     return found;
+}
+
+bool Kernel::fixed_together(std::size_t first, std::size_t second) const {
+    return problem_.parts[first].fixed && problem_.parts[second].fixed;
 }
 
 bool Kernel::held_together(std::size_t first, std::size_t second) const {
@@ -765,14 +801,17 @@ bool Kernel::held_together(std::size_t first, std::size_t second) const {
     });
 }
 
-bool Kernel::exits_clear(const Shape& subject, const Shape& other, bool same_face) const {
+bool Kernel::exits_clear(const Shape& subject, const Shape& other, bool same_face, bool tracks) const {
     for (const Exit& exit : subject.exits) {
-        if (gap_at_least(exit.box, other.bound, problem_.rules.copper_clearance)) continue;
+        const Box seat = seat_box(exit.seat);
+        if (gap_at_least(united(exit.box, seat), other.bound, problem_.rules.copper_clearance)) continue;
         for (const Land& land : other.lands) {
-            if (!same_face && !land.through) continue;
             if (land.net != no_net && land.net == exit.net) continue;
             const Nm need = std::max(land_clearance(exit.net), land_clearance(land.net));
-            if (!(land.disc.radius > 0 ? gap_at_least(exit.box, land.disc, need) : gap_at_least(exit.box, land.box, need))) return false;
+            if (tracks && (same_face || land.through) &&
+                !(land.disc.radius > 0 ? gap_at_least(exit.box, land.disc, need) : gap_at_least(exit.box, land.box, need)))
+                return false;
+            if (!(land.disc.radius > 0 ? gap_at_least(exit.seat, land.disc, need) : gap_at_least(land.box, exit.seat, need))) return false;
         }
     }
     return true;
@@ -823,7 +862,8 @@ std::optional<Breach> Kernel::self_breach(std::size_t part, const Shape& shape, 
         return Breach::off_board;
     if (!item.fixed && !item.edge) {
         const Box legal = grown(board_.outline(), -problem_.rules.edge_clearance);
-        if (std::any_of(shape.exits.begin(), shape.exits.end(), [&](const Exit& exit) { return !inside(exit.box, legal); })) return Breach::exit;
+        if (std::any_of(shape.exits.begin(), shape.exits.end(), [&](const Exit& exit) { return !inside(exit.box, legal) || !inside(seat_box(exit.seat), legal); }))
+            return Breach::exit;
     }
     if (item.corner && pose.at != corner_site(board_, *item.corner)) return Breach::corner;
     if (!item.fixed && !copper_clear(shape, pose.face)) return Breach::copper;
@@ -870,15 +910,19 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
             courts_overlap(second_shape.holes, {}, first_shape.courts, first_shape.discs))
             return Breach::overlap;
         if (!lands_clear(first_shape, first_face, second_shape, second_face)) return Breach::copper;
-        if (!held_together(first, second) && (!exits_clear(first_shape, second_shape, false) || !exits_clear(second_shape, first_shape, false)))
-            return Breach::exit;
+        if (!fixed_together(first, second)) {
+            const bool tracks = !held_together(first, second);
+            if (!exits_clear(first_shape, second_shape, false, tracks) || !exits_clear(second_shape, first_shape, false, tracks)) return Breach::exit;
+        }
         return std::nullopt;
     }
     if (courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
         return Breach::overlap;
     if (!lands_clear(first_shape, first_face, second_shape, second_face)) return Breach::copper;
-    if (!held_together(first, second) && (!exits_clear(first_shape, second_shape, true) || !exits_clear(second_shape, first_shape, true)))
-        return Breach::exit;
+    if (!fixed_together(first, second)) {
+        const bool tracks = !held_together(first, second);
+        if (!exits_clear(first_shape, second_shape, true, tracks) || !exits_clear(second_shape, first_shape, true, tracks)) return Breach::exit;
+    }
     const Nm spacing = spacing_needed(first, second);
     if (spacing > 0 && !courts_apart(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs, spacing))
         return Breach::spacing;
@@ -1254,6 +1298,7 @@ bool Kernel::rule_breaches(std::size_t part, const Shape& shape, const Pose& pos
                         sink(Violation{Breach::via_field, part, part}))
                         return true;
                 }
+        if (via_closes_exit(sites, shape) && sink(Violation{Breach::via_field, part, part})) return true;
         for (const std::size_t peer : neighbours(grown(field, rules_reach()), part))
             if (via_blocked(part, pose, shapes_[peer]) && sink(Violation{Breach::via_field, part, peer})) return true;
     }

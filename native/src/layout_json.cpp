@@ -15,7 +15,7 @@ using json_text::object;
 using json_text::text_value;
 
 inline constexpr std::size_t reserve_corners = 4;
-const char* const schema_name = "schgen.layout-problem/14";
+const char* const schema_name = "schgen.layout-problem/15";
 inline constexpr std::size_t point_fields = 2, disc_fields = 3, box_fields = 4;
 
 std::string point_json(Point point) { return array({integer(point.x), integer(point.y)}); }
@@ -457,6 +457,8 @@ std::string document_json(const Problem& problem, const Placement& placement) {
                           {"exit_width", integer(problem.rules.exit_width)},
                           {"exit_reach", integer(problem.rules.exit_reach)},
                           {"exit_crowd", integer(problem.rules.exit_crowd)},
+                          {"exit_via", integer(problem.rules.exit_via)},
+                          {"exit_drill", integer(problem.rules.exit_drill)},
                           {"exit_pins", integer(static_cast<long long>(problem.rules.exit_pins))},
                           {"dispersion_limit", json_text::number(problem.rules.dispersion_limit)},
                           {"dispersion_floor", integer(static_cast<long long>(problem.rules.dispersion_floor))}})},
@@ -493,7 +495,7 @@ Document read_document(const JsonNode& root) {
                                 "tall_module_clearance", "copper_clearance",
                                 "edge_clearance", "edge_setback", "plane_margin", "dispersion_limit",
                                 "via_pad", "via_ground", "via_hole", "via_edge", "via_net",
-                                "exit_width", "exit_reach", "exit_crowd", "exit_pins",
+                                "exit_width", "exit_reach", "exit_crowd", "exit_via", "exit_drill", "exit_pins",
                                 "dispersion_floor"},
                         "layout rules");
     problem.rules.compare_guard = whole(field(rules, "compare_guard", JsonKind::Number));
@@ -513,6 +515,8 @@ Document read_document(const JsonNode& root) {
         problem.rules.exit_width = whole(field(rules, "exit_width", JsonKind::Number));
         problem.rules.exit_reach = whole(field(rules, "exit_reach", JsonKind::Number));
         problem.rules.exit_crowd = whole(field(rules, "exit_crowd", JsonKind::Number));
+        problem.rules.exit_via = whole(field(rules, "exit_via", JsonKind::Number));
+        problem.rules.exit_drill = whole(field(rules, "exit_drill", JsonKind::Number));
         problem.rules.exit_pins = static_cast<std::size_t>(whole(field(rules, "exit_pins", JsonKind::Number)));
     }
     problem.rules.module_clearance = whole(field(rules, "module_clearance", JsonKind::Number));

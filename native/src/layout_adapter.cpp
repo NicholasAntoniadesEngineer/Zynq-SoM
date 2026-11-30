@@ -700,6 +700,8 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
     problem.rules.exit_width = ceil_nm(policy.default_track);
     problem.rules.exit_reach = ceil_nm(policy.signal_via_size + policy.default_clearance);
     problem.rules.exit_crowd = ceil_nm(policy.default_track + 2 * policy.default_clearance);
+    problem.rules.exit_via = ceil_nm(policy.signal_via_size);
+    problem.rules.exit_drill = ceil_nm(policy.signal_via_drill);
     problem.rules.exit_pins = static_cast<std::size_t>(route::constants::dense_pins.value);
     problem.rules.edge_clearance = to_nm(options.edge_clearance);
     problem.rules.plane_margin = to_nm(policy.gnd_plane_edge_back + constants::relief_reach.value);
