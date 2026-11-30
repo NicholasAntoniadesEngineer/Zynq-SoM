@@ -240,6 +240,11 @@ void PourGuard::refresh(Pour& pour) {
 bool PourGuard::admits(const Item& drilled) {
     if (!drilled_item(drilled)) return true;
     discover();
+    const std::array<std::size_t, 2> epoch{world_.size(), world_.mark()};
+    if (epoch != epoch_) {
+        for (Pour& pour : pours_) pour.verdicts.clear();
+        epoch_ = epoch;
+    }
     for (Pour& pour : pours_) {
         if (drilled.first > pour.layer || drilled.last < pour.layer || drilled.net == pour.net || !layout::overlaps(layout::grown(drilled.shape.bound(), pour.reach), pour.bound)) continue;
         refresh(pour);

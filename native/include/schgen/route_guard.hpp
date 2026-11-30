@@ -83,6 +83,7 @@ private:
     std::vector<Pour> pours_;
     std::vector<std::string> lonely_;
     std::size_t seen_ = 0;
+    std::array<std::size_t, 2> epoch_{};
     std::vector<std::uint32_t> came_, stamps_;
     std::uint32_t stamp_ = 0;
     Scratch scratch_;
