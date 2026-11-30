@@ -64,6 +64,8 @@ constexpr Point shaped_site{113 * unit / 10, 10 * unit};
 constexpr double fraction_level = 5.5;
 constexpr Nm plug_depth = 6 * unit, plug_clear = unit, tall_height = 2 * unit, low_height = unit / 2, narrow_width = unit;
 constexpr Point in_path_site{16 * unit, 20 * unit}, beside_path_site{16 * unit, 108 * unit / 5};
+constexpr Nm grip_side = 2 * unit, grip_front = 3 * unit, mated_width = 15 * unit / 2;
+constexpr ConnectorRules connector_rules{unit / 20, 18 * unit, 3 * unit, 0.5};
 constexpr Point west_edge_site{6 * unit / 5, 40 * unit}, near_west_site{3 * unit, 20 * unit}, by_module_site{63 * unit, 40 * unit};
 constexpr std::uint64_t walk_seed = 20261111;
 constexpr int walk_steps = 400;
@@ -452,6 +454,39 @@ void connectors_stay_at_their_edge() {
     require(kind({fixture::north_slide, Turn::none, Face::bottom}) == Breach::edge_mount,
             "a rear connector may not face inward");
     require(kind({fixture::north_crowd, Turn::none, Face::top}) == Breach::connector_gap, "sliding into the boot gap breaks");
+}
+
+void connector_envelopes_survive_the_export() {
+    Scene scene;
+    scene.problem.constraints.connectors = fixture::connector_rules;
+    const auto jack = scene.footprint("jack", square_variant(fixture::body_half, fixture::passive_pins, false));
+    Part& plain = scene.add("J", "one", jack, fixture::north_first);
+    plain.connector = true;
+    plain.edge = EdgeRule{{0, -1}, {0, 1}, fixture::edge_reach, fixture::north_first.y};
+    Part& gripped = scene.add("J", "two", jack, fixture::north_second);
+    gripped.connector = true;
+    gripped.edge = EdgeRule{{0, -1}, {0, 1}, fixture::edge_reach, fixture::north_first.y};
+    gripped.access = fixture::grip_side;
+    gripped.access_front = fixture::grip_front;
+    gripped.plug_width = fixture::mated_width;
+    gripped.mouth = Point{0, -1};
+    gripped.plug = PlugRule{{0, -1}, {0, 1}, fixture::plug_depth, fixture::narrow_width, fixture::plug_clear};
+    const std::string exported = document_json(scene.problem, scene.placement);
+    const Document restored = read_document(schgen::parse_json_text(exported));
+    const Part& back = restored.problem.parts.back();
+    require(back.access == gripped.access && back.access_front == gripped.access_front && back.plug_width == gripped.plug_width &&
+                back.mouth == gripped.mouth,
+            "a connector's handling room, mated width and mouth survive the export");
+    require(back.plug && back.plug->mouth == gripped.plug->mouth && back.plug->rear_mouth == gripped.plug->rear_mouth &&
+                back.plug->depth == gripped.plug->depth && back.plug->width == gripped.plug->width &&
+                back.plug->clear_height == gripped.plug->clear_height,
+            "a plug path survives the export");
+    const Part& front = restored.problem.parts.front();
+    require(!front.access && !front.access_front && !front.plug_width && !front.mouth && !front.plug,
+            "a connector with no stated envelope comes back with none");
+    require(Kernel(restored.problem, restored.placement).violations().size() == Kernel(scene.problem, scene.placement).violations().size(),
+            "the restored problem breaches exactly what the original does");
+    require(document_json(restored.problem, restored.placement) == exported, "the envelope round trip is lossless");
 }
 
 void groups_stay_together() {
@@ -1007,6 +1042,7 @@ int main() {
         protection_leads_its_net();
         subsystem_rules_bind_groups();
         connectors_stay_at_their_edge();
+        connector_envelopes_survive_the_export();
         groups_stay_together();
         density_adds_a_gap();
         round_courtyards_keep_the_gap();
