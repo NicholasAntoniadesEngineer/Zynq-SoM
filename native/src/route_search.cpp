@@ -353,12 +353,19 @@ public:
         const auto known = drilled_.find(key);
         if (known != drilled_.end()) return known->second;
         const Point at = point(hub);
-        bool clear = true;
-        for (const int which : {1, -1}) {
+        std::array<Item, 2> probes;
+        std::array<bool, 2> open{};
+        for (std::size_t index = 0; index < probes.size(); ++index) {
+            const int which = index == 0 ? 1 : -1;
             const double by = static_cast<double>(side * which) * static_cast<double>(pair_apart_) / 2;
-            const Point centre = beside(at, heading, by);
-            const Item probe = via(board_, which > 0 ? net_ : partner_, centre);
-            if (!within(probe.shape, board_.outline, board_.rules.edge_clearance) || in_lane(probe) || !world_.conflicts(probe).empty() || !world_.pierces_safely(probe)) clear = false;
+            probes[index] = via(board_, which > 0 ? net_ : partner_, beside(at, heading, by));
+            const Item& probe = probes[index];
+            open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.conflicts(probe).empty();
+        }
+        bool clear = open[0] && open[1];
+        for (std::size_t index = 0; index < probes.size(); ++index) {
+            if (!open[index] || (!clear && world_.guard_quiet(probes[index]))) continue;
+            if (!world_.pierces_safely(probes[index])) clear = false;
         }
         drilled_.emplace(key, clear);
         return clear;
@@ -387,30 +394,37 @@ public:
             probe.shape = disc(point(cell), spine_via_);
             probe.drill = spine_drill_;
         }
-        bool free = within(probe.shape, board_.outline, board_.rules.edge_clearance) && world_.pierces_safely(probe) && !shunned(probe);
+        const bool inside = within(probe.shape, board_.outline, board_.rules.edge_clearance);
+        const bool quiet = inside && world_.guard_quiet(probe);
+        bool free = inside && (quiet || world_.pierces_safely(probe)) && !shunned(probe);
         for (std::size_t layer = probe.first; free && setup_.off_plane && layer <= probe.last; ++layer)
             if (board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance, world_.plane(layer)))
                 free = false;
         if (free && in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe)) free = false;
         if (free) {
-            std::vector<std::size_t> found = world_.conflicts(probe);
-            if (partner_ != no_net) {
-                found.erase(std::remove_if(found.begin(), found.end(), [&](std::size_t id) { return world_.item(id).net == partner_ && world_.item(id).kind != ItemKind::pad; }),
-                            found.end());
-                Item mirrored = probe;
-                mirrored.net = partner_;
-                for (const std::size_t id : world_.conflicts(mirrored))
-                    if (world_.item(id).net == net_ && world_.item(id).kind == ItemKind::pad) found.push_back(id);
-            }
-            free = found.empty();
-            for (const std::size_t id : found) blockers_.insert(id);
-            if (!free && soft(found)) {
-                free = true;
-                soft_drill_[key] = found;
+            const std::vector<std::size_t> found = drill_conflicts(probe);
+            const bool clashes = !found.empty() && !soft(found);
+            const bool known = clashes && std::all_of(found.begin(), found.end(), [&](std::size_t id) { return blockers_.count(id) != 0; });
+            if (quiet && !known && !world_.pierces_safely(probe)) free = false;
+            else {
+                free = !clashes;
+                for (const std::size_t id : found) blockers_.insert(id);
+                if (!found.empty() && !clashes) soft_drill_[key] = found;
             }
         }
         drill_.emplace(key, free);
         return free;
+    }
+
+    std::vector<std::size_t> drill_conflicts(const Item& probe) const {
+        std::vector<std::size_t> found = world_.conflicts(probe);
+        if (partner_ == no_net) return found;
+        found.erase(std::remove_if(found.begin(), found.end(), [&](std::size_t id) { return world_.item(id).net == partner_ && world_.item(id).kind != ItemKind::pad; }), found.end());
+        Item mirrored = probe;
+        mirrored.net = partner_;
+        for (const std::size_t id : world_.conflicts(mirrored))
+            if (world_.item(id).net == net_ && world_.item(id).kind == ItemKind::pad) found.push_back(id);
+        return found;
     }
 
     std::optional<std::pair<std::size_t, std::size_t>> span() const {

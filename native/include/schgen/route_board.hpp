@@ -168,6 +168,8 @@ public:
     std::vector<std::size_t> conflicts(const Item& candidate) const;
     std::vector<std::size_t> meeting(const Item& candidate) const;
     bool pierces_safely(const Item& drilled) const;
+    bool guard_quiet(const Item& drilled) const;
+    std::size_t changes() const { return changes_; }
     std::size_t add(const Item& item);
     void remove(std::size_t id);
     const PlaneGrid* plane(std::size_t layer) const { return &planes_[layer]; }
@@ -182,6 +184,7 @@ private:
     bool clash(const Item& candidate, const Item& other) const;
     bool kept_apart(const Item& candidate, const Item& other) const;
     void index(std::size_t id, bool insert);
+    PourGuard& guard() const;
 
     const Board& board_;
     std::vector<Item> items_;
@@ -189,6 +192,7 @@ private:
     std::size_t fixed_ = 0;
     std::unordered_map<Key, std::vector<std::size_t>> cells_;
     std::vector<std::pair<std::size_t, bool>> journal_;
+    std::size_t changes_ = 0;
     std::vector<PlaneGrid> planes_;
     Nm reach_ = 0;
     mutable std::shared_ptr<PourGuard> guard_;

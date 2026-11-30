@@ -398,6 +398,18 @@ std::optional<Conflict> World::conflict(const Item& candidate) const {
     return Conflict{found.front(), false};
 }
 
+PourGuard& World::guard() const {
+    if (!guard_) {
+        std::vector<std::size_t> layers(board_.rules.layers.size());
+        for (std::size_t layer = 0; layer < layers.size(); ++layer) layers[layer] = layer;
+        guard_ = std::make_shared<PourGuard>(*this, layers, true);
+    }
+    if (!guard_->lonely().empty()) throw RouteError(guard_->lonely().front());
+    return *guard_;
+}
+
+bool World::guard_quiet(const Item& drilled) const { return guard().quiet(drilled); }
+
 bool World::pierces_safely(const Item& drilled) const {
     static const std::vector<std::pair<double, double>> ring = [] {
         const std::size_t count = static_cast<std::size_t>(constants::ring_points.value);
@@ -408,13 +420,7 @@ bool World::pierces_safely(const Item& drilled) const {
         }
         return out;
     }();
-    if (!guard_) {
-        std::vector<std::size_t> layers(board_.rules.layers.size());
-        for (std::size_t layer = 0; layer < layers.size(); ++layer) layers[layer] = layer;
-        guard_ = std::make_shared<PourGuard>(*this, layers, true);
-    }
-    if (!guard_->lonely().empty()) throw RouteError(guard_->lonely().front());
-    if (!guard_->admits(drilled)) return false;
+    if (!guard().admits(drilled)) return false;
     const Point at = drilled.shape.core[0];
     for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
         const Layer& on = board_.rules.layers[layer];
@@ -474,6 +480,7 @@ std::size_t World::add(const Item& item) {
     live_.push_back(1);
     index(items_.size() - 1, true);
     journal_.emplace_back(items_.size() - 1, true);
+    ++changes_;
     return items_.size() - 1;
 }
 
@@ -483,12 +490,14 @@ void World::remove(std::size_t id) {
     index(id, false);
     live_[id] = 0;
     journal_.emplace_back(id, false);
+    ++changes_;
 }
 
 void World::rollback(std::size_t mark) {
     while (journal_.size() > mark) {
         const auto [id, added] = journal_.back();
         journal_.pop_back();
+        ++changes_;
         if (added) {
             index(id, false);
             live_[id] = 0;

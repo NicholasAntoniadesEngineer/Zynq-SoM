@@ -230,7 +230,21 @@ void PourGuard::discover() {
     }
 }
 
+bool PourGuard::touches(const Pour& pour, const Item& drilled) const {
+    return drilled.first <= pour.layer && pour.layer <= drilled.last && drilled.net != pour.net && layout::overlaps(layout::grown(drilled.shape.bound(), pour.reach), pour.bound);
+}
+
+bool PourGuard::settle(Pour& pour) {
+    if (pour.settled == world_.changes()) return true;
+    for (const Hole& hole : pour.holes)
+        if (world_.present(hole.id) != hole.applied) return false;
+    pour.settled = world_.changes();
+    return true;
+}
+
 void PourGuard::refresh(Pour& pour) {
+    if (settle(pour)) return;
+    pour.settled = world_.changes();
     bool cutting = false, freeing = false;
     for (Hole& hole : pour.holes) {
         const bool live = world_.present(hole.id);
@@ -254,13 +268,8 @@ void PourGuard::refresh(Pour& pour) {
 bool PourGuard::admits(const Item& drilled) {
     if (!drilled_item(drilled)) return true;
     discover();
-    const std::array<std::size_t, 2> epoch{world_.size(), world_.mark()};
-    if (epoch != epoch_) {
-        for (Pour& pour : pours_) pour.verdicts.clear();
-        epoch_ = epoch;
-    }
     for (Pour& pour : pours_) {
-        if (drilled.first > pour.layer || drilled.last < pour.layer || drilled.net == pour.net || !layout::overlaps(layout::grown(drilled.shape.bound(), pour.reach), pour.bound)) continue;
+        if (!touches(pour, drilled)) continue;
         refresh(pour);
         const std::array<Nm, 3> key{drilled.shape.core[0].x, drilled.shape.core[0].y, drilled.shape.radius};
         const auto known = pour.verdicts.find(key);
@@ -272,6 +281,14 @@ bool PourGuard::admits(const Item& drilled) {
         pour.verdicts.emplace(key, kept);
         if (!kept) return false;
     }
+    return true;
+}
+
+bool PourGuard::quiet(const Item& drilled) {
+    if (!drilled_item(drilled)) return true;
+    discover();
+    for (Pour& pour : pours_)
+        if (touches(pour, drilled) && !settle(pour)) return false;
     return true;
 }
 

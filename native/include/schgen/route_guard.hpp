@@ -6,7 +6,10 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace schgen::route {
@@ -30,6 +33,7 @@ class PourGuard {
 public:
     PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare);
     bool admits(const Item& drilled);
+    bool quiet(const Item& drilled);
     std::size_t pours() const { return pours_.size(); }
     const std::vector<std::string>& lonely() const { return lonely_; }
     std::vector<PourShortfall> shortfalls(Nm spare) const;
@@ -50,6 +54,9 @@ private:
         std::vector<std::size_t> cells;
         bool applied = false;
     };
+    struct SpotHash {
+        std::size_t operator()(const std::array<Nm, 3>& key) const { return std::hash<std::string_view>{}(std::string_view(reinterpret_cast<const char*>(key.data()), sizeof(key))); }
+    };
     struct Pour {
         std::size_t layer = 0;
         int net = no_net;
@@ -60,7 +67,8 @@ private:
         std::vector<std::uint8_t> sides;
         std::vector<Judge> judges;
         std::vector<Hole> holes;
-        std::map<std::array<Nm, 3>, bool> verdicts;
+        std::unordered_map<std::array<Nm, 3>, bool, SpotHash> verdicts;
+        std::optional<std::size_t> settled;
     };
 
     struct Spot {
@@ -76,6 +84,8 @@ private:
     };
 
     void discover();
+    bool touches(const Pour& pour, const Item& drilled) const;
+    bool settle(Pour& pour);
     void refresh(Pour& pour);
     bool keeps(const Pour& pour, const Item& drilled);
     void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
@@ -88,7 +98,6 @@ private:
     std::vector<Pour> pours_;
     std::vector<std::string> lonely_;
     std::size_t seen_ = 0;
-    std::array<std::size_t, 2> epoch_{};
     std::vector<std::uint32_t> came_, stamps_, line_;
     std::uint32_t stamp_ = 0;
     Scratch scratch_;
