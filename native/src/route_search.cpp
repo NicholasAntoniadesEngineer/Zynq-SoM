@@ -497,7 +497,7 @@ public:
         const std::size_t low = layers.first, high = layers.second;
         std::optional<Path> best;
         std::int64_t best_cost = 0;
-        const bool lazy = !drop && !oriented_ && spine_half_ == 0 && setup_.soft_from == 0 && !tolled_ends_;
+        const bool lazy = !drop && !oriented_ && spine_half_ == 0 && !tolled_ends_;
         std::vector<Pending> pending;
         const auto children = [&](const Pending& via, const auto& each) {
             for (std::size_t layer = low; layer <= high; ++layer) {
@@ -550,6 +550,16 @@ public:
             } else if (goal(here.cell) && (!oriented_ || (here.heading != undirected && here.side != 0 && here.straight_steps >= least_run_ &&
                                                           facing(here.heading, far_axis_) == here.side))) {
                 if (!tolled_ends_) {
+                    if (setup_.soft_from != 0) {
+                        std::unordered_set<Key> landed;
+                        for (Key key = next.key;; key = visits_.at(key).parent) {
+                            const Visit& step = visits_.at(key);
+                            if (step.heading == undirected) landed.insert(cell_key({step.cell.column, step.cell.row, 0}));
+                            if (step.start) break;
+                        }
+                        for (const Pending& via : pending)
+                            if (!via.done && landed.count(cell_key({via.here.cell.column, via.here.cell.row, 0})) != 0) via_fits(via.here.cell);
+                    }
                     settle_pending();
                     return trace(next.key, drop);
                 }
