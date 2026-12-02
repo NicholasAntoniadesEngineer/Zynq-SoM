@@ -657,7 +657,14 @@ void power_layer_is_shared() {
     require(plain_net.complete() && plain_check.ok() && plain_check.taps.empty(),
             "a sense pin on a rail that has no pour is still taken on its own track to the pad it senses at: " + plain_net.summary(unpoured) + plain_check.summary());
     Board crowded = kelvin;
-    crowded.fixed.push_back(pad(first_net, {25 * unit, 16 * unit}, "C.1"));
+    Point on_the_way{};
+    double longest = 0;
+    for (const Item& item : tapped_world.routed())
+        if (item.net == first_net && item.kind == ItemKind::track && item.shape.count > 1 && length_of(item.shape.core[0], item.shape.core[1]) > longest) {
+            longest = length_of(item.shape.core[0], item.shape.core[1]);
+            on_the_way = {(item.shape.core[0].x + item.shape.core[1].x) / 2, (item.shape.core[0].y + item.shape.core[1].y) / 2};
+        }
+    crowded.fixed.push_back(pad(first_net, on_the_way, "C.1"));
     const CheckReport across = verify(crowded, tapped_world.routed());
     require(across.taps.size() == 1 && !across.ok(), "the check reports a sense track that touches another pad of its net on the way: " + across.summary());
     World crowded_world(crowded);

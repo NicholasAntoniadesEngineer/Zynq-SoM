@@ -1101,6 +1101,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 }
             entry.pins.push_back(pin);
         }
+        for (std::size_t terminal = 0; terminal < state.job.terminals.size(); ++terminal)
+            for (const std::size_t tap : state.taps[terminal])
+                planned.push_back({state.job.net, false, {entry.pins[terminal], {centre_of(world.item(tap)), world.item(tap).first, world.item(tap).last}}});
         planned.push_back(std::move(entry));
     }
     const GlobalPlan global = plan_global(world, planned, setup.search.via);

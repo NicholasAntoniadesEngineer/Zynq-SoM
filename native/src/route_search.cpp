@@ -855,6 +855,24 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
     if (!drop && setup.guide != nullptr)
         if (const std::optional<Box> way = setup.guide->extent_of(net)) span = layout::united(span, *way);
     const auto goal = [&](const Cell& cell) { return wanted.count(cell_key(cell)) != 0; };
+    std::vector<double> field;
+    if (!drop && setup.guide != nullptr)
+        if (const std::vector<std::uint32_t>* way = setup.guide->way_of(net)) {
+            const Board& board = world.board();
+            std::vector<char> usable;
+            for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer)
+                if (layer < setup.guide->slot_of.size() && setup.guide->slot_of[layer] >= 0) usable.push_back(board.routable(net, layer) ? 1 : 0);
+            std::vector<std::uint32_t> ends;
+            for (const std::size_t id : goals) {
+                const Item& item = world.item(id);
+                const Box bound = item.shape.bound();
+                for (std::size_t layer = item.first; layer <= item.last; ++layer)
+                    if (const std::optional<std::uint32_t> node = setup.guide->node_of({(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2}, layer)) ends.push_back(*node);
+            }
+            if (spot)
+                if (const std::optional<std::uint32_t> node = setup.guide->node_of(spot->first, spot->second)) ends.push_back(*node);
+            if (!ends.empty()) field = setup.guide->to_go(*way, ends, usable, static_cast<double>(setup.via) / static_cast<double>(setup.guide->cell));
+        }
     const auto estimate = [&](const Cell& cell) -> std::int64_t {
         if (drop) return 0;
         const Point at = engine.point(cell);
@@ -865,6 +883,11 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
             const std::int64_t value = straight * std::max(dx, dy) + (diagonal - straight) * std::min(dx, dy);
             if (best < 0 || value < best) best = value;
         }
+        if (!field.empty())
+            if (const std::optional<std::uint32_t> node = setup.guide->node_of(at, cell.layer)) {
+                const double coarse = field[*node] - 2;
+                if (coarse > 0 && std::isfinite(coarse)) best = std::max(best, static_cast<std::int64_t>(coarse * static_cast<double>(setup.guide->cell) / static_cast<double>(setup.pitch)) * straight);
+            }
         return best;
     };
     Nm margin = setup.margin;

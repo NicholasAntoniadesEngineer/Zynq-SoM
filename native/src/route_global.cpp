@@ -3,6 +3,7 @@
 #include "schgen/layout_geometry.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iomanip>
 #include <limits>
@@ -16,13 +17,58 @@ const std::vector<std::uint32_t>* GlobalGuide::way_of(int net) const {
     return found == nodes.end() ? nullptr : &found->second;
 }
 
-bool GlobalGuide::on(const std::vector<std::uint32_t>& way, Point at, std::size_t layer) const {
-    if (layer >= slot_of.size() || slot_of[layer] < 0) return true;
-    if (at.x < box.x0 || at.y < box.y0) return false;
+std::optional<std::uint32_t> GlobalGuide::node_of(Point at, std::size_t layer) const {
+    if (layer >= slot_of.size() || slot_of[layer] < 0 || at.x < box.x0 || at.y < box.y0) return std::nullopt;
     const std::size_t column = std::min(columns - 1, static_cast<std::size_t>((at.x - box.x0) / cell));
     const std::size_t row = std::min(rows - 1, static_cast<std::size_t>((at.y - box.y0) / cell));
-    const std::uint32_t node = static_cast<std::uint32_t>((static_cast<std::size_t>(slot_of[layer]) * rows + row) * columns + column);
-    return std::binary_search(way.begin(), way.end(), node);
+    return static_cast<std::uint32_t>((static_cast<std::size_t>(slot_of[layer]) * rows + row) * columns + column);
+}
+
+bool GlobalGuide::on(const std::vector<std::uint32_t>& way, Point at, std::size_t layer) const {
+    if (layer >= slot_of.size() || slot_of[layer] < 0) return true;
+    const std::optional<std::uint32_t> node = node_of(at, layer);
+    return node && std::binary_search(way.begin(), way.end(), *node);
+}
+
+std::vector<double> GlobalGuide::to_go(const std::vector<std::uint32_t>& way, const std::vector<std::uint32_t>& goals, const std::vector<char>& usable, double via_cells) const {
+    const std::size_t cells = columns * rows, count = cells * usable.size();
+    std::vector<double> field(count, std::numeric_limits<double>::infinity());
+    using Open = std::pair<double, std::uint32_t>;
+    std::priority_queue<Open, std::vector<Open>, std::greater<Open>> open;
+    for (const std::uint32_t goal : goals)
+        if (goal < count && field[goal] > 0) {
+            field[goal] = 0;
+            open.push({0.0, goal});
+        }
+    const double off = constants::stray_ratio.value, slant = std::sqrt(2.0);
+    const auto weight = [&](std::uint32_t node) { return std::binary_search(way.begin(), way.end(), node) ? 1.0 : off; };
+    while (!open.empty()) {
+        const auto [cost, at] = open.top();
+        open.pop();
+        if (cost > field[at]) continue;
+        const std::size_t column = at % columns, row = (at / columns) % rows, slot = at / cells;
+        const double here = weight(at);
+        for (int down = -1; down <= 1; ++down)
+            for (int across = -1; across <= 1; ++across) {
+                const std::int64_t beside = static_cast<std::int64_t>(column) + across, below = static_cast<std::int64_t>(row) + down;
+                if ((down == 0 && across == 0) || beside < 0 || below < 0 || beside >= static_cast<std::int64_t>(columns) || below >= static_cast<std::int64_t>(rows)) continue;
+                const std::uint32_t next = static_cast<std::uint32_t>((slot * rows + static_cast<std::size_t>(below)) * columns + static_cast<std::size_t>(beside));
+                const double step = cost + (down != 0 && across != 0 ? slant : 1.0) * (here + weight(next)) / 2;
+                if (step < field[next]) {
+                    field[next] = step;
+                    open.push({step, next});
+                }
+            }
+        for (std::size_t other = 0; other < usable.size(); ++other) {
+            if (other == slot || !usable[other] || !usable[slot]) continue;
+            const std::uint32_t next = static_cast<std::uint32_t>((other * rows + row) * columns + column);
+            if (cost + via_cells < field[next]) {
+                field[next] = cost + via_cells;
+                open.push({cost + via_cells, next});
+            }
+        }
+    }
+    return field;
 }
 
 std::optional<Box> GlobalGuide::extent_of(int net) const {
@@ -47,7 +93,7 @@ bool GlobalGuide::holds(int net, Point at, std::size_t layer) const {
 namespace {
 
 struct Tree {
-    std::vector<std::uint32_t> nodes, edges, exits, vias;
+    std::vector<std::uint32_t> nodes, edges, exits, half_edges, half_exits, vias;
     std::size_t missed = 0;
 };
 
@@ -121,8 +167,10 @@ public:
         for (Tree& tree : trees) lift(tree);
         trees = std::move(best);
         for (const Tree& tree : trees) {
-            for (const std::uint32_t edge : tree.edges) ++demand_[edge];
-            for (const std::uint32_t edge : tree.exits) ++exits_[edge];
+            for (const std::uint32_t edge : tree.edges) demand_[edge] += 2;
+            for (const std::uint32_t edge : tree.exits) exits_[edge] += 2;
+            for (const std::uint32_t edge : tree.half_edges) ++demand_[edge];
+            for (const std::uint32_t edge : tree.half_exits) ++exits_[edge];
             for (const std::uint32_t cell : tree.vias) ++via_demand_[cell];
         }
         plan.report.kept = best_round + 1;
@@ -136,10 +184,13 @@ public:
             Tree& tree = trees[index];
             std::sort(tree.nodes.begin(), tree.nodes.end());
             tree.nodes.erase(std::unique(tree.nodes.begin(), tree.nodes.end()), tree.nodes.end());
-            length += static_cast<double>(tree.edges.size() + tree.exits.size());
+            length += static_cast<double>(tree.edges.size() + tree.exits.size()) + std::sqrt(2.0) * static_cast<double>(tree.half_edges.size() + tree.half_exits.size()) / 4;
             plan.report.vias += tree.vias.size();
             unplanned_ += tree.missed;
-            if (!tree.nodes.empty()) plan.guide.nodes[nets[index].net] = tree.nodes;
+            std::vector<std::uint32_t>& way = plan.guide.nodes[nets[index].net];
+            way.insert(way.end(), tree.nodes.begin(), tree.nodes.end());
+            std::sort(way.begin(), way.end());
+            way.erase(std::unique(way.begin(), way.end()), way.end());
         }
         plan.report.text = text(plan.report, length);
         return plan;
@@ -203,7 +254,7 @@ private:
 
     double load(std::uint32_t edge) const {
         const std::uint32_t from = edge / 2, to = from + static_cast<std::uint32_t>(edge % 2 == 0 ? 1 : columns_);
-        return static_cast<double>(demand_[edge] + exits_[edge]) + via_tracks_ * static_cast<double>(via_demand_[cell_of(from)] + via_demand_[cell_of(to)]) / 2;
+        return static_cast<double>(demand_[edge] + exits_[edge]) / 2 + via_tracks_ * static_cast<double>(via_demand_[cell_of(from)] + via_demand_[cell_of(to)]) / 2;
     }
 
     double step(std::uint32_t edge) const {
@@ -217,31 +268,44 @@ private:
     }
 
     bool strained(const Tree& tree) const {
-        for (const std::uint32_t edge : tree.edges)
-            if (load(edge) > static_cast<double>(capacity_[edge])) return true;
+        for (const std::vector<std::uint32_t>* edges : {&tree.edges, &tree.half_edges})
+            for (const std::uint32_t edge : *edges)
+                if (load(edge) > static_cast<double>(capacity_[edge])) return true;
         for (const std::uint32_t cell : tree.vias)
             if (via_demand_[cell] > sites_[cell].size()) return true;
         return false;
     }
 
     void lift(Tree& tree) {
-        for (const std::uint32_t edge : tree.edges) --demand_[edge];
-        for (const std::uint32_t edge : tree.exits) --exits_[edge];
+        for (const std::uint32_t edge : tree.edges) demand_[edge] -= 2;
+        for (const std::uint32_t edge : tree.exits) exits_[edge] -= 2;
+        for (const std::uint32_t edge : tree.half_edges) --demand_[edge];
+        for (const std::uint32_t edge : tree.half_exits) --exits_[edge];
         for (const std::uint32_t cell : tree.vias) --via_demand_[cell];
         tree = {};
     }
 
-    void take_edge(Tree& tree, std::uint32_t edge) {
+    void take_edge(Tree& tree, std::uint32_t edge, bool whole) {
         if (own_edge_[edge] == stamp_) return;
         own_edge_[edge] = stamp_;
         const std::uint32_t from = edge / 2, to = from + static_cast<std::uint32_t>(edge % 2 == 0 ? 1 : columns_);
-        if (home_[from] == stamp_ || home_[to] == stamp_) {
-            ++exits_[edge];
-            tree.exits.push_back(edge);
-            return;
-        }
-        ++demand_[edge];
-        tree.edges.push_back(edge);
+        const bool exit = home_[from] == stamp_ || home_[to] == stamp_;
+        (exit ? exits_ : demand_)[edge] += whole ? 2 : 1;
+        (exit ? (whole ? tree.exits : tree.half_exits) : (whole ? tree.edges : tree.half_edges)).push_back(edge);
+    }
+
+    std::array<std::uint32_t, 4> corner(std::uint32_t from, std::uint32_t to) const {
+        const std::uint32_t slot = static_cast<std::uint32_t>(slot_at(from)), row_from = static_cast<std::uint32_t>(row_of(from)), row_to = static_cast<std::uint32_t>(row_of(to));
+        const std::uint32_t column_from = static_cast<std::uint32_t>(column_of(from)), column_to = static_cast<std::uint32_t>(column_of(to));
+        const std::uint32_t left = std::min(column_from, column_to), top = std::min(row_from, row_to);
+        const std::uint32_t upper = node(slot, top, left), lower = node(slot, top + 1, left);
+        return {2 * upper, 2 * lower, 2 * upper + 1, 2 * (upper + 1) + 1};
+    }
+
+    double slanted(std::uint32_t from, std::uint32_t to) const {
+        double sum = 0;
+        for (const std::uint32_t edge : corner(from, to)) sum += step(edge);
+        return std::sqrt(2.0) * sum / 4;
     }
 
     void take_via(Tree& tree, std::uint32_t cell) {
@@ -270,7 +334,8 @@ private:
         const auto ahead = [&](std::uint32_t at) {
             if (drop) return 0.0;
             const std::size_t column = column_of(at), row = row_of(at);
-            return static_cast<double>((column > goal_column ? column - goal_column : goal_column - column) + (row > goal_row ? row - goal_row : goal_row - row));
+            const double across = static_cast<double>(column > goal_column ? column - goal_column : goal_column - column), down = static_cast<double>(row > goal_row ? row - goal_row : goal_row - row);
+            return std::max(across, down) + (std::sqrt(2.0) - 1) * std::min(across, down);
         };
         std::priority_queue<Open, std::vector<Open>, std::greater<Open>> open;
         std::uint32_t serial = 0;
@@ -303,6 +368,13 @@ private:
             if (column > 0) relax(at - 1, at, cost_[at] + step(2 * (at - 1)));
             if (row + 1 < rows_) relax(at + static_cast<std::uint32_t>(columns_), at, cost_[at] + step(2 * at + 1));
             if (row > 0) relax(at - static_cast<std::uint32_t>(columns_), at, cost_[at] + step(2 * (at - static_cast<std::uint32_t>(columns_)) + 1));
+            for (const int down : {-1, 1})
+                for (const int across : {-1, 1}) {
+                    const std::int64_t beside = static_cast<std::int64_t>(column) + across, below = static_cast<std::int64_t>(row) + down;
+                    if (beside < 0 || below < 0 || beside >= static_cast<std::int64_t>(columns_) || below >= static_cast<std::int64_t>(rows_)) continue;
+                    const std::uint32_t next = node(slot_at(at), static_cast<std::size_t>(below), static_cast<std::size_t>(beside));
+                    relax(next, at, cost_[at] + slanted(at, next));
+                }
             if (drop) continue;
             for (std::size_t slot = 0; slot < layer_of_.size(); ++slot)
                 if (slot != slot_at(at) && usable[slot]) relax(node(slot, row, column), at, cost_[at] + drill(cell));
@@ -318,9 +390,11 @@ private:
             const std::uint32_t from = parent_[at];
             if (from == at) break;
             if (slot_at(from) != slot_at(at)) take_via(tree, cell_of(at));
-            else {
+            else if (column_of(from) != column_of(at) && row_of(from) != row_of(at)) {
+                for (const std::uint32_t edge : corner(from, at)) take_edge(tree, edge, false);
+            } else {
                 const std::uint32_t low = std::min(from, at);
-                take_edge(tree, 2 * low + (std::max(from, at) - low == 1 ? 0 : 1));
+                take_edge(tree, 2 * low + (std::max(from, at) - low == 1 ? 0 : 1), true);
             }
             at = from;
         }

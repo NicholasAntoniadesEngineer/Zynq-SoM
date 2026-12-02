@@ -54,6 +54,8 @@ public:
     std::vector<std::int32_t> slot_of;
     std::unordered_map<int, std::vector<std::uint32_t>> nodes;
     std::optional<Box> extent_of(int net) const;
+    std::optional<std::uint32_t> node_of(Point at, std::size_t layer) const;
+    std::vector<double> to_go(const std::vector<std::uint32_t>& way, const std::vector<std::uint32_t>& goals, const std::vector<char>& usable, double via_cells) const;
 };
 
 struct GlobalReport {
