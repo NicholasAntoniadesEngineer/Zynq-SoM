@@ -178,6 +178,12 @@ struct State {
     std::vector<char> leans;
     std::vector<std::size_t> wall_items;
     std::size_t crossing = 0;
+    struct Laid {
+        std::vector<std::size_t> items;
+        double length = 0;
+        std::size_t vias = 0;
+    };
+    std::vector<Laid> paths;
     std::vector<double> amps;
     double load = 0;
     std::vector<std::vector<std::size_t>> taps;
@@ -236,6 +242,18 @@ bool commit_sound(World& world, const Path& path, std::vector<std::size_t>& adde
     if (laid_sound(world, mark, added)) return true;
     added.clear();
     return false;
+}
+
+std::vector<std::size_t> copper_from(const World& world, int net, std::vector<std::size_t> queue) {
+    std::set<std::size_t> seen(queue.begin(), queue.end());
+    for (std::size_t next = 0; next < queue.size(); ++next)
+        for (const std::size_t id : world.meeting(world.item(queue[next]))) {
+            const Item& other = world.item(id);
+            if (other.net != net || other.sense || !seen.insert(id).second) continue;
+            queue.push_back(id);
+        }
+    std::sort(queue.begin(), queue.end());
+    return queue;
 }
 
 void route_state(World& world, const RunSetup& stated, State& state, std::size_t fixed, std::size_t& opened, bool senses_only = false) {
@@ -415,11 +433,46 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
         std::vector<Point> reached;
         std::size_t plain = 0;
         for (std::size_t index = 0; index < job.terminals.size(); ++index) plain += joined[index] ? 0 : 1;
+        const bool rejoining = !state.paths.empty();
+        const auto held = [&](std::size_t index) {
+            std::vector<std::size_t> from = job.terminals[index].items;
+            from.insert(from.end(), stubbed[index].begin(), stubbed[index].end());
+            return copper_from(world, job.net, std::move(from));
+        };
+        const auto take = [&](const std::vector<std::size_t>& group) {
+            std::size_t members = 0;
+            for (std::size_t index = 0; index < job.terminals.size(); ++index) {
+                if (joined[index] || !std::binary_search(group.begin(), group.end(), job.terminals[index].items.front())) continue;
+                joined[index] = 1;
+                reached.push_back(job.terminals[index].centre);
+                ++members;
+            }
+            return members;
+        };
         if (root != job.terminals.size() && !senses_only) {
             tree = job.terminals[root].items;
             tree.insert(tree.end(), stubbed[root].begin(), stubbed[root].end());
-            reached.push_back(job.terminals[root].centre);
-            joined[root] = 1;
+            if (rejoining) {
+                tree = held(root);
+                take(tree);
+                std::size_t groups = 1;
+                std::vector<char> counted = joined;
+                for (std::size_t index = 0; index < job.terminals.size(); ++index) {
+                    if (counted[index]) continue;
+                    const std::vector<std::size_t> group = held(index);
+                    for (std::size_t other = index; other < job.terminals.size(); ++other)
+                        if (!counted[other] && std::binary_search(group.begin(), group.end(), job.terminals[other].items.front())) counted[other] = 1;
+                    ++groups;
+                }
+                state.outcome.joined = taken + plain - groups;
+                for (const State::Laid& laid : state.paths) {
+                    state.outcome.length += laid.length;
+                    state.outcome.vias += laid.vias;
+                }
+            } else {
+                reached.push_back(job.terminals[root].centre);
+                joined[root] = 1;
+            }
         }
         for (std::size_t link = 0; !senses_only && link + 1 < plain; ++link) {
             std::size_t pick = job.terminals.size();
@@ -434,11 +487,17 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     }
                 }
             }
+            if (pick == job.terminals.size()) break;
+            std::vector<std::size_t> group;
+            if (rejoining) {
+                group = held(pick);
+                take(group);
+            }
             joined[pick] = 1;
             SearchSetup loaded = setup.search;
             loaded.amps = state.load;
             loaded.budget = static_cast<std::size_t>(static_cast<double>(loaded.budget) * std::max(1.0, nearest / constants::budget_span.value));
-            const std::vector<std::size_t>& ends = stubbed[pick].empty() ? job.terminals[pick].items : stubbed[pick];
+            const std::vector<std::size_t>& ends = rejoining ? group : stubbed[pick].empty() ? job.terminals[pick].items : stubbed[pick];
             bool walled = false;
             const auto seek = [&](SearchSetup wanted) {
                 const std::size_t most = wanted.budget;
@@ -497,10 +556,12 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             state.outcome.vias += found.path->vias;
             state.outcome.least_width = state.outcome.least_width == 0 ? found.path->least_width : std::min(state.outcome.least_width, found.path->least_width);
             state.items.insert(state.items.end(), added.begin(), added.end());
+            state.paths.push_back({added, found.path->length, found.path->vias});
             tree.insert(tree.end(), added.begin(), added.end());
             tree.insert(tree.end(), job.terminals[pick].items.begin(), job.terminals[pick].items.end());
             tree.insert(tree.end(), stubbed[pick].begin(), stubbed[pick].end());
-            reached.push_back(job.terminals[pick].centre);
+            tree.insert(tree.end(), group.begin(), group.end());
+            if (!rejoining) reached.push_back(job.terminals[pick].centre);
         }
     }
     std::vector<std::pair<double, int>> ranked;
@@ -755,11 +816,37 @@ void lift(World& world, State& state) {
     if (state.coupled) return;
     for (const std::size_t id : state.items) world.remove(id);
     state.items.clear();
+    state.paths.clear();
     if (state.job.plane) return;
     state.outcome.joined = 0;
     state.sensed.clear();
     state.sensed_length = 0;
     state.sensed_vias = 0;
+}
+
+void lift_paths(World& world, State& state, const std::vector<std::size_t>& walls) {
+    const auto struck = [&](const std::vector<std::size_t>& items) {
+        return std::any_of(items.begin(), items.end(), [&](std::size_t id) { return std::find(walls.begin(), walls.end(), id) != walls.end(); });
+    };
+    const bool sensed = std::any_of(state.sensed.begin(), state.sensed.end(), struck);
+    if (sensed || std::none_of(state.paths.begin(), state.paths.end(), [&](const State::Laid& laid) { return struck(laid.items); })) {
+        lift(world, state);
+        return;
+    }
+    std::set<std::size_t> gone;
+    for (auto laid = state.paths.begin(); laid != state.paths.end();) {
+        if (!struck(laid->items)) {
+            ++laid;
+            continue;
+        }
+        for (const std::size_t id : laid->items) {
+            world.remove(id);
+            gone.insert(id);
+        }
+        --state.outcome.joined;
+        laid = state.paths.erase(laid);
+    }
+    state.items.erase(std::remove_if(state.items.begin(), state.items.end(), [&](std::size_t id) { return gone.count(id) != 0; }), state.items.end());
 }
 
 bool stands_in(const State& plane, const std::vector<std::size_t>& walls) {
@@ -1207,7 +1294,6 @@ RunReport route_all(World& world, const RunSetup& stated) {
             }
             const std::size_t mark = world.mark(), had = joined_now();
             std::vector<State> before{open};
-            if (!open.job.plane) lift(world, open);
             route(talks, open, false);
             if (open.outcome.joined < before.front().outcome.joined) {
                 const State seen = open;
@@ -1253,10 +1339,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         touched.push_back(index);
                         before.push_back(states[index]);
                         if (states[index].job.plane) lift_drops(world, states[index], in_way);
-                        else lift(world, states[index]);
+                        else lift_paths(world, states[index], in_way);
                         tolls[static_cast<std::size_t>(states[index].job.net)] += constants::rip_toll.value;
                     }
-                    if (!states[one].job.plane) lift(world, states[one]);
                     route(talks, states[one], false);
                     tried += states[one].outcome.joined > joined_before ? " let " + name_of(one) + " through" : " did not let " + name_of(one) + " through";
                     for (const std::size_t index : pulled) {
