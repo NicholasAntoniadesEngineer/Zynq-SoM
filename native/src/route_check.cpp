@@ -1,6 +1,7 @@
 #include "schgen/route_check.hpp"
 
 #include "schgen/route_ampacity.hpp"
+#include "schgen/route_branch.hpp"
 #include "schgen/route_islands.hpp"
 #include "schgen/route_search.hpp"
 
@@ -69,6 +70,28 @@ std::vector<std::size_t> grouped(const std::vector<const Item*>& joined) {
         }
     }
     return group;
+}
+
+std::vector<std::vector<std::size_t>> touches(const std::vector<const Item*>& joined) {
+    Nm thickest = 0;
+    for (const Item* item : joined) thickest = std::max(thickest, item->shape.radius);
+    std::vector<std::vector<std::size_t>> contacts(joined.size());
+    std::vector<std::size_t> sweep(joined.size());
+    std::iota(sweep.begin(), sweep.end(), std::size_t{0});
+    std::stable_sort(sweep.begin(), sweep.end(), [&](std::size_t a, std::size_t b) { return joined[a]->shape.bound().x0 < joined[b]->shape.bound().x0; });
+    for (std::size_t first = 0; first < sweep.size(); ++first) {
+        const Item& one = *joined[sweep[first]];
+        const Box near = one.shape.bound();
+        for (std::size_t second = first + 1; second < sweep.size(); ++second) {
+            const Item& other = *joined[sweep[second]];
+            const Box far = other.shape.bound();
+            if (far.x0 > near.x1 + 2 * thickest + 1) break;
+            if (one.net != other.net || far.y0 > near.y1 + 2 * thickest + 1 || near.y0 > far.y1 + 2 * thickest + 1 || !shares_layer(one, other) || !touching(one.shape, other.shape)) continue;
+            contacts[sweep[first]].push_back(sweep[second]);
+            contacts[sweep[second]].push_back(sweep[first]);
+        }
+    }
+    return contacts;
 }
 
 std::optional<double> stated_amps(const Board& board, const std::map<std::string, std::size_t>& pads_named, const Item& pad) {
@@ -269,47 +292,56 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(centre) == pad.net) return true;
         return false;
     };
-    for (const Item& pad : board.fixed) {
-        if (pad.kind != ItemKind::pad || pad.net == no_net || planted_in(pad)) continue;
-        const std::optional<double> stated = amps_of(pad);
-        if (!stated) continue;
-        std::vector<const Item*> reached{&pad}, cluster;
-        std::vector<char> taken(wires.size(), 0);
-        while (!reached.empty()) {
-            const Item* from = reached.back();
-            reached.pop_back();
-            for (std::size_t index = 0; index < wires.size(); ++index) {
-                const Item& other = *wires[index];
-                if (taken[index] || sensing[index] || other.net != pad.net || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
-                taken[index] = 1;
-                cluster.push_back(&other);
-                reached.push_back(&other);
-            }
-        }
-        double fed = 0, drawn = 0;
-        for (const Item& other : board.fixed) {
-            if (other.kind != ItemKind::pad || other.net != pad.net || planted_in(other)) continue;
-            const std::optional<double> share = amps_of(other);
-            if (!share) continue;
-            if (&other != &pad && std::none_of(cluster.begin(), cluster.end(), [&](const Item* item) { return shares_layer(*item, other) && touching(item->shape, other.shape); })) continue;
-            (*share > 0 ? fed : drawn) += std::abs(*share);
-        }
-        const double amps = std::max(fed, drawn);
-        const std::string who = fed + drawn > std::abs(*stated) ? " and the pins its tracks join carry " : " carries ";
-        for (const Item* item : cluster) {
-            if (item->kind != ItemKind::track) continue;
-            const Nm needed = carry_width(board, *item, amps);
-            if (2 * item->shape.radius >= needed) continue;
-            report.starved.push_back(pad.owner + who + std::to_string(amps) + " A through a track " + std::to_string(layout::to_mm(2 * item->shape.radius)) + " mm wide where " +
-                                     std::to_string(layout::to_mm(needed)) + " mm is needed, " + where(*item));
-            break;
-        }
-    }
     std::vector<const Item*> joined;
     for (const Item& item : board.fixed)
         if (item.kind == ItemKind::pad && item.net != no_net) joined.push_back(&item);
     for (std::size_t index = 0; index < wires.size(); ++index)
         if (!sensing[index]) joined.push_back(wires[index]);
+    const std::vector<std::vector<std::size_t>> contacts = touches(joined);
+    std::vector<char> placed(joined.size(), 0);
+    for (std::size_t start = 0; start < joined.size(); ++start) {
+        if (placed[start]) continue;
+        std::vector<std::size_t> members{start};
+        placed[start] = 1;
+        for (std::size_t next = 0; next < members.size(); ++next)
+            for (const std::size_t other : contacts[members[next]])
+                if (!placed[other]) {
+                    placed[other] = 1;
+                    members.push_back(other);
+                }
+        if (std::none_of(members.begin(), members.end(), [&](std::size_t member) { return joined[member]->kind == ItemKind::track; })) continue;
+        std::map<std::size_t, std::size_t> slot;
+        for (std::size_t index = 0; index < members.size(); ++index) slot[members[index]] = index;
+        std::vector<BranchNode> nodes;
+        std::vector<std::vector<std::size_t>> touching(members.size());
+        const Item* named = nullptr;
+        double heaviest = 0;
+        std::size_t stated = 0;
+        for (std::size_t index = 0; index < members.size(); ++index) {
+            const Item& item = *joined[members[index]];
+            const auto count = pads_named.find(item.owner);
+            nodes.push_back(branch_node(board, item, item.kind == ItemKind::pad && count != pads_named.end() ? count->second : 0));
+            for (const std::size_t other : contacts[members[index]]) touching[index].push_back(slot.at(other));
+            const double carried = std::max(nodes.back().fed, nodes.back().drawn);
+            if (carried <= 0) continue;
+            ++stated;
+            if (carried > heaviest) {
+                heaviest = carried;
+                named = &item;
+            }
+        }
+        if (named == nullptr) continue;
+        const std::vector<double> amps = branch_amps(nodes, touching, BranchCluster::finished);
+        const std::string who = stated > 1 ? " and the pins its tracks join carry " : " carries ";
+        for (std::size_t index = 0; index < members.size(); ++index) {
+            const Item& item = *joined[members[index]];
+            if (item.kind != ItemKind::track) continue;
+            const Nm needed = carry_width(board, item, amps[index]);
+            if (2 * item.shape.radius >= needed) continue;
+            report.starved.push_back(named->owner + who + std::to_string(amps[index]) + " A through a track " + std::to_string(layout::to_mm(2 * item.shape.radius)) + " mm wide where " +
+                                     std::to_string(layout::to_mm(needed)) + " mm is needed, " + where(item));
+        }
+    }
     std::vector<std::size_t> group = grouped(joined);
     struct Load {
         int net = no_net;
