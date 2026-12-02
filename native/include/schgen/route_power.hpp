@@ -41,6 +41,17 @@ inline constexpr SearchConstant axis_pinch{"axis_pinch", 12, "search axis A12, h
 inline constexpr std::array power_seed_registry{axis_lay, axis_offer, axis_press, axis_pinch};
 }
 
+inline constexpr const char* planned_drop = "planned drop";
+
+struct PinDrop {
+    int net = no_net;
+    std::string pin;
+    std::size_t face = 0;
+    Point from;
+    Nm width = 0, needs = 0, has = 0;
+    std::vector<Point> vias;
+};
+
 struct PowerVariant {
     std::uint64_t seed = 0;
     double press = constants::power_press.value, pinch = constants::power_pinch.value;
@@ -93,13 +104,14 @@ struct PowerPlan {
     std::vector<RailReport> rails;
     std::vector<std::size_t> disputed;
     std::vector<std::pair<int, int>> pushes = {};
-    Nm reserve = 0;
+    std::vector<PinDrop> drops = {};
     std::string summary(const Board& board) const;
     bool ample() const;
 };
 
 PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant, const PlanRules& rules);
 PowerPlan plan_power(const World& world, const PowerSite& site, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant, const PlanRules& rules);
+std::vector<Item> drop_items(const Board& board, const std::vector<PinDrop>& drops);
 Nm missing_copper(const PowerPlan& plan);
 
 }

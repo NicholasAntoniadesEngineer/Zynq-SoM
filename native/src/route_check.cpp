@@ -118,7 +118,7 @@ std::vector<PourLoad> pour_loads(const Board& board, const std::vector<const Ite
     return out;
 }
 
-std::vector<PourFinding> judge_pours(const Board& board, std::size_t layer, const Islands& islands, const std::vector<PourLoad>& loads, Nm reserve) {
+std::vector<PourFinding> judge_pours(const Board& board, std::size_t layer, const Islands& islands, const std::vector<PourLoad>& loads) {
     std::vector<PourFinding> findings;
     const Layer& on = board.rules.layers.at(layer);
     std::map<std::size_t, std::vector<const PourLoad*>> feeding, drawing;
@@ -171,13 +171,13 @@ std::vector<PourFinding> judge_pours(const Board& board, std::size_t layer, cons
             const Nm needs = width_for(amps, on.copper, layer > 0 && layer + 1 < board.rules.layers.size());
             if (needs <= islands.least()) return;
             PourFinding finding;
-            finding.has = islands.width_between(island, drills_on(from), drills_on(to), needs + reserve, &finding.neck);
-            if (finding.has >= needs + reserve) return;
+            finding.has = islands.width_between(island, drills_on(from), drills_on(to), needs, &finding.neck);
+            if (finding.has >= needs) return;
             finding.net = islands.net(island);
             finding.amps = amps;
-            finding.needs = needs + reserve;
+            finding.needs = needs;
             finding.text = place + ": " + std::to_string(amps) + " A " + who + " crosses copper " + std::to_string(layout::to_mm(finding.has)) + " mm wide where " +
-                           std::to_string(layout::to_mm(needs)) + " mm is needed" + (reserve > 0 ? " and " + std::to_string(layout::to_mm(reserve)) + " mm more is kept for the hole of one via of another net" : "");
+                           std::to_string(layout::to_mm(needs)) + " mm is needed";
             findings.push_back(std::move(finding));
         };
         judge(feeds, draws, std::min(fed, drawn), "between the pins that feed it and those that draw from it");
@@ -385,7 +385,7 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
     for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
         const Layer& on = board.rules.layers[layer];
         if (on.kind != LayerKind::plane || on.copper <= 0 || on.regions.empty()) continue;
-        for (const PourFinding& finding : judge_pours(board, layer, islands[layer], poured, 0)) report.pours.push_back(finding.text);
+        for (const PourFinding& finding : judge_pours(board, layer, islands[layer], poured)) report.pours.push_back(finding.text);
     }
     std::vector<std::size_t> parent(entries.size() + plane_nodes);
     std::iota(parent.begin(), parent.end(), std::size_t{0});

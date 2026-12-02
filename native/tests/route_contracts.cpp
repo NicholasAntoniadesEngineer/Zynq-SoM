@@ -28,13 +28,18 @@ constexpr Box outline{0, 0, 40 * unit, 30 * unit};
 constexpr Nm wall_inset = unit;
 constexpr Nm pair_width = 3 * unit / 20, pair_gap = unit / 5, pair_slack = unit / 100;
 constexpr std::size_t six = 6, twelve = 12, thirteen = 13, plane_layer = 1, power_layer = 3;
-constexpr Nm power_cell = unit / 2, copper = 7 * unit / 200;
+constexpr Nm power_cell = unit / 2, copper = 7 * unit / 200, half_ounce = 19 * unit / 1250;
+constexpr Nm wide_pad = 3 * unit / 5, wide_drill = 2 * unit / 5;
+constexpr Box roomy{0, 0, 80 * unit, 60 * unit};
+constexpr std::size_t line_vias = 4;
+constexpr Nm neck_step = unit / 4;
+constexpr double squeeze_amps = 3.1;
 constexpr PlanRules plan_rules{clearance, track_width, false};
 constexpr int first_net = 0, second_net = 1, ground = 2, third = 3, fourth = 4;
 constexpr std::uint64_t fnv_offset = 0xcbf29ce484222325ULL, fnv_prime = 0x100000001b3ULL;
 constexpr std::uint64_t variant_draws = 64;
 constexpr std::size_t sample_power_seeds = 4;
-constexpr double heavy_scale = 3, crowd_scale = 0.23, sample_scale = 0.33, light_scale = 0.3;
+constexpr double heavy_scale = 2, crowd_scale = 0.23, sample_scale = 0.55, light_scale = 0.3;
 constexpr std::uint64_t crowd_seed = 2;
 constexpr double trickle = 0.01;
 constexpr Point left{5 * unit, 10 * unit}, right{25 * unit, 10 * unit};
@@ -214,6 +219,7 @@ void router_joins_a_board() {
 Board powered(const Board& bare, const PowerPlan& plan) {
     using namespace fixture;
     Board board = bare;
+    for (Item& item : drop_items(bare, plan.drops)) board.fixed.push_back(std::move(item));
     Layer& layer = board.rules.layers[plan.layer];
     layer.kind = LayerKind::plane;
     layer.plane_net = plan.regions.front().net;
@@ -289,10 +295,103 @@ void planner_agrees_with_the_check() {
                 dropped.summary());
 }
 
+void heavy_pins_drop_where_their_pour_has_room() {
+    using namespace fixture;
+    Board fenced = board_of(six);
+    for (Layer& layer : fenced.rules.layers) layer.copper = copper;
+    fenced.fixed.erase(std::remove_if(fenced.fixed.begin(), fenced.fixed.end(), [](const Item& item) { return item.net != ground; }), fenced.fixed.end());
+    const Box fence{30 * unit, 11 * unit, 38 * unit, 19 * unit};
+    fenced.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle(fence), 0, "fence"});
+    fenced.fixed.push_back(pad(first_net, {6 * unit, 10 * unit}, "L.1"));
+    fenced.fixed.push_back(pad(first_net, {6 * unit, 20 * unit}, "L.2"));
+    fenced.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
+    const double amps = 5;
+    fenced.pin_current = {{"R.1", amps}, {"L.1", -amps / 2}, {"L.2", -amps / 2}};
+    const PowerPlan plan = plan_power(World(fenced), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
+    const auto dropped = std::find_if(plan.drops.begin(), plan.drops.end(), [](const PinDrop& drop) { return drop.pin == "R.1"; });
+    require(dropped != plan.drops.end() && plan.ample(),
+            "a pin that feeds five amperes from inside a fence its pour cannot reach takes its current along outer copper to vias beyond the fence, and the plan is wide enough from there: " +
+                plan.summary(fenced));
+    require(dropped->face == 0 && dropped->width == std::max(width_for(amps, copper, false), track_width) && dropped->vias.size() == vias_for(amps, via_drill),
+            "the copper to a planned drop is sized for the pin's current on its own outer layer, with as many vias as the via current table asks for");
+    require(std::all_of(dropped->vias.begin(), dropped->vias.end(), [&](Point at) { return at.x < fence.x0 || at.x > fence.x1 || at.y < fence.y0 || at.y > fence.y1; }),
+            "the vias of a planned drop stand beyond the fence, where the pour can take them");
+    const Board laid = powered(fenced, plan);
+    World world(laid);
+    const RunReport run = route_all(world, RunSetup{});
+    const std::vector<Item> copper_laid = world.routed();
+    const CheckReport judged = verify(laid, copper_laid);
+    require(run.complete() && judged.pours.empty(), "the router keeps a planned drop as fixed copper and the check finds the pour as wide as the plan did: " + run.summary(laid) + judged.summary());
+    require(std::none_of(copper_laid.begin(), copper_laid.end(), [&](const Item& item) {
+                return item.kind == ItemKind::via && item.net == first_net && item.shape.core[0].x >= fence.x0 && item.shape.core[0].x <= fence.x1 && item.shape.core[0].y >= fence.y0 &&
+                       item.shape.core[0].y <= fence.y1;
+            }),
+            "the router lays no via of its own for a pin whose current has a planned drop");
+}
+
+void drop_vias_spread_until_their_pour_is_wide_enough() {
+    using namespace fixture;
+    Board fenced = board_of(six);
+    for (std::size_t layer = 0; layer < fenced.rules.layers.size(); ++layer) fenced.rules.layers[layer].copper = layer == 0 || layer + 1 == fenced.rules.layers.size() ? copper : half_ounce;
+    fenced.rules.vias = {{"through", wide_pad, wide_drill, 0, six - 1}};
+    fenced.outline = roomy;
+    fenced.fixed.erase(std::remove_if(fenced.fixed.begin(), fenced.fixed.end(), [](const Item& item) { return item.net != ground; }), fenced.fixed.end());
+    const Box fence{30 * unit, 11 * unit, 38 * unit, 19 * unit};
+    fenced.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle(fence), 0, "fence"});
+    fenced.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
+    const double amps = via_amps(wide_drill) * (static_cast<double>(line_vias - 1) + trickle);
+    require(vias_for(amps, wide_drill) == line_vias, "the fixture's pin needs a line of four vias");
+    fenced.pin_current = {{"R.1", amps}};
+    for (std::size_t load = 1; load <= line_vias; ++load) {
+        const std::string name = "L." + std::to_string(load);
+        fenced.fixed.push_back(pad(first_net, {6 * unit, static_cast<Nm>(load) * 10 * unit}, name));
+        fenced.pin_current[name] = -amps / static_cast<double>(line_vias);
+    }
+    const PowerPlan plan = plan_power(World(fenced), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
+    const auto dropped = std::find_if(plan.drops.begin(), plan.drops.end(), [](const PinDrop& drop) { return drop.pin == "R.1"; });
+    const std::string drop_text = dropped == plan.drops.end() ? std::string("no drop") : std::to_string(dropped->vias.size()) + " vias, " + std::to_string(dropped->has) + " nm around them where " + std::to_string(dropped->needs) + " nm is needed; ";
+    require(dropped != plan.drops.end() && dropped->vias.size() == line_vias && dropped->has >= dropped->needs && plan.ample(),
+            "a pin whose four vias at the closest pitch leave too little pour around them gets a line of vias spread until the pour around them is as wide as its current needs: " + drop_text +
+                plan.summary(fenced));
+    const Nm closest = wide_drill + fenced.rules.hole_spacing;
+    const Nm across = std::max(std::abs(dropped->vias[1].x - dropped->vias[0].x), std::abs(dropped->vias[1].y - dropped->vias[0].y));
+    require(across > closest, "the vias of that drop stand further apart than the closest pitch the hole rules allow");
+    const Board laid = powered(fenced, plan);
+    World world(laid);
+    const RunReport run = route_all(world, RunSetup{});
+    const CheckReport judged = verify(laid, world.routed());
+    require(run.complete() && judged.pours.empty(), "the check of the routed copper finds the pour around the spread vias wide enough: " + run.summary(laid) + judged.summary());
+}
+
+void necks_are_judged_at_the_checks_width() {
+    using namespace fixture;
+    Board gated = board_of(six);
+    for (Layer& layer : gated.rules.layers) layer.copper = copper;
+    gated.fixed.erase(std::remove_if(gated.fixed.begin(), gated.fixed.end(), [](const Item& item) { return item.net != ground; }), gated.fixed.end());
+    gated.fixed.push_back(pad(first_net, {6 * unit, 10 * unit}, "L.1"));
+    gated.fixed.push_back(pad(first_net, {6 * unit, 20 * unit}, "L.2"));
+    gated.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
+    const double amps = 5;
+    gated.pin_current = {{"R.1", amps}, {"L.1", -amps / 2}, {"L.2", -amps / 2}};
+    const Nm needs = width_for(amps, copper, true), hole = via_pad + 2 * clearance + track_width;
+    bool margin = false;
+    for (Nm gap = needs - unit; gap <= needs + 2 * hole; gap += neck_step) {
+        Board walled = gated;
+        walled.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({19 * unit, outline.y0, 21 * unit, (outline.y1 - gap) / 2}), 0, "upper wall"});
+        walled.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({19 * unit, (outline.y1 + gap) / 2, 21 * unit, outline.y1}), 0, "lower wall"});
+        const PowerPlan plan = plan_power(World(walled), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
+        const CheckReport judged = routed_check(walled, plan);
+        require(plan.ample() == judged.pours.empty(), "through a gap " + std::to_string(static_cast<double>(gap) / unit) + " mm wide the planner and the check of the routed copper judge the pour alike: " +
+                                                          plan.summary(walled) + judged.summary());
+        margin = margin || (plan.ample() && gap < needs + hole);
+    }
+    require(margin, "a gap narrower than the width the current needs plus the hole of one via of another net still passes the planner once the check passes it");
+}
+
 Board crowded_board() {
     using namespace fixture;
     Board board = board_of(six);
-    board.rules.layers[power_layer].copper = copper;
+    for (Layer& layer : board.rules.layers) layer.copper = copper;
     board.nets = {{"first", 0}, {"second", 0}, {"ground", 0}, {"third", 0}, {"fourth", 0}};
     board.fixed.erase(std::remove_if(board.fixed.begin(), board.fixed.end(), [](const Item& item) { return item.net != ground; }), board.fixed.end());
     board.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({19 * unit, outline.y0, 21 * unit, 11 * unit}), 0, "upper wall"});
@@ -361,7 +460,7 @@ void power_layer_is_shared() {
     refuses([&] { width_for(40, copper, false); }, "a current beyond the IPC-2221 curves is refused");
     refuses([&] { width_for(1, 0, true); }, "a current on a layer of unstated copper thickness is refused");
     Board gated = board_of(six);
-    gated.rules.layers[power_layer].copper = copper;
+    for (Layer& layer : gated.rules.layers) layer.copper = copper;
     gated.fixed.erase(std::remove_if(gated.fixed.begin(), gated.fixed.end(), [](const Item& item) { return item.net != ground; }), gated.fixed.end());
     const Nm gap = 3 * unit;
     gated.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({19 * unit, outline.y0, 21 * unit, (outline.y1 - gap) / 2}), 0, "upper wall"});
@@ -384,7 +483,7 @@ void power_layer_is_shared() {
     require(uneven.ample() && uneven.rails.back().current == 5, "the copper is sized stretch by stretch, for the current that passes each: " + uneven.summary(gated));
     const auto squeezed_through = [&](Nm opening) {
         Board squeezed = board_of(six);
-        squeezed.rules.layers[power_layer].copper = copper;
+        for (Layer& layer : squeezed.rules.layers) layer.copper = copper;
         squeezed.fixed.erase(std::remove_if(squeezed.fixed.begin(), squeezed.fixed.end(), [](const Item& item) { return item.net != ground; }), squeezed.fixed.end());
         squeezed.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({15 * unit, outline.y0, 25 * unit, (outline.y1 - opening) / 2}), 0, "upper wall"});
         squeezed.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({15 * unit, (outline.y1 + opening) / 2, 25 * unit, outline.y1}), 0, "lower wall"});
@@ -392,7 +491,7 @@ void power_layer_is_shared() {
         squeezed.fixed.push_back(pad(first_net, {34 * unit, 14 * unit}, "R.1"));
         squeezed.fixed.push_back(pad(second_net, {6 * unit, 17 * unit}, "L.2"));
         squeezed.fixed.push_back(pad(second_net, {34 * unit, 17 * unit}, "R.2"));
-        squeezed.pin_current = {{"R.1", 2.5}, {"L.1", -2.5}, {"R.2", 2.5}, {"L.2", -2.5}};
+        squeezed.pin_current = {{"R.1", squeeze_amps}, {"L.1", -squeeze_amps}, {"R.2", squeeze_amps}, {"L.2", -squeeze_amps}};
         const PowerPlan both = plan_power(World(squeezed), power_layer, {first_net, second_net}, power_cell, power_variant(0), plan_rules);
         return std::make_pair(both, both.summary(squeezed));
     };
@@ -402,16 +501,16 @@ void power_layer_is_shared() {
     require(!cramped.ample() && cramped.rails.front().needed == 0 && cramped.rails.back().needed > cramped.rails.back().corridor,
             "where the opening cannot hold both, a rail gives no width it needs itself and the other is reported too narrow: " + cramped_text);
     Board fenced_board = board_of(six);
-    fenced_board.rules.layers[power_layer].copper = copper;
+    for (Layer& layer : fenced_board.rules.layers) layer.copper = copper;
     fenced_board.fixed.erase(std::remove_if(fenced_board.fixed.begin(), fenced_board.fixed.end(), [](const Item& item) { return item.net != ground; }), fenced_board.fixed.end());
-    fenced_board.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({30 * unit, 11 * unit, 38 * unit, 19 * unit}), 0, "fence"});
+    fenced_board.fixed.push_back({ItemKind::keepout, no_net, power_layer, power_layer, rectangle({26 * unit, 7 * unit, outline.x1, 23 * unit}), 0, "fence"});
     fenced_board.fixed.push_back(pad(first_net, {6 * unit, 10 * unit}, "L.1"));
     fenced_board.fixed.push_back(pad(first_net, {6 * unit, 20 * unit}, "L.2"));
     fenced_board.fixed.push_back(pad(first_net, {34 * unit, 15 * unit}, "R.1"));
     fenced_board.pin_current = {{"R.1", 5.0}, {"L.1", -2.5}, {"L.2", -2.5}};
     const PowerPlan fenced = plan_power(World(fenced_board), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
     require(!fenced.ample() && fenced.rails.front().stranded == std::vector<std::string>{"R.1"} && fenced.summary(fenced_board).find("R.1 carry 5.000000 A, which needs 10 vias") != std::string::npos,
-            "a pin that feeds five amperes through several vias but stands where its pour cannot reach is not passed, never left to the check of the routed copper: " + fenced.summary(fenced_board));
+            "a pin that feeds five amperes through several vias but stands farther from its pour than the width of copper its current needs, so that no planned drop reaches it, is not passed, never left to the check of the routed copper: " + fenced.summary(fenced_board));
     fenced_board.pin_current = {{"R.1", 0.05}, {"L.1", -0.025}, {"L.2", -0.025}};
     const PowerPlan light = plan_power(World(fenced_board), power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
     require(light.ample() && light.rails.front().findings.empty(), "a current the pour's narrowest copper holds needs no measured path: " + light.summary(fenced_board));
@@ -631,9 +730,9 @@ struct SamplePin {
 
 const std::vector<SamplePin>& sample_rail_pins() {
     static const std::vector<SamplePin> pins{
-        {"U1", "RAILA", 4, 6, 3.0},   {"U2", "RAILA", 36, 22, -2.0}, {"U3", "RAILA", 34, 6, -1.0}, {"U4", "RAILB", 4, 22, 2.5},  {"U5", "RAILB", 36, 8, -2.5},
-        {"U6", "RAILC", 12, 3, 2.0},  {"U7", "RAILC", 28, 27, -1.0}, {"U8", "RAILC", 30, 14, -1.0}, {"U9", "RAILD", 12, 27, 1.5}, {"U10", "RAILD", 28, 3, -1.5},
-        {"U11", "RAILD", 24, 14, 0},  {"U12", "RAILA", 16, 15, 0},   {"U13", "RAILB", 20, 4, 0},    {"U14", "GND", 20, 26, 0},   {"U15", "GND", 8, 14, 0}};
+        {"U1", "RAILA", 4, 6, 3.0},   {"U2", "RAILA", 36, 22, -2.0}, {"U3", "RAILA", 34, 6, -1.0}, {"U4", "RAILB", 4, 22, 2.5},  {"U5", "RAILB", 36, 8, -1.5},
+        {"U6", "RAILC", 12, 3, 2.0},  {"U7", "RAILC", 28, 27, -1.0}, {"U8", "RAILC", 30, 14, -1.0}, {"U9", "RAILD", 12, 27, 1.5}, {"U10", "RAILD", 28, 3, -1.0},
+        {"U11", "RAILD", 24, 14, -0.5},  {"U12", "RAILA", 16, 15, 0},   {"U13", "RAILB", 20, 4, -1.0},    {"U14", "GND", 20, 26, 0},   {"U15", "GND", 8, 14, 0}};
     return pins;
 }
 
@@ -1147,6 +1246,29 @@ void spokes_are_kept_clear() {
             "a track makes no hole in the plane and keeps only its own clearance from the pin");
 }
 
+void single_draw_rails_are_left_to_tracks() {
+    using namespace fixture;
+    const std::string text = power_sample_board();
+    const schgen::JsonNode project = schgen::parse_json_text(power_sample_project);
+    std::map<std::string, double> amps = sample_rail_amps();
+    amps["U5.1"] += amps.at("U13.1");
+    amps["U10.1"] += amps.at("U11.1");
+    amps.erase("U13.1");
+    amps.erase("U11.1");
+    for (auto& entry : amps) entry.second *= light_scale;
+    const RailPours poured = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", amps, {}, 1, false);
+    const auto zoned = [&](const std::string& net) { return poured.board_text.find("(net_name \"" + net + "\")\n\t\t(layer \"In") != std::string::npos; };
+    require(zoned("RAILA") && zoned("RAILC") && !zoned("RAILB") && !zoned("RAILD"),
+            "a rail whose current is all drawn at one pin gets no pour on a power layer, and a rail drawn at two pins does: " + poured.report);
+    require(poured.report.find("RAILS LEFT TO TRACKS") != std::string::npos && poured.report.find("RAILB: 0.750 A drawn at U5.1") != std::string::npos &&
+                poured.report.find("RAILD: 0.450 A drawn at U10.1") != std::string::npos,
+            "the report names each rail left to tracks, its current and the pin that draws it: " + poured.report);
+    for (auto& entry : amps) entry.second *= trickle;
+    const RailPours light = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", amps, {}, 1, false);
+    require(light.board_text.find("(net_name \"RAILB\")\n\t\t(layer \"In") != std::string::npos && light.report.find("RAILS LEFT TO TRACKS") == std::string::npos,
+            "a rail drawn at one pin whose current needs no more pour than its class width keeps its pour: " + light.report);
+}
+
 void power_seeds_vary_the_plan() {
     using namespace fixture;
     const PowerVariant reference = power_variant(0);
@@ -1222,7 +1344,7 @@ void power_seeds_are_chosen() {
     const RailPours easy = pour_rails(text, project, two, "POWER", light, {}, sample_power_seeds, false);
     require(easy.ample && easy.tried == 1 && easy.power_seed == 0, "with lighter currents the reference planner is wide enough at once and no other seed is planned: " + easy.report);
     const RailPours loaded = pour_rails(text, project, two, "POWER", heavy, {}, 1, false);
-    require(!loaded.ample && loaded.missing > 0, "three times the current is too much for either layer and the plane is not passed: " + loaded.report);
+    require(!loaded.ample && loaded.missing > 0, "twice the current is too much for either layer and the plane is not passed: " + loaded.report);
     refuses([&] { pour_rails(text, project, one, "POWER", sample_rail_amps(), {}, 0, false); }, "pouring with no power seed is refused");
 }
 
@@ -1230,6 +1352,10 @@ int main() {
     try {
         pad_vias_follow_the_setup();
         planner_agrees_with_the_check();
+        heavy_pins_drop_where_their_pour_has_room();
+        drop_vias_spread_until_their_pour_is_wide_enough();
+        necks_are_judged_at_the_checks_width();
+        single_draw_rails_are_left_to_tracks();
         plane_lookup_is_exact();
         pours_are_not_cut();
         corridors_are_kept();

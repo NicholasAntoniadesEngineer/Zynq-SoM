@@ -43,7 +43,7 @@ struct PourFinding {
 };
 
 std::vector<PourLoad> pour_loads(const Board& board, const std::vector<const Item*>& joined);
-std::vector<PourFinding> judge_pours(const Board& board, std::size_t layer, const Islands& islands, const std::vector<PourLoad>& loads, Nm reserve);
+std::vector<PourFinding> judge_pours(const Board& board, std::size_t layer, const Islands& islands, const std::vector<PourLoad>& loads);
 CheckReport verify(const Board& board, const std::vector<Item>& copper);
 Nm carry_width(const Board& board, const Item& track, double amps);
 
