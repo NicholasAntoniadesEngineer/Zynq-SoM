@@ -981,6 +981,24 @@ void owned_parts_are_seated_by_rule() {
     require(pad_gap_length(scene.problem, first, scoped.placement()) <= first.limit, "the scoped part sits within its tie");
 }
 
+void test_points_keep_no_added_gap_from_their_net() {
+    Scene scene;
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+    scene.add("U", "one", small, fixture::tap_owner);
+    scene.add("R", "one", small, fixture::tap_mate);
+    scene.add("TP", "two", small, fixture::tap_beside).part_class = schgen::PartClass::test_point;
+    scene.add("X", "three", small, fixture::remote_site);
+    const auto net = scene.net("probed", Category::signal);
+    for (std::size_t part = 0; part < 3; ++part) scene.connect(net, part);
+    scene.problem.constraints.taps.push_back({2, 0, static_cast<int>(net), fixture::tap_limit, "test point on probed"});
+    apply_density(scene.problem, {fixture::sparse_level, {}});
+    require(spacing_between(scene.problem, 2, 0) == 0 && spacing_between(scene.problem, 2, 1) == 0,
+            "a test point keeps no added gap from the parts of the net it probes");
+    require(spacing_between(scene.problem, 2, 3) == fixture::sparse_gap, "a test point keeps the full gap from a part off its net");
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "at the sparsest level a test point beside a pad of its net within the stub limit is legal");
+}
+
 void test_points_stay_on_their_net() {
     Scene scene;
     scene.problem.rules.compare_guard = 1;
@@ -1284,6 +1302,7 @@ void pin_escapes_keep_room_for_a_via() {
 int main() {
     try {
         test_points_stay_on_their_net();
+        test_points_keep_no_added_gap_from_their_net();
         plug_paths_stay_clear();
         blocked_plug_paths_are_repaired();
         parts_wait_off_the_board();

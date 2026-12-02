@@ -87,6 +87,9 @@ void apply_density(Problem& problem, const DensityChoice& choice) {
     for (const NearestGap& rule : problem.constraints.nearest_gaps)
         for (const std::size_t member : rule.members) bind(rule.anchor, member, rule.source);
     for (const NetOrder& rule : net_orders_of(problem)) offer(rule.anchor, rule.lead, 0, rule.source + ", first on its net");
+    for (const Tap& rule : problem.constraints.taps)
+        for (const Pin& pin : problem.nets[static_cast<std::size_t>(rule.net)].pins)
+            if (problem.parts[pin.part].part_class != PartClass::test_point) offer(rule.part, pin.part, 0, rule.source + ", within the stub limit of its net");
     for (auto& [anchor, members] : served) {
         std::sort(members.begin(), members.end());
         members.erase(std::unique(members.begin(), members.end()), members.end());
