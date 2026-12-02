@@ -1318,6 +1318,13 @@ void rails_the_power_layer_cannot_carry_move_to_tracks() {
     require(moved.report.find("RAILS MOVED TO OUTER COPPER") != std::string::npos && moved.report.find("sweep 0: every rail on the power layer") != std::string::npos &&
                 moved.report.find("sweep 1: ") != std::string::npos && moved.outcome.find("moved to tracks on outer copper") != std::string::npos,
             "the report lists every sweep and names each rail moved, with the width it lacked and the track its heaviest pin needs: " + moved.report);
+    const auto count = [&](const std::string& what) {
+        std::size_t found = 0;
+        for (std::size_t at = moved.report.find(what); at != std::string::npos; at = moved.report.find(what, at + 1)) ++found;
+        return found;
+    };
+    require(count("\nsweep ") == unzoned + 1 && count(" (sweep ") == unzoned,
+            "each sweep after the first moves one rail, the one the sweep before left with the most width missing: " + moved.report);
     for (const char* net : {"RAILA", "RAILB", "RAILC", "RAILD"})
         require(zoned(moved, net) == (moved.report.find("\n  " + std::string(net) + " (sweep ") == std::string::npos), std::string("a rail is moved off the power layer exactly when the report names it: ") + net);
     const RailPours kept = pour_rails(text, wide, one, "POWER", amps, {}, sample_power_seeds, false);
