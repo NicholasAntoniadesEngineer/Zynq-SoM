@@ -854,6 +854,7 @@ void Placer::refit(ExecutionFailureReceipt* failure) {
             const auto before = refit_fanout_geometry(*this, nullptr);
             const auto after = refit_fanout_geometry(*this, &*result.poses);
             if (!refit_preserves_clearance(before, after, ctx.clearance)) continue;
+            if (!refit_keeps_fields(ctx, geometry, pos, rotations, *result.poses)) continue;
             if (!refit_preserves_fanout(before, after)) continue;
             const auto policy = pcb_emit_policy(ctx.in.floorplan.project);
             const auto thermal_before = plan_preferred_thermal_vias(before.model(),policy,&ctx.quantization);

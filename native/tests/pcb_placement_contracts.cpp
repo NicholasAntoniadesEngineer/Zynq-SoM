@@ -26,6 +26,8 @@ constexpr NamedConstant inductor_half{"inductor_half", 4.0, "mm", "part",
     "half the side of an 8 mm square shielded power inductor, the size the board regulators use"};
 constexpr NamedConstant resistor_half_length{"resistor_half_length", 0.8, "mm", "part", "half the length of an 0603 resistor body"};
 constexpr NamedConstant resistor_half_width{"resistor_half_width", 0.4, "mm", "part", "half the width of an 0603 resistor body"};
+constexpr NamedConstant refit_away{"refit_away", 20.0, "mm", "test",
+    "a seat farther from the inductor than the inductor and resistor courtyards together span"};
 constexpr NamedConstant inductor_height{"inductor_height", 4.0, "mm", "part", "the body height of an 8 mm shielded power inductor"};
 const char* const sheet = "shadow";
 const char* const two_pad =
@@ -90,6 +92,16 @@ void field_shadow_contracts() {
             require(std::any_of(shadow::plain.begin(), shadow::plain.end(), [&](const std::string& ref) { return shadowed(packed, board(ref)); }),
                     "a part with no field role may still use the room under the inductor");
     }
+    g.side_of[inductor] = "top";
+    g.side_of[sensitive] = "bottom";
+    const FloorplanPoint coil_seat{0, 0}, clear_seat{shadow::refit_away.value, 0};
+    const Offsets seated{{inductor, coil_seat}, {sensitive, clear_seat}};
+    require(refit_keeps_fields(ctx, g, seated, {}, {{sensitive, {clear_seat.first, clear_seat.second, 0}}}),
+            "a refit that keeps a feedback part clear of the inductor on the other face is accepted");
+    require(!refit_keeps_fields(ctx, g, seated, {}, {{sensitive, {coil_seat.first, coil_seat.second, 0}}}),
+            "a refit that carries a feedback part under the inductor on the other face is refused");
+    require(!refit_keeps_fields(ctx, g, seated, {}, {{inductor, {clear_seat.first, clear_seat.second, 0}}}),
+            "a refit that carries the inductor over a feedback part on the other face is refused");
     auto unclassified = input;
     unclassified.part_facts.clear();
     bool refused = false;

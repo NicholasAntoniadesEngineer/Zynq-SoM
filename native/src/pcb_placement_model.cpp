@@ -75,21 +75,48 @@ PcbCheckFootprintPtr Placer::mod(const std::string &r) const {
 Box4 Placer::box(const std::string &r, FloorplanPoint p) const {
     return offset_turned_box(geometry.bbox_of.at(r), rot(r), p.first, p.second);
 }
-bool Placer::field_clash(const std::string &r, FloorplanPoint at, const Offsets &moved) const {
+bool field_clash_at(const Context &ctx, const Geometry &g, const Offsets &pos, const Rotations &rotations,
+                    const std::string &r, FloorplanPoint at, const Offsets &moved, const Rotations &turned) {
     const rules::FieldExposure field = ctx.field(r);
     if (!field.source && !field.sensitive)
         return false;
-    const Box4 reach = grow_rect(box(r, at), ctx.clearance / 2);
+    const auto face = [&](const std::string &ref) {
+        const auto found = g.side_of.find(ref);
+        return found == g.side_of.end() ? std::string("top") : found->second;
+    };
+    const auto turn = [&](const std::string &ref) {
+        const auto changed = turned.find(ref);
+        if (changed != turned.end())
+            return changed->second;
+        const auto held = rotations.find(ref);
+        return held == rotations.end() ? 0. : held->second;
+    };
+    const Box4 reach = grow_rect(offset_turned_box(g.bbox_of.at(r), turn(r), at.first, at.second), ctx.clearance / 2);
     for (const auto &[s, p] : pos) {
-        if (s == r || side(s) == side(r) || !geometry.bbox_of.count(s) ||
-            !rules::fields_couple(field, ctx.field(s)))
+        if (s == r || face(s) == face(r) || !g.bbox_of.count(s) || !rules::fields_couple(field, ctx.field(s)))
             continue;
         const auto shifted = moved.find(s);
-        const Box4 other = box(s, shifted == moved.end() ? p : shifted->second);
-        if (rects_intersect_open(reach, grow_rect(other, ctx.clearance / 2)))
+        const FloorplanPoint other = shifted == moved.end() ? p : shifted->second;
+        if (rects_intersect_open(reach, grow_rect(offset_turned_box(g.bbox_of.at(s), turn(s), other.first, other.second),
+                                                  ctx.clearance / 2)))
             return true;
     }
     return false;
+}
+bool refit_keeps_fields(const Context &ctx, const Geometry &g, const Offsets &pos, const Rotations &rotations,
+                        const PcbStageRefitPoses &trial) {
+    Offsets moved;
+    Rotations turned;
+    for (const auto &[r, pose] : trial) {
+        moved[r] = {std::get<0>(pose), std::get<1>(pose)};
+        turned[r] = std::get<2>(pose);
+    }
+    return std::none_of(moved.begin(), moved.end(), [&](const auto &entry) {
+        return field_clash_at(ctx, g, pos, rotations, entry.first, entry.second, moved, turned);
+    });
+}
+bool Placer::field_clash(const std::string &r, FloorplanPoint at, const Offsets &moved) const {
+    return field_clash_at(ctx, geometry, pos, rotations, r, at, moved, {});
 }
 int Placer::pins(const std::string &r) const {
     return static_cast<int>(pad_names_from_text(mod(r)->bytes).size());

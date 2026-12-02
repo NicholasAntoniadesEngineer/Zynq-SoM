@@ -66,6 +66,10 @@ std::vector<Shape> bottom_shapes(Context &, const Geometry &, const std::string 
                                  const std::set<std::string> &, std::vector<std::string> &);
 Shape turned(const Shape &, QuantizationCounts* counts = nullptr);
 
+bool field_clash_at(const Context &, const Geometry &, const Offsets &, const Rotations &, const std::string &,
+                    FloorplanPoint, const Offsets &, const Rotations &);
+bool refit_keeps_fields(const Context &, const Geometry &, const Offsets &, const Rotations &, const PcbStageRefitPoses &);
+
 struct Placer {
     Placer(const PcbPlacementInput &, const PcbZoneResult &, const FloorplanStage &);
     Context ctx;
