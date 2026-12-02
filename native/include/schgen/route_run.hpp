@@ -52,7 +52,9 @@ inline constexpr NamedConstant budget_floor{"budget_floor", 50000, "points", "me
     "least lattice points one connection's search may open, however short the connection; above it the budget grows with the span. Measured 2026-12-02 on the first pass of the carrier and two devkit layouts: of 779 connections made, none opened more in its successful search than the larger of this and the stated budget for every budget_span of its span, and a connection that cannot be made costs its budget each time it is tried"};
 inline constexpr NamedConstant progress_stride{"progress_stride", 50, "nets", "policy",
     "nets laid between two lines of the progress log in the first pass: about thirty lines on the carrier's 1500 connections, enough to see where a long run spends its time without a line per net"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span, progress_stride, budget_span, budget_floor};
+inline constexpr NamedConstant keep_reach{"keep_reach", 3000000, "nm", "policy",
+    "distance from copper laid before routing (exit stubs, the vias of pins between a pair's pads, coupled pairs and their return vias) within which a pin not yet searched is searched for its way out before the copper is kept; the length of the lane kept in front of an exit stub, which is long enough for a pin's track to leave its row and reach a via site. A pin already searched keeps the way it was found by, and is searched again only when copper is laid across that way"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span, progress_stride, budget_span, budget_floor, keep_reach};
 }
 
 struct RunSetup {
@@ -82,12 +84,13 @@ struct RunReport {
     std::vector<NetOutcome> nets;
     std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, inward = 0, drilled_stubs = 0, tidied = 0, late = 0;
     double tidy_saved = 0;
-    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, unmatched_pairs = 0, cleared = 0;
+    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, unmatched_pairs = 0, cleared = 0, held = 0, kept_opened = 0;
     std::vector<std::string> bare_changes;
     double coupled_length = 0, breakout_length = 0;
     std::vector<std::string> loose_pairs;
     std::string global;
     std::vector<std::string> shut_pins;
+    std::vector<std::string> held_pins;
     std::vector<std::pair<double, std::string>> pair_skews;
     double length = 0;
     std::vector<std::size_t> pass_failures;

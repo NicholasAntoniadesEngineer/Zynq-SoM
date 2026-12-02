@@ -1637,6 +1637,38 @@ void route_readiness_is_judged() {
             "a small board with room everywhere passes: " + clean.report);
 }
 
+void stubs_leave_every_pin_a_way_out() {
+    using namespace fixture;
+    const Nm long_half = 2 * unit / 5, short_half = unit / 8, row_pitch = unit / 2, column = 10 * unit, far_column = 14 * unit, top = 10 * unit;
+    const Nm belly_gap = unit / 5, pocket = 9 * unit / 20, blocker_wide = 11 * unit / 20, blocker_half = 23 * unit / 100;
+    const int rows = 3, far_rows = 4;
+    Board board = board_of(2);
+    board.rules.least_track = track_width / 2;
+    board.rules.pad_vias = false;
+    board.nets = {{"UP", 0}, {"MID", 0}, {"DOWN", 0}, {"OTHER", 0}, {"BELLY", 0}};
+    const int up = 0, middle = 1, down = 2, other = 3, belly = 4;
+    board.fixed.clear();
+    for (const Nm at_x : {column, far_column})
+        for (int row = 0; row < (at_x == column ? rows : far_rows); ++row) {
+            const Point at{at_x, top + row * row_pitch};
+            const int net = at_x != column ? no_net : row == 0 ? up : row == 1 ? middle : down;
+            board.fixed.push_back({ItemKind::pad, net, 0, 0, rectangle({at.x - long_half, at.y - short_half, at.x + long_half, at.y + short_half}), 0,
+                                   "U1." + std::to_string(board.fixed.size() + 1)});
+        }
+    board.fixed.push_back({ItemKind::pad, belly, 0, 0, rectangle({column + long_half + belly_gap, top - short_half, far_column - long_half - belly_gap, top + (rows - 1) * row_pitch + short_half}), 0, "U1.8"});
+    const Point ahead{column - long_half - pocket, top + row_pitch};
+    board.fixed.push_back({ItemKind::pad, other, 0, 0, rectangle({ahead.x - blocker_wide, ahead.y - blocker_half, ahead.x, ahead.y + blocker_half}), 0, "C1.1"});
+    board.fixed.push_back(pad(up, {30 * unit, 5 * unit}, "J1.1"));
+    board.fixed.push_back(pad(middle, {30 * unit, 15 * unit}, "J1.2"));
+    board.fixed.push_back(pad(down, {30 * unit, 25 * unit}, "J1.3"));
+    const Readiness bare = route_ready(board, RunSetup{});
+    require(bare.ready() && bare.shut.empty(),
+            "a pin whose one way out runs between its neighbours' pad ends and a pad in front of it is not shut in by their exit stubs, which may not both reach past it: " + bare.report);
+    World world(board);
+    const RunReport run = route_all(world, RunSetup{});
+    require(run.held >= 1 && run.complete(), "the router holds that way open while it lays the stubs and then joins every pin: " + run.summary(board));
+}
+
 int main() {
     try {
         pad_vias_follow_the_setup();
@@ -1670,6 +1702,7 @@ int main() {
         power_seeds_vary_the_plan();
         power_seeds_are_chosen();
         route_readiness_is_judged();
+        stubs_leave_every_pin_a_way_out();
         std::cout << "route contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {
