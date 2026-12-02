@@ -11,9 +11,13 @@ namespace schgen::route {
 
 namespace constants {
 inline constexpr NamedConstant route_passes{"route_passes", 6, "rounds", "policy",
-    "rounds in which every net still open has the nets walling it in pulled out and routed again after it; a round that gains no connection ends the search"};
+    "rounds over the nets still open; each is looked for through routed copper, every net its way crosses is pulled out, the open net laid, and the pulled nets laid again the same way, those that no longer fit staying open for the next round. The state with the most connections joined is kept. A round that changes nothing ends the search"};
 inline constexpr NamedConstant rip_nets{"rip_nets", 3, "nets", "policy",
-    "nets pulled out at once to let one blocked net through; KiCadRoutingTools reports that small limits beat large ones (docs/rip-up-reroute.md, read 2026-11-27)"};
+    "nets pulled out at once for a blocked net when no way was found even through routed copper, the nearest of those its search ran into; KiCadRoutingTools reports that small limits beat large ones (docs/rip-up-reroute.md, read 2026-11-27). When a way through routed copper was found, every net it crosses is pulled out, since the way needs them all gone"};
+inline constexpr NamedConstant rip_toll{"rip_toll", 1, "ratio", "policy",
+    "added to the factor on the cost of crossing a net's copper each time that net is pulled out to let another through: a search through routed copper then goes round a net that has already given way once rather than through it again, so two nets do not displace each other in turn"};
+inline constexpr NamedConstant rip_chain{"rip_chain", 4, "links", "policy",
+    "times in a row, within one exchange, that a net pulled out and not laid again whole has the nets in its own way pulled out in turn; the exchange is kept if more connections are joined after it than before, and undone otherwise"};
 inline constexpr NamedConstant rip_cap{"rip_cap", 4, "times", "policy",
     "times one net may be pulled out for others before it is left alone, so two nets cannot displace each other for ever"};
 inline constexpr NamedConstant probe_budget{"probe_budget", 30000, "points", "policy",
@@ -34,10 +38,6 @@ inline constexpr NamedConstant budget_growth{"budget_growth", 4, "times", "polic
     "factor by which the search budget of a net grows each round it ran out of budget without being shut in by another net; long connections on a crowded board need more looking than the common case"};
 inline constexpr NamedConstant budget_cap{"budget_cap", 16, "times", "policy",
     "largest multiple of the stated search budget one net may be given, so a connection that cannot be made stops costing time"};
-inline constexpr NamedConstant rip_depth{"rip_depth", 3, "times", "policy",
-    "times in one attempt the nets shutting a connection in are pulled out, each time those found once the last were gone; a pin is often shut in by one track at its tip and another a little further on"};
-inline constexpr NamedConstant rip_chain{"rip_chain", 4, "links", "policy",
-    "times in a row a net that was pulled out and could not be laid again has the nets in its own way pulled out in turn, before the whole exchange is undone; one exchange only swaps which net is left open"};
 inline constexpr NamedConstant return_reach{"return_reach", 5080000, "nm", "source",
     "farthest a return via may stand, centre to centre, from the via of a pair that changes layer: 200 mil, 'closer is better' (TI SPRAAR7J, text above figure 2-11, read 2026-11-28). The pair's return current changes plane there and needs a path between the two planes"};
 inline constexpr NamedConstant half_turn{"half_turn", 0.70710678118654752, "ratio", "geometry", "sine and cosine of 45 degrees, for trying the two diagonals beside a pair's vias when the straight way across is taken"};
@@ -52,13 +52,13 @@ inline constexpr NamedConstant budget_span{"budget_span", 10000000, "nm", "measu
     "distance between the two ends of a connection that the base search budget is meant for; a longer connection gets the budget in proportion, since a way round copper already laid opens points along its whole length. Measured on the carrier 2026-12-02 (layout seed 1 of run c2): the first pass joined 1433 of 1526 connections with it against 1412 without, and the connections left open for want of budget fell from 54 to 14"};
 inline constexpr NamedConstant progress_stride{"progress_stride", 50, "nets", "policy",
     "nets laid between two lines of the progress log in the first pass: about thirty lines on the carrier's 1500 connections, enough to see where a long run spends its time without a line per net"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span, progress_stride, budget_span};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_toll, rip_chain, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span, progress_stride, budget_span};
 }
 
 struct RunSetup {
     SearchSetup search;
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
-    bool pairs_only = false, pad_vias = true;
+    bool pairs_only = false, pad_vias = true, negotiate = false;
     std::map<std::string, std::vector<std::string>> class_layers = {};
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};

@@ -101,6 +101,7 @@ public:
         greed_ = static_cast<std::int64_t>(setup.greed * static_cast<double>(greed_base));
         index_lanes();
         cross_ = static_cast<Nm>(constants::cross_length.value) * straight / setup.pitch;
+        ride_ = static_cast<Nm>(constants::ride_length.value) * straight / setup.pitch;
         way_ = setup.guide == nullptr ? nullptr : setup.guide->way_of(net);
         turn_ = setup.turn * straight / setup.pitch;
         via_ = setup.via * straight / setup.pitch;
@@ -389,7 +390,31 @@ public:
         return setup_.soft_from != 0 && std::all_of(found.begin(), found.end(), [&](std::size_t id) { return id >= setup_.soft_from; });
     }
 
-    std::int64_t crossing(const Cell& cell) const { return soft_.count(cell_key(cell)) ? cross_ : 0; }
+    std::int64_t toll(const std::vector<std::size_t>& ids, const std::vector<std::size_t>* held) const {
+        std::int64_t cost = 0;
+        std::vector<int> entered;
+        for (const std::size_t id : ids) {
+            const int net = world_.item(id).net;
+            if (std::find(entered.begin(), entered.end(), net) != entered.end()) continue;
+            if (held != nullptr && std::any_of(held->begin(), held->end(), [&](std::size_t other) { return world_.item(other).net == net; })) continue;
+            entered.push_back(net);
+            const double factor = setup_.tolls != nullptr && net >= 0 && static_cast<std::size_t>(net) < setup_.tolls->size() ? (*setup_.tolls)[static_cast<std::size_t>(net)] : 1.0;
+            cost += static_cast<std::int64_t>(static_cast<double>(cross_) * factor);
+        }
+        return cost;
+    }
+
+    std::int64_t crossing(const Cell& from, const Cell& cell) const {
+        const auto found = soft_.find(cell_key(cell));
+        if (found == soft_.end()) return 0;
+        const auto before = soft_.find(cell_key(from));
+        return ride_ + toll(found->second, before == soft_.end() ? nullptr : &before->second);
+    }
+
+    std::int64_t drilling(const Cell& cell) const {
+        const auto found = soft_drill_.find(cell_key({cell.column, cell.row, 0}));
+        return found == soft_drill_.end() ? 0 : toll(found->second, nullptr);
+    }
 
     std::int64_t stray(const Cell& cell, std::int64_t length) const {
         if (way_ == nullptr || setup_.guide->on(*way_, point(cell), cell.layer)) return 0;
@@ -529,7 +554,7 @@ public:
                 std::uint32_t order = 0;
                 children(via, [&](const Cell& cell) {
                     if (!goal(cell) && !open_cell(cell)) return;
-                    const std::int64_t cost = via.here.cost + via_ + crossing(cell) + (soft_drill_.count(cell_key({cell.column, cell.row, 0})) ? cross_ : 0);
+                    const std::int64_t cost = via.here.cost + via_ + crossing(via.here.cell, cell) + drilling(cell);
                     const Key key = state_key(cell, via.here.side, turned_at(cell, undirected));
                     const auto found = visits_.find(key);
                     if (found != visits_.end() && (found->second.closed || found->second.cost < cost || (found->second.cost == cost && found->second.written < via.serial))) return;
@@ -606,7 +631,7 @@ public:
                     if (here.heading == undirected && !pair_clear(here.cell, heading, side)) continue;
                     if (bend > 0 && !corner_clear(here.cell, here.heading, heading, side)) continue;
                 }
-                relax(cell, heading, here.cost + (heading % 2 == 0 ? straight : diagonal) + bend * turn_ + crossing(cell) + stray(cell, heading % 2 == 0 ? straight : diagonal));
+                relax(cell, heading, here.cost + (heading % 2 == 0 ? straight : diagonal) + bend * turn_ + crossing(here.cell, cell) + stray(cell, heading % 2 == 0 ? straight : diagonal));
             }
             if (spine_half_ > 0) {
                 if (spine_via_ == 0 || here.start || here.heading == undirected || here.cell.layer < low || here.cell.layer > high) continue;
@@ -659,7 +684,7 @@ public:
                 if (layer == here.cell.layer || !board_.routable(net_, layer)) continue;
                 const Cell cell{here.cell.column, here.cell.row, layer};
                 if (!goal(cell) && !open_cell(cell)) continue;
-                relax(cell, undirected, here.cost + via_ + crossing(cell) + (soft_drill_.count(cell_key({cell.column, cell.row, 0})) ? cross_ : 0));
+                relax(cell, undirected, here.cost + via_ + crossing(here.cell, cell) + drilling(cell));
             }
         }
         settle_pending();
@@ -805,7 +830,7 @@ private:
     std::vector<Nm> needs_, halves_;
     std::vector<std::size_t> shunned_;
     Nm clearance_ = 0;
-    std::int64_t turn_ = 0, via_ = 0, greed_ = 0, cross_ = 0;
+    std::int64_t turn_ = 0, via_ = 0, greed_ = 0, cross_ = 0, ride_ = 0;
     Box window_;
     std::unordered_map<Key, bool> legal_, drill_;
     std::unordered_set<Key> noted_;

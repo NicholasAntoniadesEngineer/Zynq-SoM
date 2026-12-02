@@ -28,13 +28,15 @@ inline constexpr NamedConstant neck_reach{"neck_reach", 2500000, "nm", "policy",
     "distance from a pad within which a track may be as narrow as the pad instead of its class width; the figure KiCadRoutingTools documents for power nets (docs/power-nets.md, read 2026-11-27)"};
 inline constexpr NamedConstant lane_length{"lane_length", 3000000, "nm", "policy",
     "length of the lane kept in front of a crowded pin's exit stub, which no other net may enter or drill until the pin's own track has left the stub; long enough for that track to leave the row and reach a via site. A pin whose straight way out meets copper that was on the board before routing within this length gets no lane: it has to leave sideways, across its neighbours, and a closed lane there would only shut them in"};
-inline constexpr NamedConstant cross_length{"cross_length", 2500000, "nm", "policy",
-    "track length a probing search will add to avoid one lattice step inside another routed net's copper; a track crossing costs about ten such steps, so the probe crosses as few nets as it can"};
+inline constexpr NamedConstant cross_length{"cross_length", 25000000, "nm", "policy",
+    "track length a search through routed copper adds to go round a net rather than cross it, charged once for each net whose copper or clearance the way enters, whatever the width of the track being laid; a way that would go round by more than this crosses, and the net crossed is pulled out and laid again"};
+inline constexpr NamedConstant ride_length{"ride_length", 250000, "nm", "policy",
+    "track length each lattice step inside another net's copper costs beyond its own, so a way goes straight across a net and not along inside it; crossing a 0.2 mm track and its clearance takes about ten steps, a tenth of the charge for entering it"};
 inline constexpr NamedConstant pair_turn{"pair_turn", 8, "ratio", "policy",
     "factor on the cost of a turn when the path is a pair's coupled run; two turns close together cannot be drawn as two parallel tracks, so a pair takes few and well separated turns"};
 inline constexpr NamedConstant pair_budget{"pair_budget", 4000000, "points", "policy",
     "lattice points one search for a pair's coupled run may open; a pair must arrive the right way round and run straight between turns, which takes far more looking than a single track, and a board has few pairs"};
-inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, pair_turn, pair_budget};
+inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, ride_length, pair_turn, pair_budget};
 }
 
 struct Lane {
@@ -59,6 +61,7 @@ struct SearchSetup {
     std::string sense;
     std::vector<Lane> lanes;
     std::size_t soft_from = 0;
+    const std::vector<double>* tolls = nullptr;
     double greed = constants::search_greed.value;
     const GlobalGuide* guide = nullptr;
 };
