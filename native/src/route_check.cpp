@@ -273,7 +273,6 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         if (pad.kind != ItemKind::pad || pad.net == no_net || planted_in(pad)) continue;
         const std::optional<double> stated = amps_of(pad);
         if (!stated) continue;
-        const double amps = std::abs(*stated);
         std::vector<const Item*> reached{&pad}, cluster;
         std::vector<char> taken(wires.size(), 0);
         while (!reached.empty()) {
@@ -287,11 +286,21 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
                 reached.push_back(&other);
             }
         }
+        double fed = 0, drawn = 0;
+        for (const Item& other : board.fixed) {
+            if (other.kind != ItemKind::pad || other.net != pad.net || planted_in(other)) continue;
+            const std::optional<double> share = amps_of(other);
+            if (!share) continue;
+            if (&other != &pad && std::none_of(cluster.begin(), cluster.end(), [&](const Item* item) { return shares_layer(*item, other) && touching(item->shape, other.shape); })) continue;
+            (*share > 0 ? fed : drawn) += std::abs(*share);
+        }
+        const double amps = std::max(fed, drawn);
+        const std::string who = fed + drawn > std::abs(*stated) ? " and the pins its tracks join carry " : " carries ";
         for (const Item* item : cluster) {
             if (item->kind != ItemKind::track) continue;
             const Nm needed = carry_width(board, *item, amps);
             if (2 * item->shape.radius >= needed) continue;
-            report.starved.push_back(pad.owner + " carries " + std::to_string(amps) + " A through a track " + std::to_string(layout::to_mm(2 * item->shape.radius)) + " mm wide where " +
+            report.starved.push_back(pad.owner + who + std::to_string(amps) + " A through a track " + std::to_string(layout::to_mm(2 * item->shape.radius)) + " mm wide where " +
                                      std::to_string(layout::to_mm(needed)) + " mm is needed, " + where(*item));
             break;
         }
