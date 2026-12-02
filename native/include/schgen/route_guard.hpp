@@ -21,7 +21,9 @@ inline constexpr NamedConstant diagonal_share{"diagonal_share", 0.70710678118654
     "sine of 45 degrees: paths of single cells that step diagonally lie this far apart across their run, so a hole of a given width can cut one over this many more of them than of paths that run straight; the spare paths kept beside a pour's width cover that many, and one partly cut cell at each side"};
 inline constexpr NamedConstant verdict_tile{"verdict_tile", 32, "cells", "policy",
     "side, in cells of a pour's current picture, of the squares the guard files its answers about via sites in; when the pour's current paths move, only the squares within a reroute window of the move are looked through. About the reach of the widest window a via hole is rerouted in, so a move reaches few squares"};
-inline constexpr std::array route_guard_registry{reroute_reach, diagonal_share, verdict_tile};
+inline constexpr NamedConstant verdict_block{"verdict_block", 2, "cells", "policy",
+    "side, in cells of a pour's current picture, of the square of via sites the guard first answers for together: it judges one hole at the square's middle, wider by the square's half diagonal, which holds every hole of that size centred in the square. If the pour keeps its current with that hole it keeps it with each smaller one inside, so the sites share the answer; if not, each site is judged alone. Two cells is four steps of the search lattice, so sixteen sites share one answer where the copper has room"};
+inline constexpr std::array route_guard_registry{reroute_reach, diagonal_share, verdict_tile, verdict_block};
 }
 
 struct PourShortfall {

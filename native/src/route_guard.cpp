@@ -343,18 +343,32 @@ bool PourGuard::admits(const Item& drilled) {
     for (Pour& pour : pours_) {
         if (!touches(pour, drilled)) continue;
         refresh(pour);
-        const Site key{drilled.shape.core[0].x, drilled.shape.core[0].y, drilled.shape.radius};
-        Tile& tile = tile_of(pour, key);
-        const auto known = tile.verdicts.find(key);
-        if (known != tile.verdicts.end()) {
-            if (!known->second) return false;
-            continue;
+        const auto judged = [&](const Item& hole) {
+            const Site key{hole.shape.core[0].x, hole.shape.core[0].y, hole.shape.radius};
+            Tile& tile = tile_of(pour, key);
+            const auto found = tile.verdicts.find(key);
+            if (found != tile.verdicts.end()) return found->second;
+            const bool kept = keeps(pour, hole);
+            tile.centres = tile.verdicts.empty() ? Box{key.x, key.y, key.x, key.y} : layout::united(tile.centres, Box{key.x, key.y, key.x, key.y});
+            tile.radius = tile.verdicts.empty() ? key.radius : std::max(tile.radius, key.radius);
+            tile.verdicts.emplace(key, kept);
+            return kept;
+        };
+        if (drilled.shape.count == 1) {
+            const Site key{drilled.shape.core[0].x, drilled.shape.core[0].y, drilled.shape.radius};
+            const Tile& tile = tile_of(pour, key);
+            const auto found = tile.verdicts.find(key);
+            if (found != tile.verdicts.end()) {
+                if (!found->second) return false;
+                continue;
+            }
+            const Nm side = static_cast<Nm>(constants::verdict_block.value) * pour.picture.step;
+            Item block = drilled;
+            block.shape.core[0] = {pour.picture.origin.x + floor_of(key.x - pour.picture.origin.x, side) * side + side / 2, pour.picture.origin.y + floor_of(key.y - pour.picture.origin.y, side) * side + side / 2};
+            block.shape.radius += static_cast<Nm>(std::ceil(static_cast<double>(side) * constants::diagonal_share.value));
+            if (judged(block)) continue;
         }
-        const bool kept = keeps(pour, drilled);
-        tile.centres = tile.verdicts.empty() ? Box{key.x, key.y, key.x, key.y} : layout::united(tile.centres, Box{key.x, key.y, key.x, key.y});
-        tile.radius = tile.verdicts.empty() ? key.radius : std::max(tile.radius, key.radius);
-        tile.verdicts.emplace(key, kept);
-        if (!kept) return false;
+        if (!judged(drilled)) return false;
     }
     return true;
 }

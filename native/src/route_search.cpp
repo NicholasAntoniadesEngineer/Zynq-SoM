@@ -873,16 +873,19 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
                 if (const std::optional<std::uint32_t> node = setup.guide->node_of(spot->first, spot->second)) ends.push_back(*node);
             if (!ends.empty()) field = setup.guide->to_go(*way, ends, usable, static_cast<double>(setup.via) / static_cast<double>(setup.guide->cell));
         }
+    std::unordered_map<Key, std::int64_t> nearest;
     const auto estimate = [&](const Cell& cell) -> std::int64_t {
         if (drop) return 0;
         const Point at = engine.point(cell);
-        std::int64_t best = -1;
-        for (const Box& target : targets) {
-            const std::int64_t dx = std::max<Nm>({target.x0 - at.x, at.x - target.x1, 0}) / setup.pitch;
-            const std::int64_t dy = std::max<Nm>({target.y0 - at.y, at.y - target.y1, 0}) / setup.pitch;
-            const std::int64_t value = straight * std::max(dx, dy) + (diagonal - straight) * std::min(dx, dy);
-            if (best < 0 || value < best) best = value;
-        }
+        const auto [known, fresh] = nearest.try_emplace(cell_key({cell.column, cell.row, 0}), -1);
+        if (fresh)
+            for (const Box& target : targets) {
+                const std::int64_t dx = std::max<Nm>({target.x0 - at.x, at.x - target.x1, 0}) / setup.pitch;
+                const std::int64_t dy = std::max<Nm>({target.y0 - at.y, at.y - target.y1, 0}) / setup.pitch;
+                const std::int64_t value = straight * std::max(dx, dy) + (diagonal - straight) * std::min(dx, dy);
+                if (known->second < 0 || value < known->second) known->second = value;
+            }
+        std::int64_t best = known->second;
         if (!field.empty())
             if (const std::optional<std::uint32_t> node = setup.guide->node_of(at, cell.layer)) {
                 const double coarse = field[*node] - 2;
