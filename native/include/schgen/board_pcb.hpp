@@ -3,6 +3,7 @@
 #include "schgen/netlist_gate.hpp"
 #include "schgen/pcb_emit.hpp"
 #include "schgen/rules.hpp"
+#include "schgen/rail_currents.hpp"
 
 #include <functional>
 #include <list>
@@ -27,6 +28,7 @@ struct BoardPcbStage {
 BoardPcbStage prepare_board_pcb(const ProjectPaths&,
     const NetlistExtractOptions& = {}, const BoardInputOptions& = {},
     const std::filesystem::path& schematic = {});
+RailPinCurrents model_pin_currents(const std::vector<ProjectCircuit>& circuits, const PcbPlacementInput& inputs, const PcbModel& model);
 // Explicit destination; project configuration is read from the destination to
 // preserve caller settings. Files are individually atomically replaced.
 struct PlaneChoice {

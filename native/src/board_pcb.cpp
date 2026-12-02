@@ -97,7 +97,10 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
     return out;
 }
 RailPinCurrents board_pin_currents(const BoardPcbStage& stage) {
-    return rail_pin_currents(stage.placement.model.insts, analyze_power(stage.circuits, stage.inputs.floorplan.power), stage.inputs.floorplan.sheet_index, pcb_ground_plane_net);
+    return model_pin_currents(stage.circuits, stage.inputs, stage.placement.model);
+}
+RailPinCurrents model_pin_currents(const std::vector<ProjectCircuit>& circuits, const PcbPlacementInput& inputs, const PcbModel& model) {
+    return rail_pin_currents(model.insts, analyze_power(circuits, inputs.floorplan.power), inputs.floorplan.sheet_index, pcb_ground_plane_net);
 }
 std::vector<std::pair<std::string, std::string>> declared_pairs(const std::vector<ProjectCircuit>& circuits) {
     std::map<std::string, std::pair<std::string, std::string>> partner;

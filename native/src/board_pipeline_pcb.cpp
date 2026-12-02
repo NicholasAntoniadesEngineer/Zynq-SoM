@@ -261,13 +261,13 @@ void pcb_stages(Context& c){
         if(!c.options.layout){
             if(!screened.empty())chosen=screened.front();
         } else {
-            const auto layout_options=[&]{return layout::AdapterOptions{c.options.layout->plane_net,
+            const auto layout_options=[&](const PcbModel& model){return layout::AdapterOptions{c.options.layout->plane_net,
                 layout::project_edge_clearance(pcb_project_board_settings(pcb_emit_policy(stage.inputs.floorplan.project))),
-                c.options.layout->overmold_parts,stage.inputs.floorplan.place_clear,layout::authored_intent(stage.inputs),density};};
+                c.options.layout->overmold_parts,stage.inputs.floorplan.place_clear,layout::authored_intent(stage.inputs),density,model_pin_currents(stage.circuits,stage.inputs,model).pins};};
             const auto lay=[&](SearchAttempt& a){
                 a.promoted=true;
                 try{
-                    a.layout=layout::squeeze_stage(stage.inputs,a.placement->model,pcb_emit_policy(stage.inputs.floorplan.project),layout_options(),a.tuning);
+                    a.layout=layout::squeeze_stage(stage.inputs,a.placement->model,pcb_emit_policy(stage.inputs.floorplan.project),layout_options(a.placement->model),a.tuning);
                     const auto& m=a.layout->model;a.reached="S3";a.area=m.board_w*m.board_h;a.long_side=std::max(m.board_w,m.board_h);
                     a.airwire=layout::to_mm(a.layout->squeeze.routed_after);a.rear=a.layout->rear_after;
                     a.correct=!search.max_outline_mm||(std::max(m.board_w,m.board_h)<=std::max(search.max_outline_mm->first,search.max_outline_mm->second)&&
@@ -276,7 +276,7 @@ void pcb_stages(Context& c){
                 }catch(const std::exception& error){
                     a.reached="S3";a.first_finding=first_line(error.what());a.detail=error.what();
                     const PcbPlacementGatePolicy gates=pcb_placement_gate_policy(stage.inputs);
-                    const layout::ModelBinding handed=layout::bind_model(a.placement->model,pcb_emit_policy(stage.inputs.floorplan.project),&gates,layout_options());
+                    const layout::ModelBinding handed=layout::bind_model(a.placement->model,pcb_emit_policy(stage.inputs.floorplan.project),&gates,layout_options(a.placement->model));
                     a.handed=layout::document_json(handed.problem,handed.placement);
                 }
             };
@@ -562,7 +562,7 @@ void pcb_stages(Context& c){
             const auto& placed=*c.pcb;
             const layout::DensityChoice spacing{placed.inputs.floorplan.project.density,sheet_densities(load_board(c.paths.project_root,c.paths.module))};
             const layout::AdapterOptions judged{c.options.layout->plane_net,layout::project_edge_clearance(pcb_project_board_settings(pcb_emit_policy(placed.inputs.floorplan.project))),
-                    c.options.layout->overmold_parts,placed.inputs.floorplan.place_clear,layout::authored_intent(placed.inputs),spacing};
+                    c.options.layout->overmold_parts,placed.inputs.floorplan.place_clear,layout::authored_intent(placed.inputs),spacing,model_pin_currents(placed.circuits,placed.inputs,placed.placement.model).pins};
             const auto points=layout::check_test_points(placed.inputs,placed.placement.model,pcb_emit_policy(placed.inputs.floorplan.project),judged);
             gate("test_point_stubs",points.ok,points.summary());
             c.report("board_plan.txt",layout::plan_of(placed.inputs,placed.placement.model,pcb_emit_policy(placed.inputs.floorplan.project),judged).summary());

@@ -1,5 +1,6 @@
 #include "schgen/layout_adapter.hpp"
 #include "schgen/route_run.hpp"
+#include "schgen/route_ampacity.hpp"
 #include "schgen/layout_kernel.hpp"
 
 #include "schgen/board_schematic.hpp"
@@ -23,6 +24,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
+#include <limits>
+#include <optional>
 #include <filesystem>
 #include <map>
 #include <set>
@@ -657,6 +661,108 @@ Intent resolved_intent(const Problem& problem, const Placement& placement, const
 
 }
 
+std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, const std::map<std::string, double>& pin_amps, Nm track,
+                               Nm copper, Nm reach, const std::vector<char>& bound) {
+    const std::size_t count = problem.parts.size();
+    const auto slot_of = [&](std::size_t part, std::size_t pad) {
+        const Variant& variant = problem.footprints[problem.parts[part].footprint].top;
+        const auto found = std::find(variant.names.begin(), variant.names.end(), variant.pads[pad].name);
+        return static_cast<std::size_t>(found - variant.names.begin());
+    };
+    std::vector<std::map<int, std::vector<std::size_t>>> heavy(count);
+    for (std::size_t part = 0; part < count; ++part) {
+        if (problem.parts[part].part_class == PartClass::test_point || bound[part]) continue;
+        const Variant& variant = problem.footprints[problem.parts[part].footprint].top;
+        for (std::size_t pad = 0; pad < variant.pads.size(); ++pad) {
+            const int net = problem.parts[part].pad_nets[pad];
+            if (net == no_net || problem.nets[static_cast<std::size_t>(net)].category == Category::plane) continue;
+            const auto stated = pin_amps.find(problem.parts[part].reference + "." + variant.pads[pad].name);
+            if (stated == pin_amps.end() || route::width_for(std::abs(stated->second), copper, false) <= track) continue;
+            std::vector<std::size_t>& slots = heavy[part][net];
+            const std::size_t slot = slot_of(part, pad);
+            if (std::find(slots.begin(), slots.end(), slot) == slots.end()) slots.push_back(slot);
+        }
+    }
+    const auto unmovable = [&](std::size_t part) {
+        const Part& item = problem.parts[part];
+        return item.fixed || item.connector || item.module;
+    };
+    struct Edge {
+        std::size_t first = 0, second = 0;
+        int net = no_net;
+    };
+    std::vector<Edge> edges;
+    std::vector<std::vector<std::size_t>> next(count);
+    for (std::size_t first = 0; first < count; ++first)
+        for (const auto& [net, slots] : heavy[first])
+            for (std::size_t second = first + 1; second < count; ++second) {
+                if (heavy[second].count(net) == 0 || problem.parts[first].group != problem.parts[second].group) continue;
+                if (heavy[first].size() < 2 && heavy[second].size() < 2) continue;
+                if (unmovable(first) && unmovable(second)) continue;
+                edges.push_back({first, second, net});
+                next[first].push_back(second);
+                next[second].push_back(first);
+            }
+    if (edges.empty()) return {};
+    constexpr std::size_t unreached = std::numeric_limits<std::size_t>::max();
+    std::vector<std::size_t> hops(count, unreached);
+    std::deque<std::size_t> queue;
+    const auto spread = [&] {
+        while (!queue.empty()) {
+            const std::size_t at = queue.front();
+            queue.pop_front();
+            for (const std::size_t to : next[at])
+                if (hops[to] == unreached) {
+                    hops[to] = hops[at] + 1;
+                    queue.push_back(to);
+                }
+        }
+    };
+    for (std::size_t part = 0; part < count; ++part)
+        if (!next[part].empty() && unmovable(part)) {
+            hops[part] = 0;
+            queue.push_back(part);
+        }
+    spread();
+    for (;;) {
+        std::optional<std::size_t> root;
+        for (std::size_t part = 0; part < count; ++part)
+            if (!next[part].empty() && hops[part] == unreached && (!root || heavy[part].size() > heavy[*root].size())) root = part;
+        if (!root) break;
+        hops[*root] = 0;
+        queue.push_back(*root);
+        spread();
+    }
+    std::vector<Claim> links;
+    std::vector<char> member(count, 0);
+    for (const Edge& edge : edges) {
+        std::size_t anchor = edge.first, held = edge.second;
+        if (hops[held] < hops[anchor]) std::swap(anchor, held);
+        if (unmovable(held)) std::swap(anchor, held);
+        links.push_back({held, anchor, heavy[anchor][edge.net], reach, "heavy-current path"});
+        member[held] = 1;
+    }
+    for (const Claim& claim : intent.claims) {
+        if (!member[claim.part] || member[claim.owner] || unmovable(claim.owner)) continue;
+        std::set<int> shared;
+        const Variant& owner = problem.footprints[problem.parts[claim.owner].footprint].top;
+        for (std::size_t pad = 0; pad < owner.pads.size(); ++pad)
+            if (std::find(claim.names.begin(), claim.names.end(), slot_of(claim.owner, pad)) != claim.names.end())
+                shared.insert(problem.parts[claim.owner].pad_nets[pad]);
+        std::vector<std::size_t> names;
+        const Variant& variant = problem.footprints[problem.parts[claim.part].footprint].top;
+        for (std::size_t pad = 0; pad < variant.pads.size(); ++pad)
+            if (shared.count(problem.parts[claim.part].pad_nets[pad]) != 0 &&
+                std::find(names.begin(), names.end(), slot_of(claim.part, pad)) == names.end())
+                names.push_back(slot_of(claim.part, pad));
+        if (names.empty())
+            throw LayoutError("layout: " + problem.parts[claim.owner].reference + " serves " + problem.parts[claim.part].reference +
+                              " on the heavy-current path but shares no net with it");
+        links.push_back({claim.owner, claim.part, names, claim.reach, claim.role});
+    }
+    return links;
+}
+
 ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, const PcbPlacementGatePolicy* gates,
                         const AdapterOptions& options) {
     ModelBinding binding;
@@ -851,6 +957,15 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         part.field_sensitive = part.field_sensitive || role.field_sensitive;
         part.field_source = part.field_source || loop_inductor[claim.part] != 0;
     }
+    std::vector<char> bound(problem.parts.size(), 0);
+    for (std::size_t part = 0; part < problem.parts.size(); ++part) bound[part] = regulator[part] || loop_inductor[part];
+    for (const PadGap& rule : problem.constraints.pad_gaps) bound[rule.anchor] = bound[rule.member] = 1;
+    for (const NearestGap& rule : problem.constraints.nearest_gaps) {
+        bound[rule.anchor] = 1;
+        for (const std::size_t member : rule.members) bound[member] = 1;
+    }
+    intent.paths = heavy_paths(problem, intent, options.pin_amps, ceil_nm(policy.power_track),
+                               to_nm(board_stackup().copper.front().thickness_mm), hold_policy().owner_reach, bound);
     derive_ownership(problem, binding.placement, hold_policy(), intent);
     apply_density(problem, options.density);
     validate(problem, binding.placement);
