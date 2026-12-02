@@ -1,6 +1,5 @@
 #include "schgen/layout_adapter.hpp"
 #include "schgen/route_run.hpp"
-#include "schgen/route_ampacity.hpp"
 #include "schgen/layout_kernel.hpp"
 
 #include "schgen/board_schematic.hpp"
@@ -692,12 +691,8 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         const Category category = category_of(model, policy, options, name);
         const double clearance = category == Category::power ? policy.power_clearance : policy.default_clearance;
         const bool poured = category == Category::power && power_layer && net_sheets[name].size() >= static_cast<std::size_t>(constants::rail_spread.value);
-        int pull = options.intent.fast_nets.count(name) != 0 ? static_cast<int>(constants::fast_pull.value)
-                   : poured ? 0 : category == Category::power ? static_cast<int>(constants::power_pull.value) : 1;
-        const auto carried = options.net_amps.find(name);
-        if (!poured && carried != options.net_amps.end() && carried->second > 0)
-            pull = std::max(pull, static_cast<int>(std::ceil(static_cast<double>(route::width_for(carried->second, to_nm(board_stackup().copper.front().thickness_mm), false)) /
-                                                             static_cast<double>(ceil_nm(policy.default_track)))));
+        const int pull = options.intent.fast_nets.count(name) != 0 ? static_cast<int>(constants::fast_pull.value)
+                         : poured ? 0 : category == Category::power ? static_cast<int>(constants::power_pull.value) : 1;
         problem.nets.push_back({name, category, to_nm(clearance), {}, pull});
     }
 
@@ -863,19 +858,6 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
 }
 
 double role_reach(const std::string& role) { return rules::role_rule(role).reach->value; }
-
-std::map<std::string, double> net_amps(const PcbModel& model, const std::map<std::string, double>& pin_amps) {
-    std::map<std::string, std::pair<double, double>> sums;
-    for (const auto& instance : model.insts)
-        for (const auto& [pad, net] : instance.pad_nets) {
-            const auto stated = pin_amps.find(instance.ref + "." + pad);
-            if (stated == pin_amps.end() || net.second.empty()) continue;
-            (stated->second > 0 ? sums[net.second].first : sums[net.second].second) += std::abs(stated->second);
-        }
-    std::map<std::string, double> out;
-    for (const auto& [net, sum] : sums) out[net] = std::max(sum.first, sum.second);
-    return out;
-}
 
 AuthoredIntent authored_intent(const PcbPlacementInput& inputs) {
     std::map<std::string, std::int64_t> bands;
