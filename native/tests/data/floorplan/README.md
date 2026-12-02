@@ -1,5 +1,13 @@
 # Frozen floorplan contracts
 
+Board-input oracle retired (2026-12-02): the boards' sheets changed (the carrier lost
+`motor_pwm` and `motor_sense`, every board gained `fan`, the ESC circuits moved to the
+motor carrier) and the owner ruled out backwards compatibility. `board_inputs_contracts`
+no longer projects the live circuits back to `input.sheets` or compares the regulator
+count with `input.regulators`; it checks that the board inputs carry the project
+circuits and the power analysis unchanged. The files here are unchanged and remain the
+fixed inputs of the floorplan algorithm contracts.
+
 Notes removal (2026-11-21): the hand-typed placement notes left the tool (task R5,
 archived in `removed/floorplan_prose/`). `carrier.json` and `devkit_mini.json` lost
 their `expected.notes` array; the four `.md` and `.svg` expectations lost the note
