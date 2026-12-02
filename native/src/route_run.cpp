@@ -437,23 +437,27 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             SearchSetup loaded = setup.search;
             loaded.amps = state.load;
             loaded.budget = static_cast<std::size_t>(static_cast<double>(loaded.budget) * std::max(1.0, nearest / constants::budget_span.value));
-            SearchSetup probe = loaded;
-            probe.budget = static_cast<std::size_t>(constants::probe_budget.value);
             const std::vector<std::size_t>& ends = stubbed[pick].empty() ? job.terminals[pick].items : stubbed[pick];
-            SearchResult found = find_path(world, probe, job.net, ends, tree);
-            opened += found.opened;
-            const bool walled = !found.path && !found.exhausted;
+            bool walled = false;
+            const auto seek = [&](SearchSetup wanted) {
+                const std::size_t most = wanted.budget;
+                bool back = true;
+                for (std::size_t budget = static_cast<std::size_t>(constants::probe_budget.value);; budget *= static_cast<std::size_t>(constants::probe_growth.value), back = !back) {
+                    wanted.budget = std::min(budget, most);
+                    SearchResult result = back ? find_path(world, wanted, job.net, ends, tree) : find_path(world, wanted, job.net, tree, ends);
+                    opened += result.opened;
+                    walled = !result.path && !result.exhausted && back;
+                    if (result.path || !result.exhausted || wanted.budget == most) return result;
+                }
+            };
+            SearchResult found = seek(loaded);
+            const bool shut = walled;
             const std::vector<std::size_t> wall = found.blockers;
-            if (!found.path && !walled) {
-                found = find_path(world, loaded, job.net, tree, ends);
-                opened += found.opened;
-            }
             std::vector<std::size_t> added;
             if (!found.path || !commit_sound(world, *found.path, added)) {
-                SearchSetup slim = walled ? probe : loaded;
+                SearchSetup slim = loaded;
                 slim.narrowest = true;
-                found = find_path(world, slim, job.net, walled ? ends : tree, walled ? tree : ends);
-                opened += found.opened;
+                found = seek(slim);
             }
             if (added.empty() && (!found.path || !commit_sound(world, *found.path, added))) {
                 state.outcome.failure += (state.outcome.failure.empty() ? "" : "; ") + std::string(found.exhausted ? "search budget spent" : "no path") + " to " +
@@ -462,8 +466,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 SearchSetup through = loaded;
                 through.soft_from = fixed;
                 through.narrowest = true;
-                const SearchResult probed = find_path(world, through, job.net, tree, ends);
-                opened += probed.opened;
+                const SearchResult probed = seek(through);
                 if (probed.path && !probed.crossed.empty()) {
                     std::vector<int> through_nets;
                     for (const std::size_t id : probed.crossed)
@@ -477,7 +480,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 } else {
                     state.outcome.spent = state.outcome.spent || probed.exhausted;
                     state.outcome.failure += probed.exhausted ? ", and no way found even through routed copper before the budget was spent" : ", shut in by parts and fixed copper alone";
-                    note_walls(world, walled ? wall : found.blockers, fixed, job.net, job.terminals[pick].centre, tally, state.wall_items);
+                    note_walls(world, shut ? wall : found.blockers, fixed, job.net, job.terminals[pick].centre, tally, state.wall_items);
                 }
                 continue;
             }

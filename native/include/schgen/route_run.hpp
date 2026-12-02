@@ -17,7 +17,9 @@ inline constexpr NamedConstant rip_nets{"rip_nets", 3, "nets", "policy",
 inline constexpr NamedConstant rip_cap{"rip_cap", 4, "times", "policy",
     "times one net may be pulled out for others before it is left alone, so two nets cannot displace each other for ever"};
 inline constexpr NamedConstant probe_budget{"probe_budget", 30000, "points", "policy",
-    "lattice points opened from the blocked end to find what walls it in"};
+    "lattice points the first search for a connection may open, from the end still to be joined; an end shut in a small pocket is found out at the cost of the pocket"};
+inline constexpr NamedConstant probe_growth{"probe_growth", 4, "times", "policy",
+    "factor by which the budget grows each time a connection is looked for again from its other end, up to the budget the connection is allowed: the searches before the last together open a third of what the last opens, and a search that ends with nothing left to open, from either end, proves there is no way without the rest of the budget being spent"};
 inline constexpr NamedConstant dense_pins{"dense_pins", 8, "pads", "policy",
     "pads a part needs before its crowded pins are given exit stubs; smaller parts are reached from any side"};
 inline constexpr NamedConstant stub_step{"stub_step", 10000, "nm", "policy",
@@ -50,7 +52,7 @@ inline constexpr NamedConstant budget_span{"budget_span", 10000000, "nm", "measu
     "distance between the two ends of a connection that the base search budget is meant for; a longer connection gets the budget in proportion, since a way round copper already laid opens points along its whole length. Measured on the carrier 2026-12-02 (layout seed 1 of run c2): the first pass joined 1433 of 1526 connections with it against 1412 without, and the connections left open for want of budget fell from 54 to 14"};
 inline constexpr NamedConstant progress_stride{"progress_stride", 50, "nets", "policy",
     "nets laid between two lines of the progress log in the first pass: about thirty lines on the carrier's 1500 connections, enough to see where a long run spends its time without a line per net"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span, progress_stride, budget_span};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span, progress_stride, budget_span};
 }
 
 struct RunSetup {
