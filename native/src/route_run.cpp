@@ -98,6 +98,36 @@ std::vector<Job> jobs_of(const World& world) {
     return jobs;
 }
 
+bool laid_before(const Board& board, const Job& a, const Job& b) {
+    const auto local = [&](const Job& job) { return !job.plane && job.span <= constants::local_span.value; };
+    if (local(a) != local(b)) return local(a);
+    if (a.plane != b.plane) return a.plane;
+    const bool stated_a = board.nets[static_cast<std::size_t>(a.net)].net_class != 0, stated_b = board.nets[static_cast<std::size_t>(b.net)].net_class != 0;
+    if (stated_a != stated_b) return stated_a;
+    if (a.span != b.span) return a.span < b.span;
+    return a.net < b.net;
+}
+
+std::vector<std::pair<std::size_t, std::size_t>> couples_of(const Board& board, const std::vector<const Job*>& jobs) {
+    std::vector<std::pair<std::size_t, std::size_t>> couples;
+    std::vector<bool> taken(jobs.size(), false);
+    for (std::size_t index = 0; index < jobs.size(); ++index) {
+        const Job& one = *jobs[index];
+        const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(one.net)].net_class];
+        if (one.plane || taken[index] || entry.pair_width <= 0 || one.terminals.size() != 2) continue;
+        for (std::size_t other = index + 1; other < jobs.size(); ++other) {
+            const Job& two = *jobs[other];
+            if (two.plane || taken[other] || two.terminals.size() != 2 || board.nets[static_cast<std::size_t>(two.net)].net_class != board.nets[static_cast<std::size_t>(one.net)].net_class ||
+                !pair_names(board.nets[static_cast<std::size_t>(one.net)].name, board.nets[static_cast<std::size_t>(two.net)].name))
+                continue;
+            couples.emplace_back(index, other);
+            taken[index] = taken[other] = true;
+            break;
+        }
+    }
+    return couples;
+}
+
 std::size_t pads_named(const Board& board, const Item& pad) {
     if (pad.kind != ItemKind::pad) return 0;
     return static_cast<std::size_t>(std::count_if(board.fixed.begin(), board.fixed.end(), [&](const Item& item) { return item.kind == ItemKind::pad && item.owner == pad.owner; }));
@@ -1062,6 +1092,36 @@ std::vector<ShutExit> shut_exits(const World& world) {
     return shut;
 }
 
+std::vector<PairNets> differential_pairs(const World& world) {
+    const Board& board = world.board();
+    std::vector<Job> jobs = jobs_of(world);
+    std::stable_sort(jobs.begin(), jobs.end(), [&](const Job& a, const Job& b) { return laid_before(board, a, b); });
+    std::vector<const Job*> listed;
+    for (const Job& job : jobs) listed.push_back(&job);
+    std::vector<PairNets> pairs;
+    for (const auto& [one, two] : couples_of(board, listed)) pairs.push_back({jobs[one].net, jobs[two].net});
+    return pairs;
+}
+
+std::vector<CrowdedPin> crowded_pins(const World& world) {
+    std::vector<CrowdedPin> pins;
+    for (const Exit& exit : crowded_exits(world, false)) {
+        const std::string& owner = world.board().fixed[exit.pad].owner;
+        pins.push_back({exit.pad, owner.substr(0, owner.find('.')), exit.along_x, exit.sign, exit.along_x ? exit.centre.x : exit.centre.y, exit.rank});
+    }
+    return pins;
+}
+
+std::vector<JoinJob> join_jobs(const World& world) {
+    std::vector<JoinJob> out;
+    for (const Job& job : jobs_of(world)) {
+        JoinJob entry{job.net, job.plane, {}, job.planted};
+        for (const Terminal& terminal : job.terminals) entry.terminals.push_back(terminal.items);
+        out.push_back(std::move(entry));
+    }
+    return out;
+}
+
 RunReport route_all(World& world, const RunSetup& stated) {
     const Board& board = world.board();
     std::vector<State> states;
@@ -1091,34 +1151,13 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         states.push_back(std::move(state));
     }
-    const auto local = [&](const State& state) { return !state.job.plane && state.job.span <= constants::local_span.value; };
-    std::stable_sort(states.begin(), states.end(), [&](const State& a, const State& b) {
-        if (local(a) != local(b)) return local(a);
-        if (a.job.plane != b.job.plane) return a.job.plane;
-        const bool stated_a = board.nets[static_cast<std::size_t>(a.job.net)].net_class != 0, stated_b = board.nets[static_cast<std::size_t>(b.job.net)].net_class != 0;
-        if (stated_a != stated_b) return stated_a;
-        if (a.job.span != b.job.span) return a.job.span < b.job.span;
-        return a.job.net < b.job.net;
-    });
+    std::stable_sort(states.begin(), states.end(), [&](const State& a, const State& b) { return laid_before(board, a.job, b.job); });
     RunReport report;
     RunSetup setup = stated;
     for (const ShutExit& shut : shut_exits(world)) report.shut_pins.push_back(shut.pin + " (" + shut.blocker + ")");
-    std::vector<std::pair<std::size_t, std::size_t>> couples;
-    std::vector<bool> taken(states.size(), false);
-    for (std::size_t index = 0; index < states.size(); ++index) {
-        const State& one = states[index];
-        const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(one.job.net)].net_class];
-        if (one.job.plane || taken[index] || entry.pair_width <= 0 || one.job.terminals.size() != 2) continue;
-        for (std::size_t other = index + 1; other < states.size(); ++other) {
-            if (states[other].job.plane || taken[other] || states[other].job.terminals.size() != 2 ||
-                board.nets[static_cast<std::size_t>(states[other].job.net)].net_class != board.nets[static_cast<std::size_t>(one.job.net)].net_class ||
-                !pair_names(board.nets[static_cast<std::size_t>(one.job.net)].name, board.nets[static_cast<std::size_t>(states[other].job.net)].name))
-                continue;
-            couples.emplace_back(index, other);
-            taken[index] = taken[other] = true;
-            break;
-        }
-    }
+    std::vector<const Job*> listed;
+    for (const State& state : states) listed.push_back(&state.job);
+    const std::vector<std::pair<std::size_t, std::size_t>> couples = couples_of(board, listed);
     std::set<int> paired;
     for (const auto& [one, two] : couples) {
         paired.insert(states[one].job.net);
@@ -1186,6 +1225,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
             continue;
         }
         ++report.coupled_pairs;
+        report.coupled_nets.push_back(one.job.net);
+        report.coupled_nets.push_back(two.job.net);
         report.coupled_length += laid.coupled_length;
         report.breakout_length += laid.loose_length;
         std::ostringstream row;
@@ -1231,11 +1272,15 @@ RunReport route_all(World& world, const RunSetup& stated) {
     }
     const GlobalPlan global = plan_global(world, planned, setup.search.via * static_cast<Nm>(constants::global_via_ratio.value));
     report.global = global.report.text;
+    report.global_overuse = global.report.overuse.empty() ? 0 : global.report.overuse[global.report.kept - 1];
+    report.crowded_cells = global.report.crowded;
     setup.search.guide = &global.guide;
     tell("global plan in " + std::to_string(global.report.rounds) + " rounds, overuse left " + std::to_string(global.report.overuse.empty() ? 0.0 : global.report.overuse.back()));
     tell("pairs coupled " + std::to_string(report.coupled_pairs) + " of " + std::to_string(couples.size()) + ", lattice points " + std::to_string(report.opened));
     const std::size_t fixed = world.size();
     if (setup.pairs_only) {
+        for (const Lane& lane : setup.search.lanes)
+            if (std::find(report.coupled_nets.begin(), report.coupled_nets.end(), lane.net) == report.coupled_nets.end()) report.lanes.push_back(lane);
         for (const State& state : states) {
             report.links += state.coupled ? state.outcome.links : 0;
             report.joined += state.coupled ? state.outcome.joined : 0;

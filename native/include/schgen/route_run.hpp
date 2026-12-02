@@ -90,6 +90,10 @@ struct RunReport {
     std::vector<std::pair<double, std::string>> pair_skews;
     double length = 0;
     std::vector<std::size_t> pass_failures;
+    std::vector<int> coupled_nets;
+    std::vector<Lane> lanes;
+    double global_overuse = 0;
+    std::vector<std::string> crowded_cells;
     bool complete() const { return links == joined; }
     std::string summary(const Board& board) const;
 };
@@ -98,7 +102,29 @@ struct ShutExit {
     std::string pin, blocker;
 };
 
+struct PairNets {
+    int first = no_net, second = no_net;
+};
+
+struct CrowdedPin {
+    std::size_t pad = 0;
+    std::string part;
+    bool along_x = false;
+    Nm sign = 1, line = 0;
+    std::size_t rank = 0;
+};
+
+struct JoinJob {
+    int net = no_net;
+    bool plane = false;
+    std::vector<std::vector<std::size_t>> terminals;
+    std::vector<std::size_t> planted;
+};
+
 std::vector<ShutExit> shut_exits(const World& world);
+std::vector<PairNets> differential_pairs(const World& world);
+std::vector<CrowdedPin> crowded_pins(const World& world);
+std::vector<JoinJob> join_jobs(const World& world);
 RunReport route_all(World& world, const RunSetup& setup);
 
 }

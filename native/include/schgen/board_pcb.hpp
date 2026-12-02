@@ -42,7 +42,8 @@ struct PouredBoard {
 };
 struct RoutedBoardFiles {
     std::string board_text, report, setup_text, left;
-    bool complete = false;
+    bool complete = false, ready = false;
+    std::string ready_report;
 };
 std::string board_route_setup(const BoardPcbStage& stage);
 RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text);

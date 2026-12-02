@@ -9,6 +9,7 @@
 #include "schgen/layout_adapter.hpp"
 #include "schgen/rail_currents.hpp"
 #include "schgen/route_bridge.hpp"
+#include "schgen/route_ready.hpp"
 #include "schgen/stackup.hpp"
 
 namespace schgen {
@@ -133,8 +134,12 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
 std::string board_route_setup(const BoardPcbStage& stage) { return route::setup_text(route_setup_of(stage)); }
 RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text) {
     const route::RunSetup setup = route_setup_of(stage);
-    route::RoutedBoard routed = route::route_board(board_text, parse_json_text(project_text), setup);
-    return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), std::move(routed.left), routed.complete};
+    const JsonNode project = parse_json_text(project_text);
+    const route::Readiness ready = route::route_ready(board_text, project, setup);
+    if (!ready.ready())
+        return {board_text, ready.report, route::setup_text(setup), "not route ready, " + std::to_string(ready.findings()) + " findings (reports/route_ready.txt)", false, false, ready.report};
+    route::RoutedBoard routed = route::route_board(board_text, project, setup);
+    return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), std::move(routed.left), routed.complete, true, ready.report};
 }
 PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy, std::size_t power_seeds) {
     if (power_seeds == 0) throw ProjectError("power layer: at least one power seed must be planned");

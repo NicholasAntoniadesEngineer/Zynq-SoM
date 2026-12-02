@@ -63,6 +63,7 @@ public:
 struct GlobalReport {
     std::size_t rounds = 0, kept = 0, nets = 0, links = 0, vias = 0;
     std::vector<double> overuse;
+    std::vector<std::string> crowded;
     std::string text;
 };
 
