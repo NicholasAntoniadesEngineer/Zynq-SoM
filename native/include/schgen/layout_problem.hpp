@@ -124,7 +124,7 @@ struct PadGap {
     std::string source;
     bool rigid = true, derived = false;
     Nm reach = 0;
-    bool same_face = false, or_under = false, first = false;
+    bool same_face = false, or_under = false, first = false, path = false;
 };
 
 struct NearestGap {
@@ -169,7 +169,7 @@ struct ConnectorRules {
     double band_share = 0;
 };
 
-enum class Tie : std::uint8_t { none, contract, authored, released, signal, rail, shared, bridge, unattached };
+enum class Tie : std::uint8_t { none, contract, authored, released, signal, rail, shared, bridge, path, unattached };
 
 struct Ownership {
     Tie tie = Tie::none;
@@ -269,7 +269,7 @@ struct Claim {
     bool same_face = false, or_under = false, first = false;
 };
 struct Intent {
-    std::vector<Claim> claims;
+    std::vector<Claim> claims, paths;
     std::vector<std::size_t> released;
 };
 Nm squared_pad_gap(const Problem& problem, const PadGap& rule, const Pose& anchor, const Pose& member);

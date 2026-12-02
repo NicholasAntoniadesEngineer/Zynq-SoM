@@ -1,3 +1,4 @@
+#include "schgen/layout_adapter.hpp"
 #include "schgen/layout_arrange.hpp"
 #include "schgen/layout_construct.hpp"
 #include "schgen/layout_density.hpp"
@@ -33,6 +34,8 @@ constexpr Point cluster_first{70 * unit, 10 * unit}, cluster_second{74 * unit, 1
 constexpr Point cluster_third{70 * unit, 14 * unit}, cluster_fourth{74 * unit, 14 * unit};
 constexpr Point remote_site{90 * unit, 70 * unit};
 constexpr Nm tap_limit = 3 * unit;
+constexpr Nm power_track = 2 * unit / 5, outer_copper = 7 * unit / 200;
+constexpr double heavy_amps = 5, light_amps = 0.1;
 constexpr Point tap_owner{20 * unit, 60 * unit}, tap_mate{40 * unit, 60 * unit};
 constexpr Point tap_beside{23 * unit, 60 * unit}, tap_between{30 * unit, 61 * unit}, tap_astray{30 * unit, 70 * unit};
 constexpr Point round_first{30 * unit, 60 * unit}, round_second{33 * unit, 63 * unit};
@@ -981,6 +984,87 @@ void owned_parts_are_seated_by_rule() {
     require(pad_gap_length(scene.problem, first, scoped.placement()) <= first.limit, "the scoped part sits within its tie");
 }
 
+void heavy_current_paths_tie_series_parts_in_order() {
+    Scene scene;
+    const auto two = scene.footprint("two", square_variant(fixture::pad_half, fixture::passive_pins, false));
+    const auto one = scene.footprint("one", square_variant(fixture::pad_half, 1, false));
+    scene.add("J1", "path", one, fixture::first_site).connector = true;
+    scene.add("F", "path", two, fixture::subject_site);
+    scene.add("Q", "path", two, fixture::core_site);
+    scene.add("J2", "path", one, fixture::remote_site).connector = true;
+    scene.add("C", "path", two, fixture::cluster_first);
+    scene.add("U", "path", one, fixture::cluster_second);
+    const auto inlet = scene.net("in", Category::power), middle = scene.net("mid", Category::power), outlet = scene.net("out", Category::power);
+    const auto pin = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    pin(0, 0, inlet);
+    pin(1, 0, inlet);
+    pin(1, 1, middle);
+    pin(2, 0, middle);
+    pin(2, 1, outlet);
+    pin(3, 0, outlet);
+    pin(4, 0, middle);
+    pin(5, 0, middle);
+    const std::map<std::string, double> heavy{{"J1.1", fixture::heavy_amps}, {"F.1", -fixture::heavy_amps}, {"F.2", fixture::heavy_amps},
+                                              {"Q.1", -fixture::heavy_amps}, {"Q.2", fixture::heavy_amps}, {"J2.1", -fixture::heavy_amps},
+                                              {"U.1", -fixture::light_amps}};
+    Intent intent;
+    intent.claims.push_back({2, 5, {0}, fixture::tie_reach, "sense"});
+    const std::vector<char> free(scene.problem.parts.size(), 0);
+    const auto links = heavy_paths(scene.problem, intent, heavy, fixture::power_track, fixture::outer_copper, fixture::tap_limit, free);
+    const auto linked = [&](std::size_t owner, std::size_t part) {
+        return std::any_of(links.begin(), links.end(), [&](const Claim& link) { return link.owner == owner && link.part == part; });
+    };
+    require(links.size() == 4 && linked(0, 1) && linked(1, 2) && linked(3, 2),
+            "each series part is tied to its neighbours on the heavy path, starting from the connector ends");
+    require(linked(2, 5), "the part that serves a path part by an authored claim follows the path part");
+    require(!std::any_of(links.begin(), links.end(), [](const Claim& link) { return link.part == 4 || link.part == 0 || link.part == 3; }),
+            "a part that carries no current on the path and the connector ends are never moved by a path tie");
+    std::map<std::string, double> light;
+    for (const auto& [name, amps] : heavy) light[name] = amps > 0 ? fixture::light_amps : -fixture::light_amps;
+    require(heavy_paths(scene.problem, intent, light, fixture::power_track, fixture::outer_copper, fixture::tap_limit, free).empty(),
+            "a current that fits the power class track ties nothing");
+    std::vector<char> looped = free;
+    looped[2] = 1;
+    const auto kept_out = heavy_paths(scene.problem, intent, heavy, fixture::power_track, fixture::outer_copper, fixture::tap_limit, looped);
+    require(std::none_of(kept_out.begin(), kept_out.end(), [](const Claim& link) { return link.part == 2 || link.owner == 2; }),
+            "a part whose place a regulator loop or a placement contract already sets is left to those rules");
+    Problem owned = scene.problem;
+    intent.paths = links;
+    derive_ownership(owned, scene.placement, {fixture::tap_limit, fixture::land_spill, fixture::tie_reach}, intent);
+    require(owned.ownership[1].tie == Tie::path && owned.ownership[2].tie == Tie::path && owned.ownership[5].tie == Tie::path,
+            "a part on the path is owned by the path, not by its rail or its authored claim");
+    require(std::count_if(owned.constraints.soft_gaps.begin(), owned.constraints.soft_gaps.end(), [](const PadGap& rule) { return rule.path; }) == 4,
+            "every path tie is a preference the gathering pass reads");
+}
+
+void gathering_seats_a_path_part_beside_its_predecessor() {
+    Scene scene;
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+    scene.add("J", "path", small, fixture::tap_owner).fixed = true;
+    scene.add("F", "path", small, fixture::remote_site);
+    const auto net = scene.net("heavy", Category::power);
+    scene.connect(net, 0);
+    scene.connect(net, 1);
+    PadGap link{0, 1, {0}, fixture::tap_limit, Sense::at_most, "heavy-current path from J to F", true, false, fixture::tap_limit};
+    link.path = true;
+    scene.problem.constraints.soft_gaps.push_back(link);
+    {
+        Kernel kernel(scene.problem, scene.placement);
+        const std::string report = gather_paths(kernel, default_squeeze());
+        require(report.find("every link within reach") != std::string::npos &&
+                pad_gap_length(scene.problem, link, kernel.placement()) <= fixture::tap_limit,
+                "the gathering pass seats a far path part within reach of its predecessor: " + report);
+    }
+    scene.problem.parts[1].spacing = fixture::construct_reach;
+    Kernel kernel(scene.problem, scene.placement);
+    const std::string report = gather_paths(kernel, default_squeeze());
+    require(report.find("LEFT heavy-current link J -> F") != std::string::npos,
+            "a link that cannot be brought within reach is named in the report: " + report);
+}
+
 void test_points_keep_no_added_gap_from_their_net() {
     Scene scene;
     const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
@@ -1303,6 +1387,8 @@ int main() {
     try {
         test_points_stay_on_their_net();
         test_points_keep_no_added_gap_from_their_net();
+        heavy_current_paths_tie_series_parts_in_order();
+        gathering_seats_a_path_part_beside_its_predecessor();
         plug_paths_stay_clear();
         blocked_plug_paths_are_repaired();
         parts_wait_off_the_board();

@@ -1051,7 +1051,7 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
     };
     std::vector<std::size_t> order;
     for (std::size_t index = 0; index < rules.size(); ++index)
-        if (rules[index].sense == Sense::at_most) order.push_back(index);
+        if (rules[index].sense == Sense::at_most && !rules[index].path) order.push_back(index);
     std::stable_sort(order.begin(), order.end(),
                      [&](std::size_t a, std::size_t b) {
                          if (rules[a].first != rules[b].first) return rules[a].first;

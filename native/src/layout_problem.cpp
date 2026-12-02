@@ -33,6 +33,7 @@ const char* tie_name(Tie tie) {
     case Tie::rail: return "rail";
     case Tie::shared: return "shared";
     case Tie::bridge: return "bridge";
+    case Tie::path: return "path";
     case Tie::unattached: return "unattached";
     case Tie::none: break;
     }
@@ -186,9 +187,29 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
         rule.limit = std::max(reach, pad_gap_length(problem, rule, placement)) + policy.hold_slack;
         holds.push_back(std::move(rule));
     };
+    std::vector<char> on_path(count, 0);
+    const Nm span = static_cast<Nm>(std::hypot(static_cast<double>(problem.board.width), static_cast<double>(problem.board.height)));
+    for (const Claim& link : intent.paths) {
+        if (link.part >= count || link.owner >= count || link.part == link.owner)
+            throw LayoutError("layout: a heavy-current path link names a part outside the problem or ties a part to itself");
+        const Part& member = problem.parts[link.part];
+        if (member.fixed || member.connector || member.module)
+            throw LayoutError("layout: the heavy-current path would move " + member.reference + ", which is fixed, a connector or the module");
+        if (!on_path[link.part]) problem.ownership[link.part] = {Tie::path, link.owner};
+        on_path[link.part] = 1;
+        PadGap rule{link.owner, link.part, link.names, link.reach, Sense::at_most,
+                    "heavy-current path from " + problem.parts[link.owner].reference + " to " + member.reference, true, false, link.reach};
+        rule.path = true;
+        problem.constraints.soft_gaps.push_back(rule);
+        rule.source = "hold of " + rule.source;
+        rule.derived = true;
+        rule.limit = span;
+        holds.push_back(std::move(rule));
+    }
     for (std::size_t part = 0; part < count; ++part) {
         if (problem.parts[part].fixed || problem.parts[part].connector) continue;
         Ownership& entry = problem.ownership[part];
+        if (on_path[part]) continue;
         if (claimed[part]) {
             entry = {Tie::authored, claimed[part]->owner};
             own(part, claimed[part]->owner, claimed[part]->names, claimed[part]->reach, claimed[part]->same_face,
