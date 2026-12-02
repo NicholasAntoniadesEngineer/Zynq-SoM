@@ -539,7 +539,15 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             const bool shut = walled;
             const std::vector<std::size_t> wall = found.blockers;
             std::vector<std::size_t> added;
-            if (!found.path || !foreign(found).empty() || !commit_sound(world, *found.path, added)) {
+            bool laid = found.path && foreign(found).empty() && commit_sound(world, *found.path, added);
+            if (!laid && setup.negotiate && found.path) {
+                SearchResult clear = seek(loaded);
+                if (clear.path && commit_sound(world, *clear.path, added)) {
+                    found = std::move(clear);
+                    laid = true;
+                }
+            }
+            if (!laid) {
                 through.narrowest = true;
                 SearchResult slim = seek(through);
                 const bool spent = found.exhausted;
