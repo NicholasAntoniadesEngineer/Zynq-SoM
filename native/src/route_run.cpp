@@ -436,6 +436,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             joined[pick] = 1;
             SearchSetup loaded = setup.search;
             loaded.amps = state.load;
+            loaded.budget = static_cast<std::size_t>(static_cast<double>(loaded.budget) * std::max(1.0, nearest / constants::budget_span.value));
             SearchSetup probe = loaded;
             probe.budget = static_cast<std::size_t>(constants::probe_budget.value);
             const std::vector<std::size_t>& ends = stubbed[pick].empty() ? job.terminals[pick].items : stubbed[pick];
@@ -1106,7 +1107,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 planned.push_back({state.job.net, false, {entry.pins[terminal], {centre_of(world.item(tap)), world.item(tap).first, world.item(tap).last}}});
         planned.push_back(std::move(entry));
     }
-    const GlobalPlan global = plan_global(world, planned, setup.search.via);
+    const GlobalPlan global = plan_global(world, planned, setup.search.via * static_cast<Nm>(constants::global_via_ratio.value));
     report.global = global.report.text;
     setup.search.guide = &global.guide;
     tell("global plan in " + std::to_string(global.report.rounds) + " rounds, overuse left " + std::to_string(global.report.overuse.empty() ? 0.0 : global.report.overuse.back()));

@@ -21,13 +21,15 @@ inline constexpr NamedConstant global_growth{"global_growth", 1.3, "ratio", "sou
     "factor on that cost after every round, so that sharing grows dearer until no net shares; VPR --pres_fac_mult 1.3 (same page, read 2026-12-02)"};
 inline constexpr NamedConstant global_memory{"global_memory", 1, "ratio", "source",
     "cost a cell side or via site keeps for every unit it was overused by in a past round, so nets that can go elsewhere learn to; VPR --acc_fac 1 (same page, read 2026-12-02)"};
+inline constexpr NamedConstant global_via_ratio{"global_via_ratio", 4, "ratio", "measured",
+    "factor on the detailed search's via length when the global plan prices a layer change: a via stands on every layer and shuts the pins beside it in, which a cell's count of via sites does not show. Measured on the carrier 2026-12-02 (layout seed 1 of run c2, budgets scaled by span): the first pass joined 1440 of 1526 connections with the plan at this factor, 1433 with no plan; at factor 1 the plan sent whole buses to inner layers through vias beside their connector and joined fewer than no plan"};
 inline constexpr NamedConstant global_patience{"global_patience", 8, "rounds", "policy",
     "rounds the negotiation goes on without a round better than the best so far before it stops and keeps that best round; the cost of sharing grows by 1.3 a round, so after eight more rounds it is eight times dearer and a plan that has not improved by then is being driven into longer detours, not better ones"};
 inline constexpr NamedConstant stray_ratio{"stray_ratio", 3, "ratio", "policy",
     "times its length a step of the detailed search costs outside the cells its net was planned through: a track leaves its planned way only when staying costs it three times the detour, so the room the plan kept for other nets' pins is not taken by the first net laid"};
 inline constexpr NamedConstant crowded_listed{"crowded_listed", 12, "cells", "policy",
     "overused cells the global report names, the worst first; enough to show where a board is crowded without listing every cell"};
-inline constexpr std::array route_global_registry{global_tracks, global_rounds, global_pressure, global_growth, global_memory, global_patience, stray_ratio, crowded_listed};
+inline constexpr std::array route_global_registry{global_tracks, global_rounds, global_pressure, global_growth, global_memory, global_via_ratio, global_patience, stray_ratio, crowded_listed};
 }
 
 struct GlobalPin {
