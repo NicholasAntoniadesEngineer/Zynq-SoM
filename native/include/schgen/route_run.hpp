@@ -34,10 +34,6 @@ inline constexpr NamedConstant tidy_greed{"tidy_greed", 1.2, "ratio", "policy",
     "weight of the remaining-distance estimate when a finished net is routed again alone; nearer one than the first search, so the path found is within a fifth of the shortest"};
 inline constexpr NamedConstant pair_rounds{"pair_rounds", 4, "rounds", "policy",
     "times the pairs are laid over, each time with the pairs that failed moved to the front; two pairs that leave one connector between each other's pins only both fit in one order"};
-inline constexpr NamedConstant budget_growth{"budget_growth", 4, "times", "policy",
-    "factor by which the search budget of a net grows each round it ran out of budget without being shut in by another net; long connections on a crowded board need more looking than the common case"};
-inline constexpr NamedConstant budget_cap{"budget_cap", 16, "times", "policy",
-    "largest multiple of the stated search budget one net may be given, so a connection that cannot be made stops costing time"};
 inline constexpr NamedConstant return_reach{"return_reach", 5080000, "nm", "source",
     "farthest a return via may stand, centre to centre, from the via of a pair that changes layer: 200 mil, 'closer is better' (TI SPRAAR7J, text above figure 2-11, read 2026-11-28). The pair's return current changes plane there and needs a path between the two planes"};
 inline constexpr NamedConstant half_turn{"half_turn", 0.70710678118654752, "ratio", "geometry", "sine and cosine of 45 degrees, for trying the two diagonals beside a pair's vias when the straight way across is taken"};
@@ -52,7 +48,7 @@ inline constexpr NamedConstant budget_span{"budget_span", 10000000, "nm", "measu
     "distance between the two ends of a connection that the base search budget is meant for; a longer connection gets the budget in proportion, since a way round copper already laid opens points along its whole length. Measured on the carrier 2026-12-02 (layout seed 1 of run c2): the first pass joined 1433 of 1526 connections with it against 1412 without, and the connections left open for want of budget fell from 54 to 14"};
 inline constexpr NamedConstant progress_stride{"progress_stride", 50, "nets", "policy",
     "nets laid between two lines of the progress log in the first pass: about thirty lines on the carrier's 1500 connections, enough to see where a long run spends its time without a line per net"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_toll, rip_chain, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span, progress_stride, budget_span};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span, progress_stride, budget_span};
 }
 
 struct RunSetup {

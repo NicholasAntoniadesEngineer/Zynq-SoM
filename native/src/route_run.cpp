@@ -173,7 +173,6 @@ struct State {
     std::size_t rips = 0;
     std::vector<std::vector<std::size_t>> stubs;
     bool coupled = false;
-    std::size_t boost = 1;
     std::string tried;
     std::vector<std::vector<std::size_t>> drops;
     std::vector<char> leans;
@@ -260,7 +259,6 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
     if (state.coupled) return;
     if (senses_only && std::all_of(state.taps.begin(), state.taps.end(), [](const std::vector<std::size_t>& tap) { return tap.empty(); })) return;
     RunSetup setup = stated;
-    setup.search.budget *= state.boost;
     const Job& job = state.job;
     std::map<int, double> tally;
     std::vector<int> crossers;
@@ -1304,10 +1302,6 @@ RunReport route_all(World& world, const RunSetup& stated) {
             State& open = states[failed];
             if (open.outcome.joined == open.outcome.links) continue;
             tell("round " + std::to_string(round + 1) + " open net " + name_of(failed) + ", joined " + std::to_string(joined_now()) + ", lattice points " + std::to_string(report.opened));
-            if (open.outcome.spent && open.boost < static_cast<std::size_t>(constants::budget_cap.value)) {
-                open.boost *= static_cast<std::size_t>(constants::budget_growth.value);
-                changed = true;
-            }
             const std::size_t mark = world.mark(), had = joined_now();
             std::vector<State> before{open};
             route(talks, open, false);
@@ -1375,11 +1369,13 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 continue;
             }
             if (joined_now() <= had) {
+                tell("  " + std::to_string(touched.size() - 1) + " nets pulled for " + name_of(failed) + ", joined " + std::to_string(joined_now()) + " against " + std::to_string(had) + ", put back");
                 world.rollback(mark);
                 for (std::size_t slot = 0; slot < touched.size(); ++slot) states[touched[slot]] = before[slot];
                 states[failed].tried = tried + ", so all were put back";
                 continue;
             }
+            tell("  " + std::to_string(touched.size() - 1) + " nets pulled for " + name_of(failed) + ", joined " + std::to_string(joined_now()) + " against " + std::to_string(had) + ", kept");
             for (std::size_t slot = 1; slot < touched.size(); ++slot)
                 if (!states[touched[slot]].job.plane) ++states[touched[slot]].rips;
             states[failed].tried = tried;
