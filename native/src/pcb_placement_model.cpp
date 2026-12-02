@@ -75,6 +75,22 @@ PcbCheckFootprintPtr Placer::mod(const std::string &r) const {
 Box4 Placer::box(const std::string &r, FloorplanPoint p) const {
     return offset_turned_box(geometry.bbox_of.at(r), rot(r), p.first, p.second);
 }
+bool Placer::field_clash(const std::string &r, FloorplanPoint at, const Offsets &moved) const {
+    const rules::FieldExposure field = ctx.field(r);
+    if (!field.source && !field.sensitive)
+        return false;
+    const Box4 reach = grow_rect(box(r, at), ctx.clearance / 2);
+    for (const auto &[s, p] : pos) {
+        if (s == r || side(s) == side(r) || !geometry.bbox_of.count(s) ||
+            !rules::fields_couple(field, ctx.field(s)))
+            continue;
+        const auto shifted = moved.find(s);
+        const Box4 other = box(s, shifted == moved.end() ? p : shifted->second);
+        if (rects_intersect_open(reach, grow_rect(other, ctx.clearance / 2)))
+            return true;
+    }
+    return false;
+}
 int Placer::pins(const std::string &r) const {
     return static_cast<int>(pad_names_from_text(mod(r)->bytes).size());
 }

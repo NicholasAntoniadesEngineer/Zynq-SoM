@@ -1,5 +1,6 @@
 #pragma once
 
+#include "schgen/field_exposure.hpp"
 #include "schgen/named_constant.hpp"
 
 #include <cstdint>
@@ -70,6 +71,8 @@ FaceDemand face_demand(const RoleRule& role, bool owner_is_regulator, bool owner
 enum class UnderRegion : std::uint8_t { owner_courtyard, module_body };
 
 UnderRegion under_region(bool owner_is_module_connector);
+
+FieldExposure field_exposure(const RoleRule& role, bool part_is_inductor);
 bool corridor_guest(const RoleRule& role, bool owner_is_module_connector);
 
 }

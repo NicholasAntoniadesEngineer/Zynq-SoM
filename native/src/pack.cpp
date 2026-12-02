@@ -41,14 +41,21 @@ double occ_gap(bool is_cp, double extra, bool r_cp, double r_extra) {
     return std::max(a, b);
 }
 
+double shelf_gap(const ShelfItem& item, const ShelfOcc& occupant) {
+    return occupant.opposite_field ? 0.0 : occ_gap(item.is_cp, item.extra, occupant.is_cp, occupant.extra);
+}
+
 bool shelf_free(double x0, double y0, double x1, double y1, double w_lim,
-                double extra, bool is_cp, double zone_pad,
+                const ShelfItem& item, double zone_pad,
                 const std::vector<ShelfOcc>& occ) {
     if (x1 > zone_pad + w_lim + 1e-6) {
         return false;
     }
     for (const ShelfOcc& r : occ) {
-        const double g = occ_gap(is_cp, extra, r.is_cp, r.extra);
+        if (!shelf_blocks(r, item)) {
+            continue;
+        }
+        const double g = shelf_gap(item, r);
         if (!(x1 + g <= r.box.x0 || r.box.x1 + g <= x0
               || y1 + g <= r.box.y0 || r.box.y1 + g <= y0)) {
             return false;
@@ -58,6 +65,10 @@ bool shelf_free(double x0, double y0, double x1, double y1, double w_lim,
 }
 
 }  // namespace
+
+bool shelf_blocks(const ShelfOcc& occupant, const ShelfItem& item) {
+    return !occupant.opposite_field || rules::fields_couple(*occupant.opposite_field, item.field);
+}
 
 ShelfPacked shelf_pack(const std::vector<ShelfItem>& items, double target_w,
                        const std::vector<ShelfOcc>& blockers, double zone_pad,
@@ -91,7 +102,10 @@ ShelfPacked shelf_pack(const std::vector<ShelfItem>& items, double target_w,
         xs.push_back(zone_pad);
         ys.push_back(zone_pad);
         for (const ShelfOcc& r : occ) {
-            const double g = occ_gap(it.is_cp, it.extra, r.is_cp, r.extra);
+            if (!shelf_blocks(r, it)) {
+                continue;
+            }
+            const double g = shelf_gap(it, r);
             xs.push_back(r.box.x1 + g);
             ys.push_back(r.box.y1 + g);
         }
@@ -110,8 +124,7 @@ ShelfPacked shelf_pack(const std::vector<ShelfItem>& items, double target_w,
         double sy = 0.0;
         for (double y : ys) {
             for (double x : xcand) {
-                if (shelf_free(x, y, x + hw, y + hh, w_lim, it.extra, it.is_cp,
-                               zone_pad, occ)) {
+                if (shelf_free(x, y, x + hw, y + hh, w_lim, it, zone_pad, occ)) {
                     sx = x;
                     sy = y;
                     have = true;
@@ -127,7 +140,7 @@ ShelfPacked shelf_pack(const std::vector<ShelfItem>& items, double target_w,
                 "shelf_pack: no free slot for " + it.ref);
         }
         occ.push_back(ShelfOcc{
-            Box4{sx, sy, sx + hw, sy + hh}, it.extra, it.is_cp});
+            Box4{sx, sy, sx + hw, sy + hh}, it.extra, it.is_cp, std::nullopt});
         placed.emplace_back(it.ref, pack_shelf_pose_precision4dp(sx - it.halo.x0, counts),
                             pack_shelf_pose_precision4dp(sy - it.halo.y0, counts));
         used_w = std::max(used_w, sx + hw);

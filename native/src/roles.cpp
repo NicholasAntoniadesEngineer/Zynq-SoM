@@ -71,6 +71,14 @@ UnderRegion under_region(bool owner_is_module_connector) {
     return owner_is_module_connector ? UnderRegion::module_body : UnderRegion::owner_courtyard;
 }
 
+bool fields_couple(const FieldExposure& one, const FieldExposure& other) {
+    return (one.source && other.sensitive) || (one.sensitive && other.source);
+}
+
+FieldExposure field_exposure(const RoleRule& role, bool part_is_inductor) {
+    return {role.marks_regulator && part_is_inductor, role.field_sensitive};
+}
+
 bool corridor_guest(const RoleRule& role, bool owner_is_module_connector) {
     return role.terminates_line && owner_is_module_connector;
 }

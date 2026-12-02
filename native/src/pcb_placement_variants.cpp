@@ -739,9 +739,13 @@ std::vector<Shape> bottom_shapes(Context &ctx, const Geometry &g, const std::str
             };
             for (const auto &r : lifted)
                 p.top.erase(r);
-            for (const auto &[r, xy] : p.top)
+            for (const auto &[r, xy] : p.top) {
+                const rules::FieldExposure field = ctx.field(r);
                 if (has_thru_pads_from_text(ctx.pool.at(g.resolvable.at(r))->bytes))
                     blockers.push_back({halo(r, xy), 0, false});
+                else if (field.source || field.sensitive)
+                    blockers.push_back({halo(r, xy), 0, false, field});
+            }
             for (const auto &[r, xy] : p.bottom) {
                 auto [extra, cp] = meta(r);
                 blockers.push_back({halo(r, xy), extra, cp});
@@ -749,7 +753,7 @@ std::vector<Shape> bottom_shapes(Context &ctx, const Geometry &g, const std::str
             std::vector<ShelfItem> items;
             for (const auto &r : lifted) {
                 auto [extra, cp] = meta(r);
-                items.push_back({r, halo(r, {0, 0}), extra, cp});
+                items.push_back({r, halo(r, {0, 0}), extra, cp, ctx.field(r)});
             }
             auto pack = shelf_pack(items, std::max(0., p.w - 2 * zone_pad), blockers, zone_pad,
                                    &ctx.quantization);
