@@ -1,8 +1,6 @@
 #include "schgen/authoring_gates.hpp"
 #include "schgen/subsystem_data.hpp"
 #include "schgen/project_authoring.hpp"
-#include "historical_input_contracts.hpp"
-#include "direct_enable_reference.hpp"
 #include <algorithm>
 #include <fstream>
 #include <iostream>
@@ -11,7 +9,7 @@
 #include <unistd.h>
 
 namespace {
-constexpr std::size_t library_packages=39;
+constexpr std::size_t library_packages=37;
 namespace fs=std::filesystem;
 using namespace schgen;
 std::size_t checks=0;
@@ -215,6 +213,7 @@ void connectors(const fs::path& root,const std::string& project) {
         auto som=load_som_interface(module_root_of(root/project)/module_interface_file);
         auto mapping=link_mapping_from_json(parse_json_file((root/project/"som_mapping.json").string()),load_board_module(root/project).do_not_load_straps);
         auto policy=project_connector_policy(root/project);const auto ref=at(row,"ref").string_value;
+        const auto unedited=[som,mapping,policy,ref]{return authored_circuit_json(author_som_connector(ref,"dynamic","dynamic fixture",som,mapping,policy));};
         if(auto edits=object_field(row,"pin_edits"))for(auto& [key,c]:som.connectors)if(key==ref)
             for(const auto& [pin,value]:edits->object_value) {
                 const auto pin_name=pin;
@@ -230,8 +229,8 @@ void connectors(const fs::path& root,const std::string& project) {
             require(rejected,"repeated SoM signal accepted");
         } else {
             auto authored=run();
-            historical_input_contracts::restore_module_connector(authored,ref);
             require(authoring_json_equal(authored_circuit_json(authored),at(row,"circuit")),project+": dynamic connector parameters ignored");
+            require(!authoring_json_equal(unedited(),at(row,"circuit")),project+": dynamic connector fixture does not depend on its parameters");
         }
     }
     ProjectAuthoringInput input;input.project_root=root/project;input.context.library=root/subsystem_library_folder;
@@ -351,31 +350,21 @@ int main(int argc,char** argv) {
             for(const auto& p:at(fixture,"packages").array_value) {
                 auto f=std::find_if(factories.begin(),factories.end(),[&](const auto& x){return x.name==at(p,"name").string_value;});
                 require(f!=factories.end(),"missing native project factory");
-                auto expected=at(p,"circuit");
-                if(f->name=="power_som"){
-                    expected=authored_circuit_json(direct_enable_reference::project(parse_circuit_ir(expected)));
-                    for(int mutation=0;mutation<4;++mutation){
-                        auto changed=f->circuit();
-                        if(mutation==0)changed.parts.front().value+="_drift";
-                        if(mutation==1)changed.title+="_drift";
-                        if(mutation==2)for(auto& n:changed.nets)for(auto& pin:n.pins)
-                            if(pin.ref=="U4"&&pin.pin=="7")pin.pin="8";
-                        if(mutation==3){const auto copy=changed.parts.front();changed.parts.push_back(copy);}
-                        require(!authoring_json_equal(authored_circuit_json(changed),expected),
-                                "direct-enable oracle accepted unrelated or enable mutation");
-                    }
-                    for(int mutation=0;mutation<3;++mutation){
-                        auto old=parse_circuit_ir(at(p,"circuit"));
-                        if(mutation==0)for(auto& part:old.parts)if(part.ref=="D5")part.value="other";
-                        if(mutation==1)for(auto& n:old.nets)for(auto& pin:n.pins)if(pin.ref=="R12")pin.pin="3";
-                        if(mutation==2)for(auto& n:old.nets)if(n.name=="EN_5V_SOM")n.pins.push_back({"U4","99"});
-                        bool rejected=false;try{(void)direct_enable_reference::project(old);}catch(const std::runtime_error&){rejected=true;}
-                        require(rejected,"historical projection accepted unreviewed preimage");
-                    }
+                const auto& expected=at(p,"circuit");
+                const auto live=f->circuit();
+                require(authoring_json_equal(authored_circuit_json(live),expected),std::string(project)+": "+f->name+" circuit differs from the fixture");
+                for(int mutation=0;mutation<4;++mutation){
+                    if(mutation!=1&&live.parts.empty())continue;
+                    auto changed=live;
+                    if(mutation==0)changed.parts.front().value+="_drift";
+                    if(mutation==1)changed.title+="_drift";
+                    if(mutation==2)changed.parts.front().footprint+="_drift";
+                    if(mutation==3){const auto copy=changed.parts.front();changed.parts.push_back(copy);}
+                    require(!authoring_json_equal(authored_circuit_json(changed),expected),std::string(project)+": "+f->name+" fixture accepted a mutated circuit");
                 }
-                historical_input_contracts::check(f->circuit(), project, [&](const auto& projected) {
-                    return authoring_json_equal(authored_circuit_json(projected), expected);
-                });
+                if(f->name=="power_som")for(const auto* ref:{"R12","D5","C20"})
+                    require(std::none_of(live.parts.begin(),live.parts.end(),[&](const auto& part){return part.ref==ref;}),
+                            "removed enable network must not reappear: "+std::string(ref));
             }
             auto r=check_carrier_structure(root/project/"subsystems",root/"subsystems",factories);
             require(r.ok(),r.summary());
@@ -386,6 +375,6 @@ int main(int argc,char** argv) {
         }
         native_packages(root);
         close_part_catalog();
-        std::cout<<"PASS: "<<checks<<" assertions; 34 library + 49 project native packages, independent circuit oracles, inert legacy report bytes and no-Python asset contracts verified\n";
+        std::cout<<"PASS: "<<checks<<" assertions; "<<library_packages<<" library packages, project native packages, independent circuit oracles, inert legacy report bytes and no-Python asset contracts verified\n";
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
