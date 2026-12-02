@@ -191,10 +191,23 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         for (const Item& item : board.fixed)
             if (item.kind == ItemKind::pad && item.net != first && item.net != second && item.first <= one->layer && one->layer <= item.last && touching(between, item.shape)) return gate;
         gate.held = true;
+        const Point mouth{(one_out.x + two_out.x) / 2 + way.x * setup.pitch, (one_out.y + two_out.y) / 2 + way.y * setup.pitch};
+        const double spent = length_of({(first_pad.x + second_pad.x) / 2, (first_pad.y + second_pad.y) / 2}, mouth);
+        const Nm past = static_cast<Nm>(std::llround(std::clamp(constants::breakout_reach.value - spent, 0.0, constants::pair_reach.value)));
         gate.inner = {(one->mouth.x + two->mouth.x) / 2, (one->mouth.y + two->mouth.y) / 2};
-        gate.outer = {(one_out.x + two_out.x) / 2 + way.x * setup.pitch, (one_out.y + two_out.y) / 2 + way.y * setup.pitch};
-        const double spent = length_of({(first_pad.x + second_pad.x) / 2, (first_pad.y + second_pad.y) / 2}, gate.outer);
-        gate.past = static_cast<Nm>(std::llround(std::clamp(constants::breakout_reach.value - spent, 0.0, constants::pair_reach.value)));
+        gate.outer = {mouth.x + way.x * past, mouth.y + way.y * past};
+        const auto stretched = [&](Box box) {
+            if (way.x != 0) {
+                box.x0 = std::min(box.x0, gate.outer.x);
+                box.x1 = std::max(box.x1, gate.outer.x);
+            } else {
+                box.y0 = std::min(box.y0, gate.outer.y);
+                box.y1 = std::max(box.y1, gate.outer.y);
+            }
+            return box;
+        };
+        gate.first_lane = stretched(one->box);
+        gate.second_lane = stretched(two->box);
         return gate;
     };
     const PairGate near_gate = gate_of(ends.near_first, ends.near_second), far_gate = gate_of(ends.far_first, ends.far_second);

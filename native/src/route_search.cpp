@@ -1009,7 +1009,7 @@ SearchResult find_spine(const World& world, const SearchSetup& setup, int net, c
     engine.orient({tips.near_first.x - tips.near_second.x, tips.near_first.y - tips.near_second.y}, {tips.far_first.x - tips.far_second.x, tips.far_first.y - tips.far_second.y});
     engine.toll_ends(from, to);
     const auto spread = [&](const PairGate& gate) {
-        return gate.held ? std::max(reach, static_cast<Nm>(std::llround(length_of(gate.inner, gate.outer))) + gate.past) : reach;
+        return gate.held ? std::max(reach, static_cast<Nm>(std::llround(length_of(gate.inner, gate.outer)))) : reach;
     };
     const Nm far_spread = spread(far_gate);
     engine.swing_within(2 * far_spread);
@@ -1018,27 +1018,34 @@ SearchResult find_spine(const World& world, const SearchSetup& setup, int net, c
         std::vector<Cell> cells;
         const Box& outline = engine.outline();
         const double run = gate.held ? length_of(gate.inner, gate.outer) : 0;
-        const Nm extent = spread(gate);
+        Box scan{centre.x - reach, centre.y - reach, centre.x + reach, centre.y + reach};
+        if (gate.held)
+            scan = {std::min(gate.first_lane.x0, gate.second_lane.x0), std::min(gate.first_lane.y0, gate.second_lane.y0), std::max(gate.first_lane.x1, gate.second_lane.x1),
+                    std::max(gate.first_lane.y1, gate.second_lane.y1)};
         for (const std::size_t on : on_layers)
-            for (Nm x = centre.x - extent; x <= centre.x + extent; x += setup.pitch)
-                for (Nm y = centre.y - extent; y <= centre.y + extent; y += setup.pitch) {
+            for (Nm x = scan.x0; x <= scan.x1 + setup.pitch; x += setup.pitch)
+                for (Nm y = scan.y0; y <= scan.y1 + setup.pitch; y += setup.pitch) {
                     const Cell cell{(x - outline.x0) / setup.pitch, (y - outline.y0) / setup.pitch, on};
                     const Point at = engine.point(cell);
                     bool inside = length_of(at, centre) <= static_cast<double>(reach), lined = false;
                     if (gate.held) {
                         const double along = (static_cast<double>(at.x - gate.inner.x) * static_cast<double>(gate.outer.x - gate.inner.x) +
                                               static_cast<double>(at.y - gate.inner.y) * static_cast<double>(gate.outer.y - gate.inner.y)) / run;
-                        const double across = std::abs(static_cast<double>(at.x - gate.inner.x) * static_cast<double>(gate.outer.y - gate.inner.y) -
-                                                       static_cast<double>(at.y - gate.inner.y) * static_cast<double>(gate.outer.x - gate.inner.x)) / run;
-                        lined = along >= 0 && along <= run && 2 * across <= static_cast<double>(setup.pitch);
-                        inside = lined || (along > run && length_of(at, gate.outer) <= static_cast<double>(gate.past));
+                        const auto held_in = [&](Point track) {
+                            for (const Box& box : {gate.first_lane, gate.second_lane})
+                                if (track.x >= box.x0 && track.x <= box.x1 && track.y >= box.y0 && track.y <= box.y1) return true;
+                            return false;
+                        };
+                        const double out_x = static_cast<double>(gate.outer.x - gate.inner.x) / run, out_y = static_cast<double>(gate.outer.y - gate.inner.y) / run;
+                        const Point aside{static_cast<Nm>(std::llround(-out_y * static_cast<double>(shape.offset))), static_cast<Nm>(std::llround(out_x * static_cast<double>(shape.offset)))};
+                        lined = along >= 0 && along <= run && held_in({at.x + aside.x, at.y + aside.y}) && held_in({at.x - aside.x, at.y - aside.y});
+                        inside = lined;
                     }
                     if (inside && !engine.barred(cell) && engine.open_cell(cell) && engine.in_sight(net, first_tip, at, on) && engine.in_sight(shape.partner, second_tip, at, on)) {
                         cells.push_back(cell);
                         if (lined) gated.insert(cell_key(cell));
                     }
                 }
-        if (!gated.empty()) cells.erase(std::remove_if(cells.begin(), cells.end(), [&](const Cell& cell) { return gated.count(cell_key(cell)) == 0; }), cells.end());
         return cells;
     };
     Nm margin = setup.margin + std::max(spread(near_gate), far_spread);

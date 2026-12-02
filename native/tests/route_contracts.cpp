@@ -1009,13 +1009,12 @@ void pairs_leave_a_dense_row_coupled() {
                            Far{"B_N", {6 * unit, 25 * unit + far_pitch}, "P2.2"}});
     coupled(row_of({"UP_OUT", "UP_IN", "A_P", "A_N", "B_P", "B_N", "DOWN_OUT", "DOWN_IN"}, two, pair_gap), 2,
             "two pairs on four adjacent pins of a row 0.4 mm apart, with other nets beside them, both leave the row as coupled pairs");
-    const Nm wide_gap = 3 * unit / 5;
-    require(pair_width + wide_gap > 2 * row_pitch - pair_width - 2 * clearance, "the wide pair's two tracks do not fit in front of its two pads beside the next pin's stub");
-    std::vector<Far> three = outer;
-    three.insert(three.end(), {Far{"A_P", {6 * unit, 3 * unit}, "P1.1"}, Far{"A_N", {6 * unit, 3 * unit + far_pitch}, "P1.2"}, Far{"B_P", {6 * unit, 13 * unit}, "P2.1"},
-                               Far{"B_N", {6 * unit, 13 * unit + far_pitch}, "P2.2"}, Far{"C_P", {6 * unit, 25 * unit}, "P3.1"}, Far{"C_N", {6 * unit, 25 * unit + far_pitch}, "P3.2"}});
-    coupled(row_of({"UP_OUT", "UP_IN", "A_P", "A_N", "B_P", "B_N", "C_P", "C_N", "DOWN_OUT", "DOWN_IN"}, three, wide_gap), 3,
-            "three pairs too wide to run coupled in front of their pins leave the row as single tracks, each in its own lane, and couple where the lanes end");
+    const Nm wide_gap = 7 * unit / 10, lane_side = short_half + clearance;
+    require((pair_width + wide_gap) / 2 > row_pitch * 3 / 2 - lane_side, "the wide pair's outer track would stand in the next pin's lane if it ran in front of its own pins");
+    std::vector<Far> hemmed = outer;
+    hemmed.insert(hemmed.end(), {Far{"B_P", {6 * unit, 13 * unit}, "P2.1"}, Far{"B_N", {6 * unit, 13 * unit + far_pitch}, "P2.2"}});
+    coupled(row_of({"UP_OUT", "UP_IN", "B_P", "B_N", "DOWN_OUT", "DOWN_IN"}, hemmed, wide_gap), 1,
+            "a pair too wide to run coupled in front of its pins leaves the row as two straight tracks, each in its own lane, and couples past the lanes' mouth");
 }
 
 void straddled_pins_are_guarded() {

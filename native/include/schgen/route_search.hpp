@@ -96,7 +96,7 @@ struct PairTips {
 struct PairGate {
     bool held = false;
     Point inner, outer;
-    Nm past = 0;
+    Box first_lane, second_lane;
 };
 
 SearchResult find_spine(const World& world, const SearchSetup& setup, int net, const PairShape& shape, const std::vector<std::size_t>& layers,
