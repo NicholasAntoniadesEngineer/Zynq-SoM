@@ -320,7 +320,7 @@ private:
                 if (!fits(load.net, spot) || !on.holds(load.net, spot, margin, &grid) || !clear_of(via(board_, load.net, spot), chosen)) return std::nullopt;
                 vias.push_back(spot);
             }
-            const Item feeder{ItemKind::track, load.net, face, face, capsule(from, vias.back(), width / 2), 0, {}, 0};
+            const Item feeder{ItemKind::track, load.net, face, face, capsule(from, vias.back(), (width + 1) / 2), 0, {}, 0};
             if (!schgen::route::within(feeder.shape, board_.outline, board_.rules.edge_clearance) || !world_.conflicts(feeder).empty() || !clear_of(feeder, chosen)) return std::nullopt;
             std::vector<const Item*> sources;
             Box hull{start.x, start.y, start.x, start.y};
@@ -1265,7 +1265,7 @@ std::vector<Item> drop_items(const Board& board, const std::vector<PinDrop>& dro
     std::vector<Item> out;
     for (const PinDrop& drop : drops) {
         if (drop.vias.empty()) throw RouteError("route: a planned drop of " + drop.pin + " has no vias");
-        out.push_back(Item{ItemKind::track, drop.net, drop.face, drop.face, capsule(drop.from, drop.vias.back(), drop.width / 2), 0, planned_drop, 0});
+        out.push_back(Item{ItemKind::track, drop.net, drop.face, drop.face, capsule(drop.from, drop.vias.back(), (drop.width + 1) / 2), 0, planned_drop, 0});
         for (const Point at : drop.vias) {
             Item made = via(board, drop.net, at);
             made.owner = planned_drop;
