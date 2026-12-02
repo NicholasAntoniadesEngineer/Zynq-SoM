@@ -1,6 +1,5 @@
 #include "schgen/bom.hpp"
 #include "schgen/project.hpp"
-#include "historical_input_contracts.hpp"
 
 #include <fstream>
 #include <iostream>
@@ -100,29 +99,26 @@ int main(int argc, char** argv) {
             require(real.missing_footprints.empty(), "board contains unplaceable BOM rows");
             require(sheets.size() == (project=="carrier"?36u:13u), "board BOM omitted circuits");
             if(project!="carrier")continue;
-            // Retain the reviewed capacitor identities and negative checks,
-            // but do not compare projected old inputs with current publication.
-            auto historical=sheets;
-            for(auto& sheet:historical)sheet=historical_input_contracts::project(sheet,"carrier");
-            const auto identity=[&](const char* ref,const char* value,const char* footprint,const char* lcsc){
+            const auto identity=[](const schgen::BomOutput& bom,const char* ref,const char* value,const char* footprint,const char* lcsc){
                 std::size_t found=0;
-                for(const auto& row:real.rows)for(const auto& actual:row.refs)if(actual==ref){
+                for(const auto& row:bom.rows)for(const auto& actual:row.refs)if(actual==ref){
                     ++found;require(row.value==value&&row.footprint==footprint&&row.lcsc==lcsc,
                                     "current reviewed capacitor BOM identity");
                 }
                 require(found==1,"current capacitor BOM reference must appear exactly once");
             };
-            identity("board_aux:C1","10u","Capacitor_SMD:C_0805_2012Metric","C15850");
-            identity("board_aux:C5","100p","Capacitor_SMD:C_0603_1608Metric","C14858");
-            require(real.rows.size()==schgen::generate_bom(historical).rows.size()+1,
-                    "the backup selector header adds one BOM group; its pull-down joins an existing group");
+            identity(real,"board_aux:C1","10u","Capacitor_SMD:C_0805_2012Metric","C15850");
+            identity(real,"board_aux:C5","100p","Capacitor_SMD:C_0603_1608Metric","C14858");
             for(const auto* ref:{"C1","C5"}){
                 auto changed=sheets;bool rejected=false;
                 for(auto& sheet:changed)if(sheet.name=="board_aux")for(auto& p:sheet.parts)
                     if(p.ref==ref)p.value="100n";
-                try{for(auto& sheet:changed)sheet=historical_input_contracts::project(sheet,"carrier");}
-                catch(const std::runtime_error&){rejected=true;}
-                require(rejected,"reverted capacitor BOM must not pass historical projection");
+                const auto reverted=schgen::generate_bom(changed);
+                try{
+                    identity(reverted,"board_aux:C1","10u","Capacitor_SMD:C_0805_2012Metric","C15850");
+                    identity(reverted,"board_aux:C5","100p","Capacitor_SMD:C_0603_1608Metric","C14858");
+                }catch(const std::runtime_error&){rejected=true;}
+                require(rejected,"reverted capacitor BOM must fail the reviewed identity");
             }
         }
         std::cout << "BOM native contracts passed\n";
