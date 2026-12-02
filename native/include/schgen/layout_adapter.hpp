@@ -93,6 +93,7 @@ struct AdapterOptions {
     double edge_setback = 0;
     AuthoredIntent intent;
     DensityChoice density;
+    std::map<std::string, double> net_amps = {};
 };
 
 struct ModelBinding {
@@ -104,6 +105,7 @@ struct ModelBinding {
 };
 
 AuthoredIntent authored_intent(const PcbPlacementInput& inputs);
+std::map<std::string, double> net_amps(const PcbModel& model, const std::map<std::string, double>& pin_amps);
 std::set<std::string> module_served(const PcbPlacementInput& inputs);
 double role_reach(const std::string& role);
 
