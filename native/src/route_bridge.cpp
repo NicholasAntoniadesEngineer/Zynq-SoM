@@ -145,10 +145,37 @@ struct LaidPower {
     std::string moves;
 };
 
-std::map<int, Box> rail_pins(const Board& board, const std::string& rail_class) {
+struct TrackedRail {
+    std::string pin;
+    double amps = 0;
+    Nm pour = 0, track = 0;
+};
+
+std::map<int, TrackedRail> left_to_tracks(const Board& board, const std::string& rail_class, const std::vector<std::size_t>& layers) {
+    std::map<int, std::set<std::string>> drawing;
+    for (const Item& item : board.fixed) {
+        if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class || board.taps.count(item.owner) != 0) continue;
+        const auto stated = board.pin_current.find(item.owner);
+        if (stated != board.pin_current.end() && stated->second < 0) drawing[item.net].insert(item.owner);
+    }
+    const std::size_t last = board.rules.layers.size() - 1;
+    std::map<int, TrackedRail> tracked;
+    for (const auto& [net, pins] : drawing) {
+        if (pins.size() != 1) continue;
+        TrackedRail rail{*pins.begin(), std::abs(board.pin_current.at(*pins.begin())), std::numeric_limits<Nm>::max(), std::numeric_limits<Nm>::max()};
+        for (const std::size_t layer : layers) rail.pour = std::min(rail.pour, width_for(rail.amps, board.rules.layers[layer].copper, layer > 0 && layer < last));
+        for (const std::size_t layer : {std::size_t{0}, last}) rail.track = std::min(rail.track, width_for(rail.amps, board.rules.layers[layer].copper, false));
+        rail.track = std::max(rail.track, board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class].track);
+        if (rail.pour > rail.track) tracked.emplace(net, rail);
+    }
+    return tracked;
+}
+
+std::map<int, Box> rail_pins(const Board& board, const std::string& rail_class, const std::map<int, TrackedRail>& tracked) {
     std::map<int, Box> pins;
     for (const Item& item : board.fixed) {
         if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class) continue;
+        if (tracked.count(item.net) != 0) continue;
         if (std::any_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& plane) { return plane.carries(item.net); })) continue;
         const auto found = pins.find(item.net);
         pins[item.net] = found == pins.end() ? item.shape.bound() : layout::united(found->second, item.shape.bound());
@@ -157,9 +184,9 @@ std::map<int, Box> rail_pins(const Board& board, const std::string& rail_class) 
 }
 
 LaidPower lay_power(const Board& board, const World& world, const PowerSite& site, const std::vector<std::size_t>& layers, const std::vector<std::string>& layer_names, const std::string& rail_class,
-                    const PowerVariant& variant, const PlanRules& rules) {
+                    const PowerVariant& variant, const PlanRules& rules, const std::map<int, TrackedRail>& tracked) {
     const std::size_t shares = layers.size();
-    const std::map<int, Box> pins = rail_pins(board, rail_class);
+    const std::map<int, Box> pins = rail_pins(board, rail_class, tracked);
     const auto span = [&](int rail) { return (pins.at(rail).x1 - pins.at(rail).x0) + (pins.at(rail).y1 - pins.at(rail).y0); };
     const auto overlap = [&](int first, int second) {
         const Box& own = pins.at(first);
@@ -295,15 +322,16 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         if (layer == board.rules.layers.size()) throw RouteError("route: the board has no copper layer named " + name);
         layers.push_back(layer);
     }
+    const std::map<int, TrackedRail> tracked = left_to_tracks(board, rail_class, layers);
     std::vector<int> nets;
-    for (const auto& entry : rail_pins(board, rail_class)) nets.push_back(entry.first);
+    for (const auto& entry : rail_pins(board, rail_class, tracked)) nets.push_back(entry.first);
     const Nm cell = static_cast<Nm>(constants::power_cell.value);
     const PowerSite site = power_site(world, nets, cell, rules);
     std::vector<PowerVariant> variants;
     std::vector<LaidPower> laid;
     const PowerSeedChoice choice = choose_power_seed(power_seeds, [&](std::uint64_t seed) {
         variants.push_back(power_variant(seed));
-        laid.push_back(lay_power(board, world, site, layers, layer_names, rail_class, variants.back(), rules));
+        laid.push_back(lay_power(board, world, site, layers, layer_names, rail_class, variants.back(), rules, tracked));
         PowerSeedTrial trial{seed, true, 0};
         for (const PowerPlan& plan : laid.back().plans) {
             trial.ample = trial.ample && plan.ample();
@@ -334,6 +362,12 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         text << trial.seed << " | " << variants[index].press << " | " << variants[index].pinch << " | " << layout::to_mm(trial.missing) << " | "
              << (trial.ample ? std::string("wide enough everywhere") : "TOO NARROW: " + narrow_rails(board, laid[index])) << (index == choice.kept ? " (kept)" : "") << "\n";
     }
+    if (!tracked.empty())
+        text << "RAILS LEFT TO TRACKS: a rail whose stated current is all drawn at one pin carries it along one path, where a pour divides nothing; where its pour would have to be wider than a "
+                "track sized for the same current by the same IPC-2221 table on outer copper, or than its class width, it gets no power layer and the router lays it as that track\n";
+    for (const auto& [net, rail] : tracked)
+        text << "  " << board.nets[static_cast<std::size_t>(net)].name << ": " << rail.amps << " A drawn at " << rail.pin << ", " << layout::to_mm(rail.pour) << " mm of pour against a "
+             << layout::to_mm(rail.track) << " mm track\n";
     out.report = text.str();
     for (const PowerPlan& plan : kept.plans) {
         if (!plan.regions.empty()) out.board_text = with_regions(out.board_text, board, plan);

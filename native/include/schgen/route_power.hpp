@@ -104,7 +104,6 @@ struct PowerPlan {
     std::vector<RailReport> rails;
     std::vector<std::size_t> disputed;
     std::vector<std::pair<int, int>> pushes = {};
-    Nm reserve = 0;
     std::vector<PinDrop> drops = {};
     std::string summary(const Board& board) const;
     bool ample() const;

@@ -170,9 +170,6 @@ public:
         solid_ = std::max<std::int64_t>(1, (rules.least + std::max<Nm>(0, keep_ - cell) + cell - 1) / cell);
         const Nm fine = static_cast<Nm>(constants::island_cell.value);
         loss_ = 2 * (rules.least / 2 / fine) * fine + 2 * static_cast<Nm>(constants::current_cell.value);
-        Nm widest = 0;
-        for (const ViaKind& kind : board_.rules.vias) widest = std::max(widest, kind.pad);
-        reserve_ = widest + 2 * rules.clearance + rules.least;
         rails_.resize(nets.size());
         for (std::size_t rail = 0; rail < nets.size(); ++rail) {
             rails_[rail].net = nets[rail];
@@ -220,7 +217,6 @@ public:
         }
         PowerPlan plan = spread();
         plan.disputed = std::move(disputed);
-        plan.reserve = reserve_;
         return plan;
     }
 
@@ -287,7 +283,7 @@ private:
                 if (item->first <= layer_ && layer_ <= item->last) far.push_back(item);
         }
         if (opposite == 0) return std::nullopt;
-        const Nm carried = needs_of(std::min(amps, opposite)), needs = carried + (carried > rules_.least ? reserve_ : 0);
+        const Nm needs = needs_of(std::min(amps, opposite));
         const std::size_t face = (*pad)->first;
         const Layer& skin = board_.rules.layers[face];
         if (skin.copper <= 0) throw RouteError("route: rail currents are stated, but not the copper thickness of " + skin.name + ", so the copper that takes a pin's current to its vias cannot be sized");
@@ -295,7 +291,8 @@ private:
         const Nm width = std::max(width_for(amps, skin.copper, false), entry.track);
         const ViaKind& kind = via_kind(load.net);
         const std::size_t count = vias_for(amps, kind.drill);
-        const Nm pitch = kind.drill + board_.rules.hole_spacing, depth = (carried + loss_ + 1) / 2, margin = landing_margin(load.net);
+        const Nm closest = kind.drill + board_.rules.hole_spacing, depth = (needs + loss_ + 1) / 2, margin = landing_margin(load.net);
+        const Nm widest = count > 1 ? std::max(closest, needs / static_cast<Nm>(count - 1)) : closest;
         const Box box = (*pad)->shape.bound();
         const Point from = centre_of(**pad);
         const int self = static_cast<int>(rail_of_.at(load.net));
@@ -310,26 +307,21 @@ private:
                 if (away <= reach) cells.emplace_back(away, at);
             }
         std::stable_sort(cells.begin(), cells.end(), [](const auto& one, const auto& other) { return one.first < other.first; });
-        std::optional<PinDrop> best;
-        for (const auto& [away, at] : cells) {
-            const Point start = grid_.centre(grid_.column_of(at), grid_.row_of(at));
-            const double across = static_cast<double>(start.x - from.x), down = static_cast<double>(start.y - from.y), length = std::hypot(across, down);
-            if (length == 0) continue;
+        const std::size_t steps = static_cast<std::size_t>((widest - closest) / grid_.cell);
+        const auto line_at = [&](Point start, double across, double down, double length, Nm pitch) -> std::optional<PinDrop> {
             Nm step_x = static_cast<Nm>(std::llround(static_cast<double>(pitch) * across / length)), step_y = static_cast<Nm>(std::llround(static_cast<double>(pitch) * down / length));
             while (static_cast<__int128>(step_x) * step_x + static_cast<__int128>(step_y) * step_y < static_cast<__int128>(pitch) * pitch) {
                 if (std::abs(step_x) >= std::abs(step_y)) step_x += step_x < 0 ? -1 : 1;
                 else step_y += step_y < 0 ? -1 : 1;
             }
             std::vector<Point> vias;
-            bool lands_all = true;
-            for (std::size_t step = 0; step < count && lands_all; ++step) {
+            for (std::size_t step = 0; step < count; ++step) {
                 const Point spot{start.x + static_cast<Nm>(step) * step_x, start.y + static_cast<Nm>(step) * step_y};
-                lands_all = fits(load.net, spot) && on.holds(load.net, spot, margin, &grid) && clear_of(via(board_, load.net, spot), chosen);
+                if (!fits(load.net, spot) || !on.holds(load.net, spot, margin, &grid) || !clear_of(via(board_, load.net, spot), chosen)) return std::nullopt;
                 vias.push_back(spot);
             }
-            if (!lands_all) continue;
             const Item feeder{ItemKind::track, load.net, face, face, capsule(from, vias.back(), width / 2), 0, {}, 0};
-            if (!schgen::route::within(feeder.shape, board_.outline, board_.rules.edge_clearance) || !world_.conflicts(feeder).empty() || !clear_of(feeder, chosen)) continue;
+            if (!schgen::route::within(feeder.shape, board_.outline, board_.rules.edge_clearance) || !world_.conflicts(feeder).empty() || !clear_of(feeder, chosen)) return std::nullopt;
             std::vector<const Item*> sources;
             Box hull{start.x, start.y, start.x, start.y};
             for (const Point spot : vias) {
@@ -338,7 +330,7 @@ private:
                 hull = layout::united(hull, Box{spot.x, spot.y, spot.x, spot.y});
             }
             const std::vector<std::size_t> under = islands.under(*sources.front());
-            if (under.empty()) continue;
+            if (under.empty()) return std::nullopt;
             const Nm out = kind.pad / 2 + depth;
             const Point corners[] = {{hull.x0 - out, hull.y0 - out}, {hull.x1 + out, hull.y0 - out}, {hull.x1 + out, hull.y1 + out}, {hull.x0 - out, hull.y1 + out}};
             std::vector<const Item*> sinks = far;
@@ -349,8 +341,24 @@ private:
             const Nm edge = static_cast<Nm>(constants::current_cell.value);
             const Box window{hull.x0 - out - edge, hull.y0 - out - edge, hull.x1 + out + edge, hull.y1 + out + edge};
             const Nm has = islands.width_between(under.front(), sources, sinks, needs, nullptr, &window);
-            if (!best || has > best->has) best = PinDrop{load.net, (*pad)->owner, face, from, width, needs, has, vias};
-            if (has >= needs) break;
+            return PinDrop{load.net, (*pad)->owner, face, from, width, needs, has, vias};
+        };
+        std::optional<PinDrop> best;
+        for (const auto& [away, at] : cells) {
+            const Point start = grid_.centre(grid_.column_of(at), grid_.row_of(at));
+            const double across = static_cast<double>(start.x - from.x), down = static_cast<double>(start.y - from.y), length = std::hypot(across, down);
+            if (length == 0) continue;
+            for (std::size_t spread = steps + 1; spread-- > 0;) {
+                const std::optional<PinDrop> line = line_at(start, across, down, length, closest + static_cast<Nm>(spread) * grid_.cell);
+                if (!line) continue;
+                if (!best || line->has > best->has) best = line;
+                if (line->has < needs) break;
+                for (std::size_t tighter = 0; tighter < spread; ++tighter) {
+                    const std::optional<PinDrop> closer = line_at(start, across, down, length, closest + static_cast<Nm>(tighter) * grid_.cell);
+                    if (closer && closer->has >= needs) return closer;
+                }
+                return line;
+            }
         }
         return best;
     }
@@ -451,7 +459,7 @@ private:
     std::int64_t girth_for(double amps) const {
         const Nm needed = needs_of(amps);
         if (needed == 0) return least_;
-        const Nm target = needed + loss_ + (needed > rules_.least ? reserve_ : 0);
+        const Nm target = needed + loss_;
         return std::max<std::int64_t>(least_, ((target + grid_.cell - 1) / grid_.cell) / 2);
     }
 
@@ -1104,7 +1112,7 @@ private:
             carved.emplace(probe, layer_, drilled);
         }
         plan.drops = chosen;
-        for (PourFinding& finding : judge_pours(probe, layer_, carved ? *carved : islands, loads, reserve_)) findings.push_back(std::move(finding));
+        for (PourFinding& finding : judge_pours(probe, layer_, carved ? *carved : islands, loads)) findings.push_back(std::move(finding));
         const World weighed_world(probe);
         const PourGuard weighed(weighed_world, {layer_}, false);
         for (const PourShortfall& gap : weighed.shortfalls(0)) {
@@ -1115,7 +1123,7 @@ private:
             finding.neck = gap.neck;
             finding.text = base.name + ": " + board_.nets[static_cast<std::size_t>(gap.net)].name + " brings each pin its share of the current through copper " +
                            std::to_string(layout::to_mm(gap.has)) + " mm wide where " + std::to_string(layout::to_mm(gap.needs)) +
-                           " mm is needed with room kept for the hole of one via of another net, as the router's guard of the pour measures it";
+                           " mm is needed, as the router's guard of the pour measures it";
             findings.push_back(std::move(finding));
         }
         for (const PourFinding& finding : findings) {
@@ -1149,7 +1157,7 @@ private:
     std::vector<PourLoad> loads_;
     std::vector<std::vector<Spot>> landings_;
     bool carrying_ = false;
-    Nm loss_ = 0, reserve_ = 0;
+    Nm loss_ = 0;
     std::size_t layer_ = 0, cells_ = 0;
     Grid grid_;
     std::vector<Rail> rails_;
@@ -1293,8 +1301,7 @@ std::string PowerPlan::summary(const Board& board) const {
     }
     out << "  " << joined << " of " << pins << " rail pins over their own copper; cells two rails wanted, round by round:";
     for (const std::size_t count : disputed) out << " " << count;
-    out << "\n  each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, and a rail whose current needs more than the narrowest copper keeps "
-        << layout::to_mm(reserve) << " mm more in every crossing for the hole one via of another net cuts there (largest via pad, the pour clearance on each side, and the narrowest copper)\n";
+    out << "\n  each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, against the width its current needs\n";
     for (const RailReport& rail : rails) {
         out << "  " << board.nets[static_cast<std::size_t>(rail.net)].name << ": " << rail.area / square << " mm2 in " << rail.regions << " regions, " << rail.joined << " of " << rail.pins
             << " pins over its copper; ";

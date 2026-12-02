@@ -100,6 +100,17 @@ narrower than its current needs at some point, and the report says where. A rail
 whose current-carrying pin the pour does not reach is marked not measured in the
 plan; its copper is measured on the routed board instead.
 
+A rail whose current is all drawn at one pin carries it along one path, where a
+pour divides nothing. When its pour would have to be wider than a track sized for
+the same current on outer copper (IPC-2221, 10 K rise), or than its class width,
+the rail gets no pour and the router lays it as that track; the report lists such
+rails under `RAILS LEFT TO TRACKS`. A pin whose vias, dropped beside its pad,
+would leave its pour too narrow takes its current along outer copper sized for it
+to a line of vias where the pour has room; the vias stand as far apart as it
+takes, from the closest pitch the hole rules allow, for the pour around them to
+be as wide as the current needs. Pours are planned to the width the route check
+asks for, no wider.
+
 The planner is tried more than once per layout, as `search.power_seeds` says.
 Power seed 0 is the planner described above. Each further power seed draws, from
 the seed with the same SplitMix64 generator the layout search uses, the order the
