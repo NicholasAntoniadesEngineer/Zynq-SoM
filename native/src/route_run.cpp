@@ -512,7 +512,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             for (std::size_t index = 0; index < job.terminals.size(); ++index) tail += joined[index] ? 0 : carried[index];
             SearchSetup loaded = setup.search;
             loaded.amps = balanced ? std::min(whole, tail) : whole;
-            loaded.budget = static_cast<std::size_t>(static_cast<double>(loaded.budget) * std::max(1.0, nearest / constants::budget_span.value));
+            loaded.budget = std::max(static_cast<std::size_t>(constants::budget_floor.value), static_cast<std::size_t>(static_cast<double>(loaded.budget) * nearest / constants::budget_span.value));
             const std::vector<std::size_t>& ends = rejoining ? group : stubbed[pick].empty() ? job.terminals[pick].items : stubbed[pick];
             bool walled = false;
             const auto seek = [&](SearchSetup wanted) {
@@ -1333,10 +1333,16 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 return more;
             };
             std::vector<std::size_t> stuck{failed};
-            for (std::size_t link = 0; link < static_cast<std::size_t>(constants::rip_chain.value) && !stuck.empty(); ++link) {
+            bool crowd = false;
+            for (std::size_t link = 0; link < static_cast<std::size_t>(constants::rip_chain.value) && !stuck.empty() && !crowd; ++link) {
                 std::vector<std::size_t> next;
                 for (const std::size_t one : stuck) {
                     const std::vector<std::size_t> pulled = walls_of(one);
+                    if (touched.size() + pulled.size() > static_cast<std::size_t>(constants::rip_most.value) + 1) {
+                        tried += "; more than " + std::to_string(static_cast<std::size_t>(constants::rip_most.value)) + " nets would have to move";
+                        crowd = true;
+                        break;
+                    }
                     if (pulled.empty()) {
                         if (one == failed) tried = states[failed].walls.empty() ? "; no routed net was found in its way" : "; the nets in its way are pairs, or were already pulled out as often as allowed";
                         continue;
@@ -1368,7 +1374,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 states[failed].tried = tried;
                 continue;
             }
-            if (joined_now() <= had) {
+            if (crowd || joined_now() <= had) {
                 tell("  " + std::to_string(touched.size() - 1) + " nets pulled for " + name_of(failed) + ", joined " + std::to_string(joined_now()) + " against " + std::to_string(had) + ", put back");
                 world.rollback(mark);
                 for (std::size_t slot = 0; slot < touched.size(); ++slot) states[touched[slot]] = before[slot];

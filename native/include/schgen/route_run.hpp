@@ -18,6 +18,8 @@ inline constexpr NamedConstant rip_toll{"rip_toll", 1, "ratio", "policy",
     "added to the factor on the cost of crossing a net's copper each time that net is pulled out to let another through: a search through routed copper then goes round a net that has already given way once rather than through it again, so two nets do not displace each other in turn"};
 inline constexpr NamedConstant rip_chain{"rip_chain", 4, "links", "policy",
     "times in a row, within one exchange, that a net pulled out and not laid again whole has the nets in its own way pulled out in turn; the exchange is kept if more connections are joined after it than before, and undone otherwise"};
+inline constexpr NamedConstant rip_most{"rip_most", 8, "nets", "policy",
+    "most nets one exchange may pull out, over all its links; an exchange that would need more is undone as it stands. Each pulled net is searched for again, so the work of an exchange grows with this, and KiCadRoutingTools reports that small limits beat large ones (docs/rip-up-reroute.md, read 2026-11-27); on the motor carrier one unlimited exchange round a rail ran for over twenty minutes"};
 inline constexpr NamedConstant rip_cap{"rip_cap", 4, "times", "policy",
     "times one net may be pulled out for others before it is left alone, so two nets cannot displace each other for ever"};
 inline constexpr NamedConstant probe_budget{"probe_budget", 30000, "points", "policy",
@@ -46,9 +48,11 @@ inline constexpr NamedConstant local_span{"local_span", 4000000, "nm", "policy",
     "span (the two sides of the box round a net's pins, added) up to which a signal net is laid before the plane drops: such a net joins pins a few millimetres apart by one short way, which a drop placed first can close, while a drop may stand anywhere near its pin"};
 inline constexpr NamedConstant budget_span{"budget_span", 10000000, "nm", "measured",
     "distance between the two ends of a connection that the base search budget is meant for; a longer connection gets the budget in proportion, since a way round copper already laid opens points along its whole length. Measured on the carrier 2026-12-02 (layout seed 1 of run c2): the first pass joined 1433 of 1526 connections with it against 1412 without, and the connections left open for want of budget fell from 54 to 14"};
+inline constexpr NamedConstant budget_floor{"budget_floor", 50000, "points", "measured",
+    "least lattice points one connection's search may open, however short the connection; above it the budget grows with the span. Measured 2026-12-02 on the first pass of the carrier and two devkit layouts: of 779 connections made, none opened more in its successful search than the larger of this and the stated budget for every budget_span of its span, and a connection that cannot be made costs its budget each time it is tried"};
 inline constexpr NamedConstant progress_stride{"progress_stride", 50, "nets", "policy",
     "nets laid between two lines of the progress log in the first pass: about thirty lines on the carrier's 1500 connections, enough to see where a long run spends its time without a line per net"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span, progress_stride, budget_span};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span, progress_stride, budget_span, budget_floor};
 }
 
 struct RunSetup {
