@@ -462,7 +462,7 @@ private:
         return total;
     }
 
-    std::string text(const GlobalReport& report, double length) const {
+    std::string text(GlobalReport& report, double length) const {
         std::ostringstream out;
         out << std::fixed << std::setprecision(1);
         out << "GLOBAL PLAN: " << report.nets << " nets (" << report.links << " connections) planned on a grid of " << columns_ << " x " << rows_ << " cells of " << layout::to_mm(cell_) << " mm over "
@@ -489,8 +489,11 @@ private:
         out << "  STILL OVERUSED in " << crowded.size() << " cells; the most crowded:";
         for (std::size_t index = 0; index < crowded.size() && index < static_cast<std::size_t>(constants::crowded_listed.value); ++index) {
             const std::uint32_t at = crowded[index].second;
-            out << (index == 0 ? " " : ", ") << board_.rules.layers[layer_of_[slot_at(at)]].name << " at " << layout::to_mm(board_.outline.x0 + static_cast<Nm>(column_of(at)) * cell_ + cell_ / 2) << ", "
-                << layout::to_mm(board_.outline.y0 + static_cast<Nm>(row_of(at)) * cell_ + cell_ / 2) << " (" << crowded[index].first << " over)";
+            std::ostringstream cell;
+            cell << std::fixed << std::setprecision(1) << board_.rules.layers[layer_of_[slot_at(at)]].name << " at " << layout::to_mm(board_.outline.x0 + static_cast<Nm>(column_of(at)) * cell_ + cell_ / 2) << ", "
+                 << layout::to_mm(board_.outline.y0 + static_cast<Nm>(row_of(at)) * cell_ + cell_ / 2) << " (" << crowded[index].first << " over)";
+            report.crowded.push_back(cell.str());
+            out << (index == 0 ? " " : ", ") << cell.str();
         }
         out << "\n";
         return out.str();

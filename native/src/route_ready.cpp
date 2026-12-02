@@ -1,0 +1,315 @@
+#include "schgen/route_ready.hpp"
+
+#include "schgen/route_ampacity.hpp"
+#include "schgen/route_bridge.hpp"
+#include "schgen/sexpr.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <iomanip>
+#include <limits>
+#include <map>
+#include <set>
+#include <sstream>
+
+namespace schgen::route {
+namespace {
+
+Point middle_of(const Item& item) {
+    const Box bound = item.shape.bound();
+    return {(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
+}
+
+std::string pin_of(const std::string& owner) { return owner.substr(owner.find('.') + 1); }
+
+std::string net_name(const Board& board, int net) { return net == no_net ? std::string("no net") : board.nets[static_cast<std::size_t>(net)].name; }
+
+double seconds_since(std::chrono::steady_clock::time_point started) { return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); }
+
+enum class Way : std::uint8_t { open, shut, unsettled };
+
+struct Probe {
+    Way way = Way::open;
+    bool apart = false;
+    std::vector<std::size_t> blockers;
+};
+
+Probe probe_terminal(const World& world, const SearchSetup& stated, const JoinJob& job, std::size_t terminal, const std::vector<Lane>& lanes) {
+    const Board& board = world.board();
+    const std::vector<std::size_t>& items = job.terminals[terminal];
+    SearchSetup search = stated;
+    search.lanes = lanes;
+    search.guide = nullptr;
+    search.tolls = nullptr;
+    search.narrowest = true;
+    std::string tapped;
+    for (const std::size_t id : items) {
+        const auto tap = board.taps.find(board.fixed[id].owner);
+        if (tap == board.taps.end()) continue;
+        tapped = tap->second;
+        search.off_plane = true;
+        search.sense = board.fixed[id].owner;
+    }
+    std::vector<std::size_t> goals;
+    for (std::size_t other = 0; other < board.fixed.size(); ++other) {
+        const Item& item = board.fixed[other];
+        if (item.kind != ItemKind::pad || item.net != job.net || std::find(items.begin(), items.end(), other) != items.end()) continue;
+        if (tapped.empty() || item.owner == tapped) goals.push_back(other);
+    }
+    double nearest = std::numeric_limits<double>::max();
+    for (const std::size_t goal : goals)
+        for (const std::size_t id : items) nearest = std::min(nearest, length_of(middle_of(board.fixed[id]), middle_of(board.fixed[goal])));
+    const std::size_t most = goals.empty() || !tapped.empty() || job.plane ? stated.budget
+                                           : std::max(static_cast<std::size_t>(constants::budget_floor.value), static_cast<std::size_t>(static_cast<double>(stated.budget) * nearest / constants::budget_span.value));
+    const auto settle = [&](const auto& search_once) {
+        SearchSetup wanted = search;
+        for (std::size_t budget = static_cast<std::size_t>(constants::probe_budget.value);; budget *= static_cast<std::size_t>(constants::probe_growth.value)) {
+            wanted.budget = std::min(budget, most);
+            SearchResult result = search_once(wanted);
+            if (result.path || !result.exhausted || wanted.budget == most) return result;
+        }
+    };
+    Probe probe;
+    if (job.plane && tapped.empty()) {
+        const SearchResult dropped = settle([&](const SearchSetup& wanted) { return find_plane_drop(world, wanted, job.net, items); });
+        if (dropped.path) return probe;
+        probe.blockers = dropped.blockers;
+        if (goals.empty()) {
+            probe.way = dropped.exhausted ? Way::unsettled : Way::shut;
+            return probe;
+        }
+    }
+    if (goals.empty()) throw RouteError("route ready: " + board.fixed[items.front()].owner + " on " + net_name(board, job.net) + " has no other pad of its net to be joined to");
+    SearchSetup wanted = search;
+    bool last = false;
+    for (std::size_t budget = static_cast<std::size_t>(constants::probe_budget.value);; budget *= static_cast<std::size_t>(constants::probe_growth.value)) {
+        wanted.budget = std::min(budget, most);
+        last = wanted.budget == most;
+        for (const bool outward : {true, false}) {
+            const SearchResult found = outward ? find_path(world, wanted, job.net, items, goals) : find_path(world, wanted, job.net, goals, items);
+            if (found.path) {
+                probe.blockers.clear();
+                return probe;
+            }
+            if (outward) probe.blockers.insert(probe.blockers.end(), found.blockers.begin(), found.blockers.end());
+            if (!found.exhausted) {
+                probe.way = Way::shut;
+                probe.apart = !outward;
+                return probe;
+            }
+        }
+        if (last) break;
+    }
+    probe.way = Way::unsettled;
+    return probe;
+}
+
+}
+
+std::vector<SplitPair> split_pairs(const World& world) {
+    const Board& board = world.board();
+    const std::vector<CrowdedPin> pins = crowded_pins(world);
+    std::vector<SplitPair> out;
+    for (const PairNets& pair : differential_pairs(world)) {
+        std::map<std::string, std::pair<std::vector<const CrowdedPin*>, std::vector<const CrowdedPin*>>> parts;
+        for (const CrowdedPin& pin : pins) {
+            const int net = board.fixed[pin.pad].net;
+            if (net == pair.first) parts[pin.part].first.push_back(&pin);
+            if (net == pair.second) parts[pin.part].second.push_back(&pin);
+        }
+        for (const auto& [part, sides] : parts) {
+            if (sides.first.empty() || sides.second.empty()) continue;
+            const CrowdedPin* one = nullptr;
+            const CrowdedPin* two = nullptr;
+            double nearest = std::numeric_limits<double>::max();
+            for (const CrowdedPin* first : sides.first)
+                for (const CrowdedPin* second : sides.second) {
+                    const double apart = length_of(middle_of(board.fixed[first->pad]), middle_of(board.fixed[second->pad]));
+                    if (apart >= nearest) continue;
+                    nearest = apart;
+                    one = first;
+                    two = second;
+                }
+            const bool same_row = one->along_x == two->along_x && one->sign == two->sign && one->line == two->line;
+            std::size_t between = 0;
+            if (same_row) {
+                const Point from = middle_of(board.fixed[one->pad]), to = middle_of(board.fixed[two->pad]);
+                const Nm low = one->along_x ? std::min(from.y, to.y) : std::min(from.x, to.x), high = one->along_x ? std::max(from.y, to.y) : std::max(from.x, to.x);
+                for (const Item& item : board.fixed) {
+                    if (item.kind != ItemKind::pad || item.owner.substr(0, item.owner.find('.')) != part) continue;
+                    const Point at = middle_of(item);
+                    const Nm across = one->along_x ? at.x : at.y, along = one->along_x ? at.y : at.x;
+                    if (across == one->line && along > low && along < high) ++between;
+                }
+                if (between == 0) continue;
+            }
+            out.push_back({net_name(board, pair.first) + " / " + net_name(board, pair.second), part, pin_of(board.fixed[one->pad].owner), pin_of(board.fixed[two->pad].owner),
+                           static_cast<Nm>(std::llround(nearest)), same_row, between});
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> blockers_of(const World& world, const std::vector<std::size_t>& ids) {
+    const Board& board = world.board();
+    std::vector<std::string> names;
+    for (const std::size_t id : ids) {
+        const Item& item = world.item(id);
+        const std::string name = std::string(kind_name(item.kind)) + " " + (item.owner.empty() ? std::string("of the router") : item.owner) + " on " + net_name(board, item.net);
+        if (std::find(names.begin(), names.end(), name) == names.end() && names.size() < static_cast<std::size_t>(constants::blockers_listed.value)) names.push_back(name);
+    }
+    return names;
+}
+
+Ways ways_out(const World& world, const World& planned, const SearchSetup& setup, const std::vector<int>& joined, const std::vector<Lane>& lanes) {
+    const Board& board = world.board();
+    const std::set<int> done(joined.begin(), joined.end());
+    const std::vector<Lane> open;
+    Ways ways;
+    for (const JoinJob& job : join_jobs(world)) {
+        if (done.count(job.net) != 0) continue;
+        for (std::size_t terminal = 0; terminal < job.terminals.size(); ++terminal) {
+            ++ways.searched;
+            const Probe kept = probe_terminal(world, setup, job, terminal, lanes);
+            if (kept.way == Way::open) continue;
+            const Probe laid = lanes.empty() ? kept : probe_terminal(world, setup, job, terminal, open);
+            const std::string& owner = board.fixed[job.terminals[terminal].front()].owner;
+            if (laid.way == Way::open) {
+                if (kept.way == Way::shut) ways.laned.push_back({owner, net_name(board, job.net), false, kept.apart, blockers_of(world, kept.blockers)});
+                continue;
+            }
+            if (laid.way == Way::unsettled) {
+                ways.unsettled.push_back(owner + " on " + net_name(board, job.net));
+                continue;
+            }
+            ways.shut.push_back({owner, net_name(board, job.net), probe_terminal(planned, setup, job, terminal, open).way == Way::shut, laid.apart, blockers_of(world, laid.blockers)});
+        }
+    }
+    return ways;
+}
+
+std::vector<HeavyNet> heavy_nets(const World& world) {
+    const Board& board = world.board();
+    const double area = layout::to_mm(board.outline.x1 - board.outline.x0) * layout::to_mm(board.outline.y1 - board.outline.y0);
+    std::vector<HeavyNet> out;
+    for (const JoinJob& job : join_jobs(world)) {
+        if (job.plane) continue;
+        std::map<std::string, Point> carrying;
+        double fed = 0, drawn = 0;
+        for (const std::vector<std::size_t>& terminal : job.terminals)
+            for (const std::size_t id : terminal) {
+                const Item& pad = board.fixed[id];
+                const auto stated = board.pin_current.find(pad.owner);
+                if (stated == board.pin_current.end() || !carrying.emplace(pad.owner, middle_of(pad)).second) continue;
+                (stated->second > 0 ? fed : drawn) += std::abs(stated->second);
+            }
+        if (carrying.size() < 2) continue;
+        HeavyNet heavy;
+        heavy.net = net_name(board, job.net);
+        heavy.amps = std::max(fed, drawn);
+        heavy.pins = carrying.size();
+        heavy.width = std::numeric_limits<Nm>::max();
+        for (const std::size_t layer : {std::size_t{0}, board.rules.layers.size() - 1}) heavy.width = std::min(heavy.width, width_for(heavy.amps, board.rules.layers[layer].copper, false));
+        std::vector<Point> points;
+        for (const auto& entry : carrying) points.push_back(entry.second);
+        std::vector<double> reach(points.size(), std::numeric_limits<double>::max());
+        std::vector<char> in_tree(points.size(), 0);
+        reach[0] = 0;
+        double spanned = 0;
+        for (std::size_t round = 0; round < points.size(); ++round) {
+            std::size_t pick = points.size();
+            for (std::size_t index = 0; index < points.size(); ++index)
+                if (!in_tree[index] && (pick == points.size() || reach[index] < reach[pick])) pick = index;
+            in_tree[pick] = 1;
+            spanned += reach[pick];
+            for (std::size_t index = 0; index < points.size(); ++index)
+                if (!in_tree[index]) reach[index] = std::min(reach[index], length_of(points[pick], points[index]));
+        }
+        heavy.length = spanned / layout::constants::nano_scale.value;
+        heavy.area = layout::to_mm(heavy.width) * heavy.length;
+        heavy.share = area > 0 ? heavy.area / area : 0;
+        out.push_back(std::move(heavy));
+    }
+    std::stable_sort(out.begin(), out.end(), [](const HeavyNet& a, const HeavyNet& b) { return a.area > b.area; });
+    return out;
+}
+
+Readiness route_ready(const Board& board, const RunSetup& setup) {
+    const World planned(board);
+    Readiness ready;
+    ready.board_area = layout::to_mm(board.outline.x1 - board.outline.x0) * layout::to_mm(board.outline.y1 - board.outline.y0);
+    ready.split = split_pairs(planned);
+    ready.heavy = heavy_nets(planned);
+    World world(board);
+    RunSetup pairs = setup;
+    pairs.pairs_only = true;
+    const auto paired = std::chrono::steady_clock::now();
+    const RunReport run = route_all(world, pairs);
+    ready.pairs_seconds = seconds_since(paired);
+    ready.pairs = run.pairs;
+    ready.coupled = run.coupled_pairs;
+    ready.overuse = run.global_overuse;
+    ready.crowded = run.crowded_cells;
+    const auto searched = std::chrono::steady_clock::now();
+    Ways ways = ways_out(world, planned, setup.search, run.coupled_nets, run.lanes);
+    ready.shut = std::move(ways.shut);
+    ready.laned = std::move(ways.laned);
+    ready.unsettled = std::move(ways.unsettled);
+    ready.searched = ways.searched;
+    ready.ways_seconds = seconds_since(searched);
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(3);
+    out << "ROUTE READY: what can be known of the planned, unrouted board before it is routed; A and B fail the board, C and D are figures\n";
+    out << "A. differential pairs whose two pins in a row of crowded pins are not neighbours: " << ready.split.size() << ", of which " << std::count_if(ready.split.begin(), ready.split.end(), [](const SplitPair& pair) { return pair.hard(); })
+        << " fail the board, being in different rows or with more than " << static_cast<std::size_t>(constants::straddle_most.value) << " pin between them, so the pair cannot leave the part coupled\n";
+    for (const SplitPair& split : ready.split) {
+        out << "  " << split.pair << " on " << split.part << ": pins " << split.first_pin << " and " << split.second_pin << ", " << layout::to_mm(split.apart) << " mm apart, ";
+        if (split.same_row) out << split.between << " pins between them in their row";
+        else out << "in different rows";
+        out << (split.hard() ? "\n" : "; reported and not failed, the router lays a pair across this many pins\n");
+    }
+    out << "B. pin groups the router must join that have no way out at the narrowest track to another pad of their net (or, on a plane net, to a via to the plane), searched with no lane closed once the "
+           "exit stubs and coupled pairs are laid, as the router has them before it lays any other net: "
+        << ready.shut.size() << " of " << ready.searched << " searched in " << std::setprecision(1) << ready.ways_seconds << " s\n" << std::setprecision(3);
+    for (const ShutPad& shut : ready.shut) {
+        out << "  " << shut.pin << " on " << shut.net << ": " << (shut.apart ? "the other pads of its net are shut in away from it" : "shut in") << (shut.planned ? " on the planned board itself" : " only once the exit stubs and coupled pairs are laid") << "; met";
+        for (std::size_t index = 0; index < shut.blockers.size(); ++index) out << (index == 0 ? " " : ", ") << shut.blockers[index];
+        out << "\n";
+    }
+    out << "  pin groups with a way out only across the exit lane the router keeps in front of another pin's stub until that pin is routed (lanes of coupled pairs open), reported and not failed: " << ready.laned.size() << "\n";
+    for (const ShutPad& shut : ready.laned) {
+        out << "    " << shut.pin << " on " << shut.net << "; met";
+        for (std::size_t index = 0; index < shut.blockers.size(); ++index) out << (index == 0 ? " " : ", ") << shut.blockers[index];
+        out << "\n";
+    }
+    out << "  not settled within the search budget either way: " << ready.unsettled.size() << "\n";
+    for (const std::string& row : ready.unsettled) out << "    " << row << "\n";
+    out << "C. pairs coupled by the pairs stage alone: " << ready.coupled << " of " << ready.pairs << " in " << std::setprecision(1) << ready.pairs_seconds << " s; global plan overuse left "
+        << ready.overuse << " track widths and via sites";
+    for (std::size_t index = 0; index < ready.crowded.size(); ++index) out << (index == 0 ? "; most crowded cells: " : ", ") << ready.crowded[index];
+    out << "\n" << std::setprecision(3);
+    double total = 0;
+    for (const HeavyNet& heavy : ready.heavy) total += heavy.area;
+    out << "D. nets off their plane with stated current: the track their current needs on outer copper (IPC-2221) times the shortest tree between their current-carrying pins, against the "
+        << ready.board_area << " mm2 of the board's bounding box: " << ready.heavy.size() << " nets, " << total << " mm2 in all, " << std::setprecision(2)
+        << total / ready.board_area * constants::per_cent.value << " % of the board\n";
+    for (std::size_t index = 0; index < ready.heavy.size() && index < static_cast<std::size_t>(constants::heavy_listed.value); ++index) {
+        const HeavyNet& heavy = ready.heavy[index];
+        out << std::setprecision(3) << "  " << heavy.net << ": " << heavy.amps << " A, " << layout::to_mm(heavy.width) << " mm track, " << heavy.length << " mm between " << heavy.pins << " pins, "
+            << heavy.area << " mm2, " << std::setprecision(2) << heavy.share * constants::per_cent.value << " % of the board\n";
+    }
+    out << (ready.ready() ? std::string("ROUTE READY: PASS\n") : "ROUTE READY: FAIL (" + std::to_string(ready.findings()) + " findings)\n");
+    ready.report = out.str();
+    return ready;
+}
+
+Readiness route_ready(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
+    Board board = board_from_pcb(sexpr_loads(board_text), project);
+    keep_to_layers(board, setup);
+    state_currents(board, setup.pin_current);
+    state_references(board, setup.references);
+    return route_ready(board, setup);
+}
+
+}

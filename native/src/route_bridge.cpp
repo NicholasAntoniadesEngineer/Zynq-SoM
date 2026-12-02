@@ -3,6 +3,7 @@
 
 #include "schgen/route_check.hpp"
 #include "schgen/route_power.hpp"
+#include "schgen/route_ready.hpp"
 
 #include <array>
 #include <chrono>
@@ -32,7 +33,10 @@ const char* const usage = "usage: schgen route-try BOARD PROJECT SETUP [BOARD_OU
                           "  route-power plans the rail pours of the named power layers with power seeds 0 to POWER_SEEDS - 1 and keeps the\n"
                           "  first plane wide enough everywhere, else the one with the least copper missing.\n"
                           "       schgen route-explain BOARD PROJECT SETUP PAD\n"
-                          "  says what stops a track leaving one pad, named REFERENCE.PAD, in each of the eight directions.\n";
+                          "  says what stops a track leaving one pad, named REFERENCE.PAD, in each of the eight directions.\n"
+                          "       schgen route-ready BOARD PROJECT SETUP\n"
+                          "  checks the planned, unrouted board for what would leave connections open, before it is routed: pairs split on a row of crowded pins and pads with no way out fail it,\n"
+                          "  the pairs coupled by the pairs stage alone and the area the heavy-current tracks need are reported; the last line is ROUTE READY: PASS or FAIL.\n";
 
 std::string slurp(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
@@ -781,6 +785,17 @@ std::optional<int> run_route_command(int argc, char** argv) {
         std::cout << "PIN EXITS: " << shut.size() << " crowded pins have their straight way out shut by a fixed item\n";
         for (const ShutExit& row : shut) std::cout << "  " << row.pin << " by " << row.blocker << "\n";
         return shut.empty() ? 0 : 1;
+    }
+    if (argc == 5 && std::string(argv[1]) == "route-ready") {
+        RunSetup setup = read_setup(parse_json_file(argv[4]));
+        const auto started = std::chrono::steady_clock::now();
+        setup.progress = [started](const std::string& line) {
+            std::cerr << std::fixed << std::setprecision(1) << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s: " << line << std::endl;
+        };
+        const Readiness ready = route_ready(slurp(argv[2]), parse_json_file(argv[3]), setup);
+        std::cout << ready.report;
+        std::cerr << std::fixed << std::setprecision(1) << "route-ready: checked in " << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s\n";
+        return ready.ready() ? 0 : 1;
     }
     if (argc < 2 || std::string(argv[1]) != "route-try") return std::nullopt;
     if (argc != 5 && argc != 6) {

@@ -4,9 +4,11 @@
 #include "schgen/route_check.hpp"
 #include "schgen/route_pair.hpp"
 #include "schgen/route_power.hpp"
+#include "schgen/route_ready.hpp"
 #include "schgen/route_run.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -1458,6 +1460,51 @@ void power_seeds_are_chosen() {
     refuses([&] { pour_rails(text, project, one, "POWER", sample_rail_amps(), {}, 0, false); }, "pouring with no power seed is refused");
 }
 
+void route_readiness_is_judged() {
+    using namespace fixture;
+    const Nm long_half = 2 * unit / 5, short_half = unit / 8, row_pitch = unit / 2;
+    const int rows = 4;
+    const auto row_board = [&](int partner_row) {
+        Board board = board_of(2);
+        board.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+        board.nets = {{"D_P", 1}, {"D_N", 1}};
+        board.fixed.clear();
+        for (const Nm column : {10 * unit, 14 * unit})
+            for (int row = 0; row < rows; ++row) {
+                const Point at{column, 10 * unit + row * row_pitch};
+                const int net = column != 10 * unit ? no_net : row == 0 ? 0 : row == partner_row ? 1 : no_net;
+                board.fixed.push_back({ItemKind::pad, net, 0, 0, rectangle({at.x - long_half, at.y - short_half, at.x + long_half, at.y + short_half}), 0,
+                                       "U1." + std::to_string(board.fixed.size() + 1)});
+            }
+        board.fixed.push_back(pad(0, {30 * unit, 10 * unit}, "J1.1"));
+        board.fixed.push_back(pad(1, {30 * unit, 12 * unit}, "J1.2"));
+        return board;
+    };
+    const Board split = row_board(rows - 1);
+    const std::vector<SplitPair> found = split_pairs(World(split));
+    require(found.size() == 1 && found.front().part == "U1" && found.front().same_row && found.front().between == 2 && found.front().apart == (rows - 1) * row_pitch &&
+                std::min(found.front().first_pin, found.front().second_pin) == "1" && std::max(found.front().first_pin, found.front().second_pin) == "4",
+            "a pair on two pins of a row of crowded pins with two pins between them is reported with its part, pins and distance: " + std::to_string(found.size()) +
+                (found.empty() ? std::string() : " " + found.front().part + " " + found.front().first_pin + " " + found.front().second_pin + " " + std::to_string(found.front().between) + " " + std::to_string(found.front().apart)));
+    const Readiness refused = route_ready(split, RunSetup{});
+    require(!refused.ready() && refused.findings() == 1 && refused.report.find("ROUTE READY: FAIL (1 findings)") != std::string::npos, "a split pair fails the board: " + refused.report);
+    require(split_pairs(World(row_board(1))).empty(), "a pair on neighbouring pins of the row is not reported");
+    const std::vector<SplitPair> straddled = split_pairs(World(row_board(2)));
+    require(straddled.size() == 1 && straddled.front().between == 1 && !straddled.front().hard(), "a pair across one pin of its row is reported and does not fail the board");
+    Board walled = board_of(2);
+    const Nm reach = 2 * unit;
+    const std::array<Point, 4> corners{Point{left.x - reach, left.y - reach}, Point{left.x + reach, left.y - reach}, Point{left.x + reach, left.y + reach}, Point{left.x - reach, left.y + reach}};
+    for (const std::size_t layer : {std::size_t{0}, std::size_t{1}})
+        for (std::size_t side = 0; side < corners.size(); ++side) walled.fixed.push_back(track(walled, ground, layer, corners[side], corners[(side + 1) % corners.size()]));
+    const Readiness closed = route_ready(walled, RunSetup{});
+    const auto named = std::find_if(closed.shut.begin(), closed.shut.end(), [](const ShutPad& shut) { return shut.pin == "A.1"; });
+    require(!closed.ready() && named != closed.shut.end() && named->planned && !named->apart && named->net == "first",
+            "a pad walled in by fixed copper of another net on every layer is reported as shut in on the planned board: " + closed.report);
+    const Readiness clean = route_ready(board_of(2), RunSetup{});
+    require(clean.ready() && clean.split.empty() && clean.shut.empty() && clean.report.substr(clean.report.size() - std::string("ROUTE READY: PASS\n").size()) == "ROUTE READY: PASS\n",
+            "a small board with room everywhere passes: " + clean.report);
+}
+
 int main() {
     try {
         pad_vias_follow_the_setup();
@@ -1487,6 +1534,7 @@ int main() {
         power_layer_is_shared();
         power_seeds_vary_the_plan();
         power_seeds_are_chosen();
+        route_readiness_is_judged();
         std::cout << "route contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {
