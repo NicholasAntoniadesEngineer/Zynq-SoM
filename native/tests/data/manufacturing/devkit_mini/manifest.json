@@ -10,7 +10,7 @@
     "extended": 7,
     "lines": 43,
     "missing": [],
-    "parts": 136
+    "parts": 143
   },
   "device": "xc7z020clg400-1",
   "gpio_map": [
@@ -259,15 +259,29 @@
         }
       ],
       "limit_a": null,
-      "load_a": 0.0531,
+      "load_a": 0.2531,
       "name": "+5V",
       "source": null,
       "volts": 5.0
     },
     {
+      "draws": [
+        {
+          "amps": 0.2,
+          "note": "fan allowance (ILIM 523 mA)",
+          "sheet": "fan"
+        }
+      ],
+      "limit_a": 0.523,
+      "load_a": 0.2,
+      "name": "+5V_FAN",
+      "source": "fan:U1 SY6280AAC [load_switch]",
+      "volts": null
+    },
+    {
       "draws": [],
       "limit_a": 6.0,
-      "load_a": 0.0531,
+      "load_a": 0.2531,
       "name": "+5V_REG",
       "source": "power:U1 LM61460AANRJRR [buck]",
       "volts": 5.0
@@ -280,13 +294,13 @@
           "sheet": "power_som"
         },
         {
-          "amps": 2.15,
-          "note": "SoM module (Zynq+DDR3L+PHYs) ~10 W class at the regulated 4.65 V (P0 rebind) \u2014 estimate, refine at bring-up",
+          "amps": 1.85,
+          "note": "SoM worst case 8.35 W at the 4.65 V input (1.80 A), 1.85 A at the -3 % 4.51 V set-point: XC7Z020-1CLG484 from NXP AN4991 Rev 2.0 worst-case XPE (Fig 6, process max, +5 % rails) plus hot static (Fig 5); DDR3L IDD7 147 mA (Micron 4Gb DDR3L Rev Q Table 22); eMMC, USB3318, W25Q128JV, oscillator and STM32G431 datasheet maxima; RTL8211F 240 mA at 3.3 V (Realtek Rev 1.1 9.1.4 plus RTL8214FC per-port figure, +50 % allowance); through the TPSM82864A, MPM3822C and MPM3834C efficiency curves at 5 V input. Typical 2.96 W (0.64 A)",
           "sheet": "som_j1"
         }
       ],
       "limit_a": 6.0,
-      "load_a": 2.154,
+      "load_a": 1.854,
       "name": "+5V_SOM",
       "source": "power_som:U4 LM61460AANRJRR [buck]",
       "volts": 4.65
@@ -294,7 +308,7 @@
     {
       "draws": [],
       "limit_a": 3.0,
-      "load_a": 0.5712,
+      "load_a": 0.5493,
       "name": "+VBUS_IN",
       "source": "source: USB-C PD sink contract 20 V / 3 A at the receptacle (pd_input J1; +VIN sits behind the TPS26631 eFuse, round 5)",
       "volts": 20.0
@@ -302,7 +316,7 @@
     {
       "draws": [],
       "limit_a": 3.529,
-      "load_a": 0.5712,
+      "load_a": 0.5493,
       "name": "+VIN",
       "source": "pd_input:U1 TPS26631PWPR [efuse]",
       "volts": 20.0
@@ -310,18 +324,10 @@
     {
       "draws": [],
       "limit_a": null,
-      "load_a": 0.5712,
+      "load_a": 0.5493,
       "name": "+VIN_SYS",
       "source": null,
       "volts": 20.0
-    },
-    {
-      "draws": [],
-      "limit_a": null,
-      "load_a": 0.0,
-      "name": "CHASSIS_GND",
-      "source": null,
-      "volts": null
     },
     {
       "draws": [],
@@ -333,9 +339,9 @@
     }
   ],
   "testpoints": {
-    "covered": 18,
+    "covered": 19,
     "required": 23,
-    "waived": 5
+    "waived": 4
   },
   "xdc": {
     "banks": [

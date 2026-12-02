@@ -1,5 +1,14 @@
 # Manufacturing migration contracts and parent integration
 
+Manifest re-capture (2026-12-02): the boards' sheets changed (the carrier lost
+`motor_pwm` and `motor_sense`, every board gained `fan`, the SoM load estimate was
+re-derived) and the owner ruled out backwards compatibility. The historical
+projection of the live circuits and the edit list applied to the old manifests are
+retired. `carrier/manifest.json` and `devkit_mini/manifest.json` were re-captured
+from the current native `render_manufacturing_manifest` output and are compared
+byte for byte; the contract also checks determinism and that a removed part changes
+the manifest. No other file here changed.
+
 These fixtures were captured from the independent Python assembly, manifest,
 SI, pipeline-document, fabrication and fallback implementations before their
 native replacements were written. `provenance.json` records the starting commit
