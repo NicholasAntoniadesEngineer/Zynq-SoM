@@ -9152,7 +9152,7 @@
 		(uuid "1e5ac754-62de-5b61-8afe-2bf9612a18fb")
 	)
 	(global_label
-		"FMC_LA08_N"
+		"FMC_LA09_N"
 		(shape bidirectional)
 		(at 292.1 53.34 180)
 		(effects
@@ -9164,7 +9164,7 @@
 		(uuid "644065c9-8a26-5c9e-83f3-09414a30db3e")
 	)
 	(global_label
-		"FMC_LA08_P"
+		"FMC_LA09_P"
 		(shape bidirectional)
 		(at 292.1 55.88 180)
 		(effects
@@ -9176,7 +9176,7 @@
 		(uuid "fdc8e7fa-fcc4-57b4-9dd6-14ce65b2204e")
 	)
 	(global_label
-		"FMC_LA09_N"
+		"FMC_LA10_N"
 		(shape bidirectional)
 		(at 292.1 58.42 180)
 		(effects
@@ -9188,7 +9188,7 @@
 		(uuid "da957151-323a-50ab-833a-910b26fd63c1")
 	)
 	(global_label
-		"FMC_LA09_P"
+		"FMC_LA10_P"
 		(shape bidirectional)
 		(at 292.1 60.96 180)
 		(effects
@@ -9200,7 +9200,7 @@
 		(uuid "04e2fc31-a6da-5bae-a4f1-ecab2c3fa414")
 	)
 	(global_label
-		"FMC_LA10_N"
+		"FMC_LA11_N"
 		(shape bidirectional)
 		(at 292.1 63.5 180)
 		(effects
@@ -9212,7 +9212,7 @@
 		(uuid "4e831f12-fe0a-5460-a7cc-7319b6cf2921")
 	)
 	(global_label
-		"FMC_LA10_P"
+		"FMC_LA11_P"
 		(shape bidirectional)
 		(at 292.1 66.04 180)
 		(effects
@@ -9224,7 +9224,7 @@
 		(uuid "492cb509-a136-56bc-8459-fd97072a1aba")
 	)
 	(global_label
-		"FMC_LA11_N"
+		"IO_0_35"
 		(shape bidirectional)
 		(at 292.1 68.58 180)
 		(effects
@@ -9236,7 +9236,7 @@
 		(uuid "5c83a65b-6e20-5e93-b49f-09d2f762e9ce")
 	)
 	(global_label
-		"FMC_LA11_P"
+		"IO_L1_N_35"
 		(shape bidirectional)
 		(at 292.1 71.12 180)
 		(effects
@@ -9248,7 +9248,7 @@
 		(uuid "a75d2ee5-a351-578f-8efb-f54e6e9391de")
 	)
 	(global_label
-		"IO_0_35"
+		"IO_L1_P_35"
 		(shape bidirectional)
 		(at 292.1 73.66 180)
 		(effects
@@ -10952,7 +10952,7 @@
 		(uuid "80fee6de-ff53-5aff-9c13-33dbb2333026")
 	)
 	(global_label
-		"IO_L16_N_35"
+		"FMC_LA08_N"
 		(shape bidirectional)
 		(at 382.27 104.14 180)
 		(effects
@@ -10964,7 +10964,7 @@
 		(uuid "27a2372a-7474-549a-ac41-97d4b9749aa4")
 	)
 	(global_label
-		"IO_L16_P_35"
+		"FMC_LA08_P"
 		(shape bidirectional)
 		(at 382.27 106.68 180)
 		(effects
@@ -16666,7 +16666,7 @@
 			(uuid "568a4f83-debc-504d-9847-305d5f8487ca")
 		)
 		(pin
-			"FMC_LA08_N"
+			"FMC_LA09_N"
 			bidirectional
 			(at 304.8 53.34 180)
 			(effects
@@ -16678,7 +16678,7 @@
 			(uuid "a8646135-63c6-55c5-a11c-69d768869f72")
 		)
 		(pin
-			"FMC_LA08_P"
+			"FMC_LA09_P"
 			bidirectional
 			(at 304.8 55.88 180)
 			(effects
@@ -16690,7 +16690,7 @@
 			(uuid "61fadef7-50ac-5daf-a5ee-5d2db6f183b7")
 		)
 		(pin
-			"FMC_LA09_N"
+			"FMC_LA10_N"
 			bidirectional
 			(at 304.8 58.42 180)
 			(effects
@@ -16702,7 +16702,7 @@
 			(uuid "430aa79f-839f-5225-93fb-3c03a94a45d3")
 		)
 		(pin
-			"FMC_LA09_P"
+			"FMC_LA10_P"
 			bidirectional
 			(at 304.8 60.96 180)
 			(effects
@@ -16714,7 +16714,7 @@
 			(uuid "1f633358-82a7-5dcf-b4a9-7e21cd658810")
 		)
 		(pin
-			"FMC_LA10_N"
+			"FMC_LA11_N"
 			bidirectional
 			(at 304.8 63.5 180)
 			(effects
@@ -16726,7 +16726,7 @@
 			(uuid "51a8412c-a440-5f53-900b-68b719130db3")
 		)
 		(pin
-			"FMC_LA10_P"
+			"FMC_LA11_P"
 			bidirectional
 			(at 304.8 66.04 180)
 			(effects
@@ -16738,7 +16738,7 @@
 			(uuid "803cb145-e818-5620-b414-8b8a31723b45")
 		)
 		(pin
-			"FMC_LA11_N"
+			"IO_0_35"
 			bidirectional
 			(at 304.8 68.58 180)
 			(effects
@@ -16750,7 +16750,7 @@
 			(uuid "f2f65ae8-023f-5c8e-a092-4fabd021d446")
 		)
 		(pin
-			"FMC_LA11_P"
+			"IO_L1_N_35"
 			bidirectional
 			(at 304.8 71.12 180)
 			(effects
@@ -16762,7 +16762,7 @@
 			(uuid "e33a6c45-15e3-5c63-8e77-f8d7864e7f38")
 		)
 		(pin
-			"IO_0_35"
+			"IO_L1_P_35"
 			bidirectional
 			(at 304.8 73.66 180)
 			(effects
@@ -18562,7 +18562,7 @@
 			(uuid "4e7cd583-c643-57a5-9326-b4fbe301b827")
 		)
 		(pin
-			"IO_L16_N_35"
+			"FMC_LA08_N"
 			bidirectional
 			(at 394.97 104.14 180)
 			(effects
@@ -18574,7 +18574,7 @@
 			(uuid "c351dd4d-ba65-51f1-b7d3-ddee4615e148")
 		)
 		(pin
-			"IO_L16_P_35"
+			"FMC_LA08_P"
 			bidirectional
 			(at 394.97 106.68 180)
 			(effects

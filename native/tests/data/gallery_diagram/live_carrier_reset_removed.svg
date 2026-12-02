@@ -70,7 +70,7 @@
 <path d="M622.0,351.6 H720.8 V1437.5 H1315.1 V799.2 H1346.0" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ board_aux: STM32_I2C2_SCL, STM32_I2C2_SCL, STM32_I2C2_SDA, STM32_I2C2_SDA</title></path>
 <path d="M622.0,364.7 H739.4 V1467.5 H1331.7 V988.0 H1346.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ debug_boot: STM32_BOOT0, STM32_GPIO5, STM32_GPIO6, STM32_GPIO7, STM32_GPIO8, STM32_NRST, ZYNQ_TCK, ZYNQ_TDI, ZYNQ_TDO, ZYNQ_TMS</title></path>
 <path d="M622.0,361.5 H734.7 V1460.0 H1033.2 V948.0 H1046.0" fill="none" stroke="#7c3aed" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ ethernet: ETH_PHY_MDI0_N, ETH_PHY_MDI0_P, ETH_PHY_MDI1_N, ETH_PHY_MDI1_P, ETH_PHY_MDI2_N, ETH_PHY_MDI2_P, ETH_PHY_MDI3_N, ETH_PHY_MDI3_P</title></path>
-<path d="M622.0,335.3 H702.2 V1407.5 H1306.9 V264.0 H1346.0" fill="none" stroke="#7c3aed" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ fmc: FMC_LA08_N, FMC_LA08_P, FMC_LA09_N, FMC_LA09_P, FMC_LA10_N, FMC_LA10_P, FMC_LA11_N, FMC_LA11_P</title></path>
+<path d="M622.0,335.3 H702.2 V1407.5 H1306.9 V264.0 H1346.0" fill="none" stroke="#7c3aed" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ fmc: FMC_LA09_N, FMC_LA09_P, FMC_LA10_N, FMC_LA10_P, FMC_LA11_N, FMC_LA11_P</title></path>
 <path d="M622.0,345.1 H711.5 V1422.5 H1012.7 V652.0 H1046.0" fill="none" stroke="#ca8a04" stroke-width="1.9" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ microsd: SDIO_CLK, SDIO_CMD, SDIO_D0, SDIO_D1, SDIO_D2, SDIO_D3</title></path>
 <path d="M622.0,338.5 H706.9 V1415.0 H1005.9 V566.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ uart_bridge: ZYNQ_PS_UART0_RXD, ZYNQ_PS_UART0_TXD</title></path>
 <path d="M622.0,358.2 H730.1 V1452.5 H1323.4 V898.4 H1346.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ usb_jtag: ZYNQ_TCK, ZYNQ_TDI, ZYNQ_TDO, ZYNQ_TMS</title></path>
@@ -89,7 +89,7 @@
 <path d="M622.0,264.9 H688.3 V1385.0 H1290.3 V620.0 H1346.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j2 ↔ user_io: IO_25_13, IO_L15_P_13, IO_L19_P_13, IO_L21_P_13, IO_L22_P_13, IO_L24_N_13, IO_L24_P_13, IO_L6_P_13</title></path>
 <path d="M622.0,172.0 H646.6 V1317.5 H1257.1 V433.0 H1346.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j3 ↔ board_services: WATCHDOG_KICK, WATCHDOG_RST_N</title></path>
 <path d="M622.0,154.0 H632.6 V1295.0 H958.1 V166.0 H1046.0" fill="none" stroke="#7c3aed" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j3 ↔ camera: CAM_CLK_N, CAM_CLK_P, CAM_D0_N, CAM_D0_P, CAM_D1_N, CAM_D1_P, CAM_EN, CAM_LED, CAM_SCL, CAM_SCL, CAM_SDA, CAM_SDA</title></path>
-<path d="M622.0,160.0 H637.3 V1302.5 H1248.9 V252.0 H1346.0" fill="none" stroke="#7c3aed" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j3 ↔ fmc: FMC_CLK0_M2C_N, FMC_CLK0_M2C_P, FMC_CLK1_M2C_N, FMC_CLK1_M2C_P, FMC_LA00_CC_N, FMC_LA00_CC_P, FMC_LA01_CC_N, FMC_LA01_CC_P, FMC_LA02_N, FMC_LA02_P, FMC_LA03_N, FMC_LA03_P, FMC_LA04_N, FMC_LA04_P, FMC_LA05_N, FMC_LA05_P, FMC_LA06_N, FMC_LA06_P, FMC_LA07_N, FMC_LA07_P</title></path>
+<path d="M622.0,160.0 H637.3 V1302.5 H1248.9 V252.0 H1346.0" fill="none" stroke="#7c3aed" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j3 ↔ fmc: FMC_CLK0_M2C_N, FMC_CLK0_M2C_P, FMC_CLK1_M2C_N, FMC_CLK1_M2C_P, FMC_LA00_CC_N, FMC_LA00_CC_P, FMC_LA01_CC_N, FMC_LA01_CC_P, FMC_LA02_N, FMC_LA02_P, FMC_LA03_N, FMC_LA03_P, FMC_LA04_N, FMC_LA04_P, FMC_LA05_N, FMC_LA05_P, FMC_LA06_N, FMC_LA06_P, FMC_LA07_N, FMC_LA07_P, FMC_LA08_N, FMC_LA08_P</title></path>
 <path d="M622.0,166.0 H641.9 V1310.0 H964.9 V344.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j3 ↔ lcd: LCD_B0, LCD_B1, LCD_B2, LCD_B3, LCD_B4, LCD_B5, LCD_B6, LCD_B7, LCD_BL_PWM, LCD_DE, LCD_DISP, LCD_G0, LCD_G1, LCD_G2, LCD_G3, LCD_G4, LCD_G5, LCD_G6, LCD_G7, LCD_HSYNC, LCD_PCLK, LCD_R0, LCD_R1, LCD_R2, LCD_R3, LCD_R4, LCD_R5, LCD_R6, LCD_R7, LCD_VSYNC</title></path>
 <path d="M1218.0,560.0 H1282.0 V1482.5 H1593.6 V284.0 H1646.0" fill="none" stroke="#0891b2" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>uart_bridge ↔ usb_uart_connector: USB_UART_DM, USB_UART_DP, USB_UART_VBUS</title></path>
 <path d="M1518.0,902.0 H1532.0 V1086.0 H1346.0" fill="none" stroke="#0891b2" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>usb_jtag ↔ usb_jtag_connector: DBG_USB_DM, DBG_USB_DP</title></path>
@@ -112,11 +112,11 @@
 <circle cx="918.0" cy="1075.8" r="2.6" fill="#1d4ed8"/>
 <path d="M322.0,718.0 H420.8 V450.6 H750.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>pd_input ↔ SoM: STM32_USB_CC1, STM32_USB_CC2, STM32_USB_D_N, STM32_USB_D_P</title></path>
 <circle cx="750.0" cy="450.6" r="2.6" fill="#1d4ed8"/>
-<path d="M622.0,341.8 H686.0 V606.9 H750.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ SoM: ETH_LED1, ETH_LED2, ETH_PHY_MDI0_N, ETH_PHY_MDI0_P, ETH_PHY_MDI1_N, ETH_PHY_MDI1_P, ETH_PHY_MDI2_N, ETH_PHY_MDI2_P, ETH_PHY_MDI3_N, ETH_PHY_MDI3_P, IO_0_35, IO_L2_N_35, SDIO_CLK, SDIO_CMD, SDIO_D0, SDIO_D1, SDIO_D2, SDIO_D3, STM32_BOOT0, STM32_GPIO5, STM32_GPIO6, STM32_GPIO7, STM32_GPIO8, STM32_NRST, STM32_USB_CC1, STM32_USB_CC2, STM32_USB_D_N, STM32_USB_D_P, USB_D+, USB_D-, USB_ID, USB_VBUS, VBUS_OUT_EN, ZYNQ_PS_MIO0, ZYNQ_PS_MIO12, ZYNQ_PS_MIO7/VM0, ZYNQ_PS_MIO8\VM1, ZYNQ_PS_MIO9, ZYNQ_TCK, ZYNQ_TDI, ZYNQ_TDO, ZYNQ_TMS</title></path>
+<path d="M622.0,341.8 H686.0 V606.9 H750.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ SoM: ETH_LED1, ETH_LED2, ETH_PHY_MDI0_N, ETH_PHY_MDI0_P, ETH_PHY_MDI1_N, ETH_PHY_MDI1_P, ETH_PHY_MDI2_N, ETH_PHY_MDI2_P, ETH_PHY_MDI3_N, ETH_PHY_MDI3_P, IO_0_35, IO_L1_N_35, IO_L1_P_35, IO_L2_N_35, SDIO_CLK, SDIO_CMD, SDIO_D0, SDIO_D1, SDIO_D2, SDIO_D3, STM32_BOOT0, STM32_GPIO5, STM32_GPIO6, STM32_GPIO7, STM32_GPIO8, STM32_NRST, STM32_USB_CC1, STM32_USB_CC2, STM32_USB_D_N, STM32_USB_D_P, USB_D+, USB_D-, USB_ID, USB_VBUS, VBUS_OUT_EN, ZYNQ_PS_MIO0, ZYNQ_PS_MIO12, ZYNQ_PS_MIO7/VM0, ZYNQ_PS_MIO8\VM1, ZYNQ_PS_MIO9, ZYNQ_TCK, ZYNQ_TDI, ZYNQ_TDO, ZYNQ_TMS</title></path>
 <circle cx="750.0" cy="606.9" r="2.6" fill="#1d4ed8"/>
 <path d="M622.0,267.7 H715.0 V685.1 H750.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j2 ↔ SoM: IO_25_13, IO_L10_N_13, IO_L10_P_13, IO_L11_SRCC_N_33, IO_L11_SRCC_P_33, IO_L14_SRCC_N_33, IO_L14_SRCC_P_33, IO_L15_P_13, IO_L19_P_13, IO_L21_P_13, IO_L22_P_13, IO_L24_N_13, IO_L24_P_13, IO_L2_N_13, IO_L2_P_13, IO_L3_N_13, IO_L3_P_13, IO_L4_N_13, IO_L4_P_13, IO_L5P_13, IO_L5_N_13, IO_L6_P_13, IO_L6_P_33, IO_L7_N_13, IO_L7_P_13, IO_L8_N_13, IO_L8_P_13, IO_L9_DQS_N_13, IO_L9_DQS_P_13</title></path>
 <circle cx="750.0" cy="685.1" r="2.6" fill="#1d4ed8"/>
-<path d="M622.0,178.0 H657.0 V763.2 H750.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j3 ↔ SoM: IO_L16_N_35, IO_L16_P_35, IO_L18_N_35, IO_L18_P_35, IO_L22_N_34, IO_L23_P_34, IO_L24_P_34, IO_L3_DQS_N_33, IO_L3_DQS_P_33, IO_L5_N_33, IO_L5_P_33</title></path>
+<path d="M622.0,178.0 H657.0 V763.2 H750.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j3 ↔ SoM: IO_L18_N_35, IO_L18_P_35, IO_L22_N_34, IO_L23_P_34, IO_L24_P_34, IO_L3_DQS_N_33, IO_L3_DQS_P_33, IO_L5_N_33, IO_L5_P_33</title></path>
 <circle cx="750.0" cy="763.2" r="2.6" fill="#1d4ed8"/>
 <rect x="31.5" y="156.5" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
 <text x="144.0" y="169.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">3 nets · signal</text>
@@ -147,11 +147,11 @@
 <rect x="598.0" y="441.1" width="146.0" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#1d4ed8" stroke-opacity="0.5" stroke-width="0.8"/>
 <text x="744.0" y="454.1" text-anchor="end" font-size="13" font-weight="600" fill="#1d4ed8">4 nets · USB HS pair</text>
 <rect x="604.7" y="597.4" width="139.3" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#1d4ed8" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="744.0" y="610.4" text-anchor="end" font-size="13" font-weight="600" fill="#1d4ed8">42 nets · diff pair</text>
+<text x="744.0" y="610.4" text-anchor="end" font-size="13" font-weight="600" fill="#1d4ed8">44 nets · diff pair</text>
 <rect x="624.8" y="675.6" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#1d4ed8" stroke-opacity="0.5" stroke-width="0.8"/>
 <text x="744.0" y="688.6" text-anchor="end" font-size="13" font-weight="600" fill="#1d4ed8">29 nets · signal</text>
-<rect x="624.8" y="753.7" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#1d4ed8" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="744.0" y="766.7" text-anchor="end" font-size="13" font-weight="600" fill="#1d4ed8">11 nets · signal</text>
+<rect x="631.5" y="753.7" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#1d4ed8" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="744.0" y="766.7" text-anchor="end" font-size="13" font-weight="600" fill="#1d4ed8">9 nets · signal</text>
 <rect x="924.0" y="206.7" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#1d4ed8" stroke-opacity="0.5" stroke-width="0.8"/>
 <text x="924.0" y="219.7" font-size="13" font-weight="600" fill="#1d4ed8">10 nets · signal</text>
 <rect x="924.0" y="284.8" width="132.6" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#1d4ed8" stroke-opacity="0.5" stroke-width="0.8"/>
@@ -203,9 +203,9 @@
 <rect x="1227.5" y="156.5" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
 <text x="1340.0" y="169.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">2 nets · signal</text>
 <rect x="1200.7" y="242.5" width="139.3" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#7c3aed" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1340.0" y="255.5" text-anchor="end" font-size="13" font-weight="600" fill="#7c3aed">20 nets · diff pair</text>
+<text x="1340.0" y="255.5" text-anchor="end" font-size="13" font-weight="600" fill="#7c3aed">22 nets · diff pair</text>
 <rect x="1207.4" y="262.5" width="132.6" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#7c3aed" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1340.0" y="275.5" text-anchor="end" font-size="13" font-weight="600" fill="#7c3aed">8 nets · diff pair</text>
+<text x="1340.0" y="275.5" text-anchor="end" font-size="13" font-weight="600" fill="#7c3aed">6 nets · diff pair</text>
 <rect x="1227.5" y="340.5" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
 <text x="1340.0" y="353.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">8 nets · signal</text>
 <rect x="1227.5" y="423.5" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
@@ -330,13 +330,13 @@
 <text x="1657" y="417" font-size="12.5" fill="#64748b">8 peer</text>
 <rect x="450" y="322" width="172" height="56" rx="8" fill="#ffffff" stroke="#fcd34d" stroke-width="1.8"/>
 <text x="461" y="345" font-size="15.5" font-weight="700" fill="#0f172a">som_j1</text>
-<text x="461" y="365" font-size="12.5" fill="#64748b">42 SoM · 70 peer</text>
+<text x="461" y="365" font-size="12.5" fill="#64748b">44 SoM · 68 peer</text>
 <rect x="450" y="230" width="172" height="56" rx="8" fill="#ffffff" stroke="#fcd34d" stroke-width="1.8"/>
 <text x="461" y="253" font-size="15.5" font-weight="700" fill="#0f172a">som_j2</text>
 <text x="461" y="273" font-size="12.5" fill="#64748b">29 SoM · 87 peer</text>
 <rect x="450" y="138" width="172" height="56" rx="8" fill="#ffffff" stroke="#fcd34d" stroke-width="1.8"/>
 <text x="461" y="161" font-size="15.5" font-weight="700" fill="#0f172a">som_j3</text>
-<text x="461" y="181" font-size="12.5" fill="#64748b">11 SoM · 65 peer</text>
+<text x="461" y="181" font-size="12.5" fill="#64748b">9 SoM · 67 peer</text>
 <rect x="1046" y="532" width="172" height="56" rx="8" fill="#ffffff" stroke="#67e8f9" stroke-width="1.8"/>
 <text x="1057" y="555" font-size="15.5" font-weight="700" fill="#0f172a">uart_bridge</text>
 <text x="1057" y="575" font-size="12.5" fill="#64748b">7 peer</text>
