@@ -503,12 +503,14 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             }
             if (pick == job.terminals.size()) break;
             std::vector<std::size_t> group;
+            double tail = carried[pick];
             if (rejoining) {
                 group = held(pick);
+                for (std::size_t index = 0; index < job.terminals.size(); ++index)
+                    if (index != pick && !joined[index] && std::binary_search(group.begin(), group.end(), job.terminals[index].items.front())) tail += carried[index];
                 take(group);
             }
             joined[pick] = 1;
-            double tail = carried[pick];
             for (std::size_t index = 0; index < job.terminals.size(); ++index) tail += joined[index] ? 0 : carried[index];
             SearchSetup loaded = setup.search;
             loaded.amps = balanced ? std::min(whole, tail) : whole;
