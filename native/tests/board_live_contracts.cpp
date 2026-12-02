@@ -112,7 +112,7 @@ int main(int argc, char** argv) {
             }
             const double reference_area=std::string(project)=="carrier"?182.*169.:98.*98.;
             if(stage.placement.model.board_w*stage.placement.model.board_h>reference_area)
-                throw std::runtime_error(std::string(project)+": qualified reference area regressed");
+                throw std::runtime_error(std::string(project)+": qualified reference area regressed: "+std::to_string(stage.placement.model.board_w)+" x "+std::to_string(stage.placement.model.board_h)+" mm");
             const auto output = std::filesystem::path(argv[2]) / project;
             std::filesystem::create_directories(output);
             std::filesystem::copy_file(paths.project_root / "Zynq_Carrier.kicad_pro",
