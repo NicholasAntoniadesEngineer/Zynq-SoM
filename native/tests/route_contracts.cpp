@@ -1052,16 +1052,56 @@ void tracks_carry_their_current() {
     Board board = board_of(six);
     for (Layer& layer : board.rules.layers) layer.copper = copper;
     board.rules.layers[2].copper = copper / 2;
-    board.fixed = {pad(first_net, left, "A.1"), pad(first_net, right, "B.1"), pad(first_net, {10 * unit, 20 * unit}, "C.1")};
+    const Point idle{10 * unit, 20 * unit}, junction{10 * unit, 10 * unit};
+    board.fixed = {pad(first_net, left, "A.1"), pad(first_net, right, "B.1"), pad(first_net, idle, "C.1")};
     board.pin_current = {{"A.1", 1.5}, {"B.1", -1.5}};
     World world(board);
     const RunReport run = route_all(world, RunSetup{});
-    const CheckReport judged = verify(board, world.routed());
-    require(run.complete() && judged.ok(), "every track of a net without a pour is as wide as its heaviest pin needs, the branch to a pin of no current too: " + run.summary(board) + judged.summary());
-    Nm narrowest = 0;
-    for (const Item& item : world.routed())
-        if (item.kind == ItemKind::track && item.first == 0) narrowest = narrowest == 0 ? 2 * item.shape.radius : std::min(narrowest, 2 * item.shape.radius);
-    require(narrowest >= std::min(width_for(1.5, copper, false), 2 * pad_half), "no track on the outer layer is narrower than the current allows next to a pad");
+    const std::vector<Item> routed = world.routed();
+    const CheckReport judged = verify(board, routed);
+    require(run.complete() && judged.ok(), "a net whose pins of stated current are joined by a track of their current, with a branch to a pin of none, passes the check: " + run.summary(board) +
+                                               judged.summary());
+    const auto meets = [](const Item& one, const Item& other) { return one.first <= other.last && other.first <= one.last && touching(one.shape, other.shape); };
+    const auto joins = [&](std::size_t skipped) {
+        std::vector<char> reached(routed.size(), 0);
+        std::vector<std::size_t> queue;
+        for (std::size_t index = 0; index < routed.size(); ++index)
+            if (index != skipped && meets(routed[index], board.fixed[0])) {
+                reached[index] = 1;
+                queue.push_back(index);
+            }
+        for (std::size_t next = 0; next < queue.size(); ++next)
+            for (std::size_t index = 0; index < routed.size(); ++index)
+                if (index != skipped && !reached[index] && meets(routed[queue[next]], routed[index])) {
+                    reached[index] = 1;
+                    queue.push_back(index);
+                }
+        return std::any_of(queue.begin(), queue.end(), [&](std::size_t index) { return meets(routed[index], board.fixed[1]); });
+    };
+    std::size_t trunk = 0, branch = 0;
+    for (std::size_t index = 0; index < routed.size(); ++index) {
+        const Item& item = routed[index];
+        if (item.kind != ItemKind::track) continue;
+        if (!joins(index)) {
+            ++trunk;
+            require(2 * item.shape.radius >= carry_width(board, item, 1.5), "every track between the pins of stated current is as wide as their current needs");
+        }
+        if (meets(item, board.fixed[2])) {
+            ++branch;
+            require(2 * item.shape.radius == track_width, "the branch to a pin of no stated current is laid at the width of its class");
+        }
+    }
+    require(trunk > 0 && branch > 0, "the routed net has both a trunk and a branch");
+    const Nm full = width_for(1.5, copper, false);
+    const auto laid = [&](Nm trunk_width, Nm branch_width) {
+        return verify(board, {{ItemKind::track, first_net, 0, 0, capsule(left, right, (trunk_width + 1) / 2), 0, {}, 0},
+                              {ItemKind::track, first_net, 0, 0, capsule(junction, idle, (branch_width + 1) / 2), 0, {}, 0}});
+    };
+    require(laid(full, track_width).ok() && laid(full, full).ok(), "a branch to a pin of no stated current may be as narrow as its class or as wide as the trunk");
+    const CheckReport narrowed = laid(track_width, full);
+    const std::string middle = std::to_string(schgen::layout::to_mm((left.x + right.x) / 2)) + "," + std::to_string(schgen::layout::to_mm(left.y));
+    require(narrowed.starved.size() == 1 && narrowed.starved.front().find(middle) != std::string::npos,
+            "a trunk narrower than the current between its pins is reported, and the branch from it is not: " + narrowed.summary());
     Board blocked = board;
     for (std::size_t layer : {std::size_t{0}, six - 1})
         blocked.fixed.push_back({ItemKind::keepout, no_net, layer, layer, rectangle({14 * unit, outline.y0, 16 * unit, outline.y1}), 0, "wall"});

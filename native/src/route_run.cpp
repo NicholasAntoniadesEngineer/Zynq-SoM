@@ -3,6 +3,7 @@
 #include "schgen/route_global.hpp"
 
 #include "schgen/route_ampacity.hpp"
+#include "schgen/route_branch.hpp"
 #include "schgen/route_check.hpp"
 
 #include "schgen/route_pair.hpp"
@@ -97,14 +98,9 @@ std::vector<Job> jobs_of(const World& world) {
     return jobs;
 }
 
-double pad_load(const Board& board, const Item& pad) {
-    const auto stated = board.pin_current.find(pad.owner);
-    if (pad.kind != ItemKind::pad || stated == board.pin_current.end() || board.taps.count(pad.owner) != 0) return 0;
-    const Point centre = centre_of(pad);
-    for (std::size_t layer = pad.first; layer <= pad.last; ++layer)
-        if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].net_at(centre) == pad.net) return 0;
-    const auto named = std::count_if(board.fixed.begin(), board.fixed.end(), [&](const Item& item) { return item.kind == ItemKind::pad && item.owner == pad.owner; });
-    return std::abs(stated->second) / static_cast<double>(named);
+std::size_t pads_named(const Board& board, const Item& pad) {
+    if (pad.kind != ItemKind::pad) return 0;
+    return static_cast<std::size_t>(std::count_if(board.fixed.begin(), board.fixed.end(), [&](const Item& item) { return item.kind == ItemKind::pad && item.owner == pad.owner; }));
 }
 
 struct Load {
@@ -117,35 +113,40 @@ Load load_of(const World& world, const std::vector<std::size_t>& added) {
     Load load;
     const Board& board = world.board();
     const auto wire = [&](const Item& item) { return (item.kind == ItemKind::track || item.kind == ItemKind::via) && !item.sense; };
-    std::vector<std::size_t> queue, pads;
-    std::set<std::size_t> seen;
+    std::vector<std::size_t> queue;
+    std::map<std::size_t, std::size_t> slot;
     for (const std::size_t id : added)
-        if (wire(world.item(id)) && seen.insert(id).second) queue.push_back(id);
+        if (wire(world.item(id)) && slot.emplace(id, queue.size()).second) queue.push_back(id);
     if (queue.empty()) return load;
     const int net = world.item(queue.front()).net;
     const std::set<std::size_t> fresh(added.begin(), added.end());
+    std::vector<std::vector<std::size_t>> touching;
     for (std::size_t next = 0; next < queue.size(); ++next) {
         const bool first = fresh.count(queue[next]) != 0;
+        touching.emplace_back();
         for (const std::size_t id : world.meeting(world.item(queue[next]))) {
             const Item& other = world.item(id);
-            if (other.net != net) continue;
+            if (other.net != net || id == queue[next]) continue;
             if (first && fresh.count(id) == 0) load.touched.push_back(id);
-            if (other.kind == ItemKind::pad) {
-                if (seen.insert(id).second) pads.push_back(id);
-                continue;
-            }
-            if (wire(other) && seen.insert(id).second) queue.push_back(id);
+            if (other.kind != ItemKind::pad && !wire(other)) continue;
+            const auto found = slot.emplace(id, queue.size());
+            if (found.second) queue.push_back(id);
+            touching[next].push_back(found.first->second);
         }
     }
     std::sort(load.touched.begin(), load.touched.end());
     load.touched.erase(std::unique(load.touched.begin(), load.touched.end()), load.touched.end());
-    for (const std::size_t id : pads) load.amps = std::max(load.amps, pad_load(board, world.item(id)));
-    if (load.amps <= 0) return load;
-    for (const std::size_t id : queue) {
-        const Item& item = world.item(id);
-        if (item.kind != ItemKind::track || 2 * item.shape.radius >= carry_width(board, item, load.amps)) continue;
+    std::vector<BranchNode> nodes;
+    for (const std::size_t id : queue) nodes.push_back(branch_node(board, world.item(id), pads_named(board, world.item(id))));
+    if (std::none_of(nodes.begin(), nodes.end(), [](const BranchNode& node) { return node.fed > 0 || node.drawn > 0; })) return load;
+    const std::vector<double> amps = branch_amps(nodes, touching, BranchCluster::growing);
+    for (std::size_t index = 0; index < queue.size(); ++index) {
+        const Item& item = world.item(queue[index]);
+        const bool own = fresh.count(queue[index]) != 0;
+        if (own && nodes[index].wire) load.amps = std::max(load.amps, amps[index]);
+        if (item.kind != ItemKind::track || 2 * item.shape.radius >= carry_width(board, item, amps[index])) continue;
         load.sound = false;
-        (fresh.count(id) != 0 ? load.narrow_new : load.narrow_old) = true;
+        (own ? load.narrow_new : load.narrow_old) = true;
     }
     return load;
 }
@@ -179,7 +180,6 @@ struct State {
     std::vector<std::size_t> wall_items;
     std::size_t crossing = 0;
     std::vector<double> amps;
-    double load = 0;
     std::vector<std::vector<std::size_t>> taps;
     std::vector<std::vector<std::size_t>> sensed;
     double sensed_length = 0;
@@ -376,10 +376,25 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
         std::vector<char> joined(job.terminals.size(), 0);
         const std::vector<std::vector<std::size_t>>& stubbed = state.stubs;
         if (state.sensed.size() != job.terminals.size()) state.sensed.assign(job.terminals.size(), {});
+        std::vector<double> carried(job.terminals.size(), 0);
+        double fed = 0, drawn = 0;
+        for (std::size_t index = 0; index < job.terminals.size(); ++index) {
+            double into = 0, out = 0;
+            for (const std::size_t id : job.terminals[index].items) {
+                const BranchNode node = branch_node(world.board(), world.board().fixed[id], pads_named(world.board(), world.board().fixed[id]));
+                into += node.fed;
+                out += node.drawn;
+            }
+            carried[index] = std::max(into, out);
+            fed += into;
+            drawn += out;
+        }
+        const double whole = std::max(fed, drawn);
+        const bool balanced = std::abs(fed - drawn) <= constants::balance_slack.value * whole;
         std::size_t taken = 0, root = job.terminals.size();
         for (std::size_t index = 0; index < job.terminals.size(); ++index) {
             if (state.taps.empty() || state.taps[index].empty()) {
-                if (root == job.terminals.size()) root = index;
+                if (root == job.terminals.size() || carried[index] > carried[root]) root = index;
                 continue;
             }
             joined[index] = 1;
@@ -425,18 +440,19 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             std::size_t pick = job.terminals.size();
             double nearest = 0;
             for (std::size_t index = 0; index < job.terminals.size(); ++index) {
-                if (joined[index]) continue;
-                for (const Point& from : reached) {
-                    const double distance = length_of(from, job.terminals[index].centre);
-                    if (pick == job.terminals.size() || distance < nearest) {
-                        pick = index;
-                        nearest = distance;
-                    }
+                if (joined[index] || reached.empty()) continue;
+                double distance = length_of(reached.front(), job.terminals[index].centre);
+                for (const Point& from : reached) distance = std::min(distance, length_of(from, job.terminals[index].centre));
+                if (pick == job.terminals.size() || carried[index] > carried[pick] || (carried[index] == carried[pick] && distance < nearest)) {
+                    pick = index;
+                    nearest = distance;
                 }
             }
             joined[pick] = 1;
+            double tail = carried[pick];
+            for (std::size_t index = 0; index < job.terminals.size(); ++index) tail += joined[index] ? 0 : carried[index];
             SearchSetup loaded = setup.search;
-            loaded.amps = state.load;
+            loaded.amps = balanced ? std::min(whole, tail) : whole;
             loaded.budget = static_cast<std::size_t>(static_cast<double>(loaded.budget) * std::max(1.0, nearest / constants::budget_span.value));
             const std::vector<std::size_t>& ends = stubbed[pick].empty() ? job.terminals[pick].items : stubbed[pick];
             bool walled = false;
@@ -968,8 +984,6 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 }
                 state.amps.push_back(std::abs(amps));
             }
-            if (!state.job.plane)
-                for (const std::size_t id : terminal.items) state.load = std::max(state.load, pad_load(board, board.fixed[id]));
             std::vector<std::size_t> onto;
             for (const std::size_t id : terminal.items) {
                 const auto tap = board.taps.find(board.fixed[id].owner);
