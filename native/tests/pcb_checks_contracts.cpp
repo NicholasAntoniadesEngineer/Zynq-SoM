@@ -149,7 +149,7 @@ Live load_live(const fs::path& root,const std::string& project,bool historical){
     return live;
 }
 std::map<std::string,ReturnStitchClass> triage(const ReturnPathResult& v1,const LinkMapping& mapping){
-    std::map<std::string,ReturnStitchClass> out;for(const auto& v:v1.violations){auto it=mapping.function_map.find(v.net);auto fn=it==mapping.function_map.end()?v.net:it->second;int rank=2;std::string klass="LOW";if(std::regex_match(fn,std::regex("HDMI_RX_(D[0-9]|CLK)_[PN]|ZYNQ_HDMI_TX_TMDS_([0-9]|CLK)_[PN]"))){rank=0;klass="GENUINE";}else if(fn.compare(0,4,"FMC_")==0){rank=1;klass="MODERATE";}else require(std::regex_match(fn,std::regex("IO_.*|LCD_CTP_.*|PMODX?_IO[0-9]|DBG_UART_.*|ZYNQ_PS_UART0_.*|HDMI_RX_CEC|ESC_PWM_IN[0-9]")),"curated fixture triage "+fn);out[v.net]={rank,klass,fn};}return out;
+    std::map<std::string,ReturnStitchClass> out;for(const auto& v:v1.violations){auto it=mapping.function_map.find(v.net);auto fn=it==mapping.function_map.end()?v.net:it->second;int rank=2;std::string klass="LOW";if(std::regex_match(fn,std::regex("HDMI_RX_(D[0-9]|CLK)_[PN]|ZYNQ_HDMI_TX_TMDS_([0-9]|CLK)_[PN]"))){rank=0;klass="GENUINE";}else if(fn.compare(0,4,"FMC_")==0){rank=1;klass="MODERATE";}else require(std::regex_match(fn,std::regex("IO_.*|LCD_CTP_.*|PMODX?_IO[0-9]|DBG_UART_.*|ZYNQ_PS_UART0_.*|HDMI_RX_CEC|ESC_PWM_IN[0-9]|FAN_PWM|FAN_TACH")),"curated fixture triage "+fn);out[v.net]={rank,klass,fn};}return out;
 }
 void real_project(const fs::path& root,const std::string& name,bool historical){
     // Emitted decimal poses may reorder equally tight fanout rows. Historical
