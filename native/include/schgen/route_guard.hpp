@@ -1,6 +1,7 @@
 #pragma once
 
 #include "schgen/route_board.hpp"
+#include "schgen/route_check.hpp"
 #include "schgen/route_islands.hpp"
 
 #include <array>
@@ -63,6 +64,14 @@ private:
         std::vector<std::size_t> cells;
         bool applied = false;
     };
+    struct Join {
+        std::size_t id = 0;
+        bool applied = false;
+    };
+    struct Side {
+        const PourLoad* load = nullptr;
+        std::vector<std::size_t> cells;
+    };
     struct Site {
         Nm x = 0, y = 0, radius = 0;
         bool operator==(const Site& other) const { return x == other.x && y == other.y && radius == other.radius; }
@@ -76,7 +85,7 @@ private:
         Nm radius = 0;
     };
     struct Pour {
-        std::size_t layer = 0;
+        std::size_t layer = 0, island = 0;
         int net = no_net;
         Nm reach = 0;
         Box bound{};
@@ -85,6 +94,7 @@ private:
         std::vector<std::uint8_t> sides;
         std::vector<Judge> judges;
         std::vector<Hole> holes;
+        std::vector<Join> joins;
         std::vector<Tile> tiles;
         Nm tile_columns = 0, tile_rows = 0;
         std::optional<std::size_t> settled;
@@ -109,6 +119,10 @@ private:
     };
 
     void discover();
+    std::vector<PourLoad> loads_of(int net) const;
+    const IslandPicture& picture_of(std::size_t layer, std::size_t island);
+    std::map<std::size_t, std::vector<Side>> sides_of(std::size_t layer, const std::vector<PourLoad>& loads);
+    void weigh(Pour& pour, const std::vector<Side>& sides);
     bool touches(const Pour& pour, const Item& drilled) const;
     bool settle(Pour& pour);
     Tile& tile_of(Pour& pour, const Site& key) const;
@@ -122,6 +136,9 @@ private:
     void augment(const Pour& pour, Judge& judge, std::size_t goal);
 
     const World& world_;
+    bool spare_ = false;
+    std::map<std::size_t, Islands> islands_;
+    std::map<std::pair<std::size_t, std::size_t>, IslandPicture> pictures_;
     std::vector<Pour> pours_;
     std::vector<std::string> lonely_;
     std::size_t seen_ = 0;
