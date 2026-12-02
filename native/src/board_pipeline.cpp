@@ -95,7 +95,7 @@ bool BoardPipelineResult::ok() const {
     std::set<std::string> seen;
     for(const auto& g:gates){if(!seen.insert(g.name).second)return false;
         if((g.mandatory||board_pipeline_gate_mandatory(g.name)) && g.status!=BoardGateStatus::passed)return false;}
-    if(!preflight)for(const auto& name:required)if(!seen.count(name))return false;
+    if(!precheck)for(const auto& name:required)if(!seen.count(name))return false;
     return sheets>0;
 }
 std::string BoardPipelineResult::report() const {
@@ -107,7 +107,7 @@ std::string BoardPipelineResult::report() const {
         double measured=0;for(const auto& [name,seconds]:timing_seconds){s+=name+": "+std::to_string(seconds)+"\n";measured+=seconds;}
         s+="MEASURED SCOPE TOTAL (not process wall): "+std::to_string(measured)+"\n";
     }
-    return s+(preflight?"PREFLIGHT: ":"BOARD: ")+(ok()?"PASS":"FAIL")+" ("+std::to_string(sheets)+" sheets)\n";
+    return s+(precheck?"PRECHECK: ":"BOARD: ")+(ok()?"PASS":"FAIL")+" ("+std::to_string(sheets)+" sheets)\n";
 }
 std::string board_pipeline_verdict_json(const BoardPipelineResult& r){
     using board_pipeline_detail::quote;
@@ -162,12 +162,12 @@ BoardPipelineResult run_board_pipeline(const ProjectPaths& p,const BoardPipeline
     c.attempt("board_definition",[&]{const auto r=check_board_definition(p.repository_root,p.project_root,p.run_config?*p.run_config:p.repository_root/run_config_file);
         const auto text=r.text();c.report("board_definition.txt",text);c.gate("board_definition",r.ok(),text.substr(0,text.find('\n')));});
     bool stopped=false;
-    c.result.preflight=o.stop_before_layout;
+    c.result.precheck=o.stop_before_layout;
     if(c.loaded){schematic_stage(c);electrical_stages(c);early_document_stages(c);
         std::vector<std::string> failed;
         for(const auto& g:c.result.gates)if((g.mandatory||board_pipeline_gate_mandatory(g.name))&&g.status!=BoardGateStatus::passed)failed.push_back(g.name);
         if(!failed.empty()){stopped=true;c.gate("before_layout",false,"stopped before layout and routing, which cannot make the board pass: "+join(failed,", ")+" failed");}
-        else if(o.stop_before_layout){stopped=true;c.gate("before_layout",true,"every gate that needs no layout passed; preflight stops here");}
+        else if(o.stop_before_layout){stopped=true;c.gate("before_layout",true,"every gate that needs no layout passed; the precheck stops here");}
         else{pcb_stages(c);document_stages(c);audit_stages(c);}}
     if(!o.stop_before_layout||!stopped)for(const auto& name:required)if(std::none_of(c.result.gates.begin(),c.result.gates.end(),[&](const auto& g){return g.name==name;}))c.gate(name,false,stopped?"not run: the board stopped before layout":"stage did not run; prerequisite unavailable");
     c.result.quantization=c.quantizations.engagements();c.result.fallbacks=c.fallbacks.census();c.result.ledger=c.ledger.render();

@@ -65,7 +65,7 @@ struct Options {
     std::optional<fs::path> project;
     std::vector<std::string> subsystems;
     bool allow_missing = false, qualified_refs = false, no_ngspice = false, keep = false;
-    bool no_render = false, timing = false, conservative_only = false, preflight = false;
+    bool no_render = false, timing = false, conservative_only = false, precheck = false;
     std::size_t audit_projection_slots=1;
     bool compact_search = false;
     bool layout_squeeze = false;
@@ -224,10 +224,10 @@ Options parse(int argc, char** argv) {
             if(!seen.insert(arg).second)throw ProjectError("duplicate option "+arg);
             out.conservative_only=true;continue;
         }
-        if (arg == "--no-render" || arg == "--timing" || arg == "--preflight") {
+        if (arg == "--no-render" || arg == "--timing" || arg == "--precheck") {
             if (!seen.insert(arg).second) throw std::runtime_error("duplicate option " + arg);
             if (arg == "--no-render") out.no_render = true;
-            else if (arg == "--preflight") out.preflight = true;
+            else if (arg == "--precheck") out.precheck = true;
             else out.timing = true;
             continue;
         }
@@ -324,7 +324,7 @@ Options parse(int argc, char** argv) {
         allowed.insert("--initial-outline-mm");
         allowed.insert("--floorplan-spec");
         allowed.insert("--interior-order");
-        allowed.insert("--no-render"); allowed.insert("--timing"); allowed.insert("--kicad-cli"); allowed.insert("--preflight");
+        allowed.insert("--no-render"); allowed.insert("--timing"); allowed.insert("--kicad-cli"); allowed.insert("--precheck");
     } else if (out.command == "build") {
         allowed.insert("--no-render"); allowed.insert("--kicad-cli");
     } else if (out.command == "subsystem-check" || out.command == "carrier-check") {
@@ -436,7 +436,7 @@ std::optional<int> run_project_command(int argc, char** argv) {
         if(options.command=="build"||options.command=="subsystem-new")std::cout<<" NAME";
         else if(experiment_command(options.command)&&options.command!="dump-circuits")std::cout<<(options.command=="w11-sweep"?" MM":" TAG")<<" [SHEET ...]";
         std::cout<<" [options]\nOptions:\n  --help, -h\n";
-        const std::set<std::string> flags={"--no-render","--timing","--preflight","--cons-only","--allow-missing","--qualified-refs","--no-ngspice","--keep","--compact-placement","--multiscale-outline","--edge-feasibility","--failed-first-retry","--owned-quality-first","--shape-area-first","--owned-face-cohesion","--owned-extent-alternatives","--granular-minor-occupancy","--vertical-compaction"};
+        const std::set<std::string> flags={"--no-render","--timing","--precheck","--cons-only","--allow-missing","--qualified-refs","--no-ngspice","--keep","--compact-placement","--multiscale-outline","--edge-feasibility","--failed-first-retry","--owned-quality-first","--shape-area-first","--owned-face-cohesion","--owned-extent-alternatives","--granular-minor-occupancy","--vertical-compaction"};
         for(const auto& option:options.help_options)std::cout<<"  "<<option<<(flags.count(option)?"":" VALUE")<<(option=="--output"?" (alias -o)":"")<<'\n';
         if(options.command=="board")std::cout<<"--granular-minor-occupancy: reserve individual opposite-face courtyards with fanout halos and through-hole occupancy; requires compact placement.\n--vertical-compaction: also explore vertical leftover contacts for explicit contract-group sheets; all qualification gates remain active.\n";
         if(options.command=="nets"||options.command=="board-schematic"||options.command=="pcb-stage")std::cout<<"--output is required.\n";
@@ -601,7 +601,7 @@ std::optional<int> run_project_command(int argc, char** argv) {
         BoardPipelineOptions build;
         build.output_root = options.output;
         build.no_render = options.no_render;
-        build.stop_before_layout = options.preflight;
+        build.stop_before_layout = options.precheck;
         build.timing = options.timing;
         build.audit.projection_slots = options.audit_projection_slots;
         build.native_policy = true;

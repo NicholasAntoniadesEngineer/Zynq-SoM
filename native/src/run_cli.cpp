@@ -13,18 +13,18 @@
 
 namespace schgen {
 
-const char* const preflight_folder = "preflight";
+const char* const precheck_folder = "precheck";
 
-int run_board(const RunConfig& config, const std::string& board, const std::filesystem::path& file, bool preflight) {
+int run_board(const RunConfig& config, const std::string& board, const std::filesystem::path& file, bool precheck) {
     const ProjectCatalogPaths catalogue = project_catalog_paths(std::filesystem::current_path(), board);
     if (!compile_part_catalog(catalogue.parts_dir.string(), catalogue.part_catalog.string()))
         throw std::runtime_error("the part catalogue could not be compiled from " + catalogue.parts_dir.string());
     RunConfig chosen = config;
-    if (preflight) chosen.output = config.output / preflight_folder;
+    if (precheck) chosen.output = config.output / precheck_folder;
     std::vector<std::string> arguments = chosen.board_arguments(board, file);
-    if (preflight) {
+    if (precheck) {
         arguments.erase(std::remove(arguments.begin(), arguments.end(), std::string("--no-render")), arguments.end());
-        arguments.push_back("--preflight");
+        arguments.push_back("--precheck");
         arguments.push_back("--no-render");
     }
     std::vector<char*> raw;
@@ -55,8 +55,8 @@ std::vector<std::string> failed_entry_boards(const std::vector<std::string>& boa
 
 std::optional<int> run_config_command(int argc, char** argv) {
     const bool bare = argc == 1;
-    if (!bare && std::string(argv[1]) != "run" && std::string(argv[1]) != "preflight") return std::nullopt;
-    const bool preflight_only = !bare && std::string(argv[1]) == "preflight";
+    if (!bare && std::string(argv[1]) != "run" && std::string(argv[1]) != "precheck") return std::nullopt;
+    const bool precheck_only = !bare && std::string(argv[1]) == "precheck";
     const RunArguments request = parse_run_arguments(bare ? std::vector<std::string>{} : std::vector<std::string>(argv + 2, argv + argc), {});
     const RunConfig config = load_run_config(request.file);
     const auto boards = chosen_boards(config, request.boards);
@@ -69,17 +69,17 @@ std::optional<int> run_config_command(int argc, char** argv) {
     }
     std::vector<std::string> stopped;
     for (const std::string& board : boards) {
-        std::cout << "== preflight " << board << ": every gate that needs no layout ==\n";
+        std::cout << "== precheck " << board << ": every gate that needs no layout ==\n";
         if (run_board(config, board, request.file, true) != 0) stopped.push_back(board);
     }
     if (!stopped.empty()) {
-        std::cout << "PREFLIGHT FAILED on";
+        std::cout << "PRECHECK FAILED on";
         for (const auto& board : stopped) std::cout << " " << board;
-        std::cout << ": no board was laid out; the reports are in " << (config.output / preflight_folder).string() << "\n";
+        std::cout << ": no board was laid out; the reports are in " << (config.output / precheck_folder).string() << "\n";
         return 1;
     }
-    if (preflight_only) {
-        std::cout << "PREFLIGHT PASSED on every board; the reports are in " << (config.output / preflight_folder).string() << "\n";
+    if (precheck_only) {
+        std::cout << "PRECHECK PASSED on every board; the reports are in " << (config.output / precheck_folder).string() << "\n";
         return 0;
     }
     int status = 0;

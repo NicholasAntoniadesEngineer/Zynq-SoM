@@ -24,7 +24,7 @@ struct BoardPipelineResult {
     };
     std::optional<Measurements> measurements;
     std::vector<BoardPipelineGate> gates;
-    bool preflight = false;
+    bool precheck = false;
     AuditCounts quantization, fallbacks;
     std::string ledger;
     std::filesystem::path output_root;
