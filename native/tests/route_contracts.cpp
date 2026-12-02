@@ -840,6 +840,14 @@ void pairs_run_coupled() {
     const Nm pitch = unit;
     board.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1"), pad(1, {5 * unit, 10 * unit + pitch}, "A.2"), pad(0, {30 * unit, 20 * unit}, "B.1"),
                    pad(1, {30 * unit, 20 * unit + pitch}, "B.2"), pad(2, {17 * unit, 5 * unit}, "C.1"), pad(2, {17 * unit, 25 * unit}, "D.1")};
+    World named_only(board);
+    const RunReport undeclared = route_all(named_only, RunSetup{});
+    require(undeclared.pairs == 0 && undeclared.coupled_pairs == 0,
+            "two nets named as a pair in a class with pair geometry are laid as two single nets until the circuits declare them a pair: " + undeclared.summary(board));
+    RunSetup declared;
+    declared.pairs = {{"D_P", "D_N"}};
+    keep_to_layers(board, declared);
+    require(board.pairs == std::set<std::pair<int, int>>{{0, 1}}, "a pair the setup declares is a pair of the board");
     World world(board);
     const RunReport run = route_all(world, RunSetup{});
     const CheckReport judged = verify(board, world.routed());
@@ -874,6 +882,7 @@ void pairs_run_coupled() {
     Board nested = board_of(2);
     nested.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
     nested.nets = {{"OUTER_P", 1}, {"OUTER_N", 1}, {"INNER_P", 1}, {"INNER_N", 1}};
+    nested.pairs = {{0, 1}, {2, 3}};
     const Nm row = 2 * unit;
     nested.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1"),          pad(2, {5 * unit, 10 * unit + row}, "A.2"),
                     pad(3, {5 * unit, 10 * unit + 2 * row}, "A.3"), pad(1, {5 * unit, 10 * unit + 3 * row}, "A.4"),
@@ -887,6 +896,7 @@ void pairs_run_coupled() {
     Board deep = board_of(six);
     deep.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
     deep.nets = {{"D_P", 1}, {"D_N", 1}, {"ground", 0}};
+    deep.pairs = {{0, 1}};
     const std::size_t rear = six - 1;
     deep.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1", 0, rear), pad(1, {5 * unit, 10 * unit + 2 * pitch}, "A.2", 0, rear), pad(0, {30 * unit, 20 * unit}, "B.1", 0, rear),
                   pad(1, {30 * unit, 20 * unit + 2 * pitch}, "B.2", 0, rear), pad(2, {17 * unit, 5 * unit}, "C.1")};
@@ -933,6 +943,7 @@ void pairs_run_coupled() {
     two_planes.rules.layers[six - 2] = Layer{"plane below", LayerKind::plane, ground};
     two_planes.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
     two_planes.nets = {{"D_P", 1}, {"D_N", 1}, {"ground", 0}};
+    two_planes.pairs = {{0, 1}};
     two_planes.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1"), pad(1, {5 * unit, 10 * unit + pitch}, "A.2"), pad(0, {30 * unit, 20 * unit}, "B.1", rear, rear),
                         pad(1, {30 * unit, 20 * unit + pitch}, "B.2", rear, rear), pad(ground, {17 * unit, 5 * unit}, "C.1")};
     RunSetup faces_only;
@@ -959,16 +970,27 @@ void pairs_run_coupled() {
     told.class_layers["pair"] = {"signal 0", "signal 5"};
     told.pin_current = {{"L.1", 2.0}, {"J.1", -0.25}};
     told.pair_skew = {{"D_P", unit / 5}};
+    told.pairs = {{"D_P", "D_N"}, {"E_P", "E_N"}};
     told.pairs_only = true;
     const RunSetup back = read_setup(schgen::parse_json_text(setup_text(told)));
-    require(back.class_layers == told.class_layers && back.pin_current == told.pin_current && back.pair_skew == told.pair_skew && back.pairs_only && back.passes == told.passes &&
+    require(back.class_layers == told.class_layers && back.pin_current == told.pin_current && back.pair_skew == told.pair_skew && back.pairs == told.pairs && back.pairs_only && back.passes == told.passes &&
                 back.search.pitch == told.search.pitch && back.search.budget == told.search.budget,
             "a route setup written out reads back the same: " + setup_text(told));
-    require(pair_partner("USB_D+") == std::optional<std::string>("USB_D-") && pair_partner("CLK_N") == std::optional<std::string>("CLK_P") && !pair_partner("RESET"),
-            "pair partners follow the KiCad suffixes");
-    require(pair_names("USB_DP", "USB_DM") && pair_partner("USB_DM") == std::optional<std::string>("USB_DP"), "a pair may be named with P and M");
-    require(pair_names("BUS_DP_OUT", "BUS_DN_OUT") && pair_names("A+", "A-") && !pair_names("BUS_DP_OUT", "BUS_DP_OUT") && !pair_names("NET_P1", "NET_N2") && !pair_names("AP", "AX"),
-            "two nets of a pair class are a pair when their names differ by one P or N, or one plus or minus");
+    const auto refused_pairs = [&](const std::vector<std::pair<std::string, std::string>>& pairs, std::size_t first_class, std::size_t ground_class, const std::string& what) {
+        refuses([&] {
+            Board copy = deep;
+            copy.nets[0].net_class = first_class;
+            copy.nets[2].net_class = ground_class;
+            RunSetup wrong;
+            wrong.pairs = pairs;
+            keep_to_layers(copy, wrong);
+        }, what);
+    };
+    refused_pairs({{"D_P", "ABSENT"}}, 1, 0, "a declared pair naming a net the board does not have is refused");
+    refused_pairs({{"D_P", "ground"}}, 1, 0, "a declared pair whose two nets are in different net classes is refused");
+    refused_pairs({{"D_P", "ground"}}, 0, 0, "a declared pair in a class with no pair geometry is refused");
+    refused_pairs({{"D_P", "D_N"}, {"D_N", "ground"}}, 1, 1, "a net declared in two pairs is refused");
+    refused_pairs({{"D_P", "D_P"}}, 1, 1, "a net declared as a pair with itself is refused");
 }
 
 
@@ -978,11 +1000,15 @@ void pairs_leave_a_dense_row_coupled() {
     const Point first_column{20 * unit, 10 * unit};
     const int rows = 16, first_named_row = 4;
     using Far = std::tuple<std::string, Point, std::string>;
-    const auto row_of = [&](const std::vector<std::string>& row_nets, const std::vector<Far>& far, Nm gap) {
+    const auto row_of = [&](const std::vector<std::string>& row_nets, const std::vector<std::pair<std::string, std::string>>& pairs, const std::vector<Far>& far, Nm gap) {
         Board board = board_of(2);
         board.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, gap});
         board.nets.clear();
-        for (const std::string& name : row_nets) board.nets.push_back({name, pair_partner(name) ? std::size_t{1} : std::size_t{0}});
+        for (const std::string& name : row_nets)
+            board.nets.push_back({name, std::any_of(pairs.begin(), pairs.end(), [&](const auto& pair) { return pair.first == name || pair.second == name; }) ? std::size_t{1} : std::size_t{0}});
+        RunSetup declared;
+        declared.pairs = pairs;
+        keep_to_layers(board, declared);
         const auto net_of = [&](const std::string& name) {
             return static_cast<int>(std::find(row_nets.begin(), row_nets.end(), name) - row_nets.begin());
         };
@@ -1009,13 +1035,13 @@ void pairs_leave_a_dense_row_coupled() {
     std::vector<Far> two = outer;
     two.insert(two.end(), {Far{"A_P", {6 * unit, 3 * unit}, "P1.1"}, Far{"A_N", {6 * unit, 3 * unit + far_pitch}, "P1.2"}, Far{"B_P", {6 * unit, 25 * unit}, "P2.1"},
                            Far{"B_N", {6 * unit, 25 * unit + far_pitch}, "P2.2"}});
-    coupled(row_of({"UP_OUT", "UP_IN", "A_P", "A_N", "B_P", "B_N", "DOWN_OUT", "DOWN_IN"}, two, pair_gap), 2,
+    coupled(row_of({"UP_OUT", "UP_IN", "A_P", "A_N", "B_P", "B_N", "DOWN_OUT", "DOWN_IN"}, {{"A_P", "A_N"}, {"B_P", "B_N"}}, two, pair_gap), 2,
             "two pairs on four adjacent pins of a row 0.4 mm apart, with other nets beside them, both leave the row as coupled pairs");
     const Nm wide_gap = 7 * unit / 10, lane_side = short_half + clearance;
     require((pair_width + wide_gap) / 2 > row_pitch * 3 / 2 - lane_side, "the wide pair's outer track would stand in the next pin's lane if it ran in front of its own pins");
     std::vector<Far> hemmed = outer;
     hemmed.insert(hemmed.end(), {Far{"B_P", {6 * unit, 13 * unit}, "P2.1"}, Far{"B_N", {6 * unit, 13 * unit + far_pitch}, "P2.2"}});
-    coupled(row_of({"UP_OUT", "UP_IN", "B_P", "B_N", "DOWN_OUT", "DOWN_IN"}, hemmed, wide_gap), 1,
+    coupled(row_of({"UP_OUT", "UP_IN", "B_P", "B_N", "DOWN_OUT", "DOWN_IN"}, {{"B_P", "B_N"}}, hemmed, wide_gap), 1,
             "a pair too wide to run coupled in front of its pins leaves the row as two straight tracks, each in its own lane, and couples past the lanes' mouth");
 }
 
@@ -1024,6 +1050,7 @@ void straddled_pins_are_guarded() {
     Board board = board_of(2);
     board.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
     board.nets = {{"D_P", 1}, {"D_N", 1}, {"SUPPLY", 0}};
+    board.pairs = {{0, 1}};
     const Nm row = 2 * unit;
     board.fixed = {pad(0, {10 * unit, 10 * unit}, "U1.1"),        pad(2, {10 * unit, 10 * unit + row}, "U1.2"), pad(1, {10 * unit, 10 * unit + 2 * row}, "U1.3"),
                    pad(0, {30 * unit, 12 * unit}, "J1.1"),        pad(1, {30 * unit, 12 * unit + row}, "J1.2"), pad(2, {30 * unit, 26 * unit}, "C1.1")};
@@ -1572,6 +1599,7 @@ void route_readiness_is_judged() {
         Board board = board_of(2);
         board.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
         board.nets = {{"D_P", 1}, {"D_N", 1}};
+        board.pairs = {{0, 1}};
         board.fixed.clear();
         for (const Nm column : {10 * unit, 14 * unit})
             for (int row = 0; row < rows; ++row) {

@@ -4487,7 +4487,7 @@
 		(uuid "48220a90-cd34-53cd-b31a-31f20318468c")
 	)
 	(hierarchical_label
-		"IO_L16_N_35"
+		"FMC_LA08_N"
 		(shape bidirectional)
 		(at 133.35 66.04 180)
 		(effects
@@ -4499,7 +4499,7 @@
 		(uuid "efe931ba-60cf-572e-90fd-eed0a1051b25")
 	)
 	(hierarchical_label
-		"IO_L16_P_35"
+		"FMC_LA08_P"
 		(shape bidirectional)
 		(at 111.76 68.58 180)
 		(effects

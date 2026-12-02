@@ -45,6 +45,7 @@ struct RoutedBoardFiles {
     bool complete = false, ready = false;
     std::string ready_report;
 };
+std::vector<std::pair<std::string, std::string>> declared_pairs(const std::vector<ProjectCircuit>& circuits);
 std::string board_route_setup(const BoardPcbStage& stage);
 RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text);
 PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy, std::size_t power_seeds);

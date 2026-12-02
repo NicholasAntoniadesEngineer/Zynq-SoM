@@ -461,7 +461,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "via_in_pad", "reference_nets", "class_layers", "pin_current_a", "pair_skew_mm", "continuous_reference", "taps"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "via_in_pad", "reference_nets", "class_layers", "pin_current_a", "pair_skew_mm", "pairs", "continuous_reference", "taps"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -505,6 +505,14 @@ RunSetup read_setup(const JsonNode& root) {
     for (const auto& [name, value] : skews->object_value) {
         if (value.kind != JsonKind::Number || value.number_value <= 0) throw RouteError("route setup: pair_skew_mm '" + name + "' must be a positive length in millimetres");
         setup.pair_skew[name] = layout::to_nm(value.number_value);
+    }
+    const JsonNode* declared = object_field(root, "pairs");
+    if (!declared || declared->kind != JsonKind::Array)
+        throw RouteError("route setup: 'pairs' must list the differential pairs the circuits declare, each as the names of its two nets; empty when the board has none");
+    for (const JsonNode& pair : declared->array_value) {
+        if (pair.kind != JsonKind::Array || pair.array_value.size() != 2 || pair.array_value[0].kind != JsonKind::String || pair.array_value[1].kind != JsonKind::String)
+            throw RouteError("route setup: each row of 'pairs' must be the names of the two nets of one pair");
+        setup.pairs.emplace_back(pair.array_value[0].string_value, pair.array_value[1].string_value);
     }
     const JsonNode* bound = object_field(root, "continuous_reference");
     if (!bound || bound->kind != JsonKind::Array)
@@ -557,7 +565,10 @@ std::string setup_text(const RunSetup& setup) {
         out << (first ? "\n  " : ",\n  ") << quoted(pair.first) << ": " << layout::to_mm(pair.second);
         first = false;
     }
-    out << (first ? "" : "\n ") << "},\n \"continuous_reference\": [";
+    out << (first ? "" : "\n ") << "},\n \"pairs\": [";
+    for (std::size_t index = 0; index < setup.pairs.size(); ++index)
+        out << (index ? "," : "") << "\n  [" << quoted(setup.pairs[index].first) << ", " << quoted(setup.pairs[index].second) << "]";
+    out << (setup.pairs.empty() ? "" : "\n ") << "],\n \"continuous_reference\": [";
     for (std::size_t index = 0; index < setup.bound.size(); ++index) out << (index ? ", " : "") << quoted(setup.bound[index]);
     out << "],\n \"taps\": {";
     first = true;
@@ -612,6 +623,24 @@ void keep_to_layers(Board& board, const RunSetup& setup) {
         if (net == board.nets.end()) throw RouteError("route setup: pair_skew_mm names the net " + matched.first + ", which the board does not have");
         if (board.rules.classes[net->net_class].pair_width <= 0) throw RouteError("route setup: pair_skew_mm names " + matched.first + ", whose class is not a class of pairs");
         board.pair_skew[matched.first] = matched.second;
+    }
+    std::set<int> paired;
+    for (const auto& [positive, negative] : setup.pairs) {
+        const auto index_of = [&](const std::string& name) {
+            const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == name; });
+            if (net == board.nets.end()) throw RouteError("route setup: pairs names the net " + name + ", which the board does not have");
+            return static_cast<int>(net - board.nets.begin());
+        };
+        const int one = index_of(positive), two = index_of(negative);
+        if (one == two) throw RouteError("route setup: pairs pairs the net " + positive + " with itself");
+        if (!paired.insert(one).second || !paired.insert(two).second) throw RouteError("route setup: pairs names " + positive + " or " + negative + " in more than one pair");
+        const std::size_t klass = board.nets[static_cast<std::size_t>(one)].net_class;
+        if (board.nets[static_cast<std::size_t>(two)].net_class != klass)
+            throw RouteError("route setup: the pair " + positive + " / " + negative + " has its two nets in the net classes " + board.rules.classes[klass].name + " and " +
+                             board.rules.classes[board.nets[static_cast<std::size_t>(two)].net_class].name + ", and one pair is laid to one class's geometry");
+        if (board.rules.classes[klass].pair_width <= 0 || board.rules.classes[klass].pair_gap <= 0)
+            throw RouteError("route setup: the pair " + positive + " / " + negative + " is in the net class " + board.rules.classes[klass].name + ", which states no pair width and gap");
+        board.pairs.insert({std::min(one, two), std::max(one, two)});
     }
     for (const auto& kept : setup.class_layers) {
         const std::string& name = kept.first;

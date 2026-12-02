@@ -80,7 +80,6 @@ the SoM and break that contract, so these must be done in `som/`:
 | item | why SoM-side | tracked in |
 |------|--------------|------------|
 | **Camera CSI-2 LP receive path** (DNP) | the HS XAPP894 net exists; completing the LP path needs new inputs, but **J3 bank-35 has 0 free pins** ⇒ requires a SoM pinout reallocation | coordination report (downgraded to MEDIUM after re-verify) |
-| **FMC_LA08 diff-pair split** (J1.74_P / J1.92_N, 18 contacts apart) | re-pinning means editing the SoM schematic **and** rerouting `som/Zynq_SoM.kicad_pcb`, then re-extracting the contract | coordination report (MEDIUM) |
 | **DDR3L VRP/VRN swapped** (R46/R47 rail ends) — board-dead | SoM copper; UG933 requires VRP→GND, VRN→VCCO_DDR | `SOM_ELECTRICAL_AUDIT.md` (CRITICAL) |
 | **DDR x16 on wrong PS byte lanes** DQ[31:16] — board-dead | SoM copper; UG585 requires DQ[15:0] for a 16-bit bus | `SOM_ELECTRICAL_AUDIT.md` (CRITICAL) |
 

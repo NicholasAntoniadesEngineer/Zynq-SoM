@@ -198,8 +198,8 @@ set_property -dict {PACKAGE_PIN G22  IOSTANDARD LVDS_25} [get_ports {FMC_LA06_N}
 set_property -dict {PACKAGE_PIN H19  IOSTANDARD LVDS_25} [get_ports {FMC_LA07_P}]  ;# J3.50 IO_L19P_T3_35 <- fmc
 set_property -dict {PACKAGE_PIN H20  IOSTANDARD LVDS_25} [get_ports {FMC_LA07_N}]  ;# J3.52 IO_L19N_T3_VREF_35 <- fmc
 # diff_pair (100R): FMC_LA08_P / FMC_LA08_N
-set_property -dict {PACKAGE_PIN F16  IOSTANDARD LVDS_25} [get_ports {FMC_LA08_P}]  ;# J1.74 IO_L1P_T0_AD0P_35 <- fmc
-set_property -dict {PACKAGE_PIN E16  IOSTANDARD LVDS_25} [get_ports {FMC_LA08_N}]  ;# J1.92 IO_L1N_T0_AD0N_35 <- fmc
+set_property -dict {PACKAGE_PIN D22  IOSTANDARD LVDS_25} [get_ports {FMC_LA08_P}]  ;# J3.31 IO_L16P_T2_35 <- fmc
+set_property -dict {PACKAGE_PIN C22  IOSTANDARD LVDS_25} [get_ports {FMC_LA08_N}]  ;# J3.29 IO_L16N_T2_35 <- fmc
 # diff_pair (100R): FMC_LA09_P / FMC_LA09_N
 set_property -dict {PACKAGE_PIN G15  IOSTANDARD LVDS_25} [get_ports {FMC_LA09_P}]  ;# J1.80 IO_L4P_T0_35 <- fmc
 set_property -dict {PACKAGE_PIN G16  IOSTANDARD LVDS_25} [get_ports {FMC_LA09_N}]  ;# J1.84 IO_L4N_T0_35 <- fmc
@@ -210,8 +210,8 @@ set_property -dict {PACKAGE_PIN E18  IOSTANDARD LVDS_25} [get_ports {FMC_LA10_N}
 set_property -dict {PACKAGE_PIN G17  IOSTANDARD LVDS_25} [get_ports {FMC_LA11_P}]  ;# J1.78 IO_L6P_T0_35 <- fmc
 set_property -dict {PACKAGE_PIN F17  IOSTANDARD LVDS_25} [get_ports {FMC_LA11_N}]  ;# J1.76 IO_L6N_T0_VREF_35 <- fmc
 set_property -dict {PACKAGE_PIN H17  IOSTANDARD LVCMOS25} [get_ports {IO_0_35}]  ;# J1.86 IO_0_35 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN C22  IOSTANDARD LVCMOS25} [get_ports {IO_L16_N_35}]  ;# J3.29 IO_L16N_T2_35 <- unclaimed (wave-3 function map)
-set_property -dict {PACKAGE_PIN D22  IOSTANDARD LVCMOS25} [get_ports {IO_L16_P_35}]  ;# J3.31 IO_L16P_T2_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN B22  IOSTANDARD LVCMOS25} [get_ports {IO_L18_N_35}]  ;# J3.25 IO_L18N_T2_AD13N_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN B21  IOSTANDARD LVCMOS25} [get_ports {IO_L18_P_35}]  ;# J3.27 IO_L18P_T2_AD13P_35 <- unclaimed (wave-3 function map)
+set_property -dict {PACKAGE_PIN E16  IOSTANDARD LVCMOS25} [get_ports {IO_L1_N_35}]  ;# J1.92 IO_L1N_T0_AD0N_35 <- unclaimed (wave-3 function map)
+set_property -dict {PACKAGE_PIN F16  IOSTANDARD LVCMOS25} [get_ports {IO_L1_P_35}]  ;# J1.74 IO_L1P_T0_AD0P_35 <- unclaimed (wave-3 function map)
 set_property -dict {PACKAGE_PIN D17  IOSTANDARD LVCMOS25} [get_ports {IO_L2_N_35}]  ;# J1.100 IO_L2N_T0_AD8N_35 <- unclaimed (wave-3 function map)

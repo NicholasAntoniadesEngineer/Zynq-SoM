@@ -65,8 +65,6 @@ ETH_PHY_MDI2_N,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI2_P,PAIR
 ETH_PHY_MDI2_P,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI2_N,PAIR:ETH_PHY_MDI2_N/ETH_PHY_MDI2_P,1.27,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: IEEE 802.3 Clause 40 (100Ω±15%); RTL8211F/TI SNLA387 layout: intra-pair ≤50 mil, inter-pair ≤50 mm"
 ETH_PHY_MDI3_N,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI3_P,PAIR:ETH_PHY_MDI3_N/ETH_PHY_MDI3_P,1.27,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: IEEE 802.3 Clause 40 (100Ω±15%); RTL8211F/TI SNLA387 layout: intra-pair ≤50 mil, inter-pair ≤50 mm"
 ETH_PHY_MDI3_P,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,ETH_PHY_MDI3_N,PAIR:ETH_PHY_MDI3_N/ETH_PHY_MDI3_P,1.27,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: IEEE 802.3 Clause 40 (100Ω±15%); RTL8211F/TI SNLA387 layout: intra-pair ≤50 mil, inter-pair ≤50 mm"
-FMC_LA08_N,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,FMC_LA08_P,PAIR:FMC_LA08_N/FMC_LA08_P,0.127,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: ANSI/VITA 57.1 (100Ω diff); Samtec/TE FMC layout ±5 mil"
-FMC_LA08_P,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,FMC_LA08_N,PAIR:FMC_LA08_N/FMC_LA08_P,0.127,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: ANSI/VITA 57.1 (100Ω diff); Samtec/TE FMC layout ±5 mil"
 FMC_LA09_N,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,FMC_LA09_P,PAIR:FMC_LA09_N/FMC_LA09_P,0.127,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: ANSI/VITA 57.1 (100Ω diff); Samtec/TE FMC layout ±5 mil"
 FMC_LA09_P,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,FMC_LA09_N,PAIR:FMC_LA09_N/FMC_LA09_P,0.127,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: ANSI/VITA 57.1 (100Ω diff); Samtec/TE FMC layout ±5 mil"
 FMC_LA10_N,som_j1,diff_pair,DP100_DIFF,100,0.1148,0.2032,FMC_LA10_P,PAIR:FMC_LA10_N/FMC_LA10_P,0.127,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: ANSI/VITA 57.1 (100Ω diff); Samtec/TE FMC layout ±5 mil"
@@ -99,6 +97,8 @@ FMC_LA06_N,som_j3,diff_pair,DP100_DIFF,100,0.1148,0.2032,FMC_LA06_P,PAIR:FMC_LA0
 FMC_LA06_P,som_j3,diff_pair,DP100_DIFF,100,0.1148,0.2032,FMC_LA06_N,PAIR:FMC_LA06_N/FMC_LA06_P,0.127,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: ANSI/VITA 57.1 (100Ω diff); Samtec/TE FMC layout ±5 mil"
 FMC_LA07_N,som_j3,diff_pair,DP100_DIFF,100,0.1148,0.2032,FMC_LA07_P,PAIR:FMC_LA07_N/FMC_LA07_P,0.127,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: ANSI/VITA 57.1 (100Ω diff); Samtec/TE FMC layout ±5 mil"
 FMC_LA07_P,som_j3,diff_pair,DP100_DIFF,100,0.1148,0.2032,FMC_LA07_N,PAIR:FMC_LA07_N/FMC_LA07_P,0.127,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: ANSI/VITA 57.1 (100Ω diff); Samtec/TE FMC layout ±5 mil"
+FMC_LA08_N,som_j3,diff_pair,DP100_DIFF,100,0.1148,0.2032,FMC_LA08_P,PAIR:FMC_LA08_N/FMC_LA08_P,0.127,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: ANSI/VITA 57.1 (100Ω diff); Samtec/TE FMC layout ±5 mil"
+FMC_LA08_P,som_j3,diff_pair,DP100_DIFF,100,0.1148,0.2032,FMC_LA08_N,PAIR:FMC_LA08_N/FMC_LA08_P,0.127,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: ANSI/VITA 57.1 (100Ω diff); Samtec/TE FMC layout ±5 mil"
 HDMI_RX_CLK_N,hdmi_rx,tmds_pair,DP100_TMDS,100,0.1148,0.2032,HDMI_RX_CLK_P,PAIR:HDMI_RX_CLK_N/HDMI_RX_CLK_P,2.9972,"deferred: som_j2_j3_connector (wave 3 FPGA bank function map); field solve on JLCPCB parameters, 3313 outer prepreg; skew: HDMI 1.4b Sec 4.2.4 (Zdiff 100Ω±15%, DC-coupled); inter-pair data-to-clock match ≤ ±10 mm recommended"
 HDMI_RX_CLK_P,hdmi_rx,tmds_pair,DP100_TMDS,100,0.1148,0.2032,HDMI_RX_CLK_N,PAIR:HDMI_RX_CLK_N/HDMI_RX_CLK_P,2.9972,"deferred: som_j2_j3_connector (wave 3 FPGA bank function map); field solve on JLCPCB parameters, 3313 outer prepreg; skew: HDMI 1.4b Sec 4.2.4 (Zdiff 100Ω±15%, DC-coupled); inter-pair data-to-clock match ≤ ±10 mm recommended"
 HDMI_RX_D0_N,hdmi_rx,tmds_pair,DP100_TMDS,100,0.1148,0.2032,HDMI_RX_D0_P,PAIR:HDMI_RX_D0_N/HDMI_RX_D0_P,2.9972,"deferred: som_j2_j3_connector (wave 3 FPGA bank function map); field solve on JLCPCB parameters, 3313 outer prepreg; skew: HDMI 1.4b Sec 4.2.4; CTS skew 0.15·Tbit ≈ ±3 mm"
@@ -326,6 +326,8 @@ PMON_ALERT_N,power_mon,single,Default,,,,,,,deferred: bringup (TCA9535 spare por
 ETH_LED1,som_j1,single,Default,,,,,,,
 ETH_LED2,som_j1,single,Default,,,,,,,
 IO_0_35,som_j1,single,Default,,,,,,,
+IO_L1_N_35,som_j1,single,Default,,,,,,,
+IO_L1_P_35,som_j1,single,Default,,,,,,,
 IO_L2_N_35,som_j1,single,Default,,,,,,,
 SC_INT_N,som_j1,single,Default,,,,,,,
 STM32_BOOT0,som_j1,single,Default,,,,,,,
@@ -415,8 +417,6 @@ CAM_EN,som_j3,single,Default,,,,,,,
 CAM_LED,som_j3,single,Default,,,,,,,
 CAM_SCL,som_j3,single,Default,,,,,,,
 CAM_SDA,som_j3,single,Default,,,,,,,
-IO_L16_N_35,som_j3,single,Default,,,,,,,
-IO_L16_P_35,som_j3,single,Default,,,,,,,
 IO_L18_N_35,som_j3,single,Default,,,,,,,
 IO_L18_P_35,som_j3,single,Default,,,,,,,
 IO_L22_N_34,som_j3,single,Default,,,,,,,

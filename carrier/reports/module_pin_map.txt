@@ -73,7 +73,7 @@ J1	70	ZYNQ_TDI	ZYNQ_TDI	debug_boot,usb_jtag	single	-	-	-	-	-
 J1	71	SDIO_D3	SDIO_D3	microsd	sd_bus	-	-	-	-	-
 J1	72	GND	GND	board_aux,board_qwiic,board_services,bringup_en,bringup_en_modules,bringup_modules,bringup_rails,camera,debug_boot,ethernet,fan,fmc,hdmi_rx,hdmi_rx_term,hdmi_tx,lcd,mechanical,microsd,pd_input,pmod,pmod_expansion,power,power_mon,power_som,rj45_connector,som_decoupling,uart_bridge,usb_jtag,usb_jtag_connector,usb_pd,usb_uart_connector,usbc_otg,user_io	-	-	-	-	-	-
 J1	73	SDIO_D2	SDIO_D2	microsd	sd_bus	-	-	-	-	-
-J1	74	IO_L1_P_35	FMC_LA08_P	fmc	diff_pair	F16	IO_L1P_T0_AD0P_35	35	-	-
+J1	74	IO_L1_P_35	IO_L1_P_35	-	-	F16	IO_L1P_T0_AD0P_35	35	-	-
 J1	75	GND	GND	board_aux,board_qwiic,board_services,bringup_en,bringup_en_modules,bringup_modules,bringup_rails,camera,debug_boot,ethernet,fan,fmc,hdmi_rx,hdmi_rx_term,hdmi_tx,lcd,mechanical,microsd,pd_input,pmod,pmod_expansion,power,power_mon,power_som,rj45_connector,som_decoupling,uart_bridge,usb_jtag,usb_jtag_connector,usb_pd,usb_uart_connector,usbc_otg,user_io	-	-	-	-	-	-
 J1	76	IO_L6_VREF_N_35	FMC_LA11_N	fmc	diff_pair	F17	IO_L6N_T0_VREF_35	35	-	-
 J1	77	ETH_PHY_MDI3_N	ETH_PHY_MDI3_N	ethernet	diff_pair	-	-	-	-	-
@@ -91,7 +91,7 @@ J1	88	IO_L5_N_35	FMC_LA10_N	fmc	diff_pair	E18	IO_L5N_T0_AD9N_35	35	-	-
 J1	89	ETH_PHY_MDI1_N	ETH_PHY_MDI1_N	ethernet	diff_pair	-	-	-	-	-
 J1	90	IO_L5_P_35	FMC_LA10_P	fmc	diff_pair	F18	IO_L5P_T0_AD9P_35	35	-	-
 J1	91	ETH_PHY_MDI1_P	ETH_PHY_MDI1_P	ethernet	diff_pair	-	-	-	-	-
-J1	92	IO_L1_N_35	FMC_LA08_N	fmc	diff_pair	E16	IO_L1N_T0_AD0N_35	35	-	-
+J1	92	IO_L1_N_35	IO_L1_N_35	-	-	E16	IO_L1N_T0_AD0N_35	35	-	-
 J1	93	GND	GND	board_aux,board_qwiic,board_services,bringup_en,bringup_en_modules,bringup_modules,bringup_rails,camera,debug_boot,ethernet,fan,fmc,hdmi_rx,hdmi_rx_term,hdmi_tx,lcd,mechanical,microsd,pd_input,pmod,pmod_expansion,power,power_mon,power_som,rj45_connector,som_decoupling,uart_bridge,usb_jtag,usb_jtag_connector,usb_pd,usb_uart_connector,usbc_otg,user_io	-	-	-	-	-	-
 J1	94	ETH_LED2	ETH_LED2	-	-	-	-	-	-	-
 J1	95	ETH_PHY_MDI0_N	ETH_PHY_MDI0_N	ethernet	diff_pair	-	-	-	-	-
@@ -228,9 +228,9 @@ J3	25	IO_L18_N_35	IO_L18_N_35	-	-	B22	IO_L18N_T2_AD13N_35	35	-	-
 J3	26	IO_L21_DQS_N_35	FMC_LA01_CC_N	fmc	diff_pair	E20	IO_L21N_T3_DQS_AD14N_35	35	-	-
 J3	27	IO_L18_P_35	IO_L18_P_35	-	-	B21	IO_L18P_T2_AD13P_35	35	-	-
 J3	28	GND	GND	board_aux,board_qwiic,board_services,bringup_en,bringup_en_modules,bringup_modules,bringup_rails,camera,debug_boot,ethernet,fan,fmc,hdmi_rx,hdmi_rx_term,hdmi_tx,lcd,mechanical,microsd,pd_input,pmod,pmod_expansion,power,power_mon,power_som,rj45_connector,som_decoupling,uart_bridge,usb_jtag,usb_jtag_connector,usb_pd,usb_uart_connector,usbc_otg,user_io	-	-	-	-	-	-
-J3	29	IO_L16_N_35	IO_L16_N_35	-	-	C22	IO_L16N_T2_35	35	-	-
+J3	29	IO_L16_N_35	FMC_LA08_N	fmc	diff_pair	C22	IO_L16N_T2_35	35	-	-
 J3	30	IO_L20_P_34	LCD_R2	lcd	single	P17	IO_L20P_T3_34	34	-	-
-J3	31	IO_L16_P_35	IO_L16_P_35	-	-	D22	IO_L16P_T2_35	35	-	-
+J3	31	IO_L16_P_35	FMC_LA08_P	fmc	diff_pair	D22	IO_L16P_T2_35	35	-	-
 J3	32	IO_L20_N_35	FMC_LA03_N	fmc	diff_pair	F19	IO_L20N_T3_AD6N_35	35	-	-
 J3	33	GND	GND	board_aux,board_qwiic,board_services,bringup_en,bringup_en_modules,bringup_modules,bringup_rails,camera,debug_boot,ethernet,fan,fmc,hdmi_rx,hdmi_rx_term,hdmi_tx,lcd,mechanical,microsd,pd_input,pmod,pmod_expansion,power,power_mon,power_som,rj45_connector,som_decoupling,uart_bridge,usb_jtag,usb_jtag_connector,usb_pd,usb_uart_connector,usbc_otg,user_io	-	-	-	-	-	-
 J3	34	IO_L20_P_35	FMC_LA03_P	fmc	diff_pair	G19	IO_L20P_T3_AD6P_35	35	-	-
