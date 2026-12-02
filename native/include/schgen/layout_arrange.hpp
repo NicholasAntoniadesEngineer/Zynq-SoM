@@ -67,6 +67,7 @@ struct ArrangeReport {
 struct DrawReport {
     std::size_t clusters = 0, moved = 0, rounds = 0;
     Nm routed_before = 0, routed_after = 0, pulled_before = 0, pulled_after = 0;
+    std::string stranded;
 };
 
 struct LayReport {
@@ -80,7 +81,7 @@ LayReport lay_out(Kernel& kernel);
 DrawReport draw_in(Kernel& kernel);
 Box held_extent(const Kernel& kernel);
 std::string extent_holders(const Kernel& kernel);
-ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::function<void()>& settle = {});
+ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::function<bool()>& settle = {});
 bool rehome(Kernel& kernel, const std::vector<std::size_t>& members);
 
 }

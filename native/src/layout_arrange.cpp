@@ -785,7 +785,7 @@ DrawReport draw_in(Kernel& kernel) {
     return report;
 }
 
-ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::function<void()>& settle) {
+ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::function<bool()>& settle) {
     ArrangeReport report;
     report.before = held_extent(kernel);
     if (!kernel.board().module_body) return report;
@@ -794,8 +794,8 @@ ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::
     const Snapshot start = kernel.snapshot();
     const auto squeezed = [&](const Snapshot& from) {
         kernel.restore(from);
-        if (settle) settle();
-        if (kernel.parked_count() > 0) return std::numeric_limits<double>::infinity();
+        const bool seated = !settle || settle();
+        if (!seated || kernel.parked_count() > 0) return std::numeric_limits<double>::infinity();
         const SqueezeReport result = squeeze(kernel, options);
         return to_mm(result.after.width) * to_mm(result.after.height);
     };

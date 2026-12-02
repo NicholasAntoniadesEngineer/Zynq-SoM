@@ -1005,6 +1005,16 @@ void test_points_stay_on_their_net() {
     Kernel kernel(scene.problem, scene.placement);
     const auto refused = kernel.rejection(0, {fixture::remote_site, Turn::none, Face::top});
     require(refused && refused->kind == Breach::stub && refused->other == 2, "a part may not move away from a test point that sits on its pad");
+    Kernel moving(scene.problem, scene.placement);
+    require(!moving.move(0, {fixture::remote_site, Turn::none, Face::top}) && moving.violations().empty(),
+            "a move that carries a part away from the test point on its pad is refused, not taken");
+    require(!moving.move_many({{0, {fixture::remote_site, Turn::none, Face::top}}, {1, {fixture::tap_astray, Turn::none, Face::top}}}) &&
+                moving.violations().empty(),
+            "a joint move that strands the test point of its parts' net is refused");
+    Placement stranded = scene.placement;
+    stranded[2].at = fixture::remote_site;
+    Kernel loose(scene.problem, stranded);
+    require(loose.move(1, {fixture::tap_astray, Turn::none, Face::top}), "a part may move when the test point of its net was already off its limit");
     const TapFigure figure = kernel.tap_figure(scene.problem.constraints.taps.front());
     require(figure.met && figure.stub && figure.nearest == 0 && figure.detour, "the figures name the nearest pad and give stub and detour");
     kernel.park(2);
