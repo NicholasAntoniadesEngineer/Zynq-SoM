@@ -124,6 +124,16 @@ lower seed on a tie). `reports/power_layer.txt` opens with the kept seed and lis
 every seed tried with its draws, the copper it left missing and where each rail
 came out too narrow.
 
+When no power seed is wide enough everywhere, every rail that the kept seed left
+too narrow, and whose whole current (the larger of what its pins feed and what
+they draw, which bounds the current along any stretch of a track tree between
+them) needs a narrower track on outer copper than the width it lacked on the
+power layer, gets no pour; the router lays it as tracks, and the power seeds are
+planned again without it, until a plane is wide enough or no rail is left to
+move. The report lists each sweep and the moved rails under
+`RAILS MOVED TO OUTER COPPER`. The route check measures every track against the
+current of all the pins it joins, not just the pin it starts from.
+
 With `route` off, the board published is the best layout seed by the search
 objective among those whose kept plane is wide enough everywhere: the layout seeds
 are planned in that order until one is. When none is, the best by objective is

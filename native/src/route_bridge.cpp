@@ -152,6 +152,46 @@ struct TrackedRail {
     Nm pour = 0, track = 0;
 };
 
+Nm outer_track(const Board& board, int net, double amps) {
+    const std::size_t last = board.rules.layers.size() - 1;
+    Nm track = std::numeric_limits<Nm>::max();
+    for (const std::size_t layer : {std::size_t{0}, last}) track = std::min(track, width_for(amps, board.rules.layers[layer].copper, false));
+    return std::max(track, board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class].track);
+}
+
+struct MovedRail {
+    TrackedRail rail;
+    std::size_t layer = 0, sweep = 0;
+    Nm room = 0;
+};
+
+std::map<int, MovedRail> moved_to_tracks(const Board& board, const std::string& rail_class, const std::vector<PowerPlan>& plans, std::size_t sweep) {
+    std::map<int, std::map<std::string, double>> stated_pins;
+    for (const Item& item : board.fixed) {
+        if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class || board.taps.count(item.owner) != 0) continue;
+        const auto stated = board.pin_current.find(item.owner);
+        if (stated != board.pin_current.end()) stated_pins[item.net][item.owner] = stated->second;
+    }
+    std::map<int, TrackedRail> heaviest;
+    for (const auto& [net, pins] : stated_pins) {
+        double fed = 0, drawn = 0;
+        for (const auto& [pin, amps] : pins) (amps > 0 ? fed : drawn) += std::abs(amps);
+        heaviest[net] = {fed >= drawn ? "the pins that feed it" : "the pins that draw from it", std::max(fed, drawn), 0, 0};
+    }
+    std::map<int, MovedRail> moved;
+    for (const PowerPlan& plan : plans)
+        for (const RailReport& rail : plan.rails) {
+            if (rail.needed <= rail.corridor) continue;
+            const auto found = heaviest.find(rail.net);
+            if (found == heaviest.end()) continue;
+            TrackedRail sized = found->second;
+            sized.pour = rail.needed;
+            sized.track = outer_track(board, rail.net, sized.amps);
+            if (sized.track < sized.pour) moved.emplace(rail.net, MovedRail{sized, plan.layer, sweep, rail.corridor});
+        }
+    return moved;
+}
+
 std::map<int, TrackedRail> left_to_tracks(const Board& board, const std::string& rail_class, const std::vector<std::size_t>& layers) {
     std::map<int, std::set<std::string>> drawing;
     for (const Item& item : board.fixed) {
@@ -165,8 +205,7 @@ std::map<int, TrackedRail> left_to_tracks(const Board& board, const std::string&
         if (pins.size() != 1) continue;
         TrackedRail rail{*pins.begin(), std::abs(board.pin_current.at(*pins.begin())), std::numeric_limits<Nm>::max(), std::numeric_limits<Nm>::max()};
         for (const std::size_t layer : layers) rail.pour = std::min(rail.pour, width_for(rail.amps, board.rules.layers[layer].copper, layer > 0 && layer < last));
-        for (const std::size_t layer : {std::size_t{0}, last}) rail.track = std::min(rail.track, width_for(rail.amps, board.rules.layers[layer].copper, false));
-        rail.track = std::max(rail.track, board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class].track);
+        rail.track = outer_track(board, net, rail.amps);
         if (rail.pour > rail.track) tracked.emplace(net, rail);
     }
     return tracked;
@@ -324,24 +363,41 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         layers.push_back(layer);
     }
     const std::map<int, TrackedRail> tracked = left_to_tracks(board, rail_class, layers);
-    std::vector<int> nets;
-    for (const auto& entry : rail_pins(board, rail_class, tracked)) nets.push_back(entry.first);
     const Nm cell = static_cast<Nm>(constants::power_cell.value);
-    const PowerSite site = power_site(world, nets, cell, rules);
-    std::vector<PowerVariant> variants;
-    std::vector<LaidPower> laid;
-    const PowerSeedChoice choice = choose_power_seed(power_seeds, [&](std::uint64_t seed) {
-        variants.push_back(power_variant(seed));
-        laid.push_back(lay_power(board, world, site, layers, layer_names, rail_class, variants.back(), rules, tracked));
-        PowerSeedTrial trial{seed, true, 0};
-        for (const PowerPlan& plan : laid.back().plans) {
-            trial.ample = trial.ample && plan.ample();
-            trial.missing += missing_copper(plan);
-        }
-        return trial;
-    });
+    struct Sweep {
+        std::vector<PowerVariant> variants;
+        std::vector<LaidPower> laid;
+        PowerSeedChoice choice;
+    };
+    std::vector<Sweep> sweeps;
+    std::map<int, MovedRail> moved;
+    for (;;) {
+        std::map<int, TrackedRail> off = tracked;
+        for (const auto& [net, rail] : moved) off.emplace(net, rail.rail);
+        std::vector<int> nets;
+        for (const auto& entry : rail_pins(board, rail_class, off)) nets.push_back(entry.first);
+        const PowerSite site = power_site(world, nets, cell, rules);
+        sweeps.emplace_back();
+        Sweep& sweep = sweeps.back();
+        sweep.choice = choose_power_seed(power_seeds, [&](std::uint64_t seed) {
+            sweep.variants.push_back(power_variant(seed));
+            sweep.laid.push_back(lay_power(board, world, site, layers, layer_names, rail_class, sweep.variants.back(), rules, off));
+            PowerSeedTrial trial{seed, true, 0};
+            for (const PowerPlan& plan : sweep.laid.back().plans) {
+                trial.ample = trial.ample && plan.ample();
+                trial.missing += missing_copper(plan);
+            }
+            return trial;
+        });
+        if (sweep.choice.tried[sweep.choice.kept].ample) break;
+        const std::map<int, MovedRail> more = moved_to_tracks(board, rail_class, sweep.laid[sweep.choice.kept].plans, sweeps.size() - 1);
+        if (more.empty()) break;
+        moved.insert(more.begin(), more.end());
+    }
+    const Sweep& last = sweeps.back();
+    const PowerSeedChoice& choice = last.choice;
     const PowerSeedTrial& chosen = choice.tried[choice.kept];
-    const LaidPower& kept = laid[choice.kept];
+    const LaidPower& kept = last.laid[choice.kept];
     RailPours out{board_text, {}, chosen.ample, chosen.seed, choice.tried.size(), power_seeds, chosen.missing, {}};
     std::ostringstream text;
     text << std::fixed << std::setprecision(3);
@@ -350,6 +406,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     else
         text << "POWER SEEDS: none of the " << power_seeds << " power seeds asked for gives a plane wide enough everywhere; kept power seed " << chosen.seed << ", the one with the least copper missing ("
              << layout::to_mm(chosen.missing) << " mm in all)";
+    if (!moved.empty()) text << ", after " << moved.size() << " rails the power layer could not carry were moved to tracks on outer copper";
     out.outcome = text.str();
     text << "\n  power seed 0 is the reference planner; a power seed above 0 draws the order the rails are laid and settled in (A9), the order they are given a power layer and offered another (A10), the growth of the "
             "sharing charge (A11) and how much dearer a tight cell is (A12), each a SplitMix64 draw of the power seed and the axis; seeds are tried from 0 up and the first plane wide enough everywhere is kept, "
@@ -357,11 +414,15 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     for (const auto& constant : splitmix_registry) text << "  constant " << constant.name << " = " << constant.value << ": " << constant.basis << "\n";
     for (const auto& constant : constants::power_seed_registry) text << "  constant " << constant.name << " = " << constant.value << ": " << constant.basis << "\n";
     for (const NamedConstant& constant : {constants::press_spread, constants::pinch_spread}) text << "  constant " << constant.name << " = " << constant.value << ": " << constant.basis << "\n";
-    text << "power seed | sharing growth | tight cell | copper missing mm | outcome\n";
-    for (std::size_t index = 0; index < choice.tried.size(); ++index) {
-        const PowerSeedTrial& trial = choice.tried[index];
-        text << trial.seed << " | " << variants[index].press << " | " << variants[index].pinch << " | " << layout::to_mm(trial.missing) << " | "
-             << (trial.ample ? std::string("wide enough everywhere") : "TOO NARROW: " + narrow_rails(board, laid[index])) << (index == choice.kept ? " (kept)" : "") << "\n";
+    for (std::size_t round = 0; round < sweeps.size(); ++round) {
+        const Sweep& sweep = sweeps[round];
+        if (sweeps.size() > 1) text << "sweep " << round << (round == 0 ? ": every rail on the power layer\n" : ": the rails moved to tracks in the sweeps before left off the power layer\n");
+        text << "power seed | sharing growth | tight cell | copper missing mm | outcome\n";
+        for (std::size_t index = 0; index < sweep.choice.tried.size(); ++index) {
+            const PowerSeedTrial& trial = sweep.choice.tried[index];
+            text << trial.seed << " | " << sweep.variants[index].press << " | " << sweep.variants[index].pinch << " | " << layout::to_mm(trial.missing) << " | "
+                 << (trial.ample ? std::string("wide enough everywhere") : "TOO NARROW: " + narrow_rails(board, sweep.laid[index])) << (index == sweep.choice.kept ? " (kept)" : "") << "\n";
+        }
     }
     if (!tracked.empty())
         text << "RAILS LEFT TO TRACKS: a rail whose stated current is all drawn at one pin carries it along one path, where a pour divides nothing; where its pour would have to be wider than a "
@@ -369,6 +430,13 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     for (const auto& [net, rail] : tracked)
         text << "  " << board.nets[static_cast<std::size_t>(net)].name << ": " << rail.amps << " A drawn at " << rail.pin << ", " << layout::to_mm(rail.pour) << " mm of pour against a "
              << layout::to_mm(rail.track) << " mm track\n";
+    if (!moved.empty())
+        text << "RAILS MOVED TO OUTER COPPER: a rail that the kept power seed of a sweep leaves narrower on its power layer than its current needs there, and whose whole current, the larger of what "
+                "its pins feed and what they draw, which bounds the current along any stretch of a track tree between them, needs a narrower track on outer copper by the same IPC-2221 table (or its "
+                "class width, when wider), gets no power layer; the router lays it as tracks, the route check measures them, and the power seeds are planned again without it\n";
+    for (const auto& [net, rail] : moved)
+        text << "  " << board.nets[static_cast<std::size_t>(net)].name << " (sweep " << rail.sweep << "): " << layout::to_mm(rail.room) << " mm on " << board.rules.layers[rail.layer].name << " where "
+             << layout::to_mm(rail.rail.pour) << " mm is needed; " << rail.rail.amps << " A from " << rail.rail.pin << " needs a " << layout::to_mm(rail.rail.track) << " mm track on outer copper\n";
     out.report = text.str();
     for (const PowerPlan& plan : kept.plans) {
         if (!plan.regions.empty()) out.board_text = with_regions(out.board_text, board, plan);

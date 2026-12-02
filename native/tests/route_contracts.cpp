@@ -773,6 +773,17 @@ const char* const power_sample_project = R"project({
  }
 })project";
 
+const char* const wide_power_project = R"project({
+ "board": {"design_settings": {"rules": {"min_copper_edge_clearance": 0.3, "min_hole_clearance": 0.2, "min_hole_to_hole": 0.45, "min_track_width": 0.09}}},
+ "net_settings": {
+  "classes": [
+   {"name": "POWER", "clearance": 0.2, "track_width": 30, "via_diameter": 0.6, "via_drill": 0.3},
+   {"name": "Default", "clearance": 0.15, "track_width": 0.2, "via_diameter": 0.6, "via_drill": 0.3}
+  ],
+  "netclass_patterns": [{"netclass": "POWER", "pattern": "RAILA"}, {"netclass": "POWER", "pattern": "RAILB"}, {"netclass": "POWER", "pattern": "RAILC"}, {"netclass": "POWER", "pattern": "RAILD"}]
+ }
+})project";
+
 std::map<std::string, double> sample_rail_amps() {
     std::map<std::string, double> amps;
     for (const SamplePin& pin : sample_rail_pins())
@@ -1246,6 +1257,28 @@ void spokes_are_kept_clear() {
             "a track makes no hole in the plane and keeps only its own clearance from the pin");
 }
 
+void tracks_carry_every_pin_they_join() {
+    using namespace fixture;
+    Board board = board_of(six);
+    for (Layer& layer : board.rules.layers) layer.copper = copper;
+    const Point feed_low{5 * unit, 6 * unit}, feed_high{5 * unit, 14 * unit}, draw_low{25 * unit, 6 * unit}, draw_high{25 * unit, 14 * unit};
+    board.fixed = {pad(first_net, feed_low, "A.1"), pad(first_net, feed_high, "B.1"), pad(first_net, draw_low, "C.1"), pad(first_net, draw_high, "D.1")};
+    const double each = squeeze_amps / 2;
+    board.pin_current = {{"A.1", each}, {"B.1", each}, {"C.1", -each}, {"D.1", -each}};
+    const Point near{10 * unit, 10 * unit}, far{20 * unit, 10 * unit};
+    const auto laid = [&](Nm width) {
+        std::vector<Item> copper_items;
+        for (const auto& [from, to] : std::vector<std::pair<Point, Point>>{{feed_low, near}, {feed_high, near}, {near, far}, {far, draw_low}, {far, draw_high}})
+            copper_items.push_back(Item{ItemKind::track, first_net, 0, 0, capsule(from, to, (width + 1) / 2), 0, {}, 0});
+        return verify(board, copper_items);
+    };
+    const CheckReport single = laid(width_for(each, copper, false));
+    require(!single.ok() && !single.starved.empty() && single.starved.front().find("and the pins its tracks join carry") != std::string::npos,
+            "a trunk joining two feeding pins to two drawing pins carries both their currents, and tracks sized for one pin fail the check: " + single.summary());
+    const CheckReport both = laid(width_for(squeeze_amps, copper, false));
+    require(both.ok() && both.starved.empty(), "the same tree sized for the current of both pins passes: " + both.summary());
+}
+
 void single_draw_rails_are_left_to_tracks() {
     using namespace fixture;
     const std::string text = power_sample_board();
@@ -1267,6 +1300,29 @@ void single_draw_rails_are_left_to_tracks() {
     const RailPours light = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", amps, {}, 1, false);
     require(light.board_text.find("(net_name \"RAILB\")\n\t\t(layer \"In") != std::string::npos && light.report.find("RAILS LEFT TO TRACKS") == std::string::npos,
             "a rail drawn at one pin whose current needs no more pour than its class width keeps its pour: " + light.report);
+}
+
+void rails_the_power_layer_cannot_carry_move_to_tracks() {
+    using namespace fixture;
+    const std::string text = power_sample_board();
+    const schgen::JsonNode project = schgen::parse_json_text(power_sample_project), wide = schgen::parse_json_text(wide_power_project);
+    const std::vector<std::string> one{"In3.Cu"};
+    std::map<std::string, double> amps = sample_rail_amps();
+    for (auto& entry : amps) entry.second *= sample_scale;
+    const RailPours moved = pour_rails(text, project, one, "POWER", amps, {}, sample_power_seeds, false);
+    const auto zoned = [&](const RailPours& poured, const std::string& net) { return poured.board_text.find("(net_name \"" + net + "\")\n\t\t(layer \"In") != std::string::npos; };
+    std::size_t unzoned = 0;
+    for (const char* net : {"RAILA", "RAILB", "RAILC", "RAILD"}) unzoned += zoned(moved, net) ? 0 : 1;
+    require(moved.ample && moved.missing == 0 && unzoned > 0 && unzoned < 4,
+            "a rail that no power seed gives copper wide enough on the one power layer goes to outer copper, and the rest are planned again wide enough without it: " + moved.report);
+    require(moved.report.find("RAILS MOVED TO OUTER COPPER") != std::string::npos && moved.report.find("sweep 0: every rail on the power layer") != std::string::npos &&
+                moved.report.find("sweep 1: ") != std::string::npos && moved.outcome.find("moved to tracks on outer copper") != std::string::npos,
+            "the report lists every sweep and names each rail moved, with the width it lacked and the track its heaviest pin needs: " + moved.report);
+    for (const char* net : {"RAILA", "RAILB", "RAILC", "RAILD"})
+        require(zoned(moved, net) == (moved.report.find("\n  " + std::string(net) + " (sweep ") == std::string::npos), std::string("a rail is moved off the power layer exactly when the report names it: ") + net);
+    const RailPours kept = pour_rails(text, wide, one, "POWER", amps, {}, sample_power_seeds, false);
+    require(!kept.ample && kept.missing > 0 && kept.report.find("RAILS MOVED TO OUTER COPPER") == std::string::npos && kept.report.find("sweep 0") == std::string::npos,
+            "a rail whose class track on outer copper is no narrower than the pour it lacks stays on the power layer and the plane fails, never passed: " + kept.report);
 }
 
 void power_seeds_vary_the_plan() {
@@ -1322,18 +1378,18 @@ void power_seeds_are_chosen() {
     refuses([&] { choose_power_seed(2, [](std::uint64_t seed) { return PowerSeedTrial{seed, true, 1}; }); }, "a trial judged wide enough with copper missing is refused");
     refuses([&] { choose_power_seed(2, [](std::uint64_t) { return PowerSeedTrial{0, false, 1}; }); }, "a trial that names another power seed is refused");
     const std::string text = power_sample_board();
-    const schgen::JsonNode project = schgen::parse_json_text(power_sample_project);
+    const schgen::JsonNode project = schgen::parse_json_text(power_sample_project), wide = schgen::parse_json_text(wide_power_project);
     const std::vector<std::string> one{"In3.Cu"}, two{"In3.Cu", "In4.Cu"};
     std::map<std::string, double> amps = sample_rail_amps(), light = sample_rail_amps(), heavy = sample_rail_amps();
     for (auto& entry : amps) entry.second *= sample_scale;
     for (auto& entry : light) entry.second *= light_scale;
     for (auto& entry : heavy) entry.second *= sample_scale * heavy_scale;
-    const RailPours single = pour_rails(text, project, one, "POWER", amps, {}, 1, false);
+    const RailPours single = pour_rails(text, wide, one, "POWER", amps, {}, 1, false);
     require(!single.ample && single.tried == 1 && single.power_seed == 0 && single.report.rfind("POWER SEEDS: none of the 1 power seeds", 0) == 0 && single.report.find("\n0 | ") != std::string::npos,
-            "with one power seed the report says no power seed was wide enough and lists the one tried: " + single.report);
-    const RailPours seeded = pour_rails(text, project, one, "POWER", amps, {}, sample_power_seeds, false);
+            "with one power seed, and rails whose class track is too wide to move to outer copper, the report says no power seed was wide enough and lists the one tried: " + single.report);
+    const RailPours seeded = pour_rails(text, wide, one, "POWER", amps, {}, sample_power_seeds, false);
     require(!seeded.ample && seeded.tried == sample_power_seeds && seeded.missing > 0 && seeded.report.rfind("POWER SEEDS: none of the 4 power seeds", 0) == 0 && seeded.report.find("\n3 | ") != std::string::npos,
-            "when no power seed is wide enough on one layer every seed is planned, the board fails at the planner and the one with the least copper missing is kept: " + seeded.report);
+            "when no power seed is wide enough on one layer and no rail can move to outer copper, every seed is planned, the board fails at the planner and the one with the least copper missing is kept: " + seeded.report);
     const RailPours shared = pour_rails(text, project, two, "POWER", amps, {}, sample_power_seeds, false);
     require(shared.ample && shared.power_seed == 1 && shared.tried == 2 && shared.asked == sample_power_seeds && shared.missing == 0,
             "on two power layers the first power seed wide enough everywhere, power seed 1, is kept and no later seed is planned: " + shared.report);
@@ -1343,8 +1399,8 @@ void power_seeds_are_chosen() {
     require(pour_rails(text, project, two, "POWER", amps, {}, sample_power_seeds, false).board_text == shared.board_text, "the kept plane is the same on every run");
     const RailPours easy = pour_rails(text, project, two, "POWER", light, {}, sample_power_seeds, false);
     require(easy.ample && easy.tried == 1 && easy.power_seed == 0, "with lighter currents the reference planner is wide enough at once and no other seed is planned: " + easy.report);
-    const RailPours loaded = pour_rails(text, project, two, "POWER", heavy, {}, 1, false);
-    require(!loaded.ample && loaded.missing > 0, "twice the current is too much for either layer and the plane is not passed: " + loaded.report);
+    const RailPours loaded = pour_rails(text, wide, two, "POWER", heavy, {}, 1, false);
+    require(!loaded.ample && loaded.missing > 0, "twice the current is too much for either layer, and with no rail able to move to outer copper the plane is not passed: " + loaded.report);
     refuses([&] { pour_rails(text, project, one, "POWER", sample_rail_amps(), {}, 0, false); }, "pouring with no power seed is refused");
 }
 
@@ -1356,6 +1412,8 @@ int main() {
         drop_vias_spread_until_their_pour_is_wide_enough();
         necks_are_judged_at_the_checks_width();
         single_draw_rails_are_left_to_tracks();
+        rails_the_power_layer_cannot_carry_move_to_tracks();
+        tracks_carry_every_pin_they_join();
         plane_lookup_is_exact();
         pours_are_not_cut();
         corridors_are_kept();
