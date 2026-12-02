@@ -99,6 +99,22 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
 RailPinCurrents board_pin_currents(const BoardPcbStage& stage) {
     return rail_pin_currents(stage.placement.model.insts, analyze_power(stage.circuits, stage.inputs.floorplan.power), stage.inputs.floorplan.sheet_index, pcb_ground_plane_net);
 }
+std::vector<std::pair<std::string, std::string>> declared_pairs(const std::vector<ProjectCircuit>& circuits) {
+    std::map<std::string, std::pair<std::string, std::string>> partner;
+    for (const ProjectCircuit& source : circuits)
+        for (const CircuitPortIr& port : source.circuit.port_types) {
+            if (!port.has_pair_with) continue;
+            for (const auto& [net, other] : {std::make_pair(port.net, port.pair_with), std::make_pair(port.pair_with, port.net)}) {
+                const auto [found, fresh] = partner.emplace(net, std::make_pair(other, source.name));
+                if (!fresh && found->second.first != other)
+                    throw ProjectError("the circuits pair " + net + " with " + found->second.first + " on sheet " + found->second.second + " and with " + other + " on sheet " + source.name);
+            }
+        }
+    std::vector<std::pair<std::string, std::string>> pairs;
+    for (const auto& [net, other] : partner)
+        if (net < other.first) pairs.emplace_back(net, other.first);
+    return pairs;
+}
 namespace {
 route::RunSetup route_setup_of(const BoardPcbStage& stage) {
     route::RunSetup setup;
@@ -123,6 +139,11 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
         if (setup.class_layers.count(name) != 0) bound.insert(net);
     for (const std::string& net : bound)
         if (stage.placement.model.net_numbers.count(net) != 0) setup.bound.push_back(net);
+    for (const auto& [one, two] : declared_pairs(stage.circuits)) {
+        for (const std::string& net : {one, two})
+            if (stage.placement.model.net_numbers.count(net) == 0) throw ProjectError("the circuits declare the pair " + one + " / " + two + ", and the board has no net " + net);
+        setup.pairs.emplace_back(one, two);
+    }
     for (const PairSignalSpec& pair : stage.inputs.floorplan.si_pairs) {
         const auto found = stage.placement.model.netclass_of.find(pair.net_p);
         if (found == stage.placement.model.netclass_of.end() || setup.class_layers.count(found->second) == 0 || pair.intra_pair_skew_mil <= 0) continue;

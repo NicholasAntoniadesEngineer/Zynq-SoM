@@ -137,6 +137,7 @@ struct Board {
     std::map<std::string, Nm> pair_skew = {};
     std::map<std::string, std::string> taps = {};
     std::set<int> references = {};
+    std::set<std::pair<int, int>> pairs = {};
     Nm skew_of(int first, int second) const;
     std::optional<std::size_t> reference_of(std::size_t layer) const;
     int ground_under(std::size_t layer, Point at) const;

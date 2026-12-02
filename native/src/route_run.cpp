@@ -113,13 +113,10 @@ std::vector<std::pair<std::size_t, std::size_t>> couples_of(const Board& board, 
     std::vector<bool> taken(jobs.size(), false);
     for (std::size_t index = 0; index < jobs.size(); ++index) {
         const Job& one = *jobs[index];
-        const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(one.net)].net_class];
-        if (one.plane || taken[index] || entry.pair_width <= 0 || one.terminals.size() != 2) continue;
+        if (one.plane || taken[index] || one.terminals.size() != 2) continue;
         for (std::size_t other = index + 1; other < jobs.size(); ++other) {
             const Job& two = *jobs[other];
-            if (two.plane || taken[other] || two.terminals.size() != 2 || board.nets[static_cast<std::size_t>(two.net)].net_class != board.nets[static_cast<std::size_t>(one.net)].net_class ||
-                !pair_names(board.nets[static_cast<std::size_t>(one.net)].name, board.nets[static_cast<std::size_t>(two.net)].name))
-                continue;
+            if (two.plane || taken[other] || two.terminals.size() != 2 || board.pairs.count({std::min(one.net, two.net), std::max(one.net, two.net)}) == 0) continue;
             couples.emplace_back(index, other);
             taken[index] = taken[other] = true;
             break;

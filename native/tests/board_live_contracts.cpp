@@ -2,6 +2,8 @@
 #include "schgen/board_pcb.hpp"
 #include "schgen/run_config.hpp"
 #include "schgen/pcb_verification.hpp"
+#include "schgen/route_bridge.hpp"
+#include "schgen/json.hpp"
 #include "fresh_project_schematic.hpp"
 #include "../src/board_pipeline_internal.hpp"
 #include <fstream>
@@ -50,6 +52,24 @@ int main(int argc, char** argv) {
             catch(const std::exception& error){missing_rejected=std::string(error.what()).find(missing.filename().string())!=std::string::npos;}
             if(!missing_rejected)throw std::runtime_error("missing explicit schematic silently fell back or lost its diagnostic");
             const auto stage = prepare_board_pcb(paths,{},{},schematic);
+            const route::RunSetup routed_setup=route::read_setup(parse_json_text(board_route_setup(stage)));
+            std::set<std::pair<std::string,std::string>> told(routed_setup.pairs.begin(),routed_setup.pairs.end()),declared;
+            for(const auto& sheet:stage.circuits)for(const auto& port:sheet.circuit.port_types)
+                if(port.has_pair_with)declared.insert({std::min(port.net,port.pair_with),std::max(port.net,port.pair_with)});
+            if(told!=declared||told.size()<2)
+                throw std::runtime_error(std::string(project)+": the route setup must pair exactly the nets the circuits declare as pairs");
+            if(told.count({"IO_L24_N_13","IO_L24_P_13"}))
+                throw std::runtime_error(std::string(project)+": IO_L24_P_13 and IO_L24_N_13 are declared single and must not be routed as a pair");
+            if(std::string(project)=="carrier"&&!told.count({"FMC_LA08_N","FMC_LA08_P"}))
+                throw std::runtime_error("carrier: FMC_LA08 is declared a pair and must be routed as one");
+            auto clash=stage.circuits;
+            CircuitPortIr crossed;
+            crossed.net=told.begin()->first;crossed.kind="diff_pair";crossed.pair_with=std::next(told.begin())->second;crossed.has_pair_with=true;
+            clash.front().circuit.port_types.push_back(crossed);
+            bool clash_refused=false;
+            try{(void)declared_pairs(clash);}
+            catch(const ProjectError& error){clash_refused=std::string(error.what()).find(crossed.net)!=std::string::npos;}
+            if(!clash_refused)throw std::runtime_error("a net the circuits pair with two different nets was accepted");
             const auto bands=load_sheet_index(paths);
             const auto reject_connectivity=[&](const KicadNetlist& nets) {
                 bool caught=false;

@@ -36,31 +36,6 @@ std::vector<Point> offset(const std::vector<Point>& spine, double by) {
     return out;
 }
 
-bool ends_with(const std::string& text, const std::string& tail) {
-    return text.size() > tail.size() && text.compare(text.size() - tail.size(), std::string::npos, tail) == 0;
-}
-
-}
-
-std::optional<std::string> pair_partner(const std::string& name) {
-    for (const auto& [one, other] : std::vector<std::pair<std::string, std::string>>{{"_P", "_N"}, {"_N", "_P"}, {"+", "-"}, {"-", "+"}, {"_DP", "_DM"}, {"_DM", "_DP"}})
-        if (ends_with(name, one)) return name.substr(0, name.size() - one.size()) + other;
-    return std::nullopt;
-}
-
-bool pair_names(const std::string& first, const std::string& second) {
-    if (first.size() != second.size()) return false;
-    std::size_t differing = first.size();
-    for (std::size_t index = 0; index < first.size(); ++index) {
-        if (first[index] == second[index]) continue;
-        if (differing != first.size()) return false;
-        differing = index;
-    }
-    if (differing == first.size()) return false;
-    const char one = first[differing], other = second[differing];
-    for (const auto& [plus, minus] : {std::make_pair('P', 'N'), std::make_pair('+', '-'), std::make_pair('P', 'M')})
-        if ((one == plus && other == minus) || (one == minus && other == plus)) return true;
-    return false;
 }
 
 void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, bool first_short_at_near) {
