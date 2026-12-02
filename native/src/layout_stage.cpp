@@ -29,6 +29,8 @@ std::vector<Box> ordered(std::vector<Box> boxes) {
 
 std::string stranded_taps(const Kernel& kernel) {
     std::string names;
+    for (const Tap& rule : kernel.problem().constraints.taps)
+        if (kernel.parked(rule.part)) names += " " + kernel.problem().parts[rule.part].reference;
     for (const Violation& violation : kernel.violations())
         if (violation.kind == Breach::stub) names += " " + kernel.problem().parts[violation.part].reference;
     return names;
@@ -1228,7 +1230,26 @@ LaidProblem lay_problem(const Problem& problem, const Placement& placement, cons
     for (const Violation& crowding : kernel.violations()) {
         if (crowding.kind != Breach::module_core) continue;
         if (!kernel.breach(crowding.part)) continue;
-        if (!rehome(kernel, clusters.units[clusters.unit_of[crowding.part]]))
+        const std::vector<std::size_t>& unit = clusters.units[clusters.unit_of[crowding.part]];
+        bool homed = rehome(kernel, unit);
+        for (std::size_t round = 0; !homed && round < static_cast<std::size_t>(constants::spread_rounds.value); ++round) {
+            const Box hull = hull_at(held, kernel.placement(), unit);
+            const Nm room = std::max(hull.width(), hull.height()) + result.spread.widest;
+            bool opened = false;
+            for (const Side side : {Side::north, Side::south, Side::west, Side::east}) {
+                if (homed) break;
+                const std::vector<Violation> known = kernel.violations();
+                const Snapshot closed = kernel.snapshot();
+                if (!open_side(kernel, settings, side, room) || adds_breach(known, kernel.violations())) {
+                    kernel.restore(closed);
+                    continue;
+                }
+                opened = true;
+                homed = rehome(kernel, unit);
+            }
+            if (!opened) break;
+        }
+        if (!homed)
             throw LayoutError("layout: " + held.parts[crowding.part].reference +
                               " is taller than the module's underside and no place clears the module by the tall-part margin");
         ++result.cleared;
