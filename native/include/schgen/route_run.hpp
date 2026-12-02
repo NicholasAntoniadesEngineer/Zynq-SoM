@@ -2,6 +2,7 @@
 
 #include "schgen/route_search.hpp"
 
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -45,7 +46,9 @@ inline constexpr NamedConstant merge_tries{"merge_tries", 4, "tries", "policy",
     "times one connection is searched again when the copper it laid joins copper of its net that is too narrow for the current of a pin the joined copper reaches; each try keeps clear of the copper the last one met, or widens a joining track to that current"};
 inline constexpr NamedConstant local_span{"local_span", 4000000, "nm", "policy",
     "span (the two sides of the box round a net's pins, added) up to which a signal net is laid before the plane drops: such a net joins pins a few millimetres apart by one short way, which a drop placed first can close, while a drop may stand anywhere near its pin"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span};
+inline constexpr NamedConstant progress_stride{"progress_stride", 50, "nets", "policy",
+    "nets laid between two lines of the progress log in the first pass: about thirty lines on the carrier's 1500 connections, enough to see where a long run spends its time without a line per net"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, budget_growth, budget_cap, rip_depth, rip_chain, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span, progress_stride};
 }
 
 struct RunSetup {
@@ -58,6 +61,7 @@ struct RunSetup {
     std::vector<std::string> bound = {};
     std::map<std::string, std::string> taps = {};
     std::vector<std::string> references = {};
+    std::function<void(const std::string&)> progress = {};
 };
 
 struct NetOutcome {

@@ -5,6 +5,7 @@
 #include "schgen/route_power.hpp"
 
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <deque>
 #include <fstream>
@@ -717,7 +718,12 @@ std::optional<int> run_route_command(int argc, char** argv) {
         std::cout << usage;
         return argc == 3 && std::string(argv[2]) == "--help" ? 0 : 2;
     }
-    const RoutedBoard routed = route_board(slurp(argv[2]), parse_json_file(argv[3]), read_setup(parse_json_file(argv[4])));
+    RunSetup setup = read_setup(parse_json_file(argv[4]));
+    const auto started = std::chrono::steady_clock::now();
+    setup.progress = [started](const std::string& line) {
+        std::cerr << std::fixed << std::setprecision(1) << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s: " << line << std::endl;
+    };
+    const RoutedBoard routed = route_board(slurp(argv[2]), parse_json_file(argv[3]), setup);
     std::cout << routed.report;
     if (argc == 6) {
         std::ofstream(argv[5], std::ios::binary) << routed.board_text;

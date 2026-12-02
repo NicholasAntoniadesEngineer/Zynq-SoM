@@ -999,7 +999,12 @@ RunReport route_all(World& world, const RunSetup& stated) {
         paired.insert(states[one].job.net);
         paired.insert(states[two].job.net);
     }
+    const auto tell = [&](const std::string& line) {
+        if (stated.progress) stated.progress(line);
+    };
+    tell("jobs " + std::to_string(states.size()) + ", pairs " + std::to_string(couples.size()));
     const Stubs stubs = lay_stubs(world, states, setup.search.lanes, setup.search, paired);
+    tell("exit stubs " + std::to_string(stubs.laid));
     report.stubs = stubs.laid;
     report.inward = stubs.inward;
     report.drilled_stubs = stubs.drilled;
@@ -1080,6 +1085,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         stitch_returns(world, laid, board.nets[static_cast<std::size_t>(one.job.net)].name, report);
     }
+    tell("pairs coupled " + std::to_string(report.coupled_pairs) + " of " + std::to_string(couples.size()) + ", lattice points " + std::to_string(report.opened));
     const std::size_t fixed = world.size();
     if (setup.pairs_only) {
         for (const State& state : states) {
@@ -1118,12 +1124,22 @@ RunReport route_all(World& world, const RunSetup& stated) {
     }
     std::stable_sort(sensing.begin(), sensing.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     for (const auto& [away, index] : sensing) route(setup, states[index], true);
-    for (State& state : states) route(setup, state, false);
     const auto joined_now = [&] {
         std::size_t total = 0;
         for (const State& state : states) total += state.outcome.joined;
         return total;
     };
+    const auto links_now = [&] {
+        std::size_t total = 0;
+        for (const State& state : states) total += state.outcome.links;
+        return total;
+    };
+    for (std::size_t index = 0; index < states.size(); ++index) {
+        route(setup, states[index], false);
+        if ((index + 1) % static_cast<std::size_t>(constants::progress_stride.value) == 0 || index + 1 == states.size())
+            tell("first pass " + std::to_string(index + 1) + " of " + std::to_string(states.size()) + " nets, joined " + std::to_string(joined_now()) + " of " + std::to_string(links_now()) +
+                 ", lattice points " + std::to_string(report.opened));
+    }
     report.first_joined = joined_now();
     std::map<int, std::size_t> index_of;
     for (std::size_t index = 0; index < states.size(); ++index) index_of[states[index].job.net] = index;
@@ -1133,6 +1149,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
         for (std::size_t failed = 0; failed < states.size(); ++failed) {
             if (states[failed].outcome.joined == states[failed].outcome.links) continue;
             ++open_nets;
+            tell("round " + std::to_string(round + 1) + " open net " + world.board().nets[static_cast<std::size_t>(states[failed].job.net)].name + ", joined " + std::to_string(joined_now()) +
+                 ", lattice points " + std::to_string(report.opened));
             {
                 State& open = states[failed];
                 if (open.outcome.spent && open.boost < static_cast<std::size_t>(constants::budget_cap.value)) {
