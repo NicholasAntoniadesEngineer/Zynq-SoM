@@ -958,7 +958,8 @@ void stitch_returns(World& world, const PairResult& laid, const std::string& nam
                     world.rollback(mark);
                     continue;
                 }
-                if (!laid_sound(world, mark, {one_via, world.add(second)})) continue;
+                const std::size_t two_via = world.add(second);
+                if (!laid_sound(world, mark, {one_via}) || !laid_sound(world, mark, {two_via})) continue;
                 seated = 2;
             }
             if (seated != 0) break;

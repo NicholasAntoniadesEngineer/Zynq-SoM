@@ -93,8 +93,14 @@ struct PairTips {
     Point near_first, near_second, far_first, far_second;
 };
 
+struct PairGate {
+    bool held = false;
+    Point inner, outer;
+    Nm past = 0;
+};
+
 SearchResult find_spine(const World& world, const SearchSetup& setup, int net, const PairShape& shape, const std::vector<std::size_t>& layers,
-                        const std::vector<std::size_t>& far_layers, const PairTips& tips, Nm reach);
+                        const std::vector<std::size_t>& far_layers, const PairTips& tips, const PairGate& near_gate, const PairGate& far_gate, Nm reach);
 SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources);
 
 }
