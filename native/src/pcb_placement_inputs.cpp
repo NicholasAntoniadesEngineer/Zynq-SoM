@@ -1,4 +1,5 @@
 #include "pcb_placement_internal.hpp"
+#include "schgen/roles.hpp"
 
 namespace schgen::pcb_placement {
 Context::Context(const PcbPlacementInput &input)
@@ -23,6 +24,23 @@ Context::Context(const PcbPlacementInput &input)
             parts.push_back(b);
             by_ref.emplace(ref, b);
             board_refs[sheet.name][p.ref] = ref;
+        }
+        for (const auto &service : sheet.layout.serves) {
+            const auto ref = board_renamed_ref(service.part, band, sheet.name);
+            const rules::RoleRule &role = rules::role_rule(service.role);
+            bool inductor = false;
+            if (role.marks_regulator) {
+                const auto fact = in.part_facts.find({sheet.name, service.part});
+                if (fact == in.part_facts.end())
+                    throw PcbZoneInfeasible(ref + " (" + sheet.name + ") has the role " + service.role +
+                                            " but carries no part class, so the placer cannot tell whether its field "
+                                            "reaches the opposite face");
+                inductor = fact->second.part_class == PartClass::inductor;
+            }
+            const rules::FieldExposure exposure = rules::field_exposure(role, inductor);
+            auto &held = fields[ref];
+            held.source = held.source || exposure.source;
+            held.sensitive = held.sensitive || exposure.sensitive;
         }
         for (const auto &net : sheet.nets) {
             if (net.net_class == "port") {
@@ -79,6 +97,10 @@ PcbCheckFootprintPtr Context::resolve(const std::string &footprint) const {
     auto p = pool.find(k);
     return p == pool.end() ? nullptr : p->second;
 }
+rules::FieldExposure Context::field(const std::string &ref) const {
+    const auto found = fields.find(ref);
+    return found == fields.end() ? rules::FieldExposure{} : found->second;
+}
 PcbStageInput Context::stage_input(const std::string &sheet, const Geometry &g) const {
     PcbStageInput s;
     s.sheet = sheet;
@@ -97,6 +119,7 @@ PcbStageInput Context::stage_input(const std::string &sheet, const Geometry &g) 
     s.module_connector_sheet = module_connector_sheet(in.floorplan.roles, sheet);
     s.partners = partners;
     s.place_clear = clearance;
+    s.fields = fields;
     s.connectors = in.floorplan.project.connectors;
     for (const auto &[ref, k] : g.resolvable)
         s.footprints[ref] = pool.at(k);

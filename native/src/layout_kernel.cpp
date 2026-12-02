@@ -267,6 +267,7 @@ bool Kernel::seat_together(const std::vector<Move>& moves) {
         if (move.pose.face != placement_[move.part].face && !problem_.footprints[item.footprint].flippable) return false;
         moved[move.part] = 1;
     }
+    note_taps(moves);
     std::vector<Pose> before;
     for (const auto& move : moves) {
         before.push_back(placement_[move.part]);
@@ -457,9 +458,17 @@ std::optional<Violation> Kernel::breach_at(std::size_t part, Nm guard, const std
     return first_breach(part, shapes_[part], placement_[part], guard, moved);
 }
 
+void Kernel::note_taps(const std::vector<Move>& moves) {
+    taps_met_before_.assign(problem_.constraints.taps.size(), 0);
+    for (const Move& move : moves)
+        for (const std::size_t index : tap_rules_[move.part])
+            taps_met_before_[index] = tap_met(problem_.constraints.taps[index], placement_.size(), nullptr, nullptr);
+}
+
 bool Kernel::attempt(const std::vector<Move>& all, std::vector<std::size_t>* blockers, bool keep) {
     std::vector<Move> moves;
     const std::vector<Move> waiting = waiting_moves(all, moves);
+    note_taps(moves);
     std::vector<char> moved(placement_.size(), 0);
     for (const auto& move : moves) {
         const Part& item = problem_.parts.at(move.part);
@@ -1350,6 +1359,11 @@ bool Kernel::rule_breaches(std::size_t part, const Shape& shape, const Pose& pos
     }
     for (const std::size_t index : tap_rules_[part]) {
         const Tap& rule = rules.taps[index];
+        if (moved) {
+            if (!taps_met_before_[index] || tap_met(rule, placement_.size(), nullptr, nullptr)) continue;
+            if (sink(Violation{Breach::stub, part, rule.part})) return true;
+            continue;
+        }
         if (rule.part != part && (owned || absent_[rule.part] || (moved && (*moved)[rule.part]) || !tap_met(rule, placement_.size(), nullptr, nullptr)))
             continue;
         if (rule.part == part && moved &&

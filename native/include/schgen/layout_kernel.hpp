@@ -181,6 +181,7 @@ private:
     bool reserves_follow(const std::vector<Move>& moves, const std::vector<char>& moved, std::vector<Box>& boxes,
                          std::vector<std::size_t>& carried) const;
     bool attempt(const std::vector<Move>& moves, std::vector<std::size_t>* blockers, bool keep);
+    void note_taps(const std::vector<Move>& moves);
     bool owns(std::size_t reserve, std::size_t part) const;
     Nm rules_reach() const;
     bool via_blocked(std::size_t owner, const Pose& pose, const Shape& guest) const;
@@ -198,7 +199,7 @@ private:
     Board board_;
     std::vector<Box> reserve_boxes_;
     std::vector<std::vector<std::size_t>> fields_, freed_;
-    std::vector<char> absent_;
+    std::vector<char> absent_, taps_met_before_;
     Placement placement_;
     std::vector<std::array<std::vector<ExitPad>, 2>> exit_pads_;
     std::vector<Shape> shapes_;

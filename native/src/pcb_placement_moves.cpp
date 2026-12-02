@@ -523,6 +523,10 @@ void compact_evict(Placer &p) {
                         }
                         const auto after=refit_fanout_geometry(p,&trial);
                         if (!evict_legal(p,before,after,members,rows,corridors,rigid)) continue;
+                        Offsets shifted;
+                        for (const auto &[r,pose] : trial) shifted[r]={std::get<0>(pose),std::get<1>(pose)};
+                        if (std::any_of(shifted.begin(),shifted.end(),
+                            [&](const auto &entry){return p.field_clash(entry.first,entry.second,shifted);})) continue;
                         for (const auto &[r,pose] : trial) {
                             const FloorplanPoint next{std::get<0>(pose),std::get<1>(pose)};
                             if (p.pos.at(r)!=next) event("corridor_evict_moved");
@@ -642,7 +646,8 @@ void Placer::l4_pull() {
                 FloorplanPoint p{old.first + ux * shift, old.second + uy * shift};
                 auto b = box(r, p);
                 if (b.x0 < .6 || b.y0 < .6 || b.x1 > width - .6 || b.y1 > height - .6 ||
-                    hit(grow_rect(b, pc / 2), others) || hit(grow_rect(b, pc / 2), through)) {
+                    hit(grow_rect(b, pc / 2), others) || hit(grow_rect(b, pc / 2), through) ||
+                    field_clash(r, p)) {
                     okay = false;
                     break;
                 }
@@ -849,6 +854,7 @@ void Placer::refit(ExecutionFailureReceipt* failure) {
             const auto before = refit_fanout_geometry(*this, nullptr);
             const auto after = refit_fanout_geometry(*this, &*result.poses);
             if (!refit_preserves_clearance(before, after, ctx.clearance)) continue;
+            if (!refit_keeps_fields(ctx, geometry, pos, rotations, *result.poses)) continue;
             if (!refit_preserves_fanout(before, after)) continue;
             const auto policy = pcb_emit_policy(ctx.in.floorplan.project);
             const auto thermal_before = plan_preferred_thermal_vias(before.model(),policy,&ctx.quantization);
@@ -868,7 +874,7 @@ void Placer::reorder() {
     std::vector<std::tuple<std::string, std::vector<std::string>>> sheets, pad_names;
     std::vector<std::tuple<std::string, std::vector<std::tuple<std::string, double, double>>>>
         local;
-    std::vector<std::tuple<std::string, std::string, std::string, double, bool>> members;
+    std::vector<ReorderMember> members;
     std::vector<std::tuple<std::string, double, double, double, double>> boxes;
     std::vector<std::tuple<std::string, std::string, std::string>> pn;
     std::vector<std::tuple<std::string, std::vector<std::pair<std::string, std::string>>>> nets;
@@ -906,7 +912,7 @@ void Placer::reorder() {
             if (!owned.count(r) && pos.count(r) && geometry.resolvable.count(r))
                 members.emplace_back(
                     r, side(r), mod(r)->source, rot(r),
-                    is_cluster_passive(r, pins(r), {"RS", "RJ", "RN", "LED"}, {"R", "C", "L"}));
+                    is_cluster_passive(r, pins(r), {"RS", "RJ", "RN", "LED"}, {"R", "C", "L"}), ctx.field(r));
     }
     for (const auto &[r, b] : geometry.bbox_of)
         boxes.emplace_back(r, b.x0, b.y0, b.x1, b.y1);
@@ -993,7 +999,7 @@ void Placer::evict() {
                     hit(next, corridors))
                     continue;
                 auto grown = grow_rect(next, pc);
-                bool blocked = hit(grown, through);
+                bool blocked = hit(grown, through) || field_clash(ref, p);
                 for (const auto &[r, other] : bottom)
                     if (r != ref && rects_intersect_open(grown, other))
                         blocked = true;

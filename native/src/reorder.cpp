@@ -35,17 +35,11 @@ struct GroupKey {
     std::string fp;
     double rot = 0.0;
     bool passive = false;
+    bool source = false;
+    bool sensitive = false;
     bool operator<(const GroupKey& o) const {
-        if (side != o.side) {
-            return side < o.side;
-        }
-        if (fp != o.fp) {
-            return fp < o.fp;
-        }
-        if (rot != o.rot) {
-            return rot < o.rot;
-        }
-        return passive < o.passive;
+        return std::tie(side, fp, rot, passive, source, sensitive)
+            < std::tie(o.side, o.fp, o.rot, o.passive, o.source, o.sensitive);
     }
 };
 
@@ -62,10 +56,7 @@ std::string rp_key(const std::string& ref, const std::string& pad) {
 
 std::vector<std::tuple<std::string, std::string, double, bool,
                        std::vector<std::string>>>
-group_interchangeable(
-    const std::vector<
-        std::tuple<std::string, std::string, std::string, double, bool>>&
-        rows) {
+group_interchangeable(const std::vector<ReorderMember>& rows) {
     std::map<GroupKey, std::vector<std::string>> groups;
     for (const auto& row : rows) {
         GroupKey key;
@@ -73,6 +64,8 @@ group_interchangeable(
         key.fp = std::get<2>(row);
         key.rot = group_rot(std::get<3>(row));
         key.passive = std::get<4>(row);
+        key.source = std::get<5>(row).source;
+        key.sensitive = std::get<5>(row).sensitive;
         groups[key].push_back(std::get<0>(row));
     }
     std::vector<std::tuple<std::string, std::string, double, bool,
@@ -95,9 +88,7 @@ reorder_interchangeable(
         sheets,
     const std::vector<std::string>& skip_sheets,
     const std::vector<std::string>& conn_seated,
-    const std::vector<
-        std::tuple<std::string, std::string, std::string, double, bool>>&
-        members,
+    const std::vector<ReorderMember>& members,
     const std::vector<std::tuple<std::string, double, double, double, double>>&
         bboxes,
     const std::vector<std::tuple<std::string, std::vector<std::string>>>&
@@ -121,13 +112,10 @@ reorder_interchangeable(
                                            conn_seated.end());
     std::unordered_set<std::string> resolv(resolvable.begin(),
                                            resolvable.end());
-    std::unordered_map<std::string,
-                       std::tuple<std::string, std::string, double, bool>>
-        meta;
+    std::unordered_map<std::string, ReorderMember> meta;
     meta.reserve(members.size());
     for (const auto& row : members) {
-        meta[std::get<0>(row)] = {std::get<1>(row), std::get<2>(row),
-                                  std::get<3>(row), std::get<4>(row)};
+        meta[std::get<0>(row)] = row;
     }
     std::unordered_map<std::string, Box4> bbox;
     bbox.reserve(bboxes.size());
@@ -176,9 +164,7 @@ reorder_interchangeable(
         if (skip.find(sheet) != skip.end()) {
             continue;
         }
-        std::vector<
-            std::tuple<std::string, std::string, std::string, double, bool>>
-            rows;
+        std::vector<ReorderMember> rows;
         for (const auto& ref : std::get<1>(sheet_row)) {
             if (pos.find(ref) == pos.end() || resolv.find(ref) == resolv.end()
                 || seated.find(ref) != seated.end()) {
@@ -188,10 +174,7 @@ reorder_interchangeable(
             if (mit == meta.end()) {
                 continue;
             }
-            rows.emplace_back(ref, std::get<0>(mit->second),
-                              std::get<1>(mit->second),
-                              std::get<2>(mit->second),
-                              std::get<3>(mit->second));
+            rows.push_back(mit->second);
         }
         const auto groups = group_interchangeable(rows);
         for (const auto& group : groups) {

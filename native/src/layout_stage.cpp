@@ -27,6 +27,13 @@ std::vector<Box> ordered(std::vector<Box> boxes) {
     return boxes;
 }
 
+std::string stranded_taps(const Kernel& kernel) {
+    std::string names;
+    for (const Violation& violation : kernel.violations())
+        if (violation.kind == Breach::stub) names += " " + kernel.problem().parts[violation.part].reference;
+    return names;
+}
+
 std::size_t unmet_count(const Kernel& kernel) {
     const Problem& problem = kernel.problem();
     std::size_t count = 0;
@@ -1239,12 +1246,29 @@ LaidProblem lay_problem(const Problem& problem, const Placement& placement, cons
         return squeeze_best(kernel, settings);
     };
     if (flags.plan) {
+        const Snapshot unplanned = kernel.snapshot();
         result.lay = lay_out(kernel);
         seat_taps(kernel, settings);
+        if (const std::string stranded = stranded_taps(kernel); !stranded.empty()) {
+            kernel.restore(unplanned);
+            result.lay->taken = false;
+            result.lay->unseated.push_back("test points left off their nets:" + stranded);
+        }
+        const Snapshot undrawn = kernel.snapshot();
         result.draw = draw_in(kernel);
         seat_taps(kernel, settings);
+        if (const std::string stranded = stranded_taps(kernel); !stranded.empty()) {
+            kernel.restore(undrawn);
+            result.draw->moved = 0;
+            result.draw->routed_after = result.draw->routed_before;
+            result.draw->pulled_after = result.draw->pulled_before;
+            result.draw->stranded = stranded;
+        }
     }
-    if (flags.arrange) result.arrange = arrange(kernel, settings, [&] { seat_taps(kernel, settings); });
+    if (flags.arrange) result.arrange = arrange(kernel, settings, [&] {
+        seat_taps(kernel, settings);
+        return stranded_taps(kernel).empty();
+    });
     const Snapshot seated = kernel.snapshot();
     SqueezeReport plain = squeeze_seated();
     const Snapshot plain_state = kernel.snapshot();
@@ -1393,6 +1417,8 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
         text << "CLUSTERS DRAWN TOGETHER: " << result.draw->moved << " moves of " << result.draw->clusters << " clusters in " << result.draw->rounds
              << " passes; airwire " << to_mm(result.draw->routed_before) << " to " << to_mm(result.draw->routed_after) << " mm, weighted by net kind "
              << to_mm(result.draw->pulled_before) << " to " << to_mm(result.draw->pulled_after) << "\n";
+    if (result.draw && !result.draw->stranded.empty())
+        text << "  undone: the moves left test points off their nets:" << result.draw->stranded << "\n";
     text << "CLUSTER ARRANGEMENT: " << result.arrange.clusters << " tied clusters; parts and module span "
          << to_mm(result.arrange.before.width()) << " x " << to_mm(result.arrange.before.height())
          << " mm as placed; ";
