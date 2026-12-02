@@ -101,6 +101,7 @@ public:
         greed_ = static_cast<std::int64_t>(setup.greed * static_cast<double>(greed_base));
         index_lanes();
         cross_ = static_cast<Nm>(constants::cross_length.value) * straight / setup.pitch;
+        way_ = setup.guide == nullptr ? nullptr : setup.guide->way_of(net);
         turn_ = setup.turn * straight / setup.pitch;
         via_ = setup.via * straight / setup.pitch;
     }
@@ -390,6 +391,11 @@ public:
 
     std::int64_t crossing(const Cell& cell) const { return soft_.count(cell_key(cell)) ? cross_ : 0; }
 
+    std::int64_t stray(const Cell& cell, std::int64_t length) const {
+        if (way_ == nullptr || setup_.guide->on(*way_, point(cell), cell.layer)) return 0;
+        return length * (static_cast<std::int64_t>(constants::stray_ratio.value) - 1);
+    }
+
     bool over_plane(const Cell& cell) const {
         const ViaKind& kind = board_.rules.vias[board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].via];
         const Nm margin = kind.pad / 2 + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance;
@@ -600,7 +606,7 @@ public:
                     if (here.heading == undirected && !pair_clear(here.cell, heading, side)) continue;
                     if (bend > 0 && !corner_clear(here.cell, here.heading, heading, side)) continue;
                 }
-                relax(cell, heading, here.cost + (heading % 2 == 0 ? straight : diagonal) + bend * turn_ + crossing(cell));
+                relax(cell, heading, here.cost + (heading % 2 == 0 ? straight : diagonal) + bend * turn_ + crossing(cell) + stray(cell, heading % 2 == 0 ? straight : diagonal));
             }
             if (spine_half_ > 0) {
                 if (spine_via_ == 0 || here.start || here.heading == undirected || here.cell.layer < low || here.cell.layer > high) continue;
@@ -782,6 +788,7 @@ private:
     const SearchSetup& setup_;
     int net_;
     const Board& board_;
+    const std::vector<std::uint32_t>* way_ = nullptr;
     Nm half_ = 0, sag_ = 0, spine_half_ = 0, spine_via_ = 0, spine_drill_ = 0, spine_run_ = 0;
     std::int64_t least_run_ = 0;
     Nm pair_offset_ = 0, pair_half_ = 0, pair_apart_ = 0, pair_sag_ = 0, pair_keep_ = 0, swing_ = 0;
@@ -845,6 +852,8 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
         span = layout::united(span, targets.back());
     }
     if (starts.empty() || (!drop && !spot && wanted.empty())) return engine.result(std::nullopt);
+    if (!drop && setup.guide != nullptr)
+        if (const std::optional<Box> way = setup.guide->extent_of(net)) span = layout::united(span, *way);
     const auto goal = [&](const Cell& cell) { return wanted.count(cell_key(cell)) != 0; };
     const auto estimate = [&](const Cell& cell) -> std::int64_t {
         if (drop) return 0;

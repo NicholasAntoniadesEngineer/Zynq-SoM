@@ -1,6 +1,7 @@
 #pragma once
 
 #include "schgen/route_board.hpp"
+#include "schgen/route_global.hpp"
 
 #include <string>
 #include <optional>
@@ -59,6 +60,7 @@ struct SearchSetup {
     std::vector<Lane> lanes;
     std::size_t soft_from = 0;
     double greed = constants::search_greed.value;
+    const GlobalGuide* guide = nullptr;
 };
 
 struct Path {

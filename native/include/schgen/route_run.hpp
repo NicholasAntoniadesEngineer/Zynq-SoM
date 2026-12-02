@@ -81,6 +81,7 @@ struct RunReport {
     std::vector<std::string> bare_changes;
     double coupled_length = 0, breakout_length = 0;
     std::vector<std::string> loose_pairs;
+    std::string global;
     std::vector<std::string> shut_pins;
     std::vector<std::pair<double, std::string>> pair_skews;
     double length = 0;

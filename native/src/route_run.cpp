@@ -1,5 +1,7 @@
 #include "schgen/route_run.hpp"
 
+#include "schgen/route_global.hpp"
+
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_check.hpp"
 
@@ -1085,6 +1087,26 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         stitch_returns(world, laid, board.nets[static_cast<std::size_t>(one.job.net)].name, report);
     }
+    std::vector<GlobalNet> planned;
+    for (const State& state : states) {
+        if (state.coupled) continue;
+        GlobalNet entry{state.job.net, state.job.plane, {}};
+        for (std::size_t terminal = 0; terminal < state.job.terminals.size(); ++terminal) {
+            const std::vector<std::size_t>& stub = state.stubs[terminal];
+            GlobalPin pin{stub.empty() ? state.job.terminals[terminal].centre : centre_of(world.item(stub.back())), board.rules.layers.size(), 0};
+            for (const std::vector<std::size_t>* ids : {&state.job.terminals[terminal].items, &stub})
+                for (const std::size_t id : *ids) {
+                    pin.first = std::min(pin.first, world.item(id).first);
+                    pin.last = std::max(pin.last, world.item(id).last);
+                }
+            entry.pins.push_back(pin);
+        }
+        planned.push_back(std::move(entry));
+    }
+    const GlobalPlan global = plan_global(world, planned, setup.search.via);
+    report.global = global.report.text;
+    setup.search.guide = &global.guide;
+    tell("global plan in " + std::to_string(global.report.rounds) + " rounds, overuse left " + std::to_string(global.report.overuse.empty() ? 0.0 : global.report.overuse.back()));
     tell("pairs coupled " + std::to_string(report.coupled_pairs) + " of " + std::to_string(couples.size()) + ", lattice points " + std::to_string(report.opened));
     const std::size_t fixed = world.size();
     if (setup.pairs_only) {
@@ -1136,6 +1158,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
     };
     for (std::size_t index = 0; index < states.size(); ++index) {
         route(setup, states[index], false);
+        if (states[index].outcome.joined < states[index].outcome.links)
+            tell("first pass open " + board.nets[static_cast<std::size_t>(states[index].job.net)].name + ": " + std::to_string(states[index].outcome.joined) + " of " + std::to_string(states[index].outcome.links) +
+                 " (" + states[index].outcome.failure + ")");
         if ((index + 1) % static_cast<std::size_t>(constants::progress_stride.value) == 0 || index + 1 == states.size())
             tell("first pass " + std::to_string(index + 1) + " of " + std::to_string(states.size()) + " nets, joined " + std::to_string(joined_now()) + " of " + std::to_string(links_now()) +
                  ", lattice points " + std::to_string(report.opened));
@@ -1366,6 +1391,7 @@ std::string RunReport::summary(const Board& board) const {
     out += "  nets joined at last by lifting every other net within " + std::to_string(layout::to_mm(static_cast<Nm>(constants::clear_reach.value))) + " mm of them, then within " +
            std::to_string(layout::to_mm(static_cast<Nm>(constants::clear_reach.value * constants::clear_growth.value))) + " mm, and laying them first: " + std::to_string(cleared) + "\n";
     for (const std::string& bare : bare_changes) out += "    WITHOUT return vias: " + bare + "\n";
+    out += global;
     out += "  differential pairs: " + std::to_string(coupled_pairs) + " of " + std::to_string(pairs) + " routed as coupled pairs, " +
            std::to_string(static_cast<long long>(std::llround(coupled_length / 1e6))) + " mm coupled and " +
            std::to_string(static_cast<long long>(std::llround(breakout_length / 1e6))) + " mm of breakout, laid in " + std::to_string(pair_rounds) + " orders\n";
