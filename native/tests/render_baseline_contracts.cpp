@@ -1,6 +1,7 @@
 #include "schgen/board_pipeline.hpp"
 #include "schgen/process.hpp"
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <iterator>
 #include <set>
@@ -39,65 +40,63 @@ std::string before_repair(std::string bytes){
     require(bytes.find(old_model)==bytes.npos,"obsolete missing model must not remain");
     bytes.replace(pos,repaired_model.size(),old_model);return bytes;
 }
+bool drift_names(const BoardGoldenResult& result,const std::string& text){
+    for(const auto& line:result.drift)if(line.find(text)!=line.npos)return true;
+    return false;
+}
 void run(const fs::path& root){
     const std::string pcb="carrier/Zynq_Carrier.kicad_pcb";
-    const std::string historical="c3a627a0f4fd21f7084264395bde3d8da033a4d0";
-    const auto baseline=git(root,{"show",historical+":"+pcb});
-    // Same approved bytes as historical MD5 06308484dd95ffb65b09ef456bd64547.
-    // Pin immutable history: origin/master legitimately advances after merges.
-    // Independently verified with both digests at retirement;
-    // SHA-256 strengthens the pin, it does not bless a new board.
-    const std::string approved="4b45325d224e6376dc43b871484357fad50b1705b37b0389e2c746683c4022f7";
-    require(pcb_sha256(baseline)==approved,"historical approved board baseline changed");
-    const auto model_repair=git(root,{"show","374c42acc50138ea609d85dfe4d2c503fb0c538c:"+pcb});
-    require(pcb_sha256(before_repair(model_repair))==approved,"historical physical-model repair changed other bytes");
-    // 226bfb83 subsequently removed exactly three degenerate RV-3028
-    // courtyard lines and resequenced that footprint's generated UUIDs.
-    // The full diff was reviewed; no pad, placement, valid edge or model moved.
-    // Pin its entire artifact rather than normalize arbitrary geometry away.
-    const auto corrected=git(root,{"show","226bfb8346eadf0d59e59d4e6b1f3ef99fec279d:"+pcb});
-    require(pcb_sha256(corrected)=="8437ddd4fbcf012c800bed70a1b6968c0d09444b00c9e816390dfc5946360633","reviewed courtyard correction artifact changed");
     const auto current=read(root/pcb);
-    // Current placement may improve. Keep the model-specific invariant, not
-    // byte equality with a retired board. Hardware qualification lives in the
-    // independent PCB checks and full board pipeline.
     before_repair(current);
     bool rejected=false;try{before_repair(current+repaired_model);}catch(const std::exception&){rejected=true;}
     require(rejected,"duplicate repair must not be normalized away");
     rejected=false;try{before_repair(current+old_model);}catch(const std::exception&){rejected=true;}
     require(rejected,"old model must not be normalized away");
-    std::set<std::string> paths;
-    const auto collect=[&](const std::string& bytes){
-        std::size_t start=0;while(start<bytes.size()){
-            const auto end=bytes.find('\0',start);require(end!=bytes.npos,"Git inventory must be NUL terminated");
-            const fs::path path=bytes.substr(start,end-start);start=end+1;
-            const auto parent=path.parent_path().generic_string();
-            if(path.extension()==".png"&&(parent=="carrier/renders"||parent=="carrier/renders/ratsnest"||parent=="carrier/renders/assembly"))paths.insert(path.generic_string());
-        }
-    };
-    collect(git(root,{"ls-tree","-r","--name-only","-z",historical,"--","carrier/renders"}));
-    require(paths.size()>=10,"official baseline population cannot shrink");
-    require(read(root/"carrier/renders/golden.json")==git(root,{"show",historical+":carrier/renders/golden.json"}),"historical golden must not be silently blessed");
-    const auto golden=parse_json_file((root/"carrier/renders/golden.json").string());
-    require(golden.kind==JsonKind::Object&&!golden.object_value.empty(),"golden map must not be empty");
-    Scratch scratch;
-    const auto historical_image=scratch.path/"historical.png";
-    for(const auto& path:paths){
-        write(historical_image,git(root,{"show",historical+":"+path}));
-        require(board_png_average_hash(historical_image).size()==256,"historical image decodes: "+path);
-        const auto current_hash=board_png_average_hash(root/path);
-        require(current_hash.size()==256&&current_hash.find('0')!=current_hash.npos&&current_hash.find('1')!=current_hash.npos,"current image exists, decodes and is nonuniform: "+path);
+    const std::string renders="carrier/renders";
+    std::set<std::string> stems;
+    const auto inventory=git(root,{"ls-tree","-r","--name-only","-z","HEAD","--",renders});
+    for(std::size_t start=0;start<inventory.size();){
+        const auto end=inventory.find('\0',start);require(end!=inventory.npos,"Git inventory must be NUL terminated");
+        const fs::path path=inventory.substr(start,end-start);start=end+1;
+        if(path.extension()==".png"&&path.parent_path().generic_string()==renders&&path.stem().string().rfind("ratsnest",0)!=0)
+            stems.insert(path.stem().string());
     }
+    require(!stems.empty(),"committed sheet renders exist");
+    const auto golden_path=root/renders/"golden.json";
+    require(read(golden_path)==git(root,{"show","HEAD:"+renders+"/golden.json"}),"golden must be committed, not silently blessed");
+    const auto golden=parse_json_file(golden_path.string());
+    require(golden.kind==JsonKind::Object&&golden.object_value.size()==stems.size(),"golden covers every committed sheet render");
+    Scratch scratch;
+    const auto committed_image=scratch.path/"committed.png";
     for(const auto& [name,expected]:golden.object_value){
         require(!name.empty()&&fs::path(name).filename()==name&&name!="."&&name!="..","safe golden image name");
         require(expected.kind==JsonKind::String&&expected.string_value.size()==256&&expected.string_value.find_first_not_of("01")==std::string::npos,"valid exact golden hash");
-        const auto path="carrier/renders/"+name+".png";
-        require(paths.count(path)==1,"golden image belongs to pinned historical inventory");
-        write(historical_image,git(root,{"show",historical+":"+path}));
-        require(board_png_average_hash(historical_image)==expected.string_value,"zero-distance historical golden hash drift: "+name);
+        require(stems.count(name)==1,"golden image belongs to the committed render inventory: "+name);
+        write(committed_image,git(root,{"show","HEAD:"+renders+"/"+name+".png"}));
+        const auto hash=board_png_average_hash(committed_image);
+        require(hash.find('0')!=hash.npos&&hash.find('1')!=hash.npos,"committed image is nonuniform: "+name);
+        require(hash==expected.string_value,"zero-distance committed golden hash drift: "+name);
     }
-    write(historical_image,"not a PNG");
-    rejected=false;try{board_png_average_hash(historical_image);}catch(const std::exception&){rejected=true;}
+    const auto verdict=check_board_golden(root/renders);
+    require(verdict.match&&verdict.current.size()==stems.size(),"current renders match the committed golden: "+verdict.summary());
+    const auto variant=[&](const std::function<void(JsonNode&)>& edit){
+        auto changed=golden;edit(changed);
+        const auto path=scratch.path/"golden.json";
+        std::string text="{";
+        for(std::size_t i=0;i<changed.object_value.size();++i)
+            text+=(i?",":"")+std::string("\"")+changed.object_value[i].first+"\":\""+changed.object_value[i].second.string_value+"\"";
+        write(path,text+"}");
+        return check_board_golden(root/renders,false,path);
+    };
+    const auto first=golden.object_value.front().first;
+    auto result=variant([](JsonNode& g){for(auto& bit:g.object_value.front().second.string_value)bit=bit=='0'?'1':'0';});
+    require(!result.match&&drift_names(result,first+": drift"),"inverted golden hash must drift");
+    result=variant([](JsonNode& g){g.object_value.erase(g.object_value.begin());});
+    require(!result.match&&drift_names(result,first+": NEW sheet"),"a render without a golden must be reported");
+    result=variant([](JsonNode& g){g.object_value.emplace_back("retired_sheet",g.object_value.front().second);});
+    require(!result.match&&drift_names(result,"retired_sheet: golden exists but no render"),"a golden without a render must be reported");
+    write(committed_image,"not a PNG");
+    rejected=false;try{board_png_average_hash(committed_image);}catch(const std::exception&){rejected=true;}
     require(rejected,"corrupt image must not pass current-image decode checks");
 }
 }

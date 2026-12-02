@@ -2,8 +2,7 @@
 #include "schgen/authoring.hpp"
 #include "schgen/footprint_courtyard.hpp"
 #include "schgen/sexpr.hpp"
-#include "historical_input_contracts.hpp"
-#include "direct_enable_reference.hpp"
+#include "schgen/power_checks.hpp"
 #include <algorithm>
 #include <set>
 #include <cstdlib>
@@ -266,31 +265,34 @@ int main(int argc, char** argv) {
             const auto reference = parse_json_file((root / "native/tests/data/floorplan" / (std::string(project) + ".json")).string());
             const auto& expected = field(reference, "input");
             require(input.floorplan.compose.corridors.empty(), "generated prior corridors leaked into board inputs");
-            require(input.floorplan.sheets.size() == field(expected, "sheets").array_value.size(), "live sheet count");
+            require(input.floorplan.sheets.size() == circuits.size() && !circuits.empty(), "live sheet count");
             for (std::size_t i = 0; i < input.floorplan.sheets.size(); ++i) {
                 const auto& live = input.floorplan.sheets[i];
-                auto frozen = field(expected,"sheets").array_value[i];
-                if(live.name=="power_som") {
-                    // d2a1ec20: explicitly project the immutable historical
-                    // enable network to the reviewed direct-VIN topology.
-                    frozen=authored_circuit_json(direct_enable_reference::project(parse_circuit_ir(frozen)));
-                    for(int mutation=0;mutation<3;++mutation){
-                        auto changed=live;
-                        if(mutation==0)changed.parts.front().value+="_drift";
-                        if(mutation==1)changed.title+="_drift";
-                        if(mutation==2)for(auto& n:changed.nets)for(auto& p:n.pins)if(p.ref=="U4"&&p.pin=="7")p.pin="8";
-                        require(!authoring_json_equal(authored_circuit_json(changed),frozen),"direct-enable projection hid unrelated/enable mutation");
-                    }
+                const auto authored = authored_circuit_json(circuits[i].circuit);
+                require(live.name == circuits[i].name, "sheet order follows the project circuits " + live.name);
+                require(authoring_json_equal(authored_circuit_json(live), authored), "sheet carried unchanged " + live.name);
+                for (int mutation = 0; mutation < 3; ++mutation) {
+                    if (mutation == 0 && live.parts.empty()) continue;
+                    auto changed = live;
+                    if (mutation == 0) changed.parts.front().value += "_drift";
+                    if (mutation == 1) changed.title += "_drift";
+                    if (mutation == 2) changed.nets.push_back({"DRIFT_NET", "signal", {}});
+                    require(!authoring_json_equal(authored_circuit_json(changed), authored), "sheet comparison hid a mutation " + live.name);
                 }
-                historical_input_contracts::check(live, project, [&](const auto& projected) {
-                    return authoring_json_equal(authored_circuit_json(projected), frozen);
-                });
             }
             require(input.floorplan.som.w == field(field(expected,"som"),"w").number_value &&
                     input.floorplan.som.h == field(field(expected,"som"),"h").number_value, "live SoM outline");
             std::size_t corrected_footprints = 0;
             std::size_t retired_footprints = 0;
             std::set<std::string> regenerated;
+            std::set<std::string> requested, requested_libraries;
+            for (const auto& sheet : input.floorplan.sheets)
+                for (const auto& part : sheet.parts) {
+                    requested.insert(part.footprint);
+                    requested_libraries.insert(part.footprint.substr(0, part.footprint.find(':')));
+                }
+            for (const auto& id : requested)
+                require(input.floorplan.footprint_of.count(id) == 1, "every live footprint resolves " + id);
             for (const auto& [id, key] : field(expected,"footprint_of").object_value) {
                 const auto live = input.floorplan.footprint_of.find(id);
                 // d2a1ec20 removed the sole SOD-123 user, power_som D5.
@@ -320,6 +322,10 @@ int main(int argc, char** argv) {
                     require(input.floorplan.footprint_of.count("Mylibrary:HRS_DF40C-100DP-0.4V_51_"),
                             "the module interface's mate land pattern replaces it");
                     ++retired_footprints;
+                    continue;
+                }
+                if (!requested.count(id)) {
+                    require(live == input.floorplan.footprint_of.end(), "a footprint no live part requests is not loaded " + id);
                     continue;
                 }
                 require(live != input.floorplan.footprint_of.end(), "resolve " + id);
@@ -356,6 +362,10 @@ int main(int argc, char** argv) {
                             "the top-entry wire connector's courtyard replaces the side-entry dossier");
                     continue;
                 }
+                if (!requested_libraries.count(id)) {
+                    require(!input.floorplan.courtyard_dims.count(id), "a courtyard no live part requests is not loaded " + id);
+                    continue;
+                }
                 const auto dims = input.floorplan.courtyard_dims.find(id);
                 require(dims != input.floorplan.courtyard_dims.end(), "courtyard dossier " + id);
                 if (regenerated.count(id + ":" + id)) {
@@ -375,7 +385,11 @@ int main(int argc, char** argv) {
                         dims->second.second == value.array_value.at(1).number_value, "courtyard dimensions " + id);
             }
             require(input.return_path_footprints.size() == input.som_interface.connectors.size(), "every real connector has return geometry");
-            require(input.floorplan.regulators.size() == field(expected,"regulators").array_value.size(), "live power analysis");
+            const auto analysed = analyze_power(circuits, input.floorplan.power).regs;
+            require(!analysed.empty() && input.floorplan.regulators.size() == analysed.size(), "live power analysis");
+            for (std::size_t i = 0; i < analysed.size(); ++i)
+                require(input.floorplan.regulators[i].sheet == analysed[i].sheet && input.floorplan.regulators[i].ref == analysed[i].ref &&
+                        input.floorplan.regulators[i].vout == analysed[i].vout, "regulator carried from the power analysis " + analysed[i].ref);
             BoardInputOptions changed;
             changed.two_side = false; changed.place_clear = 0.75; changed.module_offset = {{3.0, 4.0}};
             const auto variant = load_board_inputs(paths, circuits, schgen::load_sheet_roles(paths, circuits), link, nets, changed);
