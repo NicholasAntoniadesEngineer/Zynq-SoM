@@ -166,8 +166,11 @@ public:
     bool present(std::size_t id) const { return live_[id] != 0; }
     std::optional<Conflict> conflict(const Item& candidate) const;
     std::vector<std::size_t> conflicts(const Item& candidate) const;
+    bool clear_of(const Item& candidate) const;
     std::vector<std::size_t> meeting(const Item& candidate) const;
     bool pierces_safely(const Item& drilled) const;
+    bool guard_quiet(const Item& drilled) const;
+    std::size_t changes() const { return changes_; }
     std::size_t add(const Item& item);
     void remove(std::size_t id);
     const PlaneGrid* plane(std::size_t layer) const { return &planes_[layer]; }
@@ -176,19 +179,28 @@ public:
     std::vector<Item> routed() const;
 
 private:
-    using Key = std::uint64_t;
-    static Key key(std::size_t layer, Nm column, Nm row);
+    template <typename Visit> void each_bucket(std::size_t first, std::size_t last, Box box, const Visit& visit) const;
     template <typename Visit> void each_cell(const Item& item, const Visit& visit) const;
+    template <typename Visit> void each_near(const Item& candidate, const Visit& visit) const;
     bool clash(const Item& candidate, const Item& other) const;
     bool kept_apart(const Item& candidate, const Item& other) const;
     void index(std::size_t id, bool insert);
+    PourGuard& guard() const;
 
     const Board& board_;
     std::vector<Item> items_;
     std::vector<char> live_;
+    struct Reach {
+        Box box;
+        Nm column = 0, row = 0;
+        std::size_t layer = 0;
+    };
+    std::vector<Reach> reaches_;
     std::size_t fixed_ = 0;
-    std::unordered_map<Key, std::vector<std::size_t>> cells_;
+    Nm grid_column_ = 0, grid_row_ = 0, grid_columns_ = 0, grid_rows_ = 0;
+    std::vector<std::vector<std::size_t>> grid_;
     std::vector<std::pair<std::size_t, bool>> journal_;
+    std::size_t changes_ = 0;
     std::vector<PlaneGrid> planes_;
     Nm reach_ = 0;
     mutable std::shared_ptr<PourGuard> guard_;

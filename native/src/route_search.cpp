@@ -58,13 +58,26 @@ struct Visit {
     std::int64_t straight_steps = 0;
     bool drilled = false;
     Point first_drill, second_drill;
+    std::uint64_t written = 0;
 };
 
 struct Open {
     std::int64_t estimate = 0;
     std::uint64_t serial = 0;
     Key key = 0;
-    bool operator>(const Open& other) const { return estimate != other.estimate ? estimate > other.estimate : serial > other.serial; }
+    std::uint32_t order = 0;
+    std::size_t event = 0;
+    bool operator>(const Open& other) const {
+        if (estimate != other.estimate) return estimate > other.estimate;
+        return serial != other.serial ? serial > other.serial : order > other.order;
+    }
+};
+
+struct Pending {
+    Visit here;
+    Key key = 0;
+    std::uint64_t serial = 0;
+    bool done = false;
 };
 
 class Search {
@@ -100,7 +113,7 @@ public:
             for (std::size_t layer = pad.first; layer <= pad.last; ++layer) {
                 if (board_.rules.layers[layer].kind == LayerKind::plane) continue;
                 probe.first = probe.last = layer;
-                if (world_.conflicts(probe).empty()) return true;
+                if (world_.clear_of(probe)) return true;
             }
             return false;
         };
@@ -158,7 +171,7 @@ public:
     void stay_flat() { flat_ = true; }
 
     bool in_sight(int net, Point from, Point to, std::size_t layer) const {
-        return world_.conflicts(Item{ItemKind::track, net, layer, layer, capsule(from, to, pair_half_), 0, {}, 0}).empty();
+        return world_.clear_of(Item{ItemKind::track, net, layer, layer, capsule(from, to, pair_half_), 0, {}, 0});
     }
 
     bool in_lane(const Item& drilled) const {
@@ -316,7 +329,7 @@ public:
             const double by = static_cast<double>(side * which) * static_cast<double>(pair_offset_);
             const Point centre = beside(at, heading, by);
             const Item probe{ItemKind::track, which > 0 ? net_ : partner_, cell.layer, cell.layer, disc(centre, pair_half_ + pair_sag_), 0, {}, 0};
-            if (!world_.conflicts(probe).empty()) clear = false;
+            if (!world_.clear_of(probe)) clear = false;
         }
         paired_.emplace(key, clear);
         return clear;
@@ -335,7 +348,7 @@ public:
             const double by = static_cast<double>(side * which) * scale;
             const Point centre{at.x + static_cast<Nm>(std::llround(static_cast<double>(before.x + after.x) * by)), at.y + static_cast<Nm>(std::llround(static_cast<double>(before.y + after.y) * by))};
             const Item probe{ItemKind::track, which > 0 ? net_ : partner_, cell.layer, cell.layer, disc(centre, pair_half_ + pair_sag_), 0, {}, 0};
-            if (!world_.conflicts(probe).empty()) clear = false;
+            if (!world_.clear_of(probe)) clear = false;
         }
         cornered_.emplace(key, clear);
         return clear;
@@ -353,12 +366,19 @@ public:
         const auto known = drilled_.find(key);
         if (known != drilled_.end()) return known->second;
         const Point at = point(hub);
-        bool clear = true;
-        for (const int which : {1, -1}) {
+        std::array<Item, 2> probes;
+        std::array<bool, 2> open{};
+        for (std::size_t index = 0; index < probes.size(); ++index) {
+            const int which = index == 0 ? 1 : -1;
             const double by = static_cast<double>(side * which) * static_cast<double>(pair_apart_) / 2;
-            const Point centre = beside(at, heading, by);
-            const Item probe = via(board_, which > 0 ? net_ : partner_, centre);
-            if (!within(probe.shape, board_.outline, board_.rules.edge_clearance) || in_lane(probe) || !world_.conflicts(probe).empty() || !world_.pierces_safely(probe)) clear = false;
+            probes[index] = via(board_, which > 0 ? net_ : partner_, beside(at, heading, by));
+            const Item& probe = probes[index];
+            open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe);
+        }
+        bool clear = open[0] && open[1];
+        for (std::size_t index = 0; index < probes.size(); ++index) {
+            if (!open[index] || (!clear && world_.guard_quiet(probes[index]))) continue;
+            if (!world_.pierces_safely(probes[index])) clear = false;
         }
         drilled_.emplace(key, clear);
         return clear;
@@ -378,39 +398,73 @@ public:
         return false;
     }
 
-    bool via_fits(const Cell& cell) {
-        const Key key = cell_key({cell.column, cell.row, 0});
-        const auto known = drill_.find(key);
-        if (known != drill_.end()) return known->second;
+    Item drill_probe(const Cell& cell) const {
         Item probe = own(via(board_, net_, point(cell)));
         if (spine_via_ > 0) {
             probe.shape = disc(point(cell), spine_via_);
             probe.drill = spine_drill_;
         }
-        bool free = within(probe.shape, board_.outline, board_.rules.edge_clearance) && world_.pierces_safely(probe) && !shunned(probe);
-        for (std::size_t layer = probe.first; free && setup_.off_plane && layer <= probe.last; ++layer)
+        return probe;
+    }
+
+    bool drill_room(const Cell& cell, const Item& probe) const {
+        if (shunned(probe)) return false;
+        for (std::size_t layer = probe.first; setup_.off_plane && layer <= probe.last; ++layer)
             if (board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance, world_.plane(layer)))
-                free = false;
-        if (free && in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe)) free = false;
+                return false;
+        return !in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe);
+    }
+
+    void note_drill(const Cell& cell) {
+        const Key key = cell_key({cell.column, cell.row, 0});
+        if (drill_.count(key) != 0 || !noted_.insert(key).second) return;
+        const Item probe = drill_probe(cell);
+        if (!within(probe.shape, board_.outline, board_.rules.edge_clearance)) return;
+        if (!world_.guard_quiet(probe)) {
+            via_fits(cell);
+            return;
+        }
+        if (!drill_room(cell, probe)) return;
+        const std::vector<std::size_t> found = drill_conflicts(probe);
+        const bool clashes = !found.empty() && !soft(found);
+        if (found.empty() || (clashes && std::all_of(found.begin(), found.end(), [&](std::size_t id) { return blockers_.count(id) != 0; }))) return;
+        if (!world_.pierces_safely(probe)) return;
+        for (const std::size_t id : found) blockers_.insert(id);
+        if (!clashes) soft_drill_[key] = found;
+    }
+
+    bool via_fits(const Cell& cell) {
+        const Key key = cell_key({cell.column, cell.row, 0});
+        const auto known = drill_.find(key);
+        if (known != drill_.end()) return known->second;
+        const Item probe = drill_probe(cell);
+        const bool inside = within(probe.shape, board_.outline, board_.rules.edge_clearance);
+        const bool quiet = inside && world_.guard_quiet(probe);
+        bool free = inside && (quiet || world_.pierces_safely(probe)) && drill_room(cell, probe);
         if (free) {
-            std::vector<std::size_t> found = world_.conflicts(probe);
-            if (partner_ != no_net) {
-                found.erase(std::remove_if(found.begin(), found.end(), [&](std::size_t id) { return world_.item(id).net == partner_ && world_.item(id).kind != ItemKind::pad; }),
-                            found.end());
-                Item mirrored = probe;
-                mirrored.net = partner_;
-                for (const std::size_t id : world_.conflicts(mirrored))
-                    if (world_.item(id).net == net_ && world_.item(id).kind == ItemKind::pad) found.push_back(id);
-            }
-            free = found.empty();
-            for (const std::size_t id : found) blockers_.insert(id);
-            if (!free && soft(found)) {
-                free = true;
-                soft_drill_[key] = found;
+            const std::vector<std::size_t> found = drill_conflicts(probe);
+            const bool clashes = !found.empty() && !soft(found);
+            const bool known = clashes && std::all_of(found.begin(), found.end(), [&](std::size_t id) { return blockers_.count(id) != 0; });
+            if (quiet && !known && !world_.pierces_safely(probe)) free = false;
+            else {
+                free = !clashes;
+                for (const std::size_t id : found) blockers_.insert(id);
+                if (!found.empty() && !clashes) soft_drill_[key] = found;
             }
         }
         drill_.emplace(key, free);
         return free;
+    }
+
+    std::vector<std::size_t> drill_conflicts(const Item& probe) const {
+        std::vector<std::size_t> found = world_.conflicts(probe);
+        if (partner_ == no_net) return found;
+        found.erase(std::remove_if(found.begin(), found.end(), [&](std::size_t id) { return world_.item(id).net == partner_ && world_.item(id).kind != ItemKind::pad; }), found.end());
+        Item mirrored = probe;
+        mirrored.net = partner_;
+        for (const std::size_t id : world_.conflicts(mirrored))
+            if (world_.item(id).net == net_ && world_.item(id).kind == ItemKind::pad) found.push_back(id);
+        return found;
     }
 
     std::optional<std::pair<std::size_t, std::size_t>> span() const {
@@ -435,29 +489,80 @@ public:
             first.parent = key;
             first.cell = cell;
             first.start = true;
+            first.written = serial;
             visits_[key] = first;
             open.push({cost + greed_ * estimate(cell) / greed_base, serial++, key});
         }
-        const auto [low, high] = *span();
+        const std::pair<std::size_t, std::size_t> layers = *span();
+        const std::size_t low = layers.first, high = layers.second;
         std::optional<Path> best;
         std::int64_t best_cost = 0;
+        const bool lazy = !drop && !oriented_ && spine_half_ == 0 && !tolled_ends_;
+        std::vector<Pending> pending;
+        const auto children = [&](const Pending& via, const auto& each) {
+            for (std::size_t layer = low; layer <= high; ++layer) {
+                if (layer == via.here.cell.layer || !board_.routable(net_, layer)) continue;
+                each(Cell{via.here.cell.column, via.here.cell.row, layer});
+            }
+        };
+        const auto settle_pending = [&]() {
+            for (const Pending& via : pending)
+                if (!via.done) note_via(via.here.cell, [&](const auto& each) { children(via, [&](const Cell& cell) { if (!goal(cell)) each(cell); }); });
+        };
         while (!open.empty()) {
             const Open next = open.top();
-            if (best && next.estimate >= best_cost) return best;
+            if (best && next.estimate >= best_cost) {
+                settle_pending();
+                return best;
+            }
             open.pop();
+            if (next.event != 0) {
+                Pending& via = pending[next.event - 1];
+                via.done = true;
+                if (!via_fits(via.here.cell)) continue;
+                std::uint32_t order = 0;
+                children(via, [&](const Cell& cell) {
+                    if (!goal(cell) && !open_cell(cell)) return;
+                    const std::int64_t cost = via.here.cost + via_ + crossing(cell) + (soft_drill_.count(cell_key({cell.column, cell.row, 0})) ? cross_ : 0);
+                    const Key key = state_key(cell, via.here.side, turned_at(cell, undirected));
+                    const auto found = visits_.find(key);
+                    if (found != visits_.end() && (found->second.closed || found->second.cost < cost || (found->second.cost == cost && found->second.written < via.serial))) return;
+                    visits_[key] = {cost, via.key, cell, undirected, false, false, via.here.side, {}, false, undirected == via.here.heading ? via.here.straight_steps + 1 : 1, via.here.drilled,
+                                    via.here.first_drill, via.here.second_drill, via.serial};
+                    open.push({cost + greed_ * estimate(cell) / greed_base, via.serial, key, ++order, 0});
+                });
+                continue;
+            }
             Visit& visit = visits_[next.key];
             if (visit.closed) continue;
             visit.closed = true;
             if (++opened_ > setup_.budget) {
                 exhausted_ = !best;
+                settle_pending();
                 return best;
             }
             const Visit here = visit;
             if (drop) {
-                if (!here.start && here.cell.layer >= low && here.cell.layer <= high && via_fits(here.cell) && over_plane(here.cell)) return trace(next.key, drop);
+                if (!here.start && here.cell.layer >= low && here.cell.layer <= high) {
+                    if (!over_plane(here.cell)) note_drill(here.cell);
+                    else if (via_fits(here.cell)) return trace(next.key, drop);
+                }
             } else if (goal(here.cell) && (!oriented_ || (here.heading != undirected && here.side != 0 && here.straight_steps >= least_run_ &&
                                                           facing(here.heading, far_axis_) == here.side))) {
-                if (!tolled_ends_) return trace(next.key, drop);
+                if (!tolled_ends_) {
+                    if (setup_.soft_from != 0) {
+                        std::unordered_set<Key> landed;
+                        for (Key key = next.key;; key = visits_.at(key).parent) {
+                            const Visit& step = visits_.at(key);
+                            if (step.heading == undirected) landed.insert(cell_key({step.cell.column, step.cell.row, 0}));
+                            if (step.start) break;
+                        }
+                        for (const Pending& via : pending)
+                            if (!via.done && landed.count(cell_key({via.here.cell.column, via.here.cell.row, 0})) != 0) via_fits(via.here.cell);
+                    }
+                    settle_pending();
+                    return trace(next.key, drop);
+                }
                 const std::int64_t cost = here.cost + end_toll(here.cell, end_to_);
                 if (!best || cost < best_cost) {
                     crossed_.clear();
@@ -474,7 +579,7 @@ public:
                 const Key key = state_key(cell, side, turned_at(cell, heading));
                 const auto found = visits_.find(key);
                 if (found != visits_.end() && (found->second.closed || found->second.cost <= cost)) return;
-                visits_[key] = {cost, next.key, cell, heading, false, false, side, {}, false, heading == here.heading ? here.straight_steps + 1 : 1, here.drilled, here.first_drill, here.second_drill};
+                visits_[key] = {cost, next.key, cell, heading, false, false, side, {}, false, heading == here.heading ? here.straight_steps + 1 : 1, here.drilled, here.first_drill, here.second_drill, serial};
                 open.push({cost + greed_ * estimate(cell) / greed_base, serial++, key});
             };
             for (int heading = 0; heading < directions; ++heading) {
@@ -528,13 +633,22 @@ public:
                         if (known != visits_.end() && (known->second.closed || known->second.cost <= cost)) continue;
                         const double apart = static_cast<double>(here.side) * static_cast<double>(pair_apart_) / 2;
                         visits_[key] = {cost, next.key, landing, out, false, false, side, hub, true, back ? run : here.straight_steps + 2 * run, true,
-                                        beside(point(hub), here.heading, apart), beside(point(hub), here.heading, -apart)};
+                                        beside(point(hub), here.heading, apart), beside(point(hub), here.heading, -apart), serial};
                         open.push({cost + greed_ * estimate(landing) / greed_base, serial++, key});
                     }
                 }
                 continue;
             }
-            if (drop || flat_ || setup_.surface || here.start || here.cell.layer < low || here.cell.layer > high || !via_fits(here.cell)) continue;
+            if (drop || flat_ || setup_.surface || here.start || here.cell.layer < low || here.cell.layer > high) continue;
+            if (lazy && drill_.count(cell_key({here.cell.column, here.cell.row, 0})) == 0) {
+                const Item probe = drill_probe(here.cell);
+                if (within(probe.shape, board_.outline, board_.rules.edge_clearance) && world_.guard_quiet(probe)) {
+                    pending.push_back({here, next.key, serial, false});
+                    open.push({here.cost + via_ + greed_ * estimate(here.cell) / greed_base, serial++, 0, 0, pending.size()});
+                    continue;
+                }
+            }
+            if (!via_fits(here.cell)) continue;
             for (std::size_t layer = low; layer <= high; ++layer) {
                 if (layer == here.cell.layer || !board_.routable(net_, layer)) continue;
                 const Cell cell{here.cell.column, here.cell.row, layer};
@@ -542,7 +656,41 @@ public:
                 relax(cell, undirected, here.cost + via_ + crossing(cell) + (soft_drill_.count(cell_key({cell.column, cell.row, 0})) ? cross_ : 0));
             }
         }
+        settle_pending();
         return best;
+    }
+
+    template <typename Children> void note_via(const Cell& cell, const Children& children) {
+        const Key site = cell_key({cell.column, cell.row, 0});
+        const auto known = drill_.find(site);
+        if (known != drill_.end()) {
+            if (known->second) children([&](const Cell& child) { open_cell(child); });
+            return;
+        }
+        const Item probe = drill_probe(cell);
+        if (!drill_room(cell, probe)) return;
+        const std::vector<std::size_t> found = drill_conflicts(probe);
+        const bool clashes = !found.empty() && !soft(found);
+        std::vector<std::size_t> named = found;
+        if (!clashes)
+            children([&](const Cell& child) {
+                if (legal_.count(cell_key(child)) != 0) return;
+                for (const std::size_t id : track_conflicts(child)) named.push_back(id);
+            });
+        if (std::all_of(named.begin(), named.end(), [&](std::size_t id) { return blockers_.count(id) != 0; })) return;
+        if (!world_.pierces_safely(probe)) return;
+        for (const std::size_t id : found) blockers_.insert(id);
+        if (!clashes) children([&](const Cell& child) { open_cell(child); });
+    }
+
+    std::vector<std::size_t> track_conflicts(const Cell& cell) const {
+        const Point at = point(cell);
+        if (at.x < window_.x0 || at.x > window_.x1 || at.y < window_.y0 || at.y > window_.y1) return {};
+        Item probe = own({ItemKind::track, net_, cell.layer, cell.layer, disc(at, half_at(cell) + sag_), 0, {}, 0});
+        if (!within(probe.shape, board_.outline, board_.rules.edge_clearance)) return {};
+        std::vector<std::size_t> found = world_.conflicts(probe);
+        if (partner_ != no_net) found.erase(std::remove_if(found.begin(), found.end(), [&](std::size_t id) { return world_.item(id).net == partner_; }), found.end());
+        return found;
     }
 
     Path trace(Key end, bool drop) {
@@ -653,6 +801,7 @@ private:
     std::int64_t turn_ = 0, via_ = 0, greed_ = 0, cross_ = 0;
     Box window_;
     std::unordered_map<Key, bool> legal_, drill_;
+    std::unordered_set<Key> noted_;
     std::unordered_map<Key, std::vector<std::size_t>> lanes_, soft_, soft_drill_;
     std::unordered_map<Key, int> under_;
     bool bound_ = false;
