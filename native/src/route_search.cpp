@@ -198,6 +198,13 @@ public:
 
     void swing_within(Nm reach) { swing_ = reach; }
 
+    void gate_headings(int start, int end, std::unordered_set<Key> starts, std::unordered_set<Key> ends) {
+        start_heading_ = start;
+        end_heading_ = end;
+        gated_starts_ = std::move(starts);
+        gated_ends_ = std::move(ends);
+    }
+
     int turned_at(const Cell& cell, int heading) const {
         return swing_ > 0 && length_of(point(cell), end_to_) <= static_cast<double>(swing_) ? heading + 1 : 0;
     }
@@ -245,10 +252,11 @@ public:
         return half;
     }
 
-    bool barred(const Cell& cell) const {
+    bool barred(const Cell& cell) const { return barred_at(point(cell), cell.layer); }
+
+    bool barred_at(Point at, std::size_t layer) const {
         if (lanes_.empty()) return false;
-        const Point at = point(cell);
-        const auto bucket = lanes_.find(cell_key({at.x / lane_cell, at.y / lane_cell, cell.layer}));
+        const auto bucket = lanes_.find(cell_key({at.x / lane_cell, at.y / lane_cell, layer}));
         if (bucket == lanes_.end()) return false;
         for (const std::size_t index : bucket->second) {
             const Box& box = setup_.lanes[index].box;
@@ -331,7 +339,7 @@ public:
             const double by = static_cast<double>(side * which) * static_cast<double>(pair_offset_);
             const Point centre = beside(at, heading, by);
             const Item probe{ItemKind::track, which > 0 ? net_ : partner_, cell.layer, cell.layer, disc(centre, pair_half_ + pair_sag_), 0, {}, 0};
-            if (!world_.clear_of(probe)) clear = false;
+            if (barred_at(centre, cell.layer) || !world_.clear_of(probe)) clear = false;
         }
         paired_.emplace(key, clear);
         return clear;
@@ -350,7 +358,7 @@ public:
             const double by = static_cast<double>(side * which) * scale;
             const Point centre{at.x + static_cast<Nm>(std::llround(static_cast<double>(before.x + after.x) * by)), at.y + static_cast<Nm>(std::llround(static_cast<double>(before.y + after.y) * by))};
             const Item probe{ItemKind::track, which > 0 ? net_ : partner_, cell.layer, cell.layer, disc(centre, pair_half_ + pair_sag_), 0, {}, 0};
-            if (!world_.clear_of(probe)) clear = false;
+            if (barred_at(centre, cell.layer) || !world_.clear_of(probe)) clear = false;
         }
         cornered_.emplace(key, clear);
         return clear;
@@ -579,7 +587,7 @@ public:
                     else if (via_fits(here.cell)) return trace(next.key, drop);
                 }
             } else if (goal(here.cell) && (!oriented_ || (here.heading != undirected && here.side != 0 && here.straight_steps >= least_run_ &&
-                                                          facing(here.heading, far_axis_) == here.side))) {
+                                                          facing(here.heading, far_axis_) == here.side && (gated_ends_.count(cell_key(here.cell)) == 0 || here.heading == end_heading_)))) {
                 if (!tolled_ends_) {
                     if (setup_.soft_from != 0) {
                         std::unordered_set<Key> landed;
@@ -621,8 +629,10 @@ public:
                     if (bend > sharpest) continue;
                     if (bend > 0 && here.straight_steps < least_run_) continue;
                 }
+                if (here.start && heading != start_heading_ && gated_starts_.count(cell_key(here.cell)) != 0) continue;
                 const Cell cell{here.cell.column + step_x[heading], here.cell.row + step_y[heading], here.cell.layer};
-                if (!goal(cell) && (barred(cell) || !open_cell(cell))) continue;
+                if ((oriented_ || !goal(cell)) && barred(cell)) continue;
+                if (!goal(cell) && !open_cell(cell)) continue;
                 if (bound_ && parts(here.cell, cell)) continue;
                 if (oriented_) {
                     const int side = here.side != 0 ? here.side : facing(heading, near_axis_);
@@ -640,7 +650,7 @@ public:
                 const Cell hub{here.cell.column + run * step_x[way], here.cell.row + run * step_y[way], here.cell.layer};
                 bool clear = via_fits(hub) && pair_drills(hub, here.heading, here.side);
                 const auto passable = [&](const Cell& cell) {
-                    return open_cell(cell) && (!oriented_ || pair_clear(cell, here.heading, here.side)) && !(bound_ && parts(here.cell, cell));
+                    return open_cell(cell) && !barred(cell) && (!oriented_ || pair_clear(cell, here.heading, here.side)) && !(bound_ && parts(here.cell, cell));
                 };
                 for (std::int64_t step = 1; clear && step <= run; ++step) clear = passable({here.cell.column + step * step_x[way], here.cell.row + step * step_y[way], here.cell.layer});
                 if (!clear) continue;
@@ -654,7 +664,7 @@ public:
                         bool passes = true;
                         for (std::int64_t step = 0; passes && step <= run; ++step) {
                             const Cell cell{hub.column + step * step_x[leave], hub.row + step * step_y[leave], layer};
-                            passes = open_cell(cell) && (!oriented_ || pair_clear(cell, out, side));
+                            passes = open_cell(cell) && !barred(cell) && (!oriented_ || pair_clear(cell, out, side));
                         }
                         if (!passes) continue;
                         const Cell landing{hub.column + run * step_x[leave], hub.row + run * step_y[leave], layer};
@@ -820,6 +830,8 @@ private:
     std::unordered_map<Key, bool> paired_, drilled_, cornered_;
     int partner_ = no_net;
     bool oriented_ = false, tolled_ends_ = false, flat_ = false;
+    int start_heading_ = undirected, end_heading_ = undirected;
+    std::unordered_set<Key> gated_starts_, gated_ends_;
     Point end_from_, end_to_;
     Point near_axis_, far_axis_;
     struct Neck {
@@ -975,8 +987,19 @@ SearchResult find_path_to(const World& world, const SearchSetup& setup, int net,
     return guarded;
 }
 
+namespace {
+
+int heading_of(Point from, Point to) {
+    const auto sign = [](Nm value) { return value > 0 ? 1 : value < 0 ? -1 : 0; };
+    for (int heading = 0; heading < directions; ++heading)
+        if (step_x[static_cast<std::size_t>(heading)] == sign(to.x - from.x) && step_y[static_cast<std::size_t>(heading)] == sign(to.y - from.y)) return heading;
+    return undirected;
+}
+
+}
+
 SearchResult find_spine(const World& world, const SearchSetup& setup, int net, const PairShape& shape, const std::vector<std::size_t>& layers,
-                        const std::vector<std::size_t>& far_layers, const PairTips& tips, Nm reach) {
+                        const std::vector<std::size_t>& far_layers, const PairTips& tips, const PairGate& near_gate, const PairGate& far_gate, Nm reach) {
     SearchSetup wide = setup;
     wide.budget = static_cast<std::size_t>(constants::pair_budget.value);
     Search engine(world, wide, net, true);
@@ -985,27 +1008,55 @@ SearchResult find_spine(const World& world, const SearchSetup& setup, int net, c
     const Point to{(tips.far_first.x + tips.far_second.x) / 2, (tips.far_first.y + tips.far_second.y) / 2};
     engine.orient({tips.near_first.x - tips.near_second.x, tips.near_first.y - tips.near_second.y}, {tips.far_first.x - tips.far_second.x, tips.far_first.y - tips.far_second.y});
     engine.toll_ends(from, to);
-    engine.swing_within(2 * reach);
+    const auto spread = [&](const PairGate& gate) {
+        return gate.held ? std::max(reach, static_cast<Nm>(std::llround(length_of(gate.inner, gate.outer)))) : reach;
+    };
+    const Nm far_spread = spread(far_gate);
+    engine.swing_within(2 * far_spread);
     const Box span{std::min(from.x, to.x), std::min(from.y, to.y), std::max(from.x, to.x), std::max(from.y, to.y)};
-    const auto near = [&](Point centre, Point first_tip, Point second_tip, const std::vector<std::size_t>& on_layers) {
+    const auto near = [&](Point centre, Point first_tip, Point second_tip, const std::vector<std::size_t>& on_layers, const PairGate& gate, std::unordered_set<Key>& gated) {
         std::vector<Cell> cells;
         const Box& outline = engine.outline();
+        const double run = gate.held ? length_of(gate.inner, gate.outer) : 0;
+        Box scan{centre.x - reach, centre.y - reach, centre.x + reach, centre.y + reach};
+        if (gate.held)
+            scan = {std::min(gate.first_lane.x0, gate.second_lane.x0), std::min(gate.first_lane.y0, gate.second_lane.y0), std::max(gate.first_lane.x1, gate.second_lane.x1),
+                    std::max(gate.first_lane.y1, gate.second_lane.y1)};
         for (const std::size_t on : on_layers)
-            for (Nm x = centre.x - reach; x <= centre.x + reach; x += setup.pitch)
-                for (Nm y = centre.y - reach; y <= centre.y + reach; y += setup.pitch) {
+            for (Nm x = scan.x0; x <= scan.x1 + setup.pitch; x += setup.pitch)
+                for (Nm y = scan.y0; y <= scan.y1 + setup.pitch; y += setup.pitch) {
                     const Cell cell{(x - outline.x0) / setup.pitch, (y - outline.y0) / setup.pitch, on};
                     const Point at = engine.point(cell);
-                    if (length_of(at, centre) <= static_cast<double>(reach) && engine.open_cell(cell) && engine.in_sight(net, first_tip, at, on) &&
-                        engine.in_sight(shape.partner, second_tip, at, on))
+                    bool inside = length_of(at, centre) <= static_cast<double>(reach), lined = false;
+                    if (gate.held) {
+                        const double along = (static_cast<double>(at.x - gate.inner.x) * static_cast<double>(gate.outer.x - gate.inner.x) +
+                                              static_cast<double>(at.y - gate.inner.y) * static_cast<double>(gate.outer.y - gate.inner.y)) / run;
+                        const auto held_in = [&](Point track) {
+                            for (const Box& box : {gate.first_lane, gate.second_lane})
+                                if (track.x >= box.x0 && track.x <= box.x1 && track.y >= box.y0 && track.y <= box.y1) return true;
+                            return false;
+                        };
+                        const double out_x = static_cast<double>(gate.outer.x - gate.inner.x) / run, out_y = static_cast<double>(gate.outer.y - gate.inner.y) / run;
+                        const Point aside{static_cast<Nm>(std::llround(-out_y * static_cast<double>(shape.offset))), static_cast<Nm>(std::llround(out_x * static_cast<double>(shape.offset)))};
+                        lined = along >= 0 && along <= run && held_in({at.x + aside.x, at.y + aside.y}) && held_in({at.x - aside.x, at.y - aside.y});
+                        inside = lined;
+                    }
+                    if (inside && !engine.barred(cell) && engine.open_cell(cell) && engine.in_sight(net, first_tip, at, on) && engine.in_sight(shape.partner, second_tip, at, on)) {
                         cells.push_back(cell);
+                        if (lined) gated.insert(cell_key(cell));
+                    }
                 }
         return cells;
     };
-    Nm margin = setup.margin + reach;
+    Nm margin = setup.margin + std::max(spread(near_gate), far_spread);
     for (;;) {
         const Box window = grown_within(span, margin, engine.outline());
         engine.set_window(window);
-        const std::vector<Cell> starts = near(from, tips.near_first, tips.near_second, layers), ends = near(to, tips.far_first, tips.far_second, far_layers);
+        std::unordered_set<Key> gated_starts, gated_ends;
+        const std::vector<Cell> starts = near(from, tips.near_first, tips.near_second, layers, near_gate, gated_starts);
+        const std::vector<Cell> ends = near(to, tips.far_first, tips.far_second, far_layers, far_gate, gated_ends);
+        engine.gate_headings(near_gate.held ? heading_of(near_gate.inner, near_gate.outer) : undirected, far_gate.held ? heading_of(far_gate.outer, far_gate.inner) : undirected,
+                             std::move(gated_starts), std::move(gated_ends));
         if (starts.empty() || ends.empty()) {
             SearchResult none = engine.result(std::nullopt);
             none.note = std::string("no clear point within reach and in straight sight of its ") + (starts.empty() ? "first" : "far") + " pads";

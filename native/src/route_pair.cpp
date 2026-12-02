@@ -168,6 +168,49 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         return best;
     };
     const PairTips tips{tip(ends.near_first), tip(ends.near_second), tip(ends.far_first), tip(ends.far_second)};
+    const auto gate_of = [&](const std::vector<std::size_t>& first_items, const std::vector<std::size_t>& second_items) {
+        PairGate gate;
+        const auto lane_of = [&](int net, const std::vector<std::size_t>& items) -> const Lane* {
+            for (const Lane& lane : setup.lanes)
+                if (lane.net == net && std::find(items.begin(), items.end(), lane.stub) != items.end()) return &lane;
+            return nullptr;
+        };
+        const Lane* one = lane_of(first, first_items);
+        const Lane* two = lane_of(second, second_items);
+        if (one == nullptr || two == nullptr || one->layer != two->layer) return gate;
+        const auto outer_of = [](const Lane& lane) {
+            return Point{lane.mouth.x == lane.box.x0 ? lane.box.x1 : lane.mouth.x == lane.box.x1 ? lane.box.x0 : lane.mouth.x,
+                         lane.mouth.y == lane.box.y0 ? lane.box.y1 : lane.mouth.y == lane.box.y1 ? lane.box.y0 : lane.mouth.y};
+        };
+        const auto sign = [](Nm value) { return value > 0 ? Nm{1} : value < 0 ? Nm{-1} : Nm{0}; };
+        const Point one_out = outer_of(*one), two_out = outer_of(*two);
+        const Point way{sign(one_out.x - one->mouth.x), sign(one_out.y - one->mouth.y)};
+        if (way.x != sign(two_out.x - two->mouth.x) || way.y != sign(two_out.y - two->mouth.y) || (way.x != 0) == (way.y != 0)) return gate;
+        const Point first_pad = centre_of(world.item(first_items.front())), second_pad = centre_of(world.item(second_items.front()));
+        const Shape between = capsule(first_pad, second_pad, 0);
+        for (const Item& item : board.fixed)
+            if (item.kind == ItemKind::pad && item.net != first && item.net != second && item.first <= one->layer && one->layer <= item.last && touching(between, item.shape)) return gate;
+        gate.held = true;
+        const Point mouth{(one_out.x + two_out.x) / 2 + way.x * setup.pitch, (one_out.y + two_out.y) / 2 + way.y * setup.pitch};
+        const double spent = length_of({(first_pad.x + second_pad.x) / 2, (first_pad.y + second_pad.y) / 2}, mouth);
+        const Nm past = static_cast<Nm>(std::llround(std::clamp(constants::breakout_reach.value - spent, 0.0, constants::pair_reach.value)));
+        gate.inner = {(one->mouth.x + two->mouth.x) / 2, (one->mouth.y + two->mouth.y) / 2};
+        gate.outer = {mouth.x + way.x * past, mouth.y + way.y * past};
+        const auto stretched = [&](Box box) {
+            if (way.x != 0) {
+                box.x0 = std::min(box.x0, gate.outer.x);
+                box.x1 = std::max(box.x1, gate.outer.x);
+            } else {
+                box.y0 = std::min(box.y0, gate.outer.y);
+                box.y1 = std::max(box.y1, gate.outer.y);
+            }
+            return box;
+        };
+        gate.first_lane = stretched(one->box);
+        gate.second_lane = stretched(two->box);
+        return gate;
+    };
+    const PairGate near_gate = gate_of(ends.near_first, ends.near_second), far_gate = gate_of(ends.far_first, ends.far_second);
     const Nm reach = static_cast<Nm>(constants::pair_reach.value);
     const ViaKind& drilled = board.rules.vias[entry.via];
     const Nm apart_by = std::max(drilled.pad + entry.clearance, drilled.drill + board.rules.hole_spacing) + static_cast<Nm>(constants::pair_via_margin.value);
@@ -180,7 +223,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     shape.via_drill = drilled.drill + apart_by;
     shape.via_apart = apart_by;
     shape.via_run = drilled.pad + entry.clearance;
-    const SearchResult spine = find_spine(world, setup, first, shape, near_layers, far_layers, tips, reach);
+    const SearchResult spine = find_spine(world, setup, first, shape, near_layers, far_layers, tips, near_gate, far_gate, reach);
     result.opened = spine.opened;
     if (!spine.path || spine.path->items.empty()) {
         result.why = spine.exhausted ? "search budget spent on the coupled run" : "no room for the coupled run" + (spine.note.empty() ? std::string() : " (" + spine.note + ")");
@@ -297,8 +340,10 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     }
     std::string stuck;
     std::vector<double> joined;
+    SearchSetup own = setup;
+    own.lanes.erase(std::remove_if(own.lanes.begin(), own.lanes.end(), [&](const Lane& lane) { return lane.net == first || lane.net == second; }), own.lanes.end());
     const auto join = [&](int net, const std::vector<std::size_t>& pads, Point anchor, std::size_t on, std::vector<std::size_t>& items) {
-        const SearchResult found = find_path_to(world, setup, net, pads, anchor, on);
+        const SearchResult found = find_path_to(world, own, net, pads, anchor, on);
         result.opened += found.opened;
         if (!found.path)
             stuck = world.item(pads.front()).owner + (found.exhausted ? " (search budget spent)" : " (walled in)") + " to " + std::to_string(layout::to_mm(anchor.x)) + "," +

@@ -970,6 +970,53 @@ void pairs_run_coupled() {
 }
 
 
+void pairs_leave_a_dense_row_coupled() {
+    using namespace fixture;
+    const Nm row_pitch = 2 * unit / 5, long_half = 7 * unit / 20, short_half = unit / 10, column_apart = 271 * unit / 100, far_pitch = 2 * unit;
+    const Point first_column{20 * unit, 10 * unit};
+    const int rows = 16, first_named_row = 4;
+    using Far = std::tuple<std::string, Point, std::string>;
+    const auto row_of = [&](const std::vector<std::string>& row_nets, const std::vector<Far>& far, Nm gap) {
+        Board board = board_of(2);
+        board.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, gap});
+        board.nets.clear();
+        for (const std::string& name : row_nets) board.nets.push_back({name, pair_partner(name) ? std::size_t{1} : std::size_t{0}});
+        const auto net_of = [&](const std::string& name) {
+            return static_cast<int>(std::find(row_nets.begin(), row_nets.end(), name) - row_nets.begin());
+        };
+        board.fixed.clear();
+        for (const Nm column : {first_column.x, first_column.x + column_apart})
+            for (int row = 0; row < rows; ++row) {
+                const Point at{column, first_column.y + row * row_pitch};
+                const int slot = row - first_named_row;
+                const bool named = column == first_column.x && slot >= 0 && slot < static_cast<int>(row_nets.size());
+                board.fixed.push_back({ItemKind::pad, named ? slot : no_net, 0, 0, rectangle({at.x - long_half, at.y - short_half, at.x + long_half, at.y + short_half}), 0,
+                                       "J1." + std::to_string(board.fixed.size() + 1)});
+            }
+        for (const auto& [name, at, owner] : far) board.fixed.push_back(pad(net_of(name), at, owner));
+        return board;
+    };
+    const auto coupled = [&](const Board& board, std::size_t pairs, const std::string& what) {
+        World world(board);
+        const RunReport run = route_all(world, RunSetup{});
+        const CheckReport judged = verify(board, world.routed());
+        require(run.pairs == pairs && run.coupled_pairs == pairs && judged.ok(), what + ": " + run.summary(board) + judged.summary());
+    };
+    const std::vector<Far> outer{{"UP_OUT", {14 * unit, 3 * unit}, "U1.1"}, {"UP_IN", {28 * unit, 3 * unit}, "U2.1"},
+                                 {"DOWN_OUT", {14 * unit, 27 * unit}, "D1.1"}, {"DOWN_IN", {28 * unit, 27 * unit}, "D2.1"}};
+    std::vector<Far> two = outer;
+    two.insert(two.end(), {Far{"A_P", {6 * unit, 3 * unit}, "P1.1"}, Far{"A_N", {6 * unit, 3 * unit + far_pitch}, "P1.2"}, Far{"B_P", {6 * unit, 25 * unit}, "P2.1"},
+                           Far{"B_N", {6 * unit, 25 * unit + far_pitch}, "P2.2"}});
+    coupled(row_of({"UP_OUT", "UP_IN", "A_P", "A_N", "B_P", "B_N", "DOWN_OUT", "DOWN_IN"}, two, pair_gap), 2,
+            "two pairs on four adjacent pins of a row 0.4 mm apart, with other nets beside them, both leave the row as coupled pairs");
+    const Nm wide_gap = 7 * unit / 10, lane_side = short_half + clearance;
+    require((pair_width + wide_gap) / 2 > row_pitch * 3 / 2 - lane_side, "the wide pair's outer track would stand in the next pin's lane if it ran in front of its own pins");
+    std::vector<Far> hemmed = outer;
+    hemmed.insert(hemmed.end(), {Far{"B_P", {6 * unit, 13 * unit}, "P2.1"}, Far{"B_N", {6 * unit, 13 * unit + far_pitch}, "P2.2"}});
+    coupled(row_of({"UP_OUT", "UP_IN", "B_P", "B_N", "DOWN_OUT", "DOWN_IN"}, hemmed, wide_gap), 1,
+            "a pair too wide to run coupled in front of its pins leaves the row as two straight tracks, each in its own lane, and couples past the lanes' mouth");
+}
+
 void straddled_pins_are_guarded() {
     using namespace fixture;
     Board board = board_of(2);
@@ -1539,6 +1586,7 @@ int main() {
         router_joins_a_board();
         board_file_is_the_input();
         pairs_run_coupled();
+        pairs_leave_a_dense_row_coupled();
         shut_exits_are_named();
         tracks_carry_their_current();
         plane_pins_join_planted_copper();
