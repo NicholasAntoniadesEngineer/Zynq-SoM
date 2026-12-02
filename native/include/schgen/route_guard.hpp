@@ -18,13 +18,15 @@ namespace schgen::route {
 namespace constants {
 inline constexpr NamedConstant reroute_reach{"reroute_reach", 2, "holes", "policy",
     "how far around a new hole, in widths of that hole, the guard looks for copper to take the current paths the hole would cut; a way round that runs farther off is not sought and the via is refused, which can only keep more copper than the route check needs"};
+inline constexpr NamedConstant reroute_far{"reroute_far", 4, "holes", "policy",
+    "how far around a new hole, in widths of that hole, the guard looks once more for copper to take the current paths the hole would cut when the nearer windows find none. A pin that has landed its vias is measured from them, and its current gathers into fewer cells than the room round its pad, so the way round runs wider; twice the nearer reach is the narrowest window with which the devkit routes as fully as it did when pins were measured from their pads"};
 inline constexpr NamedConstant diagonal_share{"diagonal_share", 0.70710678118654752, "ratio", "geometry",
     "sine of 45 degrees: paths of single cells that step diagonally lie this far apart across their run, so a hole of a given width can cut one over this many more of them than of paths that run straight; the spare paths kept beside a pour's width cover that many, and one partly cut cell at each side"};
 inline constexpr NamedConstant verdict_tile{"verdict_tile", 32, "cells", "policy",
     "side, in cells of a pour's current picture, of the squares the guard files its answers about via sites in; when the pour's current paths move, only the squares within a reroute window of the move are looked through. About the reach of the widest window a via hole is rerouted in, so a move reaches few squares"};
 inline constexpr NamedConstant verdict_block{"verdict_block", 2, "cells", "policy",
     "side, in cells of a pour's current picture, of the square of via sites the guard first answers for together: it judges one hole at the square's middle, wider by the square's half diagonal, which holds every hole of that size centred in the square. If the pour keeps its current with that hole it keeps it with each smaller one inside, so the sites share the answer; if not, each site is judged alone. Two cells is four steps of the search lattice, so sixteen sites share one answer where the copper has room"};
-inline constexpr std::array route_guard_registry{reroute_reach, diagonal_share, verdict_tile, verdict_block};
+inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block};
 }
 
 struct PourShortfall {
@@ -54,6 +56,17 @@ private:
         std::vector<std::pair<std::size_t, std::size_t>> direct;
         std::vector<std::size_t> neck;
         std::vector<std::size_t> wrote;
+        std::vector<std::size_t> from, to;
+    };
+    struct Pin {
+        double amps = 0;
+        std::vector<std::size_t> pads;
+        bool settled = false, landed = false;
+        std::vector<std::size_t> band, cells;
+    };
+    struct Join {
+        std::size_t id = 0;
+        bool applied = false;
     };
     struct Flow {
         std::size_t flow = 0;
@@ -63,14 +76,6 @@ private:
         std::size_t id = 0;
         std::vector<std::size_t> cells;
         bool applied = false;
-    };
-    struct Join {
-        std::size_t id = 0;
-        bool applied = false;
-    };
-    struct Side {
-        const PourLoad* load = nullptr;
-        std::vector<std::size_t> cells;
     };
     struct Site {
         Nm x = 0, y = 0, radius = 0;
@@ -94,6 +99,7 @@ private:
         std::vector<std::uint8_t> sides;
         std::vector<Judge> judges;
         std::vector<Hole> holes;
+        std::vector<Pin> pins;
         std::vector<Join> joins;
         std::vector<Tile> tiles;
         Nm tile_columns = 0, tile_rows = 0;
@@ -119,10 +125,10 @@ private:
     };
 
     void discover();
-    std::vector<PourLoad> loads_of(int net) const;
-    const IslandPicture& picture_of(std::size_t layer, std::size_t island);
-    std::map<std::size_t, std::vector<Side>> sides_of(std::size_t layer, const std::vector<PourLoad>& loads);
-    void weigh(Pour& pour, const std::vector<Side>& sides);
+    std::vector<PourLoad> loads_of(int net, bool routed) const;
+    bool reland(Pour& pour, std::vector<char>& moved) const;
+    void place(const Pour& pour, Judge& judge) const;
+    void share(const Pour& pour, Judge& judge) const;
     bool touches(const Pour& pour, const Item& drilled) const;
     bool settle(Pour& pour);
     Tile& tile_of(Pour& pour, const Site& key) const;
@@ -138,7 +144,6 @@ private:
     const World& world_;
     bool spare_ = false;
     std::map<std::size_t, Islands> islands_;
-    std::map<std::pair<std::size_t, std::size_t>, IslandPicture> pictures_;
     std::vector<Pour> pours_;
     std::vector<std::string> lonely_;
     std::size_t seen_ = 0;

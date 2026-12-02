@@ -1247,6 +1247,31 @@ void corridors_are_kept() {
     refuses([&] { World(lonely).pierces_safely(via(lonely, second_net, centre)); }, "a pour whose current no pin draws cannot be kept while routing and is refused, never passed");
 }
 
+void partly_landed_pins_keep_their_room() {
+    using namespace fixture;
+    const double amps = 1;
+    const Nm needs = width_for(amps, copper, true), middle = 10 * unit, trim = 2 * static_cast<Nm>(constants::current_cell.value);
+    const Nm snug = needs + trim + unit / 5, row = middle + snug / 2;
+    Board board = board_of(six);
+    board.nets = {{"rail", 0}, {"signal", 0}, {"ground", 0}};
+    Layer& power = board.rules.layers[power_layer];
+    power = Layer{"power", LayerKind::plane, first_net};
+    power.copper = copper;
+    power.regions = {Region{first_net, {{2 * unit, middle}, {38 * unit, middle}, {38 * unit, row + snug / 2}, {2 * unit, row + snug / 2}}, 1, clearance, track_width}};
+    const Point feed{4 * unit, row}, draw{30 * unit, row}, first{31 * unit + 4 * unit / 5, row}, across{31 * unit, row};
+    board.fixed = {pad(first_net, feed, "F.1"), via(board, first_net, feed), pad(first_net, draw, "D.1")};
+    board.pin_current = {{"F.1", amps}, {"D.1", -amps}};
+    require(vias_for(amps, via_drill) > 1, "the drawing pin needs more than one via, so one landed via leaves it only partly landed");
+    const Item link{ItemKind::track, first_net, 0, 0, capsule(draw, first, track_width / 2), 0, {}, 0};
+    const Item landed = via(board, first_net, first), cutting = via(board, second_net, across);
+    World world(board);
+    require(world.pierces_safely(cutting), "a via of another net beside the drawing pad, past where its current arrives from the feed, is allowed while the pin has no via");
+    world.add(link);
+    world.add(landed);
+    require(world.pierces_safely(cutting),
+            "with only the first of the vias its current needs landed, the pin is still measured from where its other vias can land, so the guard is no stricter than the finished board needs");
+}
+
 void landed_vias_are_measured() {
     using namespace fixture;
     const double amps = 1;
@@ -1261,18 +1286,22 @@ void landed_vias_are_measured() {
     const Point feed{4 * unit, row}, draw{8 * unit, row}, landing{30 * unit, row}, across{20 * unit, row};
     board.fixed = {pad(first_net, feed, "F.1"), via(board, first_net, feed), pad(first_net, draw, "D.1")};
     board.pin_current = {{"F.1", amps}, {"D.1", -amps}};
-    const Item link{ItemKind::track, first_net, 0, 0, capsule(draw, landing, track_width / 2), 0, {}, 0};
-    const Item landed = via(board, first_net, landing), cutting = via(board, second_net, across);
-    require(verify(board, {link, landed}).pours.empty(), "the pour carries the current from the feeding via to the far via of the drawing pin");
-    require(!verify(board, {link, landed, cutting}).pours.empty(), "a via of another net across the pour between the two vias leaves it too narrow, as the check measures it");
+    const std::size_t count = vias_for(amps, via_drill);
+    const Nm pitch = via_drill + hole_space;
+    std::vector<Item> landed{Item{ItemKind::track, first_net, 0, 0, capsule(draw, {landing.x + static_cast<Nm>(count - 1) * pitch, row}, track_width / 2), 0, {}, 0}};
+    for (std::size_t step = 0; step < count; ++step) landed.push_back(via(board, first_net, {landing.x + static_cast<Nm>(step) * pitch, row}));
+    const Item cutting = via(board, second_net, across);
+    std::vector<Item> cut = landed;
+    cut.push_back(cutting);
+    require(verify(board, landed).pours.empty(), "the pour carries the current from the feeding via to the far vias of the drawing pin");
+    require(!verify(board, cut).pours.empty(), "a via of another net across the pour between the two pins' vias leaves it too narrow, as the check measures it");
     World world(board);
-    require(world.pierces_safely(cutting), "while the drawing pin has no via, its current is taken to land beside its pad, short of the far via");
+    require(world.pierces_safely(cutting), "while the drawing pin has no via, its current is taken to land beside its pad, short of the far vias");
     const std::size_t mark = world.mark();
-    world.add(link);
-    world.add(landed);
-    require(!world.pierces_safely(cutting), "once the drawing pin lands its via far from its pad, the guard measures from that via as the check does and refuses the via that would cut the pour");
+    for (const Item& item : landed) world.add(item);
+    require(!world.pierces_safely(cutting), "once the drawing pin lands all its vias far from its pad, the guard measures from them as the check does and refuses the via that would cut the pour");
     world.rollback(mark);
-    require(world.pierces_safely(cutting), "when the far via is taken away again, the guard measures from the pad once more");
+    require(world.pierces_safely(cutting), "when the far vias are taken away again, the guard measures from the pad once more");
 }
 
 void pad_vias_follow_the_setup() {
@@ -1500,6 +1529,7 @@ int main() {
         pours_are_not_cut();
         corridors_are_kept();
         landed_vias_are_measured();
+        partly_landed_pins_keep_their_room();
         spokes_are_kept_clear();
         lanes_are_kept_until_left();
         geometry_is_exact();

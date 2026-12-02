@@ -48,19 +48,117 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
     std::vector<const Item*> drilled;
     for (const Item& item : board.fixed)
         if (drilled_item(item)) drilled.push_back(&item);
-    const std::vector<PourLoad> loads = loads_of(no_net);
+    const std::vector<PourLoad> loads = loads_of(no_net, false);
+    const Nm coarse = static_cast<Nm>(constants::current_cell.value);
+    Nm widest = 0;
+    for (const ViaKind& kind : board.rules.vias) widest = std::max(widest, kind.pad);
     for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
         const Layer& on = board.rules.layers[layer];
         if (on.kind != LayerKind::plane || on.copper <= 0 || on.regions.empty() || std::find(layers.begin(), layers.end(), layer) == layers.end()) continue;
-        if (std::none_of(loads.begin(), loads.end(), [&](const PourLoad& load) { return load.amps != 0 && !load.pads.empty() && board.references.count(load.net) == 0 && on.carries(load.net); })) continue;
+        std::vector<const PourLoad*> carried;
+        for (const PourLoad& load : loads)
+            if (load.amps != 0 && !load.pads.empty() && board.references.count(load.net) == 0 && on.carries(load.net)) carried.push_back(&load);
+        if (carried.empty()) continue;
         const Islands& islands = islands_.emplace(layer, Islands(board, layer, drilled)).first->second;
-        for (const auto& [island, sides] : sides_of(layer, loads)) {
+        const bool inner = layer > 0 && layer + 1 < board.rules.layers.size();
+        const Nm reach = islands.reach(), least = islands.least();
+        const std::size_t slack = cells_for(static_cast<Nm>(std::ceil(static_cast<double>(widest + 2 * reach) / constants::diagonal_share.value)), coarse) + 2;
+        std::map<std::size_t, IslandPicture> pictures;
+        const auto picture_of = [&](std::size_t island) -> const IslandPicture& {
+            auto found = pictures.find(island);
+            if (found == pictures.end()) found = pictures.emplace(island, islands.picture(island)).first;
+            return found->second;
+        };
+        struct Side {
+            const PourLoad* load = nullptr;
+            std::vector<std::size_t> cells;
+        };
+        std::map<std::size_t, std::vector<Side>> feeding, drawing;
+        for (const PourLoad* load : carried) {
+            const ViaKind& kind = board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(load->net)].net_class].via];
+            std::map<std::size_t, std::vector<std::size_t>> marks;
+            for (const Item* item : load->drills)
+                if (item->first <= layer && layer <= item->last)
+                    for (const std::size_t island : islands.under(*item)) {
+                        const std::vector<std::size_t> found = marked(picture_of(island), item->shape, coarse);
+                        marks[island].insert(marks[island].end(), found.begin(), found.end());
+                    }
+            if (marks.empty()) {
+                const Nm landing = kind.pad + coarse;
+                for (const Item* pad : load->pads) {
+                    Item probe = *pad;
+                    probe.net = load->net;
+                    probe.shape = rectangle(layout::grown(pad->shape.bound(), landing));
+                    for (const std::size_t island : islands.under(probe)) {
+                        const std::vector<std::size_t> found = marked(picture_of(island), pad->shape, landing);
+                        marks[island].insert(marks[island].end(), found.begin(), found.end());
+                    }
+                }
+            }
+            if (marks.empty()) {
+                Box pins = load->pads.front()->shape.bound();
+                for (const Item* pad : load->pads) pins = layout::united(pins, pad->shape.bound());
+                std::optional<std::pair<std::size_t, Point>> nearest;
+                double best = std::numeric_limits<double>::infinity();
+                for (std::size_t island = 0; island < islands.count(); ++island) {
+                    if (islands.net(island) != load->net) continue;
+                    const IslandPicture& picture = picture_of(island);
+                    for (std::size_t at = 0; at < picture.copper.size(); ++at) {
+                        if (!picture.copper[at]) continue;
+                        const double away = distance_to(picture.centre(at), pins);
+                        if (away >= best) continue;
+                        best = away;
+                        nearest = std::make_pair(island, picture.centre(at));
+                    }
+                }
+                if (nearest) {
+                    const Nm spread = static_cast<Nm>(vias_for(std::abs(load->amps), kind.drill)) * (kind.drill + board.rules.hole_spacing) + kind.pad / 2 + coarse;
+                    marks[nearest->first] = marked(picture_of(nearest->first), disc(nearest->second, 0), spread);
+                }
+            }
+            for (auto& [island, cells] : marks) {
+                std::sort(cells.begin(), cells.end());
+                cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
+                if (!cells.empty()) (load->amps > 0 ? feeding : drawing)[island].push_back({load, std::move(cells)});
+            }
+        }
+        std::set<std::size_t> touched;
+        for (const auto& entry : feeding) touched.insert(entry.first);
+        for (const auto& entry : drawing) touched.insert(entry.first);
+        for (const std::size_t island : touched) {
+            const std::vector<Side>& feeds = feeding[island];
+            const std::vector<Side>& draws = drawing[island];
+            double fed = 0, drawn = 0;
+            for (const Side& side : feeds) fed += std::abs(side.load->amps);
+            for (const Side& side : draws) drawn += std::abs(side.load->amps);
+            if (feeds.empty() || draws.empty()) {
+                const double alone = feeds.empty() ? drawn : fed;
+                if (width_for(alone, on.copper, inner) <= least) continue;
+                std::string pins;
+                for (const Side& side : feeds.empty() ? draws : feeds)
+                    for (const std::string& pin : side.load->pins) pins += (pins.empty() ? "" : ", ") + pin;
+                lonely_.push_back("route: " + board.nets[static_cast<std::size_t>(islands.net(island))].name + " on " + on.name + ": " + pins + " put " + std::to_string(alone) +
+                                  " A into a piece of its pour that no pin " + (feeds.empty() ? "feeds" : "draws from") + ", so the width that current needs cannot be kept while routing");
+                continue;
+            }
             Pour pour;
             pour.layer = layer;
             pour.island = island;
             pour.net = islands.net(island);
-            pour.reach = islands.reach();
-            pour.picture = picture_of(layer, island);
+            std::vector<std::size_t> feed_pins, draw_pins;
+            for (const std::vector<Side>* group : {&feeds, &draws})
+                for (const Side& side : *group) {
+                    Pin pin;
+                    pin.amps = side.load->amps;
+                    for (const Item* pad : side.load->pads) pin.pads.push_back(static_cast<std::size_t>(pad - &world_.item(0)));
+                    pin.settled = std::any_of(side.load->drills.begin(), side.load->drills.end(), [&](const Item* item) { return item->first <= layer && layer <= item->last; });
+                    pin.band = side.cells;
+                    pin.cells = side.cells;
+                    (group == &feeds ? feed_pins : draw_pins).push_back(pour.pins.size());
+                    pour.pins.push_back(std::move(pin));
+                }
+            pour.reach = reach;
+            pour.picture = picture_of(island);
             const IslandPicture& picture = pour.picture;
             pour.bound = {picture.origin.x, picture.origin.y, picture.origin.x + picture.columns * picture.step, picture.origin.y + picture.rows * picture.step};
             pour.blocked.assign(picture.copper.size(), 0);
@@ -72,156 +170,40 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
                         if (next_column >= 0 && next_row >= 0 && next_column < picture.columns && next_row < picture.rows)
                             pour.sides[static_cast<std::size_t>(row * picture.columns + column)] |= static_cast<std::uint8_t>(1u << side);
                     }
-            weigh(pour, sides);
-            if (!pour.judges.empty()) pours_.push_back(std::move(pour));
-        }
-    }
-    discover();
-    for (Pour& pour : pours_)
-        for (Join& join : pour.joins) join.applied = world_.present(join.id);
-}
-
-std::vector<PourLoad> PourGuard::loads_of(int net) const {
-    std::vector<const Item*> joined;
-    for (std::size_t id = 0; id < world_.size(); ++id) {
-        const Item& item = world_.item(id);
-        if (!world_.present(id) || item.kind == ItemKind::keepout || item.net == no_net || (net != no_net && item.net != net) || (item.kind != ItemKind::pad && item.sense)) continue;
-        joined.push_back(&item);
-    }
-    return pour_loads(world_.board(), joined);
-}
-
-const IslandPicture& PourGuard::picture_of(std::size_t layer, std::size_t island) {
-    auto found = pictures_.find({layer, island});
-    if (found == pictures_.end()) found = pictures_.emplace(std::make_pair(layer, island), islands_.at(layer).picture(island)).first;
-    return found->second;
-}
-
-std::map<std::size_t, std::vector<PourGuard::Side>> PourGuard::sides_of(std::size_t layer, const std::vector<PourLoad>& loads) {
-    const Board& board = world_.board();
-    const Layer& on = board.rules.layers[layer];
-    const Islands& islands = islands_.at(layer);
-    const Nm coarse = static_cast<Nm>(constants::current_cell.value);
-    std::map<std::size_t, std::vector<Side>> out;
-    for (const PourLoad& load : loads) {
-        if (load.amps == 0 || load.pads.empty() || board.references.count(load.net) != 0 || !on.carries(load.net)) continue;
-        const ViaKind& kind = board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(load.net)].net_class].via];
-        std::map<std::size_t, std::vector<std::size_t>> marks;
-        for (const Item* item : load.drills)
-            if (item->first <= layer && layer <= item->last)
-                for (const std::size_t island : islands.under(*item)) {
-                    const std::vector<std::size_t> found = marked(picture_of(layer, island), item->shape, coarse);
-                    marks[island].insert(marks[island].end(), found.begin(), found.end());
+            const auto judge = [&](const std::vector<std::size_t>& from, const std::vector<std::size_t>& to, double amps) {
+                const Nm needs = width_for(amps, on.copper, inner);
+                if (needs <= least) return;
+                Judge one;
+                one.need = cells_for(needs, coarse);
+                one.cap = one.need + slack;
+                one.from = from;
+                one.to = to;
+                one.used.assign(picture.copper.size(), 0);
+                one.feeder.assign(picture.copper.size(), none);
+                one.outlet.assign(picture.copper.size(), none);
+                share(pour, one);
+                place(pour, one);
+                one.emitted.assign(from.size(), 0);
+                one.absorbed.assign(to.size(), 0);
+                pour.judges.push_back(std::move(one));
+            };
+            judge(feed_pins, draw_pins, std::min(fed, drawn));
+            for (const std::size_t feed : feed_pins) judge({feed}, draw_pins, std::min(std::abs(pour.pins[feed].amps), drawn));
+            for (const std::size_t draw : draw_pins) judge(feed_pins, {draw}, std::min(std::abs(pour.pins[draw].amps), fed));
+            if (pour.judges.empty()) continue;
+            for (std::size_t one = 0; one < pour.judges.size(); ++one)
+                for (std::size_t earlier = 0; earlier < one && !pour.judges[one].twin; ++earlier) {
+                    const Judge& first = pour.judges[earlier];
+                    Judge& second = pour.judges[one];
+                    second.twin = !first.twin && first.need == second.need && first.cap == second.cap && first.source_room == second.source_room && first.sink_room == second.sink_room &&
+                                  first.from == second.from && first.to == second.to;
                 }
-        if (marks.empty()) {
-            const Nm landing = kind.pad + coarse;
-            for (const Item* pad : load.pads) {
-                Item probe = *pad;
-                probe.net = load.net;
-                probe.shape = rectangle(layout::grown(pad->shape.bound(), landing));
-                for (const std::size_t island : islands.under(probe)) {
-                    const std::vector<std::size_t> found = marked(picture_of(layer, island), pad->shape, landing);
-                    marks[island].insert(marks[island].end(), found.begin(), found.end());
-                }
+            for (Judge& one : pour.judges) {
+                augment(pour, one, spare_ ? one.cap : one.need);
+                label(one);
             }
+            pours_.push_back(std::move(pour));
         }
-        if (marks.empty()) {
-            Box pins = load.pads.front()->shape.bound();
-            for (const Item* pad : load.pads) pins = layout::united(pins, pad->shape.bound());
-            std::optional<std::pair<std::size_t, Point>> nearest;
-            double best = std::numeric_limits<double>::infinity();
-            for (std::size_t island = 0; island < islands.count(); ++island) {
-                if (islands.net(island) != load.net) continue;
-                const IslandPicture& picture = picture_of(layer, island);
-                for (std::size_t at = 0; at < picture.copper.size(); ++at) {
-                    if (!picture.copper[at]) continue;
-                    const double away = distance_to(picture.centre(at), pins);
-                    if (away >= best) continue;
-                    best = away;
-                    nearest = std::make_pair(island, picture.centre(at));
-                }
-            }
-            if (nearest) {
-                const Nm spread = static_cast<Nm>(vias_for(std::abs(load.amps), kind.drill)) * (kind.drill + board.rules.hole_spacing) + kind.pad / 2 + coarse;
-                marks[nearest->first] = marked(picture_of(layer, nearest->first), disc(nearest->second, 0), spread);
-            }
-        }
-        for (auto& [island, cells] : marks) {
-            std::sort(cells.begin(), cells.end());
-            cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
-            if (!cells.empty()) out[island].push_back({&load, std::move(cells)});
-        }
-    }
-    return out;
-}
-
-void PourGuard::weigh(Pour& pour, const std::vector<Side>& sides) {
-    const Board& board = world_.board();
-    const Layer& on = board.rules.layers[pour.layer];
-    const bool inner = pour.layer > 0 && pour.layer + 1 < board.rules.layers.size();
-    const Islands& islands = islands_.at(pour.layer);
-    const Nm coarse = static_cast<Nm>(constants::current_cell.value), reach = islands.reach(), least = islands.least();
-    Nm widest = 0;
-    for (const ViaKind& kind : board.rules.vias) widest = std::max(widest, kind.pad);
-    const std::size_t slack = cells_for(static_cast<Nm>(std::ceil(static_cast<double>(widest + 2 * reach) / constants::diagonal_share.value)), coarse) + 2;
-    const IslandPicture& picture = pour.picture;
-    pour.judges.clear();
-    std::vector<Side> feeds, draws;
-    for (const Side& side : sides) (side.load->amps > 0 ? feeds : draws).push_back(side);
-    double fed = 0, drawn = 0;
-    for (const Side& side : feeds) fed += std::abs(side.load->amps);
-    for (const Side& side : draws) drawn += std::abs(side.load->amps);
-    if (feeds.empty() || draws.empty()) {
-        const double alone = feeds.empty() ? drawn : fed;
-        if (width_for(alone, on.copper, inner) <= least) return;
-        std::string pins;
-        for (const Side& side : feeds.empty() ? draws : feeds)
-            for (const std::string& pin : side.load->pins) pins += (pins.empty() ? "" : ", ") + pin;
-        lonely_.push_back("route: " + board.nets[static_cast<std::size_t>(pour.net)].name + " on " + on.name + ": " + pins + " put " + std::to_string(alone) +
-                          " A into a piece of its pour that no pin " + (feeds.empty() ? "feeds" : "draws from") + ", so the width that current needs cannot be kept while routing");
-        return;
-    }
-    const auto judge = [&](const std::vector<Side>& from, const std::vector<Side>& to, double amps) {
-        const Nm needs = width_for(amps, on.copper, inner);
-        if (needs <= least) return;
-        Judge one;
-        one.need = cells_for(needs, coarse);
-        one.cap = one.need + slack;
-        one.source_of.assign(picture.copper.size(), none);
-        one.sink_of.assign(picture.copper.size(), none);
-        one.used.assign(picture.copper.size(), 0);
-        one.feeder.assign(picture.copper.size(), none);
-        one.outlet.assign(picture.copper.size(), none);
-        const auto share = [&](const std::vector<Side>& side, std::vector<std::size_t>& room) {
-            double whole = 0;
-            for (const Side& one_side : side) whole += std::abs(one_side.load->amps);
-            for (const Side& one_side : side)
-                room.push_back(std::max<std::size_t>(1, static_cast<std::size_t>(std::ceil(static_cast<double>(one.cap) * std::abs(one_side.load->amps) / whole))));
-        };
-        share(from, one.source_room);
-        share(to, one.sink_room);
-        for (std::size_t slot = 0; slot < from.size(); ++slot)
-            for (const std::size_t at : from[slot].cells) one.source_of[at] = static_cast<std::int32_t>(slot);
-        for (std::size_t slot = 0; slot < to.size(); ++slot)
-            for (const std::size_t at : to[slot].cells)
-                if (one.source_of[at] == none) one.sink_of[at] = static_cast<std::int32_t>(slot);
-        one.emitted.assign(from.size(), 0);
-        one.absorbed.assign(to.size(), 0);
-        pour.judges.push_back(std::move(one));
-    };
-    judge(feeds, draws, std::min(fed, drawn));
-    for (const Side& feed : feeds) judge({feed}, draws, std::min(std::abs(feed.load->amps), drawn));
-    for (const Side& draw : draws) judge(feeds, {draw}, std::min(std::abs(draw.load->amps), fed));
-    for (std::size_t one = 0; one < pour.judges.size(); ++one)
-        for (std::size_t earlier = 0; earlier < one && !pour.judges[one].twin; ++earlier) {
-            const Judge& first = pour.judges[earlier];
-            Judge& second = pour.judges[one];
-            second.twin = !first.twin && first.need == second.need && first.cap == second.cap && first.source_room == second.source_room && first.sink_room == second.sink_room &&
-                          first.source_of == second.source_of && first.sink_of == second.sink_of;
-        }
-    for (Judge& one : pour.judges) {
-        augment(pour, one, spare_ ? one.cap : one.need);
-        label(one);
     }
 }
 
@@ -236,6 +218,78 @@ std::vector<PourShortfall> PourGuard::shortfalls(Nm spare) const {
             out.push_back(std::move(gap));
         }
     return out;
+}
+
+std::vector<PourLoad> PourGuard::loads_of(int net, bool routed) const {
+    std::vector<const Item*> joined;
+    const std::size_t last = routed ? world_.size() : world_.board().fixed.size();
+    for (std::size_t id = 0; id < last; ++id) {
+        const Item& item = world_.item(id);
+        if (!world_.present(id) || item.kind == ItemKind::keepout || item.net == no_net || (net != no_net && item.net != net) || (item.kind != ItemKind::pad && item.sense)) continue;
+        joined.push_back(&item);
+    }
+    return pour_loads(world_.board(), joined);
+}
+
+void PourGuard::place(const Pour& pour, Judge& judge) const {
+    judge.source_of.assign(pour.picture.copper.size(), none);
+    judge.sink_of.assign(pour.picture.copper.size(), none);
+    for (std::size_t slot = 0; slot < judge.from.size(); ++slot)
+        for (const std::size_t at : pour.pins[judge.from[slot]].cells) judge.source_of[at] = static_cast<std::int32_t>(slot);
+    for (std::size_t slot = 0; slot < judge.to.size(); ++slot)
+        for (const std::size_t at : pour.pins[judge.to[slot]].cells)
+            if (judge.source_of[at] == none) judge.sink_of[at] = static_cast<std::int32_t>(slot);
+}
+
+void PourGuard::share(const Pour& pour, Judge& judge) const {
+    const auto rooms = [&](const std::vector<std::size_t>& side, std::vector<std::size_t>& room) {
+        room.clear();
+        double whole = 0;
+        for (const std::size_t pin : side) whole += std::abs(pour.pins[pin].amps);
+        for (const std::size_t pin : side)
+            room.push_back(pour.pins[pin].landed ? judge.cap
+                                                 : std::max<std::size_t>(1, static_cast<std::size_t>(std::ceil(static_cast<double>(judge.cap) * std::abs(pour.pins[pin].amps) / whole))));
+    };
+    rooms(judge.from, judge.source_room);
+    rooms(judge.to, judge.sink_room);
+}
+
+bool PourGuard::reland(Pour& pour, std::vector<char>& moved) const {
+    const Board& board = world_.board();
+    const std::vector<PourLoad> loads = loads_of(pour.net, true);
+    std::map<std::size_t, const PourLoad*> holding;
+    for (const PourLoad& load : loads)
+        for (const Item* pad : load.pads) holding[static_cast<std::size_t>(pad - &world_.item(0))] = &load;
+    const Islands& islands = islands_.at(pour.layer);
+    const Nm coarse = static_cast<Nm>(constants::current_cell.value);
+    const ViaKind& kind = board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(pour.net)].net_class].via];
+    bool changed = false;
+    for (Pin& pin : pour.pins) {
+        if (pin.settled) continue;
+        std::vector<std::size_t> landed;
+        std::size_t count = 0;
+        const auto found = holding.find(pin.pads.front());
+        if (found != holding.end())
+            for (const Item* item : found->second->drills) {
+                if (item->first > pour.layer || pour.layer > item->last) continue;
+                const std::vector<std::size_t> under = islands.under(*item);
+                if (std::find(under.begin(), under.end(), pour.island) == under.end()) continue;
+                ++count;
+                const std::vector<std::size_t> cells = marked(pour.picture, item->shape, coarse);
+                landed.insert(landed.end(), cells.begin(), cells.end());
+            }
+        const bool whole = count >= vias_for(std::abs(pin.amps), kind.drill);
+        if (!whole) landed.insert(landed.end(), pin.band.begin(), pin.band.end());
+        std::sort(landed.begin(), landed.end());
+        landed.erase(std::unique(landed.begin(), landed.end()), landed.end());
+        if (landed == pin.cells && whole == pin.landed) continue;
+        pin.landed = whole;
+        for (const std::size_t at : pin.cells) moved[at] = 1;
+        for (const std::size_t at : landed) moved[at] = 1;
+        pin.cells = std::move(landed);
+        changed = true;
+    }
+    return changed;
 }
 
 void PourGuard::discover() {
@@ -269,15 +323,15 @@ bool PourGuard::settle(Pour& pour) {
 void PourGuard::refresh(Pour& pour) {
     if (settle(pour)) return;
     pour.settled = world_.changes();
-    bool joined = false;
+    bool cutting = false, freeing = false, joined = false;
+    std::vector<char> moved(pour.picture.copper.size(), 0);
     for (Join& join : pour.joins) {
         const bool live = world_.present(join.id);
         if (live == join.applied) continue;
         join.applied = live;
         joined = true;
     }
-    bool cutting = false, freeing = false;
-    std::vector<char> moved(pour.picture.copper.size(), 0);
+    const bool landed = joined && reland(pour, moved);
     for (Hole& hole : pour.holes) {
         const bool live = world_.present(hole.id);
         if (live == hole.applied) continue;
@@ -289,21 +343,32 @@ void PourGuard::refresh(Pour& pour) {
         }
         (live ? cutting : freeing) = true;
     }
-    if (joined) {
-        const std::vector<PourLoad> loads = loads_of(pour.net);
-        std::map<std::size_t, std::vector<Side>> sides = sides_of(pour.layer, loads);
-        weigh(pour, sides[pour.island]);
-        for (Tile& tile : pour.tiles) tile.verdicts.clear();
-        return;
-    }
-    if (!cutting && !freeing) return;
+    if (!cutting && !freeing && !landed) return;
     std::vector<Flow> before;
     for (Judge& judge : pour.judges) {
         judge.wrote.clear();
         before.push_back({judge.flow, judge.path});
     }
     for (Judge& judge : pour.judges) {
-        if (cutting) cut(pour, judge);
+        bool fresh = false;
+        if (landed) {
+            const std::vector<std::size_t> sources = judge.source_room, sinks = judge.sink_room;
+            share(pour, judge);
+            place(pour, judge);
+            fresh = sources != judge.source_room || sinks != judge.sink_room;
+        }
+        if (fresh) {
+            for (std::size_t at = 0; at < judge.used.size(); ++at)
+                if (judge.used[at] || judge.feeder[at] != none || judge.outlet[at] != none) judge.wrote.push_back(at);
+            std::fill(judge.used.begin(), judge.used.end(), 0);
+            std::fill(judge.feeder.begin(), judge.feeder.end(), none);
+            std::fill(judge.outlet.begin(), judge.outlet.end(), none);
+            std::fill(judge.emitted.begin(), judge.emitted.end(), 0);
+            std::fill(judge.absorbed.begin(), judge.absorbed.end(), 0);
+            judge.direct.clear();
+            judge.flow = 0;
+        } else if (cutting || landed)
+            cut(pour, judge);
         if (judge.flow < judge.cap) augment(pour, judge, judge.cap);
         label(judge);
     }
@@ -440,6 +505,7 @@ bool PourGuard::keeps(const Pour& pour, const Item& drilled) {
         bool kept = false, whole = false;
         for (std::size_t widths = 1; widths <= static_cast<std::size_t>(constants::reroute_reach.value) && !kept && !whole; ++widths)
             kept = reroutes(pour, *judge, cells, wanted, widths, whole);
+        if (!kept && !whole) kept = reroutes(pour, *judge, cells, wanted, static_cast<std::size_t>(constants::reroute_far.value), whole);
         if (!kept) return false;
     }
     return true;
@@ -687,7 +753,7 @@ void PourGuard::cut(const Pour& pour, Judge& judge) const {
         }
     judge.direct.erase(std::remove_if(judge.direct.begin(), judge.direct.end(),
                                       [&](const std::pair<std::size_t, std::size_t>& unit) {
-                                          const bool gone = !open(unit.first) || !open(unit.second);
+                                          const bool gone = !open(unit.first) || !open(unit.second) || judge.source_of[unit.first] == none || judge.sink_of[unit.second] == none;
                                           if (gone) judge.wrote.insert(judge.wrote.end(), {unit.first, unit.second});
                                           return gone;
                                       }),
