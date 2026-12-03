@@ -3,6 +3,7 @@
 #include "schgen/route_ampacity.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <queue>
 #include <unordered_map>
 #include <unordered_set>
@@ -93,6 +94,21 @@ public:
             halves_[layer] = (std::max(entry.track, needs_[layer]) + 1) / 2;
         }
         clearance_ = entry.clearance;
+        narrow_reach_ = std::max<Nm>(0, setup.neck - static_cast<Nm>(std::ceil(static_cast<double>(setup.pitch) * std::sqrt(2.0))));
+        const ViaKind& kind = board_.rules.vias[entry.via];
+        const std::size_t gang = setup.amps > 0 ? vias_for(setup.amps, kind.drill) : 1;
+        if (gang > 1) {
+            const std::size_t columns = static_cast<std::size_t>(std::ceil(std::sqrt(static_cast<double>(gang)))), rows = (gang + columns - 1) / columns;
+            const double pitch = static_cast<double>(kind.drill + board_.rules.hole_spacing);
+            Nm farthest = 0;
+            for (std::size_t index = 0; index < gang; ++index) {
+                const double across = (static_cast<double>(index % columns) - static_cast<double>(columns - 1) / 2) * pitch;
+                const double down = (static_cast<double>(index / columns) - static_cast<double>(rows - 1) / 2) * pitch;
+                gang_.push_back({static_cast<Nm>(std::llround(across)), static_cast<Nm>(std::llround(down))});
+                farthest = std::max(farthest, static_cast<Nm>(std::ceil(std::hypot(across, down))));
+            }
+            gang_reach_ = farthest + kind.pad / 2;
+        }
         for (const std::size_t id : setup.shun)
             if (world_.present(id)) shunned_.push_back(id);
         bound_ = board_.nets[static_cast<std::size_t>(net)].bound;
@@ -172,6 +188,8 @@ public:
 
     void stay_flat() { flat_ = true; }
 
+    void drill_alone() { gang_.clear(); }
+
     bool in_sight(int net, Point from, Point to, std::size_t layer) const {
         return world_.clear_of(Item{ItemKind::track, net, layer, layer, capsule(from, to, pair_half_), 0, {}, 0});
     }
@@ -247,7 +265,7 @@ public:
         for (const Neck& neck : necks_) {
             const Box& bound = neck.bound;
             const Nm dx = std::max<Nm>({bound.x0 - at.x, at.x - bound.x1, 0}), dy = std::max<Nm>({bound.y0 - at.y, at.y - bound.y1, 0});
-            if (dx * dx + dy * dy <= setup_.neck * setup_.neck) half = std::min(half, std::max(neck.half, floor_at(cell.layer, neck.least)));
+            if (dx * dx + dy * dy <= narrow_reach_ * narrow_reach_) half = std::min(half, std::max(neck.half, floor_at(cell.layer, neck.least)));
         }
         return half;
     }
@@ -442,12 +460,14 @@ public:
         if (spine_via_ > 0) {
             probe.shape = disc(point(cell), spine_via_);
             probe.drill = spine_drill_;
+        } else if (!gang_.empty()) {
+            probe.shape = disc(point(cell), gang_reach_);
         }
         return probe;
     }
 
     bool drill_room(const Cell& cell, const Item& probe) const {
-        if (shunned(probe)) return false;
+        if (shunned(probe) || std::any_of(setup_.spurned.begin(), setup_.spurned.end(), [&](Point spot) { return !apart(probe.shape, disc(spot, probe.shape.radius), 2 * clearance_); })) return false;
         for (std::size_t layer = probe.first; setup_.off_plane && layer <= probe.last; ++layer)
             if (board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance, world_.plane(layer)))
                 return false;
@@ -771,8 +791,14 @@ public:
                     path.items.push_back(own(via(board_, net_, hub)));
                     path.items.push_back(own({ItemKind::track, net_, chain[index]->cell.layer, chain[index]->cell.layer, capsule(hub, after, half_at(chain[index]->cell)), 0, {}, 0}));
                     path.length += length_of(before, hub) + length_of(hub, after);
-                } else {
+                } else if (gang_.empty()) {
                     path.items.push_back(own(via(board_, net_, point(chain[index]->cell))));
+                } else {
+                    const Point hub = point(chain[index]->cell);
+                    for (const Cell& side : {chain[index - 1]->cell, chain[index]->cell})
+                        path.items.push_back(own({ItemKind::track, net_, side.layer, side.layer, capsule(hub, hub, std::max(gang_reach_, half_at(side))), 0, {}, 0}));
+                    for (const Point& offset : gang_) path.items.push_back(own(via(board_, net_, {hub.x + offset.x, hub.y + offset.y})));
+                    path.vias += gang_.size() - 1;
                 }
                 ++path.vias;
                 from = index;
@@ -824,7 +850,8 @@ private:
     int net_;
     const Board& board_;
     const std::vector<std::uint32_t>* way_ = nullptr;
-    Nm half_ = 0, sag_ = 0, spine_half_ = 0, spine_via_ = 0, spine_drill_ = 0, spine_run_ = 0;
+    Nm half_ = 0, sag_ = 0, spine_half_ = 0, spine_via_ = 0, spine_drill_ = 0, spine_run_ = 0, gang_reach_ = 0, narrow_reach_ = 0;
+    std::vector<Point> gang_;
     std::int64_t least_run_ = 0;
     Nm pair_offset_ = 0, pair_half_ = 0, pair_apart_ = 0, pair_sag_ = 0, pair_keep_ = 0, swing_ = 0;
     std::unordered_map<Key, bool> paired_, drilled_, cornered_;
@@ -866,6 +893,7 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
                     bool guarded, const std::pair<Point, std::size_t>* spot = nullptr) {
     Search engine(world, setup, net, guarded);
     if (spot) engine.stay_flat();
+    if (drop) engine.drill_alone();
     std::vector<Cell> starts, ends;
     Box span = world.item(sources.front()).shape.bound();
     for (const std::size_t id : sources)

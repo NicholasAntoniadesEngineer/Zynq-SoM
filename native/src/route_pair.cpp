@@ -267,6 +267,11 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     };
     std::string blocked;
     const auto lay = [&](const Item& item, std::vector<std::size_t>& items) {
+        if (item.kind == ItemKind::via && !world.pours_admit(item)) {
+            blocked = " (via at " + std::to_string(layout::to_mm(item.shape.core[0].x)) + "," + std::to_string(layout::to_mm(item.shape.core[0].y)) +
+                      " would leave a pour narrower than its current needs)";
+            return false;
+        }
         if (const auto hit = world.conflict(item)) {
             const Box at = item.shape.bound();
             blocked = std::string(" (") + kind_name(item.kind) + " at " + std::to_string(layout::to_mm((at.x0 + at.x1) / 2)) + "," + std::to_string(layout::to_mm((at.y0 + at.y1) / 2)) +
@@ -325,6 +330,11 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                     std::to_string(layout::to_mm(anchor.y)) + " on " + board.rules.layers[on].name;
         if (!found.path) return false;
         for (const Item& item : found.path->items) {
+            if (item.kind == ItemKind::via && !world.pours_admit(item)) {
+                stuck = world.item(pads.front()).owner + " (its via at " + std::to_string(layout::to_mm(item.shape.core[0].x)) + "," + std::to_string(layout::to_mm(item.shape.core[0].y)) +
+                        " would leave a pour narrower than its current needs)";
+                return false;
+            }
             if (const auto hit = world.conflict(item)) {
                 stuck = world.item(pads.front()).owner + " (its track would touch " + (hit->edge ? std::string("the board edge") : std::string(kind_name(world.item(hit->item).kind)) + " " + world.item(hit->item).owner) + ")";
                 return false;

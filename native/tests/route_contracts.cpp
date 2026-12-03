@@ -2,6 +2,7 @@
 #include "schgen/route_board.hpp"
 #include "schgen/route_bridge.hpp"
 #include "schgen/route_check.hpp"
+#include "schgen/route_guard.hpp"
 #include "schgen/route_pair.hpp"
 #include "schgen/route_power.hpp"
 #include "schgen/route_ready.hpp"
@@ -29,7 +30,7 @@ constexpr Nm edge = 3 * unit / 10, hole_clear = unit / 5, hole_space = 9 * unit 
 constexpr Box outline{0, 0, 40 * unit, 30 * unit};
 constexpr Nm wall_inset = unit;
 constexpr Nm pair_width = 3 * unit / 20, pair_gap = unit / 5, pair_slack = unit / 100;
-constexpr std::size_t six = 6, twelve = 12, thirteen = 13, plane_layer = 1, power_layer = 3;
+constexpr std::size_t six = 6, twelve = 12, thirteen = 13, plane_layer = 1, power_layer = 3, fence_layer = 4;
 constexpr Nm power_cell = unit / 2, copper = 7 * unit / 200, half_ounce = 19 * unit / 1250;
 constexpr Nm wide_pad = 3 * unit / 5, wide_drill = 2 * unit / 5;
 constexpr Box roomy{0, 0, 80 * unit, 60 * unit};
@@ -829,6 +830,10 @@ void board_file_is_the_input() {
     require(again.fixed.size() == board.fixed.size() + world.routed().size(), "the copper written into the board file is read back");
     const CheckReport kept = verify(again, {});
     require(kept.ok(), "the board file with its copper needs nothing more: " + kept.summary());
+    const RoutedBoard stands = check_board(routed, schgen::parse_json_text(sample_project), RunSetup{});
+    require(stands.complete && stands.left.empty() && stands.board_text == routed, "a routed board file is judged as it stands, with nothing routed and nothing written: " + stands.report);
+    const RoutedBoard bare = check_board(sample_board, schgen::parse_json_text(sample_project), RunSetup{});
+    require(!bare.complete && bare.left.find("nets open") != std::string::npos, "the same board before routing is judged open: " + bare.report);
     refuses([&] { board_from_pcb(schgen::sexpr_loads("(kicad_pcb (net 1 \"A\"))"), schgen::parse_json_text(sample_project)); }, "a board file without layers is refused");
 }
 
@@ -1323,6 +1328,119 @@ void corridors_are_kept() {
     refuses([&] { World(lonely).pierces_safely(via(lonely, second_net, centre)); }, "a pour whose current no pin draws cannot be kept while routing and is refused, never passed");
 }
 
+void settled_pins_are_measured_as_the_check_measures() {
+    using namespace fixture;
+    const double amps = 8;
+    const Nm branch = width_for(amps / 2, copper, true) + 2 * track_width, middle = 15 * unit, half = branch / 2;
+    Board board = board_of(six);
+    board.nets = {{"rail", 0}, {"signal", 0}, {"ground", 0}};
+    Layer& power = board.rules.layers[power_layer];
+    power = Layer{"power", LayerKind::plane, first_net};
+    power.copper = copper;
+    power.regions = {Region{first_net,
+                            {{2 * unit, 2 * unit}, {22 * unit, 2 * unit}, {22 * unit, middle - half}, {38 * unit, middle - half}, {38 * unit, middle + half}, {22 * unit, middle + half},
+                             {22 * unit, 28 * unit}, {2 * unit, 28 * unit}},
+                            1, clearance, track_width}};
+    const auto through = [&](Box box, const std::string& owner) { return Item{ItemKind::pad, first_net, 0, six - 1, rectangle(box), wide_drill, owner}; };
+    board.fixed = {through({4 * unit, 13 * unit, 8 * unit, 17 * unit}, "F.1"), through({10 * unit, 22 * unit, 14 * unit, 26 * unit}, "T.1"),
+                   through({36 * unit, middle - half + 3 * unit / 10, 37 * unit, middle + half - 3 * unit / 10}, "D.1")};
+    board.pin_current = {{"F.1", amps}, {"T.1", -amps / 2}, {"D.1", -amps / 2}};
+    require(verify(board, {}).pours.empty(), "the pour carries the feed's current to the two drawing pins, the narrow branch wide enough for the half its pin draws, as the check measures it");
+    const World world(board);
+    const PourGuard guard(world, {power_layer}, false);
+    require(guard.shortfalls(0).empty(),
+            "pins whose holes already stand in the pour are measured from them with no share of the current set on each, as the check measures them, so the guard is no stricter than the check: " +
+                std::to_string(guard.shortfalls(0).size()));
+}
+
+void layer_changes_carry_their_current() {
+    using namespace fixture;
+    const double amps = 3;
+    const std::size_t needed = vias_for(amps, via_drill);
+    require(needed > 1, "the current needs more than one via of the fixture's drill");
+    Board board = board_of(six);
+    for (Layer& layer : board.rules.layers) layer.copper = copper;
+    const Point feed{5 * unit, 15 * unit}, draw{35 * unit, 15 * unit}, hub{20 * unit, 15 * unit};
+    board.fixed = {pad(first_net, feed, "P.1"), pad(first_net, draw, "Q.1", six - 1, six - 1)};
+    board.pin_current = {{"P.1", amps}, {"Q.1", -amps}};
+    const Nm wide = std::max(width_for(amps, copper, false), track_width) + 1;
+    const Item top{ItemKind::track, first_net, 0, 0, capsule(feed, hub, wide / 2), 0, {}, 0}, bottom{ItemKind::track, first_net, six - 1, six - 1, capsule(hub, draw, wide / 2), 0, {}, 0};
+    const CheckReport single = verify(board, {top, via(board, first_net, hub), bottom});
+    require(std::any_of(single.starved.begin(), single.starved.end(), [&](const std::string& row) { return row.find("through 1 vias where " + std::to_string(needed) + " are needed") != std::string::npos; }),
+            "a track that changes layer through one via where its current needs more is found by the check: " + single.summary());
+    std::vector<Item> ganged{top, bottom};
+    const Nm pitch = via_drill + hole_space;
+    for (std::size_t index = 0; index < needed; ++index) ganged.push_back(via(board, first_net, {hub.x, hub.y + static_cast<Nm>(index) * pitch - static_cast<Nm>(needed - 1) * pitch / 2}));
+    const Nm reach = static_cast<Nm>(needed - 1) * pitch / 2 + via_pad / 2;
+    ganged.push_back({ItemKind::track, first_net, 0, 0, capsule(hub, hub, std::max(reach, wide / 2)), 0, {}, 0});
+    ganged.push_back({ItemKind::track, first_net, six - 1, six - 1, capsule(hub, hub, std::max(reach, wide / 2)), 0, {}, 0});
+    const CheckReport side = verify(board, ganged);
+    require(side.starved.empty(), "the same layer change through as many vias as its current needs, side by side, passes: " + side.summary());
+    World world(board);
+    const RunReport run = route_all(world, RunSetup{});
+    const CheckReport judged = verify(board, world.routed());
+    std::size_t drilled = 0;
+    for (const Item& item : world.routed()) drilled += item.kind == ItemKind::via ? 1 : 0;
+    require(run.complete() && judged.ok() && drilled >= needed,
+            "the router lays as many vias as the current needs where its track changes layer, and the check agrees: " + run.summary(board) + judged.summary());
+    Board shut = board;
+    for (const Box& fence : {Box{draw.x - 2 * unit, draw.y - 2 * unit, draw.x + 2 * unit, draw.y - 3 * unit / 2}, Box{draw.x - 2 * unit, draw.y + 3 * unit / 2, draw.x + 2 * unit, draw.y + 2 * unit},
+                             Box{draw.x - 2 * unit, draw.y - 2 * unit, draw.x - 3 * unit / 2, draw.y + 2 * unit}, Box{draw.x + 3 * unit / 2, draw.y - 2 * unit, draw.x + 2 * unit, draw.y + 2 * unit}})
+        shut.fixed.push_back({ItemKind::keepout, no_net, 0, six - 1, rectangle(fence), 0, "fence"});
+    shut.fixed.push_back(pad(first_net, {20 * unit, 5 * unit}, "R.1"));
+    shut.pin_current = {{"P.1", amps}, {"Q.1", -amps + trickle}, {"R.1", -trickle}};
+    World walled(shut);
+    route_all(walled, RunSetup{});
+    std::vector<Item> thin = walled.routed();
+    for (Item& item : thin)
+        if (item.kind == ItemKind::track) item.shape.radius = track_width / 2;
+    const CheckReport partial = verify(shut, thin);
+    require(!partial.starved.empty() && partial.starved.front().find("is joined in part: Q.1 is not joined") != std::string::npos,
+            "where a net is joined in part, the check names the pin left out first and the starved copper after it: " + partial.summary());
+}
+
+void ways_drill_pours_together() {
+    using namespace fixture;
+    const double amps = 2;
+    const Nm needs = width_for(amps, copper, true), middle = 10 * unit, trim = 2 * static_cast<Nm>(constants::current_cell.value);
+    const Nm roomy = needs + trim + unit, row = middle + roomy / 2, wall = unit / 5, window = via_pad / 2 + unit / 10;
+    Board board = board_of(six);
+    board.nets = {{"rail", 0}, {"signal", 0}, {"ground", 0}};
+    Layer& power = board.rules.layers[power_layer];
+    power = Layer{"power", LayerKind::plane, first_net};
+    power.copper = copper;
+    power.regions = {Region{first_net, {{2 * unit, middle}, {38 * unit, middle}, {38 * unit, middle + roomy}, {2 * unit, middle + roomy}}, 1, clearance, track_width}};
+    const Point feed{4 * unit, row}, draw{36 * unit, row};
+    const Point low{19 * unit, middle + roomy / 4}, high{21 * unit, middle + 3 * roomy / 4}, above{21 * unit, middle + roomy + 2 * unit};
+    Item fed = pad(first_net, feed, "F.1", 0, six - 1), drawn = pad(first_net, draw, "D.1", 0, six - 1);
+    fed.drill = drawn.drill = wide_drill;
+    board.fixed = {fed, drawn, pad(second_net, {low.x - 2 * unit, low.y}, "S.1"), pad(second_net, {high.x + 2 * unit, high.y}, "S.2"),
+                   {ItemKind::keepout, no_net, 0, 0, rectangle({20 * unit - wall / 2, outline.y0, 20 * unit + wall / 2, outline.y1}), 0, "wall"}};
+    const std::array<Point, 3> sites{low, high, above};
+    std::vector<Nm> cuts{outline.x0, outline.x1};
+    for (const Point& site : sites) cuts.insert(cuts.end(), {site.x - window, site.x + window});
+    std::sort(cuts.begin(), cuts.end());
+    for (std::size_t strip = 0; strip + 1 < cuts.size(); ++strip) {
+        Nm from = outline.y0;
+        std::vector<Point> open;
+        for (const Point& site : sites)
+            if (site.x - window <= cuts[strip] && cuts[strip + 1] <= site.x + window) open.push_back(site);
+        std::sort(open.begin(), open.end(), [](Point a, Point b) { return a.y < b.y; });
+        for (const Point& site : open) {
+            board.fixed.push_back({ItemKind::keepout, no_net, fence_layer, fence_layer, rectangle({cuts[strip], from, cuts[strip + 1], site.y - window}), 0, "via fence"});
+            from = site.y + window;
+        }
+        board.fixed.push_back({ItemKind::keepout, no_net, fence_layer, fence_layer, rectangle({cuts[strip], from, cuts[strip + 1], outline.y1}), 0, "via fence"});
+    }
+    board.pin_current = {{"F.1", amps}, {"D.1", -amps}};
+    World world(board);
+    const RunReport run = route_all(world, RunSetup{});
+    const CheckReport judged = verify(board, world.routed());
+    require(run.complete() && judged.ok(),
+            "a way that must change layer twice beside a pour with room for one hole lays its vias where the pour keeps the width its current needs, each judged with the way's earlier vias standing: " +
+                run.summary(board) + judged.summary());
+}
+
 void partly_landed_pins_keep_their_room() {
     using namespace fixture;
     const double amps = 1;
@@ -1698,6 +1816,9 @@ int main() {
         tracks_carry_their_current();
         plane_pins_join_planted_copper();
         straddled_pins_are_guarded();
+        ways_drill_pours_together();
+        layer_changes_carry_their_current();
+        settled_pins_are_measured_as_the_check_measures();
         power_layer_is_shared();
         power_seeds_vary_the_plan();
         power_seeds_are_chosen();

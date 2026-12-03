@@ -444,6 +444,8 @@ PourGuard& World::guard() const {
 
 bool World::guard_quiet(const Item& drilled) const { return guard().quiet(drilled); }
 
+bool World::pours_admit(const Item& drilled) const { return guard().admits(drilled); }
+
 bool World::pierces_safely(const Item& drilled) const {
     static const std::vector<std::pair<double, double>> ring = [] {
         const std::size_t count = static_cast<std::size_t>(constants::ring_points.value);

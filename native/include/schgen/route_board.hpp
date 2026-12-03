@@ -171,6 +171,7 @@ public:
     std::vector<std::size_t> meeting(const Item& candidate) const;
     bool pierces_safely(const Item& drilled) const;
     bool guard_quiet(const Item& drilled) const;
+    bool pours_admit(const Item& drilled) const;
     std::size_t changes() const { return changes_; }
     std::size_t add(const Item& item);
     void remove(std::size_t id);

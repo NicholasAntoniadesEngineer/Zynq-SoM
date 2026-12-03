@@ -58,6 +58,7 @@ struct SearchSetup {
     double amps = 0;
     bool off_plane = false, surface = false;
     std::vector<std::size_t> shun = {};
+    std::vector<Point> spurned = {};
     std::string sense;
     std::vector<Lane> lanes;
     std::size_t soft_from = 0;
@@ -78,6 +79,7 @@ struct SearchResult {
     std::vector<std::size_t> blockers, crossed;
     std::size_t opened = 0;
     bool exhausted = false;
+    bool spurned = false;
     std::string note;
 };
 
