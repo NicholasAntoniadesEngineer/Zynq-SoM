@@ -350,7 +350,7 @@ void pcb_stages(Context& c){
             throw ProjectError(why+"\nCLOSEST seed "+std::to_string(closest->seed)+":\n"+closest->detail);
         }
         const auto policy=pcb_emit_policy(stage.inputs.floorplan.project);
-        PourMemo pours(search.power_seeds);
+        PourMemo pours(search.power_seeds,search.threads);
         std::vector<std::size_t> order;
         for(std::size_t k=0;k<attempts.size();++k){const auto& a=attempts[k];if(!a.same_as&&a.correct&&a.placement&&a.layout)order.push_back(k);}
         std::stable_sort(order.begin(),order.end(),[&](std::size_t a,std::size_t b){return better(attempts[a],attempts[b]);});

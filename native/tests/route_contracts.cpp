@@ -43,6 +43,8 @@ constexpr int first_net = 0, second_net = 1, ground = 2, third = 3, fourth = 4;
 constexpr std::uint64_t fnv_offset = 0xcbf29ce484222325ULL, fnv_prime = 0x100000001b3ULL;
 constexpr std::uint64_t variant_draws = 64;
 constexpr std::size_t sample_power_seeds = 4;
+constexpr std::size_t sample_threads = 1;
+constexpr std::size_t parallel_threads = 4;
 constexpr double heavy_scale = 2, crowd_scale = 0.23, sample_scale = 0.55, light_scale = 0.3;
 constexpr std::uint64_t crowd_seed = 2;
 constexpr double trickle = 0.01;
@@ -1856,7 +1858,7 @@ void single_draw_rails_are_left_to_tracks() {
     amps.erase("U13.1");
     amps.erase("U11.1");
     for (auto& entry : amps) entry.second *= light_scale;
-    const RailPours poured = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", pour_setup(amps), 1);
+    const RailPours poured = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", pour_setup(amps), 1, sample_threads);
     const auto zoned = [&](const std::string& net) { return poured.board_text.find("(net_name \"" + net + "\")\n\t\t(layer \"In") != std::string::npos; };
     require(zoned("RAILA") && zoned("RAILC") && !zoned("RAILB") && !zoned("RAILD"),
             "a rail whose current is all drawn at one pin gets no pour on a power layer, and a rail drawn at two pins does: " + poured.report);
@@ -1864,7 +1866,7 @@ void single_draw_rails_are_left_to_tracks() {
                 poured.report.find("RAILD: 0.450 A drawn at U10.1") != std::string::npos,
             "the report names each rail left to tracks, its current and the pin that draws it: " + poured.report);
     for (auto& entry : amps) entry.second *= trickle;
-    const RailPours light = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", pour_setup(amps), 1);
+    const RailPours light = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", pour_setup(amps), 1, sample_threads);
     require(light.board_text.find("(net_name \"RAILB\")\n\t\t(layer \"In") != std::string::npos && light.report.find("RAILS LEFT TO TRACKS") == std::string::npos,
             "a rail drawn at one pin whose current needs no more pour than its class width keeps its pour: " + light.report);
 }
@@ -1901,12 +1903,12 @@ void rails_left_to_tracks_are_laid_at_plan_time() {
     const std::vector<Item> one_copper = alone.routed();
     require(!one_copper.empty() && one_net.nets.size() == 1 && std::all_of(one_copper.begin(), one_copper.end(), [&](const Item& item) { return bare.nets[static_cast<std::size_t>(item.net)].name == "RAILB"; }),
             "a route told to lay certain nets lays those alone: " + one_net.summary(bare));
-    const RailPours poured = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", setup, 1);
+    const RailPours poured = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", setup, 1, sample_threads);
     const std::vector<std::string> laid = planned_blocks(poured.board_text);
     require(poured.ample && !laid.empty() && poured.report.find("PLANNED RAIL COPPER") != std::string::npos && poured.report.find("| laid | ready") != std::string::npos &&
                 poured.report.find(" (kept)") != std::string::npos && poured.report.find("ROUTE READY: PASS") != std::string::npos,
             "the rails left to tracks are laid on the planned board of the kept power seed, which is then route ready: " + poured.report);
-    require(pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", setup, 1).report == poured.report && !poured.timing.empty(),
+    require(pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", setup, 1, sample_threads).report == poured.report && !poured.timing.empty(),
             "the power report is the same on every run, its seconds kept apart from it: " + poured.timing);
     const Readiness again_ready = route_ready(poured.board_text, project, setup);
     require(poured.ready && poured.ready->ready() && again_ready.ready() && poured.ready->searched == again_ready.searched && poured.ready->shut.size() == again_ready.shut.size() &&
@@ -1945,7 +1947,7 @@ void copper_no_power_seed_can_lay_fails_the_plane_at_once() {
     text.insert(text.rfind(')'), wall.str());
     RunSetup setup = pour_setup(sample_rail_amps());
     setup.taps = {{"U12.1", "U1.1"}};
-    const RailPours poured = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", setup, sample_power_seeds);
+    const RailPours poured = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", setup, sample_power_seeds, sample_threads);
     require(!poured.ample && poured.tried == 0 && poured.outcome.find("cannot be laid even on the board before any power plan, so no power seed can lay it") != std::string::npos &&
                 poured.report.find("LAID BEFORE ANY POWER PLAN") != std::string::npos && poured.report.find("U12.1") != std::string::npos && poured.report.find("POWER LAYER In3.Cu") != std::string::npos && poured.report.find("POWER LAYER In4.Cu") != std::string::npos && poured.asked == sample_power_seeds,
             "a sense pin walled in by fixed copper on the board before any power plan fails the plane before any power seed is planned, naming the pin, and still reports each power layer: " + poured.report);
@@ -1958,7 +1960,7 @@ void rails_the_power_layer_cannot_carry_move_to_tracks() {
     const std::vector<std::string> one{"In3.Cu"};
     std::map<std::string, double> amps = sample_rail_amps();
     for (auto& entry : amps) entry.second *= sample_scale;
-    const RailPours moved = pour_rails(text, project, one, "POWER", pour_setup(amps), sample_power_seeds);
+    const RailPours moved = pour_rails(text, project, one, "POWER", pour_setup(amps), sample_power_seeds, sample_threads);
     const auto zoned = [&](const RailPours& poured, const std::string& net) { return poured.board_text.find("(net_name \"" + net + "\")\n\t\t(layer \"In") != std::string::npos; };
     std::size_t unzoned = 0;
     for (const char* net : {"RAILA", "RAILB", "RAILC", "RAILD"}) unzoned += zoned(moved, net) ? 0 : 1;
@@ -1976,7 +1978,7 @@ void rails_the_power_layer_cannot_carry_move_to_tracks() {
             "each sweep after the first moves one rail, the one the sweep before left with the most width missing: " + moved.report);
     for (const char* net : {"RAILA", "RAILB", "RAILC", "RAILD"})
         require(zoned(moved, net) == (moved.report.find("\n  " + std::string(net) + " (sweep ") == std::string::npos), std::string("a rail is moved off the power layer exactly when the report names it: ") + net);
-    const RailPours kept = pour_rails(text, wide, one, "POWER", pour_setup(amps), sample_power_seeds);
+    const RailPours kept = pour_rails(text, wide, one, "POWER", pour_setup(amps), sample_power_seeds, sample_threads);
     require(!kept.ample && kept.missing > 0 && kept.report.find("RAILS MOVED TO OUTER COPPER") == std::string::npos && kept.report.find("sweep 0") == std::string::npos,
             "a rail whose class track on outer copper is no narrower than the pour it lacks stays on the power layer and the plane fails, never passed: " + kept.report);
 }
@@ -2049,24 +2051,28 @@ void power_seeds_are_chosen() {
     for (auto& entry : amps) entry.second *= sample_scale;
     for (auto& entry : light) entry.second *= light_scale;
     for (auto& entry : heavy) entry.second *= sample_scale * heavy_scale;
-    const RailPours single = pour_rails(text, wide, one, "POWER", pour_setup(amps), 1);
+    const RailPours single = pour_rails(text, wide, one, "POWER", pour_setup(amps), 1, sample_threads);
     require(!single.ample && single.tried == 1 && single.power_seed == 0 && single.report.rfind("POWER SEEDS: none of the 1 power seeds", 0) == 0 && single.report.find("\n0 | ") != std::string::npos,
             "with one power seed, and rails whose class track is too wide to move to outer copper, the report says no power seed was wide enough and lists the one tried: " + single.report);
-    const RailPours seeded = pour_rails(text, wide, one, "POWER", pour_setup(amps), sample_power_seeds);
+    const RailPours seeded = pour_rails(text, wide, one, "POWER", pour_setup(amps), sample_power_seeds, sample_threads);
     require(!seeded.ample && seeded.tried == sample_power_seeds && seeded.missing > 0 && seeded.report.rfind("POWER SEEDS: none of the 4 power seeds", 0) == 0 && seeded.report.find("\n3 | ") != std::string::npos,
             "when no power seed is wide enough on one layer and no rail can move to outer copper, every seed is planned, the board fails at the planner and the one with the least copper missing is kept: " + seeded.report);
-    const RailPours shared = pour_rails(text, project, two, "POWER", pour_setup(amps), sample_power_seeds);
+    const RailPours shared = pour_rails(text, project, two, "POWER", pour_setup(amps), sample_power_seeds, sample_threads);
     require(shared.ample && shared.power_seed == 1 && shared.tried == 2 && shared.asked == sample_power_seeds && shared.missing == 0,
             "on two power layers the first power seed wide enough everywhere, power seed 1, is kept and no later seed is planned: " + shared.report);
     require(shared.report.rfind("POWER SEEDS: kept power seed 1, the first of the 4", 0) == 0 && shared.report.find("\n0 | 2.000 | 8.000 | ") != std::string::npos &&
                 shared.report.find("TOO NARROW: ") != std::string::npos && shared.report.find("wide enough everywhere | none | ready") != std::string::npos && shared.report.find("\n2 | ") == std::string::npos,
             "every power seed tried is listed with its draws and outcome, the narrow places of the reference among them: " + shared.report);
-    require(pour_rails(text, project, two, "POWER", pour_setup(amps), sample_power_seeds).board_text == shared.board_text, "the kept plane is the same on every run");
-    const RailPours easy = pour_rails(text, project, two, "POWER", pour_setup(light), sample_power_seeds);
+    require(pour_rails(text, project, two, "POWER", pour_setup(amps), sample_power_seeds, sample_threads).board_text == shared.board_text, "the kept plane is the same on every run");
+    const RailPours together = pour_rails(text, project, two, "POWER", pour_setup(amps), sample_power_seeds, parallel_threads);
+    require(together.board_text == shared.board_text && together.report == shared.report && together.power_seed == shared.power_seed && together.tried == shared.tried,
+            "planning the power seeds four at a time keeps the same seed and gives the same report and board as one at a time: " + together.report);
+    refuses([&] { pour_rails(text, project, two, "POWER", pour_setup(amps), sample_power_seeds, 0); }, "planning with no thread is refused");
+    const RailPours easy = pour_rails(text, project, two, "POWER", pour_setup(light), sample_power_seeds, sample_threads);
     require(easy.ample && easy.tried == 1 && easy.power_seed == 0, "with lighter currents the reference planner is wide enough at once and no other seed is planned: " + easy.report);
-    const RailPours loaded = pour_rails(text, wide, two, "POWER", pour_setup(heavy), 1);
+    const RailPours loaded = pour_rails(text, wide, two, "POWER", pour_setup(heavy), 1, sample_threads);
     require(!loaded.ample && loaded.missing > 0, "twice the current is too much for either layer, and with no rail able to move to outer copper the plane is not passed: " + loaded.report);
-    refuses([&] { pour_rails(text, project, one, "POWER", pour_setup(sample_rail_amps()), 0); }, "pouring with no power seed is refused");
+    refuses([&] { pour_rails(text, project, one, "POWER", pour_setup(sample_rail_amps()), 0, sample_threads); }, "pouring with no power seed is refused");
 }
 
 void route_readiness_is_judged() {

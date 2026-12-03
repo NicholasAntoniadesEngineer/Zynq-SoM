@@ -728,7 +728,8 @@ std::optional<int> run_project_command(int argc, char** argv) {
         BoardInputOptions pcb_options;
         pcb_options.compact_search=options.compact_search;
         const auto stage = prepare_board_pcb(paths, {options.kicad_cli},pcb_options);
-        PourMemo pours(load_run_config(paths.run_config ? *paths.run_config : paths.repository_root / run_config_file).search.power_seeds);
+        const auto run_search = load_run_config(paths.run_config ? *paths.run_config : paths.repository_root / run_config_file).search;
+        PourMemo pours(run_search.power_seeds, run_search.threads);
         publish_board_pcb(stage, options.output, pours);
         for (const auto& diagnostic : stage.emission.diagnostics) std::cout << diagnostic << '\n';
         std::cout << "PCB STAGE: constructed " << stage.placement.model.insts.size()
