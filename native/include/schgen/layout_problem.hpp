@@ -126,6 +126,7 @@ struct PadGap {
     Nm reach = 0;
     bool same_face = false, or_under = false, first = false, path = false;
     std::vector<std::size_t> member_names = {};
+    Nm track = 0;
 };
 
 struct NearestGap {
@@ -272,6 +273,7 @@ struct Claim {
     std::string role;
     bool same_face = false, or_under = false, first = false;
     std::vector<std::size_t> part_names = {};
+    Nm track = 0;
 };
 struct Intent {
     std::vector<Claim> claims, paths;

@@ -10,6 +10,7 @@
 #include <iostream>
 #include <random>
 #include <string>
+#include <tuple>
 
 namespace {
 
@@ -38,6 +39,8 @@ constexpr Nm power_track = 2 * unit / 5, outer_copper = 7 * unit / 200;
 constexpr double heavy_amps = 5, light_amps = 0.1;
 constexpr Nm sense_limit = 6 * unit;
 constexpr Point sensor_site{60 * unit, 70 * unit}, rear_site{80 * unit, 60 * unit};
+constexpr Point west_end{2 * unit, 40 * unit}, east_end{98 * unit, 40 * unit}, west_part{30 * unit, 20 * unit}, east_part{70 * unit, 60 * unit};
+constexpr Nm wide_track = 2 * unit, narrow_track = unit / 2;
 constexpr Point tap_owner{20 * unit, 60 * unit}, tap_mate{40 * unit, 60 * unit};
 constexpr Point tap_beside{23 * unit, 60 * unit}, tap_between{30 * unit, 61 * unit}, tap_astray{30 * unit, 70 * unit};
 constexpr Point round_first{30 * unit, 60 * unit}, round_second{33 * unit, 63 * unit};
@@ -1132,7 +1135,7 @@ void path_faces_follow_held_parts_then_area() {
     require(refused, "a path with parts held to both faces fails loudly");
 }
 
-void gathering_brings_a_path_to_one_face() {
+void path_unit_brings_a_path_to_one_face() {
     Scene scene;
     const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
     const auto pinned = scene.footprint("pinned", square_variant(fixture::pad_half, 1, true));
@@ -1152,11 +1155,11 @@ void gathering_brings_a_path_to_one_face() {
     }
     Kernel kernel(scene.problem, scene.placement);
     require(start_debt(kernel) > 0, "a path split over two faces is a staged breach");
-    const std::string report = gather_paths(kernel, default_squeeze());
+    const std::string report = seat_path_units(kernel, default_squeeze()).report;
     require(kernel.placement()[2].face == Face::top && kernel.placement()[1].face == Face::top &&
                 pad_gap_length(scene.problem, scene.problem.constraints.soft_gaps.back(), kernel.placement()) <= fixture::tap_limit &&
                 report.find("on the top face") != std::string::npos,
-            "the gathering pass seats every surface-mount part of a path on the path's face, beside its predecessor: " + report);
+            "the path unit seats every surface-mount part of a path on the path's face, beside the part it links to: " + report);
     require(start_debt(kernel) == 0, "a path on one face leaves no staged breach");
 }
 
@@ -1182,7 +1185,59 @@ void path_ties_measure_named_pads_of_both_parts() {
             "the kernel measures the same named pads");
 }
 
-void gathering_seats_a_path_part_beside_its_predecessor() {
+void path_units_cut_between_edges_and_leave_held_subsystems() {
+    Scene scene;
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+    const auto pinned = scene.footprint("pinned", square_variant(fixture::pad_half, 1, true));
+    scene.add("J1", "inlet", pinned, fixture::west_end).connector = true;
+    scene.add("A", "fuse", small, fixture::west_part);
+    scene.add("B", "switch", small, fixture::east_part);
+    scene.add("J2", "outlet", pinned, fixture::east_end).connector = true;
+    const auto link = [&](std::size_t anchor, std::size_t member, Nm track) {
+        PadGap rule{anchor, member, {0}, fixture::tap_limit, Sense::at_most, "heavy-current path", true, false, fixture::tap_limit};
+        rule.path = true;
+        rule.same_face = !face_neutral(scene.problem, anchor) && !face_neutral(scene.problem, member);
+        rule.member_names = {0};
+        rule.track = track;
+        scene.problem.constraints.soft_gaps.push_back(rule);
+    };
+    link(0, 1, fixture::wide_track);
+    link(1, 2, fixture::narrow_track);
+    link(3, 2, fixture::wide_track);
+    {
+        Kernel kernel(scene.problem, scene.placement);
+        const PathSeating seating = seat_path_units(kernel, default_squeeze());
+        require(seating.cut == std::vector<std::pair<std::size_t, std::size_t>>{{1, 2}} && seating.report.find("cut A -> B") != std::string::npos,
+                "a path held at connectors on two edges is cut at the link whose current needs the narrowest track: " + seating.report);
+        require(pad_gap_length(scene.problem, scene.problem.constraints.soft_gaps[0], kernel.placement()) <= fixture::tap_limit &&
+                    pad_gap_length(scene.problem, scene.problem.constraints.soft_gaps[2], kernel.placement()) <= fixture::tap_limit,
+                "each side of the cut is seated at its own connector: " + seating.report);
+        const Problem kept = without_cut(scene.problem, seating.cut);
+        require(kept.constraints.soft_gaps.size() == 2 && path_groups(kept).size() == 2, "the cut link leaves the problem and splits the path");
+    }
+    Scene home;
+    const auto part = home.footprint("small", square_variant(fixture::pad_half, 1, false));
+    const auto pin = home.footprint("pinned", square_variant(fixture::pad_half, 1, true));
+    home.add("J", "path", pin, fixture::west_end).connector = true;
+    home.add("F", "path", part, fixture::west_part);
+    home.add("X", "home", part, fixture::cluster_first);
+    for (const Point at : {fixture::cluster_second, fixture::cluster_third, fixture::cluster_fourth}) home.add("H", "home", part, at);
+    for (const auto& [anchor, member, track] : {std::tuple<std::size_t, std::size_t, Nm>{0, 1, fixture::wide_track}, {1, 2, fixture::narrow_track}}) {
+        PadGap rule{anchor, member, {0}, fixture::tap_limit, Sense::at_most, "heavy-current path", true, false, fixture::tap_limit};
+        rule.path = true;
+        rule.same_face = anchor != 0;
+        rule.member_names = {0};
+        rule.track = track;
+        home.problem.constraints.soft_gaps.push_back(rule);
+    }
+    Kernel kernel(home.problem, home.placement);
+    const PathSeating seating = seat_path_units(kernel, default_squeeze());
+    require(seating.cut == std::vector<std::pair<std::size_t, std::size_t>>{{1, 2}} && seating.report.find("held to its own subsystem (home)") != std::string::npos &&
+                kernel.placement()[2].at == fixture::cluster_first,
+            "a path part its own subsystem's spread holds elsewhere leaves the unit and stays with its subsystem: " + seating.report);
+}
+
+void path_unit_seats_a_part_beside_what_stays() {
     Scene scene;
     const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
     scene.add("J", "path", small, fixture::tap_owner).fixed = true;
@@ -1195,16 +1250,16 @@ void gathering_seats_a_path_part_beside_its_predecessor() {
     scene.problem.constraints.soft_gaps.push_back(link);
     {
         Kernel kernel(scene.problem, scene.placement);
-        const std::string report = gather_paths(kernel, default_squeeze());
-        require(report.find("every link within reach") != std::string::npos &&
+        const std::string report = seat_path_units(kernel, default_squeeze()).report;
+        require(report.find("over its reach") == std::string::npos && report.find("LEFT") == std::string::npos &&
                 pad_gap_length(scene.problem, link, kernel.placement()) <= fixture::tap_limit,
-                "the gathering pass seats a far path part within reach of its predecessor: " + report);
+                "the path unit seats a far path part within reach of the part that stays in place: " + report);
     }
     scene.problem.parts[1].spacing = fixture::construct_reach;
     Kernel kernel(scene.problem, scene.placement);
-    const std::string report = gather_paths(kernel, default_squeeze());
-    require(report.find("LEFT heavy-current link J -> F") != std::string::npos,
-            "a link that cannot be brought within reach is named in the report: " + report);
+    const std::string report = seat_path_units(kernel, default_squeeze()).report;
+    require(report.find("J -> F") != std::string::npos && report.find("over its reach of 3.0 mm") != std::string::npos,
+            "a link that cannot be brought within reach is named in the report with its reach: " + report);
 }
 
 void test_points_keep_no_added_gap_from_their_net() {
@@ -1530,10 +1585,11 @@ int main() {
         test_points_stay_on_their_net();
         test_points_keep_no_added_gap_from_their_net();
         heavy_current_paths_tie_series_parts_in_order();
-        gathering_seats_a_path_part_beside_its_predecessor();
+        path_unit_seats_a_part_beside_what_stays();
         heavy_paths_cross_sheets_and_pull_kelvin_sensors();
         path_faces_follow_held_parts_then_area();
-        gathering_brings_a_path_to_one_face();
+        path_unit_brings_a_path_to_one_face();
+        path_units_cut_between_edges_and_leave_held_subsystems();
         path_ties_measure_named_pads_of_both_parts();
         plug_paths_stay_clear();
         blocked_plug_paths_are_repaired();

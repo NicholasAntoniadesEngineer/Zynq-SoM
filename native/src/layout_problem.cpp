@@ -203,6 +203,7 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
                     link.same_face};
         rule.path = true;
         rule.member_names = link.part_names;
+        rule.track = link.track;
         problem.constraints.soft_gaps.push_back(rule);
         rule.source = "hold of " + rule.source;
         rule.derived = true;

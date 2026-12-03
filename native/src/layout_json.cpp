@@ -217,7 +217,8 @@ std::string constraints_json(const Constraints& rules) {
                        {"or_under", boolean(rule.or_under)},
                        {"first", boolean(rule.first)},
                        {"path", boolean(rule.path)},
-                       {"member_names", indices_json(rule.member_names)}});
+                       {"member_names", indices_json(rule.member_names)},
+                       {"track", integer(rule.track)}});
     };
     for (const auto& rule : rules.pad_gaps) pad_gaps.push_back(gap_json(rule));
     for (const auto& rule : rules.soft_gaps) soft_gaps.push_back(gap_json(rule));
@@ -274,7 +275,7 @@ Constraints constraints_of(const JsonNode& node) {
                         "layout constraints");
     Constraints rules;
     const auto gap_of = [](const JsonNode& entry) {
-        reject_unknown_keys(entry, {"anchor", "member", "anchor_names", "limit", "sense", "source", "rigid", "derived", "reach", "same_face", "or_under", "first", "path", "member_names"},
+        reject_unknown_keys(entry, {"anchor", "member", "anchor_names", "limit", "sense", "source", "rigid", "derived", "reach", "same_face", "or_under", "first", "path", "member_names", "track"},
                             "layout pad gap");
         return PadGap{index_of(entry, "anchor"), index_of(entry, "member"),
                       indices_of(field(entry, "anchor_names", JsonKind::Array)),
@@ -282,7 +283,7 @@ Constraints constraints_of(const JsonNode& node) {
                       text(entry, "source"), flag(entry, "rigid"), flag(entry, "derived"),
                       whole(field(entry, "reach", JsonKind::Number)), flag(entry, "same_face"),
                       flag(entry, "or_under"), flag(entry, "first"), flag(entry, "path"),
-                      indices_of(field(entry, "member_names", JsonKind::Array))};
+                      indices_of(field(entry, "member_names", JsonKind::Array)), whole(field(entry, "track", JsonKind::Number))};
     };
     for (const auto& entry : field(node, "pad_gaps", JsonKind::Array).array_value) rules.pad_gaps.push_back(gap_of(entry));
     for (const auto& entry : field(node, "soft_gaps", JsonKind::Array).array_value) rules.soft_gaps.push_back(gap_of(entry));

@@ -6,6 +6,7 @@
 #include "schgen/layout_plan.hpp"
 
 #include "schgen/atomic_file.hpp"
+#include <chrono>
 #include "schgen/board_pcb.hpp"
 #include "schgen/project.hpp"
 #include "schgen/catalog.hpp"
@@ -35,6 +36,7 @@ const char* const usage =
     "       schgen layout-repair FILE\n"
     "       schgen layout-plan FILE\n"
     "       schgen layout-stage FILE --seed N [--construct] [--plan] [--arrange] [-o FILE]\n"
+    "       schgen layout-paths FILE [--separate] [-o FILE]\n"
     "  layout-export builds the current placed board and writes it as a layout problem.\n"
     "  layout-check replays a layout problem and reports every hard-rule violation.\n"
     "  layout-construct takes every owned part off the board, seats it again by rule and reports the result.\n"
@@ -156,10 +158,44 @@ int replay_stage(int argc, char** argv) {
     }
 }
 
+int seat_paths_only(int argc, char** argv) {
+    if (argc < 3) throw LayoutError("layout-paths: a problem file is required");
+    bool separate = false;
+    std::string written;
+    for (int index = 3; index < argc; ++index) {
+        const std::string option = argv[index];
+        if (option == "--separate") separate = true;
+        else if ((option == "-o" || option == "--output") && index + 1 < argc) written = argv[++index];
+        else throw LayoutError("layout-paths: unknown option " + option);
+    }
+    const auto document = layout::read_document(parse_json_file(argv[2]));
+    const layout::Problem dense = layout::without_density(document.problem);
+    layout::Kernel kernel(dense, document.placement);
+    const layout::SqueezeOptions settings = layout::default_squeeze();
+    if (separate) {
+        const auto started = std::chrono::steady_clock::now();
+        layout::separate_connectors(kernel, settings, layout::bundle(dense));
+        std::cout << "layout-paths: connectors separated in " << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s\n";
+    }
+    std::cout << "BEFORE\n" << layout::path_figures(kernel);
+    const auto started = std::chrono::steady_clock::now();
+    const std::string report = layout::seat_path_units(kernel, settings).report;
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    std::cout << report << "AFTER (" << seconds << " s)\n" << layout::path_figures(kernel);
+    if (!written.empty()) {
+        layout::Problem placed = document.problem;
+        placed.board = kernel.board();
+        const std::string text = layout::document_json(placed, kernel.placement());
+        write_atomic_file(written, std::vector<uint8_t>(text.begin(), text.end()));
+        std::cout << "layout-paths: placement written to " << written << "\n";
+    }
+    return 0;
+}
+
 std::optional<int> run_layout_command(int argc, char** argv) {
     if (argc < 2) return std::nullopt;
     const std::string command = argv[1];
-    if (command != "layout-export" && command != "layout-check" && command != "layout-construct" && command != "layout-arrange" && command != "layout-repair" && command != "layout-plan" && command != "layout-draw" && command != "layout-lay" && command != "layout-stage") return std::nullopt;
+    if (command != "layout-export" && command != "layout-check" && command != "layout-construct" && command != "layout-arrange" && command != "layout-repair" && command != "layout-plan" && command != "layout-draw" && command != "layout-lay" && command != "layout-stage" && command != "layout-paths") return std::nullopt;
     if (std::any_of(argv + 2, argv + argc, [](const char* value) {
             return std::string(value) == "--help" || std::string(value) == "-h";
         })) {
@@ -168,6 +204,7 @@ std::optional<int> run_layout_command(int argc, char** argv) {
     }
     if (command == "layout-export") return export_problem(argc, argv);
     if (command == "layout-stage") return replay_stage(argc, argv);
+    if (command == "layout-paths") return seat_paths_only(argc, argv);
     if (argc != 3) throw LayoutError(command + ": exactly one problem file is required");
     const auto document = layout::read_document(parse_json_file(argv[2]));
     if (command == "layout-plan") {

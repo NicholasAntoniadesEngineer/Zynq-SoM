@@ -677,6 +677,7 @@ std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, con
         if (std::find(slots.begin(), slots.end(), slot) == slots.end()) slots.push_back(slot);
     };
     std::vector<std::map<int, std::vector<std::size_t>>> heavy(count);
+    std::vector<std::map<int, double>> carried(count);
     for (std::size_t part = 0; part < count; ++part) {
         if (problem.parts[part].part_class == PartClass::test_point || bound[part]) continue;
         const Variant& variant = problem.footprints[problem.parts[part].footprint].top;
@@ -686,6 +687,7 @@ std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, con
             const auto stated = currents.pin_amps.find(problem.parts[part].reference + "." + variant.pads[pad].name);
             if (stated == currents.pin_amps.end() || route::width_for(std::abs(stated->second), currents.copper, false) <= currents.track) continue;
             add_slot(heavy[part][net], slot_of(part, pad));
+            carried[part][net] += std::abs(stated->second);
         }
     }
     const auto unmovable = [&](std::size_t part) {
@@ -747,6 +749,7 @@ std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, con
         Claim link{held, anchor, heavy[anchor][edge.net], currents.reach, "heavy-current path"};
         link.same_face = !face_neutral(problem, held) && !face_neutral(problem, anchor);
         link.part_names = heavy[held][edge.net];
+        link.track = route::width_for(std::min(carried[held][edge.net], carried[anchor][edge.net]), currents.copper, false);
         links.push_back(std::move(link));
         member[held] = 1;
     }
