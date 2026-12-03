@@ -97,6 +97,7 @@ public:
     Nm pulled_length() const { return pulled_; }
     Wirelength measured_wirelength() const;
     void verify() const;
+    void set_checking(bool checking) { checking_ = checking; }
     std::vector<Margin> margins() const;
 
 private:
@@ -137,6 +138,8 @@ private:
     using Key = std::uint64_t;
 
     Shape shape_of(std::size_t part, const Pose& pose) const;
+    void fill_shape(std::size_t part, const Pose& pose, Shape& shape) const;
+    static bool same_shape(const Shape& a, const Shape& b);
     std::vector<ExitPad> exit_pads_of(const Variant& variant) const;
     Nm fan_depth(Nm pitch) const;
     bool exits_clear(const Shape& subject, const Shape& other, bool same_face, bool tracks) const;
@@ -215,6 +218,18 @@ private:
     std::vector<std::size_t> connectors_, via_owners_, plug_owners_;
     std::vector<Nm> net_lengths_;
     Nm routed_ = 0, pulled_ = 0, reach_ = 0;
+    std::vector<std::uint64_t> tap_epochs_;
+    std::vector<std::vector<std::vector<std::size_t>*>> where_;
+    std::vector<std::array<Nm, 4>> where_range_;
+    std::vector<Shape> spares_;
+    mutable std::vector<Point> scratch_points_;
+    mutable std::vector<Nm> scratch_best_;
+    mutable std::vector<char> scratch_used_, scratch_moved_;
+    mutable std::vector<std::pair<double, double>> scratch_middles_;
+    mutable std::vector<double> scratch_reach_;
+    mutable Shape scratch_shape_;
+    std::uint64_t epoch_ = 1;
+    bool checking_ = false;
 };
 
 }
