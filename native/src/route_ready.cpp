@@ -218,10 +218,16 @@ std::vector<HeavyNet> heavy_nets(const World& world) {
         heavy.width = std::numeric_limits<Nm>::max();
         for (const std::size_t layer : {std::size_t{0}, board.rules.layers.size() - 1}) heavy.width = std::min(heavy.width, width_for(heavy.amps, board.rules.layers[layer].copper, false));
         std::vector<Point> points;
-        for (const auto& entry : carrying) points.push_back(entry.second);
+        std::vector<double> amps;
+        for (const auto& entry : carrying) {
+            points.push_back(entry.second);
+            amps.push_back(board.pin_current.at(entry.first));
+        }
         std::vector<double> reach(points.size(), std::numeric_limits<double>::max());
+        std::vector<std::size_t> from(points.size(), 0);
         std::vector<char> in_tree(points.size(), 0);
         reach[0] = 0;
+        std::vector<std::pair<std::size_t, std::size_t>> edges;
         double spanned = 0;
         for (std::size_t round = 0; round < points.size(); ++round) {
             std::size_t pick = points.size();
@@ -229,11 +235,30 @@ std::vector<HeavyNet> heavy_nets(const World& world) {
                 if (!in_tree[index] && (pick == points.size() || reach[index] < reach[pick])) pick = index;
             in_tree[pick] = 1;
             spanned += reach[pick];
+            if (round > 0) edges.emplace_back(from[pick], pick);
             for (std::size_t index = 0; index < points.size(); ++index)
-                if (!in_tree[index]) reach[index] = std::min(reach[index], length_of(points[pick], points[index]));
+                if (!in_tree[index] && length_of(points[pick], points[index]) < reach[index]) {
+                    reach[index] = length_of(points[pick], points[index]);
+                    from[index] = pick;
+                }
         }
         heavy.length = spanned / layout::constants::nano_scale.value;
-        heavy.area = layout::to_mm(heavy.width) * heavy.length;
+        heavy.area = 0;
+        for (const auto& [parent, child] : edges) {
+            std::vector<char> below(points.size(), 0);
+            below[child] = 1;
+            for (bool grew = true; grew;) {
+                grew = false;
+                for (const auto& [up, down] : edges)
+                    if (below[up] && !below[down] && !(up == parent && down == child)) below[down] = grew = true;
+            }
+            double side = 0, rest = 0;
+            for (std::size_t index = 0; index < points.size(); ++index) (below[index] ? side : rest) += amps[index];
+            const double branch = std::max(std::abs(side), std::abs(rest));
+            Nm width = std::numeric_limits<Nm>::max();
+            for (const std::size_t layer : {std::size_t{0}, board.rules.layers.size() - 1}) width = std::min(width, width_for(branch, board.rules.layers[layer].copper, false));
+            heavy.area += layout::to_mm(width) * length_of(points[parent], points[child]) / layout::constants::nano_scale.value;
+        }
         heavy.share = area > 0 ? heavy.area / area : 0;
         out.push_back(std::move(heavy));
     }
@@ -241,12 +266,41 @@ std::vector<HeavyNet> heavy_nets(const World& world) {
     return out;
 }
 
+HeavyCheck heavy_check(const World& world) {
+    const Board& board = world.board();
+    HeavyCheck check;
+    check.board_area = layout::to_mm(board.outline.x1 - board.outline.x0) * layout::to_mm(board.outline.y1 - board.outline.y0);
+    check.nets = heavy_nets(world);
+    for (const HeavyNet& heavy : check.nets) check.area += heavy.area;
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(3);
+    out << "D. nets off their plane with stated current: each branch of the shortest tree between their current-carrying pins, times the track the current through that branch needs on outer copper (IPC-2221; the current through a branch is the sum of the pin currents on one side of it), against the "
+        << check.board_area << " mm2 of the board's bounding box: " << check.nets.size() << " nets, " << check.area << " mm2 in all, " << std::setprecision(2) << check.share()
+        << " % of the board\n";
+    for (std::size_t index = 0; index < check.nets.size() && index < static_cast<std::size_t>(constants::heavy_listed.value); ++index) {
+        const HeavyNet& heavy = check.nets[index];
+        out << std::setprecision(3) << "  " << heavy.net << ": " << heavy.amps << " A, " << layout::to_mm(heavy.width) << " mm widest track, " << heavy.length << " mm between " << heavy.pins << " pins, "
+            << heavy.area << " mm2 charged branch by branch, " << std::setprecision(2) << heavy.share * constants::per_cent.value << " % of the board\n";
+    }
+    check.report = out.str();
+    return check;
+}
+
+HeavyCheck heavy_check(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
+    Board board = board_from_pcb(sexpr_loads(board_text), project);
+    keep_to_layers(board, setup);
+    state_currents(board, setup.pin_current);
+    state_references(board, setup.references);
+    HeavyCheck check = heavy_check(World(board));
+    check.report = "HEAVY CURRENT: the heavy-current figure of the route readiness check (section D), on the planned, unrouted board\n" + check.report;
+    return check;
+}
+
 Readiness route_ready(const Board& board, const RunSetup& setup) {
     const World planned(board);
     Readiness ready;
-    ready.board_area = layout::to_mm(board.outline.x1 - board.outline.x0) * layout::to_mm(board.outline.y1 - board.outline.y0);
     ready.split = split_pairs(planned);
-    ready.heavy = heavy_nets(planned);
+    ready.heavy = heavy_check(planned);
     World world(board);
     RunSetup pairs = setup;
     pairs.pairs_only = true;
@@ -295,16 +349,7 @@ Readiness route_ready(const Board& board, const RunSetup& setup) {
         << ready.overuse << " track widths and via sites";
     for (std::size_t index = 0; index < ready.crowded.size(); ++index) out << (index == 0 ? "; most crowded cells: " : ", ") << ready.crowded[index];
     out << "\n" << std::setprecision(3);
-    double total = 0;
-    for (const HeavyNet& heavy : ready.heavy) total += heavy.area;
-    out << "D. nets off their plane with stated current: the track their current needs on outer copper (IPC-2221) times the shortest tree between their current-carrying pins, against the "
-        << ready.board_area << " mm2 of the board's bounding box: " << ready.heavy.size() << " nets, " << total << " mm2 in all, " << std::setprecision(2)
-        << total / ready.board_area * constants::per_cent.value << " % of the board\n";
-    for (std::size_t index = 0; index < ready.heavy.size() && index < static_cast<std::size_t>(constants::heavy_listed.value); ++index) {
-        const HeavyNet& heavy = ready.heavy[index];
-        out << std::setprecision(3) << "  " << heavy.net << ": " << heavy.amps << " A, " << layout::to_mm(heavy.width) << " mm track, " << heavy.length << " mm between " << heavy.pins << " pins, "
-            << heavy.area << " mm2, " << std::setprecision(2) << heavy.share * constants::per_cent.value << " % of the board\n";
-    }
+    out << ready.heavy.report;
     out << (ready.ready() ? std::string("ROUTE READY: PASS\n") : "ROUTE READY: FAIL (" + std::to_string(ready.findings()) + " findings)\n");
     ready.report = out.str();
     return ready;

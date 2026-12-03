@@ -1223,7 +1223,10 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
         placement = gathering.placement();
         seated_board = gathering.board();
     }
-    const Problem problem = without_cut(stated, result.paths.cut);
+    Problem problem = without_cut(stated, result.paths.cut);
+    for (PadGap& rule : problem.constraints.pad_gaps)
+        if (rule.path && rule.derived && rule.rigid)
+            rule.limit = std::min(rule.limit, std::max(rule.reach, pad_gap_length(problem, rule, placement)) + hold_policy().hold_slack);
     const Problem dense = without_density(problem);
     Kernel attracted(dense, placement);
     attracted.set_board(seated_board);
@@ -1547,12 +1550,41 @@ LaidProblem warm_problem(const Problem& stated, const Placement& handed, const P
             for (const Violation& violation : kernel.violations())
                 for (const std::size_t part : {violation.part, violation.other})
                     if (part < reseat.size() && !problem.ownership.empty() && problem.ownership[part].owner) reseat[part] = 1;
-            if (std::any_of(reseat.begin(), reseat.end(), [](char flag) { return flag != 0; })) {
+            for (std::size_t part = 0; part < reseat.size(); ++part) {
+                if (!reseat[part]) continue;
+                std::vector<char> alone(reseat.size(), 0);
+                const std::size_t owner = *problem.ownership[part].owner;
+                for (std::size_t sibling = 0; sibling < alone.size(); ++sibling)
+                    alone[sibling] = sibling == part || (problem.ownership[sibling].owner && *problem.ownership[sibling].owner == owner);
                 const Snapshot held = kernel.snapshot();
                 const std::size_t breaches = kernel.violations().size();
-                park_owned(kernel, reseat);
-                const ConstructReport rebuilt = construct_owned(kernel, settings.pitch, static_cast<Nm>(constants::construct_reach.value), false, &reseat);
-                if (!rebuilt.unseated.empty() || kernel.violations().size() >= breaches) kernel.restore(held);
+                park_owned(kernel, alone);
+                const ConstructReport rebuilt = construct_owned(kernel, settings.pitch, static_cast<Nm>(constants::construct_reach.value), false, &alone);
+                if (rebuilt.unseated.empty() && kernel.violations().size() < breaches) continue;
+                kernel.restore(held);
+                const Bundles clusters = bundle(dense);
+                const std::vector<std::size_t>& cluster = clusters.units[clusters.unit_of[owner]];
+                park_owned(kernel, alone);
+                const Snapshot lifted = kernel.snapshot();
+                const auto rebuilt_whole = [&] {
+                    if (!rehome(kernel, cluster)) return false;
+                    const ConstructReport again = construct_owned(kernel, settings.pitch, static_cast<Nm>(constants::construct_reach.value), false, &alone);
+                    return again.unseated.empty() && kernel.violations().size() < breaches;
+                };
+                bool moved_whole = rebuilt_whole();
+                for (const Side side : {Side::east, Side::south, Side::west, Side::north}) {
+                    if (moved_whole) break;
+                    kernel.restore(lifted);
+                    const Box hull = hull_at(dense, kernel.placement(), cluster);
+                    moved_whole = widen(kernel, settings, side, std::max(hull.width(), hull.height())) && rebuilt_whole();
+                }
+                if (moved_whole) {
+                    result.convergence += "WARM START: " + problem.parts[owner].reference + " moved with the parts it owns to make room for them" +
+                                          (kernel.board().width != held.board.width || kernel.board().height != held.board.height ? ", the outline opened for it" : "") + "\n";
+                    continue;
+                }
+                for (const std::string& cause : rebuilt.causes) result.convergence += "WARM START: " + cause + "\n";
+                kernel.restore(held);
             }
             const std::size_t after = kernel.violations().size() + start_debt(kernel);
             if (after == 0 || after >= before) break;
@@ -1571,10 +1603,11 @@ LaidProblem warm_problem(const Problem& stated, const Placement& handed, const P
     if (!left.empty() || owed > 0) {
         text << "WARM START: " << left.size() << " breaches and " << owed << " staged rules left:";
         for (std::size_t index = 0; index < left.size() && index < static_cast<std::size_t>(constants::mismatches_named.value); ++index)
-            text << " " << breach_name(left[index].kind) << ":" << problem.parts[left[index].part].reference;
-        throw LayoutError("layout: " + text.str());
+            text << " " << breach_name(left[index].kind) << ":" << problem.parts[left[index].part].reference
+                 << (left[index].other < problem.parts.size() && left[index].other != left[index].part ? "/" + problem.parts[left[index].other].reference : std::string());
+        throw LayoutError("layout: " + text.str() + "\n" + result.convergence);
     }
-    result.convergence = text.str();
+    result.convergence = text.str() + result.convergence;
     result.paths.report = text.str();
     result.paths.cut = cut;
     return {std::move(result), problem, kernel.placement(), kernel.board()};

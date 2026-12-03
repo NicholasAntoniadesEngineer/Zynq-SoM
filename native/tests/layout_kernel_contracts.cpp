@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <optional>
 #include <random>
 #include <string>
 #include <tuple>
@@ -41,6 +42,9 @@ constexpr Nm sense_limit = 6 * unit;
 constexpr Point sensor_site{60 * unit, 70 * unit}, rear_site{80 * unit, 60 * unit};
 constexpr Point west_end{2 * unit, 40 * unit}, east_end{98 * unit, 40 * unit}, west_part{30 * unit, 20 * unit}, east_part{70 * unit, 60 * unit};
 constexpr Nm wide_track = 2 * unit, narrow_track = unit / 2;
+constexpr Nm fan_via = 9 * unit / 20, fan_pad_end = 12 * unit / 5, fan_pad_root = 8 * unit / 5, fan_pad_half = unit / 8, fan_pitch = unit / 2;
+constexpr Nm centre_half = 3 * unit / 2, fan_inside = unit, fan_outside = 23 * unit / 20;
+constexpr int fan_pins = 4;
 constexpr Point tap_owner{20 * unit, 60 * unit}, tap_mate{40 * unit, 60 * unit};
 constexpr Point tap_beside{23 * unit, 60 * unit}, tap_between{30 * unit, 61 * unit}, tap_astray{30 * unit, 70 * unit};
 constexpr Point round_first{30 * unit, 60 * unit}, round_second{33 * unit, 63 * unit};
@@ -92,6 +96,7 @@ constexpr Point row_follower{43 * unit / 5, 6 * unit / 5}, row_stop{12 * unit, 6
 constexpr Point west_edge_site{6 * unit / 5, 40 * unit}, near_west_site{3 * unit, 20 * unit}, by_module_site{63 * unit, 40 * unit};
 constexpr std::uint64_t walk_seed = 20261111;
 constexpr int walk_steps = 400;
+constexpr std::uint64_t walk_actions = 5;
 constexpr Nm walk_range = 4 * unit, walk_grid = unit / 20;
 }
 
@@ -790,6 +795,57 @@ void round_courtyards_keep_the_gap() {
     require(has(Kernel(scene.problem, scene.placement).violations(), Breach::spacing), "discs nearer than the gap breach it");
     require(courtyard_gap(scene.problem, 0, scene.placement.front(), 1, scene.placement.back()) < to_mm(fixture::middle_gap),
             "the measured gap between the discs is below the one asked");
+}
+
+Placement checked_walk(bool checking) {
+    Scene scene;
+    const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    const auto wide = scene.footprint("wide", square_variant(fixture::wide_half, fixture::passive_pins, true));
+    const auto dot = scene.footprint("dot", square_variant(fixture::pad_half, 1, false));
+    scene.add("A", "one", smd, fixture::cluster_first);
+    scene.add("B", "two", smd, fixture::cluster_second);
+    scene.add("C", "three", smd, fixture::cluster_third);
+    scene.add("D", "four", smd, fixture::cluster_fourth);
+    scene.add("J", "five", wide, fixture::subject_site);
+    scene.add("TP", "six", dot, fixture::tap_beside).part_class = schgen::PartClass::test_point;
+    const auto signal = scene.net("signal", Category::signal);
+    const auto power = scene.net("power", Category::power);
+    for (const std::size_t part : {std::size_t{0}, std::size_t{1}, std::size_t{4}, std::size_t{5}}) scene.connect(signal, part);
+    scene.connect(power, 2);
+    scene.connect(power, 3);
+    scene.problem.constraints.taps.push_back({5, 0, static_cast<int>(signal), fixture::construct_reach, "test point on signal"});
+    Kernel kernel(scene.problem, scene.placement);
+    kernel.set_checking(checking);
+    std::mt19937_64 random(fixture::walk_seed);
+    const Nm span = 2 * fixture::walk_range / fixture::walk_grid + 1;
+    std::optional<Snapshot> saved;
+    for (int step = 0; step < fixture::walk_steps; ++step) {
+        const std::size_t part = random() % scene.problem.parts.size();
+        Pose pose = kernel.placement()[part];
+        pose.at = {pose.at.x + (static_cast<Nm>(random() % span) - span / 2) * fixture::walk_grid,
+                   pose.at.y + (static_cast<Nm>(random() % span) - span / 2) * fixture::walk_grid};
+        pose.turn = static_cast<Turn>(random() % turn_count);
+        switch (random() % fixture::walk_actions) {
+        case 0: kernel.probe({{part, pose}}); break;
+        case 1: kernel.move(part, pose); break;
+        case 2:
+            if (kernel.parked(part)) kernel.seat(part, pose);
+            else if (kernel.movable_alone(part)) kernel.park(part);
+            break;
+        case 3:
+            if (saved) kernel.restore(*saved);
+            saved = kernel.snapshot();
+            break;
+        default: kernel.move_many({{part, pose}, {(part + 1) % scene.problem.parts.size(), kernel.placement()[(part + 1) % scene.problem.parts.size()]}});
+        }
+    }
+    kernel.verify();
+    return kernel.placement();
+}
+
+void reused_results_match_a_full_recompute() {
+    require(checked_walk(true) == checked_walk(false),
+            "with every reused shape, cell list and test point stub checked against a full recompute after each step, the walk ends where it ends unchecked");
 }
 
 Placement random_walk() {
@@ -1525,6 +1581,56 @@ void pin_exits_stay_clear() {
     require(std::string(breach_name(Breach::exit)) == "exit", "the breach has a name");
 }
 
+Variant fan_chip(bool centre_pad) {
+    Variant chip;
+    chip.gate_box = {-fixture::fan_pad_end, -fixture::fan_pad_end, fixture::fan_pad_end, fixture::fan_pad_end};
+    chip.body_box = chip.gate_box;
+    chip.court_boxes.push_back(chip.gate_box);
+    for (const Nm side : {Nm{-1}, Nm{1}})
+        for (int pin = 0; pin < fixture::fan_pins; ++pin) {
+            const Nm y = (2 * pin - fixture::fan_pins + 1) * fixture::fan_pitch / 2;
+            const Box box = side < 0 ? Box{-fixture::fan_pad_end, y - fixture::fan_pad_half, -fixture::fan_pad_root, y + fixture::fan_pad_half}
+                                     : Box{fixture::fan_pad_root, y - fixture::fan_pad_half, fixture::fan_pad_end, y + fixture::fan_pad_half};
+            chip.pads.push_back({std::to_string(chip.pads.size() + 1), {(box.x0 + box.x1) / 2, y}, box, false, 0});
+            chip.pad_hull = chip.pad_hull ? united(*chip.pad_hull, box) : box;
+        }
+    if (centre_pad) {
+        const Box centre{-fixture::centre_half, -fixture::centre_half, fixture::centre_half, fixture::centre_half};
+        chip.pads.push_back({std::to_string(chip.pads.size() + 1), {0, 0}, centre, false, 0});
+    }
+    index_names(chip);
+    return chip;
+}
+
+void pins_shut_in_by_their_own_pad_keep_room_for_a_via_fan_out() {
+    const auto scene_of = [](bool centre_pad, Nm gap) {
+        Scene scene;
+        scene.problem.rules.copper_clearance = fixture::escape_clearance;
+        scene.problem.rules.exit_width = fixture::escape_track;
+        scene.problem.rules.exit_via = fixture::fan_via;
+        scene.problem.rules.exit_reach = fixture::fan_via + fixture::escape_clearance;
+        scene.problem.rules.exit_crowd = fixture::escape_track + 2 * fixture::escape_clearance;
+        scene.problem.rules.exit_pins = static_cast<std::size_t>(2 * fixture::fan_pins);
+        const auto chip = scene.footprint("chip", fan_chip(centre_pad));
+        const auto dot = scene.footprint("dot", square_variant(fixture::pad_half, 1, false));
+        scene.add("U", "one", chip, fixture::chip_site);
+        const Nm pin_y = -fixture::fan_pitch / 2;
+        scene.add("C", "two", dot, {fixture::chip_site.x - fixture::fan_pad_end - gap - fixture::pad_half, fixture::chip_site.y + pin_y});
+        for (std::size_t pad = 0; pad < scene.problem.parts[0].pad_nets.size(); ++pad) {
+            const auto net = scene.net("N" + std::to_string(pad), Category::signal);
+            scene.problem.parts[0].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({0, pad});
+        }
+        scene.connect(scene.net("OTHER", Category::signal), 1);
+        return scene;
+    };
+    const auto shut = [&](bool centre_pad, Nm gap) { return has(Kernel(scene_of(centre_pad, gap).problem, scene_of(centre_pad, gap).placement).violations(), Breach::exit); };
+    require(shut(true, fixture::fan_inside),
+            "a part's pad closer to the end of a pin than a two-row staggered via fan-out needs closes the way out when the pin's own centre pad stands behind it");
+    require(!shut(true, fixture::fan_outside), "the same pad beyond the depth of the fan-out leaves the way out open");
+    require(!shut(false, fixture::fan_inside), "with nothing of its own behind the pin, the pin may escape inward, and only the one via in front of it is kept");
+}
+
 Variant row_chip() {
     Variant chip;
     chip.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
@@ -1622,6 +1728,8 @@ int main() {
         path_unit_brings_a_path_to_one_face();
         path_units_cut_between_edges_and_leave_held_subsystems();
         warm_start_repairs_only_what_the_rules_reject();
+        reused_results_match_a_full_recompute();
+        pins_shut_in_by_their_own_pad_keep_room_for_a_via_fan_out();
         path_ties_measure_named_pads_of_both_parts();
         plug_paths_stay_clear();
         blocked_plug_paths_are_repaired();
