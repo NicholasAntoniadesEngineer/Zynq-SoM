@@ -2155,7 +2155,7 @@ void stubs_leave_every_pin_a_way_out() {
 
 void boards_are_routed_in_several_orders() {
     using namespace fixture;
-    RoutedBoard few{"", "", "", false, 1, 4, 2, 90.0}, many{"", "", "", false, 2, 0, 1, 10.0};
+    RoutedBoard few{"", "", "", false, false, 1, 4, 2, 90.0}, many{"", "", "", false, false, 2, 0, 1, 10.0};
     require(routed_better(few, many) && !routed_better(many, few), "the route with fewer connections open is the better one whatever else it has");
     many.open = few.open;
     require(routed_better(many, few), "with as many open, the one with fewer faults found by the check is better");
@@ -2163,6 +2163,34 @@ void boards_are_routed_in_several_orders() {
     require(routed_better(many, few), "with as many faults, the one with less track is better");
     many.length = few.length;
     require(routed_better(many, few) && !routed_better(few, many), "with all of them equal, the earlier order is kept, so the choice is the same on every run");
+    const auto route_of = [](std::size_t order, bool complete, bool stopped, std::size_t open, double length) {
+        RoutedBoard one{"", "", "", complete, stopped, open, 0, order, length};
+        return one;
+    };
+    const std::vector<RoutedBoard> clean_two{route_of(0, false, false, 3, 10.0), route_of(1, false, false, 1, 10.0), route_of(2, true, false, 0, 90.0), route_of(3, true, false, 0, 10.0)};
+    require(clean_two[kept_route(clean_two, 4)].order == 2, "of the orders complete and clean the lowest is kept, even when a higher one has less track");
+    const std::vector<RoutedBoard> stopped_above{route_of(0, false, false, 3, 10.0), route_of(1, true, false, 0, 50.0), route_of(2, false, true, 0, 0.0), route_of(3, true, false, 0, 10.0)};
+    require(stopped_above[kept_route(stopped_above, 4)].order == 1, "an order stopped above one complete and clean does not change the order kept");
+    const std::vector<RoutedBoard> none_clean{route_of(0, false, false, 3, 10.0), route_of(1, false, false, 1, 50.0), route_of(2, false, false, 1, 20.0)};
+    require(none_clean[kept_route(none_clean, 3)].order == 2, "with no order complete and clean the fewest open, then the least track, is kept");
+    const std::vector<RoutedBoard> stopped_wrongly{route_of(0, false, false, 3, 10.0), route_of(1, false, true, 0, 0.0), route_of(2, true, false, 0, 10.0)};
+    refuses([&] { kept_route(stopped_wrongly, 3); }, "an order stopped below every order complete and clean is refused");
+    {
+        Board stopping = board_of(2);
+        stopping.validate();
+        World world(stopping);
+        const std::atomic<std::size_t> lowest{1};
+        RunSetup late;
+        late.order = 2;
+        late.lowest_clean = &lowest;
+        const RunReport cut = route_all(world, late);
+        require(cut.stopped && world.routed().empty(), "an order above one already complete and clean stops before it lays a net");
+        RunSetup early;
+        early.order = 1;
+        early.lowest_clean = &lowest;
+        World other(stopping);
+        require(!route_all(other, early).stopped, "the order complete and clean is not stopped by itself");
+    }
     Board board = board_of(2);
     board.validate();
     RunSetup stated;
@@ -2175,6 +2203,13 @@ void boards_are_routed_in_several_orders() {
     RunSetup none;
     none.orders = 0;
     refuses([&] { route_board(sample_board, schgen::parse_json_text(sample_project), none); }, "a route with no order of the nets is refused");
+}
+
+void known_faults_match_the_check() {
+    verify_faults(true);
+    fenced_pins_are_negotiated_free();
+    wide_copper_stays_for_thin_nets();
+    verify_faults(false);
 }
 
 void pour_widths_match_the_path_by_path_flow() {
@@ -2191,6 +2226,7 @@ void pour_widths_match_the_path_by_path_flow() {
 int main() {
     try {
         pour_widths_match_the_path_by_path_flow();
+        known_faults_match_the_check();
         pad_vias_follow_the_setup();
         boards_are_routed_in_several_orders();
         planner_agrees_with_the_check();

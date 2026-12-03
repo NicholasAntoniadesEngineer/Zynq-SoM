@@ -24,6 +24,11 @@
 namespace schgen::route {
 namespace {
 
+std::atomic<bool> faults_verified{false};
+
+bool verifying_faults() { return faults_verified.load(); }
+
+
 struct Terminal {
     std::vector<std::size_t> items;
     Point centre;
@@ -1655,6 +1660,8 @@ std::vector<JoinJob> join_jobs(const World& world) {
     return out;
 }
 
+void verify_faults(bool verify) { faults_verified.store(verify); }
+
 RunReport route_all(World& world, const RunSetup& stated) {
     const Board& board = world.board();
     std::vector<State> states;
@@ -1697,6 +1704,10 @@ RunReport route_all(World& world, const RunSetup& stated) {
     }
     RunReport report;
     RunSetup setup = stated;
+    if (stated.lowest_clean && stated.lowest_clean->load() < stated.order) {
+        report.stopped = true;
+        return report;
+    }
     for (const ShutExit& shut : shut_exits(world)) report.shut_pins.push_back(shut.pin + " (" + shut.blocker + ")");
     std::vector<const Job*> listed;
     for (const State& state : states) listed.push_back(&state.job);
@@ -1710,6 +1721,14 @@ RunReport route_all(World& world, const RunSetup& stated) {
         if (stated.progress) stated.progress(line);
     };
     auto stage_start = std::chrono::steady_clock::now();
+    auto part_start = stage_start;
+    std::size_t part_opened = 0;
+    const auto part = [&](const std::string& name) {
+        const auto now = std::chrono::steady_clock::now();
+        report.parts.push_back({name, std::chrono::duration<double>(now - part_start).count(), report.opened - part_opened});
+        part_start = now;
+        part_opened = report.opened;
+    };
     std::size_t stage_joined = 0;
     const auto stage = [&](const std::string& name, std::size_t joined) {
         const auto now = std::chrono::steady_clock::now();
@@ -1758,6 +1777,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
     Keeper keeper(world, states, setup.search);
     const Stubs stubs = lay_stubs(world, states, setup.search.lanes, setup.search, paired, keeper);
     tell("exit stubs " + std::to_string(stubs.laid));
+    part("exit stubs");
     report.stubs = stubs.laid;
     report.inward = stubs.inward;
     report.drilled_stubs = stubs.drilled;
@@ -1847,6 +1867,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         stitch_returns(world, laid, board.nets[static_cast<std::size_t>(one.job.net)].name, report, keeper);
     }
+    part("pairs");
     std::vector<GlobalNet> planned;
     for (const State& state : states) {
         if (state.coupled || (state.resumed && whole(state))) continue;
@@ -1871,6 +1892,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
     report.global_overuse = global.report.overuse.empty() ? 0 : global.report.overuse[global.report.kept - 1];
     report.crowded_cells = global.report.crowded;
     setup.search.guide = &global.guide;
+    part("global plan");
     tell("global plan in " + std::to_string(global.report.rounds) + " rounds, overuse left " + std::to_string(global.report.overuse.empty() ? 0.0 : global.report.overuse.back()));
     tell("pairs coupled " + std::to_string(report.coupled_pairs) + " of " + std::to_string(couples.size()) + ", lattice points " + std::to_string(report.opened));
     report.held = keeper.held;
@@ -1992,8 +2014,15 @@ RunReport route_all(World& world, const RunSetup& stated) {
         for (const State& state : states) total += state.outcome.links;
         return total;
     };
+    part("sense tracks");
+    const auto stopped = [&] {
+        if (!stated.lowest_clean || stated.lowest_clean->load() >= stated.order) return false;
+        report.stopped = true;
+        return true;
+    };
     stage("setup, stubs, pairs, global plan and sense tracks", joined_now());
     for (std::size_t index = 0; index < states.size(); ++index) {
+        if (stopped()) return report;
         route(setup, states[index], false);
         if (states[index].outcome.joined < states[index].outcome.links)
             tell("first pass open " + board.nets[static_cast<std::size_t>(states[index].job.net)].name + ": " + std::to_string(states[index].outcome.joined) + " of " + std::to_string(states[index].outcome.links) +
@@ -2012,10 +2041,40 @@ RunReport route_all(World& world, const RunSetup& stated) {
     talks.search.tolls = &tolls;
     const auto name_of = [&](std::size_t index) { return board.nets[static_cast<std::size_t>(states[index].job.net)].name; };
     const auto open_of = [&](const State& state) { return !state.coupled && state.outcome.joined < state.outcome.links; };
+    struct Spent {
+        double seconds = 0;
+        std::size_t opened = 0;
+    };
+    std::map<std::string, Spent> spent;
+    const auto timed = [&](const std::string& step, const auto& work) {
+        const auto started = std::chrono::steady_clock::now();
+        const std::size_t opened = report.opened;
+        work();
+        spent[step].seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+        spent[step].opened += report.opened - opened;
+    };
+    const auto spent_text = [&](const std::string& net) {
+        std::ostringstream text;
+        text << std::fixed << std::setprecision(1) << "  steps for " << net << ":";
+        for (const auto& [step, used] : spent) text << " " << step << " " << used.seconds << " s, " << static_cast<double>(used.opened) / constants::points_per_million.value << " M points;";
+        spent.clear();
+        return text.str();
+    };
     const auto faults_now = [&] {
-        const CheckReport judged = verify(board, world.routed());
+        CheckReport judged;
+        timed("checking faults", [&] { judged = verify(board, world.routed()); });
         return judged.shorts.size() + judged.clearances.size() + judged.holes.size() + judged.edges.size() + judged.keepouts.size() + judged.strays.size() + judged.splits.size() +
                judged.starved.size() + judged.taps.size() + judged.pours.size() + (judged.capped ? 0 : judged.padded.size());
+    };
+    std::optional<std::size_t> known_faults;
+    const auto faults_at_start = [&] {
+        if (!known_faults) return faults_now();
+        if (verifying_faults()) {
+            const std::size_t counted = faults_now();
+            if (counted != *known_faults)
+                throw RouteError("route: the check finds " + std::to_string(counted) + " faults on a board whose copper is the one it found " + std::to_string(*known_faults) + " on");
+        }
+        return *known_faults;
     };
     struct Moved {
         std::size_t when = 0;
@@ -2075,6 +2134,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
         report.passes = round + 1;
         bool changed = false;
         for (const std::size_t failed : open_now) {
+            if (stopped()) return report;
             if (!open_of(states[failed])) continue;
             const auto settled = settled_fail.find(failed);
             if (settled != settled_fail.end() && !changed_within(settled->second)) {
@@ -2086,7 +2146,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
             {
                 const std::size_t mark = world.mark();
                 const State plain = states[failed];
-                route(talks, states[failed], false);
+                spent.clear();
+                timed("plain re-route", [&] { route(talks, states[failed], false); });
                 if (states[failed].outcome.joined < plain.outcome.joined) {
                     const State seen = states[failed];
                     world.rollback(mark);
@@ -2100,6 +2161,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 }
                 changed = changed || states[failed].outcome.joined > plain.outcome.joined;
                 if (states[failed].items != plain.items) {
+                    known_faults.reset();
                     std::optional<Box> box;
                     bound_items(states[failed].items, box);
                     bound_items(plain.items, box);
@@ -2107,7 +2169,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 }
             }
             if (!open_of(states[failed])) continue;
-            const std::size_t mark = world.mark(), had = joined_now(), start_faults = faults_now();
+            const std::size_t mark = world.mark(), had = joined_now(), start_faults = faults_at_start();
             std::vector<std::size_t> touched{failed};
             std::vector<State> before{states[failed]};
             std::vector<std::size_t> firm;
@@ -2118,6 +2180,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
             std::optional<Box> area;
             for (const Terminal& terminal : states[failed].job.terminals) bound_items(terminal.items, area);
             for (std::size_t attempt = 0; attempt < static_cast<std::size_t>(constants::rip_chain.value) && open_of(states[failed]); ++attempt) {
+                if (stopped()) return report;
                 State& open = states[failed];
                 RunSetup held = talks;
                 std::size_t first_open = open.job.terminals.size();
@@ -2127,8 +2190,14 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 held.search.firm.insert(held.search.firm.end(), firm.begin(), firm.end());
                 std::sort(held.search.firm.begin(), held.search.firm.end());
                 held.search.firm.erase(std::unique(held.search.firm.begin(), held.search.firm.end()), held.search.firm.end());
+                const auto searched = std::chrono::steady_clock::now();
+                const std::size_t searched_opened = report.opened;
                 route(held, open, false);
-                if (!open_of(open)) break;
+                if (!open_of(open)) {
+                    spent["searches through copper"].seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - searched).count();
+                    spent["searches through copper"].opened += report.opened - searched_opened;
+                    break;
+                }
                 bound_items(open.wall_items, area);
                 if (open.through)
                     for (const Item& item : open.through->items) area = area ? layout::united(*area, item.shape.bound()) : item.shape.bound();
@@ -2214,6 +2283,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     given_up.insert(pin);
                     return true;
                 };
+                spent["searches through copper"].seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - searched).count();
+                spent["searches through copper"].opened += report.opened - searched_opened;
                 if (crossing.empty()) {
                     if (give_up("; no way is left through copper that can move")) continue;
                     break;
@@ -2222,6 +2293,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     tried += "; its way would move more than " + std::to_string(static_cast<std::size_t>(constants::rip_most.value)) + " nets";
                     break;
                 }
+                const auto relaid = std::chrono::steady_clock::now();
+                const std::size_t relaid_opened = report.opened;
                 const std::size_t step = world.mark();
                 const State open_before = open;
                 std::vector<State> moved_before;
@@ -2260,6 +2333,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     route(talks, states[crossing[slot]], false);
                     if (states[crossing[slot]].outcome.joined < moved_before[slot].outcome.joined) stuck.push_back(slot);
                 }
+                spent["moved nets and the open net laid again"].seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - relaid).count();
+                spent["moved nets and the open net laid again"].opened += report.opened - relaid_opened;
                 std::string names;
                 for (const std::size_t other : crossing) names += " " + name_of(other);
                 const bool landed = open.job.plane ? open.done[pin] != 0 : open.outcome.joined > open_before.outcome.joined;
@@ -2296,7 +2371,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 world.rollback(mark);
                 for (std::size_t slot = 0; slot < touched.size(); ++slot) states[touched[slot]] = before[slot];
                 if (area) settled_fail[failed] = {clock, *area};
+                known_faults = start_faults;
                 tell("  " + std::to_string(touched.size() - 1) + " nets tried for " + name_of(failed) + ", no better than its start (" + std::to_string(had) + " joined), put back (" + tried + ")");
+                tell(spent_text(name_of(failed)));
                 states[failed].tried = tried + ", so all were put back";
                 continue;
             }
@@ -2310,6 +2387,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
             }
             tell("  " + std::to_string(touched.size() - 1) + " nets moved for " + name_of(failed) + ", joined " + std::to_string(now) + " against " + std::to_string(had) + ", check faults " +
                  std::to_string(found) + " against " + std::to_string(start_faults) + ", kept");
+            tell(spent_text(name_of(failed)));
+            known_faults = found;
             states[failed].tried = tried;
             report.ripped += touched.size() - 1;
             changed = true;
@@ -2342,20 +2421,6 @@ RunReport route_all(World& world, const RunSetup& stated) {
         if (better == 0) break;
     }
     stage("tidy", joined_now());
-    for (State& state : states) {
-        if (state.coupled || state.outcome.joined == state.outcome.links) continue;
-        const std::size_t mark = world.mark();
-        const State before = state;
-        if (!state.job.plane) lift(world, state);
-        route(talks, state, false);
-        if (state.outcome.joined > before.outcome.joined) {
-            ++report.late;
-            continue;
-        }
-        world.rollback(mark);
-        state = before;
-    }
-    stage("late retry", joined_now());
     for (const State& state : states) {
         report.links += state.outcome.links;
         report.joined += state.outcome.joined;
@@ -2369,6 +2434,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
 
 std::string RunReport::timing() const {
     std::string out;
+    for (const RunPart& entry : parts) out += "SETUP PART " + entry.name + ": " + std::to_string(entry.seconds) + " s, " + std::to_string(entry.opened) + " lattice points\n";
     for (const RunStage& entry : stages)
         out += "STAGE " + entry.name + ": " + std::to_string(entry.seconds) + " s, " + std::to_string(entry.gained) + " connections joined in it, " + std::to_string(entry.joined) + " joined after it\n";
     return out;
@@ -2406,7 +2472,6 @@ std::string RunReport::summary(const Board& board) const {
     for (const auto& [gap, row] : ranked) out += "    " + row + "\n";
     out += "  nets made shorter or given fewer vias when routed again alone: " + std::to_string(tidied) + ", saving the equal of " +
            std::to_string(static_cast<long long>(std::llround(tidy_saved / 1e6))) + " mm\n";
-    out += "  open nets that joined more when tried once more after that: " + std::to_string(late) + "\n";
     std::size_t necked = 0;
     for (const NetOutcome& outcome : nets) {
         const Nm stated = board.rules.classes[board.nets[static_cast<std::size_t>(outcome.net)].net_class].track;

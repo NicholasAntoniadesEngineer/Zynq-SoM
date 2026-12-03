@@ -39,13 +39,14 @@ struct RailPours {
 RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const RunSetup& setup, std::size_t power_seeds, std::size_t threads);
 struct RoutedBoard {
     std::string board_text, report, left;
-    bool complete = false;
+    bool complete = false, stopped = false;
     std::size_t open = 0, faults = 0, order = 0;
     double length = 0;
 };
 
 RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup);
 bool routed_better(const RoutedBoard& one, const RoutedBoard& two);
+std::size_t kept_route(const std::vector<RoutedBoard>& routed, std::size_t orders);
 RoutedBoard check_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup);
 std::optional<int> run_route_command(int argc, char** argv);
 

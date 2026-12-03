@@ -2,6 +2,7 @@
 
 #include "schgen/route_search.hpp"
 
+#include <atomic>
 #include <functional>
 #include <map>
 #include <set>
@@ -19,6 +20,7 @@ inline constexpr NamedConstant rip_toll{"rip_toll", 1, "ratio", "policy",
     "added to the factor on the cost of crossing a net's copper each time that net is pulled out to let another through: a search through routed copper then goes round a net that has already given way once rather than through it again, so two nets do not displace each other in turn"};
 inline constexpr NamedConstant rip_chain{"rip_chain", 4, "searches", "policy",
     "searches through routed copper one negotiation for an open net may make: each lifts the copper its way crosses, lays the open net along that way and lays the lifted nets again; a lifted net that cannot be laid again is put back and its copper may not be crossed by the next search, so every further search either joins the net or has learned one more piece of copper that cannot move"};
+inline constexpr NamedConstant points_per_million{"points_per_million", 1000000, "points", "definition", "lattice points in a million, to print the search volume of a step"};
 inline constexpr NamedConstant rip_most{"rip_most", 8, "nets", "policy",
     "most nets one negotiation may move besides its open net; a net whose way would move more is left open in that pass. Each moved net is searched for again, so the work of an exchange grows with this, and KiCadRoutingTools reports that small limits beat large ones (docs/rip-up-reroute.md, read 2026-11-27); on the motor carrier one unlimited exchange round a rail ran for over twenty minutes"};
 inline constexpr NamedConstant probe_budget{"probe_budget", 30000, "points", "policy",
@@ -54,14 +56,14 @@ inline constexpr NamedConstant progress_stride{"progress_stride", 50, "nets", "p
     "nets laid between two lines of the progress log in the first pass: about thirty lines on the carrier's 1500 connections, enough to see where a long run spends its time without a line per net"};
 inline constexpr NamedConstant keep_reach{"keep_reach", 3000000, "nm", "policy",
     "distance from copper laid before routing (exit stubs, the vias of pins between a pair's pads, coupled pairs and their return vias) within which a pin not yet searched is searched for its way out before the copper is kept; the length of the lane kept in front of an exit stub, which is long enough for a pin's track to leave its row and reach a via site. A pin already searched keeps the way it was found by, and is searched again only when copper is laid across that way"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million};
 }
 
 struct RunSetup {
     SearchSetup search;
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
     std::size_t orders = 1, order = 0;
-    bool pairs_only = false, senses_alone = false, drops_alone = false, pad_vias = true, negotiate = false, resume = false, tidy = true, tidy_resumed = false;
+    bool pairs_only = false, senses_alone = false, drops_alone = false, stop_orders = true, pad_vias = true, negotiate = false, resume = false, tidy = true, tidy_resumed = false;
     std::map<std::string, std::vector<std::string>> class_layers = {};
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};
@@ -69,6 +71,7 @@ struct RunSetup {
     std::vector<std::string> bound = {};
     std::map<std::string, std::string> taps = {};
     std::vector<std::string> references = {};
+    const std::atomic<std::size_t>* lowest_clean = nullptr;
     std::set<std::string> only = {};
     std::function<void(const std::string&)> progress = {};
 };
@@ -96,9 +99,15 @@ struct RunStage {
     std::size_t joined = 0, gained = 0;
 };
 
+struct RunPart {
+    std::string name;
+    double seconds = 0;
+    std::size_t opened = 0;
+};
+
 struct RunReport {
     std::vector<NetOutcome> nets;
-    std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, inward = 0, drilled_stubs = 0, tidied = 0, late = 0;
+    std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, inward = 0, drilled_stubs = 0, tidied = 0;
     double tidy_saved = 0;
     std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, unmatched_pairs = 0, held = 0, kept_opened = 0;
     std::vector<std::string> bare_changes;
@@ -110,6 +119,7 @@ struct RunReport {
     std::size_t resumed = 0, resumed_nets = 0, kept_pairs = 0;
     std::vector<std::string> lifted;
     std::vector<RunStage> stages;
+    std::vector<RunPart> parts;
     std::vector<std::pair<double, std::string>> pair_skews;
     double length = 0;
     std::vector<std::size_t> pass_failures;
@@ -118,6 +128,7 @@ struct RunReport {
     std::vector<int> coupled_nets;
     std::vector<Lane> lanes;
     double global_overuse = 0;
+    bool stopped = false;
     std::vector<std::string> crowded_cells;
     bool complete() const { return links == joined; }
     std::string summary(const Board& board) const;
@@ -152,5 +163,6 @@ std::vector<PairNets> differential_pairs(const World& world);
 std::vector<CrowdedPin> crowded_pins(const World& world);
 std::vector<JoinJob> join_jobs(const World& world);
 RunReport route_all(World& world, const RunSetup& setup);
+void verify_faults(bool verify);
 
 }
