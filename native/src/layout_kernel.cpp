@@ -584,9 +584,9 @@ Kernel::Shape Kernel::shape_of(std::size_t part, const Pose& pose) const {
             continue;
         const Box land = shape.lands[exit.pad].box;
         const Point out = turned(exit.out, pose.turn);
-        const Nm half = problem_.rules.exit_width / 2;
+        const Nm half = exit.shut ? std::max(problem_.rules.exit_width, problem_.rules.exit_via) / 2 : problem_.rules.exit_width / 2;
         const Point centre{(land.x0 + land.x1) / 2, (land.y0 + land.y1) / 2};
-        const Nm length = std::max(land.x1 - land.x0, land.y1 - land.y0) / 2 + problem_.rules.exit_reach + half;
+        const Nm length = std::max(land.x1 - land.x0, land.y1 - land.y0) / 2 + (exit.shut ? fan_depth(exit.pitch) : problem_.rules.exit_reach + half);
         const Point end{centre.x + out.x * length, centre.y + out.y * length};
         const Nm across_x = out.x == 0 ? half : 0, across_y = out.y == 0 ? half : 0;
         const Nm seated = length - half;
@@ -771,6 +771,22 @@ bool Kernel::via_blocked(std::size_t owner, const Pose& pose, const Shape& guest
     return false;
 }
 
+Nm Kernel::fan_depth(Nm pitch) const {
+    const Rules& rules = problem_.rules;
+    const double via = static_cast<double>(rules.exit_via), gap = static_cast<double>((rules.exit_crowd - rules.exit_width) / 2),
+                 track = static_cast<double>(rules.exit_width), step = static_cast<double>(pitch);
+    if (step <= 0) throw LayoutError("layout: a row of crowded pins has no pitch to fan its vias out over");
+    if (step <= track + gap)
+        throw LayoutError("layout: no number of via rows fans out pins at a " + std::to_string(to_mm(pitch)) + " mm pitch, as each row adds a track and its gap between two vias of a row");
+    std::size_t rows = 1;
+    while (static_cast<double>(rows) * step < via + gap + static_cast<double>(rows - 1) * (track + gap)) ++rows;
+    if (rows > 1 && step < via / 2 + gap + track / 2)
+        throw LayoutError("layout: a track cannot pass a via of the neighbouring pin at a " + std::to_string(to_mm(pitch)) + " mm pitch");
+    const double first = gap + via / 2;
+    const double offset = rows > 1 ? std::sqrt(std::max(0.0, (via + gap) * (via + gap) - step * step)) : 0.0;
+    return static_cast<Nm>(std::ceil(first + static_cast<double>(rows - 1) * offset + via / 2));
+}
+
 std::vector<Kernel::ExitPad> Kernel::exit_pads_of(const Variant& variant) const {
     std::vector<ExitPad> found;
     const Rules& rules = problem_.rules;
@@ -794,7 +810,22 @@ std::vector<Kernel::ExitPad> Kernel::exit_pads_of(const Variant& variant) const 
             if (other != pad && !gap_at_least(box, variant.pads[other].copper(), rules.exit_crowd)) crowders.push_back(other);
         if (crowders.empty()) continue;
         const Nm sign = (wide > tall ? (box.x0 + box.x1) * count >= across : (box.y0 + box.y1) * count >= down) ? 1 : -1;
-        found.push_back({pad, wide > tall ? Point{sign, 0} : Point{0, sign}, std::move(crowders)});
+        const Point out = wide > tall ? Point{sign, 0} : Point{0, sign};
+        Nm pitch = std::numeric_limits<Nm>::max();
+        for (const std::size_t other : crowders) {
+            const Box near = variant.pads[other].copper();
+            const Nm along = out.x != 0 ? std::abs((near.x0 + near.x1) - (box.x0 + box.x1)) / 2 : std::abs((near.y0 + near.y1) - (box.y0 + box.y1)) / 2;
+            const Nm across_row = out.x != 0 ? std::abs((near.y0 + near.y1) - (box.y0 + box.y1)) / 2 : std::abs((near.x0 + near.x1) - (box.x0 + box.x1)) / 2;
+            if (along * 2 < (out.x != 0 ? wide : tall) && across_row > 0) pitch = std::min(pitch, across_row);
+        }
+        const Box behind = out.x > 0   ? Box{box.x0 - rules.exit_reach, box.y0, box.x0, box.y1}
+                           : out.x < 0 ? Box{box.x1, box.y0, box.x1 + rules.exit_reach, box.y1}
+                           : out.y > 0 ? Box{box.x0, box.y0 - rules.exit_reach, box.x1, box.y0}
+                                       : Box{box.x0, box.y1, box.x1, box.y1 + rules.exit_reach};
+        bool shut = false;
+        for (std::size_t other = 0; other < variant.pads.size() && !shut; ++other)
+            shut = other != pad && overlaps(variant.pads[other].copper(), behind);
+        found.push_back({pad, out, std::move(crowders), shut, pitch == std::numeric_limits<Nm>::max() ? 0 : pitch});
     }
     return found;
 }

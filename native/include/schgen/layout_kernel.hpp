@@ -116,6 +116,8 @@ private:
         std::size_t pad = 0;
         Point out;
         std::vector<std::size_t> crowders;
+        bool shut = false;
+        Nm pitch = 0;
     };
     struct Shape {
         Box gate, body, bound;
@@ -136,6 +138,7 @@ private:
 
     Shape shape_of(std::size_t part, const Pose& pose) const;
     std::vector<ExitPad> exit_pads_of(const Variant& variant) const;
+    Nm fan_depth(Nm pitch) const;
     bool exits_clear(const Shape& subject, const Shape& other, bool same_face, bool tracks) const;
     bool held_together(std::size_t first, std::size_t second) const;
     bool fixed_together(std::size_t first, std::size_t second) const;
