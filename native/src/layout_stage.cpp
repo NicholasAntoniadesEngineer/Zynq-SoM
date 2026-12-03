@@ -1223,7 +1223,10 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
         placement = gathering.placement();
         seated_board = gathering.board();
     }
-    const Problem problem = without_cut(stated, result.paths.cut);
+    Problem problem = without_cut(stated, result.paths.cut);
+    for (PadGap& rule : problem.constraints.pad_gaps)
+        if (rule.path && rule.derived && rule.rigid)
+            rule.limit = std::min(rule.limit, std::max(rule.reach, pad_gap_length(problem, rule, placement)) + hold_policy().hold_slack);
     const Problem dense = without_density(problem);
     Kernel attracted(dense, placement);
     attracted.set_board(seated_board);

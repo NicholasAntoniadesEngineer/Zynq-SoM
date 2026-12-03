@@ -21,13 +21,13 @@ inline constexpr NamedConstant repair_rounds{"repair_rounds", 4, "rounds", "poli
 inline constexpr NamedConstant push_parts{"push_parts", 16, "parts", "policy",
     "parts a connector may carry with it as it slides along its edge: the parts it holds and the neighbours on that edge it would crowd, each with the parts they hold; a push that needs more is shifting a side of the board, which opening the board between the two connectors does instead"};
 inline constexpr NamedConstant unit_slides{"unit_slides", 2, "steps", "policy",
-    "offsets of one far pitch either way along the side of a part's current pads at which the next part of a heavy-current path is tried, besides the seat centred on them; enough for a part to clear a neighbour beside the pads without searching the whole side"};
+    "far pitches beyond the first legal gap at which the next part of a heavy-current path is also tried beside the pads it links to; a seat a little farther out can leave room for a part that senses across it"};
 inline constexpr NamedConstant refusals_named{"refusals_named", 4, "causes", "policy",
     "kinds of refusal named, most frequent first, when a part of a heavy-current path finds no seat: enough to tell a crowded neighbourhood from a rule that shuts every seat"};
 inline constexpr NamedConstant unit_rounds{"unit_rounds", 3, "rounds", "policy",
     "passes over a composed heavy-current unit in which each part with a link beyond its reach is seated again with every other part in place, kept only when the reach excess falls; a pass that moves nothing ends it"};
 inline constexpr NamedConstant unit_lookahead{"unit_lookahead", 16, "seats", "policy",
-    "best seats of a heavy-current path part, by its own links, at which the parts that sense across it are seated in trial before its seat is chosen; the sensing part cannot be judged until its sensed part stands, and a part turned for its own links alone can put the sensed pad out of the sensor's reach"};
+    "best seats of a heavy-current path part, by its own links, at which the parts that sense across it are seated in trial before its seat is chosen, and the seats nearest its connector pin tried for a protection part in the exact search of a sensing cluster; the sensing part cannot be judged until its sensed part stands, and a protection part farther from its pin only shuts out the parts behind it"};
 inline constexpr NamedConstant mismatches_named{"mismatches_named", 12, "lines", "policy",
     "differences named when a saved placement is refused because it does not match the board, and breaches named when a warm start leaves some; enough to see whether a part, a pad or a net changed without listing a whole board"};
 inline constexpr std::array stage_registry{widen_steps, spread_rounds, tap_evictions, repair_rounds, push_parts, unit_slides, refusals_named, unit_rounds, unit_lookahead, mismatches_named};
