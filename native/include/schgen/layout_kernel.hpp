@@ -153,7 +153,8 @@ private:
     Nm spacing_needed(std::size_t first, std::size_t second) const;
     bool lands_clear(const Shape& first, Face first_face, const Shape& second, Face second_face) const;
     bool group_dispersed(const std::string& group, std::size_t moved, const Shape* shape) const;
-    Nm named_gap(const Shape& anchor, const std::vector<std::size_t>& names, const Shape& member) const;
+    Nm named_gap(const Shape& anchor, const std::vector<std::size_t>& names, const Shape& member,
+                 const std::vector<std::size_t>& member_names) const;
     bool pad_gap_met(const PadGap& rule, const Shape& anchor, const Shape& member, Nm guard) const;
     bool nearest_met(const NearestGap& rule, std::size_t moved, const Shape* shape, const Pose* pose, Nm guard) const;
     bool tap_met(const Tap& rule, std::size_t moved, const Shape* shape, const Pose* pose) const;

@@ -51,6 +51,16 @@ std::string gather_paths(Kernel& kernel, const SqueezeOptions& settings) {
             member[rule.member] = 1;
         }
     if (std::none_of(member.begin(), member.end(), [](char flag) { return flag != 0; })) return {};
+    const std::vector<std::vector<std::size_t>> groups = path_groups(problem);
+    std::vector<std::size_t> group_of(count, groups.size());
+    std::vector<Face> faces;
+    std::string chosen;
+    for (std::size_t group = 0; group < groups.size(); ++group) {
+        for (const std::size_t part : groups[group]) group_of[part] = group;
+        faces.push_back(path_face(problem, kernel.placement(), groups[group]));
+        chosen += "  path through " + problem.parts[groups[group].front()].reference + " (" + std::to_string(groups[group].size()) +
+                  " parts) on the " + (faces.back() == Face::top ? "top" : "rear") + " face\n";
+    }
     const auto pin_centre = [&](const PadGap& rule) {
         const Pose& pose = kernel.placement()[rule.anchor];
         const Variant& variant = problem.footprints[problem.parts[rule.anchor].footprint].on(pose.face);
@@ -83,7 +93,7 @@ std::string gather_paths(Kernel& kernel, const SqueezeOptions& settings) {
     const auto ends_of = [&](std::size_t part) {
         double x = 0, y = 0, ends = 0;
         for (const PadGap& rule : problem.constraints.soft_gaps)
-            if (rule.path && !member[rule.anchor] && problem.parts[rule.anchor].group == problem.parts[part].group) {
+            if (rule.path && !member[rule.anchor] && group_of[rule.anchor] == group_of[part]) {
                 const Point at = pin_centre(rule);
                 x += static_cast<double>(at.x);
                 y += static_cast<double>(at.y);
@@ -93,7 +103,7 @@ std::string gather_paths(Kernel& kernel, const SqueezeOptions& settings) {
         return Point{static_cast<Nm>(x / ends), static_cast<Nm>(y / ends)};
     };
     const auto met = [&](std::size_t part) {
-        return std::all_of(into[part].begin(), into[part].end(), [&](const PadGap* rule) {
+        return kernel.placement()[part].face == faces[group_of[part]] && std::all_of(into[part].begin(), into[part].end(), [&](const PadGap* rule) {
             return squared_pad_gap(problem, *rule, kernel.placement()[rule->anchor], kernel.placement()[part]) <= squared(rule->limit);
         });
     };
@@ -121,9 +131,7 @@ std::string gather_paths(Kernel& kernel, const SqueezeOptions& settings) {
         const double before = gap_of(part, from);
         if (met(part)) return std::string();
         const Part& item = problem.parts[part];
-        const Face face = kernel.placement()[into[part].front()->anchor].face;
-        const bool may_turn_face = face == from.face || (problem.footprints[item.footprint].flippable && !(item.top_only && face == Face::bottom));
-        const Face seat_face = may_turn_face ? face : from.face;
+        const Face seat_face = faces[group_of[part]];
         const Point ends = ends_of(part);
         struct Seat {
             double excess = 0, toward = 0;
@@ -137,7 +145,7 @@ std::string gather_paths(Kernel& kernel, const SqueezeOptions& settings) {
                     for (int turn = 0; turn < turn_count; ++turn) {
                         const Pose pose{shifted(target, by), static_cast<Turn>(turn), seat_face};
                         const double after = gap_of(part, pose);
-                        if (after < before)
+                        if (after < before || from.face != seat_face)
                             seats.push_back({excess_of(part, pose), std::hypot(static_cast<double>(pose.at.x - ends.x), static_cast<double>(pose.at.y - ends.y)), pose});
                     }
         }
@@ -184,6 +192,9 @@ std::string gather_paths(Kernel& kernel, const SqueezeOptions& settings) {
         }
         std::ostringstream line;
         line << std::fixed << std::setprecision(1);
+        if (kernel.placement()[part].face != seat_face)
+            line << "  LEFT heavy-current path part " << item.reference << " on the " << (seat_face == Face::top ? "rear" : "top")
+                 << " face, not the face of its path: no legal seat on that face within reach\n";
         for (const PadGap* rule : into[part]) {
             const double gap = std::sqrt(static_cast<double>(squared_pad_gap(problem, *rule, kernel.placement()[rule->anchor], kernel.placement()[part])));
             if (gap * gap <= static_cast<double>(squared(rule->limit))) continue;
@@ -222,14 +233,31 @@ std::string gather_paths(Kernel& kernel, const SqueezeOptions& settings) {
             ++members;
         }
     return "HEAVY-CURRENT PATHS: " + std::to_string(links) + " links, " + std::to_string(members) +
-           " parts seated in order from the connector ends" + (left.empty() ? "; every link within reach\n" : "; links left long:\n" + left);
+           " parts seated in order from the connector ends; each path's surface-mount parts on one face, the face any part is held to, "
+           "else the face holding more of their courtyard area as handed over, top on a tie\n" + chosen +
+           (left.empty() ? "  every link within reach, every part on its path's face\n" : "  links left long or off their face:\n" + left);
 }
 
 namespace {
 
+std::vector<std::pair<std::size_t, std::size_t>> path_face_pairs(const Problem& problem) {
+    std::vector<std::pair<std::size_t, std::size_t>> pairs;
+    for (const std::vector<std::size_t>& group : path_groups(problem)) {
+        std::optional<std::size_t> lead;
+        for (const std::size_t part : group) {
+            if (face_neutral(problem, part)) continue;
+            if (lead) pairs.emplace_back(*lead, part);
+            else lead = part;
+        }
+    }
+    return pairs;
+}
+
 std::size_t unmet_count(const Kernel& kernel) {
     const Problem& problem = kernel.problem();
     std::size_t count = 0;
+    for (const auto& [lead, part] : path_face_pairs(problem))
+        if (kernel.placement()[lead].face != kernel.placement()[part].face) ++count;
     for (const PadGap& rule : problem.constraints.soft_gaps)
         if (rule.same_face && !pair_faced(problem, kernel.board(), rule.anchor, kernel.placement()[rule.anchor],
                                           rule.member, kernel.placement()[rule.member], rule.or_under))
@@ -1359,6 +1387,10 @@ LaidProblem lay_problem(const Problem& problem, const Placement& placement, cons
                                               attracted.placement()[rule.member], rule.or_under))
                 result.convergence += "LEFT " + entry.parts[rule.member].reference + " -> " + entry.parts[rule.anchor].reference +
                                       " (" + rule.source + ") on the other face: " + seat_obstacles(attracted, rule, settings.pitch) + "\n";
+        for (const auto& [lead, part] : path_face_pairs(entry))
+            if (attracted.placement()[lead].face != attracted.placement()[part].face)
+                result.convergence += "LEFT " + entry.parts[part].reference + " off the face of " + entry.parts[lead].reference +
+                                      ", the face of their heavy-current path\n";
         for (const NetOrder& rule : net_orders_of(entry)) {
             if (net_order_met(entry, rule, attracted.placement(), rule.lead, nullptr)) continue;
             const auto at = [&](std::size_t part) {
@@ -1411,6 +1443,13 @@ LaidProblem lay_problem(const Problem& problem, const Placement& placement, cons
             held.constraints.face_pairs.push_back({rule.anchor, rule.member, "face of " + rule.source, rule.or_under});
             ++result.faced;
         } else if (rule.same_face) {
+            ++result.unfaced;
+        }
+    for (const auto& [lead, part] : path_face_pairs(problem))
+        if (attracted.placement()[lead].face == attracted.placement()[part].face) {
+            held.constraints.face_pairs.push_back({lead, part, "face of the heavy-current path through " + problem.parts[lead].reference, false});
+            ++result.faced;
+        } else {
             ++result.unfaced;
         }
     tighten_holds(held, attracted.placement(), hold_policy());
@@ -1612,7 +1651,7 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
     });
     std::ostringstream text;
     text << result.gathered;
-    text << "SAME FACE: " << result.faced << " parts held on the face of the pin they serve (regulator loops, timing parts); "
+    text << "SAME FACE: " << result.faced << " parts held on the face of the pin they serve or of their heavy-current path (regulator loops, timing parts, heavy-current paths); "
          << result.unfaced << " could not be brought to that face\n";
     text << "PROTECTION ORDER: " << result.order.met_after << " of " << result.order.wanted
          << " protection parts are the first part on their net after the connector pin and are held so; "

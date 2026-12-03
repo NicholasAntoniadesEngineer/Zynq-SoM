@@ -661,13 +661,20 @@ Intent resolved_intent(const Problem& problem, const Placement& placement, const
 
 }
 
-std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, const std::map<std::string, double>& pin_amps, Nm track,
-                               Nm copper, Nm reach, const std::vector<char>& bound) {
+std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, const PathCurrents& currents, const std::vector<char>& bound) {
     const std::size_t count = problem.parts.size();
-    const auto slot_of = [&](std::size_t part, std::size_t pad) {
+    const auto slot_named = [&](std::size_t part, const std::string& name) {
         const Variant& variant = problem.footprints[problem.parts[part].footprint].top;
-        const auto found = std::find(variant.names.begin(), variant.names.end(), variant.pads[pad].name);
+        const auto found = std::find(variant.names.begin(), variant.names.end(), name);
+        if (found == variant.names.end())
+            throw LayoutError("layout: " + problem.parts[part].reference + " has no pad " + name + " for its stated current or sense pin");
         return static_cast<std::size_t>(found - variant.names.begin());
+    };
+    const auto slot_of = [&](std::size_t part, std::size_t pad) {
+        return slot_named(part, problem.footprints[problem.parts[part].footprint].top.pads[pad].name);
+    };
+    const auto add_slot = [](std::vector<std::size_t>& slots, std::size_t slot) {
+        if (std::find(slots.begin(), slots.end(), slot) == slots.end()) slots.push_back(slot);
     };
     std::vector<std::map<int, std::vector<std::size_t>>> heavy(count);
     for (std::size_t part = 0; part < count; ++part) {
@@ -676,11 +683,9 @@ std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, con
         for (std::size_t pad = 0; pad < variant.pads.size(); ++pad) {
             const int net = problem.parts[part].pad_nets[pad];
             if (net == no_net || problem.nets[static_cast<std::size_t>(net)].category == Category::plane) continue;
-            const auto stated = pin_amps.find(problem.parts[part].reference + "." + variant.pads[pad].name);
-            if (stated == pin_amps.end() || route::width_for(std::abs(stated->second), copper, false) <= track) continue;
-            std::vector<std::size_t>& slots = heavy[part][net];
-            const std::size_t slot = slot_of(part, pad);
-            if (std::find(slots.begin(), slots.end(), slot) == slots.end()) slots.push_back(slot);
+            const auto stated = currents.pin_amps.find(problem.parts[part].reference + "." + variant.pads[pad].name);
+            if (stated == currents.pin_amps.end() || route::width_for(std::abs(stated->second), currents.copper, false) <= currents.track) continue;
+            add_slot(heavy[part][net], slot_of(part, pad));
         }
     }
     const auto unmovable = [&](std::size_t part) {
@@ -696,7 +701,7 @@ std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, con
     for (std::size_t first = 0; first < count; ++first)
         for (const auto& [net, slots] : heavy[first])
             for (std::size_t second = first + 1; second < count; ++second) {
-                if (heavy[second].count(net) == 0 || problem.parts[first].group != problem.parts[second].group) continue;
+                if (heavy[second].count(net) == 0) continue;
                 if (heavy[first].size() < 2 && heavy[second].size() < 2) continue;
                 if (unmovable(first) && unmovable(second)) continue;
                 edges.push_back({first, second, net});
@@ -739,11 +744,39 @@ std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, con
         std::size_t anchor = edge.first, held = edge.second;
         if (hops[held] < hops[anchor]) std::swap(anchor, held);
         if (unmovable(held)) std::swap(anchor, held);
-        links.push_back({held, anchor, heavy[anchor][edge.net], reach, "heavy-current path"});
+        Claim link{held, anchor, heavy[anchor][edge.net], currents.reach, "heavy-current path"};
+        link.same_face = !face_neutral(problem, held) && !face_neutral(problem, anchor);
+        link.part_names = heavy[held][edge.net];
+        links.push_back(std::move(link));
         member[held] = 1;
     }
+    std::map<std::string, std::size_t> by_reference;
+    for (std::size_t part = 0; part < count; ++part) by_reference.emplace(problem.parts[part].reference, part);
+    const auto pin_of = [&](const std::string& pin) {
+        const std::size_t dot = pin.find('.');
+        const auto found = dot == std::string::npos ? by_reference.end() : by_reference.find(pin.substr(0, dot));
+        if (found == by_reference.end()) throw LayoutError("layout: the sense pin " + pin + " names no part of the board");
+        return std::make_pair(found->second, slot_named(found->second, pin.substr(dot + 1)));
+    };
+    std::map<std::pair<std::size_t, std::size_t>, std::pair<std::vector<std::size_t>, std::vector<std::size_t>>> sensed;
+    for (const auto& [pin, tapped] : currents.sense_taps) {
+        const auto [sensor, sense_slot] = pin_of(pin);
+        const auto [element, element_slot] = pin_of(tapped);
+        if (next[element].empty() || !next[sensor].empty() || sensor == element || bound[sensor] || unmovable(sensor) ||
+            problem.parts[sensor].part_class == PartClass::test_point)
+            continue;
+        auto& names = sensed[{sensor, element}];
+        add_slot(names.first, element_slot);
+        add_slot(names.second, sense_slot);
+    }
+    for (const auto& [pair, names] : sensed) {
+        Claim link{pair.first, pair.second, names.first, currents.sense_reach, "Kelvin sense at the heavy-current path"};
+        link.same_face = !face_neutral(problem, pair.second);
+        link.part_names = names.second;
+        links.push_back(std::move(link));
+    }
     for (const Claim& claim : intent.claims) {
-        if (!member[claim.part] || member[claim.owner] || unmovable(claim.owner)) continue;
+        if (!member[claim.part] || member[claim.owner] || unmovable(claim.owner) || sensed.count({claim.owner, claim.part}) != 0) continue;
         std::set<int> shared;
         const Variant& owner = problem.footprints[problem.parts[claim.owner].footprint].top;
         for (std::size_t pad = 0; pad < owner.pads.size(); ++pad)
@@ -752,13 +785,11 @@ std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, con
         std::vector<std::size_t> names;
         const Variant& variant = problem.footprints[problem.parts[claim.part].footprint].top;
         for (std::size_t pad = 0; pad < variant.pads.size(); ++pad)
-            if (shared.count(problem.parts[claim.part].pad_nets[pad]) != 0 &&
-                std::find(names.begin(), names.end(), slot_of(claim.part, pad)) == names.end())
-                names.push_back(slot_of(claim.part, pad));
+            if (shared.count(problem.parts[claim.part].pad_nets[pad]) != 0) add_slot(names, slot_of(claim.part, pad));
         if (names.empty())
             throw LayoutError("layout: " + problem.parts[claim.owner].reference + " serves " + problem.parts[claim.part].reference +
                               " on the heavy-current path but shares no net with it");
-        links.push_back({claim.owner, claim.part, names, claim.reach, claim.role});
+        links.push_back({claim.owner, claim.part, names, claim.reach, "heavy-current path"});
     }
     return links;
 }
@@ -964,8 +995,10 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         bound[rule.anchor] = 1;
         for (const std::size_t member : rule.members) bound[member] = 1;
     }
-    intent.paths = heavy_paths(problem, intent, options.pin_amps, ceil_nm(policy.power_track),
-                               to_nm(board_stackup().copper.front().thickness_mm), hold_policy().owner_reach, bound);
+    intent.paths = heavy_paths(problem, intent,
+                               {options.pin_amps, options.sense_taps, ceil_nm(policy.power_track), to_nm(board_stackup().copper.front().thickness_mm),
+                                hold_policy().owner_reach, to_nm(constants::sense_reach.value)},
+                               bound);
     derive_ownership(problem, binding.placement, hold_policy(), intent);
     apply_density(problem, options.density);
     validate(problem, binding.placement);

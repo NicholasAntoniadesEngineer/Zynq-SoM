@@ -34,7 +34,7 @@ const char* const usage =
     "       schgen layout-arrange FILE\n"
     "       schgen layout-repair FILE\n"
     "       schgen layout-plan FILE\n"
-    "       schgen layout-stage FILE --seed N [--construct] [--plan] [--arrange]\n"
+    "       schgen layout-stage FILE --seed N [--construct] [--plan] [--arrange] [-o FILE]\n"
     "  layout-export builds the current placed board and writes it as a layout problem.\n"
     "  layout-check replays a layout problem and reports every hard-rule violation.\n"
     "  layout-construct takes every owned part off the board, seats it again by rule and reports the result.\n"
@@ -105,11 +105,12 @@ int export_problem(int argc, char** argv) {
     const auto placed = build_pcb_model(input);
     const auto policy = pcb_emit_policy(input.floorplan.project);
     const auto gates = pcb_placement_gate_policy(input);
+    const RailPinCurrents currents = model_pin_currents(load_project_circuits(paths), input, placed.model);
     const auto binding = layout::bind_model(placed.model, policy, &gates,
         {arguments.plane_net, layout::project_edge_clearance(parse_json_file(arguments.project_file)),
          arguments.overmold_parts, input.floorplan.place_clear, layout::authored_intent(input),
          {input.floorplan.project.density, sheet_densities(load_board(paths.project_root, paths.module))},
-         model_pin_currents(load_project_circuits(paths), input, placed.model).pins});
+         currents.pins, currents.taps});
     const std::string text = layout::document_json(binding.problem, binding.placement);
     write_atomic_file(arguments.output, std::vector<uint8_t>(text.begin(), text.end()));
     std::cout << "layout: problem written to " << arguments.output << "\n";
@@ -121,10 +122,12 @@ int export_problem(int argc, char** argv) {
 int replay_stage(int argc, char** argv) {
     if (argc < 3) throw LayoutError("layout-stage: a problem file is required");
     std::optional<std::uint64_t> seed;
+    std::string written;
     layout::LayFlags flags;
     for (int index = 3; index < argc; ++index) {
         const std::string option = argv[index];
         if (option == "--seed" && index + 1 < argc) seed = std::stoull(argv[++index]);
+        else if ((option == "-o" || option == "--output") && index + 1 < argc) written = argv[++index];
         else if (option == "--construct") flags.construct = true;
         else if (option == "--plan") flags.plan = true;
         else if (option == "--arrange") flags.arrange = true;
@@ -139,6 +142,13 @@ int replay_stage(int argc, char** argv) {
         const layout::LaidProblem laid = layout::lay_problem(document.problem, document.placement, flags, choice);
         std::cout << laid.result.convergence << "outline " << layout::to_mm(laid.board.width) << " x " << layout::to_mm(laid.board.height) << " mm\n"
                   << "layout-stage: PASS\n";
+        if (!written.empty()) {
+            layout::Problem placed = laid.held;
+            placed.board = laid.board;
+            const std::string text = layout::document_json(placed, laid.placement);
+            write_atomic_file(written, std::vector<uint8_t>(text.begin(), text.end()));
+            std::cout << "layout-stage: laid problem written to " << written << "\n";
+        }
         return 0;
     } catch (const LayoutError& error) {
         std::cout << error.what() << "\nlayout-stage: FAIL\n";

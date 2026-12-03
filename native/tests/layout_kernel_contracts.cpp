@@ -36,6 +36,8 @@ constexpr Point remote_site{90 * unit, 70 * unit};
 constexpr Nm tap_limit = 3 * unit;
 constexpr Nm power_track = 2 * unit / 5, outer_copper = 7 * unit / 200;
 constexpr double heavy_amps = 5, light_amps = 0.1;
+constexpr Nm sense_limit = 6 * unit;
+constexpr Point sensor_site{60 * unit, 70 * unit}, rear_site{80 * unit, 60 * unit};
 constexpr Point tap_owner{20 * unit, 60 * unit}, tap_mate{40 * unit, 60 * unit};
 constexpr Point tap_beside{23 * unit, 60 * unit}, tap_between{30 * unit, 61 * unit}, tap_astray{30 * unit, 70 * unit};
 constexpr Point round_first{30 * unit, 60 * unit}, round_second{33 * unit, 63 * unit};
@@ -1013,7 +1015,7 @@ void heavy_current_paths_tie_series_parts_in_order() {
     Intent intent;
     intent.claims.push_back({2, 5, {0}, fixture::tie_reach, "sense"});
     const std::vector<char> free(scene.problem.parts.size(), 0);
-    const auto links = heavy_paths(scene.problem, intent, heavy, fixture::power_track, fixture::outer_copper, fixture::tap_limit, free);
+    const auto links = heavy_paths(scene.problem, intent, {heavy, {}, fixture::power_track, fixture::outer_copper, fixture::tap_limit, fixture::sense_limit}, free);
     const auto linked = [&](std::size_t owner, std::size_t part) {
         return std::any_of(links.begin(), links.end(), [&](const Claim& link) { return link.owner == owner && link.part == part; });
     };
@@ -1024,11 +1026,11 @@ void heavy_current_paths_tie_series_parts_in_order() {
             "a part that carries no current on the path and the connector ends are never moved by a path tie");
     std::map<std::string, double> light;
     for (const auto& [name, amps] : heavy) light[name] = amps > 0 ? fixture::light_amps : -fixture::light_amps;
-    require(heavy_paths(scene.problem, intent, light, fixture::power_track, fixture::outer_copper, fixture::tap_limit, free).empty(),
+    require(heavy_paths(scene.problem, intent, {light, {}, fixture::power_track, fixture::outer_copper, fixture::tap_limit, fixture::sense_limit}, free).empty(),
             "a current that fits the power class track ties nothing");
     std::vector<char> looped = free;
     looped[2] = 1;
-    const auto kept_out = heavy_paths(scene.problem, intent, heavy, fixture::power_track, fixture::outer_copper, fixture::tap_limit, looped);
+    const auto kept_out = heavy_paths(scene.problem, intent, {heavy, {}, fixture::power_track, fixture::outer_copper, fixture::tap_limit, fixture::sense_limit}, looped);
     require(std::none_of(kept_out.begin(), kept_out.end(), [](const Claim& link) { return link.part == 2 || link.owner == 2; }),
             "a part whose place a regulator loop or a placement contract already sets is left to those rules");
     Problem owned = scene.problem;
@@ -1038,6 +1040,146 @@ void heavy_current_paths_tie_series_parts_in_order() {
             "a part on the path is owned by the path, not by its rail or its authored claim");
     require(std::count_if(owned.constraints.soft_gaps.begin(), owned.constraints.soft_gaps.end(), [](const PadGap& rule) { return rule.path; }) == 4,
             "every path tie is a preference the gathering pass reads");
+}
+
+void heavy_paths_cross_sheets_and_pull_kelvin_sensors() {
+    Scene scene;
+    const auto two = scene.footprint("two", square_variant(fixture::pad_half, fixture::passive_pins, false));
+    const auto pinned = scene.footprint("pinned", square_variant(fixture::pad_half, 1, true));
+    scene.add("J1", "inlet", pinned, fixture::first_site).connector = true;
+    scene.add("F", "fuse", two, fixture::subject_site);
+    scene.add("Q", "switch", two, fixture::core_site);
+    scene.add("J2", "outlet", pinned, fixture::remote_site).connector = true;
+    scene.add("U", "monitor", two, fixture::sensor_site);
+    const auto inlet = scene.net("in", Category::power), middle = scene.net("mid", Category::power), outlet = scene.net("out", Category::power);
+    const auto pin = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    pin(0, 0, inlet);
+    pin(1, 0, inlet);
+    pin(1, 1, middle);
+    pin(2, 0, middle);
+    pin(2, 1, outlet);
+    pin(3, 0, outlet);
+    pin(4, 0, middle);
+    pin(4, 1, outlet);
+    const std::map<std::string, double> heavy{{"J1.1", fixture::heavy_amps}, {"F.1", -fixture::heavy_amps}, {"F.2", fixture::heavy_amps},
+                                              {"Q.1", -fixture::heavy_amps}, {"Q.2", fixture::heavy_amps}, {"J2.1", -fixture::heavy_amps}};
+    const std::map<std::string, std::string> taps{{"U.1", "Q.1"}, {"U.2", "Q.2"}};
+    Intent intent;
+    intent.claims.push_back({2, 4, {0}, fixture::tie_reach, "sense"});
+    const std::vector<char> free(scene.problem.parts.size(), 0);
+    const auto links = heavy_paths(scene.problem, intent, {heavy, taps, fixture::power_track, fixture::outer_copper, fixture::tap_limit, fixture::sense_limit}, free);
+    const auto link = [&](std::size_t owner, std::size_t part) {
+        return std::find_if(links.begin(), links.end(), [&](const Claim& item) { return item.owner == owner && item.part == part; });
+    };
+    require(link(1, 2) != links.end() && link(1, 2)->part_names == std::vector<std::size_t>{0} && link(1, 2)->same_face,
+            "series parts of different sheets are tied on their heavy net, current-carrying pad to current-carrying pad, on one face");
+    require(link(0, 1) != links.end() && !link(0, 1)->same_face, "a tie to a through-hole connector end leaves the face to the path");
+    require(link(2, 4) != links.end() && link(2, 4)->reach == fixture::sense_limit && link(2, 4)->same_face &&
+                link(2, 4)->names == std::vector<std::size_t>({0, 1}) && link(2, 4)->part_names == std::vector<std::size_t>({0, 1}),
+            "a part that senses across a path part is tied to the pads it senses at, on their face, within the sense reach");
+    require(std::count_if(links.begin(), links.end(), [](const Claim& item) { return item.part == 4; }) == 1,
+            "the sense tie replaces the reversed authored claim of the same pair");
+    std::vector<char> held = free;
+    held[4] = 1;
+    const auto unmoved = heavy_paths(scene.problem, intent, {heavy, taps, fixture::power_track, fixture::outer_copper, fixture::tap_limit, fixture::sense_limit}, held);
+    require(std::none_of(unmoved.begin(), unmoved.end(), [](const Claim& item) { return item.part == 4 && item.reach == fixture::sense_limit; }),
+            "a sensing part whose place a regulator loop or a placement contract sets is left to those rules");
+    Intent tied;
+    tied.paths = links;
+    Problem owned = scene.problem;
+    derive_ownership(owned, scene.placement, {fixture::tap_limit, fixture::land_spill, fixture::tie_reach}, tied);
+    const auto rule = std::find_if(owned.constraints.soft_gaps.begin(), owned.constraints.soft_gaps.end(),
+                                   [](const PadGap& gap) { return gap.path && gap.anchor == 2 && gap.member == 4; });
+    require(rule != owned.constraints.soft_gaps.end() && rule->same_face && rule->member_names == std::vector<std::size_t>({0, 1}),
+            "the sense tie becomes a same-face preference measured between the sensed and the sensing pads");
+}
+
+void path_faces_follow_held_parts_then_area() {
+    Scene scene;
+    const auto wide = scene.footprint("wide", square_variant(fixture::wide_half, 1, false));
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+    const auto pinned = scene.footprint("pinned", square_variant(fixture::wide_half, 1, true));
+    scene.add("J", "path", pinned, fixture::first_site, Face::bottom).connector = true;
+    scene.add("A", "path", wide, fixture::subject_site);
+    scene.add("B", "path", small, fixture::core_site, Face::bottom);
+    scene.add("C", "path", small, fixture::remote_site, Face::bottom);
+    scene.add("X", "other", small, fixture::cluster_first);
+    for (const auto& [anchor, member] : {std::pair<std::size_t, std::size_t>{0, 1}, {1, 2}, {2, 3}}) {
+        PadGap link{anchor, member, {0}, fixture::tap_limit, Sense::at_most, "path", true, false, fixture::tap_limit};
+        link.path = true;
+        scene.problem.constraints.soft_gaps.push_back(link);
+    }
+    const auto groups = path_groups(scene.problem);
+    require(groups.size() == 1 && groups.front() == std::vector<std::size_t>({0, 1, 2, 3}), "the parts joined by path ties form one path");
+    require(face_neutral(scene.problem, 0) && !face_neutral(scene.problem, 1), "a part with only through-hole pads is on neither face");
+    require(path_face(scene.problem, scene.placement, groups.front()) == Face::top,
+            "with no part held to a face, the path takes the face of the larger courtyard area, the through-hole connector not counted");
+    scene.problem.parts[3].top_only = true;
+    require(path_face(scene.problem, scene.placement, groups.front()) == Face::top, "a part held to the top face takes its path there");
+    scene.problem.parts[3].top_only = false;
+    scene.problem.parts[2].fixed = true;
+    require(path_face(scene.problem, scene.placement, groups.front()) == Face::bottom, "a fixed surface-mount part takes its path to its face");
+    scene.problem.parts[3].top_only = true;
+    bool refused = false;
+    try {
+        path_face(scene.problem, scene.placement, groups.front());
+    } catch (const LayoutError&) {
+        refused = true;
+    }
+    require(refused, "a path with parts held to both faces fails loudly");
+}
+
+void gathering_brings_a_path_to_one_face() {
+    Scene scene;
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+    const auto pinned = scene.footprint("pinned", square_variant(fixture::pad_half, 1, true));
+    scene.add("J", "path", pinned, fixture::tap_owner).fixed = true;
+    scene.add("F", "path", small, fixture::tap_beside);
+    scene.add("Q", "path", small, fixture::rear_site, Face::bottom);
+    const auto inlet = scene.net("in", Category::power), middle = scene.net("mid", Category::power);
+    scene.connect(inlet, 0);
+    scene.connect(inlet, 1);
+    scene.connect(middle, 2);
+    for (const auto& [anchor, member] : {std::pair<std::size_t, std::size_t>{0, 1}, {1, 2}}) {
+        PadGap link{anchor, member, {0}, fixture::tap_limit, Sense::at_most, "heavy-current path", true, false, fixture::tap_limit};
+        link.path = true;
+        link.same_face = anchor != 0;
+        link.member_names = {0};
+        scene.problem.constraints.soft_gaps.push_back(link);
+    }
+    Kernel kernel(scene.problem, scene.placement);
+    require(start_debt(kernel) > 0, "a path split over two faces is a staged breach");
+    const std::string report = gather_paths(kernel, default_squeeze());
+    require(kernel.placement()[2].face == Face::top && kernel.placement()[1].face == Face::top &&
+                pad_gap_length(scene.problem, scene.problem.constraints.soft_gaps.back(), kernel.placement()) <= fixture::tap_limit &&
+                report.find("on the top face") != std::string::npos,
+            "the gathering pass seats every surface-mount part of a path on the path's face, beside its predecessor: " + report);
+    require(start_debt(kernel) == 0, "a path on one face leaves no staged breach");
+}
+
+void path_ties_measure_named_pads_of_both_parts() {
+    Scene scene;
+    const auto strip = scene.footprint("strip", strip_variant());
+    scene.add("A", "path", strip, fixture::subject_site);
+    scene.add("B", "path", strip, fixture::beside_site);
+    PadGap rule{0, 1, {0}, fixture::tap_limit, Sense::at_most, "heavy-current path", true, false, fixture::tap_limit};
+    rule.path = true;
+    const Nm any = squared_pad_gap(scene.problem, rule, scene.placement[0], scene.placement[1]);
+    rule.member_names = {0};
+    const Nm named = squared_pad_gap(scene.problem, rule, scene.placement[0], scene.placement[1]);
+    require(named > any, "a tie that names the member's pads is measured to those pads only, not to the nearest pad of the member");
+    scene.problem.constraints.soft_gaps.push_back(rule);
+    const std::string exported = document_json(scene.problem, scene.placement);
+    const Document restored = read_document(schgen::parse_json_text(exported));
+    require(restored.problem.constraints.soft_gaps.front().member_names == rule.member_names, "the member's pads survive the problem document");
+    Kernel kernel(scene.problem, scene.placement);
+    const auto margins = kernel.margins();
+    const auto soft = std::find_if(margins.begin(), margins.end(), [](const auto& margin) { return margin.kind == "soft_gap"; });
+    require(soft != margins.end() && std::fabs(soft->value + std::sqrt(static_cast<double>(named)) - static_cast<double>(fixture::tap_limit)) <= 1,
+            "the kernel measures the same named pads");
 }
 
 void gathering_seats_a_path_part_beside_its_predecessor() {
@@ -1389,6 +1531,10 @@ int main() {
         test_points_keep_no_added_gap_from_their_net();
         heavy_current_paths_tie_series_parts_in_order();
         gathering_seats_a_path_part_beside_its_predecessor();
+        heavy_paths_cross_sheets_and_pull_kelvin_sensors();
+        path_faces_follow_held_parts_then_area();
+        gathering_brings_a_path_to_one_face();
+        path_ties_measure_named_pads_of_both_parts();
         plug_paths_stay_clear();
         blocked_plug_paths_are_repaired();
         parts_wait_off_the_board();

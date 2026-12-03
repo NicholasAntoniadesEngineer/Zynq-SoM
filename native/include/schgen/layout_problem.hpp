@@ -125,6 +125,7 @@ struct PadGap {
     bool rigid = true, derived = false;
     Nm reach = 0;
     bool same_face = false, or_under = false, first = false, path = false;
+    std::vector<std::size_t> member_names = {};
 };
 
 struct NearestGap {
@@ -257,6 +258,9 @@ Box pour_box(const PourRule& rule, const Pose& owner, const Board& board);
 bool pair_faced(const Problem& problem, const Board& board, std::size_t owner, const Pose& owner_pose,
                 std::size_t member, const Pose& member_pose, bool or_under);
 Box hull_at(const Problem& problem, const Placement& placement, const std::vector<std::size_t>& parts);
+bool face_neutral(const Problem& problem, std::size_t part);
+std::vector<std::vector<std::size_t>> path_groups(const Problem& problem);
+Face path_face(const Problem& problem, const Placement& placement, const std::vector<std::size_t>& group);
 void index_names(Variant& variant);
 struct HoldPolicy {
     Nm owner_reach = 0, hold_slack = 0, tether_slack = 0;
@@ -267,6 +271,7 @@ struct Claim {
     Nm reach = 0;
     std::string role;
     bool same_face = false, or_under = false, first = false;
+    std::vector<std::size_t> part_names = {};
 };
 struct Intent {
     std::vector<Claim> claims, paths;
