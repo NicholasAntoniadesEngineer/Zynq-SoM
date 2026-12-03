@@ -72,6 +72,7 @@ struct PowerSeedTrial {
     bool ample = false;
     Nm missing = 0;
     bool held = true;
+    bool last = false;
 };
 
 struct PowerSeedChoice {
