@@ -60,7 +60,7 @@ struct RunSetup {
     SearchSetup search;
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
     std::size_t orders = 1, order = 0;
-    bool pairs_only = false, pad_vias = true, negotiate = false, resume = false;
+    bool pairs_only = false, pad_vias = true, negotiate = false, resume = false, tidy = true, tidy_resumed = false;
     std::map<std::string, std::vector<std::string>> class_layers = {};
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};

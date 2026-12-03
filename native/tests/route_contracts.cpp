@@ -1586,6 +1586,46 @@ void drops_aim_at_the_nearest_place_for_a_via() {
             "a pin with no place for a via within budget_span of it is named at once, without spending a search: " + refused.note);
 }
 
+void wide_copper_stays_for_thin_nets() {
+    using namespace fixture;
+    Board board = board_of(1);
+    board.nets.pop_back();
+    board.rules.classes.push_back({"rail", 5 * track_width, clearance, 0});
+    board.nets[second_net].net_class = 1;
+    board.fixed = {pad(first_net, {20 * unit, 10 * unit}, "A.1"), pad(first_net, {20 * unit, 20 * unit}, "A.2"), pad(second_net, {unit, 15 * unit}, "B.1"),
+                   pad(second_net, {39 * unit, 15 * unit}, "B.2")};
+    RunSetup again;
+    again.resume = true;
+    World world(board);
+    const Item rail = track(board, second_net, 0, {unit, 15 * unit}, {39 * unit, 15 * unit});
+    world.add(rail);
+    const RunReport run = route_all(world, again);
+    const std::vector<Item> after = world.routed();
+    std::string failure;
+    for (const NetOutcome& outcome : run.nets) failure += outcome.failure;
+    require(!run.complete() && holds_copper(after, rail),
+            "a thin net may not lift a rail's wider copper to pass, so the rail stays where it is and the thin net is left open: " + run.summary(board));
+    require(run.tidied == 0, "a route that is not complete is not tidied");
+    Board two = board;
+    two.fixed[0] = pad(first_net, {30 * unit, 10 * unit}, "A.1");
+    two.fixed[1] = pad(first_net, {30 * unit, 20 * unit}, "A.2");
+    const int crossing = static_cast<int>(two.nets.size()), fence = crossing + 1;
+    two.nets.push_back({"crossing", 0});
+    two.nets.push_back({"fence", 0});
+    two.fixed.push_back(pad(crossing, {10 * unit, 3 * unit}, "C.1"));
+    two.fixed.push_back(pad(crossing, {10 * unit, 12 * unit}, "C.2"));
+    two.fixed.push_back(pad(fence, {unit, 7 * unit}, "D.1"));
+    two.fixed.push_back(pad(fence, {39 * unit, 7 * unit}, "D.2"));
+    World again_world(two);
+    again_world.add(rail);
+    again_world.add(track(two, fence, 0, {unit, 7 * unit}, {39 * unit, 7 * unit}));
+    const RunReport later = route_all(again_world, again);
+    std::string told;
+    for (const NetOutcome& outcome : later.nets) told += outcome.failure;
+    require(told.find("not negotiated again") != std::string::npos,
+            "a net whose negotiation found nothing is not negotiated again in a later round while nothing has moved where its searches went, and says so: " + later.summary(two));
+}
+
 void ways_drill_pours_together() {
     using namespace fixture;
     const double amps = 2;
@@ -2029,6 +2069,7 @@ int main() {
         plane_pins_join_planted_copper();
         straddled_pins_are_guarded();
         ways_drill_pours_together();
+        wide_copper_stays_for_thin_nets();
         drops_aim_at_the_nearest_place_for_a_via();
         guard_verdicts_match_when_judged_again();
         fenced_pins_are_negotiated_free();

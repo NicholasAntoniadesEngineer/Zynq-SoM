@@ -851,6 +851,7 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
         running.push_back(std::async(std::launch::async, [&board_text, &project, &setup, order] {
             RunSetup varied = setup;
             varied.order = order;
+            varied.tidy = false;
             if (setup.progress) varied.progress = [&setup, order](const std::string& line) { setup.progress("order " + std::to_string(order) + ": " + line); };
             return route_once(board_text, project, varied);
         }));
@@ -864,6 +865,15 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
         RoutedBoard routed = run.get();
         row(routed);
         if (routed_better(routed, best)) best = std::move(routed);
+    }
+    if (best.complete && best.order != 0) {
+        RunSetup again = setup;
+        again.resume = true;
+        again.tidy_resumed = true;
+        again.order = best.order;
+        RoutedBoard tidied = route_once(best.board_text, project, again);
+        if (!tidied.complete) throw RouteError("route: the kept order " + std::to_string(best.order) + " was complete but no longer is once tidied");
+        best = std::move(tidied);
     }
     best.report = "ROUTE ORDERS: the first order of the nets left the board open or faulty, so it was routed again in " + std::to_string(setup.orders - 1) +
                   " other orders at the same time; kept order " + std::to_string(best.order) + ", the one with the fewest connections open, then the fewest faults, then the least track\n" + rows.str() + best.report;
