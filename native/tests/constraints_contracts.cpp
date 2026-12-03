@@ -56,6 +56,13 @@ int main(int argc,char** argv) {
         rejects([&]{parse_run_config(parse_json_text(replaced(run_text,counts,"\"layout_seeds\":2,\"power_seeds\":4")));},"'search.promote' exceeds 'search.layout_seeds'");
         const auto single=parse_run_config(parse_json_text(replaced(replaced(run_text,counts,"\"layout_seeds\":1,\"power_seeds\":1"),"\"promote\":3","\"promote\":1"))).search;
         require(single.layout_seeds==1&&single.power_seeds==1,"one layout seed and one power seed, the reference alone, are accepted");
+        const std::string warm_board="\"search\":{",warm_named="\"warm_start\":{\"carrier\":\""+run_file.string()+"\"},\"search\":{";
+        rejects([&]{parse_run_config(parse_json_text(replaced(run_text,warm_board,"\"warm_start\":{\"devkit_mini\":\""+run_file.string()+"\"},\"search\":{")));},"which is not among 'boards'");
+        rejects([&]{parse_run_config(parse_json_text(replaced(run_text,warm_board,"\"warm_start\":{\"carrier\":\"absent.json\"},\"search\":{")));},"which does not exist");
+        rejects([&]{parse_run_config(parse_json_text(replaced(run_text,warm_board,warm_named)));},"'warm_start' needs 'squeeze'");
+        rejects([&]{parse_run_config(parse_json_text(replaced(replaced(run_text,warm_board,warm_named),"\"squeeze\":false","\"squeeze\":true")));},"needs 'search.layout_seeds' 1");
+        const auto warmed=parse_run_config(parse_json_text(replaced(replaced(replaced(replaced(run_text,warm_board,warm_named),"\"squeeze\":false","\"squeeze\":true"),counts,"\"layout_seeds\":1,\"power_seeds\":1"),"\"promote\":3","\"promote\":1")));
+        require(warmed.warm_start.at("carrier")==run_file,"a board may start the layout stage from a saved placement with one layout seed");
         rejects([]{board_stackup();},"no stack-up is selected");
         apply_run_config(run_file,"carrier");
         const auto catalogue=load_stackups(stackup_catalogue_file());

@@ -143,7 +143,7 @@ std::vector<std::string> RunConfig::board_arguments(const std::string& board, co
 RunConfig parse_run_config(const JsonNode& document) {
     if (document.kind != JsonKind::Object) fail("the file must hold one object");
     reject_unknown_keys(document, {"schema", "boards", "output", "squeeze", "arrange", "construct", "plan", "route", "seed_boards", "renders", "labels", "timing", "plane_net",
-                                   "audit_projections", "stackup", "density", "overmold_parts", "fabrication", "study", "search"}, run_config_file);
+                                   "audit_projections", "stackup", "density", "overmold_parts", "fabrication", "study", "search", "warm_start"}, run_config_file);
     if (member(document, "schema", JsonKind::String).string_value != "schgen.run/1") fail("unknown schema");
     RunConfig config;
     config.boards = names(member(document, "boards", JsonKind::Array), "boards");
@@ -203,6 +203,18 @@ RunConfig parse_run_config(const JsonNode& document) {
         if (config.study_stackups.empty()) fail("'study.stackups' names no stack-up");
     }
     config.search = parse_search(member(document, "search", JsonKind::Object));
+    if (const JsonNode* warm = object_field(document, "warm_start")) {
+        if (warm->kind != JsonKind::Object) fail("'warm_start' must be an object naming, for each board, the laid placement (reports/layout_placement.json of an earlier run) to start from");
+        for (const auto& [board, path] : warm->object_value) {
+            if (path.kind != JsonKind::String || path.string_value.empty()) fail("'warm_start' of '" + board + "' is not a file");
+            if (std::find(config.boards.begin(), config.boards.end(), board) == config.boards.end()) fail("'warm_start' names '" + board + "', which is not among 'boards'");
+            if (!std::filesystem::exists(path.string_value)) fail("'warm_start' of '" + board + "' names " + path.string_value + ", which does not exist");
+            config.warm_start[board] = path.string_value;
+        }
+        if (!config.warm_start.empty() && !config.squeeze) fail("'warm_start' needs 'squeeze'");
+        if (!config.warm_start.empty() && config.search.layout_seeds != 1)
+            fail("'warm_start' starts every layout seed from the same saved placement, so it needs 'search.layout_seeds' 1");
+    }
     for (const std::string& board : config.boards) {
         config.stackup_of(board);
         config.fabrication_of(board);

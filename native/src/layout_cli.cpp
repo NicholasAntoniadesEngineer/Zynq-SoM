@@ -36,6 +36,7 @@ const char* const usage =
     "       schgen layout-repair FILE\n"
     "       schgen layout-plan FILE\n"
     "       schgen layout-stage FILE --seed N [--construct] [--plan] [--arrange] [-o FILE]\n"
+    "       schgen layout-stage FILE --warm SAVED [-o FILE]\n"
     "       schgen layout-paths FILE [--separate] [-o FILE]\n"
     "  layout-export builds the current placed board and writes it as a layout problem.\n"
     "  layout-check replays a layout problem and reports every hard-rule violation.\n"
@@ -124,24 +125,38 @@ int export_problem(int argc, char** argv) {
 int replay_stage(int argc, char** argv) {
     if (argc < 3) throw LayoutError("layout-stage: a problem file is required");
     std::optional<std::uint64_t> seed;
-    std::string written;
+    std::string written, warm;
     layout::LayFlags flags;
     for (int index = 3; index < argc; ++index) {
         const std::string option = argv[index];
         if (option == "--seed" && index + 1 < argc) seed = std::stoull(argv[++index]);
+        else if (option == "--warm" && index + 1 < argc) warm = argv[++index];
         else if ((option == "-o" || option == "--output") && index + 1 < argc) written = argv[++index];
         else if (option == "--construct") flags.construct = true;
         else if (option == "--plan") flags.plan = true;
         else if (option == "--arrange") flags.arrange = true;
         else throw LayoutError("layout-stage: unknown option " + option);
     }
-    if (!seed) throw LayoutError("layout-stage: --seed is required, as the failed seed's search report gives it");
+    if (!warm.empty() && (seed || flags.construct || flags.plan || flags.arrange))
+        throw LayoutError("layout-stage: --warm starts from a saved placement and takes no seed, construction, plan or arrangement");
+    if (warm.empty() && !seed) throw LayoutError("layout-stage: --seed is required, as the failed seed's search report gives it");
     const auto document = layout::read_document(parse_json_file(argv[2]));
-    auto [choice, permutation] = layout::search_choice_of(*seed);
-    if (!flags.arrange) choice.plan_skip = 0;
-    std::cout << "layout-stage: seed " << *seed << ", edge order " << permutation << ", plan skip " << choice.plan_skip << "\n";
+    std::optional<layout::Document> saved;
+    layout::SearchChoice choice;
+    if (!warm.empty()) {
+        saved = layout::read_document(parse_json_file(warm));
+        std::cout << "layout-stage: warm start from " << warm << "\n";
+    } else {
+        const auto [chosen, permutation] = layout::search_choice_of(*seed);
+        choice = chosen;
+        if (!flags.arrange) choice.plan_skip = 0;
+        std::cout << "layout-stage: seed " << *seed << ", edge order " << permutation << ", plan skip " << choice.plan_skip << "\n";
+    }
+    const auto started = std::chrono::steady_clock::now();
     try {
-        const layout::LaidProblem laid = layout::lay_problem(document.problem, document.placement, flags, choice);
+        const layout::LaidProblem laid = saved ? layout::warm_problem(document.problem, document.placement, saved->problem, saved->placement)
+                                               : layout::lay_problem(document.problem, document.placement, flags, choice);
+        std::cout << "layout-stage: laid out in " << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s\n";
         std::cout << laid.result.convergence << "outline " << layout::to_mm(laid.board.width) << " x " << layout::to_mm(laid.board.height) << " mm\n"
                   << "layout-stage: PASS\n";
         if (!written.empty()) {

@@ -36,6 +36,7 @@ struct RunConfig {
     int audit_projections = 0;
     std::map<std::string, std::string> stackup;
     std::map<std::string, int> density;
+    std::map<std::string, std::filesystem::path> warm_start;
     std::map<std::string, std::vector<std::string>> overmold_parts;
     std::map<std::string, FabricationConfig> fabrication;
     std::vector<std::string> study_stackups;

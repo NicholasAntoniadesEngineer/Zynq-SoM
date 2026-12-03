@@ -222,6 +222,7 @@ ProjectConfig load_project_config(const ProjectPaths& paths) {
         out.plan = run.plan;
         out.route = run.route;
         out.seed_boards = run.seed_boards;
+        if (const auto warm = run.warm_start.find(out.name); warm != run.warm_start.end()) out.warm_start = warm->second;
         out.density = run.density_of(out.name);
         const auto& placement = field(out.raw, "placement");
         reject_unknown_project_keys(placement, "placement");
