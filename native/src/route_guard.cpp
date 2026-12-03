@@ -379,7 +379,10 @@ void PourGuard::refresh(Pour& pour) {
 void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved) const {
     for (std::size_t one = 0; one < pour.judges.size(); ++one)
         if (before[one].flow != pour.judges[one].flow) {
-            for (Tile& tile : pour.tiles) tile.verdicts.clear();
+            for (Tile& tile : pour.tiles) {
+                tile.verdicts.clear();
+                tile.cuts.clear();
+            }
             return;
         }
     const std::size_t count = moved.size();
@@ -418,11 +421,12 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
         return at(high_row + 1, high_column + 1) - at(low_row, high_column + 1) - at(high_row + 1, low_column) + at(low_row, low_column) != 0;
     };
     for (Tile& tile : pour.tiles) {
-        if (tile.verdicts.empty() || !touched(tile.centres, tile.radius)) continue;
+        if ((tile.verdicts.empty() && tile.cuts.empty()) || !touched(tile.centres, tile.radius)) continue;
         for (auto entry = tile.verdicts.begin(); entry != tile.verdicts.end();) {
             const Site& key = entry->first;
             entry = touched({key.x, key.y, key.x, key.y}, key.radius) ? tile.verdicts.erase(entry) : std::next(entry);
         }
+        for (auto entry = tile.cuts.begin(); entry != tile.cuts.end();) entry = touched(entry->second.centres, 0) ? tile.cuts.erase(entry) : std::next(entry);
     }
 }
 
@@ -444,12 +448,33 @@ bool PourGuard::admits(const Item& drilled) {
     for (Pour& pour : pours_) {
         if (!touches(pour, drilled)) continue;
         refresh(pour);
+        const auto checked = [&](const Item& hole, bool kept) {
+            if (verify_ && keeps(pour, hole) != kept)
+                throw RouteError("route: the pour guard's cached verdict for a hole at " + std::to_string(layout::to_mm(hole.shape.core[0].x)) + "," +
+                                 std::to_string(layout::to_mm(hole.shape.core[0].y)) + " differs from the verdict judged again");
+            return kept;
+        };
         const auto judged = [&](const Item& hole) {
             const Site key{hole.shape.core[0].x, hole.shape.core[0].y, hole.shape.radius};
             Tile& tile = tile_of(pour, key);
             const auto found = tile.verdicts.find(key);
-            if (found != tile.verdicts.end()) return found->second;
-            const bool kept = keeps(pour, hole);
+            if (found != tile.verdicts.end()) return checked(hole, found->second);
+            std::vector<std::size_t> cells = pierced(pour.picture, hole, pour.reach);
+            cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());
+            std::sort(cells.begin(), cells.end());
+            const auto shared = tile.cuts.find(cells);
+            bool kept = false;
+            if (shared != tile.cuts.end()) {
+                kept = checked(hole, shared->second.kept);
+            } else {
+                kept = keeps(pour, hole);
+                Box centres{key.x, key.y, key.x, key.y};
+                for (const std::size_t at : cells) {
+                    const Point centre = pour.picture.centre(at);
+                    centres = layout::united(centres, Box{centre.x, centre.y, centre.x, centre.y});
+                }
+                tile.cuts.emplace(cells, Cut{centres, kept});
+            }
             tile.centres = tile.verdicts.empty() ? Box{key.x, key.y, key.x, key.y} : layout::united(tile.centres, Box{key.x, key.y, key.x, key.y});
             tile.radius = tile.verdicts.empty() ? key.radius : std::max(tile.radius, key.radius);
             tile.verdicts.emplace(key, kept);
@@ -460,7 +485,7 @@ bool PourGuard::admits(const Item& drilled) {
             const Tile& tile = tile_of(pour, key);
             const auto found = tile.verdicts.find(key);
             if (found != tile.verdicts.end()) {
-                if (!found->second) return false;
+                if (!checked(drilled, found->second)) return false;
                 continue;
             }
             const Nm side = static_cast<Nm>(constants::verdict_block.value) * pour.picture.step;

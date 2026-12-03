@@ -1502,6 +1502,38 @@ void resumed_pairs_stay_as_laid() {
     require(std::all_of(kept.begin(), kept.end(), [&](const Item& item) { return holds_copper(now, item); }), "the kept pair's copper is not moved to make room for the other net");
 }
 
+void guard_verdicts_match_when_judged_again() {
+    using namespace fixture;
+    const double amps = 2;
+    const Nm needs = width_for(amps, copper, true), middle = 10 * unit, trim = 2 * static_cast<Nm>(constants::current_cell.value);
+    const Nm roomy = needs + trim + unit, row = middle + roomy / 2;
+    Board board = board_of(six);
+    board.nets = {{"rail", 0}, {"signal", 0}, {"ground", 0}};
+    Layer& power = board.rules.layers[power_layer];
+    power = Layer{"power", LayerKind::plane, first_net};
+    power.copper = copper;
+    power.regions = {Region{first_net, {{2 * unit, middle}, {38 * unit, middle}, {38 * unit, middle + roomy}, {2 * unit, middle + roomy}}, 1, clearance, track_width}};
+    Item fed = pad(first_net, {4 * unit, row}, "F.1", 0, six - 1), drawn = pad(first_net, {36 * unit, row}, "D.1", 0, six - 1);
+    fed.drill = drawn.drill = wide_drill;
+    board.fixed = {fed, drawn};
+    for (std::size_t index = 0; index < line_vias; ++index) {
+        const Nm across = static_cast<Nm>(10 + 5 * index) * unit;
+        const std::string name = std::to_string(index + 1);
+        const int net = static_cast<int>(board.nets.size());
+        board.nets.push_back({"crossing " + name, 0});
+        board.fixed.push_back(pad(net, {across, middle - 2 * unit}, "S" + name + ".1"));
+        board.fixed.push_back(pad(net, {across + 2 * unit, middle + roomy + 2 * unit}, "S" + name + ".2", six - 1, six - 1));
+    }
+    board.pin_current = {{"F.1", amps}, {"D.1", -amps}};
+    World world(board);
+    world.verify_guard();
+    const RunReport run = route_all(world, RunSetup{});
+    const CheckReport judged = verify(board, world.routed());
+    require(run.complete() && judged.ok() && run.vias >= line_vias,
+            "with every verdict the pour guard takes from its caches judged again and compared, ways that change layer across the pour are laid and no cached verdict differs: " +
+                run.summary(board) + judged.summary());
+}
+
 void ways_drill_pours_together() {
     using namespace fixture;
     const double amps = 2;
@@ -1945,6 +1977,7 @@ int main() {
         plane_pins_join_planted_copper();
         straddled_pins_are_guarded();
         ways_drill_pours_together();
+        guard_verdicts_match_when_judged_again();
         side_by_side_vias_keep_their_hole_spacing();
         routing_resumes_from_a_routed_board();
         resumed_pairs_stay_as_laid();
