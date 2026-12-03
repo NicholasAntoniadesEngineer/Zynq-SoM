@@ -1470,6 +1470,34 @@ void side_by_side_vias_keep_their_hole_spacing() {
     require(drilled >= vias_for(amps, via_drill), "the layer change has the vias its current needs");
 }
 
+void resumed_pairs_stay_as_laid() {
+    using namespace fixture;
+    Board board = board_of(2);
+    board.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+    board.nets = {{"D_P", 1}, {"D_N", 1}, {"OTHER", 0}};
+    const Nm pitch = unit;
+    board.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1"), pad(1, {5 * unit, 10 * unit + pitch}, "A.2"), pad(0, {30 * unit, 20 * unit}, "B.1"),
+                   pad(1, {30 * unit, 20 * unit + pitch}, "B.2"), pad(2, {17 * unit, 5 * unit}, "C.1"), pad(2, {17 * unit, 25 * unit}, "D.1")};
+    RunSetup declared;
+    declared.pairs = {{"D_P", "D_N"}};
+    keep_to_layers(board, declared);
+    World first(board);
+    const RunReport run = route_all(first, RunSetup{});
+    require(run.coupled_pairs == 1 && run.complete(), "the pair board routes whole before it is resumed: " + run.summary(board));
+    std::vector<Item> kept;
+    for (const Item& item : first.routed())
+        if (item.net != second_net + 1) kept.push_back(item);
+    RunSetup again;
+    again.resume = true;
+    World resumed(board);
+    for (const Item& item : kept) resumed.add(item);
+    const RunReport second = route_all(resumed, again);
+    const std::vector<Item> now = resumed.routed();
+    const CheckReport judged = verify(board, now);
+    require(second.kept_pairs == 1 && second.complete() && judged.ok(), "a pair joined whole on the board is kept as laid while the net crossing its corridor is laid again: " + second.summary(board) + judged.summary());
+    require(std::all_of(kept.begin(), kept.end(), [&](const Item& item) { return holds_copper(now, item); }), "the kept pair's copper is not moved to make room for the other net");
+}
+
 void ways_drill_pours_together() {
     using namespace fixture;
     const double amps = 2;
@@ -1890,6 +1918,7 @@ int main() {
         ways_drill_pours_together();
         side_by_side_vias_keep_their_hole_spacing();
         routing_resumes_from_a_routed_board();
+        resumed_pairs_stay_as_laid();
         layer_changes_carry_their_current();
         settled_pins_are_measured_as_the_check_measures();
         power_layer_is_shared();

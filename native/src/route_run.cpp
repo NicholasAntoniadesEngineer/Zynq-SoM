@@ -1825,9 +1825,15 @@ RunReport route_all(World& world, const RunSetup& stated) {
         for (const State& state : states)
             for (std::size_t index = 0; index < state.sensed.size(); ++index)
                 for (const std::size_t id : state.sensed[index]) sensing[id] = world.item(state.job.terminals[index].items.front()).owner;
-        const std::map<std::size_t, std::size_t> moved = rehome(world, resumed.kept, sensing);
+        std::set<std::size_t> paired_copper;
+        for (const State& state : states)
+            if (state.coupled) paired_copper.insert(state.items.begin(), state.items.end());
+        std::vector<std::size_t> loose;
+        for (const std::size_t id : resumed.kept)
+            if (paired_copper.count(id) == 0) loose.push_back(id);
+        const std::map<std::size_t, std::size_t> moved = rehome(world, loose, sensing);
         for (State& state : states) renumber(state, moved);
-        report.resumed = moved.size();
+        report.resumed = moved.size() + paired_copper.size();
         for (const State& state : states) report.resumed_nets += state.items.empty() ? 0 : 1;
         report.lifted = resumed.lifted;
     }
