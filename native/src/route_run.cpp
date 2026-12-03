@@ -1992,6 +1992,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
             std::vector<std::size_t> firm;
             std::set<std::string> stayed;
             std::set<std::size_t> given_up;
+            bool leaning = false;
             std::string tried;
             for (std::size_t attempt = 0; attempt < static_cast<std::size_t>(constants::rip_chain.value) && open_of(states[failed]); ++attempt) {
                 State& open = states[failed];
@@ -2018,8 +2019,26 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     from.insert(from.end(), open.drops[pin].begin(), open.drops[pin].end());
                     SearchSetup soft = held.search;
                     soft.soft_from = fixed;
-                    const SearchResult through = find_plane_drop(world, soft, open.job.net, from);
+                    SearchResult through = find_plane_drop(world, soft, open.job.net, from);
                     report.opened += through.opened;
+                    leaning = false;
+                    if (!through.path) {
+                        std::vector<std::size_t> tree = open.job.planted;
+                        for (std::size_t other = 0; other < open.done.size(); ++other)
+                            if (other != pin && open.done[other] && (open.taps.empty() || open.taps[other].empty())) {
+                                const std::vector<std::size_t> reached = with_stubs(open, other);
+                                tree.insert(tree.end(), reached.begin(), reached.end());
+                                tree.insert(tree.end(), open.drops[other].begin(), open.drops[other].end());
+                            }
+                        if (!tree.empty()) {
+                            SearchResult lean = find_path(world, soft, open.job.net, from, tree);
+                            report.opened += lean.opened;
+                            if (lean.path) {
+                                through = std::move(lean);
+                                leaning = true;
+                            }
+                        }
+                    }
                     in_way.clear();
                     way.reset();
                     if (through.path) {
@@ -2092,6 +2111,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         if (open.job.plane) {
                             open.done[way_terminal] = 1;
                             open.drops[way_terminal] = added;
+                            open.leans[way_terminal] = leaning ? 1 : 0;
                             ++open.outcome.joined;
                         } else {
                             open.paths.push_back({added, way->length, way->vias});

@@ -1,6 +1,7 @@
 #include "schgen/route_search.hpp"
 
 #include "schgen/route_ampacity.hpp"
+#include "schgen/route_run.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -188,8 +189,6 @@ public:
     }
 
     void stay_flat() { flat_ = true; }
-
-    void drill_alone() { gang_.clear(); }
 
     bool in_sight(int net, Point from, Point to, std::size_t layer) const {
         return world_.clear_of(Item{ItemKind::track, net, layer, layer, capsule(from, to, pair_half_), 0, {}, 0});
@@ -449,13 +448,6 @@ public:
         return length * (static_cast<std::int64_t>(constants::stray_ratio.value) - 1);
     }
 
-    bool over_plane(const Cell& cell) const {
-        const ViaKind& kind = board_.rules.vias[board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].via];
-        const Nm margin = kind.pad / 2 + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance;
-        for (std::size_t layer = kind.first; layer <= kind.last; ++layer)
-            if (board_.rules.layers[layer].holds(net_, point(cell), margin, world_.plane(layer))) return true;
-        return false;
-    }
 
     Item drill_probe(const Cell& cell) const {
         Item probe = own(via(board_, net_, point(cell)));
@@ -477,23 +469,6 @@ public:
         return !in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe);
     }
 
-    void note_drill(const Cell& cell) {
-        const Key key = cell_key({cell.column, cell.row, 0});
-        if (drill_.count(key) != 0 || !noted_.insert(key).second) return;
-        const Item probe = drill_probe(cell);
-        if (!within(probe.shape, board_.outline, board_.rules.edge_clearance)) return;
-        if (!world_.guard_quiet(probe)) {
-            via_fits(cell);
-            return;
-        }
-        if (!drill_room(cell, probe)) return;
-        const std::vector<std::size_t> found = drill_conflicts(probe);
-        const bool clashes = !found.empty() && !soft(found);
-        if (found.empty() || (clashes && std::all_of(found.begin(), found.end(), [&](std::size_t id) { return blockers_.count(id) != 0; }))) return;
-        if (!world_.pierces_safely(probe)) return;
-        for (const std::size_t id : found) blockers_.insert(id);
-        if (!clashes) soft_drill_[key] = found;
-    }
 
     bool via_fits(const Cell& cell) {
         const Key key = cell_key({cell.column, cell.row, 0});
@@ -535,7 +510,7 @@ public:
     }
 
     template <typename Goal, typename Estimate>
-    std::optional<Path> run(const std::vector<Cell>& starts, const Goal& goal, const Estimate& estimate, bool drop) {
+    std::optional<Path> run(const std::vector<Cell>& starts, const Goal& goal, const Estimate& estimate) {
         std::priority_queue<Open, std::vector<Open>, std::greater<Open>> open;
         std::uint64_t serial = 0;
         std::vector<Cell> sound;
@@ -559,7 +534,7 @@ public:
         const std::size_t low = layers.first, high = layers.second;
         std::optional<Path> best;
         std::int64_t best_cost = 0;
-        const bool lazy = !drop && !oriented_ && spine_half_ == 0 && !tolled_ends_;
+        const bool lazy = !oriented_ && spine_half_ == 0 && !tolled_ends_;
         std::vector<Pending> pending;
         const auto children = [&](const Pending& via, const auto& each) {
             for (std::size_t layer = low; layer <= high; ++layer) {
@@ -604,12 +579,7 @@ public:
                 return best;
             }
             const Visit here = visit;
-            if (drop) {
-                if (!here.start && here.cell.layer >= low && here.cell.layer <= high) {
-                    if (!over_plane(here.cell)) note_drill(here.cell);
-                    else if (via_fits(here.cell)) return trace(next.key, drop);
-                }
-            } else if (goal(here.cell) && (!oriented_ || (here.heading != undirected && here.side != 0 && here.straight_steps >= least_run_ &&
+            if (goal(here.cell) && (!oriented_ || (here.heading != undirected && here.side != 0 && here.straight_steps >= least_run_ &&
                                                           facing(here.heading, far_axis_) == here.side && (gated_ends_.count(cell_key(here.cell)) == 0 || here.heading == end_heading_)))) {
                 if (!tolled_ends_) {
                     if (setup_.soft_from != 0) {
@@ -623,12 +593,12 @@ public:
                             if (!via.done && landed.count(cell_key({via.here.cell.column, via.here.cell.row, 0})) != 0) via_fits(via.here.cell);
                     }
                     settle_pending();
-                    return trace(next.key, drop);
+                    return trace(next.key);
                 }
                 const std::int64_t cost = here.cost + end_toll(here.cell, end_to_);
                 if (!best || cost < best_cost) {
                     crossed_.clear();
-                    best = trace(next.key, drop);
+                    best = trace(next.key);
                     best_cost = cost;
                 }
             }
@@ -703,7 +673,7 @@ public:
                 }
                 continue;
             }
-            if (drop || flat_ || setup_.surface || here.start || here.cell.layer < low || here.cell.layer > high) continue;
+            if (flat_ || setup_.surface || here.start || here.cell.layer < low || here.cell.layer > high) continue;
             if (lazy && drill_.count(cell_key({here.cell.column, here.cell.row, 0})) == 0) {
                 const Item probe = drill_probe(here.cell);
                 if (within(probe.shape, board_.outline, board_.rules.edge_clearance) && world_.guard_quiet(probe)) {
@@ -757,7 +727,7 @@ public:
         return found;
     }
 
-    Path trace(Key end, bool drop) {
+    Path trace(Key end) {
         Path path;
         std::vector<const Visit*> chain;
         for (Key key = end;; key = visits_.at(key).parent) {
@@ -811,10 +781,6 @@ public:
                 half_at(chain[index + 1]->cell) == half_at(chain[index]->cell) && half_at(chain[index]->cell) == half_at(chain[index - 1]->cell))
                 continue;
             flush(index);
-        }
-        if (drop) {
-            path.items.push_back(own(via(board_, net_, point(chain.back()->cell))));
-            ++path.vias;
         }
         return path;
     }
@@ -892,11 +858,10 @@ Box grown_within(Box box, Nm by, const Box& limit) {
 
 bool covers(const Box& a, const Box& b) { return a.x0 <= b.x0 && a.y0 <= b.y0 && a.x1 >= b.x1 && a.y1 >= b.y1; }
 
-SearchResult search(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals, bool drop,
+SearchResult search(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals,
                     bool guarded, const std::pair<Point, std::size_t>* spot = nullptr) {
     Search engine(world, setup, net, guarded);
     if (spot) engine.stay_flat();
-    if (drop) engine.drill_alone();
     std::vector<Cell> starts, ends;
     Box span = world.item(sources.front()).shape.bound();
     for (const std::size_t id : sources)
@@ -919,12 +884,12 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
         targets.push_back({spot->first.x, spot->first.y, spot->first.x, spot->first.y});
         span = layout::united(span, targets.back());
     }
-    if (starts.empty() || (!drop && !spot && wanted.empty())) return engine.result(std::nullopt);
-    if (!drop && setup.guide != nullptr)
+    if (starts.empty() || (!spot && wanted.empty())) return engine.result(std::nullopt);
+    if (setup.guide != nullptr)
         if (const std::optional<Box> way = setup.guide->extent_of(net)) span = layout::united(span, *way);
     const auto goal = [&](const Cell& cell) { return wanted.count(cell_key(cell)) != 0; };
     std::vector<double> field;
-    if (!drop && setup.guide != nullptr)
+    if (setup.guide != nullptr)
         if (const std::vector<std::uint32_t>* way = setup.guide->way_of(net)) {
             const Board& board = world.board();
             std::vector<char> usable;
@@ -943,7 +908,6 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
         }
     std::unordered_map<Key, std::int64_t> nearest;
     const auto estimate = [&](const Cell& cell) -> std::int64_t {
-        if (drop) return 0;
         const Point at = engine.point(cell);
         const auto [known, fresh] = nearest.try_emplace(cell_key({cell.column, cell.row, 0}), -1);
         if (fresh)
@@ -976,7 +940,7 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
                 }
             if (wanted.empty()) return engine.result(std::nullopt);
         }
-        if (auto found = engine.run(starts, goal, estimate, drop)) return engine.result(std::move(found));
+        if (auto found = engine.run(starts, goal, estimate)) return engine.result(std::move(found));
         if (engine.exhausted() || covers(window, engine.outline())) return engine.result(std::nullopt);
         margin *= static_cast<Nm>(constants::search_growth.value);
     }
@@ -994,12 +958,12 @@ bool sound_path(const World& world, const SearchSetup& setup, const Path& path) 
     });
 }
 
-SearchResult checked(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals, bool drop) {
-    SearchResult exact = search(world, setup, net, sources, goals, drop, false);
+SearchResult checked(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals) {
+    SearchResult exact = search(world, setup, net, sources, goals, false);
     if (!exact.path || setup.soft_from != 0) return exact;
     const bool sound = sound_path(world, setup, *exact.path);
     if (sound) return exact;
-    SearchResult guarded = search(world, setup, net, sources, goals, drop, true);
+    SearchResult guarded = search(world, setup, net, sources, goals, true);
     guarded.opened += exact.opened;
     return guarded;
 }
@@ -1009,11 +973,11 @@ SearchResult checked(const World& world, const SearchSetup& setup, int net, cons
 SearchResult find_path_to(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, Point goal, std::size_t layer) {
     if (sources.empty()) throw RouteError("route: a path needs a source");
     const std::pair<Point, std::size_t> spot{goal, layer};
-    SearchResult exact = search(world, setup, net, sources, {}, false, false, &spot);
+    SearchResult exact = search(world, setup, net, sources, {}, false, &spot);
     if (!exact.path) return exact;
     const bool sound = sound_path(world, setup, *exact.path);
     if (sound) return exact;
-    SearchResult guarded = search(world, setup, net, sources, {}, false, true, &spot);
+    SearchResult guarded = search(world, setup, net, sources, {}, true, &spot);
     guarded.opened += exact.opened;
     return guarded;
 }
@@ -1101,7 +1065,7 @@ SearchResult find_spine(const World& world, const SearchSetup& setup, int net, c
             const std::int64_t dx = std::abs(at.x - to.x) / setup.pitch, dy = std::abs(at.y - to.y) / setup.pitch;
             return straight * std::max(dx, dy) + (diagonal - straight) * std::min(dx, dy);
         };
-        if (auto found = engine.run(starts, goal, estimate, false)) return engine.result(std::move(found));
+        if (auto found = engine.run(starts, goal, estimate)) return engine.result(std::move(found));
         if (engine.exhausted() || covers(window, engine.outline())) return engine.result(std::nullopt);
         margin *= static_cast<Nm>(constants::search_growth.value);
     }
@@ -1109,12 +1073,78 @@ SearchResult find_spine(const World& world, const SearchSetup& setup, int net, c
 
 SearchResult find_path(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals) {
     if (sources.empty() || goals.empty()) throw RouteError("route: a path needs a source and a goal");
-    return checked(world, setup, net, sources, goals, false);
+    return checked(world, setup, net, sources, goals);
 }
 
 SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources) {
     if (sources.empty()) throw RouteError("route: a plane drop needs a source");
-    return checked(world, setup, net, sources, {}, true);
+    const Board& board = world.board();
+    const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class];
+    const Item& pad = world.item(sources.front());
+    const Box bound = pad.shape.bound();
+    const Point centre{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
+    const Nm pitch = setup.pitch, reach = static_cast<Nm>(constants::budget_span.value);
+    const Nm column = (centre.x - board.outline.x0 + pitch / 2) / pitch, row = (centre.y - board.outline.y0 + pitch / 2) / pitch;
+    SearchResult result;
+    std::string refused;
+    double refused_at = 0;
+    std::size_t tried = 0;
+    const auto refuse = [&](Point at, const std::string& why) {
+        if (!refused.empty()) return;
+        refused = "nearest refused site " + std::to_string(layout::to_mm(at.x)) + "," + std::to_string(layout::to_mm(at.y)) + ": " + why;
+        refused_at = length_of(at, centre);
+    };
+    for (Nm ring = 0; ring * pitch <= reach && tried < static_cast<std::size_t>(constants::drop_sites.value); ++ring)
+        for (Nm across = -ring; across <= ring && tried < static_cast<std::size_t>(constants::drop_sites.value); ++across)
+            for (Nm down = -ring; down <= ring && tried < static_cast<std::size_t>(constants::drop_sites.value); ++down) {
+                if (std::max(std::abs(across), std::abs(down)) != ring) continue;
+                const Point at{board.outline.x0 + (column + across) * pitch, board.outline.y0 + (row + down) * pitch};
+                const Item probe = via(board, net, at);
+                if (!within(probe.shape, board.outline, board.rules.edge_clearance)) continue;
+                bool lands = false;
+                for (std::size_t layer = probe.first; layer <= probe.last && !lands; ++layer)
+                    lands = board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].holds(net, at, probe.shape.radius + entry.clearance, world.plane(layer));
+                if (!lands) continue;
+                if (std::any_of(setup.spurned.begin(), setup.spurned.end(), [&](Point spot) { return !apart(probe.shape, disc(spot, probe.shape.radius), 2 * entry.clearance); })) continue;
+                const std::vector<std::size_t> met = world.meeting(probe);
+                if (std::any_of(met.begin(), met.end(), [&](std::size_t id) { return world.item(id).drill > 0 && world.item(id).shape.core[0] == at; })) continue;
+                if (const auto hit = world.conflict(probe)) {
+                    refuse(at, hit->edge ? std::string("the board edge")
+                                         : std::string(kind_name(world.item(hit->item).kind)) + " " + world.item(hit->item).owner + " of " +
+                                               (world.item(hit->item).net == no_net ? std::string("no net") : board.nets[static_cast<std::size_t>(world.item(hit->item).net)].name));
+                    continue;
+                }
+                if (!world.pierces_safely(probe)) {
+                    refuse(at, "the pour guard, as a hole there would leave a pour narrower than its current needs");
+                    continue;
+                }
+                ++tried;
+                if (std::any_of(sources.begin(), sources.end(), [&](std::size_t id) {
+                        const Item& source = world.item(id);
+                        return source.first <= probe.last && probe.first <= source.last && touching(probe.shape, source.shape);
+                    })) {
+                    SearchResult landed = result;
+                    landed.path = Path{{via(board, net, at)}, 0, 1, 0};
+                    return landed;
+                }
+                SearchSetup aimed = setup;
+                const double away = length_of(at, centre);
+                aimed.budget = std::max(static_cast<std::size_t>(constants::budget_floor.value), static_cast<std::size_t>(static_cast<double>(setup.budget) * away / constants::budget_span.value));
+                SearchResult found = find_path_to(world, aimed, net, sources, at, pad.first);
+                result.opened += found.opened;
+                result.exhausted = result.exhausted || found.exhausted;
+                result.blockers.insert(result.blockers.end(), found.blockers.begin(), found.blockers.end());
+                result.crossed.insert(result.crossed.end(), found.crossed.begin(), found.crossed.end());
+                if (found.opened == 0) --tried;
+                if (!found.path) continue;
+                found.path->items.push_back(via(board, net, at));
+                ++found.path->vias;
+                found.opened = result.opened;
+                return found;
+            }
+    result.note = tried > 0 ? "no way to any of the " + std::to_string(tried) + " nearest places for a via to its plane"
+                            : "no place for a via to its plane within " + std::to_string(layout::to_mm(reach)) + " mm" + (refused.empty() ? "" : ", " + refused + " (" + std::to_string(layout::to_mm(static_cast<Nm>(refused_at))) + " mm away)");
+    return result;
 }
 
 }

@@ -548,7 +548,8 @@ void power_layer_is_shared() {
     for (std::size_t one = 0; one < rail_vias.size(); ++one)
         for (std::size_t other = one + 1; other < rail_vias.size(); ++other)
             require(length_of(rail_vias[one], rail_vias[other]) >= static_cast<double>(fed.rules.vias.front().drill + fed.rules.hole_spacing), "the vias of one pin are separate holes");
-    require(widest >= width_for(2, copper, false), "the track from such a pin to its vias is as wide as two amperes need on an outer layer");
+    require(widest == 0 || widest >= width_for(2, copper, false),
+            "a pin's vias stand against its pad where the board lets them, and any track from such a pin to its vias is as wide as two amperes need on an outer layer");
     std::vector<Item> thinned = heavy_world.routed();
     bool dropped = false;
     thinned.erase(std::remove_if(thinned.begin(), thinned.end(), [&](const Item& item) {
@@ -559,8 +560,16 @@ void power_layer_is_shared() {
     const CheckReport short_of_vias = verify(fed_laid, thinned);
     require(short_of_vias.starved.size() == 1 && !short_of_vias.ok(), "the check counts a pin's vias against its current: " + short_of_vias.summary());
     std::vector<Item> narrowed = heavy_world.routed();
+    const Point pin{10 * unit, 10 * unit}, moved{10 * unit, 13 * unit};
     for (Item& item : narrowed)
         if (item.net == first_net && item.kind == ItemKind::track) item.shape.radius = track_width / 4;
+    for (Item& item : narrowed)
+        if (item.net == first_net && item.kind == ItemKind::via && length_of(item.shape.core[0], pin) < static_cast<double>(unit)) {
+            item = via(fed_laid, first_net, moved);
+            break;
+        }
+    narrowed.push_back(track(fed_laid, first_net, 0, pin, moved));
+    narrowed.back().shape.radius = track_width / 4;
     require(!verify(fed_laid, narrowed).starved.empty(), "the check measures a pin's track against its current");
     Board twinned = fed_laid;
     twinned.fixed.push_back(pad(first_net, {10 * unit, 13 * unit}, "M.1"));
@@ -1552,6 +1561,31 @@ void fenced_pins_are_negotiated_free() {
             "the join is made in the negotiation rounds, and the report says so");
 }
 
+void drops_aim_at_the_nearest_place_for_a_via() {
+    using namespace fixture;
+    const auto board_with = [&](Nm from) {
+        Board board = board_of(six);
+        board.nets = {{"rail", 0}, {"signal", 0}, {"ground", 0}};
+        Layer& power = board.rules.layers[power_layer];
+        power = Layer{"power", LayerKind::plane, first_net};
+        power.copper = copper;
+        power.regions = {Region{first_net, {{from, 2 * unit}, {38 * unit, 2 * unit}, {38 * unit, 28 * unit}, {from, 28 * unit}}, 1, clearance, track_width}};
+        board.fixed = {pad(first_net, {5 * unit, 15 * unit}, "P.1")};
+        return board;
+    };
+    const Board near = board_with(9 * unit);
+    const World near_world(near);
+    const SearchResult reached = find_plane_drop(near_world, SearchSetup{}, first_net, {0});
+    require(reached.path.has_value() && reached.path->items.back().kind == ItemKind::via && reached.path->items.back().shape.core[0].x >= 9 * unit &&
+                reached.opened < static_cast<std::size_t>(constants::budget_floor.value),
+            "a pin whose pour starts a few millimetres away is taken straight to the nearest place on it where a via may stand: " + std::to_string(reached.opened) + " points");
+    const Board far = board_with(5 * unit + static_cast<Nm>(constants::budget_span.value) + 2 * unit);
+    const World far_world(far);
+    const SearchResult refused = find_plane_drop(far_world, SearchSetup{}, first_net, {0});
+    require(!refused.path && refused.opened == 0 && refused.note.find("no place for a via to its plane within") != std::string::npos,
+            "a pin with no place for a via within budget_span of it is named at once, without spending a search: " + refused.note);
+}
+
 void ways_drill_pours_together() {
     using namespace fixture;
     const double amps = 2;
@@ -1995,6 +2029,7 @@ int main() {
         plane_pins_join_planted_copper();
         straddled_pins_are_guarded();
         ways_drill_pours_together();
+        drops_aim_at_the_nearest_place_for_a_via();
         guard_verdicts_match_when_judged_again();
         fenced_pins_are_negotiated_free();
         side_by_side_vias_keep_their_hole_spacing();
