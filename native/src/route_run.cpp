@@ -13,6 +13,7 @@
 #include <iomanip>
 #include <sstream>
 #include <map>
+#include <random>
 #include <set>
 #include <numeric>
 #include <functional>
@@ -177,17 +178,35 @@ Load load_of(const World& world, const std::vector<std::size_t>& added) {
         load.sound = false;
         (own ? load.narrow_new : load.narrow_old) = true;
     }
+    std::vector<const Item*> items;
+    for (const std::size_t id : queue) items.push_back(&world.item(id));
+    for (const ChangeShortfall& change : short_changes(board, items, touching, amps)) {
+        load.sound = false;
+        const bool own = std::any_of(change.vias.begin(), change.vias.end(), [&](std::size_t index) { return fresh.count(queue[index]) != 0; });
+        (own ? load.narrow_new : load.narrow_old) = true;
+    }
     return load;
 }
 
-bool commit(World& world, const Path& path, std::vector<std::size_t>& added) {
+bool drilled(const Item& item) { return item.kind != ItemKind::keepout && (item.drill > 0 || item.first != item.last); }
+
+struct Refusal {
+    std::optional<Point> site;
+    std::vector<Point> earlier;
+};
+
+bool commit(World& world, const Path& path, std::vector<std::size_t>& added, Refusal& refusal) {
     const std::size_t mark = world.mark();
+    std::vector<Point> drills;
     for (const Item& item : path.items) {
-        if (world.conflict(item)) {
+        const bool refused = drilled(item) && !world.pours_admit(item);
+        if (refused || world.conflict(item)) {
             world.rollback(mark);
             added.clear();
+            if (refused) refusal = {item.shape.core[0], drills};
             return false;
         }
+        if (drilled(item)) drills.push_back(item.shape.core[0]);
         added.push_back(world.add(item));
     }
     return true;
@@ -232,15 +251,62 @@ void note_walls(const World& world, const std::vector<std::size_t>& blockers, st
     }
 }
 
+bool laid_sound(World& world, std::size_t mark, const std::vector<std::size_t>& added);
+
+bool lay_jointly(World& world, SearchSetup& setup, const std::function<SearchResult(const SearchSetup&)>& find, SearchResult& found, bool searched, std::vector<std::size_t>& added,
+                 const std::function<bool(const SearchResult&)>& usable, bool sound) {
+    std::vector<Point> kept = setup.spurned, instead;
+    bool refused = false;
+    for (std::size_t tried = 1;; ++tried) {
+        if (tried > 1 || !searched) found = find(setup);
+        added.clear();
+        if (!found.path && !instead.empty() && tried < static_cast<std::size_t>(constants::spurn_tries.value)) {
+            setup.spurned = kept;
+            setup.spurned.insert(setup.spurned.end(), instead.begin(), instead.end());
+            instead.clear();
+            continue;
+        }
+        found.spurned = refused && !found.path;
+        if (!found.path || !usable(found)) return false;
+        Refusal refusal;
+        const std::size_t mark = world.mark();
+        if (commit(world, *found.path, added, refusal)) {
+            if (!sound || laid_sound(world, mark, added)) return true;
+            added.clear();
+            return false;
+        }
+        if (!refusal.site) return false;
+        refused = true;
+        if (tried == static_cast<std::size_t>(constants::spurn_tries.value)) {
+            found.path.reset();
+            found.spurned = true;
+            return false;
+        }
+        kept = setup.spurned;
+        setup.spurned.push_back(*refusal.site);
+        instead = refusal.earlier;
+    }
+}
+
+bool lay_admitted(World& world, SearchSetup& setup, const std::function<SearchResult(const SearchSetup&)>& find, SearchResult& found, std::vector<std::size_t>& added) {
+    return lay_jointly(world, setup, find, found, false, added, [](const SearchResult&) { return true; }, false);
+}
+
+std::string spurned_note(bool spurned) {
+    return spurned ? ", every way found changing layer more than once where the vias together would leave a pour narrower than its current needs" : "";
+}
+
 bool lay_loaded(World& world, SearchSetup setup, int net, const std::vector<std::size_t>& sources, std::vector<std::size_t> goals, bool drop, bool merge,
                 std::vector<std::size_t>& added, SearchResult& found, std::size_t& opened) {
     const std::set<std::size_t> own(sources.begin(), sources.end());
     for (std::size_t attempt = 0; attempt < static_cast<std::size_t>(constants::merge_tries.value); ++attempt) {
-        found = drop ? find_plane_drop(world, setup, net, sources) : find_path(world, setup, net, sources, goals);
-        opened += found.opened;
-        added.clear();
         const std::size_t mark = world.mark();
-        if (!found.path || !commit(world, *found.path, added)) return false;
+        if (!lay_admitted(world, setup, [&](const SearchSetup& wanted) {
+                SearchResult result = drop ? find_plane_drop(world, wanted, net, sources) : find_path(world, wanted, net, sources, goals);
+                opened += result.opened;
+                return result;
+            }, found, added))
+            return false;
         const Load load = load_of(world, added);
         if (load.sound) return true;
         world.rollback(mark);
@@ -261,14 +327,6 @@ bool lay_loaded(World& world, SearchSetup setup, int net, const std::vector<std:
 bool laid_sound(World& world, std::size_t mark, const std::vector<std::size_t>& added) {
     if (load_of(world, added).sound) return true;
     world.rollback(mark);
-    return false;
-}
-
-bool commit_sound(World& world, const Path& path, std::vector<std::size_t>& added) {
-    const std::size_t mark = world.mark();
-    if (!commit(world, path, added)) return false;
-    if (laid_sound(world, mark, added)) return true;
-    added.clear();
     return false;
 }
 
@@ -507,14 +565,17 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             SearchSetup own = setup.search;
             own.off_plane = true;
             own.sense = world.item(job.terminals[index].items.front()).owner;
-            const SearchResult found = find_path(world, own, job.net, with_stubs(index), state.taps[index]);
-            opened += found.opened;
+            SearchResult found;
             std::vector<std::size_t> added;
-            if (!found.path || !commit(world, *found.path, added)) {
+            if (!lay_admitted(world, own, [&](const SearchSetup& wanted) {
+                    SearchResult result = find_path(world, wanted, job.net, with_stubs(index), state.taps[index]);
+                    opened += result.opened;
+                    return result;
+                }, found, added)) {
                 note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally, state.wall_items);
                 state.outcome.spent = state.outcome.spent || found.exhausted;
                 state.outcome.failure += (state.outcome.failure.empty() ? "" : "; ") + world.item(job.terminals[index].items.front()).owner + " could not be taken on its own track to " +
-                                         world.item(state.taps[index].front()).owner + ", where it must sense";
+                                         world.item(state.taps[index].front()).owner + ", where it must sense" + spurned_note(found.spurned);
                 continue;
             }
             state.done[index] = 1;
@@ -631,14 +692,17 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             own.sense = world.item(job.terminals[index].items.front()).owner;
             std::vector<std::size_t> from = job.terminals[index].items;
             from.insert(from.end(), stubbed[index].begin(), stubbed[index].end());
-            const SearchResult found = find_path(world, own, job.net, from, state.taps[index]);
-            opened += found.opened;
+            SearchResult found;
             std::vector<std::size_t> added;
-            if (!found.path || !commit(world, *found.path, added)) {
+            if (!lay_admitted(world, own, [&](const SearchSetup& wanted) {
+                    SearchResult result = find_path(world, wanted, job.net, from, state.taps[index]);
+                    opened += result.opened;
+                    return result;
+                }, found, added)) {
                 note_walls(world, found.blockers, fixed, job.net, job.terminals[index].centre, tally, state.wall_items);
                 state.outcome.spent = state.outcome.spent || found.exhausted;
                 state.outcome.failure += (state.outcome.failure.empty() ? "" : "; ") + world.item(job.terminals[index].items.front()).owner + " could not be taken on its own track to " +
-                                         world.item(state.taps[index].front()).owner + ", where it must sense";
+                                         world.item(state.taps[index].front()).owner + ", where it must sense" + spurned_note(found.spurned);
                 continue;
             }
             ++taken;
@@ -741,16 +805,19 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     if (world.present(id) && world.item(id).net != job.net && std::find(nets.begin(), nets.end(), world.item(id).net) == nets.end()) nets.push_back(world.item(id).net);
                 return nets;
             };
+            std::vector<std::size_t> added;
+            const auto settle = [&](SearchSetup& wanted, SearchResult& result) {
+                return lay_jointly(world, wanted, seek, result, true, added, [&](const SearchResult& laid) { return foreign(laid).empty(); }, true);
+            };
             SearchSetup through = loaded;
             through.soft_from = fixed;
             SearchResult found = seek(setup.negotiate ? through : loaded);
             const bool shut = walled;
             const std::vector<std::size_t> wall = found.blockers;
-            std::vector<std::size_t> added;
-            bool laid = found.path && foreign(found).empty() && commit_sound(world, *found.path, added);
+            bool laid = settle(setup.negotiate ? through : loaded, found);
             if (!laid && setup.negotiate && found.path) {
                 SearchResult clear = seek(loaded);
-                if (clear.path && commit_sound(world, *clear.path, added)) {
+                if (settle(loaded, clear)) {
                     found = std::move(clear);
                     laid = true;
                 }
@@ -760,13 +827,17 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 SearchResult slim = seek(through);
                 const bool spent = found.exhausted;
                 const bool fewer = slim.path && (!found.path || !setup.negotiate || foreign(slim).size() < foreign(found).size());
-                if (slim.path && foreign(slim).empty() && commit_sound(world, *slim.path, added)) {
+                const bool spurned = found.spurned;
+                if (settle(through, slim)) {
                     found = std::move(slim);
                 } else {
                     const SearchResult& probed = fewer ? slim : found;
                     const std::vector<int> through_nets = foreign(probed);
                     state.outcome.failure += (state.outcome.failure.empty() ? "" : "; ") + std::string(spent ? "search budget spent" : "no path") + " to " +
-                                             world.item(job.terminals[pick].items.front()).owner;
+                                             world.item(job.terminals[pick].items.front()).owner + spurned_note(spurned || slim.spurned);
+                    const std::size_t gang = loaded.amps > 0 ? vias_for(loaded.amps, world.board().rules.vias[world.board().rules.classes[world.board().nets[static_cast<std::size_t>(job.net)].net_class].via].drill) : 1;
+                    if (gang > 1)
+                        state.outcome.failure += ", where any layer change of its " + std::to_string(loaded.amps) + " A needs " + std::to_string(gang) + " vias side by side";
                     state.outcome.spent = state.outcome.spent || spent;
                     if (!through_nets.empty()) {
                         for (const std::size_t id : probed.crossed)
@@ -1162,7 +1233,7 @@ void stitch_returns(World& world, const PairResult& laid, const std::string& nam
                     if (!fits(first) || !fits(second)) return {};
                     const std::size_t mark = world.mark();
                     const std::size_t one_via = world.add(first);
-                    if (world.conflict(second)) {
+                    if (world.conflict(second) || !world.pours_admit(second)) {
                         world.rollback(mark);
                         return {};
                     }
@@ -1338,6 +1409,13 @@ RunReport route_all(World& world, const RunSetup& stated) {
         states.push_back(std::move(state));
     }
     std::stable_sort(states.begin(), states.end(), [&](const State& a, const State& b) { return laid_before(board, a.job, b.job); });
+    if (stated.order != 0) {
+        std::mt19937_64 draw(stated.order);
+        std::vector<std::size_t> slots;
+        for (std::size_t index = 0; index < states.size(); ++index)
+            if (!states[index].job.plane) slots.push_back(index);
+        for (std::size_t left = slots.size(); left > 1; --left) std::swap(states[slots[left - 1]], states[slots[static_cast<std::size_t>(draw() % left)]]);
+    }
     RunReport report;
     RunSetup setup = stated;
     for (const ShutExit& shut : shut_exits(world)) report.shut_pins.push_back(shut.pin + " (" + shut.blocker + ")");

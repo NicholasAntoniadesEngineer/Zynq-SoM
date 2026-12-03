@@ -152,6 +152,7 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
                     pin.amps = side.load->amps;
                     for (const Item* pad : side.load->pads) pin.pads.push_back(static_cast<std::size_t>(pad - &world_.item(0)));
                     pin.settled = std::any_of(side.load->drills.begin(), side.load->drills.end(), [&](const Item* item) { return item->first <= layer && layer <= item->last; });
+                    pin.landed = pin.settled;
                     pin.band = side.cells;
                     pin.cells = side.cells;
                     (group == &feeds ? feed_pins : draw_pins).push_back(pour.pins.size());

@@ -43,6 +43,7 @@ struct ProjectPaths {
 struct ProjectConfig {
     std::string name, stackup, file_stem;
     bool labels = true, arrange = false, construct = false, plan = false, route = false, seed_boards = false;
+    std::size_t route_seeds = 0;
     std::filesystem::path warm_start;
     int density = 0;
     // Set-like membership in Python; retained in source order here.

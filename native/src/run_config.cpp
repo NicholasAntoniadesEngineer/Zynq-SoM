@@ -55,13 +55,14 @@ SearchConfig parse_search(const JsonNode& node) {
     const std::string where = "search.";
     if (object_field(node, "seeds"))
         fail("'search.seeds' is gone: state 'search.layout_seeds', the number of layout seeds (seeds 0 to N-1), and 'search.power_seeds', the number of power-plane variants tried per layout seed");
-    reject_unknown_keys(node, {"mode", "layout_seeds", "power_seeds", "promote", "threads", "objective", "max_minutes", "max_outline_mm", "reliability"},
+    reject_unknown_keys(node, {"mode", "layout_seeds", "power_seeds", "route_seeds", "promote", "threads", "objective", "max_minutes", "max_outline_mm", "reliability"},
                         std::string(run_config_file) + " 'search'");
     SearchConfig out;
     out.mode = member(node, "mode", JsonKind::String).string_value;
     if (out.mode != "quick" && out.mode != "release") fail("'search.mode' must be quick or release");
     out.layout_seeds = count(node, "layout_seeds", where);
     out.power_seeds = count(node, "power_seeds", where);
+    out.route_seeds = count(node, "route_seeds", where);
     out.promote = count(node, "promote", where);
     if (out.promote > out.layout_seeds) fail("'search.promote' exceeds 'search.layout_seeds'");
     out.threads = count(node, "threads", where);
@@ -283,6 +284,8 @@ std::string run_usage() {
            "  Every setting lives in schgen.json; see README.md for the table. Two of them set the search:\n"
            "  'search.layout_seeds' N lays the board out with layout seeds 0 to N-1, and 'search.power_seeds' P plans\n"
            "  the power plane of each layout seed with power seeds 0 to P-1 until one is wide enough everywhere.\n"
+           "  'search.route_seeds' R routes a board whose first route leaves anything open or faulty again with R-1\n"
+           "  other orders of its nets, at the same time, and keeps the best.\n"
            "  Before any board is laid out, every board runs every gate that needs no layout (schematic pages,\n"
            "  electrical, BOM and assembly codes, pin maps) into <output>/precheck/; one failure stops the run there.\n"
            "usage: schgen precheck [BOARD ...] [--config FILE]\n"
