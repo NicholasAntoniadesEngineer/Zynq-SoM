@@ -826,7 +826,7 @@ RoutedBoard route_once(const std::string& board_text, const JsonNode& project, c
         << notes.keepouts << " keep-outs\n";
     for (const std::string& note : notes.approximated) out << "  approximated: " << note << "\n";
     const RunReport run = route_all(world, setup);
-    out << run.summary(board);
+    out << run.summary(board) << run.timing();
     const CheckReport judged = verify(board, world.routed());
     std::string faults;
     out << judged_text(judged, faults, false);

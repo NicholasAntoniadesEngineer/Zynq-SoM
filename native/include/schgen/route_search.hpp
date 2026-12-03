@@ -59,6 +59,7 @@ struct SearchSetup {
     bool off_plane = false, surface = false;
     std::vector<std::size_t> shun = {};
     std::vector<Point> spurned = {};
+    std::vector<std::size_t> firm = {};
     std::string sense;
     std::vector<Lane> lanes;
     std::size_t soft_from = 0;

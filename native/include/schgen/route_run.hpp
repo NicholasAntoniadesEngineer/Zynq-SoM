@@ -13,15 +13,13 @@ namespace constants {
 inline constexpr NamedConstant route_passes{"route_passes", 6, "rounds", "policy",
     "rounds over the nets still open; each is looked for through routed copper, every net its way crosses is pulled out, the open net laid, and the pulled nets laid again the same way, those that no longer fit staying open for the next round. The state with the most connections joined is kept. A round that changes nothing ends the search"};
 inline constexpr NamedConstant rip_nets{"rip_nets", 3, "nets", "policy",
-    "nets pulled out at once for a blocked net when no way was found even through routed copper, the nearest of those its search ran into; KiCadRoutingTools reports that small limits beat large ones (docs/rip-up-reroute.md, read 2026-11-27). When a way through routed copper was found, every net it crosses is pulled out, since the way needs them all gone"};
+    "nets moved at once for an open net when no way was found even through routed copper, the nearest of those its search ran into; KiCadRoutingTools reports that small limits beat large ones (docs/rip-up-reroute.md, read 2026-11-27). When a way through routed copper was found, every net it crosses is moved, since the way needs them all gone"};
 inline constexpr NamedConstant rip_toll{"rip_toll", 1, "ratio", "policy",
     "added to the factor on the cost of crossing a net's copper each time that net is pulled out to let another through: a search through routed copper then goes round a net that has already given way once rather than through it again, so two nets do not displace each other in turn"};
-inline constexpr NamedConstant rip_chain{"rip_chain", 4, "links", "policy",
-    "times in a row, within one exchange, that a net pulled out and not laid again whole has the nets in its own way pulled out in turn; the exchange is kept if more connections are joined after it than before, and undone otherwise"};
+inline constexpr NamedConstant rip_chain{"rip_chain", 4, "searches", "policy",
+    "searches through routed copper one negotiation for an open net may make: each lifts the copper its way crosses, lays the open net along that way and lays the lifted nets again; a lifted net that cannot be laid again is put back and its copper may not be crossed by the next search, so every further search either joins the net or has learned one more piece of copper that cannot move"};
 inline constexpr NamedConstant rip_most{"rip_most", 8, "nets", "policy",
-    "most nets one exchange may pull out, over all its links; an exchange that would need more is undone as it stands. Each pulled net is searched for again, so the work of an exchange grows with this, and KiCadRoutingTools reports that small limits beat large ones (docs/rip-up-reroute.md, read 2026-11-27); on the motor carrier one unlimited exchange round a rail ran for over twenty minutes"};
-inline constexpr NamedConstant rip_cap{"rip_cap", 4, "times", "policy",
-    "times one net may be pulled out for others before it is left alone, so two nets cannot displace each other for ever"};
+    "most nets one negotiation may move besides its open net; a net whose way would move more is left open in that pass. Each moved net is searched for again, so the work of an exchange grows with this, and KiCadRoutingTools reports that small limits beat large ones (docs/rip-up-reroute.md, read 2026-11-27); on the motor carrier one unlimited exchange round a rail ran for over twenty minutes"};
 inline constexpr NamedConstant probe_budget{"probe_budget", 30000, "points", "policy",
     "lattice points the first search for a connection may open, from the end still to be joined; an end shut in a small pocket is found out at the cost of the pocket"};
 inline constexpr NamedConstant probe_growth{"probe_growth", 4, "times", "policy",
@@ -39,9 +37,6 @@ inline constexpr NamedConstant pair_rounds{"pair_rounds", 4, "rounds", "policy",
 inline constexpr NamedConstant return_reach{"return_reach", 5080000, "nm", "source",
     "farthest a return via may stand, centre to centre, from the via of a pair that changes layer: 200 mil, 'closer is better' (TI SPRAAR7J, text above figure 2-11, read 2026-11-28). The pair's return current changes plane there and needs a path between the two planes"};
 inline constexpr NamedConstant half_turn{"half_turn", 0.70710678118654752, "ratio", "geometry", "sine and cosine of 45 degrees, for trying the two diagonals beside a pair's vias when the straight way across is taken"};
-inline constexpr NamedConstant clear_reach{"clear_reach", 3000000, "nm", "policy",
-    "distance round the open pins of a net within which every other routed net is lifted so the open net can be laid first, when pulling out the nets in its way one after another has not joined it; tried again at clear_growth times this"};
-inline constexpr NamedConstant clear_growth{"clear_growth", 2, "ratio", "policy", "growth of the cleared distance for the second and last such attempt"};
 inline constexpr NamedConstant merge_tries{"merge_tries", 4, "tries", "policy",
     "times one connection is searched again when the copper it laid joins copper of its net that is too narrow for the current of a pin the joined copper reaches; each try keeps clear of the copper the last one met, or widens a joining track to that current"};
 inline constexpr NamedConstant spurn_tries{"spurn_tries", 4, "tries", "policy",
@@ -56,7 +51,7 @@ inline constexpr NamedConstant progress_stride{"progress_stride", 50, "nets", "p
     "nets laid between two lines of the progress log in the first pass: about thirty lines on the carrier's 1500 connections, enough to see where a long run spends its time without a line per net"};
 inline constexpr NamedConstant keep_reach{"keep_reach", 3000000, "nm", "policy",
     "distance from copper laid before routing (exit stubs, the vias of pins between a pair's pads, coupled pairs and their return vias) within which a pin not yet searched is searched for its way out before the copper is kept; the length of the lane kept in front of an exit stub, which is long enough for a pin's track to leave its row and reach a via site. A pin already searched keeps the way it was found by, and is searched again only when copper is laid across that way"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, clear_reach, clear_growth, merge_tries, spurn_tries, local_span, progress_stride, budget_span, budget_floor, keep_reach};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, local_span, progress_stride, budget_span, budget_floor, keep_reach};
 }
 
 struct RunSetup {
@@ -83,11 +78,17 @@ struct NetOutcome {
     bool spent = false;
 };
 
+struct RunStage {
+    std::string name;
+    double seconds = 0;
+    std::size_t joined = 0, gained = 0;
+};
+
 struct RunReport {
     std::vector<NetOutcome> nets;
     std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, inward = 0, drilled_stubs = 0, tidied = 0, late = 0;
     double tidy_saved = 0;
-    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, unmatched_pairs = 0, cleared = 0, held = 0, kept_opened = 0;
+    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, unmatched_pairs = 0, held = 0, kept_opened = 0;
     std::vector<std::string> bare_changes;
     double coupled_length = 0, breakout_length = 0;
     std::vector<std::string> loose_pairs;
@@ -96,6 +97,7 @@ struct RunReport {
     std::vector<std::string> held_pins;
     std::size_t resumed = 0, resumed_nets = 0, kept_pairs = 0;
     std::vector<std::string> lifted;
+    std::vector<RunStage> stages;
     std::vector<std::pair<double, std::string>> pair_skews;
     double length = 0;
     std::vector<std::size_t> pass_failures;
@@ -105,6 +107,7 @@ struct RunReport {
     std::vector<std::string> crowded_cells;
     bool complete() const { return links == joined; }
     std::string summary(const Board& board) const;
+    std::string timing() const;
 };
 
 struct ShutExit {

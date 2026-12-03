@@ -1534,6 +1534,24 @@ void guard_verdicts_match_when_judged_again() {
                 run.summary(board) + judged.summary());
 }
 
+void fenced_pins_are_negotiated_free() {
+    using namespace fixture;
+    Board board = board_of(1);
+    board.nets.pop_back();
+    board.fixed = {pad(first_net, {20 * unit, 10 * unit}, "A.1"), pad(first_net, {20 * unit, 20 * unit}, "A.2"), pad(second_net, {unit, 15 * unit}, "B.1"),
+                   pad(second_net, {39 * unit, 15 * unit}, "B.2")};
+    RunSetup again;
+    again.resume = true;
+    World world(board);
+    world.add(track(board, second_net, 0, {unit, 15 * unit}, {39 * unit, 15 * unit}));
+    const RunReport run = route_all(world, again);
+    const CheckReport judged = verify(board, world.routed());
+    require(run.lifted.empty() && run.complete() && judged.ok() && run.ripped >= 1,
+            "a pin pair fenced by another net's track is joined by laying its way through that track and sending the track round: " + run.summary(board) + judged.summary());
+    require(std::any_of(run.stages.begin(), run.stages.end(), [](const RunStage& stage) { return stage.name == "negotiation rounds" && stage.gained == 1; }),
+            "the join is made in the negotiation rounds, and the report says so");
+}
+
 void ways_drill_pours_together() {
     using namespace fixture;
     const double amps = 2;
@@ -1978,6 +1996,7 @@ int main() {
         straddled_pins_are_guarded();
         ways_drill_pours_together();
         guard_verdicts_match_when_judged_again();
+        fenced_pins_are_negotiated_free();
         side_by_side_vias_keep_their_hole_spacing();
         routing_resumes_from_a_routed_board();
         resumed_pairs_stay_as_laid();
