@@ -1203,6 +1203,10 @@ PowerSeedChoice choose_power_seed(std::size_t seeds, const std::function<PowerSe
             choice.kept = choice.tried.size() - 1;
             break;
         }
+        if (trial.last) {
+            choice.kept = choice.tried.size() - 1;
+            break;
+        }
         const PowerSeedTrial& best = choice.tried[choice.kept];
         if (trial.missing < best.missing || (trial.missing == best.missing && trial.held && !best.held)) choice.kept = choice.tried.size() - 1;
     }

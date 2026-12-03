@@ -409,20 +409,26 @@ RunSetup laying_setup(const Board& board, const RunSetup& setup, const std::set<
     return only;
 }
 
-TrackLaying laid_on(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off) {
+TrackLaying laid_on(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::set<int>& first = {}) {
     TrackLaying out;
     const Board board = loaded_board(planned, project, setup);
     std::set<int> rails;
     for (const auto& entry : off) rails.insert(entry.first);
     if (!rails.empty()) {
         World world(board);
-        const RunReport run = route_all(world, laying_setup(board, setup, rails, false));
-        out.nets = run.nets;
-        for (const NetOutcome& net : run.nets)
-            if (out.refused == no_net && net.joined < net.links) {
-                out.refused = net.net;
-                out.why = std::to_string(net.links - net.joined) + " of " + std::to_string(net.links) + " connections open: " + net.failure;
-            }
+        std::set<int> after;
+        for (const int net : rails)
+            if (first.count(net) == 0) after.insert(net);
+        for (const std::set<int>& group : {first, after}) {
+            if (group.empty()) continue;
+            const RunReport run = route_all(world, laying_setup(board, setup, group, false));
+            out.nets.insert(out.nets.end(), run.nets.begin(), run.nets.end());
+            for (const NetOutcome& net : run.nets)
+                if (out.refused == no_net && net.joined < net.links) {
+                    out.refused = net.net;
+                    out.why = std::to_string(net.links - net.joined) + " of " + std::to_string(net.links) + " connections open: " + net.failure;
+                }
+        }
         out.copper = world.routed();
     }
     std::set<int> sensing;
@@ -495,13 +501,42 @@ std::string with_laid(const std::string& planned, const Board& board, const Trac
     return laying.sense.empty() ? text : copper_into(text, board, laying.sense, sensed_family);
 }
 
+TrackLaying laid_in_order(const std::string& planned, const Board& board, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, std::set<int>& leading) {
+    std::set<int> rails;
+    for (const auto& entry : off) rails.insert(entry.first);
+    TrackLaying out = laid_on(planned, project, setup, off);
+    if (out.refused != no_net && rails.count(out.refused) != 0) {
+        const std::string clause = " shut in by the copper of ";
+        std::string blocker;
+        for (std::size_t at = out.why.find(clause); at != std::string::npos && blocker.empty(); at = out.why.find(clause, at + 1)) {
+            const std::size_t from = at + clause.size(), to = out.why.find_first_of(";,(", from);
+            std::istringstream named_nets(out.why.substr(from, to == std::string::npos ? std::string::npos : to - from));
+            for (std::string name; named_nets >> name && blocker.empty();)
+                for (const int rail : rails)
+                    if (rail != out.refused && board.nets[static_cast<std::size_t>(rail)].name == name) blocker = name;
+        }
+        if (!blocker.empty()) {
+            const std::string behind = board.nets[static_cast<std::size_t>(out.refused)].name;
+            TrackLaying again = laid_on(planned, project, setup, off, {out.refused});
+            if (again.refused == no_net) {
+                leading = {out.refused};
+                out = std::move(again);
+            }
+            else
+                out.why += "; an order question between " + behind + " and " + blocker + ": with " + behind + " laid first, " + board.nets[static_cast<std::size_t>(again.refused)].name + " fails: " + again.why;
+        }
+    }
+    return out;
+}
+
 TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off) {
     const auto started = std::chrono::steady_clock::now();
     if (off.empty() && setup.taps.empty()) return {};
     const Board board = loaded_board(planned, project, setup);
     std::set<int> rails;
     for (const auto& entry : off) rails.insert(entry.first);
-    TrackLaying out = laid_on(planned, project, setup, off);
+    std::set<int> leading;
+    TrackLaying out = laid_in_order(planned, board, project, setup, off, leading);
     if (out.refused == no_net && (!out.copper.empty() || !out.sense.empty())) {
         const DropRoom before = drop_room(planned, project, setup);
         const auto lost = [&](const TrackLaying& laying) {
@@ -515,7 +550,7 @@ TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, cons
         if (!gone.empty()) {
             std::vector<Item> held;
             for (const std::size_t pad : gone) held.insert(held.end(), before.copper.at(pad).begin(), before.copper.at(pad).end());
-            TrackLaying again = laid_on(copper_into(planned, board, held, routed_family), project, setup, off);
+            TrackLaying again = laid_on(copper_into(planned, board, held, routed_family), project, setup, off, leading);
             if (again.refused == no_net) {
                 const std::vector<std::size_t> still = lost(again);
                 if (!still.empty()) {
@@ -582,11 +617,40 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         std::vector<std::optional<Readiness>> ready;
         std::vector<double> planning, judging;
         std::map<int, TrackedRail> off;
+        std::optional<TrackLaying> bare;
         PowerSeedChoice choice;
     };
     std::vector<Sweep> sweeps;
     std::map<int, MovedRail> moved;
     std::map<int, std::string> poured;
+    const auto bare_started = std::chrono::steady_clock::now();
+    for (;;) {
+        std::map<int, TrackedRail> off;
+        for (const auto& [net, rail] : tracked)
+            if (poured.count(net) == 0) off.emplace(net, rail);
+        std::set<int> leading;
+        const TrackLaying bare = off.empty() && setup.taps.empty() ? TrackLaying{} : laid_in_order(board_text, board, project, setup, off, leading);
+        if (bare.refused == no_net) break;
+        const std::string named_net = board.nets[static_cast<std::size_t>(bare.refused)].name;
+        if (tracked.count(bare.refused) != 0) {
+            poured.emplace(bare.refused, "even on the board before any power plan: " + bare.why);
+            continue;
+        }
+        RailPours out{board_text, {}, false, 0, 0, power_seeds, 0, {}, {}};
+        out.outcome = "POWER SEEDS: FAILED before any power seed was planned: the " + std::string(bare.sensed.count(bare.refused) != 0 ? "sense tracks of " : "copper of ") + named_net +
+                      " cannot be laid even on the board before any power plan, so no power seed can lay it: " + bare.why;
+        std::ostringstream text;
+        text << std::fixed << std::setprecision(1);
+        text << out.outcome << "\nLAID BEFORE ANY POWER PLAN: the rails left to tracks and every sense track, laid on the board as it was handed to the planner, with no pour and no pin drop, which every power seed only adds copper to\n";
+        std::ostringstream spent;
+        spent << std::fixed << std::setprecision(1) << std::chrono::duration<double>(std::chrono::steady_clock::now() - bare_started).count() << " s laying before any power plan\n";
+        out.timing = spent.str();
+        for (const auto& [net, why] : poured) text << "  " << board.nets[static_cast<std::size_t>(net)].name << ": given a pour, as its tracks cannot be laid " << why << "\n";
+        text << "  " << named_net << ": " << bare.why << "\n";
+        for (const std::string& name : layer_names) text << "POWER LAYER " << name << ": not planned, as no power seed can lay the copper above\n";
+        out.report = text.str();
+        return out;
+    }
     for (;;) {
         std::map<int, TrackedRail> off;
         for (const auto& [net, rail] : tracked)
@@ -618,7 +682,14 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
             sweep.tracks.push_back(lay_tracks(sweep.planned.back(), project, setup, off));
             sweep.tracks.back().tried = true;
             trial.held = sweep.tracks.back().refused == no_net;
-            if (!trial.held) return trial;
+            if (!trial.held) {
+                if (!sweep.bare) {
+                    std::set<int> leading;
+                    sweep.bare = laid_in_order(board_text, board, project, setup, off, leading);
+                }
+                trial.last = sweep.bare->refused != no_net;
+                return trial;
+            }
             if (!sweep.tracks.back().copper.empty()) sweep.planned.back() = copper_into(sweep.planned.back(), board, sweep.tracks.back().copper, planned_family);
             if (!sweep.tracks.back().sense.empty()) sweep.planned.back() = copper_into(sweep.planned.back(), board, sweep.tracks.back().sense, sensed_family);
             const auto judged_at = std::chrono::steady_clock::now();
@@ -629,7 +700,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         });
         const PowerSeedTrial& best = sweep.choice.tried[sweep.choice.kept];
         if (best.ample && best.held) break;
-        const TrackLaying& laying = sweep.tracks[sweep.choice.kept];
+        const TrackLaying& laying = sweep.bare && sweep.bare->refused != no_net ? *sweep.bare : sweep.tracks[sweep.choice.kept];
         if (laying.refused != no_net) {
             if (tracked.count(laying.refused) == 0 || poured.count(laying.refused) != 0) break;
             poured.emplace(laying.refused, laying.why);
@@ -648,7 +719,9 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     const PowerSeedChoice& choice = last.choice;
     const PowerSeedTrial& chosen = choice.tried[choice.kept];
     const LaidPower& kept = last.laid[choice.kept];
-    const TrackLaying& laying = last.tracks[choice.kept];
+    const bool hopeless = last.bare && last.bare->refused != no_net;
+    const TrackLaying& laying = hopeless ? *last.bare : last.tracks[choice.kept];
+    const std::string where = hopeless ? " cannot be laid even on the board before any power plan, so no power seed can lay it: " : " cannot be laid on its planned board: ";
     const std::optional<Readiness>& readiness = last.ready[choice.kept];
     const auto named = [&](int net) { return board.nets[static_cast<std::size_t>(net)].name; };
     RailPours out{chosen.held ? last.planned[choice.kept] : planned_text(board_text, board, kept), {}, chosen.ample && chosen.held, chosen.seed, choice.tried.size(), power_seeds, chosen.missing, {}, chosen.ample && chosen.held ? readiness : std::optional<Readiness>{}};
@@ -658,10 +731,10 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         text << "POWER SEEDS: kept power seed " << chosen.seed << ", the first of the " << power_seeds << " asked for whose plane is wide enough everywhere, whose rails left to tracks are laid and whose board is route ready ("
              << out.tried << " tried)";
     else if (laying.refused != no_net && laying.sensed.count(laying.refused) != 0)
-        text << "POWER SEEDS: FAILED: kept power seed " << chosen.seed << " of the " << power_seeds << " asked for, and the sense tracks of " << named(laying.refused) << " cannot be laid on its planned board: " << laying.why;
+        text << "POWER SEEDS: FAILED: kept power seed " << chosen.seed << " of the " << power_seeds << " asked for, and the sense tracks of " << named(laying.refused) << where << laying.why;
     else if (laying.refused != no_net)
         text << "POWER SEEDS: FAILED: kept power seed " << chosen.seed << " of the " << power_seeds << " asked for, and the copper of the rail " << named(laying.refused)
-             << " cannot be laid on its planned board, nor can it have a pour: " << laying.why;
+             << where << laying.why << "; nor can it have a pour";
     else if (chosen.ample)
         text << "POWER SEEDS: FAILED: no power seed of the " << power_seeds << " asked for leaves its planned board route ready with its rails' copper in place; kept power seed " << chosen.seed << ", whose route readiness check finds "
              << readiness->findings() << " findings: " << unready_text(*readiness);
@@ -715,12 +788,16 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     for (const auto& [net, rail] : moved)
         text << "  " << named(net) << " (sweep " << rail.sweep << "): " << layout::to_mm(rail.room) << " mm on " << board.rules.layers[rail.layer].name << " where "
              << layout::to_mm(rail.rail.pour) << " mm is needed; " << rail.rail.amps << " A from " << rail.rail.pin << " needs a " << layout::to_mm(rail.rail.track) << " mm track on outer copper\n";
-    if (!laying.nets.empty()) {
+    if (hopeless)
+        text << "LAID BEFORE ANY POWER PLAN: the same rails and sense tracks laid on the board as it was handed to the planner, with no pour and no pin drop, which every power seed only adds copper to: "
+             << named(laying.refused) << ": " << laying.why << "\n";
+    const TrackLaying& planned_laying = last.tracks[choice.kept];
+    if (!planned_laying.nets.empty()) {
         text << "PLANNED RAIL COPPER: the tracks and vias of the rails off the power layer, with their sense tracks, then the sense tracks of every other net, each taken on its own track to the pad it senses at, "
                 "laid by the router on the planned board of the kept power seed with its pours and pin drops in place, before any other net, the rails needing the widest track first, each track as wide as its current needs; "
                 "the router keeps this copper as it is, and the route check finds no fault in it, open nets aside, that the bare planned board does not have\n";
-        for (const NetOutcome& net : laying.nets)
-            text << "  " << named(net.net) << ": " << (laying.sensed.count(net.net) != 0 ? std::to_string(net.joined) + " of " + std::to_string(net.links) + " sense tracks, its other connections left to the router" : std::to_string(net.joined) + " of " + std::to_string(net.links) + " connections") << ", " << std::setprecision(1) << net.length / layout::constants::nano_scale.value << " mm of track, "
+        for (const NetOutcome& net : planned_laying.nets)
+            text << "  " << named(net.net) << ": " << (planned_laying.sensed.count(net.net) != 0 ? std::to_string(net.joined) + " of " + std::to_string(net.links) + " sense tracks, its other connections left to the router" : std::to_string(net.joined) + " of " + std::to_string(net.links) + " connections") << ", " << std::setprecision(1) << net.length / layout::constants::nano_scale.value << " mm of track, "
                  << net.vias << " vias" << std::setprecision(3) << (net.failure.empty() ? std::string() : ", " + net.failure) << "\n";
     }
     out.report = text.str();

@@ -9,6 +9,7 @@
 #include "schgen/route_run.hpp"
 
 #include <algorithm>
+#include <iomanip>
 #include <array>
 #include <cstdint>
 #include <iostream>
@@ -1926,6 +1927,30 @@ void rails_left_to_tracks_are_laid_at_plan_time() {
     require(planned_blocks(resumed.board_text) == laid, "a resumed route keeps the planned rail copper as it is too: " + resumed.report);
 }
 
+void copper_no_power_seed_can_lay_fails_the_plane_at_once() {
+    using namespace fixture;
+    std::string text = power_sample_board();
+    const schgen::JsonNode project = schgen::parse_json_text(power_sample_project);
+    std::ostringstream wall;
+    wall << std::fixed << std::setprecision(2);
+    const auto walled = std::find_if(sample_rail_pins().begin(), sample_rail_pins().end(), [](const SamplePin& pin) { return pin.reference == "U12"; });
+    const double reach = 0.85;
+    const double low_x = walled->x - reach, high_x = walled->x + reach, low_y = walled->y - reach, high_y = walled->y + reach;
+    const std::array<std::pair<double, double>, 4> corners{std::make_pair(low_x, low_y), std::make_pair(high_x, low_y), std::make_pair(high_x, high_y), std::make_pair(low_x, high_y)};
+    for (std::size_t side = 0; side < corners.size(); ++side) {
+        const auto& from = corners[side];
+        const auto& to = corners[(side + 1) % corners.size()];
+        wall << "\t(segment\n\t\t(start " << from.first << " " << from.second << ")\n\t\t(end " << to.first << " " << to.second << ")\n\t\t(width 0.2)\n\t\t(layer \"F.Cu\")\n\t\t(net 1)\n\t)\n";
+    }
+    text.insert(text.rfind(')'), wall.str());
+    RunSetup setup = pour_setup(sample_rail_amps());
+    setup.taps = {{"U12.1", "U1.1"}};
+    const RailPours poured = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", setup, sample_power_seeds);
+    require(!poured.ample && poured.tried == 0 && poured.outcome.find("cannot be laid even on the board before any power plan, so no power seed can lay it") != std::string::npos &&
+                poured.report.find("LAID BEFORE ANY POWER PLAN") != std::string::npos && poured.report.find("U12.1") != std::string::npos && poured.report.find("POWER LAYER In3.Cu") != std::string::npos && poured.report.find("POWER LAYER In4.Cu") != std::string::npos && poured.asked == sample_power_seeds,
+            "a sense pin walled in by fixed copper on the board before any power plan fails the plane before any power seed is planned, naming the pin, and still reports each power layer: " + poured.report);
+}
+
 void rails_the_power_layer_cannot_carry_move_to_tracks() {
     using namespace fixture;
     const std::string text = power_sample_board();
@@ -2168,6 +2193,7 @@ int main() {
         necks_are_judged_at_the_checks_width();
         single_draw_rails_are_left_to_tracks();
         rails_left_to_tracks_are_laid_at_plan_time();
+        copper_no_power_seed_can_lay_fails_the_plane_at_once();
         rails_the_power_layer_cannot_carry_move_to_tracks();
         tracks_carry_every_pin_they_join();
         plane_lookup_is_exact();
