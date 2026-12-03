@@ -1903,9 +1903,11 @@ void rails_left_to_tracks_are_laid_at_plan_time() {
             "a route told to lay certain nets lays those alone: " + one_net.summary(bare));
     const RailPours poured = pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", setup, 1);
     const std::vector<std::string> laid = planned_blocks(poured.board_text);
-    require(poured.ample && !laid.empty() && poured.report.find("PLANNED RAIL COPPER") != std::string::npos && poured.report.find("| laid | ready | ") != std::string::npos &&
+    require(poured.ample && !laid.empty() && poured.report.find("PLANNED RAIL COPPER") != std::string::npos && poured.report.find("| laid | ready") != std::string::npos &&
                 poured.report.find(" (kept)") != std::string::npos && poured.report.find("ROUTE READY: PASS") != std::string::npos,
             "the rails left to tracks are laid on the planned board of the kept power seed, which is then route ready: " + poured.report);
+    require(pour_rails(text, project, {"In3.Cu", "In4.Cu"}, "POWER", setup, 1).report == poured.report && !poured.timing.empty(),
+            "the power report is the same on every run, its seconds kept apart from it: " + poured.timing);
     const Readiness again_ready = route_ready(poured.board_text, project, setup);
     require(poured.ready && poured.ready->ready() && again_ready.ready() && poured.ready->searched == again_ready.searched && poured.ready->shut.size() == again_ready.shut.size() &&
                 poured.ready->split.size() == again_ready.split.size(),
@@ -2033,7 +2035,7 @@ void power_seeds_are_chosen() {
     require(shared.ample && shared.power_seed == 1 && shared.tried == 2 && shared.asked == sample_power_seeds && shared.missing == 0,
             "on two power layers the first power seed wide enough everywhere, power seed 1, is kept and no later seed is planned: " + shared.report);
     require(shared.report.rfind("POWER SEEDS: kept power seed 1, the first of the 4", 0) == 0 && shared.report.find("\n0 | 2.000 | 8.000 | ") != std::string::npos &&
-                shared.report.find("TOO NARROW: ") != std::string::npos && shared.report.find("wide enough everywhere | none | ready | ") != std::string::npos && shared.report.find("\n2 | ") == std::string::npos,
+                shared.report.find("TOO NARROW: ") != std::string::npos && shared.report.find("wide enough everywhere | none | ready") != std::string::npos && shared.report.find("\n2 | ") == std::string::npos,
             "every power seed tried is listed with its draws and outcome, the narrow places of the reference among them: " + shared.report);
     require(pour_rails(text, project, two, "POWER", pour_setup(amps), sample_power_seeds).board_text == shared.board_text, "the kept plane is the same on every run");
     const RailPours easy = pour_rails(text, project, two, "POWER", pour_setup(light), sample_power_seeds);
