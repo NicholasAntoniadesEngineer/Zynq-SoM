@@ -447,7 +447,7 @@ public:
     }
 
     bool drill_room(const Cell& cell, const Item& probe) const {
-        if (shunned(probe)) return false;
+        if (shunned(probe) || std::any_of(setup_.spurned.begin(), setup_.spurned.end(), [&](Point spot) { return !apart(probe.shape, disc(spot, probe.shape.radius), 2 * clearance_); })) return false;
         for (std::size_t layer = probe.first; setup_.off_plane && layer <= probe.last; ++layer)
             if (board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance, world_.plane(layer)))
                 return false;

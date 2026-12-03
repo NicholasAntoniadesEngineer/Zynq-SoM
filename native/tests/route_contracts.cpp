@@ -2,6 +2,7 @@
 #include "schgen/route_board.hpp"
 #include "schgen/route_bridge.hpp"
 #include "schgen/route_check.hpp"
+#include "schgen/route_guard.hpp"
 #include "schgen/route_pair.hpp"
 #include "schgen/route_power.hpp"
 #include "schgen/route_ready.hpp"
@@ -29,7 +30,7 @@ constexpr Nm edge = 3 * unit / 10, hole_clear = unit / 5, hole_space = 9 * unit 
 constexpr Box outline{0, 0, 40 * unit, 30 * unit};
 constexpr Nm wall_inset = unit;
 constexpr Nm pair_width = 3 * unit / 20, pair_gap = unit / 5, pair_slack = unit / 100;
-constexpr std::size_t six = 6, twelve = 12, thirteen = 13, plane_layer = 1, power_layer = 3;
+constexpr std::size_t six = 6, twelve = 12, thirteen = 13, plane_layer = 1, power_layer = 3, fence_layer = 4;
 constexpr Nm power_cell = unit / 2, copper = 7 * unit / 200, half_ounce = 19 * unit / 1250;
 constexpr Nm wide_pad = 3 * unit / 5, wide_drill = 2 * unit / 5;
 constexpr Box roomy{0, 0, 80 * unit, 60 * unit};
@@ -1323,6 +1324,73 @@ void corridors_are_kept() {
     refuses([&] { World(lonely).pierces_safely(via(lonely, second_net, centre)); }, "a pour whose current no pin draws cannot be kept while routing and is refused, never passed");
 }
 
+void settled_pins_are_measured_as_the_check_measures() {
+    using namespace fixture;
+    const double amps = 8;
+    const Nm branch = width_for(amps / 2, copper, true) + 2 * track_width, middle = 15 * unit, half = branch / 2;
+    Board board = board_of(six);
+    board.nets = {{"rail", 0}, {"signal", 0}, {"ground", 0}};
+    Layer& power = board.rules.layers[power_layer];
+    power = Layer{"power", LayerKind::plane, first_net};
+    power.copper = copper;
+    power.regions = {Region{first_net,
+                            {{2 * unit, 2 * unit}, {22 * unit, 2 * unit}, {22 * unit, middle - half}, {38 * unit, middle - half}, {38 * unit, middle + half}, {22 * unit, middle + half},
+                             {22 * unit, 28 * unit}, {2 * unit, 28 * unit}},
+                            1, clearance, track_width}};
+    const auto through = [&](Box box, const std::string& owner) { return Item{ItemKind::pad, first_net, 0, six - 1, rectangle(box), wide_drill, owner}; };
+    board.fixed = {through({4 * unit, 13 * unit, 8 * unit, 17 * unit}, "F.1"), through({10 * unit, 22 * unit, 14 * unit, 26 * unit}, "T.1"),
+                   through({36 * unit, middle - half + 3 * unit / 10, 37 * unit, middle + half - 3 * unit / 10}, "D.1")};
+    board.pin_current = {{"F.1", amps}, {"T.1", -amps / 2}, {"D.1", -amps / 2}};
+    require(verify(board, {}).pours.empty(), "the pour carries the feed's current to the two drawing pins, the narrow branch wide enough for the half its pin draws, as the check measures it");
+    const World world(board);
+    const PourGuard guard(world, {power_layer}, false);
+    require(guard.shortfalls(0).empty(),
+            "pins whose holes already stand in the pour are measured from them with no share of the current set on each, as the check measures them, so the guard is no stricter than the check: " +
+                std::to_string(guard.shortfalls(0).size()));
+}
+
+void ways_drill_pours_together() {
+    using namespace fixture;
+    const double amps = 2;
+    const Nm needs = width_for(amps, copper, true), middle = 10 * unit, trim = 2 * static_cast<Nm>(constants::current_cell.value);
+    const Nm roomy = needs + trim + unit, row = middle + roomy / 2, wall = unit / 5, window = via_pad / 2 + unit / 10;
+    Board board = board_of(six);
+    board.nets = {{"rail", 0}, {"signal", 0}, {"ground", 0}};
+    Layer& power = board.rules.layers[power_layer];
+    power = Layer{"power", LayerKind::plane, first_net};
+    power.copper = copper;
+    power.regions = {Region{first_net, {{2 * unit, middle}, {38 * unit, middle}, {38 * unit, middle + roomy}, {2 * unit, middle + roomy}}, 1, clearance, track_width}};
+    const Point feed{4 * unit, row}, draw{36 * unit, row};
+    const Point low{19 * unit, middle + roomy / 4}, high{21 * unit, middle + 3 * roomy / 4}, above{21 * unit, middle + roomy + 2 * unit};
+    Item fed = pad(first_net, feed, "F.1", 0, six - 1), drawn = pad(first_net, draw, "D.1", 0, six - 1);
+    fed.drill = drawn.drill = wide_drill;
+    board.fixed = {fed, drawn, pad(second_net, {low.x - 2 * unit, low.y}, "S.1"), pad(second_net, {high.x + 2 * unit, high.y}, "S.2"),
+                   {ItemKind::keepout, no_net, 0, 0, rectangle({20 * unit - wall / 2, outline.y0, 20 * unit + wall / 2, outline.y1}), 0, "wall"}};
+    const std::array<Point, 3> sites{low, high, above};
+    std::vector<Nm> cuts{outline.x0, outline.x1};
+    for (const Point& site : sites) cuts.insert(cuts.end(), {site.x - window, site.x + window});
+    std::sort(cuts.begin(), cuts.end());
+    for (std::size_t strip = 0; strip + 1 < cuts.size(); ++strip) {
+        Nm from = outline.y0;
+        std::vector<Point> open;
+        for (const Point& site : sites)
+            if (site.x - window <= cuts[strip] && cuts[strip + 1] <= site.x + window) open.push_back(site);
+        std::sort(open.begin(), open.end(), [](Point a, Point b) { return a.y < b.y; });
+        for (const Point& site : open) {
+            board.fixed.push_back({ItemKind::keepout, no_net, fence_layer, fence_layer, rectangle({cuts[strip], from, cuts[strip + 1], site.y - window}), 0, "via fence"});
+            from = site.y + window;
+        }
+        board.fixed.push_back({ItemKind::keepout, no_net, fence_layer, fence_layer, rectangle({cuts[strip], from, cuts[strip + 1], outline.y1}), 0, "via fence"});
+    }
+    board.pin_current = {{"F.1", amps}, {"D.1", -amps}};
+    World world(board);
+    const RunReport run = route_all(world, RunSetup{});
+    const CheckReport judged = verify(board, world.routed());
+    require(run.complete() && judged.ok(),
+            "a way that must change layer twice beside a pour with room for one hole lays its vias where the pour keeps the width its current needs, each judged with the way's earlier vias standing: " +
+                run.summary(board) + judged.summary());
+}
+
 void partly_landed_pins_keep_their_room() {
     using namespace fixture;
     const double amps = 1;
@@ -1698,6 +1766,8 @@ int main() {
         tracks_carry_their_current();
         plane_pins_join_planted_copper();
         straddled_pins_are_guarded();
+        ways_drill_pours_together();
+        settled_pins_are_measured_as_the_check_measures();
         power_layer_is_shared();
         power_seeds_vary_the_plan();
         power_seeds_are_chosen();
