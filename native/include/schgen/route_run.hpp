@@ -44,6 +44,8 @@ inline constexpr NamedConstant clear_reach{"clear_reach", 3000000, "nm", "policy
 inline constexpr NamedConstant clear_growth{"clear_growth", 2, "ratio", "policy", "growth of the cleared distance for the second and last such attempt"};
 inline constexpr NamedConstant merge_tries{"merge_tries", 4, "tries", "policy",
     "times one connection is searched again when the copper it laid joins copper of its net that is too narrow for the current of a pin the joined copper reaches; each try keeps clear of the copper the last one met, or widens a joining track to that current"};
+inline constexpr NamedConstant spurn_tries{"spurn_tries", 4, "tries", "policy",
+    "searches one connection may cost when a way found drills a pour more than once: the search admits each via against the copper already laid, so a way's own earlier vias are not standing when a later one is judged; laying the way judges each via with the earlier ones in place, and when one is refused the sites whose clearance rings meet it are barred and the connection searched again, or, when no way is left, the way's earlier vias are barred instead. The same bound as merge_tries"};
 inline constexpr NamedConstant local_span{"local_span", 4000000, "nm", "policy",
     "span (the two sides of the box round a net's pins, added) up to which a signal net is laid before the plane drops: such a net joins pins a few millimetres apart by one short way, which a drop placed first can close, while a drop may stand anywhere near its pin"};
 inline constexpr NamedConstant budget_span{"budget_span", 10000000, "nm", "measured",
@@ -54,7 +56,7 @@ inline constexpr NamedConstant progress_stride{"progress_stride", 50, "nets", "p
     "nets laid between two lines of the progress log in the first pass: about thirty lines on the carrier's 1500 connections, enough to see where a long run spends its time without a line per net"};
 inline constexpr NamedConstant keep_reach{"keep_reach", 3000000, "nm", "policy",
     "distance from copper laid before routing (exit stubs, the vias of pins between a pair's pads, coupled pairs and their return vias) within which a pin not yet searched is searched for its way out before the copper is kept; the length of the lane kept in front of an exit stub, which is long enough for a pin's track to leave its row and reach a via site. A pin already searched keeps the way it was found by, and is searched again only when copper is laid across that way"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, clear_reach, clear_growth, merge_tries, local_span, progress_stride, budget_span, budget_floor, keep_reach};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, clear_reach, clear_growth, merge_tries, spurn_tries, local_span, progress_stride, budget_span, budget_floor, keep_reach};
 }
 
 struct RunSetup {
