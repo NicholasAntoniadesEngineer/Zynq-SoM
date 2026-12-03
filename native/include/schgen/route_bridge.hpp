@@ -33,6 +33,7 @@ struct RailPours {
     Nm missing = 0;
     std::string outcome;
     std::optional<Readiness> ready = {};
+    std::string timing = {};
 };
 
 RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const RunSetup& setup, std::size_t power_seeds);

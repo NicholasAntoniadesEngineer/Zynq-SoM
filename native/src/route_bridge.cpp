@@ -677,11 +677,12 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     for (const auto& constant : splitmix_registry) text << "  constant " << constant.name << " = " << constant.value << ": " << constant.basis << "\n";
     for (const auto& constant : constants::power_seed_registry) text << "  constant " << constant.name << " = " << constant.value << ": " << constant.basis << "\n";
     for (const NamedConstant& constant : {constants::press_spread, constants::pinch_spread}) text << "  constant " << constant.name << " = " << constant.value << ": " << constant.basis << "\n";
+    std::ostringstream timing;
     for (std::size_t round = 0; round < sweeps.size(); ++round) {
         const Sweep& sweep = sweeps[round];
         if (sweeps.size() > 1)
             text << "sweep " << round << (round == 0 ? ": every rail on the power layer but those left to tracks\n" : ": with the rails moved to tracks and given a pour in the sweeps before\n");
-        text << "power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready | seconds planning the pours, laying the tracks, checking readiness\n";
+        text << "power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready\n";
         for (std::size_t index = 0; index < sweep.choice.tried.size(); ++index) {
             const PowerSeedTrial& trial = sweep.choice.tried[index];
             const TrackLaying& tracks = sweep.tracks[index];
@@ -695,7 +696,9 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
             if (!sweep.ready[index]) text << "not checked";
             else if (sweep.ready[index]->ready()) text << "ready";
             else text << "NOT READY: " << sweep.ready[index]->findings() << " findings: " << unready_text(*sweep.ready[index]);
-            text << " | " << std::setprecision(1) << sweep.planning[index] << ", " << sweep.tracks[index].seconds << ", " << sweep.judging[index] << std::setprecision(3) << (index == sweep.choice.kept ? " (kept)" : "") << "\n";
+            text << (index == sweep.choice.kept ? " (kept)" : "") << "\n";
+            timing << (sweeps.size() > 1 ? "sweep " + std::to_string(round) + " " : std::string()) << "power seed " << trial.seed << ": " << std::fixed << std::setprecision(1) << sweep.planning[index] << " s planning the pours, "
+                   << sweep.tracks[index].seconds << " s laying the tracks, " << sweep.judging[index] << " s checking readiness" << (index == sweep.choice.kept ? " (kept)" : "") << "\n";
         }
     }
     if (!tracked.empty())
@@ -727,7 +730,8 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     if (!drops.empty()) out.report += drop_summary(board, drops);
     if (!kept.moves.empty())
         out.report += "RAILS MOVED BETWEEN POWER LAYERS: a rail whose pour came out too narrow, or a neighbour over the same ground, is tried on another power layer and stays there when less copper is missing\n" + kept.moves;
-    if (readiness) out.report += "ROUTE READINESS OF THE KEPT POWER SEED, with its pours, pin drops and rail copper in place:\n" + readiness->report;
+    if (readiness) out.report += std::string("ROUTE READINESS OF THE KEPT POWER SEED, with its pours, pin drops and rail copper in place: ") + (readiness->ready() ? "ROUTE READY: PASS" : "ROUTE READY: FAIL, " + unready_text(*readiness)) + "\n";
+    out.timing = timing.str();
     return out;
 }
 
@@ -1202,6 +1206,7 @@ std::optional<int> run_route_command(int argc, char** argv) {
             throw RouteError("route-power: POWER_SEEDS must be a whole number of at least one, not '" + seeds + "'");
         const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), names, argv[5], setup, static_cast<std::size_t>(std::stoull(seeds)));
         std::cout << pours.report;
+        std::cout << "SECONDS PER POWER SEED, which vary from run to run and are kept out of the report:\n" << pours.timing;
         std::ofstream(argv[8], std::ios::binary) << pours.board_text;
         std::cout << "  rail pours written into " << argv[8] << "\n";
         return 0;
