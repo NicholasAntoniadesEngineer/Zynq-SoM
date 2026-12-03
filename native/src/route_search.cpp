@@ -108,6 +108,7 @@ public:
                 farthest = std::max(farthest, static_cast<Nm>(std::ceil(std::hypot(across, down))));
             }
             gang_reach_ = farthest + kind.pad / 2;
+            gang_drill_ = 2 * farthest + kind.drill;
         }
         for (const std::size_t id : setup.shun)
             if (world_.present(id)) shunned_.push_back(id);
@@ -462,6 +463,7 @@ public:
             probe.drill = spine_drill_;
         } else if (!gang_.empty()) {
             probe.shape = disc(point(cell), gang_reach_);
+            probe.drill = gang_drill_;
         }
         return probe;
     }
@@ -850,7 +852,7 @@ private:
     int net_;
     const Board& board_;
     const std::vector<std::uint32_t>* way_ = nullptr;
-    Nm half_ = 0, sag_ = 0, spine_half_ = 0, spine_via_ = 0, spine_drill_ = 0, spine_run_ = 0, gang_reach_ = 0, narrow_reach_ = 0;
+    Nm half_ = 0, sag_ = 0, spine_half_ = 0, spine_via_ = 0, spine_drill_ = 0, spine_run_ = 0, gang_reach_ = 0, gang_drill_ = 0, narrow_reach_ = 0;
     std::vector<Point> gang_;
     std::int64_t least_run_ = 0;
     Nm pair_offset_ = 0, pair_half_ = 0, pair_apart_ = 0, pair_sag_ = 0, pair_keep_ = 0, swing_ = 0;

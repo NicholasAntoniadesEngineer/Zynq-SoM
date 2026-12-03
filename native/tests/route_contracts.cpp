@@ -1445,6 +1445,31 @@ void routing_resumes_from_a_routed_board() {
             "the copper of every other net stays where it was");
 }
 
+void side_by_side_vias_keep_their_hole_spacing() {
+    using namespace fixture;
+    const double amps = 3;
+    Board board = board_of(six);
+    for (Layer& layer : board.rules.layers) layer.copper = copper;
+    const Nm apart = 6 * unit / 5;
+    const Point feed{8 * unit + 10 * apart + apart / 2, 9 * unit + 5 * apart + apart / 2}, draw{feed.x + 4 * apart, feed.y};
+    board.fixed = {pad(first_net, feed, "P.1"), pad(first_net, draw, "Q.1", six - 1, six - 1)};
+    for (Nm across = 8 * unit; across <= 32 * unit; across += apart)
+        for (Nm down = 9 * unit; down <= 21 * unit; down += apart) board.fixed.push_back(via(board, first_net, {across, down}));
+    board.pin_current = {{"P.1", amps}, {"Q.1", -amps}};
+    const World world(board);
+    SearchSetup setup;
+    setup.amps = amps;
+    setup.soft_from = board.fixed.size();
+    const SearchResult found = find_path(world, setup, first_net, {0}, {1});
+    require(found.path.has_value(), "a way with its layer change exists among the field of the net's own vias, searched as a way through routed copper is, whose copper is laid as found");
+    std::size_t drilled = 0;
+    for (const Item& item : found.path->items) {
+        drilled += item.kind == ItemKind::via ? 1 : 0;
+        require(!world.conflict(item).has_value(), "every via of a layer change laid side by side keeps the hole spacing from the net's own vias, as the search tested it");
+    }
+    require(drilled >= vias_for(amps, via_drill), "the layer change has the vias its current needs");
+}
+
 void ways_drill_pours_together() {
     using namespace fixture;
     const double amps = 2;
@@ -1863,6 +1888,7 @@ int main() {
         plane_pins_join_planted_copper();
         straddled_pins_are_guarded();
         ways_drill_pours_together();
+        side_by_side_vias_keep_their_hole_spacing();
         routing_resumes_from_a_routed_board();
         layer_changes_carry_their_current();
         settled_pins_are_measured_as_the_check_measures();
