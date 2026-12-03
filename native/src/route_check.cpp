@@ -109,6 +109,41 @@ std::map<std::string, std::size_t> pads_by_name(const Board& board) {
 
 }
 
+std::vector<ChangeShortfall> short_changes(const Board& board, const std::vector<const Item*>& items, const std::vector<std::vector<std::size_t>>& touching, const std::vector<double>& amps) {
+    std::vector<std::size_t> piece(items.size());
+    std::iota(piece.begin(), piece.end(), std::size_t{0});
+    const auto drilled = [&](std::size_t index) { return items[index]->kind == ItemKind::via; };
+    for (std::size_t index = 0; index < items.size(); ++index)
+        for (const std::size_t other : touching[index])
+            if (!drilled(index) && !drilled(other)) piece[root(piece, index)] = root(piece, other);
+    std::map<std::vector<std::size_t>, ChangeShortfall> changes;
+    std::map<std::vector<std::size_t>, Nm> drills;
+    std::vector<std::vector<std::size_t>> sides(items.size());
+    for (std::size_t index = 0; index < items.size(); ++index)
+        for (const std::size_t other : touching[index]) {
+            if (drilled(index) && !drilled(other)) sides[index].push_back(root(piece, other));
+            if (drilled(other) && !drilled(index)) sides[other].push_back(root(piece, index));
+        }
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        if (!drilled(index) || amps[index] <= 0 || stands_in_own_plane(board, *items[index])) continue;
+        std::vector<std::size_t>& key = sides[index];
+        std::sort(key.begin(), key.end());
+        key.erase(std::unique(key.begin(), key.end()), key.end());
+        if (key.size() < 2) continue;
+        ChangeShortfall& change = changes[key];
+        change.vias.push_back(index);
+        change.amps = std::max(change.amps, amps[index]);
+        const auto known = drills.find(key);
+        drills[key] = known == drills.end() ? items[index]->drill : std::min(known->second, items[index]->drill);
+    }
+    std::vector<ChangeShortfall> out;
+    for (auto& [key, change] : changes) {
+        change.needs = vias_for(change.amps, drills.at(key));
+        if (change.vias.size() < change.needs) out.push_back(std::move(change));
+    }
+    return out;
+}
+
 std::vector<PourLoad> pour_loads(const Board& board, const std::vector<const Item*>& joined) {
     const std::map<std::string, std::size_t> pads_named = pads_by_name(board);
     std::vector<std::size_t> group = grouped(joined);
@@ -333,14 +368,35 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         if (named == nullptr) continue;
         const std::vector<double> amps = branch_amps(nodes, touching, BranchCluster::finished);
         const std::string who = stated > 1 ? " and the pins its tracks join carry " : " carries ";
+        std::vector<std::string> rows;
         for (std::size_t index = 0; index < members.size(); ++index) {
             const Item& item = *joined[members[index]];
             if (item.kind != ItemKind::track) continue;
             const Nm needed = carry_width(board, item, amps[index]);
             if (2 * item.shape.radius >= needed) continue;
-            report.starved.push_back(named->owner + who + std::to_string(amps[index]) + " A through a track " + std::to_string(layout::to_mm(2 * item.shape.radius)) + " mm wide where " +
-                                     std::to_string(layout::to_mm(needed)) + " mm is needed, " + where(item));
+            rows.push_back(named->owner + who + std::to_string(amps[index]) + " A through a track " + std::to_string(layout::to_mm(2 * item.shape.radius)) + " mm wide where " +
+                           std::to_string(layout::to_mm(needed)) + " mm is needed, " + where(item));
         }
+        std::vector<const Item*> cluster;
+        for (const std::size_t member : members) cluster.push_back(joined[member]);
+        for (const ChangeShortfall& change : short_changes(board, cluster, touching, amps))
+            rows.push_back(named->owner + who + std::to_string(change.amps) + " A from one layer to another through " + std::to_string(change.vias.size()) + " vias where " +
+                           std::to_string(change.needs) + " are needed, " + where(*cluster[change.vias.front()]));
+        if (rows.empty()) continue;
+        std::set<std::string> inside;
+        for (const Item* item : cluster)
+            if (item->kind == ItemKind::pad) inside.insert(item->owner);
+        std::set<std::string> apart;
+        for (const Item& pad : board.fixed)
+            if (pad.kind == ItemKind::pad && pad.net == named->net && inside.count(pad.owner) == 0 && amps_of(pad)) apart.insert(pad.owner);
+        if (!apart.empty()) {
+            std::string pins;
+            for (const std::string& pin : apart) pins += (pins.empty() ? "" : ", ") + pin;
+            report.starved.push_back(net_name(board, named->net) + " is joined in part: " + pins + (apart.size() == 1 ? " is" : " are") + " not joined to the copper of " + named->owner +
+                                     ", so that copper is asked for the current those pins would share; the rows below follow from it");
+            for (std::string& row : rows) row = "  " + row;
+        }
+        report.starved.insert(report.starved.end(), rows.begin(), rows.end());
     }
     std::vector<std::size_t> group = grouped(joined);
     struct Load {

@@ -177,6 +177,13 @@ Load load_of(const World& world, const std::vector<std::size_t>& added) {
         load.sound = false;
         (own ? load.narrow_new : load.narrow_old) = true;
     }
+    std::vector<const Item*> items;
+    for (const std::size_t id : queue) items.push_back(&world.item(id));
+    for (const ChangeShortfall& change : short_changes(board, items, touching, amps)) {
+        load.sound = false;
+        const bool own = std::any_of(change.vias.begin(), change.vias.end(), [&](std::size_t index) { return fresh.count(queue[index]) != 0; });
+        (own ? load.narrow_new : load.narrow_old) = true;
+    }
     return load;
 }
 
@@ -827,6 +834,9 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     const std::vector<int> through_nets = foreign(probed);
                     state.outcome.failure += (state.outcome.failure.empty() ? "" : "; ") + std::string(spent ? "search budget spent" : "no path") + " to " +
                                              world.item(job.terminals[pick].items.front()).owner + spurned_note(spurned || slim.spurned);
+                    const std::size_t gang = loaded.amps > 0 ? vias_for(loaded.amps, world.board().rules.vias[world.board().rules.classes[world.board().nets[static_cast<std::size_t>(job.net)].net_class].via].drill) : 1;
+                    if (gang > 1)
+                        state.outcome.failure += ", where any layer change of its " + std::to_string(loaded.amps) + " A needs " + std::to_string(gang) + " vias side by side";
                     state.outcome.spent = state.outcome.spent || spent;
                     if (!through_nets.empty()) {
                         for (const std::size_t id : probed.crossed)

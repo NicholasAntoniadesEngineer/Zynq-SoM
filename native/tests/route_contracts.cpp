@@ -1349,6 +1349,52 @@ void settled_pins_are_measured_as_the_check_measures() {
                 std::to_string(guard.shortfalls(0).size()));
 }
 
+void layer_changes_carry_their_current() {
+    using namespace fixture;
+    const double amps = 3;
+    const std::size_t needed = vias_for(amps, via_drill);
+    require(needed > 1, "the current needs more than one via of the fixture's drill");
+    Board board = board_of(six);
+    for (Layer& layer : board.rules.layers) layer.copper = copper;
+    const Point feed{5 * unit, 15 * unit}, draw{35 * unit, 15 * unit}, hub{20 * unit, 15 * unit};
+    board.fixed = {pad(first_net, feed, "P.1"), pad(first_net, draw, "Q.1", six - 1, six - 1)};
+    board.pin_current = {{"P.1", amps}, {"Q.1", -amps}};
+    const Nm wide = std::max(width_for(amps, copper, false), track_width) + 1;
+    const Item top{ItemKind::track, first_net, 0, 0, capsule(feed, hub, wide / 2), 0, {}, 0}, bottom{ItemKind::track, first_net, six - 1, six - 1, capsule(hub, draw, wide / 2), 0, {}, 0};
+    const CheckReport single = verify(board, {top, via(board, first_net, hub), bottom});
+    require(std::any_of(single.starved.begin(), single.starved.end(), [&](const std::string& row) { return row.find("through 1 vias where " + std::to_string(needed) + " are needed") != std::string::npos; }),
+            "a track that changes layer through one via where its current needs more is found by the check: " + single.summary());
+    std::vector<Item> ganged{top, bottom};
+    const Nm pitch = via_drill + hole_space;
+    for (std::size_t index = 0; index < needed; ++index) ganged.push_back(via(board, first_net, {hub.x, hub.y + static_cast<Nm>(index) * pitch - static_cast<Nm>(needed - 1) * pitch / 2}));
+    const Nm reach = static_cast<Nm>(needed - 1) * pitch / 2 + via_pad / 2;
+    ganged.push_back({ItemKind::track, first_net, 0, 0, capsule(hub, hub, std::max(reach, wide / 2)), 0, {}, 0});
+    ganged.push_back({ItemKind::track, first_net, six - 1, six - 1, capsule(hub, hub, std::max(reach, wide / 2)), 0, {}, 0});
+    const CheckReport side = verify(board, ganged);
+    require(side.starved.empty(), "the same layer change through as many vias as its current needs, side by side, passes: " + side.summary());
+    World world(board);
+    const RunReport run = route_all(world, RunSetup{});
+    const CheckReport judged = verify(board, world.routed());
+    std::size_t drilled = 0;
+    for (const Item& item : world.routed()) drilled += item.kind == ItemKind::via ? 1 : 0;
+    require(run.complete() && judged.ok() && drilled >= needed,
+            "the router lays as many vias as the current needs where its track changes layer, and the check agrees: " + run.summary(board) + judged.summary());
+    Board shut = board;
+    for (const Box& fence : {Box{draw.x - 2 * unit, draw.y - 2 * unit, draw.x + 2 * unit, draw.y - 3 * unit / 2}, Box{draw.x - 2 * unit, draw.y + 3 * unit / 2, draw.x + 2 * unit, draw.y + 2 * unit},
+                             Box{draw.x - 2 * unit, draw.y - 2 * unit, draw.x - 3 * unit / 2, draw.y + 2 * unit}, Box{draw.x + 3 * unit / 2, draw.y - 2 * unit, draw.x + 2 * unit, draw.y + 2 * unit}})
+        shut.fixed.push_back({ItemKind::keepout, no_net, 0, six - 1, rectangle(fence), 0, "fence"});
+    shut.fixed.push_back(pad(first_net, {20 * unit, 5 * unit}, "R.1"));
+    shut.pin_current = {{"P.1", amps}, {"Q.1", -amps + trickle}, {"R.1", -trickle}};
+    World walled(shut);
+    route_all(walled, RunSetup{});
+    std::vector<Item> thin = walled.routed();
+    for (Item& item : thin)
+        if (item.kind == ItemKind::track) item.shape.radius = track_width / 2;
+    const CheckReport partial = verify(shut, thin);
+    require(!partial.starved.empty() && partial.starved.front().find("is joined in part: Q.1 is not joined") != std::string::npos,
+            "where a net is joined in part, the check names the pin left out first and the starved copper after it: " + partial.summary());
+}
+
 void ways_drill_pours_together() {
     using namespace fixture;
     const double amps = 2;
@@ -1767,6 +1813,7 @@ int main() {
         plane_pins_join_planted_copper();
         straddled_pins_are_guarded();
         ways_drill_pours_together();
+        layer_changes_carry_their_current();
         settled_pins_are_measured_as_the_check_measures();
         power_layer_is_shared();
         power_seeds_vary_the_plan();
