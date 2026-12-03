@@ -28,7 +28,9 @@ inline constexpr NamedConstant unit_rounds{"unit_rounds", 3, "rounds", "policy",
     "passes over a composed heavy-current unit in which each part with a link beyond its reach is seated again with every other part in place, kept only when the reach excess falls; a pass that moves nothing ends it"};
 inline constexpr NamedConstant unit_lookahead{"unit_lookahead", 16, "seats", "policy",
     "best seats of a heavy-current path part, by its own links, at which the parts that sense across it are seated in trial before its seat is chosen; the sensing part cannot be judged until its sensed part stands, and a part turned for its own links alone can put the sensed pad out of the sensor's reach"};
-inline constexpr std::array stage_registry{widen_steps, spread_rounds, tap_evictions, repair_rounds, push_parts, unit_slides, refusals_named, unit_rounds, unit_lookahead};
+inline constexpr NamedConstant mismatches_named{"mismatches_named", 12, "lines", "policy",
+    "differences named when a saved placement is refused because it does not match the board, and breaches named when a warm start leaves some; enough to see whether a part, a pad or a net changed without listing a whole board"};
+inline constexpr std::array stage_registry{widen_steps, spread_rounds, tap_evictions, repair_rounds, push_parts, unit_slides, refusals_named, unit_rounds, unit_lookahead, mismatches_named};
 }
 
 struct PathSeating {
@@ -82,7 +84,7 @@ struct StageResult {
     bool balanced = false;
     double plain_area = 0, balanced_area = 0;
     std::size_t rear_before = 0, rear_after = 0, faced = 0, unfaced = 0, cleared = 0;
-    std::string report, convergence, density;
+    std::string report, convergence, density, document;
     PathSeating paths;
     SpreadReport spread;
     std::vector<RepairRow> repairs;
@@ -121,6 +123,8 @@ LaidProblem lay_problem(const Problem& problem, const Placement& placement, cons
 void open_spacing(Kernel& kernel, const SqueezeOptions& settings, SpreadReport& report);
 void repair_start(Kernel& kernel, const SqueezeOptions& settings, StageResult& result, const std::function<void(bool)>& mark);
 std::size_t start_debt(const Kernel& kernel);
+std::vector<std::string> placement_mismatches(const Problem& current, const Problem& saved, const Placement& placement);
+LaidProblem warm_problem(const Problem& problem, const Placement& handed, const Problem& saved, const Placement& placement);
 
 StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model, const PcbEmitPolicy& policy,
                           const AdapterOptions& options, const SearchChoice& choice = SearchChoice{});

@@ -1237,6 +1237,37 @@ void path_units_cut_between_edges_and_leave_held_subsystems() {
             "a path part its own subsystem's spread holds elsewhere leaves the unit and stays with its subsystem: " + seating.report);
 }
 
+void warm_start_repairs_only_what_the_rules_reject() {
+    Scene scene;
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+    scene.add("A", "one", small, fixture::first_site);
+    scene.add("B", "one", small, fixture::subject_site);
+    scene.add("C", "two", small, fixture::core_site);
+    scene.add("D", "two", small, fixture::remote_site);
+    const auto net = scene.net("joined", Category::signal);
+    for (std::size_t part = 0; part < scene.problem.parts.size(); ++part) scene.connect(net, part);
+    require(Kernel(scene.problem, scene.placement).violations().empty(), "the fixture placement keeps every rule");
+    const LaidProblem kept = warm_problem(scene.problem, scene.placement, scene.problem, scene.placement);
+    require(kept.placement == scene.placement && kept.result.convergence.find("0 parts moved") != std::string::npos,
+            "a saved placement that keeps every rule comes back unchanged: " + kept.result.convergence);
+    Placement broken = scene.placement;
+    broken[1].at = fixture::crossing_site;
+    require(!Kernel(scene.problem, broken).violations().empty(), "the broken placement breaks a rule");
+    const LaidProblem mended = warm_problem(scene.problem, scene.placement, scene.problem, broken);
+    require(Kernel(scene.problem, mended.placement).violations().empty() && mended.placement[2] == broken[2] && mended.placement[3] == broken[3] &&
+                (mended.placement[0] == broken[0]) != (mended.placement[1] == broken[1]),
+            "a saved placement with one rule broken has only one of the two parts that break it moved: " + mended.result.convergence);
+    Problem changed = scene.problem;
+    changed.nets[net].name = "renamed";
+    bool refused = false;
+    try {
+        warm_problem(changed, scene.placement, scene.problem, scene.placement);
+    } catch (const LayoutError& error) {
+        refused = std::string(error.what()).find("does not match") != std::string::npos;
+    }
+    require(refused, "a saved placement of a board whose nets changed is refused loudly");
+}
+
 void path_unit_seats_a_part_beside_what_stays() {
     Scene scene;
     const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
@@ -1590,6 +1621,7 @@ int main() {
         path_faces_follow_held_parts_then_area();
         path_unit_brings_a_path_to_one_face();
         path_units_cut_between_edges_and_leave_held_subsystems();
+        warm_start_repairs_only_what_the_rules_reject();
         path_ties_measure_named_pads_of_both_parts();
         plug_paths_stay_clear();
         blocked_plug_paths_are_repaired();

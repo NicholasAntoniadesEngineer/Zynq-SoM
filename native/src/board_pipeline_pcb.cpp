@@ -457,6 +457,7 @@ void pcb_stages(Context& c){
             c.report("layout_squeeze.txt",squeezed.report);
             c.report("convergence.txt",squeezed.convergence);
             c.report("layout_density.txt",squeezed.density);
+            c.report("layout_placement.json",squeezed.document);
             stage.placement.model=std::move(squeezed.model);
             stage.reached=rules::Stage::layout;
         } else c.report("layout_density.txt",layout::density_statement(density));
