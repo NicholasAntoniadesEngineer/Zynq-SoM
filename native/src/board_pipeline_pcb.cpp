@@ -261,9 +261,9 @@ void pcb_stages(Context& c){
         if(!c.options.layout){
             if(!screened.empty())chosen=screened.front();
         } else {
-            const auto layout_options=[&](const PcbModel& model){return layout::AdapterOptions{c.options.layout->plane_net,
+            const auto layout_options=[&](const PcbModel& model){const RailPinCurrents currents=model_pin_currents(stage.circuits,stage.inputs,model);return layout::AdapterOptions{c.options.layout->plane_net,
                 layout::project_edge_clearance(pcb_project_board_settings(pcb_emit_policy(stage.inputs.floorplan.project))),
-                c.options.layout->overmold_parts,stage.inputs.floorplan.place_clear,layout::authored_intent(stage.inputs),density,model_pin_currents(stage.circuits,stage.inputs,model).pins};};
+                c.options.layout->overmold_parts,stage.inputs.floorplan.place_clear,layout::authored_intent(stage.inputs),density,currents.pins,currents.taps};};
             const auto lay=[&](SearchAttempt& a){
                 a.promoted=true;
                 try{
@@ -531,6 +531,7 @@ void pcb_stages(Context& c){
             for(const auto& kept:c.seed_boards)text+=kept.power+(kept.published?published:std::string())+"\n";
             c.report("seeds.txt",text);
         };
+        c.report("route_setup.json",board_route_setup(*c.pcb));
         if(!asked){c.report("routing.txt","ROUTING: not asked for (run setting 'route' is false); the board is published unrouted");
             seeds_table({});c.gate("routing",true,"not asked for in this run");return;}
         const Context::RoutedTrial* judged=c.measure("pcb_routing",[&]{return &route_judged(c,*c.pcb,c.out,c.out/"routed");});
@@ -561,8 +562,9 @@ void pcb_stages(Context& c){
         if(c.options.layout){
             const auto& placed=*c.pcb;
             const layout::DensityChoice spacing{placed.inputs.floorplan.project.density,sheet_densities(load_board(c.paths.project_root,c.paths.module))};
+            const RailPinCurrents judged_currents=model_pin_currents(placed.circuits,placed.inputs,placed.placement.model);
             const layout::AdapterOptions judged{c.options.layout->plane_net,layout::project_edge_clearance(pcb_project_board_settings(pcb_emit_policy(placed.inputs.floorplan.project))),
-                    c.options.layout->overmold_parts,placed.inputs.floorplan.place_clear,layout::authored_intent(placed.inputs),spacing,model_pin_currents(placed.circuits,placed.inputs,placed.placement.model).pins};
+                    c.options.layout->overmold_parts,placed.inputs.floorplan.place_clear,layout::authored_intent(placed.inputs),spacing,judged_currents.pins,judged_currents.taps};
             const auto points=layout::check_test_points(placed.inputs,placed.placement.model,pcb_emit_policy(placed.inputs.floorplan.project),judged);
             gate("test_point_stubs",points.ok,points.summary());
             c.report("board_plan.txt",layout::plan_of(placed.inputs,placed.placement.model,pcb_emit_policy(placed.inputs.floorplan.project),judged).summary());

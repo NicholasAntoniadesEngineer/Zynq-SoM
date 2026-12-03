@@ -946,10 +946,14 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
     return std::nullopt;
 }
 
-Nm Kernel::named_gap(const Shape& anchor, const std::vector<std::size_t>& names, const Shape& member) const {
+Nm Kernel::named_gap(const Shape& anchor, const std::vector<std::size_t>& names, const Shape& member,
+                     const std::vector<std::size_t>& member_names) const {
     Nm best = std::numeric_limits<Nm>::max();
     const auto scan = [&](const Box& box) {
-        for (const auto& other : member.named) best = std::min(best, squared_gap(box, other));
+        if (member_names.empty())
+            for (const auto& other : member.named) best = std::min(best, squared_gap(box, other));
+        else
+            for (const std::size_t name : member_names) best = std::min(best, squared_gap(box, member.named[name]));
     };
     if (names.empty())
         for (const auto& box : anchor.named) scan(box);
@@ -959,7 +963,7 @@ Nm Kernel::named_gap(const Shape& anchor, const std::vector<std::size_t>& names,
 }
 
 bool Kernel::pad_gap_met(const PadGap& rule, const Shape& anchor, const Shape& member, Nm guard) const {
-    const Nm gap = named_gap(anchor, rule.anchor_names, member);
+    const Nm gap = named_gap(anchor, rule.anchor_names, member, rule.member_names);
     if (rule.sense == Sense::at_least) return gap >= squared(rule.limit + guard);
     return rule.limit >= guard && gap <= squared(rule.limit - guard);
 }
@@ -980,7 +984,7 @@ bool Kernel::nearest_met(const NearestGap& rule, std::size_t moved, const Shape*
             continue;
         }
         if (rule.same_face && face_of_part(member) != face_of_part(rule.anchor)) continue;
-        best = std::min(best, named_gap(shape_of_part(rule.anchor), rule.anchor_names, shape_of_part(member)));
+        best = std::min(best, named_gap(shape_of_part(rule.anchor), rule.anchor_names, shape_of_part(member), {}));
     }
     if (pending && best == std::numeric_limits<Nm>::max()) return true;
     return rule.limit >= guard && best <= squared(rule.limit - guard);
@@ -1154,15 +1158,15 @@ std::vector<Margin> Kernel::margins() const {
     };
     for (const auto& rule : rules.pad_gaps)
         out.push_back({"pad_gap", rule.source, signed_margin(rule.sense, rule.limit,
-            length(named_gap(shapes_[rule.anchor], rule.anchor_names, shapes_[rule.member])))});
+            length(named_gap(shapes_[rule.anchor], rule.anchor_names, shapes_[rule.member], rule.member_names)))});
     for (const auto& rule : rules.soft_gaps)
         out.push_back({"soft_gap", rule.source, signed_margin(rule.sense, rule.limit,
-            length(named_gap(shapes_[rule.anchor], rule.anchor_names, shapes_[rule.member])))});
+            length(named_gap(shapes_[rule.anchor], rule.anchor_names, shapes_[rule.member], rule.member_names)))});
     for (const auto& rule : rules.nearest_gaps) {
         Nm best = std::numeric_limits<Nm>::max();
         for (const std::size_t member : rule.members)
             if (!rule.same_face || placement_[member].face == placement_[rule.anchor].face)
-                best = std::min(best, named_gap(shapes_[rule.anchor], rule.anchor_names, shapes_[member]));
+                best = std::min(best, named_gap(shapes_[rule.anchor], rule.anchor_names, shapes_[member], {}));
         out.push_back({"nearest_gap", rule.source, signed_margin(Sense::at_most, rule.limit, length(best))});
     }
     for (const auto& rule : rules.group_gaps) {
