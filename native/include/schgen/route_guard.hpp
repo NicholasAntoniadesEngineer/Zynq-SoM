@@ -41,6 +41,7 @@ public:
     PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare);
     bool admits(const Item& drilled);
     bool quiet(const Item& drilled);
+    void verify_caches(bool verify) { verify_ = verify; }
     std::size_t pours() const { return pours_.size(); }
     const std::vector<std::string>& lonely() const { return lonely_; }
     std::vector<PourShortfall> shortfalls(Nm spare) const;
@@ -84,8 +85,13 @@ private:
     struct SiteHash {
         std::size_t operator()(const Site& key) const { return std::hash<std::string_view>{}(std::string_view(reinterpret_cast<const char*>(&key), sizeof(key))); }
     };
+    struct Cut {
+        Box centres{};
+        bool kept = false;
+    };
     struct Tile {
         std::unordered_map<Site, bool, SiteHash> verdicts;
+        std::map<std::vector<std::size_t>, Cut> cuts;
         Box centres{};
         Nm radius = 0;
     };
@@ -142,7 +148,7 @@ private:
     void augment(const Pour& pour, Judge& judge, std::size_t goal);
 
     const World& world_;
-    bool spare_ = false;
+    bool spare_ = false, verify_ = false;
     std::map<std::size_t, Islands> islands_;
     std::vector<Pour> pours_;
     std::vector<std::string> lonely_;
