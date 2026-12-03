@@ -93,6 +93,7 @@ struct PowerSite {
     std::vector<PourLoad> loads;
     std::vector<std::vector<std::pair<Point, Nm>>> landings;
     std::map<int, std::vector<Box>> surface_pads;
+    std::vector<Item> held = {};
 };
 
 PowerSite power_site(const World& world, const std::vector<int>& nets, Nm cell, const PlanRules& rules);

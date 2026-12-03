@@ -257,7 +257,9 @@ private:
     }
 
     bool clear_of(const Item& item, const std::vector<PinDrop>& chosen) const {
-        for (const Item& other : drop_items(board_, chosen)) {
+        std::vector<Item> near = drop_items(board_, chosen);
+        near.insert(near.end(), site_.held.begin(), site_.held.end());
+        for (const Item& other : near) {
             if (other.last < item.first || item.last < other.first) continue;
             if (other.net != item.net && !apart(item.shape, other.shape, board_.rules.between(item, other, board_.nets))) return false;
             if (item.drill > 0 && other.drill > 0 && !apart(disc(item.shape.core[0], item.drill / 2), disc(other.shape.core[0], other.drill / 2), board_.rules.hole_spacing)) return false;

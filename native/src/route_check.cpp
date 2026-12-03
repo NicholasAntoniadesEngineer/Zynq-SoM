@@ -20,6 +20,7 @@ struct Entry {
     Box bound;
     std::size_t index = 0;
     bool routed = false;
+    bool judged() const { return routed || item->kind == ItemKind::track || item->kind == ItemKind::via; }
 };
 
 std::string where(const Item& item) {
@@ -488,9 +489,9 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
     std::iota(parent.begin(), parent.end(), std::size_t{0});
     for (const Entry& entry : entries) {
         const Item& item = *entry.item;
-        if (item.kind != ItemKind::keepout && !within(item.shape, board.outline, board.rules.edge_clearance) && entry.routed)
+        if (item.kind != ItemKind::keepout && !within(item.shape, board.outline, board.rules.edge_clearance) && entry.judged())
             report.edges.push_back(where(item) + " on " + net_name(board, item.net) + " is nearer the board edge than the edge clearance");
-        if (entry.routed && item.kind == ItemKind::track && board.rules.layers[item.first].kind == LayerKind::plane)
+        if (entry.judged() && item.kind == ItemKind::track && board.rules.layers[item.first].kind == LayerKind::plane)
             report.strays.push_back(where(item) + " on " + net_name(board, item.net) + " is a track on the plane layer " + board.rules.layers[item.first].name);
         if (item.net == no_net || (item.kind != ItemKind::via && !(item.kind == ItemKind::pad && item.first != item.last))) continue;
         for (std::size_t layer = item.first; layer <= item.last; ++layer)
@@ -504,7 +505,7 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             if (b.bound.y0 > a.bound.y1 + widest || a.bound.y0 > b.bound.y1 + widest) continue;
             const Item& one = *a.item;
             const Item& other = *b.item;
-            if (!a.routed && !b.routed) {
+            if (!a.judged() && !b.judged()) {
                 if (one.net != no_net && one.net == other.net && shares_layer(one, other) && touching(one.shape, other.shape))
                     parent[root(parent, a.index)] = root(parent, b.index);
                 continue;
@@ -543,7 +544,7 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         else report.opens.push_back(net_name(board, net) + " is in " + std::to_string(groups.size()) + " pieces across " + std::to_string(members.size()) + " pads");
     }
     for (const Entry& entry : entries) {
-        if (!entry.routed) continue;
+        if (!entry.judged()) continue;
         const auto found = pads.find(entry.item->net);
         const bool tied = found != pads.end() && std::any_of(found->second.begin(), found->second.end(), [&](std::size_t pad) { return root(parent, pad) == root(parent, entry.index); });
         if (!tied) report.strays.push_back(where(*entry.item) + " on " + net_name(board, entry.item->net) + " reaches no pad of its net");
