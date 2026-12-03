@@ -39,7 +39,9 @@ const char* const usage = "usage: schgen route-try BOARD PROJECT SETUP [BOARD_OU
                           "  judges the copper already on a routed board with the route check and routes nothing: the way to try a changed rule on boards routed before.\n"
                           "       schgen route-ready BOARD PROJECT SETUP\n"
                           "  checks the planned, unrouted board for what would leave connections open, before it is routed: pairs split on a row of crowded pins and pads with no way out fail it,\n"
-                          "  the pairs coupled by the pairs stage alone and the area the heavy-current tracks need are reported; the last line is ROUTE READY: PASS or FAIL.\n";
+                          "  the pairs coupled by the pairs stage alone and the area the heavy-current tracks need are reported; the last line is ROUTE READY: PASS or FAIL.\n"
+                          "       schgen route-heavy BOARD PROJECT SETUP\n"
+                          "  measures only that heavy-current figure (section D of route-ready) on the board, in about a second.\n";
 
 std::string slurp(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
@@ -889,6 +891,11 @@ std::optional<int> run_route_command(int argc, char** argv) {
         std::cout << "PIN EXITS: " << shut.size() << " crowded pins have their straight way out shut by a fixed item\n";
         for (const ShutExit& row : shut) std::cout << "  " << row.pin << " by " << row.blocker << "\n";
         return shut.empty() ? 0 : 1;
+    }
+    if (argc == 5 && std::string(argv[1]) == "route-heavy") {
+        const HeavyCheck heavy = heavy_check(slurp(argv[2]), parse_json_file(argv[3]), read_setup(parse_json_file(argv[4])));
+        std::cout << heavy.report;
+        return 0;
     }
     if (argc == 5 && std::string(argv[1]) == "route-ready") {
         RunSetup setup = read_setup(parse_json_file(argv[4]));
