@@ -42,6 +42,13 @@ inline constexpr std::array power_seed_registry{axis_lay, axis_offer, axis_press
 }
 
 inline constexpr const char* planned_drop = "planned drop";
+inline constexpr const char* planned_track = "planned track";
+inline constexpr const char* planned_sense = "planned sense track";
+inline constexpr const char* copper_identity = "5c68656e-726f-4575-";
+inline constexpr const char* routed_family = "8000";
+inline constexpr const char* dropped_family = "a000";
+inline constexpr const char* planned_family = "b000";
+inline constexpr const char* sensed_family = "c000";
 
 struct PinDrop {
     int net = no_net;
@@ -64,6 +71,7 @@ struct PowerSeedTrial {
     std::uint64_t seed = 0;
     bool ample = false;
     Nm missing = 0;
+    bool held = true;
 };
 
 struct PowerSeedChoice {

@@ -1199,11 +1199,12 @@ PowerSeedChoice choose_power_seed(std::size_t seeds, const std::function<PowerSe
         const PowerSeedTrial& trial = choice.tried.back();
         if (trial.seed != seed) throw RouteError("route: the plan of power seed " + std::to_string(seed) + " came back as power seed " + std::to_string(trial.seed));
         if (trial.ample != (trial.missing == 0)) throw RouteError("route: power seed " + std::to_string(seed) + " is judged wide enough while copper is missing, or the other way round");
-        if (trial.ample) {
+        if (trial.ample && trial.held) {
             choice.kept = choice.tried.size() - 1;
             break;
         }
-        if (trial.missing < choice.tried[choice.kept].missing) choice.kept = choice.tried.size() - 1;
+        const PowerSeedTrial& best = choice.tried[choice.kept];
+        if (trial.missing < best.missing || (trial.missing == best.missing && trial.held && !best.held)) choice.kept = choice.tried.size() - 1;
     }
     return choice;
 }

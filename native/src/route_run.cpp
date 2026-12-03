@@ -7,6 +7,7 @@
 #include "schgen/route_check.hpp"
 
 #include "schgen/route_pair.hpp"
+#include "schgen/route_power.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -79,6 +80,13 @@ std::vector<Job> jobs_of(const World& world) {
             const auto found = slot.emplace(root(index), job.terminals.size());
             if (found.second) job.terminals.push_back({{}, centre_of(board.fixed[ids[index]])});
             job.terminals[found.first->second].items.push_back(ids[index]);
+        }
+        for (Terminal& terminal : job.terminals) {
+            const auto sensing = [&](std::size_t id) { return board.fixed[id].owner == planned_sense || (board.fixed[id].kind == ItemKind::pad && board.taps.count(board.fixed[id].owner) != 0); };
+            if (std::none_of(terminal.items.begin(), terminal.items.end(), [&](std::size_t id) { return board.fixed[id].owner == planned_sense; })) continue;
+            terminal.items.erase(std::remove_if(terminal.items.begin(), terminal.items.end(), sensing), terminal.items.end());
+            if (terminal.items.empty()) throw RouteError("route: the planned sense copper of " + board.nets[static_cast<std::size_t>(net)].name + " touches no pad it senses at");
+            terminal.centre = centre_of(board.fixed[terminal.items.front()]);
         }
         if (job.plane) {
             std::vector<Terminal> kept;
@@ -568,7 +576,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             return drop;
         };
         for (std::size_t index = 0; index < job.terminals.size(); ++index) {
-            if (state.done[index] || state.taps.empty() || state.taps[index].empty()) continue;
+            if (setup.drops_alone || state.done[index] || state.taps.empty() || state.taps[index].empty()) continue;
             SearchSetup own = setup.search;
             own.off_plane = true;
             own.sense = world.item(job.terminals[index].items.front()).owner;
@@ -630,7 +638,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             state.drops[index] = laid;
         }
         for (std::size_t index = 0; index < job.terminals.size(); ++index) {
-            if (senses_only || state.done[index] || (!state.taps.empty() && !state.taps[index].empty())) continue;
+            if (setup.drops_alone || senses_only || state.done[index] || (!state.taps.empty() && !state.taps[index].empty())) continue;
             std::vector<std::size_t> tree = job.planted;
             for (std::size_t other = 0; other < job.terminals.size(); ++other)
                 if (state.done[other] && (state.taps.empty() || state.taps[other].empty())) {
@@ -1669,6 +1677,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
             for (const std::size_t id : terminal.items) {
                 const auto tap = board.taps.find(board.fixed[id].owner);
                 if (tap == board.taps.end()) continue;
+                if (std::any_of(terminal.items.begin(), terminal.items.end(), [&](std::size_t other) { return board.fixed[other].owner == tap->second; })) continue;
                 for (std::size_t other = 0; other < board.fixed.size(); ++other)
                     if (board.fixed[other].kind == ItemKind::pad && board.fixed[other].owner == tap->second && board.fixed[other].net == state.job.net) onto.push_back(other);
             }
@@ -1676,6 +1685,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         states.push_back(std::move(state));
     }
+    if (!stated.only.empty())
+        states.erase(std::remove_if(states.begin(), states.end(), [&](const State& state) { return stated.only.count(board.nets[static_cast<std::size_t>(state.job.net)].name) == 0; }), states.end());
     std::stable_sort(states.begin(), states.end(), [&](const State& a, const State& b) { return laid_before(board, a.job, b.job); });
     if (stated.order != 0) {
         std::mt19937_64 draw(stated.order);
@@ -1889,6 +1900,10 @@ RunReport route_all(World& world, const RunSetup& stated) {
         for (const State& state : states) {
             report.links += state.coupled ? state.outcome.links : 0;
             report.joined += state.coupled ? state.outcome.joined : 0;
+            for (std::size_t terminal = 0; terminal < state.job.terminals.size(); ++terminal)
+                report.terminals.push_back({state.job.net, state.job.terminals[terminal].items.front(), state.job.plane && terminal < state.done.size() && state.done[terminal] != 0,
+                                            state.job.plane && terminal < state.done.size() && state.done[terminal] != 0 ? state.drops[terminal]
+                                            : terminal < state.stubs.size() ? state.stubs[terminal] : std::vector<std::size_t>{}});
         }
         return report;
     }
@@ -1921,6 +1936,51 @@ RunReport route_all(World& world, const RunSetup& stated) {
         if (nearest >= 0) sensing.emplace_back(nearest, index);
     }
     std::stable_sort(sensing.begin(), sensing.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    if (setup.drops_alone) {
+        for (State& state : states) {
+            if (!state.job.plane) continue;
+            const std::size_t count = state.job.terminals.size();
+            if (state.done.empty()) {
+                state.done.assign(count, 0);
+                state.drops.assign(count, {});
+                state.leans.assign(count, 0);
+            }
+            for (std::size_t terminal = 0; terminal < count; ++terminal) {
+                TerminalState known{state.job.net, state.job.terminals[terminal].items.front(), state.done[terminal] != 0};
+                if (!known.done) {
+                    const std::size_t mark = world.mark();
+                    const State before = state;
+                    for (std::size_t other = 0; other < count; ++other) state.done[other] = other == terminal ? 0 : 1;
+                    route(setup, state, false);
+                    known.done = state.done[terminal] != 0;
+                    for (const std::size_t id : state.drops[terminal]) known.copper.push_back(world.item(id));
+                    world.rollback(mark);
+                    state = before;
+                } else {
+                    for (const std::size_t id : state.drops[terminal]) known.copper.push_back(world.item(id));
+                }
+                report.terminals.push_back(std::move(known));
+            }
+        }
+        return report;
+    }
+    if (setup.senses_alone) {
+        for (const auto& entry : sensing) route(setup, states[entry.second], true);
+        for (const auto& entry : sensing) {
+            const State& state = states[entry.second];
+            report.nets.push_back(state.outcome);
+            report.links += state.outcome.links;
+            report.joined += state.outcome.joined;
+            for (std::size_t terminal = 0; terminal < state.taps.size(); ++terminal) {
+                if (state.taps[terminal].empty() || terminal >= (state.job.plane ? state.drops.size() : state.sensed.size())) continue;
+                const std::vector<std::size_t>& laid = state.job.plane ? state.drops[terminal] : state.sensed[terminal];
+                if (laid.empty()) continue;
+                report.sensed.insert(report.sensed.end(), laid.begin(), laid.end());
+                if (terminal < state.stubs.size()) report.sensed.insert(report.sensed.end(), state.stubs[terminal].begin(), state.stubs[terminal].end());
+            }
+        }
+        return report;
+    }
     for (const auto& [away, index] : sensing) route(setup, states[index], true);
     const auto joined_now = [&] {
         std::size_t total = 0;

@@ -35,9 +35,11 @@ struct Probe {
     std::vector<std::size_t> blockers;
 };
 
-Probe probe_terminal(const World& world, const SearchSetup& stated, const JoinJob& job, std::size_t terminal, const std::vector<Lane>& lanes) {
+Probe probe_terminal(const World& world, const SearchSetup& stated, const JoinJob& job, std::size_t terminal, const std::vector<Lane>& lanes, const std::vector<std::size_t>& stub = {}) {
     const Board& board = world.board();
     const std::vector<std::size_t>& items = job.terminals[terminal];
+    std::vector<std::size_t> sources = items;
+    sources.insert(sources.end(), stub.begin(), stub.end());
     SearchSetup search = stated;
     search.lanes = lanes;
     search.guide = nullptr;
@@ -47,6 +49,7 @@ Probe probe_terminal(const World& world, const SearchSetup& stated, const JoinJo
     for (const std::size_t id : items) {
         const auto tap = board.taps.find(board.fixed[id].owner);
         if (tap == board.taps.end()) continue;
+        if (std::any_of(items.begin(), items.end(), [&](std::size_t other) { return board.fixed[other].owner == tap->second; })) continue;
         tapped = tap->second;
         search.off_plane = true;
         search.sense = board.fixed[id].owner;
@@ -72,7 +75,7 @@ Probe probe_terminal(const World& world, const SearchSetup& stated, const JoinJo
     };
     Probe probe;
     if (job.plane && tapped.empty()) {
-        const SearchResult dropped = settle([&](const SearchSetup& wanted) { return find_plane_drop(world, wanted, job.net, items); });
+        const SearchResult dropped = settle([&](const SearchSetup& wanted) { return find_plane_drop(world, wanted, job.net, sources); });
         if (dropped.path) return probe;
         probe.blockers = dropped.blockers;
         if (goals.empty()) {
@@ -87,7 +90,7 @@ Probe probe_terminal(const World& world, const SearchSetup& stated, const JoinJo
         wanted.budget = std::min(budget, most);
         last = wanted.budget == most;
         for (const bool outward : {true, false}) {
-            const SearchResult found = outward ? find_path(world, wanted, job.net, items, goals) : find_path(world, wanted, job.net, goals, items);
+            const SearchResult found = outward ? find_path(world, wanted, job.net, sources, goals) : find_path(world, wanted, job.net, goals, sources);
             if (found.path) {
                 probe.blockers.clear();
                 return probe;
@@ -155,14 +158,14 @@ std::vector<std::string> blockers_of(const World& world, const std::vector<std::
     const Board& board = world.board();
     std::vector<std::string> names;
     for (const std::size_t id : ids) {
-        const Item& item = world.item(id);
+        const Item& item = id < board.fixed.size() ? board.fixed[id] : world.item(id);
         const std::string name = std::string(kind_name(item.kind)) + " " + (item.owner.empty() ? std::string("of the router") : item.owner) + " on " + net_name(board, item.net);
         if (std::find(names.begin(), names.end(), name) == names.end() && names.size() < static_cast<std::size_t>(constants::blockers_listed.value)) names.push_back(name);
     }
     return names;
 }
 
-Ways ways_out(const World& world, const World& planned, const SearchSetup& setup, const std::vector<int>& joined, const std::vector<Lane>& lanes) {
+Ways ways_out(const World& world, const World& planned, const SearchSetup& setup, const std::vector<int>& joined, const std::vector<Lane>& lanes, const std::vector<TerminalState>& reached) {
     const Board& board = world.board();
     const std::set<int> done(joined.begin(), joined.end());
     const std::vector<Lane> open;
@@ -171,9 +174,12 @@ Ways ways_out(const World& world, const World& planned, const SearchSetup& setup
         if (done.count(job.net) != 0) continue;
         for (std::size_t terminal = 0; terminal < job.terminals.size(); ++terminal) {
             ++ways.searched;
-            const Probe kept = probe_terminal(world, setup, job, terminal, lanes);
+            const auto state = std::find_if(reached.begin(), reached.end(), [&](const TerminalState& known) { return known.net == job.net && known.pad == job.terminals[terminal].front(); });
+            if (state != reached.end() && state->done) continue;
+            const std::vector<std::size_t> stub = state == reached.end() ? std::vector<std::size_t>{} : state->stub;
+            const Probe kept = probe_terminal(world, setup, job, terminal, lanes, stub);
             if (kept.way == Way::open) continue;
-            const Probe laid = lanes.empty() ? kept : probe_terminal(world, setup, job, terminal, open);
+            const Probe laid = lanes.empty() ? kept : probe_terminal(world, setup, job, terminal, open, stub);
             const std::string& owner = board.fixed[job.terminals[terminal].front()].owner;
             if (laid.way == Way::open) {
                 if (kept.way == Way::shut) ways.laned.push_back({owner, net_name(board, job.net), false, kept.apart, blockers_of(world, kept.blockers)});
@@ -306,7 +312,7 @@ Readiness route_ready(const Board& board, const RunSetup& setup) {
     ready.overuse = run.global_overuse;
     ready.crowded = run.crowded_cells;
     const auto searched = std::chrono::steady_clock::now();
-    Ways ways = ways_out(world, planned, setup.search, run.coupled_nets, run.lanes);
+    Ways ways = ways_out(world, planned, setup.search, run.coupled_nets, run.lanes, run.terminals);
     ready.shut = std::move(ways.shut);
     ready.laned = std::move(ways.laned);
     ready.unsettled = std::move(ways.unsettled);

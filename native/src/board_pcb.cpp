@@ -12,6 +12,10 @@
 #include "schgen/route_ready.hpp"
 #include "schgen/stackup.hpp"
 
+#include <list>
+#include <mutex>
+#include <optional>
+
 namespace schgen {
 void validate_board_input_connectivity(const std::vector<ProjectCircuit>& circuits,
         const SheetIndex& index, const KicadNetlist& extracted) {
@@ -157,10 +161,32 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
 }
 }
 std::string board_route_setup(const BoardPcbStage& stage) { return route::setup_text(route_setup_of(stage)); }
+namespace {
+struct PlannedVerdict {
+    std::string board, project, setup;
+    route::Readiness ready;
+};
+std::mutex planned_mutex;
+std::list<PlannedVerdict> planned_verdicts;
+void keep_verdict(const std::string& board, const std::string& project, const std::string& setup, const route::Readiness& ready) {
+    const std::lock_guard<std::mutex> lock(planned_mutex);
+    for (const PlannedVerdict& known : planned_verdicts)
+        if (known.board == board && known.project == project && known.setup == setup) return;
+    planned_verdicts.push_back({board, project, setup, ready});
+}
+std::optional<route::Readiness> planned_verdict(const std::string& board, const std::string& project, const std::string& setup) {
+    const std::lock_guard<std::mutex> lock(planned_mutex);
+    for (const PlannedVerdict& known : planned_verdicts)
+        if (known.board == board && known.project == project && known.setup == setup) return known.ready;
+    return std::nullopt;
+}
+}
 RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text) {
     const route::RunSetup setup = route_setup_of(stage);
     const JsonNode project = parse_json_text(project_text);
-    const route::Readiness ready = route::route_ready(board_text, project, setup);
+    const std::optional<route::Readiness> planned = planned_verdict(board_text, project_text, route::setup_text(setup));
+    route::Readiness ready = planned ? *planned : route::route_ready(board_text, project, setup);
+    if (planned) ready.report = "ROUTE READY verdict reached when the power plan accepted this exact board text, with this project and route setup; the board was not judged again\n" + ready.report;
     if (!ready.ready())
         return {board_text, ready.report, route::setup_text(setup), "not route ready, " + std::to_string(ready.findings()) + " findings (reports/route_ready.txt)", false, false, ready.report};
     route::RoutedBoard routed = route::route_board(board_text, project, setup);
@@ -178,7 +204,8 @@ PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& pro
     std::vector<std::string> layers;
     for (const CopperLayer& layer : board_stackup().copper)
         if (layer.role == CopperRole::power) layers.push_back(layer.name);
-    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, currents.pins, currents.taps, power_seeds, route_setup_of(stage).pad_vias);
+    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, route_setup_of(stage), power_seeds);
+    if (pours.ready) keep_verdict(pours.board_text, project_text, route::setup_text(route_setup_of(stage)), *pours.ready);
     out.board_text = std::move(pours.board_text);
     out.report += pours.report;
     out.plane = {true, pours.ample, pours.power_seed, pours.tried, pours.asked, layout::to_mm(pours.missing), pours.outcome};

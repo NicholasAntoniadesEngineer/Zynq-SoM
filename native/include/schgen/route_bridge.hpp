@@ -1,6 +1,7 @@
 #pragma once
 
 #include "schgen/json.hpp"
+#include "schgen/route_ready.hpp"
 #include "schgen/route_run.hpp"
 #include "schgen/sexpr.hpp"
 
@@ -31,10 +32,10 @@ struct RailPours {
     std::size_t tried = 0, asked = 0;
     Nm missing = 0;
     std::string outcome;
+    std::optional<Readiness> ready = {};
 };
 
-RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const std::map<std::string, double>& amps,
-                     const std::map<std::string, std::string>& taps, std::size_t power_seeds, bool pad_vias);
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const RunSetup& setup, std::size_t power_seeds);
 struct RoutedBoard {
     std::string board_text, report, left;
     bool complete = false;
