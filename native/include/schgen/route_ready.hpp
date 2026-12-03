@@ -42,6 +42,13 @@ struct HeavyNet {
     std::size_t pins = 0;
 };
 
+struct HeavyCheck {
+    std::vector<HeavyNet> nets;
+    double area = 0, board_area = 0;
+    std::string report;
+    double share() const { return board_area > 0 ? area / board_area * constants::per_cent.value : 0; }
+};
+
 struct Readiness {
     std::vector<SplitPair> split;
     std::vector<ShutPad> shut, laned;
@@ -49,8 +56,8 @@ struct Readiness {
     std::size_t searched = 0, pairs = 0, coupled = 0;
     double overuse = 0;
     std::vector<std::string> crowded;
-    std::vector<HeavyNet> heavy;
-    double board_area = 0, pairs_seconds = 0, ways_seconds = 0;
+    HeavyCheck heavy;
+    double pairs_seconds = 0, ways_seconds = 0;
     std::string report;
     std::size_t findings() const {
         return static_cast<std::size_t>(std::count_if(split.begin(), split.end(), [](const SplitPair& pair) { return pair.hard(); })) + shut.size();
@@ -67,6 +74,8 @@ struct Ways {
 
 Ways ways_out(const World& world, const World& planned, const SearchSetup& setup, const std::vector<int>& joined, const std::vector<Lane>& lanes);
 std::vector<HeavyNet> heavy_nets(const World& world);
+HeavyCheck heavy_check(const World& world);
+HeavyCheck heavy_check(const std::string& board_text, const JsonNode& project, const RunSetup& setup);
 Readiness route_ready(const Board& board, const RunSetup& setup);
 Readiness route_ready(const std::string& board_text, const JsonNode& project, const RunSetup& setup);
 

@@ -45,6 +45,7 @@ constexpr std::size_t sample_power_seeds = 4;
 constexpr double heavy_scale = 2, crowd_scale = 0.23, sample_scale = 0.55, light_scale = 0.3;
 constexpr std::uint64_t crowd_seed = 2;
 constexpr double trickle = 0.01;
+constexpr double heavy_amps = 5, share_tolerance = 0.01, trickle_amps = 0.5;
 constexpr Point left{5 * unit, 10 * unit}, right{25 * unit, 10 * unit};
 constexpr Point low_left{5 * unit, 14 * unit}, low_right{25 * unit, 14 * unit};
 constexpr Point ground_left{5 * unit, 20 * unit}, ground_right{25 * unit, 20 * unit};
@@ -2038,6 +2039,23 @@ void boards_are_routed_in_several_orders() {
     refuses([&] { route_board(sample_board, schgen::parse_json_text(sample_project), none); }, "a route with no order of the nets is refused");
 }
 
+void heavy_branches_carry_their_own_current() {
+    using namespace fixture;
+    Board board = board_of(2);
+    for (Layer& layer : board.rules.layers) layer.copper = copper;
+    const Point near{left.x + 2 * unit, left.y}, far{left.x, left.y + 8 * unit};
+    board.fixed = {pad(first_net, left, "A.1"), pad(first_net, near, "B.1"), pad(first_net, far, "C.1")};
+    board.pin_current["A.1"] = heavy_amps;
+    board.pin_current["B.1"] = -(heavy_amps - trickle_amps);
+    board.pin_current["C.1"] = -trickle_amps;
+    const HeavyCheck check = heavy_check(World(board));
+    const double heavy_track = schgen::layout::to_mm(width_for(heavy_amps - trickle_amps, copper, false));
+    const double light_track = schgen::layout::to_mm(width_for(trickle_amps, copper, false));
+    const double expected = heavy_track * schgen::layout::to_mm(near.x - left.x) + light_track * schgen::layout::to_mm(far.y - left.y);
+    require(check.nets.size() == 1 && std::fabs(check.area - expected) < share_tolerance,
+            "each branch of a heavy net is charged the track its own current needs, not the net's largest: " + check.report);
+}
+
 int main() {
     try {
         pad_vias_follow_the_setup();
@@ -2078,6 +2096,7 @@ int main() {
         resumed_pairs_stay_as_laid();
         layer_changes_carry_their_current();
         settled_pins_are_measured_as_the_check_measures();
+        heavy_branches_carry_their_own_current();
         power_layer_is_shared();
         power_seeds_vary_the_plan();
         power_seeds_are_chosen();
