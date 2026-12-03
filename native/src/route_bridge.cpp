@@ -26,7 +26,7 @@ namespace {
 const char* const setup_schema = "schgen.route.setup/1";
 const char* const usage = "usage: schgen route-try [--resume] BOARD PROJECT SETUP [BOARD_OUT]\n"
                           "       schgen route-exits BOARD PROJECT\n"
-                          "       schgen route-power BOARD PROJECT LAYER[,LAYER...] CLASS SETUP POWER_SEEDS BOARD_OUT\n"
+                          "       schgen route-power [--verify-widths] BOARD PROJECT LAYER[,LAYER...] CLASS SETUP POWER_SEEDS BOARD_OUT\n"
                           "  routes a KiCad board file under the rules and net classes of its project file, with the search\n"
                           "  settings of a route setup file, then judges the copper with the independent route check.\n"
                           "  The layer count, plane layers, net classes and clearances are all read from the two KiCad files.\n"
@@ -35,6 +35,7 @@ const char* const usage = "usage: schgen route-try [--resume] BOARD PROJECT SETU
                           "  and may be lifted and laid again like copper the run laid itself, and only the connections still open are routed.\n"
                           "  route-power plans the rail pours of the named power layers with power seeds 0 to POWER_SEEDS - 1 and keeps the\n"
                           "  first plane wide enough everywhere, else the one with the least copper missing.\n"
+                          "  With --verify-widths every pour width is also found path by path, the slow way, and the run stops if the two differ.\n"
                           "       schgen route-explain BOARD PROJECT SETUP PAD\n"
                           "  says what stops a track leaving one pad, named REFERENCE.PAD, in each of the eight directions.\n"
                           "       schgen route-check BOARD PROJECT SETUP\n"
@@ -1166,6 +1167,13 @@ RoutedBoard check_board(const std::string& board_text, const JsonNode& project, 
 }
 
 std::optional<int> run_route_command(int argc, char** argv) {
+    std::vector<char*> given(argv, argv + argc);
+    if (given.size() > 2 && std::string(given[1]) == "route-power" && std::string(given[2]) == "--verify-widths") {
+        verify_widths(true);
+        given.erase(given.begin() + 2);
+        argc = static_cast<int>(given.size());
+        argv = given.data();
+    }
     if (argc == 5 && std::string(argv[1]) == "route-check") {
         const auto started = std::chrono::steady_clock::now();
         const RoutedBoard judged = check_board(slurp(argv[2]), parse_json_file(argv[3]), read_setup(parse_json_file(argv[4])));

@@ -17,6 +17,7 @@ struct IslandPicture {
 };
 
 std::vector<std::size_t> pierced(const IslandPicture& picture, const Item& hole, Nm reach);
+void verify_widths(bool verify);
 
 class Islands {
 public:

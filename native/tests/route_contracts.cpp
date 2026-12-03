@@ -2144,8 +2144,20 @@ void boards_are_routed_in_several_orders() {
     refuses([&] { route_board(sample_board, schgen::parse_json_text(sample_project), none); }, "a route with no order of the nets is refused");
 }
 
+void pour_widths_match_the_path_by_path_flow() {
+    verify_widths(true);
+    planner_agrees_with_the_check();
+    heavy_pins_drop_where_their_pour_has_room();
+    drop_vias_spread_until_their_pour_is_wide_enough();
+    necks_are_judged_at_the_checks_width();
+    single_draw_rails_are_left_to_tracks();
+    rails_the_power_layer_cannot_carry_move_to_tracks();
+    verify_widths(false);
+}
+
 int main() {
     try {
+        pour_widths_match_the_path_by_path_flow();
         pad_vias_follow_the_setup();
         boards_are_routed_in_several_orders();
         planner_agrees_with_the_check();

@@ -1,6 +1,10 @@
 #include "schgen/route_islands.hpp"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
+#include <limits>
+#include <string>
 #include <cmath>
 
 namespace schgen::route {
@@ -13,6 +17,170 @@ Nm floor_div(Nm value, Nm by) { return value >= 0 ? value / by : -((-value + by 
 
 Nm ceil_div(Nm value, Nm by) { return -floor_div(-value, by); }
 
+std::atomic<bool> verify_widths_{false};
+
+struct CutGrid {
+    Nm columns = 0, span = 0;
+    std::size_t padded = 0;
+    std::vector<char> lit, starts, ends;
+    std::size_t inner(std::size_t at) const { return static_cast<std::size_t>((static_cast<Nm>(at) / columns + 1) * span + static_cast<Nm>(at) % columns + 1); }
+};
+
+std::size_t node_of(std::size_t at, bool leaving) { return 2 * at + (leaving ? 1 : 0); }
+
+struct FlowState {
+    std::vector<std::size_t> feeder;
+    std::vector<char> used;
+    explicit FlowState(std::size_t padded) : feeder(padded, padded), used(padded, 0) {}
+    void carry(const CutGrid& grid, const std::vector<std::size_t>& path) {
+        for (std::size_t index = path.size() - 1; index > 0; --index) {
+            const std::size_t step = path[index], before = path[index - 1], at = step / 2, behind = before / 2;
+            if (step % 2 == 0 && before % 2 == 1 && at != behind) {
+                if (!grid.ends[at]) feeder[at] = behind;
+            } else if (step % 2 == 1 && before % 2 == 0 && at == behind) {
+                used[at] = 1;
+            } else if (step % 2 == 0 && before % 2 == 1 && at == behind) {
+                used[at] = 0;
+            } else if (step % 2 == 1 && before % 2 == 0 && at != behind) {
+                if (feeder[behind] == at) feeder[behind] = grid.padded;
+            }
+        }
+    }
+    template <typename Visit> void each_step(const CutGrid& grid, std::size_t here, const Visit& visit) const {
+        const std::size_t at = here / 2;
+        if (here % 2 == 1) {
+            const std::array<std::ptrdiff_t, 4> offsets{1, static_cast<std::ptrdiff_t>(grid.span), -1, -static_cast<std::ptrdiff_t>(grid.span)};
+            for (const std::ptrdiff_t offset : offsets) {
+                const std::size_t next = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + offset);
+                if (!grid.lit[next] || grid.starts[next] || feeder[next] == at) continue;
+                if (visit(node_of(next, false))) return;
+            }
+            if (used[at] && !grid.starts[at]) visit(node_of(at, false));
+        } else {
+            if (!used[at] && visit(node_of(at, true))) return;
+            if (feeder[at] != grid.padded) visit(node_of(feeder[at], true));
+        }
+    }
+    void neck_of(const CutGrid& grid, std::size_t cells, const std::vector<char>& reached, std::vector<std::size_t>* neck) const {
+        if (!neck) return;
+        for (std::size_t at = 0; at < cells; ++at) {
+            const std::size_t spot = grid.inner(at);
+            if (used[spot] && reached[node_of(spot, false)] && !reached[node_of(spot, true)]) neck->push_back(at);
+        }
+    }
+};
+
+bool sink_node(const CutGrid& grid, std::size_t here) { return here % 2 == 0 && grid.ends[here / 2]; }
+
+std::size_t flow_by_paths(const CutGrid& grid, std::size_t cells, std::size_t wanted, std::vector<std::size_t>* neck) {
+    FlowState state(grid.padded);
+    std::vector<std::size_t> came(2 * grid.padded, 0), line(2 * grid.padded, 0);
+    for (std::size_t flow = 0;; ++flow) {
+        if (flow >= wanted) return flow;
+        std::vector<char> seen(2 * grid.padded, 0);
+        std::size_t head = 0, tail = 0, reached = 2 * grid.padded;
+        for (std::size_t at = 0; at < grid.padded; ++at)
+            if (grid.starts[at]) {
+                seen[node_of(at, true)] = 1;
+                came[node_of(at, true)] = node_of(at, true);
+                line[tail++] = node_of(at, true);
+            }
+        while (head < tail && reached == 2 * grid.padded) {
+            const std::size_t here = line[head++];
+            state.each_step(grid, here, [&](std::size_t next) {
+                if (seen[next]) return false;
+                seen[next] = 1;
+                came[next] = here;
+                line[tail++] = next;
+                if (!sink_node(grid, next)) return false;
+                reached = next;
+                return true;
+            });
+        }
+        if (reached == 2 * grid.padded) {
+            state.neck_of(grid, cells, seen, neck);
+            return flow;
+        }
+        std::vector<std::size_t> path;
+        for (std::size_t step = reached;; step = came[step]) {
+            path.push_back(step);
+            if (came[step] == step) break;
+        }
+        std::reverse(path.begin(), path.end());
+        state.carry(grid, path);
+    }
+}
+
+std::size_t flow_by_levels(const CutGrid& grid, std::size_t cells, std::size_t wanted, std::vector<std::size_t>* neck) {
+    FlowState state(grid.padded);
+    const std::size_t nodes = 2 * grid.padded, unreached = std::numeric_limits<std::size_t>::max();
+    std::vector<std::size_t> level(nodes), line(nodes), arc(nodes), path;
+    std::size_t flow = 0;
+    for (;;) {
+        if (flow >= wanted) return flow;
+        std::fill(level.begin(), level.end(), unreached);
+        std::size_t head = 0, tail = 0, deepest = unreached;
+        for (std::size_t at = 0; at < grid.padded; ++at)
+            if (grid.starts[at]) {
+                level[node_of(at, true)] = 0;
+                line[tail++] = node_of(at, true);
+            }
+        while (head < tail) {
+            const std::size_t here = line[head++];
+            if (level[here] >= deepest) break;
+            state.each_step(grid, here, [&](std::size_t next) {
+                if (level[next] != unreached) return false;
+                level[next] = level[here] + 1;
+                line[tail++] = next;
+                if (sink_node(grid, next)) deepest = std::min(deepest, level[next]);
+                return false;
+            });
+        }
+        if (deepest == unreached) {
+            std::vector<char> reached(nodes, 0);
+            for (std::size_t index = 0; index < nodes; ++index) reached[index] = level[index] != unreached ? 1 : 0;
+            state.neck_of(grid, cells, reached, neck);
+            return flow;
+        }
+        std::fill(arc.begin(), arc.end(), 0);
+        for (std::size_t at = 0; at < grid.padded && flow < wanted; ++at) {
+            if (!grid.starts[at]) continue;
+            for (;;) {
+                path.assign(1, node_of(at, true));
+                while (!path.empty() && !sink_node(grid, path.back())) {
+                    const std::size_t here = path.back();
+                    std::size_t taken = unreached, index = 0;
+                    state.each_step(grid, here, [&](std::size_t next) {
+                        if (index++ < arc[here]) return false;
+                        if (level[next] != level[here] + 1 || level[next] > deepest || (level[next] == deepest && !sink_node(grid, next))) {
+                            ++arc[here];
+                            return false;
+                        }
+                        taken = next;
+                        return true;
+                    });
+                    if (taken == unreached) {
+                        level[here] = unreached;
+                        path.pop_back();
+                        if (!path.empty()) ++arc[path.back()];
+                        continue;
+                    }
+                    path.push_back(taken);
+                }
+                if (path.empty()) break;
+                state.carry(grid, path);
+                ++flow;
+                if (flow >= wanted) break;
+            }
+        }
+    }
+}
+
+}
+
+void verify_widths(bool verify) { verify_widths_.store(verify); }
+
+namespace {
 }
 
 Islands::Islands(const Board& board, std::size_t layer, const std::vector<const Item*>& drilled) : box_(board.outline) {
@@ -237,79 +405,31 @@ Nm Islands::width_between(std::size_t island, const std::vector<const Item*>& fr
     for (std::size_t at = 0; at < cells; ++at)
         if (sources[at] && sinks[at]) return enough;
     const std::size_t wanted = static_cast<std::size_t>((enough + coarse - 1) / coarse);
-    const auto node = [](std::size_t at, bool leaving) { return 2 * at + (leaving ? 1 : 0); };
-    const Nm span = columns + 2;
-    const std::size_t padded = static_cast<std::size_t>(span * (rows + 2));
-    const auto inner = [&](std::size_t at) { return static_cast<std::size_t>((static_cast<Nm>(at) / columns + 1) * span + static_cast<Nm>(at) % columns + 1); };
-    std::vector<char> lit(padded, 0), starts(padded, 0), ends(padded, 0), used(padded, 0);
+    CutGrid grid;
+    grid.columns = columns;
+    grid.span = columns + 2;
+    grid.padded = static_cast<std::size_t>(grid.span * (rows + 2));
+    grid.lit.assign(grid.padded, 0);
+    grid.starts.assign(grid.padded, 0);
+    grid.ends.assign(grid.padded, 0);
     for (std::size_t at = 0; at < cells; ++at) {
-        const std::size_t spot = inner(at);
-        lit[spot] = copper[at];
-        starts[spot] = sources[at];
-        ends[spot] = sinks[at];
+        const std::size_t spot = grid.inner(at);
+        grid.lit[spot] = copper[at];
+        grid.starts[spot] = sources[at];
+        grid.ends[spot] = sinks[at];
     }
-    std::vector<std::size_t> feeder(padded, padded), came(2 * padded, 0), line(2 * padded, 0);
-    std::vector<std::uint32_t> seen(2 * padded, 0);
-    std::uint32_t stamp = 0;
-    const std::array<std::ptrdiff_t, 4> offsets{1, static_cast<std::ptrdiff_t>(span), -1, -static_cast<std::ptrdiff_t>(span)};
-    for (std::size_t flow = 0;; ++flow) {
-        if (flow >= wanted) return static_cast<Nm>(flow) * coarse;
-        ++stamp;
-        std::size_t head = 0, tail = 0;
-        for (std::size_t at = 0; at < padded; ++at)
-            if (starts[at]) {
-                seen[node(at, true)] = stamp;
-                came[node(at, true)] = node(at, true);
-                line[tail++] = node(at, true);
-            }
-        std::size_t reached = 2 * padded;
-        const auto visit = [&](std::size_t next, std::size_t via) {
-            if (seen[next] == stamp) return;
-            seen[next] = stamp;
-            came[next] = via;
-            line[tail++] = next;
-        };
-        while (head < tail && reached == 2 * padded) {
-            const std::size_t here = line[head++];
-            const std::size_t at = here / 2;
-            if (here % 2 == 1) {
-                for (const std::ptrdiff_t offset : offsets) {
-                    const std::size_t next = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + offset);
-                    if (!lit[next] || starts[next] || feeder[next] == at) continue;
-                    visit(node(next, false), here);
-                    if (ends[next]) {
-                        reached = node(next, false);
-                        break;
-                    }
-                }
-                if (used[at] && !starts[at]) visit(node(at, false), here);
-            } else {
-                if (!used[at]) visit(node(at, true), here);
-                if (feeder[at] != padded) visit(node(feeder[at], true), here);
-            }
-        }
-        if (reached == 2 * padded) {
-            if (neck)
-                for (std::size_t at = 0; at < cells; ++at) {
-                    const std::size_t spot = inner(at);
-                    if (used[spot] && seen[node(spot, false)] == stamp && seen[node(spot, true)] != stamp)
-                        neck->push_back(centre(static_cast<Nm>(at) % columns, static_cast<Nm>(at) / columns));
-                }
-            return static_cast<Nm>(flow) * coarse;
-        }
-        for (std::size_t step = reached; came[step] != step; step = came[step]) {
-            const std::size_t before = came[step], at = step / 2, behind = before / 2;
-            if (step % 2 == 0 && before % 2 == 1 && at != behind) {
-                if (!ends[at]) feeder[at] = behind;
-            } else if (step % 2 == 1 && before % 2 == 0 && at == behind) {
-                used[at] = 1;
-            } else if (step % 2 == 0 && before % 2 == 1 && at == behind) {
-                used[at] = 0;
-            } else if (step % 2 == 1 && before % 2 == 0 && at != behind) {
-                if (feeder[behind] == at) feeder[behind] = padded;
-            }
-        }
+    std::vector<std::size_t> cut;
+    const std::size_t flow = flow_by_levels(grid, cells, wanted, neck ? &cut : nullptr);
+    if (verify_widths_.load()) {
+        std::vector<std::size_t> again;
+        const std::size_t checked = flow_by_paths(grid, cells, wanted, neck ? &again : nullptr);
+        if (checked != flow || again != cut)
+            throw RouteError("route: the pour width found by levelled flow, " + std::to_string(flow) + " cells with a neck of " + std::to_string(cut.size()) + ", differs from the one found path by path, " +
+                             std::to_string(checked) + " cells with a neck of " + std::to_string(again.size()));
     }
+    if (neck)
+        for (const std::size_t at : cut) neck->push_back(centre(static_cast<Nm>(at) % columns, static_cast<Nm>(at) / columns));
+    return static_cast<Nm>(std::min(flow, wanted)) * coarse;
 }
 
 }
