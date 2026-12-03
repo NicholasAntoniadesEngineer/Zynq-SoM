@@ -1787,9 +1787,34 @@ void stubs_leave_every_pin_a_way_out() {
     require(run.held >= 1 && run.complete(), "the router holds that way open while it lays the stubs and then joins every pin: " + run.summary(board));
 }
 
+void boards_are_routed_in_several_orders() {
+    using namespace fixture;
+    RoutedBoard few{"", "", "", false, 1, 4, 2, 90.0}, many{"", "", "", false, 2, 0, 1, 10.0};
+    require(routed_better(few, many) && !routed_better(many, few), "the route with fewer connections open is the better one whatever else it has");
+    many.open = few.open;
+    require(routed_better(many, few), "with as many open, the one with fewer faults found by the check is better");
+    many.faults = few.faults;
+    require(routed_better(many, few), "with as many faults, the one with less track is better");
+    many.length = few.length;
+    require(routed_better(many, few) && !routed_better(few, many), "with all of them equal, the earlier order is kept, so the choice is the same on every run");
+    Board board = board_of(2);
+    board.validate();
+    RunSetup stated;
+    stated.order = 3;
+    World first(board), again(board), plain(board);
+    const RunReport one = route_all(first, stated), two = route_all(again, stated), reference = route_all(plain, RunSetup{});
+    require(one.complete() && reference.complete() && one.summary(board) == two.summary(board), "a board routes the same way twice in the same order of its nets");
+    const RoutedBoard routed = route_board(sample_board, schgen::parse_json_text(sample_project), RunSetup{});
+    require(routed.complete && routed.order == 0 && routed.report.find("ROUTE ORDERS") == std::string::npos, "a board whose first route is complete and clean is routed once, in the stated order");
+    RunSetup none;
+    none.orders = 0;
+    refuses([&] { route_board(sample_board, schgen::parse_json_text(sample_project), none); }, "a route with no order of the nets is refused");
+}
+
 int main() {
     try {
         pad_vias_follow_the_setup();
+        boards_are_routed_in_several_orders();
         planner_agrees_with_the_check();
         heavy_pins_drop_where_their_pour_has_room();
         drop_vias_spread_until_their_pour_is_wide_enough();

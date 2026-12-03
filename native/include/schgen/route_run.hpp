@@ -62,6 +62,7 @@ inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, 
 struct RunSetup {
     SearchSetup search;
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
+    std::size_t orders = 1, order = 0;
     bool pairs_only = false, pad_vias = true, negotiate = false;
     std::map<std::string, std::vector<std::string>> class_layers = {};
     std::map<std::string, double> pin_current = {};

@@ -121,6 +121,7 @@ std::vector<std::pair<std::string, std::string>> declared_pairs(const std::vecto
 namespace {
 route::RunSetup route_setup_of(const BoardPcbStage& stage) {
     route::RunSetup setup;
+    setup.orders = stage.inputs.floorplan.project.route_seeds;
     std::vector<std::string> faces;
     for (const bool rear : {false, true})
         if (board_stackup().ground_referenced(rear)) faces.push_back(rear ? board_stackup().copper.back().name : board_stackup().copper.front().name);

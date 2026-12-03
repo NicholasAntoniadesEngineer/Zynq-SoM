@@ -22,6 +22,10 @@ struct CheckReport {
         return shorts.empty() && clearances.empty() && holes.empty() && edges.empty() && keepouts.empty() && opens.empty() && strays.empty() && splits.empty() && starved.empty() &&
                taps.empty() && pours.empty() && (capped || padded.empty());
     }
+    std::size_t faults() const {
+        return shorts.size() + clearances.size() + holes.size() + edges.size() + keepouts.size() + opens.size() + strays.size() + splits.size() + starved.size() + taps.size() + pours.size() +
+               (capped ? 0 : padded.size());
+    }
     std::string summary() const;
 };
 
