@@ -41,6 +41,7 @@ struct RoutedBoard {
 };
 
 RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup);
+RoutedBoard check_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup);
 std::optional<int> run_route_command(int argc, char** argv);
 
 }

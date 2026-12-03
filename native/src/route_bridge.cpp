@@ -34,6 +34,8 @@ const char* const usage = "usage: schgen route-try BOARD PROJECT SETUP [BOARD_OU
                           "  first plane wide enough everywhere, else the one with the least copper missing.\n"
                           "       schgen route-explain BOARD PROJECT SETUP PAD\n"
                           "  says what stops a track leaving one pad, named REFERENCE.PAD, in each of the eight directions.\n"
+                          "       schgen route-check BOARD PROJECT SETUP\n"
+                          "  judges the copper already on a routed board with the route check and routes nothing: the way to try a changed rule on boards routed before.\n"
                           "       schgen route-ready BOARD PROJECT SETUP\n"
                           "  checks the planned, unrouted board for what would leave connections open, before it is routed: pairs split on a row of crowded pins and pads with no way out fail it,\n"
                           "  the pairs coupled by the pairs stage alone and the area the heavy-current tracks need are reported; the last line is ROUTE READY: PASS or FAIL.\n";
@@ -734,6 +736,38 @@ int explain(const World& world, const RunSetup& setup, const std::string& owner)
     return 1;
 }
 
+std::string judged_text(const CheckReport& judged, std::string& left) {
+    std::ostringstream out;
+    const std::string report = judged.summary();
+    out << report.substr(0, report.find("  open nets")) << "  open nets: " << judged.opens.size() << "\n  stray copper: " << judged.strays.size() << "\n";
+    out << "  tracks that cross a split in their reference plane: " << judged.splits.size() << "\n";
+    for (const std::string& row : judged.splits) out << "    " << row << "\n";
+    out << "  pins whose copper is too little for their current: " << judged.starved.size() << "\n";
+    for (const std::string& row : judged.starved) out << "    " << row << "\n";
+    out << "  sense pins not taken to the pad they sense at: " << judged.taps.size() << "\n";
+    for (const std::string& row : judged.taps) out << "    " << row << "\n";
+    out << "  pours too narrow for the current they carry, or not measured: " << judged.pours.size() << "\n";
+    for (const std::string& row : judged.pours) out << "    " << row << "\n";
+    const std::string capped = judged.capped ? "vias standing in a pad of their own net, which the fabricator fills and caps" : "vias standing in a pad of their own net, where the fabricator does not fill and cap them";
+    out << "  " << capped << ": " << judged.padded.size() << "\n";
+    for (const std::string& row : judged.padded) out << "    " << row << "\n";
+    const auto count = [&](std::size_t found, const std::string& what) {
+        if (found != 0) left += (left.empty() ? "" : "; ") + std::to_string(found) + " " + what;
+    };
+    count(judged.shorts.size(), "shorts");
+    count(judged.clearances.size(), "clearances broken");
+    count(judged.holes.size(), "holes too close");
+    count(judged.edges.size(), "items too near the board edge");
+    count(judged.keepouts.size(), "items in a keep-out");
+    count(judged.strays.size(), "pieces of stray copper");
+    count(judged.splits.size(), "tracks across a split in their reference plane");
+    count(judged.starved.size(), "pins with too little copper for their current");
+    count(judged.taps.size(), "sense pins not taken to the pad they sense at");
+    count(judged.pours.size(), "pours too narrow for their current or not measured");
+    if (!judged.capped) count(judged.padded.size(), "vias in pads of their own net, which the fabricator will not fill and cap");
+    return out.str();
+}
+
 RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
     ReadNotes notes;
     Board board = board_from_pcb(sexpr_loads(board_text), project, &notes);
@@ -749,39 +783,38 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     const RunReport run = route_all(world, setup);
     out << run.summary(board);
     const CheckReport judged = verify(board, world.routed());
-    const std::string report = judged.summary();
-    out << report.substr(0, report.find("  open nets")) << "  open nets: " << judged.opens.size() << "\n  stray copper: " << judged.strays.size() << "\n";
-    out << "  tracks that cross a split in their reference plane: " << judged.splits.size() << "\n";
-    for (const std::string& row : judged.splits) out << "    " << row << "\n";
-    out << "  pins whose copper is too little for their current: " << judged.starved.size() << "\n";
-    for (const std::string& row : judged.starved) out << "    " << row << "\n";
-    out << "  sense pins not taken to the pad they sense at: " << judged.taps.size() << "\n";
-    for (const std::string& row : judged.taps) out << "    " << row << "\n";
-    out << "  pours too narrow for the current they carry, or not measured: " << judged.pours.size() << "\n";
-    for (const std::string& row : judged.pours) out << "    " << row << "\n";
-    const std::string capped = judged.capped ? "vias standing in a pad of their own net, which the fabricator fills and caps" : "vias standing in a pad of their own net, where the fabricator does not fill and cap them";
-    out << "  " << capped << ": " << judged.padded.size() << "\n";
-    for (const std::string& row : judged.padded) out << "    " << row << "\n";
-    std::string left;
-    const auto count = [&](std::size_t found, const std::string& what) {
-        if (found != 0) left += (left.empty() ? "" : "; ") + std::to_string(found) + " " + what;
-    };
-    count(run.links - run.joined, "of " + std::to_string(run.links) + " connections open");
-    count(judged.shorts.size(), "shorts");
-    count(judged.clearances.size(), "clearances broken");
-    count(judged.holes.size(), "holes too close");
-    count(judged.edges.size(), "items too near the board edge");
-    count(judged.keepouts.size(), "items in a keep-out");
-    count(judged.strays.size(), "pieces of stray copper");
-    count(judged.splits.size(), "tracks across a split in their reference plane");
-    count(judged.starved.size(), "pins with too little copper for their current");
-    count(judged.taps.size(), "sense pins not taken to the pad they sense at");
-    count(judged.pours.size(), "pours too narrow for their current or not measured");
-    if (!judged.capped) count(judged.padded.size(), "vias in pads of their own net, which the fabricator will not fill and cap");
+    std::string faults;
+    out << judged_text(judged, faults);
+    std::string left = run.links == run.joined ? std::string() : std::to_string(run.links - run.joined) + " of " + std::to_string(run.links) + " connections open";
+    if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
     return {with_copper(board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok()};
 }
 
+RoutedBoard check_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
+    ReadNotes notes;
+    Board board = board_from_pcb(sexpr_loads(board_text), project, &notes);
+    keep_to_layers(board, setup);
+    state_currents(board, setup.pin_current);
+    state_references(board, setup.references);
+    std::ostringstream out;
+    out << "route check: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets, " << notes.footprints << " footprints, " << notes.pads << " pads, "
+        << notes.tracks << " tracks and " << notes.vias << " vias on the board, judged as they stand with nothing routed\n";
+    const CheckReport judged = verify(board, {});
+    std::string faults;
+    out << judged_text(judged, faults);
+    std::string left = judged.opens.empty() ? std::string() : std::to_string(judged.opens.size()) + " nets open";
+    if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
+    return {board_text, out.str(), left, judged.opens.empty() && judged.ok()};
+}
+
 std::optional<int> run_route_command(int argc, char** argv) {
+    if (argc == 5 && std::string(argv[1]) == "route-check") {
+        const auto started = std::chrono::steady_clock::now();
+        const RoutedBoard judged = check_board(slurp(argv[2]), parse_json_file(argv[3]), read_setup(parse_json_file(argv[4])));
+        std::cout << judged.report << (judged.complete ? "ROUTED BOARD: PASS\n" : "ROUTED BOARD: FAIL (" + judged.left + ")\n");
+        std::cerr << std::fixed << std::setprecision(1) << "route-check: judged in " << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s\n";
+        return judged.complete ? 0 : 1;
+    }
     if (argc == 6 && std::string(argv[1]) == "route-explain") {
         const RunSetup setup = read_setup(parse_json_file(argv[4]));
         Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));

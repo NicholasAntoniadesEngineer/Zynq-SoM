@@ -829,6 +829,10 @@ void board_file_is_the_input() {
     require(again.fixed.size() == board.fixed.size() + world.routed().size(), "the copper written into the board file is read back");
     const CheckReport kept = verify(again, {});
     require(kept.ok(), "the board file with its copper needs nothing more: " + kept.summary());
+    const RoutedBoard stands = check_board(routed, schgen::parse_json_text(sample_project), RunSetup{});
+    require(stands.complete && stands.left.empty() && stands.board_text == routed, "a routed board file is judged as it stands, with nothing routed and nothing written: " + stands.report);
+    const RoutedBoard bare = check_board(sample_board, schgen::parse_json_text(sample_project), RunSetup{});
+    require(!bare.complete && bare.left.find("nets open") != std::string::npos, "the same board before routing is judged open: " + bare.report);
     refuses([&] { board_from_pcb(schgen::sexpr_loads("(kicad_pcb (net 1 \"A\"))"), schgen::parse_json_text(sample_project)); }, "a board file without layers is refused");
 }
 
