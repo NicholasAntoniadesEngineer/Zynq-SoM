@@ -1395,6 +1395,56 @@ void layer_changes_carry_their_current() {
             "where a net is joined in part, the check names the pin left out first and the starved copper after it: " + partial.summary());
 }
 
+bool same_copper(const Item& one, const Item& other) {
+    if (one.kind != other.kind || one.net != other.net || one.first != other.first || one.last != other.last || one.drill != other.drill || one.shape.radius != other.shape.radius ||
+        one.shape.count != other.shape.count)
+        return false;
+    for (std::size_t corner = 0; corner < one.shape.count; ++corner)
+        if (!(one.shape.core[corner] == other.shape.core[corner])) return false;
+    return true;
+}
+
+bool holds_copper(const std::vector<Item>& laid, const Item& item) {
+    return std::any_of(laid.begin(), laid.end(), [&](const Item& other) { return same_copper(item, other); });
+}
+
+void routing_resumes_from_a_routed_board() {
+    using namespace fixture;
+    Board board = board_of(six);
+    for (Layer& layer : board.rules.layers) layer.copper = copper;
+    board.fixed.push_back(pad(second_net, {15 * unit, 6 * unit}, "C.2"));
+    World first(board);
+    const RunReport run = route_all(first, RunSetup{});
+    const std::vector<Item> routed = first.routed();
+    require(run.complete() && verify(board, routed).ok(), "the board routes whole before it is resumed: " + run.summary(board));
+    std::size_t cut = routed.size();
+    for (std::size_t index = 0; index < routed.size() && cut == routed.size(); ++index)
+        if (routed[index].kind == ItemKind::track && routed[index].net == second_net) cut = index;
+    require(cut < routed.size(), "the routed board has a track to delete");
+    std::vector<Item> kept = routed;
+    kept.erase(kept.begin() + static_cast<std::ptrdiff_t>(cut));
+    RunSetup again;
+    again.resume = true;
+    World resumed(board);
+    for (const Item& item : kept) resumed.add(item);
+    const RunReport second = route_all(resumed, again);
+    const std::vector<Item> now = resumed.routed();
+    const CheckReport judged = verify(board, now);
+    require(second.complete() && judged.ok() && second.lifted.empty(), "a routed board with one track deleted is resumed whole again: " + second.summary(board) + judged.summary());
+    require(std::all_of(kept.begin(), kept.end(), [&](const Item& item) { return holds_copper(now, item); }), "resuming keeps every item of copper that was still on the board");
+    Board heavier = board;
+    heavier.pin_current = {{"A.1", squeeze_amps}, {"B.1", -squeeze_amps}};
+    World raised(heavier);
+    for (const Item& item : routed) raised.add(item);
+    const RunReport third = route_all(raised, again);
+    const std::vector<Item> after = raised.routed();
+    const CheckReport heavy = verify(heavier, after);
+    require(third.complete() && heavy.ok() && third.lifted.size() == 1 && third.lifted.front().rfind("first:", 0) == 0,
+            "once a pin's stated current is raised, just its net is lifted and laid again for it: " + third.summary(heavier) + heavy.summary());
+    require(std::all_of(routed.begin(), routed.end(), [&](const Item& item) { return item.net == first_net || holds_copper(after, item); }),
+            "the copper of every other net stays where it was");
+}
+
 void ways_drill_pours_together() {
     using namespace fixture;
     const double amps = 2;
@@ -1813,6 +1863,7 @@ int main() {
         plane_pins_join_planted_copper();
         straddled_pins_are_guarded();
         ways_drill_pours_together();
+        routing_resumes_from_a_routed_board();
         layer_changes_carry_their_current();
         settled_pins_are_measured_as_the_check_measures();
         power_layer_is_shared();

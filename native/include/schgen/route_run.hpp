@@ -62,7 +62,7 @@ inline constexpr std::array route_run_registry{route_passes, rip_nets, rip_cap, 
 struct RunSetup {
     SearchSetup search;
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
-    bool pairs_only = false, pad_vias = true, negotiate = false;
+    bool pairs_only = false, pad_vias = true, negotiate = false, resume = false;
     std::map<std::string, std::vector<std::string>> class_layers = {};
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};
@@ -93,6 +93,8 @@ struct RunReport {
     std::string global;
     std::vector<std::string> shut_pins;
     std::vector<std::string> held_pins;
+    std::size_t resumed = 0, resumed_nets = 0, kept_pairs = 0;
+    std::vector<std::string> lifted;
     std::vector<std::pair<double, std::string>> pair_skews;
     double length = 0;
     std::vector<std::size_t> pass_failures;
