@@ -265,12 +265,16 @@ LaidPower lay_power(const Board& board, const World& world, const PowerSite& sit
         given[rail] = best;
         held[best] += static_cast<double>(own.x1 - own.x0) * static_cast<double>(own.y1 - own.y0);
     }
-    const auto planned = [&](const std::map<int, std::size_t>& shared, std::size_t share) {
+    const auto planned = [&](const std::map<int, std::size_t>& shared, std::size_t share, const std::vector<PowerPlan>& beside) {
         std::vector<int> rails;
         for (const auto& entry : shared)
             if (entry.second == share) rails.push_back(entry.first);
         std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
-        return plan_power(world, site, layers[share], rails, static_cast<Nm>(constants::power_cell.value), variant, rules);
+        PowerSite own_site = site;
+        for (std::size_t other = 0; other < beside.size(); ++other)
+            if (other != share)
+                for (Item& item : drop_items(board, beside[other].drops)) own_site.held.push_back(std::move(item));
+        return plan_power(world, own_site, layers[share], rails, static_cast<Nm>(constants::power_cell.value), variant, rules);
     };
     const auto lacking = [](const std::vector<PowerPlan>& plans) {
         Nm sum = 0;
@@ -285,7 +289,7 @@ LaidPower lay_power(const Board& board, const World& world, const PowerSite& sit
     };
     LaidPower out;
     std::vector<PowerPlan>& plans = out.plans;
-    for (std::size_t share = 0; share < shares; ++share) plans.push_back(planned(given, share));
+    for (std::size_t share = 0; share < shares; ++share) plans.push_back(planned(given, share, plans));
     for (std::size_t round = 0; shares > 1 && round < static_cast<std::size_t>(constants::share_rounds.value); ++round) {
         int tight = no_net;
         Nm worst = 0;
@@ -315,8 +319,8 @@ LaidPower lay_power(const Board& board, const World& world, const PowerSite& sit
                 std::map<int, std::size_t> tried = given;
                 tried[mover] = to;
                 std::vector<PowerPlan> trial = plans;
-                trial[from] = planned(tried, from);
-                trial[to] = planned(tried, to);
+                trial[from] = planned(tried, from, trial);
+                trial[to] = planned(tried, to, trial);
                 if (seated(trial) < held_before || lacking(trial) >= (pick ? lacking(best) : before)) continue;
                 pick = std::make_pair(mover, to);
                 best = std::move(trial);
@@ -358,14 +362,14 @@ std::string narrow_rails(const Board& board, const LaidPower& laid) {
     return out.str();
 }
 
-std::string planned_text(const std::string& board_text, const Board& board, const LaidPower& laid) {
+std::string planned_text(const std::string& board_text, const Board& board, const LaidPower& laid, bool with_drops = true) {
     std::string text = board_text;
     std::vector<PinDrop> drops;
     for (const PowerPlan& plan : laid.plans) {
         if (!plan.regions.empty()) text = with_regions(text, board, plan);
         drops.insert(drops.end(), plan.drops.begin(), plan.drops.end());
     }
-    return drops.empty() ? text : copper_into(text, board, drop_items(board, drops), dropped_family);
+    return drops.empty() || !with_drops ? text : copper_into(text, board, drop_items(board, drops), dropped_family);
 }
 
 std::string unready_text(const Readiness& ready) {
@@ -472,6 +476,20 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
         for (const std::size_t id : run.sensed) out.sense.push_back(world.item(id));
     }
     return out;
+}
+
+std::string own_fault(const CheckReport& bare, const std::string& handed, const JsonNode& project, const RunSetup& setup) {
+    const CheckReport laid = verify(loaded_board(handed, project, setup), {});
+    const std::vector<std::pair<const char*, std::pair<const std::vector<std::string>*, const std::vector<std::string>*>>> kinds{
+        {"short", {&bare.shorts, &laid.shorts}},         {"clearance", {&bare.clearances, &laid.clearances}}, {"hole", {&bare.holes, &laid.holes}},
+        {"board edge", {&bare.edges, &laid.edges}},      {"keep-out", {&bare.keepouts, &laid.keepouts}},       {"stray copper", {&bare.strays, &laid.strays}},
+        {"split crossing", {&bare.splits, &laid.splits}}, {"via in a pad", {&bare.padded, &laid.padded}}};
+    for (const auto& [kind, rows] : kinds) {
+        if (rows.second == &laid.padded && laid.capped) continue;
+        for (const std::string& row : *rows.second)
+            if (std::find(rows.first->begin(), rows.first->end(), row) == rows.first->end()) return std::string(kind) + ": " + row;
+    }
+    return {};
 }
 
 struct DropRoom {
@@ -615,6 +633,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         layers.push_back(layer);
     }
     const std::map<int, TrackedRail> tracked = left_to_tracks(board, rail_class, layers);
+    const CheckReport bare_check = verify(loaded_board(board_text, project, setup), {});
     const Nm cell = static_cast<Nm>(constants::power_cell.value);
     struct Sweep {
         std::vector<PowerVariant> variants;
@@ -623,6 +642,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         std::vector<TrackLaying> tracks;
         std::vector<std::optional<Readiness>> ready;
         std::vector<double> planning, judging;
+        std::vector<std::string> faults;
         std::map<int, TrackedRail> off;
         std::optional<TrackLaying> bare;
         PowerSeedChoice choice;
@@ -677,6 +697,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
             std::optional<Readiness> ready;
             PowerSeedTrial trial;
             double planning = 0, judging = 0;
+            std::string fault;
         };
         const auto run_seed = [&](std::uint64_t seed) {
             SeedRun run;
@@ -691,13 +712,20 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                 run.trial.missing += missing_copper(plan);
             }
             run.planned = planned_text(board_text, board, run.laid);
-            if (!run.trial.ample) return run;
+            run.fault = own_fault(bare_check, run.planned, project, setup);
+            if (!run.fault.empty()) run.trial.held = false;
+            if (!run.trial.ample || !run.fault.empty()) return run;
             run.tracks = lay_tracks(run.planned, project, setup, off);
             run.tracks.tried = true;
             run.trial.held = run.tracks.refused == no_net;
             if (!run.trial.held) return run;
             if (!run.tracks.copper.empty()) run.planned = copper_into(run.planned, board, run.tracks.copper, planned_family);
             if (!run.tracks.sense.empty()) run.planned = copper_into(run.planned, board, run.tracks.sense, sensed_family);
+            run.fault = own_fault(bare_check, run.planned, project, setup);
+            if (!run.fault.empty()) {
+                run.trial.held = false;
+                return run;
+            }
             const auto judged_at = std::chrono::steady_clock::now();
             run.ready = route_ready(run.planned, project, setup);
             run.judging = std::chrono::duration<double>(std::chrono::steady_clock::now() - judged_at).count();
@@ -720,6 +748,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
             sweep.ready.push_back(std::move(run.ready));
             sweep.planning.push_back(run.planning);
             sweep.judging.push_back(run.judging);
+            sweep.faults.push_back(run.fault);
             PowerSeedTrial trial = run.trial;
             if (sweep.tracks.back().tried && sweep.tracks.back().refused != no_net) {
                 if (!sweep.bare) {
@@ -756,12 +785,15 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     const std::string where = hopeless ? " cannot be laid even on the board before any power plan, so no power seed can lay it: " : " cannot be laid on its planned board: ";
     const std::optional<Readiness>& readiness = last.ready[choice.kept];
     const auto named = [&](int net) { return board.nets[static_cast<std::size_t>(net)].name; };
-    RailPours out{chosen.held ? last.planned[choice.kept] : planned_text(board_text, board, kept), {}, chosen.ample && chosen.held, chosen.seed, choice.tried.size(), power_seeds, chosen.missing, {}, chosen.ample && chosen.held ? readiness : std::optional<Readiness>{}};
+    const std::string& own_fault_kept = last.faults[choice.kept];
+    RailPours out{chosen.held ? last.planned[choice.kept] : planned_text(board_text, board, kept, own_fault_kept.empty()), {}, chosen.ample && chosen.held, chosen.seed, choice.tried.size(), power_seeds, chosen.missing, {}, chosen.ample && chosen.held ? readiness : std::optional<Readiness>{}};
     std::ostringstream text;
     text << std::fixed << std::setprecision(3);
     if (chosen.ample && chosen.held)
         text << "POWER SEEDS: kept power seed " << chosen.seed << ", the first of the " << power_seeds << " asked for whose plane is wide enough everywhere, whose rails left to tracks are laid and whose board is route ready ("
              << out.tried << " tried)";
+    else if (!own_fault_kept.empty())
+        text << "POWER SEEDS: FAILED: kept power seed " << chosen.seed << " of the " << power_seeds << " asked for, whose own planned copper breaks a rule, so that copper is not handed on: " << own_fault_kept;
     else if (laying.refused != no_net && laying.sensed.count(laying.refused) != 0)
         text << "POWER SEEDS: FAILED: kept power seed " << chosen.seed << " of the " << power_seeds << " asked for, and the sense tracks of " << named(laying.refused) << where << laying.why;
     else if (laying.refused != no_net)
@@ -793,7 +825,8 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
             const TrackLaying& tracks = sweep.tracks[index];
             text << trial.seed << " | " << sweep.variants[index].press << " | " << sweep.variants[index].pinch << " | " << layout::to_mm(trial.missing) << " | "
                  << (trial.ample ? std::string("wide enough everywhere") : "TOO NARROW: " + narrow_rails(board, sweep.laid[index])) << " | ";
-            if (!tracks.tried) text << "not laid, as the plane is too narrow";
+            if (!sweep.faults[index].empty()) text << "ITS OWN COPPER BREAKS A RULE, " << sweep.faults[index];
+            else if (!tracks.tried) text << "not laid, as the plane is too narrow";
             else if (tracks.nets.empty() && tracks.refused == no_net) text << "none";
             else if (tracks.refused != no_net) text << "NOT LAID: " << named(tracks.refused) << ": " << tracks.why;
             else text << "laid";

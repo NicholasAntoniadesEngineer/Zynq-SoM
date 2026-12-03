@@ -334,6 +334,40 @@ void heavy_pins_drop_where_their_pour_has_room() {
                        item.shape.core[0].y <= fence.y1;
             }),
             "the router lays no via of its own for a pin whose current has a planned drop");
+    PowerSite beside = power_site(World(fenced), {first_net}, power_cell, plan_rules);
+    for (Item item : drop_items(fenced, plan.drops)) {
+        if (item.kind != ItemKind::via) continue;
+        item.net = second_net;
+        beside.held.push_back(item);
+    }
+    const PowerPlan again = plan_power(World(fenced), beside, power_layer, {first_net}, power_cell, power_variant(0), plan_rules);
+    Board both = fenced;
+    for (const Item& item : beside.held) both.fixed.push_back(item);
+    for (Item& item : drop_items(fenced, again.drops)) both.fixed.push_back(std::move(item));
+    const CheckReport crossed = verify(both, {});
+    require(std::any_of(again.drops.begin(), again.drops.end(), [](const PinDrop& drop) { return drop.pin == "R.1"; }), "the pin is still given a drop beside the vias another layer holds");
+    require(crossed.shorts.empty() && crossed.clearances.empty() && crossed.holes.empty(),
+            "a pin drop planned on one power layer keeps clear of the drops another power layer already holds, as the board's own copper: " + crossed.summary());
+}
+
+void fixed_copper_is_judged_like_routed_copper() {
+    using namespace fixture;
+    Board board = board_of(2);
+    board.fixed.clear();
+    board.fixed.push_back(pad(first_net, {10 * unit, 10 * unit}, "A.1"));
+    board.fixed.push_back(pad(second_net, {20 * unit, 10 * unit}, "B.1"));
+    board.fixed.push_back(track(board, first_net, 0, {10 * unit, 10 * unit}, {15 * unit, 10 * unit}));
+    board.fixed.push_back(track(board, second_net, 0, {15 * unit, 10 * unit}, {20 * unit, 10 * unit}));
+    const CheckReport overlapped = verify(board, {});
+    require(overlapped.shorts.size() == 1, "two tracks already on the board, of two nets, that touch are a short the check reports, as it would for routed copper: " + overlapped.summary());
+    Board onto_pad = board;
+    onto_pad.fixed.pop_back();
+    onto_pad.fixed.push_back(track(onto_pad, first_net, 0, {15 * unit, 10 * unit}, {20 * unit, 10 * unit}));
+    require(verify(onto_pad, {}).shorts.size() == 1, "a track already on the board that runs onto a pad of another net is a short");
+    Board pads_only = board;
+    pads_only.fixed.resize(2);
+    pads_only.fixed.push_back(pad(second_net, {10 * unit, 10 * unit}, "C.1"));
+    require(verify(pads_only, {}).shorts.empty(), "pads against pads are left to the footprints and the layout gates");
 }
 
 void drop_vias_spread_until_their_pour_is_wide_enough() {
@@ -2249,6 +2283,7 @@ int main() {
         boards_are_routed_in_several_orders();
         planner_agrees_with_the_check();
         heavy_pins_drop_where_their_pour_has_room();
+        fixed_copper_is_judged_like_routed_copper();
         drop_vias_spread_until_their_pour_is_wide_enough();
         necks_are_judged_at_the_checks_width();
         single_draw_rails_are_left_to_tracks();
