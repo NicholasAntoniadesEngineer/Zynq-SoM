@@ -4,6 +4,7 @@
 
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -60,7 +61,7 @@ struct RunSetup {
     SearchSetup search;
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
     std::size_t orders = 1, order = 0;
-    bool pairs_only = false, pad_vias = true, negotiate = false, resume = false, tidy = true, tidy_resumed = false;
+    bool pairs_only = false, senses_alone = false, drops_alone = false, pad_vias = true, negotiate = false, resume = false, tidy = true, tidy_resumed = false;
     std::map<std::string, std::vector<std::string>> class_layers = {};
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};
@@ -68,6 +69,7 @@ struct RunSetup {
     std::vector<std::string> bound = {};
     std::map<std::string, std::string> taps = {};
     std::vector<std::string> references = {};
+    std::set<std::string> only = {};
     std::function<void(const std::string&)> progress = {};
 };
 
@@ -78,6 +80,14 @@ struct NetOutcome {
     Nm least_width = 0;
     std::string failure;
     bool spent = false;
+};
+
+struct TerminalState {
+    int net = no_net;
+    std::size_t pad = 0;
+    bool done = false;
+    std::vector<std::size_t> stub = {};
+    std::vector<Item> copper = {};
 };
 
 struct RunStage {
@@ -103,6 +113,8 @@ struct RunReport {
     std::vector<std::pair<double, std::string>> pair_skews;
     double length = 0;
     std::vector<std::size_t> pass_failures;
+    std::vector<std::size_t> sensed;
+    std::vector<TerminalState> terminals;
     std::vector<int> coupled_nets;
     std::vector<Lane> lanes;
     double global_overuse = 0;

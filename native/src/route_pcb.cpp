@@ -1,4 +1,5 @@
 #include "schgen/route_bridge.hpp"
+#include "schgen/route_power.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -43,6 +44,16 @@ const Sexpr* child(const Sexpr& node, const std::string& name) {
     for (const Sexpr& entry : *items)
         if (head(entry) == name) return &entry;
     return nullptr;
+}
+
+std::string copper_owner(const Sexpr& entry, const std::string& kind) {
+    const Sexpr* uuid = child(entry, "uuid");
+    if (!uuid) return kind;
+    const std::string text = text_at(*uuid, 1), prefix = copper_identity;
+    if (text.rfind(prefix + dropped_family + "-", 0) == 0) return planned_drop;
+    if (text.rfind(prefix + planned_family + "-", 0) == 0) return planned_track;
+    if (text.rfind(prefix + sensed_family + "-", 0) == 0) return planned_sense;
+    return kind;
 }
 
 std::vector<const Sexpr*> children(const Sexpr& node, const std::string& name) {
@@ -289,7 +300,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         board.fixed.push_back({ItemKind::track, net_index(*entry), found->second, found->second,
                                capsule({nm(need(*start, 1, "track")), nm(need(*start, 2, "track"))},
                                        {nm(need(*end, 1, "track")), nm(need(*end, 2, "track"))}, nm(need(*width, 1, "track")) / 2),
-                               0, "track", 0});
+                               0, copper_owner(*entry, "track"), 0});
     }
     for (const Sexpr* entry : children(pcb, "via")) {
         const Sexpr* at = child(*entry, "at");
@@ -302,7 +313,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         ++read.vias;
         board.fixed.push_back({ItemKind::via, net_index(*entry), std::min(first->second, last->second), std::max(first->second, last->second),
                                disc({nm(need(*at, 1, "via")), nm(need(*at, 2, "via"))}, nm(need(*size, 1, "via")) / 2),
-                               nm(need(*drill, 1, "via")), "via", 0});
+                               nm(need(*drill, 1, "via")), copper_owner(*entry, "via"), 0});
     }
     for (const Sexpr* zone : children(pcb, "zone")) {
         std::vector<std::size_t> on;

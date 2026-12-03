@@ -1,8 +1,10 @@
 #include "schgen/route_board.hpp"
 #include "schgen/route_guard.hpp"
+#include "schgen/route_power.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace schgen::route {
 namespace {
@@ -312,8 +314,41 @@ World::World(const Board& board) : board_(board) {
     grid_columns_ = floor_cell(board.outline.x1 + reach_) - grid_column_ + 1;
     grid_rows_ = floor_cell(board.outline.y1 + reach_) - grid_row_ + 1;
     grid_.assign(board.rules.layers.size() * static_cast<std::size_t>(grid_columns_ * grid_rows_), {});
-    for (Item item : board.fixed) {
+    std::vector<std::size_t> sensing;
+    for (std::size_t id = 0; id < board.fixed.size(); ++id) {
+        const Item& item = board.fixed[id];
+        if (item.owner == planned_sense || (item.kind == ItemKind::pad && board.taps.count(item.owner) != 0)) sensing.push_back(id);
+    }
+    std::vector<std::size_t> group(sensing.size());
+    std::iota(group.begin(), group.end(), std::size_t{0});
+    const auto root = [&](std::size_t node) {
+        while (group[node] != node) node = group[node] = group[group[node]];
+        return node;
+    };
+    for (std::size_t a = 0; a < sensing.size(); ++a)
+        for (std::size_t b = a + 1; b < sensing.size(); ++b) {
+            const Item& one = board.fixed[sensing[a]];
+            const Item& other = board.fixed[sensing[b]];
+            if (one.net == other.net && one.first <= other.last && other.first <= one.last && touching(one.shape, other.shape)) group[root(a)] = root(b);
+        }
+    std::map<std::size_t, std::string> pin_of;
+    for (std::size_t index = 0; index < sensing.size(); ++index)
+        if (board.fixed[sensing[index]].kind == ItemKind::pad) pin_of[root(index)] = board.fixed[sensing[index]].owner;
+    std::map<std::size_t, std::string> sensed_by;
+    for (std::size_t index = 0; index < sensing.size(); ++index) {
+        if (board.fixed[sensing[index]].owner != planned_sense) continue;
+        const auto pin = pin_of.find(root(index));
+        if (pin == pin_of.end()) throw RouteError("route: planned sense copper of " + board.nets[static_cast<std::size_t>(board.fixed[sensing[index]].net)].name + " touches no sense pin");
+        sensed_by[sensing[index]] = pin->second;
+    }
+    for (std::size_t id = 0; id < board.fixed.size(); ++id) {
+        Item item = board.fixed[id];
         item.sense = item.sense || (item.kind == ItemKind::pad && board.taps.count(item.owner) != 0);
+        const auto pin = sensed_by.find(id);
+        if (pin != sensed_by.end()) {
+            item.sense = true;
+            item.owner = pin->second;
+        }
         add(item);
     }
     fixed_ = items_.size();
