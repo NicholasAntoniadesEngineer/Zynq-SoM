@@ -6,6 +6,7 @@
 #include "schgen/route_ready.hpp"
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <deque>
@@ -24,13 +25,15 @@ namespace schgen::route {
 namespace {
 
 const char* const setup_schema = "schgen.route.setup/1";
-const char* const usage = "usage: schgen route-try [--resume] BOARD PROJECT SETUP [BOARD_OUT]\n"
+const char* const usage = "usage: schgen route-try [--resume] [--verify-faults] [--every-order] BOARD PROJECT SETUP [BOARD_OUT]\n"
                           "       schgen route-exits BOARD PROJECT\n"
                           "       schgen route-power [--verify-widths] BOARD PROJECT LAYER[,LAYER...] CLASS SETUP POWER_SEEDS THREADS BOARD_OUT\n"
                           "  routes a KiCad board file under the rules and net classes of its project file, with the search\n"
                           "  settings of a route setup file, then judges the copper with the independent route check.\n"
                           "  The layer count, plane layers, net classes and clearances are all read from the two KiCad files.\n"
                           "  With BOARD_OUT the copper is added to a copy of the board.\n"
+                          "  With --every-order no order is stopped when a lower one is complete and clean, to show that stopping them leaves the result as it is.\n"
+                          "  With --verify-faults the check runs again wherever the router takes the faults of the board as known, and the run stops if the two differ.\n"
                           "  With --resume the tracks and vias already on the board are taken as routed copper: copper that breaks a rule is lifted, the rest is kept\n"
                           "  and may be lifted and laid again like copper the run laid itself, and only the connections still open are routed.\n"
                           "  route-power plans the rail pours of the named power layers with power seeds 0 to POWER_SEEDS - 1 and keeps the\n"
@@ -1205,13 +1208,19 @@ RoutedBoard route_once(const std::string& board_text, const JsonNode& project, c
         << notes.keepouts << " keep-outs\n";
     for (const std::string& note : notes.approximated) out << "  approximated: " << note << "\n";
     const RunReport run = route_all(world, setup);
+    if (run.stopped) {
+        RoutedBoard stopped;
+        stopped.order = setup.order;
+        stopped.stopped = true;
+        return stopped;
+    }
     out << run.summary(board) << run.timing();
     const CheckReport judged = verify(board, world.routed());
     std::string faults;
     out << judged_text(judged, faults, false);
     std::string left = run.links == run.joined ? std::string() : std::to_string(run.links - run.joined) + " of " + std::to_string(run.links) + " connections open";
     if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
-    return {with_copper(setup.resume ? without_copper(board_text) : board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok(), run.links - run.joined, judged.faults(), setup.order, run.length};
+    return {with_copper(setup.resume ? without_copper(board_text) : board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok(), false, run.links - run.joined, judged.faults(), setup.order, run.length};
 }
 
 bool routed_better(const RoutedBoard& one, const RoutedBoard& two) {
@@ -1221,30 +1230,55 @@ bool routed_better(const RoutedBoard& one, const RoutedBoard& two) {
     return one.order < two.order;
 }
 
+std::size_t kept_route(const std::vector<RoutedBoard>& routed, std::size_t orders) {
+    std::size_t clean = orders;
+    for (const RoutedBoard& one : routed)
+        if (one.complete && !one.stopped) clean = std::min(clean, one.order);
+    std::optional<std::size_t> kept;
+    for (std::size_t index = 0; index < routed.size(); ++index) {
+        const RoutedBoard& one = routed[index];
+        if (one.order > clean) continue;
+        if (one.stopped) throw RouteError("route: order " + std::to_string(one.order) + " was stopped although no order below it is complete and clean");
+        if (one.order == clean || (clean == orders && (!kept || routed_better(one, routed[*kept])))) kept = index;
+    }
+    if (!kept) throw RouteError("route: no order of the nets was routed");
+    return *kept;
+}
+
 RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
     if (setup.orders == 0) throw RouteError("route: at least one order of the nets must be routed");
     RoutedBoard best = route_once(board_text, project, setup);
     if (best.complete || setup.orders == 1) return best;
+    std::atomic<std::size_t> lowest_clean{setup.stop_orders ? setup.orders : std::numeric_limits<std::size_t>::max()};
     std::vector<std::future<RoutedBoard>> running;
     for (std::size_t order = 1; order < setup.orders; ++order)
-        running.push_back(std::async(std::launch::async, [&board_text, &project, &setup, order] {
+        running.push_back(std::async(std::launch::async, [&board_text, &project, &setup, &lowest_clean, order] {
             RunSetup varied = setup;
             varied.order = order;
             varied.tidy = false;
+            varied.lowest_clean = setup.stop_orders ? &lowest_clean : nullptr;
             if (setup.progress) varied.progress = [&setup, order](const std::string& line) { setup.progress("order " + std::to_string(order) + ": " + line); };
-            return route_once(board_text, project, varied);
+            RoutedBoard routed = route_once(board_text, project, varied);
+            if (routed.complete)
+                for (std::size_t seen = lowest_clean.load(); order < seen && !lowest_clean.compare_exchange_weak(seen, order);) {
+                }
+            return routed;
         }));
+    std::vector<RoutedBoard> routed{std::move(best)};
+    for (std::future<RoutedBoard>& run : running) routed.push_back(run.get());
+    const std::size_t kept = kept_route(routed, setup.orders);
+    const std::size_t clean = routed[kept].complete ? routed[kept].order : setup.orders;
     std::ostringstream rows;
-    const auto row = [&](const RoutedBoard& routed) {
-        rows << "  order " << routed.order << ": " << routed.open << " connections open, " << routed.faults << " faults found by the check, " << std::fixed << std::setprecision(1)
-             << routed.length / layout::constants::nano_scale.value << " mm of track" << (routed.complete ? ", complete and clean" : "") << "\n";
-    };
-    row(best);
-    for (std::future<RoutedBoard>& run : running) {
-        RoutedBoard routed = run.get();
-        row(routed);
-        if (routed_better(routed, best)) best = std::move(routed);
+    for (std::size_t index = 0; index < routed.size(); ++index) {
+        const RoutedBoard& one = routed[index];
+        if (one.order > clean) {
+            rows << "  order " << one.order << ": not kept, as order " << clean << " below it is complete and clean; stopped or finished, it cannot be chosen\n";
+            continue;
+        }
+        rows << "  order " << one.order << ": " << one.open << " connections open, " << one.faults << " faults found by the check, " << std::fixed << std::setprecision(1)
+             << one.length / layout::constants::nano_scale.value << " mm of track" << (one.complete ? ", complete and clean" : "") << "\n";
     }
+    best = std::move(routed[kept]);
     if (best.complete && best.order != 0) {
         RunSetup again = setup;
         again.resume = true;
@@ -1255,7 +1289,9 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
         best = std::move(tidied);
     }
     best.report = "ROUTE ORDERS: the first order of the nets left the board open or faulty, so it was routed again in " + std::to_string(setup.orders - 1) +
-                  " other orders at the same time; kept order " + std::to_string(best.order) + ", the one with the fewest connections open, then the fewest faults, then the least track\n" + rows.str() + best.report;
+                  " other orders at the same time; kept order " + std::to_string(best.order) +
+                  ", the lowest order complete and clean, or when none is, the one with the fewest connections open, then the fewest faults, then the least track; an order above one that is complete and clean "
+                  "cannot be kept, so it stops as soon as that order is found\n" + rows.str() + best.report;
     return best;
 }
 
@@ -1273,7 +1309,7 @@ RoutedBoard check_board(const std::string& board_text, const JsonNode& project, 
     out << judged_text(judged, faults, true);
     std::string left = judged.opens.empty() ? std::string() : std::to_string(judged.opens.size()) + " nets open";
     if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
-    return {board_text, out.str(), left, judged.opens.empty() && judged.ok(), judged.opens.size(), judged.faults(), 0, 0};
+    return {board_text, out.str(), left, judged.opens.empty() && judged.ok(), false, judged.opens.size(), judged.faults(), 0, 0};
 }
 
 std::optional<int> run_route_command(int argc, char** argv) {
@@ -1344,8 +1380,11 @@ std::optional<int> run_route_command(int argc, char** argv) {
         return ready.ready() ? 0 : 1;
     }
     if (argc < 2 || std::string(argv[1]) != "route-try") return std::nullopt;
-    const bool resuming = argc > 2 && std::string(argv[2]) == "--resume";
-    if (resuming) {
+    bool resuming = false, every_order = false;
+    while (argc > 2 && (std::string(argv[2]) == "--resume" || std::string(argv[2]) == "--verify-faults" || std::string(argv[2]) == "--every-order")) {
+        if (std::string(argv[2]) == "--resume") resuming = true;
+        else if (std::string(argv[2]) == "--every-order") every_order = true;
+        else verify_faults(true);
         --argc;
         ++argv;
     }
@@ -1355,6 +1394,7 @@ std::optional<int> run_route_command(int argc, char** argv) {
     }
     RunSetup setup = read_setup(parse_json_file(argv[4]));
     setup.resume = resuming;
+    setup.stop_orders = !every_order;
     const auto started = std::chrono::steady_clock::now();
     setup.progress = [started](const std::string& line) {
         std::cerr << std::fixed << std::setprecision(1) << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s: " << line << std::endl;
