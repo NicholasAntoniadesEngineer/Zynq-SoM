@@ -24,13 +24,15 @@ namespace schgen::route {
 namespace {
 
 const char* const setup_schema = "schgen.route.setup/1";
-const char* const usage = "usage: schgen route-try BOARD PROJECT SETUP [BOARD_OUT]\n"
+const char* const usage = "usage: schgen route-try [--resume] BOARD PROJECT SETUP [BOARD_OUT]\n"
                           "       schgen route-exits BOARD PROJECT\n"
                           "       schgen route-power BOARD PROJECT LAYER[,LAYER...] CLASS SETUP POWER_SEEDS BOARD_OUT\n"
                           "  routes a KiCad board file under the rules and net classes of its project file, with the search\n"
                           "  settings of a route setup file, then judges the copper with the independent route check.\n"
                           "  The layer count, plane layers, net classes and clearances are all read from the two KiCad files.\n"
                           "  With BOARD_OUT the copper is added to a copy of the board.\n"
+                          "  With --resume the tracks and vias already on the board are taken as routed copper: copper that breaks a rule is lifted, the rest is kept\n"
+                          "  and may be lifted and laid again like copper the run laid itself, and only the connections still open are routed.\n"
                           "  route-power plans the rail pours of the named power layers with power seeds 0 to POWER_SEEDS - 1 and keeps the\n"
                           "  first plane wide enough everywhere, else the one with the least copper missing.\n"
                           "       schgen route-explain BOARD PROJECT SETUP PAD\n"
@@ -775,13 +777,49 @@ std::string judged_text(const CheckReport& judged, std::string& left, bool named
     return out.str();
 }
 
+std::string without_copper(const std::string& board_text) {
+    std::string out;
+    std::size_t from = 0;
+    for (;;) {
+        const std::size_t segment = board_text.find("\n\t(segment", from), drilled = board_text.find("\n\t(via", from);
+        const std::size_t at = std::min(segment, drilled);
+        if (at == std::string::npos) break;
+        std::size_t close = at + 2, depth = 0;
+        bool quoted = false;
+        for (; close < board_text.size(); ++close) {
+            const char letter = board_text[close];
+            if (quoted) {
+                if (letter == '\\') ++close;
+                else if (letter == '"') quoted = false;
+                continue;
+            }
+            if (letter == '"') quoted = true;
+            else if (letter == '(') ++depth;
+            else if (letter == ')' && --depth == 0) break;
+        }
+        if (close >= board_text.size()) throw RouteError("route: a track or via in the board file is not closed");
+        const std::string block = board_text.substr(at, close + 1 - at);
+        out += board_text.substr(from, at - from);
+        if (block.find("(net 0)") != std::string::npos) out += block;
+        from = close + 1;
+    }
+    return out + board_text.substr(from);
+}
+
 RoutedBoard route_once(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
     ReadNotes notes;
     Board board = board_from_pcb(sexpr_loads(board_text), project, &notes);
     keep_to_layers(board, setup);
     state_currents(board, setup.pin_current);
     state_references(board, setup.references);
+    std::vector<Item> laid;
+    if (setup.resume) {
+        const auto moved = std::stable_partition(board.fixed.begin(), board.fixed.end(), [](const Item& item) { return !((item.kind == ItemKind::track || item.kind == ItemKind::via) && item.net != no_net); });
+        laid.assign(moved, board.fixed.end());
+        board.fixed.erase(moved, board.fixed.end());
+    }
     World world(board);
+    for (const Item& item : laid) world.add(item);
     std::ostringstream out;
     out << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
         << " classes, " << notes.footprints << " footprints, " << notes.pads << " pads, " << notes.tracks << " tracks and " << notes.vias << " vias already on the board, "
@@ -794,7 +832,7 @@ RoutedBoard route_once(const std::string& board_text, const JsonNode& project, c
     out << judged_text(judged, faults, false);
     std::string left = run.links == run.joined ? std::string() : std::to_string(run.links - run.joined) + " of " + std::to_string(run.links) + " connections open";
     if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
-    return {with_copper(board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok(), run.links - run.joined, judged.faults(), setup.order, run.length};
+    return {with_copper(setup.resume ? without_copper(board_text) : board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok(), run.links - run.joined, judged.faults(), setup.order, run.length};
 }
 
 bool routed_better(const RoutedBoard& one, const RoutedBoard& two) {
@@ -902,11 +940,17 @@ std::optional<int> run_route_command(int argc, char** argv) {
         return ready.ready() ? 0 : 1;
     }
     if (argc < 2 || std::string(argv[1]) != "route-try") return std::nullopt;
+    const bool resuming = argc > 2 && std::string(argv[2]) == "--resume";
+    if (resuming) {
+        --argc;
+        ++argv;
+    }
     if (argc != 5 && argc != 6) {
         std::cout << usage;
         return argc == 3 && std::string(argv[2]) == "--help" ? 0 : 2;
     }
     RunSetup setup = read_setup(parse_json_file(argv[4]));
+    setup.resume = resuming;
     const auto started = std::chrono::steady_clock::now();
     setup.progress = [started](const std::string& line) {
         std::cerr << std::fixed << std::setprecision(1) << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s: " << line << std::endl;

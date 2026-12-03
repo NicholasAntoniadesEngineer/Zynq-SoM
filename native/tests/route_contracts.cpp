@@ -1399,6 +1399,109 @@ void layer_changes_carry_their_current() {
             "where a net is joined in part, the check names the pin left out first and the starved copper after it: " + partial.summary());
 }
 
+bool same_copper(const Item& one, const Item& other) {
+    if (one.kind != other.kind || one.net != other.net || one.first != other.first || one.last != other.last || one.drill != other.drill || one.shape.radius != other.shape.radius ||
+        one.shape.count != other.shape.count)
+        return false;
+    for (std::size_t corner = 0; corner < one.shape.count; ++corner)
+        if (!(one.shape.core[corner] == other.shape.core[corner])) return false;
+    return true;
+}
+
+bool holds_copper(const std::vector<Item>& laid, const Item& item) {
+    return std::any_of(laid.begin(), laid.end(), [&](const Item& other) { return same_copper(item, other); });
+}
+
+void routing_resumes_from_a_routed_board() {
+    using namespace fixture;
+    Board board = board_of(six);
+    for (Layer& layer : board.rules.layers) layer.copper = copper;
+    board.fixed.push_back(pad(second_net, {15 * unit, 6 * unit}, "C.2"));
+    World first(board);
+    const RunReport run = route_all(first, RunSetup{});
+    const std::vector<Item> routed = first.routed();
+    require(run.complete() && verify(board, routed).ok(), "the board routes whole before it is resumed: " + run.summary(board));
+    std::size_t cut = routed.size();
+    for (std::size_t index = 0; index < routed.size() && cut == routed.size(); ++index)
+        if (routed[index].kind == ItemKind::track && routed[index].net == second_net) cut = index;
+    require(cut < routed.size(), "the routed board has a track to delete");
+    std::vector<Item> kept = routed;
+    kept.erase(kept.begin() + static_cast<std::ptrdiff_t>(cut));
+    RunSetup again;
+    again.resume = true;
+    World resumed(board);
+    for (const Item& item : kept) resumed.add(item);
+    const RunReport second = route_all(resumed, again);
+    const std::vector<Item> now = resumed.routed();
+    const CheckReport judged = verify(board, now);
+    require(second.complete() && judged.ok() && second.lifted.empty(), "a routed board with one track deleted is resumed whole again: " + second.summary(board) + judged.summary());
+    require(std::all_of(kept.begin(), kept.end(), [&](const Item& item) { return holds_copper(now, item); }), "resuming keeps every item of copper that was still on the board");
+    Board heavier = board;
+    heavier.pin_current = {{"A.1", squeeze_amps}, {"B.1", -squeeze_amps}};
+    World raised(heavier);
+    for (const Item& item : routed) raised.add(item);
+    const RunReport third = route_all(raised, again);
+    const std::vector<Item> after = raised.routed();
+    const CheckReport heavy = verify(heavier, after);
+    require(third.complete() && heavy.ok() && third.lifted.size() == 1 && third.lifted.front().rfind("first:", 0) == 0,
+            "once a pin's stated current is raised, just its net is lifted and laid again for it: " + third.summary(heavier) + heavy.summary());
+    require(std::all_of(routed.begin(), routed.end(), [&](const Item& item) { return item.net == first_net || holds_copper(after, item); }),
+            "the copper of every other net stays where it was");
+}
+
+void side_by_side_vias_keep_their_hole_spacing() {
+    using namespace fixture;
+    const double amps = 3;
+    Board board = board_of(six);
+    for (Layer& layer : board.rules.layers) layer.copper = copper;
+    const Nm apart = 6 * unit / 5;
+    const Point feed{8 * unit + 10 * apart + apart / 2, 9 * unit + 5 * apart + apart / 2}, draw{feed.x + 4 * apart, feed.y};
+    board.fixed = {pad(first_net, feed, "P.1"), pad(first_net, draw, "Q.1", six - 1, six - 1)};
+    for (Nm across = 8 * unit; across <= 32 * unit; across += apart)
+        for (Nm down = 9 * unit; down <= 21 * unit; down += apart) board.fixed.push_back(via(board, first_net, {across, down}));
+    board.pin_current = {{"P.1", amps}, {"Q.1", -amps}};
+    const World world(board);
+    SearchSetup setup;
+    setup.amps = amps;
+    setup.soft_from = board.fixed.size();
+    const SearchResult found = find_path(world, setup, first_net, {0}, {1});
+    require(found.path.has_value(), "a way with its layer change exists among the field of the net's own vias, searched as a way through routed copper is, whose copper is laid as found");
+    std::size_t drilled = 0;
+    for (const Item& item : found.path->items) {
+        drilled += item.kind == ItemKind::via ? 1 : 0;
+        require(!world.conflict(item).has_value(), "every via of a layer change laid side by side keeps the hole spacing from the net's own vias, as the search tested it");
+    }
+    require(drilled >= vias_for(amps, via_drill), "the layer change has the vias its current needs");
+}
+
+void resumed_pairs_stay_as_laid() {
+    using namespace fixture;
+    Board board = board_of(2);
+    board.rules.classes.push_back({"pair", pair_width, clearance, 0, pair_width, pair_gap});
+    board.nets = {{"D_P", 1}, {"D_N", 1}, {"OTHER", 0}};
+    const Nm pitch = unit;
+    board.fixed = {pad(0, {5 * unit, 10 * unit}, "A.1"), pad(1, {5 * unit, 10 * unit + pitch}, "A.2"), pad(0, {30 * unit, 20 * unit}, "B.1"),
+                   pad(1, {30 * unit, 20 * unit + pitch}, "B.2"), pad(2, {17 * unit, 5 * unit}, "C.1"), pad(2, {17 * unit, 25 * unit}, "D.1")};
+    RunSetup declared;
+    declared.pairs = {{"D_P", "D_N"}};
+    keep_to_layers(board, declared);
+    World first(board);
+    const RunReport run = route_all(first, RunSetup{});
+    require(run.coupled_pairs == 1 && run.complete(), "the pair board routes whole before it is resumed: " + run.summary(board));
+    std::vector<Item> kept;
+    for (const Item& item : first.routed())
+        if (item.net != second_net + 1) kept.push_back(item);
+    RunSetup again;
+    again.resume = true;
+    World resumed(board);
+    for (const Item& item : kept) resumed.add(item);
+    const RunReport second = route_all(resumed, again);
+    const std::vector<Item> now = resumed.routed();
+    const CheckReport judged = verify(board, now);
+    require(second.kept_pairs == 1 && second.complete() && judged.ok(), "a pair joined whole on the board is kept as laid while the net crossing its corridor is laid again: " + second.summary(board) + judged.summary());
+    require(std::all_of(kept.begin(), kept.end(), [&](const Item& item) { return holds_copper(now, item); }), "the kept pair's copper is not moved to make room for the other net");
+}
+
 void ways_drill_pours_together() {
     using namespace fixture;
     const double amps = 2;
@@ -1842,6 +1945,9 @@ int main() {
         plane_pins_join_planted_copper();
         straddled_pins_are_guarded();
         ways_drill_pours_together();
+        side_by_side_vias_keep_their_hole_spacing();
+        routing_resumes_from_a_routed_board();
+        resumed_pairs_stay_as_laid();
         layer_changes_carry_their_current();
         settled_pins_are_measured_as_the_check_measures();
         power_layer_is_shared();
