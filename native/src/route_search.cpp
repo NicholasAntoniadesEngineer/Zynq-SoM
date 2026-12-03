@@ -414,7 +414,8 @@ public:
     }
 
     bool soft(const std::vector<std::size_t>& found) const {
-        return setup_.soft_from != 0 && std::all_of(found.begin(), found.end(), [&](std::size_t id) { return id >= setup_.soft_from; });
+        return setup_.soft_from != 0 &&
+               std::all_of(found.begin(), found.end(), [&](std::size_t id) { return id >= setup_.soft_from && !std::binary_search(setup_.firm.begin(), setup_.firm.end(), id); });
     }
 
     std::int64_t toll(const std::vector<std::size_t>& ids, const std::vector<std::size_t>* held) const {
