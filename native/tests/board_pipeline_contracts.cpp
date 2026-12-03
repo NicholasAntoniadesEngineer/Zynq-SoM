@@ -443,7 +443,8 @@ void seed_choice_without_routing(){
     require(none.chosen==4&&!none.ample&&none.planned==std::vector<std::size_t>{4,0}&&asked==none.planned,
             "with no layout seed wide enough every seed is planned and the best by objective is published, for the power_layer gate to fail");
     rejects([&]{choose_layout_seed({},planner);},"a choice among no layout seeds is refused");
-    rejects([&]{PourMemo pours(0);},"a pour with no power seed is refused");
+    rejects([&]{PourMemo pours(0,1);},"a pour with no power seed is refused");
+    rejects([&]{PourMemo pours(1,0);},"a pour with no thread to plan it is refused");
 }
 int main(int argc,char** argv){
     try{

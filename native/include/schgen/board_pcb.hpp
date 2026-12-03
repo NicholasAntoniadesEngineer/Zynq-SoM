@@ -50,10 +50,10 @@ struct RoutedBoardFiles {
 std::vector<std::pair<std::string, std::string>> declared_pairs(const std::vector<ProjectCircuit>& circuits);
 std::string board_route_setup(const BoardPcbStage& stage);
 RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text);
-PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy, std::size_t power_seeds);
+PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy, std::size_t power_seeds, std::size_t threads);
 class PourMemo {
 public:
-    explicit PourMemo(std::size_t power_seeds);
+    PourMemo(std::size_t power_seeds, std::size_t threads);
     std::size_t power_seeds() const { return seeds_; }
     const PouredBoard& pour(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy);
 private:
@@ -61,7 +61,7 @@ private:
         std::string board, project;
         PouredBoard poured;
     };
-    std::size_t seeds_ = 0;
+    std::size_t seeds_ = 0, threads_ = 0;
     std::list<Row> rows_;
 };
 struct LayoutSeedChoice {

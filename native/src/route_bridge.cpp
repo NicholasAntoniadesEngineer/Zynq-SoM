@@ -26,7 +26,7 @@ namespace {
 const char* const setup_schema = "schgen.route.setup/1";
 const char* const usage = "usage: schgen route-try [--resume] BOARD PROJECT SETUP [BOARD_OUT]\n"
                           "       schgen route-exits BOARD PROJECT\n"
-                          "       schgen route-power [--verify-widths] BOARD PROJECT LAYER[,LAYER...] CLASS SETUP POWER_SEEDS BOARD_OUT\n"
+                          "       schgen route-power [--verify-widths] BOARD PROJECT LAYER[,LAYER...] CLASS SETUP POWER_SEEDS THREADS BOARD_OUT\n"
                           "  routes a KiCad board file under the rules and net classes of its project file, with the search\n"
                           "  settings of a route setup file, then judges the copper with the independent route check.\n"
                           "  The layer count, plane layers, net classes and clearances are all read from the two KiCad files.\n"
@@ -34,7 +34,8 @@ const char* const usage = "usage: schgen route-try [--resume] BOARD PROJECT SETU
                           "  With --resume the tracks and vias already on the board are taken as routed copper: copper that breaks a rule is lifted, the rest is kept\n"
                           "  and may be lifted and laid again like copper the run laid itself, and only the connections still open are routed.\n"
                           "  route-power plans the rail pours of the named power layers with power seeds 0 to POWER_SEEDS - 1 and keeps the\n"
-                          "  first plane wide enough everywhere, else the one with the least copper missing.\n"
+                          "  first plane wide enough everywhere, else the one with the least copper missing; THREADS power seeds are planned at a time,\n"
+                          "  and the kept seed, the report and the board are the same for any THREADS.\n"
                           "  With --verify-widths every pour width is also found path by path, the slow way, and the run stops if the two differ.\n"
                           "       schgen route-explain BOARD PROJECT SETUP PAD\n"
                           "  says what stops a track leaving one pad, named REFERENCE.PAD, in each of the eight directions.\n"
@@ -593,7 +594,8 @@ TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, cons
 
 }
 
-RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const RunSetup& setup, std::size_t power_seeds) {
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const RunSetup& setup, std::size_t power_seeds, std::size_t threads) {
+    if (threads == 0) throw RouteError("route: at least one thread must plan the power seeds");
     if (layer_names.empty()) throw RouteError("route: no power layer is named");
     const PlanRules rules = pour_rules(board_text, setup.pad_vias);
     if (power_seeds == 0) throw RouteError("route: at least one power seed must be planned");
@@ -664,40 +666,65 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         sweeps.emplace_back();
         Sweep& sweep = sweeps.back();
         sweep.off = off;
-        sweep.choice = choose_power_seed(power_seeds, [&](std::uint64_t seed) {
-            sweep.variants.push_back(power_variant(seed));
+        struct SeedRun {
+            PowerVariant variant;
+            LaidPower laid;
+            std::string planned;
+            TrackLaying tracks;
+            std::optional<Readiness> ready;
+            PowerSeedTrial trial;
+            double planning = 0, judging = 0;
+        };
+        const auto run_seed = [&](std::uint64_t seed) {
+            SeedRun run;
+            run.variant = power_variant(seed);
+            const World own(board);
             const auto planned_at = std::chrono::steady_clock::now();
-            sweep.laid.push_back(lay_power(board, world, site, layers, layer_names, rail_class, sweep.variants.back(), rules, off));
-            sweep.planning.push_back(std::chrono::duration<double>(std::chrono::steady_clock::now() - planned_at).count());
-            sweep.judging.push_back(0);
-            PowerSeedTrial trial{seed, true, 0};
-            for (const PowerPlan& plan : sweep.laid.back().plans) {
-                trial.ample = trial.ample && plan.ample();
-                trial.missing += missing_copper(plan);
+            run.laid = lay_power(board, own, site, layers, layer_names, rail_class, run.variant, rules, off);
+            run.planning = std::chrono::duration<double>(std::chrono::steady_clock::now() - planned_at).count();
+            run.trial = PowerSeedTrial{seed, true, 0};
+            for (const PowerPlan& plan : run.laid.plans) {
+                run.trial.ample = run.trial.ample && plan.ample();
+                run.trial.missing += missing_copper(plan);
             }
-            sweep.planned.push_back(planned_text(board_text, board, sweep.laid.back()));
-            sweep.ready.emplace_back();
-            if (!trial.ample) {
-                sweep.tracks.emplace_back();
-                return trial;
+            run.planned = planned_text(board_text, board, run.laid);
+            if (!run.trial.ample) return run;
+            run.tracks = lay_tracks(run.planned, project, setup, off);
+            run.tracks.tried = true;
+            run.trial.held = run.tracks.refused == no_net;
+            if (!run.trial.held) return run;
+            if (!run.tracks.copper.empty()) run.planned = copper_into(run.planned, board, run.tracks.copper, planned_family);
+            if (!run.tracks.sense.empty()) run.planned = copper_into(run.planned, board, run.tracks.sense, sensed_family);
+            const auto judged_at = std::chrono::steady_clock::now();
+            run.ready = route_ready(run.planned, project, setup);
+            run.judging = std::chrono::duration<double>(std::chrono::steady_clock::now() - judged_at).count();
+            run.trial.held = run.ready->ready();
+            return run;
+        };
+        std::map<std::uint64_t, SeedRun> runs;
+        sweep.choice = choose_power_seed(power_seeds, [&](std::uint64_t seed) {
+            if (runs.count(seed) == 0) {
+                std::vector<std::future<SeedRun>> running;
+                const std::uint64_t until = std::min<std::uint64_t>(power_seeds, seed + threads);
+                for (std::uint64_t next = seed; next < until; ++next) running.push_back(std::async(std::launch::async, run_seed, next));
+                for (std::uint64_t next = seed; next < until; ++next) runs.emplace(next, running[static_cast<std::size_t>(next - seed)].get());
             }
-            sweep.tracks.push_back(lay_tracks(sweep.planned.back(), project, setup, off));
-            sweep.tracks.back().tried = true;
-            trial.held = sweep.tracks.back().refused == no_net;
-            if (!trial.held) {
+            SeedRun& run = runs.at(seed);
+            sweep.variants.push_back(run.variant);
+            sweep.laid.push_back(std::move(run.laid));
+            sweep.planned.push_back(std::move(run.planned));
+            sweep.tracks.push_back(std::move(run.tracks));
+            sweep.ready.push_back(std::move(run.ready));
+            sweep.planning.push_back(run.planning);
+            sweep.judging.push_back(run.judging);
+            PowerSeedTrial trial = run.trial;
+            if (sweep.tracks.back().tried && sweep.tracks.back().refused != no_net) {
                 if (!sweep.bare) {
                     std::set<int> leading;
                     sweep.bare = laid_in_order(board_text, board, project, setup, off, leading);
                 }
                 trial.last = sweep.bare->refused != no_net;
-                return trial;
             }
-            if (!sweep.tracks.back().copper.empty()) sweep.planned.back() = copper_into(sweep.planned.back(), board, sweep.tracks.back().copper, planned_family);
-            if (!sweep.tracks.back().sense.empty()) sweep.planned.back() = copper_into(sweep.planned.back(), board, sweep.tracks.back().sense, sensed_family);
-            const auto judged_at = std::chrono::steady_clock::now();
-            sweep.ready.back() = route_ready(sweep.planned.back(), project, setup);
-            sweep.judging.back() = std::chrono::duration<double>(std::chrono::steady_clock::now() - judged_at).count();
-            trial.held = sweep.ready.back()->ready();
             return trial;
         });
         const PowerSeedTrial& best = sweep.choice.tried[sweep.choice.kept];
@@ -1274,20 +1301,22 @@ std::optional<int> run_route_command(int argc, char** argv) {
         const World world(board);
         return explain(world, setup, argv[5]);
     }
-    if (argc == 9 && std::string(argv[1]) == "route-power") {
+    if (argc == 10 && std::string(argv[1]) == "route-power") {
         std::vector<std::string> names;
         std::istringstream listed(argv[4]);
         for (std::string name; std::getline(listed, name, ',');) names.push_back(name);
         const RunSetup setup = read_setup(parse_json_file(argv[6]));
-        const std::string seeds = argv[7];
-        if (seeds.empty() || seeds.find_first_not_of("0123456789") != std::string::npos || seeds.front() == '0' ||
-            seeds.size() > std::to_string(std::numeric_limits<std::uint32_t>::max()).size() || std::stoull(seeds) > std::numeric_limits<std::uint32_t>::max())
-            throw RouteError("route-power: POWER_SEEDS must be a whole number of at least one, not '" + seeds + "'");
-        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), names, argv[5], setup, static_cast<std::size_t>(std::stoull(seeds)));
+        const auto whole = [](const std::string& given, const char* what) {
+            if (given.empty() || given.find_first_not_of("0123456789") != std::string::npos || given.front() == '0' ||
+                given.size() > std::to_string(std::numeric_limits<std::uint32_t>::max()).size() || std::stoull(given) > std::numeric_limits<std::uint32_t>::max())
+                throw RouteError(std::string("route-power: ") + what + " must be a whole number of at least one, not '" + given + "'");
+            return static_cast<std::size_t>(std::stoull(given));
+        };
+        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), names, argv[5], setup, whole(argv[7], "POWER_SEEDS"), whole(argv[8], "THREADS"));
         std::cout << pours.report;
         std::cout << "SECONDS PER POWER SEED, which vary from run to run and are kept out of the report:\n" << pours.timing;
-        std::ofstream(argv[8], std::ios::binary) << pours.board_text;
-        std::cout << "  rail pours written into " << argv[8] << "\n";
+        std::ofstream(argv[9], std::ios::binary) << pours.board_text;
+        std::cout << "  rail pours written into " << argv[9] << "\n";
         return 0;
     }
     if (argc == 4 && std::string(argv[1]) == "route-exits") {

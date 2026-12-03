@@ -192,7 +192,7 @@ RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string
     route::RoutedBoard routed = route::route_board(board_text, project, setup);
     return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), std::move(routed.left), routed.complete, true, ready.report};
 }
-PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy, std::size_t power_seeds) {
+PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy, std::size_t power_seeds, std::size_t threads) {
     if (power_seeds == 0) throw ProjectError("power layer: at least one power seed must be planned");
     PouredBoard out{stage.emission.pcb, {}, {}};
     out.plane.asked = power_seeds;
@@ -204,7 +204,7 @@ PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& pro
     std::vector<std::string> layers;
     for (const CopperLayer& layer : board_stackup().copper)
         if (layer.role == CopperRole::power) layers.push_back(layer.name);
-    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, route_setup_of(stage), power_seeds);
+    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, route_setup_of(stage), power_seeds, threads);
     if (pours.ready) keep_verdict(pours.board_text, project_text, route::setup_text(route_setup_of(stage)), *pours.ready);
     out.board_text = std::move(pours.board_text);
     out.report += pours.report;
@@ -212,13 +212,14 @@ PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& pro
     out.report += currents.report;
     return out;
 }
-PourMemo::PourMemo(std::size_t power_seeds) : seeds_(power_seeds) {
+PourMemo::PourMemo(std::size_t power_seeds, std::size_t threads) : seeds_(power_seeds), threads_(threads) {
+    if (threads == 0) throw ProjectError("power layer: at least one thread must plan the power seeds");
     if (power_seeds == 0) throw ProjectError("power layer: at least one power seed must be planned");
 }
 const PouredBoard& PourMemo::pour(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy) {
     for (const Row& row : rows_)
         if (row.board == stage.emission.pcb && row.project == project_text) return row.poured;
-    rows_.push_back({stage.emission.pcb, project_text, pour_power_layers(stage, project_text, policy, seeds_)});
+    rows_.push_back({stage.emission.pcb, project_text, pour_power_layers(stage, project_text, policy, seeds_, threads_)});
     return rows_.back().poured;
 }
 LayoutSeedChoice choose_layout_seed(const std::vector<std::size_t>& order, const std::function<PlaneChoice(std::size_t)>& plan) {

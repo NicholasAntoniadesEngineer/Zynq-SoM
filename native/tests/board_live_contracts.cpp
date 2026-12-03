@@ -137,8 +137,9 @@ int main(int argc, char** argv) {
             std::filesystem::create_directories(output);
             std::filesystem::copy_file(paths.project_root / "Zynq_Carrier.kicad_pro",
                 output / "Zynq_Carrier.kicad_pro", std::filesystem::copy_options::overwrite_existing);
-            const std::size_t power_seeds = load_run_config(root / run_config_file).search.power_seeds;
-            PourMemo pours(power_seeds);
+            const auto run_search = load_run_config(root / run_config_file).search;
+            const std::size_t power_seeds = run_search.power_seeds;
+            PourMemo pours(power_seeds, run_search.threads);
             publish_board_pcb(stage, output, pours);
             std::string diagnostics="PCB emission diagnostics (not a qualification verdict)\n";
             for(const auto& message:stage.emission.diagnostics)diagnostics+=message+'\n';
@@ -147,7 +148,7 @@ int main(int argc, char** argv) {
             const auto existing=read_pcb_project(paths.project_root/"Zynq_Carrier.kicad_pro");
             const auto policy=pcb_emit_policy(stage.inputs.floorplan.project);
             const std::string project_text=render_pcb_project(stage.placement.model,"Zynq_Carrier.kicad_pro",&existing,policy);
-            const PouredBoard poured=pour_power_layers(stage,project_text,policy,power_seeds);
+            const PouredBoard poured=pour_power_layers(stage,project_text,policy,power_seeds,run_search.threads);
             if(poured.report.find("POWER SEEDS")==std::string::npos||!poured.plane.planned||poured.plane.asked!=power_seeds||poured.report.find("POWER LAYER")==std::string::npos||poured.report.find("RAIL PIN CURRENTS")==std::string::npos||poured.report.find("the return of every part")==std::string::npos||poured.board_text.size()<=stage.emission.pcb.size()||read(output/"reports/power_layer.txt")!=poured.report)
                 throw std::runtime_error("a board with a power layer must be published with its rail pours and their report");
             if(read(output/"Zynq_Carrier.kicad_pcb")!=poured.board_text||
