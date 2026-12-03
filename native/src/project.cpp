@@ -221,6 +221,7 @@ ProjectConfig load_project_config(const ProjectPaths& paths) {
         out.construct = run.construct;
         out.plan = run.plan;
         out.route = run.route;
+        out.route_seeds = run.search.route_seeds;
         out.seed_boards = run.seed_boards;
         out.density = run.density_of(out.name);
         const auto& placement = field(out.raw, "placement");

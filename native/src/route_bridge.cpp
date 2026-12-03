@@ -17,6 +17,7 @@
 #include <map>
 #include <regex>
 #include <set>
+#include <future>
 #include <sstream>
 
 namespace schgen::route {
@@ -463,7 +464,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "via_in_pad", "reference_nets", "class_layers", "pin_current_a", "pair_skew_mm", "pairs", "continuous_reference", "taps"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "route_seeds", "pairs_only", "via_in_pad", "reference_nets", "class_layers", "pin_current_a", "pair_skew_mm", "pairs", "continuous_reference", "taps"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -473,6 +474,9 @@ RunSetup read_setup(const JsonNode& root) {
     setup.search.pitch = layout::to_nm(number("pitch_mm"));
     setup.search.budget = static_cast<std::size_t>(number("search_budget"));
     setup.passes = static_cast<std::size_t>(number("passes"));
+    const double orders = number("route_seeds");
+    if (orders != std::floor(orders)) throw RouteError("route setup: 'route_seeds' must be a whole number of at least one: the orders of the nets a board is routed in when the first leaves anything open or faulty");
+    setup.orders = static_cast<std::size_t>(orders);
     const JsonNode* only = object_field(root, "pairs_only");
     if (!only || only->kind != JsonKind::Bool) throw RouteError("route setup: 'pairs_only' must be true or false");
     setup.pairs_only = only->bool_value;
@@ -545,7 +549,7 @@ std::string setup_text(const RunSetup& setup) {
         return result + "\"";
     };
     out << "{\n \"schema\": \"" << setup_schema << "\",\n \"pitch_mm\": " << layout::to_mm(setup.search.pitch) << ",\n \"passes\": " << setup.passes << ",\n \"search_budget\": "
-        << setup.search.budget << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"via_in_pad\": " << (setup.pad_vias ? "true" : "false") << ",\n \"reference_nets\": [";
+        << setup.search.budget << ",\n \"route_seeds\": " << setup.orders << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"via_in_pad\": " << (setup.pad_vias ? "true" : "false") << ",\n \"reference_nets\": [";
     for (std::size_t index = 0; index < setup.references.size(); ++index) out << (index ? ", " : "") << quoted(setup.references[index]);
     out << "],\n \"class_layers\": {";
     bool first = true;
@@ -736,10 +740,13 @@ int explain(const World& world, const RunSetup& setup, const std::string& owner)
     return 1;
 }
 
-std::string judged_text(const CheckReport& judged, std::string& left) {
+std::string judged_text(const CheckReport& judged, std::string& left, bool named) {
     std::ostringstream out;
     const std::string report = judged.summary();
-    out << report.substr(0, report.find("  open nets")) << "  open nets: " << judged.opens.size() << "\n  stray copper: " << judged.strays.size() << "\n";
+    std::string rows;
+    if (named)
+        for (const std::string& row : judged.opens) rows += "    " + row + "\n";
+    out << report.substr(0, report.find("  open nets")) << "  open nets: " << judged.opens.size() << "\n" << rows << "  stray copper: " << judged.strays.size() << "\n";
     out << "  tracks that cross a split in their reference plane: " << judged.splits.size() << "\n";
     for (const std::string& row : judged.splits) out << "    " << row << "\n";
     out << "  pins whose copper is too little for their current: " << judged.starved.size() << "\n";
@@ -768,7 +775,7 @@ std::string judged_text(const CheckReport& judged, std::string& left) {
     return out.str();
 }
 
-RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
+RoutedBoard route_once(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
     ReadNotes notes;
     Board board = board_from_pcb(sexpr_loads(board_text), project, &notes);
     keep_to_layers(board, setup);
@@ -784,10 +791,45 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     out << run.summary(board);
     const CheckReport judged = verify(board, world.routed());
     std::string faults;
-    out << judged_text(judged, faults);
+    out << judged_text(judged, faults, false);
     std::string left = run.links == run.joined ? std::string() : std::to_string(run.links - run.joined) + " of " + std::to_string(run.links) + " connections open";
     if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
-    return {with_copper(board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok()};
+    return {with_copper(board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok(), run.links - run.joined, judged.faults(), setup.order, run.length};
+}
+
+bool routed_better(const RoutedBoard& one, const RoutedBoard& two) {
+    if (one.open != two.open) return one.open < two.open;
+    if (one.faults != two.faults) return one.faults < two.faults;
+    if (one.length != two.length) return one.length < two.length;
+    return one.order < two.order;
+}
+
+RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
+    if (setup.orders == 0) throw RouteError("route: at least one order of the nets must be routed");
+    RoutedBoard best = route_once(board_text, project, setup);
+    if (best.complete || setup.orders == 1) return best;
+    std::vector<std::future<RoutedBoard>> running;
+    for (std::size_t order = 1; order < setup.orders; ++order)
+        running.push_back(std::async(std::launch::async, [&board_text, &project, &setup, order] {
+            RunSetup varied = setup;
+            varied.order = order;
+            if (setup.progress) varied.progress = [&setup, order](const std::string& line) { setup.progress("order " + std::to_string(order) + ": " + line); };
+            return route_once(board_text, project, varied);
+        }));
+    std::ostringstream rows;
+    const auto row = [&](const RoutedBoard& routed) {
+        rows << "  order " << routed.order << ": " << routed.open << " connections open, " << routed.faults << " faults found by the check, " << std::fixed << std::setprecision(1)
+             << routed.length / layout::constants::nano_scale.value << " mm of track" << (routed.complete ? ", complete and clean" : "") << "\n";
+    };
+    row(best);
+    for (std::future<RoutedBoard>& run : running) {
+        RoutedBoard routed = run.get();
+        row(routed);
+        if (routed_better(routed, best)) best = std::move(routed);
+    }
+    best.report = "ROUTE ORDERS: the first order of the nets left the board open or faulty, so it was routed again in " + std::to_string(setup.orders - 1) +
+                  " other orders at the same time; kept order " + std::to_string(best.order) + ", the one with the fewest connections open, then the fewest faults, then the least track\n" + rows.str() + best.report;
+    return best;
 }
 
 RoutedBoard check_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
@@ -801,10 +843,10 @@ RoutedBoard check_board(const std::string& board_text, const JsonNode& project, 
         << notes.tracks << " tracks and " << notes.vias << " vias on the board, judged as they stand with nothing routed\n";
     const CheckReport judged = verify(board, {});
     std::string faults;
-    out << judged_text(judged, faults);
+    out << judged_text(judged, faults, true);
     std::string left = judged.opens.empty() ? std::string() : std::to_string(judged.opens.size()) + " nets open";
     if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
-    return {board_text, out.str(), left, judged.opens.empty() && judged.ok()};
+    return {board_text, out.str(), left, judged.opens.empty() && judged.ok(), judged.opens.size(), judged.faults(), 0, 0};
 }
 
 std::optional<int> run_route_command(int argc, char** argv) {

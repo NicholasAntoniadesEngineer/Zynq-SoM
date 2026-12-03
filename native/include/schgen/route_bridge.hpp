@@ -38,9 +38,12 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
 struct RoutedBoard {
     std::string board_text, report, left;
     bool complete = false;
+    std::size_t open = 0, faults = 0, order = 0;
+    double length = 0;
 };
 
 RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup);
+bool routed_better(const RoutedBoard& one, const RoutedBoard& two);
 RoutedBoard check_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup);
 std::optional<int> run_route_command(int argc, char** argv);
 

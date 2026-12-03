@@ -13,6 +13,7 @@
 #include <iomanip>
 #include <sstream>
 #include <map>
+#include <random>
 #include <set>
 #include <numeric>
 #include <functional>
@@ -1408,6 +1409,13 @@ RunReport route_all(World& world, const RunSetup& stated) {
         states.push_back(std::move(state));
     }
     std::stable_sort(states.begin(), states.end(), [&](const State& a, const State& b) { return laid_before(board, a.job, b.job); });
+    if (stated.order != 0) {
+        std::mt19937_64 draw(stated.order);
+        std::vector<std::size_t> slots;
+        for (std::size_t index = 0; index < states.size(); ++index)
+            if (!states[index].job.plane) slots.push_back(index);
+        for (std::size_t left = slots.size(); left > 1; --left) std::swap(states[slots[left - 1]], states[slots[static_cast<std::size_t>(draw() % left)]]);
+    }
     RunReport report;
     RunSetup setup = stated;
     for (const ShutExit& shut : shut_exits(world)) report.shut_pins.push_back(shut.pin + " (" + shut.blocker + ")");
