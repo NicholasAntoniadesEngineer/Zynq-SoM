@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <optional>
 #include <random>
 #include <string>
 #include <tuple>
@@ -95,6 +96,7 @@ constexpr Point row_follower{43 * unit / 5, 6 * unit / 5}, row_stop{12 * unit, 6
 constexpr Point west_edge_site{6 * unit / 5, 40 * unit}, near_west_site{3 * unit, 20 * unit}, by_module_site{63 * unit, 40 * unit};
 constexpr std::uint64_t walk_seed = 20261111;
 constexpr int walk_steps = 400;
+constexpr std::uint64_t walk_actions = 5;
 constexpr Nm walk_range = 4 * unit, walk_grid = unit / 20;
 }
 
@@ -793,6 +795,57 @@ void round_courtyards_keep_the_gap() {
     require(has(Kernel(scene.problem, scene.placement).violations(), Breach::spacing), "discs nearer than the gap breach it");
     require(courtyard_gap(scene.problem, 0, scene.placement.front(), 1, scene.placement.back()) < to_mm(fixture::middle_gap),
             "the measured gap between the discs is below the one asked");
+}
+
+Placement checked_walk(bool checking) {
+    Scene scene;
+    const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    const auto wide = scene.footprint("wide", square_variant(fixture::wide_half, fixture::passive_pins, true));
+    const auto dot = scene.footprint("dot", square_variant(fixture::pad_half, 1, false));
+    scene.add("A", "one", smd, fixture::cluster_first);
+    scene.add("B", "two", smd, fixture::cluster_second);
+    scene.add("C", "three", smd, fixture::cluster_third);
+    scene.add("D", "four", smd, fixture::cluster_fourth);
+    scene.add("J", "five", wide, fixture::subject_site);
+    scene.add("TP", "six", dot, fixture::tap_beside).part_class = schgen::PartClass::test_point;
+    const auto signal = scene.net("signal", Category::signal);
+    const auto power = scene.net("power", Category::power);
+    for (const std::size_t part : {std::size_t{0}, std::size_t{1}, std::size_t{4}, std::size_t{5}}) scene.connect(signal, part);
+    scene.connect(power, 2);
+    scene.connect(power, 3);
+    scene.problem.constraints.taps.push_back({5, 0, static_cast<int>(signal), fixture::construct_reach, "test point on signal"});
+    Kernel kernel(scene.problem, scene.placement);
+    kernel.set_checking(checking);
+    std::mt19937_64 random(fixture::walk_seed);
+    const Nm span = 2 * fixture::walk_range / fixture::walk_grid + 1;
+    std::optional<Snapshot> saved;
+    for (int step = 0; step < fixture::walk_steps; ++step) {
+        const std::size_t part = random() % scene.problem.parts.size();
+        Pose pose = kernel.placement()[part];
+        pose.at = {pose.at.x + (static_cast<Nm>(random() % span) - span / 2) * fixture::walk_grid,
+                   pose.at.y + (static_cast<Nm>(random() % span) - span / 2) * fixture::walk_grid};
+        pose.turn = static_cast<Turn>(random() % turn_count);
+        switch (random() % fixture::walk_actions) {
+        case 0: kernel.probe({{part, pose}}); break;
+        case 1: kernel.move(part, pose); break;
+        case 2:
+            if (kernel.parked(part)) kernel.seat(part, pose);
+            else if (kernel.movable_alone(part)) kernel.park(part);
+            break;
+        case 3:
+            if (saved) kernel.restore(*saved);
+            saved = kernel.snapshot();
+            break;
+        default: kernel.move_many({{part, pose}, {(part + 1) % scene.problem.parts.size(), kernel.placement()[(part + 1) % scene.problem.parts.size()]}});
+        }
+    }
+    kernel.verify();
+    return kernel.placement();
+}
+
+void reused_results_match_a_full_recompute() {
+    require(checked_walk(true) == checked_walk(false),
+            "with every reused shape, cell list and test point stub checked against a full recompute after each step, the walk ends where it ends unchecked");
 }
 
 Placement random_walk() {
@@ -1675,6 +1728,7 @@ int main() {
         path_unit_brings_a_path_to_one_face();
         path_units_cut_between_edges_and_leave_held_subsystems();
         warm_start_repairs_only_what_the_rules_reject();
+        reused_results_match_a_full_recompute();
         pins_shut_in_by_their_own_pad_keep_room_for_a_via_fan_out();
         path_ties_measure_named_pads_of_both_parts();
         plug_paths_stay_clear();
