@@ -1280,25 +1280,25 @@ std::size_t kept_route(const std::vector<RoutedBoard>& routed, std::size_t order
 
 RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
     if (setup.orders == 0) throw RouteError("route: at least one order of the nets must be routed");
-    RoutedBoard best = route_once(board_text, project, setup);
-    if (best.complete || setup.orders == 1) return best;
+    if (setup.orders == 1) return route_once(board_text, project, setup);
     std::atomic<std::size_t> lowest_clean{setup.stop_orders ? setup.orders : std::numeric_limits<std::size_t>::max()};
     std::vector<std::future<RoutedBoard>> running;
-    for (std::size_t order = 1; order < setup.orders; ++order)
+    for (std::size_t order = 0; order < setup.orders; ++order)
         running.push_back(std::async(std::launch::async, [&board_text, &project, &setup, &lowest_clean, order] {
             RunSetup varied = setup;
             varied.order = order;
-            varied.tidy = false;
+            if (order != 0) varied.tidy = false;
             varied.lowest_clean = setup.stop_orders ? &lowest_clean : nullptr;
-            if (setup.progress) varied.progress = [&setup, order](const std::string& line) { setup.progress("order " + std::to_string(order) + ": " + line); };
+            if (setup.progress && order != 0) varied.progress = [&setup, order](const std::string& line) { setup.progress("order " + std::to_string(order) + ": " + line); };
             RoutedBoard routed = route_once(board_text, project, varied);
             if (routed.complete)
                 for (std::size_t seen = lowest_clean.load(); order < seen && !lowest_clean.compare_exchange_weak(seen, order);) {
                 }
             return routed;
         }));
-    std::vector<RoutedBoard> routed{std::move(best)};
+    std::vector<RoutedBoard> routed;
     for (std::future<RoutedBoard>& run : running) routed.push_back(run.get());
+    if (routed.front().complete) return std::move(routed.front());
     const std::size_t kept = kept_route(routed, setup.orders);
     const std::size_t clean = routed[kept].complete ? routed[kept].order : setup.orders;
     std::ostringstream rows;
@@ -1311,7 +1311,7 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
         rows << "  order " << one.order << ": " << one.open << " connections open, " << one.faults << " faults found by the check, " << std::fixed << std::setprecision(1)
              << one.length / layout::constants::nano_scale.value << " mm of track" << (one.complete ? ", complete and clean" : "") << "\n";
     }
-    best = std::move(routed[kept]);
+    RoutedBoard best = std::move(routed[kept]);
     if (best.complete && best.order != 0) {
         RunSetup again = setup;
         again.resume = true;
@@ -1321,8 +1321,8 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
         if (!tidied.complete) throw RouteError("route: the kept order " + std::to_string(best.order) + " was complete but no longer is once tidied");
         best = std::move(tidied);
     }
-    best.report = "ROUTE ORDERS: the first order of the nets left the board open or faulty, so it was routed again in " + std::to_string(setup.orders - 1) +
-                  " other orders at the same time; kept order " + std::to_string(best.order) +
+    best.report = "ROUTE ORDERS: the board was routed in " + std::to_string(setup.orders) +
+                  " orders of its nets at the same time, and the first order left it open or faulty; kept order " + std::to_string(best.order) +
                   ", the lowest order complete and clean, or when none is, the one with the fewest connections open, then the fewest faults, then the least track; an order above one that is complete and clean "
                   "cannot be kept, so it stops as soon as that order is found\n" + rows.str() + best.report;
     return best;

@@ -2267,6 +2267,11 @@ void boards_are_routed_in_several_orders() {
     require(one.complete() && reference.complete() && one.summary(board) == two.summary(board), "a board routes the same way twice in the same order of its nets");
     const RoutedBoard routed = route_board(sample_board, schgen::parse_json_text(sample_project), RunSetup{});
     require(routed.complete && routed.order == 0 && routed.report.find("ROUTE ORDERS") == std::string::npos, "a board whose first route is complete and clean is routed once, in the stated order");
+    RunSetup several;
+    several.orders = 3;
+    const RoutedBoard together = route_board(sample_board, schgen::parse_json_text(sample_project), several);
+    require(together.complete && together.order == 0 && together.board_text == routed.board_text && together.report.find("ROUTE ORDERS") == std::string::npos,
+            "with several orders started at once, a first order that is complete and clean is kept exactly as when it runs alone");
     RunSetup none;
     none.orders = 0;
     refuses([&] { route_board(sample_board, schgen::parse_json_text(sample_project), none); }, "a route with no order of the nets is refused");

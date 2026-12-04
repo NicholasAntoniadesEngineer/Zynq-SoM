@@ -112,7 +112,7 @@ A board is a folder of data; the compiled application builds it unchanged. Write
    what the stack-up was published for, `finish`, `assembly_service`, `build_count`); see
    [FABRICATION.md](FABRICATION.md). The `search` block is shared by every board: `layout_seeds` (layout
    seeds 0 to N-1), `power_seeds` (power-plane variants per layout seed) and `route_seeds` (orders of the
-   nets a board that does not route clean is routed in) are required counts.
+   nets a board is routed in, all at the same time) are required counts.
 5. `<board>/som_mapping.json` (`schema`, `function_map`, `pudc_straps`, `vcco_rail_map`,
    `rebound_som_rails`, `isolated_som_rails`; optional `rail_aliases`).
 6. `<board>/escape_triage.json`.
