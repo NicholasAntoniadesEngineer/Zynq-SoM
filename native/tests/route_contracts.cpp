@@ -2,6 +2,7 @@
 #include "schgen/route_board.hpp"
 #include "schgen/route_bridge.hpp"
 #include "schgen/route_check.hpp"
+#include "schgen/route_escape.hpp"
 #include "schgen/route_guard.hpp"
 #include "schgen/route_pair.hpp"
 #include "schgen/route_power.hpp"
@@ -2220,6 +2221,105 @@ void stubs_leave_every_pin_a_way_out() {
     require(run.held >= 1 && run.complete(), "the router holds that way open while it lays the stubs and then joins every pin: " + run.summary(board));
 }
 
+namespace escape_fixture {
+constexpr Nm pitch = 2 * fixture::unit / 5, pad_wide = 23 * fixture::unit / 100, pad_long = 33 * fixture::unit / 50;
+constexpr Nm small_pad = fixture::unit / 4, small_drill = 3 * fixture::unit / 20, via_hole_gap = fixture::unit / 5, narrow_pitch = 3 * fixture::unit / 10;
+constexpr std::size_t full_row = 50, short_row = 10, every_third = 3;
+}
+
+std::vector<std::vector<Item>> escape_pieces(const EscapeRow& row, const EscapeRoom& room) {
+    std::vector<std::vector<Item>> pieces;
+    for (std::size_t index = 0; index < row.lanes.size(); ++index) {
+        const EscapeLane& lane = row.lanes[index];
+        const EscapePath& path = room.paths[index];
+        std::vector<Point> points{{lane.along, 0}};
+        if (path.bend != 0) {
+            points.push_back({lane.along, path.turn});
+            points.push_back({path.offset, path.bend});
+        }
+        points.push_back({path.offset, path.end});
+        pieces.emplace_back();
+        for (std::size_t at = 0; at + 1 < points.size(); ++at)
+            if (points[at].x != points[at + 1].x || points[at].y != points[at + 1].y) pieces.back().push_back({ItemKind::track, 0, 0, 0, capsule(points[at], points[at + 1], lane.width / 2), 0, {}});
+        if (lane.drilled()) pieces.back().push_back({ItemKind::via, 0, 0, 0, disc(points.back(), lane.via_pad / 2), lane.via_drill, {}});
+    }
+    return pieces;
+}
+
+bool escape_lanes_clear(const EscapeRow& row, const EscapeRoom& room) {
+    const std::vector<std::vector<Item>> pieces = escape_pieces(row, room);
+    for (std::size_t one = 0; one < pieces.size(); ++one) {
+        for (std::size_t two = one + 1; two < pieces.size(); ++two)
+            for (const Item& first : pieces[one])
+                for (const Item& second : pieces[two]) {
+                    if (!apart(first.shape, second.shape, row.clearance)) return false;
+                    if (first.kind == ItemKind::via && second.kind == ItemKind::via && !apart(disc(first.shape.core[0], first.drill / 2), disc(second.shape.core[0], second.drill / 2), row.hole_gap)) return false;
+                }
+        for (Nm along = 0; along <= row.span; along += row.pitch) {
+            if (along == row.lanes[one].along) continue;
+            const Shape pad = rectangle({along - row.pad_width / 2, -escape_fixture::pad_long, along + row.pad_width / 2, 0});
+            for (const Item& item : pieces[one])
+                if (!apart(item.shape, pad, row.clearance)) return false;
+        }
+    }
+    return true;
+}
+
+EscapeRow escape_row_of(const std::string& pattern, std::size_t pins, Nm via_pad, Nm via_drill, Nm hole_gap) {
+    using namespace fixture;
+    EscapeRow row{escape_fixture::pitch, static_cast<Nm>(pins - 1) * escape_fixture::pitch, escape_fixture::pad_wide, clearance, hole_gap, {}};
+    for (std::size_t pin = 0; pin < pins; ++pin) {
+        const char kind = pattern[pin % pattern.size()];
+        if (kind == '.') continue;
+        const bool pair = kind == 'c';
+        row.lanes.push_back({static_cast<Nm>(pin) * escape_fixture::pitch, track_width, clearance, pair ? 0 : via_pad, pair ? 0 : via_drill});
+    }
+    return row;
+}
+
+void escape_rooms_keep_every_lane_clear() {
+    using namespace fixture;
+    const EscapeRow full = escape_row_of("o", escape_fixture::full_row, via_pad, via_drill, hole_space);
+    const EscapeRoom room = escape_room(full);
+    require(room.unfit.empty() && room.levels == 2 && room.paths.size() == escape_fixture::full_row && room.before == room.after && room.before > 0,
+            "a full row of fifty pins at 0.4 mm fans out to two staggered via levels, as wide on both sides: " + room.unfit);
+    bool spread = true;
+    for (std::size_t index = 1; index < room.paths.size(); ++index)
+        spread = spread && room.paths[index].offset - room.paths[index - 1].offset == via_pad / 2 + clearance + track_width / 2;
+    require(spread, "the lanes of a full row stand a via's half pad, a clearance and a half track apart, so any lane's track passes any neighbour's via");
+    require(escape_lanes_clear(full, room), "no two lanes of a full row, nor a lane and a neighbour's pad, come closer than the clearance, and no two holes closer than the hole spacing");
+    for (const std::string& pattern : {std::string("o.o"), std::string("oo.ooo..o"), std::string("ooccoo"), std::string("oc.co..o"), std::string("c")}) {
+        const EscapeRow row = escape_row_of(pattern, escape_fixture::full_row, via_pad, via_drill, hole_space);
+        const EscapeRoom laid = escape_room(row);
+        require(laid.unfit.empty() && escape_lanes_clear(row, laid), "a row whose lanes follow " + pattern + " is laid clear: " + laid.unfit);
+        if (pattern.find('c') == std::string::npos)
+            require(laid.front <= room.front && laid.before <= room.before, "a row with fewer drilled lanes than pins needs no more room than a full one: " + pattern);
+    }
+    const EscapeRow small = escape_row_of("o", escape_fixture::full_row, escape_fixture::small_pad, escape_fixture::small_drill, escape_fixture::via_hole_gap);
+    const EscapeRoom straight = escape_room(small);
+    require(straight.unfit.empty() && straight.levels == 1 && std::all_of(straight.paths.begin(), straight.paths.end(), [](const EscapePath& path) { return path.bend == 0; }) &&
+                escape_lanes_clear(small, straight) && straight.front < room.front,
+            "with a 0.25 mm via and a 0.2 mm hole spacing the same row takes a via straight in front of every pin at one level: the room follows the rules it is given");
+    EscapeRow tight = escape_row_of("o", escape_fixture::short_row, via_pad, via_drill, hole_space);
+    tight.pitch = escape_fixture::narrow_pitch;
+    for (std::size_t index = 0; index < tight.lanes.size(); ++index) tight.lanes[index].along = static_cast<Nm>(index) * escape_fixture::narrow_pitch;
+    tight.span = static_cast<Nm>(escape_fixture::short_row - 1) * escape_fixture::narrow_pitch;
+    require(!escape_room(tight).unfit.empty(), "a row whose pitch leaves no room for a track beside a neighbour's pad is reported unfit, not laid");
+    std::vector<EscapePin> pins;
+    for (std::size_t pin = 0; pin < escape_fixture::short_row; ++pin)
+        pins.push_back({static_cast<Nm>(pin) * escape_fixture::pitch, pin % escape_fixture::every_third == 0 ? EscapeNeed::signal : EscapeNeed::plane, track_width, clearance, via_pad, via_drill});
+    const EscapePlan plan = escape_plan(escape_fixture::pitch, escape_fixture::pad_wide, track_width / 2, hole_space, pins);
+    std::size_t inward = 0;
+    bool spaced = true, laned = true;
+    for (std::size_t pin = 0; pin < pins.size(); ++pin) {
+        inward += plan.inward[pin] ? 1 : 0;
+        if (plan.inward[pin] && pin > 0 && plan.inward[pin - 1]) spaced = false;
+        if (pins[pin].need == EscapeNeed::signal && plan.inward[pin]) laned = false;
+    }
+    require(spaced && laned && inward > 0 && plan.laned.size() + inward == pins.size() && plan.room.unfit.empty(),
+            "a plane pin takes an inward slot only where no neighbour's inward via stands within the via spacing, a signal never does, and every other pin takes a lane");
+}
+
 void boards_are_routed_in_several_orders() {
     using namespace fixture;
     RoutedBoard few{"", "", "", false, false, 1, 4, 2, 90.0}, many{"", "", "", false, false, 2, 0, 1, 10.0};
@@ -2364,6 +2464,7 @@ int main() {
         power_seeds_are_chosen();
         route_readiness_is_judged();
         stubs_leave_every_pin_a_way_out();
+        escape_rooms_keep_every_lane_clear();
         std::cout << "route contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {
