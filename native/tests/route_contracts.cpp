@@ -1214,6 +1214,16 @@ void plane_pins_join_planted_copper() {
             "the stages before routing hand back each pin's stub and whether it already reaches its plane, as the router holds them");
     const Readiness ready = route_ready(board, RunSetup{});
     require(ready.ready() && ready.shut.empty(), "a plane pin its exit stub has already joined to its plane is not searched again from its pad alone: " + ready.report);
+    std::size_t lean_pin = board.fixed.size();
+    for (std::size_t id = 0; id < board.fixed.size(); ++id)
+        if (board.fixed[id].owner == "U1.2") lean_pin = id;
+    require(reaches_own_plane(world, ground, {lean_pin}), "a pin whose copper leans on copper of its net that stands in its plane is held by that copper");
+    Board bare = board;
+    bare.fixed.pop_back();
+    World unheld(bare);
+    const Box pin_box = bare.fixed[lean_pin].shape.bound();
+    unheld.add(track(bare, ground, 0, Point{(pin_box.x0 + pin_box.x1) / 2, (pin_box.y0 + pin_box.y1) / 2}, middle));
+    require(!reaches_own_plane(unheld, ground, {lean_pin}), "with the via it leaned on gone, the same copper reaches no plane and its drop must be lifted");
 }
 
 void tracks_carry_their_current() {
@@ -1498,6 +1508,28 @@ bool same_copper(const Item& one, const Item& other) {
 
 bool holds_copper(const std::vector<Item>& laid, const Item& item) {
     return std::any_of(laid.begin(), laid.end(), [&](const Item& other) { return same_copper(item, other); });
+}
+
+void resumed_copper_splits_into_its_connections() {
+    using namespace fixture;
+    Board board = board_of(2);
+    board.fixed.clear();
+    board.fixed.push_back(pad(first_net, {10 * unit, 10 * unit}, "A.1"));
+    board.fixed.push_back(pad(first_net, {30 * unit, 10 * unit}, "B.1"));
+    board.fixed.push_back(pad(first_net, {20 * unit, 20 * unit}, "C.1"));
+    board.fixed.push_back(pad(first_net, {40 * unit, 20 * unit}, "D.1"));
+    World world(board);
+    const auto laid = [&](Point from, Point to) { return world.add(track(board, first_net, 0, from, to)); };
+    const std::vector<std::size_t> tee{laid({10 * unit, 10 * unit}, {20 * unit, 10 * unit}), laid({20 * unit, 10 * unit}, {30 * unit, 10 * unit}), laid({20 * unit, 10 * unit}, {20 * unit, 20 * unit})};
+    const std::vector<std::size_t> pads{0, 1, 2, 3};
+    const auto chains = chains_of(world, tee, pads);
+    require(chains.size() == 3 && std::all_of(chains.begin(), chains.end(), [](const std::vector<std::size_t>& chain) { return chain.size() == 1; }),
+            "copper taken over from a board in a tee between three pins is split into its three arms, so a crossed arm is lifted alone");
+    const std::vector<std::size_t> line{laid({30 * unit, 10 * unit}, {34 * unit, 14 * unit}), laid({34 * unit, 14 * unit}, {36 * unit, 14 * unit}), laid({36 * unit, 14 * unit}, {38 * unit, 16 * unit}),
+                                        laid({38 * unit, 16 * unit}, {40 * unit, 20 * unit})};
+    const auto pieces = chains_of(world, line, pads);
+    require(pieces.size() == 3 && std::any_of(pieces.begin(), pieces.end(), [](const std::vector<std::size_t>& chain) { return chain.size() == 2; }),
+            "a run of track between two pins keeps its middle as one connection and each end as its own piece: " + std::to_string(pieces.size()));
 }
 
 void routing_resumes_from_a_routed_board() {
@@ -2316,6 +2348,7 @@ int main() {
         guard_verdicts_match_when_judged_again();
         fenced_pins_are_negotiated_free();
         side_by_side_vias_keep_their_hole_spacing();
+        resumed_copper_splits_into_its_connections();
         routing_resumes_from_a_routed_board();
         resumed_pairs_stay_as_laid();
         layer_changes_carry_their_current();
