@@ -164,5 +164,7 @@ std::vector<CrowdedPin> crowded_pins(const World& world);
 std::vector<JoinJob> join_jobs(const World& world);
 RunReport route_all(World& world, const RunSetup& setup);
 void verify_faults(bool verify);
+std::vector<std::vector<std::size_t>> chains_of(const World& world, const std::vector<std::size_t>& group, const std::vector<std::size_t>& pads);
+bool reaches_own_plane(const World& world, int net, const std::vector<std::size_t>& from);
 
 }
