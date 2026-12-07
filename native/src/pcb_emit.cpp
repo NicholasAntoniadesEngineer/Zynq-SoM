@@ -173,15 +173,28 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
         }
     }
     for (const auto &i : m.insts)
-        if (const IsolationFact *isolation = part_fact_for(p.isolation, i.value, i.footprint))
+        if (const IsolationFact *isolation = part_fact_for(p.isolation, i.value, i.footprint)) {
+            const Box4 body = body_box(i);
+            const auto corners = rect_corners_ccw(isolation_void_rect(body, isolation->margin_mm, counts));
+            const auto body_corners = rect_corners_ccw(body);
+            const std::string front = board_stackup().copper.front().name;
+            const std::string back = board_stackup().copper.back().name;
             for (const CopperLayer& layer : board_stackup().copper) {
-                if (layer.role == CopperRole::signal) continue;
-                root.push_back(emit_iso_void_zone(
-                    rect_corners_ccw(isolation_void_rect(body_box(i), isolation->margin_mm, counts)),
-                    uid(layer.name == p.ground_layer ? "iso-void:" + i.ref : "iso-void:" + i.ref + ":" + layer.name),
-                    "ethernet_isolation_void_" + i.ref + (layer.name == p.ground_layer ? "" : "_" + layer.name.substr(0, layer.name.find('.'))),
-                    layer.name, p.zone_min_thickness));
+                if (layer.role != CopperRole::signal) {
+                    root.push_back(emit_iso_void_zone(
+                        corners,
+                        uid(layer.name == p.ground_layer ? "iso-void:" + i.ref : "iso-void:" + i.ref + ":" + layer.name),
+                        "ethernet_isolation_void_" + i.ref + (layer.name == p.ground_layer ? "" : "_" + layer.name.substr(0, layer.name.find('.'))),
+                        layer.name, p.zone_min_thickness));
+                } else if (layer.name != front && layer.name != back) {
+                    root.push_back(emit_iso_keepout_zone(
+                        body_corners,
+                        uid("iso-keepout:" + i.ref + ":" + layer.name),
+                        "ethernet_isolation_keepout_" + i.ref + "_" + layer.name.substr(0, layer.name.find('.')),
+                        layer.name, p.zone_min_thickness));
+                }
             }
+        }
     auto thermal = thermal_nodes(m, p, uid, result, counts);
     root.insert(root.end(), thermal.zones.begin(), thermal.zones.end());
     if (m.som_core) {

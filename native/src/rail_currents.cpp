@@ -75,6 +75,19 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
                 if (coil && !pads_on(*coil, rail).empty()) {
                     balance[coil] -= regulator.i_out;
                     balance[part] += regulator.i_out;
+                    std::set<std::string> sw_nets;
+                    for (const auto& [pad, net] : coil->pad_nets) {
+                        if (net.second.empty() || net.second == rail || net.second == ground) continue;
+                        if (!pads_on(*part, net.second).empty()) sw_nets.insert(net.second);
+                    }
+                    for (const std::string& sw_net : sw_nets) {
+                        const std::vector<std::string> reg_pads = pads_on(*part, sw_net);
+                        const std::vector<std::string> coil_pads = pads_on(*coil, sw_net);
+                        if (reg_pads.empty() || coil_pads.empty()) continue;
+                        for (const std::string& pad : reg_pads) out.pins[part->ref + "." + pad] += regulator.i_out / static_cast<double>(reg_pads.size());
+                        for (const std::string& pad : coil_pads) out.pins[coil->ref + "." + pad] -= regulator.i_out / static_cast<double>(coil_pads.size());
+                        text << "    switching node " << sw_net << ": " << regulator.i_out << " A from " << part->ref << " (" << reg_pads.size() << " pads) to " << coil->ref << " (" << coil_pads.size() << " pads)\n";
+                    }
                 }
             }
             if (regulator.vin == rail && regulator.i_in > 0) share(*part, -regulator.i_in, "regulator input");

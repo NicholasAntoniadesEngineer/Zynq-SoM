@@ -264,6 +264,28 @@ void minimum_volts() {
             "a buck draws its input current at the lowest input voltage");
     require(at_high.regs.front().i_in == target_volts * buck_amps / (input_volts * at_high.regs.front().eff), "with no minimum the stated voltage is used");
     require(at_low.regs.front().i_in > at_high.regs.front().i_in, "the minimum is the worst case");
+
+    const SheetIndex sw_index{{"buck", battery_band}};
+    const auto sw_ref = [](const std::string& ref) { return board_renamed_ref(ref, battery_band, "buck"); };
+    std::vector<PcbCheckInstance> sw_parts;
+    const auto add_sw = [&](const std::string& ref, PartClass klass, const std::vector<std::pair<std::string, std::string>>& pads) {
+        PcbCheckInstance p;
+        p.ref = sw_ref(ref);
+        p.sheet = "buck";
+        p.part_class = klass;
+        for (const auto& [pad, net_name] : pads) p.pad_nets[pad] = {1, net_name};
+        sw_parts.push_back(p);
+    };
+    add_sw("U1", PartClass::integrated_circuit, {{"8", "+VIN_T"}, {"10", "SW_T"}});
+    add_sw("L1", PartClass::inductor, {{"1", "SW_T"}, {"2", "+VOUT_T"}});
+    add_sw("R1", PartClass::resistor, {{"1", "+VOUT_T"}, {"2", "FB_T"}});
+    add_sw("R2", PartClass::resistor, {{"1", "FB_T"}, {"2", "GND"}});
+    const auto sw_currents = rail_pin_currents(sw_parts, at_high, sw_index, "GND");
+    require(std::abs(sw_currents.pins.at(sw_ref("U1") + ".10") - buck_amps) < 1e-9 &&
+                std::abs(sw_currents.pins.at(sw_ref("L1") + ".1") + buck_amps) < 1e-9,
+            "buck switching node carries regulator output current from IC SW pin to inductor SW pin");
+    require(sw_currents.report.find("switching node SW_T") != std::string::npos,
+            "rail pin current report documents switching node ampacity");
 }
 
 void loader() {

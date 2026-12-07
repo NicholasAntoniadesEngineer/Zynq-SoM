@@ -164,6 +164,12 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
             pour.bound = {picture.origin.x, picture.origin.y, picture.origin.x + picture.columns * picture.step, picture.origin.y + picture.rows * picture.step};
             pour.blocked.assign(picture.copper.size(), 0);
             pour.sides.assign(picture.copper.size(), 0);
+            pour.pin_role.assign(picture.copper.size(), 0);
+            for (const Pin& pin : pour.pins) {
+                const std::uint8_t bit = pin.amps > 0 ? std::uint8_t{1} : (pin.amps < 0 ? std::uint8_t{2} : std::uint8_t{0});
+                if (bit == 0) continue;
+                for (const std::size_t at : pin.cells) pour.pin_role[at] |= bit;
+            }
             for (Nm row = 0; row < picture.rows; ++row)
                 for (Nm column = 0; column < picture.columns; ++column)
                     for (std::size_t side = 0; side < step_x.size(); ++side) {
@@ -292,6 +298,14 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
         pin.cells = std::move(landed);
         pin_changed[pin_idx] = 1;
         changed = true;
+    }
+    if (changed) {
+        pour.pin_role.assign(pour.picture.copper.size(), 0);
+        for (const Pin& pin : pour.pins) {
+            const std::uint8_t bit = pin.amps > 0 ? std::uint8_t{1} : (pin.amps < 0 ? std::uint8_t{2} : std::uint8_t{0});
+            if (bit == 0) continue;
+            for (const std::size_t at : pin.cells) pour.pin_role[at] |= bit;
+        }
     }
     return changed;
 }
@@ -590,7 +604,193 @@ bool PourGuard::keeps(const Pour& pour, const Item& drilled) {
         if (!kept && !whole) kept = reroutes(pour, *judge, cells, wanted, static_cast<std::size_t>(constants::reroute_far.value), whole);
         if (!kept) return false;
     }
-    return true;
+    const IslandPicture& picture = pour.picture;
+    const std::size_t total_cells = picture.copper.size();
+    Scratch& work = scratch_;
+    if (work.holed.size() < total_cells) {
+        work.holed.assign(total_cells, 0);
+        work.hole_stamp = 0;
+    }
+    const auto reserve_stamps = [&](std::uint32_t count) {
+        if (work.hole_stamp > std::numeric_limits<std::uint32_t>::max() - count - 1) {
+            std::fill(work.holed.begin(), work.holed.end(), 0);
+            work.hole_stamp = 0;
+        }
+        const std::uint32_t first = work.hole_stamp + 1;
+        work.hole_stamp += count;
+        return first;
+    };
+    const std::uint32_t cut_tag = reserve_stamps(1);
+    for (const std::size_t at : cells) work.holed[at] = cut_tag;
+    for (const Pin& pin : pour.pins) {
+        if (pin.amps == 0 || pin.cells.empty()) continue;
+        bool had_open = false, stays_open = false;
+        for (const std::size_t at : pin.cells) {
+            if (!picture.copper[at] || pour.blocked[at] > 0) continue;
+            had_open = true;
+            if (work.holed[at] != cut_tag) {
+                stays_open = true;
+                break;
+            }
+        }
+        if (had_open && !stays_open) return false;
+    }
+    const std::uint32_t rim_tag = reserve_stamps(1);
+    work.starts.clear();
+    for (const std::size_t at : cells) {
+        const Nm col = static_cast<Nm>(at) % picture.columns, row = static_cast<Nm>(at) / picture.columns;
+        for (std::size_t side = 0; side < step_x.size(); ++side) {
+            const Nm nc = col + step_x[side], nr = row + step_y[side];
+            if (nc < 0 || nr < 0 || nc >= picture.columns || nr >= picture.rows) continue;
+            const std::size_t next = static_cast<std::size_t>(nr * picture.columns + nc);
+            if (picture.copper[next] && pour.blocked[next] == 0 && work.holed[next] != cut_tag && work.holed[next] != rim_tag) {
+                work.holed[next] = rim_tag;
+                work.starts.push_back(static_cast<std::uint32_t>(next));
+            }
+        }
+    }
+    if (work.starts.size() < 2) return true;
+    const std::uint32_t max_clusters = static_cast<std::uint32_t>(work.starts.size());
+    std::uint32_t cut_cur = cut_tag;
+    std::uint32_t rim_cur = rim_tag;
+    if (work.hole_stamp > std::numeric_limits<std::uint32_t>::max() / 2 || max_clusters > std::numeric_limits<std::uint32_t>::max() / 2) {
+        std::fill(work.holed.begin(), work.holed.end(), 0);
+        work.hole_stamp = 0;
+        cut_cur = reserve_stamps(1);
+        for (const std::size_t at : cells) work.holed[at] = cut_cur;
+        rim_cur = reserve_stamps(1);
+        for (const std::uint32_t at : work.starts) work.holed[at] = rim_cur;
+    }
+    const std::uint32_t base_tag = reserve_stamps(max_clusters);
+    std::uint32_t clusters = 0;
+    work.comp_parent.clear();
+    work.comp_head.clear();
+    work.comp_queues_alive.clear();
+    work.comp_role.clear();
+    work.comp_exhausted.clear();
+    for (const std::uint32_t seed : work.starts) {
+        if (work.holed[seed] != rim_cur) continue;
+        const std::uint32_t comp = clusters++;
+        if (work.comp_queues.size() < clusters) work.comp_queues.emplace_back();
+        auto& q = work.comp_queues[comp];
+        q.clear();
+        q.push_back(seed);
+        work.holed[seed] = base_tag + comp;
+        std::uint8_t role = pour.pin_role[seed];
+        for (std::size_t head = 0; head < q.size(); ++head) {
+            const std::size_t cur = q[head];
+            const Nm col = static_cast<Nm>(cur) % picture.columns, row = static_cast<Nm>(cur) / picture.columns;
+            for (std::size_t side = 0; side < step_x.size(); ++side) {
+                const Nm nc = col + step_x[side], nr = row + step_y[side];
+                if (nc < 0 || nr < 0 || nc >= picture.columns || nr >= picture.rows) continue;
+                const std::size_t next = static_cast<std::size_t>(nr * picture.columns + nc);
+                if (work.holed[next] != rim_cur) continue;
+                work.holed[next] = base_tag + comp;
+                role |= pour.pin_role[next];
+                q.push_back(static_cast<std::uint32_t>(next));
+            }
+        }
+        work.comp_parent.push_back(comp);
+        work.comp_head.push_back(0);
+        work.comp_queues_alive.push_back(1);
+        work.comp_role.push_back(role);
+        work.comp_exhausted.push_back(0);
+    }
+    if (clusters < 2) return true;
+    const auto find_root = [&](std::uint32_t x) {
+        while (work.comp_parent[x] != x) {
+            work.comp_parent[x] = work.comp_parent[work.comp_parent[x]];
+            x = work.comp_parent[x];
+        }
+        return x;
+    };
+    std::uint32_t distinct = clusters;
+    std::uint32_t alive = clusters;
+    bool any_exhausted_pin = false;
+    while (distinct > 1 && alive > 1) {
+        for (std::uint32_t c = 0; c < clusters && distinct > 1 && alive > 1; ++c) {
+            auto& q = work.comp_queues[c];
+            if (work.comp_head[c] >= q.size()) continue;
+            const std::size_t cur = q[work.comp_head[c]++];
+            std::uint32_t rc = find_root(c);
+            const Nm col = static_cast<Nm>(cur) % picture.columns, row = static_cast<Nm>(cur) / picture.columns;
+            for (std::size_t side = 0; side < step_x.size(); ++side) {
+                const Nm nc = col + step_x[side], nr = row + step_y[side];
+                if (nc < 0 || nr < 0 || nc >= picture.columns || nr >= picture.rows) continue;
+                const std::size_t next = static_cast<std::size_t>(nr * picture.columns + nc);
+                if (!picture.copper[next] || pour.blocked[next] > 0) continue;
+                const std::uint32_t tag = work.holed[next];
+                if (tag == cut_cur) continue;
+                if (tag < base_tag) {
+                    work.holed[next] = base_tag + c;
+                    work.comp_role[rc] |= pour.pin_role[next];
+                    q.push_back(static_cast<std::uint32_t>(next));
+                } else {
+                    const std::uint32_t ro = find_root(tag - base_tag);
+                    if (ro != rc) {
+                        work.comp_parent[ro] = rc;
+                        work.comp_role[rc] |= work.comp_role[ro];
+                        work.comp_queues_alive[rc] += work.comp_queues_alive[ro];
+                        if (!work.comp_exhausted[ro]) --alive;
+                        --distinct;
+                        if (distinct == 1) return true;
+                    }
+                }
+            }
+            if (work.comp_head[c] == q.size()) {
+                rc = find_root(c);
+                --work.comp_queues_alive[rc];
+                if (work.comp_queues_alive[rc] == 0) {
+                    work.comp_exhausted[rc] = 1;
+                    --alive;
+                    if (work.comp_role[rc] != 0) any_exhausted_pin = true;
+                }
+            }
+        }
+    }
+    if (distinct == 1 || !any_exhausted_pin) return true;
+    const auto pin_in_surviving = [&](const Pin& pin) {
+        for (const std::size_t at : pin.cells) {
+            if (!picture.copper[at] || pour.blocked[at] > 0) continue;
+            const std::uint32_t tag = work.holed[at];
+            if (tag == cut_cur) continue;
+            if (tag < base_tag || !work.comp_exhausted[find_root(tag - base_tag)]) return true;
+        }
+        return false;
+    };
+    bool surviving_holds_all = (alive == 1);
+    if (surviving_holds_all) {
+        for (const Pin& pin : pour.pins) {
+            if (pin.amps == 0 || pin.cells.empty()) continue;
+            if (!pin_in_surviving(pin)) {
+                surviving_holds_all = false;
+                break;
+            }
+        }
+        if (surviving_holds_all) return true;
+    }
+    for (std::uint32_t c = 0; c < clusters; ++c) {
+        if (find_root(c) != c || !work.comp_exhausted[c] || work.comp_role[c] == 0) continue;
+        bool holds_all = true;
+        for (const Pin& pin : pour.pins) {
+            if (pin.amps == 0 || pin.cells.empty()) continue;
+            bool in_comp = false;
+            for (const std::size_t at : pin.cells) {
+                if (!picture.copper[at] || pour.blocked[at] > 0) continue;
+                const std::uint32_t tag = work.holed[at];
+                if (tag >= base_tag && find_root(tag - base_tag) == c) {
+                    in_comp = true;
+                    break;
+                }
+            }
+            if (!in_comp) {
+                holds_all = false;
+                break;
+            }
+        }
+        if (holds_all) return true;
+    }
+    return false;
 }
 
 void PourGuard::cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const {

@@ -103,6 +103,7 @@ private:
         IslandPicture picture;
         std::vector<std::uint16_t> blocked;
         std::vector<std::uint8_t> sides;
+        std::vector<std::uint8_t> pin_role;
         std::vector<Judge> judges;
         std::vector<Hole> holes;
         std::vector<Pin> pins;
@@ -124,6 +125,9 @@ private:
         std::vector<Mark> marks;
         std::vector<std::uint32_t> queue, starts;
         std::vector<std::uint32_t> holed;
+        std::vector<std::uint32_t> comp_head, comp_parent, comp_queues_alive;
+        std::vector<std::vector<std::uint32_t>> comp_queues;
+        std::vector<std::uint8_t> comp_role, comp_exhausted;
         std::uint32_t hole_stamp = 0;
         std::uint32_t stamp = 0;
         std::vector<std::size_t> free_source, free_sink, chain;

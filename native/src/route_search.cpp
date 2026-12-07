@@ -219,7 +219,7 @@ public:
                 wide = narrow;
             }
         }
-        necks_.push_back({bound, std::max(wide, board_.rules.least_track) / 2, least});
+        necks_.push_back({bound, std::max(wide, board_.rules.least_track) / 2, least, pad.first, pad.last});
     }
 
     Nm floor_at(std::size_t layer, Nm least) const { return (std::max(board_.rules.least_track, std::min(needs_[layer], least)) + 1) / 2; }
@@ -317,7 +317,8 @@ public:
         spine_via_ = shape.via_half;
         spine_drill_ = shape.via_drill;
         spine_run_ = shape.via_run;
-        least_run_ = (2 * shape.half + setup_.pitch - 1) / setup_.pitch;
+        const Nm pair_clear_gap = board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance;
+        least_run_ = (2 * shape.half + pair_clear_gap + setup_.pitch - 1) / setup_.pitch;
         pair_offset_ = shape.offset;
         pair_half_ = shape.track_half;
         pair_apart_ = shape.via_apart;
@@ -331,6 +332,7 @@ public:
         const Point at = point(cell);
         Nm half = halves_[cell.layer];
         for (const Neck& neck : necks_) {
+            if (cell.layer < neck.first || cell.layer > neck.last) continue;
             const Box& bound = neck.bound;
             const Nm dx = std::max<Nm>({bound.x0 - at.x, at.x - bound.x1, 0}), dy = std::max<Nm>({bound.y0 - at.y, at.y - bound.y1, 0});
             if (dx * dx + dy * dy <= narrow_reach_ * narrow_reach_) half = std::min(half, std::max(neck.half, floor_at(cell.layer, neck.least)));
@@ -406,6 +408,19 @@ public:
             const Point mid{(p0.x + p1.x) / 2, (p0.y + p1.y) / 2};
             const int middle = board_.ground_under(to.layer, mid);
             if (middle == 0 ? !board_.gap_holds(to.layer, mid, net_) : middle != before) return true;
+            if (spine_half_ > 0 && pair_offset_ > 0) {
+                const double span = length_of(p0, p1);
+                if (span > 0) {
+                    const Nm ox = static_cast<Nm>(std::llround(-static_cast<double>(p1.y - p0.y) / span * static_cast<double>(pair_offset_)));
+                    const Nm oy = static_cast<Nm>(std::llround(static_cast<double>(p1.x - p0.x) / span * static_cast<double>(pair_offset_)));
+                    for (const Point base : {mid, p1})
+                        for (const Nm s : {Nm{-1}, Nm{1}}) {
+                            const Point probe{base.x + s * ox, base.y + s * oy};
+                            const int g = board_.ground_under(to.layer, probe);
+                            if (g == 0 ? !board_.gap_holds(to.layer, probe, net_) : g != before) return true;
+                        }
+                }
+            }
         }
         return false;
     }
@@ -570,7 +585,7 @@ public:
             if (clashes) {
                 free = false;
                 for (const std::size_t id : found) blockers_.insert(id);
-            } else if (spine_via_ == 0 && !world_.pierces_safely(probe)) {
+            } else if (!world_.pierces_safely(probe)) {
                 free = false;
             } else {
                 for (const std::size_t id : found) blockers_.insert(id);
@@ -1394,6 +1409,7 @@ private:
     struct Neck {
         Box bound;
         Nm half = 0, least = 0;
+        std::size_t first = 0, last = 0;
     };
     std::vector<Neck> necks_;
     std::vector<Nm> needs_, halves_;
