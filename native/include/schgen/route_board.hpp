@@ -152,6 +152,7 @@ Item via(const Board& board, int net, Point at);
 const char* kind_name(ItemKind kind);
 
 class PourGuard;
+struct MainIslands;
 
 struct Conflict {
     std::size_t item = 0;
@@ -173,6 +174,7 @@ public:
     bool pierces_safely(const Item& drilled) const;
     bool guard_quiet(const Item& drilled) const;
     bool pours_admit(const Item& drilled) const;
+    bool lands_on_main_plane(std::size_t layer, const Item& drilled) const;
     void verify_guard() const;
     std::size_t changes() const { return changes_; }
     std::size_t add(const Item& item);
@@ -208,6 +210,7 @@ private:
     std::vector<PlaneGrid> planes_;
     Nm reach_ = 0;
     mutable std::shared_ptr<PourGuard> guard_;
+    mutable std::shared_ptr<MainIslands> main_islands_;
 };
 
 }

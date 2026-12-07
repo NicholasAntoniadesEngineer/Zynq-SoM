@@ -118,29 +118,48 @@ std::vector<ChangeShortfall> short_changes(const Board& board, const std::vector
     for (std::size_t index = 0; index < items.size(); ++index)
         for (const std::size_t other : touching[index])
             if (!drilled(index) && !drilled(other)) piece[root(piece, index)] = root(piece, other);
-    std::map<std::vector<std::size_t>, ChangeShortfall> changes;
-    std::map<std::vector<std::size_t>, Nm> drills;
+    std::vector<double> piece_amps(items.size(), 0);
+    for (std::size_t index = 0; index < items.size(); ++index)
+        if (!drilled(index)) {
+            const std::size_t head = root(piece, index);
+            piece_amps[head] = std::max(piece_amps[head], amps[index]);
+        }
     std::vector<std::vector<std::size_t>> sides(items.size());
     for (std::size_t index = 0; index < items.size(); ++index)
         for (const std::size_t other : touching[index]) {
             if (drilled(index) && !drilled(other)) sides[index].push_back(root(piece, other));
             if (drilled(other) && !drilled(index)) sides[other].push_back(root(piece, index));
         }
+    std::vector<std::size_t> via_touchers(items.size(), 0);
     for (std::size_t index = 0; index < items.size(); ++index) {
         if (!drilled(index) || amps[index] <= 0 || stands_in_own_plane(board, *items[index])) continue;
         std::vector<std::size_t>& key = sides[index];
         std::sort(key.begin(), key.end());
         key.erase(std::unique(key.begin(), key.end()), key.end());
+        for (const std::size_t head : key) ++via_touchers[head];
+    }
+    std::map<std::pair<std::size_t, std::size_t>, ChangeShortfall> changes;
+    std::map<std::pair<std::size_t, std::size_t>, Nm> drills;
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        if (!drilled(index) || amps[index] <= 0 || stands_in_own_plane(board, *items[index])) continue;
+        const std::vector<std::size_t>& key = sides[index];
         if (key.size() < 2) continue;
-        ChangeShortfall& change = changes[key];
-        change.vias.push_back(index);
-        change.amps = std::max(change.amps, amps[index]);
-        const auto known = drills.find(key);
-        drills[key] = known == drills.end() ? items[index]->drill : std::min(known->second, items[index]->drill);
+        const auto cap = [&](std::size_t head) { return piece_amps[head] > 0 ? piece_amps[head] : via_touchers[head] >= 2 ? amps[index] : 0.0; };
+        for (std::size_t one = 0; one < key.size(); ++one)
+            for (std::size_t other = one + 1; other < key.size(); ++other) {
+                const double demand = std::min(amps[index], std::min(cap(key[one]), cap(key[other])));
+                if (demand <= 0) continue;
+                const std::pair<std::size_t, std::size_t> pair{key[one], key[other]};
+                ChangeShortfall& change = changes[pair];
+                change.vias.push_back(index);
+                change.amps = std::max(change.amps, demand);
+                const auto known = drills.find(pair);
+                drills[pair] = known == drills.end() ? items[index]->drill : std::min(known->second, items[index]->drill);
+            }
     }
     std::vector<ChangeShortfall> out;
-    for (auto& [key, change] : changes) {
-        change.needs = vias_for(change.amps, drills.at(key));
+    for (auto& [pair, change] : changes) {
+        change.needs = vias_for(change.amps, drills.at(pair));
         if (change.vias.size() < change.needs) out.push_back(std::move(change));
     }
     return out;

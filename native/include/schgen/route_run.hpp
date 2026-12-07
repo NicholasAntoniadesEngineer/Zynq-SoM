@@ -60,7 +60,13 @@ inline constexpr NamedConstant rip_requeues{"rip_requeues", 2, "requeues", "poli
     "most times a displaced net may be re-queued for multi-hop PathFinder rip-up within one negotiation pass before its items are held firm for the rest of that pass"};
 inline constexpr NamedConstant stall_passes{"stall_passes", 2, "rounds", "policy",
     "consecutive negotiation passes that roll back without improving joined connections or reducing faults before negotiation stops"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes};
+inline constexpr NamedConstant endgame_rip_most{"endgame_rip_most", 16, "nets", "policy",
+    "most nets one monotonic endgame negotiation may move besides its open net after normal passes finish with connections still open; each attempt rolls back unless total joined connections strictly increases without adding hard faults"};
+inline constexpr NamedConstant endgame_passes{"endgame_passes", 2, "rounds", "policy",
+    "monotonic endgame polish rounds over remaining open nets using endgame_rip_most, stopping early when all connections join or a round makes no gain"};
+inline constexpr NamedConstant endgame_requeues{"endgame_requeues", 4, "requeues", "policy",
+    "most times a displaced net may be re-queued within one strictly monotonic endgame transaction before being held firm"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues};
 }
 
 struct RunSetup {

@@ -38,6 +38,14 @@ void dead_ends_carry_nothing() {
     const std::vector<double> amps = branch_amps(nodes, {{1}, {2, 3}, {}, {4, 5}, {5}, {6}, {}}, BranchCluster::finished);
     require(near(amps[1], heavy), "the trunk of a chain with a dead end carries the whole current");
     require(near(amps[3], 0) && near(amps[4], 0) && near(amps[5], 0), "a dead end of short overlapping segments to a pad that draws nothing carries nothing");
+    const std::vector<BranchNode> ear{source(heavy), wire(), sink(heavy), wire(), wire(), wire(), idle()};
+    const std::vector<double> eared = branch_amps(ear, {{1}, {2}, {3, 4}, {4}, {5}, {6}, {}}, BranchCluster::finished);
+    require(near(eared[1], heavy) && near(eared[3], 0) && near(eared[4], 0) && near(eared[5], 0),
+            "a zero-current spur overlapping a loaded sink pad in a triangle carries nothing");
+    const std::vector<BranchNode> shunted{source(heavy), wire(), sink(heavy), wire(), wire(), idle()};
+    const std::vector<double> corner = branch_amps(shunted, {{1}, {2, 3}, {3}, {4}, {5}, {}}, BranchCluster::finished);
+    require(near(corner[1], heavy) && near(corner[3], 0) && near(corner[4], 0),
+            "a zero-current spur touching both a loaded trunk and the sink pad it already meets carries nothing");
 }
 
 void shared_trunks_carry_the_sum() {
@@ -81,6 +89,10 @@ void unbalanced_clusters_keep_the_whole_demand() {
     touching.push_back({});
     const std::vector<double> balanced = branch_amps(split, touching, BranchCluster::finished);
     require(near(balanced[spur], 0), "a pin's current divided among its pads still balances, so a dead end from it carries nothing");
+    const std::vector<BranchNode> ored{source(heavy), wire(), sink(heavy), wire(), source(heavy), wire(), idle()};
+    const std::vector<double> ored_amps = branch_amps(ored, {{1}, {2}, {3, 5}, {4}, {}, {6}, {}}, BranchCluster::finished);
+    require(near(ored_amps[1], heavy) && near(ored_amps[3], heavy) && near(ored_amps[5], 0),
+            "two OR-ed feeds each supplying the full drawn current charge both feed branches the full current and a zero-current spur nothing");
 }
 
 void bad_input_is_refused() {

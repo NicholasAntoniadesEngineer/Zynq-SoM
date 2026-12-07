@@ -1,5 +1,6 @@
 #include "schgen/route_board.hpp"
 #include "schgen/route_guard.hpp"
+#include "schgen/route_islands.hpp"
 #include "schgen/route_power.hpp"
 
 #include <algorithm>
@@ -550,6 +551,41 @@ bool World::pierces_safely(const Item& drilled) const {
         }
     }
     return true;
+}
+
+struct MainIslands {
+    std::vector<Islands> layers;
+    std::vector<std::map<int, std::size_t>> largest;
+};
+
+bool World::lands_on_main_plane(std::size_t layer, const Item& drilled) const {
+    if (layer >= board_.rules.layers.size() || board_.rules.layers[layer].kind != LayerKind::plane || drilled.net == no_net) return false;
+    if (!main_islands_) {
+        auto built = std::make_shared<MainIslands>();
+        std::vector<const Item*> fixed_drilled;
+        for (const Item& item : board_.fixed)
+            if (item.kind != ItemKind::keepout && (item.drill > 0 || item.first != item.last)) fixed_drilled.push_back(&item);
+        built->layers.reserve(board_.rules.layers.size());
+        built->largest.resize(board_.rules.layers.size());
+        for (std::size_t idx = 0; idx < board_.rules.layers.size(); ++idx) {
+            built->layers.emplace_back(board_, idx, fixed_drilled);
+            const Islands& isl = built->layers.back();
+            std::map<int, std::size_t> best_size;
+            for (std::size_t id = 0; id < isl.count(); ++id) {
+                const int net = isl.net(id);
+                const std::size_t sz = isl.cells(id);
+                if (best_size.count(net) == 0 || sz > best_size[net]) {
+                    best_size[net] = sz;
+                    built->largest[idx][net] = id;
+                }
+            }
+        }
+        main_islands_ = std::move(built);
+    }
+    const auto found = main_islands_->largest[layer].find(drilled.net);
+    if (found == main_islands_->largest[layer].end()) return false;
+    const std::vector<std::size_t> hit = main_islands_->layers[layer].under(drilled);
+    return std::find(hit.begin(), hit.end(), found->second) != hit.end();
 }
 
 std::size_t World::add(const Item& item) {

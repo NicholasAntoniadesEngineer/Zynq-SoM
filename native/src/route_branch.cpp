@@ -34,17 +34,23 @@ std::vector<double> branch_amps(const std::vector<BranchNode>& nodes, const std:
         std::sort(list.begin(), list.end());
         list.erase(std::unique(list.begin(), list.end()), list.end());
     }
-    double fed = 0, drawn = 0;
+    double fed = 0, drawn = 0, max_feed = 0;
     bool boundless = false;
     for (const BranchNode& node : nodes) {
         if (node.fed < 0 || node.drawn < 0) throw RouteError("route: a branch item states a negative fed or drawn current");
         fed += node.fed;
         drawn += node.drawn;
+        max_feed = std::max(max_feed, node.fed);
         boundless = boundless || node.boundless;
     }
-    const double whole = std::max(fed, drawn);
+    const double ratio = drawn > 0 ? fed / drawn : 0;
+    const double copies = std::round(ratio);
+    const bool ored = drawn > 0 && copies >= constants::ored_sources_min.value &&
+                      std::abs(ratio - copies) <= constants::balance_slack.value * copies &&
+                      max_feed <= drawn * (1 + constants::balance_slack.value);
+    const double whole = ored ? drawn : std::max(fed, drawn);
     if (whole <= 0) return value;
-    if (state == BranchCluster::finished && !boundless && std::abs(fed - drawn) > constants::balance_slack.value * whole) return std::vector<double>(count, whole);
+    if (state == BranchCluster::finished && !boundless && !ored && std::abs(fed - drawn) > constants::balance_slack.value * whole) return std::vector<double>(count, whole);
     std::vector<Side> own(count);
     Side total;
     for (std::size_t index = 0; index < count; ++index) {
@@ -131,41 +137,24 @@ std::vector<double> branch_amps(const std::vector<BranchNode>& nodes, const std:
         if (cut[index]) value[index] = most;
         if (!nodes[index].wire) value[index] = std::max(value[index], std::max(own[index].fed, own[index].drawn));
     }
-    std::vector<std::size_t> blob(count);
-    std::iota(blob.begin(), blob.end(), std::size_t{0});
-    const auto root = [&](std::size_t node) {
-        while (blob[node] != node) node = blob[node] = blob[blob[node]];
-        return node;
-    };
-    const auto loose = [&](std::size_t node) { return nodes[node].wire && !cut[node]; };
-    for (std::size_t index = 0; index < count; ++index)
-        if (loose(index))
-            for (const std::size_t other : near[index])
-                if (loose(other)) blob[root(index)] = root(other);
-    std::vector<double> bound(count, 0);
-    std::vector<char> bounded(count, 0);
-    for (std::size_t index = 0; index < count; ++index) {
-        if (!loose(index)) continue;
-        const std::size_t head = root(index);
-        for (const std::size_t other : near[index])
-            if (cut[other]) {
-                bound[head] = std::max(bound[head], value[other]);
-                bounded[head] = 1;
-            }
-    }
-    for (std::size_t index = 0; index < count; ++index)
-        if (loose(index)) value[index] = bounded[root(index)] ? bound[root(index)] : whole;
     for (const Block& block : blocks) {
         if (block.members.size() < static_cast<std::size_t>(constants::ring_items.value)) continue;
-        double through = 0;
+        Side others{};
+        double sum_port = 0;
         for (const std::size_t member : block.members) {
-            double hung = std::max(own[member].fed, own[member].drawn);
+            if (member == block.top) continue;
+            Side ext = own[member];
             for (const std::size_t child : children[member])
-                if (apart[child] && !(member == block.top && child == block.child)) hung += exchange(below[child]);
-            if (member == block.top && parent[member] != unset) hung += remainder[member];
-            through += hung;
+                if (apart[child]) {
+                    ext.fed += below[child].fed;
+                    ext.drawn += below[child].drawn;
+                }
+            others.fed += ext.fed;
+            others.drawn += ext.drawn;
+            sum_port += exchange(ext);
         }
-        through = std::min(whole, through);
+        sum_port += exchange({total.fed - others.fed, total.drawn - others.drawn});
+        const double through = std::min(whole, sum_port / constants::block_port_sides.value);
         for (const std::size_t member : block.members) {
             if (!nodes[member].wire || value[member] >= through) continue;
             std::vector<std::size_t> inside;
