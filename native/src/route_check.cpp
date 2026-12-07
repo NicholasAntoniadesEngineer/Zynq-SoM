@@ -3,6 +3,7 @@
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_branch.hpp"
 #include "schgen/route_islands.hpp"
+#include "schgen/route_power.hpp"
 #include "schgen/route_search.hpp"
 
 #include <algorithm>
@@ -297,11 +298,28 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         std::vector<char> taken(wires.size(), 0);
         bool arrived = false;
         std::string leak, joint;
-        while (!reached.empty() && !arrived) {
+        while (!reached.empty()) {
             const Item* from = reached.back();
             reached.pop_back();
+            bool hit = false;
             for (const Item* end : ends)
-                arrived = arrived || (from->kind != ItemKind::pad && shares_layer(*from, *end) && touching(from->shape, end->shape));
+                hit = hit || (from->kind != ItemKind::pad && shares_layer(*from, *end) && touching(from->shape, end->shape));
+            if (hit) {
+                arrived = true;
+                for (std::size_t index = 0; index < wires.size(); ++index) {
+                    const Item& other = *wires[index];
+                    if (taken[index] || other.net != net || other.kind != ItemKind::track || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
+                    const bool in_pad = std::any_of(ends.begin(), ends.end(), [&](const Item* end) {
+                        return shares_layer(other, *end) && touching(disc(other.shape.core[0], other.shape.radius), end->shape) &&
+                               (other.shape.count < 2 || touching(disc(other.shape.core[1], other.shape.radius), end->shape));
+                    });
+                    if (other.sense || other.owner == tap.first || other.owner == planned_sense || in_pad) {
+                        taken[index] = 1;
+                        reached.push_back(&other);
+                    }
+                }
+                continue;
+            }
             for (std::size_t index = 0; index < wires.size(); ++index) {
                 const Item& other = *wires[index];
                 if (taken[index] || other.net != net || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <iomanip>
 #include <sstream>
 #include <map>
@@ -1955,32 +1956,36 @@ RunReport route_all(World& world, const RunSetup& stated) {
         stitch_returns(world, laid, board.nets[static_cast<std::size_t>(one.job.net)].name, report, keeper);
     }
     part("pairs");
-    std::vector<GlobalNet> planned;
-    for (const State& state : states) {
-        if (state.coupled || (state.resumed && whole(state))) continue;
-        GlobalNet entry{state.job.net, state.job.plane, {}};
-        for (std::size_t terminal = 0; terminal < state.job.terminals.size(); ++terminal) {
-            const std::vector<std::size_t>& stub = state.stubs[terminal];
-            GlobalPin pin{stub.empty() ? state.job.terminals[terminal].centre : centre_of(world.item(stub.back())), board.rules.layers.size(), 0};
-            for (const std::vector<std::size_t>* ids : {&state.job.terminals[terminal].items, &stub})
-                for (const std::size_t id : *ids) {
-                    pin.first = std::min(pin.first, world.item(id).first);
-                    pin.last = std::max(pin.last, world.item(id).last);
-                }
-            entry.pins.push_back(pin);
+    std::optional<GlobalPlan> global_holder;
+    if (!setup.drops_alone) {
+        std::vector<GlobalNet> planned;
+        for (const State& state : states) {
+            if (state.coupled || (state.resumed && whole(state))) continue;
+            GlobalNet entry{state.job.net, state.job.plane, {}};
+            for (std::size_t terminal = 0; terminal < state.job.terminals.size(); ++terminal) {
+                const std::vector<std::size_t>& stub = state.stubs[terminal];
+                GlobalPin pin{stub.empty() ? state.job.terminals[terminal].centre : centre_of(world.item(stub.back())), board.rules.layers.size(), 0};
+                for (const std::vector<std::size_t>* ids : {&state.job.terminals[terminal].items, &stub})
+                    for (const std::size_t id : *ids) {
+                        pin.first = std::min(pin.first, world.item(id).first);
+                        pin.last = std::max(pin.last, world.item(id).last);
+                    }
+                entry.pins.push_back(pin);
+            }
+            for (std::size_t terminal = 0; terminal < state.job.terminals.size(); ++terminal)
+                for (const std::size_t tap : state.taps[terminal])
+                    planned.push_back({state.job.net, false, {entry.pins[terminal], {centre_of(world.item(tap)), world.item(tap).first, world.item(tap).last}}});
+            planned.push_back(std::move(entry));
         }
-        for (std::size_t terminal = 0; terminal < state.job.terminals.size(); ++terminal)
-            for (const std::size_t tap : state.taps[terminal])
-                planned.push_back({state.job.net, false, {entry.pins[terminal], {centre_of(world.item(tap)), world.item(tap).first, world.item(tap).last}}});
-        planned.push_back(std::move(entry));
+        global_holder.emplace(plan_global(world, planned, setup.search.via * static_cast<Nm>(constants::global_via_ratio.value)));
+        const GlobalPlan& global = *global_holder;
+        report.global = global.report.text;
+        report.global_overuse = global.report.overuse.empty() ? 0 : global.report.overuse[global.report.kept - 1];
+        report.crowded_cells = global.report.crowded;
+        setup.search.guide = &global.guide;
+        part("global plan");
+        tell("global plan in " + std::to_string(global.report.rounds) + " rounds, overuse left " + std::to_string(global.report.overuse.empty() ? 0.0 : global.report.overuse.back()));
     }
-    const GlobalPlan global = plan_global(world, planned, setup.search.via * static_cast<Nm>(constants::global_via_ratio.value));
-    report.global = global.report.text;
-    report.global_overuse = global.report.overuse.empty() ? 0 : global.report.overuse[global.report.kept - 1];
-    report.crowded_cells = global.report.crowded;
-    setup.search.guide = &global.guide;
-    part("global plan");
-    tell("global plan in " + std::to_string(global.report.rounds) + " rounds, overuse left " + std::to_string(global.report.overuse.empty() ? 0.0 : global.report.overuse.back()));
     tell("pairs coupled " + std::to_string(report.coupled_pairs) + " of " + std::to_string(couples.size()) + ", lattice points " + std::to_string(report.opened));
     report.held = keeper.held;
     report.kept_opened = keeper.opened;
@@ -2062,10 +2067,14 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     for (std::size_t other = 0; other < count; ++other) state.done[other] = other == terminal ? 0 : 1;
                     route(setup, state, false);
                     known.done = state.done[terminal] != 0;
+                    if (terminal < state.stubs.size())
+                        for (const std::size_t id : state.stubs[terminal]) known.copper.push_back(world.item(id));
                     for (const std::size_t id : state.drops[terminal]) known.copper.push_back(world.item(id));
                     world.rollback(mark);
                     state = before;
                 } else {
+                    if (terminal < state.stubs.size())
+                        for (const std::size_t id : state.stubs[terminal]) known.copper.push_back(world.item(id));
                     for (const std::size_t id : state.drops[terminal]) known.copper.push_back(world.item(id));
                 }
                 report.terminals.push_back(std::move(known));
@@ -2150,19 +2159,20 @@ RunReport route_all(World& world, const RunSetup& stated) {
         lifts.clear();
         return text.str();
     };
-    const auto faults_now = [&] {
+    const auto faults_now = [&]() -> std::pair<std::size_t, std::size_t> {
         CheckReport judged;
         timed("checking faults", [&] { judged = verify(board, world.routed()); });
-        return judged.shorts.size() + judged.clearances.size() + judged.holes.size() + judged.edges.size() + judged.keepouts.size() + judged.strays.size() + judged.splits.size() +
-               judged.starved.size() + judged.taps.size() + judged.pours.size() + (judged.capped ? 0 : judged.padded.size());
+        const std::size_t hard = judged.shorts.size() + judged.clearances.size() + judged.holes.size() + judged.edges.size() + judged.keepouts.size() + judged.strays.size() + judged.splits.size() +
+                                 judged.taps.size() + judged.pours.size() + (judged.capped ? 0 : judged.padded.size());
+        return {hard, hard + judged.starved.size()};
     };
-    std::optional<std::size_t> known_faults;
-    const auto faults_at_start = [&] {
+    std::optional<std::pair<std::size_t, std::size_t>> known_faults;
+    const auto faults_at_start = [&]() -> std::pair<std::size_t, std::size_t> {
         if (!known_faults) return faults_now();
         if (verifying_faults()) {
-            const std::size_t counted = faults_now();
+            const std::pair<std::size_t, std::size_t> counted = faults_now();
             if (counted != *known_faults)
-                throw RouteError("route: the check finds " + std::to_string(counted) + " faults on a board whose copper is the one it found " + std::to_string(*known_faults) + " on");
+                throw RouteError("route: the check finds " + std::to_string(counted.second) + " faults on a board whose copper is the one it found " + std::to_string(known_faults->second) + " on");
         }
         return *known_faults;
     };
@@ -2195,11 +2205,16 @@ RunReport route_all(World& world, const RunSetup& stated) {
         const Nm skin = board.rules.layers.front().copper;
         return std::max(entry.track, amps > 0 && skin > 0 ? width_for(amps, skin, false) : 0);
     };
-    const auto firm_by_rule = [&](std::size_t mover, Nm width) {
+    const auto firm_by_rule = [&](std::size_t mover, Nm width, const std::vector<std::size_t>& requeues) {
         std::vector<std::size_t> out;
+        const std::size_t max_requeue = static_cast<std::size_t>(constants::rip_requeues.value);
         for (std::size_t index = 0; index < states.size(); ++index) {
             if (index == mover) continue;
             const State& other = states[index];
+            if (requeues[index] >= max_requeue) {
+                out.insert(out.end(), other.items.begin(), other.items.end());
+                continue;
+            }
             if (other.job.plane) {
                 const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(other.job.net)].net_class];
                 for (std::size_t terminal = 0; terminal < other.drops.size(); ++terminal)
@@ -2215,6 +2230,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         return out;
     };
+    std::size_t stalled_passes = 0;
     for (std::size_t round = 0; round < setup.passes; ++round) {
         std::vector<std::size_t> open_now;
         for (std::size_t index = 0; index < states.size(); ++index)
@@ -2222,9 +2238,20 @@ RunReport route_all(World& world, const RunSetup& stated) {
         if (open_now.empty()) break;
         report.pass_failures.push_back(open_now.size());
         report.passes = round + 1;
-        bool changed = false;
-        for (const std::size_t failed : open_now) {
+        const std::size_t pass_mark = world.mark(), pass_had = joined_now();
+        const std::pair<std::size_t, std::size_t> pass_faults = faults_at_start();
+        const std::vector<State> pass_states = states;
+        std::deque<std::size_t> queue(open_now.begin(), open_now.end());
+        std::vector<char> queued(states.size(), 0);
+        for (const std::size_t idx : open_now) queued[idx] = 1;
+        std::vector<std::size_t> requeues(states.size(), 0);
+        std::size_t pass_ripped = 0;
+        const std::size_t max_requeue = static_cast<std::size_t>(constants::rip_requeues.value);
+        while (!queue.empty()) {
             if (stopped()) return report;
+            const std::size_t failed = queue.front();
+            queue.pop_front();
+            queued[failed] = 0;
             if (!open_of(states[failed])) continue;
             const auto settled = settled_fail.find(failed);
             if (settled != settled_fail.end() && !changed_within(settled->second)) {
@@ -2233,43 +2260,16 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 continue;
             }
             tell("round " + std::to_string(round + 1) + " open net " + name_of(failed) + ", joined " + std::to_string(joined_now()) + ", lattice points " + std::to_string(report.opened));
-            {
-                const std::size_t mark = world.mark();
-                const State plain = states[failed];
-                spent.clear();
-                lifts.clear();
-                timed("plain re-route", [&] { route(talks, states[failed], false); });
-                if (states[failed].outcome.joined < plain.outcome.joined) {
-                    const State seen = states[failed];
-                    world.rollback(mark);
-                    states[failed] = plain;
-                    states[failed].walls = seen.walls;
-                    states[failed].wall_items = seen.wall_items;
-                    states[failed].crossing = seen.crossing;
-                    states[failed].through = seen.through;
-                    states[failed].outcome.failure = seen.outcome.failure;
-                    states[failed].outcome.spent = seen.outcome.spent;
-                }
-                changed = changed || states[failed].outcome.joined > plain.outcome.joined;
-                if (states[failed].items != plain.items) {
-                    known_faults.reset();
-                    std::optional<Box> box;
-                    bound_items(states[failed].items, box);
-                    bound_items(plain.items, box);
-                    if (box) moved_log.push_back({++clock, *box});
-                }
-            }
-            if (!open_of(states[failed])) continue;
-            const std::size_t mark = world.mark(), had = joined_now(), start_faults = faults_at_start();
-            std::vector<std::size_t> touched{failed};
-            std::vector<State> before{states[failed]};
+            spent.clear();
+            lifts.clear();
+            std::optional<Box> area;
+            for (const Terminal& terminal : states[failed].job.terminals) bound_items(terminal.items, area);
+            bound_items(states[failed].items, area);
+            const std::size_t failed_before = states[failed].outcome.joined;
             std::vector<std::size_t> firm;
-            std::set<std::string> stayed;
             std::set<std::size_t> given_up;
             bool leaning = false;
             std::string tried;
-            std::optional<Box> area;
-            for (const Terminal& terminal : states[failed].job.terminals) bound_items(terminal.items, area);
             for (std::size_t attempt = 0; attempt < static_cast<std::size_t>(constants::rip_chain.value) && open_of(states[failed]); ++attempt) {
                 if (stopped()) return report;
                 State& open = states[failed];
@@ -2277,7 +2277,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 std::size_t first_open = open.job.terminals.size();
                 for (std::size_t terminal = 0; terminal < open.done.size() && first_open == open.job.terminals.size(); ++terminal)
                     if (!open.done[terminal] && given_up.count(terminal) == 0) first_open = terminal;
-                held.search.firm = firm_by_rule(failed, own_width(open, first_open));
+                held.search.firm = firm_by_rule(failed, own_width(open, first_open), requeues);
                 held.search.firm.insert(held.search.firm.end(), firm.begin(), firm.end());
                 std::sort(held.search.firm.begin(), held.search.firm.end());
                 held.search.firm.erase(std::unique(held.search.firm.begin(), held.search.firm.end()), held.search.firm.end());
@@ -2289,11 +2289,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     spent["searches through copper"].opened += report.opened - searched_opened;
                     break;
                 }
-                bound_items(open.wall_items, area);
-                if (open.through)
-                    for (const Item& item : open.through->items) area = area ? layout::united(*area, item.shape.bound()) : item.shape.bound();
                 std::vector<std::size_t> crossing;
                 std::vector<std::size_t> in_way = open.wall_items;
+                bound_items(in_way, area);
                 std::optional<Path> way = open.through;
                 std::size_t way_terminal = open.through_terminal, pin = open.job.terminals.size();
                 in_way.erase(std::remove_if(in_way.begin(), in_way.end(), [&](std::size_t id) { return std::binary_search(held.search.firm.begin(), held.search.firm.end(), id); }), in_way.end());
@@ -2318,8 +2316,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     SearchResult through = find_plane_drop(world, soft, open.job.net, from);
                     report.opened += through.opened;
                     leaning = false;
+                    std::vector<std::size_t> tree;
                     if (!through.path) {
-                        std::vector<std::size_t> tree = open.job.planted;
+                        tree = open.job.planted;
                         for (std::size_t other = 0; other < open.done.size(); ++other)
                             if (other != pin && open.done[other] && (open.taps.empty() || open.taps[other].empty())) {
                                 const std::vector<std::size_t> reached = with_stubs(open, other);
@@ -2350,6 +2349,11 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         report.opened += blocked.opened;
                         std::map<int, double> nearest;
                         note_walls(world, blocked.blockers, fixed, open.job.net, open.job.terminals[pin].centre, nearest, in_way);
+                        if (nearest.empty() && !tree.empty()) {
+                            const SearchResult blocked_lean = find_path(world, held.search, open.job.net, from, tree);
+                            report.opened += blocked_lean.opened;
+                            note_walls(world, blocked_lean.blockers, fixed, open.job.net, open.job.terminals[pin].centre, nearest, in_way);
+                        }
                         std::vector<std::pair<double, int>> ranked;
                         for (const auto& [net, away] : nearest) ranked.emplace_back(away, net);
                         std::sort(ranked.begin(), ranked.end());
@@ -2391,10 +2395,6 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 std::vector<State> moved_before;
                 for (const std::size_t other : crossing) moved_before.push_back(states[other]);
                 for (const std::size_t other : crossing) {
-                    if (std::find(touched.begin(), touched.end(), other) == touched.end()) {
-                        touched.push_back(other);
-                        before.push_back(states[other]);
-                    }
                     Nm widest = board.rules.least_track;
                     for (const std::size_t id : in_way)
                         if (world.present(id) && world.item(id).net == states[other].job.net && world.item(id).kind == ItemKind::track) widest = std::max(widest, 2 * world.item(id).shape.radius);
@@ -2402,7 +2402,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         for (const auto& [kind, count] : lift_drops(world, states[other], in_way)) lifts[kind] += count;
                     else ++lifts[lift_paths(world, states[other], in_way)];
                     tolls[static_cast<std::size_t>(states[other].job.net)] +=
-                        constants::rip_toll.value * static_cast<double>(attempt + 1) * static_cast<double>(widest) / static_cast<double>(std::max<Nm>(1, board.rules.least_track));
+                        constants::rip_toll.value * static_cast<double>(round + 1) * static_cast<double>(widest) / static_cast<double>(std::max<Nm>(1, board.rules.least_track));
                 }
                 if (way && (!open.job.plane || !open.done[way_terminal])) {
                     std::vector<std::size_t> added;
@@ -2420,72 +2420,85 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     }
                 }
                 route(held, open, false);
-                std::vector<std::size_t> stuck;
-                for (std::size_t slot = 0; slot < crossing.size(); ++slot) {
-                    route(talks, states[crossing[slot]], false);
-                    if (states[crossing[slot]].outcome.joined < moved_before[slot].outcome.joined) stuck.push_back(slot);
-                }
-                spent["moved nets and the open net laid again"].seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - relaid).count();
-                spent["moved nets and the open net laid again"].opened += report.opened - relaid_opened;
+                const bool landed = open.job.plane ? open.done[pin] != 0 : open.outcome.joined > open_before.outcome.joined;
                 std::string names;
                 for (const std::size_t other : crossing) names += " " + name_of(other);
-                const bool landed = open.job.plane ? open.done[pin] != 0 : open.outcome.joined > open_before.outcome.joined;
-                if (stuck.empty() && landed) {
-                    tried += "; moved" + names;
-                    continue;
-                }
-                world.rollback(step);
-                open = open_before;
-                for (std::size_t slot = 0; slot < crossing.size(); ++slot) states[crossing[slot]] = moved_before[slot];
-                for (const std::size_t slot : stuck) {
-                    const int net = states[crossing[slot]].job.net;
-                    for (const std::size_t id : in_way)
-                        if (world.present(id) && world.item(id).net == net) firm.push_back(id);
-                    stayed.insert(name_of(crossing[slot]));
-                }
-                if (stuck.empty()) {
+                if (!landed) {
+                    world.rollback(step);
+                    open = open_before;
+                    for (std::size_t slot = 0; slot < crossing.size(); ++slot) states[crossing[slot]] = moved_before[slot];
+                    spent["moved nets and the open net laid again"].seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - relaid).count();
+                    spent["moved nets and the open net laid again"].opened += report.opened - relaid_opened;
                     if (give_up("; moving" + names + " did not join it")) continue;
                     break;
                 }
-                std::sort(firm.begin(), firm.end());
-                firm.erase(std::unique(firm.begin(), firm.end()), firm.end());
-                tried += "; moving" + names + " was undone, as";
-                for (const std::size_t slot : stuck) tried += " " + name_of(crossing[slot]);
-                tried += " could not be laid again";
-            }
-            if (!stayed.empty()) {
-                tried += "; copper that would have to move and cannot:";
-                for (const std::string& name : stayed) tried += " " + name;
-            }
-            const std::size_t now = joined_now();
-            const std::size_t found = now >= had ? faults_now() : start_faults;
-            if (now < had || (now == had && found >= start_faults)) {
-                world.rollback(mark);
-                for (std::size_t slot = 0; slot < touched.size(); ++slot) states[touched[slot]] = before[slot];
-                if (area) settled_fail[failed] = {clock, *area};
-                known_faults = start_faults;
-                tell("  " + std::to_string(touched.size() - 1) + " nets tried for " + name_of(failed) + ", no better than its start (" + std::to_string(had) + " joined), put back (" + tried + ")");
-                tell(spent_text(name_of(failed)));
-                states[failed].tried = tried + ", so all were put back";
-                continue;
-            }
-            {
-                std::optional<Box> box;
-                for (std::size_t slot = 0; slot < touched.size(); ++slot) {
-                    bound_items(states[touched[slot]].items, box);
-                    bound_items(before[slot].items, box);
+                tolls[static_cast<std::size_t>(open.job.net)] += constants::rip_toll.value;
+                pass_ripped += crossing.size();
+                {
+                    std::optional<Box> box;
+                    bound_items(open.items, box);
+                    bound_items(open_before.items, box);
+                    for (std::size_t slot = 0; slot < crossing.size(); ++slot) bound_items(moved_before[slot].items, box);
+                    if (box) moved_log.push_back({++clock, *box});
                 }
-                if (box) moved_log.push_back({++clock, *box});
+                for (std::size_t slot = 0; slot < crossing.size(); ++slot) {
+                    const std::size_t other = crossing[slot];
+                    route(talks, states[other], false);
+                    std::optional<Box> box;
+                    bound_items(states[other].items, box);
+                    if (box) moved_log.push_back({++clock, *box});
+                    if (open_of(states[other])) {
+                        ++requeues[other];
+                        if (!queued[other] && requeues[other] <= max_requeue) {
+                            queued[other] = 1;
+                            queue.push_back(other);
+                        }
+                    }
+                }
+                spent["moved nets and the open net laid again"].seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - relaid).count();
+                spent["moved nets and the open net laid again"].opened += report.opened - relaid_opened;
+                tried += "; moved" + names;
             }
-            tell("  " + std::to_string(touched.size() - 1) + " nets moved for " + name_of(failed) + ", joined " + std::to_string(now) + " against " + std::to_string(had) + ", check faults " +
-                 std::to_string(found) + " against " + std::to_string(start_faults) + ", kept");
-            tell(spent_text(name_of(failed)));
-            known_faults = found;
+            if (open_of(states[failed]) && states[failed].outcome.joined <= failed_before && area) settled_fail[failed] = {clock, *area};
             states[failed].tried = tried;
-            report.ripped += touched.size() - 1;
-            changed = true;
+            tell(spent_text(name_of(failed)));
         }
-        if (!changed) break;
+        for (State& st : states) {
+            if (!open_of(st)) continue;
+            const std::size_t mark = world.mark();
+            const State plain = st;
+            route(talks, st, false);
+            if (st.outcome.joined < plain.outcome.joined) {
+                world.rollback(mark);
+                st = plain;
+            }
+        }
+        const std::size_t now = joined_now(), total_links = links_now();
+        const std::pair<std::size_t, std::size_t> found = now >= pass_had ? faults_now() : pass_faults;
+        const bool clean_gain = now > pass_had && found.first <= pass_faults.first && (now < total_links || found.second <= pass_faults.second);
+        const bool cleaner_same = now == pass_had && (found.first < pass_faults.first || (found.first == pass_faults.first && found.second < pass_faults.second));
+        if (clean_gain) {
+            known_faults = found;
+            report.ripped += pass_ripped;
+            stalled_passes = 0;
+            tell("round " + std::to_string(round + 1) + " PathFinder pass kept: joined " + std::to_string(now) + " against " + std::to_string(pass_had) + ", faults " + std::to_string(found.second));
+        } else if (cleaner_same) {
+            known_faults = found;
+            report.ripped += pass_ripped;
+            stalled_passes = 0;
+            tell("round " + std::to_string(round + 1) + " PathFinder pass reduced faults: " + std::to_string(found.second) + " against " + std::to_string(pass_faults.second));
+        } else if (now == pass_had && found == pass_faults && pass_ripped > 0 && round + 1 < setup.passes) {
+            known_faults = found;
+            report.ripped += pass_ripped;
+            if (++stalled_passes >= static_cast<std::size_t>(constants::stall_passes.value)) break;
+        } else {
+            if (pass_ripped == 0 && now == pass_had) break;
+            world.rollback(pass_mark);
+            states = pass_states;
+            known_faults = pass_faults;
+            tell("round " + std::to_string(round + 1) + " PathFinder pass rolled back: joined " + std::to_string(now) + " against " + std::to_string(pass_had) + ", faults " + std::to_string(found.second));
+            if (pass_ripped == 0 || ++stalled_passes >= static_cast<std::size_t>(constants::stall_passes.value)) break;
+        }
     }
     stage("negotiation rounds", joined_now());
     RunSetup exact = setup;

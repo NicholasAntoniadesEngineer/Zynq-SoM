@@ -666,6 +666,10 @@ void run(const std::filesystem::path &root, const std::string &name, const std::
         // Current generated boards below still use the current project policy.
         fixture_policy.interface_reference_labels_only=false;
         fixture_policy.silk_to_floor=false;fixture_policy.title_inside=false;
+        fixture_policy.default_track=default_pcb_emit_policy().default_track;
+        fixture_policy.default_clearance=default_pcb_emit_policy().default_clearance;
+        fixture_policy.power_clearance=default_pcb_emit_policy().power_clearance;
+        fixture_policy.pour_clearance=default_pcb_emit_policy().pour_clearance;
         require(render_pcb(expected,fixture_policy).pcb==
                     read(root/"native/tests/data/pcb_emit"/(name+".kicad_pcb")),
                 name+" immutable model still renders exact historical PCB bytes");

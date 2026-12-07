@@ -33,7 +33,23 @@ inline constexpr NamedConstant press_spread{"press_spread", 1.5, "ratio", "polic
     "a power seed above 0 draws the growth of the sharing charge between the reference growth divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from four thirds to three, every draw still growing the charge each round"};
 inline constexpr NamedConstant pinch_spread{"pinch_spread", 4, "ratio", "policy",
     "a power seed above 0 draws how much dearer a tight cell is between the reference ratio divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from two, where a rail squeezes through a tight place unless the wide way is under twice as long, to thirty-two, where it goes round almost any tight place"};
-inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds, power_relief, press_spread, pinch_spread};
+inline constexpr NamedConstant plane_min_amps{"plane_min_amps", 0.5, "A", "policy",
+    "minimum total rail current for a power rail to claim an inner power plane region on a multi-rail board; below this, a rail with few pads routes cleanly as standard outer power tracks without fragmenting the power planes"};
+inline constexpr NamedConstant plane_min_pins{"plane_min_pins", 16, "pads", "policy",
+    "minimum pad count for a low-current distribution rail to claim an inner power plane region on a multi-rail board instead of routing as tracks"};
+inline constexpr NamedConstant plane_rail_cap{"plane_rail_cap", 4, "rails", "policy",
+    "candidate rail count above which local low-current rails stay off the inner power planes so only bulk distribution rails divide the plane copper"};
+inline constexpr NamedConstant drop_trials{"drop_trials", 16, "sites", "policy",
+    "most spaced legal candidate via-line sites evaluated with max-flow around one heavy pin in drop_for, nearest first, preventing quadratic blow-up on 5 A+ rails"};
+inline constexpr NamedConstant drop_stride{"drop_stride", 2, "cells", "policy",
+    "grid-cell stride for scanning distant drop_for candidates beyond the immediate pad ring, sampling every 0.5 mm instead of every 0.25 mm"};
+inline constexpr NamedConstant judge_starts{"judge_starts", 8, "sites", "policy",
+    "most spaced landing sites around one heavy pad checked with local max-flow in Planner::judge; PourGuard and judge_pours still run exact full-pour checks"};
+inline constexpr NamedConstant drop_hold_rounds{"drop_hold_rounds", 4, "rounds", "policy",
+    "most cumulative retry rounds in lay_tracks holding displaced plane-pin drop vias while rerouting off-plane power rails and sense tracks"};
+inline constexpr NamedConstant rail_lay_passes{"rail_lay_passes", 3, "passes", "policy",
+    "maximum negotiation passes used when laying off-plane power rails and Kelvin sense tracks inside route-power"};
+inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds, power_relief, press_spread, pinch_spread, plane_min_amps, plane_min_pins, plane_rail_cap, drop_trials, drop_stride, judge_starts, drop_hold_rounds, rail_lay_passes};
 inline constexpr SearchConstant axis_lay{"axis_lay", 9, "search axis A9, the order a power seed lays the rails of one power layer in every round and settles them in, rails that need more than the least width first"};
 inline constexpr SearchConstant axis_offer{"axis_offer", 10, "search axis A10, the order a power seed gives the rails a power layer in and offers them another"};
 inline constexpr SearchConstant axis_press{"axis_press", 11, "search axis A11, the growth of the sharing charge a power seed draws"};
@@ -63,6 +79,7 @@ struct PowerVariant {
     std::uint64_t seed = 0;
     double press = constants::power_press.value, pinch = constants::power_pinch.value;
     bool settle_laid = false;
+    bool relief = true;
 };
 
 PowerVariant power_variant(std::uint64_t seed);

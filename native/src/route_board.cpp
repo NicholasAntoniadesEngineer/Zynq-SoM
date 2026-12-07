@@ -379,7 +379,8 @@ void World::index(std::size_t id, bool insert) {
 }
 
 bool World::kept_apart(const Item& candidate, const Item& other) const {
-    if (candidate.sense == other.sense) return false;
+    if (!candidate.sense && !other.sense) return false;
+    if (candidate.sense && other.sense) return candidate.owner != other.owner;
     const Item& sensing = candidate.sense ? candidate : other;
     const Item& met = candidate.sense ? other : candidate;
     if (met.kind != ItemKind::pad) return true;
@@ -422,13 +423,19 @@ template <typename Visit> void World::each_near(const Item& candidate, const Vis
                 }
 }
 
-std::vector<std::size_t> World::conflicts(const Item& candidate) const {
-    std::vector<std::size_t> found;
+void World::conflicts_into(const Item& candidate, std::vector<std::size_t>& out, int ignore_net) const {
+    out.clear();
     each_near(candidate, [&](std::size_t id) {
-        if (clash(candidate, items_[id])) found.push_back(id);
+        if (ignore_net != no_net && items_[id].net == ignore_net) return true;
+        if (clash(candidate, items_[id])) out.push_back(id);
         return true;
     });
-    std::sort(found.begin(), found.end());
+    if (out.size() > 1) std::sort(out.begin(), out.end());
+}
+
+std::vector<std::size_t> World::conflicts(const Item& candidate) const {
+    std::vector<std::size_t> found;
+    conflicts_into(candidate, found, no_net);
     return found;
 }
 

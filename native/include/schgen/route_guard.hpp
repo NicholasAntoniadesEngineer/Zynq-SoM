@@ -49,7 +49,7 @@ public:
 private:
     struct Judge {
         std::size_t need = 0, cap = 0, flow = 0;
-        bool twin = false;
+        bool twin = false, maxed = false;
         std::vector<std::int32_t> source_of, sink_of;
         std::vector<std::size_t> source_room, sink_room, emitted, absorbed;
         std::vector<char> used;
@@ -70,7 +70,7 @@ private:
         bool applied = false;
     };
     struct Flow {
-        std::size_t flow = 0;
+        std::size_t index = 0, flow = 0;
         std::vector<std::int32_t> path;
     };
     struct Hole {
@@ -132,14 +132,14 @@ private:
 
     void discover();
     std::vector<PourLoad> loads_of(int net, bool routed) const;
-    bool reland(Pour& pour, std::vector<char>& moved) const;
+    bool reland(Pour& pour, std::vector<char>& moved, std::vector<char>& pin_changed) const;
     void place(const Pour& pour, Judge& judge) const;
     void share(const Pour& pour, Judge& judge) const;
     bool touches(const Pour& pour, const Item& drilled) const;
     bool settle(Pour& pour);
     Tile& tile_of(Pour& pour, const Site& key) const;
     void refresh(Pour& pour);
-    void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved) const;
+    void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed) const;
     bool keeps(const Pour& pour, const Item& drilled);
     void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
     bool reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths, bool& whole);

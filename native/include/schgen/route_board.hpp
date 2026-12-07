@@ -167,6 +167,7 @@ public:
     bool present(std::size_t id) const { return live_[id] != 0; }
     std::optional<Conflict> conflict(const Item& candidate) const;
     std::vector<std::size_t> conflicts(const Item& candidate) const;
+    void conflicts_into(const Item& candidate, std::vector<std::size_t>& out, int ignore_net = no_net) const;
     bool clear_of(const Item& candidate) const;
     std::vector<std::size_t> meeting(const Item& candidate) const;
     bool pierces_safely(const Item& drilled) const;

@@ -255,7 +255,8 @@ void PourGuard::share(const Pour& pour, Judge& judge) const {
     rooms(judge.to, judge.sink_room);
 }
 
-bool PourGuard::reland(Pour& pour, std::vector<char>& moved) const {
+bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& pin_changed) const {
+    pin_changed.assign(pour.pins.size(), 0);
     const Board& board = world_.board();
     const std::vector<PourLoad> loads = loads_of(pour.net, true);
     std::map<std::size_t, const PourLoad*> holding;
@@ -265,7 +266,8 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved) const {
     const Nm coarse = static_cast<Nm>(constants::current_cell.value);
     const ViaKind& kind = board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(pour.net)].net_class].via];
     bool changed = false;
-    for (Pin& pin : pour.pins) {
+    for (std::size_t pin_idx = 0; pin_idx < pour.pins.size(); ++pin_idx) {
+        Pin& pin = pour.pins[pin_idx];
         if (pin.settled) continue;
         std::vector<std::size_t> landed;
         std::size_t count = 0;
@@ -288,6 +290,7 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved) const {
         for (const std::size_t at : pin.cells) moved[at] = 1;
         for (const std::size_t at : landed) moved[at] = 1;
         pin.cells = std::move(landed);
+        pin_changed[pin_idx] = 1;
         changed = true;
     }
     return changed;
@@ -326,70 +329,124 @@ void PourGuard::refresh(Pour& pour) {
     pour.settled = world_.changes();
     bool cutting = false, freeing = false, joined = false;
     std::vector<char> moved(pour.picture.copper.size(), 0);
+    std::vector<std::size_t> newly_cut, changed;
     for (Join& join : pour.joins) {
         const bool live = world_.present(join.id);
         if (live == join.applied) continue;
         join.applied = live;
         joined = true;
     }
-    const bool landed = joined && reland(pour, moved);
+    std::vector<char> pin_changed;
+    const bool landed = joined && reland(pour, moved, pin_changed);
     for (Hole& hole : pour.holes) {
         const bool live = world_.present(hole.id);
         if (live == hole.applied) continue;
         hole.applied = live;
         for (const std::size_t at : hole.cells) {
-            if (live) ++pour.blocked[at];
-            else --pour.blocked[at];
-            moved[at] = 1;
+            if (live) {
+                if (++pour.blocked[at] == 1) {
+                    newly_cut.push_back(at);
+                    if (!moved[at]) {
+                        moved[at] = 1;
+                        changed.push_back(at);
+                    }
+                    cutting = true;
+                }
+            } else {
+                if (--pour.blocked[at] == 0) {
+                    if (!moved[at]) {
+                        moved[at] = 1;
+                        changed.push_back(at);
+                    }
+                    freeing = true;
+                }
+            }
         }
-        (live ? cutting : freeing) = true;
     }
     if (!cutting && !freeing && !landed) return;
     std::vector<Flow> before;
-    for (Judge& judge : pour.judges) {
+    for (std::size_t idx = 0; idx < pour.judges.size(); ++idx) {
+        Judge& judge = pour.judges[idx];
         judge.wrote.clear();
-        before.push_back({judge.flow, judge.path});
-    }
-    for (Judge& judge : pour.judges) {
-        bool fresh = false;
+        bool pin_hit = false;
         if (landed) {
-            const std::vector<std::size_t> sources = judge.source_room, sinks = judge.sink_room;
+            for (const std::size_t p : judge.from)
+                if (pin_changed[p]) {
+                    pin_hit = true;
+                    break;
+                }
+            for (std::size_t i = 0; !pin_hit && i < judge.to.size(); ++i)
+                if (pin_changed[judge.to[i]]) pin_hit = true;
+        }
+        if (pin_hit) {
             share(pour, judge);
             place(pour, judge);
-            fresh = sources != judge.source_room || sinks != judge.sink_room;
         }
-        if (fresh) {
-            for (std::size_t at = 0; at < judge.used.size(); ++at)
-                if (judge.used[at] || judge.feeder[at] != none || judge.outlet[at] != none) judge.wrote.push_back(at);
-            std::fill(judge.used.begin(), judge.used.end(), 0);
-            std::fill(judge.feeder.begin(), judge.feeder.end(), none);
-            std::fill(judge.outlet.begin(), judge.outlet.end(), none);
-            std::fill(judge.emitted.begin(), judge.emitted.end(), 0);
-            std::fill(judge.absorbed.begin(), judge.absorbed.end(), 0);
-            judge.direct.clear();
-            judge.flow = 0;
-        } else if (cutting || landed)
+        bool hit_cut = false;
+        if (!pin_hit && cutting) {
+            for (const std::size_t at : newly_cut)
+                if (judge.used[at] || judge.source_of[at] != none || judge.sink_of[at] != none) {
+                    hit_cut = true;
+                    break;
+                }
+        }
+        const bool can_grow = judge.flow < judge.cap && (!judge.maxed || freeing || pin_hit);
+        if (!pin_hit && !hit_cut && !can_grow) continue;
+        before.push_back({idx, judge.flow, judge.path});
+        const std::size_t old_flow = judge.flow;
+        if (hit_cut || pin_hit) {
             cut(pour, judge);
-        if (judge.flow < judge.cap) augment(pour, judge, judge.cap);
+            if (judge.flow < old_flow) judge.maxed = false;
+        }
+        if (freeing || pin_hit) judge.maxed = false;
+        if (judge.flow < judge.cap && !judge.maxed) augment(pour, judge, judge.cap);
         label(judge);
     }
-    forget(pour, before, moved);
+    forget(pour, before, moved, changed);
 }
 
-void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved) const {
-    for (std::size_t one = 0; one < pour.judges.size(); ++one)
-        if (before[one].flow != pour.judges[one].flow) {
+void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed) const {
+    for (const Flow& old : before)
+        if (old.flow != pour.judges[old.index].flow) {
             for (Tile& tile : pour.tiles) {
                 tile.verdicts.clear();
                 tile.cuts.clear();
             }
             return;
         }
+    const IslandPicture& picture = pour.picture;
+    if (before.empty()) {
+        if (changed.empty() || pour.tiles.empty()) return;
+        std::vector<std::pair<Nm, Nm>> pts;
+        pts.reserve(changed.size());
+        for (const std::size_t at : changed) pts.emplace_back(static_cast<Nm>(at) % picture.columns, static_cast<Nm>(at) / picture.columns);
+        const auto touched_fast = [&](const Box& centres, Nm radius) {
+            const Nm range = pour.reach + radius, step = picture.step;
+            const Nm first_column = floor_of(centres.x0 - range - picture.origin.x, step) - 1, last_column = floor_of(centres.x1 + range - picture.origin.x, step) + 1;
+            const Nm first_row = floor_of(centres.y0 - range - picture.origin.y, step) - 1, last_row = floor_of(centres.y1 + range - picture.origin.y, step) + 1;
+            const Nm grow = static_cast<Nm>(constants::reroute_reach.value) * (std::max(last_column - first_column, last_row - first_row) + 1) + 1;
+            const Nm low_column = std::max<Nm>(0, first_column - grow), high_column = std::min(picture.columns - 1, last_column + grow);
+            const Nm low_row = std::max<Nm>(0, first_row - grow), high_row = std::min(picture.rows - 1, last_row + grow);
+            if (low_column > high_column || low_row > high_row) return false;
+            for (const auto& [col, row] : pts)
+                if (col >= low_column && col <= high_column && row >= low_row && row <= high_row) return true;
+            return false;
+        };
+        for (Tile& tile : pour.tiles) {
+            if ((tile.verdicts.empty() && tile.cuts.empty()) || !touched_fast(tile.centres, tile.radius)) continue;
+            for (auto entry = tile.verdicts.begin(); entry != tile.verdicts.end();) {
+                const Site& key = entry->first;
+                entry = touched_fast({key.x, key.y, key.x, key.y}, key.radius) ? tile.verdicts.erase(entry) : std::next(entry);
+            }
+            for (auto entry = tile.cuts.begin(); entry != tile.cuts.end();) entry = touched_fast(entry->second.centres, 0) ? tile.cuts.erase(entry) : std::next(entry);
+        }
+        return;
+    }
     const std::size_t count = moved.size();
     std::vector<char> local(count), old_hit(count), new_hit(count);
-    for (std::size_t one = 0; one < pour.judges.size(); ++one) {
-        const Flow& old = before[one];
-        const Judge& now = pour.judges[one];
+    for (const Flow& old : before) {
+        const Judge& now = pour.judges[old.index];
+        if (now.wrote.empty()) continue;
         std::fill(local.begin(), local.end(), 0);
         std::fill(old_hit.begin(), old_hit.end(), 0);
         std::fill(new_hit.begin(), new_hit.end(), 0);
@@ -402,7 +459,6 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
             if (local[at] || (old.path[at] != none && old_hit[static_cast<std::size_t>(old.path[at])]) || (now.path[at] != none && new_hit[static_cast<std::size_t>(now.path[at])]))
                 moved[at] = 1;
     }
-    const IslandPicture& picture = pour.picture;
     const std::size_t columns = static_cast<std::size_t>(picture.columns), rows = static_cast<std::size_t>(picture.rows);
     std::vector<std::uint32_t> sum((columns + 1) * (rows + 1), 0);
     for (std::size_t row = 0; row < rows; ++row)
@@ -759,15 +815,18 @@ void PourGuard::cut(const Pour& pour, Judge& judge) const {
         bool whole = judge.source_of[source] != none && open(source);
         std::size_t last = start;
         for (std::int32_t at = static_cast<std::int32_t>(start); at != none; at = next[static_cast<std::size_t>(at)]) {
-            whole = whole && open(static_cast<std::size_t>(at));
-            last = static_cast<std::size_t>(at);
+            const std::size_t cell = static_cast<std::size_t>(at);
+            whole = whole && open(cell) && judge.source_of[cell] == none && judge.sink_of[cell] == none;
+            last = cell;
         }
         const std::int32_t outlet = judge.outlet[last];
         whole = whole && outlet != none && judge.sink_of[static_cast<std::size_t>(outlet)] != none && open(static_cast<std::size_t>(outlet));
         if (!whole) continue;
+        const std::size_t src_slot = static_cast<std::size_t>(judge.source_of[source]), snk_slot = static_cast<std::size_t>(judge.sink_of[static_cast<std::size_t>(outlet)]);
+        if (judge.emitted[src_slot] >= judge.source_room[src_slot] || judge.absorbed[snk_slot] >= judge.sink_room[snk_slot]) continue;
         for (std::int32_t at = static_cast<std::int32_t>(start); at != none; at = next[static_cast<std::size_t>(at)]) keep[static_cast<std::size_t>(at)] = 1;
-        ++judge.emitted[static_cast<std::size_t>(judge.source_of[source])];
-        ++judge.absorbed[static_cast<std::size_t>(judge.sink_of[static_cast<std::size_t>(outlet)])];
+        ++judge.emitted[src_slot];
+        ++judge.absorbed[snk_slot];
         ++flow;
     }
     for (std::size_t at = 0; at < count; ++at)
@@ -779,16 +838,19 @@ void PourGuard::cut(const Pour& pour, Judge& judge) const {
         }
     judge.direct.erase(std::remove_if(judge.direct.begin(), judge.direct.end(),
                                       [&](const std::pair<std::size_t, std::size_t>& unit) {
-                                          const bool gone = !open(unit.first) || !open(unit.second) || judge.source_of[unit.first] == none || judge.sink_of[unit.second] == none;
-                                          if (gone) judge.wrote.insert(judge.wrote.end(), {unit.first, unit.second});
-                                          return gone;
+                                          const bool gone = !open(unit.first) || !open(unit.second) || judge.source_of[unit.first] == none || judge.sink_of[unit.second] == none ||
+                                                            judge.emitted[static_cast<std::size_t>(judge.source_of[unit.first])] >= judge.source_room[static_cast<std::size_t>(judge.source_of[unit.first])] ||
+                                                            judge.absorbed[static_cast<std::size_t>(judge.sink_of[unit.second])] >= judge.sink_room[static_cast<std::size_t>(judge.sink_of[unit.second])];
+                                          if (gone) {
+                                              judge.wrote.insert(judge.wrote.end(), {unit.first, unit.second});
+                                              return true;
+                                          }
+                                          ++judge.emitted[static_cast<std::size_t>(judge.source_of[unit.first])];
+                                          ++judge.absorbed[static_cast<std::size_t>(judge.sink_of[unit.second])];
+                                          ++flow;
+                                          return false;
                                       }),
                        judge.direct.end());
-    for (const auto& [from, to] : judge.direct) {
-        ++judge.emitted[static_cast<std::size_t>(judge.source_of[from])];
-        ++judge.absorbed[static_cast<std::size_t>(judge.sink_of[to])];
-        ++flow;
-    }
     judge.flow = flow;
 }
 
@@ -825,7 +887,10 @@ void PourGuard::augment(const Pour& pour, Judge& judge, std::size_t goal) {
         if (judge.source_of[at] != none && open(at)) sources.push_back(at);
         sinking = sinking || (judge.sink_of[at] != none && open(at));
     }
-    if (sources.empty() || !sinking) return;
+    if (sources.empty() || !sinking) {
+        judge.maxed = true;
+        return;
+    }
     if (came_.size() < 2 * count) {
         came_.assign(2 * count, 0);
         stamps_.assign(2 * count, 0);
@@ -846,7 +911,10 @@ void PourGuard::augment(const Pour& pour, Judge& judge, std::size_t goal) {
             came_[node(at, true)] = static_cast<std::uint32_t>(node(at, true));
             line_[tail++] = static_cast<std::uint32_t>(node(at, true));
         }
-        if (tail == 0) return;
+        if (tail == 0) {
+            judge.maxed = true;
+            return;
+        }
         std::size_t reached = 2 * count;
         const auto visit = [&](std::size_t next, std::size_t via) {
             if (stamps_[next] == stamp_) return;
@@ -877,6 +945,7 @@ void PourGuard::augment(const Pour& pour, Judge& judge, std::size_t goal) {
             }
         }
         if (reached == 2 * count) {
+            judge.maxed = true;
             judge.neck.clear();
             for (std::size_t at = 0; at < count; ++at)
                 if (judge.used[at] && stamps_[node(at, false)] == stamp_ && stamps_[node(at, true)] != stamp_) judge.neck.push_back(at);

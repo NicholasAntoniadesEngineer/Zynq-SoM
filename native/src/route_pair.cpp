@@ -188,7 +188,8 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     const PairGate near_gate = gate_of(ends.near_first, ends.near_second), far_gate = gate_of(ends.far_first, ends.far_second);
     const Nm reach = static_cast<Nm>(constants::pair_reach.value);
     const ViaKind& drilled = board.rules.vias[entry.via];
-    const Nm apart_by = std::max(drilled.pad + entry.clearance, drilled.drill + board.rules.hole_spacing) + static_cast<Nm>(constants::pair_via_margin.value);
+    const Nm apart_by = std::max({drilled.pad + entry.clearance, drilled.drill + board.rules.hole_spacing, (drilled.drill + drilled.pad) / 2 + board.rules.hole_clearance}) +
+                        static_cast<Nm>(constants::pair_via_margin.value);
     PairShape shape;
     shape.partner = second;
     shape.half = entry.pair_width + entry.pair_gap / 2;

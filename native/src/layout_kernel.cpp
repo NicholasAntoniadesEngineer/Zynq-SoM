@@ -669,7 +669,7 @@ void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const 
         const Point out = turned(exit.out, pose.turn);
         const Nm half = exit.shut ? std::max(problem_.rules.exit_width, problem_.rules.exit_via) / 2 : problem_.rules.exit_width / 2;
         const Point centre{(land.x0 + land.x1) / 2, (land.y0 + land.y1) / 2};
-        const Nm length = std::max(land.x1 - land.x0, land.y1 - land.y0) / 2 + (exit.shut ? fan_depth(exit.pitch) : problem_.rules.exit_reach + half);
+        const Nm length = std::max(land.x1 - land.x0, land.y1 - land.y0) / 2 + (exit.shut && exit.pitch > 0 ? fan_depth(exit.pitch) : problem_.rules.exit_reach + half);
         const Point end{centre.x + out.x * length, centre.y + out.y * length};
         const Nm across_x = out.x == 0 ? half : 0, across_y = out.y == 0 ? half : 0;
         const Nm seated = length - half;

@@ -190,8 +190,9 @@ public:
         for (Rail& rail : rails_) grow(rail);
         std::vector<std::size_t> disputed;
         for (std::size_t round = 0; round < static_cast<std::size_t>(constants::power_rounds.value); ++round) {
-            disputed.push_back(contested());
-            if (disputed.back() == 0) break;
+            const std::size_t count = contested();
+            disputed.push_back(count);
+            if (count == 0) break;
             press_ *= variant_.press;
             for (Rail& rail : rails_) {
                 lift(rail);
@@ -297,16 +298,21 @@ private:
         const Nm widest = count > 1 ? std::max(closest, needs / static_cast<Nm>(count - 1)) : closest;
         const Box box = (*pad)->shape.bound();
         const Point from = centre_of(**pad);
+        const bool tapped = std::any_of(board_.taps.begin(), board_.taps.end(), [&](const auto& tap) { return tap.second == (*pad)->owner; });
+        const Nm sense_gap = entry.clearance + (board_.rules.least_track + 1) / 2;
         const int self = static_cast<int>(rail_of_.at(load.net));
         const std::int64_t first_column = std::max<std::int64_t>(0, (box.x0 - reach - grid_.origin.x) / grid_.cell), last_column = std::min(grid_.columns - 1, (box.x1 + reach - grid_.origin.x) / grid_.cell);
         const std::int64_t first_row = std::max<std::int64_t>(0, (box.y0 - reach - grid_.origin.y) / grid_.cell), last_row = std::min(grid_.rows - 1, (box.y1 + reach - grid_.origin.y) / grid_.cell);
         std::vector<std::pair<Nm, std::size_t>> cells;
+        const std::int64_t stride = static_cast<std::int64_t>(constants::drop_stride.value);
         for (std::int64_t row = first_row; row <= last_row; ++row)
             for (std::int64_t column = first_column; column <= last_column; ++column) {
                 const std::size_t at = grid_.index(column, row);
                 if (owner[at] != self) continue;
                 const Nm away = apart_from(grid_.centre(column, row), box);
-                if (away <= reach) cells.emplace_back(away, at);
+                if (away > reach) continue;
+                if (away > 4 * grid_.cell && ((row - first_row) % stride != 0 || (column - first_column) % stride != 0)) continue;
+                cells.emplace_back(away, at);
             }
         std::stable_sort(cells.begin(), cells.end(), [](const auto& one, const auto& other) { return one.first < other.first; });
         const std::size_t steps = static_cast<std::size_t>((widest - closest) / grid_.cell);
@@ -322,7 +328,18 @@ private:
                 if (!fits(load.net, spot) || !on.holds(load.net, spot, margin, &grid) || !clear_of(via(board_, load.net, spot), chosen)) return std::nullopt;
                 vias.push_back(spot);
             }
-            const Item feeder{ItemKind::track, load.net, face, face, capsule(from, vias.back(), (width + 1) / 2), 0, {}, 0};
+            Point anchor = from;
+            if (tapped) {
+                const Nm half_w = (box.x1 - box.x0) / 2, half_h = (box.y1 - box.y0) / 2;
+                const Nm shift_x = static_cast<Nm>(std::llround(static_cast<double>(half_w) * across / length));
+                const Nm shift_y = static_cast<Nm>(std::llround(static_cast<double>(half_h) * down / length));
+                anchor = {std::clamp(from.x + shift_x, box.x0, box.x1), std::clamp(from.y + shift_y, box.y0, box.y1)};
+            }
+            const Item feeder{ItemKind::track, load.net, face, face, capsule(anchor, vias.back(), (width + 1) / 2), 0, {}, 0};
+            if (tapped) {
+                const std::array<Point, 4> corners{{{box.x0, box.y0}, {box.x1, box.y0}, {box.x1, box.y1}, {box.x0, box.y1}}};
+                if (std::none_of(corners.begin(), corners.end(), [&](Point corner) { return apart(feeder.shape, disc(corner, 0), sense_gap); })) return std::nullopt;
+            }
             if (!schgen::route::within(feeder.shape, board_.outline, board_.rules.edge_clearance) || !world_.conflicts(feeder).empty() || !clear_of(feeder, chosen)) return std::nullopt;
             std::vector<const Item*> sources;
             Box hull{start.x, start.y, start.x, start.y};
@@ -343,23 +360,36 @@ private:
             const Nm edge = static_cast<Nm>(constants::current_cell.value);
             const Box window{hull.x0 - out - edge, hull.y0 - out - edge, hull.x1 + out + edge, hull.y1 + out + edge};
             const Nm has = islands.width_between(under.front(), sources, sinks, needs, nullptr, &window);
-            return PinDrop{load.net, (*pad)->owner, face, from, width, needs, has, vias};
+            return PinDrop{load.net, (*pad)->owner, face, anchor, width, needs, has, vias};
         };
         std::optional<PinDrop> best;
+        std::vector<Point> tried_starts;
+        const std::size_t limit = static_cast<std::size_t>(constants::drop_trials.value);
         for (const auto& [away, at] : cells) {
+            if (tried_starts.size() >= limit) break;
             const Point start = grid_.centre(grid_.column_of(at), grid_.row_of(at));
+            if (std::any_of(tried_starts.begin(), tried_starts.end(), [&](Point done) { return spacing(done, start) < kind.pad; })) continue;
             const double across = static_cast<double>(start.x - from.x), down = static_cast<double>(start.y - from.y), length = std::hypot(across, down);
             if (length == 0) continue;
             for (std::size_t spread = steps + 1; spread-- > 0;) {
                 const std::optional<PinDrop> line = line_at(start, across, down, length, closest + static_cast<Nm>(spread) * grid_.cell);
                 if (!line) continue;
+                tried_starts.push_back(start);
                 if (!best || line->has > best->has) best = line;
                 if (line->has < needs) break;
-                for (std::size_t tighter = 0; tighter < spread; ++tighter) {
-                    const std::optional<PinDrop> closer = line_at(start, across, down, length, closest + static_cast<Nm>(tighter) * grid_.cell);
-                    if (closer && closer->has >= needs) return closer;
+                std::size_t low = 0, high = spread;
+                std::optional<PinDrop> kept = line;
+                while (low < high) {
+                    const std::size_t mid = low + (high - low) / 2;
+                    const std::optional<PinDrop> closer = line_at(start, across, down, length, closest + static_cast<Nm>(mid) * grid_.cell);
+                    if (closer && closer->has >= needs) {
+                        kept = closer;
+                        high = mid;
+                    } else {
+                        low = mid + 1;
+                    }
                 }
-                return line;
+                return kept;
             }
         }
         return best;
@@ -438,20 +468,30 @@ private:
     }
 
     void widen(Rail& rail) {
-        rail.roomy.assign(cells_, 0);
-        for (std::size_t at = 0; at < cells_; ++at) {
-            std::size_t free = 0;
-            within(at, least_, [&](std::size_t beside) { free += rail.open[beside] ? 1 : 0; });
-            rail.roomy[at] = free == static_cast<std::size_t>((2 * least_ + 1) * (2 * least_ + 1));
-        }
+        const std::size_t columns = static_cast<std::size_t>(grid_.columns), rows = static_cast<std::size_t>(grid_.rows), stride = columns + 1;
+        std::vector<std::uint32_t> sum((rows + 1) * stride, 0);
+        for (std::size_t row = 0; row < rows; ++row)
+            for (std::size_t column = 0; column < columns; ++column)
+                sum[(row + 1) * stride + column + 1] = sum[row * stride + column + 1] + sum[(row + 1) * stride + column] - sum[row * stride + column] + static_cast<std::uint32_t>(rail.open[row * columns + column] ? 1 : 0);
+        const auto fills = [&](std::int64_t radius, std::vector<char>& out, const std::vector<char>* filter) {
+            out.assign(cells_, 0);
+            const std::uint32_t whole = static_cast<std::uint32_t>((2 * radius + 1) * (2 * radius + 1));
+            if (grid_.columns <= 2 * radius || grid_.rows <= 2 * radius) return;
+            for (std::int64_t row = radius; row + radius < grid_.rows; ++row) {
+                const std::size_t y0 = static_cast<std::size_t>(row - radius), y1 = static_cast<std::size_t>(row + radius + 1);
+                for (std::int64_t column = radius; column + radius < grid_.columns; ++column) {
+                    const std::size_t at = grid_.index(column, row);
+                    if (filter && !(*filter)[at]) continue;
+                    const std::size_t x0 = static_cast<std::size_t>(column - radius), x1 = static_cast<std::size_t>(column + radius + 1);
+                    const std::uint32_t free = sum[y1 * stride + x1] - sum[y0 * stride + x1] - sum[y1 * stride + x0] + sum[y0 * stride + x0];
+                    out[at] = free == whole ? 1 : 0;
+                }
+            }
+        };
+        fills(least_, rail.roomy, nullptr);
         rail.broad = rail.roomy;
         if (rail.trunk == least_) return;
-        for (std::size_t at = 0; at < cells_; ++at) {
-            if (!rail.roomy[at]) continue;
-            std::size_t free = 0;
-            within(at, rail.trunk, [&](std::size_t beside) { free += rail.open[beside] ? 1 : 0; });
-            rail.broad[at] = free == static_cast<std::size_t>((2 * rail.trunk + 1) * (2 * rail.trunk + 1));
-        }
+        fills(rail.trunk, rail.broad, &rail.roomy);
     }
 
     bool inner() const { return layer_ > 0 && layer_ + 1 < board_.rules.layers.size(); }
@@ -776,7 +816,8 @@ private:
             return sum;
         };
         std::vector<std::pair<int, int>> pushes;
-        for (std::size_t round = 0; round < static_cast<std::size_t>(constants::power_relief.value); ++round) {
+        const std::size_t relief_rounds = variant_.relief ? static_cast<std::size_t>(constants::power_relief.value) : 0;
+        for (std::size_t round = 0; round < relief_rounds; ++round) {
             int tight = unowned;
             Nm worst = 0;
             for (std::size_t index = 0; index < plan.rails.size(); ++index)
@@ -1041,8 +1082,12 @@ private:
             });
             const Nm nearest = ordered.front().second;
             std::vector<Point> starts;
+            const std::size_t start_limit = static_cast<std::size_t>(constants::judge_starts.value);
             for (const Spot& spot : ordered)
-                if (spot.second <= nearest + kind.pad && std::all_of(starts.begin(), starts.end(), [&](Point start) { return spacing(start, spot.first) >= kind.pad / 2; })) starts.push_back(spot.first);
+                if (starts.size() < start_limit && spot.second <= nearest + kind.pad &&
+                    std::all_of(starts.begin(), starts.end(), [&](Point start) { return spacing(start, spot.first) >= 2 * kind.pad; }))
+                    starts.push_back(spot.first);
+            if (starts.empty() && !ordered.empty()) starts.push_back(ordered.front().first);
             std::optional<PourFinding> worst;
             for (const Point start : starts) {
                 std::vector<Point> cluster{start};
@@ -1115,18 +1160,20 @@ private:
         }
         plan.drops = chosen;
         for (PourFinding& finding : judge_pours(probe, layer_, carved ? *carved : islands, loads)) findings.push_back(std::move(finding));
-        const World weighed_world(probe);
-        const PourGuard weighed(weighed_world, {layer_}, false);
-        for (const PourShortfall& gap : weighed.shortfalls(0)) {
-            PourFinding finding;
-            finding.net = gap.net;
-            finding.needs = gap.needs;
-            finding.has = gap.has;
-            finding.neck = gap.neck;
-            finding.text = base.name + ": " + board_.nets[static_cast<std::size_t>(gap.net)].name + " brings each pin its share of the current through copper " +
-                           std::to_string(layout::to_mm(gap.has)) + " mm wide where " + std::to_string(layout::to_mm(gap.needs)) +
-                           " mm is needed, as the router's guard of the pour measures it";
-            findings.push_back(std::move(finding));
+        if (findings.empty() && variant_.relief) {
+            const World weighed_world(probe);
+            const PourGuard weighed(weighed_world, {layer_}, false);
+            for (const PourShortfall& gap : weighed.shortfalls(0)) {
+                PourFinding finding;
+                finding.net = gap.net;
+                finding.needs = gap.needs;
+                finding.has = gap.has;
+                finding.neck = gap.neck;
+                finding.text = base.name + ": " + board_.nets[static_cast<std::size_t>(gap.net)].name + " brings each pin its share of the current through copper " +
+                               std::to_string(layout::to_mm(gap.has)) + " mm wide where " + std::to_string(layout::to_mm(gap.needs)) +
+                               " mm is needed, as the router's guard of the pour measures it";
+                findings.push_back(std::move(finding));
+            }
         }
         for (const PourFinding& finding : findings) {
             const auto found = rail_of_.find(finding.net);

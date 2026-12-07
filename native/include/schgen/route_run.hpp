@@ -56,7 +56,11 @@ inline constexpr NamedConstant progress_stride{"progress_stride", 50, "nets", "p
     "nets laid between two lines of the progress log in the first pass: about thirty lines on the carrier's 1500 connections, enough to see where a long run spends its time without a line per net"};
 inline constexpr NamedConstant keep_reach{"keep_reach", 3000000, "nm", "policy",
     "distance from copper laid before routing (exit stubs, the vias of pins between a pair's pads, coupled pairs and their return vias) within which a pin not yet searched is searched for its way out before the copper is kept; the length of the lane kept in front of an exit stub, which is long enough for a pin's track to leave its row and reach a via site. A pin already searched keeps the way it was found by, and is searched again only when copper is laid across that way"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million};
+inline constexpr NamedConstant rip_requeues{"rip_requeues", 2, "requeues", "policy",
+    "most times a displaced net may be re-queued for multi-hop PathFinder rip-up within one negotiation pass before its items are held firm for the rest of that pass"};
+inline constexpr NamedConstant stall_passes{"stall_passes", 2, "rounds", "policy",
+    "consecutive negotiation passes that roll back without improving joined connections or reducing faults before negotiation stops"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes};
 }
 
 struct RunSetup {

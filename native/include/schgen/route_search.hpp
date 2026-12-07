@@ -10,8 +10,8 @@
 namespace schgen::route {
 
 namespace constants {
-inline constexpr NamedConstant lattice_pitch{"lattice_pitch", 50000, "nm", "policy",
-    "spacing of the points a track may turn at; a divisor of the 0.4 mm connector pitch and half the least fabricator track, so every pad row has points on it"};
+inline constexpr NamedConstant lattice_pitch{"lattice_pitch", 100000, "nm", "policy",
+    "spacing of the points a track may turn at; 0.10 mm is an exact divisor of the 0.40 mm DF40 pitch and matches JLCPCB standard 0.10 mm track and clearance rules with four times fewer nodes than 0.05 mm"};
 inline constexpr NamedConstant turn_length{"turn_length", 200000, "nm", "policy",
     "track length a path will add to save one 45 degree turn"};
 inline constexpr NamedConstant via_length{"via_length", 2500000, "nm", "policy",
@@ -34,9 +34,21 @@ inline constexpr NamedConstant ride_length{"ride_length", 250000, "nm", "policy"
     "track length each lattice step inside another net's copper costs beyond its own, so a way goes straight across a net and not along inside it; crossing a 0.2 mm track and its clearance takes about ten steps, half the charge for entering it"};
 inline constexpr NamedConstant pair_turn{"pair_turn", 8, "ratio", "policy",
     "factor on the cost of a turn when the path is a pair's coupled run; two turns close together cannot be drawn as two parallel tracks, so a pair takes few and well separated turns"};
-inline constexpr NamedConstant pair_budget{"pair_budget", 4000000, "points", "policy",
-    "lattice points one search for a pair's coupled run may open; a pair must arrive the right way round and run straight between turns, which takes far more looking than a single track, and a board has few pairs"};
-inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, ride_length, pair_turn, pair_budget};
+inline constexpr NamedConstant pair_budget{"pair_budget", 250000, "points", "policy",
+    "lattice points one search for a pair's coupled run may open; at 0.10 mm pitch each point covers four times the area of 0.05 mm, so 250k points spans the full board without stalling on blocked pairs"};
+inline constexpr NamedConstant corridor_share{"corridor_share", 4, "ratio", "policy",
+    "divisor on search budget for the initial strict global-corridor search pass before falling back to full-window search"};
+inline constexpr NamedConstant flat_limit{"flat_limit", 12000000, "slots", "policy",
+    "maximum window slots in the stamp-indexed flat A* arena before falling back to sparse hash storage"};
+inline constexpr NamedConstant wide_pitch_floor{"wide_pitch_floor", 400000, "nm", "policy",
+    "minimum track width at which single-ended A* scales its lattice pitch up to half the track width (capped by wide_pitch_cap) so wide power rails search far fewer nodes without affecting fine signal tracks"};
+inline constexpr NamedConstant wide_pitch_cap{"wide_pitch_cap", 250000, "nm", "policy",
+    "maximum adaptive lattice pitch used for wide power rails, keeping quarter-millimetre placement accuracy while reducing A* search area by up to 6.25x relative to 0.10 mm"};
+inline constexpr NamedConstant spot_pitch{"spot_pitch", 50000, "nm", "policy",
+    "fine fallback lattice pitch used by find_path_to when landing a short breakout or plane-drop stub onto an off-grid point whose clearance envelope is narrower than a coarse lattice step"};
+inline constexpr NamedConstant gang_stub{"gang_stub", 1000, "nm", "policy",
+    "half-length of a gang-via bridge segment so emitted KiCad segments are never degenerate zero-length segments"};
+inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, ride_length, pair_turn, pair_budget, corridor_share, flat_limit, wide_pitch_floor, wide_pitch_cap, spot_pitch, gang_stub};
 }
 
 struct Lane {
