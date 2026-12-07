@@ -67,7 +67,7 @@ int main(int argc,char** argv) {
         const auto warmed=parse_run_config(parse_json_text(replaced(replaced(replaced(replaced(run_text,warm_board,warm_named),"\"squeeze\":false","\"squeeze\":true"),counts,"\"layout_seeds\":1,\"power_seeds\":1"),"\"promote\":3","\"promote\":1")));
         require(warmed.warm_start.at("carrier")==run_file,"a board may start the layout stage from a saved placement with one layout seed");
         rejects([]{board_stackup();},"no stack-up is selected");
-        apply_run_config(run_file,"carrier");
+        apply_run_config(run_file,"devkit_mini");
         const auto catalogue=load_stackups(stackup_catalogue_file());
         for(const auto& entry:catalogue.entries)require(entry.copper.size()>=4&&entry.signal_layers()>=2,"catalogue entry is not a multilayer board");
         for(const auto& entry:catalogue.entries)for(std::size_t gap=0;gap+1<entry.copper.size();++gap)
