@@ -62,15 +62,15 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
     std::vector<std::size_t>& items = lengthen_first ? result.first_items : result.second_items;
     double& length = lengthen_first ? result.first_length : result.second_length;
     const bool from_near = lengthen_first == first_short_at_near;
-    const double height = static_cast<double>(entry.pair_gap), flat = constants::pair_flat.value * static_cast<double>(entry.pair_width);
-    const double gain = 2 * height * (std::sqrt(2.0) - 1), stride = 2 * height + 2 * flat;
+    const double base_height = static_cast<double>(entry.pair_gap), flat = constants::pair_flat.value * static_cast<double>(entry.pair_width);
+    const std::size_t max_mult = static_cast<std::size_t>(constants::pair_flat.value);
     for (std::size_t step = 0; step < result.runs.size() && std::abs(gap) > limit / 2; ++step) {
         const std::array<std::size_t, 2>& run = result.runs[from_near ? step : result.runs.size() - 1 - step];
         const Item straight = world.item(run[slot]);
         const Item& partner = world.item(run[1 - slot]);
         const Point from = straight.shape.core[from_near ? 0 : 1], to = straight.shape.core[from_near ? 1 : 0];
         const double span = length_of(from, to);
-        if (span < flat + stride) continue;
+        if (span < flat + 2 * base_height + 2 * flat) continue;
         const double along_x = static_cast<double>(to.x - from.x) / span, along_y = static_cast<double>(to.y - from.y) / span;
         double out_x = -along_y, out_y = along_x;
         const Point beside = partner.shape.core[0];
@@ -82,43 +82,62 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
             return Point{from.x + static_cast<Nm>(std::llround(along_x * along + out_x * out)), from.y + static_cast<Nm>(std::llround(along_y * along + out_y * out))};
         };
         const double owed = std::abs(gap) - limit / 2;
-        const std::size_t wanted = static_cast<std::size_t>(std::ceil(owed / gain));
-        for (std::size_t count = std::min(wanted, static_cast<std::size_t>((span - flat) / stride)); count > 0; --count) {
-            const double rise = std::min(height, owed / (static_cast<double>(count) * 2 * (std::sqrt(2.0) - 1)));
-            std::vector<Point> line{from};
-            for (std::size_t bump = 0; bump < count; ++bump) {
-                const double start = flat + static_cast<double>(bump) * stride;
-                line.push_back(at(start, 0));
-                line.push_back(at(start + rise, rise));
-                line.push_back(at(start + rise + flat, rise));
-                line.push_back(at(start + 2 * rise + flat, 0));
+        std::vector<std::size_t> mults;
+        for (std::size_t mult = 1; mult <= max_mult; ++mult) {
+            const double h = static_cast<double>(mult) * base_height;
+            const double g = 2 * h * (std::sqrt(2.0) - 1), s = 2 * h + 2 * flat;
+            if (span >= flat + s && static_cast<double>(static_cast<std::size_t>((span - flat) / s)) * g >= owed) {
+                mults.push_back(mult);
+                break;
             }
-            line.push_back(to);
-            const std::size_t mark = world.mark();
-            world.remove(run[slot]);
-            std::vector<std::size_t> laid;
-            double total = 0;
-            bool clear = true;
-            for (std::size_t point = 0; clear && point + 1 < line.size(); ++point) {
-                if (line[point].x == line[point + 1].x && line[point].y == line[point + 1].y) continue;
-                const Item piece{ItemKind::track, straight.net, straight.first, straight.last, capsule(line[point], line[point + 1], straight.shape.radius), 0, {}, 0};
-                clear = !world.conflict(piece) && !crosses_split(world.board(), piece);
-                if (!clear) break;
-                laid.push_back(world.add(piece));
-                total += length_of(line[point], line[point + 1]);
+        }
+        for (std::size_t mult = max_mult; mult >= 1; --mult)
+            if (std::find(mults.begin(), mults.end(), mult) == mults.end()) mults.push_back(mult);
+        bool placed = false;
+        for (const std::size_t mult : mults) {
+            if (placed) break;
+            const double height = static_cast<double>(mult) * base_height;
+            const double gain = 2 * height * (std::sqrt(2.0) - 1), stride = 2 * height + 2 * flat;
+            if (span < flat + stride) continue;
+            const std::size_t wanted = static_cast<std::size_t>(std::ceil(owed / gain));
+            for (std::size_t count = std::min(wanted, static_cast<std::size_t>((span - flat) / stride)); count > 0; --count) {
+                const double rise = std::min(height, owed / (static_cast<double>(count) * 2 * (std::sqrt(2.0) - 1)));
+                std::vector<Point> line{from};
+                for (std::size_t bump = 0; bump < count; ++bump) {
+                    const double start = flat + static_cast<double>(bump) * stride;
+                    line.push_back(at(start, 0));
+                    line.push_back(at(start + rise, rise));
+                    line.push_back(at(start + rise + flat, rise));
+                    line.push_back(at(start + 2 * rise + flat, 0));
+                }
+                line.push_back(to);
+                const std::size_t mark = world.mark();
+                world.remove(run[slot]);
+                std::vector<std::size_t> laid;
+                double total = 0;
+                bool clear = true;
+                for (std::size_t point = 0; clear && point + 1 < line.size(); ++point) {
+                    if (line[point].x == line[point + 1].x && line[point].y == line[point + 1].y) continue;
+                    const Item piece{ItemKind::track, straight.net, straight.first, straight.last, capsule(line[point], line[point + 1], straight.shape.radius), 0, {}, 0};
+                    clear = !world.conflict(piece) && !crosses_split(world.board(), piece);
+                    if (!clear) break;
+                    laid.push_back(world.add(piece));
+                    total += length_of(line[point], line[point + 1]);
+                }
+                if (!clear) {
+                    world.rollback(mark);
+                    continue;
+                }
+                const auto place = std::find(items.begin(), items.end(), run[slot]);
+                const std::size_t where = static_cast<std::size_t>(place - items.begin());
+                items.erase(place);
+                items.insert(items.begin() + static_cast<std::ptrdiff_t>(where), laid.begin(), laid.end());
+                length += total - span;
+                gap += lengthen_first ? total - span : span - total;
+                result.bumps += count;
+                placed = true;
+                break;
             }
-            if (!clear) {
-                world.rollback(mark);
-                continue;
-            }
-            const auto place = std::find(items.begin(), items.end(), run[slot]);
-            const std::size_t where = static_cast<std::size_t>(place - items.begin());
-            items.erase(place);
-            items.insert(items.begin() + static_cast<std::ptrdiff_t>(where), laid.begin(), laid.end());
-            length += total - span;
-            gap += lengthen_first ? total - span : span - total;
-            result.bumps += count;
-            break;
         }
     }
 }
@@ -349,6 +368,10 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             stuck = world.item(pads.front()).owner + (found.exhausted ? " (search budget spent)" : " (walled in)") + " to " + std::to_string(layout::to_mm(anchor.x)) + "," +
                     std::to_string(layout::to_mm(anchor.y)) + " on " + board.rules.layers[on].name;
         if (!found.path) return false;
+        if (found.path->length > 2 * constants::breakout_reach.value) {
+            stuck = world.item(pads.front()).owner + " (uncoupled breakout detour exceeds limit)";
+            return false;
+        }
         for (const Item& item : found.path->items) {
             if (item.kind == ItemKind::track && crosses_split(board, item)) {
             blocked = " (track crosses a split in its reference plane)";

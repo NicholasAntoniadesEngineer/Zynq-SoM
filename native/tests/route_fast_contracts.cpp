@@ -1,6 +1,7 @@
 #include "schgen/route_board.hpp"
 #include "schgen/route_check.hpp"
 #include "schgen/route_guard.hpp"
+#include "schgen/route_pair.hpp"
 #include "schgen/route_power.hpp"
 #include "schgen/route_run.hpp"
 
@@ -333,6 +334,104 @@ void multihop_ripup_cascade() {
     require(fault_summary(check).empty(), "multi-hop PathFinder cascade must pass route-check cleanly: " + fault_summary(check));
 }
 
+void outer_isolation_keepout_and_taller_meander() {
+    using namespace fixture;
+    const int own = 0, foreign = 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {{"Default", track_width, clearance, 0, pair_width, pair_gap}};
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 1}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"ETH_MDI", 0}, {"FOREIGN_5V", 0}};
+    const Box iso{wall_x - unit, branch_y0, wall_x + unit, branch_y1};
+    board.iso_allowed["ethernet_isolation_outer_T1_F.Cu"] = {own};
+    board.iso_allowed["ethernet_isolation_outer_T1_B.Cu"] = {};
+    board.fixed.push_back({ItemKind::keepout, no_net, 0, 0, rectangle(iso), 0, "ethernet_isolation_outer_T1_F.Cu", 0});
+    board.fixed.push_back({ItemKind::keepout, no_net, 1, 1, rectangle(iso), 0, "ethernet_isolation_outer_T1_B.Cu", 0});
+    board.fixed.push_back(rect_pad(own, {wall_x, branch_mid_y}, pad_half, pad_half, "T1.1", 0));
+    board.fixed.push_back(rect_pad(own, {power_x0, branch_mid_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(foreign, {power_x0, branch_mid_y + unit}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(foreign, {power_x1, branch_mid_y + unit}, pad_half, pad_half, "U3.1", 0));
+    board.validate();
+    World world(board);
+    const Item own_front = track(board, own, 0, {power_x0, branch_mid_y}, {wall_x, branch_mid_y});
+    const Item own_back = track(board, own, 1, {power_x0, branch_mid_y}, {wall_x, branch_mid_y});
+    const Item foreign_front = track(board, foreign, 0, {power_x0, branch_mid_y + unit}, {power_x1, branch_mid_y + unit});
+    require(!world.conflict(own_front).has_value(), "isolated owner net must be allowed on its pad face");
+    require(world.conflict(own_back).has_value(), "isolated SMD owner net must be blocked on opposite face");
+    require(world.conflict(foreign_front).has_value(), "foreign net must be blocked from outer isolation keepout");
+    const CheckReport illegal = verify(board, {foreign_front});
+    require(!illegal.keepouts.empty(), "route-check must report foreign copper in outer isolation keepout");
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.joined == run.links, "router must detour foreign net around outer isolation keepout");
+    const CheckReport clean = verify(board, world.routed());
+    require(fault_summary(clean).empty(), "detoured board must pass route-check cleanly: " + fault_summary(clean));
+    Board pair_board = board;
+    pair_board.fixed.clear();
+    pair_board.iso_allowed.clear();
+    pair_board.nets = {{"DP_P", 0}, {"DP_N", 0}};
+    World pair_world(pair_board);
+    const std::size_t run_p = pair_world.add({ItemKind::track, 0, 0, 0, capsule({power_x0, branch_mid_y}, {power_x1, branch_mid_y}, pair_width / 2), 0, {}, 0});
+    const std::size_t run_n = pair_world.add({ItemKind::track, 1, 0, 0, capsule({power_x0, branch_mid_y + pair_width + pair_gap}, {power_x1, branch_mid_y + pair_width + pair_gap}, pair_width / 2), 0, {}, 0});
+    PairResult pr;
+    pr.first_items = {run_p};
+    pr.second_items = {run_n};
+    pr.runs = {{run_p, run_n}};
+    pr.first_length = static_cast<double>(power_x1 - power_x0);
+    pr.second_length = pr.first_length + static_cast<double>(2 * unit);
+    even_out(pair_world, pair_board.rules.classes[0], pair_skew, pr, true);
+    require(std::abs(pr.first_length - pr.second_length) <= static_cast<double>(pair_skew), "taller serpentine meander must close 2 mm skew on a 14 mm run");
+}
+
+void pour_holds_and_no_duplicate_vias() {
+    using namespace fixture;
+    const int pwr = 0;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, pwr, {{{pwr, {{unit, unit}, {board_w - unit, unit}, {board_w - unit, board_h - unit}, {unit, board_h - unit}}, 0, clearance, least_track, 0}}}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {{"Power", track_width, clearance, 0}};
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 2}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"PWR", 0}};
+    board.fixed.push_back(rect_pad(pwr, {power_x0, branch_mid_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(pwr, {power_x1, branch_mid_y}, pad_half, pad_half, "U2.1", 0));
+    board.pin_current["U1.1"] = heavy_amps;
+    board.pin_current["U2.1"] = -heavy_amps;
+    board.validate();
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.joined == run.links, "multi-via power plane net must join cleanly");
+    require(world.pour_holds(pwr), "PourGuard::holds must confirm power pour width after routing");
+    std::set<std::pair<Nm, Nm>> sites;
+    for (const Item& item : world.routed()) {
+        if (item.kind != ItemKind::via) continue;
+        const auto pos = std::make_pair(item.shape.core[0].x, item.shape.core[0].y);
+        require(sites.insert(pos).second, "router must never emit duplicate co-located vias");
+    }
+    const CheckReport clean = verify(board, world.routed());
+    require(fault_summary(clean).empty(), "multi-via power plane route must pass route-check cleanly: " + fault_summary(clean));
+}
+
 }
 
 int main() {
@@ -343,6 +442,8 @@ int main() {
         heavy_off_plane_branch_ampacity();
         coupled_diff_pair_and_return_vias();
         multihop_ripup_cascade();
+        outer_isolation_keepout_and_taller_meander();
+        pour_holds_and_no_duplicate_vias();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

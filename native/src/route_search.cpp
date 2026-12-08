@@ -237,8 +237,10 @@ public:
         for (std::size_t index = 0; index < setup_.lanes.size(); ++index) {
             const Lane& lane = setup_.lanes[index];
             if (lane.net == net_ || (partner_ != no_net && lane.net == partner_) || left(lane)) continue;
-            for (Nm column = lane.box.x0 / lane_cell; column <= lane.box.x1 / lane_cell; ++column)
-                for (Nm row = lane.box.y0 / lane_cell; row <= lane.box.y1 / lane_cell; ++row) lanes_[cell_key({column, row, lane.layer})].push_back(index);
+            const Nm extra = spine_half_ == 0 && halves_[lane.layer] > board_.rules.least_track / 2 ? halves_[lane.layer] - board_.rules.least_track / 2 : 0;
+            const Box box = layout::grown(lane.box, extra);
+            for (Nm column = box.x0 / lane_cell; column <= box.x1 / lane_cell; ++column)
+                for (Nm row = box.y0 / lane_cell; row <= box.y1 / lane_cell; ++row) lanes_[cell_key({column, row, lane.layer})].push_back(index);
         }
     }
 
@@ -340,15 +342,19 @@ public:
         return half;
     }
 
-    bool barred(const Cell& cell) const { return barred_at(point(cell), cell.layer); }
+    bool barred(const Cell& cell) const {
+        const Nm half = half_at(cell);
+        const Nm extra = spine_half_ == 0 && half > board_.rules.least_track / 2 ? half - board_.rules.least_track / 2 : 0;
+        return barred_at(point(cell), cell.layer, extra);
+    }
 
-    bool barred_at(Point at, std::size_t layer) const {
+    bool barred_at(Point at, std::size_t layer, Nm extra = 0) const {
         if (lanes_.empty()) return false;
         const auto bucket = lanes_.find(cell_key({at.x / lane_cell, at.y / lane_cell, layer}));
         if (bucket == lanes_.end()) return false;
         for (const std::size_t index : bucket->second) {
             const Box& box = setup_.lanes[index].box;
-            if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return true;
+            if (at.x + extra >= box.x0 && at.x - extra <= box.x1 && at.y + extra >= box.y0 && at.y - extra <= box.y1) return true;
         }
         return false;
     }
@@ -383,7 +389,7 @@ public:
                 for (std::int64_t column = floor_div(bound.x0 - board_.outline.x0, setup_.pitch); column <= floor_div(bound.x1 - board_.outline.x0, setup_.pitch) + 1; ++column)
                     for (std::int64_t row = floor_div(bound.y0 - board_.outline.y0, setup_.pitch); row <= floor_div(bound.y1 - board_.outline.y0, setup_.pitch) + 1; ++row) {
                         const Cell cell{column, row, layer};
-                        if (touching(item.shape, disc(point(cell), half_at(cell)))) cells.push_back(cell);
+                        if (!apart(item.shape, disc(point(cell), 0), half_at(cell) / 2)) cells.push_back(cell);
                     }
             }
         }

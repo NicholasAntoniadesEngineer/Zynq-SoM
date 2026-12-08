@@ -41,6 +41,7 @@ public:
     PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare);
     bool admits(const Item& drilled);
     bool quiet(const Item& drilled);
+    bool holds(int net);
     void verify_caches(bool verify) { verify_ = verify; }
     std::size_t pours() const { return pours_.size(); }
     const std::vector<std::string>& lonely() const { return lonely_; }

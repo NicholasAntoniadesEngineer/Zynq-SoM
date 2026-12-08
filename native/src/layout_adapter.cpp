@@ -921,6 +921,8 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         part.cohesion_member = !part.core_exempt && !instance.at_module && part_class != PartClass::test_point;
         part.fixed = part.core_exempt || mezzanine;
         part.module = mezzanine;
+        part.isolated = part_fact_for(model.isolation, instance.value, instance.footprint) != nullptr;
+        part.top_only = part.top_only || part.isolated;
         if (corner_mark(part_class))
             part.corner = corner_rule(problem.board, {to_nm(instance.x), to_nm(instance.y)});
         const std::size_t part_index = problem.parts.size();

@@ -379,6 +379,7 @@ std::string document_json(const Problem& problem, const Placement& placement) {
                                 {"module", boolean(part.module)},
                                 {"field_source", boolean(part.field_source)},
                                 {"field_sensitive", boolean(part.field_sensitive)},
+                                {"isolated", boolean(part.isolated)},
                                 {"tie", text_value(tie_name(problem.ownership.empty() ? Tie::none : problem.ownership[parts.size()].tie))},
                                 {"owner", integer(problem.ownership.empty() || !problem.ownership[parts.size()].owner
                                                       ? -1 : static_cast<long long>(*problem.ownership[parts.size()].owner))},
@@ -545,7 +546,7 @@ Document read_document(const JsonNode& root) {
                                     "fanout_pins", "fanout_need", "spacing", "fanout_subject", "escape_top",
                                     "escape_bottom", "never_crowds",
                                     "cluster_passive", "fixed", "top_only", "core_exempt", "cohesion_member", "module",
-                                    "field_source", "field_sensitive", "connector", "overmold", "access", "access_front", "plug_width", "mouth", "plug",
+                                    "field_source", "field_sensitive", "isolated", "connector", "overmold", "access", "access_front", "plug_width", "mouth", "plug",
                                     "edge", "corner", "tie", "owner", "via_sites", "via_face"},
                             "layout part");
         Part part;
@@ -575,6 +576,7 @@ Document read_document(const JsonNode& root) {
         part.module = flag(entry, "module");
         part.field_source = flag(entry, "field_source");
         part.field_sensitive = flag(entry, "field_sensitive");
+        if (object_field(entry, "isolated")) part.isolated = flag(entry, "isolated");
         Ownership ownership;
         const std::string tie = text(entry, "tie");
         for (const Tie candidate : {Tie::none, Tie::contract, Tie::authored, Tie::released, Tie::signal, Tie::rail, Tie::shared, Tie::bridge, Tie::path,

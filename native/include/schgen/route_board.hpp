@@ -138,6 +138,8 @@ struct Board {
     std::map<std::string, std::string> taps = {};
     std::set<int> references = {};
     std::set<std::pair<int, int>> pairs = {};
+    std::map<std::string, std::vector<int>> iso_allowed = {};
+    bool iso_allows(const std::string& owner, int net) const;
     Nm skew_of(int first, int second) const;
     std::optional<std::size_t> reference_of(std::size_t layer) const;
     int ground_under(std::size_t layer, Point at) const;
@@ -174,6 +176,7 @@ public:
     bool pierces_safely(const Item& drilled) const;
     bool guard_quiet(const Item& drilled) const;
     bool pours_admit(const Item& drilled) const;
+    bool pour_holds(int net) const;
     bool lands_on_main_plane(std::size_t layer, const Item& drilled) const;
     void verify_guard() const;
     std::size_t changes() const { return changes_; }

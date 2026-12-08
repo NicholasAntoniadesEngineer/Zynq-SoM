@@ -262,8 +262,12 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             } else if (form == "custom") {
                 double x0 = -wide / 2, y0 = -tall / 2, x1 = wide / 2, y1 = tall / 2;
                 std::size_t corners = 0;
-                if (const Sexpr* primitives = child(*pad, "primitives"))
+                bool only_rectilinear_polys = true;
+                std::vector<std::vector<Point>> polys;
+                if (const Sexpr* primitives = child(*pad, "primitives")) {
                     for (const Sexpr& primitive : *list_of(*primitives)) {
+                        const std::string tag = head(primitive);
+                        if (tag == "primitives") continue;
                         const Sexpr* stroke = child(primitive, "width");
                         const double half = stroke ? need(*stroke, 1, "primitive width") / 2 : 0;
                         const auto take = [&](double x, double y) {
@@ -273,12 +277,66 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                             y1 = std::max(y1, y + half);
                             ++corners;
                         };
-                        if (const Sexpr* points = child(primitive, "pts"))
-                            for (const Sexpr* at : children(*points, "xy")) take(need(*at, 1, "pad outline"), need(*at, 2, "pad outline"));
-                        for (const char* point : {"start", "end", "center", "mid"})
-                            if (const Sexpr* at = child(primitive, point)) take(need(*at, 1, "pad outline"), need(*at, 2, "pad outline"));
+                        if (tag == "gr_poly" && half == 0) {
+                            std::vector<Point> ring;
+                            if (const Sexpr* points = child(primitive, "pts"))
+                                for (const Sexpr* at : children(*points, "xy")) {
+                                    const double px = need(*at, 1, "pad outline"), py = need(*at, 2, "pad outline");
+                                    take(px, py);
+                                    ring.push_back({nm(px), nm(py)});
+                                }
+                            if (ring.size() < core_limit) {
+                                only_rectilinear_polys = false;
+                            } else {
+                                for (std::size_t idx = 0; idx < ring.size(); ++idx) {
+                                    const Point a = ring[idx], b = ring[(idx + 1) % ring.size()];
+                                    if (a.x != b.x && a.y != b.y) only_rectilinear_polys = false;
+                                }
+                                polys.push_back(std::move(ring));
+                            }
+                        } else {
+                            only_rectilinear_polys = false;
+                            if (const Sexpr* points = child(primitive, "pts"))
+                                for (const Sexpr* at : children(*points, "xy")) take(need(*at, 1, "pad outline"), need(*at, 2, "pad outline"));
+                            for (const char* point : {"start", "end", "center", "mid"})
+                                if (const Sexpr* at = child(primitive, point)) take(need(*at, 1, "pad outline"), need(*at, 2, "pad outline"));
+                        }
                     }
+                } else {
+                    only_rectilinear_polys = false;
+                }
                 const Frame home{layout::to_mm(centre.x), layout::to_mm(centre.y), 0};
+                if (only_rectilinear_polys && !polys.empty()) {
+                    std::size_t pieces = 0;
+                    for (const std::vector<Point>& ring : polys) {
+                        std::vector<Nm> ys;
+                        ys.reserve(ring.size());
+                        for (const Point p : ring) ys.push_back(p.y);
+                        std::sort(ys.begin(), ys.end());
+                        ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
+                        for (std::size_t yi = 0; yi + 1 < ys.size(); ++yi) {
+                            const Nm ry0 = ys[yi], ry1 = ys[yi + 1];
+                            std::vector<Nm> xs;
+                            for (std::size_t idx = 0; idx < ring.size(); ++idx) {
+                                const Point a = ring[idx], b = ring[(idx + 1) % ring.size()];
+                                if (a.x == b.x && std::min(a.y, b.y) <= ry0 && std::max(a.y, b.y) >= ry1) xs.push_back(a.x);
+                            }
+                            std::sort(xs.begin(), xs.end());
+                            for (std::size_t xi = 0; xi + 1 < xs.size(); xi += 2) {
+                                if (xs[xi + 1] <= xs[xi]) continue;
+                                Item piece = item;
+                                piece.shape.core = {turned(layout::to_mm(xs[xi]), layout::to_mm(ry0), angle, home),
+                                                    turned(layout::to_mm(xs[xi + 1]), layout::to_mm(ry0), angle, home),
+                                                    turned(layout::to_mm(xs[xi + 1]), layout::to_mm(ry1), angle, home),
+                                                    turned(layout::to_mm(xs[xi]), layout::to_mm(ry1), angle, home)};
+                                piece.shape.count = core_limit;
+                                board.fixed.push_back(std::move(piece));
+                                ++pieces;
+                            }
+                        }
+                    }
+                    if (pieces > 0) continue;
+                }
                 item.shape.core = {turned(x0, y0, angle, home), turned(x1, y0, angle, home), turned(x1, y1, angle, home), turned(x0, y1, angle, home)};
                 item.shape.count = core_limit;
                 read.approximated.push_back(item.owner + " (custom pad taken as the rectangle around its " + std::to_string(corners) + " outline points)");
@@ -311,9 +369,29 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         const auto first = layer_of.find(text_at(*span, 1)), last = layer_of.find(text_at(*span, 2));
         if (first == layer_of.end() || last == layer_of.end()) throw RouteError("route: a via names a layer the board does not have");
         ++read.vias;
-        board.fixed.push_back({ItemKind::via, net_index(*entry), std::min(first->second, last->second), std::max(first->second, last->second),
-                               disc({nm(need(*at, 1, "via")), nm(need(*at, 2, "via"))}, nm(need(*size, 1, "via")) / 2),
-                               nm(need(*drill, 1, "via")), copper_owner(*entry, "via"), 0});
+        Item drilled_item{ItemKind::via, net_index(*entry), std::min(first->second, last->second), std::max(first->second, last->second),
+                          disc({nm(need(*at, 1, "via")), nm(need(*at, 2, "via"))}, nm(need(*size, 1, "via")) / 2),
+                          nm(need(*drill, 1, "via")), copper_owner(*entry, "via"), 0};
+        if (drilled_item.owner == "via") {
+            const Sexpr* uuid = child(*entry, "uuid");
+            const std::string id = uuid ? text_at(*uuid, 1) : std::string();
+            const std::string routed_prefix = std::string(copper_identity) + routed_family + "-";
+            if (!id.empty() && id.rfind(routed_prefix, 0) != 0) {
+                bool thermal = false;
+                if (drilled_item.net != no_net && static_cast<std::size_t>(drilled_item.net) < board.nets.size()) {
+                    const NetClass& cls = board.rules.classes[board.nets[static_cast<std::size_t>(drilled_item.net)].net_class];
+                    if (drilled_item.shape.radius > board.rules.vias[cls.via].pad / 2) thermal = true;
+                }
+                if (!thermal)
+                    for (const Item& pad : board.fixed)
+                        if (pad.kind == ItemKind::pad && in_own_pad(drilled_item, pad)) {
+                            thermal = true;
+                            break;
+                        }
+                if (thermal) drilled_item.owner = "thermal_via:" + id;
+            }
+        }
+        board.fixed.push_back(std::move(drilled_item));
     }
     for (const Sexpr* zone : children(pcb, "zone")) {
         std::vector<std::size_t> on;
@@ -374,6 +452,30 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             plane.kind = LayerKind::plane;
             if (plane.plane_net == no_net) plane.plane_net = net;
             plane.regions.push_back(std::move(region));
+        }
+    }
+    const std::string iso_prefix = "ethernet_isolation_keepout_";
+    std::map<std::string, Box> iso_boxes;
+    for (const Item& item : board.fixed) {
+        if (item.kind != ItemKind::keepout || item.owner.rfind(iso_prefix, 0) != 0) continue;
+        const std::size_t tail = item.owner.rfind('_');
+        if (tail == std::string::npos || tail <= iso_prefix.size()) continue;
+        iso_boxes.emplace(item.owner.substr(iso_prefix.size(), tail - iso_prefix.size()), item.shape.bound());
+    }
+    const std::vector<std::size_t> outer_sides = rear > 0 ? std::vector<std::size_t>{0, rear} : std::vector<std::size_t>{0};
+    for (const auto& [ref, hull] : iso_boxes) {
+        const std::string pad_prefix = ref + ".";
+        const Shape rect = rectangle(hull);
+        for (const std::size_t side : outer_sides) {
+            const std::string owner = "ethernet_isolation_outer_" + ref + "_" + board.rules.layers[side].name;
+            std::vector<int>& allowed = board.iso_allowed[owner];
+            for (const Item& pad : board.fixed)
+                if (pad.kind == ItemKind::pad && pad.net != no_net && pad.first <= side && side <= pad.last &&
+                    pad.owner.rfind(pad_prefix, 0) == 0)
+                    allowed.push_back(pad.net);
+            std::sort(allowed.begin(), allowed.end());
+            allowed.erase(std::unique(allowed.begin(), allowed.end()), allowed.end());
+            board.fixed.push_back({ItemKind::keepout, no_net, side, side, rect, 0, owner, 0});
         }
     }
     for (Item& item : board.fixed) {

@@ -36,6 +36,7 @@ struct PairResult {
     std::string why;
 };
 
+void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, bool first_short_at_near);
 PairResult route_pair(World& world, const SearchSetup& setup, int first, int second, const PairEnds& ends);
 
 }

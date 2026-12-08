@@ -259,6 +259,12 @@ bool Board::gap_holds(std::size_t layer, Point at, int net) const {
     return false;
 }
 
+bool Board::iso_allows(const std::string& owner, int net) const {
+    if (net == no_net) return false;
+    const auto found = iso_allowed.find(owner);
+    return found != iso_allowed.end() && std::binary_search(found->second.begin(), found->second.end(), net);
+}
+
 bool Board::routable(int net, std::size_t layer) const {
     if (rules.layers[layer].kind != LayerKind::signal) return false;
     const std::vector<char>& allowed = rules.classes[nets[static_cast<std::size_t>(net)].net_class].layers;
@@ -393,6 +399,9 @@ bool World::kept_apart(const Item& candidate, const Item& other) const {
 bool World::clash(const Item& candidate, const Item& other) const {
     if (candidate.kind == ItemKind::keepout || other.kind == ItemKind::keepout) {
         if (candidate.kind == other.kind) return false;
+        const Item& ko = candidate.kind == ItemKind::keepout ? candidate : other;
+        const Item& cu = candidate.kind == ItemKind::keepout ? other : candidate;
+        if (board_.iso_allows(ko.owner, cu.net)) return false;
         return touching(candidate.shape, other.shape);
     }
     if (!board_.rules.pad_vias && (in_own_pad(candidate, other) || in_own_pad(other, candidate))) return true;
@@ -488,6 +497,8 @@ PourGuard& World::guard() const {
 bool World::guard_quiet(const Item& drilled) const { return guard().quiet(drilled); }
 
 bool World::pours_admit(const Item& drilled) const { return guard().admits(drilled); }
+
+bool World::pour_holds(int net) const { return guard().holds(net); }
 
 void World::verify_guard() const { guard().verify_caches(true); }
 

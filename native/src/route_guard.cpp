@@ -577,6 +577,17 @@ bool PourGuard::quiet(const Item& drilled) {
     return true;
 }
 
+bool PourGuard::holds(int net) {
+    discover();
+    for (Pour& pour : pours_) {
+        if (pour.net != net) continue;
+        refresh(pour);
+        for (const Judge& judge : pour.judges)
+            if (judge.flow < judge.need) return false;
+    }
+    return true;
+}
+
 bool PourGuard::keeps(const Pour& pour, const Item& drilled) {
     std::vector<std::size_t> cells = pierced(pour.picture, drilled, pour.reach);
     cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());

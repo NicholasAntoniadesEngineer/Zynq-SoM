@@ -1036,6 +1036,9 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
     if (first_face != second_face) {
         const Part& above = problem_.parts[first];
         const Part& below = problem_.parts[second];
+        if ((above.isolated || below.isolated) &&
+            courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
+            return Breach::overlap;
         if (((above.field_source && below.field_sensitive) || (below.field_source && above.field_sensitive)) &&
             courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
             return Breach::under_inductor;

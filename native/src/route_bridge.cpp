@@ -1275,7 +1275,7 @@ std::string judged_text(const CheckReport& judged, std::string& left, bool named
     return out.str();
 }
 
-std::string without_copper(const std::string& board_text) {
+std::string without_copper(const std::string& board_text, const std::set<std::string>& keep_uuids) {
     std::string out;
     std::size_t from = 0;
     for (;;) {
@@ -1299,7 +1299,15 @@ std::string without_copper(const std::string& board_text) {
         const std::string block = board_text.substr(at, close + 1 - at);
         out += board_text.substr(from, at - from);
         const std::string prefix = copper_identity;
-        if (block.find("(net 0)") != std::string::npos || block.find(prefix + dropped_family + "-") != std::string::npos || block.find(prefix + planned_family + "-") != std::string::npos || block.find(prefix + sensed_family + "-") != std::string::npos) out += block;
+        bool kept = block.find("(net 0)") != std::string::npos || block.find(prefix + dropped_family + "-") != std::string::npos || block.find(prefix + planned_family + "-") != std::string::npos ||
+                    block.find(prefix + sensed_family + "-") != std::string::npos;
+        if (!kept && !keep_uuids.empty())
+            for (const std::string& id : keep_uuids)
+                if (block.find(id) != std::string::npos) {
+                    kept = true;
+                    break;
+                }
+        if (kept) out += block;
         from = close + 1;
     }
     return out + board_text.substr(from);
@@ -1312,8 +1320,15 @@ RoutedBoard route_once(const std::string& board_text, const JsonNode& project, c
     state_currents(board, setup.pin_current);
     state_references(board, setup.references);
     std::vector<Item> laid;
+    std::set<std::string> thermal_uuids;
+    const std::string thermal_prefix = "thermal_via:";
     if (setup.resume) {
-        const auto moved = std::stable_partition(board.fixed.begin(), board.fixed.end(), [](const Item& item) { return !((item.kind == ItemKind::track || item.kind == ItemKind::via) && item.net != no_net && item.owner != planned_drop && item.owner != planned_track && item.owner != planned_sense); });
+        for (const Item& item : board.fixed)
+            if (item.kind == ItemKind::via && item.owner.rfind(thermal_prefix, 0) == 0) thermal_uuids.insert(item.owner.substr(thermal_prefix.size()));
+        const auto moved = std::stable_partition(board.fixed.begin(), board.fixed.end(), [&](const Item& item) {
+            return !((item.kind == ItemKind::track || item.kind == ItemKind::via) && item.net != no_net && item.owner != planned_drop && item.owner != planned_track && item.owner != planned_sense &&
+                     item.owner.rfind(thermal_prefix, 0) != 0);
+        });
         laid.assign(moved, board.fixed.end());
         board.fixed.erase(moved, board.fixed.end());
     }
@@ -1337,7 +1352,7 @@ RoutedBoard route_once(const std::string& board_text, const JsonNode& project, c
     out << judged_text(judged, faults, false);
     std::string left = run.links == run.joined ? std::string() : std::to_string(run.links - run.joined) + " of " + std::to_string(run.links) + " connections open";
     if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
-    return {with_copper(setup.resume ? without_copper(board_text) : board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok(), false, run.links - run.joined, judged.faults(), setup.order, run.length};
+    return {with_copper(setup.resume ? without_copper(board_text, thermal_uuids) : board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok(), false, run.links - run.joined, judged.faults(), setup.order, run.length};
 }
 
 bool routed_better(const RoutedBoard& one, const RoutedBoard& two) {

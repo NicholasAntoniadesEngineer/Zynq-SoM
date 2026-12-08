@@ -77,7 +77,7 @@ struct Part {
     bool connector = false, overmold = false, module = false;
     std::optional<Nm> access, access_front, plug_width;
     std::optional<Point> mouth;
-    bool field_source = false, field_sensitive = false;
+    bool field_source = false, field_sensitive = false, isolated = false;
     std::optional<EdgeRule> edge;
     std::optional<CornerRule> corner;
     std::optional<PlugRule> plug = std::nullopt;

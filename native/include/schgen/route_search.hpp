@@ -34,8 +34,8 @@ inline constexpr NamedConstant ride_length{"ride_length", 250000, "nm", "policy"
     "track length each lattice step inside another net's copper costs beyond its own, so a way goes straight across a net and not along inside it; crossing a 0.2 mm track and its clearance takes about ten steps, half the charge for entering it"};
 inline constexpr NamedConstant pair_turn{"pair_turn", 8, "ratio", "policy",
     "factor on the cost of a turn when the path is a pair's coupled run; two turns close together cannot be drawn as two parallel tracks, so a pair takes few and well separated turns"};
-inline constexpr NamedConstant pair_budget{"pair_budget", 250000, "points", "policy",
-    "lattice points one search for a pair's coupled run may open; at 0.10 mm pitch each point covers four times the area of 0.05 mm, so 250k points spans the full board without stalling on blocked pairs"};
+inline constexpr NamedConstant pair_budget{"pair_budget", 600000, "points", "policy",
+    "lattice points one search for a pair's coupled run may open; 600k posed states spans long 10-layer carrier runs without stalling on blocked pairs"};
 inline constexpr NamedConstant corridor_share{"corridor_share", 4, "ratio", "policy",
     "divisor on search budget for the initial strict global-corridor search pass before falling back to full-window search"};
 inline constexpr NamedConstant flat_limit{"flat_limit", 12000000, "slots", "policy",

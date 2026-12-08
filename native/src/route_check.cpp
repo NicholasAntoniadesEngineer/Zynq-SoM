@@ -552,8 +552,12 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
                 report.holes.push_back(where(one) + " and " + where(other) + " have holes nearer than the hole spacing");
             if (!shares_layer(one, other)) continue;
             if (one.kind == ItemKind::keepout || other.kind == ItemKind::keepout) {
-                if (one.kind != other.kind && touching(one.shape, other.shape))
-                    report.keepouts.push_back(where(one.kind == ItemKind::keepout ? other : one) + " lies in the keep-out " + (one.kind == ItemKind::keepout ? one : other).owner);
+                if (one.kind != other.kind && touching(one.shape, other.shape)) {
+                    const Item& ko = one.kind == ItemKind::keepout ? one : other;
+                    const Item& cu = one.kind == ItemKind::keepout ? other : one;
+                    if (!board.iso_allows(ko.owner, cu.net))
+                        report.keepouts.push_back(where(cu) + " lies in the keep-out " + ko.owner);
+                }
                 continue;
             }
             if (one.net != no_net && one.net == other.net) {
