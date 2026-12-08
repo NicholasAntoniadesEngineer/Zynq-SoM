@@ -17,6 +17,7 @@ SubsystemBuildResult build_subsystem_sheet(const CircuitSheetIr& circuit,SymbolL
     result.electrical_ok=electrical.ok();result.report=electrical.summary()+"\n";
     if(!result.electrical_ok){result.report+="BUILD: FAIL ("+circuit.name+")\n";return result;}
     auto page=place_and_route_schematic(circuit,library);
+    if(page.rescue.used())result.report+=page.rescue.summary(circuit.name)+"\n";
     const auto resolve=[&](const std::string& id)->const SymbolDef&{return library.get(id);};
     const auto cc=check_board_sheet_cc(circuit,page.placement,page.routed,resolve);
     result.cc_ok=cc.ok();result.report+=cc.summary()+"\n";

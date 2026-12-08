@@ -1,6 +1,7 @@
 #pragma once
 
 #include "schgen/route_board.hpp"
+#include "schgen/route_global.hpp"
 
 #include <string>
 #include <optional>
@@ -9,8 +10,8 @@
 namespace schgen::route {
 
 namespace constants {
-inline constexpr NamedConstant lattice_pitch{"lattice_pitch", 50000, "nm", "policy",
-    "spacing of the points a track may turn at; a divisor of the 0.4 mm connector pitch and half the least fabricator track, so every pad row has points on it"};
+inline constexpr NamedConstant lattice_pitch{"lattice_pitch", 100000, "nm", "policy",
+    "spacing of the points a track may turn at; 0.10 mm is an exact divisor of the 0.40 mm DF40 pitch and matches JLCPCB standard 0.10 mm track and clearance rules with four times fewer nodes than 0.05 mm"};
 inline constexpr NamedConstant turn_length{"turn_length", 200000, "nm", "policy",
     "track length a path will add to save one 45 degree turn"};
 inline constexpr NamedConstant via_length{"via_length", 2500000, "nm", "policy",
@@ -27,13 +28,27 @@ inline constexpr NamedConstant neck_reach{"neck_reach", 2500000, "nm", "policy",
     "distance from a pad within which a track may be as narrow as the pad instead of its class width; the figure KiCadRoutingTools documents for power nets (docs/power-nets.md, read 2026-11-27)"};
 inline constexpr NamedConstant lane_length{"lane_length", 3000000, "nm", "policy",
     "length of the lane kept in front of a crowded pin's exit stub, which no other net may enter or drill until the pin's own track has left the stub; long enough for that track to leave the row and reach a via site. A pin whose straight way out meets copper that was on the board before routing within this length gets no lane: it has to leave sideways, across its neighbours, and a closed lane there would only shut them in"};
-inline constexpr NamedConstant cross_length{"cross_length", 2500000, "nm", "policy",
-    "track length a probing search will add to avoid one lattice step inside another routed net's copper; a track crossing costs about ten such steps, so the probe crosses as few nets as it can"};
+inline constexpr NamedConstant cross_length{"cross_length", 5000000, "nm", "policy",
+    "track length a search through routed copper adds to go round a net rather than cross it, charged once for each net whose copper or clearance the way enters, whatever the width of the track being laid; a way that would go round by more than this crosses, and the net crossed is pulled out and laid again. The search opens every point it can reach for less than a crossing costs before it crosses, so its work grows with the square of this length: at 25 mm one blocked search on the carrier opened millions of points"};
+inline constexpr NamedConstant ride_length{"ride_length", 250000, "nm", "policy",
+    "track length each lattice step inside another net's copper costs beyond its own, so a way goes straight across a net and not along inside it; crossing a 0.2 mm track and its clearance takes about ten steps, half the charge for entering it"};
 inline constexpr NamedConstant pair_turn{"pair_turn", 8, "ratio", "policy",
     "factor on the cost of a turn when the path is a pair's coupled run; two turns close together cannot be drawn as two parallel tracks, so a pair takes few and well separated turns"};
-inline constexpr NamedConstant pair_budget{"pair_budget", 4000000, "points", "policy",
-    "lattice points one search for a pair's coupled run may open; a pair must arrive the right way round and run straight between turns, which takes far more looking than a single track, and a board has few pairs"};
-inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, pair_turn, pair_budget};
+inline constexpr NamedConstant pair_budget{"pair_budget", 600000, "points", "policy",
+    "lattice points one search for a pair's coupled run may open; 600k posed states spans long 10-layer carrier runs without stalling on blocked pairs"};
+inline constexpr NamedConstant corridor_share{"corridor_share", 4, "ratio", "policy",
+    "divisor on search budget for the initial strict global-corridor search pass before falling back to full-window search"};
+inline constexpr NamedConstant flat_limit{"flat_limit", 12000000, "slots", "policy",
+    "maximum window slots in the stamp-indexed flat A* arena before falling back to sparse hash storage"};
+inline constexpr NamedConstant wide_pitch_floor{"wide_pitch_floor", 400000, "nm", "policy",
+    "minimum track width at which single-ended A* scales its lattice pitch up to half the track width (capped by wide_pitch_cap) so wide power rails search far fewer nodes without affecting fine signal tracks"};
+inline constexpr NamedConstant wide_pitch_cap{"wide_pitch_cap", 250000, "nm", "policy",
+    "maximum adaptive lattice pitch used for wide power rails, keeping quarter-millimetre placement accuracy while reducing A* search area by up to 6.25x relative to 0.10 mm"};
+inline constexpr NamedConstant spot_pitch{"spot_pitch", 50000, "nm", "policy",
+    "fine fallback lattice pitch used by find_path_to when landing a short breakout or plane-drop stub onto an off-grid point whose clearance envelope is narrower than a coarse lattice step"};
+inline constexpr NamedConstant gang_stub{"gang_stub", 1000, "nm", "policy",
+    "half-length of a gang-via bridge segment so emitted KiCad segments are never degenerate zero-length segments"};
+inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, ride_length, pair_turn, pair_budget, corridor_share, flat_limit, wide_pitch_floor, wide_pitch_cap, spot_pitch, gang_stub};
 }
 
 struct Lane {
@@ -52,12 +67,17 @@ struct SearchSetup {
     std::size_t budget = static_cast<std::size_t>(constants::search_budget.value);
     Nm neck = static_cast<Nm>(constants::neck_reach.value);
     bool narrowest = false;
-    Nm width = 0;
-    bool off_plane = false, surface = false, pad_vias = true;
+    double amps = 0;
+    bool off_plane = false, surface = false;
+    std::vector<std::size_t> shun = {};
+    std::vector<Point> spurned = {};
+    std::vector<std::size_t> firm = {};
     std::string sense;
     std::vector<Lane> lanes;
     std::size_t soft_from = 0;
+    const std::vector<double>* tolls = nullptr;
     double greed = constants::search_greed.value;
+    const GlobalGuide* guide = nullptr;
 };
 
 struct Path {
@@ -72,6 +92,7 @@ struct SearchResult {
     std::vector<std::size_t> blockers, crossed;
     std::size_t opened = 0;
     bool exhausted = false;
+    bool spurned = false;
     std::string note;
 };
 
@@ -87,8 +108,14 @@ struct PairTips {
     Point near_first, near_second, far_first, far_second;
 };
 
+struct PairGate {
+    bool held = false;
+    Point inner, outer;
+    Box first_lane, second_lane;
+};
+
 SearchResult find_spine(const World& world, const SearchSetup& setup, int net, const PairShape& shape, const std::vector<std::size_t>& layers,
-                        const std::vector<std::size_t>& far_layers, const PairTips& tips, Nm reach);
+                        const std::vector<std::size_t>& far_layers, const PairTips& tips, const PairGate& near_gate, const PairGate& far_gate, Nm reach);
 SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources);
 
 }

@@ -1,5 +1,6 @@
 #include "board_pipeline_internal.hpp"
 #include "schgen/board_check.hpp"
+#include "schgen/board_entry.hpp"
 #include "schgen/run_config.hpp"
 #include "schgen/module_symbols.hpp"
 #include <cmath>
@@ -94,7 +95,7 @@ bool BoardPipelineResult::ok() const {
     std::set<std::string> seen;
     for(const auto& g:gates){if(!seen.insert(g.name).second)return false;
         if((g.mandatory||board_pipeline_gate_mandatory(g.name)) && g.status!=BoardGateStatus::passed)return false;}
-    for(const auto& name:required)if(!seen.count(name))return false;
+    if(!precheck)for(const auto& name:required)if(!seen.count(name))return false;
     return sheets>0;
 }
 std::string BoardPipelineResult::report() const {
@@ -106,7 +107,7 @@ std::string BoardPipelineResult::report() const {
         double measured=0;for(const auto& [name,seconds]:timing_seconds){s+=name+": "+std::to_string(seconds)+"\n";measured+=seconds;}
         s+="MEASURED SCOPE TOTAL (not process wall): "+std::to_string(measured)+"\n";
     }
-    return s+"BOARD: "+(ok()?"PASS":"FAIL")+" ("+std::to_string(sheets)+" sheets)\n";
+    return s+(precheck?"PRECHECK: ":"BOARD: ")+(ok()?"PASS":"FAIL")+" ("+std::to_string(sheets)+" sheets)\n";
 }
 std::string board_pipeline_verdict_json(const BoardPipelineResult& r){
     using board_pipeline_detail::quote;
@@ -154,14 +155,21 @@ BoardPipelineResult run_board_pipeline(const ProjectPaths& p,const BoardPipeline
     c.timing=&timing;
     c.attempt("inputs",[&]{c.authored=author_board_pipeline_inputs(p,o.authoring_purity_configuration,[&](const AuthoringPurityResult& purity){
             c.report("authoring_purity.txt",purity.report());c.gate("authoring_purity",purity.ok(),purity.report());
-        },c.timing);c.measure("input_publication",[&]{publish_board_pipeline_inputs(*c.authored,c.out);});c.circuits=c.authored->circuits;c.roles=load_sheet_roles(p,c.circuits);c.power_policy=load_board_power_policy(p,c.circuits,*c.roles);
+        },c.timing);c.measure("input_publication",[&]{publish_board_pipeline_inputs(*c.authored,c.out);});c.circuits=c.authored->circuits;c.roles=load_sheet_roles(p,c.circuits);{const auto missing=uncurated_module_signals(p,c.circuits,*c.roles);if(!missing.empty())throw ProjectError(uncurated_module_signal_report(missing));}c.power_policy=load_board_power_policy(p,c.circuits,*c.roles);
         std::vector<std::string> names;for(const auto& sc:c.circuits){c.sheets.push_back(sc.circuit);names.push_back(sc.name);}
         c.index=extend_sheet_index(load_sheet_index(p),names).index;c.result.sheets=c.sheets.size();c.loaded=true;c.gate("inputs",true,"live C++ factories authored once; canonical snapshots published; actual IR retained");
         const auto intent=check_layout_intent(c.sheets);c.report("layout_intent.txt",intent.summary());c.gate("layout_intent",intent.ok,intent.summary());});
     c.attempt("board_definition",[&]{const auto r=check_board_definition(p.repository_root,p.project_root,p.run_config?*p.run_config:p.repository_root/run_config_file);
         const auto text=r.text();c.report("board_definition.txt",text);c.gate("board_definition",r.ok(),text.substr(0,text.find('\n')));});
-    if(c.loaded){schematic_stage(c);electrical_stages(c);pcb_stages(c);document_stages(c);audit_stages(c);}
-    for(const auto& name:required)if(std::none_of(c.result.gates.begin(),c.result.gates.end(),[&](const auto& g){return g.name==name;}))c.gate(name,false,"stage did not run; prerequisite unavailable");
+    bool stopped=false;
+    c.result.precheck=o.stop_before_layout;
+    if(c.loaded){schematic_stage(c);electrical_stages(c);early_document_stages(c);
+        std::vector<std::string> failed;
+        for(const auto& g:c.result.gates)if((g.mandatory||board_pipeline_gate_mandatory(g.name))&&g.status!=BoardGateStatus::passed)failed.push_back(g.name);
+        if(!failed.empty()){stopped=true;c.gate("before_layout",false,"stopped before layout and routing, which cannot make the board pass: "+join(failed,", ")+" failed");}
+        else if(o.stop_before_layout){stopped=true;c.gate("before_layout",true,"every gate that needs no layout passed; the precheck stops here");}
+        else{pcb_stages(c);document_stages(c);audit_stages(c);}}
+    if(!o.stop_before_layout||!stopped)for(const auto& name:required)if(std::none_of(c.result.gates.begin(),c.result.gates.end(),[&](const auto& g){return g.name==name;}))c.gate(name,false,stopped?"not run: the board stopped before layout":"stage did not run; prerequisite unavailable");
     c.result.quantization=c.quantizations.engagements();c.result.fallbacks=c.fallbacks.census();c.result.ledger=c.ledger.render();
     if(c.pcb&&c.geometry){const auto& model=c.pcb->placement.model;
         c.result.measurements=BoardPipelineResult::Measurements{model.board_w,model.board_h,

@@ -6,7 +6,9 @@
     "IO_L18_P_13": "ZYNQ_PS_UART0_CTS_N",
     "IO_L18_N_13": "ZYNQ_PS_UART0_RTS_N",
     "STM32_DAC1": "STM32_I2C2_SDA",
-    "STM32_DAC2": "STM32_I2C2_SCL"
+    "STM32_DAC2": "STM32_I2C2_SCL",
+    "IO_L20_P_33": "FAN_PWM",
+    "IO_L20_N_33": "FAN_TACH"
   },
   "pudc_straps": {},
   "vcco_rail_map": {

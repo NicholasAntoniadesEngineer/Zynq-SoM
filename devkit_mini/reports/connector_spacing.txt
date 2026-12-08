@@ -1,3 +1,5 @@
-CONNECTOR OVERMOLD SPACING GATE: PASS (board 63 x 87.75 mm)
-  same-edge overmold connector pairs: 1 (0 too tight)
-    OK  J12001    <-> J3001     envelope+access gap= 48.19mm along x (need >= 5mm)
+CONNECTOR OVERMOLD SPACING GATE: PASS (board 72.75 x 75 mm)
+  same-edge overmold connector pairs: 3 (0 too tight)
+    OK  J12001    <-> J13001    envelope+access gap= 19.47mm along y (need >= 5mm)
+    OK  J13001    <-> J3001     envelope+access gap= 21.85mm along x (need >= 5mm)
+    OK  J12001    <-> J3001     envelope+access gap= 44.92mm along x (need >= 5mm)

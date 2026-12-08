@@ -934,16 +934,16 @@
           "P5V_DBG"
         ],
         [
+          "+5V_FAN",
+          "P5V_FAN"
+        ],
+        [
           "+5V_HDMI_TX",
           "P5V_HDMI_TX"
         ],
         [
           "+5V_LCD",
           "P5V_LCD"
-        ],
-        [
-          "+5V_MOTOR_IO",
-          "P5V_MOTOR_IO"
         ],
         [
           "+5V_REG",
@@ -1850,6 +1850,10 @@
         [
           "+5V",
           "P5V"
+        ],
+        [
+          "+5V_FAN",
+          "P5V_FAN"
         ],
         [
           "+5V_REG",

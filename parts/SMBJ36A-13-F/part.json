@@ -1,0 +1,31 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "SMBJ36A-13-F",
+  "safe_name": "SMBJ36A-13-F",
+  "lcsc": "C135070",
+  "description": "SMBJ36A-13-F (SMB_L4.6-W3.6-LS5.3-RD)",
+  "manufacturer": "DIODES(美台)",
+  "package": "SMB_L4.6-W3.6-LS5.3-RD",
+  "jlc_class": "Extended Part",
+  "prefix": "D",
+  "datasheet": "https://www.lcsc.com/datasheet/C135070.pdf",
+  "product_url": "https://lcsc.com/product-detail/TVS_DIODES_SMBJ36A-13-F_SMBJ36A-13-F_C135070.html",
+  "lib_id": "SMBJ36A-13-F:SMBJ36A-13-F",
+  "footprint": "SMBJ36A-13-F:SMBJ36A-13-F",
+  "models_3d": [
+    "SMBJ36A-13-F.wrl",
+    "SMBJ36A-13-F.step"
+  ],
+  "pins": [
+    {
+      "num": "2",
+      "name": "A",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "C",
+      "etype": "passive"
+    }
+  ]
+}

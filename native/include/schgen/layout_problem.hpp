@@ -77,7 +77,7 @@ struct Part {
     bool connector = false, overmold = false, module = false;
     std::optional<Nm> access, access_front, plug_width;
     std::optional<Point> mouth;
-    bool field_source = false, field_sensitive = false;
+    bool field_source = false, field_sensitive = false, isolated = false;
     std::optional<EdgeRule> edge;
     std::optional<CornerRule> corner;
     std::optional<PlugRule> plug = std::nullopt;
@@ -124,7 +124,9 @@ struct PadGap {
     std::string source;
     bool rigid = true, derived = false;
     Nm reach = 0;
-    bool same_face = false, or_under = false, first = false;
+    bool same_face = false, or_under = false, first = false, path = false;
+    std::vector<std::size_t> member_names = {};
+    Nm track = 0;
 };
 
 struct NearestGap {
@@ -169,7 +171,7 @@ struct ConnectorRules {
     double band_share = 0;
 };
 
-enum class Tie : std::uint8_t { none, contract, authored, released, signal, rail, shared, bridge, unattached };
+enum class Tie : std::uint8_t { none, contract, authored, released, signal, rail, shared, bridge, path, unattached };
 
 struct Ownership {
     Tie tie = Tie::none;
@@ -213,9 +215,9 @@ struct Reserve {
 struct Rules {
     Nm compare_guard = 0, group_guard = 0;
     Nm module_clearance = 0, module_stack_height = 0, tall_module_clearance = 0, copper_clearance = 0, edge_clearance = 0, edge_setback = 0, plane_margin = 0;
-    Nm via_pad = 0, via_ground = 0, via_hole = 0;
+    Nm via_pad = 0, via_ground = 0, via_hole = 0, via_edge = 0;
     int via_net = no_net;
-    Nm exit_width = 0, exit_reach = 0, exit_crowd = 0;
+    Nm exit_width = 0, exit_reach = 0, exit_crowd = 0, exit_via = 0, exit_drill = 0;
     std::size_t exit_pins = 0;
     double dispersion_limit = 0;
     std::size_t dispersion_floor = 0;
@@ -257,6 +259,9 @@ Box pour_box(const PourRule& rule, const Pose& owner, const Board& board);
 bool pair_faced(const Problem& problem, const Board& board, std::size_t owner, const Pose& owner_pose,
                 std::size_t member, const Pose& member_pose, bool or_under);
 Box hull_at(const Problem& problem, const Placement& placement, const std::vector<std::size_t>& parts);
+bool face_neutral(const Problem& problem, std::size_t part);
+std::vector<std::vector<std::size_t>> path_groups(const Problem& problem);
+Face path_face(const Problem& problem, const Placement& placement, const std::vector<std::size_t>& group);
 void index_names(Variant& variant);
 struct HoldPolicy {
     Nm owner_reach = 0, hold_slack = 0, tether_slack = 0;
@@ -267,9 +272,11 @@ struct Claim {
     Nm reach = 0;
     std::string role;
     bool same_face = false, or_under = false, first = false;
+    std::vector<std::size_t> part_names = {};
+    Nm track = 0;
 };
 struct Intent {
-    std::vector<Claim> claims;
+    std::vector<Claim> claims, paths;
     std::vector<std::size_t> released;
 };
 Nm squared_pad_gap(const Problem& problem, const PadGap& rule, const Pose& anchor, const Pose& member);

@@ -1,144 +1,137 @@
 BOARD PLAN
-  airwire between blocks: 13046.5 of 18425.7 mm (70.8%); weighted by net kind 23705.6 of 31578.1 (75.1%)
-  block links: 101; pairs of links that cross between block centres: 473
+  airwire between blocks: 9312.8 of 13668.0 mm (68.1%); weighted by net kind 16646.6 of 22095.2 (75.3%)
+  block links: 95; pairs of links that cross between block centres: 384
   blocks, most spread first (parts, own area mm2, hull mm2, hull over own area; edge parts, fixed parts and test points left out of the areas):
-    pmod_expansion: 15, 156, 2692, 17.3
-    lcd: 21, 135, 1273, 9.4
-    bringup_en_modules: 54, 292, 2599, 8.9
-    bringup_en: 15, 81, 714, 8.8
+    bringup_rails: 21, 458, 4096, 8.9
+    fan: 10, 96, 834, 8.7
+    user_io: 17, 224, 1884, 8.4
     bringup_modules: 71, 389, 3200, 8.2
-    bringup_rails: 21, 458, 3603, 7.9
-    motor_pwm: 13, 335, 2634, 7.9
-    pd_input: 14, 147, 1106, 7.5
-    usbc_otg: 12, 135, 971, 7.2
-    power_som: 20, 198, 1235, 6.2
-    board_aux: 18, 149, 833, 5.6
-    power: 51, 448, 2095, 4.7
-    pmod: 26, 150, 563, 3.8
-    user_io: 17, 224, 832, 3.7
-    power_mon: 10, 123, 425, 3.5
-    microsd: 15, 81, 229, 2.8
-    camera: 13, 31, 78, 2.5
-    hdmi_rx_term: 10, 9, 21, 2.5
-    usb_pd: 6, 38, 88, 2.3
-    fmc: 8, 356, 795, 2.2
-    hdmi_rx: 10, 80, 163, 2.0
-    usb_jtag_connector: 6, 29, 56, 2.0
-    usb_uart_connector: 5, 29, 56, 2.0
-    motor_sense: 10, 237, 448, 1.9
-    uart_bridge: 10, 61, 114, 1.9
-    usb_jtag: 19, 279, 521, 1.9
+    bringup_en_modules: 54, 292, 2283, 7.8
+    lcd: 21, 135, 874, 6.5
+    pd_input: 14, 147, 926, 6.3
+    pmod_expansion: 15, 156, 919, 5.9
+    usb_jtag: 19, 279, 1596, 5.7
+    usbc_otg: 12, 135, 751, 5.6
+    bringup_en: 15, 81, 448, 5.6
+    power: 50, 448, 2207, 4.9
+    power_mon: 10, 123, 600, 4.9
+    board_aux: 18, 149, 684, 4.6
+    pmod: 26, 150, 578, 3.9
+    board_services: 11, 426, 1589, 3.7
+    fmc: 8, 356, 1216, 3.4
+    hdmi_rx: 10, 80, 246, 3.1
+    camera: 13, 31, 89, 2.9
+    microsd: 15, 81, 222, 2.7
+    power_som: 20, 198, 509, 2.6
+    hdmi_rx_term: 10, 9, 22, 2.6
+    uart_bridge: 10, 61, 119, 2.0
+    usb_pd: 6, 38, 73, 1.9
+    usb_jtag_connector: 6, 29, 54, 1.9
     hdmi_tx: 12, 101, 185, 1.8
-    board_services: 11, 426, 713, 1.7
-    debug_boot: 10, 373, 599, 1.6
-    board_qwiic: 3, 56, 87, 1.6
-    ethernet: 11, 349, 532, 1.5
-    rj45_connector: 3, 351, 342, 1.0
+    debug_boot: 10, 373, 639, 1.7
+    board_qwiic: 3, 56, 94, 1.7
+    ethernet: 11, 349, 538, 1.5
+    usb_uart_connector: 5, 29, 38, 1.3
+    rj45_connector: 3, 351, 385, 1.1
     mechanical: 9, 0, 0, 0.0
     som_decoupling: 18, 0, 0, 0.0
     som_j1 (module): 1, 0, 0, 0.0
     som_j2 (module): 1, 0, 0, 0.0
     som_j3 (module): 1, 0, 0, 0.0
   links, heaviest first (weighted mm, mm, nets):
-    lcd - som_j3: 2516.3, 2516.3, 30
-    hdmi_rx - som_j2: 2377.5, 684.4, 10
-    fmc - som_j3: 1956.5, 502.0, 21
-    hdmi_tx - som_j2: 1760.5, 544.6, 12
-    ethernet - rj45_connector: 1303.8, 353.9, 9
-    camera - som_j3: 1161.0, 397.2, 10
-    pmod - som_j2: 984.4, 984.4, 16
-    microsd - som_j1: 966.9, 241.7, 6
-    fmc - som_j1: 859.2, 214.8, 8
-    bringup_en_modules - bringup_rails: 830.4, 781.9, 23
-    usbc_otg - som_j1: 684.1, 281.3, 5
-    ethernet - som_j1: 618.6, 154.7, 8
-    pmod_expansion - som_j2: 605.7, 605.7, 8
-    pd_input - som_j1: 465.5, 116.4, 2
-    uart_bridge - usb_uart_connector: 432.7, 140.6, 3
-    usb_jtag - usb_jtag_connector: 340.4, 104.8, 3
-    bringup_en_modules - bringup_modules: 250.5, 250.5, 10
-    bringup_en - bringup_rails: 233.3, 216.1, 4
-    hdmi_rx_term - som_j2: 210.0, 52.5, 8
-    lcd - bringup_modules: 209.8, 104.9, 2
-    hdmi_tx - bringup_modules: 202.1, 101.0, 2
-    lcd - som_j2: 202.0, 202.0, 4
-    power - power_mon: 186.6, 93.3, 5
-    user_io - som_j2: 174.8, 174.8, 8
-    bringup_en - som_j1: 171.6, 171.6, 3
-    pd_input - usb_pd: 163.5, 130.8, 4
-    power_mon - power_som: 159.2, 79.6, 1
-    power_mon - bringup_rails: 146.4, 146.4, 3
-    motor_pwm - som_j3: 142.4, 142.4, 4
-    motor_pwm - som_j2: 128.0, 128.0, 5
-    bringup_rails - som_j1: 117.6, 117.6, 3
-    board_services - board_qwiic: 111.6, 85.3, 3
-    usb_pd - som_j1: 107.0, 107.0, 3
-    board_services - som_j3: 102.1, 102.1, 2
-    pd_input - bringup_rails: 101.8, 101.8, 1
-    user_io - bringup_modules: 98.6, 49.3, 1
-    power - bringup_modules: 98.4, 49.2, 2
-    som_j1 - debug_boot: 97.5, 97.5, 6
-    usb_jtag - debug_boot: 97.1, 97.1, 4
-    fmc - rj45_connector: 88.6, 44.3, 1
-    usb_jtag - som_j1: 87.3, 87.3, 4
-    power_som - som_decoupling: 87.0, 43.5, 1
-    power - bringup_en: 85.6, 85.6, 3
-    pd_input - power_mon: 82.0, 41.0, 1
-    board_services - board_aux: 79.9, 60.9, 3
-    pmod - bringup_modules: 77.7, 38.9, 1
-    bringup_modules - camera: 76.6, 38.3, 1
-    power - debug_boot: 76.1, 38.1, 1
-    usb_jtag_connector - usb_uart_connector: 69.0, 69.0, 1
-    usb_pd - bringup_rails: 67.1, 67.1, 2
-    board_aux - bringup_rails: 63.7, 61.6, 3
-    microsd - som_j2: 58.3, 58.3, 1
-    pmod_expansion - bringup_modules: 57.2, 28.6, 1
-    pd_input - debug_boot: 57.2, 28.6, 1
-    bringup_rails - som_j2: 55.6, 55.6, 2
-    hdmi_rx - bringup_modules: 54.6, 27.3, 1
-    som_decoupling - debug_boot: 54.4, 27.2, 1
-    hdmi_tx - usbc_otg: 53.5, 53.5, 1
-    microsd - bringup_modules: 51.9, 25.9, 1
-    board_aux - lcd: 46.9, 23.5, 1
-    bringup_en - bringup_en_modules: 46.6, 23.3, 1
-    usb_jtag - som_j2: 45.2, 45.2, 2
-    uart_bridge - som_j1: 42.1, 42.1, 2
-    som_decoupling - som_j2: 40.8, 20.4, 1
-    power_mon - bringup_en_modules: 40.2, 20.1, 1
-    uart_bridge - som_j2: 36.0, 31.3, 3
-    usbc_otg - mechanical: 33.1, 33.1, 1
-    hdmi_rx - pd_input: 32.6, 32.6, 1
-    board_qwiic - user_io: 29.4, 14.7, 1
-    microsd - power: 29.1, 14.6, 1
-    power_mon - bringup_modules: 28.9, 14.4, 2
-    usbc_otg - bringup_rails: 28.5, 28.5, 1
-    board_aux - motor_sense: 27.1, 27.1, 2
-    power - som_decoupling: 26.9, 13.4, 1
-    som_decoupling - som_j1: 26.3, 13.1, 2
-    som_decoupling - bringup_rails: 26.3, 13.1, 1
-    mechanical - rj45_connector: 24.5, 24.5, 1
-    pmod_expansion - power: 24.5, 12.2, 1
-    ethernet - hdmi_rx: 23.4, 23.4, 1
-    motor_sense - som_j2: 22.2, 22.2, 1
-    usb_pd - bringup_en_modules: 20.9, 10.5, 1
-    board_aux - user_io: 20.8, 10.4, 1
-    hdmi_rx_term - bringup_rails: 19.9, 9.9, 1
-    power_mon - motor_pwm: 19.8, 9.9, 1
-    som_decoupling - bringup_modules: 18.2, 9.1, 1
-    uart_bridge - user_io: 17.4, 8.7, 1
-    user_io - bringup_rails: 16.4, 8.2, 1
-    board_aux - bringup_en_modules: 15.9, 8.0, 1
-    usbc_otg - bringup_modules: 14.5, 7.3, 1
-    uart_bridge - bringup_rails: 13.5, 6.8, 1
-    motor_sense - bringup_en: 12.9, 6.5, 1
-    board_aux - bringup_en: 12.2, 6.1, 1
-    fmc - bringup_modules: 11.5, 5.8, 1
-    power_mon - usbc_otg: 10.2, 5.1, 1
-    som_decoupling - som_j3: 8.0, 4.0, 1
-    hdmi_tx - usb_uart_connector: 7.5, 7.5, 1
-    pd_input - usb_jtag_connector: 7.4, 7.4, 1
-    pd_input - mechanical: 6.3, 6.3, 1
-    usb_uart_connector - mechanical: 6.3, 6.3, 1
-    hdmi_rx_term - som_decoupling: 5.1, 2.6, 1
-    bringup_rails - som_j3: 1.7, 1.7, 1
+    hdmi_tx - som_j2: 2556.0, 784.4, 12
+    fmc - som_j1: 1334.9, 333.7, 8
+    lcd - som_j3: 1290.7, 1290.7, 30
+    ethernet - rj45_connector: 1228.1, 307.0, 8
+    fmc - som_j3: 1068.2, 277.2, 21
+    hdmi_rx - hdmi_rx_term: 796.3, 199.1, 8
+    bringup_en_modules - bringup_rails: 714.8, 742.1, 23
+    usbc_otg - som_j1: 588.8, 222.1, 5
+    microsd - som_j1: 551.1, 137.8, 6
+    ethernet - som_j1: 536.6, 134.2, 8
+    usb_jtag - usb_jtag_connector: 498.6, 155.9, 3
+    camera - som_j3: 450.2, 180.6, 10
+    uart_bridge - usb_uart_connector: 399.5, 129.0, 3
+    som_j1 - debug_boot: 368.2, 368.2, 8
+    pd_input - som_j1: 338.3, 139.8, 4
+    pmod_expansion - som_j2: 316.7, 316.7, 8
+    lcd - bringup_modules: 284.7, 142.3, 2
+    pmod - som_j2: 281.0, 281.0, 16
+    hdmi_rx_term - som_j2: 267.6, 66.9, 8
+    power - power_mon: 201.0, 154.8, 5
+    lcd - som_j2: 194.2, 194.2, 4
+    bringup_en - som_j1: 150.8, 150.8, 3
+    bringup_en_modules - bringup_modules: 149.9, 149.9, 10
+    pd_input - usb_pd: 143.4, 107.7, 3
+    bringup_rails - som_j1: 136.0, 136.0, 3
+    user_io - som_j2: 130.9, 130.9, 8
+    uart_bridge - som_j2: 123.6, 123.6, 2
+    bringup_rails - som_j2: 113.0, 113.0, 2
+    pd_input - power_mon: 104.7, 52.3, 1
+    pmod - bringup_modules: 87.6, 43.8, 1
+    usb_pd - som_j1: 85.6, 85.6, 2
+    power_mon - bringup_rails: 78.2, 87.2, 4
+    usb_jtag - som_j1: 77.0, 77.0, 2
+    board_services - som_j3: 74.0, 74.0, 2
+    uart_bridge - som_j1: 73.6, 73.6, 2
+    hdmi_rx - som_j2: 73.6, 73.6, 2
+    bringup_en - bringup_rails: 73.0, 73.0, 3
+    hdmi_rx - bringup_modules: 60.8, 30.4, 1
+    microsd - som_j2: 60.0, 60.0, 1
+    user_io - bringup_modules: 53.6, 26.8, 1
+    bringup_modules - camera: 49.2, 24.6, 1
+    usb_jtag - debug_boot: 47.4, 47.4, 4
+    board_aux - power_mon: 46.9, 64.7, 3
+    board_services - board_aux: 43.0, 60.8, 3
+    power - bringup_en: 40.6, 40.6, 3
+    microsd - bringup_modules: 40.2, 20.1, 1
+    usb_pd - bringup_rails: 40.1, 50.8, 2
+    hdmi_tx - bringup_modules: 40.0, 20.0, 2
+    fan - som_j2: 37.7, 37.7, 2
+    pd_input - bringup_rails: 37.0, 64.3, 2
+    board_aux - board_qwiic: 35.6, 60.2, 4
+    usbc_otg - bringup_modules: 32.1, 16.0, 1
+    usb_jtag - som_j2: 31.3, 31.3, 2
+    usbc_otg - bringup_rails: 7.2, 7.2, 1
+    bringup_rails - som_j3: 3.6, 3.6, 1
+    board_aux - lcd: 0.0, 12.7, 1
+    board_aux - pmod_expansion: 0.0, 16.6, 1
+    board_aux - som_decoupling: 0.0, 14.0, 1
+    fmc - power: 0.0, 16.1, 1
+    fmc - uart_bridge: 0.0, 6.0, 1
+    fmc - bringup_modules: 0.0, 9.2, 1
+    fmc - rj45_connector: 0.0, 4.4, 1
+    hdmi_rx_term - power: 0.0, 4.4, 1
+    hdmi_rx_term - user_io: 0.0, 8.4, 1
+    hdmi_rx_term - som_decoupling: 0.0, 4.4, 1
+    microsd - power_mon: 0.0, 39.7, 1
+    pd_input - usbc_otg: 0.0, 2.7, 1
+    pmod_expansion - board_qwiic: 0.0, 2.3, 1
+    power - power_som: 0.0, 67.1, 1
+    power - user_io: 0.0, 6.2, 1
+    power - som_decoupling: 0.0, 6.1, 1
+    power - bringup_modules: 0.0, 24.1, 1
+    power - som_j2: 0.0, 5.2, 1
+    power_mon - power_som: 0.0, 41.2, 1
+    power_mon - user_io: 0.0, 12.0, 1
+    power_mon - fan: 0.0, 28.1, 1
+    power_mon - bringup_en_modules: 0.0, 11.9, 1
+    power_mon - som_j2: 0.0, 11.0, 1
+    power_som - som_decoupling: 0.0, 12.8, 1
+    power_som - som_j1: 0.0, 6.5, 1
+    uart_bridge - bringup_modules: 0.0, 9.5, 1
+    uart_bridge - bringup_rails: 0.0, 3.5, 1
+    usb_pd - bringup_en: 0.0, 4.5, 1
+    usbc_otg - bringup_en_modules: 0.0, 5.9, 1
+    user_io - fan: 0.0, 31.5, 1
+    user_io - debug_boot: 0.0, 10.7, 1
+    som_decoupling - bringup_en_modules: 0.0, 9.9, 1
+    som_decoupling - som_j1: 0.0, 16.2, 2
+    som_decoupling - som_j2: 0.0, 4.3, 1
+    som_decoupling - som_j3: 0.0, 3.3, 1
+    bringup_en_modules - debug_boot: 0.0, 9.6, 1
+    bringup_modules - debug_boot: 0.0, 14.3, 1
+    bringup_rails - rj45_connector: 0.0, 15.7, 1
+    bringup_rails - debug_boot: 0.0, 13.0, 1
+    som_j2 - som_j3: 0.0, 11.5, 1
 

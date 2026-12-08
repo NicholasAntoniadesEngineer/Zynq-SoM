@@ -1,6 +1,6 @@
 {
   "schema": "schgen.part_facts/6",
-  "classes": {},
+  "classes": {"Reg:U": "integrated_circuit"},
   "connectors": {},
   "plug_paths": {},
   "stated_heights": {},

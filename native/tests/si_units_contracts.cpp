@@ -232,7 +232,7 @@ int main(int argc,char** argv) {
         author.context.part=[&](const std::string& name){++lookups;return lookup_part_catalog(name);};
         std::vector<ProjectCircuit> sheets;for(const auto& f:native_project_factories("carrier",author))
             sheets.push_back({f.name,{},f.circuit()});
-        require(sheets.size()==37&&lookups>0,"fresh native carrier factory/catalog census");
+        require(sheets.size()==36&&lookups>0,"fresh native carrier factory/catalog census");
         const auto raw=parse_json_file((root/"carrier/research/si_spec.json").string());const auto specs=parse_signal_specs(raw);
         require(research_policy(specs,raw).empty(),"real SI research violates independent policy");
         const auto model=build_si_constraints(sheets,specs);require(check_si_constraints(model).ok,"fresh native declared/researched SI gate");

@@ -1,0 +1,31 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "RLP25FEGMR005",
+  "safe_name": "RLP25FEGMR005",
+  "lcsc": "C393074",
+  "description": "RLP25FEGMR005 (RES-SMD_L6.4-W3.2-1)",
+  "manufacturer": "大毅科技",
+  "package": "RES-SMD_L6.4-W3.2-1",
+  "jlc_class": "Extended Part",
+  "prefix": "R",
+  "datasheet": "https://www.lcsc.com/datasheet/C393074.pdf",
+  "product_url": "https://lcsc.com/product-detail/New-Arrivals_TA-I-Tech-RLP25FEGMR005_C393074.html",
+  "lib_id": "RLP25FEGMR005:RLP25FEGMR005",
+  "footprint": "RLP25FEGMR005:RLP25FEGMR005",
+  "models_3d": [
+    "RLP25FEGMR005.wrl",
+    "RLP25FEGMR005.step"
+  ],
+  "pins": [
+    {
+      "num": "2",
+      "name": "2",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "1",
+      "etype": "passive"
+    }
+  ]
+}

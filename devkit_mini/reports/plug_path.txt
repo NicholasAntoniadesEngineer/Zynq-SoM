@@ -1,2 +1,2 @@
-PLUG PATH GATE: PASS (board 63 x 87.75 mm)
+PLUG PATH GATE: PASS (board 72.75 x 75 mm)
   parts entered from the side: 0 (0 blocked)

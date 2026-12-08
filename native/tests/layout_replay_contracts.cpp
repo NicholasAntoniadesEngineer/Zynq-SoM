@@ -278,7 +278,7 @@ void squeezed_board_passes(const std::string& project, const PcbPlacementInput& 
         require(!stage.lay->taken || stage.lay->pulled_after < stage.lay->pulled_before, project + " takes a plan only when the weighted airwire falls");
         require(stage.draw->pulled_after <= stage.draw->pulled_before, project + " never lengthens the weighted airwire when it draws groups together");
         const PlanFigures figures = plan_of(inputs, stage.model, policy, options);
-        require(!figures.blocks.empty() && figures.length > 0 && figures.crossing <= figures.length && figures.pulled >= figures.length,
+        require(!figures.blocks.empty() && figures.length > 0 && figures.crossing <= figures.length && figures.pulled_crossing <= figures.pulled,
                 project + " reports the wiring between its sheets: " + figures.summary().substr(0, fixture::plan_text));
     }
     const double before = to_mm(stage.squeeze.before.width) * to_mm(stage.squeeze.before.height);
@@ -340,7 +340,8 @@ void replay(const std::filesystem::path& root, const std::string& project, std::
     const PcbPlacementGatePolicy gates = pcb_placement_gate_policy(stage.inputs);
     const AdapterOptions options{fixture::plane_net,
         project_edge_clearance(parse_json_text(file_text(paths.project_root / "Zynq_Carrier.kicad_pro"))),
-        {fixture::overmold_part}, 0, authored_intent(stage.inputs), {schgen::densest_density, {}}};
+        {fixture::overmold_part}, 0, authored_intent(stage.inputs), {schgen::densest_density, {}},
+        model_pin_currents(stage.circuits, stage.inputs, model).pins, model_pin_currents(stage.circuits, stage.inputs, model).taps};
     ModelBinding binding = bind_model(model, policy, &gates, options);
     const Constraints& rules = binding.problem.constraints;
     std::map<std::string, std::size_t> ties;

@@ -31,6 +31,7 @@ struct Context {
     std::map<std::string, std::string> netclass_of;
     std::map<std::string, PcbStagePartner> partners;
     std::set<std::string> wired, pilot, l4_exempt;
+    std::map<std::string, rules::FieldExposure> fields;
     double clearance;
     mutable std::map<std::string, std::size_t> quantization;
     double credit(double v) const {
@@ -45,6 +46,7 @@ struct Context {
         checked_quantization_add(quantization, "evict_corridor_grid");
         return evict_corridor_grid(origin, value);
     }
+    rules::FieldExposure field(const std::string &) const;
     PcbCheckFootprintPtr resolve(const std::string &) const;
     std::string key(const std::string &) const;
     PcbStageInput stage_input(const std::string &, const Geometry &) const;
@@ -63,6 +65,10 @@ std::vector<Shape> bottom_shapes(Context &, const Geometry &, const std::string 
                                  const std::optional<PcbStageResult> &,
                                  const std::set<std::string> &, std::vector<std::string> &);
 Shape turned(const Shape &, QuantizationCounts* counts = nullptr);
+
+bool field_clash_at(const Context &, const Geometry &, const Offsets &, const Rotations &, const std::string &,
+                    FloorplanPoint, const Offsets &, const Rotations &);
+bool refit_keeps_fields(const Context &, const Geometry &, const Offsets &, const Rotations &, const PcbStageRefitPoses &);
 
 struct Placer {
     Placer(const PcbPlacementInput &, const PcbZoneResult &, const FloorplanStage &);
@@ -84,6 +90,7 @@ struct Placer {
     std::string side(const std::string &) const;
     PcbCheckFootprintPtr mod(const std::string &) const;
     Box4 box(const std::string &, FloorplanPoint) const;
+    bool field_clash(const std::string &, FloorplanPoint, const Offsets & = {}) const;
     int pins(const std::string &) const;
     void checkpoint(const std::string &, bool = false);
     void observe_checkpoint(const std::string &) const;

@@ -93,6 +93,8 @@ struct AdapterOptions {
     double edge_setback = 0;
     AuthoredIntent intent;
     DensityChoice density;
+    std::map<std::string, double> pin_amps;
+    std::map<std::string, std::string> sense_taps;
 };
 
 struct ModelBinding {
@@ -108,6 +110,12 @@ std::set<std::string> module_served(const PcbPlacementInput& inputs);
 double role_reach(const std::string& role);
 
 HoldPolicy hold_policy();
+struct PathCurrents {
+    std::map<std::string, double> pin_amps;
+    std::map<std::string, std::string> sense_taps;
+    Nm track = 0, copper = 0, reach = 0, sense_reach = 0;
+};
+std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, const PathCurrents& currents, const std::vector<char>& bound);
 ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, const PcbPlacementGatePolicy* gates,
                         const AdapterOptions& options);
 double project_edge_clearance(const JsonNode& project_file);

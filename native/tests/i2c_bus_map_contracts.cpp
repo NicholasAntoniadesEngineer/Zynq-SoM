@@ -69,8 +69,8 @@ int main(int argc, char** argv) {
         require(bus(carrier, "STM32_I2C2").space == bus(carrier, "AUX_I2C").space, "the level translator joins one address space");
         for (const std::string other : {"CAM_I2C", "HDMI_TX_DDC", "LCD_CTP"})
             require(bus(carrier, other).space != bus(carrier, "STM32_I2C2").space, other + " is a separate address space");
-        require(std::any_of(carrier.devices.begin(), carrier.devices.end(), [](const I2cDevice& d) { return d.sheet == "motor_sense"; }),
-                "the motor current monitor is in the carrier bus map");
+        require(std::any_of(carrier.devices.begin(), carrier.devices.end(), [](const I2cDevice& d) { return d.sheet == "power_mon"; }),
+                "the power monitors are in the carrier bus map");
         require(devkit.buses.size() == 1, "devkit_mini has one bus");
         std::cout << "i2c bus map: " << checks << " assertions passed\n";
         return 0;

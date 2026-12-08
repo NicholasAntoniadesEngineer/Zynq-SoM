@@ -4,6 +4,7 @@
 #include "schgen/place_search.hpp"
 #include "schgen/turn.hpp"
 
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <limits>
@@ -352,6 +353,70 @@ void Engine::_rail_stub(const std::string& name, Point pt, const std::string& si
         }
     throw SchematicPlaceError(name + ": no clear rail-stub spot off " + point_text(pt));
 }
+int Engine::_back_side(const std::string& name, Point end) const {
+    const auto same = [](Point a, Point b) { return std::fabs(a.first - b.first) < PIN_CLEAR && std::fabs(a.second - b.second) < PIN_CLEAR; };
+    std::optional<Point> bend;
+    for (const auto& [planned, paths] : pl.plans) if (planned == name)
+        for (const auto& path : paths) for (std::size_t i = 0; i < path.size(); ++i) {
+            if (!same(path[i], end)) continue;
+            if (i > 0 && std::fabs(path[i - 1].first - end.first) < PIN_CLEAR && !same(path[i - 1], end)) bend = path[i - 1];
+            if (i + 1 < path.size() && std::fabs(path[i + 1].first - end.first) < PIN_CLEAR && !same(path[i + 1], end)) bend = path[i + 1];
+        }
+    if (!bend) return 0;
+    for (const auto& [planned, paths] : pl.plans) if (planned == name)
+        for (const auto& path : paths) for (std::size_t i = 1; i < path.size(); ++i) {
+            const Point a = path[i - 1], b = path[i];
+            if (std::fabs(a.second - b.second) >= PIN_CLEAR || std::fabs(a.first - b.first) < PIN_CLEAR) continue;
+            if (!same(a, *bend) && !same(b, *bend)) continue;
+            const Point other = same(a, *bend) ? b : a;
+            return other.first > end.first ? 1 : -1;
+        }
+    return 0;
+}
+Point Engine::_upright_seat(const std::string& name, Point end, bool show_value) {
+    const auto& symbol = lib.get(_power_lib(name));
+    const double way = net(name).net_class == "ground" ? -GRAFT_STEP : GRAFT_STEP;
+    const double probe = HOOK_PROBE.value;
+    const int rises = static_cast<int>(HOOK_RISE.value), reach = static_cast<int>(HOOK_REACH.value);
+    const auto turn_at = [&](int rise) { return Point{end.first, py_round(end.second + rise * way, 3)}; };
+    int open = 0;
+    while (open < rises) {
+        const Point turn = turn_at(open + 1);
+        const double near = end.second + (way < 0 ? -probe : probe);
+        const double lo = std::min(near, turn.second), hi = std::max(near, turn.second);
+        if (!_corridor_clear_vert(end.first, end.second, turn.second, name) || !_vband_stem_free(end.first, lo, hi, {name})
+            || !_spot_free({end.first - probe, lo, end.first + probe, hi}, 0.0)) break;
+        ++open;
+    }
+    const int back = _back_side(name, end);
+    const std::array<int, 2> sides = back > 0 ? std::array<int, 2>{-1, 1} : std::array<int, 2>{1, -1};
+    const auto beside = [&](const Box4& box) { return box.x1 < end.first - probe || box.x0 > end.first + probe; };
+    for (int total = 1; total <= open + reach; ++total)
+        for (int rise = 0; rise <= std::min(open, total - 1); ++rise) {
+            const int step = total - rise;
+            if (step > reach) continue;
+            const Point turn = turn_at(rise);
+            for (const int side : sides) {
+                const Point seat{py_round(turn.first + side * step * GRAFT_STEP, 3), turn.second};
+                const Box4 body = body_box_page(symbol, seat.first, seat.second, 0, "body", "?").bounds();
+                if (!beside(body) || !_spot_free(body)) continue;
+                if (show_value) {
+                    const auto value = value_anchor(symbol, seat.first, seat.second, 0);
+                    const Box4 text = centered_box(name, value.first, value.second);
+                    if (!beside(text) || !_spot_free(text)) continue;
+                }
+                if (!_corridor_free(seat.second, turn.first + side * PIN_CLEAR, seat.first, {name})) continue;
+                const double from = turn.first + side * probe;
+                if (!_spot_free({std::min(from, seat.first), seat.second - probe, std::max(from, seat.first), seat.second + probe}, 0.0)) continue;
+                std::vector<Point> path{end};
+                if (rise > 0) path.push_back(turn);
+                path.push_back(seat);
+                pl.plan(name, path);
+                return seat;
+            }
+        }
+    throw RailSeatError(name + ": no spot to draw the rail symbol upright off " + point_text(end));
+}
 void Engine::_rail_bus(const std::string& name, const std::vector<Point>& points, const std::string& side) {
     require(!points.empty(), name + ": empty rail bus");
     const double y = py_round(points.front().second + (side == "top" ? -2.54 : 2.54), 3);
@@ -667,18 +732,21 @@ void Engine::_fan_side(const std::string& ref, const std::string& side, const st
             const double b0 = line.attach_div ? py - depth : hang_sign < 0 ? rank_y - depth : std::min(py, rank_y);
             const double b1 = line.attach_div ? py + depth : hang_sign < 0 ? std::max(py, rank_y) : rank_y + depth;
             double tx = is_labeled ? lx - sign * sp.label_tap_gap : lx;
-            for (int k = 0; k < 60; ++k) {
-                if (_spot_free({tx - left, b0, tx + right, b1}, 0.0) && _vband_stem_free(tx, b0, b1, {line.net})
-                    && _corridor_free(py, px + sign * 0.01, tx, {line.net})) break;
-                tx = py_round(tx + sign * 2 * U, 3);
+            bool open = false;
+            for (int k = 0; !open && k < SEAT_SEARCH_STEPS; ++k) {
+                open = _spot_free({tx - left, b0, tx + right, b1}, 0.0) && _vband_stem_free(tx, b0, b1, {line.net})
+                    && _corridor_free(py, px + sign * PIN_CLEAR, tx, {line.net});
+                if (!open) tx = py_round(tx + sign * 2 * U, 3);
             }
-            tap = {tx, py};
-            if (is_labeled) lx = tx + sign * sp.label_tap_gap;
-            for (const auto& [a, b] : _escape_run_legs(line.net, px, py, tap.first)) pl.plan(line.net, {a, b});
-            if (line.attach_div) _divider(line, tap);
-            else if (line.attach) _attach_column(line, tap, rank_y, hang_sign > 0);
-            else _attach_chain(line, tap, rank_y, hang_sign > 0, sign);
-            if (_fault_since(saved.mark)) {
+            if (open) {
+                tap = {tx, py};
+                if (is_labeled) lx = tx + sign * sp.label_tap_gap;
+                for (const auto& [a, b] : _escape_run_legs(line.net, px, py, tap.first)) pl.plan(line.net, {a, b});
+                if (line.attach_div) _divider(line, tap);
+                else if (line.attach) _attach_column(line, tap, rank_y, hang_sign > 0);
+                else _attach_chain(line, tap, rank_y, hang_sign > 0, sign);
+            }
+            if (!open || _fault_since(saved.mark)) {
                 _rollback(saved);
                 _defer(attachments(line));
                 if (line.chain) for (const auto& leg : line.chain->legs) _defer({leg.ref});
@@ -725,6 +793,11 @@ std::optional<FloatChain> Engine::_local_drop_chain(const std::string& name, con
     const auto& local = locals.front();
     const auto& far = required_net(net_of(local, other_pin(local, _pin_of_net(local, name))), local);
     return FloatChain{"pin", name, {{local, name, far.name}}, {}};
+}
+void Engine::_top_port_rise(const std::string& name, const SymbolPin& ppin, Point pt) {
+    const Point end{pt.first, py_round(pt.second - sp.port_run, 3)};
+    pl.plan(name, {pt, end});
+    label(name, end.first, end.second, static_cast<int>(LABEL_ABOVE.value), label_shape(ppin.etype));
 }
 void Engine::_signal_islet_drop(const std::string& name, Point pt, const std::string& side) {
     const Point end{pt.first, py_round(pt.second + (side == "top" ? -1 : 1) * sp.port_run, 3)};
@@ -812,6 +885,9 @@ void Engine::_cell(const std::string& ref, double ax, double ay, Handled& handle
                 continue;
             }
             if (pin_stacks.contains(n->name)) { const auto chain = take(pin_stacks, n->name); _stack_or_defer(*chain, pt, side); continue; }
+            if (n->net_class == "port" && side == "top" && !pull.contains(n->name) && !hang.contains(n->name)) {
+                _top_port_rise(n->name, *item.pin, pt); continue;
+            }
             if (n->net_class == "port") { ports.push_back(item); continue; }
             if (const auto local = _local_drop_chain(n->name, ref)) { _stack_or_defer(*local, pt, side); continue; }
             if (n->net_class == "signal") { _signal_islet_drop(n->name, pt, side); continue; }
@@ -929,14 +1005,24 @@ void Engine::_build_trunk(Trunk& trunk) {
             const auto cols = _side_ladder_rung(trunk, j.far, j.pt, j.sign, j.legs, ty);
             nodes.insert(nodes.end(), cols.begin(), cols.end());
         } else {
-            double fx;
-            try { fx = _escape_lane(j.sign, j.pt, ty, j.far); }
-            catch (const SchematicPlaceError&) {
-                _rung_islet_drop(j.far, j.pt, j.sign); _rung_islets.push_back({trunk.net, j.far, j.legs.front()}); continue;
+            std::optional<std::pair<Point, std::string>> hung;
+            double fx = 0;
+            int lane_sign = j.sign;
+            Point from = j.pt;
+            for (int lane = 0; !hung && lane < SEAT_SEARCH_STEPS; ++lane) {
+                std::optional<double> found;
+                for (const int direction : lane == 0 ? std::vector<int>{j.sign, -j.sign} : std::vector<int>{lane_sign})
+                    if ((found = _lane_in_dir(direction, from, ty, j.far))) { lane_sign = direction; break; }
+                if (!found) break;
+                fx = *found;
+                const auto saved = _checkpoint();
+                pl.plan(j.far, {j.pt, {fx, j.pt.second}});
+                const auto placed = _vertical_2pin(j.legs.front(), fx, j.pt.second, j.far, !(ty < j.pt.second), lane_sign < 0 ? "left" : "right");
+                if (_boxes_clear_since(saved.mark)) hung = placed;
+                else { _rollback(saved); from = {py_round(fx - lane_sign * U, 3), j.pt.second}; }
             }
-            pl.plan(j.far, {j.pt, {fx, j.pt.second}});
-            const auto [pt, far] = _vertical_2pin(j.legs.front(), fx, j.pt.second, j.far, !(ty < j.pt.second),
-                                                 j.sign < 0 ? "left" : "right");
+            if (!hung) { _rung_islet_drop(j.far, j.pt, j.sign); _rung_islets.push_back({trunk.net, j.far, j.legs.front()}); continue; }
+            const auto [pt, far] = *hung;
             require(far == trunk.net, j.legs.front() + ": rung does not reach trunk " + trunk.net);
             pl.plan(trunk.net, {pt, {fx, ty}}); nodes.push_back(fx);
         }

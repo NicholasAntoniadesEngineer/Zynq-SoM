@@ -122,6 +122,26 @@ void repository_facts_cover_the_catalog(const std::filesystem::path& repository)
         require(height.source.find("part_facts.json") != std::string::npos, footprint + " records where its height is stated");
 }
 
+void battery_path_classes(const std::filesystem::path& repository) {
+    require(part_class_named("fuse") == PartClass::fuse && part_class_name(PartClass::fuse) == "fuse", "the fuse class round trips by name");
+    require(!presents_on_top(PartClass::fuse), "a fuse, like a resistor, may sit on either face");
+    const PartFacts facts = load_part_facts(repository / "parts" / "part_facts.json");
+    const std::pair<const char*, PartClass> expected[] = {
+        {"0458010.DR:0458010.DR", PartClass::fuse},
+        {"SMBJ36A-13-F:SMBJ36A-13-F", PartClass::diode},
+        {"RLP25FEGMR005:RLP25FEGMR005", PartClass::resistor},
+        {"LM74700QDBVRQ1:LM74700QDBVRQ1", PartClass::integrated_circuit},
+        {"Si2318CDS-T1-GE3:Si2318CDS-T1-GE3", PartClass::transistor},
+        {"XT60PW-F:XT60PW-F", PartClass::connector},
+    };
+    for (const auto& [symbol, part_class] : expected)
+        require(symbol_class(facts, symbol, symbol) == part_class, std::string(symbol) + " takes the class of its datasheet");
+    const ConnectorFact& female = connector_fact_of(facts.connectors, "XT60PW-F");
+    const ConnectorFact& male = connector_fact_of(facts.connectors, "XT60PW-M");
+    require(female.edge_pinned && female.handling == male.handling && female.pair_label == male.pair_label, "the female XT60 is edge pinned and pairs with the male");
+    require(female.mating && female.mating->plug_width_mm && female.mating->cite, "the female XT60 states the cited width of the plug that mates it");
+}
+
 }
 
 int main(int argc, char** argv) {
@@ -132,6 +152,7 @@ int main(int argc, char** argv) {
         std::filesystem::create_directories(scratch);
         models_are_measured(scratch);
         repository_facts_cover_the_catalog(std::filesystem::absolute(argv[1]));
+        battery_path_classes(std::filesystem::absolute(argv[1]));
         std::cout << "part facts contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

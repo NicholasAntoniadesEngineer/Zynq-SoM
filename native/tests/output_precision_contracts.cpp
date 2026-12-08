@@ -123,6 +123,10 @@ void board(std::ostream& out,const std::filesystem::path& root,const std::string
     policy.drc_floors=DrcFloors{0.25, 0.8, 0.08, 0.0, 0.0};
     policy.silk_to_floor=false;policy.title_inside=false;
     policy.signal_via_size=default_pcb_emit_policy().signal_via_size;
+    policy.default_track=default_pcb_emit_policy().default_track;
+    policy.default_clearance=default_pcb_emit_policy().default_clearance;
+    policy.power_clearance=default_pcb_emit_policy().power_clearance;
+    policy.pour_clearance=default_pcb_emit_policy().pour_clearance;
     out<<"BOARD "<<name<<'\n';
     QuantizationCounts counts;
     // The immutable rendering oracle was captured with a supplied plan whose

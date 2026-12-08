@@ -1,8 +1,12 @@
 #include "schgen/layout_stage.hpp"
 
 #include "schgen/placement_integrity.hpp"
+#include "schgen/layout_json.hpp"
+#include "schgen/json.hpp"
 
 #include <functional>
+#include <iomanip>
+#include <optional>
 #include <cmath>
 #include <algorithm>
 #include <map>
@@ -27,9 +31,75 @@ std::vector<Box> ordered(std::vector<Box> boxes) {
     return boxes;
 }
 
+std::string stranded_taps(const Kernel& kernel) {
+    std::string names;
+    for (const Tap& rule : kernel.problem().constraints.taps)
+        if (kernel.parked(rule.part)) names += " " + kernel.problem().parts[rule.part].reference;
+    for (const Violation& violation : kernel.violations())
+        if (violation.kind == Breach::stub) names += " " + kernel.problem().parts[violation.part].reference;
+    return names;
+}
+
+}
+
+std::string path_figures(const Kernel& kernel) {
+    const Problem& problem = kernel.problem();
+    const Placement& placement = kernel.placement();
+    std::ostringstream text;
+    text << std::fixed << std::setprecision(1);
+    double weighted = 0;
+    std::vector<char> on_path(problem.parts.size(), 0);
+    for (const std::vector<std::size_t>& group : path_groups(problem)) {
+        std::optional<Box> unit;
+        std::size_t top = 0, rear = 0;
+        for (const std::size_t part : group) {
+            on_path[part] = 1;
+            if (face_neutral(problem, part)) continue;
+            (placement[part].face == Face::top ? top : rear) += 1;
+            const Box gate = gate_at(problem, part, placement[part]);
+            unit = unit ? united(*unit, gate) : gate;
+        }
+        text << "  path through " << problem.parts[group.front()].reference << ": " << group.size() << " parts, " << top << " on top, " << rear << " on the rear";
+        if (unit) text << ", surface-mount parts span " << to_mm(unit->width()) << " x " << to_mm(unit->height()) << " mm";
+        text << "\n";
+        for (const PadGap& rule : problem.constraints.soft_gaps) {
+            if (!rule.path || std::find(group.begin(), group.end(), rule.member) == group.end()) continue;
+            const double gap = std::sqrt(static_cast<double>(squared_pad_gap(problem, rule, placement[rule.anchor], placement[rule.member])));
+            weighted += to_mm(rule.track) * to_mm(static_cast<Nm>(gap));
+            text << "    " << problem.parts[rule.anchor].reference << " -> " << problem.parts[rule.member].reference << ": " << to_mm(static_cast<Nm>(gap))
+                 << " mm pad to pad (reach " << to_mm(rule.reach) << "), track " << std::setprecision(2) << to_mm(rule.track) << std::setprecision(1) << " mm, "
+                 << (placement[rule.anchor].face == Face::top ? "top" : "rear") << "/" << (placement[rule.member].face == Face::top ? "top" : "rear") << "\n";
+        }
+    }
+    std::size_t touching = 0;
+    const std::vector<Violation> found = kernel.violations();
+    for (const Violation& violation : found)
+        if (on_path[violation.part] || (violation.other < on_path.size() && on_path[violation.other])) ++touching;
+    text << "  track times gap over every path link: " << std::setprecision(2) << weighted << " mm2; " << found.size() << " breaches on the board, "
+         << touching << " of them at path parts\n";
+    return text.str();
+}
+
+namespace {
+
+std::vector<std::pair<std::size_t, std::size_t>> path_face_pairs(const Problem& problem) {
+    std::vector<std::pair<std::size_t, std::size_t>> pairs;
+    for (const std::vector<std::size_t>& group : path_groups(problem)) {
+        std::optional<std::size_t> lead;
+        for (const std::size_t part : group) {
+            if (face_neutral(problem, part)) continue;
+            if (lead) pairs.emplace_back(*lead, part);
+            else lead = part;
+        }
+    }
+    return pairs;
+}
+
 std::size_t unmet_count(const Kernel& kernel) {
     const Problem& problem = kernel.problem();
     std::size_t count = 0;
+    for (const auto& [lead, part] : path_face_pairs(problem))
+        if (kernel.placement()[lead].face != kernel.placement()[part].face) ++count;
     for (const PadGap& rule : problem.constraints.soft_gaps)
         if (rule.same_face && !pair_faced(problem, kernel.board(), rule.anchor, kernel.placement()[rule.anchor],
                                           rule.member, kernel.placement()[rule.member], rule.or_under))
@@ -206,6 +276,14 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
                        seat_faced(kernel, rule, coarse, wide, true, aside);
             }))
             continue;
+        if (attempt({"3", rule.source, subject, "place " + problem.parts[owner_root(problem, rule.anchor)].reference +
+                                                     " afresh with every part it owns, each seated by rule"},
+                    [&] {
+                        const ConstructReport rebuilt =
+                            construct_afresh(kernel, settings.pitch, static_cast<Nm>(constants::construct_reach.value), rule.anchor);
+                        return rebuilt.arranged == 1 && rebuilt.unseated.empty() && faced();
+                    }))
+            continue;
         attempt({"4", rule.source, subject, "widen every side one step at a time and reseat"}, [&] {
             for (std::size_t step = 0; step < static_cast<std::size_t>(constants::widen_steps.value); ++step) {
                 for (const Side side : {Side::north, Side::south, Side::west, Side::east})
@@ -252,11 +330,16 @@ Nm clearing_reach(const Problem& problem, std::size_t first, std::size_t second)
     return static_cast<Nm>(constants::wide_reach.value) + std::max(need(first), need(second));
 }
 
+std::pair<bool, bool> slide_axes(const Part& item, const Pose& pose) {
+    if (!item.edge) return {true, true};
+    const Point out = turned(item.edge->mouth_on(pose.face), pose.turn);
+    return {out.y != 0, out.x != 0};
+}
+
 bool slide(Kernel& kernel, std::size_t part, Nm pitch, Nm reach, std::map<std::string, std::size_t>& blocked) {
     const Part& item = kernel.problem().parts[part];
     const Pose from = kernel.placement()[part];
-    const bool along_x = !item.edge || item.edge->mouth.y != 0;
-    const bool along_y = !item.edge || item.edge->mouth.x != 0;
+    const auto [along_x, along_y] = slide_axes(item, from);
     const std::size_t gaps = gap_count(kernel);
     for (Nm distance = pitch; distance <= reach; distance += pitch)
         for (const Nm sign : {Nm{1}, Nm{-1}})
@@ -297,8 +380,7 @@ bool slide_together(Kernel& kernel, std::size_t part, std::size_t other, Nm pitc
         for (const PadGap& tie : problem.constraints.soft_gaps) follow(tie);
     }
     if (set.size() == 1) return false;
-    const bool along_x = !item.edge || item.edge->mouth.y != 0;
-    const bool along_y = !item.edge || item.edge->mouth.x != 0;
+    const auto [along_x, along_y] = slide_axes(item, kernel.placement()[part]);
     const std::size_t gaps = gap_count(kernel);
     for (Nm distance = pitch; distance <= reach; distance += pitch)
         for (const Nm sign : {Nm{1}, Nm{-1}})
@@ -327,6 +409,65 @@ bool slide_together(Kernel& kernel, std::size_t part, std::size_t other, Nm pitc
                     ++blocked["gap not cleared"];
                 }
                 kernel.restore(before);
+            }
+    return false;
+}
+
+bool push_along(Kernel& kernel, std::size_t part, std::size_t rival, Nm pitch, Nm reach,
+                std::map<std::string, std::size_t>& blocked) {
+    const Problem& problem = kernel.problem();
+    const auto key = [](const Violation& violation) {
+        return std::make_tuple(static_cast<int>(violation.kind), std::min(violation.part, violation.other),
+                               std::max(violation.part, violation.other));
+    };
+    const auto [along_x, along_y] = slide_axes(problem.parts[part], kernel.placement()[part]);
+    const std::size_t gaps = gap_count(kernel);
+    const auto budget = static_cast<std::size_t>(constants::push_parts.value);
+    for (Nm distance = pitch; distance <= reach; distance += pitch)
+        for (const Nm sign : {Nm{1}, Nm{-1}})
+            for (const bool x : {true, false}) {
+                if ((x && !along_x) || (!x && !along_y)) continue;
+                const Point by = x ? Point{sign * distance, 0} : Point{0, sign * distance};
+                std::vector<std::size_t> set{part};
+                for (;;) {
+                    std::set<std::tuple<int, std::size_t, std::size_t>> known;
+                    for (const std::size_t member : set)
+                        for (const Violation& violation : kernel.breaches(member)) known.insert(key(violation));
+                    std::vector<Move> moves;
+                    for (const std::size_t member : set) {
+                        Pose pose = kernel.placement()[member];
+                        pose.at = shifted(pose.at, by);
+                        moves.push_back({member, pose});
+                    }
+                    const Snapshot before = kernel.snapshot();
+                    if (!kernel.force(moves)) {
+                        ++blocked["move refused"];
+                        break;
+                    }
+                    std::optional<Violation> fresh;
+                    for (std::size_t index = 0; !fresh && index < set.size(); ++index)
+                        for (const Violation& violation : kernel.breaches(set[index]))
+                            if (!known.count(key(violation))) {
+                                fresh = violation;
+                                break;
+                            }
+                    if (!fresh && gap_count(kernel) < gaps) return true;
+                    kernel.restore(before);
+                    if (!fresh) {
+                        ++blocked["gap not cleared"];
+                        break;
+                    }
+                    const bool leads = std::find(set.begin(), set.end(), fresh->part) != set.end();
+                    const std::size_t other = leads ? fresh->other : fresh->part;
+                    const bool member = std::find(set.begin(), set.end(), other) != set.end();
+                    if (member || other >= problem.parts.size() || other == rival || problem.parts[other].fixed ||
+                        problem.parts[other].corner || kernel.parked(other) || set.size() >= budget) {
+                        ++blocked[std::string(breach_name(fresh->kind)) + " " +
+                                  (!member && other < problem.parts.size() ? problem.parts[other].reference : "board")];
+                        break;
+                    }
+                    set.push_back(other);
+                }
             }
     return false;
 }
@@ -446,7 +587,7 @@ bool open_gap(Kernel& kernel, const SqueezeOptions& settings, const Bundles& clu
     return false;
 }
 
-std::vector<RepairRow> separate_connectors(Kernel& kernel, const SqueezeOptions& settings, const Bundles& clusters) {
+std::vector<RepairRow> separate_pass(Kernel& kernel, const SqueezeOptions& settings, const Bundles& clusters) {
     const Problem& problem = kernel.problem();
     std::vector<RepairRow> rows;
     std::set<std::pair<std::size_t, std::size_t>> seen;
@@ -476,21 +617,23 @@ std::vector<RepairRow> separate_connectors(Kernel& kernel, const SqueezeOptions&
             rows.push_back(row);
             return row.kept;
         };
+        const auto tell = [&](const std::map<std::string, std::size_t>& blocked) {
+            if (rows.empty()) return;
+            std::vector<std::pair<std::size_t, std::string>> ranked;
+            for (const auto& [reason, count] : blocked) ranked.emplace_back(count, reason);
+            std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) {
+                return a.first != b.first ? a.first > b.first : a.second < b.second;
+            });
+            for (std::size_t index = 0; index < ranked.size() && index < stuck_rows; ++index)
+                rows.back().action += "; " + std::to_string(ranked[index].first) + " " + ranked[index].second;
+        };
         bool done = false;
         for (const std::size_t mover : {next->other, next->part}) {
             if (problem.parts[mover].fixed) continue;
             std::map<std::string, std::size_t> blocked;
             done = attempt({"0", "connector access and envelope", subject, "slide " + problem.parts[mover].reference + " along its edge"},
                            [&] { return slide(kernel, mover, settings.pitch, clearing_reach(problem, next->part, next->other), blocked); });
-            if (!done && !rows.empty()) {
-                std::vector<std::pair<std::size_t, std::string>> ranked;
-                for (const auto& [reason, count] : blocked) ranked.emplace_back(count, reason);
-                std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) {
-                    return a.first != b.first ? a.first > b.first : a.second < b.second;
-                });
-                for (std::size_t index = 0; index < ranked.size() && index < stuck_rows; ++index)
-                    rows.back().action += "; " + std::to_string(ranked[index].first) + " " + ranked[index].second;
-            }
+            if (!done) tell(blocked);
             if (done) break;
         }
         if (done) continue;
@@ -500,15 +643,17 @@ std::vector<RepairRow> separate_connectors(Kernel& kernel, const SqueezeOptions&
             const std::size_t peer = mover == next->other ? next->part : next->other;
             done = attempt({"1", "connector access and envelope", subject, "slide " + problem.parts[mover].reference + " with the parts tied to it"},
                            [&] { return slide_together(kernel, mover, peer, settings.pitch, clearing_reach(problem, next->part, next->other), blocked); });
-            if (!done && !rows.empty()) {
-                std::vector<std::pair<std::size_t, std::string>> ranked;
-                for (const auto& [reason, count] : blocked) ranked.emplace_back(count, reason);
-                std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) {
-                    return a.first != b.first ? a.first > b.first : a.second < b.second;
-                });
-                for (std::size_t index = 0; index < ranked.size() && index < stuck_rows; ++index)
-                    rows.back().action += "; " + std::to_string(ranked[index].first) + " " + ranked[index].second;
-            }
+            if (!done) tell(blocked);
+            if (done) break;
+        }
+        if (done) continue;
+        for (const std::size_t mover : {next->other, next->part}) {
+            if (problem.parts[mover].fixed) continue;
+            std::map<std::string, std::size_t> blocked;
+            const std::size_t peer = mover == next->other ? next->part : next->other;
+            done = attempt({"2", "connector access and envelope", subject, "push " + problem.parts[mover].reference + " along its edge with the parts in its way"},
+                           [&] { return push_along(kernel, mover, peer, settings.pitch, clearing_reach(problem, next->part, next->other), blocked); });
+            if (!done) tell(blocked);
             if (done) break;
         }
         if (done) continue;
@@ -537,6 +682,20 @@ std::vector<RepairRow> separate_connectors(Kernel& kernel, const SqueezeOptions&
     }
     return rows;
 }
+
+}
+
+std::vector<RepairRow> separate_connectors(Kernel& kernel, const SqueezeOptions& settings, const Bundles& clusters) {
+    std::vector<RepairRow> rows;
+    for (bool moved = true; moved && gap_count(kernel) > 0;) {
+        const std::vector<RepairRow> pass = separate_pass(kernel, settings, clusters);
+        moved = std::any_of(pass.begin(), pass.end(), [](const RepairRow& row) { return row.kept; });
+        rows.insert(rows.end(), pass.begin(), pass.end());
+    }
+    return rows;
+}
+
+namespace {
 
 std::size_t shut_count(const Kernel& kernel) {
     const auto found = kernel.violations();
@@ -1023,21 +1182,54 @@ void repair_start(Kernel& kernel, const SqueezeOptions& settings, StageResult& r
 
 std::size_t start_debt(const Kernel& kernel) { return unmet_count(kernel) + gap_count(kernel) + shut_count(kernel); }
 
-StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model, const PcbEmitPolicy& policy,
-                          const AdapterOptions& options, const SearchChoice& choice) {
-    const PcbPlacementGatePolicy gates = pcb_placement_gate_policy(inputs);
-    const ModelBinding binding = bind_model(model, policy, &gates, options);
-    const Problem dense = without_density(binding.problem);
-    Kernel attracted(dense, binding.placement);
+std::pair<SearchChoice, std::size_t> search_choice_of(std::uint64_t seed) {
+    SearchChoice choice;
+    if (!seed) return {choice, 0};
+    std::size_t permutations = 1;
+    for (std::size_t k = 2; k <= choice.order.size(); ++k) permutations *= k;
+    const auto pick = static_cast<std::size_t>(seed_draw(seed, axis_orders.value, 0) % permutations);
+    for (std::size_t k = 0; k < pick; ++k) std::next_permutation(choice.order.begin(), choice.order.end());
+    choice.plan_skip = static_cast<std::size_t>(seed_draw(seed, axis_plans.value, 0) % plan_skips.value);
+    return {choice, pick};
+}
+
+Problem without_cut(const Problem& problem, const std::vector<std::pair<std::size_t, std::size_t>>& cut) {
+    Problem kept = problem;
+    const auto severed = [&](const PadGap& rule) {
+        return rule.path && std::find(cut.begin(), cut.end(), std::make_pair(rule.anchor, rule.member)) != cut.end();
+    };
+    for (std::vector<PadGap>* rules : {&kept.constraints.soft_gaps, &kept.constraints.pad_gaps})
+        rules->erase(std::remove_if(rules->begin(), rules->end(), severed), rules->end());
+    return kept;
+}
+
+LaidProblem lay_problem(const Problem& stated, const Placement& handed, const LayFlags& flags, const SearchChoice& choice) {
     const auto rear = [](const Placement& placement) {
         return static_cast<std::size_t>(std::count_if(placement.begin(), placement.end(),
             [](const Pose& pose) { return pose.face == Face::bottom; }));
     };
     StageResult result;
-    result.rear_before = rear(attracted.placement());
+    result.rear_before = rear(handed);
     SqueezeOptions settings = default_squeeze();
     settings.order = choice.order;
     settings.plan_skip = choice.plan_skip;
+    Placement placement = handed;
+    Board seated_board;
+    {
+        const Problem whole = without_density(stated);
+        Kernel gathering(whole, handed);
+        separate_connectors(gathering, settings, bundle(whole));
+        result.paths = seat_path_units(gathering, settings);
+        placement = gathering.placement();
+        seated_board = gathering.board();
+    }
+    Problem problem = without_cut(stated, result.paths.cut);
+    for (PadGap& rule : problem.constraints.pad_gaps)
+        if (rule.path && rule.derived && rule.rigid)
+            rule.limit = std::min(rule.limit, std::max(rule.reach, pad_gap_length(problem, rule, placement)) + hold_policy().hold_slack);
+    const Problem dense = without_density(problem);
+    Kernel attracted(dense, placement);
+    attracted.set_board(seated_board);
     const auto listed = [&](const char* when) {
         std::string text = std::string("ILLEGAL ") + when + ":";
         const Problem& entry = attracted.problem();
@@ -1050,7 +1242,7 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
         return text + " (" + std::to_string(attracted.violations().size()) + ")\n";
     };
     std::string illegal_entry, illegal_separated;
-    if (inputs.floorplan.project.construct) {
+    if (flags.construct) {
         result.construct = construct_owned(attracted, settings.pitch, static_cast<Nm>(constants::construct_reach.value), true);
         if (!result.construct->unseated.empty())
             throw LayoutError("layout: no seat by rule for some owned parts\n" + construct_summary(*result.construct));
@@ -1058,13 +1250,17 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
     repair_start(attracted, settings, result, [&](bool separated) { (separated ? illegal_separated : illegal_entry) = listed(separated ? "after connector separation" : "handed over"); });
     {
         const std::size_t left = start_debt(attracted);
-        result.convergence = (result.construct ? construct_summary(*result.construct) : std::string()) + convergence_text(result, left) + illegal_entry + illegal_separated + listed("after repair");
+        result.convergence = result.paths.report + (result.construct ? construct_summary(*result.construct) : std::string()) + convergence_text(result, left) + illegal_entry + illegal_separated + listed("after repair");
         const Problem& entry = attracted.problem();
         for (const PadGap& rule : entry.constraints.soft_gaps)
             if (rule.same_face && !pair_faced(entry, attracted.board(), rule.anchor, attracted.placement()[rule.anchor], rule.member,
                                               attracted.placement()[rule.member], rule.or_under))
                 result.convergence += "LEFT " + entry.parts[rule.member].reference + " -> " + entry.parts[rule.anchor].reference +
                                       " (" + rule.source + ") on the other face: " + seat_obstacles(attracted, rule, settings.pitch) + "\n";
+        for (const auto& [lead, part] : path_face_pairs(entry))
+            if (attracted.placement()[lead].face != attracted.placement()[part].face)
+                result.convergence += "LEFT " + entry.parts[part].reference + " off the face of " + entry.parts[lead].reference +
+                                      ", the face of their heavy-current path\n";
         for (const NetOrder& rule : net_orders_of(entry)) {
             if (net_order_met(entry, rule, attracted.placement(), rule.lead, nullptr)) continue;
             const auto at = [&](std::size_t part) {
@@ -1106,17 +1302,24 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
             throw LayoutError("layout: " + std::to_string(left) +
                               " face pairs or protection orders could not be repaired within the stated budget\n" + result.convergence);
     }
-    Problem held = binding.problem;
-    for (NetOrder& rule : net_orders_of(binding.problem))
-        if (net_order_met(binding.problem, rule, attracted.placement(), rule.lead, nullptr))
+    Problem held = problem;
+    for (NetOrder& rule : net_orders_of(problem))
+        if (net_order_met(problem, rule, attracted.placement(), rule.lead, nullptr))
             held.constraints.net_orders.push_back(std::move(rule));
-    for (const PadGap& rule : binding.problem.constraints.soft_gaps)
-        if (rule.same_face && pair_faced(binding.problem, attracted.board(), rule.anchor,
+    for (const PadGap& rule : problem.constraints.soft_gaps)
+        if (rule.same_face && pair_faced(problem, attracted.board(), rule.anchor,
                                           attracted.placement()[rule.anchor], rule.member,
                                           attracted.placement()[rule.member], rule.or_under)) {
             held.constraints.face_pairs.push_back({rule.anchor, rule.member, "face of " + rule.source, rule.or_under});
             ++result.faced;
         } else if (rule.same_face) {
+            ++result.unfaced;
+        }
+    for (const auto& [lead, part] : path_face_pairs(problem))
+        if (attracted.placement()[lead].face == attracted.placement()[part].face) {
+            held.constraints.face_pairs.push_back({lead, part, "face of the heavy-current path through " + problem.parts[lead].reference, false});
+            ++result.faced;
+        } else {
             ++result.unfaced;
         }
     tighten_holds(held, attracted.placement(), hold_policy());
@@ -1128,7 +1331,26 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
     for (const Violation& crowding : kernel.violations()) {
         if (crowding.kind != Breach::module_core) continue;
         if (!kernel.breach(crowding.part)) continue;
-        if (!rehome(kernel, clusters.units[clusters.unit_of[crowding.part]]))
+        const std::vector<std::size_t>& unit = clusters.units[clusters.unit_of[crowding.part]];
+        bool homed = rehome(kernel, unit);
+        for (std::size_t round = 0; !homed && round < static_cast<std::size_t>(constants::spread_rounds.value); ++round) {
+            const Box hull = hull_at(held, kernel.placement(), unit);
+            const Nm room = std::max(hull.width(), hull.height()) + result.spread.widest;
+            bool opened = false;
+            for (const Side side : {Side::north, Side::south, Side::west, Side::east}) {
+                if (homed) break;
+                const std::vector<Violation> known = kernel.violations();
+                const Snapshot closed = kernel.snapshot();
+                if (!open_side(kernel, settings, side, room) || adds_breach(known, kernel.violations())) {
+                    kernel.restore(closed);
+                    continue;
+                }
+                opened = true;
+                homed = rehome(kernel, unit);
+            }
+            if (!opened) break;
+        }
+        if (!homed)
             throw LayoutError("layout: " + held.parts[crowding.part].reference +
                               " is taller than the module's underside and no place clears the module by the tall-part margin");
         ++result.cleared;
@@ -1145,13 +1367,30 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
         if (!why.empty()) throw LayoutError("layout: test points lost their net when other parts moved and have no seat within the stub limit" + why);
         return squeeze_best(kernel, settings);
     };
-    if (inputs.floorplan.project.plan) {
+    if (flags.plan) {
+        const Snapshot unplanned = kernel.snapshot();
         result.lay = lay_out(kernel);
         seat_taps(kernel, settings);
+        if (const std::string stranded = stranded_taps(kernel); !stranded.empty()) {
+            kernel.restore(unplanned);
+            result.lay->taken = false;
+            result.lay->unseated.push_back("test points left off their nets:" + stranded);
+        }
+        const Snapshot undrawn = kernel.snapshot();
         result.draw = draw_in(kernel);
         seat_taps(kernel, settings);
+        if (const std::string stranded = stranded_taps(kernel); !stranded.empty()) {
+            kernel.restore(undrawn);
+            result.draw->moved = 0;
+            result.draw->routed_after = result.draw->routed_before;
+            result.draw->pulled_after = result.draw->pulled_before;
+            result.draw->stranded = stranded;
+        }
     }
-    if (inputs.floorplan.project.arrange) result.arrange = arrange(kernel, settings, [&] { seat_taps(kernel, settings); });
+    if (flags.arrange) result.arrange = arrange(kernel, settings, [&] {
+        seat_taps(kernel, settings);
+        return stranded_taps(kernel).empty();
+    });
     const Snapshot seated = kernel.snapshot();
     SqueezeReport plain = squeeze_seated();
     const Snapshot plain_state = kernel.snapshot();
@@ -1235,7 +1474,167 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
         }
         throw LayoutError("layout: the squeeze left an illegal placement:" + left + (kernel.outline_holds() ? "" : " outline"));
     }
+    return LaidProblem{std::move(result), std::move(held), kernel.placement(), kernel.board()};
+}
+
+std::vector<std::string> placement_mismatches(const Problem& current, const Problem& saved, const Placement& placement) {
+    std::vector<std::string> found;
+    const auto note = [&](const std::string& line) {
+        if (found.size() < static_cast<std::size_t>(constants::mismatches_named.value)) found.push_back(line);
+    };
+    if (saved.parts.size() != current.parts.size() || placement.size() != current.parts.size())
+        note("the saved placement has " + std::to_string(saved.parts.size()) + " parts and " + std::to_string(placement.size()) + " poses, the board " +
+             std::to_string(current.parts.size()) + " parts");
+    if (saved.nets.size() != current.nets.size())
+        note("the saved placement has " + std::to_string(saved.nets.size()) + " nets, the board " + std::to_string(current.nets.size()));
+    for (std::size_t net = 0; net < std::min(saved.nets.size(), current.nets.size()); ++net)
+        if (saved.nets[net].name != current.nets[net].name) note("net " + std::to_string(net) + " is " + saved.nets[net].name + " saved and " + current.nets[net].name + " now");
+    const auto net_name = [](const Problem& problem, int net) { return net == no_net ? std::string("no net") : problem.nets[static_cast<std::size_t>(net)].name; };
+    for (std::size_t part = 0; part < std::min(saved.parts.size(), current.parts.size()); ++part) {
+        const Part& was = saved.parts[part];
+        const Part& now = current.parts[part];
+        if (was.reference != now.reference || was.footprint_name != now.footprint_name) {
+            note("part " + std::to_string(part) + " is " + was.reference + " (" + was.footprint_name + ") saved and " + now.reference + " (" + now.footprint_name + ") now");
+            continue;
+        }
+        const std::vector<PadShape>& saved_pads = saved.footprints[was.footprint].top.pads;
+        const std::vector<PadShape>& pads = current.footprints[now.footprint].top.pads;
+        if (saved_pads.size() != pads.size()) {
+            note(now.reference + " has " + std::to_string(saved_pads.size()) + " pads saved and " + std::to_string(pads.size()) + " now");
+            continue;
+        }
+        for (std::size_t pad = 0; pad < pads.size(); ++pad)
+            if (saved_pads[pad].name != pads[pad].name || net_name(saved, was.pad_nets[pad]) != net_name(current, now.pad_nets[pad]))
+                note(now.reference + "." + pads[pad].name + " is on " + net_name(saved, was.pad_nets[pad]) + " saved and on " + net_name(current, now.pad_nets[pad]) + " now");
+    }
+    return found;
+}
+
+LaidProblem warm_problem(const Problem& stated, const Placement& handed, const Problem& saved, const Placement& placement) {
+    const std::vector<std::string> mismatched = placement_mismatches(stated, saved, placement);
+    if (!mismatched.empty()) {
+        std::string text = "layout: the saved placement does not match the board it is to start:";
+        for (const std::string& line : mismatched) text += "\n  " + line;
+        throw LayoutError(text);
+    }
+    std::vector<std::pair<std::size_t, std::size_t>> cut;
+    for (const PadGap& rule : stated.constraints.soft_gaps)
+        if (rule.path && std::none_of(saved.constraints.soft_gaps.begin(), saved.constraints.soft_gaps.end(), [&](const PadGap& kept) {
+                return kept.path && kept.anchor == rule.anchor && kept.member == rule.member;
+            }))
+            cut.emplace_back(rule.anchor, rule.member);
+    Problem problem = without_cut(stated, cut);
+    for (PadGap& rule : problem.constraints.pad_gaps) {
+        if (!rule.derived || !rule.rigid) continue;
+        const Nm was = std::max(rule.reach, pad_gap_length(problem, rule, handed));
+        const Nm now = std::max(rule.reach, pad_gap_length(problem, rule, placement));
+        rule.limit = rule.limit - was + now;
+    }
+    problem.board = saved.board;
+    const Problem& dense = problem;
+    Kernel kernel(problem, placement);
+    kernel.set_board(saved.board);
+    StageResult result;
+    result.rear_before = static_cast<std::size_t>(std::count_if(placement.begin(), placement.end(), [](const Pose& pose) { return pose.face == Face::bottom; }));
+    const SqueezeOptions settings = default_squeeze();
+    const std::vector<Violation> breached = kernel.violations();
+    const std::size_t debt = start_debt(kernel);
+    if (!breached.empty() || debt > 0) {
+        for (std::size_t round = 0; round < static_cast<std::size_t>(constants::repair_rounds.value); ++round) {
+            const std::size_t before = kernel.violations().size() + start_debt(kernel);
+            std::size_t inherited = 0;
+            for (std::vector<RepairRow> rows : {separate_connectors(kernel, settings, bundle(dense)), repair_inherited(kernel, settings, bundle(dense), inherited),
+                                                legalise_rest(kernel, settings), clear_plug_paths(kernel, settings, bundle(dense)), seat_taps(kernel, settings)})
+                result.repairs.insert(result.repairs.end(), rows.begin(), rows.end());
+            std::vector<char> reseat(problem.parts.size(), 0);
+            for (const Violation& violation : kernel.violations())
+                for (const std::size_t part : {violation.part, violation.other})
+                    if (part < reseat.size() && !problem.ownership.empty() && problem.ownership[part].owner) reseat[part] = 1;
+            for (std::size_t part = 0; part < reseat.size(); ++part) {
+                if (!reseat[part]) continue;
+                std::vector<char> alone(reseat.size(), 0);
+                const std::size_t owner = *problem.ownership[part].owner;
+                for (std::size_t sibling = 0; sibling < alone.size(); ++sibling)
+                    alone[sibling] = sibling == part || (problem.ownership[sibling].owner && *problem.ownership[sibling].owner == owner);
+                const Snapshot held = kernel.snapshot();
+                const std::size_t breaches = kernel.violations().size();
+                park_owned(kernel, alone);
+                const ConstructReport rebuilt = construct_owned(kernel, settings.pitch, static_cast<Nm>(constants::construct_reach.value), false, &alone);
+                if (rebuilt.unseated.empty() && kernel.violations().size() < breaches) continue;
+                kernel.restore(held);
+                const Bundles clusters = bundle(dense);
+                const std::vector<std::size_t>& cluster = clusters.units[clusters.unit_of[owner]];
+                park_owned(kernel, alone);
+                const Snapshot lifted = kernel.snapshot();
+                const auto rebuilt_whole = [&] {
+                    if (!rehome(kernel, cluster)) return false;
+                    const ConstructReport again = construct_owned(kernel, settings.pitch, static_cast<Nm>(constants::construct_reach.value), false, &alone);
+                    return again.unseated.empty() && kernel.violations().size() < breaches;
+                };
+                bool moved_whole = rebuilt_whole();
+                for (const Side side : {Side::east, Side::south, Side::west, Side::north}) {
+                    if (moved_whole) break;
+                    kernel.restore(lifted);
+                    const Box hull = hull_at(dense, kernel.placement(), cluster);
+                    moved_whole = widen(kernel, settings, side, std::max(hull.width(), hull.height())) && rebuilt_whole();
+                }
+                if (moved_whole) {
+                    result.convergence += "WARM START: " + problem.parts[owner].reference + " moved with the parts it owns to make room for them" +
+                                          (kernel.board().width != held.board.width || kernel.board().height != held.board.height ? ", the outline opened for it" : "") + "\n";
+                    continue;
+                }
+                for (const std::string& cause : rebuilt.causes) result.convergence += "WARM START: " + cause + "\n";
+                kernel.restore(held);
+            }
+            const std::size_t after = kernel.violations().size() + start_debt(kernel);
+            if (after == 0 || after >= before) break;
+        }
+    }
+    std::vector<std::string> moved;
+    for (std::size_t part = 0; part < placement.size(); ++part)
+        if (kernel.placement()[part] != placement[part]) moved.push_back(problem.parts[part].reference);
+    std::ostringstream text;
+    text << "WARM START: the saved placement of " << placement.size() << " parts checked against the current rules: " << breached.size() << " breaches and " << debt
+         << " staged rules unmet; " << cut.size() << " heavy-current links cut in the saved placement stay cut; " << moved.size() << " parts moved";
+    for (std::size_t index = 0; index < moved.size(); ++index) text << (index == 0 ? ": " : ", ") << moved[index];
+    text << "\n";
+    const std::vector<Violation> left = kernel.violations();
+    const std::size_t owed = start_debt(kernel);
+    if (!left.empty() || owed > 0) {
+        text << "WARM START: " << left.size() << " breaches and " << owed << " staged rules left:";
+        for (std::size_t index = 0; index < left.size() && index < static_cast<std::size_t>(constants::mismatches_named.value); ++index)
+            text << " " << breach_name(left[index].kind) << ":" << problem.parts[left[index].part].reference
+                 << (left[index].other < problem.parts.size() && left[index].other != left[index].part ? "/" + problem.parts[left[index].other].reference : std::string());
+        throw LayoutError("layout: " + text.str() + "\n" + result.convergence);
+    }
+    result.convergence = text.str() + result.convergence;
+    result.paths.report = text.str();
+    result.paths.cut = cut;
+    return {std::move(result), problem, kernel.placement(), kernel.board()};
+}
+
+StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model, const PcbEmitPolicy& policy,
+                          const AdapterOptions& options, const SearchChoice& choice) {
+    const PcbPlacementGatePolicy gates = pcb_placement_gate_policy(inputs);
+    const ModelBinding binding = bind_model(model, policy, &gates, options);
+    const LayFlags flags{inputs.floorplan.project.construct, inputs.floorplan.project.plan, inputs.floorplan.project.arrange};
+    const std::filesystem::path& warm = inputs.floorplan.project.warm_start;
+    LaidProblem laid = [&] {
+        if (warm.empty()) return lay_problem(binding.problem, binding.placement, flags, choice);
+        const Document saved = read_document(parse_json_file(warm.string()));
+        return warm_problem(binding.problem, binding.placement, saved.problem, saved.placement);
+    }();
+    StageResult result = std::move(laid.result);
+    const Problem& held = laid.held;
+    Kernel kernel(held, laid.placement);
+    kernel.set_board(laid.board);
+    const SqueezeOptions settings = default_squeeze();
     result.model = model_with(model, binding, kernel.placement(), kernel.board());
+    {
+        Problem placed = held;
+        placed.board = kernel.board();
+        result.document = document_json(placed, kernel.placement());
+    }
     std::vector<Box> fields;
     for (const auto& reserve : bind_model(result.model, policy, nullptr, options).problem.reserves)
         fields.push_back(reserve.box);
@@ -1267,7 +1666,8 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
         return a.first != b.first ? a.first > b.first : a.second < b.second;
     });
     std::ostringstream text;
-    text << "SAME FACE: " << result.faced << " parts held on the face of the pin they serve (regulator loops, timing parts); "
+    text << result.paths.report;
+    text << "SAME FACE: " << result.faced << " parts held on the face of the pin they serve or of their heavy-current path (regulator loops, timing parts, heavy-current paths); "
          << result.unfaced << " could not be brought to that face\n";
     text << "PROTECTION ORDER: " << result.order.met_after << " of " << result.order.wanted
          << " protection parts are the first part on their net after the connector pin and are held so; "
@@ -1286,16 +1686,22 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
         text << "CLUSTERS DRAWN TOGETHER: " << result.draw->moved << " moves of " << result.draw->clusters << " clusters in " << result.draw->rounds
              << " passes; airwire " << to_mm(result.draw->routed_before) << " to " << to_mm(result.draw->routed_after) << " mm, weighted by net kind "
              << to_mm(result.draw->pulled_before) << " to " << to_mm(result.draw->pulled_after) << "\n";
+    if (result.draw && !result.draw->stranded.empty())
+        text << "  undone: the moves left test points off their nets:" << result.draw->stranded << "\n";
     text << "CLUSTER ARRANGEMENT: " << result.arrange.clusters << " tied clusters; parts and module span "
          << to_mm(result.arrange.before.width()) << " x " << to_mm(result.arrange.before.height())
-         << " mm as placed; squeezes to " << result.arrange.unarranged << " mm2 without rearranging\n";
+         << " mm as placed; ";
+    if (std::isinf(result.arrange.unarranged)) text << "leaves test points with no seat";
+    else text << "squeezes to " << result.arrange.unarranged << " mm2";
+    text << " without rearranging\n";
     for (std::size_t index = 0; index < result.arrange.plans.size(); ++index) {
         const ArrangePlan& plan = result.arrange.plans[index];
         text << (index + 1 == result.arrange.chosen ? "  TAKEN " : "        ") << "keep " << plan.kept_sides << ": span "
              << to_mm(plan.span.width()) << " x " << to_mm(plan.span.height()) << " mm, " << plan.moved
              << " clusters moved after opening " << to_mm(plan.widened) << " mm on the kept sides, " << plan.tightened
              << " tightening moves";
-        if (plan.squeezed > 0) text << ", squeezes to " << plan.squeezed << " mm2";
+        if (std::isinf(plan.squeezed)) text << ", leaves test points with no seat, so it is not squeezed";
+        else if (plan.squeezed > 0) text << ", squeezes to " << plan.squeezed << " mm2";
         text << ", " << plan.stuck.size() << " could not leave";
         for (std::size_t stuck = 0; stuck < plan.stuck.size() && stuck < stuck_rows; ++stuck)
             text << (stuck ? ", " : ": ") << plan.stuck[stuck];
@@ -1414,6 +1820,7 @@ StageResult squeeze_stage(const PcbPlacementInput& inputs, const PcbModel& model
             case PartClass::module_connector: return "top-only connectors and headers";
             case PartClass::battery_holder: return "top-only battery holder";
             case PartClass::resistor:
+            case PartClass::fuse:
             case PartClass::capacitor:
             case PartClass::inductor:
             case PartClass::ferrite:

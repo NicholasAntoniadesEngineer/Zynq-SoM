@@ -415,8 +415,11 @@ void Placer::breathe(const std::string &phase) {
                 }
                 // Keep the incumbent if the final rounded geometry is unsafe;
                 // all trial/rounding receipts above still describe actual work.
+                const bool shadowed = std::any_of(rounded.begin(), rounded.end(), [&](const auto &entry) {
+                    return field_clash(entry.first, entry.second, rounded);
+                });
                 if ((!compact || (free(g, {0, 0}, &rounded) && leash(g, {0, 0}, &rounded))) &&
-                    preserves_clearance(rounded))
+                    preserves_clearance(rounded) && !shadowed)
                     for (const auto &[r, p] : rounded)
                         pos[r] = p;
             }

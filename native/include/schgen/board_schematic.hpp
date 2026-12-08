@@ -5,7 +5,9 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -27,12 +29,18 @@ void strip_duplicate_board_flags(std::vector<SchematicDesign>& designs, SymbolLi
 struct BoardSheetDesign {
     SchematicDesign design;
     std::int64_t reference_band = 0;
+    std::optional<std::string> page_of = std::nullopt;
 };
 struct BoardPlacedSheet {
     std::string name;
     SchematicDesign design;  // Uniquified, hierarchical (standalone=false).
     std::string symbol_uuid;
+    std::optional<std::string> page_of = std::nullopt;
+    const std::string& sheet() const { return page_of ? *page_of : name; }
 };
+using BoardSheetPages = std::map<std::string, std::vector<std::string>>;
+std::size_t remove_stale_sheet_pages(const std::filesystem::path& directory, const std::string& suffix,
+    const BoardSheetPages& drawn);
 struct BoardHierarchy {
     SchematicDesign root;
     std::string root_uuid;
@@ -78,6 +86,7 @@ struct BoardSheetInput {
     // Previously computed native placements may be reused; this never skips
     // completeness, input-driver, visual or emitted-netlist checks.
     std::optional<BoardPreparedSheet> prepared;
+    std::optional<std::string> page_of = std::nullopt;
 };
 struct BoardSchematicOptions {
     std::string root_name = "board";
@@ -118,6 +127,7 @@ BoardSchematicResult build_board_schematic(const std::vector<BoardSheetInput>& s
 // Existing unrelated project JSON fields survive; meta and erc are replaced as
 // in board.py. Output uses Python json.dumps(indent=2) spelling and final LF.
 std::string board_project_json(const JsonNode& existing, const std::string& root_name);
+KicadNetlist board_sheet_netlist(const KicadNetlist& extracted, const std::set<std::string>& sheets);
 std::string strip_board_report_timestamp(const std::string& report);
 
 }  // namespace schgen

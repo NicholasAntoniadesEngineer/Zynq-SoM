@@ -7,6 +7,7 @@
 #include <functional>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <numeric>
 #include <optional>
@@ -49,14 +50,18 @@ Box hull_of(const Kernel& kernel, const std::vector<std::size_t>& members) {
     return hull_at(kernel.problem(), kernel.placement(), members);
 }
 
-std::vector<Cluster> clusters_of(const Kernel& kernel) {
+std::vector<Cluster> clusters_of(const Kernel& kernel, bool on_board) {
     const Problem& problem = kernel.problem();
     std::vector<Cluster> clusters;
-    for (const auto& members : bundle(problem).units) {
-        const bool held = std::any_of(members.begin(), members.end(), [&](std::size_t part) {
+    for (const auto& unit : bundle(problem).units) {
+        const bool held = std::any_of(unit.begin(), unit.end(), [&](std::size_t part) {
             return problem.parts[part].fixed || rides_the_outline(problem.parts[part]);
         });
         if (held) continue;
+        std::vector<std::size_t> members;
+        for (const std::size_t part : unit)
+            if (!on_board || !kernel.parked(part)) members.push_back(part);
+        if (members.empty()) continue;
         Cluster cluster;
         cluster.sheet = problem.parts[members.front()].group;
         cluster.name = cluster.sheet + "/" + problem.parts[members.front()].reference;
@@ -333,7 +338,7 @@ std::size_t tighten(Kernel& kernel, const std::vector<Cluster>& clusters) {
             for (const std::size_t part : cluster.members) own[part] = 1;
             Box rest = body;
             for (std::size_t part = 0; part < problem.parts.size(); ++part)
-                if (!own[part] && !rides_the_outline(problem.parts[part]))
+                if (!own[part] && !kernel.parked(part) && !rides_the_outline(problem.parts[part]))
                     rest = united(rest, gate_at(problem, part, kernel.placement()[part]));
             const double current = area_mm2(extent);
             const auto smaller = [&](const Box& swept) -> std::optional<double> {
@@ -355,15 +360,19 @@ Box held_extent(const Kernel& kernel) {
     const Problem& problem = kernel.problem();
     std::optional<Box> extent = kernel.board().module_body;
     for (std::size_t part = 0; part < problem.parts.size(); ++part) {
-        if (rides_the_outline(problem.parts[part])) continue;
+        if (rides_the_outline(problem.parts[part]) || kernel.parked(part)) continue;
         const Box box = gate_at(problem, part, kernel.placement()[part]);
         extent = extent ? united(*extent, box) : box;
     }
     return extent ? *extent : kernel.board().outline();
 }
 
-bool rehome(Kernel& kernel, const std::vector<std::size_t>& members) {
+bool rehome(Kernel& kernel, const std::vector<std::size_t>& unit) {
     const Problem& problem = kernel.problem();
+    std::vector<std::size_t> members;
+    for (const std::size_t part : unit)
+        if (!kernel.parked(part)) members.push_back(part);
+    if (members.empty()) return false;
     const bool held = std::any_of(members.begin(), members.end(), [&](std::size_t part) {
         return problem.parts[part].fixed || rides_the_outline(problem.parts[part]);
     });
@@ -401,7 +410,7 @@ LayReport lay_out(Kernel& kernel) {
     std::vector<char> tapped(problem.parts.size(), 0);
     for (const Tap& rule : problem.constraints.taps) tapped[rule.part] = 1;
     std::vector<Cluster> clusters;
-    for (Cluster& cluster : clusters_of(kernel)) {
+    for (Cluster& cluster : clusters_of(kernel, false)) {
         if (!std::all_of(cluster.members.begin(), cluster.members.end(), [&](std::size_t part) { return kernel.releasable(part); })) continue;
         if (std::all_of(cluster.members.begin(), cluster.members.end(), [&](std::size_t part) { return tapped[part] != 0; })) {
             for (const std::size_t part : cluster.members) kernel.park(part);
@@ -687,7 +696,7 @@ DrawReport draw_in(Kernel& kernel) {
     report.routed_before = kernel.routed_length();
     report.pulled_before = kernel.pulled_length();
     const Problem& problem = kernel.problem();
-    const std::vector<Cluster> clusters = clusters_of(kernel);
+    const std::vector<Cluster> clusters = clusters_of(kernel, true);
     report.clusters = clusters.size();
     struct Want {
         double x = 0, y = 0, pull = 0;
@@ -698,10 +707,13 @@ DrawReport draw_in(Kernel& kernel) {
             if (net.category == Category::plane) continue;
             bool touches = false;
             std::size_t outside = 0;
-            for (const Pin& pin : net.pins) (inside[pin.part] ? touches = true : ++outside);
+            for (const Pin& pin : net.pins) {
+                if (inside[pin.part]) touches = true;
+                else if (!kernel.parked(pin.part)) ++outside;
+            }
             if (!touches || outside == 0) continue;
             for (const Pin& pin : net.pins) {
-                if (inside[pin.part]) continue;
+                if (inside[pin.part] || kernel.parked(pin.part)) continue;
                 const Pose& pose = kernel.placement()[pin.part];
                 const Point at = placed(problem.footprints[problem.parts[pin.part].footprint].on(pose.face).pads[pin.pad].centre, pose.at, pose.turn);
                 const double share = static_cast<double>(net.pull) / static_cast<double>(outside);
@@ -773,16 +785,17 @@ DrawReport draw_in(Kernel& kernel) {
     return report;
 }
 
-ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::function<void()>& settle) {
+ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::function<bool()>& settle) {
     ArrangeReport report;
     report.before = held_extent(kernel);
     if (!kernel.board().module_body) return report;
-    const std::vector<Cluster> clusters = clusters_of(kernel);
+    const std::vector<Cluster> clusters = clusters_of(kernel, true);
     report.clusters = clusters.size();
     const Snapshot start = kernel.snapshot();
     const auto squeezed = [&](const Snapshot& from) {
         kernel.restore(from);
-        if (settle) settle();
+        const bool seated = !settle || settle();
+        if (!seated || kernel.parked_count() > 0) return std::numeric_limits<double>::infinity();
         const SqueezeReport result = squeeze(kernel, options);
         return to_mm(result.after.width) * to_mm(result.after.height);
     };
@@ -796,7 +809,7 @@ ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::
     for (std::size_t index = 0; index < edge_count; ++index) {
         const Box zone = beyond(outline, body, sides[index]);
         for (std::size_t part = 0; part < problem.parts.size() && !anchored[index]; ++part)
-            anchored[index] = !movable[part] && !rides_the_outline(problem.parts[part]) &&
+            anchored[index] = !movable[part] && !kernel.parked(part) && !rides_the_outline(problem.parts[part]) &&
                               overlaps(gate_at(problem, part, kernel.placement()[part]), zone);
         if (anchored[index]) report.anchored_sides += std::string(report.anchored_sides.empty() ? "" : ", ") + side_name(sides[index]);
     }

@@ -46,29 +46,25 @@ double number(const JsonNode& node, const std::string& key, const std::string& w
 
 std::size_t count(const JsonNode& node, const std::string& key, const std::string& where) {
     const double value = number(node, key, where);
-    if (value < 1 || std::floor(value) != value) fail("'" + where + key + "' must be a whole number of at least one");
+    if (value < 1 || std::floor(value) != value || value > static_cast<double>(std::numeric_limits<std::uint32_t>::max()))
+        fail("'" + where + key + "' must be a whole number of at least one");
     return static_cast<std::size_t>(value);
 }
 
 SearchConfig parse_search(const JsonNode& node) {
     const std::string where = "search.";
-    reject_unknown_keys(node, {"mode", "seeds", "promote", "threads", "objective", "max_minutes", "max_outline_mm", "reliability"},
+    if (object_field(node, "seeds"))
+        fail("'search.seeds' is gone: state 'search.layout_seeds', the number of layout seeds (seeds 0 to N-1), and 'search.power_seeds', the number of power-plane variants tried per layout seed");
+    reject_unknown_keys(node, {"mode", "layout_seeds", "power_seeds", "route_seeds", "promote", "threads", "objective", "max_minutes", "max_outline_mm", "reliability"},
                         std::string(run_config_file) + " 'search'");
     SearchConfig out;
     out.mode = member(node, "mode", JsonKind::String).string_value;
     if (out.mode != "quick" && out.mode != "release") fail("'search.mode' must be quick or release");
-    std::set<std::uint64_t> seen;
-    for (const JsonNode& item : member(node, "seeds", JsonKind::Array).array_value) {
-        if (item.kind != JsonKind::Number || item.number_value < 0 || std::floor(item.number_value) != item.number_value ||
-            item.number_value > static_cast<double>(std::numeric_limits<std::uint32_t>::max()))
-            fail("'search.seeds' holds a value that is not a whole number");
-        const auto seed = static_cast<std::uint64_t>(item.number_value);
-        if (!seen.insert(seed).second) fail("'search.seeds' repeats seed " + std::to_string(seed));
-        out.seeds.push_back(seed);
-    }
-    if (out.seeds.empty() || out.seeds.front() != 0) fail("'search.seeds' must start with the reference seed 0");
+    out.layout_seeds = count(node, "layout_seeds", where);
+    out.power_seeds = count(node, "power_seeds", where);
+    out.route_seeds = count(node, "route_seeds", where);
     out.promote = count(node, "promote", where);
-    if (out.promote > out.seeds.size()) fail("'search.promote' exceeds the number of seeds");
+    if (out.promote > out.layout_seeds) fail("'search.promote' exceeds 'search.layout_seeds'");
     out.threads = count(node, "threads", where);
     const std::set<std::string> keys{"area", "long_side", "airwire", "rear_parts"};
     std::set<std::string> used;
@@ -148,7 +144,7 @@ std::vector<std::string> RunConfig::board_arguments(const std::string& board, co
 RunConfig parse_run_config(const JsonNode& document) {
     if (document.kind != JsonKind::Object) fail("the file must hold one object");
     reject_unknown_keys(document, {"schema", "boards", "output", "squeeze", "arrange", "construct", "plan", "route", "seed_boards", "renders", "labels", "timing", "plane_net",
-                                   "audit_projections", "stackup", "density", "overmold_parts", "fabrication", "study", "search"}, run_config_file);
+                                   "audit_projections", "stackup", "density", "overmold_parts", "fabrication", "study", "search", "warm_start"}, run_config_file);
     if (member(document, "schema", JsonKind::String).string_value != "schgen.run/1") fail("unknown schema");
     RunConfig config;
     config.boards = names(member(document, "boards", JsonKind::Array), "boards");
@@ -208,6 +204,18 @@ RunConfig parse_run_config(const JsonNode& document) {
         if (config.study_stackups.empty()) fail("'study.stackups' names no stack-up");
     }
     config.search = parse_search(member(document, "search", JsonKind::Object));
+    if (const JsonNode* warm = object_field(document, "warm_start")) {
+        if (warm->kind != JsonKind::Object) fail("'warm_start' must be an object naming, for each board, the laid placement (reports/layout_placement.json of an earlier run) to start from");
+        for (const auto& [board, path] : warm->object_value) {
+            if (path.kind != JsonKind::String || path.string_value.empty()) fail("'warm_start' of '" + board + "' is not a file");
+            if (std::find(config.boards.begin(), config.boards.end(), board) == config.boards.end()) fail("'warm_start' names '" + board + "', which is not among 'boards'");
+            if (!std::filesystem::exists(path.string_value)) fail("'warm_start' of '" + board + "' names " + path.string_value + ", which does not exist");
+            config.warm_start[board] = path.string_value;
+        }
+        if (!config.warm_start.empty() && !config.squeeze) fail("'warm_start' needs 'squeeze'");
+        if (!config.warm_start.empty() && config.search.layout_seeds != 1)
+            fail("'warm_start' starts every layout seed from the same saved placement, so it needs 'search.layout_seeds' 1");
+    }
     for (const std::string& board : config.boards) {
         config.stackup_of(board);
         config.fabrication_of(board);
@@ -273,7 +281,15 @@ std::vector<std::string> chosen_boards(const RunConfig& config, const std::vecto
 std::string run_usage() {
     return "usage: schgen [run] [BOARD ...] [--config FILE]\n"
            "  Builds every board named in schgen.json, or only the boards named here.\n"
-           "  Every setting lives in schgen.json; see README.md for the table.\n"
+           "  Every setting lives in schgen.json; see README.md for the table. Two of them set the search:\n"
+           "  'search.layout_seeds' N lays the board out with layout seeds 0 to N-1, and 'search.power_seeds' P plans\n"
+           "  the power plane of each layout seed with power seeds 0 to P-1 until one is wide enough everywhere.\n"
+           "  'search.route_seeds' R routes a board whose first route leaves anything open or faulty again with R-1\n"
+           "  other orders of its nets, at the same time, and keeps the best.\n"
+           "  Before any board is laid out, every board runs every gate that needs no layout (schematic pages,\n"
+           "  electrical, BOM and assembly codes, pin maps) into <output>/precheck/; one failure stops the run there.\n"
+           "usage: schgen precheck [BOARD ...] [--config FILE]\n"
+           "  Runs only those checks, in minutes, and stops.\n"
            "usage: schgen study layers [BOARD ...] [--config FILE] [--stackups NAME,NAME,...]\n"
            "  Builds the same boards once per stack-up into <output>/study/ and writes one comparison per board.\n"
            "  The stack-ups come from --stackups, or from 'study.stackups' in schgen.json.\n"

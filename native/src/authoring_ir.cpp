@@ -31,7 +31,9 @@ JsonNode authored_circuit_json(const CircuitSheetIr& c) {
     for(const auto& l:c.loads) {
         auto a=find(loads.object_value,l.rail);
         if(!a){loads.object_value.emplace_back(l.rail,arr());a=&loads.object_value.back().second;}
-        a->array_value.push_back(arr({j(l.amps),j(l.note)}));
+        auto row=arr({j(l.amps),j(l.note)});
+        if(l.at)row.array_value.push_back(j(*l.at));
+        a->array_value.push_back(std::move(row));
     }
     auto out=obj({{"schema",j(c.schema)},{"name",j(c.name)},{"title",j(c.title)},
         {"parts",parts},{"nets",nets},{"nc",nc},{"port_types",types},{"hints",hints},{"loads",loads}});

@@ -38,39 +38,39 @@
 <text x="1342" y="250" font-size="14" font-weight="700" fill="#86efac">Networking</text>
 <rect x="135" y="1094" width="1398" height="169" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
 <text x="147" y="1108" font-size="12" font-weight="700" fill="#94a3b8">cross-board links (18 edges spanning &#8805;2 columns, routed clear of the centre)</text>
-<path d="M1218.0,770.0 H1232.0 V871.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>board_control ↔ esc_io: ESC_BUF_OE_SENSE_N, ESC_PWR_REQ</title></path>
-<path d="M1218.0,761.0 H1239.0 V684.0 H1046.0" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linejoin="round" stroke-opacity="0.72"><title>board_control ↔ esc_power: ESC_FAULT_N, ESC_PWR_FLT_N, STM32_I2C2_SCL, STM32_I2C2_SDA</title></path>
-<path d="M1218.0,779.0 H1253.0 V954.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>board_control ↔ vbat_supply: VBAT_FLT_N</title></path>
-<path d="M322.0,267.0 H351.2 V1118.0 H930.1 V762.3 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>bringup_en ↔ board_control: BU_DIP_1V8, BU_DIP_3V3, BU_DIP_5V0</title></path>
+<path d="M1218.0,770.0 H1001.3 V1052.0 H834.0" fill="none" stroke="#9ca3af" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72" stroke-dasharray="5,4"><title>esc_power_and_control ↔ later: ESC_PWR_EN</title></path>
+<path d="M1218.0,954.0 H1020.7 V1052.0 H834.0" fill="none" stroke="#9ca3af" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72" stroke-dasharray="5,4"><title>vbat_supply ↔ later: VBAT_SHDN</title></path>
+<path d="M1218.0,856.0 H1246.0 V782.0 H1046.0" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linejoin="round" stroke-opacity="0.72"><title>board_control ↔ esc_power_and_control: ESC_BUF_OE_SENSE_N, ESC_FAULT_N, ESC_PWR_FLT_N, ESC_PWR_REQ, STM32_I2C2_SCL, STM32_I2C2_SDA</title></path>
+<path d="M1218.0,868.0 H1253.0 V954.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>board_control ↔ vbat_supply: VBAT_FLT_N, VBAT_KILL</title></path>
+<path d="M322.0,267.0 H351.2 V1118.0 H930.1 V854.3 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>bringup_en ↔ board_control: BU_DIP_1V8, BU_DIP_3V3, BU_DIP_5V0</title></path>
 <path d="M322.0,249.0 H350.0 V166.0 H150.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>bringup_en ↔ power: EN_1V8, EN_3V3, EN_5V0</title></path>
 <path d="M322.0,258.0 H366.7 V157.0 H450.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>bringup_en ↔ som_j1: STM32_RAIL_EN_1V8, STM32_RAIL_EN_3V3, STM32_RAIL_EN_5V0</title></path>
-<path d="M1218.0,862.0 H1253.0 V690.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>esc_io ↔ esc_power: ESC_PWR_EN</title></path>
-<path d="M1218.0,376.0 H1257.1 V284.0 H1346.0" fill="none" stroke="#7c3aed" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>ethernet ↔ rj45_connector: ETH_LINE_MDI_0_N, ETH_LINE_MDI_0_P, ETH_LINE_MDI_1_N, ETH_LINE_MDI_1_P, ETH_LINE_MDI_2_N, ETH_LINE_MDI_2_P, ETH_LINE_MDI_3_N, ETH_LINE_MDI_3_P</title></path>
-<path d="M322.0,359.0 H374.4 V1125.5 H936.2 V772.6 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>pd_input ↔ board_control: PD_FLT_N</title></path>
+<path d="M1218.0,376.0 H1270.4 V284.0 H1346.0" fill="none" stroke="#7c3aed" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>ethernet ↔ rj45_connector: ETH_LINE_MDI_0_N, ETH_LINE_MDI_0_P, ETH_LINE_MDI_1_N, ETH_LINE_MDI_1_P, ETH_LINE_MDI_2_N, ETH_LINE_MDI_2_P, ETH_LINE_MDI_3_N, ETH_LINE_MDI_3_P</title></path>
+<path d="M322.0,359.0 H374.4 V1125.5 H936.2 V864.6 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>pd_input ↔ board_control: PD_FLT_N</title></path>
 <path d="M322.0,341.0 H386.0 V166.0 H450.0" fill="none" stroke="#0891b2" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>pd_input ↔ som_j1: STM32_USB_CC1, STM32_USB_CC2, STM32_USB_D_N, STM32_USB_D_P</title></path>
-<path d="M322.0,451.0 H420.8 V1140.5 H948.4 V782.9 H1046.0" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linejoin="round" stroke-opacity="0.72"><title>power_mon ↔ board_control: PMON_ALERT_N, STM32_I2C2_SCL, STM32_I2C2_SDA</title></path>
-<path d="M322.0,442.0 H397.6 V1133.0 H942.3 V678.0 H1046.0" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linejoin="round" stroke-opacity="0.72"><title>power_mon ↔ esc_power: STM32_I2C2_SCL, STM32_I2C2_SDA</title></path>
+<path d="M322.0,451.0 H420.8 V1140.5 H948.4 V874.9 H1046.0" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linejoin="round" stroke-opacity="0.72"><title>power_mon ↔ board_control: PMON_ALERT_N, STM32_I2C2_SCL, STM32_I2C2_SDA</title></path>
+<path d="M322.0,442.0 H397.6 V1133.0 H942.3 V776.0 H1046.0" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linejoin="round" stroke-opacity="0.72"><title>power_mon ↔ esc_power_and_control: STM32_I2C2_SCL, STM32_I2C2_SDA</title></path>
 <path d="M322.0,433.0 H405.3 V175.0 H450.0" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linejoin="round" stroke-opacity="0.72"><title>power_mon ↔ som_j1: STM32_I2C2_SCL, STM32_I2C2_SCL, STM32_I2C2_SDA, STM32_I2C2_SDA</title></path>
-<path d="M622.0,179.5 H674.4 V1185.5 H985.1 V757.1 H1046.0" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ board_control: SC_INT_N, STM32_I2C2_SCL, STM32_I2C2_SCL, STM32_I2C2_SDA, STM32_I2C2_SDA</title></path>
+<path d="M622.0,179.5 H674.4 V1185.5 H985.1 V849.1 H1046.0" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ board_control: SC_INT_N, STM32_I2C2_SCL, STM32_I2C2_SCL, STM32_I2C2_SDA, STM32_I2C2_SDA</title></path>
 <path d="M622.0,166.0 H658.9 V1170.5 H972.8 V488.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ debug_boot: STM32_BOOT0, STM32_GPIO5, STM32_GPIO6, STM32_GPIO7, STM32_GPIO8, STM32_NRST, VBUS_OUT_EN, ZYNQ_TCK, ZYNQ_TDI, ZYNQ_TDO, ZYNQ_TMS</title></path>
-<path d="M622.0,175.0 H666.7 V1178.0 H978.9 V666.0 H1046.0" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ esc_power: ESC_IMON, ESC_VBAT_SENSE, STM32_I2C2_SCL, STM32_I2C2_SCL, STM32_I2C2_SDA, STM32_I2C2_SDA</title></path>
+<path d="M622.0,175.0 H666.7 V1178.0 H978.9 V758.0 H1046.0" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ esc_power_and_control: ESC_IMON, ESC_VBAT_SENSE, STM32_I2C2_SCL, STM32_I2C2_SCL, STM32_I2C2_SDA, STM32_I2C2_SDA</title></path>
 <path d="M622.0,161.5 H651.2 V1163.0 H966.7 V370.0 H1046.0" fill="none" stroke="#7c3aed" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ ethernet: ETH_PHY_MDI0_N, ETH_PHY_MDI0_P, ETH_PHY_MDI1_N, ETH_PHY_MDI1_P, ETH_PHY_MDI2_N, ETH_PHY_MDI2_P, ETH_PHY_MDI3_N, ETH_PHY_MDI3_P</title></path>
 <path d="M622.0,157.0 H643.5 V1155.5 H960.6 V249.0 H1046.0" fill="none" stroke="#ca8a04" stroke-width="1.9" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ microsd: SDIO_CLK, SDIO_CMD, SDIO_D0, SDIO_D1, SDIO_D2, SDIO_D3</title></path>
 <path d="M622.0,152.5 H635.7 V1148.0 H954.5 V160.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j1 ↔ uart_bridge: ZYNQ_PS_UART0_RXD, ZYNQ_PS_UART0_TXD</title></path>
-<path d="M622.0,267.0 H713.1 V1223.0 H1015.6 V767.4 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j2 ↔ board_control: ESC_FAULT_N, FAN_PWM, FAN_TACH</title></path>
+<path d="M622.0,271.5 H720.8 V1230.5 H1021.7 V859.4 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j2 ↔ board_control: ESC_FAULT_N</title></path>
 <path d="M622.0,258.0 H697.6 V1208.0 H1003.4 V586.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j2 ↔ can_bus: CAN_RX, CAN_TX</title></path>
-<path d="M622.0,271.5 H720.8 V1230.5 H1021.7 V853.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j2 ↔ esc_io: ESC_BUF_OE_N, ESC_FB0, ESC_FB1, ESC_FB2, ESC_FB3, ESC_FB4, ESC_FB5, ESC_FB6, ESC_FB7, ESC_IDLE_SEL, ESC_PWM_IN0, ESC_PWM_IN1, ESC_PWM_IN2, ESC_PWM_IN3, ESC_TLM_RX</title></path>
-<path d="M622.0,262.5 H705.3 V1215.5 H1009.5 V672.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j2 ↔ esc_power: ESC_FAULT_N</title></path>
+<path d="M622.0,267.0 H713.1 V1223.0 H1015.6 V764.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j2 ↔ esc_power_and_control: ESC_BUF_OE_N, ESC_FAULT_N, ESC_FB0, ESC_FB1, ESC_FB2, ESC_FB3, ESC_FB4, ESC_FB5, ESC_FB6, ESC_FB7, ESC_IDLE_SEL, ESC_PWM_IN0, ESC_PWM_IN1, ESC_PWM_IN2, ESC_PWM_IN3, ESC_TLM_RX</title></path>
+<path d="M622.0,262.5 H705.3 V1215.5 H1009.5 V678.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j2 ↔ fan: FAN_PWM, FAN_TACH</title></path>
 <path d="M622.0,249.0 H689.9 V1200.5 H997.3 V258.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j2 ↔ microsd: SD_CARD_DETECT</title></path>
 <path d="M622.0,244.5 H682.1 V1193.0 H991.2 V172.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j2 ↔ uart_bridge: ZYNQ_PS_UART0_CTS_N, ZYNQ_PS_UART0_RTS_N</title></path>
-<path d="M622.0,350.0 H728.5 V1238.0 H1027.8 V777.7 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j3 ↔ board_control: PUDC_34</title></path>
-<path d="M622.0,359.0 H736.3 V1245.5 H1033.9 V862.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j3 ↔ esc_io: ESC_PWM_IN4, ESC_PWM_IN5, ESC_PWM_IN6, ESC_PWM_IN7</title></path>
-<path d="M1218.0,166.0 H1240.6 V166.0 H1346.0" fill="none" stroke="#0891b2" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>uart_bridge ↔ usb_uart_connector: USB_UART_DM, USB_UART_DP, USB_UART_VBUS</title></path>
-<path d="M918.0,248.5 H1011.0 V500.0 H1046.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>SoM ↔ debug_boot: STM32_BOOT0, STM32_GPIO5, STM32_GPIO6, STM32_GPIO7, STM32_GPIO8, STM32_NRST, VBUS_OUT_EN, ZYNQ_TCK, ZYNQ_TDI, ZYNQ_TDO, ZYNQ_TMS</title></path>
+<path d="M622.0,359.0 H736.3 V1245.5 H1033.9 V869.7 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j3 ↔ board_control: PUDC_34</title></path>
+<path d="M622.0,350.0 H728.5 V1238.0 H1027.8 V770.0 H1046.0" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" stroke-opacity="0.72"><title>som_j3 ↔ esc_power_and_control: ESC_PWM_IN4, ESC_PWM_IN5, ESC_PWM_IN6, ESC_PWM_IN7</title></path>
+<path d="M1218.0,166.0 H1247.2 V166.0 H1346.0" fill="none" stroke="#0891b2" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>uart_bridge ↔ usb_uart_connector: USB_UART_DM, USB_UART_DP, USB_UART_VBUS</title></path>
+<path d="M918.0,248.5 H982.0 V500.0 H1046.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>SoM ↔ debug_boot: STM32_BOOT0, STM32_GPIO5, STM32_GPIO6, STM32_GPIO7, STM32_GPIO8, STM32_NRST, VBUS_OUT_EN, ZYNQ_TCK, ZYNQ_TDI, ZYNQ_TDO, ZYNQ_TMS</title></path>
 <circle cx="918.0" cy="248.5" r="2.6" fill="#1d4ed8"/>
-<path d="M918.0,359.0 H982.0 V382.0 H1046.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>SoM ↔ ethernet: ETH_PHY_MDI0_N, ETH_PHY_MDI0_P, ETH_PHY_MDI1_N, ETH_PHY_MDI1_P, ETH_PHY_MDI2_N, ETH_PHY_MDI2_P, ETH_PHY_MDI3_N, ETH_PHY_MDI3_P</title></path>
+<path d="M918.0,359.0 H962.7 V382.0 H1046.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>SoM ↔ ethernet: ETH_PHY_MDI0_N, ETH_PHY_MDI0_P, ETH_PHY_MDI1_N, ETH_PHY_MDI1_P, ETH_PHY_MDI2_N, ETH_PHY_MDI2_P, ETH_PHY_MDI3_N, ETH_PHY_MDI3_P</title></path>
 <circle cx="918.0" cy="359.0" r="2.6" fill="#1d4ed8"/>
-<path d="M918.0,469.5 H953.0 V267.0 H1046.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>SoM ↔ microsd: SDIO_CLK, SDIO_CMD, SDIO_D0, SDIO_D1, SDIO_D2, SDIO_D3</title></path>
+<path d="M918.0,469.5 H943.3 V267.0 H1046.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>SoM ↔ microsd: SDIO_CLK, SDIO_CMD, SDIO_D0, SDIO_D1, SDIO_D2, SDIO_D3</title></path>
 <circle cx="918.0" cy="469.5" r="2.6" fill="#1d4ed8"/>
 <path d="M322.0,350.0 H424.7 V580.0 H750.0" fill="none" stroke="#1d4ed8" stroke-width="2.0" stroke-linejoin="round" stroke-opacity="0.72"><title>pd_input ↔ SoM: STM32_USB_CC1, STM32_USB_CC2, STM32_USB_D_N, STM32_USB_D_P</title></path>
 <circle cx="750.0" cy="580.0" r="2.6" fill="#1d4ed8"/>
@@ -116,32 +116,32 @@
 <text x="1040.0" y="491.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">11 nets · signal</text>
 <rect x="927.5" y="576.5" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
 <text x="1040.0" y="589.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">2 nets · signal</text>
-<rect x="920.8" y="656.5" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#16a34a" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="669.5" text-anchor="end" font-size="13" font-weight="600" fill="#16a34a">6 nets · I2C bus</text>
-<rect x="934.2" y="678.5" width="105.8" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="691.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">1 net · signal</text>
-<rect x="920.8" y="636.5" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#16a34a" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="649.5" text-anchor="end" font-size="13" font-weight="600" fill="#16a34a">2 nets · I2C bus</text>
-<rect x="920.8" y="698.5" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#16a34a" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="711.5" text-anchor="end" font-size="13" font-weight="600" fill="#16a34a">4 nets · I2C bus</text>
-<rect x="934.2" y="720.5" width="105.8" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="733.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">1 net · signal</text>
-<rect x="920.8" y="747.6" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#16a34a" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="760.6" text-anchor="end" font-size="13" font-weight="600" fill="#16a34a">5 nets · I2C bus</text>
-<rect x="927.5" y="768.8" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="781.8" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">3 nets · signal</text>
-<rect x="927.5" y="789.9" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="802.9" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">3 nets · signal</text>
-<rect x="934.2" y="808.2" width="105.8" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="821.2" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">1 net · signal</text>
-<rect x="920.8" y="843.5" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="856.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">15 nets · signal</text>
-<rect x="927.5" y="860.5" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="873.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">4 nets · signal</text>
-<rect x="927.5" y="877.5" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="890.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">2 nets · signal</text>
-<rect x="934.2" y="944.5" width="105.8" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
-<text x="1040.0" y="957.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">1 net · signal</text>
+<rect x="927.5" y="668.5" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1040.0" y="681.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">2 nets · signal</text>
+<rect x="920.8" y="748.5" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#16a34a" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1040.0" y="761.5" text-anchor="end" font-size="13" font-weight="600" fill="#16a34a">6 nets · I2C bus</text>
+<rect x="920.8" y="770.5" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1040.0" y="783.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">16 nets · signal</text>
+<rect x="927.5" y="728.5" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1040.0" y="741.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">4 nets · signal</text>
+<rect x="920.8" y="790.5" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#16a34a" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1040.0" y="803.5" text-anchor="end" font-size="13" font-weight="600" fill="#16a34a">2 nets · I2C bus</text>
+<rect x="920.8" y="812.5" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#16a34a" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1040.0" y="825.5" text-anchor="end" font-size="13" font-weight="600" fill="#16a34a">6 nets · I2C bus</text>
+<rect x="920.8" y="839.6" width="119.2" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#16a34a" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1040.0" y="852.6" text-anchor="end" font-size="13" font-weight="600" fill="#16a34a">5 nets · I2C bus</text>
+<rect x="927.5" y="860.8" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1040.0" y="873.8" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">3 nets · signal</text>
+<rect x="934.2" y="881.9" width="105.8" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1040.0" y="894.9" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">1 net · signal</text>
+<rect x="934.2" y="900.2" width="105.8" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1040.0" y="913.2" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">1 net · signal</text>
+<rect x="927.5" y="944.5" width="112.5" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#2563eb" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1040.0" y="957.5" text-anchor="end" font-size="13" font-weight="600" fill="#2563eb">2 nets · signal</text>
+<rect x="1226.0" y="760.5" width="105.8" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#9ca3af" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1226.0" y="773.5" font-size="13" font-weight="600" fill="#9ca3af">1 net deferred</text>
+<rect x="1226.0" y="944.5" width="105.8" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#9ca3af" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="1226.0" y="957.5" font-size="13" font-weight="600" fill="#9ca3af">1 net deferred</text>
 <rect x="1194.0" y="156.5" width="146.0" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#0891b2" stroke-opacity="0.5" stroke-width="0.8"/>
 <text x="1340.0" y="169.5" text-anchor="end" font-size="13" font-weight="600" fill="#0891b2">3 nets · USB HS pair</text>
 <rect x="1207.4" y="274.5" width="132.6" height="17" rx="5" fill="#ffffff" fill-opacity="0.97" stroke="#7c3aed" stroke-opacity="0.5" stroke-width="0.8"/>
@@ -157,9 +157,11 @@
 <text x="834" y="284" text-anchor="middle" font-size="10.5" fill="#92400e">+5V_SOM</text>
 <text x="834" y="299" text-anchor="middle" font-size="10.5" fill="#92400e">GND</text>
 <text x="834" y="1012" text-anchor="middle" font-size="10" fill="#a16207">0 unbound (later)</text>
-<rect x="1046" y="742" width="172" height="56" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.8"/>
-<text x="1057" y="765" font-size="15.5" font-weight="700" fill="#0f172a">board_control</text>
-<text x="1057" y="785" font-size="12.5" fill="#64748b">23 peer</text>
+<rect x="776" y="1039" width="116" height="26" rx="8" fill="#ffffff" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="5,4"/>
+<text x="834" y="1056" text-anchor="middle" font-size="11" fill="#6b7280">later waves · 2</text>
+<rect x="1046" y="834" width="172" height="56" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.8"/>
+<text x="1057" y="857" font-size="15.5" font-weight="700" fill="#0f172a">board_control</text>
+<text x="1057" y="877" font-size="12.5" fill="#64748b">22 peer</text>
 <rect x="150" y="230" width="172" height="56" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.8"/>
 <text x="161" y="253" font-size="15.5" font-weight="700" fill="#0f172a">bringup_en</text>
 <text x="161" y="273" font-size="12.5" fill="#64748b">9 peer</text>
@@ -169,15 +171,15 @@
 <rect x="1046" y="466" width="172" height="56" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.8"/>
 <text x="1057" y="489" font-size="15.5" font-weight="700" fill="#0f172a">debug_boot</text>
 <text x="1057" y="509" font-size="12.5" fill="#64748b">11 SoM · 11 peer</text>
-<rect x="1046" y="834" width="172" height="56" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.8"/>
-<text x="1057" y="857" font-size="15.5" font-weight="700" fill="#0f172a">esc_io</text>
-<text x="1057" y="877" font-size="12.5" fill="#64748b">22 peer</text>
-<rect x="1046" y="650" width="172" height="56" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.8"/>
-<text x="1057" y="673" font-size="15.5" font-weight="700" fill="#0f172a">esc_power</text>
-<text x="1057" y="693" font-size="12.5" fill="#64748b">14 peer</text>
+<rect x="1046" y="742" width="172" height="56" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.8"/>
+<text x="1057" y="765" font-size="15.5" font-weight="700" fill="#0f172a">esc_power_and_control</text>
+<text x="1057" y="785" font-size="12.5" fill="#64748b">34 peer · 1 deferred</text>
 <rect x="1046" y="348" width="172" height="56" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.8"/>
 <text x="1057" y="371" font-size="15.5" font-weight="700" fill="#0f172a">ethernet</text>
 <text x="1057" y="391" font-size="12.5" fill="#64748b">8 SoM · 16 peer</text>
+<rect x="1046" y="650" width="172" height="56" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.8"/>
+<text x="1057" y="673" font-size="15.5" font-weight="700" fill="#0f172a">fan</text>
+<text x="1057" y="693" font-size="12.5" fill="#64748b">2 peer</text>
 <rect x="1046" y="230" width="172" height="56" rx="8" fill="#ffffff" stroke="#67e8f9" stroke-width="1.8"/>
 <text x="1057" y="253" font-size="15.5" font-weight="700" fill="#0f172a">microsd</text>
 <text x="1057" y="273" font-size="12.5" fill="#64748b">6 SoM · 7 peer</text>
@@ -210,7 +212,7 @@
 <text x="1357" y="181" font-size="12.5" fill="#64748b">3 peer</text>
 <rect x="1046" y="926" width="172" height="56" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.8"/>
 <text x="1057" y="949" font-size="15.5" font-weight="700" fill="#0f172a">vbat_supply</text>
-<text x="1057" y="969" font-size="12.5" fill="#64748b">1 peer</text>
+<text x="1057" y="969" font-size="12.5" fill="#64748b">2 peer · 1 deferred</text>
 <text x="150" y="1299" font-size="13" font-weight="700" fill="#475569">unconnected sheets (no inter-sheet nets)</text>
 <rect x="150" y="1317" width="172" height="56" rx="8" fill="#f8fafc" stroke="#93c5fd" stroke-width="1.6"/>
 <text x="161" y="1340" font-size="15.5" font-weight="700" fill="#334155">mechanical</text>

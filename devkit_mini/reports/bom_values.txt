@@ -1,9 +1,10 @@
 bom value gate (LCSC actual value == declared value)
 ============================================================
-catalog: 103 LCSC codes; 105 inline-passive checks
+catalog: 103 LCSC codes; 111 inline-passive checks
 mismatches: none
 
-UNVERIFIED — reported, NOT failing (3):
+UNVERIFIED — reported, NOT failing (4):
+  fan:J1 'ZX-SH1.0-4PLT' LCSC C7430453 (not in catalog)
   som_j1:J1 'DF40C-100DP-0.4V(51)' LCSC C531031 (not in catalog)
   som_j2:J2 'DF40C-100DP-0.4V(51)' LCSC C531031 (not in catalog)
   som_j3:J3 'DF40C-100DP-0.4V(51)' LCSC C531031 (not in catalog)

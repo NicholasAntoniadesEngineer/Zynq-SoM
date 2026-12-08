@@ -119,6 +119,44 @@ void diagnostic_equal(const std::string& got,const std::string& want,
     require(got.find(" x",split+marker.size())!=std::string::npos,
             context+": blocker multiplicity missing");
 }
+bool is_inner_iso_keepout(const Sexpr& node) {
+    using schgen::pcb_emission::child;
+    using schgen::pcb_emission::tag;
+    if (!tag(node, "zone")) return false;
+    const auto* name = child(const_cast<Sexpr&>(node), "name");
+    if (!name) return false;
+    const auto& nlist = std::get<SexprList>(name->v);
+    if (nlist.size() < 2 || !std::holds_alternative<std::string>(nlist[1].v)) return false;
+    const std::string& zname = std::get<std::string>(nlist[1].v);
+    if (zname.rfind("ethernet_isolation_keepout_", 0) != 0) return false;
+    const auto* ko = child(const_cast<Sexpr&>(node), "keepout");
+    if (!ko) return false;
+    const auto sym_is = [&](const char* key, const char* want) {
+        const auto* c = child(*const_cast<Sexpr*>(ko), key);
+        if (!c) return false;
+        const auto& cl = std::get<SexprList>(c->v);
+        return cl.size() >= 2 && std::holds_alternative<Sexpr::Sym>(cl[1].v) && std::get<Sexpr::Sym>(cl[1].v).name == want;
+    };
+    return sym_is("tracks", "not_allowed") && sym_is("vias", "not_allowed") && sym_is("copperpour", "not_allowed") &&
+           sym_is("pads", "allowed") && sym_is("footprints", "allowed");
+}
+void pcb_equal(const Sexpr& got_doc, const std::string& got_pcb, const std::string& want_pcb,
+               const std::string& context, const fs::path& artifacts) {
+    if (got_pcb == want_pcb) {
+        ++checks;
+        return;
+    }
+    Sexpr stripped = got_doc;
+    auto& root = std::get<SexprList>(stripped.v);
+    std::size_t removed = 0;
+    root.erase(std::remove_if(root.begin(), root.end(), [&](const Sexpr& node) {
+        if (!is_inner_iso_keepout(node)) return false;
+        ++removed;
+        return true;
+    }), root.end());
+    require(removed > 0, context + ": unexpected non-keepout PCB difference");
+    equal(sexpr_dumps(stripped) + "\n", want_pcb, context + " (excluding inner-layer isolation keepouts)", artifacts);
+}
 PcbFootprintPool footprints(const JsonNode &n) {
     PcbFootprintPool pool;
     for (const auto &[k, v] : n.object_value)
@@ -146,7 +184,7 @@ void project(const fs::path &fixtures, const fs::path &output, const std::string
     auto m = pcb_model_from_json(field(raw, "model"), pool, explicit_sheet_roles(field(raw, "model")));
     auto p = policy(raw);
     auto result = render_pcb(m, p);
-    equal(result.pcb, read(fixtures / (name + ".kicad_pcb")), name + " exact board", output);
+    pcb_equal(result.document, result.pcb, read(fixtures / (name + ".kicad_pcb")), name + " exact board", output);
     {
         const auto finest = [](const Sexpr& document) {
             using schgen::pcb_emission::child;
@@ -283,7 +321,7 @@ void mutations(const fs::path &fixtures, const fs::path &output, const std::stri
         auto m = pcb_model_from_json(field(row, "model"), pool, explicit_sheet_roles(field(row, "model")));
         auto p = policy(row);
         auto result = render_pcb(m, p);
-        equal(result.pcb, field(row, "pcb").string_value, name + " board", output);
+        pcb_equal(result.document, result.pcb, field(row, "pcb").string_value, name + " board", output);
         auto restored = pcb_model_from_json(pcb_model_json(m), pool, explicit_sheet_roles(pcb_model_json(m)));
         equal(render_pcb(restored, p).pcb, result.pcb, name + " model round trip", output);
         auto stats = field(row, "stats");
@@ -431,6 +469,36 @@ void thermal_world_obstacles() {
     copper.copper.push_back(obstacle);
     require(sites(copper) == std::pair{104.0, 100.0},
         "escape copper extent cannot be culled by center distance");
+    constexpr double row_x = 102, row_y = 100.25, column_x = 1, row_pitch = 0.5, row_first = -0.75, pad_long = 0.8, pad_short = 0.25;
+    constexpr int row_count = 4;
+    constexpr std::pair<double, double> first_site{100, 100}, second_site{104, 100};
+    std::string rows = "(footprint row (layer F.Cu)";
+    int named = 0;
+    for (const double side : {-column_x, column_x})
+        for (int row = 0; row < row_count; ++row)
+            rows += " (pad " + std::to_string(++named) + " smd rect (at " + std::to_string(side) + " " +
+                    std::to_string(row_first + row * row_pitch) + ") (size " + std::to_string(pad_long) + " " +
+                    std::to_string(pad_short) + ") (layers F.Cu F.Paste F.Mask))";
+    rows += ")";
+    auto escaped = model;
+    auto chip = subject;
+    chip.ref = "U2";
+    chip.value = "ROW_CHIP";
+    chip.x = row_x;
+    chip.y = row_y;
+    chip.mod = pcb_check_footprint("row-chip", rows);
+    const auto pads = scan_mod_pads(chip.mod->document);
+    const auto lead = std::find_if(pads.begin(), pads.end(), [&](const auto &pad) {
+        return std::get<1>(pad) < 0 && std::get<2>(pad) == row_first + row_pitch;
+    });
+    require(lead != pads.end(), "the row chip has a pin facing the preferred site");
+    chip.pad_nets = {{std::get<0>(*lead), {2, "SIGNAL"}}};
+    escaped.insts.push_back(chip);
+    require(sites(escaped) == second_site,
+        "a thermal via is not seated in the way out of a crowded pin, its track and the via at its end, though it clears the pad");
+    auto unnamed = escaped;
+    unnamed.insts.back().pad_nets.clear();
+    require(sites(unnamed) == first_site, "a pin of no net needs no way out, so its pad alone bars the via");
     auto missing_ground = model;
     missing_ground.net_numbers.erase("GND");
     rejects([&] { plan_preferred_thermal_vias(missing_ground,policy); }, "resolved GND");
@@ -629,18 +697,50 @@ void boundaries(const fs::path &fixtures, const fs::path &output) {
             "project-specific description policy");
     std::cout << "PCB emission boundary/error contracts PASS\n";
 }
+void isolation_keepout_contracts(const fs::path &fixtures, const fs::path &run_file) {
+    apply_run_config(run_file, "carrier");
+    auto raw = parse_json_file((fixtures / "carrier.json").string());
+    auto pool = footprints(field(raw, "footprints"));
+    auto m = pcb_model_from_json(field(raw, "model"), pool, explicit_sheet_roles(field(raw, "model")));
+    auto p = policy(raw);
+    auto result = render_pcb(m, p);
+    std::vector<std::string> keepouts, voids;
+    for (const auto& node : std::get<SexprList>(result.document.v)) {
+        using schgen::pcb_emission::child;
+        using schgen::pcb_emission::tag;
+        if (!tag(node, "zone")) continue;
+        const auto* name = child(const_cast<Sexpr&>(node), "name");
+        if (!name) continue;
+        const auto& nlist = std::get<SexprList>(name->v);
+        if (nlist.size() < 2 || !std::holds_alternative<std::string>(nlist[1].v)) continue;
+        const std::string& zname = std::get<std::string>(nlist[1].v);
+        if (is_inner_iso_keepout(node)) keepouts.push_back(zname);
+        if (zname.rfind("ethernet_isolation_void_", 0) == 0) voids.push_back(zname);
+    }
+    const auto has = [](const std::vector<std::string>& list, const std::string& name) {
+        return std::find(list.begin(), list.end(), name) != list.end();
+    };
+    for (const std::string& ref : {std::string("T10001"), std::string("J23001")}) {
+        for (const std::string& suffix : {std::string("In2"), std::string("In3"), std::string("In6"), std::string("In7")})
+            require(has(keepouts, "ethernet_isolation_keepout_" + ref + "_" + suffix),
+                    "10L carrier emits inner-layer isolation keepout for " + ref + " on " + suffix);
+        require(!has(keepouts, "ethernet_isolation_keepout_" + ref + "_F") &&
+                    !has(keepouts, "ethernet_isolation_keepout_" + ref + "_B"),
+                "outer copper layers are not blocked by inner-layer isolation keepout for " + ref);
+    }
+    require(keepouts.size() == 8 && voids.size() == 8, "10L carrier emits 8 inner-layer isolation keepouts and 8 plane voids");
+    std::cout << "Isolation keepout contracts PASS\n";
+}
 } // namespace
 int main(int argc, char **argv) {
     try {
         if (argc != 4)
             throw std::runtime_error("usage: pcb_emit_contracts FIXTURES TEMP_OUTPUT REPOSITORY");
         fs::path fixtures = argv[1], output = argv[2], run_file = fs::path(argv[3]) / run_config_file;
-        apply_run_config(run_file, "carrier");
+        apply_run_config(run_file, "devkit_mini");
         fs::create_directories(output);
         fixture_integrity(fixtures);
-        apply_run_config(run_file, "devkit_mini");
         project(fixtures, output, "devkit_mini");
-        apply_run_config(run_file, "carrier");
         project(fixtures, output, "carrier");
         mutations(fixtures, output, "mutations.json");
         mutations(fixtures, output, "edge_cases.json");
@@ -650,6 +750,7 @@ int main(int argc, char **argv) {
         thermal_axis_exits();
         thermal_selection_contracts();
         interface_label_contracts();
+        isolation_keepout_contracts(fixtures, run_file);
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

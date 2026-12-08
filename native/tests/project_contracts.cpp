@@ -468,10 +468,10 @@ void repository_contracts(Suite& suite, const fs::path& repo) {
     });
     const std::vector<std::string> carrier_names = {
         "board_aux", "board_qwiic", "board_services", "bringup_en", "bringup_en_modules", "bringup_modules", "bringup_rails",
-        "camera", "debug_boot", "ethernet", "fmc", "hdmi_rx", "hdmi_rx_term", "hdmi_tx", "lcd", "mechanical", "microsd",
-        "motor_pwm", "motor_sense", "pd_input", "pmod", "pmod_expansion", "power", "power_mon", "power_som", "rj45_connector",
+        "camera", "debug_boot", "ethernet", "fan", "fmc", "hdmi_rx", "hdmi_rx_term", "hdmi_tx", "lcd", "mechanical", "microsd",
+        "pd_input", "pmod", "pmod_expansion", "power", "power_mon", "power_som", "rj45_connector",
         "som_decoupling", "som_j1", "som_j2", "som_j3", "uart_bridge", "usb_jtag", "usb_jtag_connector", "usb_pd", "usb_uart_connector", "usbc_otg", "user_io"};
-    const std::vector<std::string> devkit_names = {"debug_boot", "mechanical", "pd_input", "power", "power_mon", "power_som", "som_decoupling", "som_j1", "som_j2", "som_j3", "uart_bridge", "usb_uart_connector"};
+    const std::vector<std::string> devkit_names = {"debug_boot", "fan", "mechanical", "pd_input", "power", "power_mon", "power_som", "som_decoupling", "som_j1", "som_j2", "som_j3", "uart_bridge", "usb_uart_connector"};
     for (const std::string project : {"carrier", "devkit_mini"}) {
         suite.run("real repository " + project, [&] {
             const bool carrier = project == "carrier";
@@ -481,7 +481,7 @@ void repository_contracts(Suite& suite, const fs::path& repo) {
             require(config.name == project, "project name changed");
             require(config.module_offset == (carrier ? std::array<double, 2>{-10, 6} : std::array<double, 2>{0, 0}), "project offset changed");
             require(config.bank_rails == ProjectStrings{{"13", "+3V3"}, {"33", "+3V3"}, {"34", "+3V3"}, {"35", carrier ? "+2V5_VADJ" : "+3V3"}}, "project banks changed");
-            require(config.wired_sheets.size() == (carrier ? 23u : 4u) && config.pilot_prox_sheets.size() == (carrier ? 2u : 0u), "placement metadata changed");
+            require(config.wired_sheets.size() == (carrier ? 21u : 4u) && config.pilot_prox_sheets.size() == (carrier ? 2u : 0u), "placement metadata changed");
             require(config.header_desc.front() == std::make_pair(std::string(carrier ? "J11001" : "J1001"), std::string(carrier ? "GPIO" : "JTAG")), "silk metadata changed");
             const auto* pairs = object_field(config.escape, "genuine_pairs");
             require(pairs && pairs->number_value == (carrier ? 15 : 4), "escape metadata changed");
@@ -527,8 +527,8 @@ void repository_contracts(Suite& suite, const fs::path& repo) {
                 }
                 require(hits==1,"SoM supply endpoint must occur exactly once");
             }
-            require(parts == (carrier ? 564u : 155u) && nets == (carrier ? 812u : 323u)
-                    && ports == (carrier ? 387u : 51u) && nc == (carrier ? 126u : 55u), "real IR totals changed");
+            require(parts == (carrier ? 551u : 165u) && nets == (carrier ? 785u : 332u)
+                    && ports == (carrier ? 377u : 53u) && nc == (carrier ? 123u : 55u), "real IR totals changed: " + std::to_string(parts) + " parts, " + std::to_string(nets) + " nets, " + std::to_string(ports) + " ports, " + std::to_string(nc) + " nc");
             const auto index = load_sheet_index(paths);
             require(index.size() == expected.size() && extend_sheet_index(index, expected).unseen.empty(), "stable sheet bands diverged");
             require(index.front() == std::make_pair(expected.front(), int32_t(1)), "first sheet band changed");
@@ -554,7 +554,7 @@ void repository_contracts(Suite& suite, const fs::path& repo) {
         const auto carrier = load_project_circuit(carrier_paths, "som_j2");
         const auto devkit = load_project_circuit(devkit_paths, "som_j2");
         require(record(carrier.circuit) != record(devkit.circuit), "devkit silently loaded carrier IR");
-        require(circuit_catalog_count() == 37 && record(lookup_circuit_catalog("som_j2")) == before, "direct load changed process-global catalog");
+        require(circuit_catalog_count() == 36 && record(lookup_circuit_catalog("som_j2")) == before, "direct load changed process-global catalog");
     });
     suite.run("real projects with only JSON and no catalog", [&] {
         TempDir tmp;

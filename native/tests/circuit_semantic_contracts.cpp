@@ -389,7 +389,7 @@ void atomic_contracts(Suite& suite) {
 }
 
 void carrier_contract(Suite& suite, const fs::path& source) {
-    suite.run("all 37 carrier sheets and deterministic catalog", [&] {
+    suite.run("all 36 carrier sheets and deterministic catalog", [&] {
         TempDir tmp;
         CatalogGuard catalog;
         const auto output = tmp.path / "carrier.bin";
@@ -399,13 +399,13 @@ void carrier_contract(Suite& suite, const fs::path& source) {
                 paths.push_back(entry.path());
             }
         }
-        require(paths.size() == 37, "expected exactly 37 carrier JSON sheets");
+        require(paths.size() == 36, "expected exactly 36 carrier JSON sheets");
         std::sort(paths.begin(), paths.end());
         std::vector<std::string> originals;
         for (const auto& path : paths) originals.push_back(read(path));
         compile(source, output);
         schgen::open_circuit_catalog(output.string());
-        require(schgen::circuit_catalog_count() == 37, "carrier sheet disappeared");
+        require(schgen::circuit_catalog_count() == 36, "carrier sheet disappeared");
         for (std::size_t i = 0; i < paths.size(); ++i) {
             const auto ir = schgen::parse_json_file(paths[i].string());
             const auto name = schgen::require_string(ir, "name", false, "carrier");
@@ -442,6 +442,24 @@ void carrier_contract(Suite& suite, const fs::path& source) {
 }
 }  // namespace
 
+void load_contracts(Suite& suite) {
+    const std::string rail = R"({"name":"+P","net_class":"power","pins":["U1.1","R1.1"]})";
+    const auto powered = changed(fixture(), kNet1, rail);
+    const auto loads = [&](const std::string& rows) { return changed(powered, R"("loads":{})", R"("loads":{"+P":)" + rows + "}"); };
+    suite.accepts("a load at a part", loads(R"([[0.5,"drive","R1"],[0.1,"bias"]])"), [](const auto& sheet) {
+        require(sheet.loads.size() == 2 && sheet.loads[0].at == std::optional<std::string>("R1") && !sheet.loads[1].at,
+                "the catalog lost the part a load stands at");
+        require(sheet.loads[0].note == "drive" && sheet.loads[1].note == "bias", "the catalog lost a load note");
+    });
+    suite.rejects("load at an unknown part", loads(R"([[0.5,"drive","R9"]])"), "which is not a part of the circuit");
+    const auto apart = changed(powered, rail, R"({"name":"+P","net_class":"power","pins":["U1.1"]},{"name":"N3","net_class":"port","pins":["R1.1"]})");
+    suite.rejects("load at a part off the rail", changed(apart, R"("loads":{})", R"("loads":{"+P":[[0.5,"drive","R1"]]})"),
+        "which has no pin on that rail");
+    suite.rejects("load at an empty part", loads(R"([[0.5,"drive",""]])"), "must be a non-empty name");
+    suite.rejects("load at a number", loads(R"([[0.5,"drive",3]])"), "must be a non-empty name");
+    suite.rejects("load with four fields", loads(R"([[0.5,"drive","R1","x"]])"), "loads entries must be [amps, note] or [amps, note, part]");
+}
+
 int main(int argc, char** argv) {
     try {
         require(argc <= 2, "usage: circuit_semantic_contracts [CARRIER_SUBSYSTEMS_DIR]");
@@ -450,6 +468,7 @@ int main(int argc, char** argv) {
         port_contracts(suite);
         pair_contracts(suite);
         atomic_contracts(suite);
+        load_contracts(suite);
         if (argc == 2) carrier_contract(suite, argv[1]);
         std::cout << suite.passed << " native circuit semantic contracts passed\n";
         return 0;

@@ -1,4 +1,4 @@
-BOARD DEFINITION motor_carrier: 103 rows; 96 present, 0 missing, 0 invalid, 7 absent (optional), 0 blocked
+BOARD DEFINITION motor_carrier: 102 rows; 95 present, 0 missing, 0 invalid, 7 absent (optional), 0 blocked
 status | file | item | message
 present | board.json | file | 
 present | board.json | schema | 
@@ -60,9 +60,9 @@ present | board.json | sheets.board_control |
 present | board.json | sheets.bringup_en | 
 present | board.json | sheets.can_bus | 
 present | board.json | sheets.debug_boot | 
-present | board.json | sheets.esc_io | 
-present | board.json | sheets.esc_power | 
+present | board.json | sheets.esc_power_and_control | 
 present | board.json | sheets.ethernet | 
+present | board.json | sheets.fan | 
 present | board.json | sheets.mechanical | 
 present | board.json | sheets.microsd | 
 present | board.json | sheets.pd_input | 
@@ -89,20 +89,19 @@ present | parts/part_facts.json | classes |
 present | parts/part_facts.json | i2c_devices | 
 present | board.json | sheet roles | 
 present | board.json | power | 
-present | board.json | intent.function.board_control.J1 | 
 present | board.json | intent.function.can_bus.J1 | 
 present | board.json | intent.function.can_bus.J2 | 
 present | board.json | intent.function.debug_boot.J1 | 
 present | board.json | intent.function.debug_boot.J2 | 
-present | board.json | intent.function.esc_io.J1 | 
-present | board.json | intent.function.esc_io.J2 | 
-present | board.json | intent.function.esc_power.J1 | 
-present | board.json | intent.function.esc_power.J2 | 
+present | board.json | intent.function.esc_power_and_control.J1 | 
+present | board.json | intent.function.esc_power_and_control.J2 | 
+present | board.json | intent.function.esc_power_and_control.J3 | 
+present | board.json | intent.function.esc_power_and_control.J4 | 
+present | board.json | intent.function.fan.J1 | 
 present | board.json | intent.function.microsd.J1 | 
 present | board.json | intent.function.pd_input.J1 | 
 present | board.json | intent.function.rj45_connector.J1 | 
 present | board.json | intent.function.usb_uart_connector.J1 | 
-present | board.json | intent.function.vbat_supply.J1 | 
 not judged here: part ratings (gates part_rules, bom_ratings) and footprint lands (gate footprint_pads) need the power tree and the footprint libraries
 BOARD DEFINITION: PASS
 

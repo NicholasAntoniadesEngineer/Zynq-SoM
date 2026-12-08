@@ -19,6 +19,22 @@ struct Scratch {
     Scratch(){auto name=(fs::temp_directory_path()/"schgen_board_pipeline_XXXXXX").string();if(!::mkdtemp(name.data()))throw ProjectError("cannot create board pipeline scratch");path=name;}
     ~Scratch(){std::error_code e;fs::remove_all(path,e);}
 };
+std::string sheet_pages_report(const CircuitSheetIr& sheet,const SchematicPages& split){
+    std::vector<std::string> sizes;for(const auto& blob:split.blobs)sizes.push_back(std::to_string(blob.size()));
+    std::string out=sheet.name+": congested on one page; "+std::to_string(split.blobs.size())+" signal blobs of "+join(sizes)+" parts drawn on "+
+        std::to_string(split.pages.size())+(split.paged()?" pages":" page")+", cut only along power, ground and port nets";
+    std::map<std::string,std::set<std::string>> net_pages;
+    for(std::size_t k=0;k<split.pages.size();++k){
+        const auto& page=split.pages[k].circuit;
+        std::vector<std::string> refs;for(const auto& part:page.parts)refs.push_back(part.ref);
+        const auto blobs=split.page_blobs.at(k).size();
+        out+="\n  "+page.name+": "+std::to_string(refs.size())+" parts in "+std::to_string(blobs)+(blobs==1?" blob [":" blobs [")+join(refs)+"]";
+        for(const auto& net:page.nets)net_pages[net.name].insert(page.name);
+    }
+    std::vector<std::string> shared;for(const auto& [net,pages]:net_pages)if(pages.size()>1)shared.push_back(net);
+    if(!shared.empty())out+="\n  nets across pages: "+join(shared);
+    return out;
+}
 }
 void schematic_stage(Context& c){
     c.attempt("subsystem_structure",[&]{const auto r=check_subsystem_structure(c.paths.repository_root/"subsystems",native_subsystem_factories(make_authoring_context(c.paths.repository_root)),AuthoringPackageMode::native_assets);
@@ -31,39 +47,53 @@ void schematic_stage(Context& c){
     bool cc_ok=true,sheet_ok=true,render_ok=true;
     Scratch scratch;
     struct SheetCheck {
-        const CircuitSheetIr* circuit=nullptr;
+        CircuitSheetIr circuit;
         fs::path schematic;
         std::string paper,visual;
         std::size_t report_index=0;
         bool visual_ok=false,ok=false,render_ok=true;
     };
     std::vector<SheetCheck> checks;
+    std::size_t placed=0;
+    const auto resolve=[&](const std::string& id)->const SymbolDef&{return c.library.get(id);};
     auto sheets_timing=c.timed("sheet_prepare_other");
     for(const auto& sc:c.circuits){
         try {
             const auto electrical=c.measure("sheet_electrical_validation",[&]{return check_circuit_electrical(sc.circuit,c.library);});
             if(!electrical.ok()){sheet_ok=false;sheet_reports.push_back(sc.name+": "+electrical.summary());continue;}
-            auto page=with_precision_receipt([&](QuantizationCounts& counts){
+            auto split=with_precision_receipt([&](QuantizationCounts& counts){
                 return c.measure("sheet_place_route_with_internal_checks",[&]{
-                    return place_and_route_schematic(sc.circuit,c.library,{},8,&counts);
+                    return place_schematic_pages(sc.circuit,c.library,{},placement_attempts,&counts);
                 });
             },[&](const QuantizationCounts& counts){
                 // One sheet invocation includes all attempts and retains a throwing prefix.
                 c.inbox.merge_once("schematic/"+sc.name+"/grid",NativeAccountingBatch{native_counter_batch(counts),{}});
             });
-            const auto cc=c.measure("sheet_cc_validation",[&]{return check_board_sheet_cc(sc.circuit,page.placement,page.routed,[&](const std::string& id)->const SymbolDef&{return c.library.get(id);});});
-            cc_ok=cc_ok&&cc.ok();cc_reports.push_back(cc.summary());
-            SchematicDesign d;d.circuit=sc.circuit;const auto& p=page.placement;
-            d.parts=p.parts;d.powers=p.powers;d.hlabels=p.hlabels;d.llabels=p.llabels;d.no_connects=p.no_connects;d.paper=p.paper;apply_schematic_route(d,page.routed);
-            const auto sch=scratch.path/(sc.name+".kicad_sch");
-            c.measure("sheet_emit_and_publish",[&]{publish_text(sch,emit_schematic(d,[&](const std::string& id)->const SymbolDef&{return c.library.get(id);},{"","","",project_name}).text);});
-            publish_text(sch.parent_path()/(sc.name+".kicad_pro"),board_project_json(parse_json_text("{}"),sc.name));
-            const auto vis=c.measure("sheet_visual_validation",[&]{return check_visual_geometry(page.geometry);});
             const auto band=std::find_if(c.index.begin(),c.index.end(),[&](const auto& x){return x.first==sc.name;});
             if(band==c.index.end())throw ProjectError("missing stable reference band "+sc.name);
-            checks.push_back({&sc.circuit,sch,p.paper,vis.summary(),sheet_reports.size(),vis.ok});
-            sheet_reports.emplace_back();
-            inputs.push_back({sc.circuit,band->second,BoardPreparedSheet{std::move(page.placement),std::move(page.routed)}});
+            const auto page_of=split.paged()?std::optional<std::string>(sc.name):std::nullopt;
+            std::vector<std::string> sheet_cc,drawn,rescued;std::vector<SheetCheck> sheet_checks;std::vector<BoardSheetInput> sheet_inputs;bool sheet_cc_ok=true;
+            for(auto& page:split.pages){
+                const auto& name=page.circuit.name;
+                if(page.rescue.used())rescued.push_back(page.rescue.summary(name));
+                const auto cc=c.measure("sheet_cc_validation",[&]{return check_board_sheet_cc(page.circuit,page.placement,page.routed,resolve);});
+                sheet_cc_ok=sheet_cc_ok&&cc.ok();sheet_cc.push_back(cc.summary());
+                SchematicDesign d;d.circuit=page.circuit;const auto& p=page.placement;
+                d.parts=p.parts;d.powers=p.powers;d.hlabels=p.hlabels;d.llabels=p.llabels;d.no_connects=p.no_connects;d.paper=p.paper;apply_schematic_route(d,page.routed);
+                const auto sch=scratch.path/(name+".kicad_sch");
+                c.measure("sheet_emit_and_publish",[&]{publish_text(sch,emit_schematic(d,resolve,{"","","",project_name}).text);});
+                publish_text(sch.parent_path()/(name+".kicad_pro"),board_project_json(parse_json_text("{}"),name));
+                const auto vis=c.measure("sheet_visual_validation",[&]{return check_visual_geometry(page.geometry);});
+                sheet_checks.push_back({page.circuit,sch,p.paper,vis.summary(),0,vis.ok});
+                drawn.push_back(name);
+                sheet_inputs.push_back({page.circuit,band->second,BoardPreparedSheet{std::move(page.placement),std::move(page.routed)},page_of});
+            }
+            cc_ok=cc_ok&&sheet_cc_ok;cc_reports.insert(cc_reports.end(),sheet_cc.begin(),sheet_cc.end());
+            if(!split.blobs.empty())sheet_reports.push_back(sheet_pages_report(sc.circuit,split));
+            sheet_reports.insert(sheet_reports.end(),rescued.begin(),rescued.end());
+            for(auto& check:sheet_checks){check.report_index=sheet_reports.size();sheet_reports.emplace_back();checks.push_back(std::move(check));}
+            for(auto& in:sheet_inputs)inputs.push_back(std::move(in));
+            c.pages[sc.name]=std::move(drawn);++placed;
         }catch(const std::bad_alloc&){throw;}catch(const std::exception& e){sheet_ok=false;cc_ok=false;sheet_reports.push_back(sc.name+": place/route/gate FAIL: "+e.what());}
     }
     // Only external checks/rasterization run concurrently. Authoring, mutable
@@ -78,10 +108,10 @@ void schematic_stage(Context& c){
         workers.push_back(std::async(std::launch::async,[&]{
             for(;;){
                 const auto index=next.fetch_add(1);if(index>=checks.size())return;
-                auto& job=checks[index];const auto& name=job.circuit->name;
+                auto& job=checks[index];const auto& name=job.circuit.name;
                 auto& report=sheet_reports[job.report_index];
                 try{
-                    const auto net=check_netlist(*job.circuit,job.schematic,c.options.extraction);
+                    const auto net=check_netlist(job.circuit,job.schematic,c.options.extraction);
                     const auto erc=run_kicad_erc(job.schematic,c.options.extraction);
                     c.report(name+".erc.rpt",strip_board_report_timestamp(erc.report.empty()?erc.stderr_text:erc.report));
                     job.ok=net.ok&&erc.exit_code==0&&job.visual_ok;
@@ -100,11 +130,13 @@ void schematic_stage(Context& c){
         }));
     for(auto& worker:workers)worker.get();
     external_timing.finish();
+    if(!c.options.no_render)remove_stale_sheet_pages(c.renders,".png",c.pages);
+    remove_stale_sheet_pages(c.reports,".erc.rpt",c.pages);
     for(const auto& job:checks){sheet_ok=sheet_ok&&job.ok;render_ok=render_ok&&job.render_ok;}
     sheets_timing.finish();
-    c.gate("sheet_gates",sheet_ok&&inputs.size()==c.circuits.size(),join(sheet_reports,"\n"));
+    c.gate("sheet_gates",sheet_ok&&placed==c.circuits.size(),join(sheet_reports,"\n"));
     c.status("sheet_render",c.options.no_render?BoardGateStatus::skipped:render_ok?BoardGateStatus::passed:BoardGateStatus::failed,c.options.no_render?"--no-render":"per-sheet native PDF rasterization");
-    c.report("cc_gate.txt",join(cc_reports,"\n"));c.gate("cc",cc_ok&&inputs.size()==c.circuits.size(),join(cc_reports,"\n"));
+    c.report("cc_gate.txt",join(cc_reports,"\n"));c.gate("cc",cc_ok&&placed==c.circuits.size(),join(cc_reports,"\n"));
     c.attempt("symbol_law",[&]{const auto r=check_symbol_law(c.sheets,c.library);c.report("symbol_law.txt",r.summary());c.gate("symbol_law",r.ok(),r.summary());});
     c.attempt("link",[&]{c.som=load_som_interface(c.paths.som_interface_file);c.link=link_sheets(c.sheets,sheet_module_connectors(c.require_roles()),parse_json_file(c.paths.som_interface_file.string()),parse_json_file((c.paths.project_root/"som_mapping.json").string()), c.paths.module.do_not_load_straps);
         c.report("link_report.txt",c.link->report());c.gate("link",c.link->ok(),c.link->report());});
@@ -118,7 +150,7 @@ void schematic_stage(Context& c){
         },[&](const QuantizationCounts& counts){
             c.inbox.merge_once("schematic/hierarchy/grid",NativeAccountingBatch{native_counter_batch(counts),{}});
         });
-        c.gate("board_schematic",c.schematic->ok()&&inputs.size()==c.circuits.size(),c.schematic->report);
+        c.gate("board_schematic",c.schematic->ok()&&placed==c.circuits.size(),c.schematic->report);
         c.gate("root_erc",c.schematic->board.erc_ran&&c.schematic->board.erc_exit_code==0,"root ERC informational; see board.erc.rpt");
         JsonNode bands;bands.kind=JsonKind::Object;for(const auto& [name,band]:c.index)bands.object_value.emplace_back(name,number(band));
         publish_text(c.out/"sheet_index.json",json(bands)+"\n");});

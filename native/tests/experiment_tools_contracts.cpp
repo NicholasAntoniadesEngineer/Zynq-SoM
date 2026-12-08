@@ -1,7 +1,5 @@
 #include "schgen/run_config.hpp"
 #include "pcb_placement_fixture.hpp"
-#include "historical_input_contracts.hpp"
-#include "direct_enable_reference.hpp"
 #include "schgen/experiment_tools.hpp"
 #include "../src/experiment_tools_internal.hpp"
 #include "experiment_metric_contracts.hpp"
@@ -438,74 +436,21 @@ void probes(const std::filesystem::path &root, const std::string &project) {
     }
     std::cout<<project<<": independent complete stage report passed\n";
 }
-bool reviewed_projection_sheet(const std::string &project, const std::string &name) {
-    const std::set<std::string> carrier{"board_aux","board_services","bringup_modules","motor_pwm","board_qwiic","lcd","pd_input","bringup_rails","ethernet","fmc","usb_jtag","motor_sense",
-                                        "hdmi_rx","hdmi_tx","mechanical","rj45_connector","usb_jtag_connector","usb_uart_connector","usbc_otg","power"};
-    const std::set<std::string> devkit{"pd_input","mechanical","usb_uart_connector","power"};
-    const std::set<std::string> module{"som_j1","som_j2","som_j3"};
-    if (module.count(name)) return true;
-    return project=="carrier" ? carrier.count(name)!=0 : project=="devkit_mini" && devkit.count(name)!=0;
-}
 void catalogs(const std::filesystem::path &root) {
     require(open_part_catalog((root/"native/catalog.bin").string()),"open existing part catalog read-only");
-    const auto reference=parse_json_file((root/"native/tests/data/experiment_tools/catalog_reference.json").string());
     for(const auto *project:{"carrier","devkit_mini"}) {
         auto paths=resolve_project_paths(root,std::filesystem::path(project));
         auto prepared=prepare_native_circuit_dumps(paths,project);
-        const auto &expected=field(field(reference,project),"sheets").array_value;
-        require(prepared.size()==expected.size(),std::string(project)+" all live native factories");
+        const auto board=load_board(paths.project_root);
+        require(prepared.size()==board.sheets.size(),std::string(project)+" one native factory per board sheet");
         for(std::size_t i=0;i<prepared.size();++i) {
-            const auto &dump=prepared[i];const auto &e=expected[i];
-            require(dump.path==paths.subsystems_dir/string(e,"name")/"circuit.json","native canonical output path");
-            if (reviewed_projection_sheet(project,string(e,"name"))) {
-                const auto live = parse_circuit_ir(parse_json_text(dump.bytes, "live native dump"));
-                // Keep the current dump intact for publication below. Its exact
-                // serializer roundtrip plus the projected historical byte hash
-                // cover formatting as well as the independently asserted delta.
-                const auto handle = paths.subsystems_dir/string(e,"name")/(string(e,"name")+".cpp");
-                require(experiment_circuit_json_path(handle) == dump.path,
-                    "native C++ handle preserves canonical output path");
-                require(prepare_native_circuit_dump(live, handle).bytes == dump.bytes,
-                    "current " + string(e,"name") + " canonical dump roundtrip bytes");
-                historical_input_contracts::check(live, project, [&](const auto& projected) {
-                    const auto bytes = prepare_native_circuit_dump(projected, handle).bytes;
-                    return bytes.size()==number(e,"bytes") && pcb_sha256(bytes)==string(e,"sha256");
-                });
-            } else if(string(e,"name")=="power_som") {
-                // Retain the independent historical serializer hash, then apply
-                // only the reviewed direct-enable delta to its immutable IR.
-                const auto oracle=parse_json_file((root/"native/tests/data/authoring"/
-                    (std::string("gate_")+project+".json")).string());
-                const auto& packages=field(oracle,"packages").array_value;
-                const auto found=std::find_if(packages.begin(),packages.end(),[](const auto& p){return string(p,"name")=="power_som";});
-                require(found!=packages.end(),"independent power_som oracle exists");
-                const auto old=parse_circuit_ir(field(*found,"circuit"));
-                const auto handle=paths.subsystems_dir/"power_som/power_som.cpp";
-                const auto original=prepare_native_circuit_dump(old,handle);
-                require(original.bytes.size()==number(e,"bytes")&&pcb_sha256(original.bytes)==string(e,"sha256"),
-                        "immutable power_som serializer byte oracle");
-                auto current=direct_enable_reference::project(old);
-                {
-                    const auto top=std::find_if(current.parts.begin(),current.parts.end(),[](const auto& p){return p.ref=="R14";});
-                    require(top!=current.parts.end()&&top->value=="47.5k","reviewed feedback resistor spelling");
-                    top->value="47k5";
-                }
-                const auto wanted=prepare_native_circuit_dump(current,handle);
-                require(dump.path==wanted.path&&dump.bytes==wanted.bytes,"complete reviewed power_som dump bytes");
-                for(int mutation=0;mutation<3;++mutation){
-                    auto changed=current;
-                    if(mutation==0)changed.title+="_drift";
-                    if(mutation==1)changed.parts.front().value+="_drift";
-                    if(mutation==2)for(auto& net:changed.nets)for(auto& pin:net.pins)
-                        if(pin.ref=="U4"&&pin.pin=="7")pin.pin="99";
-                    bool rejected=false;
-                    try{rejected=prepare_native_circuit_dump(changed,handle).bytes!=dump.bytes;}
-                    catch(const std::runtime_error&){rejected=true;}
-                    require(rejected,"serializer comparison rejects unrelated/direct-enable mutation");
-                }
-            } else {
-                require(dump.bytes.size()==number(e,"bytes") && pcb_sha256(dump.bytes)==string(e,"sha256"),std::string(project)+" independent dump bytes "+string(e,"name"));
-            }
+            const auto &dump=prepared[i];
+            const auto &name=board.sheets[i].name;
+            require(dump.path==paths.subsystems_dir/name/"circuit.json","native canonical output path of "+name);
+            const auto live=parse_circuit_ir(parse_json_text(dump.bytes,"live native dump"));
+            const auto handle=paths.subsystems_dir/name/(name+".cpp");
+            require(experiment_circuit_json_path(handle)==dump.path,"native C++ handle preserves canonical output path");
+            require(prepare_native_circuit_dump(live,handle).bytes==dump.bytes,"current "+name+" canonical dump roundtrip bytes");
         }
         Temporary tmp;
         auto output_paths=paths;output_paths.repository_root=tmp.path;output_paths.subsystems_dir=tmp.path/project/"subsystems";

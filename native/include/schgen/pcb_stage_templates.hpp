@@ -4,6 +4,7 @@
 #include "schgen/floorplan.hpp"
 #include "schgen/pcb_model.hpp"
 #include "schgen/ratsnest.hpp"
+#include "schgen/field_exposure.hpp"
 
 namespace schgen {
 
@@ -35,6 +36,7 @@ struct PcbStageInput {
     bool module_connector_sheet = false;
     std::string facing, outer_dir;
     double place_clear = board_decision_policy::placement::clear;
+    std::map<std::string, rules::FieldExposure> fields;
 };
 struct PcbStageResult {
     FloorplanOffsets top, bottom;

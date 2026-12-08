@@ -107,14 +107,7 @@ std::string join_list(const std::vector<std::string>& items) {
 
 }
 
-OrderFiles build_order_files(const std::vector<CircuitSheetIr>& sheets, const SheetIndex& index, const PcbModel& model,
-                             const FabricatorProfile& profile, const AssemblyFacts& facts) {
-    const std::vector<std::string> bom_columns = profile.texts(fabricator_key::bom_columns);
-    const std::vector<std::string> cpl_columns = profile.texts(fabricator_key::cpl_columns);
-    const std::vector<std::string> layers = profile.texts(fabricator_key::layer_tokens);
-    const std::string suffix = profile.text(fabricator_key::coordinate_suffix);
-    const std::size_t per_line = static_cast<std::size_t>(profile.number(fabricator_key::designators_per_line));
-    OrderFiles out;
+std::vector<BomRow> order_lines(const std::vector<CircuitSheetIr>& sheets, const SheetIndex& index) {
     std::vector<BomEntry> entries;
     const std::map<std::string, std::int64_t> bands(index.begin(), index.end());
     for (const CircuitSheetIr& sheet : sheets) {
@@ -126,8 +119,19 @@ OrderFiles build_order_files(const std::vector<CircuitSheetIr>& sheets, const Sh
         }
     }
     std::sort(entries.begin(), entries.end(), [](const BomEntry& a, const BomEntry& b) { return natural_less(a.designator, b.designator); });
+    return group_bom_entries(entries, true);
+}
+
+OrderFiles build_order_files(const std::vector<CircuitSheetIr>& sheets, const SheetIndex& index, const PcbModel& model,
+                             const FabricatorProfile& profile, const AssemblyFacts& facts) {
+    const std::vector<std::string> bom_columns = profile.texts(fabricator_key::bom_columns);
+    const std::vector<std::string> cpl_columns = profile.texts(fabricator_key::cpl_columns);
+    const std::vector<std::string> layers = profile.texts(fabricator_key::layer_tokens);
+    const std::string suffix = profile.text(fabricator_key::coordinate_suffix);
+    const std::size_t per_line = static_cast<std::size_t>(profile.number(fabricator_key::designators_per_line));
+    OrderFiles out;
     out.bom = row_text(bom_columns);
-    out.lines = group_bom_entries(entries, true);
+    out.lines = order_lines(sheets, index);
     for (const BomRow& row : out.lines)
         for (std::size_t begin = 0; begin < row.refs.size(); begin += per_line) {
             std::string designators;

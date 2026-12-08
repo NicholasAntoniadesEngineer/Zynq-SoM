@@ -271,7 +271,7 @@
       "match_tol_mil": 5,
       "net_n": "FMC_LA08_N",
       "net_p": "FMC_LA08_P",
-      "notes": "→ IO_L1_*_35 (J1.74/92). DC-coupled.",
+      "notes": "→ IO_L16_P_35 / IO_L16_N_35 (J3.31/29). DC-coupled.",
       "signal": "LA08",
       "spec_cite": "ANSI/VITA 57.1 (100Ω diff); Samtec/TE FMC layout ±5 mil",
       "z_diff_ohm": 100

@@ -1,4 +1,4 @@
-SEARCH devkit_mini: PASS; mode quick; seeds 0 1 2 3 4 5 6 7; screened 8 distinct (8 passed S1-S2); laid out 4; correct 4; threads 4
+SEARCH devkit_mini: PASS; mode release; seeds 0 1 2 3 4 5 6 7; screened 8 distinct (8 passed S1-S2); laid out 8; correct 8; threads 4
 axes searched: A1 edge assignment of derived edge sheets, A7 arrangement finalists skipped, A8 base squeeze edge order; seed 0 takes every first candidate; a seed whose edge assignment repeats an earlier one reuses that placement
   constant splitmix_gamma = 11400714819323198485: SplitMix64 increment (Steele, Lea, Flood 2014, the golden-ratio odd constant)
   constant splitmix_first = 13787848793156543929: SplitMix64 first finaliser multiplier (Stafford variant 13)
@@ -11,14 +11,25 @@ axes searched: A1 edge assignment of derived edge sheets, A7 arrangement finalis
   constant axis_orders = 8: search axis A8, the base edge order the squeeze rotates and reverses
   constant plan_skips = 4: most arrangement finalists a seed skips: one per board side
 seed | reuses | edge choices | plan skip | order | reached | outline mm | correct | airwire mm | first finding
-0 | - | first | 0 | 0 | S2 | - | no | - | -
-1 | - | pd_input#1 | 1 | 23 | S3 | 89.5 x 77.75 | yes | 2598.381800 | -
-2 | - | pd_input#3 | 0 | 0 | S3 | 94.25 x 59.75 | yes | 2740.877600 | -
-3 | - | usb_uart_connector#1 | 1 | 0 | S2 | - | no | - | -
-4 | - | pd_input#3,usb_uart_connector#1 | 1 | 17 | S3 | 63 x 87.75 | yes | 2511.642000 | -
-5 | - | usb_uart_connector#3 | 1 | 4 | S2 | - | no | - | -
-6 | - | pd_input#2,usb_uart_connector#1 | 2 | 22 | S3 | 64 x 91 | yes | 2771.330400 | -
-7 | - | usb_uart_connector#2 | 3 | 22 | S2 | - | no | - | -
-CHOSEN seed 4 by objective among the first batch laid out
-SWEEP: pass rate 4/4; area best 5528.25 median 5631.44 worst 6958.62 mm2; spread 0.0186655; HANDLED against pass rate 0.8 and spread 0.05 (integrator's decision 2026-11-21; revisit after the first sweeps on three boards)
+0 | - | first | 0 | 0 | S3 | 88.5 x 68.25 | yes | 2411.540700 | -
+1 | - | pd_input#1 | 1 | 23 | S3 | 82.75 x 70 | yes | 2349.478500 | -
+2 | - | pd_input#3 | 0 | 0 | S3 | 85.25 x 82.75 | yes | 2330.251100 | -
+3 | - | usb_uart_connector#1 | 1 | 0 | S3 | 82.25 x 69.5 | yes | 2364.930100 | -
+4 | - | pd_input#3,usb_uart_connector#1 | 1 | 17 | S3 | 76.75 x 69.25 | yes | 2526.737800 | -
+5 | - | usb_uart_connector#3 | 1 | 4 | S3 | 86.5 x 71.25 | yes | 2582.637600 | -
+6 | - | pd_input#2,usb_uart_connector#1 | 2 | 22 | S3 | 72.75 x 75 | yes | 2822.224700 | -
+7 | - | usb_uart_connector#2 | 3 | 22 | S3 | 77 x 73.25 | yes | 2399.077800 | -
+CHOSEN seed 4 by objective
+SWEEP: pass rate 8/8; area best 5314.94 median 5716.38 worst 7054.44 mm2; spread 0.0755301; FRAGILE against pass rate 0.8 and spread 0.05 (integrator's decision 2026-11-21; revisit after the first sweeps on three boards)
+POWER SEEDS: each layout seed tried, in the order of the objective, has its power plane planned with power seeds 0 to 3 in turn (search.power_seeds 4); the first plane wide enough everywhere is kept, else the one with the least copper missing; seeds/seed_N/reports/power_layer.txt lists every variant of a layout seed passed over
+layout seed | power seeds tried | plane
+4 | 4 | TOO NARROW with every power seed (4 tried); power seed 1 kept, 0.587385 mm missing in all
+6 | 2 | power seed 1: wide enough everywhere
+7 | 4 | TOO NARROW with every power seed (4 tried); power seed 2 kept, 1.08739 mm missing in all
+3 | 4 | TOO NARROW with every power seed (4 tried); power seed 0 kept, 1.50633 mm missing in all
+1 | 4 | TOO NARROW with every power seed (4 tried); power seed 1 kept, 0.686681 mm missing in all
+0 | 4 | TOO NARROW with every power seed (4 tried); power seed 0 kept, 0.768325 mm missing in all
+5 | 4 | TOO NARROW with every power seed (4 tried); power seed 3 kept, 0.9 mm missing in all
+2 | 1 | power seed 0: wide enough everywhere
+PUBLISHED layout seed 6 with power seed 1: the first in the order of the objective whose routed board is complete and clean in KiCad (reports/seed_routing.txt)
 

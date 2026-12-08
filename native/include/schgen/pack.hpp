@@ -11,22 +11,33 @@
 #include <vector>
 
 #include "schgen/occupancy.hpp"
+#include "schgen/field_exposure.hpp"
 #include "schgen/seat.hpp"
 
 namespace schgen {
 
 struct ShelfItem {
+    ShelfItem(std::string ref, Box4 halo, double extra = 0.0, bool is_cp = false,
+              rules::FieldExposure field = {})
+        : ref(std::move(ref)), halo(halo), extra(extra), is_cp(is_cp), field(field) {}
     std::string ref;
     Box4 halo;
     double extra = 0.0;
     bool is_cp = false;
+    rules::FieldExposure field;
 };
 
 struct ShelfOcc {
+    ShelfOcc(Box4 box, double extra = 0.0, bool is_cp = false,
+             std::optional<rules::FieldExposure> opposite_field = std::nullopt)
+        : box(box), extra(extra), is_cp(is_cp), opposite_field(opposite_field) {}
     Box4 box;
     double extra = 0.0;
     bool is_cp = false;
+    std::optional<rules::FieldExposure> opposite_field;
 };
+
+bool shelf_blocks(const ShelfOcc& occupant, const ShelfItem& item);
 
 struct ShelfPacked {
     std::vector<std::tuple<std::string, double, double>> placed;

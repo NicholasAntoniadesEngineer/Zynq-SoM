@@ -5,6 +5,9 @@
     "0456040.DR": {
       "kind": "general"
     },
+    "0458010.DR": {
+      "kind": "general"
+    },
     "0603WAF1001T5E": {
       "kind": "general"
     },
@@ -98,6 +101,9 @@
     "LM61460AANRJRR": {
       "kind": "general"
     },
+    "LM74700QDBVRQ1": {
+      "kind": "general"
+    },
     "LM74930QRGERQ1": {
       "kind": "general"
     },
@@ -127,6 +133,9 @@
     "RLM25FEGMR50M": {
       "kind": "general"
     },
+    "RLP25FEGMR005": {
+      "kind": "general"
+    },
     "RV-3028-C7-32.768kHz-1ppm-TA-QC": {
       "kind": "general"
     },
@@ -140,6 +149,9 @@
       "kind": "connector"
     },
     "SMBJ28A": {
+      "kind": "general"
+    },
+    "SMBJ36A-13-F": {
       "kind": "general"
     },
     "SN74HCT245PWR": {
@@ -158,6 +170,9 @@
       "kind": "general"
     },
     "SY7201ABC": {
+      "kind": "general"
+    },
+    "Si2318CDS-T1-GE3": {
       "kind": "general"
     },
     "TCA9535PWR": {
@@ -210,6 +225,9 @@
     },
     "USBLC6-2SC6": {
       "kind": "general"
+    },
+    "XT60PW-F": {
+      "kind": "connector"
     },
     "XT60PW-M": {
       "kind": "connector"

@@ -1,0 +1,2174 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "esc_power_and_control",
+  "title": "ESC power and control | fuse, LM74930 breaker, INA237, 8 ESC signals, enable",
+  "interface": [
+    "+VBAT_RAW",
+    "+VBAT_F",
+    "+VBAT_MID",
+    "+VBAT_P",
+    "+VBAT_OUT",
+    "GND_PWR",
+    "GND",
+    "+VDD_MON",
+    "IMON",
+    "PWR_FLT_N",
+    "PWR_EN",
+    "VBAT_SENSE",
+    "I2C_SDA",
+    "I2C_SCL",
+    "ALERT_N",
+    "+5V",
+    "PWR_REQ",
+    "+3V3",
+    "OE_N",
+    "OE_SENSE_N",
+    "PWM_IN0",
+    "FB0",
+    "PWM_IN1",
+    "FB1",
+    "PWM_IN2",
+    "FB2",
+    "PWM_IN3",
+    "FB3",
+    "PWM_IN4",
+    "FB4",
+    "PWM_IN5",
+    "FB5",
+    "PWM_IN6",
+    "FB6",
+    "PWM_IN7",
+    "FB7",
+    "IDLE_SEL",
+    "+5V_SERVO",
+    "TLM_RX"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [
+      {
+        "net": "VSENSE_DIV",
+        "source": "+VBAT_OUT",
+        "limits": [
+          {
+            "volts": 25.2,
+            "hi": 3.5,
+            "tag": "6S pack maximum inside the bank-35 pin's recommended maximum"
+          }
+        ],
+        "why": "battery-voltage sense divider R12 100k / R13 10k into a bank-35 pin through R14 (design 1b, Analogue outputs: 2.29 V at 25.2 V): 25.2 V x 10k / 110k = 2.291 V against VIN max = VCCO + 0.20 V = 3.5 V at VCCO 3.3 V (AMD DS187 v1.21 Table 2); R14 carries only the pin leakage, at most 15 uA (DS187 Table 3, IL), which moves the pin by at most 15 uA x (10k + 9.09k divider source) = 0.29 V, 2.58 V worst case"
+      },
+      {
+        "net": "PROT_OV",
+        "source": "+VBAT_F",
+        "limits": [
+          {
+            "volts": 25.2,
+            "hi": 0.585,
+            "tag": "a full 6S pack never trips the ESC-path overvoltage cut-off"
+          },
+          {
+            "volts": 29.0,
+            "lo": 0.63,
+            "tag": "the ESC path is guaranteed cut off at 29 V and above (a 7S or 8S pack)"
+          }
+        ],
+        "why": "LM74930 OV divider R15 1M / R16 22.6k from the fused battery rail: V(OVR) is 0.585 V min, 0.6 V typ, 0.63 V max (TI SNOSDF6 Electrical Characteristics); the ladder sits ahead of Q1 so a wrong pack holds the path off instead of cycling it, and draws 25 uA at 25.2 V"
+      }
+    ],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "J1",
+      "part": "XT60PW-M"
+    },
+    {
+      "ref": "J2",
+      "part": "XT60PW-F"
+    },
+    {
+      "ref": "F1",
+      "part": "0458010.DR",
+      "value": "10A"
+    },
+    {
+      "ref": "D1",
+      "part": "SMBJ36A-13-F"
+    },
+    {
+      "ref": "D2",
+      "part": "SMBJ36A-13-F"
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "100n/100V",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C15725"
+      }
+    },
+    {
+      "ref": "Q1",
+      "part": "IPT007N06N"
+    },
+    {
+      "ref": "Q2",
+      "part": "IPT007N06N"
+    },
+    {
+      "ref": "U2",
+      "part": "LM74930QRGERQ1"
+    },
+    {
+      "ref": "D3",
+      "symbol": "Device:D_Schottky",
+      "value": "SS54",
+      "footprint": "Diode_SMD:D_SMA",
+      "fields": {
+        "LCSC": "C22452"
+      }
+    },
+    {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "value": "100n/100V",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C15725"
+      }
+    },
+    {
+      "ref": "C7",
+      "symbol": "Device:C",
+      "value": "1u",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C15849"
+      }
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "value": "100R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C22775"
+      }
+    },
+    {
+      "ref": "C8",
+      "symbol": "Device:C",
+      "value": "1u/100V",
+      "footprint": "Capacitor_SMD:C_1206_3216Metric",
+      "fields": {
+        "LCSC": "C282823"
+      }
+    },
+    {
+      "ref": "R5",
+      "symbol": "Device:R",
+      "value": "49.9R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C114625"
+      }
+    },
+    {
+      "ref": "R6",
+      "symbol": "Device:R",
+      "value": "4k7",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C23162"
+      }
+    },
+    {
+      "ref": "R7",
+      "symbol": "Device:R",
+      "value": "18.2k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C22892"
+      }
+    },
+    {
+      "ref": "C9",
+      "symbol": "Device:C",
+      "value": "1u",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C15849"
+      }
+    },
+    {
+      "ref": "R8",
+      "symbol": "Device:R",
+      "value": "2.49k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C22908"
+      }
+    },
+    {
+      "ref": "R9",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "R10",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "R11",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25803"
+      }
+    },
+    {
+      "ref": "R12",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25803"
+      }
+    },
+    {
+      "ref": "R13",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "C10",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C14663"
+      }
+    },
+    {
+      "ref": "R14",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "RS1",
+      "part": "RLP25FEGMR005",
+      "value": "5mR"
+    },
+    {
+      "ref": "U1",
+      "part": "INA237AIDGSR"
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C14663"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "C3",
+      "part": "RVT1H471M1213",
+      "value": "470u"
+    },
+    {
+      "ref": "C4",
+      "part": "RVT1H471M1213",
+      "value": "470u"
+    },
+    {
+      "ref": "C5",
+      "symbol": "Device:C",
+      "value": "100n/100V",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C15725"
+      }
+    },
+    {
+      "ref": "RT1",
+      "part": "RLM25FEGMR50M",
+      "value": "0.5mR"
+    },
+    {
+      "ref": "D4",
+      "symbol": "Device:LED",
+      "value": "red",
+      "footprint": "LED_SMD:LED_0603_1608Metric",
+      "fields": {
+        "LCSC": "C2286"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "5.1k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C23186"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "5.1k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C23186"
+      }
+    },
+    {
+      "ref": "C11",
+      "symbol": "Device:C",
+      "value": "100n/100V",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C15725"
+      }
+    },
+    {
+      "ref": "TP1",
+      "symbol": "Connector:TestPoint",
+      "value": "+VBAT_RAW",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP2",
+      "symbol": "Connector:TestPoint",
+      "value": "+VBAT_OUT",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP3",
+      "symbol": "Connector:TestPoint",
+      "value": "GND_PWR",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP5",
+      "symbol": "Connector:TestPoint",
+      "value": "+VBAT_F",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP6",
+      "symbol": "Connector:TestPoint",
+      "value": "+VBAT_MID",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP7",
+      "symbol": "Connector:TestPoint",
+      "value": "+VBAT_P",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP8",
+      "symbol": "Connector:TestPoint",
+      "value": "PWR_EN",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP9",
+      "symbol": "Connector:TestPoint",
+      "value": "PROT_IMON",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP10",
+      "symbol": "Connector:TestPoint",
+      "value": "VSENSE_DIV",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "D5",
+      "part": "SMBJ36A-13-F"
+    },
+    {
+      "ref": "R15",
+      "symbol": "Device:R",
+      "value": "1M",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C22935"
+      }
+    },
+    {
+      "ref": "R16",
+      "symbol": "Device:R",
+      "value": "22.6k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C22959"
+      }
+    },
+    {
+      "ref": "U3",
+      "part": "SN74HCT245PWR"
+    },
+    {
+      "ref": "C12",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C14663"
+      }
+    },
+    {
+      "ref": "R17",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "SW1",
+      "part": "DSHP04TSGER",
+      "value": "DIP-4"
+    },
+    {
+      "ref": "RN1",
+      "part": "4D03WGJ0330T5E"
+    },
+    {
+      "ref": "RN2",
+      "part": "4D03WGJ0330T5E"
+    },
+    {
+      "ref": "J3",
+      "part": "HX_PZ2.54-3x8P_ZZ"
+    },
+    {
+      "ref": "D6",
+      "symbol": "Power_Protection:SRV05-4",
+      "value": "SRV05-4",
+      "footprint": "Package_TO_SOT_SMD:SOT-23-6",
+      "fields": {
+        "LCSC": "C2836319"
+      }
+    },
+    {
+      "ref": "D7",
+      "symbol": "Power_Protection:SRV05-4",
+      "value": "SRV05-4",
+      "footprint": "Package_TO_SOT_SMD:SOT-23-6",
+      "fields": {
+        "LCSC": "C2836319"
+      }
+    },
+    {
+      "ref": "U4",
+      "part": "SY6280AAC"
+    },
+    {
+      "ref": "R18",
+      "symbol": "Device:R",
+      "value": "13k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C22797"
+      }
+    },
+    {
+      "ref": "C13",
+      "symbol": "Device:C",
+      "value": "10u",
+      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "fields": {
+        "LCSC": "C15850"
+      }
+    },
+    {
+      "ref": "C14",
+      "symbol": "Device:C",
+      "value": "10u",
+      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "fields": {
+        "LCSC": "C15850"
+      }
+    },
+    {
+      "ref": "R19",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25803"
+      }
+    },
+    {
+      "ref": "U5",
+      "part": "SN74LVC125ADR"
+    },
+    {
+      "ref": "U6",
+      "part": "SN74LVC125ADR"
+    },
+    {
+      "ref": "C15",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C14663"
+      }
+    },
+    {
+      "ref": "C16",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C14663"
+      }
+    },
+    {
+      "ref": "R20",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "R21",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "R22",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "R23",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "R24",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "R25",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "R26",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "R27",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "U7",
+      "symbol": "74xGxx:74LVC1G08",
+      "value": "SN74LVC1G08",
+      "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+      "fields": {
+        "LCSC": "C7666"
+      }
+    },
+    {
+      "ref": "R28",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25803"
+      }
+    },
+    {
+      "ref": "C17",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C14663"
+      }
+    },
+    {
+      "ref": "J4",
+      "part": "ZX-SH1.0-4PLT"
+    },
+    {
+      "ref": "R29",
+      "symbol": "Device:R",
+      "value": "1k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C21190"
+      }
+    },
+    {
+      "ref": "R30",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "D8",
+      "symbol": "Power_Protection:SRV05-4",
+      "value": "SRV05-4",
+      "footprint": "Package_TO_SOT_SMD:SOT-23-6",
+      "fields": {
+        "LCSC": "C2836319"
+      }
+    },
+    {
+      "ref": "U8",
+      "symbol": "74xGxx:74LVC1G08",
+      "value": "SN74LVC1G08",
+      "footprint": "Package_TO_SOT_SMD:SOT-23-5",
+      "fields": {
+        "LCSC": "C7666"
+      }
+    },
+    {
+      "ref": "C18",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C14663"
+      }
+    },
+    {
+      "ref": "D9",
+      "symbol": "Device:LED",
+      "value": "blue",
+      "footprint": "LED_SMD:LED_0603_1608Metric",
+      "fields": {
+        "LCSC": "C2288"
+      }
+    },
+    {
+      "ref": "R31",
+      "symbol": "Device:R",
+      "value": "1k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C21190"
+      }
+    },
+    {
+      "ref": "R32",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "TP4",
+      "symbol": "Connector:TestPoint",
+      "value": "+5V_SERVO",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP11",
+      "symbol": "Connector:TestPoint",
+      "value": "ESC_BIAS",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP12",
+      "symbol": "Connector:TestPoint",
+      "value": "OE_BUF_N",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "+VBAT_RAW",
+      "pins": [
+        "J1.2",
+        "F1.1",
+        "TP1.1"
+      ]
+    },
+    {
+      "name": "+VBAT_F",
+      "pins": [
+        "F1.2",
+        "D1.1",
+        "C1.1",
+        "Q1.3",
+        "D3.2",
+        "TP5.1",
+        "R15.1",
+        "U1.8"
+      ]
+    },
+    {
+      "name": "TVS_MID",
+      "pins": [
+        "D1.2",
+        "D2.2"
+      ]
+    },
+    {
+      "name": "+VBAT_MID",
+      "pins": [
+        "Q1.2",
+        "Q2.2",
+        "U2.2",
+        "U2.15",
+        "TP6.1"
+      ]
+    },
+    {
+      "name": "+VBAT_P",
+      "pins": [
+        "Q2.3",
+        "U2.24",
+        "R5.1",
+        "R6.1",
+        "RS1.1",
+        "U1.10",
+        "C6.1",
+        "TP7.1"
+      ]
+    },
+    {
+      "name": "+VBAT_OUT",
+      "pins": [
+        "RS1.2",
+        "U2.19",
+        "J2.3",
+        "U1.9",
+        "C3.1",
+        "C4.1",
+        "C5.1",
+        "D4.2",
+        "R12.1",
+        "TP2.1",
+        "D5.1"
+      ]
+    },
+    {
+      "name": "GND_PWR",
+      "pins": [
+        "J1.1",
+        "J1.3",
+        "J1.4",
+        "D2.1",
+        "C1.2",
+        "C3.2",
+        "C4.2",
+        "C5.2",
+        "C6.2",
+        "R3.2",
+        "RT1.1",
+        "U2.13",
+        "U2.16",
+        "C8.2",
+        "R7.2",
+        "C9.2",
+        "R8.2",
+        "R11.2",
+        "C11.2",
+        "TP3.1",
+        "J2.1",
+        "J2.2",
+        "J2.4",
+        "U2.7",
+        "R16.2",
+        "D5.2",
+        "J3.17",
+        "J3.18",
+        "J3.19",
+        "J3.20",
+        "J3.21",
+        "J3.22",
+        "J3.23",
+        "J3.24",
+        "D6.2",
+        "D7.2",
+        "D8.2",
+        "J4.1",
+        "J4.5",
+        "J4.6"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "RT1.2",
+        "U1.7",
+        "U1.2",
+        "C2.2",
+        "R13.2",
+        "C10.2",
+        "U3.10",
+        "C12.2",
+        "U4.2",
+        "R18.2",
+        "C13.2",
+        "C14.2",
+        "R19.2",
+        "U5.7",
+        "U5.1",
+        "U5.4",
+        "U5.10",
+        "U5.13",
+        "U6.7",
+        "U6.1",
+        "U6.4",
+        "U6.10",
+        "U6.13",
+        "C15.2",
+        "C16.2",
+        "U7.3",
+        "R28.2",
+        "C17.2",
+        "U8.3",
+        "C18.2"
+      ]
+    },
+    {
+      "name": "+VDD_MON",
+      "pins": [
+        "U1.6",
+        "U1.1",
+        "C2.1",
+        "R1.1",
+        "R10.1"
+      ]
+    },
+    {
+      "name": "PROT_VS",
+      "pins": [
+        "D3.1",
+        "U2.22",
+        "U2.4",
+        "C11.1",
+        "C7.2"
+      ]
+    },
+    {
+      "name": "PROT_CAP",
+      "pins": [
+        "U2.23",
+        "C7.1"
+      ]
+    },
+    {
+      "name": "PROT_HGATE",
+      "pins": [
+        "U2.14",
+        "Q1.1",
+        "R4.1"
+      ]
+    },
+    {
+      "name": "PROT_DVDT",
+      "pins": [
+        "R4.2",
+        "C8.1"
+      ]
+    },
+    {
+      "name": "PROT_DGATE",
+      "pins": [
+        "U2.1",
+        "Q2.1"
+      ]
+    },
+    {
+      "name": "PROT_CSP",
+      "pins": [
+        "U2.20",
+        "R5.2"
+      ]
+    },
+    {
+      "name": "PROT_ISCP",
+      "pins": [
+        "U2.18",
+        "R6.2"
+      ]
+    },
+    {
+      "name": "PROT_ILIM",
+      "pins": [
+        "U2.11",
+        "R7.1"
+      ]
+    },
+    {
+      "name": "PROT_TMR",
+      "pins": [
+        "U2.9",
+        "C9.1"
+      ]
+    },
+    {
+      "name": "PROT_IMON",
+      "pins": [
+        "U2.10",
+        "R8.1",
+        "R9.1",
+        "TP9.1"
+      ]
+    },
+    {
+      "name": "IMON",
+      "class": "port",
+      "pins": [
+        "R9.2"
+      ]
+    },
+    {
+      "name": "PWR_EN",
+      "class": "port",
+      "pins": [
+        "U2.6",
+        "R11.1",
+        "TP8.1",
+        "SW1.6"
+      ]
+    },
+    {
+      "name": "PWR_FLT_N",
+      "class": "port",
+      "pins": [
+        "U2.12",
+        "R10.2"
+      ]
+    },
+    {
+      "name": "VSENSE_DIV",
+      "pins": [
+        "R12.2",
+        "R13.1",
+        "C10.1",
+        "R14.1",
+        "TP10.1"
+      ]
+    },
+    {
+      "name": "VBAT_SENSE",
+      "class": "port",
+      "pins": [
+        "R14.2"
+      ]
+    },
+    {
+      "name": "I2C_SDA",
+      "class": "port",
+      "pins": [
+        "U1.4"
+      ]
+    },
+    {
+      "name": "I2C_SCL",
+      "class": "port",
+      "pins": [
+        "U1.5"
+      ]
+    },
+    {
+      "name": "ALERT_N",
+      "class": "port",
+      "pins": [
+        "U1.3",
+        "R1.2"
+      ]
+    },
+    {
+      "name": "LIVE_K",
+      "pins": [
+        "D4.1",
+        "R2.1"
+      ]
+    },
+    {
+      "name": "LIVE_MID",
+      "pins": [
+        "R2.2",
+        "R3.1"
+      ]
+    },
+    {
+      "name": "PROT_OV",
+      "pins": [
+        "U2.5",
+        "R15.2",
+        "R16.1"
+      ]
+    },
+    {
+      "name": "+5V",
+      "pins": [
+        "U3.20",
+        "U3.1",
+        "C12.1",
+        "R17.1",
+        "D6.5",
+        "D7.5",
+        "D8.5",
+        "U4.5",
+        "C13.1",
+        "SW1.7",
+        "R31.1"
+      ]
+    },
+    {
+      "name": "LIVE_A",
+      "pins": [
+        "R31.2",
+        "D9.2"
+      ]
+    },
+    {
+      "name": "PWR_REQ",
+      "class": "port",
+      "pins": [
+        "SW1.3"
+      ]
+    },
+    {
+      "name": "+3V3",
+      "pins": [
+        "U5.14",
+        "U6.14",
+        "C15.1",
+        "C16.1",
+        "U7.5",
+        "U7.2",
+        "C17.1",
+        "U8.5",
+        "U8.2",
+        "C18.1",
+        "R30.1"
+      ]
+    },
+    {
+      "name": "OE_N",
+      "class": "port",
+      "pins": [
+        "SW1.1"
+      ]
+    },
+    {
+      "name": "OE_BUF_N",
+      "pins": [
+        "U3.19",
+        "R17.2",
+        "SW1.8",
+        "R32.1",
+        "D9.1",
+        "TP12.1"
+      ]
+    },
+    {
+      "name": "OE_SENSE_N",
+      "class": "port",
+      "pins": [
+        "R32.2"
+      ]
+    },
+    {
+      "name": "PWM_IN0",
+      "class": "port",
+      "pins": [
+        "U3.2"
+      ]
+    },
+    {
+      "name": "ESC_SIG0",
+      "pins": [
+        "U3.18",
+        "RN1.1",
+        "U5.2"
+      ]
+    },
+    {
+      "name": "ESC_OUT0",
+      "pins": [
+        "RN1.8",
+        "J3.1",
+        "D6.1",
+        "R20.1"
+      ]
+    },
+    {
+      "name": "FB0",
+      "class": "port",
+      "pins": [
+        "U5.3"
+      ]
+    },
+    {
+      "name": "PWM_IN1",
+      "class": "port",
+      "pins": [
+        "U3.3"
+      ]
+    },
+    {
+      "name": "ESC_SIG1",
+      "pins": [
+        "U3.17",
+        "RN1.2",
+        "U5.5"
+      ]
+    },
+    {
+      "name": "ESC_OUT1",
+      "pins": [
+        "RN1.7",
+        "J3.2",
+        "D6.3",
+        "R21.1"
+      ]
+    },
+    {
+      "name": "FB1",
+      "class": "port",
+      "pins": [
+        "U5.6"
+      ]
+    },
+    {
+      "name": "PWM_IN2",
+      "class": "port",
+      "pins": [
+        "U3.4"
+      ]
+    },
+    {
+      "name": "ESC_SIG2",
+      "pins": [
+        "U3.16",
+        "RN1.3",
+        "U5.9"
+      ]
+    },
+    {
+      "name": "ESC_OUT2",
+      "pins": [
+        "RN1.6",
+        "J3.3",
+        "D6.4",
+        "R22.1"
+      ]
+    },
+    {
+      "name": "FB2",
+      "class": "port",
+      "pins": [
+        "U5.8"
+      ]
+    },
+    {
+      "name": "PWM_IN3",
+      "class": "port",
+      "pins": [
+        "U3.5"
+      ]
+    },
+    {
+      "name": "ESC_SIG3",
+      "pins": [
+        "U3.15",
+        "RN1.4",
+        "U5.12"
+      ]
+    },
+    {
+      "name": "ESC_OUT3",
+      "pins": [
+        "RN1.5",
+        "J3.4",
+        "D6.6",
+        "R23.1"
+      ]
+    },
+    {
+      "name": "FB3",
+      "class": "port",
+      "pins": [
+        "U5.11"
+      ]
+    },
+    {
+      "name": "PWM_IN4",
+      "class": "port",
+      "pins": [
+        "U3.6"
+      ]
+    },
+    {
+      "name": "ESC_SIG4",
+      "pins": [
+        "U3.14",
+        "RN2.1",
+        "U6.2"
+      ]
+    },
+    {
+      "name": "ESC_OUT4",
+      "pins": [
+        "RN2.8",
+        "J3.5",
+        "D7.1",
+        "R24.1"
+      ]
+    },
+    {
+      "name": "FB4",
+      "class": "port",
+      "pins": [
+        "U6.3"
+      ]
+    },
+    {
+      "name": "PWM_IN5",
+      "class": "port",
+      "pins": [
+        "U3.7"
+      ]
+    },
+    {
+      "name": "ESC_SIG5",
+      "pins": [
+        "U3.13",
+        "RN2.2",
+        "U6.5"
+      ]
+    },
+    {
+      "name": "ESC_OUT5",
+      "pins": [
+        "RN2.7",
+        "J3.6",
+        "D7.3",
+        "R25.1"
+      ]
+    },
+    {
+      "name": "FB5",
+      "class": "port",
+      "pins": [
+        "U6.6"
+      ]
+    },
+    {
+      "name": "PWM_IN6",
+      "class": "port",
+      "pins": [
+        "U3.8"
+      ]
+    },
+    {
+      "name": "ESC_SIG6",
+      "pins": [
+        "U3.12",
+        "RN2.3",
+        "U6.9"
+      ]
+    },
+    {
+      "name": "ESC_OUT6",
+      "pins": [
+        "RN2.6",
+        "J3.7",
+        "D7.4",
+        "R26.1"
+      ]
+    },
+    {
+      "name": "FB6",
+      "class": "port",
+      "pins": [
+        "U6.8"
+      ]
+    },
+    {
+      "name": "PWM_IN7",
+      "class": "port",
+      "pins": [
+        "U3.9"
+      ]
+    },
+    {
+      "name": "ESC_SIG7",
+      "pins": [
+        "U3.11",
+        "RN2.4",
+        "U6.12"
+      ]
+    },
+    {
+      "name": "ESC_OUT7",
+      "pins": [
+        "RN2.5",
+        "J3.8",
+        "D7.6",
+        "R27.1"
+      ]
+    },
+    {
+      "name": "FB7",
+      "class": "port",
+      "pins": [
+        "U6.11"
+      ]
+    },
+    {
+      "name": "ESC_BIAS",
+      "pins": [
+        "U7.4",
+        "R20.2",
+        "R21.2",
+        "R22.2",
+        "R23.2",
+        "R24.2",
+        "R25.2",
+        "R26.2",
+        "R27.2",
+        "TP11.1"
+      ]
+    },
+    {
+      "name": "IDLE_SEL",
+      "class": "port",
+      "pins": [
+        "U7.1",
+        "R28.1"
+      ]
+    },
+    {
+      "name": "+5V_SERVO",
+      "pins": [
+        "J3.9",
+        "J3.10",
+        "J3.11",
+        "J3.12",
+        "J3.13",
+        "J3.14",
+        "J3.15",
+        "J3.16",
+        "U4.1",
+        "C14.1",
+        "TP4.1"
+      ]
+    },
+    {
+      "name": "SERVO_ISET",
+      "pins": [
+        "U4.3",
+        "R18.1"
+      ]
+    },
+    {
+      "name": "SERVO_SW_EN",
+      "pins": [
+        "U4.4",
+        "R19.1",
+        "SW1.2"
+      ]
+    },
+    {
+      "name": "TLM_CONN",
+      "pins": [
+        "J4.2",
+        "R29.1",
+        "D8.1"
+      ]
+    },
+    {
+      "name": "TLM_NODE",
+      "pins": [
+        "R29.2",
+        "R30.2",
+        "U8.1"
+      ]
+    },
+    {
+      "name": "TLM_RX",
+      "class": "port",
+      "pins": [
+        "U8.4"
+      ]
+    }
+  ],
+  "unconnected": [
+    "U2.3",
+    "U2.8",
+    "U2.17",
+    "U2.21",
+    "U2.25",
+    "SW1.4",
+    "SW1.5",
+    "J4.3",
+    "J4.4",
+    "D8.3",
+    "D8.4",
+    "D8.6"
+  ],
+  "ports": [
+    {
+      "net": "IMON",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "PWR_FLT_N",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "VBAT_SENSE",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "I2C_SDA",
+      "kind": "i2c",
+      "role": "sda",
+      "bus": {
+        "instance": "i2c",
+        "default": "MGMT_I2C"
+      },
+      "speed_hz": 400000,
+      "expect": {
+        "instance": "as_given",
+        "default": "controller"
+      }
+    },
+    {
+      "net": "I2C_SCL",
+      "kind": "i2c",
+      "role": "scl",
+      "bus": {
+        "instance": "i2c",
+        "default": "MGMT_I2C"
+      },
+      "speed_hz": 400000,
+      "expect": {
+        "instance": "as_given",
+        "default": "controller"
+      }
+    },
+    {
+      "net": "ALERT_N",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "PWR_REQ",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "OE_N",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "OE_SENSE_N",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "PWM_IN0",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "FB0",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "PWM_IN1",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "FB1",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "PWM_IN2",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "FB2",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "PWM_IN3",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "FB3",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "PWM_IN4",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "FB4",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "PWM_IN5",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "FB5",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "PWM_IN6",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "FB6",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "PWM_IN7",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "FB7",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "IDLE_SEL",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "TLM_RX",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "PWR_EN",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    }
+  ],
+  "hints": [
+    {
+      "net": "+VBAT_RAW",
+      "style": "path"
+    },
+    {
+      "net": "+VBAT_F",
+      "style": "path"
+    },
+    {
+      "net": "+VBAT_MID",
+      "style": "path"
+    },
+    {
+      "net": "+VBAT_P",
+      "style": "path"
+    },
+    {
+      "net": "+VBAT_OUT",
+      "style": "path"
+    }
+  ],
+  "draws": [
+    {
+      "rail": "+VDD_MON",
+      "amps": 0.002,
+      "note": "INA237 0.64 mA + ALERT and FLT pull-ups"
+    },
+    {
+      "rail": "+VBAT_OUT",
+      "amps": 0.003,
+      "note": "rail-live LED / bleeder chain + voltage divider"
+    },
+    {
+      "rail": "+VBAT_OUT",
+      "amps": 5.0,
+      "at": "J2",
+      "note": "ESC allowance at the outlet J2: 5 A continuous (user ruling 2026-11-29); the LM74930 breaker trips at 6.58 A after 14.6 ms (R7 18.2k, RS1 5 mOhm, C9 1 uF; TI SNOSDF6 Eq. 3 and 4)"
+    },
+    {
+      "rail": "+5V",
+      "amps": 0.08,
+      "note": {
+        "instance": "draws_5v",
+        "default": "HCT245 driver + light servo allowance (ILIM 523 mA)"
+      }
+    },
+    {
+      "rail": "+3V3",
+      "amps": 0.01,
+      "note": {
+        "instance": "draws_3v3",
+        "default": "2x LVC125 + 2x LVC1G08 + idle bias and telemetry pulls"
+      }
+    }
+  ],
+  "waivers": [
+    {
+      "kind": "ep_waivers",
+      "key": "U2.25",
+      "reason": "thermal pad RTN left floating as the maker requires: TI SNOSDF6 pin table 'Leave exposed pad floating. Do Not connect to GND plane.' and layout guidelines 'Leave the exposed pad (RTN) of the IC floating'"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "C1",
+      "role": "bypass",
+      "pin": "Q1.3"
+    },
+    {
+      "part": "C5",
+      "role": "bypass",
+      "pin": "J2.3"
+    },
+    {
+      "part": "C6",
+      "role": "bypass",
+      "pin": "U2.24"
+    },
+    {
+      "part": "C3",
+      "role": "reservoir",
+      "pin": "J2.3"
+    },
+    {
+      "part": "C4",
+      "role": "reservoir",
+      "pin": "J2.3"
+    },
+    {
+      "part": "D1",
+      "role": "protect",
+      "pin": "F1.2"
+    },
+    {
+      "part": "D2",
+      "role": "protect",
+      "pin": "D1.2"
+    },
+    {
+      "part": "D3",
+      "role": "series",
+      "pin": "U2.22"
+    },
+    {
+      "part": "C11",
+      "role": "bypass",
+      "pin": "U2.22"
+    },
+    {
+      "part": "C7",
+      "role": "bypass",
+      "pin": "U2.23"
+    },
+    {
+      "part": "R4",
+      "role": "series",
+      "pin": "U2.14"
+    },
+    {
+      "part": "C8",
+      "role": "set",
+      "pin": "R4.2"
+    },
+    {
+      "part": "R5",
+      "role": "sense",
+      "pin": "U2.20"
+    },
+    {
+      "part": "R6",
+      "role": "set",
+      "pin": "U2.18"
+    },
+    {
+      "part": "R7",
+      "role": "set",
+      "pin": "U2.11"
+    },
+    {
+      "part": "C9",
+      "role": "set",
+      "pin": "U2.9"
+    },
+    {
+      "part": "R8",
+      "role": "set",
+      "pin": "U2.10"
+    },
+    {
+      "part": "R9",
+      "role": "series",
+      "pin": "U2.10"
+    },
+    {
+      "part": "R10",
+      "role": "pull",
+      "pin": "U2.12"
+    },
+    {
+      "part": "R11",
+      "role": "pull",
+      "pin": "U2.6"
+    },
+    {
+      "part": "R12",
+      "role": "sense",
+      "pin": "J2.3"
+    },
+    {
+      "part": "R13",
+      "role": "sense",
+      "pin": "R12.2"
+    },
+    {
+      "part": "C10",
+      "role": "filter",
+      "pin": "R12.2"
+    },
+    {
+      "part": "R14",
+      "role": "series",
+      "pin": "R12.2"
+    },
+    {
+      "part": "RS1",
+      "role": "sense",
+      "pin": "U1.10"
+    },
+    {
+      "part": "RT1",
+      "role": "sense",
+      "pin": "J1.1"
+    },
+    {
+      "part": "C2",
+      "role": "bypass",
+      "pin": "U1.6"
+    },
+    {
+      "part": "R1",
+      "role": "pull",
+      "pin": "U1.3"
+    },
+    {
+      "part": "R2",
+      "role": "indicate",
+      "pin": "D4.1"
+    },
+    {
+      "part": "R3",
+      "role": "indicate",
+      "pin": "R2.2"
+    },
+    {
+      "part": "D5",
+      "role": "protect",
+      "pin": "J2.3"
+    },
+    {
+      "part": "R15",
+      "role": "set",
+      "pin": "U2.5"
+    },
+    {
+      "part": "R16",
+      "role": "set",
+      "pin": "U2.5"
+    },
+    {
+      "part": "C12",
+      "role": "bypass",
+      "pin": "U3.20"
+    },
+    {
+      "part": "R17",
+      "role": "pull",
+      "pin": "U3.19"
+    },
+    {
+      "part": "C13",
+      "role": "bypass",
+      "pin": "U4.5"
+    },
+    {
+      "part": "C14",
+      "role": "reservoir",
+      "pin": "U4.1"
+    },
+    {
+      "part": "D6",
+      "role": "protect",
+      "pin": "J3.2"
+    },
+    {
+      "part": "D7",
+      "role": "protect",
+      "pin": "J3.6"
+    },
+    {
+      "part": "R18",
+      "role": "set",
+      "pin": "U4.3"
+    },
+    {
+      "part": "RN1",
+      "role": "series",
+      "pin": "U3.17"
+    },
+    {
+      "part": "RN2",
+      "role": "series",
+      "pin": "U3.13"
+    },
+    {
+      "part": "R19",
+      "role": "pull",
+      "pin": "U4.4"
+    },
+    {
+      "part": "C15",
+      "role": "bypass",
+      "pin": "U5.14"
+    },
+    {
+      "part": "C16",
+      "role": "bypass",
+      "pin": "U6.14"
+    },
+    {
+      "part": "R28",
+      "role": "pull",
+      "pin": "U7.1"
+    },
+    {
+      "part": "C17",
+      "role": "bypass",
+      "pin": "U7.5"
+    },
+    {
+      "part": "R29",
+      "role": "limit",
+      "pin": "U8.1"
+    },
+    {
+      "part": "R30",
+      "role": "pull",
+      "pin": "U8.1"
+    },
+    {
+      "part": "D8",
+      "role": "protect",
+      "pin": "J4.2"
+    },
+    {
+      "part": "C18",
+      "role": "bypass",
+      "pin": "U8.5"
+    },
+    {
+      "part": "R32",
+      "role": "series",
+      "pin": "U3.19"
+    },
+    {
+      "part": "R31",
+      "role": "indicate",
+      "pin": "D9.2"
+    },
+    {
+      "part": "D9",
+      "role": "indicate",
+      "pin": "U3.19"
+    },
+    {
+      "part": "R20",
+      "role": "pull",
+      "pin": "RN1.8"
+    },
+    {
+      "part": "R21",
+      "role": "pull",
+      "pin": "RN1.7"
+    },
+    {
+      "part": "R22",
+      "role": "pull",
+      "pin": "RN1.6"
+    },
+    {
+      "part": "R23",
+      "role": "pull",
+      "pin": "RN1.5"
+    },
+    {
+      "part": "R24",
+      "role": "pull",
+      "pin": "RN2.8"
+    },
+    {
+      "part": "R25",
+      "role": "pull",
+      "pin": "RN2.7"
+    },
+    {
+      "part": "R26",
+      "role": "pull",
+      "pin": "RN2.6"
+    },
+    {
+      "part": "R27",
+      "role": "pull",
+      "pin": "RN2.5"
+    }
+  ],
+  "free": [
+    {
+      "part": "TP1",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP2",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP3",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP5",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP6",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP7",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP8",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP9",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP10",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "D4",
+      "reason": "rail-live LED across the ESC rail; no pin drives it"
+    },
+    {
+      "part": "TP4",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP11",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP12",
+      "reason": "probe point; it follows its net"
+    }
+  ]
+}

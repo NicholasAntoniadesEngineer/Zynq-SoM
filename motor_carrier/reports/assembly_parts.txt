@@ -1,5 +1,5 @@
 ASSEMBLY PARTS
-  78 BOM lines, 78 codes, facts rows read from 2026-11-22T16:59:01Z
+  91 BOM lines, 91 codes, facts rows read from 2026-11-22T16:59:01Z
   ADVISORY: out of stock today: 2 lines
   ADVISORY:   C7666 SN74LVC1G08: need 25 (5 per board x 5 boards), JLCPCB stock 2
   ADVISORY:   C2866319 TPS26631PWPR: need 10 (2 per board x 5 boards), JLCPCB stock 0

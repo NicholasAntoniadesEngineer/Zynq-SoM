@@ -194,8 +194,8 @@ int main(int argc, char** argv) {
         options.progress = [](const auto& s) { std::cout << s << std::flush; };
         const auto result = run_full_selftest(inputs, fixtures, library, options);
         require(result.ok(), result.report);
-        require(result.injected == 63 && result.killed == 63 && result.models.injected == 18,
-                "all 63 independently established mutations must execute and die");
+        require(result.injected == 65 && result.killed == 65 && result.models.injected == 18,
+                "all 65 independently established mutations must execute and die");
         const auto& expected_stacks = field(reference, "stacks").array_value; std::size_t i = 0;
         for (const auto& sheet : result.sheets) {
             stack_equal(sheet.baseline, expected_stacks.at(i++), sheet.name + " baseline");
@@ -213,7 +213,7 @@ int main(int argc, char** argv) {
         }
         require(fs::is_directory(result.scratch), "keep retains audit artifacts");
         const auto json = selftest_full_result_json(result);
-        require(field(json,"ok").bool_value && field(json,"injected").number_value == 63 &&
+        require(field(json,"ok").bool_value && field(json,"injected").number_value == 65 &&
                 field(field(json,"models"),"proofs").array_value.size() == 18, "structured result retains all evidence");
         rejects([&] { run_full_selftest({}, fixtures, library, options); }, "empty sheet selection cannot claim success");
         auto duplicate = inputs; duplicate.push_back(inputs.front());
@@ -225,9 +225,11 @@ int main(int argc, char** argv) {
             {(scratch.path / "no-kicad").string()}); }, "KiCad execution failure cannot count as a kill");
         // A circuit too small to exercise a visual/label mutation must fail its
         // coverage requirement even when the available live gates are green.
-        const auto tiny = selftest_sheet({fixtures.board.front(), "one-resistor", "tiny"}, library, scratch.path / "tiny");
+        auto lone = fixtures.board.front();
+        for (auto& net : lone.nets) if (net.net_class == "port") { net.name = "GND"; net.net_class = "ground"; }
+        const auto tiny = selftest_sheet({lone, "one-resistor", "tiny"}, library, scratch.path / "tiny");
         require(!tiny.problems.empty(), "inapplicable mutations are reported as problems");
-        std::cout << "Full selftest: " << checks << " contracts passed; live KiCad 63/63, two fresh-process determinism proofs\n";
+        std::cout << "Full selftest: " << checks << " contracts passed; live KiCad 65/65, two fresh-process determinism proofs\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << "Full selftest contract FAILED: " << e.what() << '\n'; return 1;

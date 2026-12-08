@@ -4,7 +4,9 @@
 #include "schgen/route_geometry.hpp"
 
 #include <map>
+#include <memory>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -23,7 +25,9 @@ inline constexpr NamedConstant island_cell{"island_cell", 50000, "nm", "policy",
     "side of one cell of the picture drawn of a plane layer's copper once every clearance hole is cut; a fifth of the narrowest copper a pour keeps, so a strip the fill keeps always spans whole cells"};
 inline constexpr NamedConstant ring_points{"ring_points", 32, "points", "policy",
     "points asked around a new hole to see whether a pour lies on two sides of it with nothing joining them; at the widest ring a via draws they are under 0.2 mm apart, closer than the narrowest gap between two pours or the narrowest copper a pour keeps"};
-inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell, island_cell, ring_points};
+inline constexpr NamedConstant current_cell{"current_cell", 100000, "nm", "policy",
+    "side of a cell of the picture used to measure how wide a pour is between the pins that carry its current; a cell counts as copper only when the whole of it is copper, so a width is never overstated, and understated by at most one cell at each edge"};
+inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell, island_cell, ring_points, current_cell};
 }
 
 inline constexpr int no_net = -1;
@@ -104,6 +108,7 @@ struct Rules {
     std::vector<NetClass> classes;
     std::vector<ViaKind> vias;
     Nm edge_clearance = 0, hole_clearance = 0, hole_spacing = 0, least_track = 0;
+    bool pad_vias = true;
     Nm clearance(std::size_t first, std::size_t second) const;
     Nm between(const Item& first, const Item& second, const std::vector<Net>& nets) const;
     void validate() const;
@@ -131,6 +136,10 @@ struct Board {
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};
     std::map<std::string, std::string> taps = {};
+    std::set<int> references = {};
+    std::set<std::pair<int, int>> pairs = {};
+    std::map<std::string, std::vector<int>> iso_allowed = {};
+    bool iso_allows(const std::string& owner, int net) const;
     Nm skew_of(int first, int second) const;
     std::optional<std::size_t> reference_of(std::size_t layer) const;
     int ground_under(std::size_t layer, Point at) const;
@@ -140,8 +149,12 @@ struct Board {
 };
 
 Item track(const Board& board, int net, std::size_t layer, Point from, Point to);
+bool in_own_pad(const Item& drilled, const Item& pad);
 Item via(const Board& board, int net, Point at);
 const char* kind_name(ItemKind kind);
+
+class PourGuard;
+struct MainIslands;
 
 struct Conflict {
     std::size_t item = 0;
@@ -157,7 +170,16 @@ public:
     bool present(std::size_t id) const { return live_[id] != 0; }
     std::optional<Conflict> conflict(const Item& candidate) const;
     std::vector<std::size_t> conflicts(const Item& candidate) const;
+    void conflicts_into(const Item& candidate, std::vector<std::size_t>& out, int ignore_net = no_net) const;
+    bool clear_of(const Item& candidate) const;
+    std::vector<std::size_t> meeting(const Item& candidate) const;
     bool pierces_safely(const Item& drilled) const;
+    bool guard_quiet(const Item& drilled) const;
+    bool pours_admit(const Item& drilled) const;
+    bool pour_holds(int net) const;
+    bool lands_on_main_plane(std::size_t layer, const Item& drilled) const;
+    void verify_guard() const;
+    std::size_t changes() const { return changes_; }
     std::size_t add(const Item& item);
     void remove(std::size_t id);
     const PlaneGrid* plane(std::size_t layer) const { return &planes_[layer]; }
@@ -166,21 +188,32 @@ public:
     std::vector<Item> routed() const;
 
 private:
-    using Key = std::uint64_t;
-    static Key key(std::size_t layer, Nm column, Nm row);
+    template <typename Visit> void each_bucket(std::size_t first, std::size_t last, Box box, const Visit& visit) const;
     template <typename Visit> void each_cell(const Item& item, const Visit& visit) const;
+    template <typename Visit> void each_near(const Item& candidate, const Visit& visit) const;
     bool clash(const Item& candidate, const Item& other) const;
     bool kept_apart(const Item& candidate, const Item& other) const;
     void index(std::size_t id, bool insert);
+    PourGuard& guard() const;
 
     const Board& board_;
     std::vector<Item> items_;
     std::vector<char> live_;
+    struct Reach {
+        Box box;
+        Nm column = 0, row = 0;
+        std::size_t layer = 0;
+    };
+    std::vector<Reach> reaches_;
     std::size_t fixed_ = 0;
-    std::unordered_map<Key, std::vector<std::size_t>> cells_;
+    Nm grid_column_ = 0, grid_row_ = 0, grid_columns_ = 0, grid_rows_ = 0;
+    std::vector<std::vector<std::size_t>> grid_;
     std::vector<std::pair<std::size_t, bool>> journal_;
+    std::size_t changes_ = 0;
     std::vector<PlaneGrid> planes_;
     Nm reach_ = 0;
+    mutable std::shared_ptr<PourGuard> guard_;
+    mutable std::shared_ptr<MainIslands> main_islands_;
 };
 
 }

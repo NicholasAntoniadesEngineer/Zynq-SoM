@@ -6,7 +6,6 @@
 #include "schgen/manufacturing_checks.hpp"
 #include "schgen/atomic_file.hpp"
 #include "schgen/board_policy.hpp"
-#include "historical_input_contracts.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
@@ -65,67 +64,26 @@ void project(const fs::path& root,const fs::path& scratch,const std::string& nam
     const auto run_path=output/"si-run";write(run_path/"rules.kicad_dru","(version 1)\n# preserve caller rule\n");const auto run=run_si_constraints(sheets,paths.project_root/"research/si_spec.json",run_path/"rules.kicad_dru",run_path/"SI.md");require(run.verdict.ok,"SI run checks real model");require(read(run.md)==render_si_markdown(si,"rules.kicad_dru")&&read(run.dru)==render_si_design_rules(si,"(version 1)\n# preserve caller rule\n"),"SI run publishes rules and Markdown");throws([&]{run_si_constraints(sheets,paths.project_root/"research/si_spec.json",run.md,run.md);},"distinct");
     auto in=prepare_manufacturing_manifest(sheets,stm32(field(input,"stm32")),legacy,ManufacturingXdc{5,{35,34,35},std::nullopt},"xc7z020clg400-1",{12.34565,7});
     for(const auto& a:field(input,"artifacts").array_value)in.artifacts.push_back({str(a,"path"),str(a,"sha256")});
-    auto historical=in;
-    for(auto& sheet:historical.sheets)sheet.circuit=historical_input_contracts::project(sheet.circuit,name);
-    auto reviewed_expected=read(fixture/"manifest.json");
-    const auto replace_once=[&](const std::string& before,const std::string& after){
-        const auto pos=reviewed_expected.find(before);
-        require(pos!=std::string::npos&&reviewed_expected.find(before,pos+before.size())==std::string::npos,
-                "unique reviewed manifest preimage: "+before);
-        reviewed_expected.replace(pos,before.size(),after);
-    };
-    // d2a1ec20 adopted direct VIN enable on both boards: R12/D5/C20
-    // disappeared, removing three parts and one unique BOM group. Keep the
-    // original oracle immutable and constrain the exact reviewed delta.
     const auto enable_sheet=std::find_if(in.sheets.begin(),in.sheets.end(),[](const auto& s){return s.circuit.name=="power_som";});
     require(enable_sheet!=in.sheets.end(),"direct-enable power_som sheet present");
     for(const auto* ref:{"R12","D5","C20"})
         require(std::none_of(enable_sheet->circuit.parts.begin(),enable_sheet->circuit.parts.end(),[&](const auto& p){return p.ref==ref;}),
                 "removed enable network must not reappear: "+std::string(ref));
-    replace_once(name=="carrier"?"\"lines\": 105":"\"lines\": 43",name=="carrier"?"\"lines\": 104":"\"lines\": 42");
-    replace_once(name=="carrier"?"\"parts\": 502":"\"parts\": 136",name=="carrier"?"\"parts\": 499":"\"parts\": 133");
-    replace_once(name=="carrier"?"\"required\": 61":"\"required\": 23",name=="carrier"?"\"required\": 60":"\"required\": 22");
-    replace_once("\"waived\": 5","\"waived\": 4");
     if(name=="carrier"){
         const auto edid=std::find_if(in.sheets.begin(),in.sheets.end(),[](const auto& s){return s.circuit.name=="hdmi_rx";});
         require(edid!=in.sheets.end()&&std::any_of(edid->circuit.parts.begin(),edid->circuit.parts.end(),[](const auto& p){return p.ref=="U1"&&p.value=="M24C02-WMN6TP";}),
                 "the EDID EEPROM the inventory adds is on the HDMI receive sheet");
-        replace_once("      \"sheet\": \"motor_sense\"\n    },\n","      \"sheet\": \"motor_sense\"\n    },\n    {\n      \"addr\": 80,\n      \"addr_hex\": \"0x50\",\n      \"bus\": \"hdmi_rx/HDMI_RX_SDA\",\n      \"device\": \"M24C02\",\n      \"ref\": \"U1\",\n      \"sheet\": \"hdmi_rx\"\n    },\n");
     }
-    require(render_manufacturing_manifest(historical,legacy)==reviewed_expected,"manifest differs beyond reviewed direct-enable removal");
-    auto current_expected=reviewed_expected;
-    if(name=="carrier") {
-        // The reviewed 100p/C14858 reference filter adds one BOM group;
-        // part count and every other manifest byte remain unchanged.
-        const std::string before="\"lines\": 104",after="\"lines\": 105";
-        const auto pos=current_expected.find(before);
-        require(pos!=std::string::npos&&current_expected.find(before,pos+before.size())==std::string::npos,"unique historical BOM-line preimage");
-        current_expected.replace(pos,before.size(),after);
-    }
-    if(name=="carrier") {
-        const auto swap_once=[&](const std::string& before,const std::string& after){
-            const auto pos=current_expected.find(before);
-            require(pos!=std::string::npos&&current_expected.find(before,pos+before.size())==std::string::npos,"unique stocked-part preimage: "+before);
-            current_expected.replace(pos,before.size(),after);
-        };
-        swap_once("\"missing\": [\n      \"fmc:J1\"\n    ]","\"missing\": []");
-    }
-    if(name=="devkit_mini") {
-        const std::string before="\"lines\": 42",after="\"lines\": 41";
-        const auto pos=current_expected.find(before);
-        require(pos!=std::string::npos&&current_expected.find(before,pos+before.size())==std::string::npos,"unique feedback-resistor BOM-line preimage");
-        current_expected.replace(pos,before.size(),after);
-    }
-    const std::string reviewed_parts=name=="carrier"?"\"parts\": 499":"\"parts\": 133",current_parts=name=="carrier"?"\"parts\": 503":"\"parts\": 134";
-    const auto parts_pos=current_expected.find(reviewed_parts);
-    require(parts_pos!=std::string::npos&&current_expected.find(reviewed_parts,parts_pos+reviewed_parts.size())==std::string::npos,"unique reviewed part-count preimage");
-    current_expected.replace(parts_pos,reviewed_parts.size(),current_parts);
-    const std::string chassis_rail="    {\n      \"draws\": [],\n      \"limit_a\": null,\n      \"load_a\": 0.0,\n      \"name\": \"CHASSIS_GND\",\n      \"source\": null,\n      \"volts\": null\n    },\n";
-    const auto chassis_pos=current_expected.find(chassis_rail);
-    require(chassis_pos!=std::string::npos&&current_expected.find(chassis_rail,chassis_pos+chassis_rail.size())==std::string::npos,"unique chassis rail preimage");
-    current_expected.erase(chassis_pos,chassis_rail.size());
-    const auto current_manifest=render_manufacturing_manifest(in,legacy);write(output/"manifest.json",current_manifest);
-    require(current_manifest==current_expected,"current manifest differs beyond the reviewed BOM groups and the backup selector parts");
+    const auto current_manifest=render_manufacturing_manifest(in,legacy);
+    exact(current_manifest,fixture/"manifest.json",output/"manifest.json");
+    require(render_manufacturing_manifest(in,legacy)==current_manifest,"manifest rendering is deterministic");
+    auto removed=sheets;
+    const auto removed_sheet=std::find_if(removed.begin(),removed.end(),[](const auto& s){return s.circuit.name=="power_som";});
+    require(removed_sheet!=removed.end()&&!removed_sheet->circuit.parts.empty(),"manifest mutation preimage");
+    removed_sheet->circuit.parts.pop_back();
+    auto changed=prepare_manufacturing_manifest(removed,stm32(field(input,"stm32")),legacy,ManufacturingXdc{5,{35,34,35},std::nullopt},"xc7z020clg400-1",{12.34565,7});
+    changed.artifacts=in.artifacts;
+    require(render_manufacturing_manifest(changed,legacy)!=current_manifest,"manifest ignores a removed part");
     std::cout<<name<<": SI and live-analysis manifest exact\n";
     const auto images=render_assembly_images(m,plan);const auto expected=parse_json_file((fixture/"images.json").string()).array_value;check_images(images,expected,output,name);
     std::cout<<name<<": "<<images.size()<<" assembly PNGs exact\n";

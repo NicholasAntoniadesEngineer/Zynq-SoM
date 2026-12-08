@@ -29,8 +29,6 @@ std::optional<std::filesystem::path> ngspice_available(){return find_executable(
 void run_ngspice_crosschecks(SpiceResult& result,const SpiceRunOptions& opts) {
     if(!opts.allow_ngspice)return;
     const auto exe=opts.executable?opts.executable:ngspice_available();if(!exe)return;
-    static const std::regex resistors(R"(-\[\w+=([\d.eE+-]+)R\]-.*-\[\w+=([\d.eE+-]+)R\]-)");
-    static const std::regex voltage(R"(@ ([\d.]+) V)");
     // Exactly one complete node-voltage row, not a substring of another node
     // or arbitrary text. ngspice .op emits "mid <value>"; test/probe engines
     // may emit "mid = <value>". Full-token numeric parsing follows below.
@@ -38,15 +36,23 @@ void run_ngspice_crosschecks(SpiceResult& result,const SpiceRunOptions& opts) {
     static const std::regex target_row(R"(^\s*mid(?:\s|=|$))");
     std::size_t ran=0;
     for(auto& check:result.checks) {
-        if(check.kind!="divider")continue;std::smatch resist,volts;
-        std::string detail;
-        for(const auto& [cp,bytes]:utf8(check.detail))detail+=cp>=128&&unicode_word(cp)?"x":bytes;
-        if(!std::regex_search(detail,resist,resistors)||!std::regex_search(check.detail,volts,voltage))continue;
-        const auto rt=parse_float(resist[1]),rb=parse_float(resist[2]),vs=parse_float(volts[1]);
+        if(check.kind!="divider"||!check.ladder)continue;
+        const auto& ladder=*check.ladder;
+        if(ladder.upper.empty()||ladder.lower.empty())throw ModelCheckError("ngspice cross-check: divider "+check.name+" has an empty ladder leg");
         auto name=check.name;std::replace(name.begin(),name.end(),'\n',' ');std::replace(name.begin(),name.end(),'\r',' ');
         // Name is a comment, never ngspice control input. Numeric deck fields
         // are parsed doubles. No arbitrary circuit/source file is executed.
-        const auto deck="* schgen divider check: "+name+"\nV1 in 0 "+float_text(vs)+"\nR1 in mid "+float_text(rt)+"\nR2 mid 0 "+float_text(rb)+"\n.op\n.print op v(mid)\n.end\n";
+        std::string deck="* schgen divider check: "+name+"\nV1 in 0 "+float_text(ladder.source_volts)+"\n";
+        std::size_t element=0;
+        const auto chain=[&](const std::vector<double>& ohms,const std::string& from,const std::string& to,const std::string& tag) {
+            std::string node=from;
+            for(std::size_t i=0;i<ohms.size();++i) {
+                const auto next=i+1==ohms.size()?to:tag+std::to_string(i+1);
+                deck+="R"+std::to_string(++element)+" "+node+" "+next+" "+float_text(ohms[i])+"\n";node=next;
+            }
+        };
+        chain(ladder.upper,"in","mid","u");chain(ladder.lower,"mid","0","l");
+        deck+=".op\n.print op v(mid)\n.end\n";
         SpiceScratch scratch;const auto path=scratch.path/"divider.cir";write_atomic_file(path.string(),{deck.begin(),deck.end()});
         const auto process=run_process({exe->string(),"-b",path.string()},opts.timeout);
         if(process.exit_code!=0)

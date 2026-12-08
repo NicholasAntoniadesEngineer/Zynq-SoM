@@ -286,7 +286,7 @@ CircuitSheetIr CircuitAuthor::subset(const std::set<std::string>& refs,int page)
         }
         auto h=by_net(circuit_.hints,n.name);if(h!=circuit_.hints.end())out.hints.push_back(*h);
     }
-    for(const auto& l:circuit_.loads)if(nets.count(l.rail))out.loads.push_back(l);
+    for(const auto& l:circuit_.loads)if(nets.count(l.rail)&&(!l.at||refs.count(*l.at)))out.loads.push_back(l);
     for(const auto& w:circuit_.waivers)if(refs.count(w.key.substr(0,w.key.find('.')))||nets.count(w.key))out.waivers.push_back(w);
     return out;
 }
@@ -353,16 +353,24 @@ void CircuitAuthor::bind(const AuthoringStrings& mapping) {
     for(auto& p:circuit_.parts)if(p.lib_id=="Connector:TestPoint"||p.lib_id=="Mechanical:MountingHole_Pad")rename(p.value);
 }
 void CircuitAuthor::hint(const std::string& name,const std::string& style) {
-    if(style!="trunk"&&style!="path")throw CircuitAuthoringError("hint("+repr(name)+"): unknown style "+repr(style)+" (known: ['trunk', 'path'])");
-    if(!find_net(name))throw CircuitAuthoringError("hint("+repr(name)+"): not a declared net");
+    if(style!="trunk"&&style!="path"&&style!="label")throw CircuitAuthoringError("hint("+repr(name)+"): unknown style "+repr(style)+" (known: ['trunk', 'path', 'label'])");
+    const auto* n=find_net(name);
+    if(!n)throw CircuitAuthoringError("hint("+repr(name)+"): not a declared net");
+    if(style=="label"&&n->net_class!="signal")throw CircuitAuthoringError("hint("+repr(name)+"): style 'label' draws a signal net by its labels, and "+repr(name)+" is a "+n->net_class+" net");
     auto i=by_net(circuit_.hints,name);if(i!=circuit_.hints.end())i->style=style;else circuit_.hints.push_back({name,style});
 }
-void CircuitAuthor::draws(const std::string& rail,double amps,const std::string& note) {
+void CircuitAuthor::draws(const std::string& rail,double amps,const std::string& note,const std::optional<std::string>& at) {
     auto n=find_net(rail);const auto prefix="draws("+repr(rail)+"): ";
     if(!n)throw CircuitAuthoringError(prefix+"not a declared net");
     if(n->net_class!="power")throw CircuitAuthoringError(prefix+"not a POWER rail ("+n->net_class+")");
     if(!(amps>0))throw CircuitAuthoringError(prefix+"amps must be > 0");
-    circuit_.loads.push_back({rail,amps,note});
+    if(at) {
+        if(std::none_of(circuit_.parts.begin(),circuit_.parts.end(),[&](const CircuitPartIr& p){return p.ref==*at;}))
+            throw CircuitAuthoringError(prefix+"at "+repr(*at)+" is not a part of circuit "+repr(circuit_.name));
+        if(std::none_of(n->pins.begin(),n->pins.end(),[&](const CircuitPinRefIr& p){return p.ref==*at;}))
+            throw CircuitAuthoringError(prefix+"at "+repr(*at)+" has no pin on that rail");
+    }
+    circuit_.loads.push_back({rail,amps,note,at});
 }
 void CircuitAuthor::waive(const std::string& kind,const std::string& key,const std::string& reason) {
     const std::set<std::string> kinds={"tp_waivers","decap_waivers","pull_waivers","reset_waivers","strap_waivers","ep_waivers","thermal_waivers","part_rule_waivers"};

@@ -29,12 +29,17 @@ PcbStageResult pack_zone(const Context &ctx, const Geometry &g,
         std::vector<ShelfItem> out;
         for (const auto &r : rs) {
             auto [extra, cp] = fan(r);
-            out.push_back({r, turned ? halo(r) : grow_rect(g.bbox_of.at(r), pc / 2), extra, cp});
+            out.push_back({r, turned ? halo(r) : grow_rect(g.bbox_of.at(r), pc / 2), extra, cp, ctx.field(r)});
         }
         return out;
     };
     auto thru = [&](const std::string &r) {
         return has_thru_pads_from_text(ctx.pool.at(g.resolvable.at(r))->bytes);
+    };
+    auto shadow = [&](std::vector<ShelfOcc> &blockers, const std::string &r, const Box4 &placed) {
+        const rules::FieldExposure field = ctx.field(r);
+        if (field.source || field.sensitive)
+            blockers.push_back({placed, 0, false, field});
     };
     auto offsets = [](const ShelfPacked &packed) {
         Offsets out;
@@ -84,12 +89,15 @@ PcbStageResult pack_zone(const Context &ctx, const Geometry &g,
         double target = connector_target_w(std::max(cursor, 8.), zone_pad, area, board_decision_policy::zone_pack_fill, aspect);
         auto t = shelf_pack(items(rt, false), target, {}, zone_pad, &ctx.quantization);
         std::vector<ShelfOcc> blockers;
-        for (const auto &[r, x, y] : t.placed)
+        for (const auto &[r, x, y] : t.placed) {
             if (thru(r))
                 blockers.push_back(
                     {offset_rect(grow_rect(g.bbox_of.at(r), pc / 2), x + (horizontal ? 0 : behind),
                                  y + (horizontal ? behind : 0)),
                      0, false});
+            else
+                shadow(blockers, r, offset_rect(grow_rect(g.bbox_of.at(r), pc / 2), x, y));
+        }
         auto b = shelf_pack(items(rb, false), target, blockers, zone_pad, &ctx.quantization);
         for (const auto &[r, x, y] : t.placed)
             result.top[r] = {placement_behind_pose_precision4dp(x + (horizontal ? 0 : behind), &ctx.quantization),
@@ -170,12 +178,14 @@ PcbStageResult pack_zone(const Context &ctx, const Geometry &g,
         th = pack.packed_h;
     }
     std::vector<ShelfOcc> blockers;
-    for (const auto &r : top)
-        if (thru(r)) {
-            auto p = result.top.at(r);
+    for (const auto &r : top) {
+        auto p = result.top.at(r);
+        if (thru(r))
             blockers.push_back(
                 {offset_rect(grow_rect(g.bbox_of.at(r), pc / 2), p.first, p.second), 0, false});
-        }
+        else
+            shadow(blockers, r, offset_rect(halo(r), p.first, p.second));
+    }
     auto pack = shelf_pack(items(bottom), target, blockers, zone_pad, &ctx.quantization);
     result.bottom = offsets(pack);
     result.w = placement_pack_extent_precision4dp(std::max(tw, pack.packed_w), &ctx.quantization);

@@ -4,6 +4,7 @@
 #include "schgen/pcb_emit.hpp"
 
 #include <limits>
+#include <map>
 #include <cmath>
 #include <algorithm>
 
@@ -33,6 +34,7 @@ const char* tie_name(Tie tie) {
     case Tie::rail: return "rail";
     case Tie::shared: return "shared";
     case Tie::bridge: return "bridge";
+    case Tie::path: return "path";
     case Tie::unattached: return "unattached";
     case Tie::none: break;
     }
@@ -51,7 +53,7 @@ Nm squared_pad_gap(const Problem& problem, const PadGap& rule, const Pose& ancho
     };
     Nm best = std::numeric_limits<Nm>::max();
     for (const auto& first : boxes(rule.anchor, anchor, rule.anchor_names))
-        for (const auto& second : boxes(rule.member, member, {})) best = std::min(best, squared_gap(first, second));
+        for (const auto& second : boxes(rule.member, member, rule.member_names)) best = std::min(best, squared_gap(first, second));
     return best;
 }
 
@@ -186,9 +188,32 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
         rule.limit = std::max(reach, pad_gap_length(problem, rule, placement)) + policy.hold_slack;
         holds.push_back(std::move(rule));
     };
+    std::vector<char> on_path(count, 0);
+    const Nm span = static_cast<Nm>(std::hypot(static_cast<double>(problem.board.width), static_cast<double>(problem.board.height)));
+    for (const Claim& link : intent.paths) {
+        if (link.part >= count || link.owner >= count || link.part == link.owner)
+            throw LayoutError("layout: a heavy-current path link names a part outside the problem or ties a part to itself");
+        const Part& member = problem.parts[link.part];
+        if (member.fixed || member.connector || member.module)
+            throw LayoutError("layout: the heavy-current path would move " + member.reference + ", which is fixed, a connector or the module");
+        if (!on_path[link.part]) problem.ownership[link.part] = {Tie::path, link.owner};
+        on_path[link.part] = 1;
+        PadGap rule{link.owner, link.part, link.names, link.reach, Sense::at_most,
+                    link.role + " from " + problem.parts[link.owner].reference + " to " + member.reference, true, false, link.reach,
+                    link.same_face};
+        rule.path = true;
+        rule.member_names = link.part_names;
+        rule.track = link.track;
+        problem.constraints.soft_gaps.push_back(rule);
+        rule.source = "hold of " + rule.source;
+        rule.derived = true;
+        rule.limit = span;
+        holds.push_back(std::move(rule));
+    }
     for (std::size_t part = 0; part < count; ++part) {
         if (problem.parts[part].fixed || problem.parts[part].connector) continue;
         Ownership& entry = problem.ownership[part];
+        if (on_path[part]) continue;
         if (claimed[part]) {
             entry = {Tie::authored, claimed[part]->owner};
             own(part, claimed[part]->owner, claimed[part]->names, claimed[part]->reach, claimed[part]->same_face,
@@ -272,6 +297,57 @@ bool pair_faced(const Problem& problem, const Board& board, std::size_t owner, c
     return overlaps(gate_at(problem, member, member_pose), region);
 }
 
+bool face_neutral(const Problem& problem, std::size_t part) {
+    const std::vector<PadShape>& pads = problem.footprints[problem.parts[part].footprint].top.pads;
+    return !pads.empty() && std::all_of(pads.begin(), pads.end(), [](const PadShape& pad) { return pad.through; });
+}
+
+std::vector<std::vector<std::size_t>> path_groups(const Problem& problem) {
+    const std::size_t count = problem.parts.size();
+    std::vector<std::size_t> root(count);
+    for (std::size_t part = 0; part < count; ++part) root[part] = part;
+    const auto find = [&](std::size_t part) {
+        while (root[part] != part) part = root[part] = root[root[part]];
+        return part;
+    };
+    std::vector<char> linked(count, 0);
+    for (const PadGap& rule : problem.constraints.soft_gaps) {
+        if (!rule.path) continue;
+        linked[rule.anchor] = linked[rule.member] = 1;
+        const std::size_t first = find(rule.anchor), second = find(rule.member);
+        root[std::max(first, second)] = std::min(first, second);
+    }
+    std::map<std::size_t, std::vector<std::size_t>> groups;
+    for (std::size_t part = 0; part < count; ++part)
+        if (linked[part]) groups[find(part)].push_back(part);
+    std::vector<std::vector<std::size_t>> out;
+    for (auto& entry : groups) out.push_back(std::move(entry.second));
+    return out;
+}
+
+Face path_face(const Problem& problem, const Placement& placement, const std::vector<std::size_t>& group) {
+    std::map<Face, std::vector<std::string>> held;
+    double top = 0, rear = 0;
+    for (const std::size_t part : group) {
+        if (face_neutral(problem, part)) continue;
+        const Part& item = problem.parts[part];
+        const Face face = placement[part].face;
+        if (item.fixed || item.connector || item.module) held[face].push_back(item.reference + " (fixed in place)");
+        else if (item.top_only) held[Face::top].push_back(item.reference + " (top only)");
+        else if (!problem.footprints[item.footprint].flippable) held[face].push_back(item.reference + " (no footprint for the other face)");
+        const Box gate = gate_at(problem, part, placement[part]);
+        (face == Face::top ? top : rear) += static_cast<double>(gate.width()) * static_cast<double>(gate.height());
+    }
+    if (held.size() > 1) {
+        std::string named;
+        for (const auto& [face, parts] : held)
+            for (const std::string& part : parts) named += (named.empty() ? "" : ", ") + part + (face == Face::top ? " on top" : " on the rear");
+        throw LayoutError("layout: a heavy-current path has surface-mount parts held to both faces, so it cannot lie on one: " + named);
+    }
+    if (!held.empty()) return held.begin()->first;
+    return rear > top ? Face::bottom : Face::top;
+}
+
 Box hull_at(const Problem& problem, const Placement& placement, const std::vector<std::size_t>& parts) {
     Box hull = gate_at(problem, parts.front(), placement[parts.front()]);
     for (const std::size_t part : parts) hull = united(hull, gate_at(problem, part, placement[part]));
@@ -344,9 +420,11 @@ void validate(const Problem& problem, const Placement& placement) {
                 if (pad.land && (!inside(pad.box, *pad.land) || !variant->pad_hull || !inside(*pad.land, *variant->pad_hull)))
                     throw LayoutError("layout: the drawn land of pad " + pad.name + " of " + footprint.key +
                                       " does not cover its pad or lies outside the pad extent of its footprint");
-    for (const auto& rule : problem.constraints.pad_gaps)
-        if (!part_known(rule.anchor) || !part_known(rule.member) || !names_known(rule.anchor, rule.anchor_names))
-            throw LayoutError("layout: pad-gap rule names an unknown part or pad: " + rule.source);
+    for (const auto* rules : {&problem.constraints.pad_gaps, &problem.constraints.soft_gaps})
+        for (const auto& rule : *rules)
+            if (!part_known(rule.anchor) || !part_known(rule.member) || !names_known(rule.anchor, rule.anchor_names) ||
+                !names_known(rule.member, rule.member_names))
+                throw LayoutError("layout: pad-gap rule names an unknown part or pad: " + rule.source);
     for (const auto& rule : problem.constraints.nearest_gaps) {
         if (!part_known(rule.anchor) || rule.members.empty() || !names_known(rule.anchor, rule.anchor_names))
             throw LayoutError("layout: nearest-gap rule names an unknown part or pad: " + rule.source);

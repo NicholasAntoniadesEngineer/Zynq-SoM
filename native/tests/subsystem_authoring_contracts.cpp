@@ -76,6 +76,22 @@ void helpers() {
     bad.object_value[0].first="bus";rejects([&]{SubsystemMeta m(bad);},"unknown subsystem meta key");
     rejects([&]{SubsystemMeta m(items);},"meta must be a dict");
 }
+void draws_at() {
+    CircuitAuthor c("loads");
+    c.part("J1","Connector_Generic:Conn_01x02","XT60");c.part("U1","Device:R","sense");c.part("R1","Device:R","1k");
+    c.net("+VOUT",{"J1.1","U1.1"});c.net("GND",{"J1.2","R1.2"});c.net("+VAUX",{"R1.1","U1.2"});
+    c.draws("+VOUT",5,"esc",std::string("J1"));c.draws("+VOUT",.01,"bias");
+    rejects([&]{c.draws("+VOUT",1,"x",std::string("R9"));},"at 'R9' is not a part of circuit 'loads'");
+    rejects([&]{c.draws("+VOUT",1,"x",std::string("R1"));},"at 'R1' has no pin on that rail");
+    c.bind({{"+VOUT","+VESC"}});
+    const auto done=c.finish();
+    require(done.loads.size()==2&&done.loads[0].rail=="+VESC"&&done.loads[0].at==std::optional<std::string>("J1")&&!done.loads[1].at,"a draw keeps its part through binding and the IR");
+    const auto written=authored_circuit_json(done);
+    const auto& rows=at(at(written,"loads"),"+VESC").array_value;
+    require(rows.size()==2&&rows[0].array_value.size()==3&&rows[0].array_value[2].string_value=="J1"&&rows[1].array_value.size()==2,"the IR writes the part as a third element only when stated");
+    require(c.subset({"U1"},1).loads.size()==1&&!c.subset({"U1"},1).loads[0].at,"a page holds a part's draw only with the part");
+    require(c.subset({"J1"},2).loads.size()==2,"the page with the part holds its draw");
+}
 }
 int main(int argc,char** argv) {
     try {
@@ -86,7 +102,7 @@ int main(int argc,char** argv) {
         context.pins=[&](const auto& lib)->std::optional<std::set<std::string>>{try{return symbols.pin_numbers(lib);}catch(const SymbolError&){return std::nullopt;}};
         context.library=root/subsystem_library_folder;
         const auto library=subsystem_library(context);
-        constexpr std::size_t library_count=39,oracle_count=17;
+        constexpr std::size_t library_count=37,oracle_count=17;
         require(library.size()==library_count,"library coverage");
         std::size_t cases=0,oracles=0;
         for(const auto& def:library) {
@@ -107,6 +123,7 @@ int main(int argc,char** argv) {
         }
         require(oracles==oracle_count,"oracle coverage");
         helpers();
+        draws_at();
         // Runtime part catalog edits affect builders: no compiled default IR.
         auto changed=context;changed.part=[](const auto& mpn){auto p=lookup_part_catalog(mpn);p.lcsc="CUSTOM_RUNTIME_LCSC";return p;};
         require(author_subsystem("usb_pd",SubsystemMeta{},changed).parts[0].fields[0].value=="CUSTOM_RUNTIME_LCSC","builder froze live catalog fields");

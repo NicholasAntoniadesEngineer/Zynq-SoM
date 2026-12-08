@@ -1,3 +1,5 @@
+#include "schgen/layout_adapter.hpp"
+#include "schgen/layout_arrange.hpp"
 #include "schgen/layout_construct.hpp"
 #include "schgen/layout_density.hpp"
 #include "schgen/layout_json.hpp"
@@ -6,8 +8,10 @@
 
 #include <algorithm>
 #include <iostream>
+#include <optional>
 #include <random>
 #include <string>
+#include <tuple>
 
 namespace {
 
@@ -32,6 +36,15 @@ constexpr Point cluster_first{70 * unit, 10 * unit}, cluster_second{74 * unit, 1
 constexpr Point cluster_third{70 * unit, 14 * unit}, cluster_fourth{74 * unit, 14 * unit};
 constexpr Point remote_site{90 * unit, 70 * unit};
 constexpr Nm tap_limit = 3 * unit;
+constexpr Nm power_track = 2 * unit / 5, outer_copper = 7 * unit / 200;
+constexpr double heavy_amps = 5, light_amps = 0.1;
+constexpr Nm sense_limit = 6 * unit;
+constexpr Point sensor_site{60 * unit, 70 * unit}, rear_site{80 * unit, 60 * unit};
+constexpr Point west_end{2 * unit, 40 * unit}, east_end{98 * unit, 40 * unit}, west_part{30 * unit, 20 * unit}, east_part{70 * unit, 60 * unit};
+constexpr Nm wide_track = 2 * unit, narrow_track = unit / 2;
+constexpr Nm fan_via = 9 * unit / 20, fan_pad_end = 12 * unit / 5, fan_pad_root = 8 * unit / 5, fan_pad_half = unit / 8, fan_pitch = unit / 2;
+constexpr Nm centre_half = 3 * unit / 2, fan_inside = unit, fan_outside = 23 * unit / 20;
+constexpr int fan_pins = 4;
 constexpr Point tap_owner{20 * unit, 60 * unit}, tap_mate{40 * unit, 60 * unit};
 constexpr Point tap_beside{23 * unit, 60 * unit}, tap_between{30 * unit, 61 * unit}, tap_astray{30 * unit, 70 * unit};
 constexpr Point round_first{30 * unit, 60 * unit}, round_second{33 * unit, 63 * unit};
@@ -48,6 +61,7 @@ constexpr Point inland_site{30 * unit, 3 * unit}, north_slide{20 * unit, 6 * uni
 constexpr Point north_crowd{37 * unit, 6 * unit / 5};
 constexpr Point order_lead{16 * unit, 20 * unit}, order_rival{13 * unit, 20 * unit}, order_past{10 * unit, 20 * unit};
 constexpr Point via_site{3 * unit, 0}, via_near{24 * unit, 20 * unit}, via_clear{241 * unit / 10, 20 * unit};
+constexpr Nm via_edge_reach = 20 * unit;
 constexpr Point via_mirror{16 * unit, 20 * unit};
 constexpr Nm via_pad = 11 * unit / 20, via_ground = unit / 4, via_hole = 3 * unit / 5;
 constexpr Nm construct_pitch = unit / 4, construct_reach = 6 * unit;
@@ -62,9 +76,27 @@ constexpr Point shaped_site{113 * unit / 10, 10 * unit};
 constexpr double fraction_level = 5.5;
 constexpr Nm plug_depth = 6 * unit, plug_clear = unit, tall_height = 2 * unit, low_height = unit / 2, narrow_width = unit;
 constexpr Point in_path_site{16 * unit, 20 * unit}, beside_path_site{16 * unit, 108 * unit / 5};
+constexpr Nm chip_half = 2 * unit, row_reach = 2 * unit / 5, row_half = unit / 8, row_pitch = unit / 2, row_start = -3 * row_pitch / 2;
+constexpr int row_pins = 4;
+constexpr Point chip_site{20 * unit, 20 * unit}, via_owner_site{10 * unit, 10 * unit};
+constexpr Nm escape_clearance = 3 * unit / 20, escape_track = unit / 5, escape_via = 3 * unit / 5, escape_drill = 3 * unit / 10;
+constexpr Nm field_via = 3 * unit / 5, field_clear = unit / 4, field_drill = 3 * unit / 10, field_hole_gap = 9 * unit / 20;
+constexpr Nm seat_offset = 3 * unit / 4, far_offset = 3 * unit / 2, under_offset = 9 * unit / 20, edge_pin = 27 * unit / 20;
+constexpr Nm grip_side = 2 * unit, grip_front = 3 * unit, mated_width = 15 * unit / 2;
+constexpr ConnectorRules connector_rules{unit / 20, 18 * unit, 3 * unit, 0.5};
+constexpr Point north_crowded{37 * unit, 6 * unit / 5};
+constexpr Nm wall_long = 4 * unit, wall_thin = unit / 2, tether_limit = 4 * unit;
+constexpr Point boxed_member{21 * unit, 20 * unit}, field_holder{229 * unit / 10, 20 * unit}, holder_anchor{26 * unit, 20 * unit};
+constexpr Point north_wall{109 * unit / 5, 109 * unit / 5}, south_wall{109 * unit / 5, 91 * unit / 5}, west_wall{86 * unit / 5, 20 * unit};
+constexpr double pour_west = -1.7, pour_north = -0.9, pour_east = 2.5, pour_south = 0.9;
+constexpr Nm row_board_width = 14 * unit, revisit_board_width = 27 * unit / 2;
+constexpr Point revisit_stop{107 * unit / 10, 6 * unit / 5};
+constexpr Point row_anchor{3 * unit, 6 * unit / 5}, row_mover{13 * unit / 2, 6 * unit / 5};
+constexpr Point row_follower{43 * unit / 5, 6 * unit / 5}, row_stop{12 * unit, 6 * unit / 5};
 constexpr Point west_edge_site{6 * unit / 5, 40 * unit}, near_west_site{3 * unit, 20 * unit}, by_module_site{63 * unit, 40 * unit};
 constexpr std::uint64_t walk_seed = 20261111;
 constexpr int walk_steps = 400;
+constexpr std::uint64_t walk_actions = 5;
 constexpr Nm walk_range = 4 * unit, walk_grid = unit / 20;
 }
 
@@ -452,6 +484,187 @@ void connectors_stay_at_their_edge() {
     require(kind({fixture::north_crowd, Turn::none, Face::top}) == Breach::connector_gap, "sliding into the boot gap breaks");
 }
 
+void turned_connectors_slide_along_their_edge() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    scene.problem.constraints.connectors = fixture::connector_rules;
+    const auto jack = scene.footprint("jack", square_variant(fixture::body_half, fixture::passive_pins, false));
+    Part& turned_jack = scene.add("J", "one", jack, fixture::north_crowded);
+    turned_jack.connector = true;
+    turned_jack.access = fixture::grip_side;
+    turned_jack.edge = EdgeRule{{-1, 0}, {1, 0}, fixture::edge_reach, fixture::north_first.y};
+    scene.placement.back().turn = Turn::three_quarter;
+    Part& held = scene.add("J", "two", jack, fixture::north_second);
+    held.connector = held.fixed = true;
+    held.edge = EdgeRule{{0, -1}, {0, 1}, fixture::edge_reach, fixture::north_first.y};
+    scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+    Kernel kernel(scene.problem, scene.placement);
+    const auto found = kernel.violations();
+    require(found.size() == 1 && found.front().kind == Breach::connector_gap,
+            "a connector turned a quarter to face the north edge crowds its fixed neighbour");
+    StageResult result;
+    repair_start(kernel, default_squeeze(), result, [](bool) {});
+    require(kernel.violations().empty(), "the turned connector is separated from its fixed neighbour");
+    require(kernel.placement().front().at.y == fixture::north_crowded.y && kernel.placement().front().at.x < fixture::north_crowded.x,
+            "it slides west along the north edge its turned mouth faces, not across it");
+    require(std::any_of(result.repairs.begin(), result.repairs.end(),
+                        [](const RepairRow& row) { return row.kept && row.rule == "connector access and envelope" && row.level == "0"; }),
+            "the separation is the plain slide along its edge");
+}
+
+void crowded_connectors_push_their_row() {
+    Scene scene;
+    scene.problem.board.width = fixture::row_board_width;
+    scene.problem.rules.compare_guard = 1;
+    scene.problem.constraints.connectors = fixture::connector_rules;
+    const auto jack = scene.footprint("jack", square_variant(fixture::body_half, fixture::passive_pins, false));
+    Part& anchor = scene.add("J", "one", jack, fixture::row_anchor);
+    anchor.connector = anchor.fixed = true;
+    anchor.edge = EdgeRule{{0, -1}, {0, 1}, fixture::edge_reach, fixture::north_first.y};
+    Part& mover = scene.add("J", "two", jack, fixture::row_mover);
+    mover.connector = true;
+    mover.access = fixture::grip_side;
+    mover.edge = EdgeRule{{0, -1}, {0, 1}, fixture::edge_reach, fixture::north_first.y};
+    scene.add("U", "three", jack, fixture::row_follower);
+    scene.add("U", "four", jack, fixture::row_stop).fixed = true;
+    scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+    Kernel kernel(scene.problem, scene.placement);
+    const auto found = kernel.violations();
+    require(found.size() == 1 && found.front().kind == Breach::connector_gap,
+            "the second connector crowds the fixed one, with a part pressed against its other side");
+    StageResult result;
+    repair_start(kernel, default_squeeze(), result, [](bool) {});
+    require(kernel.violations().empty(), "the crowded connector is separated");
+    const Point moved = kernel.placement()[1].at, carried = kernel.placement()[2].at;
+    require(moved.y == fixture::row_mover.y && moved.x > fixture::row_mover.x && carried.x - moved.x == fixture::row_follower.x - fixture::row_mover.x,
+            "it slides east along its edge and carries the part in its way the same distance");
+    require(std::any_of(result.repairs.begin(), result.repairs.end(),
+                        [](const RepairRow& row) { return row.kept && row.level == "2" && row.action.rfind("push J", 0) == 0; }),
+            "the separation is the push along the edge, after the plain slides fail");
+}
+
+void connector_pairs_are_tried_again_once_a_neighbour_moves() {
+    Scene scene;
+    scene.problem.board.width = fixture::revisit_board_width;
+    scene.problem.rules.compare_guard = 1;
+    scene.problem.constraints.connectors = fixture::connector_rules;
+    const auto jack = scene.footprint("jack", square_variant(fixture::body_half, fixture::passive_pins, false));
+    Part& anchor = scene.add("J", "one", jack, fixture::row_anchor);
+    anchor.connector = anchor.fixed = true;
+    anchor.edge = EdgeRule{{0, -1}, {0, 1}, fixture::edge_reach, fixture::north_first.y};
+    Part& mover = scene.add("J", "two", jack, fixture::row_mover);
+    mover.connector = true;
+    mover.access = fixture::grip_side;
+    mover.edge = EdgeRule{{0, -1}, {0, 1}, fixture::edge_reach, fixture::north_first.y};
+    scene.add("J", "three", jack, fixture::row_follower).connector = true;
+    scene.add("U", "four", jack, fixture::revisit_stop).fixed = true;
+    scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+    Kernel kernel(scene.problem, scene.placement);
+    const auto found = kernel.violations();
+    require(found.size() == 2 && std::all_of(found.begin(), found.end(), [](const Violation& item) { return item.kind == Breach::connector_gap; }),
+            "the middle connector crowds both its neighbours");
+    StageResult result;
+    repair_start(kernel, default_squeeze(), result, [](bool) {});
+    require(kernel.violations().empty(), "both gaps are opened");
+    const auto first = std::find_if(result.repairs.begin(), result.repairs.end(),
+                                    [](const RepairRow& row) { return row.rule == "connector access and envelope" && row.subject == "J / J"; });
+    const auto kept = std::find_if(result.repairs.begin(), result.repairs.end(), [](const RepairRow& row) {
+        return row.kept && row.rule == "connector access and envelope" && row.action.rfind("slide J along its edge", 0) == 0 && row.before == 1;
+    });
+    require(first != result.repairs.end() && !first->kept, "the first pair cannot be opened while its far neighbour stands in the way");
+    require(kept != result.repairs.end() && kept > first, "it is opened by a plain slide once the neighbour has moved");
+}
+
+Variant block_variant(Nm half_x, Nm half_y) {
+    Variant variant = square_variant(fixture::pad_half, fixture::passive_pins, false);
+    variant.gate_box = {-half_x, -half_y, half_x, half_y};
+    variant.body_box = variant.gate_box;
+    variant.court_boxes = {variant.gate_box};
+    return variant;
+}
+
+void boxed_owners_are_seated_afresh() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    const auto strip = scene.footprint("strip", strip_variant());
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, fixture::passive_pins, false));
+    const auto across = scene.footprint("across", block_variant(fixture::wall_long, fixture::wall_thin));
+    const auto upright = scene.footprint("upright", block_variant(fixture::wall_thin, fixture::wall_long));
+    const std::size_t owner = scene.problem.parts.size();
+    scene.add("U", "one", strip, fixture::subject_site);
+    const std::size_t member = scene.problem.parts.size();
+    scene.add("C", "one", small, fixture::boxed_member, Face::bottom);
+    const std::size_t holder = scene.problem.parts.size();
+    scene.add("B", "two", small, fixture::field_holder);
+    const std::size_t tether_anchor = scene.problem.parts.size();
+    scene.add("F", "two", small, fixture::holder_anchor).fixed = true;
+    scene.add("W", "three", across, fixture::north_wall).fixed = true;
+    scene.add("W", "three", across, fixture::south_wall).fixed = true;
+    scene.add("W", "three", upright, fixture::west_wall).fixed = true;
+    const PourRule rule{owner, {fixture::pour_west, fixture::pour_north, fixture::pour_east, fixture::pour_south}, 0.0, false};
+    scene.problem.reserves.push_back(
+        {pour_box(rule, scene.placement[owner], scene.problem.board), {owner, holder}, "thermal_pour_U_F", true, true, rule, {member}});
+    PadGap faced{owner, member, {1}, fixture::unit, Sense::at_most, "owner of C", true, false, fixture::unit, true};
+    scene.problem.constraints.soft_gaps = {faced};
+    faced.source = "hold of C";
+    faced.limit = 2 * fixture::unit;
+    faced.derived = true;
+    PadGap tether{tether_anchor, holder, {0}, fixture::tether_limit, Sense::at_most, "hold of B", true, true, fixture::tether_limit};
+    scene.problem.constraints.pad_gaps = {faced, tether};
+    scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+    scene.problem.ownership[member] = {Tie::authored, owner};
+    Kernel kernel(scene.problem, scene.placement);
+    require(kernel.violations().empty(), "the boxed scene is legal as handed over");
+    require(!pair_faced(scene.problem, kernel.board(), owner, kernel.placement()[owner], member, kernel.placement()[member], false),
+            "the owned part starts on the far face of its owner");
+    StageResult result;
+    repair_start(kernel, default_squeeze(), result, [](bool) {});
+    require(kernel.violations().empty(), "the repair breaks no rule");
+    require(kernel.placement()[member].face == kernel.placement()[owner].face, "the owned part ends on its owner's face");
+    require(kernel.placement()[owner].at != fixture::subject_site, "the owner left the walls that box it in");
+    require(kernel.placement()[holder] == scene.placement[holder] && kernel.placement()[tether_anchor] == scene.placement[tether_anchor],
+            "the part that held the owner's copper field stays where it stood");
+    require(pad_gap_length(scene.problem, faced, kernel.placement()) <= faced.limit, "the owned part sits within its hold");
+    require(std::any_of(result.repairs.begin(), result.repairs.end(),
+                        [](const RepairRow& row) {
+                            return row.kept && row.level == "3" && row.action.rfind("place U afresh with every part it owns", 0) == 0;
+                        }),
+            "the repair is the owner seated afresh with the parts it owns");
+}
+
+void connector_envelopes_survive_the_export() {
+    Scene scene;
+    scene.problem.constraints.connectors = fixture::connector_rules;
+    const auto jack = scene.footprint("jack", square_variant(fixture::body_half, fixture::passive_pins, false));
+    Part& plain = scene.add("J", "one", jack, fixture::north_first);
+    plain.connector = true;
+    plain.edge = EdgeRule{{0, -1}, {0, 1}, fixture::edge_reach, fixture::north_first.y};
+    Part& gripped = scene.add("J", "two", jack, fixture::north_second);
+    gripped.connector = true;
+    gripped.edge = EdgeRule{{0, -1}, {0, 1}, fixture::edge_reach, fixture::north_first.y};
+    gripped.access = fixture::grip_side;
+    gripped.access_front = fixture::grip_front;
+    gripped.plug_width = fixture::mated_width;
+    gripped.mouth = Point{0, -1};
+    gripped.plug = PlugRule{{0, -1}, {0, 1}, fixture::plug_depth, fixture::narrow_width, fixture::plug_clear};
+    const std::string exported = document_json(scene.problem, scene.placement);
+    const Document restored = read_document(schgen::parse_json_text(exported));
+    const Part& back = restored.problem.parts.back();
+    require(back.access == gripped.access && back.access_front == gripped.access_front && back.plug_width == gripped.plug_width &&
+                back.mouth == gripped.mouth,
+            "a connector's handling room, mated width and mouth survive the export");
+    require(back.plug && back.plug->mouth == gripped.plug->mouth && back.plug->rear_mouth == gripped.plug->rear_mouth &&
+                back.plug->depth == gripped.plug->depth && back.plug->width == gripped.plug->width &&
+                back.plug->clear_height == gripped.plug->clear_height,
+            "a plug path survives the export");
+    const Part& front = restored.problem.parts.front();
+    require(!front.access && !front.access_front && !front.plug_width && !front.mouth && !front.plug,
+            "a connector with no stated envelope comes back with none");
+    require(Kernel(restored.problem, restored.placement).violations().size() == Kernel(scene.problem, scene.placement).violations().size(),
+            "the restored problem breaches exactly what the original does");
+    require(document_json(restored.problem, restored.placement) == exported, "the envelope round trip is lossless");
+}
+
 void groups_stay_together() {
     Scene scene;
     const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
@@ -584,6 +797,57 @@ void round_courtyards_keep_the_gap() {
             "the measured gap between the discs is below the one asked");
 }
 
+Placement checked_walk(bool checking) {
+    Scene scene;
+    const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    const auto wide = scene.footprint("wide", square_variant(fixture::wide_half, fixture::passive_pins, true));
+    const auto dot = scene.footprint("dot", square_variant(fixture::pad_half, 1, false));
+    scene.add("A", "one", smd, fixture::cluster_first);
+    scene.add("B", "two", smd, fixture::cluster_second);
+    scene.add("C", "three", smd, fixture::cluster_third);
+    scene.add("D", "four", smd, fixture::cluster_fourth);
+    scene.add("J", "five", wide, fixture::subject_site);
+    scene.add("TP", "six", dot, fixture::tap_beside).part_class = schgen::PartClass::test_point;
+    const auto signal = scene.net("signal", Category::signal);
+    const auto power = scene.net("power", Category::power);
+    for (const std::size_t part : {std::size_t{0}, std::size_t{1}, std::size_t{4}, std::size_t{5}}) scene.connect(signal, part);
+    scene.connect(power, 2);
+    scene.connect(power, 3);
+    scene.problem.constraints.taps.push_back({5, 0, static_cast<int>(signal), fixture::construct_reach, "test point on signal"});
+    Kernel kernel(scene.problem, scene.placement);
+    kernel.set_checking(checking);
+    std::mt19937_64 random(fixture::walk_seed);
+    const Nm span = 2 * fixture::walk_range / fixture::walk_grid + 1;
+    std::optional<Snapshot> saved;
+    for (int step = 0; step < fixture::walk_steps; ++step) {
+        const std::size_t part = random() % scene.problem.parts.size();
+        Pose pose = kernel.placement()[part];
+        pose.at = {pose.at.x + (static_cast<Nm>(random() % span) - span / 2) * fixture::walk_grid,
+                   pose.at.y + (static_cast<Nm>(random() % span) - span / 2) * fixture::walk_grid};
+        pose.turn = static_cast<Turn>(random() % turn_count);
+        switch (random() % fixture::walk_actions) {
+        case 0: kernel.probe({{part, pose}}); break;
+        case 1: kernel.move(part, pose); break;
+        case 2:
+            if (kernel.parked(part)) kernel.seat(part, pose);
+            else if (kernel.movable_alone(part)) kernel.park(part);
+            break;
+        case 3:
+            if (saved) kernel.restore(*saved);
+            saved = kernel.snapshot();
+            break;
+        default: kernel.move_many({{part, pose}, {(part + 1) % scene.problem.parts.size(), kernel.placement()[(part + 1) % scene.problem.parts.size()]}});
+        }
+    }
+    kernel.verify();
+    return kernel.placement();
+}
+
+void reused_results_match_a_full_recompute() {
+    require(checked_walk(true) == checked_walk(false),
+            "with every reused shape, cell list and test point stub checked against a full recompute after each step, the walk ends where it ends unchecked");
+}
+
 Placement random_walk() {
     Scene scene;
     const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
@@ -670,6 +934,13 @@ void via_sites_stay_clear() {
     require(!has(clear.violations(), Breach::via_field), "a pad at the via clearance leaves the site free");
     require(clear.rejection(1, {fixture::via_near, Turn::none, Face::bottom})->kind == Breach::via_field,
             "a part may not move onto a planned thermal via");
+    scene.problem.rules.via_edge = fixture::via_edge_reach;
+    require(!has(Kernel(scene.problem, scene.placement).violations(), Breach::via_field),
+            "a planned thermal via exactly at the board-edge keep-back is free");
+    scene.problem.rules.via_edge = fixture::via_edge_reach + 1;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::via_field),
+            "a planned thermal via inside the board-edge keep-back is blocked");
+    scene.problem.rules.via_edge = 0;
     scene.placement.back().at = fixture::via_near;
     scene.placement.front().turn = Turn::quarter;
     require(!has(Kernel(scene.problem, scene.placement).violations(), Breach::via_field),
@@ -709,15 +980,32 @@ void parts_wait_off_the_board() {
     require(kernel.seat(1, {fixture::cluster_second, Turn::none, Face::top}) && !kernel.parked(1), "a legal seat puts the part on the board");
     const auto far = kernel.seat_rejection(2, {fixture::remote_site, Turn::none, Face::top});
     require(far && far->kind == Breach::contract, "a seat beyond the part's tie is refused");
-    bool threw = false;
-    try {
-        kernel.move(2, {fixture::remote_site, Turn::none, Face::top});
-    } catch (const LayoutError&) {
-        threw = true;
-    }
-    require(threw, "a part off the board cannot be moved, only seated");
+    const Pose nominal{fixture::crossing_site, Turn::none, Face::top};
+    require(kernel.move(2, nominal) && kernel.parked(2) && kernel.placement()[2] == nominal && kernel.violations().empty(),
+            "a part off the board rides with a move as a nominal pose and stays off the board until it is seated");
+    const Pose forced{fixture::remote_site, Turn::none, Face::top};
+    require(kernel.force({{2, forced}}) && kernel.parked(2) && kernel.placement()[2] == forced && kernel.violations().empty(),
+            "a forced move carries a waiting part's nominal pose without seating it");
     kernel.restore(start);
     require(kernel.parked_count() == 0 && has(kernel.violations(), Breach::overlap), "a snapshot restores which parts are on the board");
+}
+
+void waiting_parts_stay_off_the_board_while_others_move() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    const auto smd = scene.footprint("smd", square_variant(fixture::pad_half, fixture::passive_pins, false));
+    scene.add("A", "one", smd, fixture::first_site);
+    scene.add("B", "two", smd, fixture::remote_site);
+    scene.add("C", "three", smd, fixture::subject_site);
+    const auto signal = scene.net("signal", Category::signal);
+    for (std::size_t part = 0; part < scene.problem.parts.size(); ++part) scene.connect(signal, part);
+    Kernel kernel(scene.problem, scene.placement);
+    kernel.park(1);
+    const Pose waiting = kernel.placement()[1];
+    const DrawReport drawn = draw_in(kernel);
+    require(kernel.parked(1) && kernel.placement()[1] == waiting, "a part waiting off the board is left for its own seater");
+    require(drawn.clusters == scene.problem.parts.size() - 1, "only parts on the board are drawn in");
+    require(kernel.violations().empty(), "drawing the others in breaks no rule");
 }
 
 void owned_parts_are_seated_by_rule() {
@@ -757,6 +1045,328 @@ void owned_parts_are_seated_by_rule() {
     require(pad_gap_length(scene.problem, first, scoped.placement()) <= first.limit, "the scoped part sits within its tie");
 }
 
+void heavy_current_paths_tie_series_parts_in_order() {
+    Scene scene;
+    const auto two = scene.footprint("two", square_variant(fixture::pad_half, fixture::passive_pins, false));
+    const auto one = scene.footprint("one", square_variant(fixture::pad_half, 1, false));
+    scene.add("J1", "path", one, fixture::first_site).connector = true;
+    scene.add("F", "path", two, fixture::subject_site);
+    scene.add("Q", "path", two, fixture::core_site);
+    scene.add("J2", "path", one, fixture::remote_site).connector = true;
+    scene.add("C", "path", two, fixture::cluster_first);
+    scene.add("U", "path", one, fixture::cluster_second);
+    const auto inlet = scene.net("in", Category::power), middle = scene.net("mid", Category::power), outlet = scene.net("out", Category::power);
+    const auto pin = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    pin(0, 0, inlet);
+    pin(1, 0, inlet);
+    pin(1, 1, middle);
+    pin(2, 0, middle);
+    pin(2, 1, outlet);
+    pin(3, 0, outlet);
+    pin(4, 0, middle);
+    pin(5, 0, middle);
+    const std::map<std::string, double> heavy{{"J1.1", fixture::heavy_amps}, {"F.1", -fixture::heavy_amps}, {"F.2", fixture::heavy_amps},
+                                              {"Q.1", -fixture::heavy_amps}, {"Q.2", fixture::heavy_amps}, {"J2.1", -fixture::heavy_amps},
+                                              {"U.1", -fixture::light_amps}};
+    Intent intent;
+    intent.claims.push_back({2, 5, {0}, fixture::tie_reach, "sense"});
+    const std::vector<char> free(scene.problem.parts.size(), 0);
+    const auto links = heavy_paths(scene.problem, intent, {heavy, {}, fixture::power_track, fixture::outer_copper, fixture::tap_limit, fixture::sense_limit}, free);
+    const auto linked = [&](std::size_t owner, std::size_t part) {
+        return std::any_of(links.begin(), links.end(), [&](const Claim& link) { return link.owner == owner && link.part == part; });
+    };
+    require(links.size() == 4 && linked(0, 1) && linked(1, 2) && linked(3, 2),
+            "each series part is tied to its neighbours on the heavy path, starting from the connector ends");
+    require(linked(2, 5), "the part that serves a path part by an authored claim follows the path part");
+    require(!std::any_of(links.begin(), links.end(), [](const Claim& link) { return link.part == 4 || link.part == 0 || link.part == 3; }),
+            "a part that carries no current on the path and the connector ends are never moved by a path tie");
+    std::map<std::string, double> light;
+    for (const auto& [name, amps] : heavy) light[name] = amps > 0 ? fixture::light_amps : -fixture::light_amps;
+    require(heavy_paths(scene.problem, intent, {light, {}, fixture::power_track, fixture::outer_copper, fixture::tap_limit, fixture::sense_limit}, free).empty(),
+            "a current that fits the power class track ties nothing");
+    std::vector<char> looped = free;
+    looped[2] = 1;
+    const auto kept_out = heavy_paths(scene.problem, intent, {heavy, {}, fixture::power_track, fixture::outer_copper, fixture::tap_limit, fixture::sense_limit}, looped);
+    require(std::none_of(kept_out.begin(), kept_out.end(), [](const Claim& link) { return link.part == 2 || link.owner == 2; }),
+            "a part whose place a regulator loop or a placement contract already sets is left to those rules");
+    Problem owned = scene.problem;
+    intent.paths = links;
+    derive_ownership(owned, scene.placement, {fixture::tap_limit, fixture::land_spill, fixture::tie_reach}, intent);
+    require(owned.ownership[1].tie == Tie::path && owned.ownership[2].tie == Tie::path && owned.ownership[5].tie == Tie::path,
+            "a part on the path is owned by the path, not by its rail or its authored claim");
+    require(std::count_if(owned.constraints.soft_gaps.begin(), owned.constraints.soft_gaps.end(), [](const PadGap& rule) { return rule.path; }) == 4,
+            "every path tie is a preference the gathering pass reads");
+}
+
+void heavy_paths_cross_sheets_and_pull_kelvin_sensors() {
+    Scene scene;
+    const auto two = scene.footprint("two", square_variant(fixture::pad_half, fixture::passive_pins, false));
+    const auto pinned = scene.footprint("pinned", square_variant(fixture::pad_half, 1, true));
+    scene.add("J1", "inlet", pinned, fixture::first_site).connector = true;
+    scene.add("F", "fuse", two, fixture::subject_site);
+    scene.add("Q", "switch", two, fixture::core_site);
+    scene.add("J2", "outlet", pinned, fixture::remote_site).connector = true;
+    scene.add("U", "monitor", two, fixture::sensor_site);
+    const auto inlet = scene.net("in", Category::power), middle = scene.net("mid", Category::power), outlet = scene.net("out", Category::power);
+    const auto pin = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    pin(0, 0, inlet);
+    pin(1, 0, inlet);
+    pin(1, 1, middle);
+    pin(2, 0, middle);
+    pin(2, 1, outlet);
+    pin(3, 0, outlet);
+    pin(4, 0, middle);
+    pin(4, 1, outlet);
+    const std::map<std::string, double> heavy{{"J1.1", fixture::heavy_amps}, {"F.1", -fixture::heavy_amps}, {"F.2", fixture::heavy_amps},
+                                              {"Q.1", -fixture::heavy_amps}, {"Q.2", fixture::heavy_amps}, {"J2.1", -fixture::heavy_amps}};
+    const std::map<std::string, std::string> taps{{"U.1", "Q.1"}, {"U.2", "Q.2"}};
+    Intent intent;
+    intent.claims.push_back({2, 4, {0}, fixture::tie_reach, "sense"});
+    const std::vector<char> free(scene.problem.parts.size(), 0);
+    const auto links = heavy_paths(scene.problem, intent, {heavy, taps, fixture::power_track, fixture::outer_copper, fixture::tap_limit, fixture::sense_limit}, free);
+    const auto link = [&](std::size_t owner, std::size_t part) {
+        return std::find_if(links.begin(), links.end(), [&](const Claim& item) { return item.owner == owner && item.part == part; });
+    };
+    require(link(1, 2) != links.end() && link(1, 2)->part_names == std::vector<std::size_t>{0} && link(1, 2)->same_face,
+            "series parts of different sheets are tied on their heavy net, current-carrying pad to current-carrying pad, on one face");
+    require(link(0, 1) != links.end() && !link(0, 1)->same_face, "a tie to a through-hole connector end leaves the face to the path");
+    require(link(2, 4) != links.end() && link(2, 4)->reach == fixture::sense_limit && link(2, 4)->same_face &&
+                link(2, 4)->names == std::vector<std::size_t>({0, 1}) && link(2, 4)->part_names == std::vector<std::size_t>({0, 1}),
+            "a part that senses across a path part is tied to the pads it senses at, on their face, within the sense reach");
+    require(std::count_if(links.begin(), links.end(), [](const Claim& item) { return item.part == 4; }) == 1,
+            "the sense tie replaces the reversed authored claim of the same pair");
+    std::vector<char> held = free;
+    held[4] = 1;
+    const auto unmoved = heavy_paths(scene.problem, intent, {heavy, taps, fixture::power_track, fixture::outer_copper, fixture::tap_limit, fixture::sense_limit}, held);
+    require(std::none_of(unmoved.begin(), unmoved.end(), [](const Claim& item) { return item.part == 4 && item.reach == fixture::sense_limit; }),
+            "a sensing part whose place a regulator loop or a placement contract sets is left to those rules");
+    Intent tied;
+    tied.paths = links;
+    Problem owned = scene.problem;
+    derive_ownership(owned, scene.placement, {fixture::tap_limit, fixture::land_spill, fixture::tie_reach}, tied);
+    const auto rule = std::find_if(owned.constraints.soft_gaps.begin(), owned.constraints.soft_gaps.end(),
+                                   [](const PadGap& gap) { return gap.path && gap.anchor == 2 && gap.member == 4; });
+    require(rule != owned.constraints.soft_gaps.end() && rule->same_face && rule->member_names == std::vector<std::size_t>({0, 1}),
+            "the sense tie becomes a same-face preference measured between the sensed and the sensing pads");
+}
+
+void path_faces_follow_held_parts_then_area() {
+    Scene scene;
+    const auto wide = scene.footprint("wide", square_variant(fixture::wide_half, 1, false));
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+    const auto pinned = scene.footprint("pinned", square_variant(fixture::wide_half, 1, true));
+    scene.add("J", "path", pinned, fixture::first_site, Face::bottom).connector = true;
+    scene.add("A", "path", wide, fixture::subject_site);
+    scene.add("B", "path", small, fixture::core_site, Face::bottom);
+    scene.add("C", "path", small, fixture::remote_site, Face::bottom);
+    scene.add("X", "other", small, fixture::cluster_first);
+    for (const auto& [anchor, member] : {std::pair<std::size_t, std::size_t>{0, 1}, {1, 2}, {2, 3}}) {
+        PadGap link{anchor, member, {0}, fixture::tap_limit, Sense::at_most, "path", true, false, fixture::tap_limit};
+        link.path = true;
+        scene.problem.constraints.soft_gaps.push_back(link);
+    }
+    const auto groups = path_groups(scene.problem);
+    require(groups.size() == 1 && groups.front() == std::vector<std::size_t>({0, 1, 2, 3}), "the parts joined by path ties form one path");
+    require(face_neutral(scene.problem, 0) && !face_neutral(scene.problem, 1), "a part with only through-hole pads is on neither face");
+    require(path_face(scene.problem, scene.placement, groups.front()) == Face::top,
+            "with no part held to a face, the path takes the face of the larger courtyard area, the through-hole connector not counted");
+    scene.problem.parts[3].top_only = true;
+    require(path_face(scene.problem, scene.placement, groups.front()) == Face::top, "a part held to the top face takes its path there");
+    scene.problem.parts[3].top_only = false;
+    scene.problem.parts[2].fixed = true;
+    require(path_face(scene.problem, scene.placement, groups.front()) == Face::bottom, "a fixed surface-mount part takes its path to its face");
+    scene.problem.parts[3].top_only = true;
+    bool refused = false;
+    try {
+        path_face(scene.problem, scene.placement, groups.front());
+    } catch (const LayoutError&) {
+        refused = true;
+    }
+    require(refused, "a path with parts held to both faces fails loudly");
+}
+
+void path_unit_brings_a_path_to_one_face() {
+    Scene scene;
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+    const auto pinned = scene.footprint("pinned", square_variant(fixture::pad_half, 1, true));
+    scene.add("J", "path", pinned, fixture::tap_owner).fixed = true;
+    scene.add("F", "path", small, fixture::tap_beside);
+    scene.add("Q", "path", small, fixture::rear_site, Face::bottom);
+    const auto inlet = scene.net("in", Category::power), middle = scene.net("mid", Category::power);
+    scene.connect(inlet, 0);
+    scene.connect(inlet, 1);
+    scene.connect(middle, 2);
+    for (const auto& [anchor, member] : {std::pair<std::size_t, std::size_t>{0, 1}, {1, 2}}) {
+        PadGap link{anchor, member, {0}, fixture::tap_limit, Sense::at_most, "heavy-current path", true, false, fixture::tap_limit};
+        link.path = true;
+        link.same_face = anchor != 0;
+        link.member_names = {0};
+        scene.problem.constraints.soft_gaps.push_back(link);
+    }
+    Kernel kernel(scene.problem, scene.placement);
+    require(start_debt(kernel) > 0, "a path split over two faces is a staged breach");
+    const std::string report = seat_path_units(kernel, default_squeeze()).report;
+    require(kernel.placement()[2].face == Face::top && kernel.placement()[1].face == Face::top &&
+                pad_gap_length(scene.problem, scene.problem.constraints.soft_gaps.back(), kernel.placement()) <= fixture::tap_limit &&
+                report.find("on the top face") != std::string::npos,
+            "the path unit seats every surface-mount part of a path on the path's face, beside the part it links to: " + report);
+    require(start_debt(kernel) == 0, "a path on one face leaves no staged breach");
+}
+
+void path_ties_measure_named_pads_of_both_parts() {
+    Scene scene;
+    const auto strip = scene.footprint("strip", strip_variant());
+    scene.add("A", "path", strip, fixture::subject_site);
+    scene.add("B", "path", strip, fixture::beside_site);
+    PadGap rule{0, 1, {0}, fixture::tap_limit, Sense::at_most, "heavy-current path", true, false, fixture::tap_limit};
+    rule.path = true;
+    const Nm any = squared_pad_gap(scene.problem, rule, scene.placement[0], scene.placement[1]);
+    rule.member_names = {0};
+    const Nm named = squared_pad_gap(scene.problem, rule, scene.placement[0], scene.placement[1]);
+    require(named > any, "a tie that names the member's pads is measured to those pads only, not to the nearest pad of the member");
+    scene.problem.constraints.soft_gaps.push_back(rule);
+    const std::string exported = document_json(scene.problem, scene.placement);
+    const Document restored = read_document(schgen::parse_json_text(exported));
+    require(restored.problem.constraints.soft_gaps.front().member_names == rule.member_names, "the member's pads survive the problem document");
+    Kernel kernel(scene.problem, scene.placement);
+    const auto margins = kernel.margins();
+    const auto soft = std::find_if(margins.begin(), margins.end(), [](const auto& margin) { return margin.kind == "soft_gap"; });
+    require(soft != margins.end() && std::fabs(soft->value + std::sqrt(static_cast<double>(named)) - static_cast<double>(fixture::tap_limit)) <= 1,
+            "the kernel measures the same named pads");
+}
+
+void path_units_cut_between_edges_and_leave_held_subsystems() {
+    Scene scene;
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+    const auto pinned = scene.footprint("pinned", square_variant(fixture::pad_half, 1, true));
+    scene.add("J1", "inlet", pinned, fixture::west_end).connector = true;
+    scene.add("A", "fuse", small, fixture::west_part);
+    scene.add("B", "switch", small, fixture::east_part);
+    scene.add("J2", "outlet", pinned, fixture::east_end).connector = true;
+    const auto link = [&](std::size_t anchor, std::size_t member, Nm track) {
+        PadGap rule{anchor, member, {0}, fixture::tap_limit, Sense::at_most, "heavy-current path", true, false, fixture::tap_limit};
+        rule.path = true;
+        rule.same_face = !face_neutral(scene.problem, anchor) && !face_neutral(scene.problem, member);
+        rule.member_names = {0};
+        rule.track = track;
+        scene.problem.constraints.soft_gaps.push_back(rule);
+    };
+    link(0, 1, fixture::wide_track);
+    link(1, 2, fixture::narrow_track);
+    link(3, 2, fixture::wide_track);
+    {
+        Kernel kernel(scene.problem, scene.placement);
+        const PathSeating seating = seat_path_units(kernel, default_squeeze());
+        require(seating.cut == std::vector<std::pair<std::size_t, std::size_t>>{{1, 2}} && seating.report.find("cut A -> B") != std::string::npos,
+                "a path held at connectors on two edges is cut at the link whose current needs the narrowest track: " + seating.report);
+        require(pad_gap_length(scene.problem, scene.problem.constraints.soft_gaps[0], kernel.placement()) <= fixture::tap_limit &&
+                    pad_gap_length(scene.problem, scene.problem.constraints.soft_gaps[2], kernel.placement()) <= fixture::tap_limit,
+                "each side of the cut is seated at its own connector: " + seating.report);
+        const Problem kept = without_cut(scene.problem, seating.cut);
+        require(kept.constraints.soft_gaps.size() == 2 && path_groups(kept).size() == 2, "the cut link leaves the problem and splits the path");
+    }
+    Scene home;
+    const auto part = home.footprint("small", square_variant(fixture::pad_half, 1, false));
+    const auto pin = home.footprint("pinned", square_variant(fixture::pad_half, 1, true));
+    home.add("J", "path", pin, fixture::west_end).connector = true;
+    home.add("F", "path", part, fixture::west_part);
+    home.add("X", "home", part, fixture::cluster_first);
+    for (const Point at : {fixture::cluster_second, fixture::cluster_third, fixture::cluster_fourth}) home.add("H", "home", part, at);
+    for (const auto& [anchor, member, track] : {std::tuple<std::size_t, std::size_t, Nm>{0, 1, fixture::wide_track}, {1, 2, fixture::narrow_track}}) {
+        PadGap rule{anchor, member, {0}, fixture::tap_limit, Sense::at_most, "heavy-current path", true, false, fixture::tap_limit};
+        rule.path = true;
+        rule.same_face = anchor != 0;
+        rule.member_names = {0};
+        rule.track = track;
+        home.problem.constraints.soft_gaps.push_back(rule);
+    }
+    Kernel kernel(home.problem, home.placement);
+    const PathSeating seating = seat_path_units(kernel, default_squeeze());
+    require(seating.cut == std::vector<std::pair<std::size_t, std::size_t>>{{1, 2}} && seating.report.find("held to its own subsystem (home)") != std::string::npos &&
+                kernel.placement()[2].at == fixture::cluster_first,
+            "a path part its own subsystem's spread holds elsewhere leaves the unit and stays with its subsystem: " + seating.report);
+}
+
+void warm_start_repairs_only_what_the_rules_reject() {
+    Scene scene;
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+    scene.add("A", "one", small, fixture::first_site);
+    scene.add("B", "one", small, fixture::subject_site);
+    scene.add("C", "two", small, fixture::core_site);
+    scene.add("D", "two", small, fixture::remote_site);
+    const auto net = scene.net("joined", Category::signal);
+    for (std::size_t part = 0; part < scene.problem.parts.size(); ++part) scene.connect(net, part);
+    require(Kernel(scene.problem, scene.placement).violations().empty(), "the fixture placement keeps every rule");
+    const LaidProblem kept = warm_problem(scene.problem, scene.placement, scene.problem, scene.placement);
+    require(kept.placement == scene.placement && kept.result.convergence.find("0 parts moved") != std::string::npos,
+            "a saved placement that keeps every rule comes back unchanged: " + kept.result.convergence);
+    Placement broken = scene.placement;
+    broken[1].at = fixture::crossing_site;
+    require(!Kernel(scene.problem, broken).violations().empty(), "the broken placement breaks a rule");
+    const LaidProblem mended = warm_problem(scene.problem, scene.placement, scene.problem, broken);
+    require(Kernel(scene.problem, mended.placement).violations().empty() && mended.placement[2] == broken[2] && mended.placement[3] == broken[3] &&
+                (mended.placement[0] == broken[0]) != (mended.placement[1] == broken[1]),
+            "a saved placement with one rule broken has only one of the two parts that break it moved: " + mended.result.convergence);
+    Problem changed = scene.problem;
+    changed.nets[net].name = "renamed";
+    bool refused = false;
+    try {
+        warm_problem(changed, scene.placement, scene.problem, scene.placement);
+    } catch (const LayoutError& error) {
+        refused = std::string(error.what()).find("does not match") != std::string::npos;
+    }
+    require(refused, "a saved placement of a board whose nets changed is refused loudly");
+}
+
+void path_unit_seats_a_part_beside_what_stays() {
+    Scene scene;
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+    scene.add("J", "path", small, fixture::tap_owner).fixed = true;
+    scene.add("F", "path", small, fixture::remote_site);
+    const auto net = scene.net("heavy", Category::power);
+    scene.connect(net, 0);
+    scene.connect(net, 1);
+    PadGap link{0, 1, {0}, fixture::tap_limit, Sense::at_most, "heavy-current path from J to F", true, false, fixture::tap_limit};
+    link.path = true;
+    scene.problem.constraints.soft_gaps.push_back(link);
+    {
+        Kernel kernel(scene.problem, scene.placement);
+        const std::string report = seat_path_units(kernel, default_squeeze()).report;
+        require(report.find("over its reach") == std::string::npos && report.find("LEFT") == std::string::npos &&
+                pad_gap_length(scene.problem, link, kernel.placement()) <= fixture::tap_limit,
+                "the path unit seats a far path part within reach of the part that stays in place: " + report);
+    }
+    scene.problem.parts[1].spacing = fixture::construct_reach;
+    Kernel kernel(scene.problem, scene.placement);
+    const std::string report = seat_path_units(kernel, default_squeeze()).report;
+    require(report.find("J -> F") != std::string::npos && report.find("over its reach of 3.0 mm") != std::string::npos,
+            "a link that cannot be brought within reach is named in the report with its reach: " + report);
+}
+
+void test_points_keep_no_added_gap_from_their_net() {
+    Scene scene;
+    const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+    scene.add("U", "one", small, fixture::tap_owner);
+    scene.add("R", "one", small, fixture::tap_mate);
+    scene.add("TP", "two", small, fixture::tap_beside).part_class = schgen::PartClass::test_point;
+    scene.add("X", "three", small, fixture::remote_site);
+    const auto net = scene.net("probed", Category::signal);
+    for (std::size_t part = 0; part < 3; ++part) scene.connect(net, part);
+    scene.problem.constraints.taps.push_back({2, 0, static_cast<int>(net), fixture::tap_limit, "test point on probed"});
+    apply_density(scene.problem, {fixture::sparse_level, {}});
+    require(spacing_between(scene.problem, 2, 0) == 0 && spacing_between(scene.problem, 2, 1) == 0,
+            "a test point keeps no added gap from the parts of the net it probes");
+    require(spacing_between(scene.problem, 2, 3) == fixture::sparse_gap, "a test point keeps the full gap from a part off its net");
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "at the sparsest level a test point beside a pad of its net within the stub limit is legal");
+}
+
 void test_points_stay_on_their_net() {
     Scene scene;
     scene.problem.rules.compare_guard = 1;
@@ -781,6 +1391,16 @@ void test_points_stay_on_their_net() {
     Kernel kernel(scene.problem, scene.placement);
     const auto refused = kernel.rejection(0, {fixture::remote_site, Turn::none, Face::top});
     require(refused && refused->kind == Breach::stub && refused->other == 2, "a part may not move away from a test point that sits on its pad");
+    Kernel moving(scene.problem, scene.placement);
+    require(!moving.move(0, {fixture::remote_site, Turn::none, Face::top}) && moving.violations().empty(),
+            "a move that carries a part away from the test point on its pad is refused, not taken");
+    require(!moving.move_many({{0, {fixture::remote_site, Turn::none, Face::top}}, {1, {fixture::tap_astray, Turn::none, Face::top}}}) &&
+                moving.violations().empty(),
+            "a joint move that strands the test point of its parts' net is refused");
+    Placement stranded = scene.placement;
+    stranded[2].at = fixture::remote_site;
+    Kernel loose(scene.problem, stranded);
+    require(loose.move(1, {fixture::tap_astray, Turn::none, Face::top}), "a part may move when the test point of its net was already off its limit");
     const TapFigure figure = kernel.tap_figure(scene.problem.constraints.taps.front());
     require(figure.met && figure.stub && figure.nearest == 0 && figure.detour, "the figures name the nearest pad and give stub and detour");
     kernel.park(2);
@@ -961,12 +1581,160 @@ void pin_exits_stay_clear() {
     require(std::string(breach_name(Breach::exit)) == "exit", "the breach has a name");
 }
 
+Variant fan_chip(bool centre_pad) {
+    Variant chip;
+    chip.gate_box = {-fixture::fan_pad_end, -fixture::fan_pad_end, fixture::fan_pad_end, fixture::fan_pad_end};
+    chip.body_box = chip.gate_box;
+    chip.court_boxes.push_back(chip.gate_box);
+    for (const Nm side : {Nm{-1}, Nm{1}})
+        for (int pin = 0; pin < fixture::fan_pins; ++pin) {
+            const Nm y = (2 * pin - fixture::fan_pins + 1) * fixture::fan_pitch / 2;
+            const Box box = side < 0 ? Box{-fixture::fan_pad_end, y - fixture::fan_pad_half, -fixture::fan_pad_root, y + fixture::fan_pad_half}
+                                     : Box{fixture::fan_pad_root, y - fixture::fan_pad_half, fixture::fan_pad_end, y + fixture::fan_pad_half};
+            chip.pads.push_back({std::to_string(chip.pads.size() + 1), {(box.x0 + box.x1) / 2, y}, box, false, 0});
+            chip.pad_hull = chip.pad_hull ? united(*chip.pad_hull, box) : box;
+        }
+    if (centre_pad) {
+        const Box centre{-fixture::centre_half, -fixture::centre_half, fixture::centre_half, fixture::centre_half};
+        chip.pads.push_back({std::to_string(chip.pads.size() + 1), {0, 0}, centre, false, 0});
+    }
+    index_names(chip);
+    return chip;
+}
+
+void pins_shut_in_by_their_own_pad_keep_room_for_a_via_fan_out() {
+    const auto scene_of = [](bool centre_pad, Nm gap) {
+        Scene scene;
+        scene.problem.rules.copper_clearance = fixture::escape_clearance;
+        scene.problem.rules.exit_width = fixture::escape_track;
+        scene.problem.rules.exit_via = fixture::fan_via;
+        scene.problem.rules.exit_reach = fixture::fan_via + fixture::escape_clearance;
+        scene.problem.rules.exit_crowd = fixture::escape_track + 2 * fixture::escape_clearance;
+        scene.problem.rules.exit_pins = static_cast<std::size_t>(2 * fixture::fan_pins);
+        const auto chip = scene.footprint("chip", fan_chip(centre_pad));
+        const auto dot = scene.footprint("dot", square_variant(fixture::pad_half, 1, false));
+        scene.add("U", "one", chip, fixture::chip_site);
+        const Nm pin_y = -fixture::fan_pitch / 2;
+        scene.add("C", "two", dot, {fixture::chip_site.x - fixture::fan_pad_end - gap - fixture::pad_half, fixture::chip_site.y + pin_y});
+        for (std::size_t pad = 0; pad < scene.problem.parts[0].pad_nets.size(); ++pad) {
+            const auto net = scene.net("N" + std::to_string(pad), Category::signal);
+            scene.problem.parts[0].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({0, pad});
+        }
+        scene.connect(scene.net("OTHER", Category::signal), 1);
+        return scene;
+    };
+    const auto shut = [&](bool centre_pad, Nm gap) { return has(Kernel(scene_of(centre_pad, gap).problem, scene_of(centre_pad, gap).placement).violations(), Breach::exit); };
+    require(shut(true, fixture::fan_inside),
+            "a part's pad closer to the end of a pin than a two-row staggered via fan-out needs closes the way out when the pin's own centre pad stands behind it");
+    require(!shut(true, fixture::fan_outside), "the same pad beyond the depth of the fan-out leaves the way out open");
+    require(!shut(false, fixture::fan_inside), "with nothing of its own behind the pin, the pin may escape inward, and only the one via in front of it is kept");
+}
+
+Variant row_chip() {
+    Variant chip;
+    chip.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+    chip.body_box = chip.gate_box;
+    chip.court_boxes.push_back(chip.gate_box);
+    for (const Nm side : {Nm{-1}, Nm{1}})
+        for (int pin = 0; pin < fixture::row_pins; ++pin) {
+            const Point centre{side * fixture::chip_half, fixture::row_start + pin * fixture::row_pitch};
+            const Box box{centre.x - fixture::row_reach, centre.y - fixture::row_half, centre.x + fixture::row_reach, centre.y + fixture::row_half};
+            chip.pads.push_back({std::to_string(chip.pads.size() + 1), centre, box, false, 0});
+            chip.pad_hull = chip.pad_hull ? united(*chip.pad_hull, box) : box;
+        }
+    index_names(chip);
+    return chip;
+}
+
+void pin_escapes_keep_room_for_a_via() {
+    struct Escape {
+        Scene scene;
+        std::size_t chip = 0, ground = 0;
+    };
+    const auto escape = [] {
+        Escape made;
+        Scene& scene = made.scene;
+        scene.problem.rules.copper_clearance = fixture::escape_clearance;
+        scene.problem.rules.exit_width = fixture::escape_track;
+        scene.problem.rules.exit_reach = fixture::escape_via + fixture::escape_clearance;
+        scene.problem.rules.exit_crowd = fixture::escape_track + 2 * fixture::escape_clearance;
+        scene.problem.rules.exit_pins = static_cast<std::size_t>(2 * fixture::row_pins);
+        scene.problem.rules.exit_via = fixture::escape_via;
+        scene.problem.rules.exit_drill = fixture::escape_drill;
+        scene.problem.rules.via_pad = fixture::field_via / 2 + fixture::field_clear;
+        scene.problem.rules.via_ground = fixture::field_drill / 2;
+        scene.problem.rules.via_hole = fixture::field_drill / 2 + fixture::field_hole_gap;
+        const auto chip_shape = scene.footprint("chip", row_chip());
+        const auto signal = scene.net("SIGNAL", Category::signal);
+        made.ground = scene.net("GND", Category::plane);
+        scene.problem.rules.via_net = static_cast<int>(made.ground);
+        made.chip = scene.problem.parts.size();
+        scene.add("U", "one", chip_shape, fixture::chip_site);
+        scene.problem.parts[made.chip].pad_nets[1] = static_cast<int>(signal);
+        scene.problem.nets[signal].pins.push_back({made.chip, 1});
+        return made;
+    };
+    const Point pin{fixture::chip_site.x - fixture::chip_half, fixture::chip_site.y + fixture::row_start + fixture::row_pitch};
+    const Point seat{pin.x - fixture::row_reach - fixture::escape_via - fixture::escape_clearance, pin.y};
+    const Point beside_seat{seat.x, seat.y + fixture::seat_offset}, clear_of_seat{seat.x, seat.y + fixture::far_offset};
+    const auto kinds = [](const Scene& scene) { return Kernel(scene.problem, scene.placement).violations(); };
+    require(kinds(escape().scene).empty(), "a crowded pin with nothing in its way out is legal");
+    const auto with_site = [&](Point site, bool own, bool grounded) {
+        Escape made = escape();
+        Scene& scene = made.scene;
+        if (grounded) {
+            scene.problem.parts[made.chip].pad_nets[1] = static_cast<int>(made.ground);
+            scene.problem.nets[made.ground].pins.push_back({made.chip, 1});
+        }
+        std::size_t owner = made.chip;
+        if (!own) {
+            owner = scene.problem.parts.size();
+            scene.add("Q", "two", scene.footprint("dot", square_variant(fixture::pad_half, 1, false)), fixture::via_owner_site);
+        }
+        const Pose at = scene.placement[owner];
+        scene.problem.parts[owner].via_sites = {Point{site.x - at.at.x, site.y - at.at.y}};
+        scene.problem.parts[owner].via_face = Face::top;
+        return scene;
+    };
+    require(has(kinds(with_site(beside_seat, false, false)), Breach::via_field),
+            "a thermal via of another part beside the via seat of a crowded pin closes its way out, though it clears the track");
+    require(has(kinds(with_site(beside_seat, true, false)), Breach::via_field), "the part's own thermal via may not close its own pin's way out");
+    require(!has(kinds(with_site(clear_of_seat, false, false)), Breach::via_field), "a thermal via clear of the seat leaves the way out open");
+    require(!has(kinds(with_site(beside_seat, false, true)), Breach::via_field), "a ground via does not close the way out of a ground pin");
+    Escape edged = escape();
+    edged.scene.placement[edged.chip].at = {fixture::chip_half + fixture::edge_pin, fixture::chip_site.y};
+    require(has(kinds(edged.scene), Breach::exit), "a pin whose track fits short of the board edge but whose via does not is walled in");
+    edged.scene.placement[edged.chip].at.x += fixture::seat_offset;
+    require(kinds(edged.scene).empty(), "with the via clear of the edge the pin has its way out");
+    Escape under = escape();
+    under.scene.add("C", "two", under.scene.footprint("dot", square_variant(fixture::pad_half, 1, false)), {seat.x, seat.y + fixture::under_offset},
+                    Face::bottom);
+    under.scene.connect(under.scene.net("OTHER", Category::signal), under.scene.problem.parts.size() - 1);
+    require(has(kinds(under.scene), Breach::exit), "a pad on the other face under the via seat closes the way out, the via being drilled through");
+    const std::size_t held = under.scene.problem.parts.size() - 1;
+    under.scene.problem.reserves.push_back({grown(Box{seat.x, seat.y, seat.x, seat.y}, fixture::chip_half), {under.chip, held}, "shared field", true, true});
+    require(has(kinds(under.scene), Breach::exit), "sharing a copper field with the pin's part does not let a pad stand under its via seat");
+}
+
 int main() {
     try {
         test_points_stay_on_their_net();
+        test_points_keep_no_added_gap_from_their_net();
+        heavy_current_paths_tie_series_parts_in_order();
+        path_unit_seats_a_part_beside_what_stays();
+        heavy_paths_cross_sheets_and_pull_kelvin_sensors();
+        path_faces_follow_held_parts_then_area();
+        path_unit_brings_a_path_to_one_face();
+        path_units_cut_between_edges_and_leave_held_subsystems();
+        warm_start_repairs_only_what_the_rules_reject();
+        reused_results_match_a_full_recompute();
+        pins_shut_in_by_their_own_pad_keep_room_for_a_via_fan_out();
+        path_ties_measure_named_pads_of_both_parts();
         plug_paths_stay_clear();
         blocked_plug_paths_are_repaired();
         parts_wait_off_the_board();
+        waiting_parts_stay_off_the_board_while_others_move();
         owned_parts_are_seated_by_rule();
         courtyards_block_their_face();
         round_courtyards_use_their_shape();
@@ -980,12 +1748,18 @@ int main() {
         protection_leads_its_net();
         subsystem_rules_bind_groups();
         connectors_stay_at_their_edge();
+        connector_envelopes_survive_the_export();
+        turned_connectors_slide_along_their_edge();
+        crowded_connectors_push_their_row();
+        boxed_owners_are_seated_afresh();
+        connector_pairs_are_tried_again_once_a_neighbour_moves();
         groups_stay_together();
         density_adds_a_gap();
         round_courtyards_keep_the_gap();
         via_sites_stay_clear();
         walks_repeat_exactly();
         pin_exits_stay_clear();
+        pin_escapes_keep_room_for_a_via();
         std::cout << "layout kernel contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

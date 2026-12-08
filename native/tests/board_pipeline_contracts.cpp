@@ -426,6 +426,26 @@ void purity_precondition(const fs::path& root){
     }
 }
 }
+void seed_choice_without_routing(){
+    const auto plane=[](bool ample,std::uint64_t power_seed){PlaneChoice out;out.planned=true;out.ample=ample;out.power_seed=power_seed;out.tried=power_seed+1;out.asked=4;out.missing_mm=ample?0:1;return out;};
+    const std::map<std::size_t,PlaneChoice> planes{{3,plane(false,3)},{1,plane(true,2)},{2,plane(true,0)}};
+    std::vector<std::size_t> asked;
+    const auto planner=[&](std::size_t seed){asked.push_back(seed);return planes.at(seed);};
+    const LayoutSeedChoice first=choose_layout_seed({3,1,2},planner);
+    require(first.chosen==1&&first.ample&&first.planned==std::vector<std::size_t>{3,1}&&asked==std::vector<std::size_t>{3,1},
+            "with routing off the best layout seed by objective among those whose kept plane is wide enough is published, and no seed after it is planned");
+    asked.clear();
+    const LayoutSeedChoice best=choose_layout_seed({2,3},planner);
+    require(best.chosen==2&&best.ample&&asked==std::vector<std::size_t>{2},"the best layout seed by objective is published at once when its plane is wide enough");
+    asked.clear();
+    const std::map<std::size_t,PlaneChoice> narrow{{0,plane(false,3)},{4,plane(false,1)}};
+    const LayoutSeedChoice none=choose_layout_seed({4,0},[&](std::size_t seed){asked.push_back(seed);return narrow.at(seed);});
+    require(none.chosen==4&&!none.ample&&none.planned==std::vector<std::size_t>{4,0}&&asked==none.planned,
+            "with no layout seed wide enough every seed is planned and the best by objective is published, for the power_layer gate to fail");
+    rejects([&]{choose_layout_seed({},planner);},"a choice among no layout seeds is refused");
+    rejects([&]{PourMemo pours(0,1);},"a pour with no power seed is refused");
+    rejects([&]{PourMemo pours(1,0);},"a pour with no thread to plan it is refused");
+}
 int main(int argc,char** argv){
     try{
         execution_timing_contracts::run();
@@ -434,7 +454,7 @@ int main(int argc,char** argv){
         const fs::path root=argv[1];
         const auto reference=parse_json_file((root/"native/tests/data/board_pipeline/python_reference.json").string());
         cc(field(reference,"cc"));ledger();policy(reference);coverage();golden(root);isolated_ratchet();board_search_accounting();
-        final_manifest(root);failed_inputs(root);purity_precondition(root);live_electrical(root);authored_inputs(root);
+        final_manifest(root);failed_inputs(root);seed_choice_without_routing();purity_precondition(root);live_electrical(root);authored_inputs(root);
         if(argc==3){
             if(std::string(argv[2])!="--live-kicad")throw std::runtime_error("unknown mode");
             live_schematic(root);

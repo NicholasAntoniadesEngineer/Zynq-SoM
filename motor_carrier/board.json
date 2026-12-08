@@ -39,8 +39,9 @@
       {
         "rail": "+VESC_IN",
         "volts": 25.2,
-        "amps": 30.0,
-        "basis": "ESC battery at the XT60 inlet (esc_power J1): 6S pack at 4.2 V per cell = 25.2 V, the highest supported pack. 30 A continuous is the board design current: the 40 A fuse F1 derated 25 % for continuous operation (Littelfuse 456 series sheet, revised 11/22/19) and inside the XT60PW-M rated current of 35 A at 85 K rise (AMASS product specification XT60PW-M30.G.Y.T, version 2025V0)"
+        "amps": 7.3,
+        "basis": "ESC battery at the XT60 inlet (esc_power_and_control J1): 6S at 4.2 V per cell = 25.2 V is the highest supported pack; 8.3 V is the lowest voltage the board draws from it (the logic eFuse turns off below it, vbat_supply UVLO ladder). 7.3 A is the continuous limit of the 10 A fuse F1: 75 % continuous derating and 97.6 % temperature re-rating at the 50 C design ambient (Littelfuse 458 series sheet, revised 04/30/15); it carries the 5 A ESC path (user ruling 2026-11-29) plus the logic feed",
+        "volts_min": 8.3
       }
     ],
     "rails": [
@@ -72,22 +73,24 @@
       {
         "rail": "+VESC_MID",
         "volts": 25.2,
-        "basis": "common-source node of the two protection FETs esc_power:Q1/Q2, at the inlet voltage when the path is on; a transistor is not a part the tool passes a voltage through"
+        "basis": "common-source node of the two protection FETs esc_power_and_control:Q1/Q2, at the inlet voltage when the path is on; a transistor is not a part the tool passes a voltage through"
       },
       {
         "rail": "+VESC_P",
         "volts": 25.2,
-        "basis": "output of the ideal-diode FET esc_power:Q2 (LM74930 C pin), the protected ESC rail ahead of the shunt; same reason as +VESC_MID"
+        "basis": "output of the ideal-diode FET esc_power_and_control:Q2 (LM74930 C pin), the protected ESC rail ahead of the shunt; same reason as +VESC_MID"
       },
       {
         "rail": "+VBAT_D",
         "volts": 25.2,
-        "basis": "battery logic feed behind the reverse-blocking Schottky vbat_supply:D2 (SS54, VF at most 0.55 V at 5 A, MDD SS52-SS5200 sheet Rev 2024A4); stated at the inlet voltage, the worst case for ratings; a diode is not a part the tool passes a voltage through"
+        "basis": "battery logic feed behind the reverse-blocking Schottky vbat_supply:D2 (SS54, VF at most 0.55 V at 5 A, MDD SS52-SS5200 sheet Rev 2024A4); stated at the inlet voltage, the worst case for ratings; 8.3 V minimum: the TPS26631 turns off below it (V(UVLOF) 1.09 V min x (1M + 100k + 51k) / 151k = 8.31 V, TI SLVSE94G); a diode is not a part the tool passes a voltage through",
+        "volts_min": 8.3
       },
       {
         "rail": "+VIN",
         "volts": 20.0,
-        "basis": "common pin of the supply selector vbat_supply:J1, fed by exactly one of +VIN_PD (20 V USB-C PD contract behind the pd_input eFuse) or +VPRE (8 V); 20 V is the higher of the two and is the value every rating on +VIN and +VIN_SYS is checked at. A header is not a part the tool can pass a voltage through"
+        "basis": "output of the LM74700 ideal-diode OR in vbat_supply: U3/Q1 from +VIN_PD (20 V USB-C PD contract behind the pd_input eFuse) and U4/Q2 from +VPRE (8 V); the higher input wins, so 20 V is the value every rating on +VIN and +VIN_SYS is checked at. 7.7 V minimum when the battery feeds it: +VPRE 7.985 V less the 3 % the fb_divider gate allows, less the 29 mV maximum regulated forward drop V(AK REG) of the LM74700 (TI SNOSD17G). A transistor is not a part the tool passes a voltage through",
+        "volts_min": 7.7
       }
     ],
     "inlet": {
@@ -117,10 +120,7 @@
           "PUDC": "PUDC_34",
           "PWR_REQ": "ESC_PWR_REQ",
           "PWR_FLT_N": "ESC_PWR_FLT_N",
-          "+5V": "+5V",
-          "+5V_FAN": "+5V_FAN",
-          "FAN_PWM": "FAN_PWM",
-          "FAN_TACH": "FAN_TACH"
+          "BAT_KILL": "VBAT_KILL"
         },
         "expects": {
           "I2C_SCL": "som_j1_connector",
@@ -132,13 +132,12 @@
           "FLT_PD_N": "pd_input (TPS26631 FLT)",
           "ALERT_PMON_N": "power_mon (INA3221 alerts)",
           "FLT_BAT_N": "vbat_supply (TPS26631 FLT)",
-          "ALERT_ESC_N": "esc_power (INA237 ALERT)",
-          "OE_SENSE_N": "esc_io (driver #OE read-back)",
+          "ALERT_ESC_N": "esc_power_and_control (INA237 ALERT)",
+          "OE_SENSE_N": "esc_power_and_control (driver #OE read-back)",
           "PUDC": "som_j3_connector (IO_L3P_PUDC_34)",
-          "PWR_REQ": "esc_io (ESC POWER switch)",
-          "PWR_FLT_N": "esc_power (LM74930 FLT)",
-          "FAN_PWM": "som_j2_connector (bank 33 PL)",
-          "FAN_TACH": "som_j2_connector (bank 33 PL)"
+          "PWR_REQ": "esc_power_and_control (ESC POWER switch)",
+          "PWR_FLT_N": "esc_power_and_control (LM74930 FLT)",
+          "BAT_KILL": "vbat_supply (battery-feed cut-off latch)"
         },
         "buses": {
           "i2c": "STM32_I2C2"
@@ -205,20 +204,32 @@
       }
     },
     {
-      "name": "esc_io",
+      "name": "esc_power_and_control",
       "settings": {
         "bind": {
+          "+VBAT_RAW": "+VESC_IN",
+          "+VBAT_F": "+VESC_F",
+          "+VBAT_MID": "+VESC_MID",
+          "+VBAT_P": "+VESC_P",
+          "+VBAT_OUT": "+VESC",
+          "GND_PWR": "GND_MOTOR",
+          "GND": "GND",
+          "+VDD_MON": "+3V3_SC",
+          "I2C_SDA": "STM32_I2C2_SDA",
+          "I2C_SCL": "STM32_I2C2_SCL",
+          "ALERT_N": "ESC_FAULT_N",
+          "IMON": "ESC_IMON",
+          "VBAT_SENSE": "ESC_VBAT_SENSE",
+          "PWR_FLT_N": "ESC_PWR_FLT_N",
+          "PWR_EN": "ESC_PWR_EN",
           "+5V": "+5V",
           "+3V3": "+3V3",
-          "GND": "GND",
-          "GND_ESC": "GND_MOTOR",
           "+5V_SERVO": "+5V_MOTOR_IO",
           "OE_N": "ESC_BUF_OE_N",
           "OE_SENSE_N": "ESC_BUF_OE_SENSE_N",
           "IDLE_SEL": "ESC_IDLE_SEL",
           "TLM_RX": "ESC_TLM_RX",
           "PWR_REQ": "ESC_PWR_REQ",
-          "PWR_EN": "ESC_PWR_EN",
           "PWM_IN0": "ESC_PWM_IN0",
           "FB0": "ESC_FB0",
           "PWM_IN1": "ESC_PWM_IN1",
@@ -237,12 +248,18 @@
           "FB7": "ESC_FB7"
         },
         "expects": {
+          "I2C_SDA": "som_j1_connector",
+          "I2C_SCL": "som_j1_connector",
+          "ALERT_N": "som_j2_connector (bank 13 PL) and board_control (TCA9535 P03)",
+          "IMON": "som_j1_connector (bank 35 pin, tester ADC)",
+          "VBAT_SENSE": "som_j1_connector (bank 35 pin, tester ADC)",
+          "PWR_FLT_N": "board_control (TCA9535 P15)",
+          "PWR_EN": "esc_power_and_control (ESC POWER switch SW1 to the LM74930 EN; crosses the sheet's pages)",
           "OE_N": "som_j2_connector (bank 13 PL)",
           "OE_SENSE_N": "board_control (TCA9535 P04)",
           "IDLE_SEL": "som_j2_connector (bank 33 PL)",
           "TLM_RX": "som_j2_connector (bank 33 PL)",
           "PWR_REQ": "board_control (TCA9535 P14)",
-          "PWR_EN": "esc_power (LM74930 EN)",
           "PWM_IN0": "som_j2_connector (bank 33 PL)",
           "FB0": "som_j2_connector (bank 33 PL)",
           "PWM_IN1": "som_j2_connector (bank 33 PL)",
@@ -259,37 +276,6 @@
           "FB6": "som_j2_connector (bank 33 PL)",
           "PWM_IN7": "som_j3_connector (bank 33 PL)",
           "FB7": "som_j2_connector (bank 33 PL)"
-        }
-      }
-    },
-    {
-      "name": "esc_power",
-      "settings": {
-        "bind": {
-          "+VBAT_RAW": "+VESC_IN",
-          "+VBAT_F": "+VESC_F",
-          "+VBAT_MID": "+VESC_MID",
-          "+VBAT_P": "+VESC_P",
-          "+VBAT_OUT": "+VESC",
-          "GND_PWR": "GND_MOTOR",
-          "GND": "GND",
-          "+VDD_MON": "+3V3_SC",
-          "I2C_SDA": "STM32_I2C2_SDA",
-          "I2C_SCL": "STM32_I2C2_SCL",
-          "ALERT_N": "ESC_FAULT_N",
-          "IMON": "ESC_IMON",
-          "VBAT_SENSE": "ESC_VBAT_SENSE",
-          "PWR_EN": "ESC_PWR_EN",
-          "PWR_FLT_N": "ESC_PWR_FLT_N"
-        },
-        "expects": {
-          "I2C_SDA": "som_j1_connector",
-          "I2C_SCL": "som_j1_connector",
-          "ALERT_N": "som_j2_connector (bank 13 PL) and board_control (TCA9535 P03)",
-          "IMON": "som_j1_connector (bank 35 pin, tester ADC)",
-          "VBAT_SENSE": "som_j1_connector (bank 35 pin, tester ADC)",
-          "PWR_EN": "esc_io (ESC POWER switch)",
-          "PWR_FLT_N": "board_control (TCA9535 P15)"
         },
         "buses": {
           "i2c": "STM32_I2C2"
@@ -324,6 +310,23 @@
           "MX1_P": "rj45_connector",
           "MX2_P": "rj45_connector",
           "MX3_P": "rj45_connector"
+        }
+      }
+    },
+    {
+      "name": "fan",
+      "settings": {
+        "bind": {
+          "+5V": "+5V",
+          "+3V3": "+3V3",
+          "GND": "GND",
+          "+5V_FAN": "+5V_FAN",
+          "FAN_PWM": "FAN_PWM",
+          "FAN_TACH": "FAN_TACH"
+        },
+        "expects": {
+          "FAN_PWM": "som_j2_connector (bank 33 PL)",
+          "FAN_TACH": "som_j2_connector (bank 33 PL)"
         }
       }
     },
@@ -499,10 +502,14 @@
           "+VIN": "+VIN",
           "GND": "GND",
           "+VDD_LOGIC": "+3V3_SC",
-          "FLT_N": "VBAT_FLT_N"
+          "FLT_N": "VBAT_FLT_N",
+          "BAT_KILL": "VBAT_KILL",
+          "BAT_SHDN": "VBAT_SHDN"
         },
         "expects": {
-          "FLT_N": "board_control (TCA9535 P02)"
+          "FLT_N": "board_control (TCA9535 P02)",
+          "BAT_KILL": "board_control (TCA9535 P16)",
+          "BAT_SHDN": "vbat_supply (cut-off latch output to the TPS26631 SHDN; crosses the sheet's pages)"
         }
       }
     }
@@ -510,22 +517,22 @@
   "layout": {
     "functions": [
       {
-        "part": "esc_power.J1",
-        "serves": "ESC battery inlet, 3S to 6S pack, 30 A",
+        "part": "esc_power_and_control.J1",
+        "serves": "battery inlet (XT60 male, mates the pack's female plug), 3S to 6S pack, 5 A ESC path plus the logic feed",
         "basis": "motor-carrier design 1b"
       },
       {
-        "part": "esc_power.J2",
-        "serves": "protected battery outlet to the ESCs",
+        "part": "esc_power_and_control.J2",
+        "serves": "protected battery outlet to the ESC (XT60 female, so a battery plug cannot mate it)",
         "basis": "motor-carrier design 1b"
       },
       {
-        "part": "esc_io.J1",
+        "part": "esc_power_and_control.J3",
         "serves": "signal, 5 V and ground for eight ESCs",
         "basis": "motor-carrier design 1a"
       },
       {
-        "part": "esc_io.J2",
+        "part": "esc_power_and_control.J4",
         "serves": "ESC telemetry input",
         "basis": "motor-carrier design 1a"
       },
@@ -540,14 +547,9 @@
         "basis": "motor-carrier design 1a"
       },
       {
-        "part": "board_control.J1",
-        "serves": "fan with tachometer",
+        "part": "fan.J1",
+        "serves": "fan for the SoM heatsink: switched 5 V, PWM and tachometer",
         "basis": "motor-carrier design, board_control"
-      },
-      {
-        "part": "vbat_supply.J1",
-        "serves": "logic supply selector: USB-C PD or battery",
-        "basis": "motor-carrier design 1c"
       },
       {
         "part": "pd_input.J1",

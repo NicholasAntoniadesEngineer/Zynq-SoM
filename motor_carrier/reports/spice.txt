@@ -1,13 +1,17 @@
 schgen spice / analytic spot-check gate
 ================================================================
 
-engine: analytic (gate) + ngspice .op cross-check on 6 divider(s), 1% agreement enforced
+engine: analytic (gate) + ngspice .op cross-check on 12 divider(s), 1% agreement enforced
 
-checks (13):
+checks (19):
   [PASS] debug_boot: BOOT0 strap VIH = 3.09375 V (limits 2.31 .. 3.3 V; analytic)
          DIP closed: 3.3 V through R3=100R vs the SoM 1k5 pull-down (contract) -> must exceed STM32 VIH = 0.7*VDD = 2.31 V
-  [PASS] esc_power: divider VSENSE_DIV [6S pack maximum inside the bank-35 pin's recommended maximum] = 2.29091 V (limits  .. 3.5 V; analytic+ngspice)  ngspice=2.29091
+  [PASS] esc_power_and_control: divider VSENSE_DIV [6S pack maximum inside the bank-35 pin's recommended maximum] = 2.29091 V (limits  .. 3.5 V; analytic+ngspice)  ngspice=2.29091
          +VESC -[R12=100000R]- VSENSE_DIV -[R13=10000R]- GND (R14=10000R to ESC_VBAT_SENSE, whose only resistor it is, carries no divider current) @ 25.2 V: battery-voltage sense divider R12 100k / R13 10k into a bank-35 pin through R14 (design 1b, Analogue outputs: 2.29 V at 25.2 V): 25.2 V x 10k / 110k = 2.291 V against VIN max = VCCO + 0.20 V = 3.5 V at VCCO 3.3 V (AMD DS187 v1.21 Table 2); R14 carries only the pin leakage, at most 15 uA (DS187 Table 3, IL), which moves the pin by at most 15 uA x (10k + 9.09k divider source) = 0.29 V, 2.58 V worst case
+  [PASS] esc_power_and_control: divider PROT_OV [a full 6S pack never trips the ESC-path overvoltage cut-off] = 0.556933 V (limits  .. 0.585 V; analytic+ngspice)  ngspice=0.556933
+         +VESC_F -[R15=1e+06R]- PROT_OV -[R16=22600R]- GND @ 25.2 V: LM74930 OV divider R15 1M / R16 22.6k from the fused battery rail: V(OVR) is 0.585 V min, 0.6 V typ, 0.63 V max (TI SNOSDF6 Electrical Characteristics); the ladder sits ahead of Q1 so a wrong pack holds the path off instead of cycling it, and draws 25 uA at 25.2 V
+  [PASS] esc_power_and_control: divider PROT_OV [the ESC path is guaranteed cut off at 29 V and above (a 7S or 8S pack)] = 0.640915 V (limits 0.63 ..  V; analytic+ngspice)  ngspice=0.640915
+         +VESC_F -[R15=1e+06R]- PROT_OV -[R16=22600R]- GND @ 29 V: LM74930 OV divider R15 1M / R16 22.6k from the fused battery rail: V(OVR) is 0.585 V min, 0.6 V typ, 0.63 V max (TI SNOSDF6 Electrical Characteristics); the ladder sits ahead of Q1 so a wrong pack holds the path off instead of cycling it, and draws 25 uA at 25.2 V
   [PASS] pd_input: divider PD_OVP_SET [no false trip at 21 V (contract max)] = 1.0929 V (limits  .. 1.176 V; analytic+ngspice)  ngspice=1.0929
          +VBUS_IN -[R3=100000R]- PD_OVP_SET -[R4=5490R]- GND @ 21 V: TPS26631 OVP set divider (pd_input): must NOT trip inside the valid 20 V +5% contract window yet MUST cut off before the SMBJ22A starts clamping (V_OVPR 1.2 V +/-2%, SLVSE94G)
   [PASS] pd_input: divider PD_OVP_SET [guaranteed cutoff below the TVS VBR min] = 1.26985 V (limits 1.224 ..  V; analytic+ngspice)  ngspice=1.26984
@@ -26,6 +30,14 @@ checks (13):
          USB_UART_VBUS -[R2=22100R]- CP2102N_VBUS_SNS -[R3=47500R]- GND @ 5.25 V: CP2102N self-powered VBUS sense (DS 22k1/47k5 reference): must read VBUS-present yet never exceed the pin abs-max 5.8 V
   [PASS] uart_bridge: divider CP2102N_VBUS_SNS [detect at 4.75 V VBUS] = 3.24174 V (limits 3 ..  V; analytic+ngspice)  ngspice=3.24174
          USB_UART_VBUS -[R2=22100R]- CP2102N_VBUS_SNS -[R3=47500R]- GND @ 4.75 V: CP2102N self-powered VBUS sense (DS 22k1/47k5 reference): must read VBUS-present yet never exceed the pin abs-max 5.8 V
+  [PASS] vbat_supply: divider UVLO_SET [a 3S pack at 3.2 V per cell turns the eFuse on] = 1.25943 V (limits 1.224 ..  V; analytic+ngspice)  ngspice=1.25943
+         +VBAT_D -[R1=1e+06R]- UVLO_SET -[R2=100000R]- OVP_SET -[R3=51000R]- GND @ 9.6 V: TPS26631 UVLO ladder R1 1M / R2 100k / R3 51k: V(UVLOR) 1.176 to 1.224 V, V(UVLOF) 1.09 to 1.15 V (TI SLVSE94G Electrical Characteristics); ten times the former ladder resistance, so it draws 22 uA at 25.2 V instead of 219 uA, and the pin leakage of at most 150 nA moves the threshold by at most 1.7 %
+  [PASS] vbat_supply: divider UVLO_SET [the eFuse is off below 8.3 V] = 1.08888 V (limits  .. 1.09 V; analytic+ngspice)  ngspice=1.08888
+         +VBAT_D -[R1=1e+06R]- UVLO_SET -[R2=100000R]- OVP_SET -[R3=51000R]- GND @ 8.3 V: TPS26631 UVLO ladder R1 1M / R2 100k / R3 51k: V(UVLOR) 1.176 to 1.224 V, V(UVLOF) 1.09 to 1.15 V (TI SLVSE94G Electrical Characteristics); ten times the former ladder resistance, so it draws 22 uA at 25.2 V instead of 219 uA, and the pin leakage of at most 150 nA moves the threshold by at most 1.7 %
+  [PASS] vbat_supply: divider OVP_SET [a full 6S pack never trips the overvoltage cut-off] = 1.11659 V (limits  .. 1.176 V; analytic+ngspice)  ngspice=1.11659
+         +VBAT_D -[R1=1e+06R]- UVLO_SET -[R2=100000R]- OVP_SET -[R3=51000R]- GND @ 25.2 V: TPS26631 OVP from the same ladder: V(OVPR) 1.176 to 1.224 V (TI SLVSE94G); the 8 V pre-regulator never sees a pack above 6S
+  [PASS] vbat_supply: divider OVP_SET [the logic feed is guaranteed cut off at 28 V and above (a 7S or 8S pack)] = 1.24066 V (limits 1.224 ..  V; analytic+ngspice)  ngspice=1.24066
+         +VBAT_D -[R1=1e+06R]- UVLO_SET -[R2=100000R]- OVP_SET -[R3=51000R]- GND @ 28 V: TPS26631 OVP from the same ladder: V(OVPR) 1.176 to 1.224 V (TI SLVSE94G); the 8 V pre-regulator never sees a pack above 6S
   [PASS] vbat_supply: LM61460AANRJRR FB (+VPRE) = 7.98529 V (limits 7.76 .. 8.24 V; analytic)
          Vout = 1.0 * (1 + R8/R9 = 47500/6800) vs nominal 8 V +/-3%
   [PASS] vbat_supply: LM61460 direct VIN enable (U2) = 1 match (limits 1 .. 1 match; netlist topology)
@@ -33,4 +45,4 @@ checks (13):
 
 errors: none
 
-SPICE GATE: PASS (13 checks)
+SPICE GATE: PASS (19 checks)

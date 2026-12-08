@@ -20,10 +20,7 @@
     "PUDC",
     "PWR_REQ",
     "PWR_FLT_N",
-    "+5V",
-    "+5V_FAN",
-    "FAN_PWM",
-    "FAN_TACH"
+    "BAT_KILL"
   ],
   "placement": {
     "region": "board",
@@ -165,7 +162,7 @@
     {
       "ref": "TP1",
       "symbol": "Connector:TestPoint",
-      "value": "XP16",
+      "value": "BAT_KILL",
       "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
       "fields": {
         "BOM": "exclude"
@@ -175,83 +172,6 @@
       "ref": "TP2",
       "symbol": "Connector:TestPoint",
       "value": "XP17",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-      "fields": {
-        "BOM": "exclude"
-      }
-    },
-    {
-      "ref": "U2",
-      "part": "SY6280AAC"
-    },
-    {
-      "ref": "Q1",
-      "part": "AO3400A",
-      "symbol": "Transistor_FET:Q_NMOS_GSD",
-      "footprint": "Package_TO_SOT_SMD:SOT-23"
-    },
-    {
-      "ref": "J1",
-      "part": "ZX-SH1.0-4PLT"
-    },
-    {
-      "ref": "R10",
-      "symbol": "Device:R",
-      "value": "13k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {
-        "LCSC": "C22797"
-      }
-    },
-    {
-      "ref": "C2",
-      "symbol": "Device:C",
-      "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {
-        "LCSC": "C15850"
-      }
-    },
-    {
-      "ref": "C3",
-      "symbol": "Device:C",
-      "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {
-        "LCSC": "C15850"
-      }
-    },
-    {
-      "ref": "R11",
-      "symbol": "Device:R",
-      "value": "100k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {
-        "LCSC": "C25803"
-      }
-    },
-    {
-      "ref": "R12",
-      "symbol": "Device:R",
-      "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {
-        "LCSC": "C25804"
-      }
-    },
-    {
-      "ref": "R13",
-      "symbol": "Device:R",
-      "value": "1k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {
-        "LCSC": "C21190"
-      }
-    },
-    {
-      "ref": "TP10",
-      "symbol": "Connector:TestPoint",
-      "value": "+5V_FAN",
       "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
       "fields": {
         "BOM": "exclude"
@@ -334,8 +254,7 @@
     {
       "name": "+3V3",
       "pins": [
-        "R8.1",
-        "R12.1"
+        "R8.1"
       ]
     },
     {
@@ -349,16 +268,7 @@
         "R4.2",
         "SW2.3",
         "SW2.4",
-        "R9.2",
-        "U2.2",
-        "R10.2",
-        "C2.2",
-        "C3.2",
-        "Q1.2",
-        "R11.2",
-        "J1.1",
-        "J1.5",
-        "J1.6"
+        "R9.2"
       ]
     },
     {
@@ -517,71 +427,18 @@
       ]
     },
     {
-      "name": "XP16",
+      "name": "BAT_KILL",
       "pins": [
         "U1.19",
         "TP1.1"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "XP17",
       "pins": [
         "U1.20",
         "TP2.1"
-      ]
-    },
-    {
-      "name": "+5V",
-      "pins": [
-        "U2.5",
-        "U2.4",
-        "C2.1"
-      ]
-    },
-    {
-      "name": "+5V_FAN",
-      "pins": [
-        "U2.1",
-        "C3.1",
-        "J1.2",
-        "TP10.1"
-      ]
-    },
-    {
-      "name": "FAN_ISET",
-      "pins": [
-        "U2.3",
-        "R10.1"
-      ]
-    },
-    {
-      "name": "FAN_PWM_OD",
-      "pins": [
-        "Q1.3",
-        "J1.4"
-      ]
-    },
-    {
-      "name": "FAN_TACH_CONN",
-      "pins": [
-        "J1.3",
-        "R13.1"
-      ]
-    },
-    {
-      "name": "FAN_PWM",
-      "class": "port",
-      "pins": [
-        "Q1.1",
-        "R11.1"
-      ]
-    },
-    {
-      "name": "FAN_TACH",
-      "class": "port",
-      "pins": [
-        "R13.2",
-        "R12.2"
       ]
     }
   ],
@@ -700,14 +557,7 @@
       }
     },
     {
-      "net": "FAN_PWM",
-      "kind": "single",
-      "expect": {
-        "instance": "non_empty"
-      }
-    },
-    {
-      "net": "FAN_TACH",
+      "net": "BAT_KILL",
       "kind": "single",
       "expect": {
         "instance": "non_empty"
@@ -716,14 +566,6 @@
   ],
   "hints": [],
   "draws": [
-    {
-      "rail": "+5V_FAN",
-      "amps": 0.2,
-      "note": {
-        "instance": "draws_fan",
-        "default": "fan allowance (ILIM 523 mA)"
-      }
-    },
     {
       "rail": "+3V3_SC",
       "amps": 0.006,
@@ -736,36 +578,6 @@
       "part": "R9",
       "role": "pull",
       "pin": "U1.17"
-    },
-    {
-      "part": "R10",
-      "role": "set",
-      "pin": "U2.3"
-    },
-    {
-      "part": "C2",
-      "role": "bypass",
-      "pin": "U2.5"
-    },
-    {
-      "part": "C3",
-      "role": "reservoir",
-      "pin": "U2.1"
-    },
-    {
-      "part": "R11",
-      "role": "pull",
-      "pin": "Q1.1"
-    },
-    {
-      "part": "R12",
-      "role": "pull",
-      "pin": "R13.2"
-    },
-    {
-      "part": "R13",
-      "role": "limit",
-      "pin": "J1.3"
     },
     {
       "part": "C1",
@@ -830,10 +642,6 @@
     },
     {
       "part": "TP2",
-      "reason": "probe point; it follows its net"
-    },
-    {
-      "part": "TP10",
       "reason": "probe point; it follows its net"
     },
     {

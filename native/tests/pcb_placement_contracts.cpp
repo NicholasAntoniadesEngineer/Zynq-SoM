@@ -5,6 +5,8 @@
 #include "schgen/pcb_placement_gates.hpp"
 #include "pcb_placement_requirements.hpp"
 #include "../src/contract_rigid_groups_internal.hpp"
+#include "../src/pcb_placement_internal.hpp"
+#include <algorithm>
 #include <iostream>
 #include <limits>
 
@@ -18,6 +20,101 @@ void require(bool p, const std::string &message) {
 }
 void exact(double a, double b, const std::string &context) {
     require(a == b, context + " actual " + std::to_string(a) + " expected " + std::to_string(b));
+}
+namespace shadow {
+constexpr NamedConstant inductor_half{"inductor_half", 4.0, "mm", "part",
+    "half the side of an 8 mm square shielded power inductor, the size the board regulators use"};
+constexpr NamedConstant resistor_half_length{"resistor_half_length", 0.8, "mm", "part", "half the length of an 0603 resistor body"};
+constexpr NamedConstant resistor_half_width{"resistor_half_width", 0.4, "mm", "part", "half the width of an 0603 resistor body"};
+constexpr NamedConstant refit_away{"refit_away", 20.0, "mm", "test",
+    "a seat farther from the inductor than the inductor and resistor courtyards together span"};
+constexpr NamedConstant inductor_height{"inductor_height", 4.0, "mm", "part", "the body height of an 8 mm shielded power inductor"};
+const char* const sheet = "shadow";
+const char* const two_pad =
+    "(footprint R (layer F.Cu) (pad 1 smd rect (at -0.5 0) (size 0.4 0.4) (layers F.Cu)) "
+    "(pad 2 smd rect (at 0.5 0) (size 0.4 0.4) (layers F.Cu)))";
+const std::vector<std::string> plain{"R2", "R3", "R4"};
+}
+PcbPlacementInput shadow_input() {
+    PcbPlacementInput input;
+    input.floorplan.place_clear = board_decision_policy::placement::clear;
+    CircuitSheetIr sheet;
+    sheet.name = shadow::sheet;
+    for (const auto* ref : {"L1", "R1", "R2", "R3", "R4"})
+        sheet.parts.push_back({ref, "Device:R", "1k", "Device:R", {}, {}, {}});
+    sheet.layout.serves.push_back({"L1", "switching", {}, {}, {}});
+    sheet.layout.serves.push_back({"R1", "feedback", {}, {}, {}});
+    input.floorplan.sheets.push_back(sheet);
+    input.floorplan.roles = explicit_sheet_roles(input.floorplan.sheets);
+    input.part_facts[{shadow::sheet, "L1"}] = {PartClass::inductor, {shadow::inductor_height.value, std::string(shadow::inductor_height.basis)}};
+    return input;
+}
+void field_shadow_contracts() {
+    using namespace pcb_placement;
+    const PcbPlacementInput input = shadow_input();
+    Context ctx(input);
+    const auto board = [&](const std::string& ref) { return ctx.board_refs.at(shadow::sheet).at(ref); };
+    const std::string inductor = board("L1"), sensitive = board("R1");
+    require(ctx.field(inductor).source && !ctx.field(inductor).sensitive, "a switching inductor is a field source");
+    require(ctx.field(sensitive).sensitive && !ctx.field(sensitive).source, "a feedback part is field sensitive");
+    require(!ctx.field(board("R2")).source && !ctx.field(board("R2")).sensitive, "a part with no service role carries no field");
+    ctx.pool["fp"] = pcb_check_footprint("Test.pretty/R.kicad_mod", shadow::two_pad);
+    Geometry g;
+    const Box4 resistor{-shadow::resistor_half_length.value, -shadow::resistor_half_width.value,
+                        shadow::resistor_half_length.value, shadow::resistor_half_width.value};
+    const Box4 coil{-shadow::inductor_half.value, -shadow::inductor_half.value, shadow::inductor_half.value,
+                    shadow::inductor_half.value};
+    for (const auto* ref : {"L1", "R1", "R2", "R3", "R4"}) {
+        const std::string r = board(ref);
+        g.refs_by_sheet[shadow::sheet].push_back(r);
+        ctx.by_ref.emplace(r, BoardPart{r, ref, shadow::sheet, "Device:R", "1k", "Device:R"});
+        g.resolvable[r] = "fp";
+        g.bbox_of[r] = r == inductor ? coil : resistor;
+        g.side_of[r] = "bottom";
+    }
+    const auto seat = [&](const PcbStageResult& packed, const std::string& r) {
+        const auto top = packed.top.find(r);
+        const FloorplanPoint at = top != packed.top.end() ? top->second : packed.bottom.at(r);
+        return offset_rect(g.bbox_of.at(r), at.first, at.second);
+    };
+    const auto shadowed = [&](const PcbStageResult& packed, const std::string& r) {
+        return rects_intersect_open(seat(packed, r), seat(packed, inductor));
+    };
+    for (const bool coil_on_top : {true, false}) {
+        g.side_of[inductor] = coil_on_top ? "top" : "bottom";
+        g.side_of[sensitive] = coil_on_top ? "bottom" : "top";
+        const PcbStageResult packed = pack_zone(ctx, g, g.refs_by_sheet.at(shadow::sheet), 1.);
+        require(packed.top.count(inductor) == (coil_on_top ? 1u : 0u) && packed.top.count(sensitive) == (coil_on_top ? 0u : 1u),
+                "the shadow witness packs the inductor and the feedback part on opposite faces");
+        require(!shadowed(packed, sensitive), std::string("a feedback part packed on the face opposite an inductor stays out of its shadow, inductor on ") +
+                                                  (coil_on_top ? "top" : "rear"));
+        if (coil_on_top)
+            require(std::any_of(shadow::plain.begin(), shadow::plain.end(), [&](const std::string& ref) { return shadowed(packed, board(ref)); }),
+                    "a part with no field role may still use the room under the inductor");
+    }
+    g.side_of[inductor] = "top";
+    g.side_of[sensitive] = "bottom";
+    const FloorplanPoint coil_seat{0, 0}, clear_seat{shadow::refit_away.value, 0};
+    const Offsets seated{{inductor, coil_seat}, {sensitive, clear_seat}};
+    require(refit_keeps_fields(ctx, g, seated, {}, {{sensitive, {clear_seat.first, clear_seat.second, 0}}}),
+            "a refit that keeps a feedback part clear of the inductor on the other face is accepted");
+    require(!refit_keeps_fields(ctx, g, seated, {}, {{sensitive, {coil_seat.first, coil_seat.second, 0}}}),
+            "a refit that carries a feedback part under the inductor on the other face is refused");
+    require(!refit_keeps_fields(ctx, g, seated, {}, {{inductor, {clear_seat.first, clear_seat.second, 0}}}),
+            "a refit that carries the inductor over a feedback part on the other face is refused");
+    auto unclassified = input;
+    unclassified.part_facts.clear();
+    bool refused = false;
+    try {
+        Context loud(unclassified);
+    } catch (const PcbZoneInfeasible& error) {
+        refused = std::string(error.what()).find("carries no part class") != std::string::npos;
+    }
+    require(refused, "a switching part with no part class fails loudly instead of being treated as fieldless");
+    const auto groups = group_interchangeable({ReorderMember{"C1", "bottom", "fp", 0, true, {}},
+                                               ReorderMember{"C2", "bottom", "fp", 0, true, {false, true}},
+                                               ReorderMember{"C3", "bottom", "fp", 0, true, {}}});
+    require(groups.size() == 2u, "reordering never trades a sensitive part's seat with a part of another field class");
 }
 void edge_replan_contracts() {
     FloorplanSpec original;
@@ -569,6 +666,10 @@ void run(const std::filesystem::path &root, const std::string &name, const std::
         // Current generated boards below still use the current project policy.
         fixture_policy.interface_reference_labels_only=false;
         fixture_policy.silk_to_floor=false;fixture_policy.title_inside=false;
+        fixture_policy.default_track=default_pcb_emit_policy().default_track;
+        fixture_policy.default_clearance=default_pcb_emit_policy().default_clearance;
+        fixture_policy.power_clearance=default_pcb_emit_policy().power_clearance;
+        fixture_policy.pour_clearance=default_pcb_emit_policy().pour_clearance;
         require(render_pcb(expected,fixture_policy).pcb==
                     read(root/"native/tests/data/pcb_emit"/(name+".kicad_pcb")),
                 name+" immutable model still renders exact historical PCB bytes");
@@ -614,6 +715,7 @@ int main(int argc, char **argv) {
             std::cout << "PCB rigid groups: " << checks << " assertions passed\n";
             return 0;
         }
+        field_shadow_contracts();
         edge_replan_contracts();
         constraint_merge_contracts();
         rigid_group_contracts(argv[1]);

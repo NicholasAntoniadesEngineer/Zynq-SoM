@@ -171,3 +171,18 @@ ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
 The deployment flag matches the supplied macOS archive; omit it on Linux.
 The sanitizer link map confirms no uninstrumented project archive objects were
 pulled in. No shared CMake/build/catalog/module output was touched.
+
+## Re-captured from the native engine (2026-11-30)
+
+The carrier lost its motor_pwm and motor_sense sheets to the motor carrier and
+both boards gained the shared fan sheet. The carrier and devkit gallery
+inputs (sheets, render and ratsnest files, wired sheets), their expected
+gallery texts, the devkit block diagram and `live_carrier_reset_removed.svg`
+are now the native result for the current sheets; SHA256SUMS is updated.
+
+## FMC_LA08 moved to IO_L16_35 (2026-12-02)
+
+The carrier's FMC_LA08 pair moved from SoM J1 pins 74/92 (IO_L1_35, eight pins apart) to J3
+pins 31/29 (IO_L16_35, neighbours) in `carrier/som_mapping.json`. `live_carrier_reset_removed.svg`
+is the regenerated `carrier/docs/block_diagram.svg`: the pair now joins `fmc` from `som_j3`
+instead of `som_j1`. SHA256SUMS is updated.

@@ -46,8 +46,15 @@ DrcFloors drc_floors_of(const FabricationSelection &selection) {
 }
 PcbEmitPolicy pcb_emit_policy(const ProjectConfig &c) {
     auto p = default_pcb_emit_policy();
-    p.drc_floors = drc_floors_of(board_fabrication());
-    p.signal_via_size = layout::to_mm(layout::to_nm(p.signal_via_drill) + layout::to_nm(board_fabrication().profile.number(fabricator_key::via_over_hole_preferred)));
+    const auto &fabrication = board_fabrication();
+    p.drc_floors = drc_floors_of(fabrication);
+    p.signal_via_size = layout::to_mm(layout::to_nm(p.signal_via_drill) + layout::to_nm(fabrication.profile.number(fabricator_key::via_over_hole_preferred)));
+    const double fab_trace = fabrication.outer_value(fabricator_key::trace);
+    const double fab_space = fabrication.outer_value(fabricator_key::space);
+    p.default_track = std::max(0.10, fab_trace);
+    p.default_clearance = std::max(0.10, fab_space);
+    p.power_clearance = std::max(0.15, fab_space);
+    p.pour_clearance = std::max(0.15, fab_space);
     p.silk_to_floor = true;
     p.title_inside = true;
     p.interface_reference_labels_only = true;
@@ -166,15 +173,28 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
         }
     }
     for (const auto &i : m.insts)
-        if (const IsolationFact *isolation = part_fact_for(p.isolation, i.value, i.footprint))
+        if (const IsolationFact *isolation = part_fact_for(p.isolation, i.value, i.footprint)) {
+            const Box4 body = body_box(i);
+            const auto corners = rect_corners_ccw(isolation_void_rect(body, isolation->margin_mm, counts));
+            const auto body_corners = rect_corners_ccw(body);
+            const std::string front = board_stackup().copper.front().name;
+            const std::string back = board_stackup().copper.back().name;
             for (const CopperLayer& layer : board_stackup().copper) {
-                if (layer.role == CopperRole::signal) continue;
-                root.push_back(emit_iso_void_zone(
-                    rect_corners_ccw(isolation_void_rect(body_box(i), isolation->margin_mm, counts)),
-                    uid(layer.name == p.ground_layer ? "iso-void:" + i.ref : "iso-void:" + i.ref + ":" + layer.name),
-                    "ethernet_isolation_void_" + i.ref + (layer.name == p.ground_layer ? "" : "_" + layer.name.substr(0, layer.name.find('.'))),
-                    layer.name, p.zone_min_thickness));
+                if (layer.role != CopperRole::signal) {
+                    root.push_back(emit_iso_void_zone(
+                        corners,
+                        uid(layer.name == p.ground_layer ? "iso-void:" + i.ref : "iso-void:" + i.ref + ":" + layer.name),
+                        "ethernet_isolation_void_" + i.ref + (layer.name == p.ground_layer ? "" : "_" + layer.name.substr(0, layer.name.find('.'))),
+                        layer.name, p.zone_min_thickness));
+                } else if (layer.name != front && layer.name != back) {
+                    root.push_back(emit_iso_keepout_zone(
+                        body_corners,
+                        uid("iso-keepout:" + i.ref + ":" + layer.name),
+                        "ethernet_isolation_keepout_" + i.ref + "_" + layer.name.substr(0, layer.name.find('.')),
+                        layer.name, p.zone_min_thickness));
+                }
             }
+        }
     auto thermal = thermal_nodes(m, p, uid, result, counts);
     root.insert(root.end(), thermal.zones.begin(), thermal.zones.end());
     if (m.som_core) {

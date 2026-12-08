@@ -1,4 +1,6 @@
 #include "schgen/board_power.hpp"
+#include "schgen/board_schematic.hpp"
+#include "schgen/rail_currents.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,8 +13,14 @@ namespace {
 using namespace schgen;
 namespace fs = std::filesystem;
 
-constexpr double input_volts = 20.0, target_volts = 5.0, fixed_volts = 1.8, feedback_vref = 1.0;
+constexpr double input_volts = 20.0, target_volts = 5.0, fixed_volts = 1.8, feedback_vref = 1.0, battery_volts = 16.8;
 constexpr double top_ohms = 40200.0, bottom_ohms = 10000.0, mutated_top_ohms = 33000.0;
+constexpr double esc_amps = 5.0, bias_amps = 0.01, chain_amps = esc_amps + bias_amps, pack_volts = 25.2, pack_min_volts = 9.0;
+constexpr double logic_amps = 1.0, side_amps = 0.5, near_amps = 0.2, tie_amps = 0.3, usb_volts = 20.0, low_volts = 8.0;
+constexpr double buck_amps = 1.0, buck_min_volts = 8.0;
+constexpr std::int32_t battery_band = 3;
+const char* const fet_symbol = "Transistor_FET:Q_NMOS_GSD";
+const char* const pack_source = R"({"rail": "+BAT", "volts": 25.2, "volts_min": 9.0, "amps": 30, "basis": "6S pack, 3S floor"})";
 std::size_t checks = 0;
 
 void require(bool condition, const std::string& why) { ++checks; if (!condition) throw std::runtime_error(why); }
@@ -49,6 +57,235 @@ CircuitSheetIr buck_sheet(const std::string& top) {
               net("+VOUT_T", "power", {{"L1", "2"}, {"R1", "1"}}), net("FB_T", "signal", {{"U1", "4"}, {"R1", "2"}, {"R2", "1"}}),
               net("GND", "ground", {{"R2", "2"}})};
     return c;
+}
+
+CircuitSheetIr battery_sheet() {
+    CircuitSheetIr c;
+    c.name = "battery";
+    c.parts = {part("J1", "XT60PW-M:XT60PW-M", "XT60"), part("F1", "Device:R", "fuse"), part("Q1", fet_symbol, "Q"),
+               part("Q2", fet_symbol, "Q"), part("RS1", "Device:R", "5m"), part("U1", "INA237AIDGSR:INA237AIDGSR", "INA237"),
+               part("D1", "Device:LED", "red"), part("J2", "XT60PW-M:XT60PW-M", "XT60")};
+    c.nets = {net("+OUT", "power", {{"RS1", "2"}, {"U1", "1"}, {"D1", "1"}, {"J2", "1"}}),
+              net("+PROT", "power", {{"Q2", "3"}, {"RS1", "1"}, {"U1", "2"}}),
+              net("+MID", "power", {{"Q1", "3"}, {"Q2", "2"}}),
+              net("+BAT_F", "power", {{"F1", "2"}, {"Q1", "2"}}),
+              net("+BAT", "power", {{"J1", "1"}, {"F1", "1"}}),
+              net("GATE1", "signal", {{"Q1", "1"}}), net("GATE2", "signal", {{"Q2", "1"}}),
+              net("GND", "ground", {{"J1", "2"}, {"J2", "2"}, {"D1", "2"}, {"U1", "3"}})};
+    c.loads = {{"+OUT", esc_amps, "ESC", std::string("J2")}, {"+OUT", bias_amps, "rail-live LED", std::nullopt}};
+    return c;
+}
+
+CircuitSheetIr or_sheet() {
+    CircuitSheetIr c;
+    c.name = "logic";
+    c.parts = {part("QA", fet_symbol, "Q"), part("QB", fet_symbol, "Q"), part("R9", "Device:R", "0R")};
+    c.nets = {net("+VIN", "power", {{"QA", "3"}, {"QB", "3"}}), net("+VA", "power", {{"QA", "2"}, {"R9", "1"}}),
+              net("+VB", "power", {{"QB", "2"}}), net("+DEAD", "power", {{"R9", "2"}}),
+              net("GA", "signal", {{"QA", "1"}}), net("GB", "signal", {{"QB", "1"}})};
+    c.loads = {{"+VIN", logic_amps, "logic", std::nullopt}, {"+VB", side_amps, "side", std::nullopt}, {"+VA", near_amps, "near", std::nullopt}};
+    return c;
+}
+
+const PowerBridge* bridge_of(const PowerCheckResult& power, const std::string& ref) {
+    const auto found = std::find_if(power.bridges.begin(), power.bridges.end(), [&](const PowerBridge& b) { return b.ref == ref; });
+    return found == power.bridges.end() ? nullptr : &*found;
+}
+
+double total_of(const PowerCheckResult& power, const std::string& rail) {
+    const auto found = std::find_if(power.rails.begin(), power.rails.end(), [&](const auto& entry) { return entry.first == rail; });
+    if (found == power.rails.end()) throw std::runtime_error("no total for " + rail);
+    return found->second;
+}
+
+bool flows(const PowerCheckResult& power, const std::string& ref, const std::string& from, const std::string& to) {
+    const PowerBridge* b = bridge_of(power, ref);
+    return b && b->from == from && b->to == to;
+}
+
+bool has_text(const std::vector<std::string>& lines, const std::string& text) {
+    return std::any_of(lines.begin(), lines.end(), [&](const std::string& line) { return line.find(text) != std::string::npos; });
+}
+
+void series_transistors() {
+    const ModuleDefinition module;
+    const std::vector<ProjectCircuit> sheets{{"battery", {}, battery_sheet()}};
+    const auto policy = explicit_power_policy(power_of(std::string(R"({"sources": [)") + pack_source + R"(], "rails": [], "inlet": null})"), module);
+    const auto detected = detect_power_regulators(sheets, policy);
+    require(detected.bridges.size() == 4 && bridge_of(detected, "Q1") && bridge_of(detected, "Q2") && !bridge_of(detected, "U1"),
+            "a transistor on two rails is a series bridge; an IC on two rails is not");
+    require(bridge_of(detected, "Q1")->from == "+MID" && bridge_of(detected, "F1")->from == "+BAT_F", "detection keeps the net order");
+    CircuitSheetIr odd;
+    odd.name = "odd";
+    odd.parts = {part("Q3", fet_symbol, "Q"), part("Q4", fet_symbol, "Q")};
+    odd.nets = {net("+X3", "power", {{"Q3", "1"}}), net("+Y3", "power", {{"Q3", "2"}}), net("+Z3", "power", {{"Q3", "3"}}),
+                net("+Z4", "power", {{"Q4", "3"}}), net("GATE4", "signal", {{"Q4", "1"}}), net("GND", "ground", {{"Q4", "2"}})};
+    require(detect_power_regulators({{"odd", {}, odd}}, policy).bridges.empty(), "a transistor on three rails or on one rail is no bridge");
+    CircuitSheetIr unknown;
+    unknown.name = "unknown";
+    unknown.parts = {part("Q5", "Nowhere:FET", "Q")};
+    unknown.nets = {net("+U1", "power", {{"Q5", "2"}}), net("+U2", "power", {{"Q5", "3"}}), net("GU", "signal", {{"Q5", "1"}})};
+    const auto classless = failure([&] { detect_power_regulators({{"unknown", {}, unknown}}, policy); });
+    require(classless.find("Nowhere:FET") != std::string::npos && classless.find("no class") != std::string::npos,
+            "a part on two rails whose symbol has no class refuses: " + classless);
+
+    const auto& facts = default_part_facts();
+    const auto bare = failure([&] { board_power_policy(power_of(std::string(R"({"sources": [)") + pack_source + R"(], "rails": [], "inlet": null})"), module, {}, {}, sheets, facts); });
+    require(bare.find("+MID") != std::string::npos && bare.find("+PROT") != std::string::npos && bare.find("+BAT_F") == std::string::npos,
+            "a transistor passes no voltage, a fuse resistor does: " + bare);
+    CircuitSheetIr ored = or_sheet();
+    const auto or_power = power_of(R"({"sources": [{"rail": "+VA", "volts": 20, "amps": 3, "basis": "PD"}, {"rail": "+VB", "volts": 8, "amps": 3, "basis": "pre-regulator"}],
+        "rails": [{"rail": "+VIN", "volts": 20, "basis": "OR output, worst case"}], "inlet": null})");
+    const auto or_policy = board_power_policy(or_power, module, {}, {}, {{"logic", {}, ored}}, facts);
+    require(rail_volts("+VIN", or_policy) == usb_volts && rail_volts("+DEAD", or_policy) == usb_volts && rail_volts("+VB", or_policy) == low_volts,
+            "an OR of 20 V and 8 V into one stated rail is not two voltages");
+}
+
+void chain_direction() {
+    const ModuleDefinition module;
+    const std::vector<ProjectCircuit> sheets{{"battery", {}, battery_sheet()}};
+    const auto policy = explicit_power_policy(power_of(std::string(R"({"sources": [)") + pack_source + R"(], "rails": [], "inlet": null})"), module);
+    const auto power = analyze_power(sheets, policy);
+    require(power.ok() && power.findings.empty() && power.warnings.empty(), "the battery chain resolves with no finding");
+    require(flows(power, "F1", "+BAT", "+BAT_F") && flows(power, "Q1", "+BAT_F", "+MID") && flows(power, "Q2", "+MID", "+PROT") &&
+                flows(power, "RS1", "+PROT", "+OUT"),
+            "every bridge of the chain is rewritten upstream to downstream");
+    for (const auto* rail : {"+OUT", "+PROT", "+MID", "+BAT_F", "+BAT"})
+        require(total_of(power, rail) == chain_amps, std::string("the whole draw reaches ") + rail);
+    require(power.source_load.size() == 1 && power.source_load.front().second == chain_amps, "the source sees the chain draw");
+
+    const auto or_policy = explicit_power_policy(power_of(R"({"sources": [{"rail": "+VA", "volts": 20, "amps": 3, "basis": "PD"}, {"rail": "+VB", "volts": 8, "amps": 3, "basis": "pre-regulator"}],
+        "rails": [{"rail": "+VIN", "volts": 20, "basis": "OR output"}], "inlet": null})"), module);
+    const auto ored = analyze_power({{"logic", {}, or_sheet()}}, or_policy);
+    require(flows(ored, "QA", "+VA", "+VIN") && flows(ored, "QB", "+VB", "+VIN"), "each OR transistor flows from its own input into the shared rail");
+    require(flows(ored, "R9", "+VA", "+DEAD") && total_of(ored, "+DEAD") == 0, "a dead-end rail hangs below its fed rail and carries nothing");
+    require(total_of(ored, "+VIN") == logic_amps && total_of(ored, "+VA") == near_amps + logic_amps && total_of(ored, "+VB") == side_amps + logic_amps,
+            "each OR input carries the whole OR rail, worst case for that source alone");
+    require(ored.findings.empty(), "the OR resolves with no finding");
+
+    CircuitSheetIr tie;
+    tie.name = "tie";
+    tie.parts = {part("R5", "Device:R", "0R")};
+    tie.nets = {net("+P1", "power", {{"R5", "1"}}), net("+P2", "power", {{"R5", "2"}})};
+    tie.loads = {{"+P1", near_amps, "a", std::nullopt}, {"+P2", tie_amps, "b", std::nullopt}};
+    const auto open = analyze_power({{"tie", {}, tie}}, explicit_power_policy(power_of(R"({"sources": [], "rails": [], "inlet": null})"), module));
+    require(open.bridges.empty() && total_of(open, "+P1") == near_amps && total_of(open, "+P2") == tie_amps, "an unresolved bridge carries no booked current");
+    require(has_text(open.findings, "BRIDGE DIRECTION UNRESOLVED: tie:R5 joins +P1 and +P2: both rails carry load and neither is fed"),
+            "an unresolved bridge is a finding naming the part and its rails");
+    const auto both = analyze_power({{"tie", {}, tie}}, explicit_power_policy(power_of(R"({"sources": [{"rail": "+P1", "volts": 5, "amps": 1, "basis": "a"}, {"rail": "+P2", "volts": 5, "amps": 1, "basis": "b"}], "rails": [], "inlet": null})"), module));
+    require(both.bridges.empty() && has_text(both.findings, "both rails carry load and both are fed"), "two fed, loaded rails tied together are never guessed");
+    const auto restored = power_result_from_json(power_result_json(power));
+    require(restored.bridges.size() == power.bridges.size() && restored.bridges.front().from == power.bridges.front().from, "directed bridges survive transport");
+}
+
+void draw_at_part() {
+    const ModuleDefinition module;
+    const CircuitSheetIr battery = battery_sheet();
+    const auto policy = explicit_power_policy(power_of(std::string(R"({"sources": [)") + pack_source + R"(], "rails": [], "inlet": null})"), module);
+    const auto power = analyze_power({{"battery", {}, battery}}, policy);
+    const auto* draws = &power.draws.front().second;
+    require(power.draws.size() == 1 && draws->size() == 2 && draws->front().at == std::optional<std::string>("J2") && !draws->back().at,
+            "a draw keeps the part it stands at");
+    const auto restored = power_result_from_json(power_result_json(power));
+    require(restored.draws.front().second.front().at == std::optional<std::string>("J2") && !restored.draws.front().second.back().at, "the part survives transport");
+    require(power_report(power, "fixture", policy).find("ESC [at J2]") != std::string::npos, "the report names the part a draw stands at");
+    const auto name = [](const std::string& ref) { return board_renamed_ref(ref, battery_band, "battery"); };
+    std::vector<PcbCheckInstance> parts;
+    const auto add = [&](const std::string& ref, PartClass klass, const std::vector<std::pair<std::string, std::string>>& pads) {
+        PcbCheckInstance p;
+        p.ref = name(ref);
+        p.sheet = "battery";
+        p.part_class = klass;
+        for (const auto& [pad, rail] : pads) p.pad_nets[pad] = {1, rail};
+        parts.push_back(p);
+    };
+    add("J1", PartClass::connector, {{"1", "+BAT"}, {"2", "GND"}});
+    add("F1", PartClass::resistor, {{"1", "+BAT"}, {"2", "+BAT_F"}});
+    add("Q1", PartClass::transistor, {{"1", "GATE1"}, {"2", "+BAT_F"}, {"3", "+MID"}});
+    add("Q2", PartClass::transistor, {{"1", "GATE2"}, {"2", "+MID"}, {"3", "+PROT"}});
+    add("RS1", PartClass::resistor, {{"1", "+PROT"}, {"2", "+OUT"}});
+    add("U1", PartClass::integrated_circuit, {{"1", "+OUT"}, {"2", "+PROT"}, {"3", "GND"}});
+    add("D1", PartClass::led, {{"1", "+OUT"}, {"2", "GND"}});
+    add("J2", PartClass::connector, {{"1", "+OUT"}, {"2", "GND"}});
+    const SheetIndex index{{"battery", battery_band}};
+    const auto currents = rail_pin_currents(parts, power, index, "GND");
+    const auto pin = [&](const std::string& ref, const std::string& pad) {
+        const auto found = currents.pins.find(name(ref) + "." + pad);
+        return found == currents.pins.end() ? 0.0 : found->second;
+    };
+    require(pin("J2", "1") == -esc_amps, "the whole ESC draw stands at J2");
+    require(pin("U1", "1") == -bias_amps / 2 && pin("D1", "1") == -bias_amps / 2, "a draw with no part is shared by the other parts on the rail");
+    require(currents.report.find(name("J2") + ", the part the draw on sheet battery names") != std::string::npos, "the report says where the draw stands");
+    require(pin("Q1", "3") == chain_amps && pin("Q1", "2") == -chain_amps && pin("RS1", "2") == chain_amps && pin("RS1", "1") == -chain_amps,
+            "series elements feed their downstream rail and draw from their upstream rail");
+    require(pin("J1", "1") == chain_amps, "the inlet connector feeds the whole chain");
+    require(currents.taps.at(name("U1") + ".1") == name("RS1") + ".2" && currents.taps.at(name("U1") + ".2") == name("RS1") + ".1", "the monitor senses across the shunt");
+    auto missing = parts;
+    missing.pop_back();
+    const auto lost = failure([&] { rail_pin_currents(missing, power, index, "GND"); });
+    require(lost.find("J2") != std::string::npos && lost.find("does not place") != std::string::npos, "a draw at a part the board does not place refuses: " + lost);
+}
+
+void minimum_volts() {
+    const auto source = power_of(std::string(R"({"sources": [)") + pack_source + R"(], "rails": [{"rail": "+R", "volts": 12, "volts_min": 12, "basis": "x"}], "inlet": null})");
+    require(source.sources.front().volts_min == pack_min_volts && source.rails.front().volts_min && !power_of(R"({"sources": [], "rails": [], "inlet": null})").inlet,
+            "volts_min is read on sources and rails");
+    const auto bad = [](const std::string& row) { return failure([&] { power_of(R"({"sources": [], "rails": [)" + row + R"(], "inlet": null})"); }); };
+    require(bad(R"({"rail": "+A", "volts": 5, "volts_min": 6, "basis": "x"})").find("volts_min") != std::string::npos, "a minimum above volts refuses");
+    require(bad(R"({"rail": "+A", "volts": 5, "volts_min": 0, "basis": "x"})").find("volts_min") != std::string::npos, "a zero minimum refuses");
+    require(bad(R"({"rail": "+A", "volts": 5, "volts_min": "4", "basis": "x"})").find("volts_min") != std::string::npos, "a minimum that is not a number refuses");
+    require(bad(R"({"rail": "+A", "volts": null, "volts_min": 4, "basis": "x"})").find("volts_min") != std::string::npos, "a minimum with no voltage refuses");
+    require(failure([] { power_of(R"({"sources": [{"rail": "+A", "volts": 5, "volts_min": 6, "amps": 1, "basis": "x"}], "rails": [], "inlet": null})"); }).find("volts_min") != std::string::npos,
+            "a source minimum above volts refuses");
+    require(failure([] { power_of(R"({"sources": [{"rail": "+A", "supplier": "module", "volts_min": 3}], "rails": [], "inlet": null})"); }).find("volts_min") != std::string::npos,
+            "a module-supplied source states no minimum");
+
+    const ModuleDefinition module;
+    const auto& facts = default_part_facts();
+    const std::vector<ProjectCircuit> battery{{"battery", {}, battery_sheet()}};
+    const auto chain = board_power_policy(power_of(std::string(R"({"sources": [)") + pack_source + R"(], "rails": [{"rail": "+MID", "volts": 25.2, "volts_min": 9.0, "basis": "FET node"}, {"rail": "+PROT", "volts": 25.2, "volts_min": 9.0, "basis": "FET output"}], "inlet": null})"),
+                                          module, {}, {}, battery, facts);
+    require(rail_volts_min("+BAT_F", chain) == pack_min_volts && rail_volts_min("+OUT", chain) == pack_min_volts && rail_volts("+OUT", chain) == pack_volts,
+            "a pass-through carries the minimum with the voltage");
+    const auto two = failure([&] { board_power_policy(power_of(std::string(R"({"sources": [)") + pack_source + R"(], "rails": [{"rail": "+MID", "volts": 25.2, "basis": "FET node"}, {"rail": "+PROT", "volts": 25.2, "volts_min": 9.0, "basis": "FET output"}, {"rail": "+OUT", "volts": 25.2, "volts_min": 10.0, "basis": "stated"}], "inlet": null})"),
+                                                         module, {}, {}, battery, facts); });
+    require(two.find("+OUT") != std::string::npos && two.find("minimum") != std::string::npos, "a rail reached with two minimum voltages refuses: " + two);
+    const auto report = power_report(analyze_power(battery, chain), "fixture", chain);
+    require(report.find("25.2 V (min 9.0 V)  limit") != std::string::npos && report.find("@ 25.2 V (min 9.0 V)") != std::string::npos, "the report shows the minimum");
+
+    CircuitSheetIr buck = buck_sheet("40k2");
+    buck.loads = {{"+VOUT_T", buck_amps, "load", std::nullopt}};
+    const std::vector<ProjectCircuit> buck_sheets{{"buck", {}, buck}};
+    const auto rails = std::string(R"("rails": [{"rail": "+VOUT_T", "volts": 5, "basis": "target"}], "inlet": null})");
+    const auto low = board_power_policy(power_of(R"({"sources": [{"rail": "+VIN_T", "volts": 20, "volts_min": 8, "amps": 3, "basis": "bench"}], )" + rails), module, {}, {}, buck_sheets, facts);
+    const auto high = board_power_policy(power_of(R"({"sources": [{"rail": "+VIN_T", "volts": 20, "amps": 3, "basis": "bench"}], )" + rails), module, {}, {}, buck_sheets, facts);
+    const auto at_low = analyze_power(buck_sheets, low), at_high = analyze_power(buck_sheets, high);
+    require(at_low.regs.size() == 1 && at_low.regs.front().i_in == target_volts * buck_amps / (buck_min_volts * at_low.regs.front().eff),
+            "a buck draws its input current at the lowest input voltage");
+    require(at_high.regs.front().i_in == target_volts * buck_amps / (input_volts * at_high.regs.front().eff), "with no minimum the stated voltage is used");
+    require(at_low.regs.front().i_in > at_high.regs.front().i_in, "the minimum is the worst case");
+
+    const SheetIndex sw_index{{"buck", battery_band}};
+    const auto sw_ref = [](const std::string& ref) { return board_renamed_ref(ref, battery_band, "buck"); };
+    std::vector<PcbCheckInstance> sw_parts;
+    const auto add_sw = [&](const std::string& ref, PartClass klass, const std::vector<std::pair<std::string, std::string>>& pads) {
+        PcbCheckInstance p;
+        p.ref = sw_ref(ref);
+        p.sheet = "buck";
+        p.part_class = klass;
+        for (const auto& [pad, net_name] : pads) p.pad_nets[pad] = {1, net_name};
+        sw_parts.push_back(p);
+    };
+    add_sw("U1", PartClass::integrated_circuit, {{"8", "+VIN_T"}, {"10", "SW_T"}});
+    add_sw("L1", PartClass::inductor, {{"1", "SW_T"}, {"2", "+VOUT_T"}});
+    add_sw("R1", PartClass::resistor, {{"1", "+VOUT_T"}, {"2", "FB_T"}});
+    add_sw("R2", PartClass::resistor, {{"1", "FB_T"}, {"2", "GND"}});
+    const auto sw_currents = rail_pin_currents(sw_parts, at_high, sw_index, "GND");
+    require(std::abs(sw_currents.pins.at(sw_ref("U1") + ".10") - buck_amps) < 1e-9 &&
+                std::abs(sw_currents.pins.at(sw_ref("L1") + ".1") + buck_amps) < 1e-9,
+            "buck switching node carries regulator output current from IC SW pin to inductor SW pin");
+    require(sw_currents.report.find("switching node SW_T") != std::string::npos,
+            "rail pin current report documents switching node ampacity");
 }
 
 void loader() {
@@ -123,6 +360,17 @@ void derivation() {
     require(twice.find("+OUT_T") != std::string::npos && twice.find("two homes") != std::string::npos, "an entry for a derivable rail is a second home: " + twice);
     const auto clash = failure([&] { board_power_policy(power_of(R"({"sources": [{"rail": "+IN_T", "volts": 3.3, "amps": 1, "basis": "bench"}], "rails": [{"rail": "+LINK_T", "volts": 2.5, "basis": "wrong"}], "inlet": null})"), module, {}, {}, ldo_sheets, facts); });
     require(clash.find("+LINK_T") != std::string::npos, "a bridge between two different voltages fails: " + clash);
+
+    CircuitSheetIr fused;
+    fused.name = "fused";
+    fused.parts = {part("F1", "0458010.DR:0458010.DR", "10A")};
+    fused.nets = {net("+BATT_T", "power", {{"F1", "1"}}), net("+FUSED_T", "power", {{"F1", "2"}})};
+    const auto battery = power_of(R"({"sources": [{"rail": "+BATT_T", "volts": 16.8, "amps": 10, "basis": "bench"}], "rails": [], "inlet": null})");
+    const auto through = board_power_policy(battery, module, {}, {}, {{"fused", {}, fused}}, facts);
+    require(rail_volts("+FUSED_T", through) == battery_volts, "a fuse passes its input voltage to the rail behind it");
+    const auto behind = std::find_if(through.rails.begin(), through.rails.end(), [](const auto& rail) { return rail.first == "+FUSED_T"; });
+    require(behind != through.rails.end() && behind->second.basis.find("fused:F1 (fuse)") != std::string::npos,
+            "the rail behind a fuse names the fuse as its pass-through: " + (behind == through.rails.end() ? std::string("none") : behind->second.basis));
 }
 }
 
@@ -132,6 +380,10 @@ int main(int argc, char** argv) {
         loader();
         module_keys(root);
         derivation();
+        series_transistors();
+        chain_direction();
+        draw_at_part();
+        minimum_volts();
         std::cout << checks << " board power contracts passed\n";
         return 0;
     } catch (const std::exception& e) {

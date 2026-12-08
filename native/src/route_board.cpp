@@ -1,7 +1,11 @@
 #include "schgen/route_board.hpp"
+#include "schgen/route_guard.hpp"
+#include "schgen/route_islands.hpp"
+#include "schgen/route_power.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace schgen::route {
 namespace {
@@ -9,6 +13,14 @@ namespace {
 const Nm cell = static_cast<Nm>(constants::index_cell.value);
 
 Nm floor_cell(Nm value) { return value >= 0 ? value / cell : -((-value + cell - 1) / cell); }
+
+Box reach_box(const Item& item, Nm margin) {
+    Box box = item.shape.bound();
+    if (item.drill > 0) box = layout::united(box, disc(item.shape.core[0], item.drill / 2).bound());
+    return layout::grown(box, margin);
+}
+
+bool within_reach(const Box& first, const Box& second) { return first.x0 <= second.x1 && second.x0 <= first.x1 && first.y0 <= second.y1 && second.y0 <= first.y1; }
 
 }
 
@@ -247,6 +259,12 @@ bool Board::gap_holds(std::size_t layer, Point at, int net) const {
     return false;
 }
 
+bool Board::iso_allows(const std::string& owner, int net) const {
+    if (net == no_net) return false;
+    const auto found = iso_allowed.find(owner);
+    return found != iso_allowed.end() && std::binary_search(found->second.begin(), found->second.end(), net);
+}
+
 bool Board::routable(int net, std::size_t layer) const {
     if (rules.layers[layer].kind != LayerKind::signal) return false;
     const std::vector<char>& allowed = rules.classes[nets[static_cast<std::size_t>(net)].net_class].layers;
@@ -278,6 +296,11 @@ Item via(const Board& board, int net, Point at) {
     return {ItemKind::via, net, kind.first, kind.last, disc(at, half), kind.drill, {}};
 }
 
+bool in_own_pad(const Item& drilled, const Item& pad) {
+    return drilled.kind == ItemKind::via && pad.kind == ItemKind::pad && pad.first == pad.last && drilled.net != no_net && pad.net == drilled.net && drilled.first <= pad.first &&
+           pad.first <= drilled.last && touching(disc(drilled.shape.core[0], drilled.drill / 2), pad.shape);
+}
+
 const char* kind_name(ItemKind kind) {
     switch (kind) {
     case ItemKind::pad: return "pad";
@@ -293,8 +316,46 @@ World::World(const Board& board) : board_(board) {
     for (const NetClass& entry : board.rules.classes) reach_ = std::max(reach_, entry.clearance);
     for (const Item& item : board.fixed) reach_ = std::max(reach_, item.clearance);
     reach_ = std::max({reach_, board.rules.hole_clearance, board.rules.hole_spacing});
-    for (Item item : board.fixed) {
+    grid_column_ = floor_cell(board.outline.x0 - reach_);
+    grid_row_ = floor_cell(board.outline.y0 - reach_);
+    grid_columns_ = floor_cell(board.outline.x1 + reach_) - grid_column_ + 1;
+    grid_rows_ = floor_cell(board.outline.y1 + reach_) - grid_row_ + 1;
+    grid_.assign(board.rules.layers.size() * static_cast<std::size_t>(grid_columns_ * grid_rows_), {});
+    std::vector<std::size_t> sensing;
+    for (std::size_t id = 0; id < board.fixed.size(); ++id) {
+        const Item& item = board.fixed[id];
+        if (item.owner == planned_sense || (item.kind == ItemKind::pad && board.taps.count(item.owner) != 0)) sensing.push_back(id);
+    }
+    std::vector<std::size_t> group(sensing.size());
+    std::iota(group.begin(), group.end(), std::size_t{0});
+    const auto root = [&](std::size_t node) {
+        while (group[node] != node) node = group[node] = group[group[node]];
+        return node;
+    };
+    for (std::size_t a = 0; a < sensing.size(); ++a)
+        for (std::size_t b = a + 1; b < sensing.size(); ++b) {
+            const Item& one = board.fixed[sensing[a]];
+            const Item& other = board.fixed[sensing[b]];
+            if (one.net == other.net && one.first <= other.last && other.first <= one.last && touching(one.shape, other.shape)) group[root(a)] = root(b);
+        }
+    std::map<std::size_t, std::string> pin_of;
+    for (std::size_t index = 0; index < sensing.size(); ++index)
+        if (board.fixed[sensing[index]].kind == ItemKind::pad) pin_of[root(index)] = board.fixed[sensing[index]].owner;
+    std::map<std::size_t, std::string> sensed_by;
+    for (std::size_t index = 0; index < sensing.size(); ++index) {
+        if (board.fixed[sensing[index]].owner != planned_sense) continue;
+        const auto pin = pin_of.find(root(index));
+        if (pin == pin_of.end()) throw RouteError("route: planned sense copper of " + board.nets[static_cast<std::size_t>(board.fixed[sensing[index]].net)].name + " touches no sense pin");
+        sensed_by[sensing[index]] = pin->second;
+    }
+    for (std::size_t id = 0; id < board.fixed.size(); ++id) {
+        Item item = board.fixed[id];
         item.sense = item.sense || (item.kind == ItemKind::pad && board.taps.count(item.owner) != 0);
+        const auto pin = sensed_by.find(id);
+        if (pin != sensed_by.end()) {
+            item.sense = true;
+            item.owner = pin->second;
+        }
         add(item);
     }
     fixed_ = items_.size();
@@ -302,32 +363,31 @@ World::World(const Board& board) : board_(board) {
     for (const Layer& layer : board.rules.layers) planes_.emplace_back(layer, board.outline);
 }
 
-World::Key World::key(std::size_t layer, Nm column, Nm row) {
-    const std::uint64_t bits = 26, mask = (std::uint64_t{1} << bits) - 1;
-    return (static_cast<std::uint64_t>(layer) << (bits + bits)) | ((static_cast<std::uint64_t>(column) & mask) << bits) | (static_cast<std::uint64_t>(row) & mask);
+template <typename Visit> void World::each_bucket(std::size_t first, std::size_t last, Box box, const Visit& visit) const {
+    const Nm low_column = std::clamp<Nm>(floor_cell(box.x0) - grid_column_, 0, grid_columns_ - 1), high_column = std::clamp<Nm>(floor_cell(box.x1) - grid_column_, 0, grid_columns_ - 1);
+    const Nm low_row = std::clamp<Nm>(floor_cell(box.y0) - grid_row_, 0, grid_rows_ - 1), high_row = std::clamp<Nm>(floor_cell(box.y1) - grid_row_, 0, grid_rows_ - 1);
+    for (std::size_t layer = first; layer <= last; ++layer)
+        for (Nm column = low_column; column <= high_column; ++column)
+            for (Nm row = low_row; row <= high_row; ++row) visit(static_cast<std::size_t>((static_cast<Nm>(layer) * grid_columns_ + column) * grid_rows_ + row));
 }
 
 template <typename Visit> void World::each_cell(const Item& item, const Visit& visit) const {
     const Box bound = item.shape.bound();
-    for (std::size_t layer = item.first; layer <= item.last; ++layer)
-        for (Nm column = floor_cell(bound.x0 - reach_); column <= floor_cell(bound.x1 + reach_); ++column)
-            for (Nm row = floor_cell(bound.y0 - reach_); row <= floor_cell(bound.y1 + reach_); ++row) visit(key(layer, column, row));
+    each_bucket(item.first, item.last, {bound.x0 - reach_, bound.y0 - reach_, bound.x1 + reach_, bound.y1 + reach_}, [&](std::size_t slot) { visit(grid_[slot]); });
 }
 
 void World::index(std::size_t id, bool insert) {
     const Item& item = items_[id];
-    const Box bound = item.shape.bound();
-    for (std::size_t layer = item.first; layer <= item.last; ++layer)
-        for (Nm column = floor_cell(bound.x0); column <= floor_cell(bound.x1); ++column)
-            for (Nm row = floor_cell(bound.y0); row <= floor_cell(bound.y1); ++row) {
-                std::vector<std::size_t>& bucket = cells_[key(layer, column, row)];
-                if (insert) bucket.push_back(id);
-                else bucket.erase(std::remove(bucket.begin(), bucket.end(), id), bucket.end());
-            }
+    each_bucket(item.first, item.last, item.shape.bound(), [&](std::size_t slot) {
+        std::vector<std::size_t>& bucket = grid_[slot];
+        if (insert) bucket.push_back(id);
+        else bucket.erase(std::remove(bucket.begin(), bucket.end(), id), bucket.end());
+    });
 }
 
 bool World::kept_apart(const Item& candidate, const Item& other) const {
-    if (candidate.sense == other.sense) return false;
+    if (!candidate.sense && !other.sense) return false;
+    if (candidate.sense && other.sense) return candidate.owner != other.owner;
     const Item& sensing = candidate.sense ? candidate : other;
     const Item& met = candidate.sense ? other : candidate;
     if (met.kind != ItemKind::pad) return true;
@@ -339,8 +399,12 @@ bool World::kept_apart(const Item& candidate, const Item& other) const {
 bool World::clash(const Item& candidate, const Item& other) const {
     if (candidate.kind == ItemKind::keepout || other.kind == ItemKind::keepout) {
         if (candidate.kind == other.kind) return false;
+        const Item& ko = candidate.kind == ItemKind::keepout ? candidate : other;
+        const Item& cu = candidate.kind == ItemKind::keepout ? other : candidate;
+        if (board_.iso_allows(ko.owner, cu.net)) return false;
         return touching(candidate.shape, other.shape);
     }
+    if (!board_.rules.pad_vias && (in_own_pad(candidate, other) || in_own_pad(other, candidate))) return true;
     const bool same = candidate.net != no_net && candidate.net == other.net && !kept_apart(candidate, other);
     if (candidate.drill > 0 && other.drill > 0 && !(same && candidate.shape.core[0] == other.shape.core[0])) {
         const Shape first = disc(candidate.shape.core[0], candidate.drill / 2), second = disc(other.shape.core[0], other.drill / 2);
@@ -354,13 +418,46 @@ bool World::clash(const Item& candidate, const Item& other) const {
     return other.drill > 0 && !apart(disc(other.shape.core[0], other.drill / 2), candidate.shape, board_.rules.hole_clearance);
 }
 
+template <typename Visit> void World::each_near(const Item& candidate, const Visit& visit) const {
+    const Box bound = candidate.shape.bound();
+    const Box near = reach_box(candidate, std::max({reach_, candidate.clearance, candidate.guard}) + 1);
+    const Nm low_column = std::clamp<Nm>(floor_cell(bound.x0 - reach_) - grid_column_, 0, grid_columns_ - 1), high_column = std::clamp<Nm>(floor_cell(bound.x1 + reach_) - grid_column_, 0, grid_columns_ - 1);
+    const Nm low_row = std::clamp<Nm>(floor_cell(bound.y0 - reach_) - grid_row_, 0, grid_rows_ - 1), high_row = std::clamp<Nm>(floor_cell(bound.y1 + reach_) - grid_row_, 0, grid_rows_ - 1);
+    for (std::size_t layer = candidate.first; layer <= candidate.last; ++layer)
+        for (Nm column = low_column; column <= high_column; ++column)
+            for (Nm row = low_row; row <= high_row; ++row)
+                for (const std::size_t id : grid_[static_cast<std::size_t>((static_cast<Nm>(layer) * grid_columns_ + column) * grid_rows_ + row)]) {
+                    const Reach& seat = reaches_[id];
+                    if (std::max(candidate.first, seat.layer) != layer || std::max(low_column, seat.column) != column || std::max(low_row, seat.row) != row) continue;
+                    if (live_[id] && within_reach(near, seat.box) && !visit(id)) return;
+                }
+}
+
+void World::conflicts_into(const Item& candidate, std::vector<std::size_t>& out, int ignore_net) const {
+    out.clear();
+    each_near(candidate, [&](std::size_t id) {
+        if (ignore_net != no_net && items_[id].net == ignore_net) return true;
+        if (clash(candidate, items_[id])) out.push_back(id);
+        return true;
+    });
+    if (out.size() > 1) std::sort(out.begin(), out.end());
+}
+
 std::vector<std::size_t> World::conflicts(const Item& candidate) const {
     std::vector<std::size_t> found;
-    each_cell(candidate, [&](Key cell_key) {
-        const auto bucket = cells_.find(cell_key);
-        if (bucket == cells_.end()) return;
-        for (const std::size_t id : bucket->second)
-            if (live_[id] && clash(candidate, items_[id])) found.push_back(id);
+    conflicts_into(candidate, found, no_net);
+    return found;
+}
+
+std::vector<std::size_t> World::meeting(const Item& candidate) const {
+    std::vector<std::size_t> found;
+    each_cell(candidate, [&](const std::vector<std::size_t>& bucket) {
+        for (const std::size_t id : bucket) {
+            const Item& other = items_[id];
+            if (live_[id] && other.kind != ItemKind::keepout && other.first <= candidate.last && candidate.first <= other.last &&
+                touching(candidate.shape, other.shape))
+                found.push_back(id);
+        }
     });
     std::sort(found.begin(), found.end());
     found.erase(std::unique(found.begin(), found.end()), found.end());
@@ -369,10 +466,41 @@ std::vector<std::size_t> World::conflicts(const Item& candidate) const {
 
 std::optional<Conflict> World::conflict(const Item& candidate) const {
     if (candidate.kind != ItemKind::keepout && !within(candidate.shape, board_.outline, board_.rules.edge_clearance)) return Conflict{0, true};
-    const std::vector<std::size_t> found = conflicts(candidate);
-    if (found.empty()) return std::nullopt;
-    return Conflict{found.front(), false};
+    std::optional<std::size_t> least;
+    each_near(candidate, [&](std::size_t id) {
+        if ((!least || id < *least) && clash(candidate, items_[id])) least = id;
+        return true;
+    });
+    if (!least) return std::nullopt;
+    return Conflict{*least, false};
 }
+
+bool World::clear_of(const Item& candidate) const {
+    bool clear = true;
+    each_near(candidate, [&](std::size_t id) {
+        clear = !clash(candidate, items_[id]);
+        return clear;
+    });
+    return clear;
+}
+
+PourGuard& World::guard() const {
+    if (!guard_) {
+        std::vector<std::size_t> layers(board_.rules.layers.size());
+        for (std::size_t layer = 0; layer < layers.size(); ++layer) layers[layer] = layer;
+        guard_ = std::make_shared<PourGuard>(*this, layers, true);
+    }
+    if (!guard_->lonely().empty()) throw RouteError(guard_->lonely().front());
+    return *guard_;
+}
+
+bool World::guard_quiet(const Item& drilled) const { return guard().quiet(drilled); }
+
+bool World::pours_admit(const Item& drilled) const { return guard().admits(drilled); }
+
+bool World::pour_holds(int net) const { return guard().holds(net); }
+
+void World::verify_guard() const { guard().verify_caches(true); }
 
 bool World::pierces_safely(const Item& drilled) const {
     static const std::vector<std::pair<double, double>> ring = [] {
@@ -384,10 +512,12 @@ bool World::pierces_safely(const Item& drilled) const {
         }
         return out;
     }();
+    if (!guard().admits(drilled)) return false;
     const Point at = drilled.shape.core[0];
     for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
         const Layer& on = board_.rules.layers[layer];
-        if (on.kind != LayerKind::plane || on.regions.size() < 2) continue;
+        if (on.kind != LayerKind::plane || on.regions.empty()) continue;
+        if (on.regions.size() < 2) continue;
         Nm gap = 0, least = 0;
         for (const Region& region : on.regions) {
             gap = std::max(gap, region.clearance);
@@ -401,17 +531,14 @@ bool World::pierces_safely(const Item& drilled) const {
             return on.pour_at(point, grid);
         };
         std::vector<const Item*> holes;
-        for (Nm column = floor_cell(at.x - far - gap); column <= floor_cell(at.x + far + gap); ++column)
-            for (Nm row = floor_cell(at.y - far - gap); row <= floor_cell(at.y + far + gap); ++row) {
-                const auto bucket = cells_.find(key(layer, column, row));
-                if (bucket == cells_.end()) continue;
-                for (const std::size_t id : bucket->second) {
-                    const Item& item = items_[id];
-                    if (!live_[id] || item.kind == ItemKind::keepout || (item.drill == 0 && item.first == item.last)) continue;
-                    if ((item.net == drilled.net && item.shape.core[0] == at) || apart(disc(at, far), item.shape, gap)) continue;
-                    if (std::find(holes.begin(), holes.end(), &item) == holes.end()) holes.push_back(&item);
-                }
+        each_bucket(layer, layer, {at.x - far - gap, at.y - far - gap, at.x + far + gap, at.y + far + gap}, [&](std::size_t slot) {
+            for (const std::size_t id : grid_[slot]) {
+                const Item& item = items_[id];
+                if (!live_[id] || item.kind == ItemKind::keepout || (item.drill == 0 && item.first == item.last)) continue;
+                if ((item.net == drilled.net && item.shape.core[0] == at) || apart(disc(at, far), item.shape, gap)) continue;
+                if (std::find(holes.begin(), holes.end(), &item) == holes.end()) holes.push_back(&item);
             }
+        });
         const Box around{at.x - far, at.y - far, at.x + far, at.y + far};
         if (holes.empty() && grid->uniform(on, around) &&
             std::none_of(on.voids.begin(), on.voids.end(), [&](const Box& box) { return box.x0 <= around.x1 && around.x0 <= box.x1 && box.y0 <= around.y1 && around.y0 <= box.y1; }))
@@ -437,11 +564,50 @@ bool World::pierces_safely(const Item& drilled) const {
     return true;
 }
 
+struct MainIslands {
+    std::vector<Islands> layers;
+    std::vector<std::map<int, std::size_t>> largest;
+};
+
+bool World::lands_on_main_plane(std::size_t layer, const Item& drilled) const {
+    if (layer >= board_.rules.layers.size() || board_.rules.layers[layer].kind != LayerKind::plane || drilled.net == no_net) return false;
+    if (!main_islands_) {
+        auto built = std::make_shared<MainIslands>();
+        std::vector<const Item*> fixed_drilled;
+        for (const Item& item : board_.fixed)
+            if (item.kind != ItemKind::keepout && (item.drill > 0 || item.first != item.last)) fixed_drilled.push_back(&item);
+        built->layers.reserve(board_.rules.layers.size());
+        built->largest.resize(board_.rules.layers.size());
+        for (std::size_t idx = 0; idx < board_.rules.layers.size(); ++idx) {
+            built->layers.emplace_back(board_, idx, fixed_drilled);
+            const Islands& isl = built->layers.back();
+            std::map<int, std::size_t> best_size;
+            for (std::size_t id = 0; id < isl.count(); ++id) {
+                const int net = isl.net(id);
+                const std::size_t sz = isl.cells(id);
+                if (best_size.count(net) == 0 || sz > best_size[net]) {
+                    best_size[net] = sz;
+                    built->largest[idx][net] = id;
+                }
+            }
+        }
+        main_islands_ = std::move(built);
+    }
+    const auto found = main_islands_->largest[layer].find(drilled.net);
+    if (found == main_islands_->largest[layer].end()) return false;
+    const std::vector<std::size_t> hit = main_islands_->layers[layer].under(drilled);
+    return std::find(hit.begin(), hit.end(), found->second) != hit.end();
+}
+
 std::size_t World::add(const Item& item) {
     items_.push_back(item);
     live_.push_back(1);
+    const Box bound = item.shape.bound();
+    reaches_.push_back({reach_box(item, std::max(item.clearance, item.guard)), std::clamp<Nm>(floor_cell(bound.x0) - grid_column_, 0, grid_columns_ - 1),
+                        std::clamp<Nm>(floor_cell(bound.y0) - grid_row_, 0, grid_rows_ - 1), item.first});
     index(items_.size() - 1, true);
     journal_.emplace_back(items_.size() - 1, true);
+    ++changes_;
     return items_.size() - 1;
 }
 
@@ -451,12 +617,14 @@ void World::remove(std::size_t id) {
     index(id, false);
     live_[id] = 0;
     journal_.emplace_back(id, false);
+    ++changes_;
 }
 
 void World::rollback(std::size_t mark) {
     while (journal_.size() > mark) {
         const auto [id, added] = journal_.back();
         journal_.pop_back();
+        ++changes_;
         if (added) {
             index(id, false);
             live_[id] = 0;

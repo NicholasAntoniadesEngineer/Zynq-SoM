@@ -393,6 +393,12 @@ bool Engine::_label_open_stubs() {
     _open_stubs = std::move(open);
     return changed;
 }
+bool Engine::_boxes_clear_since(const PlacementMark& since) const {
+    for (std::size_t i = since.boxes; i < pl.boxes.size(); ++i)
+        for (std::size_t k = 0; k < since.boxes; ++k)
+            if (pl.boxes[k].owner != pl.boxes[i].owner && pl.boxes[i].intersects(pl.boxes[k], default_engine_config.visual_clearance_mm)) return false;
+    return true;
+}
 bool Engine::_label_clear(const Box4& box, const std::string& name) const {
     const VisualBox probe{box.x0, box.y0, box.x1, box.y1, "label", "label:" + name};
     return std::none_of(pl.boxes.begin(), pl.boxes.end(), [&](const VisualBox& other) {
@@ -690,6 +696,8 @@ SchematicPlacement Engine::run() {
     Refs missing; for (const auto& p : c.parts) if (!_done.count(p.ref)) missing.push_back(p.ref);
     std::sort(missing.begin(), missing.end());
     require(missing.empty(), "engine left parts unplaced: " + ref_list(missing) + " — no topology pattern matched them");
+    _restore_label_nets(result);
+    pl = result;
     return result;
 }
 

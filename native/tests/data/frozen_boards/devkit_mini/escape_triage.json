@@ -1,0 +1,10 @@
+{
+  "schema": "schgen.escape_triage/1",
+  "rules": [
+    {
+      "pattern": "ZYNQ_PS_UART0_(RXD|TXD|CTS_N|RTS_N)",
+      "class": "LOW",
+      "note": "PS UART + flow control"
+    }
+  ]
+}

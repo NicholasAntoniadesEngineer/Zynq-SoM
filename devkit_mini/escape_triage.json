@@ -5,6 +5,11 @@
       "pattern": "ZYNQ_PS_UART0_(RXD|TXD|CTS_N|RTS_N)",
       "class": "LOW",
       "note": "PS UART + flow control"
+    },
+    {
+      "pattern": "FAN_(PWM|TACH)",
+      "class": "LOW",
+      "note": "fan PWM (25 kHz class) and tachometer"
     }
   ]
 }

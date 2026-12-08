@@ -58,7 +58,9 @@ SheetRoles reference_roles(const std::vector<ProjectCircuit>& sheets,bool with_w
     return roles;
 }
 SpiceResult extract_stated(const std::vector<ProjectCircuit>& sheets,const PowerPolicy& policy){return extract_spice_checks(sheets,policy,reference_roles(sheets));}
-SpiceResult runnable(){SpiceResult out;out.checks.push_back({"divider TEST","sheet","divider","+3V3 -[R1=10000R]- TEST -[R2=10000R]- GND @ 3.3 V",1.65,"V",0.0,3.3,"analytic",{}});return out;}
+SpiceResult runnable(){SpiceResult out;out.checks.push_back({"divider TEST","sheet","divider","+3V3 -[R1=10000R]- TEST -[R2=10000R]- GND @ 3.3 V",1.65,"V",0.0,3.3,"analytic",{},SpiceLadder{3.3,{10000},{10000}}});return out;}
+SpiceResult runnable_ladder(){SpiceResult out;out.checks.push_back({"divider LADDER","sheet","divider","+3V3 -[R1=5000R]- U -[R2=5000R]- LADDER -[R3=10000R]- GND @ 3.3 V",1.65,"V",0.0,3.3,"analytic",{},SpiceLadder{3.3,{5000,5000},{10000}}});return out;}
+const char* const ladder_deck="* schgen divider check: divider LADDER\nV1 in 0 3.3\nR1 in u1 5000.0\nR2 u1 mid 5000.0\nR3 mid 0 10000.0\n.op\n.print op v(mid)\n.end\n";
 const std::string no_coverage="No supported analytic checks were extracted; electrical behavior is unverified.";
 std::string coverage_report(std::string historical){
     for(const auto& replacement:std::vector<std::pair<std::string,std::string>>{
@@ -367,6 +369,26 @@ void series_leg_dividers(const std::filesystem::path& dir){
     for(auto& net:loaded.front().circuit.nets){if(net.name=="LEG_PIN")net.pins.push_back({"RLOAD","1"});if(net.name=="GND")net.pins.push_back({"RLOAD","2"});}
     rejects_divider(loaded,"required divider HDMI_RX_5V_DET: topology could not be extracted");
 }
+void ladder_dividers(const std::filesystem::path& dir){
+    const auto base=fixture_sheets(dir/"003_HDMI_RX_5V_DET_10k_10k.json");
+    auto ladder=base;auto& circuit=ladder.front().circuit;
+    auto rung=circuit.parts.front();rung.ref="RL";circuit.parts.push_back(rung);
+    for(auto& net:circuit.nets)if(net.name=="GND")net.pins={{"RL","2"}};
+    circuit.nets.push_back({"LADDER_MID","signal",{{"R2","2"},{"RL","1"}}});
+    const auto stated=extract_stated(ladder,legacy);
+    const std::string check="divider HDMI_RX_5V_DET [bank abs-max at 5.25 V cable]";
+    const auto found=std::find_if(stated.checks.begin(),stated.checks.end(),[&](const auto& c){return c.name==check;});
+    require(found!=stated.checks.end(),"a stated divider whose lower leg is a series ladder is extracted");
+    require(std::abs(found->value-5.25*2.0/3.0)<1e-12,"the ladder ratio sums the series rungs");
+    require(!found->ok(),"the summed ladder ratio is judged against the stated limit");
+    require(found->detail.find("HDMI_RX_5V -[R1=10000R]- HDMI_RX_5V_DET -[R2=10000R]- LADDER_MID -[RL=10000R]- GND")!=std::string::npos,"the report draws the whole ladder");
+    auto silent=reference_roles(ladder);silent.begin()->second.checks.dividers.clear();
+    const auto unstated=extract_spice_checks(ladder,legacy,silent);
+    require(std::none_of(unstated.checks.begin(),unstated.checks.end(),[](const auto& c){return c.name.rfind("divider HDMI_RX_5V_DET",0)==0;}),"a ladder no data row names is not read as a divider");
+    auto loaded=ladder;auto load=loaded.front().circuit.parts.front();load.ref="RLOAD";loaded.front().circuit.parts.push_back(load);
+    for(auto& net:loaded.front().circuit.nets){if(net.name=="LADDER_MID")net.pins.push_back({"RLOAD","1"});if(net.name=="GND")net.pins.push_back({"RLOAD","2"});}
+    rejects_divider(loaded,"required divider HDMI_RX_5V_DET: topology could not be extracted");
+}
 int main(int argc,char** argv) {
     if(argc==3&&std::string(argv[1])=="-b") {
         const auto* mode=std::getenv("SCHGEN_SELFTEST_PROCESS_MODE");const std::string test=mode?mode:"";
@@ -386,11 +408,12 @@ int main(int argc,char** argv) {
         if(test=="small_measurement"){std::cout<<"mid = 0.00001\n";return 0;}
         if(test=="sleep"){std::this_thread::sleep_for(std::chrono::seconds(5));return 0;}
         if(test=="argv"){std::cout<<argv[2];return 0;}
+        if(test=="ladder_deck"){std::ifstream deck(argv[2]);std::stringstream text;text<<deck.rdbuf();if(text.str()==ladder_deck){std::cout<<"mid = 1.65\n";return 0;}std::cout<<text.str();return 4;}
         std::cout<<"no measurement\n";return 3;
     }
     try {
         require(argc==2,"usage: spice_contracts <fixture-directory>");const std::filesystem::path dir(argv[1]);legacy=legacy_power_policy((dir/"../../../..").lexically_normal());
-        numeric_safety();empty_coverage();required_divider_coverage(dir);stated_checks_come_from_data(dir);incomplete_model_coverage(dir);divider_threshold_precision(dir);remaining_threshold_precision(dir);direct_enable_topology(dir);series_leg_dividers(dir);
+        numeric_safety();empty_coverage();required_divider_coverage(dir);stated_checks_come_from_data(dir);ladder_dividers(dir);incomplete_model_coverage(dir);divider_threshold_precision(dir);remaining_threshold_precision(dir);direct_enable_topology(dir);series_leg_dividers(dir);
         const auto manifest=parse_json_file((dir/"manifest.json").string());std::size_t passed=0,live=0;
         const auto ngspice=ngspice_available();std::size_t corrected_empty=0,corrected_required=0,corrected_models=0,corrected_device=0;
         for(const auto& file:field(manifest,"cases").array_value) {
@@ -499,6 +522,9 @@ int main(int argc,char** argv) {
             catch(const ProcessError&){rejected=true;}
             require(rejected,std::string("untrustworthy simulator result accepted: ")+mode);
         }
+        ::setenv("SCHGEN_SELFTEST_PROCESS_MODE","ladder_deck",1);
+        {auto ladder=runnable_ladder();run_ngspice_crosschecks(ladder,opts);require(ladder.checks.front().spice_value==1.65&&ladder.ok(),"a ladder divider is simulated as its whole resistor chain");}
+        {auto bare=runnable();bare.checks.front().ladder.reset();run_ngspice_crosschecks(bare,opts);require(!bare.checks.front().spice_value,"a divider check without ladder data is not simulated from its text");}
         ::setenv("SCHGEN_SELFTEST_PROCESS_MODE","precise_measurement",1);
         auto precise=runnable();run_ngspice_crosschecks(precise,opts);
         require(precise.checks.front().spice_value==1.65004,"measurement precision discarded before validation");

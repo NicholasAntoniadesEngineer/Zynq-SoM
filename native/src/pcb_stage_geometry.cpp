@@ -304,19 +304,27 @@ std::set<std::string> Engine::output_refs() const {
 }
 std::pair<ShelfPacked, ShelfPacked> Engine::leftover(const std::vector<std::string> &refs,
                                                      double width) {
+    const auto field = [&](const std::string &r) {
+        const auto found = in.fields.find(r);
+        return found == in.fields.end() ? rules::FieldExposure{} : found->second;
+    };
     std::vector<ShelfItem> top, bottom;
     for (const auto &r : refs) {
         auto side = in.side_of.find(r);
         auto b = in.bbox_of.at(r);
-        ShelfItem s{r, grow_rect(b, in.place_clear / 2), 0, false};
+        ShelfItem s{r, grow_rect(b, in.place_clear / 2), 0, false, field(r)};
         (side != in.side_of.end() && side->second == "bottom" ? bottom : top).push_back(s);
     }
     auto t = shelf_pack(top, width, {}, zone_pad, &quantization);
     std::vector<ShelfOcc> blockers;
-    for (const auto &[r, x, y] : t.placed)
+    for (const auto &[r, x, y] : t.placed) {
+        const rules::FieldExposure exposure = field(r);
         if (has_thru_pads_from_text(in.footprints.at(r)->bytes))
             blockers.push_back(
                 {grow_rect(offset_rect(in.bbox_of.at(r), x, y), clear / 2), 0, false});
+        else if (exposure.source || exposure.sensitive)
+            blockers.push_back({grow_rect(offset_rect(in.bbox_of.at(r), x, y), in.place_clear / 2), 0, false, exposure});
+    }
     return {t, shelf_pack(bottom, width, blockers, zone_pad, &quantization)};
 }
 } // namespace schgen::pcb_stage

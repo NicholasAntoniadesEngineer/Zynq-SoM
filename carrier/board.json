@@ -82,6 +82,23 @@
         "expects": {"MX0_P": "rj45_connector (wave 2)", "MX1_P": "rj45_connector (wave 2)", "MX2_P": "rj45_connector (wave 2)", "MX3_P": "rj45_connector (wave 2)"}
       }
     },
+    {
+      "name": "fan",
+      "settings": {
+        "bind": {
+          "+5V": "+5V",
+          "+3V3": "+3V3",
+          "GND": "GND",
+          "+5V_FAN": "+5V_FAN",
+          "FAN_PWM": "FAN_PWM",
+          "FAN_TACH": "FAN_TACH"
+        },
+        "expects": {
+          "FAN_PWM": "som_j2_connector (bank 13 PL)",
+          "FAN_TACH": "som_j2_connector (bank 13 PL)"
+        }
+      }
+    },
     {"name": "fmc"},
     {
       "name": "hdmi_rx",
@@ -117,8 +134,6 @@
         "notes": {"draws_card": "SD card write burst ~200 mA + pull-ups + TXS02612 VCCB", "draws_host": "TXS02612 VCCA (SoM-side level)"}
       }
     },
-    {"name": "motor_pwm"},
-    {"name": "motor_sense"},
     {
       "name": "pd_input",
       "settings": {

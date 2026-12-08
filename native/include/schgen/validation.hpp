@@ -58,6 +58,8 @@ std::vector<std::string> check_inputs_driven(const CircuitSheetIr& circuit,
 struct VisualBox {
     double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
     std::string kind, owner;
+    std::string rail = {};
+    int turn = 0;
     Box4 bounds() const { return {x0, y0, x1, y1}; }
     bool intersects(const VisualBox& other, double pad = 0.0) const;
 };

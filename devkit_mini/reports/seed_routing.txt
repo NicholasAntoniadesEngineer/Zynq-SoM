@@ -1,0 +1,6 @@
+SEED ROUTING: the layout seeds whose layout passed are routed in the order of the objective; the first whose rail copper is wide enough with one of its power seeds and whose routed board is complete and clean in KiCad is published
+layout seed | power plane | routed | KiCad on the routed board
+4 | TOO NARROW with every power seed (4 tried); power seed 1 kept, 0.587385 mm missing in all (seeds/seed_4/reports/power_layer.txt) | not routed | -
+6 | power seed 1: wide enough everywhere | complete | 0 errors, 0 unconnected
+PUBLISHED layout seed 6 with power seed 1: the first in the order of the objective whose routed board is complete and clean in KiCad (reports/seed_routing.txt)
+

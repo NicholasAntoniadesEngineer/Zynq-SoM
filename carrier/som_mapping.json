@@ -9,8 +9,8 @@
     "STM32_DAC2": "STM32_I2C2_SCL",
     "ZYNQ_PS_MIO10": "ZYNQ_PS_UART0_RXD",
     "ZYNQ_PS_MIO11": "ZYNQ_PS_UART0_TXD",
-    "IO_L1_P_35": "FMC_LA08_P",
-    "IO_L1_N_35": "FMC_LA08_N",
+    "IO_L16_P_35": "FMC_LA08_P",
+    "IO_L16_N_35": "FMC_LA08_N",
     "IO_L4_P_35": "FMC_LA09_P",
     "IO_L4_N_35": "FMC_LA09_N",
     "IO_L5_P_35": "FMC_LA10_P",
@@ -120,16 +120,8 @@
     "IO_L6_VREF_N_34": "LCD_DE",
     "IO_L17_P_34": "LCD_DISP",
     "IO_L17_N_34": "LCD_BL_PWM",
-    "IO_L14_SRCC_P_33": "ESC_PWM_IN0",
-    "IO_L14_SRCC_N_33": "ESC_PWM_IN1",
-    "IO_L11_SRCC_P_33": "ESC_PWM_IN2",
-    "IO_L11_SRCC_N_33": "ESC_PWM_IN3",
-    "IO_L3_DQS_P_33": "ESC_PWM_IN4",
-    "IO_L3_DQS_N_33": "ESC_PWM_IN5",
-    "IO_L5_P_33": "ESC_PWM_IN6",
-    "IO_L5_N_33": "ESC_PWM_IN7",
-    "IO_L1P_13": "ESC_BUF_OE_N",
-    "IO_L1_N_13": "ESC_FAULT_N"
+    "IO_L1P_13": "FAN_PWM",
+    "IO_L1_N_13": "FAN_TACH"
   },
   "pudc_straps": {
     "IO_L3P_PUDC_34": "PUDC_34"

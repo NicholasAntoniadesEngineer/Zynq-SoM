@@ -1,6 +1,6 @@
 # Assembly order — devkit_mini
 
-Board 63 x 87.75 mm. 156 placed parts (37 top / 119 bottom); 5 fiducials are bare-copper marks, excluded from every phase and step.
+Board 72.75 x 75 mm. 165 placed parts (38 top / 127 bottom); 5 fiducials are bare-copper marks, excluded from every phase and step.
 Section A is the staged hand-assembly + bring-up order; section B is the PCBA process order. Every part appears in exactly one phase and exactly one step.
 
 ## A. Incremental bring-up order
@@ -9,15 +9,16 @@ Section A is the staged hand-assembly + bring-up order; section B is the PCBA pr
 |---|---|---|---|
 | 1 | power entry (pd_input) | 14 | verify +VBUS_IN at TP3001; verify +VIN at TP3002 |
 | 2 | power_mon | 13 | — |
-| 3 | power | 54 | verify +5V at TP4001; verify +3V3 at TP4002; verify +1V8 at TP4003 |
+| 3 | power | 53 | verify +5V at TP4001; verify +3V3 at TP4002; verify +1V8 at TP4003 |
 | 4 | power_som | 20 | verify +5V_SOM at TP6001 |
 | 5 | SoM interface (som_j1, som_j2, som_j3) | 3 | — |
 | 6 | SoM module mate | 0 | boot/debug via debug_boot: J1001 (JTAG), J1002 (SWD), SW1001 (BOOT: DFU BSEL BSEL), SW1002 (RST) |
 | 7 | debug_boot | 15 | — |
-| 8 | som_decoupling | 18 | — |
-| 9 | uart_bridge | 10 | — |
-| 10 | usb_uart_connector | 5 | — |
-| 11 | mechanical hardware (mechanical) | 4 | — |
+| 8 | fan | 10 | verify +5V_FAN at TP13001 |
+| 9 | som_decoupling | 18 | — |
+| 10 | uart_bridge | 10 | — |
+| 11 | usb_uart_connector | 5 | — |
+| 12 | mechanical hardware (mechanical) | 4 | — |
 
 ### Phase 1 — power entry (pd_input)
 
@@ -71,7 +72,7 @@ CHECKPOINT: verify +VIN at TP3002
 
 ![phase 3](../renders/assembly/phase_03_power.png)
 
-54 parts (6 top / 48 bottom)
+53 parts (5 top / 48 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -122,7 +123,6 @@ CHECKPOINT: verify +VIN at TP3002
 | TP4001 | +5V | TestPoint_Pad_D1.5mm | power |
 | TP4002 | +3V3 | TestPoint_Pad_D1.5mm | power |
 | TP4003 | +1V8 | TestPoint_Pad_D1.5mm | power |
-| TP4004 | GND | TestPoint_Pad_D1.5mm | power |
 | TP4005 | EN_5V0 | TestPoint_Pad_D1.5mm | power |
 | TP4006 | EN_3V3 | TestPoint_Pad_D1.5mm | power |
 | TP4007 | EN_1V8 | TestPoint_Pad_D1.5mm | power |
@@ -138,7 +138,7 @@ CHECKPOINT: verify +1V8 at TP4003
 
 ![phase 4](../renders/assembly/phase_04_power_som.png)
 
-20 parts (2 top / 18 bottom)
+20 parts (3 top / 17 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -209,9 +209,30 @@ CHECKPOINT: boot/debug via debug_boot: J1001 (JTAG), J1002 (SWD), SW1001 (BOOT: 
 | TP1002 | SDIO_CMD | TestPoint_Pad_D1.5mm | debug_boot |
 | TP1003 | VBUS_OUT_EN | TestPoint_Pad_D1.5mm | debug_boot |
 
-### Phase 8 — som_decoupling
+### Phase 8 — fan
 
-![phase 8](../renders/assembly/phase_08_som_decoupling.png)
+![phase 8](../renders/assembly/phase_08_fan.png)
+
+10 parts (1 top / 9 bottom)
+
+| ref | value | package | sheet |
+|---|---|---|---|
+| C13001 | 10u | C_0805_2012Metric | fan |
+| C13002 | 10u | C_0805_2012Metric | fan |
+| J13001 | ZX-SH1.0-4PLT | ZX-SH1.0-4PLT | fan |
+| Q13001 | AO3400A | SOT-23 | fan |
+| R13001 | 13k | R_0603_1608Metric | fan |
+| R13002 | 100k | R_0603_1608Metric | fan |
+| R13003 | 10k | R_0603_1608Metric | fan |
+| R13004 | 1k | R_0603_1608Metric | fan |
+| TP13001 | +5V_FAN | TestPoint_Pad_D1.5mm | fan |
+| U13001 | SY6280AAC | SY6280AAC | fan |
+
+CHECKPOINT: verify +5V_FAN at TP13001
+
+### Phase 9 — som_decoupling
+
+![phase 9](../renders/assembly/phase_09_som_decoupling.png)
 
 18 parts (0 top / 18 bottom)
 
@@ -236,9 +257,9 @@ CHECKPOINT: boot/debug via debug_boot: J1001 (JTAG), J1002 (SWD), SW1001 (BOOT: 
 | C7017 | 100n | C_0603_1608Metric | som_decoupling |
 | C7018 | 100n | C_0603_1608Metric | som_decoupling |
 
-### Phase 9 — uart_bridge
+### Phase 10 — uart_bridge
 
-![phase 9](../renders/assembly/phase_09_uart_bridge.png)
+![phase 10](../renders/assembly/phase_10_uart_bridge.png)
 
 10 parts (0 top / 10 bottom)
 
@@ -255,9 +276,9 @@ CHECKPOINT: boot/debug via debug_boot: J1001 (JTAG), J1002 (SWD), SW1001 (BOOT: 
 | TP11002 | ZYNQ_PS_UART0_RXD | TestPoint_Pad_D1.5mm | uart_bridge |
 | U11001 | CP2102N-A02 | CP2102N-A02-GQFN24R | uart_bridge |
 
-### Phase 10 — usb_uart_connector
+### Phase 11 — usb_uart_connector
 
-![phase 10](../renders/assembly/phase_10_usb_uart_connector.png)
+![phase 11](../renders/assembly/phase_11_usb_uart_connector.png)
 
 5 parts (5 top / 0 bottom)
 
@@ -269,9 +290,9 @@ CHECKPOINT: boot/debug via debug_boot: J1001 (JTAG), J1002 (SWD), SW1001 (BOOT: 
 | R12002 | 5.1k | R_0603_1608Metric | usb_uart_connector |
 | U12001 | USBLC6-2SC6 | USBLC6-2SC6 | usb_uart_connector |
 
-### Phase 11 — mechanical hardware (mechanical)
+### Phase 12 — mechanical hardware (mechanical)
 
-![phase 11](../renders/assembly/phase_11_mechanical.png)
+![phase 12](../renders/assembly/phase_12_mechanical.png)
 
 4 parts (4 top / 0 bottom)
 
@@ -288,7 +309,7 @@ CHECKPOINT: boot/debug via debug_boot: J1001 (JTAG), J1002 (SWD), SW1001 (BOOT: 
 
 ![step 1](../renders/assembly/step_1_bottom_smd.png)
 
-119 parts (0 top / 119 bottom)
+127 parts (0 top / 127 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -324,7 +345,6 @@ CHECKPOINT: boot/debug via debug_boot: J1001 (JTAG), J1002 (SWD), SW1001 (BOOT: 
 | C6017 | 100n | C_0603_1608Metric | power_som |
 | C6018 | 22u | C_0805_2012Metric | power_som |
 | C6019 | 22u | C_0805_2012Metric | power_som |
-| C6021 | 22p | C_0603_1608Metric | power_som |
 | C6022 | 1u | C_0603_1608Metric | power_som |
 | C6023 | 1u | C_0603_1608Metric | power_som |
 | C6025 | 100n | C_0603_1608Metric | power_som |
@@ -350,10 +370,13 @@ CHECKPOINT: boot/debug via debug_boot: J1001 (JTAG), J1002 (SWD), SW1001 (BOOT: 
 | C11002 | 10u | C_0805_2012Metric | uart_bridge |
 | C11003 | 100n | C_0603_1608Metric | uart_bridge |
 | C11004 | 100n | C_0603_1608Metric | uart_bridge |
+| C13001 | 10u | C_0805_2012Metric | fan |
+| C13002 | 10u | C_0805_2012Metric | fan |
 | L4001 | 10uH | SWPA8040S100MT | power |
 | L4002 | 10uH | SWPA8040S100MT | power |
 | L6003 | 10uH | SWPA8040S100MT | power_som |
 | Q4001 | AO3400A | SOT-23 | power |
+| Q13001 | AO3400A | SOT-23 | fan |
 | R1001 | 4k7 | R_0603_1608Metric | debug_boot |
 | R1002 | 4k7 | R_0603_1608Metric | debug_boot |
 | R1003 | 100R | R_0603_1608Metric | debug_boot |
@@ -372,6 +395,7 @@ CHECKPOINT: boot/debug via debug_boot: J1001 (JTAG), J1002 (SWD), SW1001 (BOOT: 
 | R4008 | 100k | R_0603_1608Metric | power |
 | R4009 | 330R | R_0603_1608Metric | power |
 | R4010 | 22k | R_0603_1608Metric | power |
+| R4011 | 10R | R_0603_1608Metric | power |
 | R4012 | 1k | R_0603_1608Metric | power |
 | R4013 | 10R | R_0603_1608Metric | power |
 | R4014 | 22k | R_0603_1608Metric | power |
@@ -380,12 +404,15 @@ CHECKPOINT: boot/debug via debug_boot: J1001 (JTAG), J1002 (SWD), SW1001 (BOOT: 
 | R6014 | 47k5 | R_0603_1608Metric | power_som |
 | R6015 | 13k | R_0603_1608Metric | power_som |
 | R6016 | 1k | R_0603_1608Metric | power_som |
-| R6017 | 10R | R_0603_1608Metric | power_som |
 | R6018 | 22k | R_0603_1608Metric | power_som |
 | R6019 | 1k | R_0603_1608Metric | power_som |
 | R11001 | 1k | R_0603_1608Metric | uart_bridge |
 | R11002 | 22k1 | R_0603_1608Metric | uart_bridge |
 | R11003 | 47k5 | R_0603_1608Metric | uart_bridge |
+| R13001 | 13k | R_0603_1608Metric | fan |
+| R13002 | 100k | R_0603_1608Metric | fan |
+| R13003 | 10k | R_0603_1608Metric | fan |
+| R13004 | 1k | R_0603_1608Metric | fan |
 | RS5001 | 10mR | RLM12FTCMR010 | power_mon |
 | RS5002 | 10mR | RLM12FTCMR010 | power_mon |
 | RS5003 | 10mR | RLM12FTCMR010 | power_mon |
@@ -398,21 +425,23 @@ CHECKPOINT: boot/debug via debug_boot: J1001 (JTAG), J1002 (SWD), SW1001 (BOOT: 
 | TP4001 | +5V | TestPoint_Pad_D1.5mm | power |
 | TP4002 | +3V3 | TestPoint_Pad_D1.5mm | power |
 | TP4003 | +1V8 | TestPoint_Pad_D1.5mm | power |
-| TP4004 | GND | TestPoint_Pad_D1.5mm | power |
 | TP4007 | EN_1V8 | TestPoint_Pad_D1.5mm | power |
 | TP5001 | +3V3_SC | TestPoint_Pad_D1.5mm | power_mon |
 | TP5002 | STM32_I2C2_SCL | TestPoint_Pad_D1.5mm | power_mon |
 | TP5003 | STM32_I2C2_SDA | TestPoint_Pad_D1.5mm | power_mon |
+| TP6001 | +5V_SOM | TestPoint_Pad_D1.5mm | power_som |
 | TP11001 | ZYNQ_PS_UART0_TXD | TestPoint_Pad_D1.5mm | uart_bridge |
 | TP11002 | ZYNQ_PS_UART0_RXD | TestPoint_Pad_D1.5mm | uart_bridge |
+| TP13001 | +5V_FAN | TestPoint_Pad_D1.5mm | fan |
 | U4001 | LM61460AANRJRR | LM61460AANRJRR | power |
 | U4002 | LM61460AANRJRR | LM61460AANRJRR | power |
 | U4003 | AP2112K-1.8 | SOT-23-5 | power |
 | U5002 | INA3221AIRGVR | INA3221AIRGVR | power_mon |
 | U6004 | LM61460AANRJRR | LM61460AANRJRR | power_som |
 | U11001 | CP2102N-A02 | CP2102N-A02-GQFN24R | uart_bridge |
+| U13001 | SY6280AAC | SY6280AAC | fan |
 
-NOTES: pin-1 orientation (Q4001, U4001, U4002, U4003, U5002, U6004, U11001): dot per silkscreen
+NOTES: pin-1 orientation (9 parts, U/Q refs): dot per silkscreen
 
 ### Step 2 — Top-side SMD (paste + reflow)
 
@@ -426,6 +455,7 @@ NOTES: pin-1 orientation (Q4001, U4001, U4002, U4003, U5002, U6004, U11001): dot
 | C3002 | 10u | C_1210_3225Metric | pd_input |
 | C3003 | 47n | C_0603_1608Metric | pd_input |
 | C5002 | 100n | C_0603_1608Metric | power_mon |
+| C6021 | 22p | C_0603_1608Metric | power_som |
 | C12001 | 10u | C_0805_2012Metric | usb_uart_connector |
 | D3001 | SMBJ22A | D_SMB | pd_input |
 | D4001 | red | LED_0603_1608Metric | power |
@@ -436,14 +466,13 @@ NOTES: pin-1 orientation (Q4001, U4001, U4002, U4003, U5002, U6004, U11001): dot
 | R3004 | 5.49k | R_0603_1608Metric | pd_input |
 | R3005 | 5.1k | R_0603_1608Metric | pd_input |
 | R3006 | 100k | R_0603_1608Metric | pd_input |
-| R4011 | 10R | R_0603_1608Metric | power |
+| R6017 | 10R | R_0603_1608Metric | power_som |
 | R12001 | 5.1k | R_0603_1608Metric | usb_uart_connector |
 | R12002 | 5.1k | R_0603_1608Metric | usb_uart_connector |
 | SW1001 | DIP-4 | DSHP04TSGER | debug_boot |
 | SW1002 | RESET | TS-1187A-B-A-B | debug_boot |
 | TP4005 | EN_5V0 | TestPoint_Pad_D1.5mm | power |
 | TP4006 | EN_3V3 | TestPoint_Pad_D1.5mm | power |
-| TP6001 | +5V_SOM | TestPoint_Pad_D1.5mm | power_som |
 | U3001 | TPS26631PWPR | TPS26631PWPR | pd_input |
 | U3002 | USBLC6-2SC6 | USBLC6-2SC6 | pd_input |
 | U5001 | INA3221AIRGVR | INA3221AIRGVR | power_mon |
@@ -462,7 +491,7 @@ No parts in this step on this board.
 
 ![step 4](../renders/assembly/step_4_connectors_mech.png)
 
-11 parts (11 top / 0 bottom)
+12 parts (12 top / 0 bottom)
 
 | ref | value | package | sheet | joint |
 |---|---|---|---|---|
@@ -477,8 +506,10 @@ No parts in this step on this board.
 | J9002 | DF40C-100DP-0.4V(51) | HRS_DF40C-100DP-0.4V_51_ | som_j2 | SMD |
 | J10003 | DF40C-100DP-0.4V(51) | HRS_DF40C-100DP-0.4V_51_ | som_j3 | SMD |
 | J12001 | TYPE-C-31-M-12 | TYPE-C-31-M-12 | usb_uart_connector | SMD |
+| J13001 | ZX-SH1.0-4PLT | ZX-SH1.0-4PLT | fan | SMD |
 
-NOTES: J3001 TYPE-C-31-M-12 (PWR): mating face toward the W board edge
+NOTES: J3001 TYPE-C-31-M-12 (PWR): mating face toward the S board edge
 NOTES: J12001 TYPE-C-31-M-12 (UART): mating face toward the E board edge
+NOTES: J13001 ZX-SH1.0-4PLT: mates from above
 NOTES: J8001, J9002, J10003: DF40C SoM receptacles — the SoM module mates onto them (bring-up section, mate phase)
 

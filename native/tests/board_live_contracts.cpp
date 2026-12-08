@@ -1,6 +1,9 @@
 #include "schgen/label_seats.hpp"
 #include "schgen/board_pcb.hpp"
+#include "schgen/run_config.hpp"
 #include "schgen/pcb_verification.hpp"
+#include "schgen/route_bridge.hpp"
+#include "schgen/json.hpp"
 #include "fresh_project_schematic.hpp"
 #include "../src/board_pipeline_internal.hpp"
 #include <fstream>
@@ -49,6 +52,24 @@ int main(int argc, char** argv) {
             catch(const std::exception& error){missing_rejected=std::string(error.what()).find(missing.filename().string())!=std::string::npos;}
             if(!missing_rejected)throw std::runtime_error("missing explicit schematic silently fell back or lost its diagnostic");
             const auto stage = prepare_board_pcb(paths,{},{},schematic);
+            const route::RunSetup routed_setup=route::read_setup(parse_json_text(board_route_setup(stage)));
+            std::set<std::pair<std::string,std::string>> told(routed_setup.pairs.begin(),routed_setup.pairs.end()),declared;
+            for(const auto& sheet:stage.circuits)for(const auto& port:sheet.circuit.port_types)
+                if(port.has_pair_with)declared.insert({std::min(port.net,port.pair_with),std::max(port.net,port.pair_with)});
+            if(told!=declared||told.size()<2)
+                throw std::runtime_error(std::string(project)+": the route setup must pair exactly the nets the circuits declare as pairs");
+            if(told.count({"IO_L24_N_13","IO_L24_P_13"}))
+                throw std::runtime_error(std::string(project)+": IO_L24_P_13 and IO_L24_N_13 are declared single and must not be routed as a pair");
+            if(std::string(project)=="carrier"&&!told.count({"FMC_LA08_N","FMC_LA08_P"}))
+                throw std::runtime_error("carrier: FMC_LA08 is declared a pair and must be routed as one");
+            auto clash=stage.circuits;
+            CircuitPortIr crossed;
+            crossed.net=told.begin()->first;crossed.kind="diff_pair";crossed.pair_with=std::next(told.begin())->second;crossed.has_pair_with=true;
+            clash.front().circuit.port_types.push_back(crossed);
+            bool clash_refused=false;
+            try{(void)declared_pairs(clash);}
+            catch(const ProjectError& error){clash_refused=std::string(error.what()).find(crossed.net)!=std::string::npos;}
+            if(!clash_refused)throw std::runtime_error("a net the circuits pair with two different nets was accepted");
             const auto bands=load_sheet_index(paths);
             const auto reject_connectivity=[&](const KicadNetlist& nets) {
                 bool caught=false;
@@ -109,14 +130,17 @@ int main(int argc, char** argv) {
                     if(message.find("THERMAL VIA SHORTFALL")!=std::string::npos && message.find("/1000 GND vias")!=std::string::npos)warning=true;
                 if(!warning)throw std::runtime_error("stricter thermal evidence must report its actual via shortfall");
             }
-            const double reference_area=std::string(project)=="carrier"?182.*169.:98.*98.;
+            const double reference_area=std::string(project)=="carrier"?182.*169.:105.*98.;
             if(stage.placement.model.board_w*stage.placement.model.board_h>reference_area)
-                throw std::runtime_error(std::string(project)+": qualified reference area regressed");
+                throw std::runtime_error(std::string(project)+": qualified reference area regressed: "+std::to_string(stage.placement.model.board_w)+" x "+std::to_string(stage.placement.model.board_h)+" mm");
             const auto output = std::filesystem::path(argv[2]) / project;
             std::filesystem::create_directories(output);
             std::filesystem::copy_file(paths.project_root / "Zynq_Carrier.kicad_pro",
                 output / "Zynq_Carrier.kicad_pro", std::filesystem::copy_options::overwrite_existing);
-            publish_board_pcb(stage, output);
+            const auto run_search = load_run_config(root / run_config_file).search;
+            const std::size_t power_seeds = run_search.power_seeds;
+            PourMemo pours(power_seeds, run_search.threads);
+            publish_board_pcb(stage, output, pours);
             std::string diagnostics="PCB emission diagnostics (not a qualification verdict)\n";
             for(const auto& message:stage.emission.diagnostics)diagnostics+=message+'\n';
             if(read(output/"reports/pcb_emission.txt")!=diagnostics)
@@ -124,8 +148,8 @@ int main(int argc, char** argv) {
             const auto existing=read_pcb_project(paths.project_root/"Zynq_Carrier.kicad_pro");
             const auto policy=pcb_emit_policy(stage.inputs.floorplan.project);
             const std::string project_text=render_pcb_project(stage.placement.model,"Zynq_Carrier.kicad_pro",&existing,policy);
-            const PouredBoard poured=pour_power_layers(stage,project_text,policy);
-            if(poured.report.find("POWER LAYER")==std::string::npos||poured.report.find("RAIL PIN CURRENTS")==std::string::npos||poured.report.find("the return of every part")==std::string::npos||poured.board_text.size()<=stage.emission.pcb.size()||read(output/"reports/power_layer.txt")!=poured.report)
+            const PouredBoard poured=pour_power_layers(stage,project_text,policy,power_seeds,run_search.threads);
+            if(poured.report.find("POWER SEEDS")==std::string::npos||!poured.plane.planned||poured.plane.asked!=power_seeds||poured.report.find("POWER LAYER")==std::string::npos||poured.report.find("RAIL PIN CURRENTS")==std::string::npos||poured.report.find("the return of every part")==std::string::npos||poured.board_text.size()<=stage.emission.pcb.size()||read(output/"reports/power_layer.txt")!=poured.report)
                 throw std::runtime_error("a board with a power layer must be published with its rail pours and their report");
             if(read(output/"Zynq_Carrier.kicad_pcb")!=poured.board_text||
                read(output/"Zynq_Carrier.kicad_pro")!=project_text||

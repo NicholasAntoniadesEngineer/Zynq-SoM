@@ -75,6 +75,10 @@ int main(int argc,char** argv){try{
   // exercises today's policy, requirements, determinism and exact receipts.
   historicalPolicy.interface_reference_labels_only=false;
   historicalPolicy.silk_to_floor=false;historicalPolicy.title_inside=false;
+  historicalPolicy.default_track=default_pcb_emit_policy().default_track;
+  historicalPolicy.default_clearance=default_pcb_emit_policy().default_clearance;
+  historicalPolicy.power_clearance=default_pcb_emit_policy().power_clearance;
+  historicalPolicy.pour_clearance=default_pcb_emit_policy().pour_clearance;
   QuantizationCounts emittedCounts;begin();
   const auto emission=render_pcb(frozenModel,historicalPolicy,&emittedCounts);
   receipt(emittedCounts,end());

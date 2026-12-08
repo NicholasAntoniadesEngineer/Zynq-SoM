@@ -1,7 +1,7 @@
 {
   "schema": "schgen.subsystem/1",
   "name": "vbat_supply",
-  "title": "Battery logic feed: TPS26631 eFuse | LM61460 8 V pre-regulator, supply selector",
+  "title": "Battery logic feed | eFuse, cut-off latch, 8 V buck, USB-C diode OR",
   "interface": [
     "+VBAT",
     "+VBAT_D",
@@ -11,7 +11,9 @@
     "GND",
     "+VPRE",
     "+VIN_USB",
-    "+VIN"
+    "+VIN",
+    "BAT_KILL",
+    "BAT_SHDN"
   ],
   "placement": {
     "region": "board",
@@ -22,7 +24,42 @@
     "reserves_edge": false
   },
   "checks": {
-    "dividers": [],
+    "dividers": [
+      {
+        "net": "UVLO_SET",
+        "source": "+VBAT_D",
+        "limits": [
+          {
+            "volts": 9.6,
+            "lo": 1.224,
+            "tag": "a 3S pack at 3.2 V per cell turns the eFuse on"
+          },
+          {
+            "volts": 8.3,
+            "hi": 1.09,
+            "tag": "the eFuse is off below 8.3 V"
+          }
+        ],
+        "why": "TPS26631 UVLO ladder R1 1M / R2 100k / R3 51k: V(UVLOR) 1.176 to 1.224 V, V(UVLOF) 1.09 to 1.15 V (TI SLVSE94G Electrical Characteristics); ten times the former ladder resistance, so it draws 22 uA at 25.2 V instead of 219 uA, and the pin leakage of at most 150 nA moves the threshold by at most 1.7 %"
+      },
+      {
+        "net": "OVP_SET",
+        "source": "+VBAT_D",
+        "limits": [
+          {
+            "volts": 25.2,
+            "hi": 1.176,
+            "tag": "a full 6S pack never trips the overvoltage cut-off"
+          },
+          {
+            "volts": 28.0,
+            "lo": 1.224,
+            "tag": "the logic feed is guaranteed cut off at 28 V and above (a 7S or 8S pack)"
+          }
+        ],
+        "why": "TPS26631 OVP from the same ladder: V(OVPR) 1.176 to 1.224 V (TI SLVSE94G); the 8 V pre-regulator never sees a pack above 6S"
+      }
+    ],
     "divider_sources": [],
     "iset_window_ma": null,
     "iset_basis": null
@@ -58,6 +95,15 @@
     {
       "ref": "R1",
       "symbol": "Device:R",
+      "value": "1M",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C22935"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
       "value": "100k",
       "footprint": "Resistor_SMD:R_0603_1608Metric",
       "fields": {
@@ -65,21 +111,12 @@
       }
     },
     {
-      "ref": "R2",
-      "symbol": "Device:R",
-      "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {
-        "LCSC": "C25804"
-      }
-    },
-    {
       "ref": "R3",
       "symbol": "Device:R",
-      "value": "5.1k",
+      "value": "51k",
       "footprint": "Resistor_SMD:R_0603_1608Metric",
       "fields": {
-        "LCSC": "C23186"
+        "LCSC": "C23196"
       }
     },
     {
@@ -285,15 +322,6 @@
       }
     },
     {
-      "ref": "J1",
-      "symbol": "Connector_Generic:Conn_02x03_Odd_Even",
-      "value": "A2541WV-2x3P",
-      "footprint": "Connector_PinHeader_2.54mm:PinHeader_2x03_P2.54mm_Vertical",
-      "fields": {
-        "LCSC": "C225518"
-      }
-    },
-    {
       "ref": "TP1",
       "symbol": "Connector:TestPoint",
       "value": "+VBAT_SW",
@@ -328,6 +356,211 @@
       "fields": {
         "BOM": "exclude"
       }
+    },
+    {
+      "ref": "U3",
+      "part": "LM74700QDBVRQ1"
+    },
+    {
+      "ref": "Q1",
+      "part": "Si2318CDS-T1-GE3"
+    },
+    {
+      "ref": "C15",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C14663"
+      }
+    },
+    {
+      "ref": "C16",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C14663"
+      }
+    },
+    {
+      "ref": "U4",
+      "part": "LM74700QDBVRQ1"
+    },
+    {
+      "ref": "Q2",
+      "part": "Si2318CDS-T1-GE3"
+    },
+    {
+      "ref": "C17",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C14663"
+      }
+    },
+    {
+      "ref": "C18",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C14663"
+      }
+    },
+    {
+      "ref": "R12",
+      "symbol": "Device:R",
+      "value": "470k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C23178"
+      }
+    },
+    {
+      "ref": "R13",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25803"
+      }
+    },
+    {
+      "ref": "C19",
+      "symbol": "Device:C",
+      "value": "10n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C57112"
+      }
+    },
+    {
+      "ref": "D3",
+      "symbol": "Device:D_Zener",
+      "value": "BZT52C12",
+      "footprint": "Diode_SMD:D_SOD-123",
+      "fields": {
+        "LCSC": "C173429"
+      }
+    },
+    {
+      "ref": "Q3",
+      "symbol": "Transistor_BJT:MMBT3906",
+      "value": "MMBT3906LT1G",
+      "footprint": "Package_TO_SOT_SMD:SOT-23",
+      "fields": {
+        "LCSC": "C53444"
+      }
+    },
+    {
+      "ref": "Q4",
+      "symbol": "Transistor_BJT:MMBT3904",
+      "value": "MMBT3904LT1G",
+      "footprint": "Package_TO_SOT_SMD:SOT-23",
+      "fields": {
+        "LCSC": "C81464"
+      }
+    },
+    {
+      "ref": "R14",
+      "symbol": "Device:R",
+      "value": "22k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C31850"
+      }
+    },
+    {
+      "ref": "R15",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25803"
+      }
+    },
+    {
+      "ref": "C20",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C14663"
+      }
+    },
+    {
+      "ref": "Q5",
+      "symbol": "Transistor_BJT:MMBT3904",
+      "value": "MMBT3904LT1G",
+      "footprint": "Package_TO_SOT_SMD:SOT-23",
+      "fields": {
+        "LCSC": "C81464"
+      }
+    },
+    {
+      "ref": "R16",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25803"
+      }
+    },
+    {
+      "ref": "R17",
+      "symbol": "Device:R",
+      "value": "1M",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C22935"
+      }
+    },
+    {
+      "ref": "R18",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "D4",
+      "symbol": "Device:D",
+      "value": "1N4148WS",
+      "footprint": "Diode_SMD:D_SOD-323",
+      "fields": {
+        "LCSC": "C60580"
+      }
+    },
+    {
+      "ref": "R19",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25803"
+      }
+    },
+    {
+      "ref": "TP5",
+      "symbol": "Connector:TestPoint",
+      "value": "BAT_SHDN",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP6",
+      "symbol": "Connector:TestPoint",
+      "value": "BAT_KILL",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
     }
   ],
   "nets": [
@@ -347,7 +580,8 @@
         "U1.6",
         "R1.1",
         "C2.1",
-        "TP4.1"
+        "TP4.1",
+        "R12.1"
       ]
     },
     {
@@ -438,7 +672,18 @@
         "C10.2",
         "C11.2",
         "R9.2",
-        "R11.2"
+        "R11.2",
+        "U3.2",
+        "U4.2",
+        "C16.2",
+        "C18.2",
+        "D3.2",
+        "Q4.2",
+        "Q5.2",
+        "R15.2",
+        "C20.2",
+        "R17.2",
+        "R19.2"
       ]
     },
     {
@@ -458,9 +703,11 @@
         "R8.1",
         "C12.1",
         "D1.2",
-        "J1.5",
-        "J1.6",
-        "TP2.1"
+        "TP2.1",
+        "U4.6",
+        "U4.3",
+        "Q2.2",
+        "C17.2"
       ]
     },
     {
@@ -520,21 +767,124 @@
     {
       "name": "+VIN_USB",
       "pins": [
-        "J1.1",
-        "J1.2"
+        "U3.6",
+        "U3.3",
+        "Q1.2",
+        "C15.2",
+        "C16.1"
       ]
     },
     {
       "name": "+VIN",
       "pins": [
-        "J1.3",
-        "J1.4",
-        "TP3.1"
+        "TP3.1",
+        "U3.4",
+        "Q1.3",
+        "U4.4",
+        "Q2.3",
+        "C18.1"
+      ]
+    },
+    {
+      "name": "OR_USB_GATE",
+      "pins": [
+        "U3.5",
+        "Q1.1"
+      ]
+    },
+    {
+      "name": "OR_USB_CAP",
+      "pins": [
+        "U3.1",
+        "C15.1"
+      ]
+    },
+    {
+      "name": "OR_BAT_GATE",
+      "pins": [
+        "U4.5",
+        "Q2.1"
+      ]
+    },
+    {
+      "name": "OR_BAT_CAP",
+      "pins": [
+        "U4.1",
+        "C17.1"
+      ]
+    },
+    {
+      "name": "LATCH_E",
+      "pins": [
+        "R12.2",
+        "Q3.2",
+        "D3.1",
+        "R13.1",
+        "C19.1"
+      ]
+    },
+    {
+      "name": "LATCH_B",
+      "pins": [
+        "Q3.1",
+        "R13.2",
+        "C19.2",
+        "Q4.3"
+      ]
+    },
+    {
+      "name": "LATCH_L",
+      "pins": [
+        "Q3.3",
+        "R14.1",
+        "R16.1",
+        "D4.1"
+      ]
+    },
+    {
+      "name": "LATCH_N",
+      "pins": [
+        "R14.2",
+        "Q4.1",
+        "R15.1",
+        "C20.1"
+      ]
+    },
+    {
+      "name": "LATCH_O",
+      "pins": [
+        "R16.2",
+        "Q5.1",
+        "R17.1"
+      ]
+    },
+    {
+      "name": "BAT_SHDN",
+      "class": "port",
+      "pins": [
+        "U1.13",
+        "Q5.3",
+        "TP5.1"
+      ]
+    },
+    {
+      "name": "KILL_T",
+      "pins": [
+        "R18.2",
+        "D4.2"
+      ]
+    },
+    {
+      "name": "BAT_KILL",
+      "class": "port",
+      "pins": [
+        "R18.1",
+        "R19.1",
+        "TP6.1"
       ]
     }
   ],
   "unconnected": [
-    "U1.13",
     "U1.14",
     "U1.17",
     "U1.4",
@@ -548,6 +898,20 @@
       "expect": {
         "instance": "non_empty"
       }
+    },
+    {
+      "net": "BAT_KILL",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "BAT_SHDN",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
     }
   ],
   "hints": [],
@@ -555,7 +919,7 @@
     {
       "rail": "+VPRE",
       "amps": 0.007,
-      "note": "present LED 6.1 mA + FB divider 0.15 mA (the load behind the selector is not visible to the power tree)"
+      "note": "present LED 6.1 mA + FB divider 0.15 mA"
     }
   ],
   "waivers": [],
@@ -694,6 +1058,86 @@
       "part": "R11",
       "role": "indicate",
       "pin": "D1.1"
+    },
+    {
+      "part": "C15",
+      "role": "set",
+      "pin": "U3.1"
+    },
+    {
+      "part": "C16",
+      "role": "bypass",
+      "pin": "U3.6"
+    },
+    {
+      "part": "C17",
+      "role": "set",
+      "pin": "U4.1"
+    },
+    {
+      "part": "C18",
+      "role": "bypass",
+      "pin": "U4.4"
+    },
+    {
+      "part": "R12",
+      "role": "limit",
+      "pin": "Q3.2"
+    },
+    {
+      "part": "D3",
+      "role": "protect",
+      "pin": "Q3.2"
+    },
+    {
+      "part": "R13",
+      "role": "pull",
+      "pin": "Q3.1"
+    },
+    {
+      "part": "C19",
+      "role": "filter",
+      "pin": "Q3.1"
+    },
+    {
+      "part": "R14",
+      "role": "series",
+      "pin": "Q4.1"
+    },
+    {
+      "part": "R15",
+      "role": "pull",
+      "pin": "Q4.1"
+    },
+    {
+      "part": "C20",
+      "role": "filter",
+      "pin": "Q4.1"
+    },
+    {
+      "part": "R16",
+      "role": "series",
+      "pin": "Q5.1"
+    },
+    {
+      "part": "R17",
+      "role": "pull",
+      "pin": "Q5.1"
+    },
+    {
+      "part": "D4",
+      "role": "series",
+      "pin": "Q3.3"
+    },
+    {
+      "part": "R18",
+      "role": "series",
+      "pin": "D4.2"
+    },
+    {
+      "part": "R19",
+      "role": "pull",
+      "pin": "R18.1"
     }
   ],
   "free": [
@@ -716,6 +1160,14 @@
     {
       "part": "D1",
       "reason": "pre-regulator present LED across the +VPRE rail; no pin drives it"
+    },
+    {
+      "part": "TP5",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP6",
+      "reason": "probe point; it follows its net"
     }
   ]
 }

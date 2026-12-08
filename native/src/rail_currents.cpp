@@ -6,6 +6,7 @@
 #include <iomanip>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 
 namespace schgen {
 namespace {
@@ -74,6 +75,19 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
                 if (coil && !pads_on(*coil, rail).empty()) {
                     balance[coil] -= regulator.i_out;
                     balance[part] += regulator.i_out;
+                    std::set<std::string> sw_nets;
+                    for (const auto& [pad, net] : coil->pad_nets) {
+                        if (net.second.empty() || net.second == rail || net.second == ground) continue;
+                        if (!pads_on(*part, net.second).empty()) sw_nets.insert(net.second);
+                    }
+                    for (const std::string& sw_net : sw_nets) {
+                        const std::vector<std::string> reg_pads = pads_on(*part, sw_net);
+                        const std::vector<std::string> coil_pads = pads_on(*coil, sw_net);
+                        if (reg_pads.empty() || coil_pads.empty()) continue;
+                        for (const std::string& pad : reg_pads) out.pins[part->ref + "." + pad] += regulator.i_out / static_cast<double>(reg_pads.size());
+                        for (const std::string& pad : coil_pads) out.pins[coil->ref + "." + pad] -= regulator.i_out / static_cast<double>(coil_pads.size());
+                        text << "    switching node " << sw_net << ": " << regulator.i_out << " A from " << part->ref << " (" << reg_pads.size() << " pads) to " << coil->ref << " (" << coil_pads.size() << " pads)\n";
+                    }
                 }
             }
             if (regulator.vin == rail && regulator.i_in > 0) share(*part, -regulator.i_in, "regulator input");
@@ -87,6 +101,19 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
         const auto draws = std::find_if(power.draws.begin(), power.draws.end(), [&](const auto& stated) { return stated.first == rail; });
         if (draws != power.draws.end())
             for (const PowerDraw& draw : draws->second) {
+                if (!draw.at) continue;
+                const PcbCheckInstance* load = placed(draw.sheet, *draw.at);
+                if (!load) throw std::runtime_error("rail currents: the draw on " + rail + " stands at " + *draw.at + " of sheet " + draw.sheet + ", which the board does not place");
+                const std::vector<std::string> pads = pads_on(*load, rail);
+                if (pads.empty()) throw std::runtime_error("rail currents: the draw on " + rail + " stands at " + load->ref + ", which has no pad on " + rail);
+                for (const std::string& pad : pads) out.pins[load->ref + "." + pad] -= draw.amps / static_cast<double>(pads.size());
+                balance[load] -= draw.amps;
+                taken.insert(load);
+                text << "    draws " << draw.amps << " A: " << load->ref << ", the part the draw on sheet " << draw.sheet << " names, over " << pads.size() << " pads\n";
+            }
+        if (draws != power.draws.end())
+            for (const PowerDraw& draw : draws->second) {
+                if (draw.at) continue;
                 std::vector<const PcbCheckInstance*> loads;
                 std::size_t pads = 0;
                 for (const PcbCheckInstance& candidate : parts) {

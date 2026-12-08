@@ -4987,7 +4987,7 @@
 		(uuid "250ac9ba-1cbe-5507-8610-3852301899f6")
 	)
 	(hierarchical_label
-		"FMC_LA08_P"
+		"IO_L1_P_35"
 		(shape bidirectional)
 		(at 172.72 121.92 0)
 		(effects
@@ -5083,7 +5083,7 @@
 		(uuid "4433caee-847c-551a-86f3-17b721034a91")
 	)
 	(hierarchical_label
-		"FMC_LA08_N"
+		"IO_L1_N_35"
 		(shape bidirectional)
 		(at 172.72 144.78 0)
 		(effects

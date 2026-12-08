@@ -1,0 +1,240 @@
+POWER SEEDS: none of the 1 power seeds asked for gives a plane wide enough everywhere; kept power seed 0, the one with the least copper missing (12.066 mm in all)
+  power seed 0 is the reference planner; a power seed above 0 draws the order the rails are laid and settled in (A9), the order they are given a power layer and offered another (A10), the growth of the sharing charge (A11) and how much dearer a tight cell is (A12), each a SplitMix64 draw of the power seed and the axis; seeds are tried from 0 up and the first plane wide enough everywhere is kept, else the one with the least copper missing, the lower seed on a tie
+  constant splitmix_gamma = 11400714819323198485: SplitMix64 increment (Steele, Lea, Flood 2014, the golden-ratio odd constant)
+  constant splitmix_first = 13787848793156543929: SplitMix64 first finaliser multiplier (Stafford variant 13)
+  constant splitmix_second = 10723151780598845931: SplitMix64 second finaliser multiplier (Stafford variant 13)
+  constant splitmix_shift_a = 30: SplitMix64 first xor-shift (Stafford variant 13)
+  constant splitmix_shift_b = 27: SplitMix64 second xor-shift (Stafford variant 13)
+  constant splitmix_shift_c = 31: SplitMix64 final xor-shift (Stafford variant 13)
+  constant axis_lay = 9: search axis A9, the order a power seed lays the rails of one power layer in every round and settles them in, rails that need more than the least width first
+  constant axis_offer = 10: search axis A10, the order a power seed gives the rails a power layer in and offers them another
+  constant axis_press = 11: search axis A11, the growth of the sharing charge a power seed draws
+  constant axis_pinch = 12: search axis A12, how much dearer a tight cell is under a power seed
+  constant press_spread = 1.500: a power seed above 0 draws the growth of the sharing charge between the reference growth divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from four thirds to three, every draw still growing the charge each round
+  constant pinch_spread = 4.000: a power seed above 0 draws how much dearer a tight cell is between the reference ratio divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from two, where a rail squeezes through a tight place unless the wide way is under twice as long, to thirty-two, where it goes round almost any tight place
+power seed | sharing growth | tight cell | copper missing mm | outcome
+0 | 2.000 | 8.000 | 12.066 | TOO NARROW: +5V_USB on In3.Cu 1.800 mm where 1.997 mm is needed at 97.500, 64.750; +2V5_VADJ on In3.Cu 1.800 mm where 1.808 mm is needed at 119.733, 96.750; +5V_SOM on In3.Cu 3.400 mm where 4.216 mm is needed at 107.556, 72.506; +3V3_REG on In3.Cu 3.600 mm where 5.490 mm is needed at 162.379, 106.062; +5V_REG on In3.Cu 5.000 mm where 7.682 mm is needed at 162.911, 120.486; +VIN on In4.Cu 0.000 mm where 2.515 mm is needed at 76.493, 116.053; +5V on In4.Cu 5.300 mm where 7.668 mm is needed at 78.838, 112.000; +3V3 on In4.Cu 3.900 mm where 5.490 mm is needed at 86.138, 116.256 (kept)
+POWER LAYER In3.Cu: 15 rails in 15 regions over 11263.9 mm2 (84.5% of the board)
+  139 of 238 rail pins over their own copper; cells two rails wanted, round by round: 27721 19079 23977 27855 32239 28407 33487 36694 29859 33170 28178 30964 26698 20136 18117 25817 27691 18282 18898 23954 19757 19462 18556 27433
+  each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, and a rail whose current needs more than the narrowest copper keeps 1.3 mm more in every crossing for the hole one via of another net cuts there (largest via pad, the pour clearance on each side, and the narrowest copper)
+  +5V_USB: 159.0 mm2 in 1 regions, 6 of 6 pins over its copper; up to 0.503 A in one place; TOO NARROW at 97.500, 64.750: 1.800 mm where 1.997 mm is needed; +5V_USB on In3.Cu: 0.503000 A between the pins that feed it and those that draw from it crosses copper 1.800000 mm wide where 0.697411 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +5V_USB on In3.Cu: 0.503000 A from U6006.1 crosses copper 1.800000 mm wide where 0.697411 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +5V_USB on In3.Cu: 0.500000 A to U32001.5 crosses copper 1.800000 mm wide where 0.691680 mm is needed and 1.300000 mm more is kept for the hole of one via of another net
+  +2V5_VADJ: 48.3 mm2 in 1 regions, 4 of 8 pins over its copper; up to 0.017 A in one place; TOO NARROW at 119.733, 96.750: 1.800 mm where 1.808 mm is needed; +2V5_VADJ on In3.Cu: 0.400000 A between the pins that feed it and those that draw from it crosses copper 1.800000 mm wide where 0.508436 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +2V5_VADJ on In3.Cu: 0.400000 A from U11001.5 crosses copper 1.800000 mm wide where 0.508436 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; left for tracks: C11005.1 J11001.2 J26003.1 J26003.4
+  +3V3_HDMI_TX: 533.0 mm2 in 1 regions, 5 of 9 pins over its copper; up to 0.002 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C6002.1 D6001.2 TP6001.1 U6001.1
+  +5V_FAN: 1057.9 mm2 in 1 regions, 2 of 4 pins over its copper; up to 0.200 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C36002.1 TP36001.1
+  +5V_HDMI_TX: 92.4 mm2 in 1 regions, 4 of 7 pins over its copper; 0.058 A stated, none of it laid across its copper, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C14002.1 D6009.2 U14001.11
+  +5V_SOM: 682.3 mm2 in 1 regions, 28 of 28 pins over its copper; up to 1.854 A in one place; TOO NARROW at 107.556, 72.506: 3.400 mm where 4.216 mm is needed; In3.Cu: 1.854000 A from L22003.2 through 3 vias at 107.000000,72.100000, where its vias can land, crosses copper 3.400000 mm wide within 2.308120 mm of them where 4.216239 mm is needed
+  +3V3_PMODX: 39.8 mm2 in 1 regions, 4 of 8 pins over its copper; up to 0.069 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C19003.1 D19001.2 TP19001.1 U19001.1
+  +3V3_DBG: 80.9 mm2 in 1 regions, 4 of 10 pins over its copper; 0.045 A stated, none of it laid across its copper, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C28004.1 C28007.1 R28001.1 R28004.1 U28001.14 U28002.14
+  +3V3_CAM: 86.1 mm2 in 1 regions, 5 of 9 pins over its copper; up to 0.200 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C6008.1 D6004.2 TP6004.1 U6004.1
+  +3V3_PMOD: 34.4 mm2 in 1 regions, 4 of 12 pins over its copper; up to 0.100 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C18003.1 C18004.1 C6014.1 D6007.2 J18002.11 J18002.12 TP6007.1 U6007.1
+  +3V3_REG: 3171.9 mm2 in 1 regions, 8 of 9 pins over its copper; up to 2.245 A in one place; TOO NARROW at 162.379, 106.062: 3.600 mm where 5.490 mm is needed; +3V3_REG on In3.Cu: 2.245000 A between the pins that feed it and those that draw from it crosses copper 5.100000 mm wide where 5.489782 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +3V3_REG on In3.Cu: 2.245000 A from L20002.2 crosses copper 5.100000 mm wide where 5.489782 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +3V3_REG on In3.Cu: 2.245000 A to RS21003.1 crosses copper 5.100000 mm wide where 5.489782 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; In3.Cu: 2.245000 A from L20002.2 through 3 vias at 161.900000,106.000000, where its vias can land, crosses copper 3.600000 mm wide within 2.944891 mm of them where 5.489782 mm is needed; In3.Cu: 2.245000 A from RS21003.1 through 3 vias at 89.100000,116.700000, where its vias can land, crosses copper 4.600000 mm wide within 2.944891 mm of them where 5.489782 mm is needed; copper kept clear of the sense pins: U21001.2
+  +5V_REG: 2345.6 mm2 in 1 regions, 9 of 10 pins over its copper; up to 2.864 A in one place; TOO NARROW at 162.911, 120.486: 5.000 mm where 7.682 mm is needed; In3.Cu: 2.864300 A from L20001.2 through 4 vias at 163.700000,120.400000, where its vias can land, crosses copper 5.000000 mm wide within 4.041131 mm of them where 7.682261 mm is needed; In3.Cu: 2.864300 A from RS21002.1 through 4 vias at 80.500000,116.400000, where its vias can land, crosses copper 5.100000 mm wide within 4.041131 mm of them where 7.682261 mm is needed; copper kept clear of the sense pins: U21001.15
+  +5V_LCD: 45.7 mm2 in 1 regions, 3 of 9 pins over its copper; up to 0.225 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C6020.1 D6010.2 L15001.1 TP15001.1 TP6010.1 U6010.1
+  +VIN_SYS: 771.8 mm2 in 1 regions, 8 of 15 pins over its copper; up to 0.479 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C20001.1 C20002.1 C20003.1 C20025.1 U20001.12 U20001.8; copper kept clear of the sense pins: U21001.11
+  +3V3_SC: 2114.8 mm2 in 1 regions, 45 of 94 pins over its copper; up to 0.011 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C1004.1 C17004.1 C21001.1 C21002.1 C21003.1 C30001.1 C30002.1 C35014.1 C4001.1 C4002.1 C4003.1 C5001.1 C5002.1 C5007.1 C5010.1 R17006.1 R21001.1 R4002.1 R4004.1 R4006.1 R5002.1 R5004.1 R5014.1 R5019.1 SW7001.3 SW7001.7 SW7001.1 SW7001.5 SW7006.7 SW7006.5 TP7001.1 U1002.2 U17002.5 U21001.4 U21001.16 U21002.4 U21002.5 U21002.16 U30001.3 U30001.4 U4001.5 U4002.5 U4003.5 U5001.5 U5002.5 U5006.5 U5007.5 U5008.5 U5010.5
+POWER LAYER In4.Cu: 12 rails in 12 regions over 11273.5 mm2 (84.6% of the board)
+  133 of 203 rail pins over their own copper; cells two rails wanted, round by round: 17799 12965 15153 22770 16841 15809 16269 20704 30351 21684 18103 16648 13606 14301 14136 13265 17288 17413 18523 20422 15877 16754 18635 17083
+  each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, and a rail whose current needs more than the narrowest copper keeps 1.3 mm more in every crossing for the hole one via of another net cuts there (largest via pad, the pour clearance on each side, and the narrowest copper)
+  +1V8_REG: 19.9 mm2 in 1 regions, 2 of 4 pins over its copper; 0.006 A stated, none of it laid across its copper, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: RS21004.1; copper kept clear of the sense pins: U21002.12
+  +3V3_SD: 377.1 mm2 in 1 regions, 13 of 18 pins over its copper; up to 0.227 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C16004.1 C6010.1 R6021.1 U16002.10 U6005.1
+  +VBUS_IN: 1158.4 mm2 in 1 regions, 13 of 13 pins over its copper; up to 1.275 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +3V3_HDMI_RX: 20.7 mm2 in 1 regions, 2 of 5 pins over its copper; 0.005 A stated, none of it laid across its copper, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: D6002.2 R12002.1 TP6002.1
+  +3V3_USER_LED: 54.0 mm2 in 1 regions, 4 of 9 pins over its copper; up to 0.009 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C6016.1 D33003.2 D6008.2 TP6008.1 U6008.1
+  +1V8: 23.8 mm2 in 1 regions, 2 of 6 pins over its copper; up to 0.005 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: R20007.1 RS21004.2 TP20003.1; copper kept clear of the sense pins: U21002.11
+  +3V3_AUX: 192.0 mm2 in 1 regions, 7 of 18 pins over its copper; up to 0.004 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C1002.1 C1003.1 C3002.1 D1001.2 J2001.2 R1004.1 R1005.1 R1006.1 U1001.1 U1002.8 U3002.7
+  +5V_DBG: 326.8 mm2 in 1 regions, 4 of 8 pins over its copper; up to 0.022 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C28001.1 TP29001.1 U28004.1 U28004.3
+  +3V3_LCD: 209.2 mm2 in 1 regions, 3 of 10 pins over its copper; up to 0.025 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C6006.1 D6003.2 R15002.2 R15003.2 R15006.2 TP6003.1 U6003.1
+  +VIN: 63.4 mm2 in 1 regions, 4 of 7 pins over its copper; up to 0.850 A in one place; TOO NARROW at 76.493, 116.053: 0.000 mm where 2.515 mm is needed; In4.Cu: RS21001.1 carry 1.274600 A, which needs 2 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; +VIN on In4.Cu: 1.274600 A between the pins that feed it and those that draw from it crosses copper 3.000000 mm wide where 2.514561 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VIN on In4.Cu: 1.274600 A to RS21001.1 crosses copper 3.000000 mm wide where 2.514561 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; left for tracks: RS21001.1 TP17002.1; copper kept clear of the sense pins: U21001.12
+  +5V: 4586.9 mm2 in 1 regions, 17 of 18 pins over its copper; up to 2.860 A in one place; TOO NARROW at 78.838, 112.000: 5.300 mm where 7.668 mm is needed; +5V on In4.Cu: 0.823167 A to U20002.12 crosses copper 1.700000 mm wide where 1.375784 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +5V on In4.Cu: 0.823167 A to U20002.8 crosses copper 1.700000 mm wide where 1.375784 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; In4.Cu: 2.860333 A from RS21002.2 through 4 vias at 78.600000,112.000000, where its vias can land, crosses copper 5.300000 mm wide within 4.033796 mm of them where 7.667591 mm is needed; In4.Cu: 0.823167 A from U20002.12 through 1 vias at 150.300000,111.600000, where its vias can land, crosses copper 1.300000 mm wide within 0.887892 mm of them where 1.375784 mm is needed; copper kept clear of the sense pins: U21001.14
+  +3V3: 4241.2 mm2 in 1 regions, 62 of 87 pins over its copper; up to 1.898 A in one place; TOO NARROW at 86.138, 116.256: 3.900 mm where 5.490 mm is needed; In4.Cu: 2.245000 A from RS21003.2 through 3 vias at 86.000000,116.500000, where its vias can land, crosses copper 3.900000 mm wide within 2.944891 mm of them where 5.489782 mm is needed; left for tracks: C13002.1 C19001.1 C2001.1 C27001.1 C27002.1 C27003.1 C27004.1 C6015.1 R13001.2 R13006.2 R27001.1 R33006.1 R33007.1 SW1001.3 SW1001.7 SW1001.5 SW19001.3 SW19001.1 U1001.5 U19001.5 U2001.5 U27001.5 U27001.6 U27001.7; copper kept clear of the sense pins: U21001.1
+RAILS MOVED BETWEEN POWER LAYERS: a rail whose pour came out too narrow, or a neighbour over the same ground, is tried on another power layer and stays there when less copper is missing
+  +3V3_USER_LED moved from In3.Cu to In4.Cu because +3V3_REG was too narrow on In3.Cu: copper short by 24.913259 mm in all before, 12.066063 mm after, with no fewer pins over their copper
+RAIL PIN CURRENTS, from the power tree (427 pins)
+  +1V8, 0.006 A in all
+    feeds 0.006 A: RS21004 (series element from +1V8_REG), over 1 pads
+    draws 0.005 A: sheet microsd, shared equally by 1 pads of 1 parts
+    draws 0.001 A: sheet power, shared equally by 1 pads of 1 parts
+  +1V8_REG, 0.006 A in all
+    feeds 0.006 A: U20003 (regulator output), over 1 pads
+    draws 0.006 A: RS21004 (series element to +1V8), over 1 pads
+  +2V5_VADJ, 0.400 A in all
+    feeds 0.400 A: U11001 (regulator output), over 1 pads
+    draws 0.350 A: sheet fmc, shared equally by 1 pads of 1 parts
+    draws 0.050 A: sheet som_j3, shared equally by 3 pads of 1 parts
+  +3V3_AUX, 0.211 A in all
+    feeds 0.211 A: U1001 (regulator output), over 1 pads
+    draws 0.006 A: sheet board_aux, shared equally by 5 pads of 5 parts
+    draws 0.200 A: sheet board_qwiic, shared equally by 1 pads of 1 parts
+    draws 0.005 A: sheet board_services, shared equally by 5 pads of 4 parts
+  +3V3_HDMI_TX, 0.006 A in all
+    feeds 0.006 A: U6001 (regulator output), over 1 pads
+    draws 0.004 A: sheet bringup_modules, shared equally by 1 pads of 1 parts
+    draws 0.002 A: sheet hdmi_tx, shared equally by 3 pads of 3 parts
+  +3V3_HDMI_RX, 0.005 A in all
+    feeds 0.005 A: U6002 (regulator output), over 1 pads
+    draws 0.004 A: sheet bringup_modules, shared equally by 1 pads of 1 parts
+    draws 0.001 A: sheet hdmi_rx, shared equally by 1 pads of 1 parts
+  +3V3_LCD, 0.104 A in all
+    feeds 0.104 A: U6003 (regulator output), over 1 pads
+    draws 0.004 A: sheet bringup_modules, shared equally by 1 pads of 1 parts
+    draws 0.100 A: sheet lcd, shared equally by 4 pads of 4 parts
+  +3V3_CAM, 0.304 A in all
+    feeds 0.304 A: U6004 (regulator output), over 1 pads
+    draws 0.004 A: sheet bringup_modules, shared equally by 1 pads of 1 parts
+    draws 0.300 A: sheet camera, shared equally by 3 pads of 3 parts
+  +3V3_SD, 0.254 A in all
+    feeds 0.254 A: U6005 (regulator output), over 1 pads
+    draws 0.004 A: sheet bringup_modules, shared equally by 2 pads of 2 parts
+    draws 0.250 A: sheet microsd, shared equally by 10 pads of 9 parts
+  +3V3_PMOD, 0.204 A in all
+    feeds 0.204 A: U6007 (regulator output), over 1 pads
+    draws 0.004 A: sheet bringup_modules, shared equally by 1 pads of 1 parts
+    draws 0.200 A: sheet pmod, shared equally by 4 pads of 2 parts
+  +3V3_USER_LED, 0.016 A in all
+    feeds 0.016 A: U6008 (regulator output), over 1 pads
+    draws 0.004 A: sheet bringup_modules, shared equally by 1 pads of 1 parts
+    draws 0.012 A: sheet user_io, shared equally by 4 pads of 4 parts
+  +3V3_PMODX, 0.104 A in all
+    feeds 0.104 A: U19001 (regulator output), over 1 pads
+    draws 0.104 A: sheet pmod_expansion, shared equally by 3 pads of 2 parts
+  +3V3, 2.245 A in all
+    draws 0.211 A: U1001 (regulator input), over 1 pads
+    draws 0.006 A: U6001 (regulator input), over 1 pads
+    draws 0.005 A: U6002 (regulator input), over 1 pads
+    draws 0.104 A: U6003 (regulator input), over 1 pads
+    draws 0.304 A: U6004 (regulator input), over 1 pads
+    draws 0.254 A: U6005 (regulator input), over 1 pads
+    draws 0.204 A: U6007 (regulator input), over 1 pads
+    draws 0.016 A: U6008 (regulator input), over 1 pads
+    draws 0.400 A: U11001 (regulator input), over 2 pads
+    draws 0.104 A: U19001 (regulator input), over 1 pads
+    draws 0.006 A: U20003 (regulator input), over 1 pads
+    feeds 2.245 A: RS21003 (series element from +3V3_REG), over 1 pads
+    draws 0.001 A: sheet bringup_rails, shared equally by 2 pads of 2 parts
+    draws 0.002 A: sheet debug_boot, shared equally by 3 pads of 3 parts
+    draws 0.500 A: sheet fmc, shared equally by 1 pads of 1 parts
+    draws 0.064 A: sheet hdmi_rx_term, shared equally by 8 pads of 8 parts
+    draws 0.009 A: sheet power, shared equally by 1 pads of 1 parts
+    draws 0.008 A: sheet rj45_connector, shared equally by 2 pads of 2 parts
+    draws 0.020 A: sheet som_j2, shared equally by 6 pads of 1 parts
+    draws 0.010 A: sheet som_j3, shared equally by 2 pads of 1 parts
+    draws 0.015 A: sheet uart_bridge, shared equally by 4 pads of 2 parts
+    draws 0.002 A: sheet user_io, shared equally by 4 pads of 4 parts
+  +3V3_DBG, 0.045 A in all
+    feeds 0.045 A: U28004 (regulator output), over 1 pads
+    draws 0.045 A: sheet usb_jtag, shared equally by 4 pads of 4 parts
+  +3V3_REG, 2.245 A in all
+    feeds 2.245 A: L20002 (inductor of a regulator), over 1 pads
+    draws 2.245 A: RS21003 (series element to +3V3), over 1 pads
+  +3V3_SC, 0.021 A in all
+    draws 0.002 A: sheet bringup_en, shared equally by 6 pads of 6 parts
+    draws 0.005 A: sheet bringup_en_modules, shared equally by 21 pads of 21 parts
+    draws 0.005 A: sheet bringup_rails, shared equally by 20 pads of 7 parts
+    draws 0.004 A: sheet debug_boot, shared equally by 5 pads of 5 parts
+    draws 0.002 A: sheet power_mon, shared equally by 6 pads of 3 parts
+    draws 0.002 A: sheet usb_pd, shared equally by 2 pads of 1 parts
+    draws 0.001 A: sheet usbc_otg, shared equally by 1 pads of 1 parts
+    feeds 0.021 A: J24001 (the one module connector on a rail no regulator feeds), over 1 pads
+  +5V_LCD, 0.453 A in all
+    feeds 0.453 A: U6010 (regulator output), over 1 pads
+    draws 0.003 A: sheet bringup_modules, shared equally by 1 pads of 1 parts
+    draws 0.450 A: sheet lcd, shared equally by 2 pads of 2 parts
+  +5V_USB, 0.503 A in all
+    feeds 0.503 A: U6006 (regulator output), over 1 pads
+    draws 0.003 A: sheet bringup_modules, shared equally by 1 pads of 1 parts
+    draws 0.500 A: sheet usbc_otg, shared equally by 1 pads of 1 parts
+  +5V_HDMI_TX, 0.058 A in all
+    feeds 0.058 A: U6009 (regulator output), over 1 pads
+    draws 0.003 A: sheet bringup_modules, shared equally by 1 pads of 1 parts
+    draws 0.055 A: sheet hdmi_tx, shared equally by 1 pads of 1 parts
+  +5V_FAN, 0.200 A in all
+    feeds 0.200 A: U36001 (regulator output), over 1 pads
+    draws 0.200 A: sheet fan, shared equally by 1 pads of 1 parts
+  +5V, 2.864 A in all
+    draws 0.453 A: U6010 (regulator input), over 1 pads
+    draws 0.503 A: U6006 (regulator input), over 1 pads
+    draws 0.058 A: U6009 (regulator input), over 1 pads
+    draws 0.200 A: U36001 (regulator input), over 2 pads
+    draws 1.646 A: U20002 (regulator input), over 2 pads
+    feeds 2.864 A: RS21002 (series element from +5V_REG), over 1 pads
+    the draw declared on sheet power has no pin to stand at
+  +5V_DBG, 0.045 A in all
+    draws 0.045 A: U28004 (regulator input), over 2 pads
+    feeds 0.045 A: J29001 (the one connector on a rail no regulator feeds), over 2 pads
+  +5V_REG, 2.864 A in all
+    feeds 2.864 A: L20001 (inductor of a regulator), over 1 pads
+    draws 2.864 A: RS21002 (series element to +5V), over 1 pads
+  +5V_SOM, 1.854 A in all
+    feeds 1.854 A: L22003 (inductor of a regulator), over 1 pads
+    draws 0.004 A: sheet power_som, shared equally by 3 pads of 3 parts
+    draws 1.850 A: sheet som_j1, shared equally by 14 pads of 1 parts
+  +VIN_SYS, 1.275 A in all
+    draws 0.796 A: U20001 (regulator input), over 2 pads
+    draws 0.479 A: U22004 (regulator input), over 3 pads
+    feeds 1.275 A: RS21001 (series element from +VIN), over 1 pads
+  +VIN, 1.275 A in all
+    feeds 1.275 A: U17001 (regulator output), over 3 pads
+    draws 1.275 A: RS21001 (series element to +VIN_SYS), over 1 pads
+  +VBUS_IN, 1.275 A in all
+    draws 1.275 A: U17001 (regulator input), over 5 pads
+    feeds 1.275 A: J17001 (the one connector on a rail no regulator feeds), over 2 pads
+  GND, the return of every part: what a part draws from its rails, less what it feeds, comes back through its pads on GND
+    returns 0.850 A: J11001, over 10 pads
+    returns 0.025 A: J15001, over 3 pads
+    returns 0.025 A: J16001, over 5 pads
+    returns 1.275 A: J17001, over 6 pads
+    returns 0.100 A: J18001, over 2 pads
+    returns 0.100 A: J18002, over 2 pads
+    returns 0.069 A: J19001, over 2 pads
+    returns 0.200 A: J2001, over 3 pads
+    returns 1.829 A: J24001, over 20 pads
+    returns 0.020 A: J25002, over 22 pads
+    returns 0.060 A: J26003, over 21 pads
+    returns 0.045 A: J29001, over 6 pads
+    returns 0.200 A: J36001, over 3 pads
+    returns 0.100 A: J8001, over 6 pads
+    returns 0.001 A: J9001, over 7 pads
+    returns 0.001 A: J9002, over 3 pads
+    returns 0.002 A: R6021, over 1 pads
+    returns 0.001 A: U1002, over 1 pads
+    returns 0.056 A: U14001, over 3 pads
+    returns 0.225 A: U15001, over 1 pads
+    returns 0.055 A: U16001, over 4 pads
+    returns 0.025 A: U16002, over 1 pads
+    returns 2.069 A: U20001, over 3 pads
+    returns 0.599 A: U20002, over 3 pads
+    returns 0.001 A: U21001, over 3 pads
+    returns 0.001 A: U21002, over 6 pads
+    returns 1.375 A: U22004, over 3 pads
+    returns 0.011 A: U27001, over 2 pads
+    returns 0.011 A: U28001, over 1 pads
+    returns 0.011 A: U28002, over 1 pads
+    returns 0.002 A: U30001, over 3 pads
+    returns 0.002 A: U3001, over 2 pads
+    returns 0.001 A: U3002, over 2 pads
+    returns 0.001 A: U3003, over 1 pads
+    returns 0.500 A: U32001, over 1 pads
+    returns 0.000 A: U4001, over 1 pads
+    returns 0.000 A: U4002, over 1 pads
+    returns 0.000 A: U4003, over 1 pads
+    returns 0.000 A: U5001, over 1 pads
+    returns 0.000 A: U5002, over 1 pads
+    returns 0.000 A: U5003, over 1 pads
+    returns 0.000 A: U5004, over 1 pads
+    returns 0.000 A: U5005, over 1 pads
+    returns 0.000 A: U5006, over 1 pads
+    returns 0.000 A: U5007, over 1 pads
+    returns 0.000 A: U5008, over 1 pads
+    returns 0.000 A: U5009, over 1 pads
+    returns 0.000 A: U5010, over 1 pads
+    returns 0.000 A: U5011, over 1 pads
+    returns 0.000 A: U7001, over 4 pads
+  sense pins: a part with a pin on each side of a series element measures across it, and each such pin is taken to the element's own pad
+    U21001.12 senses +VIN at RS21001.1
+    U21001.11 senses +VIN_SYS at RS21001.2
+    U21001.15 senses +5V_REG at RS21002.1
+    U21001.14 senses +5V at RS21002.2
+    U21001.2 senses +3V3_REG at RS21003.1
+    U21001.1 senses +3V3 at RS21003.2
+    U21002.12 senses +1V8_REG at RS21004.1
+    U21002.11 senses +1V8 at RS21004.2

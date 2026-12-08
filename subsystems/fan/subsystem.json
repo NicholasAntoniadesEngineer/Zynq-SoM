@@ -1,0 +1,249 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "fan",
+  "title": "Fan supply | switched 5 V, PWM drive, tachometer input",
+  "interface": [
+    "+5V",
+    "+3V3",
+    "GND",
+    "+5V_FAN",
+    "FAN_PWM",
+    "FAN_TACH"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "SY6280AAC"
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "10u",
+      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "fields": {
+        "LCSC": "C15850"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "10u",
+      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "fields": {
+        "LCSC": "C15850"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "13k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C22797"
+      }
+    },
+    {
+      "ref": "Q1",
+      "part": "AO3400A",
+      "symbol": "Transistor_FET:Q_NMOS_GSD",
+      "footprint": "Package_TO_SOT_SMD:SOT-23"
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "100k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25803"
+      }
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C25804"
+      }
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "value": "1k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C21190"
+      }
+    },
+    {
+      "ref": "J1",
+      "part": "ZX-SH1.0-4PLT"
+    },
+    {
+      "ref": "TP1",
+      "symbol": "Connector:TestPoint",
+      "value": "+5V_FAN",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "+3V3",
+      "pins": [
+        "R3.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.2",
+        "R1.2",
+        "C1.2",
+        "C2.2",
+        "Q1.2",
+        "R2.2",
+        "J1.1",
+        "J1.5",
+        "J1.6"
+      ]
+    },
+    {
+      "name": "+5V",
+      "pins": [
+        "U1.5",
+        "U1.4",
+        "C1.1"
+      ]
+    },
+    {
+      "name": "+5V_FAN",
+      "pins": [
+        "U1.1",
+        "C2.1",
+        "J1.2",
+        "TP1.1"
+      ]
+    },
+    {
+      "name": "FAN_ISET",
+      "pins": [
+        "U1.3",
+        "R1.1"
+      ]
+    },
+    {
+      "name": "FAN_PWM_OD",
+      "pins": [
+        "Q1.3",
+        "J1.4"
+      ]
+    },
+    {
+      "name": "FAN_TACH_CONN",
+      "pins": [
+        "J1.3",
+        "R4.1"
+      ]
+    },
+    {
+      "name": "FAN_PWM",
+      "class": "port",
+      "pins": [
+        "Q1.1",
+        "R2.1"
+      ]
+    },
+    {
+      "name": "FAN_TACH",
+      "class": "port",
+      "pins": [
+        "R4.2",
+        "R3.2"
+      ]
+    }
+  ],
+  "unconnected": [],
+  "ports": [
+    {
+      "net": "FAN_PWM",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    },
+    {
+      "net": "FAN_TACH",
+      "kind": "single",
+      "expect": {
+        "instance": "non_empty"
+      }
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+5V_FAN",
+      "amps": 0.2,
+      "note": {
+        "instance": "draws_fan",
+        "default": "fan allowance (ILIM 523 mA)"
+      }
+    }
+  ],
+  "waivers": [],
+  "purpose": [
+    {
+      "part": "R1",
+      "role": "set",
+      "pin": "U1.3"
+    },
+    {
+      "part": "C1",
+      "role": "bypass",
+      "pin": "U1.5"
+    },
+    {
+      "part": "C2",
+      "role": "reservoir",
+      "pin": "U1.1"
+    },
+    {
+      "part": "R2",
+      "role": "pull",
+      "pin": "Q1.1"
+    },
+    {
+      "part": "R3",
+      "role": "pull",
+      "pin": "R4.2"
+    },
+    {
+      "part": "R4",
+      "role": "limit",
+      "pin": "J1.3"
+    }
+  ],
+  "free": [
+    {
+      "part": "TP1",
+      "reason": "probe point; it follows its net"
+    }
+  ]
+}

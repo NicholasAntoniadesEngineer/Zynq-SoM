@@ -10,16 +10,16 @@ required nets (23):
   +3V3_REG               [rail     ] WAIVED (power_mon): reg-side of RS3 — probe across the shunt (the +3V3 TP is the post-shunt/load side)
   +3V3_SC                [rail     ] TP @ power_mon:TP1
   +5V                    [rail     ] TP @ power:TP1
+  +5V_FAN                [rail     ] TP @ fan:TP1
   +5V_REG                [rail     ] WAIVED (power_mon): reg-side of RS2 — probe across the shunt (the +5V TP is the post-shunt/load side)
   +5V_SOM                [rail     ] TP @ power_som:TP1
   +VBUS_IN               [rail     ] TP @ pd_input:TP1
   +VIN                   [rail     ] TP @ pd_input:TP2
   +VIN_SYS               [rail     ] WAIVED (power_mon): reg-side of RS1 — probe across the shunt (the +VIN @ pd_input TP is the post-shunt/load side)
-  CHASSIS_GND            [rail     ] WAIVED (pd_input): chassis island is probeable at every connector shell tab (USB-C/HDMI/magjack); no pad needed
   EN_1V8                 [enable   ] TP @ power:TP7
   EN_3V3                 [enable   ] TP @ power:TP6
   EN_5V0                 [enable   ] TP @ power:TP5
-  GND                    [rail     ] TP @ power:TP4
+  GND                    [rail     ] MOUNTING HOLE @ mechanical:H1, mechanical:H2, mechanical:H3, mechanical:H4
   SDIO_CLK               [sd_bus   ] TP @ debug_boot:TP1
   SDIO_CMD               [sd_bus   ] TP @ debug_boot:TP2
   STM32_I2C2_SCL         [i2c      ] TP @ power_mon:TP2
@@ -28,13 +28,12 @@ required nets (23):
   ZYNQ_PS_UART0_RXD      [uart     ] TP @ uart_bridge:TP2
   ZYNQ_PS_UART0_TXD      [uart     ] TP @ uart_bridge:TP1
 
-waivers — author-declared, verbatim (5):
+waivers — author-declared, verbatim (4):
   +1V8_REG               (power_mon) reg-side of RS4 — probe across the shunt (the +1V8 TP is the post-shunt/load side)
   +3V3_REG               (power_mon) reg-side of RS3 — probe across the shunt (the +3V3 TP is the post-shunt/load side)
   +5V_REG                (power_mon) reg-side of RS2 — probe across the shunt (the +5V TP is the post-shunt/load side)
   +VIN_SYS               (power_mon) reg-side of RS1 — probe across the shunt (the +VIN @ pd_input TP is the post-shunt/load side)
-  CHASSIS_GND            (pd_input) chassis island is probeable at every connector shell tab (USB-C/HDMI/magjack); no pad needed
 
 errors: none
 
-TESTPOINTS: PASS (18/23 required nets covered, 5 waived)
+TESTPOINTS: PASS (19/23 required nets covered, 4 waived)

@@ -33,6 +33,7 @@ struct Context {
     std::optional<BoardAuthoredProject> authored;
     std::vector<CircuitSheetIr> sheets;
     SheetIndex index;
+    BoardSheetPages pages;
     std::optional<SheetRoles> roles;
     std::optional<PowerPolicy> power_policy;
     std::optional<LinkResult> link;
@@ -61,15 +62,17 @@ struct Context {
         BoardPcbStage stage;
         std::filesystem::path folder;
         std::string power;
-        bool ample = true;
+        PlaneChoice plane;
     };
     std::vector<SeedBoard> seed_boards;
     struct RoutedTrial {
         std::string board, project;
         RoutedBoardFiles routed;
         std::size_t errors = 0, unconnected = 0;
+        bool judged = false;
     };
     std::list<RoutedTrial> routed_trials;
+    std::size_t route_threads = 1;
     ExecutionTimings* timing = nullptr;
     Context(const ProjectPaths&, const BoardPipelineOptions&);
     const SheetRoles& require_roles() const { if(!roles) throw ProjectError("sheet roles unavailable; the inputs stage did not run"); return *roles; }
@@ -101,6 +104,7 @@ void schematic_stage(Context&);
 void electrical_stages(Context&);
 void pcb_stages(Context&);
 void document_stages(Context&);
+void early_document_stages(Context&);
 void manifest_stage(Context&);
 void golden_stage(Context&);
 void audit_stages(Context&);

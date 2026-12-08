@@ -1,0 +1,898 @@
+#include "schgen/layout_stage.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <deque>
+#include <functional>
+#include <iomanip>
+#include <limits>
+#include <map>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <tuple>
+
+namespace schgen::layout {
+namespace {
+
+Box pads_at(const Problem& problem, std::size_t part, const Pose& pose, const std::vector<std::size_t>& names) {
+    const Variant& variant = problem.footprints[problem.parts[part].footprint].on(pose.face);
+    std::optional<Box> box;
+    const auto add = [&](const Box& local) {
+        const Box at = placed(local, pose.at, pose.turn);
+        box = box ? united(*box, at) : at;
+    };
+    if (names.empty())
+        for (const Box& local : variant.name_boxes) add(local);
+    else
+        for (const std::size_t name : names) add(variant.name_boxes[name]);
+    if (!box) throw LayoutError("layout: " + problem.parts[part].reference + " has no pad to measure a heavy-current link from");
+    return *box;
+}
+
+Point middle(const Box& box) { return {(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2}; }
+
+double apart(Point first, Point second) {
+    return std::hypot(static_cast<double>(first.x - second.x), static_cast<double>(first.y - second.y));
+}
+
+Nm on_grid(Nm value, Nm pitch) { return value - ((value % pitch) + pitch) % pitch; }
+
+const std::vector<std::size_t>& names_of(const PadGap& rule, std::size_t part) { return part == rule.member ? rule.member_names : rule.anchor_names; }
+
+std::size_t other_end(const PadGap& rule, std::size_t part) { return part == rule.member ? rule.anchor : rule.member; }
+
+std::string millimetres(Nm value) {
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(2) << to_mm(value) << " mm";
+    return out.str();
+}
+
+bool stays(const Part& item) { return item.fixed || item.connector || item.edge || item.module || item.corner; }
+
+Side nearest_side(const Board& board, const Box& box) {
+    const Point at = middle(box);
+    const Box outline = board.outline();
+    const std::array<std::pair<Nm, Side>, 4> reach{std::pair<Nm, Side>{at.y - outline.y0, Side::north}, {outline.y1 - at.y, Side::south},
+                                                   {at.x - outline.x0, Side::west}, {outline.x1 - at.x, Side::east}};
+    return std::min_element(reach.begin(), reach.end())->second;
+}
+
+struct Score {
+    double sensed = 0, excess = 0, total = 0, spread = 0;
+    bool operator<(const Score& other) const {
+        return std::tie(sensed, excess, total, spread) < std::tie(other.sensed, other.excess, other.total, other.spread);
+    }
+};
+
+}
+
+PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
+    PathSeating seating;
+    const Problem& problem = kernel.problem();
+    const std::size_t count = problem.parts.size();
+    std::vector<const PadGap*> rules;
+    std::vector<char> member(count, 0);
+    for (const PadGap& rule : problem.constraints.soft_gaps)
+        if (rule.path) {
+            rules.push_back(&rule);
+            member[rule.member] = 1;
+            if (!stays(problem.parts[rule.anchor])) member[rule.anchor] = 1;
+        }
+    if (rules.empty()) return seating;
+    const std::vector<std::vector<std::size_t>> groups = path_groups(problem);
+    const std::vector<NetOrder> orders = net_orders_of(problem);
+    std::vector<char> protecting(count, 0);
+    for (const NetOrder& rule : orders) protecting[rule.lead] = 1;
+    const Nm pitch = settings.pitch;
+    const Nm farthest = static_cast<Nm>(constants::wide_reach.value);
+    const auto slides = static_cast<int>(constants::unit_slides.value);
+    const Nm slide_pitch = static_cast<Nm>(constants::far_pitch.value);
+    const std::vector<Point> aside = seat_ring(pitch, static_cast<Nm>(constants::aside_reach.value), {0, 0});
+    const std::vector<Point> wide = seat_ring(slide_pitch, farthest, {0, 0});
+    std::ostringstream text;
+    text << std::fixed << std::setprecision(1);
+    text << "HEAVY-CURRENT PATHS: " << rules.size() << " links in " << groups.size()
+         << " paths, each composed as one unit on a cleared board and set in: its surface-mount parts on one face (the face any part is held to, else "
+            "the face holding more of their courtyard area as handed over, top on a tie); composed outward from the parts that stay in place, the link "
+            "whose current needs the widest track first, each part at the seat that first keeps every link within its reach and then shortens the "
+            "track-weighted links; the parts each part owns seated by rule beside it; parts of the board in the way step aside. A path held at "
+            "connectors on different edges is cut at the link whose current needs the narrowest track between them; a part its own subsystem's "
+            "spread holds elsewhere leaves the unit with the links that join it\n";
+    for (const std::vector<std::size_t>& group : groups) {
+        const Face face = path_face(problem, kernel.placement(), group);
+        std::vector<char> in_group(count, 0);
+        for (const std::size_t part : group) in_group[part] = 1;
+        std::vector<const PadGap*> own_rules;
+        for (const PadGap* rule : rules)
+            if (in_group[rule->member]) own_rules.push_back(rule);
+        Nm floor = std::numeric_limits<Nm>::max();
+        for (const PadGap* rule : own_rules)
+            if (rule->track > 0) floor = std::min(floor, rule->track);
+        if (floor == std::numeric_limits<Nm>::max()) floor = 1;
+        const auto weight = [&](const PadGap* rule) { return static_cast<double>(std::max(rule->track, floor)); };
+        const auto senses = [&](const PadGap* rule) {
+            return rule->track == 0 && member[rule->member] &&
+                   std::none_of(own_rules.begin(), own_rules.end(), [&](const PadGap* other) { return other->track > 0 && (other->anchor == rule->member || other->member == rule->member); });
+        };
+        std::vector<char> own(count, 0);
+        std::vector<std::size_t> holder(count, count);
+        for (std::size_t part = 0; part < count; ++part) {
+            if (member[part] || problem.ownership.empty()) continue;
+            std::size_t at = part;
+            for (std::size_t depth = 0; depth < count && problem.ownership[at].owner; ++depth) {
+                at = *problem.ownership[at].owner;
+                if (member[at]) {
+                    own[part] = in_group[at];
+                    holder[part] = at;
+                    break;
+                }
+            }
+        }
+        const std::string name = problem.parts[group.front()].reference;
+        std::vector<char> cut_rule(own_rules.size(), 0);
+        std::string cuts;
+        std::vector<std::size_t> ends;
+        for (const std::size_t part : group)
+            if (!member[part]) ends.push_back(part);
+        for (bool cutting = true; cutting;) {
+            cutting = false;
+            for (std::size_t first = 0; first < ends.size() && !cutting; ++first)
+                for (std::size_t second = first + 1; second < ends.size() && !cutting; ++second) {
+                    const Side from = nearest_side(kernel.board(), gate_at(problem, ends[first], kernel.placement()[ends[first]]));
+                    const Side to = nearest_side(kernel.board(), gate_at(problem, ends[second], kernel.placement()[ends[second]]));
+                    if (from == to) continue;
+                    std::vector<std::optional<std::size_t>> via(count);
+                    std::vector<char> reached(count, 0);
+                    std::deque<std::size_t> queue{ends[first]};
+                    reached[ends[first]] = 1;
+                    while (!queue.empty()) {
+                        const std::size_t at = queue.front();
+                        queue.pop_front();
+                        for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                            const PadGap& rule = *own_rules[index];
+                            if (cut_rule[index] || rule.track == 0 || (rule.anchor != at && rule.member != at)) continue;
+                            const std::size_t next = other_end(rule, at);
+                            if (reached[next] || (!member[next] && next != ends[second])) continue;
+                            reached[next] = 1;
+                            via[next] = index;
+                            queue.push_back(next);
+                        }
+                    }
+                    if (!reached[ends[second]]) continue;
+                    std::optional<std::size_t> narrowest;
+                    for (std::size_t at = ends[second]; via[at];) {
+                        const std::size_t index = *via[at];
+                        if (!narrowest || own_rules[index]->track < own_rules[*narrowest]->track) narrowest = index;
+                        at = other_end(*own_rules[index], at);
+                    }
+                    cut_rule[*narrowest] = 1;
+                    cutting = true;
+                    cuts += "    cut " + problem.parts[own_rules[*narrowest]->anchor].reference + " -> " + problem.parts[own_rules[*narrowest]->member].reference +
+                            ": the narrowest track (" + millimetres(own_rules[*narrowest]->track) + ") between " + problem.parts[ends[first]].reference +
+                            " on the " + side_name(from) + " edge and " + problem.parts[ends[second]].reference + " on the " + side_name(to) + " edge\n";
+                }
+        }
+        std::map<std::string, std::size_t> share;
+        for (const std::size_t part : group)
+            if (member[part]) ++share[problem.parts[part].group];
+        std::set<std::string> exiled;
+        const Snapshot before = kernel.snapshot();
+        std::vector<char> seated(count, 0), unit(count, 0), kept_own(count, 0);
+        std::map<std::string, std::size_t> refusals;
+        std::string failed, order_text;
+        std::map<std::size_t, std::string> refused_at;
+        std::map<std::size_t, std::size_t> sensed_with;
+        std::set<std::string> dispersed;
+        const auto active = [&](std::size_t index) {
+            const PadGap& rule = *own_rules[index];
+            return !cut_rule[index] && !(member[rule.member] && exiled.count(problem.parts[rule.member].group)) &&
+                   !(member[rule.anchor] && exiled.count(problem.parts[rule.anchor].group));
+        };
+        const auto lead_group = [&] {
+            std::string lead;
+            const PadGap* heaviest = nullptr;
+            for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                const PadGap* rule = own_rules[index];
+                if (!active(index) || member[rule->anchor]) continue;
+                if (!heaviest || weight(rule) > weight(heaviest)) heaviest = rule;
+            }
+            if (heaviest) return problem.parts[heaviest->member].group;
+            std::size_t most = 0;
+            for (const auto& [subsystem, parts] : share)
+                if (!exiled.count(subsystem) && parts > most) {
+                    most = parts;
+                    lead = subsystem;
+                }
+            return lead;
+        };
+        const auto score = [&](std::size_t part, const Pose& pose) {
+            Score sum;
+            for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                const PadGap* rule = own_rules[index];
+                if (!active(index) || (rule->anchor != part && rule->member != part)) continue;
+                const std::size_t peer = other_end(*rule, part);
+                if (seated[peer]) {
+                    const Pose& anchor = rule->anchor == part ? pose : kernel.placement()[rule->anchor];
+                    const Pose& held = rule->member == part ? pose : kernel.placement()[rule->member];
+                    const double gap = std::sqrt(static_cast<double>(squared_pad_gap(problem, *rule, anchor, held)));
+                    if (senses(rule)) sum.sensed += std::max(0.0, gap - static_cast<double>(rule->reach));
+                    else sum.excess += weight(rule) * std::max(0.0, gap - static_cast<double>(rule->reach));
+                    sum.total += weight(rule) * gap;
+                    continue;
+                }
+                const Point mine = middle(pads_at(problem, part, pose, names_of(*rule, part)));
+                double nearest = std::numeric_limits<double>::max();
+                for (std::size_t beyond = 0; beyond < own_rules.size(); ++beyond) {
+                    const PadGap* next = own_rules[beyond];
+                    if (beyond == index || !active(beyond) || (next->anchor != peer && next->member != peer)) continue;
+                    const std::size_t far = other_end(*next, peer);
+                    if (!seated[far] || far == part) continue;
+                    nearest = std::min(nearest, apart(mine, middle(pads_at(problem, far, kernel.placement()[far], names_of(*next, far)))));
+                }
+                if (nearest < std::numeric_limits<double>::max()) sum.total += weight(rule) * nearest;
+            }
+            std::optional<Box> hull = gate_at(problem, part, pose);
+            for (const std::size_t other : group)
+                if (seated[other] && member[other]) hull = united(*hull, gate_at(problem, other, kernel.placement()[other]));
+            sum.spread = static_cast<double>(hull->width()) * static_cast<double>(hull->height());
+            return sum;
+        };
+        const auto refused = [&](std::size_t part, const Pose& pose) {
+            for (const NetOrder& rule : orders) {
+                if (!in_group[rule.anchor] || kernel.parked(rule.lead) || std::find(rule.rivals.begin(), rule.rivals.end(), part) == rule.rivals.end()) continue;
+                if (net_order_met(problem, rule, kernel.placement(), part, &pose, nullptr)) continue;
+                ++refusals["protection order of " + problem.parts[rule.lead].reference];
+                return true;
+            }
+            const std::optional<Violation> found = kernel.seat_rejection(part, pose);
+            if (!found) return false;
+            ++refusals[std::string(breach_name(found->kind)) +
+                       (found->other < count && found->other != part ? " " + problem.parts[found->other].reference : std::string())];
+            if (found->kind == Breach::dispersion) dispersed.insert(problem.parts[part].group);
+            return true;
+        };
+        struct Choice {
+            Score score;
+            Pose pose;
+        };
+        const auto beside = [&](std::size_t part, const PadGap& rule, std::vector<Choice>& found) {
+            const std::size_t peer = other_end(rule, part);
+            const Box pins = pads_at(problem, peer, kernel.placement()[peer], names_of(rule, peer));
+            for (int turn = 0; turn < turn_count; ++turn) {
+                const Box local = pads_at(problem, part, Pose{{0, 0}, static_cast<Turn>(turn), face}, names_of(rule, part));
+                const Box body = placed(problem.footprints[problem.parts[part].footprint].on(face).gate_box, Point{0, 0}, static_cast<Turn>(turn));
+                for (const Side side : {Side::west, Side::east, Side::north, Side::south})
+                    for (int slide = -static_cast<int>(((side == Side::east || side == Side::west) ? body.height() : body.width()) / 2 / slide_pitch),
+                             last = -slide;
+                         slide <= last; ++slide)
+                        for (Nm gap = 0, legal = -1; gap <= farthest; gap += pitch) {
+                            if (legal >= 0 && (gap - legal) % slide_pitch != 0) continue;
+                            Point at;
+                            const Nm along = static_cast<Nm>(slide) * slide_pitch;
+                            if (side == Side::east || side == Side::west) {
+                                at.x = side == Side::east ? pins.x1 + gap - local.x0 : pins.x0 - gap - local.x1;
+                                at.y = middle(pins).y - middle(local).y + along;
+                            } else {
+                                at.y = side == Side::south ? pins.y1 + gap - local.y0 : pins.y0 - gap - local.y1;
+                                at.x = middle(pins).x - middle(local).x + along;
+                            }
+                            const Pose pose{{on_grid(at.x, pitch), on_grid(at.y, pitch)}, static_cast<Turn>(turn), face};
+                            if (refused(part, pose)) continue;
+                            found.push_back({score(part, pose), pose});
+                            if (legal < 0) legal = gap;
+                            if (gap - legal >= static_cast<Nm>(slides) * slide_pitch) break;
+                        }
+            }
+        };
+        const std::vector<Point> centre_ring = seat_ring(slide_pitch, static_cast<Nm>(constants::ring_limit.value), {0, 0});
+        const auto grid = [&](std::size_t part) {
+            std::vector<Choice> found;
+            for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                const PadGap* rule = own_rules[index];
+                if (!active(index) || (rule->anchor != part && rule->member != part)) continue;
+                const std::size_t peer = other_end(*rule, part);
+                if (!seated[peer]) continue;
+                const Point centre = middle(pads_at(problem, peer, kernel.placement()[peer], names_of(*rule, peer)));
+                for (int turn = 0; turn < turn_count; ++turn) {
+                    const Point local = middle(pads_at(problem, part, Pose{{0, 0}, static_cast<Turn>(turn), face}, names_of(*rule, part)));
+                    for (const Point by : centre_ring) {
+                        const Pose pose{{on_grid(centre.x + by.x - local.x, pitch), on_grid(centre.y + by.y - local.y, pitch)}, static_cast<Turn>(turn), face};
+                        found.push_back({score(part, pose), pose});
+                    }
+                }
+            }
+            return found;
+        };
+        const auto between = [&](std::size_t part, std::vector<Choice>& found) {
+            double x = 0, y = 0, sum = 0;
+            for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                const PadGap* rule = own_rules[index];
+                if (!active(index) || (rule->anchor != part && rule->member != part)) continue;
+                const std::size_t peer = other_end(*rule, part);
+                if (!seated[peer]) continue;
+                const Point at = middle(pads_at(problem, peer, kernel.placement()[peer], names_of(*rule, peer)));
+                x += weight(rule) * static_cast<double>(at.x);
+                y += weight(rule) * static_cast<double>(at.y);
+                sum += weight(rule);
+            }
+            if (sum == 0) return;
+            const Point centre{static_cast<Nm>(x / sum), static_cast<Nm>(y / sum)};
+            for (const Point by : centre_ring)
+                for (int turn = 0; turn < turn_count; ++turn) {
+                    const Pose pose{{on_grid(centre.x + by.x, pitch), on_grid(centre.y + by.y, pitch)}, static_cast<Turn>(turn), face};
+                    if (refused(part, pose)) continue;
+                    found.push_back({score(part, pose), pose});
+                }
+        };
+        const auto collect = [&](std::size_t part) {
+            std::vector<Choice> found;
+            for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                const PadGap* rule = own_rules[index];
+                if (!active(index) || (rule->anchor != part && rule->member != part) || !seated[other_end(*rule, part)]) continue;
+                beside(part, *rule, found);
+            }
+            between(part, found);
+            std::stable_sort(found.begin(), found.end(), [](const Choice& a, const Choice& b) { return a.score < b.score; });
+            return found;
+        };
+        const auto choose = [&](std::size_t part) -> std::optional<Choice> {
+            const std::vector<Choice> found = collect(part);
+            if (found.empty()) return std::nullopt;
+            std::vector<std::size_t> waiting, partners;
+            const auto linked = [&](std::size_t first, std::size_t second, bool heavy) {
+                for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                    const PadGap* rule = own_rules[index];
+                    if (active(index) && (rule->track > 0) == heavy &&
+                        ((rule->anchor == first && rule->member == second) || (rule->anchor == second && rule->member == first)))
+                        return true;
+                }
+                return false;
+            };
+            for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                const PadGap* rule = own_rules[index];
+                if (!active(index) || rule->track > 0 || (rule->anchor != part && rule->member != part)) continue;
+                const std::size_t sensor = other_end(*rule, part);
+                if (seated[sensor] || !member[sensor] || !unit[sensor]) continue;
+                bool ready = true;
+                std::vector<std::size_t> needed;
+                for (std::size_t other = 0; other < own_rules.size(); ++other) {
+                    const PadGap* tie = own_rules[other];
+                    if (!active(other) || (tie->anchor != sensor && tie->member != sensor)) continue;
+                    const std::size_t peer = other_end(*tie, sensor);
+                    if (peer == part || seated[peer]) continue;
+                    if (member[peer] && unit[peer] && linked(part, peer, true)) needed.push_back(peer);
+                    else ready = false;
+                }
+                if (!ready || std::find(waiting.begin(), waiting.end(), sensor) != waiting.end()) continue;
+                waiting.push_back(sensor);
+                for (const std::size_t peer : needed)
+                    if (std::find(partners.begin(), partners.end(), peer) == partners.end()) partners.push_back(peer);
+            }
+            if (waiting.empty()) return found.front();
+            std::optional<Choice> best;
+            Score best_joint;
+            const std::size_t tried = std::min(found.size(), static_cast<std::size_t>(constants::unit_lookahead.value));
+            for (std::size_t index = 0; index < tried; ++index) {
+                if (!kernel.seat(part, found[index].pose)) continue;
+                seated[part] = 1;
+                Score joint = found[index].score;
+                bool placeable = true;
+                std::vector<std::size_t> trial;
+                for (const std::size_t each : partners) {
+                    const std::vector<Choice> seats = collect(each);
+                    if (seats.empty() || !kernel.seat(each, seats.front().pose)) {
+                        placeable = false;
+                        break;
+                    }
+                    seated[each] = 1;
+                    trial.push_back(each);
+                    joint.excess += seats.front().score.excess;
+                    joint.total += seats.front().score.total;
+                }
+                for (std::size_t at = 0; placeable && at < waiting.size(); ++at) {
+                    const std::vector<Choice> seats = collect(waiting[at]);
+                    if (seats.empty()) {
+                        placeable = false;
+                        break;
+                    }
+                    joint.excess += seats.front().score.excess;
+                    joint.total += seats.front().score.total;
+                }
+                for (const std::size_t each : trial) {
+                    kernel.park(each);
+                    seated[each] = 0;
+                }
+                kernel.park(part);
+                seated[part] = 0;
+                if (placeable && (!best || joint < best_joint)) {
+                    best = found[index];
+                    best_joint = joint;
+                }
+            }
+            return best ? best : std::optional<Choice>(found.front());
+        };
+        const auto first_seat = [&](std::size_t part) -> std::optional<Choice> {
+            const Pose from = before.placement[part];
+            for (const Nm reach : {static_cast<Nm>(constants::ring_limit.value), farthest})
+                for (const Point by : seat_ring(reach == farthest ? slide_pitch : pitch, reach, {0, 0}))
+                    for (int turn = 0; turn < turn_count; ++turn) {
+                        const Pose pose{{on_grid(from.at.x + by.x, pitch), on_grid(from.at.y + by.y, pitch)},
+                                        static_cast<Turn>((static_cast<int>(from.turn) + turn) % turn_count), face};
+                        if (!refused(part, pose)) return Choice{{}, pose};
+                    }
+            return std::nullopt;
+        };
+        const auto ranked = [&] {
+            std::vector<std::pair<std::size_t, std::string>> order;
+            for (const auto& [cause, times] : refusals) order.emplace_back(times, cause);
+            std::sort(order.rbegin(), order.rend());
+            std::string named;
+            for (std::size_t index = 0; index < order.size() && index < static_cast<std::size_t>(constants::refusals_named.value); ++index)
+                named += (index == 0 ? " " : ", ") + order[index].second + " (" + std::to_string(order[index].first) + ")";
+            return named;
+        };
+        const auto compose = [&]() -> bool {
+            kernel.restore(before);
+            failed.clear();
+            order_text.clear();
+            sensed_with.clear();
+            dispersed.clear();
+            for (std::size_t part = 0; part < count; ++part) {
+                const bool kept = member[part] && in_group[part] && !exiled.count(problem.parts[part].group);
+                unit[part] = kept;
+                seated[part] = in_group[part] && !member[part];
+            }
+            for (std::size_t part = 0; part < count; ++part) {
+                kept_own[part] = own[part] && unit[holder[part]];
+                unit[part] = unit[part] || kept_own[part];
+            }
+            for (std::size_t part = 0; part < count; ++part)
+                if (unit[part] && member[part] && !kernel.parked(part)) {
+                    if (!kernel.movable_alone(part) && !kernel.release(part)) {
+                        failed = problem.parts[part].reference + " cannot be lifted from its reserved field";
+                        return false;
+                    }
+                    kernel.park(part);
+                }
+            park_owned(kernel, kept_own);
+            std::vector<char> carried_net(problem.nets.size(), 0);
+            for (std::size_t part = 0; part < count; ++part)
+                if (unit[part] && member[part])
+                    for (const int net : problem.parts[part].pad_nets)
+                        if (net != no_net) carried_net[static_cast<std::size_t>(net)] = 1;
+            for (const Tap& tap : problem.constraints.taps) {
+                if (!carried_net[static_cast<std::size_t>(tap.net)] || kernel.parked(tap.part)) continue;
+                if (!kernel.movable_alone(tap.part) && !kernel.release(tap.part)) continue;
+                kernel.park(tap.part);
+            }
+            for (std::size_t part = 0; part < count; ++part)
+                if (!unit[part] && !kernel.parked(part) && !stays(problem.parts[part]) && kernel.movable_alone(part) && !protecting[part]) kernel.park(part);
+            for (const NetOrder& rule : orders) {
+                if (!in_group[rule.anchor] || member[rule.anchor] || kernel.parked(rule.lead) || unit[rule.lead]) continue;
+                if (std::none_of(rule.rivals.begin(), rule.rivals.end(), [&](std::size_t rival) { return unit[rival] != 0; })) continue;
+                PadGap pin{rule.anchor, rule.lead, rule.anchor_names, 0, Sense::at_most, rule.source, true, false, 0};
+                const Variant& variant = problem.footprints[problem.parts[rule.lead].footprint].top;
+                for (std::size_t pad = 0; pad < variant.pads.size(); ++pad)
+                    if (problem.parts[rule.lead].pad_nets[pad] == rule.net) {
+                        const auto name = static_cast<std::size_t>(std::find(variant.names.begin(), variant.names.end(), variant.pads[pad].name) - variant.names.begin());
+                        if (std::find(pin.member_names.begin(), pin.member_names.end(), name) == pin.member_names.end()) pin.member_names.push_back(name);
+                    }
+                if (!kernel.movable_alone(rule.lead) && !kernel.release(rule.lead)) {
+                    failed = "the protection part " + problem.parts[rule.lead].reference + " cannot be lifted to be seated first on its net";
+                    return false;
+                }
+                kernel.park(rule.lead);
+                std::vector<Choice> found;
+                beside(rule.lead, pin, found);
+                std::optional<Pose> nearest;
+                Nm closest = std::numeric_limits<Nm>::max();
+                for (const Choice& seat : found) {
+                    const Nm gap = squared_pad_gap(problem, pin, kernel.placement()[rule.anchor], seat.pose);
+                    if (gap < closest) {
+                        closest = gap;
+                        nearest = seat.pose;
+                    }
+                }
+                if (!nearest || !kernel.seat(rule.lead, *nearest)) {
+                    failed = "the protection part " + problem.parts[rule.lead].reference + " found no seat first on its net at " + problem.parts[rule.anchor].reference;
+                    return false;
+                }
+                unit[rule.lead] = 1;
+            }
+            const std::string lead = lead_group();
+            bool started = std::any_of(group.begin(), group.end(), [&](std::size_t part) { return !member[part]; });
+            const auto clustered = [&](std::size_t due) -> bool {
+                for (const std::size_t sensor : group) {
+                    if (!member[sensor] || !unit[sensor] || seated[sensor]) continue;
+                    std::vector<std::size_t> sensed;
+                    bool pure = true;
+                    for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                        const PadGap* rule = own_rules[index];
+                        if (!active(index) || (rule->anchor != sensor && rule->member != sensor)) continue;
+                        if (!senses(rule)) pure = false;
+                        const std::size_t element = other_end(*rule, sensor);
+                        if (std::find(sensed.begin(), sensed.end(), element) == sensed.end()) sensed.push_back(element);
+                    }
+                    if (!pure || sensed.size() < 2) continue;
+                    std::vector<std::size_t> waiting;
+                    for (const std::size_t element : sensed)
+                        if (!seated[element]) waiting.push_back(element);
+                    if (waiting.empty() || std::any_of(waiting.begin(), waiting.end(), [&](std::size_t element) { return !member[element] || !unit[element]; })) continue;
+                    for (const std::size_t element : sensed) {
+                        const PadGap* sense = nullptr;
+                        for (const PadGap* rule : own_rules)
+                            if (senses(rule) && rule->member == sensor && rule->anchor == element) sense = rule;
+                        if (!sense) continue;
+                        for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                            const PadGap* rule = own_rules[index];
+                            if (!active(index) || rule->track == 0 || (rule->anchor != element && rule->member != element)) continue;
+                            const std::vector<std::size_t>& landed = names_of(*rule, element);
+                            const bool shares = std::any_of(landed.begin(), landed.end(), [&](std::size_t name) {
+                                return std::find(sense->anchor_names.begin(), sense->anchor_names.end(), name) != sense->anchor_names.end();
+                            });
+                            const std::size_t peer = other_end(*rule, element);
+                            if (shares && !seated[peer] && member[peer] && unit[peer] && std::find(waiting.begin(), waiting.end(), peer) == waiting.end())
+                                waiting.push_back(peer);
+                        }
+                    }
+                    std::vector<std::size_t> order;
+                    std::vector<char> placed_now(count, 0);
+                    for (bool grew = true, sensed_only = true; order.size() < waiting.size() && (grew || sensed_only);) {
+                        if (!grew) sensed_only = false;
+                        grew = false;
+                        for (const std::size_t element : waiting) {
+                            if (placed_now[element]) continue;
+                            if (sensed_only && std::find(sensed.begin(), sensed.end(), element) == sensed.end()) continue;
+                            const bool reached = std::any_of(own_rules.begin(), own_rules.end(), [&](const PadGap* rule) {
+                                if (rule->track == 0 || (rule->anchor != element && rule->member != element)) return false;
+                                const std::size_t peer = other_end(*rule, element);
+                                return seated[peer] || placed_now[peer];
+                            });
+                            if (!reached) continue;
+                            order.push_back(element);
+                            placed_now[element] = 1;
+                            grew = true;
+                        }
+                    }
+                    if (order.size() != waiting.size() || order.empty() || std::find(waiting.begin(), waiting.end(), due) == waiting.end()) continue;
+                    std::vector<std::size_t> leads;
+                    for (const NetOrder& rule : orders) {
+                        if (!unit[rule.lead] || !seated[rule.anchor] || member[rule.anchor]) continue;
+                        const bool rivalled = std::any_of(rule.rivals.begin(), rule.rivals.end(), [&](std::size_t rival) {
+                            return rival == sensor || std::find(order.begin(), order.end(), rival) != order.end();
+                        });
+                        if (rivalled && std::find(leads.begin(), leads.end(), rule.lead) == leads.end()) leads.push_back(rule.lead);
+                    }
+                    std::vector<Pose> lead_from;
+                    for (const std::size_t lead : leads) {
+                        lead_from.push_back(kernel.placement()[lead]);
+                        kernel.park(lead);
+                    }
+                    std::vector<std::size_t> levels = leads;
+                    levels.insert(levels.end(), order.begin(), order.end());
+                    levels.push_back(sensor);
+                    const auto pin_rule = [&](std::size_t lead) {
+                        for (const NetOrder& rule : orders)
+                            if (rule.lead == lead) {
+                                PadGap pin{rule.anchor, rule.lead, rule.anchor_names, 0, Sense::at_most, rule.source, true, false, 0};
+                                const Variant& variant = problem.footprints[problem.parts[lead].footprint].top;
+                                for (std::size_t pad = 0; pad < variant.pads.size(); ++pad)
+                                    if (problem.parts[lead].pad_nets[pad] == rule.net) {
+                                        const auto name = static_cast<std::size_t>(std::find(variant.names.begin(), variant.names.end(), variant.pads[pad].name) - variant.names.begin());
+                                        if (std::find(pin.member_names.begin(), pin.member_names.end(), name) == pin.member_names.end()) pin.member_names.push_back(name);
+                                    }
+                                return pin;
+                            }
+                        throw LayoutError("layout: " + problem.parts[lead].reference + " leads no protection order");
+                    };
+                    const auto cost_of = [&](std::size_t part, const Pose& pose) {
+                        double sum = 0;
+                        for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                            const PadGap* rule = own_rules[index];
+                            if (!active(index) || rule->track == 0 || (rule->anchor != part && rule->member != part)) continue;
+                            const std::size_t peer = other_end(*rule, part);
+                            if (!seated[peer]) continue;
+                            const Pose& anchor = rule->anchor == part ? pose : kernel.placement()[rule->anchor];
+                            const Pose& held = rule->member == part ? pose : kernel.placement()[rule->member];
+                            sum += weight(rule) * std::sqrt(static_cast<double>(squared_pad_gap(problem, *rule, anchor, held)));
+                        }
+                        return sum;
+                    };
+                    const auto within_sense = [&](const Pose& pose) {
+                        for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                            const PadGap* rule = own_rules[index];
+                            if (!active(index) || !senses(rule) || rule->member != sensor) continue;
+                            if (squared_pad_gap(problem, *rule, kernel.placement()[rule->anchor], pose) > squared(rule->reach)) return false;
+                        }
+                        return true;
+                    };
+                    std::optional<std::pair<double, std::vector<Pose>>> best;
+                    std::vector<Pose> poses;
+                    std::size_t tried = 0;
+                    const std::size_t breadth = static_cast<std::size_t>(constants::unit_lookahead.value);
+                    const std::function<void(std::size_t, double)> search = [&](std::size_t level, double sum) {
+                        if (level == levels.size()) {
+                            if (!best || sum < best->first) best = std::make_pair(sum, poses);
+                            return;
+                        }
+                        const std::size_t part = levels[level];
+                        const bool is_lead = level < leads.size();
+                        std::vector<std::pair<double, Pose>> seats;
+                        if (is_lead) {
+                            const PadGap pin = pin_rule(part);
+                            std::vector<Choice> found;
+                            beside(part, pin, found);
+                            for (const Choice& seat : found)
+                                seats.emplace_back(static_cast<double>(squared_pad_gap(problem, pin, kernel.placement()[pin.anchor], seat.pose)), seat.pose);
+                        } else {
+                            for (const Choice& seat : grid(part)) {
+                                if (part == sensor && !within_sense(seat.pose)) continue;
+                                const double added = cost_of(part, seat.pose);
+                                if (best && sum + added >= best->first) continue;
+                                seats.emplace_back(added, seat.pose);
+                            }
+                        }
+                        std::stable_sort(seats.begin(), seats.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+                        std::size_t taken = 0;
+                        for (const auto& [added, pose] : seats) {
+                            if (is_lead && taken >= breadth) break;
+                            const double next = is_lead ? sum : sum + added;
+                            if (best && next >= best->first) break;
+                            ++tried;
+                            if (refused(part, pose) || !kernel.seat(part, pose)) continue;
+                            ++taken;
+                            seated[part] = 1;
+                            poses.push_back(pose);
+                            search(level + 1, next);
+                            poses.pop_back();
+                            kernel.park(part);
+                            seated[part] = 0;
+                        }
+                    };
+                    refusals.clear();
+                    const auto started_at = std::chrono::steady_clock::now();
+                    for (const std::size_t lead : leads) seated[lead] = 0;
+                    search(0, 0);
+                    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started_at).count();
+                    if (!best) {
+                        for (std::size_t index = 0; index < leads.size(); ++index) {
+                            if (!kernel.seat(leads[index], lead_from[index]))
+                                throw LayoutError("layout: " + problem.parts[leads[index]].reference + " cannot return to the seat it was taken from");
+                            seated[leads[index]] = 1;
+                        }
+                        failed = "no arrangement of " + problem.parts[sensor].reference + " with the parts it senses at keeps every sense pin within its reach and every protection part first on its net; refused most often by" + ranked();
+                        return false;
+                    }
+                    for (const std::size_t element : order) sensed_with[element] = sensor;
+                    {
+                        std::ostringstream note;
+                        note << std::fixed << std::setprecision(1) << " [" << problem.parts[sensor].reference << " composed with the parts it senses at";
+                        for (const std::size_t lead : leads) note << " and the protection part " << problem.parts[lead].reference;
+                        note << " by exact search: " << tried << " seats tried in " << seconds << " s]";
+                        order_text += note.str();
+                    }
+                    for (std::size_t index = 0; index < levels.size(); ++index) {
+                        if (!kernel.seat(levels[index], best->second[index]))
+                            throw LayoutError("layout: " + problem.parts[levels[index]].reference + " lost the seat its sensing cluster was composed at");
+                        seated[levels[index]] = 1;
+                        order_text += (order_text.empty() ? "" : ", ") + problem.parts[levels[index]].reference;
+                    }
+                    return true;
+                }
+                return false;
+            };
+            for (;;) {
+                std::optional<std::size_t> part;
+                const PadGap* next = nullptr;
+                for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                    const PadGap* rule = own_rules[index];
+                    if (!active(index) || seated[rule->anchor] == seated[rule->member]) continue;
+                    if (next && std::make_tuple(senses(rule), weight(rule), -rule->reach) <= std::make_tuple(senses(next), weight(next), -next->reach)) continue;
+                    next = rule;
+                    part = seated[rule->anchor] ? rule->member : rule->anchor;
+                }
+                if (part && clustered(*part)) continue;
+                if (!failed.empty()) return false;
+                std::optional<Choice> choice;
+                refusals.clear();
+                if (part) {
+                    choice = choose(*part);
+                } else {
+                    if (started) break;
+                    started = true;
+                    double heaviest = -1;
+                    for (const std::size_t candidate : group) {
+                        if (seated[candidate] || !unit[candidate] || problem.parts[candidate].group != lead) continue;
+                        double sum = 0;
+                        for (std::size_t index = 0; index < own_rules.size(); ++index)
+                            if (active(index) && (own_rules[index]->anchor == candidate || own_rules[index]->member == candidate)) sum += weight(own_rules[index]);
+                        if (sum > heaviest) {
+                            heaviest = sum;
+                            part = candidate;
+                        }
+                    }
+                    if (!part) break;
+                    choice = first_seat(*part);
+                }
+                if (!choice || !kernel.seat(*part, choice->pose)) {
+                    failed = problem.parts[*part].reference + " has no legal seat on the " + (face == Face::top ? "top" : "rear") + " face within " +
+                             std::to_string(static_cast<int>(to_mm(farthest))) + " mm of the part it links to; refused most often by" + ranked();
+                    return false;
+                }
+                seated[*part] = 1;
+                order_text += (order_text.empty() ? "" : ", ") + problem.parts[*part].reference;
+                refused_at[*part] = ranked();
+            }
+            for (std::size_t round = 0; round < static_cast<std::size_t>(constants::unit_rounds.value); ++round) {
+                bool moved = false;
+                for (const std::size_t part : group) {
+                    if (!member[part] || !seated[part] || !unit[part]) continue;
+                    std::vector<std::size_t> moving{part};
+                    for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                        const PadGap* rule = own_rules[index];
+                        if (!active(index) || rule->track > 0 || (rule->anchor != part && rule->member != part)) continue;
+                        const std::size_t sensor = other_end(*rule, part);
+                        if (member[sensor] && seated[sensor] && unit[sensor] && std::find(moving.begin(), moving.end(), sensor) == moving.end())
+                            moving.push_back(sensor);
+                    }
+                    const auto excess = [&] {
+                        std::pair<double, double> sum{0, 0};
+                        for (const std::size_t each : moving) {
+                            const Score now = score(each, kernel.placement()[each]);
+                            sum.first += now.sensed;
+                            sum.second += now.excess;
+                        }
+                        return sum;
+                    };
+                    const std::pair<double, double> was = excess();
+                    if (was.first == 0 && was.second == 0) continue;
+                    std::vector<Pose> from;
+                    for (const std::size_t each : moving) {
+                        from.push_back(kernel.placement()[each]);
+                        kernel.park(each);
+                        seated[each] = 0;
+                    }
+                    const auto put = [&](std::size_t each, const Pose& pose) {
+                        if (!kernel.seat(each, pose)) return false;
+                        seated[each] = 1;
+                        return true;
+                    };
+                    const std::optional<Choice> lead = choose(part);
+                    bool whole = lead && put(part, lead->pose);
+                    for (std::size_t index = 1; whole && index < moving.size(); ++index) {
+                        const std::vector<Choice> found = collect(moving[index]);
+                        whole = !found.empty() && put(moving[index], found.front().pose);
+                    }
+                    const bool better = whole && excess() < was;
+                    if (!better) {
+                        for (const std::size_t each : moving)
+                            if (seated[each]) {
+                                kernel.park(each);
+                                seated[each] = 0;
+                            }
+                        for (std::size_t index = 0; index < moving.size(); ++index)
+                            if (!put(moving[index], from[index]))
+                                throw LayoutError("layout: " + problem.parts[moving[index]].reference + " cannot return to the seat it was composed at");
+                    }
+                    moved = moved || better;
+                }
+                if (!moved) break;
+            }
+            for (std::size_t part = 0; part < count; ++part)
+                if (unit[part] && member[part] && !seated[part]) {
+                    unit[part] = 0;
+                    for (std::size_t other = 0; other < count; ++other)
+                        if (kept_own[other] && holder[other] == part) kept_own[other] = unit[other] = 0;
+                }
+            const ConstructReport rebuilt = construct_owned(kernel, pitch, static_cast<Nm>(constants::construct_reach.value), false, &kept_own);
+            if (!rebuilt.unseated.empty()) {
+                failed = "the parts its parts own found no seat by rule beside them:";
+                for (const std::string& left : rebuilt.unseated) failed += " " + left;
+                for (const std::string& cause : rebuilt.causes) failed += "; " + cause;
+                return false;
+            }
+            std::vector<Move> composed;
+            for (std::size_t part = 0; part < count; ++part)
+                if (unit[part] && !kernel.parked(part)) composed.push_back({part, kernel.placement()[part]});
+            kernel.restore(before);
+            for (const Move& move : composed)
+                if (!kernel.movable_alone(move.part)) kernel.release(move.part);
+            if (!kernel.force(composed)) {
+                failed = "the composed unit cannot carry the copper fields of its parts";
+                return false;
+            }
+            std::set<std::tuple<int, std::size_t, std::size_t>> tried;
+            std::string blocked;
+            for (;;) {
+                std::optional<Violation> next;
+                for (const Violation& violation : kernel.violations()) {
+                    const bool touches = unit[violation.part] || (violation.other < count && unit[violation.other]);
+                    if (!touches || violation.kind == Breach::stub) continue;
+                    if (!tried.insert({static_cast<int>(violation.kind), violation.part, violation.other}).second) continue;
+                    next = violation;
+                    break;
+                }
+                if (!next) break;
+                if (next->kind == Breach::dispersion) {
+                    dispersed.insert(problem.parts[next->part].group);
+                    continue;
+                }
+                const std::size_t mover = unit[next->part] ? next->other : next->part;
+                if (mover < count && !unit[mover] && problem.parts[mover].part_class == PartClass::test_point && !kernel.parked(mover) &&
+                    (kernel.movable_alone(mover) || kernel.release(mover))) {
+                    kernel.park(mover);
+                    continue;
+                }
+                if (mover >= count || unit[mover]) {
+                    blocked += (blocked.empty() ? " " : ", ") + std::string(breach_name(next->kind)) + " at " + problem.parts[next->part].reference;
+                    continue;
+                }
+                const Part& item = problem.parts[mover];
+                const bool free = !stays(item) && (kernel.movable_alone(mover) || kernel.release(mover));
+                if (!free || !(steps_aside(kernel, mover, aside) || steps_aside(kernel, mover, wide)))
+                    blocked += (blocked.empty() ? " " : ", ") + item.reference + " (" + breach_name(next->kind) + ")";
+            }
+            std::size_t left = 0;
+            for (const Violation& violation : kernel.violations())
+                if ((unit[violation.part] || (violation.other < count && unit[violation.other])) && violation.kind != Breach::stub) ++left;
+            if (left > 0) {
+                failed = std::to_string(left) + " breaches at the composed unit that no part could step aside from:" + blocked;
+                return false;
+            }
+            return true;
+        };
+        bool placed_unit = false;
+        for (;;) {
+            if (compose()) {
+                placed_unit = true;
+                break;
+            }
+            const std::string lead = lead_group();
+            bool widened = false;
+            for (const std::string& subsystem : dispersed)
+                if (subsystem != lead && exiled.insert(subsystem).second) widened = true;
+            if (!widened) break;
+        }
+        std::ostringstream links;
+        links << std::fixed << std::setprecision(1);
+        for (std::size_t index = 0; index < own_rules.size(); ++index) {
+            const PadGap* rule = own_rules[index];
+            const std::string pair = problem.parts[rule->anchor].reference + " -> " + problem.parts[rule->member].reference;
+            if (!active(index)) {
+                if (placed_unit) seating.cut.emplace_back(rule->anchor, rule->member);
+                if (cut_rule[index]) continue;
+                const std::size_t away = member[rule->member] && exiled.count(problem.parts[rule->member].group) ? rule->member : rule->anchor;
+                cuts += "    cut " + pair + ": " + problem.parts[away].reference + " is held to its own subsystem (" + problem.parts[away].group +
+                        ") by the spread allowed to a subsystem, so it stays where that subsystem placed it\n";
+                continue;
+            }
+            if (kernel.parked(rule->anchor) || kernel.parked(rule->member)) {
+                links << "    " << pair << ": not seated\n";
+                continue;
+            }
+            const double gap = std::sqrt(static_cast<double>(squared_pad_gap(problem, *rule, kernel.placement()[rule->anchor], kernel.placement()[rule->member])));
+            links << "    " << pair << ": " << to_mm(static_cast<Nm>(gap)) << " mm pad to pad"
+                  << (gap > static_cast<double>(rule->reach) ? " (over its reach of " : " (reach ") << to_mm(rule->reach) << " mm)";
+            const auto gave = rule->track > 0 && sensed_with.count(rule->member) && sensed_with.count(rule->anchor) ? sensed_with.find(rule->member) : sensed_with.end();
+            if (gap > static_cast<double>(rule->reach) && gave != sensed_with.end())
+                links << "; " << to_mm(static_cast<Nm>(gap - static_cast<double>(rule->reach))) << " mm beyond its reach, composed with the sense reach of "
+                      << problem.parts[gave->second].reference << " put first";
+            else if (gap > static_cast<double>(rule->reach) && refused_at.count(rule->member)) links << "; seats nearer refused most often by" << refused_at[rule->member];
+            links << "\n";
+        }
+        if (!placed_unit) {
+            const std::string composed = links.str();
+            kernel.restore(before);
+            text << "  LEFT path through " << name << " where it was handed over: " << failed << "\n" << cuts << "  as composed when it was given up:\n" << composed;
+            continue;
+        }
+        text << "  path through " << name << " (" << group.size() << " parts) on the " << (face == Face::top ? "top" : "rear") << " face, composed in the order "
+             << order_text << "\n" << cuts << links.str();
+    }
+    seating.report = text.str();
+    return seating;
+}
+
+}

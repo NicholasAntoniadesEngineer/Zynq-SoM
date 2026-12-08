@@ -9,7 +9,12 @@
 #include "schgen/layout_adapter.hpp"
 #include "schgen/rail_currents.hpp"
 #include "schgen/route_bridge.hpp"
+#include "schgen/route_ready.hpp"
 #include "schgen/stackup.hpp"
+
+#include <list>
+#include <mutex>
+#include <optional>
 
 namespace schgen {
 void validate_board_input_connectivity(const std::vector<ProjectCircuit>& circuits,
@@ -64,6 +69,11 @@ void validate_board_input_connectivity(const std::vector<ProjectCircuit>& circui
             fail("public net identity changed: "+key.second+" -> "+name);
     }
 }
+KicadNetlist board_circuit_netlist(const KicadNetlist& extracted, const std::vector<ProjectCircuit>& circuits) {
+    std::set<std::string> sheets;
+    for (const auto& circuit : circuits) sheets.insert(circuit.name);
+    return board_sheet_netlist(extracted, sheets);
+}
 BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
         const NetlistExtractOptions& extraction, const BoardInputOptions& options,
         const std::filesystem::path& schematic) {
@@ -78,7 +88,7 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
     const auto link = link_sheets(sheets, sheet_module_connectors(roles), parse_json_file(paths.som_interface_file.string()),
         parse_json_file((paths.project_root / "som_mapping.json").string()), paths.module.do_not_load_straps);
     if (!link.ok()) throw ProjectError(link.report());
-    const auto nets = extract_netlist(schematic.empty()?paths.project_root / board_file_name(paths.file_stem, BoardFileKind::Schematic):schematic, extraction);
+    const auto nets = board_circuit_netlist(extract_netlist(schematic.empty()?paths.project_root / board_file_name(paths.file_stem, BoardFileKind::Schematic):schematic, extraction), circuits);
     validate_board_input_connectivity(circuits,load_sheet_index(paths),nets);
     BoardPcbStage out;
     out.circuits = circuits;
@@ -91,11 +101,31 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
     return out;
 }
 RailPinCurrents board_pin_currents(const BoardPcbStage& stage) {
-    return rail_pin_currents(stage.placement.model.insts, analyze_power(stage.circuits, stage.inputs.floorplan.power), stage.inputs.floorplan.sheet_index, pcb_ground_plane_net);
+    return model_pin_currents(stage.circuits, stage.inputs, stage.placement.model);
+}
+RailPinCurrents model_pin_currents(const std::vector<ProjectCircuit>& circuits, const PcbPlacementInput& inputs, const PcbModel& model) {
+    return rail_pin_currents(model.insts, analyze_power(circuits, inputs.floorplan.power), inputs.floorplan.sheet_index, pcb_ground_plane_net);
+}
+std::vector<std::pair<std::string, std::string>> declared_pairs(const std::vector<ProjectCircuit>& circuits) {
+    std::map<std::string, std::pair<std::string, std::string>> partner;
+    for (const ProjectCircuit& source : circuits)
+        for (const CircuitPortIr& port : source.circuit.port_types) {
+            if (!port.has_pair_with) continue;
+            for (const auto& [net, other] : {std::make_pair(port.net, port.pair_with), std::make_pair(port.pair_with, port.net)}) {
+                const auto [found, fresh] = partner.emplace(net, std::make_pair(other, source.name));
+                if (!fresh && found->second.first != other)
+                    throw ProjectError("the circuits pair " + net + " with " + found->second.first + " on sheet " + found->second.second + " and with " + other + " on sheet " + source.name);
+            }
+        }
+    std::vector<std::pair<std::string, std::string>> pairs;
+    for (const auto& [net, other] : partner)
+        if (net < other.first) pairs.emplace_back(net, other.first);
+    return pairs;
 }
 namespace {
 route::RunSetup route_setup_of(const BoardPcbStage& stage) {
     route::RunSetup setup;
+    setup.orders = stage.inputs.floorplan.project.route_seeds;
     std::vector<std::string> faces;
     for (const bool rear : {false, true})
         if (board_stackup().ground_referenced(rear)) faces.push_back(rear ? board_stackup().copper.back().name : board_stackup().copper.front().name);
@@ -106,16 +136,22 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
     }
     const auto& fabricator = board_fabrication().profile;
     const PcbEmitPolicy policy = pcb_emit_policy(stage.inputs.floorplan.project);
-    setup.search.pad_vias = static_cast<double>(board_stackup().copper.size()) >= fabricator.number(fabricator_key::via_capped_layers) &&
-                            std::max(policy.signal_via_size, policy.thermal_via_size) <= fabricator.number(fabricator_key::via_capped_diameter);
+    setup.pad_vias = static_cast<double>(board_stackup().copper.size()) >= fabricator.number(fabricator_key::via_capped_layers) &&
+                     std::max(policy.signal_via_drill, policy.thermal_via_drill) <= fabricator.number(fabricator_key::via_capped_diameter);
     const RailPinCurrents currents = board_pin_currents(stage);
     setup.pin_current = currents.pins;
     setup.taps = currents.taps;
+    setup.references = {pcb_ground_plane_net};
     std::set<std::string> bound = layout::authored_intent(stage.inputs).fast_nets;
     for (const auto& [net, name] : stage.placement.model.netclass_of)
         if (setup.class_layers.count(name) != 0) bound.insert(net);
     for (const std::string& net : bound)
         if (stage.placement.model.net_numbers.count(net) != 0) setup.bound.push_back(net);
+    for (const auto& [one, two] : declared_pairs(stage.circuits)) {
+        for (const std::string& net : {one, two})
+            if (stage.placement.model.net_numbers.count(net) == 0) throw ProjectError("the circuits declare the pair " + one + " / " + two + ", and the board has no net " + net);
+        setup.pairs.emplace_back(one, two);
+    }
     for (const PairSignalSpec& pair : stage.inputs.floorplan.si_pairs) {
         const auto found = stage.placement.model.netclass_of.find(pair.net_p);
         if (found == stage.placement.model.netclass_of.end() || setup.class_layers.count(found->second) == 0 || pair.intra_pair_skew_mil <= 0) continue;
@@ -125,40 +161,98 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
 }
 }
 std::string board_route_setup(const BoardPcbStage& stage) { return route::setup_text(route_setup_of(stage)); }
+namespace {
+struct PlannedVerdict {
+    std::string board, project, setup;
+    route::Readiness ready;
+};
+std::mutex planned_mutex;
+std::list<PlannedVerdict> planned_verdicts;
+void keep_verdict(const std::string& board, const std::string& project, const std::string& setup, const route::Readiness& ready) {
+    const std::lock_guard<std::mutex> lock(planned_mutex);
+    for (const PlannedVerdict& known : planned_verdicts)
+        if (known.board == board && known.project == project && known.setup == setup) return;
+    planned_verdicts.push_back({board, project, setup, ready});
+}
+std::optional<route::Readiness> planned_verdict(const std::string& board, const std::string& project, const std::string& setup) {
+    const std::lock_guard<std::mutex> lock(planned_mutex);
+    for (const PlannedVerdict& known : planned_verdicts)
+        if (known.board == board && known.project == project && known.setup == setup) return known.ready;
+    return std::nullopt;
+}
+}
 RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text) {
     const route::RunSetup setup = route_setup_of(stage);
-    route::RoutedBoard routed = route::route_board(board_text, parse_json_text(project_text), setup);
-    return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), std::move(routed.left), routed.complete};
+    const JsonNode project = parse_json_text(project_text);
+    const std::optional<route::Readiness> planned = planned_verdict(board_text, project_text, route::setup_text(setup));
+    route::Readiness ready = planned ? *planned : route::route_ready(board_text, project, setup);
+    if (planned) ready.report = "ROUTE READY verdict reached when the power plan accepted this exact board text, with this project and route setup; the board was not judged again\n" + ready.report;
+    if (!ready.ready())
+        return {board_text, ready.report, route::setup_text(setup), "not route ready, " + std::to_string(ready.findings()) + " findings (reports/route_ready.txt)", false, false, ready.report};
+    route::RoutedBoard routed = route::route_board(board_text, project, setup);
+    return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), std::move(routed.left), routed.complete, true, ready.report};
 }
-PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy) {
-    PouredBoard out{stage.emission.pcb, {}};
-    if (std::none_of(board_stackup().copper.begin(), board_stackup().copper.end(), [](const CopperLayer& layer) { return layer.role == CopperRole::power; })) return out;
+PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy, std::size_t power_seeds, std::size_t threads) {
+    if (power_seeds == 0) throw ProjectError("power layer: at least one power seed must be planned");
+    PouredBoard out{stage.emission.pcb, {}, {}};
+    out.plane.asked = power_seeds;
+    if (std::none_of(board_stackup().copper.begin(), board_stackup().copper.end(), [](const CopperLayer& layer) { return layer.role == CopperRole::power; })) {
+        out.plane.outcome = "the stack-up has no power layer";
+        return out;
+    }
     const RailPinCurrents currents = board_pin_currents(stage);
     std::vector<std::string> layers;
     for (const CopperLayer& layer : board_stackup().copper)
         if (layer.role == CopperRole::power) layers.push_back(layer.name);
-    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, currents.pins, currents.taps);
+    route::RailPours pours = route::pour_rails(out.board_text, parse_json_text(project_text), layers, policy.power_class, route_setup_of(stage), power_seeds, threads);
+    if (pours.ready) keep_verdict(pours.board_text, project_text, route::setup_text(route_setup_of(stage)), *pours.ready);
     out.board_text = std::move(pours.board_text);
     out.report += pours.report;
-    out.ample = pours.ample;
+    out.plane = {true, pours.ample, pours.power_seed, pours.tried, pours.asked, layout::to_mm(pours.missing), pours.outcome};
     out.report += currents.report;
     return out;
 }
-PouredBoard publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& directory,
+PourMemo::PourMemo(std::size_t power_seeds, std::size_t threads) : seeds_(power_seeds), threads_(threads) {
+    if (threads == 0) throw ProjectError("power layer: at least one thread must plan the power seeds");
+    if (power_seeds == 0) throw ProjectError("power layer: at least one power seed must be planned");
+}
+const PouredBoard& PourMemo::pour(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy) {
+    for (const Row& row : rows_)
+        if (row.board == stage.emission.pcb && row.project == project_text) return row.poured;
+    rows_.push_back({stage.emission.pcb, project_text, pour_power_layers(stage, project_text, policy, seeds_, threads_)});
+    return rows_.back().poured;
+}
+LayoutSeedChoice choose_layout_seed(const std::vector<std::size_t>& order, const std::function<PlaneChoice(std::size_t)>& plan) {
+    if (order.empty()) throw ProjectError("power layer: no layout seed passed layout, so none has a power plane to judge");
+    LayoutSeedChoice out;
+    out.chosen = order.front();
+    for (const std::size_t seed : order) {
+        out.planned.push_back(seed);
+        if (!plan(seed).ample) continue;
+        out.chosen = seed;
+        out.ample = true;
+        break;
+    }
+    return out;
+}
+std::string board_project_text(const BoardPcbStage& stage, const std::filesystem::path& directory, QuantizationCounts* counts) {
+    if (directory.empty()) throw ProjectError("PCB stage requires an output directory");
+    const auto project_path = directory / board_file_name(stage.inputs.floorplan.project.file_stem, BoardFileKind::Project);
+    std::optional<PcbProjectDocument> existing;
+    if (std::filesystem::exists(project_path)) existing = read_pcb_project(project_path);
+    return render_pcb_project(stage.placement.model, project_path.filename().string(), existing ? &*existing : nullptr, pcb_emit_policy(stage.inputs.floorplan.project), counts);
+}
+PouredBoard publish_board_pcb(const BoardPcbStage& stage, const std::filesystem::path& directory, PourMemo& pours,
                               QuantizationCounts* counts) {
     if (directory.empty()) throw ProjectError("PCB stage requires an output directory");
     const auto policy = pcb_emit_policy(stage.inputs.floorplan.project);
     const auto& stem = stage.inputs.floorplan.project.file_stem;
-    const auto project_path = directory / board_file_name(stem, BoardFileKind::Project);
-    std::optional<PcbProjectDocument> existing;
-    if (std::filesystem::exists(project_path)) existing = read_pcb_project(project_path);
-    const auto project = render_pcb_project(stage.placement.model, project_path.filename().string(),
-        existing ? &*existing : nullptr, policy, counts);
+    const auto project = board_project_text(stage, directory, counts);
     const auto rules = render_pcb_design_rules(stage.placement.model, policy);
     const auto publish = [&](const std::string& name, const std::string& text) {
         write_atomic_file((directory / name).string(), {text.begin(), text.end()});
     };
-    const PouredBoard poured = pour_power_layers(stage, project, policy);
+    const PouredBoard poured = pours.pour(stage, project, policy);
     publish(board_file_name(stem, BoardFileKind::Pcb), poured.board_text);
     if (!poured.report.empty()) publish("reports/power_layer.txt", poured.report);
     publish(board_file_name(stem, BoardFileKind::Project), project);

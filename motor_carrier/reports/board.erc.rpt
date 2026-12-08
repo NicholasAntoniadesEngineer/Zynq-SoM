@@ -11,11 +11,17 @@ Report includes: Errors
 
 ***** Sheet /debug_boot/
 
-***** Sheet /esc_io/
+***** Sheet /esc_power_and_control.1/
 
-***** Sheet /esc_power/
+***** Sheet /esc_power_and_control.2/
+
+***** Sheet /esc_power_and_control.3/
+
+***** Sheet /esc_power_and_control.4/
 
 ***** Sheet /ethernet/
+
+***** Sheet /fan/
 
 ***** Sheet /mechanical/
 
@@ -43,7 +49,11 @@ Report includes: Errors
 
 ***** Sheet /usb_uart_connector/
 
-***** Sheet /vbat_supply/
+***** Sheet /vbat_supply.1/
+
+***** Sheet /vbat_supply.2/
+
+***** Sheet /vbat_supply.3/
 
  ** ERC messages: 0  Errors 0  Warnings 0
 

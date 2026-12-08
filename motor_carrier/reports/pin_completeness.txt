@@ -1,10 +1,10 @@
 pin completeness gate (every multi-pin IC pin is NETTED or explicit NC)
 ================================================================
 STATUS: REPORT-FIRST (does NOT fail the board yet; promotes to HARD-FAIL once the NC allowlist is fully blessed)
-311 multi-pin parts checked; 89 author-declared NC pins
+336 multi-pin parts checked; 88 author-declared NC pins
 silent floats: none
 
-NC ALLOWLIST — 5 blessed [seed], 84 to bless [new]:
+NC ALLOWLIST — 5 blessed [seed], 83 to bless [new]:
   [seed] microsd:U2.4 (TPD6E001RSER NC)
   [seed] microsd:U2.9 (TPD6E001RSER NC)
   [seed] power:U3.4 (AP2112K-1.8 NC)
@@ -23,18 +23,18 @@ NC ALLOWLIST — 5 blessed [seed], 84 to bless [new]:
   [new]  debug_boot:J2.6 (HX_JN1.27-2x5 6)
   [new]  debug_boot:J2.7 (HX_JN1.27-2x5 7)
   [new]  debug_boot:J2.8 (HX_JN1.27-2x5 8)
-  [new]  esc_io:D3.3 (SRV05-4 IO2)
-  [new]  esc_io:D3.4 (SRV05-4 IO3)
-  [new]  esc_io:D3.6 (SRV05-4 IO4)
-  [new]  esc_io:J2.3 (ZX-SH1.0-4PLT 3)
-  [new]  esc_io:J2.4 (ZX-SH1.0-4PLT 4)
-  [new]  esc_io:SW1.4 (DIP-4 4)
-  [new]  esc_io:SW1.5 (DIP-4 5)
-  [new]  esc_power:U2.3 (LM74930QRGERQ1 SW)
-  [new]  esc_power:U2.8 (LM74930QRGERQ1 N.C)
-  [new]  esc_power:U2.17 (LM74930QRGERQ1 N.C)
-  [new]  esc_power:U2.21 (LM74930QRGERQ1 N.C)
-  [new]  esc_power:U2.25 (LM74930QRGERQ1 EP)
+  [new]  esc_power_and_control:D8.3 (SRV05-4 IO2)
+  [new]  esc_power_and_control:D8.4 (SRV05-4 IO3)
+  [new]  esc_power_and_control:D8.6 (SRV05-4 IO4)
+  [new]  esc_power_and_control:J4.3 (ZX-SH1.0-4PLT 3)
+  [new]  esc_power_and_control:J4.4 (ZX-SH1.0-4PLT 4)
+  [new]  esc_power_and_control:SW1.4 (DIP-4 4)
+  [new]  esc_power_and_control:SW1.5 (DIP-4 5)
+  [new]  esc_power_and_control:U2.3 (LM74930QRGERQ1 SW)
+  [new]  esc_power_and_control:U2.8 (LM74930QRGERQ1 N.C)
+  [new]  esc_power_and_control:U2.17 (LM74930QRGERQ1 N.C)
+  [new]  esc_power_and_control:U2.21 (LM74930QRGERQ1 N.C)
+  [new]  esc_power_and_control:U2.25 (LM74930QRGERQ1 EP)
   [new]  microsd:U1.8 (TXS02612RTWR DAT2B1)
   [new]  microsd:U1.10 (TXS02612RTWR DAT3B1)
   [new]  microsd:U1.12 (TXS02612RTWR CMDB1)
@@ -90,7 +90,6 @@ NC ALLOWLIST — 5 blessed [seed], 84 to bless [new]:
   [new]  usb_uart_connector:J1.B8 (TYPE-C-31-M-12 SBU2)
   [new]  vbat_supply:U1.4 (TPS26631PWPR B_GATE)
   [new]  vbat_supply:U1.5 (TPS26631PWPR DRV)
-  [new]  vbat_supply:U1.13 (TPS26631PWPR SHDN#)
   [new]  vbat_supply:U1.14 (TPS26631PWPR IMON)
   [new]  vbat_supply:U1.17 (TPS26631PWPR PGOOD)
   [new]  vbat_supply:U2.5 (LM61460AANRJRR PGOOD)

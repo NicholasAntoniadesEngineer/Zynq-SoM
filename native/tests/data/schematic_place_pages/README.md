@@ -48,10 +48,21 @@ Source SHA-256 values:
 The C++ test also independently exercises retry order and budgets, propagation
 of non-placement errors, exact inclusive A4/A3 bounds, A3 routed-coordinate
 rounding and refreshed geometry, zero/negative attempt counts, failure summary
-selection, no-split rethrow, and real native routing for an all-auxiliary sheet.
+selection, the named one-blob failure, and real native routing for an all-auxiliary sheet.
 Internal `PageOperations` permits deterministic failure injection for policy
 tests without replacing `Engine::run`. Public entry points unconditionally
 supply the real native build/router/visual gate; no production fallback exists.
+
+Pagination beyond the frozen baseline: `signal_blobs` keeps the series elements
+of a power path in one blob and attaches a lone part to the blob of the part it
+serves (layout purpose rows) before falling back to a shared rail; the frozen
+circuits carry neither, so their blobs are unchanged. `plan_pages_with_fit` returns the blobs
+and the bins they were packed into, and `paginate_with` places that plan. One bin
+that passed the fit test is drawn as the whole sheet under its own name; a page
+keeps power-path hints only when it holds every series element of the path; a blob
+that cannot fit one page on its own, or a sheet that is one blob, fails with the
+blob's parts listed. `board_pages_contracts` covers this policy, page cover and
+the board hierarchy built from pages.
 
 ## Integration and boundary semantics
 
@@ -84,3 +95,10 @@ canonical circuit-file semantic validation. Do not discard port/NC/waiver/load
 metadata to force intermediate circuits through the canonical loader. For
 Python `Library.paths`, use the exact ordered `SymbolLibrary(vector<path>)`
 constructor; the repository-root overload intentionally adds search defaults.
+
+## Re-captured from the native engine (2026-11-30)
+
+The full builds of `devkit_mini/subsystems/power_som` and
+`devkit_mini/subsystems/usb_uart_connector` in `full_pages.json` drew rail
+symbols upside down; they now hold the native result with every rail symbol
+upright.

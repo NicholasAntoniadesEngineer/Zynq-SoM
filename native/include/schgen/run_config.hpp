@@ -20,8 +20,7 @@ struct SearchReliability {
 
 struct SearchConfig {
     std::string mode;
-    std::vector<std::uint64_t> seeds;
-    std::size_t promote = 0, threads = 0;
+    std::size_t layout_seeds = 0, power_seeds = 0, route_seeds = 0, promote = 0, threads = 0;
     std::vector<std::string> objective;
     std::optional<double> max_minutes;
     std::optional<std::pair<double, double>> max_outline_mm;
@@ -37,6 +36,7 @@ struct RunConfig {
     int audit_projections = 0;
     std::map<std::string, std::string> stackup;
     std::map<std::string, int> density;
+    std::map<std::string, std::filesystem::path> warm_start;
     std::map<std::string, std::vector<std::string>> overmold_parts;
     std::map<std::string, FabricationConfig> fabrication;
     std::vector<std::string> study_stackups;
@@ -58,7 +58,7 @@ inline constexpr const char* run_config_file = "schgen.json";
 RunArguments parse_run_arguments(const std::vector<std::string>& arguments, const std::set<std::string>& valued);
 std::vector<std::string> chosen_boards(const RunConfig& config, const std::vector<std::string>& chosen);
 void study_stackup(std::optional<std::string> name);
-int run_board(const RunConfig& config, const std::string& board, const std::filesystem::path& file);
+int run_board(const RunConfig& config, const std::string& board, const std::filesystem::path& file, bool precheck);
 
 RunConfig parse_run_config(const JsonNode& document);
 RunConfig load_run_config(const std::filesystem::path& file);

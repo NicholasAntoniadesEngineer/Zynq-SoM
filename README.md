@@ -1,8 +1,76 @@
 # schgen
 
-Generates the Zynq carrier and devkit boards from their C++ circuit definitions:
-checked schematics, a placed board, design rules, manufacturing files and renders.
-Routing is not done yet.
+Generates the Zynq carrier, motor carrier, and mini devkit boards end-to-end in 100% native C++ from their circuit definitions: checked schematics, two-sided placement, power-plane planning, full differential-pair and heavy-current routing, design rules, manufacturing files, and populated 3D renders on zero-surcharge JLCPCB standard stackups.
+
+## Boards & 3D Renders
+
+All three boards pass 100% across native `schgen route-check`, KiCad 10 DRC (`--refill-zones`), and zoomed electrical/mechanical review (`0` `route-check` faults, `0` KiCad DRC errors, `0` unconnected items, `0` co-located holes, and `0` inner/outer/opposite-side 2 kV Ethernet isolation violations).
+
+| Board | JLCPCB Stackup | Size | Nets | `route-check` | KiCad 10 DRC | Highlights |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| **`devkit_mini`** | 6L `JLC06161H-3313` | `76.75 × 69 mm` | `268 / 268` | **PASS (0 faults)** | **0 err / 0 open** | Wide buck SW copper, coupled USB-C UART pair, Kelvin `INA3221` sensing |
+| **`motor_carrier`** | 8L `JLC08161H-3313` | `101.5 × 124.25 mm` | `381 / 381` | **PASS (0 faults)** | **0 err / 0 open** | 10/10 coupled pairs (`<= 0.64 mm` skew), spotless 2 kV `T7001`/`J14001` moat, exact HSOF-8 pads |
+| **`carrier`** | 10L `JLC10161H-2116` | `142 × 110.25 mm` | `437 / 437` | **PASS (0 faults)** | **0 err / 0 open** | 25/26 coupled pairs (`ETH_LINE_MDI_1` `0.23 mm`, 12 FMC pairs `0.06–0.09 mm`), 27/27 thermal vias intact |
+
+### 1. `devkit_mini` — 6-Layer `JLC06161H-3313`
+
+| Isometric Top (3D Parts) | Isometric Bottom (3D Parts) |
+| :---: | :---: |
+| ![devkit_mini 3D Isometric Top](docs/renders/devkit_mini_3d_iso_top.jpg) | ![devkit_mini 3D Isometric Bottom](docs/renders/devkit_mini_3d_iso_bottom.jpg) |
+
+| Top View (3D Parts) | Bottom View (3D Parts) |
+| :---: | :---: |
+| ![devkit_mini 3D Top](docs/renders/devkit_mini_3d_top.jpg) | ![devkit_mini 3D Bottom](docs/renders/devkit_mini_3d_bottom.jpg) |
+
+| Signal Copper (`F.Cu`, `In2.Cu`, `B.Cu`) | Power Plane (`In3.Cu`) |
+| :---: | :---: |
+| ![devkit_mini Signal Routing](docs/renders/devkit_mini_signals.jpg) | ![devkit_mini Power Plane](docs/renders/devkit_mini_power.png) |
+
+### 2. `motor_carrier` — 8-Layer `JLC08161H-3313`
+
+| Isometric Top (3D Parts) | Isometric Bottom (3D Parts) |
+| :---: | :---: |
+| ![motor_carrier 3D Isometric Top](docs/renders/motor_carrier_3d_iso_top.jpg) | ![motor_carrier 3D Isometric Bottom](docs/renders/motor_carrier_3d_iso_bottom.jpg) |
+
+| Top View (3D Parts) | Bottom View (3D Parts — Clear 2 kV Zone Under `T7001`/`J14001`) |
+| :---: | :---: |
+| ![motor_carrier 3D Top](docs/renders/motor_carrier_3d_top.jpg) | ![motor_carrier 3D Bottom](docs/renders/motor_carrier_3d_bottom.jpg) |
+
+| Signal Copper (`F.Cu`, `In2.Cu`, `In5.Cu`, `B.Cu`) | Power Planes (`In3.Cu`, `In4.Cu`) |
+| :---: | :---: |
+| ![motor_carrier Signal Routing](docs/renders/motor_carrier_signals.jpg) | ![motor_carrier Power Planes](docs/renders/motor_carrier_power.png) |
+
+<details>
+<summary>Zoomed Copper Audits — <code>motor_carrier</code> (2 kV Ethernet Moat, U6002 ESC Stage, Bucks)</summary>
+
+| `T7001` & `J14001` 2 kV Isolation Moat | `U6002` Hot-Swap & `Q6001`/`Q6002` ESC Stage | Buck Regulators & Thermal Pours |
+| :---: | :---: | :---: |
+| ![motor_carrier T7001 Moat](docs/renders/ee_motor_t7001.png) | ![motor_carrier U6002 ESC](docs/renders/ee_motor_u6002.png) | ![motor_carrier Bucks](docs/renders/ee_motor_bucks.png) |
+
+</details>
+
+### 3. `carrier` — 10-Layer `JLC10161H-2116`
+
+| Isometric Top (3D Parts) | Isometric Bottom (3D Parts) |
+| :---: | :---: |
+| ![carrier 3D Isometric Top](docs/renders/carrier_3d_iso_top.jpg) | ![carrier 3D Isometric Bottom](docs/renders/carrier_3d_iso_bottom.jpg) |
+
+| Top View (3D Parts) | Bottom View (3D Parts — Clear 2 kV Zone & Intact Thermal Vias) |
+| :---: | :---: |
+| ![carrier 3D Top](docs/renders/carrier_3d_top.jpg) | ![carrier 3D Bottom](docs/renders/carrier_3d_bottom.jpg) |
+
+| Signal Copper (`F.Cu`, `In2/3/6/7.Cu`, `B.Cu`) | Power Planes (`In4.Cu`, `In5.Cu`) |
+| :---: | :---: |
+| ![carrier Signal Routing](docs/renders/carrier_signals.jpg) | ![carrier Power Planes](docs/renders/carrier_power.png) |
+
+<details>
+<summary>Zoomed Copper Audits — <code>carrier</code> (2 kV Ethernet Moat, Buck Converters, FMC &amp; SoM Fanout)</summary>
+
+| `T10001` & `J23001` 2 kV Isolation Moat | Buck Converters (`U20001`, `U20002`, `U22004`) | FMC & SoM Coupled Routing |
+| :---: | :---: | :---: |
+| ![carrier Ethernet Moat](docs/renders/ee_carrier_eth_moat.png) | ![carrier Bucks](docs/renders/ee_carrier_bucks.png) | ![carrier FMC Routing](docs/renders/ee_carrier_fmc.png) |
+
+</details>
 
 ## Build
 
@@ -36,8 +104,8 @@ nothing needs recompiling. A misspelt or unknown key stops the run with an error
 | `arrange` | `true` | Before squeezing, move clusters of parts off sides of the module so those sides can close up; needs `squeeze` |
 | `construct` | `false` | Before repair and squeezing, take every part that belongs to an owner off the board and seat it again by the layout rules; needs `squeeze` |
 | `plan` | `true` | After the start is repaired, lift every group of tied parts that is free to move and seat it again, sheet by sheet, nearest the pins it connects to, with power and fast nets counted more heavily; then offer each group a nearer place. Every layout rule is checked on each seat. `reports/board_plan.txt` lists the wiring between sheets and how compact each sheet is; needs `squeeze` |
-| `route` | `false` | Route the published board: pairs kept to the outer layers their width was solved for, rail pins dropped into their pours, copper sized from the power tree. The routed board goes to `routed/` beside the unrouted one, with `route_setup.json`, the exact setup it was routed with (`schgen route-try` takes it as it is; it is written before routing starts, so a long routing that is stopped can be run again on its own), `reports/routing.txt` names every connection left open and why, and the gate `routing` passes only when every connection is made and KiCad, with the pours filled, reports no error and nothing unconnected. When several seeds passed layout they are routed in the order of the search objective, and the first whose routed board is complete and clean in KiCad is the one published; `reports/seed_routing.txt` lists each seed tried, and a seed tried and passed over keeps its boards in `seeds/seed_N/`. If none is clean the best by layout is published and the gate fails. Minutes on a small board, far longer on a large one |
-| `seed_boards` | `false` | Keep the board of every seed whose layout passed, not only the chosen one. Each goes to `seeds/seed_N/` as an unrouted board and, when `route` is on, a routed one in `seeds/seed_N/routed/`; `reports/seeds.txt` lists them side by side (size, rail copper, what routing left unfinished if anything, KiCad verdict) so one can be picked. Routing time is spent once per seed |
+| `route` | `false` | Route the published board: pairs kept to the outer layers their width was solved for, rail pins dropped into their pours, copper sized from the power tree. The routed board goes to `routed/` beside the unrouted one, with `route_setup.json`, the exact setup it was routed with (`schgen route-try` takes it as it is; it is written before routing starts, so a long routing that is stopped can be run again on its own), `reports/routing.txt` names every connection left open and why, and the gate `routing` passes only when every connection is made and KiCad, with the pours filled, reports no error and nothing unconnected. When several layout seeds passed layout they are taken in the order of the search objective, and the first whose rail copper is wide enough with one of its power seeds and whose routed board is complete and clean in KiCad is the one published (a layout seed whose plane is too narrow with every power seed is not routed); `reports/seed_routing.txt` lists each layout seed tried with the power seed it kept, and a seed tried and passed over keeps its boards in `seeds/seed_N/`. If none is clean the best by layout is published and the gate fails. Minutes on a small board, far longer on a large one |
+| `seed_boards` | `false` | Keep the board of every seed whose layout passed, not only the chosen one. Each goes to `seeds/seed_N/` as an unrouted board and, when `route` is on, a routed one in `seeds/seed_N/routed/`; `reports/seeds.txt` lists them side by side (size, the power seed kept and whether its plane is wide enough, what routing left unfinished if anything, KiCad verdict) so one can be picked. Routing time is spent once per seed |
 | `renders` | `true` | Produce the 3D and per-sheet images |
 | `labels` | `false` | After the layout is final, seat each part's reference label beside it on its own face and draw the function labels. Parts never move for a label; one with no free seat is hidden and listed in `reports/label_seats.txt` |
 | `timing` | `true` | Print how long each stage took |
@@ -48,6 +116,16 @@ nothing needs recompiling. A misspelt or unknown key stops the run with an error
 | `overmold_parts` | `["HDMI-019S"]` on the carrier | Connectors whose cable overmould needs side clearance |
 | `fabrication` | per board: `fabricator`, `copper`, `finish`, `assembly_service`, `build_count` | Which fabricator profile (`fabricators/<name>.json`) judges the board and orders it; see [docs/FABRICATION.md](docs/FABRICATION.md) |
 | `study` | four builds, one per layer count | Optional: `stackups` lists the builds `study layers` compares |
+| `search.layout_seeds` | `8` | Number of layout seeds, a whole number of at least 1: the board is laid out with seeds 0 to N-1. Seed 0 takes every first candidate; every other seed draws its own edge assignment, arrangement finalist and squeeze edge order. `reports/search.txt` lists every seed, what it reached and which was chosen |
+| `search.power_seeds` | `4` | Number of power-plane variants tried for each layout seed, a whole number of at least 1. Power seed 0 is the reference planner; each further seed draws the order the rails are laid and offered another layer, the growth of the charge for sharing a cell and how much dearer a tight cell is. The seeds are tried from 0 up and the first plane wide enough everywhere is kept, else the one with the least copper missing; see [Power layer](#power-layer) |
+| `search.route_seeds` | `6` | Number of orders of the nets a board is routed in, a whole number of at least 1. Order 0 is the stated order (short nets first). All the orders are routed at the same time. When order 0 comes out complete and clean it is kept as it is and the others stop; otherwise the lowest order that is complete and clean is kept, and when none is, the route with the fewest connections open, then the fewest faults, then the least track is kept |
+| `search.mode` | `"quick"` | `quick` lays out `threads` seeds at a time; `release` lays out `promote` seeds first. Either stops after the first batch that holds a correct seed |
+| `search.promote` | `3` | Seeds laid out in the first batch in `release` mode; at most `layout_seeds` |
+| `search.threads` | `4` | Seeds laid out side by side |
+| `search.objective` | `["area", "airwire"]` | Keys that rank the correct seeds, the first deciding: `area`, `long_side`, `airwire`, `rear_parts`, smaller first |
+| `search.max_minutes` | `null` | Ceiling on the layout search; past it nothing is published. `null` for none |
+| `search.max_outline_mm` | `null` | `{"w": W, "h": H}`: a seed whose outline is larger is not correct. `null` for no bound |
+| `search.reliability` | pass rate 0.8, area spread 0.05 | `pass_rate`, `area_spread` and their `basis`: `reports/search.txt` calls the sweep HANDLED when at least that share of the seeds laid out is correct and their median area is within that spread of the best, FRAGILE otherwise |
 
 ## Layer build-ups
 
@@ -71,19 +149,69 @@ and rails whose pins cover the same part of the board are put on different
 layers. When a rail's pour then comes out too narrow for its current, that rail
 and each rail whose pins lie over the same ground are tried on the other layer,
 and the move that leaves the least copper missing, with no fewer pins over their
-copper, is kept; the report names every rail moved and why. Each rail gets one pour that reaches as many of its
+copper, is kept; the report names every rail moved and why. A rail still too
+narrow then takes one cell along its whole boundary with a neighbour, up to four
+times, each time only if that neighbour and every other rail keep the width
+their own current needs and no pin loses its copper. Each rail gets one pour that reaches as many of its
 pins as it can, and each stretch of a pour is as wide as the current through it
 needs (IPC-2221, 10 K rise, on that layer's copper).
 
-The currents come from the power tree: what each regulator, series resistor,
-connector and load feeds into a rail or draws from it, pin by pin, and what each
+The currents come from the power tree: what each regulator, series element
+(a resistor, fuse or transistor between two rails), connector and load feeds
+into a rail or draws from it, pin by pin, and what each
 part returns through its ground pins. `reports/power_layer.txt` lists every
 rail's pour, the pins left to be joined by tracks, and the pin currents used.
-The gate `power_layer` fails the board when a rail's pour is narrower than its
-current needs at some point, and the report says where.
+Pins that carry current are given their place on the layer first, before any
+other pin of any rail, and a rail's copper is grown from the group of pins that
+carries the most current; a pin carrying current is never dropped from its rail.
+The gate `power_layer` fails the board when a rail's planned pour is measurably
+narrower than its current needs at some point, and the report says where. A rail
+whose current-carrying pin the pour does not reach is marked not measured in the
+plan; its copper is measured on the routed board instead.
 
-A part with a pin on each side of a series resistor measures across it. When the
-board is routed, each such pin runs on its own track to the resistor's pad and
+A rail whose current is all drawn at one pin carries it along one path, where a
+pour divides nothing. When its pour would have to be wider than a track sized for
+the same current on outer copper (IPC-2221, 10 K rise), or than its class width,
+the rail gets no pour and the router lays it as that track; the report lists such
+rails under `RAILS LEFT TO TRACKS`. A pin whose vias, dropped beside its pad,
+would leave its pour too narrow takes its current along outer copper sized for it
+to a line of vias where the pour has room; the vias stand as far apart as it
+takes, from the closest pitch the hole rules allow, for the pour around them to
+be as wide as the current needs. Pours are planned to the width the route check
+asks for, no wider.
+
+The planner is tried more than once per layout, as `search.power_seeds` says.
+Power seed 0 is the planner described above. Each further power seed draws, from
+the seed with the same SplitMix64 generator the layout search uses, the order the
+rails are laid in every round and settled in (rails that need more than the least
+width still settle first), the order they are given a power layer and offered
+another, the growth of the charge for sharing a cell (between 4/3 and 3 times a
+round, 2 for seed 0) and how much dearer a tight cell is (between 2 and 32 times,
+8 for seed 0). The seeds are tried from 0 up; the first plane that is wide enough
+everywhere is kept, and when none is, the one with the least copper missing (the
+lower seed on a tie). `reports/power_layer.txt` opens with the kept seed and lists
+every seed tried with its draws, the copper it left missing and where each rail
+came out too narrow.
+
+When no power seed is wide enough everywhere, the rail that the kept seed left
+with the most width missing, if its whole current (the larger of what its pins feed and what
+they draw, which bounds the current along any stretch of a track tree between
+them) needs a narrower track on outer copper than the width it lacked on the
+power layer, gets no pour; the router lays it as tracks, and the power seeds are
+planned again without it, one rail a sweep, until a plane is wide enough or no rail is left to
+move. The report lists each sweep and the moved rails under
+`RAILS MOVED TO OUTER COPPER`. The route check measures every track against the
+current of all the pins it joins, not just the pin it starts from.
+
+With `route` off, the board published is the best layout seed by the search
+objective among those whose kept plane is wide enough everywhere: the layout seeds
+are planned in that order until one is. When none is, the best by objective is
+published and the gate fails, naming every layout seed and power seed tried.
+`reports/search.txt` names the power seed used for each layout seed, and a layout
+seed planned and passed over keeps its board and report in `seeds/seed_N/`.
+
+A part with a pin on each side of a series element measures across it. When the
+board is routed, each such pin runs on its own track to the element's pad and
 does not touch the pour on the way; the rail's pour is kept clear of the pin so
 that its via has a place, and these tracks are laid before any other rail pin is
 joined.
@@ -96,9 +224,10 @@ is taken off.
 A rail on three or more sheets no longer pulls its parts together in the board
 plan, since its pour reaches them wherever they stand.
 
-`native/bin/schgen route-power BOARD.kicad_pcb PROJECT.kicad_pro LAYER[,LAYER...] CLASS SETUP.json OUT.kicad_pcb`
+`native/bin/schgen route-power BOARD.kicad_pcb PROJECT.kicad_pro LAYER[,LAYER...] CLASS SETUP.json POWER_SEEDS OUT.kicad_pcb`
 plans the pours for one board file outside the pipeline; name every power layer,
 separated by commas, to have the rails shared between them as the pipeline does.
+`POWER_SEEDS` is the number of power seeds to try, as `search.power_seeds`.
 
 ## Routing trial
 
@@ -132,7 +261,14 @@ or to the edge of a pour, would cut a pour in two: a hole may bite the edge of a
 pour or stand in the gap between two, but not close off a neck or finish a row
 of holes across one. The check draws each plane layer with every clearance hole
 cut and the copper too narrow to survive removed, and counts pins as joined by a
-pour only when they stand on the same piece of it. The report
+pour only when they stand on the same piece of it. On that same picture it
+measures, for every pour that carries current, the narrowest copper between the
+pins that feed the rail and those that draw from it (each pin's current entering
+through its vias), and fails the routed board where it is narrower than the
+current needs (IPC-2221, on that layer's copper) or where a pour takes current
+from one side only. Vias are counted for each group of pins joined by tracks,
+against the current that group puts into its plane, and a track may be as narrow
+as its pad only within the neck next to that pad. The report
 names every connection
 left open, why, and what was tried for it; every
 pair that could not be routed as a coupled pair, changes layer without return vias
@@ -151,9 +287,9 @@ by default rules.
 
 | Folder | Holds |
 |---|---|
-| `carrier/`, `devkit_mini/` | Each board's design data and generated outputs |
-| `subsystems/`, `parts/` | Shared circuit blocks and part data |
+| `carrier/`, `motor_carrier/`, `devkit_mini/` | Each board's design data and generated outputs |
+| `subsystems/`, `parts/` | Shared circuit blocks and part data (including 3D `.wrl`/`.step` models) |
 | `native/` | The tool's source and tests |
-| `docs/` | Background; start with [docs/OVERVIEW.md](docs/OVERVIEW.md) |
+| `docs/` | Background ([docs/OVERVIEW.md](docs/OVERVIEW.md)) and board renders ([docs/renders/](docs/renders/)) |
 
 `native/bin/schgen tools` lists the individual commands used for diagnosis.

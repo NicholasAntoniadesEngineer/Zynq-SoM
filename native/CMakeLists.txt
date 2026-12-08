@@ -80,8 +80,8 @@ target_sources(schgen_core PRIVATE src/net_contract.cpp)
 target_sources(schgen_core PRIVATE src/regression_cli.cpp)
 target_sources(schgen_core PRIVATE src/measure_board.cpp src/measure_metrics.cpp src/measure_report.cpp src/measure_cli.cpp)
 target_sources(schgen_core PRIVATE src/json_text.cpp src/layout_geometry.cpp src/layout_problem.cpp src/layout_kernel.cpp
-    src/layout_adapter.cpp src/layout_json.cpp src/layout_cli.cpp src/layout_squeeze.cpp src/layout_arrange.cpp src/layout_plan.cpp src/layout_stage.cpp
-    src/route_geometry.cpp src/route_board.cpp src/route_check.cpp src/route_search.cpp src/route_run.cpp src/route_bridge.cpp src/route_pcb.cpp src/route_pair.cpp src/route_power.cpp src/route_islands.cpp src/route_ampacity.cpp
+    src/layout_adapter.cpp src/layout_json.cpp src/layout_cli.cpp src/layout_squeeze.cpp src/layout_arrange.cpp src/layout_plan.cpp src/layout_stage.cpp src/layout_path_unit.cpp
+    src/route_geometry.cpp src/route_board.cpp src/route_check.cpp src/route_search.cpp src/route_run.cpp src/route_bridge.cpp src/route_pcb.cpp src/route_pair.cpp src/route_power.cpp src/route_islands.cpp src/route_guard.cpp src/route_ampacity.cpp src/route_global.cpp src/route_branch.cpp src/route_ready.cpp src/route_escape.cpp
     src/layout_sink.cpp src/layout_construct.cpp src/layout_density.cpp src/placement_integrity.cpp src/label_seats.cpp
     src/placement_report.cpp src/testpoint_map.cpp src/decoupling_report.cpp src/i2c_inventory.cpp src/module_pin_map.cpp src/connector_pinout.cpp src/rated_bom.cpp)
 set(SCHGEN_RULE_SOURCES
@@ -122,7 +122,7 @@ set_source_files_properties(src/experiment_observers.cpp src/experiment_floorpla
 target_sources(schgen_core PRIVATE src/part_import.cpp src/part_import_symbol.cpp
     src/part_import_footprint.cpp src/part_import_io.cpp src/part_import_cli.cpp src/footprint_courtyard.cpp)
 target_sources(schgen_core PRIVATE
-    src/board_pipeline.cpp src/board_pipeline_authoring.cpp src/board_pipeline_audits.cpp
+    src/board_pipeline.cpp src/board_entry.cpp src/board_pipeline_authoring.cpp src/board_pipeline_audits.cpp
     src/board_pipeline_cc.cpp src/board_pipeline_checks.cpp src/board_pipeline_coverage.cpp
     src/board_pipeline_documents.cpp src/board_pipeline_golden.cpp
     src/board_pipeline_pcb.cpp src/board_pipeline_schematic.cpp)
@@ -233,6 +233,18 @@ if(BUILD_TESTING)
     target_link_libraries(schgen_route_contracts PRIVATE schgen_core)
     target_compile_options(schgen_route_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_route_contracts COMMAND schgen_route_contracts)
+    add_executable(schgen_route_global_contracts tests/route_global_contracts.cpp)
+    target_link_libraries(schgen_route_global_contracts PRIVATE schgen_core)
+    target_compile_options(schgen_route_global_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
+    add_test(NAME native_route_global_contracts COMMAND schgen_route_global_contracts)
+    add_executable(schgen_route_fast_contracts tests/route_fast_contracts.cpp)
+    target_link_libraries(schgen_route_fast_contracts PRIVATE schgen_core)
+    target_compile_options(schgen_route_fast_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
+    add_test(NAME native_route_fast_contracts COMMAND schgen_route_fast_contracts)
+    add_executable(schgen_route_branch_contracts tests/route_branch_contracts.cpp)
+    target_link_libraries(schgen_route_branch_contracts PRIVATE schgen_core)
+    target_compile_options(schgen_route_branch_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
+    add_test(NAME native_route_branch_contracts COMMAND schgen_route_branch_contracts)
     add_executable(schgen_layout_kernel_contracts tests/layout_kernel_contracts.cpp)
     target_link_libraries(schgen_layout_kernel_contracts PRIVATE schgen_core)
     target_compile_options(schgen_layout_kernel_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -1173,6 +1185,11 @@ if(BUILD_TESTING)
     target_compile_options(schgen_i2c_bus_map_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME native_i2c_bus_map_contracts COMMAND schgen_i2c_bus_map_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_executable(schgen_board_entry_contracts tests/board_entry_contracts.cpp)
+    target_link_libraries(schgen_board_entry_contracts PRIVATE schgen_core)
+    target_compile_options(schgen_board_entry_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME native_board_entry_contracts COMMAND schgen_board_entry_contracts
+        "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_executable(schgen_module_pin_map_contracts tests/module_pin_map_contracts.cpp)
     target_link_libraries(schgen_module_pin_map_contracts PRIVATE schgen_core)
     target_compile_options(schgen_module_pin_map_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
@@ -1243,6 +1260,10 @@ if(BUILD_TESTING)
     target_link_libraries(schgen_part_ratings_contracts PRIVATE schgen_core)
     target_compile_options(schgen_part_ratings_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME native_part_ratings_contracts COMMAND schgen_part_ratings_contracts)
+    add_executable(schgen_fuse_rule_contracts tests/fuse_rule_contracts.cpp)
+    target_link_libraries(schgen_fuse_rule_contracts PRIVATE schgen_core)
+    target_compile_options(schgen_fuse_rule_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME native_fuse_rule_contracts COMMAND schgen_fuse_rule_contracts)
     add_executable(schgen_land_spacing_contracts tests/land_spacing_contracts.cpp)
     target_link_libraries(schgen_land_spacing_contracts PRIVATE schgen_core)
     target_compile_options(schgen_land_spacing_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
@@ -1326,6 +1347,12 @@ if(BUILD_TESTING)
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_schematic_place_pages_contracts COMMAND schgen_schematic_place_pages_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_executable(schgen_board_pages_contracts tests/board_pages_contracts.cpp)
+    target_link_libraries(schgen_board_pages_contracts PRIVATE schgen_core)
+    target_compile_options(schgen_board_pages_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
+    add_test(NAME native_board_pages_contracts COMMAND schgen_board_pages_contracts "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_test(NAME native_board_pages_live_contracts COMMAND schgen_board_pages_contracts "${CMAKE_CURRENT_SOURCE_DIR}/.." --live)
+    set_tests_properties(native_board_pages_live_contracts PROPERTIES LABELS "live-kicad")
     add_executable(schgen_schematic_place_core_contracts tests/schematic_place_core_contracts.cpp)
     target_link_libraries(schgen_schematic_place_core_contracts PRIVATE schgen_core)
     target_compile_options(schgen_schematic_place_core_contracts PRIVATE
@@ -1338,6 +1365,15 @@ if(BUILD_TESTING)
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_schematic_place_patterns_contracts COMMAND schgen_schematic_place_patterns_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_executable(schgen_schematic_place_labels_contracts tests/schematic_place_labels_contracts.cpp)
+    target_link_libraries(schgen_schematic_place_labels_contracts PRIVATE schgen_core)
+    target_compile_options(schgen_schematic_place_labels_contracts PRIVATE
+        -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
+    add_test(NAME native_schematic_place_labels_contracts COMMAND schgen_schematic_place_labels_contracts
+        "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_test(NAME native_schematic_place_labels_live_contracts COMMAND schgen_schematic_place_labels_contracts
+        "${CMAKE_CURRENT_SOURCE_DIR}/.." --live)
+    set_tests_properties(native_schematic_place_labels_live_contracts PROPERTIES LABELS "live-kicad")
     add_executable(schgen_design_rules_contracts tests/design_rules_contracts.cpp)
     target_link_libraries(schgen_design_rules_contracts PRIVATE schgen_core)
     target_compile_options(schgen_design_rules_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)

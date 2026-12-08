@@ -113,8 +113,14 @@
     {"sheet": "uart_bridge", "target": "R3", "attribute": "value", "declaration": "subsystems.UART_BRIDGE_SENSE_BOTTOM", "type": "Device:R"},
     {"sheet": "usb_uart_connector", "target": "C1", "attribute": "value", "declaration": "subsystems.UART_CONN_VBUS_BULK", "type": "Device:C"},
     {"sheet": "usb_uart_connector", "target": "R1", "attribute": "value", "declaration": "subsystems.UART_CONN_CC_RD", "type": "Device:R"},
-    {"sheet": "usb_uart_connector", "target": "R2", "attribute": "value", "declaration": "subsystems.UART_CONN_CC_RD", "type": "Device:R"}
+    {"sheet": "usb_uart_connector", "target": "R2", "attribute": "value", "declaration": "subsystems.UART_CONN_CC_RD", "type": "Device:R"},
+    {"sheet": "fan", "target": "R1", "attribute": "value", "declaration": "subsystems.FAN_ISET", "type": "Device:R"},
+    {"sheet": "fan", "target": "C1", "attribute": "value", "declaration": "subsystems.FAN_IN", "type": "Device:C"},
+    {"sheet": "fan", "target": "C2", "attribute": "value", "declaration": "subsystems.FAN_OUT", "type": "Device:C"},
+    {"sheet": "fan", "target": "R2", "attribute": "value", "declaration": "subsystems.FAN_GATE_PULL", "type": "Device:R"},
+    {"sheet": "fan", "target": "R3", "attribute": "value", "declaration": "subsystems.FAN_TACH_PULL", "type": "Device:R"},
+    {"sheet": "fan", "target": "R4", "attribute": "value", "declaration": "subsystems.FAN_TACH_SERIES", "type": "Device:R"}
   ],
-  "sheets": ["debug_boot", "mechanical", "pd_input", "power", "power_mon", "power_som", "som_decoupling", "som_j1", "som_j2", "som_j3", "uart_bridge", "usb_uart_connector"]
+  "sheets": ["debug_boot", "fan", "mechanical", "pd_input", "power", "power_mon", "power_som", "som_decoupling", "som_j1", "som_j2", "som_j3", "uart_bridge", "usb_uart_connector"]
 }
 

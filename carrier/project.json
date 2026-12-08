@@ -12,8 +12,6 @@
       "hdmi_tx",
       "lcd",
       "microsd",
-      "motor_pwm",
-      "motor_sense",
       "pd_input",
       "pmod",
       "pmod_expansion",

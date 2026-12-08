@@ -1,9 +1,15 @@
 #include "schgen/route_bridge.hpp"
+#include "schgen/route_ampacity.hpp"
 
 #include "schgen/route_check.hpp"
 #include "schgen/route_power.hpp"
+#include "schgen/route_ready.hpp"
 
 #include <array>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <deque>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -11,21 +17,38 @@
 #include <limits>
 #include <map>
 #include <regex>
+#include <set>
+#include <future>
 #include <sstream>
 
 namespace schgen::route {
 namespace {
 
 const char* const setup_schema = "schgen.route.setup/1";
-const char* const usage = "usage: schgen route-try BOARD PROJECT SETUP [BOARD_OUT]\n"
+const char* const usage = "usage: schgen route-try [--resume] [--verify-faults] [--every-order] BOARD PROJECT SETUP [BOARD_OUT]\n"
                           "       schgen route-exits BOARD PROJECT\n"
-                          "       schgen route-power BOARD PROJECT LAYER[,LAYER...] CLASS SETUP BOARD_OUT\n"
+                          "       schgen route-power [--verify-widths] BOARD PROJECT LAYER[,LAYER...] CLASS SETUP POWER_SEEDS THREADS BOARD_OUT\n"
                           "  routes a KiCad board file under the rules and net classes of its project file, with the search\n"
                           "  settings of a route setup file, then judges the copper with the independent route check.\n"
                           "  The layer count, plane layers, net classes and clearances are all read from the two KiCad files.\n"
                           "  With BOARD_OUT the copper is added to a copy of the board.\n"
+                          "  With --every-order no order is stopped when a lower one is complete and clean, to show that stopping them leaves the result as it is.\n"
+                          "  With --verify-faults the check runs again wherever the router takes the faults of the board as known, and the run stops if the two differ.\n"
+                          "  With --resume the tracks and vias already on the board are taken as routed copper: copper that breaks a rule is lifted, the rest is kept\n"
+                          "  and may be lifted and laid again like copper the run laid itself, and only the connections still open are routed.\n"
+                          "  route-power plans the rail pours of the named power layers with power seeds 0 to POWER_SEEDS - 1 and keeps the\n"
+                          "  first plane wide enough everywhere, else the one with the least copper missing; THREADS power seeds are planned at a time,\n"
+                          "  and the kept seed, the report and the board are the same for any THREADS.\n"
+                          "  With --verify-widths every pour width is also found path by path, the slow way, and the run stops if the two differ.\n"
                           "       schgen route-explain BOARD PROJECT SETUP PAD\n"
-                          "  says what stops a track leaving one pad, named REFERENCE.PAD, in each of the eight directions.\n";
+                          "  says what stops a track leaving one pad, named REFERENCE.PAD, in each of the eight directions.\n"
+                          "       schgen route-check BOARD PROJECT SETUP\n"
+                          "  judges the copper already on a routed board with the route check and routes nothing: the way to try a changed rule on boards routed before.\n"
+                          "       schgen route-ready BOARD PROJECT SETUP\n"
+                          "  checks the planned, unrouted board for what would leave connections open, before it is routed: pairs split on a row of crowded pins and pads with no way out fail it,\n"
+                          "  the pairs coupled by the pairs stage alone and the area the heavy-current tracks need are reported; the last line is ROUTE READY: PASS or FAIL.\n"
+                          "       schgen route-heavy BOARD PROJECT SETUP\n"
+                          "  measures only that heavy-current figure (section D of route-ready) on the board, in about a second.\n";
 
 std::string slurp(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
@@ -33,14 +56,14 @@ std::string slurp(const std::string& path) {
     return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
-std::string copper_text(const Board& board, const std::vector<Item>& copper, const std::map<std::string, int>& numbers) {
+std::string copper_text(const Board& board, const std::vector<Item>& copper, const std::map<std::string, int>& numbers, const std::string& family) {
     std::ostringstream out;
     out << std::fixed << std::setprecision(6);
     std::size_t serial = 0;
     const auto mm = [](Nm value) { return layout::to_mm(value); };
     const auto identity = [&] {
         std::ostringstream text;
-        text << "5c68656e-726f-4575-8000-" << std::hex << std::setw(12) << std::setfill('0') << ++serial;
+        text << copper_identity << family << "-" << std::hex << std::setw(12) << std::setfill('0') << ++serial;
         return text.str();
     };
     for (const Item& item : copper) {
@@ -60,12 +83,20 @@ std::string copper_text(const Board& board, const std::vector<Item>& copper, con
     return out.str();
 }
 
-}
-
-std::string with_regions(const std::string& board_text, const Board& board, const PowerPlan& plan) {
+std::string copper_into(const std::string& board_text, const Board& board, const std::vector<Item>& copper, const std::string& family) {
     std::map<std::string, int> numbers;
     static const std::regex net(R"rx(\n\t\(net (\d+) "([^"]*)"\))rx");
     for (std::sregex_iterator match(board_text.begin(), board_text.end(), net), last; match != last; ++match) numbers[(*match)[2].str()] = std::stoi((*match)[1].str());
+    const std::size_t end = board_text.rfind(')');
+    if (end == std::string::npos) throw RouteError("route: the board file is not a KiCad board");
+    return board_text.substr(0, end) + copper_text(board, copper, numbers, family) + board_text.substr(end);
+}
+
+}
+
+namespace {
+
+std::string pour_pattern(const std::string& board_text) {
     std::string pattern;
     for (std::size_t at = board_text.find("\n\t(zone"); at != std::string::npos && pattern.empty(); at = board_text.find("\n\t(zone", at + 1)) {
         const std::size_t outline = board_text.find("\n\t\t(polygon", at), next = board_text.find("\n\t(zone", at + 1);
@@ -74,6 +105,24 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
         if (head.find("(keepout") == std::string::npos && head.find("(net_name") != std::string::npos && head.find("(connect_pads") != std::string::npos) pattern = head;
     }
     if (pattern.empty()) throw RouteError("route: the board has no pour to take the settings of the rail pours from");
+    return pattern;
+}
+
+PlanRules pour_rules(const std::string& board_text, bool pad_vias) {
+    const std::string pattern = pour_pattern(board_text);
+    std::smatch gap, thinnest;
+    static const std::regex spaced(R"rx(\(connect_pads[^()]*\(clearance ([0-9.]+)\))rx"), least(R"rx(\(min_thickness ([0-9.]+)\))rx");
+    const bool spaced_found = std::regex_search(pattern, gap, spaced), least_found = std::regex_search(pattern, thinnest, least);
+    return {spaced_found ? layout::to_nm(std::stod(gap[1].str())) : 0, least_found ? layout::to_nm(std::stod(thinnest[1].str())) : 0, pad_vias};
+}
+
+}
+
+std::string with_regions(const std::string& board_text, const Board& board, const PowerPlan& plan) {
+    std::map<std::string, int> numbers;
+    static const std::regex net(R"rx(\n\t\(net (\d+) "([^"]*)"\))rx");
+    for (std::sregex_iterator match(board_text.begin(), board_text.end(), net), last; match != last; ++match) numbers[(*match)[2].str()] = std::stoi((*match)[1].str());
+    const std::string pattern = pour_pattern(board_text);
     std::ostringstream out;
     out << std::fixed << std::setprecision(6);
     std::size_t serial = 0;
@@ -82,7 +131,7 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
         const auto number = numbers.find(name);
         if (number == numbers.end()) throw RouteError("route: the board file has no net named " + name);
         std::ostringstream identity;
-        identity << "5c68656e-726f-4575-9" << std::hex << std::setw(3) << std::setfill('0') << plan.layer << "-" << std::setw(12) << ++serial;
+        identity << copper_identity << "9" << std::hex << std::setw(3) << std::setfill('0') << plan.layer << "-" << std::setw(12) << ++serial;
         std::string head = pattern;
         head = std::regex_replace(head, std::regex(R"rx(\(net \d+\))rx"), "(net " + std::to_string(number->second) + ")");
         head = std::regex_replace(head, std::regex(R"rx(\(net_name "[^"]*"\))rx"), "(net_name \"" + name + "\")");
@@ -104,29 +153,116 @@ std::string with_regions(const std::string& board_text, const Board& board, cons
     return text + out.str() + "\n" + board_text.substr(end);
 }
 
-RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const std::map<std::string, double>& amps,
-                     const std::map<std::string, std::string>& taps) {
-    if (layer_names.empty()) throw RouteError("route: no power layer is named");
-    Board board = board_from_pcb(sexpr_loads(board_text), project);
-    state_currents(board, amps);
-    state_taps(board, taps);
-    const World world(board);
-    std::vector<std::size_t> layers;
-    for (const std::string& name : layer_names) {
-        std::size_t layer = board.rules.layers.size();
-        for (std::size_t index = 0; index < board.rules.layers.size(); ++index)
-            if (board.rules.layers[index].name == name) layer = index;
-        if (layer == board.rules.layers.size()) throw RouteError("route: the board has no copper layer named " + name);
-        layers.push_back(layer);
+namespace {
+
+struct LaidPower {
+    std::vector<PowerPlan> plans;
+    std::string moves;
+};
+
+struct TrackedRail {
+    std::string pin;
+    double amps = 0;
+    Nm pour = 0, track = 0;
+};
+
+Nm outer_track(const Board& board, int net, double amps) {
+    const std::size_t last = board.rules.layers.size() - 1;
+    Nm track = std::numeric_limits<Nm>::max();
+    for (const std::size_t layer : {std::size_t{0}, last}) track = std::min(track, width_for(amps, board.rules.layers[layer].copper, false));
+    return std::max(track, board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class].track);
+}
+
+struct MovedRail {
+    TrackedRail rail;
+    std::size_t layer = 0, sweep = 0;
+    Nm room = 0;
+};
+
+std::optional<std::pair<int, MovedRail>> moved_to_tracks(const Board& board, const std::string& rail_class, const std::vector<PowerPlan>& plans, std::size_t sweep, const std::set<int>& poured) {
+    std::map<int, std::map<std::string, double>> stated_pins;
+    for (const Item& item : board.fixed) {
+        if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class || board.taps.count(item.owner) != 0) continue;
+        const auto stated = board.pin_current.find(item.owner);
+        if (stated != board.pin_current.end()) stated_pins[item.net][item.owner] = stated->second;
     }
-    const std::size_t shares = layers.size();
+    std::map<int, TrackedRail> heaviest;
+    for (const auto& [net, pins] : stated_pins) {
+        double fed = 0, drawn = 0;
+        for (const auto& [pin, amps] : pins) (amps > 0 ? fed : drawn) += std::abs(amps);
+        heaviest[net] = {fed >= drawn ? "the pins that feed it" : "the pins that draw from it", std::max(fed, drawn), 0, 0};
+    }
+    std::optional<std::pair<int, MovedRail>> moved;
+    for (const PowerPlan& plan : plans)
+        for (const RailReport& rail : plan.rails) {
+            if (rail.needed <= rail.corridor || poured.count(rail.net) != 0) continue;
+            const auto found = heaviest.find(rail.net);
+            if (found == heaviest.end()) continue;
+            TrackedRail sized = found->second;
+            sized.pour = rail.needed;
+            sized.track = outer_track(board, rail.net, sized.amps);
+            if (sized.track >= sized.pour || (moved && moved->second.rail.pour - moved->second.room >= rail.needed - rail.corridor)) continue;
+            moved = std::make_pair(rail.net, MovedRail{sized, plan.layer, sweep, rail.corridor});
+        }
+    return moved;
+}
+
+std::map<int, TrackedRail> left_to_tracks(const Board& board, const std::string& rail_class, const std::vector<std::size_t>& layers) {
+    std::map<int, std::set<std::string>> drawing;
+    for (const Item& item : board.fixed) {
+        if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class || board.taps.count(item.owner) != 0) continue;
+        const auto stated = board.pin_current.find(item.owner);
+        if (stated != board.pin_current.end() && stated->second < 0) drawing[item.net].insert(item.owner);
+    }
+    const std::size_t last = board.rules.layers.size() - 1;
+    std::map<int, TrackedRail> tracked;
+    for (const auto& [net, pins] : drawing) {
+        if (pins.size() != 1) continue;
+        TrackedRail rail{*pins.begin(), std::abs(board.pin_current.at(*pins.begin())), std::numeric_limits<Nm>::max(), std::numeric_limits<Nm>::max()};
+        for (const std::size_t layer : layers) rail.pour = std::min(rail.pour, width_for(rail.amps, board.rules.layers[layer].copper, layer > 0 && layer < last));
+        rail.track = outer_track(board, net, rail.amps);
+        if (rail.pour > rail.track) tracked.emplace(net, rail);
+    }
+    return tracked;
+}
+
+std::map<int, Box> rail_pins(const Board& board, const std::string& rail_class, const std::map<int, TrackedRail>& tracked) {
     std::map<int, Box> pins;
+    std::map<int, std::size_t> counts;
+    std::map<int, std::pair<double, double>> flows;
+    std::map<std::string, std::size_t> named_pads;
+    for (const Item& item : board.fixed)
+        if (item.kind == ItemKind::pad) ++named_pads[item.owner];
     for (const Item& item : board.fixed) {
         if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class) continue;
+        if (tracked.count(item.net) != 0) continue;
         if (std::any_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& plane) { return plane.carries(item.net); })) continue;
         const auto found = pins.find(item.net);
         pins[item.net] = found == pins.end() ? item.shape.bound() : layout::united(found->second, item.shape.bound());
+        ++counts[item.net];
+        const auto stated = board.pin_current.find(item.owner);
+        if (stated != board.pin_current.end() && named_pads[item.owner] > 0) {
+            const double share = stated->second / static_cast<double>(named_pads[item.owner]);
+            if (share > 0) flows[item.net].first += share;
+            else flows[item.net].second += std::abs(share);
+        }
     }
+    if (pins.size() > static_cast<std::size_t>(constants::plane_rail_cap.value)) {
+        std::map<int, Box> bulk;
+        for (const auto& [net, box] : pins) {
+            const auto flow = flows.find(net);
+            const double amps = flow == flows.end() ? 0.0 : std::max(flow->second.first, flow->second.second);
+            if (amps >= constants::plane_min_amps.value || counts[net] >= static_cast<std::size_t>(constants::plane_min_pins.value)) bulk.emplace(net, box);
+        }
+        if (!bulk.empty()) return bulk;
+    }
+    return pins;
+}
+
+LaidPower lay_power(const Board& board, const World& world, const PowerSite& site, const std::vector<std::size_t>& layers, const std::vector<std::string>& layer_names, const std::string& rail_class,
+                    const PowerVariant& variant, const PlanRules& rules, const std::map<int, TrackedRail>& tracked, std::size_t workers) {
+    const std::size_t shares = layers.size();
+    const std::map<int, Box> pins = rail_pins(board, rail_class, tracked);
     const auto span = [&](int rail) { return (pins.at(rail).x1 - pins.at(rail).x0) + (pins.at(rail).y1 - pins.at(rail).y0); };
     const auto overlap = [&](int first, int second) {
         const Box& own = pins.at(first);
@@ -137,6 +273,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     std::vector<int> widest;
     for (const auto& entry : pins) widest.push_back(entry.first);
     std::stable_sort(widest.begin(), widest.end(), [&](int a, int b) { return span(a) > span(b); });
+    seed_shuffle(widest, variant.seed, constants::axis_offer.value, 0);
     std::map<int, std::size_t> given;
     std::vector<double> held(shares, 0);
     for (const int rail : widest) {
@@ -149,17 +286,22 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         given[rail] = best;
         held[best] += static_cast<double>(own.x1 - own.x0) * static_cast<double>(own.y1 - own.y0);
     }
-    const auto planned = [&](const std::map<int, std::size_t>& shared, std::size_t share) {
+    const auto planned = [&](const std::map<int, std::size_t>& shared, std::size_t share, const std::vector<PowerPlan>& beside, bool with_relief) {
         std::vector<int> rails;
         for (const auto& entry : shared)
             if (entry.second == share) rails.push_back(entry.first);
         std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
-        return plan_power(world, layers[share], rails, static_cast<Nm>(constants::power_cell.value));
+        PowerSite own_site = site;
+        for (std::size_t other = 0; other < beside.size(); ++other)
+            if (other != share)
+                for (Item& item : drop_items(board, beside[other].drops)) own_site.held.push_back(std::move(item));
+        PowerVariant tuned = variant;
+        tuned.relief = with_relief;
+        return plan_power(world, own_site, layers[share], rails, static_cast<Nm>(constants::power_cell.value), tuned, rules);
     };
     const auto lacking = [](const std::vector<PowerPlan>& plans) {
         Nm sum = 0;
-        for (const PowerPlan& plan : plans)
-            for (const RailReport& rail : plan.rails) sum += std::max<Nm>(0, rail.needed - rail.corridor);
+        for (const PowerPlan& plan : plans) sum += missing_copper(plan);
         return sum;
     };
     const auto seated = [](const std::vector<PowerPlan>& plans) {
@@ -168,9 +310,10 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
             for (const RailReport& rail : plan.rails) sum += rail.joined;
         return sum;
     };
-    std::vector<PowerPlan> plans;
-    for (std::size_t share = 0; share < shares; ++share) plans.push_back(planned(given, share));
-    std::string moves;
+    LaidPower out;
+    std::vector<PowerPlan>& plans = out.plans;
+    const bool trial_relief = variant.relief && (shares == 1 || pins.size() <= static_cast<std::size_t>(constants::plane_rail_cap.value));
+    for (std::size_t share = 0; share < shares; ++share) plans.push_back(planned(given, share, plans, trial_relief));
     for (std::size_t round = 0; shares > 1 && round < static_cast<std::size_t>(constants::share_rounds.value); ++round) {
         int tight = no_net;
         Nm worst = 0;
@@ -186,43 +329,642 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         std::vector<int> movers{tight};
         for (const auto& entry : given)
             if (entry.first != tight && entry.second == from && overlap(tight, entry.first) > 0) movers.push_back(entry.first);
+        seed_shuffle(movers, variant.seed, constants::axis_offer.value, 2 * round + 1);
+        std::vector<std::size_t> targets;
+        for (std::size_t to = 0; to < shares; ++to)
+            if (to != from) targets.push_back(to);
+        seed_shuffle(targets, variant.seed, constants::axis_offer.value, 2 * round + 2);
         const Nm before = lacking(plans);
         const std::size_t held_before = seated(plans);
         std::optional<std::pair<int, std::size_t>> pick;
         std::vector<PowerPlan> best;
+        std::vector<std::pair<int, std::size_t>> pairs;
         for (const int mover : movers)
-            for (std::size_t to = 0; to < shares; ++to) {
-                if (to == from) continue;
+            for (const std::size_t to : targets) pairs.emplace_back(mover, to);
+        const std::size_t batch = std::max<std::size_t>(1, workers);
+        for (std::size_t offset = 0; offset < pairs.size(); offset += batch) {
+            const std::size_t end = std::min(pairs.size(), offset + batch);
+            const auto run_pair = [&](std::size_t index) {
                 std::map<int, std::size_t> tried = given;
-                tried[mover] = to;
+                tried[pairs[index].first] = pairs[index].second;
                 std::vector<PowerPlan> trial = plans;
-                trial[from] = planned(tried, from);
-                trial[to] = planned(tried, to);
+                trial[from] = planned(tried, from, trial, trial_relief);
+                trial[pairs[index].second] = planned(tried, pairs[index].second, trial, trial_relief);
+                return trial;
+            };
+            std::vector<std::vector<PowerPlan>> trials;
+            if (end - offset <= 1) {
+                trials.push_back(run_pair(offset));
+            } else {
+                std::vector<std::future<std::vector<PowerPlan>>> running;
+                running.reserve(end - offset);
+                for (std::size_t index = offset; index < end; ++index) running.push_back(std::async(std::launch::async, run_pair, index));
+                for (auto& task : running) trials.push_back(task.get());
+            }
+            for (std::size_t index = offset; index < end; ++index) {
+                std::vector<PowerPlan>& trial = trials[index - offset];
                 if (seated(trial) < held_before || lacking(trial) >= (pick ? lacking(best) : before)) continue;
-                pick = std::make_pair(mover, to);
+                pick = pairs[index];
                 best = std::move(trial);
             }
+        }
         if (!pick) break;
-        moves += "  " + board.nets[static_cast<std::size_t>(pick->first)].name + " moved from " + layer_names[from] + " to " + layer_names[pick->second] + " because " +
-                 board.nets[static_cast<std::size_t>(tight)].name + " was too narrow on " + layer_names[from] + ": copper short by " + std::to_string(layout::to_mm(before)) + " mm in all before, " +
-                 std::to_string(layout::to_mm(lacking(best))) + " mm after, with no fewer pins over their copper\n";
+        out.moves += "  " + board.nets[static_cast<std::size_t>(pick->first)].name + " moved from " + layer_names[from] + " to " + layer_names[pick->second] + " because " +
+                     board.nets[static_cast<std::size_t>(tight)].name + " was too narrow on " + layer_names[from] + ": copper short by " + std::to_string(layout::to_mm(before)) +
+                     " mm in all before, " + std::to_string(layout::to_mm(lacking(best))) + " mm after, with no fewer pins over their copper\n";
         given[pick->first] = pick->second;
         plans = std::move(best);
     }
-    RailPours out{board_text, {}, true};
-    for (const PowerPlan& plan : plans) {
-        if (!plan.regions.empty()) out.board_text = with_regions(out.board_text, board, plan);
-        out.report += plan.summary(board);
-        out.ample = out.ample && plan.ample();
+    if (shares > 1 && variant.relief && !trial_relief)
+        for (std::size_t share = 0; share < shares; ++share) plans[share] = planned(given, share, plans, true);
+    return out;
+}
+
+std::string drop_summary(const Board& board, const std::vector<PinDrop>& drops) {
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(3);
+    out << "PLANNED PIN DROPS: " << drops.size()
+        << " pins whose vias, dropped beside the pad, would leave their pour too narrow or could not land on it at all take their current along outer copper sized for it to vias "
+           "within the width that current needs of the pad, where the pour has more room; the router keeps this copper as it is, and the plan above is measured from these vias\n";
+    for (const PinDrop& drop : drops) {
+        const Point first = drop.vias.front(), last = drop.vias.back();
+        const double across = static_cast<double>(last.x - drop.from.x), down = static_cast<double>(last.y - drop.from.y);
+        out << "  " << drop.pin << " (" << board.nets.at(static_cast<std::size_t>(drop.net)).name << "): " << drop.vias.size() << " vias from " << layout::to_mm(first.x) << ", "
+            << layout::to_mm(first.y) << " along " << layout::to_mm(static_cast<Nm>(std::llround(std::hypot(across, down)))) << " mm of " << board.rules.layers.at(drop.face).name << " copper "
+            << layout::to_mm(drop.width) << " mm wide; when chosen, " << layout::to_mm(drop.has) << " mm of the power layer around them where " << layout::to_mm(drop.needs) << " mm is needed\n";
     }
-    if (!moves.empty()) out.report += "RAILS MOVED BETWEEN POWER LAYERS: a rail whose pour came out too narrow, or a neighbour over the same ground, is tried on another power layer and stays there when less copper is missing\n" + moves;
+    return out.str();
+}
+
+std::string narrow_rails(const Board& board, const LaidPower& laid) {
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(3);
+    for (const PowerPlan& plan : laid.plans)
+        for (const RailReport& rail : plan.rails)
+            if (rail.needed > 0)
+                out << (out.tellp() > 0 ? "; " : "") << board.nets[static_cast<std::size_t>(rail.net)].name << " on " << board.rules.layers[plan.layer].name << " " << layout::to_mm(rail.corridor)
+                    << " mm where " << layout::to_mm(rail.needed) << " mm is needed at " << layout::to_mm(rail.weakest.x) << ", " << layout::to_mm(rail.weakest.y);
+    return out.str();
+}
+
+std::string planned_text(const std::string& board_text, const Board& board, const LaidPower& laid, bool with_drops = true) {
+    std::string text = board_text;
+    std::vector<PinDrop> drops;
+    for (const PowerPlan& plan : laid.plans) {
+        if (!plan.regions.empty()) text = with_regions(text, board, plan);
+        drops.insert(drops.end(), plan.drops.begin(), plan.drops.end());
+    }
+    return drops.empty() || !with_drops ? text : copper_into(text, board, drop_items(board, drops), dropped_family);
+}
+
+std::string unready_text(const Readiness& ready) {
+    std::ostringstream out;
+    for (const SplitPair& pair : ready.split)
+        if (pair.hard()) out << (out.tellp() > 0 ? "; " : "") << "pair " << pair.pair << " split on " << pair.part;
+    for (const ShutPad& shut : ready.shut) {
+        std::vector<std::string> planned;
+        for (const std::string& blocker : shut.blockers)
+            if (blocker.find(planned_track) != std::string::npos || blocker.find(planned_sense) != std::string::npos || blocker.find(planned_drop) != std::string::npos) planned.push_back(blocker);
+        out << (out.tellp() > 0 ? "; " : "") << shut.pin << " on " << shut.net << " shut in";
+        for (std::size_t index = 0; index < planned.size(); ++index) out << (index == 0 ? " by " : ", ") << planned[index];
+        if (planned.empty()) out << " with no planned copper among what it meets";
+    }
+    out << "; a pin shut in by planned copper needs exit room beside it in the layout";
+    return out.str();
+}
+
+struct TrackLaying {
+    bool tried = false;
+    std::vector<Item> copper;
+    std::vector<Item> sense;
+    std::vector<NetOutcome> nets;
+    std::set<int> sensed;
+    int refused = no_net;
+    std::string why;
+    double seconds = 0;
+};
+
+Board loaded_board(const std::string& text, const JsonNode& project, const RunSetup& setup) {
+    Board board = board_from_pcb(sexpr_loads(text), project);
+    keep_to_layers(board, setup);
+    state_currents(board, setup.pin_current);
+    state_references(board, setup.references);
+    return board;
+}
+
+RunSetup laying_setup(const Board& board, const RunSetup& setup, const std::set<int>& nets, bool senses) {
+    RunSetup only = setup;
+    only.order = 0;
+    only.orders = 1;
+    only.passes = std::min(only.passes, static_cast<std::size_t>(constants::rail_lay_passes.value));
+    only.resume = false;
+    only.pairs_only = false;
+    only.senses_alone = senses;
+    only.progress = {};
+    for (const int net : nets) only.only.insert(board.nets[static_cast<std::size_t>(net)].name);
+    return only;
+}
+
+TrackLaying laid_on(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::set<int>& first = {}) {
+    TrackLaying out;
+    const Board board = loaded_board(planned, project, setup);
+    std::set<int> rails;
+    for (const auto& entry : off) rails.insert(entry.first);
+    std::set<int> sensing;
+    for (const Item& item : board.fixed)
+        if (item.kind == ItemKind::pad && item.net != no_net && board.taps.count(item.owner) != 0 && rails.count(item.net) == 0) sensing.insert(item.net);
+    if (!sensing.empty()) {
+        World world(board);
+        const RunReport run = route_all(world, laying_setup(board, setup, sensing, true));
+        std::map<int, std::size_t> taps;
+        for (const Item& item : board.fixed)
+            if (item.kind == ItemKind::pad && board.taps.count(item.owner) != 0) ++taps[item.net];
+        std::map<int, NetOutcome> laid;
+        for (const std::size_t id : run.sensed) {
+            const Item& item = world.item(id);
+            NetOutcome& tally = laid[item.net];
+            if (item.kind == ItemKind::via) ++tally.vias;
+            else if (item.shape.count > 1) tally.length += length_of(item.shape.core[0], item.shape.core[1]);
+        }
+        for (NetOutcome net : run.nets) {
+            const std::string missed = " could not be taken on its own track to ";
+            std::size_t failed = 0;
+            for (std::size_t at = net.failure.find(missed); at != std::string::npos; at = net.failure.find(missed, at + 1)) ++failed;
+            net.links = taps[net.net];
+            net.joined = net.links - std::min(net.links, failed);
+            net.length = laid[net.net].length;
+            net.vias = laid[net.net].vias;
+            out.nets.push_back(net);
+            out.sensed.insert(net.net);
+            if (out.refused == no_net && !net.failure.empty()) {
+                out.refused = net.net;
+                out.why = "a sense track cannot be laid: " + net.failure;
+            }
+        }
+        for (const std::size_t id : run.sensed) out.sense.push_back(world.item(id));
+    }
+    if (out.refused == no_net && !rails.empty()) {
+        const Board sensed = out.sense.empty() ? board : loaded_board(copper_into(planned, board, out.sense, sensed_family), project, setup);
+        World world(sensed);
+        std::set<int> after;
+        for (const int net : rails)
+            if (first.count(net) == 0) after.insert(net);
+        for (const std::set<int>& group : {first, after}) {
+            if (group.empty()) continue;
+            const RunReport run = route_all(world, laying_setup(sensed, setup, group, false));
+            out.nets.insert(out.nets.end(), run.nets.begin(), run.nets.end());
+            for (const NetOutcome& net : run.nets)
+                if (out.refused == no_net && net.joined < net.links) {
+                    out.refused = net.net;
+                    out.why = std::to_string(net.links - net.joined) + " of " + std::to_string(net.links) + " connections open: " + net.failure;
+                }
+        }
+        out.copper = world.routed();
+    }
+    return out;
+}
+
+std::string own_fault(const CheckReport& bare, const std::string& handed, const JsonNode& project, const RunSetup& setup) {
+    const CheckReport laid = verify(loaded_board(handed, project, setup), {});
+    const std::vector<std::pair<const char*, std::pair<const std::vector<std::string>*, const std::vector<std::string>*>>> kinds{
+        {"short", {&bare.shorts, &laid.shorts}},         {"clearance", {&bare.clearances, &laid.clearances}}, {"hole", {&bare.holes, &laid.holes}},
+        {"board edge", {&bare.edges, &laid.edges}},      {"keep-out", {&bare.keepouts, &laid.keepouts}},       {"stray copper", {&bare.strays, &laid.strays}},
+        {"split crossing", {&bare.splits, &laid.splits}}, {"via in a pad", {&bare.padded, &laid.padded}}};
+    for (const auto& [kind, rows] : kinds) {
+        if (rows.second == &laid.padded && laid.capped) continue;
+        for (const std::string& row : *rows.second)
+            if (std::find(rows.first->begin(), rows.first->end(), row) == rows.first->end()) return std::string(kind) + ": " + row;
+    }
+    return {};
+}
+
+struct DropRoom {
+    std::set<std::size_t> joined;
+    std::map<std::size_t, std::vector<Item>> copper;
+};
+
+DropRoom drop_room(const std::string& text, const JsonNode& project, const RunSetup& setup) {
+    const Board board = loaded_board(text, project, setup);
+    RunSetup only = setup;
+    only.order = 0;
+    only.orders = 1;
+    only.resume = false;
+    only.pairs_only = false;
+    only.drops_alone = true;
+    only.progress = {};
+    if (only.only.empty())
+        for (std::size_t net = 0; net < board.nets.size(); ++net)
+            if (std::any_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& layer) { return layer.carries(static_cast<int>(net)); })) only.only.insert(board.nets[net].name);
+    DropRoom room;
+    if (only.only.empty()) return room;
+    World world(board);
+    const RunReport run = route_all(world, only);
+    for (const TerminalState& state : run.terminals) {
+        if (!state.done) continue;
+        room.joined.insert(state.pad);
+        room.copper[state.pad] = state.copper;
+    }
+    return room;
+}
+
+std::string with_laid(const std::string& planned, const Board& board, const TrackLaying& laying) {
+    std::string text = laying.copper.empty() ? planned : copper_into(planned, board, laying.copper, planned_family);
+    return laying.sense.empty() ? text : copper_into(text, board, laying.sense, sensed_family);
+}
+
+TrackLaying laid_in_order(const std::string& planned, const Board& board, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, std::set<int>& leading) {
+    std::set<int> rails;
+    for (const auto& entry : off) rails.insert(entry.first);
+    TrackLaying out = laid_on(planned, project, setup, off);
+    if (out.refused != no_net && rails.count(out.refused) != 0) {
+        const std::string clause = " shut in by the copper of ";
+        std::string blocker;
+        for (std::size_t at = out.why.find(clause); at != std::string::npos && blocker.empty(); at = out.why.find(clause, at + 1)) {
+            const std::size_t from = at + clause.size(), to = out.why.find_first_of(";,(", from);
+            std::istringstream named_nets(out.why.substr(from, to == std::string::npos ? std::string::npos : to - from));
+            for (std::string name; named_nets >> name && blocker.empty();)
+                for (const int rail : rails)
+                    if (rail != out.refused && board.nets[static_cast<std::size_t>(rail)].name == name) blocker = name;
+        }
+        if (!blocker.empty()) {
+            const std::string behind = board.nets[static_cast<std::size_t>(out.refused)].name;
+            TrackLaying again = laid_on(planned, project, setup, off, {out.refused});
+            if (again.refused == no_net) {
+                leading = {out.refused};
+                out = std::move(again);
+            }
+            else
+                out.why += "; an order question between " + behind + " and " + blocker + ": with " + behind + " laid first, " + board.nets[static_cast<std::size_t>(again.refused)].name + " fails: " + again.why;
+        }
+    }
+    return out;
+}
+
+TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off) {
+    const auto started = std::chrono::steady_clock::now();
+    if (off.empty() && setup.taps.empty()) return {};
+    const Board board = loaded_board(planned, project, setup);
+    std::set<int> rails;
+    for (const auto& entry : off) rails.insert(entry.first);
+    std::set<int> leading;
+    TrackLaying out = laid_in_order(planned, board, project, setup, off, leading);
+    if (out.refused == no_net && (!out.copper.empty() || !out.sense.empty())) {
+        const DropRoom before = drop_room(planned, project, setup);
+        const auto lost = [&](const TrackLaying& laying) {
+            const std::string text = with_laid(planned, board, laying);
+            const Board after_board = loaded_board(text, project, setup);
+            const World after_world(after_board);
+            std::set<std::string> touched_nets;
+            std::vector<std::size_t> suspect;
+            for (const std::size_t pad : before.joined) {
+                const auto found = before.copper.find(pad);
+                if (found == before.copper.end() || found->second.empty()) continue;
+                bool ok = true;
+                for (const Item& item : found->second)
+                    if (after_world.conflict(item) || (item.kind == ItemKind::via && !after_world.pours_admit(item))) {
+                        ok = false;
+                        break;
+                    }
+                if (!ok) {
+                    suspect.push_back(pad);
+                    touched_nets.insert(board.nets[static_cast<std::size_t>(board.fixed[pad].net)].name);
+                }
+            }
+            if (suspect.empty()) return suspect;
+            RunSetup sub = setup;
+            sub.only = touched_nets;
+            const DropRoom after = drop_room(text, project, sub);
+            std::vector<std::size_t> gone;
+            for (const std::size_t pad : suspect)
+                if (after.joined.count(pad) == 0) gone.push_back(pad);
+            return gone;
+        };
+        std::vector<std::size_t> gone = lost(out);
+        if (!gone.empty()) {
+            std::set<std::size_t> held_pads;
+            const std::size_t limit = static_cast<std::size_t>(constants::drop_hold_rounds.value);
+            for (std::size_t round = 0; round < limit && !gone.empty(); ++round) {
+                bool added = false;
+                for (const std::size_t pad : gone) added = held_pads.insert(pad).second || added;
+                if (!added) {
+                    out.refused = board.fixed[gone.front()].net;
+                    out.why = "its copper takes the place of the via " + board.fixed[gone.front()].owner + " needs to its plane, whether laid before or after that via";
+                    break;
+                }
+                std::vector<Item> held;
+                for (const std::size_t pad : held_pads) held.insert(held.end(), before.copper.at(pad).begin(), before.copper.at(pad).end());
+                TrackLaying again = laid_on(copper_into(planned, board, held, planned_family), project, setup, off, leading);
+                if (again.refused != no_net) {
+                    out = std::move(again);
+                    break;
+                }
+                gone = lost(again);
+                out = std::move(again);
+                if (round + 1 == limit && !gone.empty()) {
+                    out.refused = board.fixed[gone.front()].net;
+                    out.why = "its copper takes the place of the via " + board.fixed[gone.front()].owner + " needs to its plane, whether laid before or after that via";
+                }
+            }
+        }
+    }
+    std::vector<Item> all = out.copper;
+    all.insert(all.end(), out.sense.begin(), out.sense.end());
+    if (out.refused == no_net && !all.empty()) {
+        const CheckReport bare = verify(board, {}), laid = verify(board, all);
+        const auto fresh = [&](const std::vector<std::string>& before, const std::vector<std::string>& after) {
+            for (const std::string& row : after)
+                if (std::find(before.begin(), before.end(), row) == before.end()) return row;
+            return std::string();
+        };
+        const std::vector<std::pair<const std::vector<std::string>*, const std::vector<std::string>*>> kinds{
+            {&bare.shorts, &laid.shorts}, {&bare.clearances, &laid.clearances}, {&bare.holes, &laid.holes}, {&bare.edges, &laid.edges}, {&bare.keepouts, &laid.keepouts},
+            {&bare.strays, &laid.strays}, {&bare.splits, &laid.splits}, {&bare.starved, &laid.starved}, {&bare.taps, &laid.taps}, {&bare.pours, &laid.pours}, {&bare.padded, &laid.padded}};
+        for (const auto& [before, after] : kinds) {
+            const std::string row = fresh(*before, *after);
+            if (row.empty() || (after == &laid.padded && laid.capped)) continue;
+            std::set<int> laid_nets = rails;
+            laid_nets.insert(out.sensed.begin(), out.sensed.end());
+            out.refused = *laid_nets.begin();
+            for (const int net : laid_nets)
+                if (row.find(board.nets[static_cast<std::size_t>(net)].name) != std::string::npos) out.refused = net;
+            out.why = "the route check finds in its copper: " + row;
+            break;
+        }
+    }
+    out.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    return out;
+}
+
+}
+
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const RunSetup& setup, std::size_t power_seeds, std::size_t threads) {
+    if (threads == 0) throw RouteError("route: at least one thread must plan the power seeds");
+    if (layer_names.empty()) throw RouteError("route: no power layer is named");
+    const PlanRules rules = pour_rules(board_text, setup.pad_vias);
+    if (power_seeds == 0) throw RouteError("route: at least one power seed must be planned");
+    Board board = board_from_pcb(sexpr_loads(board_text), project);
+    state_currents(board, setup.pin_current);
+    state_taps(board, setup.taps);
+    const World world(board);
+    std::vector<std::size_t> layers;
+    for (const std::string& name : layer_names) {
+        std::size_t layer = board.rules.layers.size();
+        for (std::size_t index = 0; index < board.rules.layers.size(); ++index)
+            if (board.rules.layers[index].name == name) layer = index;
+        if (layer == board.rules.layers.size()) throw RouteError("route: the board has no copper layer named " + name);
+        layers.push_back(layer);
+    }
+    const std::map<int, TrackedRail> tracked = left_to_tracks(board, rail_class, layers);
+    const CheckReport bare_check = verify(loaded_board(board_text, project, setup), {});
+    const Nm cell = static_cast<Nm>(constants::power_cell.value);
+    struct Sweep {
+        std::vector<PowerVariant> variants;
+        std::vector<LaidPower> laid;
+        std::vector<std::string> planned;
+        std::vector<TrackLaying> tracks;
+        std::vector<std::optional<Readiness>> ready;
+        std::vector<double> planning, judging;
+        std::vector<std::string> faults;
+        std::map<int, TrackedRail> off;
+        std::optional<TrackLaying> bare;
+        PowerSeedChoice choice;
+    };
+    std::vector<Sweep> sweeps;
+    std::map<int, MovedRail> moved;
+    std::map<int, std::string> poured;
+    const auto bare_started = std::chrono::steady_clock::now();
+    for (;;) {
+        std::map<int, TrackedRail> off;
+        for (const auto& [net, rail] : tracked)
+            if (poured.count(net) == 0) off.emplace(net, rail);
+        std::set<int> leading;
+        const TrackLaying bare = off.empty() && setup.taps.empty() ? TrackLaying{} : laid_in_order(board_text, board, project, setup, off, leading);
+        if (bare.refused == no_net) break;
+        const std::string named_net = board.nets[static_cast<std::size_t>(bare.refused)].name;
+        if (tracked.count(bare.refused) != 0) {
+            poured.emplace(bare.refused, "even on the board before any power plan: " + bare.why);
+            continue;
+        }
+        RailPours out{board_text, {}, false, 0, 0, power_seeds, 0, {}, {}};
+        out.outcome = "POWER SEEDS: FAILED before any power seed was planned: the " + std::string(bare.sensed.count(bare.refused) != 0 ? "sense tracks of " : "copper of ") + named_net +
+                      " cannot be laid even on the board before any power plan, so no power seed can lay it: " + bare.why;
+        std::ostringstream text;
+        text << std::fixed << std::setprecision(1);
+        text << out.outcome << "\nLAID BEFORE ANY POWER PLAN: the rails left to tracks and every sense track, laid on the board as it was handed to the planner, with no pour and no pin drop, which every power seed only adds copper to\n";
+        std::ostringstream spent;
+        spent << std::fixed << std::setprecision(1) << std::chrono::duration<double>(std::chrono::steady_clock::now() - bare_started).count() << " s laying before any power plan\n";
+        out.timing = spent.str();
+        for (const auto& [net, why] : poured) text << "  " << board.nets[static_cast<std::size_t>(net)].name << ": given a pour, as its tracks cannot be laid " << why << "\n";
+        text << "  " << named_net << ": " << bare.why << "\n";
+        for (const std::string& name : layer_names) text << "POWER LAYER " << name << ": not planned, as no power seed can lay the copper above\n";
+        out.report = text.str();
+        return out;
+    }
+    for (;;) {
+        std::map<int, TrackedRail> off;
+        for (const auto& [net, rail] : tracked)
+            if (poured.count(net) == 0) off.emplace(net, rail);
+        for (const auto& [net, rail] : moved) off.emplace(net, rail.rail);
+        std::vector<int> nets;
+        for (const auto& entry : rail_pins(board, rail_class, off)) nets.push_back(entry.first);
+        const PowerSite site = power_site(world, nets, cell, rules);
+        sweeps.emplace_back();
+        Sweep& sweep = sweeps.back();
+        sweep.off = off;
+        struct SeedRun {
+            PowerVariant variant;
+            LaidPower laid;
+            std::string planned;
+            TrackLaying tracks;
+            std::optional<Readiness> ready;
+            PowerSeedTrial trial;
+            double planning = 0, judging = 0;
+            std::string fault;
+        };
+        const std::size_t inner_workers = std::max<std::size_t>(1, threads / std::min<std::size_t>(threads, std::max<std::size_t>(1, power_seeds)));
+        const auto run_seed = [&](std::uint64_t seed) {
+            SeedRun run;
+            run.variant = power_variant(seed);
+            const World own(board);
+            const auto planned_at = std::chrono::steady_clock::now();
+            run.laid = lay_power(board, own, site, layers, layer_names, rail_class, run.variant, rules, off, inner_workers);
+            run.planning = std::chrono::duration<double>(std::chrono::steady_clock::now() - planned_at).count();
+            run.trial = PowerSeedTrial{seed, true, 0};
+            for (const PowerPlan& plan : run.laid.plans) {
+                run.trial.ample = run.trial.ample && plan.ample();
+                run.trial.missing += missing_copper(plan);
+            }
+            run.planned = planned_text(board_text, board, run.laid);
+            run.fault = own_fault(bare_check, run.planned, project, setup);
+            if (!run.fault.empty()) run.trial.held = false;
+            if (!run.trial.ample || !run.fault.empty()) return run;
+            run.tracks = lay_tracks(run.planned, project, setup, off);
+            run.tracks.tried = true;
+            run.trial.held = run.tracks.refused == no_net;
+            if (!run.trial.held) return run;
+            if (!run.tracks.copper.empty()) run.planned = copper_into(run.planned, board, run.tracks.copper, planned_family);
+            if (!run.tracks.sense.empty()) run.planned = copper_into(run.planned, board, run.tracks.sense, sensed_family);
+            run.fault = own_fault(bare_check, run.planned, project, setup);
+            if (!run.fault.empty()) {
+                run.trial.held = false;
+                return run;
+            }
+            const auto judged_at = std::chrono::steady_clock::now();
+            run.ready = route_ready(run.planned, project, setup);
+            run.judging = std::chrono::duration<double>(std::chrono::steady_clock::now() - judged_at).count();
+            run.trial.held = run.ready->ready();
+            return run;
+        };
+        std::map<std::uint64_t, SeedRun> runs;
+        sweep.choice = choose_power_seed(power_seeds, [&](std::uint64_t seed) {
+            if (runs.count(seed) == 0) {
+                std::vector<std::future<SeedRun>> running;
+                const std::uint64_t until = std::min<std::uint64_t>(power_seeds, seed + threads);
+                for (std::uint64_t next = seed; next < until; ++next) running.push_back(std::async(std::launch::async, run_seed, next));
+                for (std::uint64_t next = seed; next < until; ++next) runs.emplace(next, running[static_cast<std::size_t>(next - seed)].get());
+            }
+            SeedRun& run = runs.at(seed);
+            sweep.variants.push_back(run.variant);
+            sweep.laid.push_back(std::move(run.laid));
+            sweep.planned.push_back(std::move(run.planned));
+            sweep.tracks.push_back(std::move(run.tracks));
+            sweep.ready.push_back(std::move(run.ready));
+            sweep.planning.push_back(run.planning);
+            sweep.judging.push_back(run.judging);
+            sweep.faults.push_back(run.fault);
+            PowerSeedTrial trial = run.trial;
+            if (sweep.tracks.back().tried && sweep.tracks.back().refused != no_net) {
+                if (!sweep.bare) {
+                    std::set<int> leading;
+                    sweep.bare = laid_in_order(board_text, board, project, setup, off, leading);
+                }
+                trial.last = sweep.bare->refused != no_net;
+            }
+            return trial;
+        });
+        const PowerSeedTrial& best = sweep.choice.tried[sweep.choice.kept];
+        if (best.ample && best.held) break;
+        const TrackLaying& laying = sweep.bare && sweep.bare->refused != no_net ? *sweep.bare : sweep.tracks[sweep.choice.kept];
+        if (laying.refused != no_net) {
+            if ((tracked.count(laying.refused) == 0 && moved.count(laying.refused) == 0) || poured.count(laying.refused) != 0) break;
+            moved.erase(laying.refused);
+            poured.emplace(laying.refused, laying.why);
+            continue;
+        }
+        if (best.ample) break;
+        const std::optional<std::pair<int, MovedRail>> more = moved_to_tracks(board, rail_class, sweep.laid[sweep.choice.kept].plans, sweeps.size() - 1, [&] {
+            std::set<int> kept_on;
+            for (const auto& entry : poured) kept_on.insert(entry.first);
+            return kept_on;
+        }());
+        if (!more) break;
+        moved.insert(*more);
+    }
+    const Sweep& last = sweeps.back();
+    const PowerSeedChoice& choice = last.choice;
+    const PowerSeedTrial& chosen = choice.tried[choice.kept];
+    const LaidPower& kept = last.laid[choice.kept];
+    const bool hopeless = last.bare && last.bare->refused != no_net;
+    const TrackLaying& laying = hopeless ? *last.bare : last.tracks[choice.kept];
+    const std::string where = hopeless ? " cannot be laid even on the board before any power plan, so no power seed can lay it: " : " cannot be laid on its planned board: ";
+    const std::optional<Readiness>& readiness = last.ready[choice.kept];
+    const auto named = [&](int net) { return board.nets[static_cast<std::size_t>(net)].name; };
+    const std::string& own_fault_kept = last.faults[choice.kept];
+    RailPours out{chosen.held ? last.planned[choice.kept] : planned_text(board_text, board, kept, own_fault_kept.empty()), {}, chosen.ample && chosen.held, chosen.seed, choice.tried.size(), power_seeds, chosen.missing, {}, chosen.ample && chosen.held ? readiness : std::optional<Readiness>{}};
+    std::ostringstream text;
+    text << std::fixed << std::setprecision(3);
+    if (chosen.ample && chosen.held)
+        text << "POWER SEEDS: kept power seed " << chosen.seed << ", the first of the " << power_seeds << " asked for whose plane is wide enough everywhere, whose rails left to tracks are laid and whose board is route ready ("
+             << out.tried << " tried)";
+    else if (!own_fault_kept.empty())
+        text << "POWER SEEDS: FAILED: kept power seed " << chosen.seed << " of the " << power_seeds << " asked for, whose own planned copper breaks a rule, so that copper is not handed on: " << own_fault_kept;
+    else if (laying.refused != no_net && laying.sensed.count(laying.refused) != 0)
+        text << "POWER SEEDS: FAILED: kept power seed " << chosen.seed << " of the " << power_seeds << " asked for, and the sense tracks of " << named(laying.refused) << where << laying.why;
+    else if (laying.refused != no_net)
+        text << "POWER SEEDS: FAILED: kept power seed " << chosen.seed << " of the " << power_seeds << " asked for, and the copper of the rail " << named(laying.refused)
+             << where << laying.why << "; nor can it have a pour";
+    else if (chosen.ample)
+        text << "POWER SEEDS: FAILED: no power seed of the " << power_seeds << " asked for leaves its planned board route ready with its rails' copper in place; kept power seed " << chosen.seed << ", whose route readiness check finds "
+             << readiness->findings() << " findings: " << unready_text(*readiness);
+    else
+        text << "POWER SEEDS: none of the " << power_seeds << " power seeds asked for gives a plane wide enough everywhere; kept power seed " << chosen.seed << ", the one with the least copper missing ("
+             << layout::to_mm(chosen.missing) << " mm in all)";
+    if (!moved.empty()) text << ", after " << moved.size() << " rails the power layer could not carry were moved to tracks on outer copper";
+    if (!poured.empty()) text << ", after " << poured.size() << " rails whose tracks could not be laid were given a pour";
+    out.outcome = text.str();
+    text << "\n  power seed 0 is the reference planner; a power seed above 0 draws the order the rails are laid and settled in (A9), the order they are given a power layer and offered another (A10), the growth of the "
+            "sharing charge (A11) and how much dearer a tight cell is (A12), each a SplitMix64 draw of the power seed and the axis; seeds are tried from 0 up and the first plane wide enough everywhere, whose rails "
+            "left to tracks are laid on it and whose board is then route ready, is kept; else the one with the least copper missing, one whose rails are laid and route ready before one that is not, the lower seed on a tie\n";
+    for (const auto& constant : splitmix_registry) text << "  constant " << constant.name << " = " << constant.value << ": " << constant.basis << "\n";
+    for (const auto& constant : constants::power_seed_registry) text << "  constant " << constant.name << " = " << constant.value << ": " << constant.basis << "\n";
+    for (const NamedConstant& constant : {constants::press_spread, constants::pinch_spread}) text << "  constant " << constant.name << " = " << constant.value << ": " << constant.basis << "\n";
+    std::ostringstream timing;
+    for (std::size_t round = 0; round < sweeps.size(); ++round) {
+        const Sweep& sweep = sweeps[round];
+        if (sweeps.size() > 1)
+            text << "sweep " << round << (round == 0 ? ": every rail on the power layer but those left to tracks\n" : ": with the rails moved to tracks and given a pour in the sweeps before\n");
+        text << "power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready\n";
+        for (std::size_t index = 0; index < sweep.choice.tried.size(); ++index) {
+            const PowerSeedTrial& trial = sweep.choice.tried[index];
+            const TrackLaying& tracks = sweep.tracks[index];
+            text << trial.seed << " | " << sweep.variants[index].press << " | " << sweep.variants[index].pinch << " | " << layout::to_mm(trial.missing) << " | "
+                 << (trial.ample ? std::string("wide enough everywhere") : "TOO NARROW: " + narrow_rails(board, sweep.laid[index])) << " | ";
+            if (!sweep.faults[index].empty()) text << "ITS OWN COPPER BREAKS A RULE, " << sweep.faults[index];
+            else if (!tracks.tried) text << "not laid, as the plane is too narrow";
+            else if (tracks.nets.empty() && tracks.refused == no_net) text << "none";
+            else if (tracks.refused != no_net) text << "NOT LAID: " << named(tracks.refused) << ": " << tracks.why;
+            else text << "laid";
+            text << " | ";
+            if (!sweep.ready[index]) text << "not checked";
+            else if (sweep.ready[index]->ready()) text << "ready";
+            else text << "NOT READY: " << sweep.ready[index]->findings() << " findings: " << unready_text(*sweep.ready[index]);
+            text << (index == sweep.choice.kept ? " (kept)" : "") << "\n";
+            timing << (sweeps.size() > 1 ? "sweep " + std::to_string(round) + " " : std::string()) << "power seed " << trial.seed << ": " << std::fixed << std::setprecision(1) << sweep.planning[index] << " s planning the pours, "
+                   << sweep.tracks[index].seconds << " s laying the tracks, " << sweep.judging[index] << " s checking readiness" << (index == sweep.choice.kept ? " (kept)" : "") << "\n";
+        }
+    }
+    if (!tracked.empty())
+        text << "RAILS LEFT TO TRACKS: a rail whose stated current is all drawn at one pin carries it along one path, where a pour divides nothing; where its pour would have to be wider than a "
+                "track sized for the same current by the same IPC-2221 table on outer copper, or than its class width, it gets no power layer and its tracks are laid here, on the planned board, "
+                "before any other net, and kept as planned copper the router does not move; a rail whose tracks cannot be laid is given a pour\n";
+    for (const auto& [net, rail] : tracked)
+        text << "  " << named(net) << ": " << rail.amps << " A drawn at " << rail.pin << ", " << layout::to_mm(rail.pour) << " mm of pour against a " << layout::to_mm(rail.track) << " mm track"
+             << (poured.count(net) != 0 ? "; given a pour, as its tracks could not be laid: " + poured.at(net) : std::string()) << "\n";
+    if (!moved.empty())
+        text << "RAILS MOVED TO OUTER COPPER: of the rails that the kept power seed of a sweep leaves narrower on their power layer than their current needs there, the one with the most width missing, if its whole current, the larger of what "
+                "its pins feed and what they draw, which bounds the current along any stretch of a track tree between them, needs a narrower track on outer copper by the same IPC-2221 table (or its "
+                "class width, when wider), gets no power layer; its tracks are laid here with the rails left to tracks, the route check measures them, and the power seeds are planned again without it\n";
+    for (const auto& [net, rail] : moved)
+        text << "  " << named(net) << " (sweep " << rail.sweep << "): " << layout::to_mm(rail.room) << " mm on " << board.rules.layers[rail.layer].name << " where "
+             << layout::to_mm(rail.rail.pour) << " mm is needed; " << rail.rail.amps << " A from " << rail.rail.pin << " needs a " << layout::to_mm(rail.rail.track) << " mm track on outer copper\n";
+    if (hopeless)
+        text << "LAID BEFORE ANY POWER PLAN: the same rails and sense tracks laid on the board as it was handed to the planner, with no pour and no pin drop, which every power seed only adds copper to: "
+             << named(laying.refused) << ": " << laying.why << "\n";
+    const TrackLaying& planned_laying = last.tracks[choice.kept];
+    if (!planned_laying.nets.empty()) {
+        text << "PLANNED RAIL COPPER: the tracks and vias of the rails off the power layer, with their sense tracks, then the sense tracks of every other net, each taken on its own track to the pad it senses at, "
+                "laid by the router on the planned board of the kept power seed with its pours and pin drops in place, before any other net, the rails needing the widest track first, each track as wide as its current needs; "
+                "the router keeps this copper as it is, and the route check finds no fault in it, open nets aside, that the bare planned board does not have\n";
+        for (const NetOutcome& net : planned_laying.nets)
+            text << "  " << named(net.net) << ": " << (planned_laying.sensed.count(net.net) != 0 ? std::to_string(net.joined) + " of " + std::to_string(net.links) + " sense tracks, its other connections left to the router" : std::to_string(net.joined) + " of " + std::to_string(net.links) + " connections") << ", " << std::setprecision(1) << net.length / layout::constants::nano_scale.value << " mm of track, "
+                 << net.vias << " vias" << std::setprecision(3) << (net.failure.empty() ? std::string() : ", " + net.failure) << "\n";
+    }
+    out.report = text.str();
+    for (const PowerPlan& plan : kept.plans) out.report += plan.summary(board);
+    std::vector<PinDrop> drops;
+    for (const PowerPlan& plan : kept.plans) drops.insert(drops.end(), plan.drops.begin(), plan.drops.end());
+    if (!drops.empty()) out.report += drop_summary(board, drops);
+    if (!kept.moves.empty())
+        out.report += "RAILS MOVED BETWEEN POWER LAYERS: a rail whose pour came out too narrow, or a neighbour over the same ground, is tried on another power layer and stays there when less copper is missing\n" + kept.moves;
+    if (readiness) out.report += std::string("ROUTE READINESS OF THE KEPT POWER SEED, with its pours, pin drops and rail copper in place: ") + (readiness->ready() ? "ROUTE READY: PASS" : "ROUTE READY: FAIL, " + unready_text(*readiness)) + "\n";
+    out.timing = timing.str();
     return out;
 }
 
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "pairs_only", "via_in_pad", "class_layers", "pin_current_a", "pair_skew_mm", "continuous_reference", "taps"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "route_seeds", "pairs_only", "via_in_pad", "reference_nets", "class_layers", "pin_current_a", "pair_skew_mm", "pairs", "continuous_reference", "taps"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -232,12 +974,21 @@ RunSetup read_setup(const JsonNode& root) {
     setup.search.pitch = layout::to_nm(number("pitch_mm"));
     setup.search.budget = static_cast<std::size_t>(number("search_budget"));
     setup.passes = static_cast<std::size_t>(number("passes"));
+    const double orders = number("route_seeds");
+    if (orders != std::floor(orders)) throw RouteError("route setup: 'route_seeds' must be a whole number of at least one: the orders of the nets a board is routed in when the first leaves anything open or faulty");
+    setup.orders = static_cast<std::size_t>(orders);
     const JsonNode* only = object_field(root, "pairs_only");
     if (!only || only->kind != JsonKind::Bool) throw RouteError("route setup: 'pairs_only' must be true or false");
     setup.pairs_only = only->bool_value;
     const JsonNode* padded = object_field(root, "via_in_pad");
     if (!padded || padded->kind != JsonKind::Bool) throw RouteError("route setup: 'via_in_pad' must be true or false: whether the fabricator fills and caps vias, so that one may stand in a pad");
-    setup.search.pad_vias = padded->bool_value;
+    setup.pad_vias = padded->bool_value;
+    const JsonNode* references = object_field(root, "reference_nets");
+    if (!references || references->kind != JsonKind::Array) throw RouteError("route setup: 'reference_nets' must list the nets of the ground planes, whose currents are returns and are not measured as rails");
+    for (const JsonNode& name : references->array_value) {
+        if (name.kind != JsonKind::String) throw RouteError("route setup: 'reference_nets' must list net names");
+        setup.references.push_back(name.string_value);
+    }
     const JsonNode* kept = object_field(root, "class_layers");
     if (!kept || kept->kind != JsonKind::Object) throw RouteError("route setup: 'class_layers' must be an object naming, for each net class kept to certain layers, those layers; empty when none is");
     for (const auto& [name, layers] : kept->object_value) {
@@ -260,6 +1011,14 @@ RunSetup read_setup(const JsonNode& root) {
     for (const auto& [name, value] : skews->object_value) {
         if (value.kind != JsonKind::Number || value.number_value <= 0) throw RouteError("route setup: pair_skew_mm '" + name + "' must be a positive length in millimetres");
         setup.pair_skew[name] = layout::to_nm(value.number_value);
+    }
+    const JsonNode* declared = object_field(root, "pairs");
+    if (!declared || declared->kind != JsonKind::Array)
+        throw RouteError("route setup: 'pairs' must list the differential pairs the circuits declare, each as the names of its two nets; empty when the board has none");
+    for (const JsonNode& pair : declared->array_value) {
+        if (pair.kind != JsonKind::Array || pair.array_value.size() != 2 || pair.array_value[0].kind != JsonKind::String || pair.array_value[1].kind != JsonKind::String)
+            throw RouteError("route setup: each row of 'pairs' must be the names of the two nets of one pair");
+        setup.pairs.emplace_back(pair.array_value[0].string_value, pair.array_value[1].string_value);
     }
     const JsonNode* bound = object_field(root, "continuous_reference");
     if (!bound || bound->kind != JsonKind::Array)
@@ -290,7 +1049,9 @@ std::string setup_text(const RunSetup& setup) {
         return result + "\"";
     };
     out << "{\n \"schema\": \"" << setup_schema << "\",\n \"pitch_mm\": " << layout::to_mm(setup.search.pitch) << ",\n \"passes\": " << setup.passes << ",\n \"search_budget\": "
-        << setup.search.budget << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"via_in_pad\": " << (setup.search.pad_vias ? "true" : "false") << ",\n \"class_layers\": {";
+        << setup.search.budget << ",\n \"route_seeds\": " << setup.orders << ",\n \"pairs_only\": " << (setup.pairs_only ? "true" : "false") << ",\n \"via_in_pad\": " << (setup.pad_vias ? "true" : "false") << ",\n \"reference_nets\": [";
+    for (std::size_t index = 0; index < setup.references.size(); ++index) out << (index ? ", " : "") << quoted(setup.references[index]);
+    out << "],\n \"class_layers\": {";
     bool first = true;
     for (const auto& kept : setup.class_layers) {
         out << (first ? "\n  " : ",\n  ") << quoted(kept.first) << ": [";
@@ -310,7 +1071,10 @@ std::string setup_text(const RunSetup& setup) {
         out << (first ? "\n  " : ",\n  ") << quoted(pair.first) << ": " << layout::to_mm(pair.second);
         first = false;
     }
-    out << (first ? "" : "\n ") << "},\n \"continuous_reference\": [";
+    out << (first ? "" : "\n ") << "},\n \"pairs\": [";
+    for (std::size_t index = 0; index < setup.pairs.size(); ++index)
+        out << (index ? "," : "") << "\n  [" << quoted(setup.pairs[index].first) << ", " << quoted(setup.pairs[index].second) << "]";
+    out << (setup.pairs.empty() ? "" : "\n ") << "],\n \"continuous_reference\": [";
     for (std::size_t index = 0; index < setup.bound.size(); ++index) out << (index ? ", " : "") << quoted(setup.bound[index]);
     out << "],\n \"taps\": {";
     first = true;
@@ -330,6 +1094,16 @@ void state_currents(Board& board, const std::map<std::string, double>& amps) {
     }
 }
 
+
+
+void state_references(Board& board, const std::vector<std::string>& names) {
+    for (const std::string& name : names) {
+        const auto found = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& net) { return net.name == name; });
+        if (found == board.nets.end()) throw RouteError("route setup: reference_nets names " + name + ", which the board does not have");
+        board.references.insert(static_cast<int>(found - board.nets.begin()));
+    }
+}
+
 void state_taps(Board& board, const std::map<std::string, std::string>& taps) {
     for (const auto& tap : taps) {
         const auto pad_of = [&](const std::string& name) {
@@ -344,6 +1118,7 @@ void state_taps(Board& board, const std::map<std::string, std::string>& taps) {
 
 void keep_to_layers(Board& board, const RunSetup& setup) {
     state_taps(board, setup.taps);
+    board.rules.pad_vias = setup.pad_vias;
     for (const std::string& name : setup.bound) {
         const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == name; });
         if (net == board.nets.end()) throw RouteError("route setup: continuous_reference names the net " + name + ", which the board does not have");
@@ -354,6 +1129,24 @@ void keep_to_layers(Board& board, const RunSetup& setup) {
         if (net == board.nets.end()) throw RouteError("route setup: pair_skew_mm names the net " + matched.first + ", which the board does not have");
         if (board.rules.classes[net->net_class].pair_width <= 0) throw RouteError("route setup: pair_skew_mm names " + matched.first + ", whose class is not a class of pairs");
         board.pair_skew[matched.first] = matched.second;
+    }
+    std::set<int> paired;
+    for (const auto& [positive, negative] : setup.pairs) {
+        const auto index_of = [&](const std::string& name) {
+            const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == name; });
+            if (net == board.nets.end()) throw RouteError("route setup: pairs names the net " + name + ", which the board does not have");
+            return static_cast<int>(net - board.nets.begin());
+        };
+        const int one = index_of(positive), two = index_of(negative);
+        if (one == two) throw RouteError("route setup: pairs pairs the net " + positive + " with itself");
+        if (!paired.insert(one).second || !paired.insert(two).second) throw RouteError("route setup: pairs names " + positive + " or " + negative + " in more than one pair");
+        const std::size_t klass = board.nets[static_cast<std::size_t>(one)].net_class;
+        if (board.nets[static_cast<std::size_t>(two)].net_class != klass)
+            throw RouteError("route setup: the pair " + positive + " / " + negative + " has its two nets in the net classes " + board.rules.classes[klass].name + " and " +
+                             board.rules.classes[board.nets[static_cast<std::size_t>(two)].net_class].name + ", and one pair is laid to one class's geometry");
+        if (board.rules.classes[klass].pair_width <= 0 || board.rules.classes[klass].pair_gap <= 0)
+            throw RouteError("route setup: the pair " + positive + " / " + negative + " is in the net class " + board.rules.classes[klass].name + ", which states no pair width and gap");
+        board.pairs.insert({std::min(one, two), std::max(one, two)});
     }
     for (const auto& kept : setup.class_layers) {
         const std::string& name = kept.first;
@@ -370,14 +1163,7 @@ void keep_to_layers(Board& board, const RunSetup& setup) {
     }
 }
 
-std::string with_copper(const std::string& board_text, const Board& board, const std::vector<Item>& copper) {
-    std::map<std::string, int> numbers;
-    static const std::regex net(R"rx(\n\t\(net (\d+) "([^"]*)"\))rx");
-    for (std::sregex_iterator match(board_text.begin(), board_text.end(), net), last; match != last; ++match) numbers[(*match)[2].str()] = std::stoi((*match)[1].str());
-    const std::size_t end = board_text.rfind(')');
-    if (end == std::string::npos) throw RouteError("route: the board file is not a KiCad board");
-    return board_text.substr(0, end) + copper_text(board, copper, numbers) + board_text.substr(end);
-}
+std::string with_copper(const std::string& board_text, const Board& board, const std::vector<Item>& copper) { return copper_into(board_text, board, copper, routed_family); }
 
 int explain(const World& world, const RunSetup& setup, const std::string& owner) {
     const Board& board = world.board();
@@ -454,45 +1240,27 @@ int explain(const World& world, const RunSetup& setup, const std::string& owner)
     return 1;
 }
 
-RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
-    ReadNotes notes;
-    Board board = board_from_pcb(sexpr_loads(board_text), project, &notes);
-    keep_to_layers(board, setup);
-    state_currents(board, setup.pin_current);
-    World world(board);
+std::string judged_text(const CheckReport& judged, std::string& left, bool named) {
     std::ostringstream out;
-    out << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
-        << " classes, " << notes.footprints << " footprints, " << notes.pads << " pads, " << notes.tracks << " tracks and " << notes.vias << " vias already on the board, "
-        << notes.keepouts << " keep-outs\n";
-    for (const std::string& note : notes.approximated) out << "  approximated: " << note << "\n";
-    const RunReport run = route_all(world, setup);
-    out << run.summary(board);
-    const CheckReport judged = verify(board, world.routed());
     const std::string report = judged.summary();
-    out << report.substr(0, report.find("  open nets")) << "  open nets: " << judged.opens.size() << "\n  stray copper: " << judged.strays.size() << "\n";
+    std::string rows;
+    if (named)
+        for (const std::string& row : judged.opens) rows += "    " + row + "\n";
+    out << report.substr(0, report.find("  open nets")) << "  open nets: " << judged.opens.size() << "\n" << rows << "  stray copper: " << judged.strays.size() << "\n";
     out << "  tracks that cross a split in their reference plane: " << judged.splits.size() << "\n";
     for (const std::string& row : judged.splits) out << "    " << row << "\n";
     out << "  pins whose copper is too little for their current: " << judged.starved.size() << "\n";
     for (const std::string& row : judged.starved) out << "    " << row << "\n";
     out << "  sense pins not taken to the pad they sense at: " << judged.taps.size() << "\n";
     for (const std::string& row : judged.taps) out << "    " << row << "\n";
-    std::size_t padded = 0;
-    for (const Item& item : world.routed()) {
-        if (item.kind != ItemKind::via) continue;
-        const Point at = item.shape.core[0];
-        for (const Item& pad : board.fixed) {
-            const Box bound = pad.shape.bound();
-            if (pad.kind != ItemKind::pad || pad.first != pad.last || pad.net != item.net || at.x < bound.x0 || at.x > bound.x1 || at.y < bound.y0 || at.y > bound.y1) continue;
-            ++padded;
-            break;
-        }
-    }
-    out << "  vias standing in a pad of their own net, which the fabricator must fill and cap: " << padded << (setup.search.pad_vias ? "" : " (none allowed by the setup)") << "\n";
-    std::string left;
+    out << "  pours too narrow for the current they carry, or not measured: " << judged.pours.size() << "\n";
+    for (const std::string& row : judged.pours) out << "    " << row << "\n";
+    const std::string capped = judged.capped ? "vias standing in a pad of their own net, which the fabricator fills and caps" : "vias standing in a pad of their own net, where the fabricator does not fill and cap them";
+    out << "  " << capped << ": " << judged.padded.size() << "\n";
+    for (const std::string& row : judged.padded) out << "    " << row << "\n";
     const auto count = [&](std::size_t found, const std::string& what) {
         if (found != 0) left += (left.empty() ? "" : "; ") + std::to_string(found) + " " + what;
     };
-    count(run.links - run.joined, "of " + std::to_string(run.links) + " connections open");
     count(judged.shorts.size(), "shorts");
     count(judged.clearances.size(), "clearances broken");
     count(judged.holes.size(), "holes too close");
@@ -502,28 +1270,221 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
     count(judged.splits.size(), "tracks across a split in their reference plane");
     count(judged.starved.size(), "pins with too little copper for their current");
     count(judged.taps.size(), "sense pins not taken to the pad they sense at");
-    return {with_copper(board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok()};
+    count(judged.pours.size(), "pours too narrow for their current or not measured");
+    if (!judged.capped) count(judged.padded.size(), "vias in pads of their own net, which the fabricator will not fill and cap");
+    return out.str();
+}
+
+std::string without_copper(const std::string& board_text, const std::set<std::string>& keep_uuids) {
+    std::string out;
+    std::size_t from = 0;
+    for (;;) {
+        const std::size_t segment = board_text.find("\n\t(segment", from), drilled = board_text.find("\n\t(via", from);
+        const std::size_t at = std::min(segment, drilled);
+        if (at == std::string::npos) break;
+        std::size_t close = at + 2, depth = 0;
+        bool quoted = false;
+        for (; close < board_text.size(); ++close) {
+            const char letter = board_text[close];
+            if (quoted) {
+                if (letter == '\\') ++close;
+                else if (letter == '"') quoted = false;
+                continue;
+            }
+            if (letter == '"') quoted = true;
+            else if (letter == '(') ++depth;
+            else if (letter == ')' && --depth == 0) break;
+        }
+        if (close >= board_text.size()) throw RouteError("route: a track or via in the board file is not closed");
+        const std::string block = board_text.substr(at, close + 1 - at);
+        out += board_text.substr(from, at - from);
+        const std::string prefix = copper_identity;
+        bool kept = block.find("(net 0)") != std::string::npos || block.find(prefix + dropped_family + "-") != std::string::npos || block.find(prefix + planned_family + "-") != std::string::npos ||
+                    block.find(prefix + sensed_family + "-") != std::string::npos;
+        if (!kept && !keep_uuids.empty())
+            for (const std::string& id : keep_uuids)
+                if (block.find(id) != std::string::npos) {
+                    kept = true;
+                    break;
+                }
+        if (kept) out += block;
+        from = close + 1;
+    }
+    return out + board_text.substr(from);
+}
+
+RoutedBoard route_once(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
+    ReadNotes notes;
+    Board board = board_from_pcb(sexpr_loads(board_text), project, &notes);
+    keep_to_layers(board, setup);
+    state_currents(board, setup.pin_current);
+    state_references(board, setup.references);
+    std::vector<Item> laid;
+    std::set<std::string> thermal_uuids;
+    const std::string thermal_prefix = "thermal_via:";
+    if (setup.resume) {
+        for (const Item& item : board.fixed)
+            if (item.kind == ItemKind::via && item.owner.rfind(thermal_prefix, 0) == 0) thermal_uuids.insert(item.owner.substr(thermal_prefix.size()));
+        const auto moved = std::stable_partition(board.fixed.begin(), board.fixed.end(), [&](const Item& item) {
+            return !((item.kind == ItemKind::track || item.kind == ItemKind::via) && item.net != no_net && item.owner != planned_drop && item.owner != planned_track && item.owner != planned_sense &&
+                     item.owner.rfind(thermal_prefix, 0) != 0);
+        });
+        laid.assign(moved, board.fixed.end());
+        board.fixed.erase(moved, board.fixed.end());
+    }
+    World world(board);
+    for (const Item& item : laid) world.add(item);
+    std::ostringstream out;
+    out << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
+        << " classes, " << notes.footprints << " footprints, " << notes.pads << " pads, " << notes.tracks << " tracks and " << notes.vias << " vias already on the board, "
+        << notes.keepouts << " keep-outs\n";
+    for (const std::string& note : notes.approximated) out << "  approximated: " << note << "\n";
+    const RunReport run = route_all(world, setup);
+    if (run.stopped) {
+        RoutedBoard stopped;
+        stopped.order = setup.order;
+        stopped.stopped = true;
+        return stopped;
+    }
+    out << run.summary(board) << run.timing();
+    const CheckReport judged = verify(board, world.routed());
+    std::string faults;
+    out << judged_text(judged, faults, false);
+    std::string left = run.links == run.joined ? std::string() : std::to_string(run.links - run.joined) + " of " + std::to_string(run.links) + " connections open";
+    if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
+    return {with_copper(setup.resume ? without_copper(board_text, thermal_uuids) : board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok(), false, run.links - run.joined, judged.faults(), setup.order, run.length};
+}
+
+bool routed_better(const RoutedBoard& one, const RoutedBoard& two) {
+    if (one.open != two.open) return one.open < two.open;
+    if (one.faults != two.faults) return one.faults < two.faults;
+    if (one.length != two.length) return one.length < two.length;
+    return one.order < two.order;
+}
+
+std::size_t kept_route(const std::vector<RoutedBoard>& routed, std::size_t orders) {
+    std::size_t clean = orders;
+    for (const RoutedBoard& one : routed)
+        if (one.complete && !one.stopped) clean = std::min(clean, one.order);
+    std::optional<std::size_t> kept;
+    for (std::size_t index = 0; index < routed.size(); ++index) {
+        const RoutedBoard& one = routed[index];
+        if (one.order > clean) continue;
+        if (one.stopped) throw RouteError("route: order " + std::to_string(one.order) + " was stopped although no order below it is complete and clean");
+        if (one.order == clean || (clean == orders && (!kept || routed_better(one, routed[*kept])))) kept = index;
+    }
+    if (!kept) throw RouteError("route: no order of the nets was routed");
+    return *kept;
+}
+
+RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
+    if (setup.orders == 0) throw RouteError("route: at least one order of the nets must be routed");
+    if (setup.orders == 1) return route_once(board_text, project, setup);
+    std::atomic<std::size_t> lowest_clean{setup.stop_orders ? setup.orders : std::numeric_limits<std::size_t>::max()};
+    std::vector<std::future<RoutedBoard>> running;
+    for (std::size_t order = 0; order < setup.orders; ++order)
+        running.push_back(std::async(std::launch::async, [&board_text, &project, &setup, &lowest_clean, order] {
+            RunSetup varied = setup;
+            varied.order = order;
+            if (order != 0) varied.tidy = false;
+            varied.lowest_clean = setup.stop_orders ? &lowest_clean : nullptr;
+            if (setup.progress && order != 0) varied.progress = [&setup, order](const std::string& line) { setup.progress("order " + std::to_string(order) + ": " + line); };
+            RoutedBoard routed = route_once(board_text, project, varied);
+            if (routed.complete)
+                for (std::size_t seen = lowest_clean.load(); order < seen && !lowest_clean.compare_exchange_weak(seen, order);) {
+                }
+            return routed;
+        }));
+    std::vector<RoutedBoard> routed;
+    for (std::future<RoutedBoard>& run : running) routed.push_back(run.get());
+    if (routed.front().complete) return std::move(routed.front());
+    const std::size_t kept = kept_route(routed, setup.orders);
+    const std::size_t clean = routed[kept].complete ? routed[kept].order : setup.orders;
+    std::ostringstream rows;
+    for (std::size_t index = 0; index < routed.size(); ++index) {
+        const RoutedBoard& one = routed[index];
+        if (one.order > clean) {
+            rows << "  order " << one.order << ": not kept, as order " << clean << " below it is complete and clean; stopped or finished, it cannot be chosen\n";
+            continue;
+        }
+        rows << "  order " << one.order << ": " << one.open << " connections open, " << one.faults << " faults found by the check, " << std::fixed << std::setprecision(1)
+             << one.length / layout::constants::nano_scale.value << " mm of track" << (one.complete ? ", complete and clean" : "") << "\n";
+    }
+    RoutedBoard best = std::move(routed[kept]);
+    if (best.complete && best.order != 0) {
+        RunSetup again = setup;
+        again.resume = true;
+        again.tidy_resumed = true;
+        again.order = best.order;
+        RoutedBoard tidied = route_once(best.board_text, project, again);
+        if (!tidied.complete) throw RouteError("route: the kept order " + std::to_string(best.order) + " was complete but no longer is once tidied");
+        best = std::move(tidied);
+    }
+    best.report = "ROUTE ORDERS: the board was routed in " + std::to_string(setup.orders) +
+                  " orders of its nets at the same time, and the first order left it open or faulty; kept order " + std::to_string(best.order) +
+                  ", the lowest order complete and clean, or when none is, the one with the fewest connections open, then the fewest faults, then the least track; an order above one that is complete and clean "
+                  "cannot be kept, so it stops as soon as that order is found\n" + rows.str() + best.report;
+    return best;
+}
+
+RoutedBoard check_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
+    ReadNotes notes;
+    Board board = board_from_pcb(sexpr_loads(board_text), project, &notes);
+    keep_to_layers(board, setup);
+    state_currents(board, setup.pin_current);
+    state_references(board, setup.references);
+    std::ostringstream out;
+    out << "route check: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets, " << notes.footprints << " footprints, " << notes.pads << " pads, "
+        << notes.tracks << " tracks and " << notes.vias << " vias on the board, judged as they stand with nothing routed\n";
+    const CheckReport judged = verify(board, {});
+    std::string faults;
+    out << judged_text(judged, faults, true);
+    std::string left = judged.opens.empty() ? std::string() : std::to_string(judged.opens.size()) + " nets open";
+    if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
+    return {board_text, out.str(), left, judged.opens.empty() && judged.ok(), false, judged.opens.size(), judged.faults(), 0, 0};
 }
 
 std::optional<int> run_route_command(int argc, char** argv) {
+    std::vector<char*> given(argv, argv + argc);
+    if (given.size() > 2 && std::string(given[1]) == "route-power" && std::string(given[2]) == "--verify-widths") {
+        verify_widths(true);
+        given.erase(given.begin() + 2);
+        argc = static_cast<int>(given.size());
+        argv = given.data();
+    }
+    if (argc == 5 && std::string(argv[1]) == "route-check") {
+        const auto started = std::chrono::steady_clock::now();
+        const RoutedBoard judged = check_board(slurp(argv[2]), parse_json_file(argv[3]), read_setup(parse_json_file(argv[4])));
+        std::cout << judged.report << (judged.complete ? "ROUTED BOARD: PASS\n" : "ROUTED BOARD: FAIL (" + judged.left + ")\n");
+        std::cerr << std::fixed << std::setprecision(1) << "route-check: judged in " << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s\n";
+        return judged.complete ? 0 : 1;
+    }
     if (argc == 6 && std::string(argv[1]) == "route-explain") {
         const RunSetup setup = read_setup(parse_json_file(argv[4]));
         Board board = board_from_pcb(sexpr_loads(slurp(argv[2])), parse_json_file(argv[3]));
         keep_to_layers(board, setup);
         state_currents(board, setup.pin_current);
-        state_taps(board, setup.taps);
+        state_references(board, setup.references);
+            state_taps(board, setup.taps);
         const World world(board);
         return explain(world, setup, argv[5]);
     }
-    if (argc == 8 && std::string(argv[1]) == "route-power") {
+    if (argc == 10 && std::string(argv[1]) == "route-power") {
         std::vector<std::string> names;
         std::istringstream listed(argv[4]);
         for (std::string name; std::getline(listed, name, ',');) names.push_back(name);
         const RunSetup setup = read_setup(parse_json_file(argv[6]));
-        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), names, argv[5], setup.pin_current, setup.taps);
+        const auto whole = [](const std::string& given, const char* what) {
+            if (given.empty() || given.find_first_not_of("0123456789") != std::string::npos || given.front() == '0' ||
+                given.size() > std::to_string(std::numeric_limits<std::uint32_t>::max()).size() || std::stoull(given) > std::numeric_limits<std::uint32_t>::max())
+                throw RouteError(std::string("route-power: ") + what + " must be a whole number of at least one, not '" + given + "'");
+            return static_cast<std::size_t>(std::stoull(given));
+        };
+        const RailPours pours = pour_rails(slurp(argv[2]), parse_json_file(argv[3]), names, argv[5], setup, whole(argv[7], "POWER_SEEDS"), whole(argv[8], "THREADS"));
         std::cout << pours.report;
-        std::ofstream(argv[7], std::ios::binary) << pours.board_text;
-        std::cout << "  rail pours written into " << argv[7] << "\n";
+        std::cout << "SECONDS PER POWER SEED, which vary from run to run and are kept out of the report:\n" << pours.timing;
+        std::ofstream(argv[9], std::ios::binary) << pours.board_text;
+        std::cout << "  rail pours written into " << argv[9] << "\n";
         return 0;
     }
     if (argc == 4 && std::string(argv[1]) == "route-exits") {
@@ -534,12 +1495,43 @@ std::optional<int> run_route_command(int argc, char** argv) {
         for (const ShutExit& row : shut) std::cout << "  " << row.pin << " by " << row.blocker << "\n";
         return shut.empty() ? 0 : 1;
     }
+    if (argc == 5 && std::string(argv[1]) == "route-heavy") {
+        const HeavyCheck heavy = heavy_check(slurp(argv[2]), parse_json_file(argv[3]), read_setup(parse_json_file(argv[4])));
+        std::cout << heavy.report;
+        return 0;
+    }
+    if (argc == 5 && std::string(argv[1]) == "route-ready") {
+        RunSetup setup = read_setup(parse_json_file(argv[4]));
+        const auto started = std::chrono::steady_clock::now();
+        setup.progress = [started](const std::string& line) {
+            std::cerr << std::fixed << std::setprecision(1) << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s: " << line << std::endl;
+        };
+        const Readiness ready = route_ready(slurp(argv[2]), parse_json_file(argv[3]), setup);
+        std::cout << ready.report;
+        std::cerr << std::fixed << std::setprecision(1) << "route-ready: checked in " << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s\n";
+        return ready.ready() ? 0 : 1;
+    }
     if (argc < 2 || std::string(argv[1]) != "route-try") return std::nullopt;
+    bool resuming = false, every_order = false;
+    while (argc > 2 && (std::string(argv[2]) == "--resume" || std::string(argv[2]) == "--verify-faults" || std::string(argv[2]) == "--every-order")) {
+        if (std::string(argv[2]) == "--resume") resuming = true;
+        else if (std::string(argv[2]) == "--every-order") every_order = true;
+        else verify_faults(true);
+        --argc;
+        ++argv;
+    }
     if (argc != 5 && argc != 6) {
         std::cout << usage;
         return argc == 3 && std::string(argv[2]) == "--help" ? 0 : 2;
     }
-    const RoutedBoard routed = route_board(slurp(argv[2]), parse_json_file(argv[3]), read_setup(parse_json_file(argv[4])));
+    RunSetup setup = read_setup(parse_json_file(argv[4]));
+    setup.resume = resuming;
+    setup.stop_orders = !every_order;
+    const auto started = std::chrono::steady_clock::now();
+    setup.progress = [started](const std::string& line) {
+        std::cerr << std::fixed << std::setprecision(1) << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s: " << line << std::endl;
+    };
+    const RoutedBoard routed = route_board(slurp(argv[2]), parse_json_file(argv[3]), setup);
     std::cout << routed.report;
     if (argc == 6) {
         std::ofstream(argv[5], std::ios::binary) << routed.board_text;
