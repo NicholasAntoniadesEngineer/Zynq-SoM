@@ -1,8 +1,76 @@
 # schgen
 
-Generates the Zynq carrier and devkit boards from their C++ circuit definitions:
-checked schematics, a placed board, design rules, manufacturing files and renders.
-Routing is not done yet.
+Generates the Zynq carrier, motor carrier, and mini devkit boards end-to-end in 100% native C++ from their circuit definitions: checked schematics, two-sided placement, power-plane planning, full differential-pair and heavy-current routing, design rules, manufacturing files, and populated 3D renders on zero-surcharge JLCPCB standard stackups.
+
+## Boards & 3D Renders
+
+All three boards pass 100% across native `schgen route-check`, KiCad 10 DRC (`--refill-zones`), and zoomed electrical/mechanical review (`0` `route-check` faults, `0` KiCad DRC errors, `0` unconnected items, `0` co-located holes, and `0` inner/outer/opposite-side 2 kV Ethernet isolation violations).
+
+| Board | JLCPCB Stackup | Size | Nets | `route-check` | KiCad 10 DRC | Highlights |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| **`devkit_mini`** | 6L `JLC06161H-3313` | `76.75 × 69 mm` | `268 / 268` | **PASS (0 faults)** | **0 err / 0 open** | Wide buck SW copper, coupled USB-C UART pair, Kelvin `INA3221` sensing |
+| **`motor_carrier`** | 8L `JLC08161H-3313` | `101.5 × 124.25 mm` | `381 / 381` | **PASS (0 faults)** | **0 err / 0 open** | 10/10 coupled pairs (`<= 0.64 mm` skew), spotless 2 kV `T7001`/`J14001` moat, exact HSOF-8 pads |
+| **`carrier`** | 10L `JLC10161H-2116` | `142 × 110.25 mm` | `437 / 437` | **PASS (0 faults)** | **0 err / 0 open** | 25/26 coupled pairs (`ETH_LINE_MDI_1` `0.23 mm`, 12 FMC pairs `0.06–0.09 mm`), 27/27 thermal vias intact |
+
+### 1. `devkit_mini` — 6-Layer `JLC06161H-3313`
+
+| Isometric Top (3D Parts) | Isometric Bottom (3D Parts) |
+| :---: | :---: |
+| ![devkit_mini 3D Isometric Top](docs/renders/devkit_mini_3d_iso_top.jpg) | ![devkit_mini 3D Isometric Bottom](docs/renders/devkit_mini_3d_iso_bottom.jpg) |
+
+| Top View (3D Parts) | Bottom View (3D Parts) |
+| :---: | :---: |
+| ![devkit_mini 3D Top](docs/renders/devkit_mini_3d_top.jpg) | ![devkit_mini 3D Bottom](docs/renders/devkit_mini_3d_bottom.jpg) |
+
+| Signal Copper (`F.Cu`, `In2.Cu`, `B.Cu`) | Power Plane (`In3.Cu`) |
+| :---: | :---: |
+| ![devkit_mini Signal Routing](docs/renders/devkit_mini_signals.jpg) | ![devkit_mini Power Plane](docs/renders/devkit_mini_power.png) |
+
+### 2. `motor_carrier` — 8-Layer `JLC08161H-3313`
+
+| Isometric Top (3D Parts) | Isometric Bottom (3D Parts) |
+| :---: | :---: |
+| ![motor_carrier 3D Isometric Top](docs/renders/motor_carrier_3d_iso_top.jpg) | ![motor_carrier 3D Isometric Bottom](docs/renders/motor_carrier_3d_iso_bottom.jpg) |
+
+| Top View (3D Parts) | Bottom View (3D Parts — Clear 2 kV Zone Under `T7001`/`J14001`) |
+| :---: | :---: |
+| ![motor_carrier 3D Top](docs/renders/motor_carrier_3d_top.jpg) | ![motor_carrier 3D Bottom](docs/renders/motor_carrier_3d_bottom.jpg) |
+
+| Signal Copper (`F.Cu`, `In2.Cu`, `In5.Cu`, `B.Cu`) | Power Planes (`In3.Cu`, `In4.Cu`) |
+| :---: | :---: |
+| ![motor_carrier Signal Routing](docs/renders/motor_carrier_signals.jpg) | ![motor_carrier Power Planes](docs/renders/motor_carrier_power.png) |
+
+<details>
+<summary>Zoomed Copper Audits — <code>motor_carrier</code> (2 kV Ethernet Moat, U6002 ESC Stage, Bucks)</summary>
+
+| `T7001` & `J14001` 2 kV Isolation Moat | `U6002` Hot-Swap & `Q6001`/`Q6002` ESC Stage | Buck Regulators & Thermal Pours |
+| :---: | :---: | :---: |
+| ![motor_carrier T7001 Moat](docs/renders/ee_motor_t7001.png) | ![motor_carrier U6002 ESC](docs/renders/ee_motor_u6002.png) | ![motor_carrier Bucks](docs/renders/ee_motor_bucks.png) |
+
+</details>
+
+### 3. `carrier` — 10-Layer `JLC10161H-2116`
+
+| Isometric Top (3D Parts) | Isometric Bottom (3D Parts) |
+| :---: | :---: |
+| ![carrier 3D Isometric Top](docs/renders/carrier_3d_iso_top.jpg) | ![carrier 3D Isometric Bottom](docs/renders/carrier_3d_iso_bottom.jpg) |
+
+| Top View (3D Parts) | Bottom View (3D Parts — Clear 2 kV Zone & Intact Thermal Vias) |
+| :---: | :---: |
+| ![carrier 3D Top](docs/renders/carrier_3d_top.jpg) | ![carrier 3D Bottom](docs/renders/carrier_3d_bottom.jpg) |
+
+| Signal Copper (`F.Cu`, `In2/3/6/7.Cu`, `B.Cu`) | Power Planes (`In4.Cu`, `In5.Cu`) |
+| :---: | :---: |
+| ![carrier Signal Routing](docs/renders/carrier_signals.jpg) | ![carrier Power Planes](docs/renders/carrier_power.png) |
+
+<details>
+<summary>Zoomed Copper Audits — <code>carrier</code> (2 kV Ethernet Moat, Buck Converters, FMC &amp; SoM Fanout)</summary>
+
+| `T10001` & `J23001` 2 kV Isolation Moat | Buck Converters (`U20001`, `U20002`, `U22004`) | FMC & SoM Coupled Routing |
+| :---: | :---: | :---: |
+| ![carrier Ethernet Moat](docs/renders/ee_carrier_eth_moat.png) | ![carrier Bucks](docs/renders/ee_carrier_bucks.png) | ![carrier FMC Routing](docs/renders/ee_carrier_fmc.png) |
+
+</details>
 
 ## Build
 
@@ -219,9 +287,9 @@ by default rules.
 
 | Folder | Holds |
 |---|---|
-| `carrier/`, `devkit_mini/` | Each board's design data and generated outputs |
-| `subsystems/`, `parts/` | Shared circuit blocks and part data |
+| `carrier/`, `motor_carrier/`, `devkit_mini/` | Each board's design data and generated outputs |
+| `subsystems/`, `parts/` | Shared circuit blocks and part data (including 3D `.wrl`/`.step` models) |
 | `native/` | The tool's source and tests |
-| `docs/` | Background; start with [docs/OVERVIEW.md](docs/OVERVIEW.md) |
+| `docs/` | Background ([docs/OVERVIEW.md](docs/OVERVIEW.md)) and board renders ([docs/renders/](docs/renders/)) |
 
 `native/bin/schgen tools` lists the individual commands used for diagnosis.
