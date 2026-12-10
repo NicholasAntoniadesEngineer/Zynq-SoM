@@ -73,10 +73,13 @@ struct SwCorridor {
     Nm half_width = 0;
 };
 
-std::vector<Box> diff_pair_corridors(const Problem& problem, std::size_t owner, Pose anchor, std::size_t part);
+std::vector<SwCorridor> diff_pair_corridors(const Kernel& kernel, std::size_t owner, Pose anchor, std::size_t part);
 std::vector<SwCorridor> sw_node_corridors(const Kernel& kernel, std::size_t owner, Pose anchor, std::size_t part);
 std::size_t blocked_sw_corridors(const Problem& problem, std::size_t part, const Pose& pose, Face owner_face,
                                  const std::vector<SwCorridor>& corridors);
+std::size_t under_field_sources(const Kernel& kernel, std::size_t part, const Pose& pose);
+bool pair_faced_under(const Problem& problem, const Board& board, std::size_t owner, const Pose& owner_pose,
+                      std::size_t member, const Pose& member_pose, bool or_under);
 std::vector<Point> seat_ring(Nm pitch, Nm reach, Point preferred);
 bool steps_aside(Kernel& kernel, std::size_t part, const std::vector<Point>& offsets);
 bool takes_seat(Kernel& kernel, std::size_t guest, const Pose& seat, const std::vector<Point>& aside);

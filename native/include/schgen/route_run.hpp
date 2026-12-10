@@ -96,7 +96,11 @@ inline constexpr NamedConstant min_split_gap{"min_split_gap", 50000, "nm", "poli
     "minimum separation from an existing track endpoint or prior split vertex before split_t_junctions creates an interior split"};
 inline constexpr NamedConstant micro_seg_collapse{"micro_seg_collapse", 50000, "nm", "policy",
     "maximum segment length eligible for redundant-cycle removal or vertex contraction in heal_acute_bends"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes, min_split_gap, micro_seg_collapse};
+inline constexpr NamedConstant lean_detour_trigger{"lean_detour_trigger", 2500000, "nm", "policy",
+    "surface plane-drop detour length above which an off-plane single-via terminal probes leaning onto an already-dropped same-net terminal"};
+inline constexpr NamedConstant lean_saving_floor{"lean_saving_floor", 500000, "nm", "policy",
+    "minimum copper length reduction required before an off-plane terminal replaces a long surface plane drop with a lean onto a nearby same-net terminal"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes, min_split_gap, micro_seg_collapse, lean_detour_trigger, lean_saving_floor};
 }
 
 struct BusMatchRule {

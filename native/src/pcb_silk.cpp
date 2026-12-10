@@ -1,10 +1,50 @@
 #include "pcb_emit_internal.hpp"
 #include "schgen/label_seats.hpp"
+#include "schgen/named_constant.hpp"
 #include "schgen/output_precision.hpp"
 #include "schgen/schematic.hpp"
+#include <set>
 
 namespace schgen::pcb_emission {
 namespace {
+constexpr NamedConstant multiline_line_pitch{"multiline_line_pitch", 1.35, "ratio", "policy",
+    "baseline-to-baseline line pitch multiplier for wrapped multi-line silkscreen text"};
+constexpr NamedConstant text_box_stroke_ratio{"text_box_stroke_ratio", 0.15, "ratio", "policy",
+    "default stroke-thickness-to-height ratio matching single-line text_box geometry"};
+constexpr NamedConstant via_dedup_tol_mm{"via_dedup_tol_mm", 0.001, "mm", "policy",
+    "coordinate tolerance for deduplicating routed vias against base-model vias during silkscreen refresh"};
+constexpr NamedConstant title_nudge_step_mm{"title_nudge_step_mm", 0.25, "mm", "policy",
+    "grid step when nudging board title silkscreen clear of routed vias"};
+constexpr NamedConstant title_nudge_reach_mm{"title_nudge_reach_mm", 6.0, "mm", "policy",
+    "maximum axis offset when nudging board title silkscreen clear of routed vias"};
+[[maybe_unused]] constexpr std::array pcb_silk_local_registry{
+    multiline_line_pitch, text_box_stroke_ratio, via_dedup_tol_mm,
+    title_nudge_step_mm, title_nudge_reach_mm};
+double default_text_stroke(double size) {
+    return std::max(labels::constants::silk_default_stroke.value, size * text_box_stroke_ratio.value);
+}
+Box4 multiline_text_box(const std::string &text, double size, double thick, double margin) {
+    std::size_t lines = 1;
+    std::size_t cur_chars = 0;
+    std::size_t max_chars = 0;
+    for (char ch : text) {
+        if (ch == '\n') {
+            max_chars = std::max(max_chars, cur_chars);
+            cur_chars = 0;
+            ++lines;
+        } else {
+            ++cur_chars;
+        }
+    }
+    max_chars = std::max(max_chars, cur_chars);
+    if (max_chars == 0)
+        max_chars = 1;
+    const double stroke = thick > 0.0 ? thick : default_text_stroke(size);
+    const double pitch = multiline_line_pitch.value;
+    const double w = static_cast<double>(max_chars) * size + stroke + 2.0 * margin;
+    const double h = (static_cast<double>(lines) * pitch - (pitch - 1.0)) * size + stroke + 2.0 * margin;
+    return {-w / 2.0, -h / 2.0, w / 2.0, h / 2.0};
+}
 Sexpr silk_text(const std::string &s, double x, double y, double size, const std::string &id,
                 QuantizationCounts* counts, double min_stroke = 0, double rotation = 0) {
     const double stroke = std::max(min_stroke, std::max(labels::constants::silk_default_stroke.value,
@@ -73,6 +113,29 @@ std::string trim(std::string s) {
     }
     return std::string(text);
 }
+std::optional<std::string> wrap_two_lines(const std::string &text) {
+    if (text.find('\n') != std::string::npos)
+        return std::nullopt;
+    const std::size_t mid = text.size() / 2;
+    std::optional<std::size_t> best_pos;
+    std::size_t best_dist = text.size();
+    for (std::size_t k = 1; k + 1 < text.size(); ++k) {
+        if (text[k] != ' ')
+            continue;
+        const std::size_t dist = k >= mid ? k - mid : mid - k;
+        if (!best_pos || dist < best_dist) {
+            best_pos = k;
+            best_dist = dist;
+        }
+    }
+    if (!best_pos)
+        return std::nullopt;
+    const std::string left = trim(text.substr(0, *best_pos));
+    const std::string right = trim(text.substr(*best_pos + 1));
+    if (left.empty() || right.empty())
+        return std::nullopt;
+    return left + "\n" + right;
+}
 enum class SilkSide { front, back };
 struct Point2 {
     double x = 0;
@@ -119,6 +182,15 @@ const Sexpr *child_const(const Sexpr &n, const std::string &s) {
             if (tag(c, s))
                 return &c;
     return nullptr;
+}
+std::string uuid_of(const Sexpr &n) {
+    const Sexpr *u = child_const(n, "uuid");
+    if (!u)
+        return {};
+    const auto *a = std::get_if<SexprList>(&u->v);
+    if (!a || a->size() <= 1)
+        return {};
+    return sexpr_text((*a)[1]);
 }
 bool is_hidden_node(const Sexpr &n) {
     const auto *fields = std::get_if<SexprList>(&n.v);
@@ -329,7 +401,7 @@ std::array<std::vector<Box4>, labels::face_count> collect_pad_obstacles(const Se
 }
 Box4 world_text_box(const Sexpr &node, const std::string &txt, double wx, double wy, double rot,
                     double size, bool check_justify) {
-    Box4 base = text_box(txt, 0, 0, size, 0);
+    Box4 base = multiline_text_box(txt, size, default_text_stroke(size), 0.0);
     double hw = base.x1, hh = base.y1;
     double ox = 0, oy = 0;
     if (check_justify) {
@@ -721,7 +793,7 @@ std::optional<DescriptorSeat> seat_descriptor_near(
         dirs = {2 + 1, 2, 0, 1};
     const std::array<double, 2> rotations{0, layout::constants::quarter_degrees.value};
     const auto search_for_size = [&](double size) -> std::optional<std::pair<DescriptorSeat, double>> {
-        const Box4 base = text_box(text, 0, 0, size, margin);
+        const Box4 base = multiline_text_box(text, size, default_text_stroke(size), margin);
         std::optional<DescriptorSeat> best;
         double best_centre_dist = 0;
         for (double ring = start_gap; ring <= tight_reach + eps; ring += step) {
@@ -797,6 +869,171 @@ std::optional<DescriptorSeat> seat_descriptor_near(
             return small->first;
     }
     return pref ? std::optional<DescriptorSeat>(pref->first) : std::nullopt;
+}
+std::optional<DescriptorSeat> seat_descriptor_with_fallbacks(
+    const Box4 &b, std::string &text, bool size_by_length, double min_text_height,
+    int preferred_dir, const SilkBoxIndex &occupied, const Box4 &bounds,
+    const std::vector<PartBody> &part_bodies, const std::string &self_ref,
+    QuantizationCounts *counts) {
+    const double strict_guard = labels::constant_mm(labels::constants::part_body_guard);
+    const double tight_guard = labels::constant_mm(labels::constants::part_body_guard_tight);
+    const double short_reach = labels::constants::descriptor_short_reach.value;
+    const auto pref_size_for = [&](const std::string &s) {
+        return std::max(size_by_length ? label_size(s) : labels::constants::descriptor_height.value,
+                        min_text_height);
+    };
+    const std::string orig_text = text;
+    const double orig_size = pref_size_for(orig_text);
+    auto seated = seat_descriptor_near(b, orig_text, orig_size, min_text_height, preferred_dir,
+                                       occupied, bounds, part_bodies, self_ref, counts, strict_guard);
+    if (!seated)
+        seated = seat_descriptor_near(b, orig_text, orig_size, min_text_height, preferred_dir,
+                                      occupied, bounds, part_bodies, self_ref, counts, tight_guard);
+    if (!seated || seated->true_dist > short_reach) {
+        if (const auto wrapped = wrap_two_lines(orig_text)) {
+            const double wrap_size = pref_size_for(*wrapped);
+            auto wrapped_seated = seat_descriptor_near(b, *wrapped, wrap_size, min_text_height,
+                                                       preferred_dir, occupied, bounds, part_bodies,
+                                                       self_ref, counts, strict_guard);
+            if (!wrapped_seated)
+                wrapped_seated = seat_descriptor_near(b, *wrapped, wrap_size, min_text_height,
+                                                      preferred_dir, occupied, bounds, part_bodies,
+                                                      self_ref, counts, tight_guard);
+            if (wrapped_seated &&
+                (!seated || wrapped_seated->true_dist <= short_reach ||
+                 wrapped_seated->true_dist < seated->true_dist)) {
+                text = *wrapped;
+                seated = wrapped_seated;
+            }
+        }
+    }
+    if (orig_text.find(':') != orig_text.npos && (!seated || seated->true_dist > short_reach)) {
+        const auto short_text = trim(orig_text.substr(0, orig_text.find(':')));
+        if (!short_text.empty()) {
+            const double ss = pref_size_for(short_text);
+            const auto short_seated = seat_descriptor_near(b, short_text, ss, min_text_height,
+                                                           preferred_dir, occupied, bounds, part_bodies,
+                                                           self_ref, counts, strict_guard);
+            if (short_seated && (!seated || short_seated->true_dist < seated->true_dist)) {
+                text = short_text;
+                seated = short_seated;
+            }
+        }
+    }
+    return seated;
+}
+void nudge_board_title_clear_of_vias(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &doc,
+                                     const labels::LabelSeating &seats,
+                                     const std::string &title_uuid) {
+    auto *root_ptr = std::get_if<SexprList>(&doc.v);
+    if (!root_ptr)
+        return;
+    const double silk_pad_gap = p.drc_floors ? p.drc_floors->silk_clearance : 0.0;
+    const double silk_edge_gap =
+        std::max(silk_pad_gap, labels::constant_mm(labels::constants::label_inset));
+    const double clip_guard = labels::constant_mm(labels::constants::silk_clip_guard);
+    const double eps = labels::constants::silk_clip_epsilon.value;
+    const double step = title_nudge_step_mm.value;
+    const double reach = title_nudge_reach_mm.value;
+    const auto pad_obstacles = collect_pad_obstacles(doc);
+    for (Sexpr &node_item : *root_ptr) {
+        if (!tag(node_item, "gr_text") || is_hidden_node(node_item))
+            continue;
+        const auto *gl = std::get_if<SexprList>(&node_item.v);
+        if (!gl || gl->size() <= 1)
+            continue;
+        const std::string txt = sexpr_text((*gl)[1]);
+        const std::string id = uuid_of(node_item);
+        const bool is_title = (!title_uuid.empty() && id == title_uuid) || txt == labels::module_title;
+        if (!is_title)
+            continue;
+        const auto side = silk_side_of(node_item);
+        double tx = 0, ty = 0, trot = 0;
+        if (!side || !at_of(node_item, tx, ty, trot))
+            continue;
+        double sz = 0, th = 0;
+        font_dims_of(node_item, sz, th);
+        const double half_th = th / 2.0;
+        const double pad_margin = silk_pad_gap + half_th + clip_guard;
+        const std::size_t sidx = side_index(*side);
+        const auto hits_obs = [&](const Box4 &cand) {
+            for (const Box4 &obs : pad_obstacles[sidx])
+                if (rects_intersect_open(cand, grow_rect(obs, pad_margin)))
+                    return true;
+            return false;
+        };
+        const Box4 cur_box = world_text_box(node_item, txt, tx, ty, trot, sz, true);
+        if (!hits_obs(cur_box))
+            continue;
+        const double edge_margin = silk_edge_gap + half_th + clip_guard;
+        Box4 allowed{m.origin_x + edge_margin, m.origin_y + edge_margin,
+                     m.origin_x + m.board_w - edge_margin, m.origin_y + m.board_h - edge_margin};
+        if (p.title_inside && m.som_core) {
+            const double core_margin =
+                silk_pad_gap + half_th + clip_guard + labels::constants::label_margin.value;
+            const double left_min =
+                m.som_core->x0 + std::max(core_margin, labels::constants::title_indent.value -
+                                                           labels::constants::label_margin.value);
+            allowed = {std::max(allowed.x0, left_min),
+                       std::max(allowed.y0, m.som_core->y0 + core_margin),
+                       std::min(allowed.x1, m.som_core->x1 - core_margin),
+                       std::min(allowed.y1, m.som_core->y1 - core_margin)};
+        }
+        if (allowed.x0 >= allowed.x1 || allowed.y0 >= allowed.y1)
+            continue;
+        std::vector<Box4> extra_blockers;
+        const std::string target_side = *side == SilkSide::front ? "top" : "bottom";
+        const layout::Face target_face =
+            *side == SilkSide::front ? layout::Face::top : layout::Face::bottom;
+        const double part_margin = half_th + clip_guard + labels::constants::label_margin.value;
+        for (const auto &inst : m.insts) {
+            if (inst.side != target_side)
+                continue;
+            extra_blockers.push_back(grow_rect(courtyard(inst), part_margin));
+            if (inst.mod && inst.mod->body)
+                extra_blockers.push_back(grow_rect(body_box(inst), part_margin));
+        }
+        for (const auto &seat : seats.seats) {
+            if (seat.seat == labels::Seat::hidden || seat.face != target_face)
+                continue;
+            const Box4 sb{layout::to_mm(seat.box.x0), layout::to_mm(seat.box.y0),
+                          layout::to_mm(seat.box.x1), layout::to_mm(seat.box.y1)};
+            extra_blockers.push_back(grow_rect(sb, pad_margin));
+        }
+        bool have_best = false;
+        double best_x = tx, best_y = ty, best_dist = 0.0;
+        for (double dy = -reach; dy <= reach + eps; dy += step) {
+            for (double dx = -reach; dx <= reach + eps; dx += step) {
+                const double dist = std::hypot(dx, dy);
+                if (have_best && dist > best_dist + eps)
+                    continue;
+                const Box4 cand = world_text_box(node_item, txt, tx + dx, ty + dy, trot, sz, true);
+                if (!rect_covers(allowed, cand) || hits_obs(cand))
+                    continue;
+                bool blocked = false;
+                for (const Box4 &blk : extra_blockers) {
+                    if (rects_intersect_open(cand, blk)) {
+                        blocked = true;
+                        break;
+                    }
+                }
+                if (blocked)
+                    continue;
+                if (!have_best || dist + eps < best_dist) {
+                    have_best = true;
+                    best_x = tx + dx;
+                    best_y = ty + dy;
+                    best_dist = dist;
+                }
+            }
+        }
+        if (have_best) {
+            if (Sexpr *at = child(node_item, "at")) {
+                *at = node("at", {num(pcb_silk_position_precision3dp(best_x, nullptr)),
+                                  num(pcb_silk_position_precision3dp(best_y, nullptr)), num(trot)});
+            }
+        }
+    }
 }
 }
 std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const Uid &uid,
@@ -891,28 +1128,8 @@ std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const 
                size = std::max(labels::constants::descriptor_height.value, min_text_height);
         bool clear = false;
         if (p.silk_to_floor) {
-            const double strict_guard = labels::constant_mm(labels::constants::part_body_guard);
-            const double tight_guard = labels::constant_mm(labels::constants::part_body_guard_tight);
-            auto seated = seat_descriptor_near(b, desc, size, min_text_height, direction, occupied, bounds,
-                                               part_bodies, i.ref, counts, strict_guard);
-            if (desc.find(':') != desc.npos) {
-                if (!seated)
-                    seated = seat_descriptor_near(b, desc, size, min_text_height, direction, occupied, bounds,
-                                                  part_bodies, i.ref, counts, tight_guard);
-                if (!seated || seated->true_dist > labels::constants::descriptor_short_reach.value) {
-                    const auto short_text = trim(desc.substr(0, desc.find(':')));
-                    if (!short_text.empty()) {
-                        const double ss = std::max(labels::constants::descriptor_height.value, min_text_height);
-                        const auto short_seated = seat_descriptor_near(b, short_text, ss, min_text_height, direction,
-                                                                       occupied, bounds, part_bodies, i.ref, counts,
-                                                                       strict_guard);
-                        if (short_seated && (!seated || short_seated->true_dist < seated->true_dist)) {
-                            desc = short_text;
-                            seated = short_seated;
-                        }
-                    }
-                }
-            }
+            auto seated = seat_descriptor_with_fallbacks(b, desc, false, min_text_height, direction,
+                                                         occupied, bounds, part_bodies, i.ref, counts);
             if (!seated)
                 continue;
             out.push_back(silk_text(desc, seated->x, seated->y, seated->size, uid("conn-desc:" + i.ref),
@@ -964,28 +1181,8 @@ std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const 
         double size = std::max(label_size(text), min_text_height);
         ClearLabel seat{};
         if (p.silk_to_floor) {
-            const double strict_guard = labels::constant_mm(labels::constants::part_body_guard);
-            const double tight_guard = labels::constant_mm(labels::constants::part_body_guard_tight);
-            auto seated = seat_descriptor_near(b, text, size, min_text_height, 0, occupied, bounds,
-                                               part_bodies, i.ref, counts, strict_guard);
-            if (text.find(':') != text.npos) {
-                if (!seated)
-                    seated = seat_descriptor_near(b, text, size, min_text_height, 0, occupied, bounds,
-                                                  part_bodies, i.ref, counts, tight_guard);
-                if (!seated || seated->true_dist > labels::constants::descriptor_short_reach.value) {
-                    const auto short_text = trim(text.substr(0, text.find(':')));
-                    if (!short_text.empty()) {
-                        const double ss = std::max(label_size(short_text), min_text_height);
-                        const auto short_seated = seat_descriptor_near(b, short_text, ss, min_text_height, 0,
-                                                                       occupied, bounds, part_bodies, i.ref, counts,
-                                                                       strict_guard);
-                        if (short_seated && (!seated || short_seated->true_dist < seated->true_dist)) {
-                            text = short_text;
-                            seated = short_seated;
-                        }
-                    }
-                }
-            }
+            auto seated = seat_descriptor_with_fallbacks(b, text, true, min_text_height, 0,
+                                                         occupied, bounds, part_bodies, i.ref, counts);
             if (!seated)
                 continue;
             occupied.add(seated->box, counts);
@@ -1028,12 +1225,14 @@ void seat_references(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &doc,
             continue;
         for (auto &prop : std::get<SexprList>(footprint.v)) {
             auto *fields = std::get_if<SexprList>(&prop.v);
-            if (!fields || !tag(prop, "property") || fields->size() <= 2)
+            if (!fields || fields->size() <= 2)
                 continue;
-            const auto *name = std::get_if<std::string>(&(*fields)[1].v);
+            const bool is_ref_prop =
+                (tag(prop, "property") && sexpr_text((*fields)[1]) == "Reference") ||
+                (tag(prop, "fp_text") && sexpr_text((*fields)[1]) == "reference");
+            if (!is_ref_prop)
+                continue;
             const auto *ref = std::get_if<std::string>(&(*fields)[2].v);
-            if (!name || *name != "Reference")
-                continue;
             const auto found = ref ? seats.find(*ref) : seats.end();
             if (found == seats.end())
                 throw PcbEmissionError("a placed reference has no label seat");
@@ -1150,9 +1349,29 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
             committed_boxes[side_index(*side)].push_back({box, th / 2, idx, true});
         }
     }
+    std::set<std::string> used_uuids;
+    for (const Sexpr &n : root) {
+        const std::string u = uuid_of(n);
+        if (!u.empty())
+            used_uuids.insert(u);
+        if (tag(n, "footprint")) {
+            if (const auto *fl = std::get_if<SexprList>(&n.v)) {
+                for (const Sexpr &c : *fl) {
+                    const std::string cu = uuid_of(c);
+                    if (!cu.empty())
+                        used_uuids.insert(cu);
+                }
+            }
+        }
+    }
     std::size_t clip_seq = 0;
     auto next_clip_uuid = [&]() {
-        return schematic_stable_uuid({p.board_stem, "pcb-id", "silk-clip", std::to_string(clip_seq++)});
+        for (;;) {
+            std::string candidate =
+                schematic_stable_uuid({p.board_stem, "pcb-id", "silk-clip", std::to_string(clip_seq++)});
+            if (used_uuids.insert(candidate).second)
+                return candidate;
+        }
     };
     SexprList rebuilt_root;
     rebuilt_root.reserve(root.size());
@@ -1323,6 +1542,105 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
         rebuilt_root.push_back(std::move(node_item));
     }
     root = std::move(rebuilt_root);
+}
+std::string refresh_routed_silkscreen(const PcbModel &base_model, const PcbEmitPolicy &policy,
+                                      const std::string &routed_board_text) {
+    if (!policy.silk_to_floor || !policy.labels || routed_board_text.empty())
+        return routed_board_text;
+    Sexpr doc = sexpr_loads(routed_board_text);
+    auto *root_ptr = std::get_if<SexprList>(&doc.v);
+    if (!root_ptr)
+        return routed_board_text;
+    PcbModel routed_model = base_model;
+    const double dedup_tol = via_dedup_tol_mm.value;
+    for (const Sexpr &item : *root_ptr) {
+        if (!tag(item, "via"))
+            continue;
+        double vx = 0.0, vy = 0.0, vrot = 0.0, dia = 0.0, drill = 0.0;
+        if (!at_of(item, vx, vy, vrot))
+            continue;
+        if (const Sexpr *sz = child_const(item, "size")) {
+            const auto *a = std::get_if<SexprList>(&sz->v);
+            if (a && a->size() > 1)
+                sexpr_num((*a)[1], dia);
+        }
+        if (const Sexpr *dr = child_const(item, "drill")) {
+            const auto *a = std::get_if<SexprList>(&dr->v);
+            if (a && a->size() > 1)
+                sexpr_num((*a)[1], drill);
+        }
+        if (dia <= 0.0 && drill <= 0.0)
+            continue;
+        bool duplicate = false;
+        for (const PcbCheckCopper &existing : routed_model.copper) {
+            if (existing.kind == "via" && std::fabs(existing.x - vx) <= dedup_tol &&
+                std::fabs(existing.y - vy) <= dedup_tol) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (duplicate)
+            continue;
+        PcbCheckCopper via;
+        via.kind = "via";
+        via.x = vx;
+        via.y = vy;
+        via.size = std::max(dia, drill);
+        via.drill = drill;
+        if (const Sexpr *nt = child_const(item, "net")) {
+            const auto *a = std::get_if<SexprList>(&nt->v);
+            double net_val = 0.0;
+            if (a && a->size() > 1 && sexpr_num((*a)[1], net_val)) {
+                for (const auto &[name, net_id] : routed_model.net_numbers) {
+                    if (static_cast<double>(net_id) == net_val) {
+                        via.net = net_id;
+                        via.net_name = name;
+                        break;
+                    }
+                }
+            }
+        }
+        routed_model.copper.push_back(std::move(via));
+    }
+    const labels::LabelSeating new_seats = labels::seat_labels(routed_model, policy);
+    seat_references(routed_model, policy, doc, new_seats);
+    const bool have_stem = !policy.board_stem.empty();
+    const std::string board_uid =
+        have_stem ? schematic_stable_uuid({policy.board_stem, "pcb"}) : std::string();
+    std::string title_uuid;
+    std::set<std::string> old_desc_uuids;
+    if (have_stem) {
+        title_uuid = schematic_stable_uuid({board_uid, "pcb-id", "som-silk:label", "0"});
+        for (const auto &inst : routed_model.insts) {
+            for (const char *seq : {"0", "1"}) {
+                old_desc_uuids.insert(
+                    schematic_stable_uuid({board_uid, "pcb-id", "conn-desc:" + inst.ref, seq}));
+                old_desc_uuids.insert(
+                    schematic_stable_uuid({board_uid, "pcb-id", "sw-desc:" + inst.ref, seq}));
+            }
+        }
+    }
+    root_ptr->erase(
+        std::remove_if(root_ptr->begin(), root_ptr->end(), [&](const Sexpr &item) {
+            if (!tag(item, "gr_text"))
+                return false;
+            const std::string id = uuid_of(item);
+            if (starts(id, "conn-desc:") || starts(id, "sw-desc:"))
+                return true;
+            return !id.empty() && old_desc_uuids.count(id) != 0;
+        }),
+        root_ptr->end());
+    nudge_board_title_clear_of_vias(routed_model, policy, doc, new_seats, title_uuid);
+    std::map<std::string, std::size_t> seqs;
+    Uid uid = [&](const std::string &key) {
+        return have_stem
+                   ? schematic_stable_uuid({board_uid, "pcb-id", key, std::to_string(seqs[key]++)})
+                   : key + ":" + std::to_string(seqs[key]++);
+    };
+    auto fresh_descriptors = descriptors(routed_model, policy, uid, doc, nullptr, &new_seats);
+    root_ptr->insert(root_ptr->end(), fresh_descriptors.begin(), fresh_descriptors.end());
+    sanitize_silk_graphics(routed_model, policy, doc);
+    return sexpr_dumps(doc) + "\n";
 }
 int declutter(const PcbModel &m, Sexpr &doc, QuantizationCounts* counts) {
     Box4 bounds{m.origin_x, m.origin_y, m.origin_x + m.board_w, m.origin_y + m.board_h};

@@ -167,5 +167,6 @@ std::vector<Sexpr> descriptors(const PcbModel &, const PcbEmitPolicy &, const Ui
                                QuantizationCounts* = nullptr, const labels::LabelSeating* = nullptr);
 void seat_references(const PcbModel &, const PcbEmitPolicy &, Sexpr &, const labels::LabelSeating &);
 void sanitize_silk_graphics(const PcbModel &, const PcbEmitPolicy &, Sexpr &);
+std::string refresh_routed_silkscreen(const PcbModel &, const PcbEmitPolicy &, const std::string &);
 int declutter(const PcbModel &, Sexpr &, QuantizationCounts* counts = nullptr);
 } // namespace schgen::pcb_emission

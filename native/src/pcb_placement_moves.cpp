@@ -41,7 +41,8 @@ std::set<std::string> independently_locked_owned_members(const Placer &placer) {
     }
     return members;
 }
-PcbCheckInput refit_fanout_geometry(const Placer &placer, const PcbStageRefitPoses *trial) {
+PcbCheckInput refit_fanout_geometry(const Placer &placer, const PcbStageRefitPoses *trial,
+                                    bool count_quantization = true) {
     PcbCheckModel model;
     model.origin_x = model.origin_y = kPageOriginMm;
     model.board_w = placer.width;
@@ -75,11 +76,15 @@ PcbCheckInput refit_fanout_geometry(const Placer &placer, const PcbStageRefitPos
         // Evaluate the coordinates that instantiate() will actually emit.
         // Count these real trial projections even if the move is rejected.
         if (placer.grid_placed.count(ref) || placer.som_refs.count(ref)) {
-            part.x = placement_emission_pose_precision4dp(kPageOriginMm + part.x, &placer.ctx.quantization);
-            part.y = placement_emission_pose_precision4dp(kPageOriginMm + part.y, &placer.ctx.quantization);
-        } else {
+            QuantizationCounts *sink = count_quantization ? &placer.ctx.quantization : nullptr;
+            part.x = placement_emission_pose_precision4dp(kPageOriginMm + part.x, sink);
+            part.y = placement_emission_pose_precision4dp(kPageOriginMm + part.y, sink);
+        } else if (count_quantization) {
             part.x = placer.ctx.fixed_grid(kPageOriginMm + part.x);
             part.y = placer.ctx.fixed_grid(kPageOriginMm + part.y);
+        } else {
+            part.x = fixed_part_grid(kPageOriginMm + part.x);
+            part.y = fixed_part_grid(kPageOriginMm + part.y);
         }
         model.insts.push_back(std::move(part));
     }
@@ -1019,6 +1024,16 @@ void Placer::evict() {
         }
         out.fallback_events.push_back(moved ? "corridor_evict_moved" : "corridor_stray_unmovable");
         out.placement_accounting.fallback_events.push_back(out.fallback_events.back());
+    }
+    if (!ctx.in.floorplan.project.thermal_copper.empty()) {
+        const auto policy = pcb_emit_policy(ctx.in.floorplan.project);
+        const auto check_fields = plan_preferred_thermal_vias(
+            refit_fanout_geometry(*this, nullptr, false).model(), policy, nullptr);
+        const bool needs_repair = std::any_of(
+            check_fields.begin(), check_fields.end(),
+            [](const auto &field) { return field.sites.chosen.size() < field.requested; });
+        if (needs_repair)
+            compact_recover_thermal(*this);
     }
 }
 } // namespace schgen::pcb_placement

@@ -1768,6 +1768,278 @@ void edge_adjacent_wide_descriptor_slides_inward_intact_contracts() {
             "edge-adjacent wide switch legend seats intact as BOOT: DFU BSEL0 BSEL1 without truncating to BOOT");
     std::cout << "Edge-adjacent wide descriptor inward-slide contracts PASS\n";
 }
+void balanced_two_line_descriptor_avoids_truncation_contracts() {
+    constexpr NamedConstant board_span{"board_span", 60.0, "mm", "test", "square test board span"};
+    constexpr NamedConstant sw_x{"sw_x", 20.0, "mm", "test", "boot switch centre x"};
+    constexpr NamedConstant sw_y{"sw_y", 20.0, "mm", "test", "boot switch centre y"};
+    constexpr NamedConstant side_dx{"side_dx", 10.0, "mm", "test", "flanking wall horizontal offset creating two-line pocket"};
+    constexpr NamedConstant low_dy{"low_dy", 6.0, "mm", "test", "lower flanking wall vertical offset"};
+    constexpr NamedConstant top_dy{"top_dy", 5.0, "mm", "test", "upper blocking wall vertical offset"};
+    constexpr NamedConstant top_dx{"top_dx", 6.0, "mm", "test", "upper flanking wall horizontal offset"};
+    constexpr NamedConstant two_line_pitch{"two_line_pitch", 1.35, "ratio", "test", "multiline line pitch ratio"};
+    constexpr NamedConstant stroke_ratio{"stroke_ratio", 0.15, "ratio", "test", "text stroke ratio"};
+    constexpr NamedConstant line_chars{"line_chars", 11.0, "chars", "test", "longest line width in balanced two-line boot descriptor"};
+    [[maybe_unused]] constexpr std::array two_line_registry{
+        board_span, sw_x, sw_y, side_dx, low_dy, top_dy, top_dx, two_line_pitch, stroke_ratio, line_chars};
+    ProjectConfig cfg;
+    cfg.switch_desc = {{"SW1", "BOOT: DFU BSEL0 BSEL1"}};
+    auto pol = pcb_emit_policy(cfg);
+    pol.board_stem = "Descriptor_Two_Line_Test";
+    PcbModel model;
+    model.origin_x = 0;
+    model.origin_y = 0;
+    model.board_w = board_span.value;
+    model.board_h = board_span.value;
+    const auto sw_fp = pcb_check_footprint("sw-two-line", R"((footprint "sw-two-line" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -2 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "SW" (at 0 2 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -2 -2) (end 2 2) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_rect (start -2 -2) (end 2 2) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+      (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    const auto wall_fp = pcb_check_footprint("ic-two-line-wall", R"((footprint "ic-two-line-wall" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -3 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "IC" (at 0 3 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -3 -3) (end 3 3) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_rect (start -3 -3) (end 3 3) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+      (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    const auto add_part = [&](const std::string &ref, PartClass kind, double x, double y, const PcbCheckFootprintPtr &fp) {
+        PcbFootprintInst inst;
+        inst.ref = ref;
+        inst.value = ref;
+        inst.footprint = "Test:" + ref;
+        inst.side = "top";
+        inst.part_class = kind;
+        inst.x = x;
+        inst.y = y;
+        inst.mod = fp;
+        model.insts.push_back(std::move(inst));
+    };
+    add_part("SW1", PartClass::control_switch, sw_x.value, sw_y.value, sw_fp);
+    add_part("U1", PartClass::integrated_circuit, sw_x.value - side_dx.value, sw_y.value, wall_fp);
+    add_part("U2", PartClass::integrated_circuit, sw_x.value - side_dx.value, sw_y.value + low_dy.value, wall_fp);
+    add_part("U3", PartClass::integrated_circuit, sw_x.value + side_dx.value, sw_y.value, wall_fp);
+    add_part("U4", PartClass::integrated_circuit, sw_x.value + side_dx.value, sw_y.value + low_dy.value, wall_fp);
+    add_part("U5", PartClass::integrated_circuit, sw_x.value - top_dx.value, sw_y.value - top_dy.value, wall_fp);
+    add_part("U6", PartClass::integrated_circuit, sw_x.value, sw_y.value - top_dy.value, wall_fp);
+    add_part("U7", PartClass::integrated_circuit, sw_x.value + top_dx.value, sw_y.value - top_dy.value, wall_fp);
+
+    const auto rendered = render_pcb(model, pol);
+    bool saw_wrapped = false;
+    bool saw_single_line = false;
+    bool saw_truncated = false;
+    const Box4 sw_court = pcb_emission::courtyard(model.insts.front());
+    const double body_guard = labels::constant_mm(labels::constants::part_body_guard);
+    const double size = pol.drc_floors->text_height;
+    const double thick = std::max(labels::constants::silk_default_stroke.value, size * stroke_ratio.value);
+    const double margin = labels::constants::label_margin.value;
+    const double half_w = (line_chars.value * size + thick + 2.0 * margin) / 2.0;
+    const double half_h =
+        ((2.0 * two_line_pitch.value - (two_line_pitch.value - 1.0)) * size + thick + 2.0 * margin) / 2.0;
+    for (const auto &node : std::get<SexprList>(rendered.document.v)) {
+        if (!pcb_emission::tag(node, "gr_text"))
+            continue;
+        const auto &items = std::get<SexprList>(node.v);
+        if (items.size() <= 1 || !std::holds_alternative<std::string>(items[1].v))
+            continue;
+        const std::string &txt = std::get<std::string>(items[1].v);
+        if (txt == "BOOT: DFU\nBSEL0 BSEL1") {
+            saw_wrapped = true;
+            const auto *at = pcb_emission::child(const_cast<Sexpr &>(node), "at");
+            require(at != nullptr, "wrapped BOOT descriptor has coordinates");
+            const auto &at_list = std::get<SexprList>(at->v);
+            const double tx = std::get<double>(at_list[1].v);
+            const double ty = std::get<double>(at_list[2].v);
+            const double dx = std::max({tx - sw_court.x1, sw_court.x0 - tx, double{0}});
+            const double dy = std::max({ty - sw_court.y1, sw_court.y0 - ty, double{0}});
+            require(std::hypot(dx, dy) <= labels::constants::descriptor_tight_reach.value,
+                    "balanced two-line BOOT descriptor stays within descriptor_tight_reach");
+            const Box4 tbox{tx - half_w, ty - half_h, tx + half_w, ty + half_h};
+            for (std::size_t idx = 1; idx < model.insts.size(); ++idx)
+                require(!rects_intersect_open(tbox, grow_rect(pcb_emission::body_box(model.insts[idx]), body_guard)),
+                        "balanced two-line BOOT descriptor clears neighbor bodies by part_body_guard");
+        } else if (txt == "BOOT: DFU BSEL0 BSEL1") {
+            saw_single_line = true;
+        } else if (txt == "BOOT") {
+            saw_truncated = true;
+        }
+    }
+    require(saw_wrapped && !saw_single_line && !saw_truncated,
+            "wide switch descriptor wraps into balanced two lines BOOT: DFU\\nBSEL0 BSEL1 instead of truncating");
+    std::cout << "Balanced two-line descriptor contracts PASS\n";
+}
+void post_route_silkscreen_refresh_clears_routed_vias_contracts() {
+    constexpr NamedConstant board_span{"board_span", 60.0, "mm", "test", "square test board span"};
+    constexpr NamedConstant sw_x{"sw_x", 18.0, "mm", "test", "switch centre x"};
+    constexpr NamedConstant sw_y{"sw_y", 25.0, "mm", "test", "switch centre y"};
+    constexpr NamedConstant som_x0{"som_x0", 35.0, "mm", "test", "module outline left edge"};
+    constexpr NamedConstant som_y0{"som_y0", 10.0, "mm", "test", "module outline top edge"};
+    constexpr NamedConstant som_x1{"som_x1", 55.0, "mm", "test", "module outline right edge"};
+    constexpr NamedConstant som_y1{"som_y1", 30.0, "mm", "test", "module outline bottom edge"};
+    constexpr NamedConstant via_size{"via_size", 0.6, "mm", "test", "injected routed via pad diameter"};
+    constexpr NamedConstant via_drill{"via_drill", 0.3, "mm", "test", "injected routed via drill diameter"};
+    constexpr NamedConstant title_via_dx{"title_via_dx", 2.0, "mm", "test", "offset into left-top title text x"};
+    constexpr NamedConstant title_via_dy{"title_via_dy", 0.5, "mm", "test", "offset into left-top title text y"};
+    constexpr NamedConstant move_eps{"move_eps", 1e-3, "mm", "test", "minimum displacement confirming silkscreen moved"};
+    [[maybe_unused]] constexpr std::array refresh_registry{
+        board_span, sw_x, sw_y, som_x0, som_y0, som_x1, som_y1,
+        via_size, via_drill, title_via_dx, title_via_dy, move_eps};
+    ProjectConfig cfg;
+    cfg.switch_desc = {{"SW1", "BOOT"}};
+    auto pol = pcb_emit_policy(cfg);
+    pol.board_stem = "Post_Route_Silk_Refresh_Test";
+    PcbModel model;
+    model.origin_x = 0;
+    model.origin_y = 0;
+    model.board_w = board_span.value;
+    model.board_h = board_span.value;
+    model.som_core = Box4{som_x0.value, som_y0.value, som_x1.value, som_y1.value};
+    model.som_keepout = model.som_core;
+    PcbFootprintInst sw;
+    sw.ref = "SW1";
+    sw.value = "SW_DIP";
+    sw.footprint = "Button_Switch:SW_DIP";
+    sw.side = "top";
+    sw.part_class = PartClass::control_switch;
+    sw.x = sw_x.value;
+    sw.y = sw_y.value;
+    sw.mod = pcb_check_footprint("sw-refresh", R"((footprint "sw-refresh" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -2 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "SW_DIP" (at 0 2 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -2 -2) (end 2 2) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_rect (start -2 -2) (end 2 2) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+      (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    model.insts.push_back(std::move(sw));
+
+    const auto initial_seats = labels::seat_labels(model, pol);
+    const auto rendered = render_pcb(model, pol, nullptr, &initial_seats);
+    Sexpr routed_doc = rendered.document;
+    auto find_sw_ref = [&](Sexpr &doc, double &wx, double &wy, double &rot) -> bool {
+        for (auto &node : std::get<SexprList>(doc.v)) {
+            if (!pcb_emission::tag(node, "footprint"))
+                continue;
+            for (auto &prop : std::get<SexprList>(node.v)) {
+                if (!pcb_emission::tag(prop, "property"))
+                    continue;
+                const auto &fl = std::get<SexprList>(prop.v);
+                if (fl.size() <= 2 || !std::holds_alternative<std::string>(fl[1].v) ||
+                    std::get<std::string>(fl[1].v) != "Reference" ||
+                    !std::holds_alternative<std::string>(fl[2].v) ||
+                    std::get<std::string>(fl[2].v) != "SW1")
+                    continue;
+                auto *at = pcb_emission::child(prop, "at");
+                if (!at)
+                    return false;
+                const auto &al = std::get<SexprList>(at->v);
+                wx = sw_x.value + std::get<double>(al[1].v);
+                wy = sw_y.value + std::get<double>(al[2].v);
+                rot = al.size() > 2 + 1 ? std::get<double>(al[2 + 1].v) : 0.0;
+                return true;
+            }
+        }
+        return false;
+    };
+    auto find_gr_text = [&](Sexpr &doc, const std::string &target, double &tx, double &ty,
+                            double &rot, std::size_t &count) -> bool {
+        count = 0;
+        bool found = false;
+        for (auto &node : std::get<SexprList>(doc.v)) {
+            if (!pcb_emission::tag(node, "gr_text"))
+                continue;
+            const auto &fl = std::get<SexprList>(node.v);
+            if (fl.size() <= 1 || !std::holds_alternative<std::string>(fl[1].v) ||
+                std::get<std::string>(fl[1].v) != target)
+                continue;
+            ++count;
+            auto *at = pcb_emission::child(node, "at");
+            if (at && !found) {
+                const auto &al = std::get<SexprList>(at->v);
+                tx = std::get<double>(al[1].v);
+                ty = std::get<double>(al[2].v);
+                rot = al.size() > 2 + 1 ? std::get<double>(al[2 + 1].v) : 0.0;
+                found = true;
+            }
+        }
+        return found;
+    };
+    double ref_x0 = 0.0, ref_y0 = 0.0, ref_r0 = 0.0;
+    double desc_x0 = 0.0, desc_y0 = 0.0, desc_r0 = 0.0;
+    double title_x0 = 0.0, title_y0 = 0.0, title_r0 = 0.0;
+    std::size_t desc_cnt0 = 0, title_cnt0 = 0;
+    require(find_sw_ref(routed_doc, ref_x0, ref_y0, ref_r0), "initial SW1 reference seated");
+    require(find_gr_text(routed_doc, "BOOT", desc_x0, desc_y0, desc_r0, desc_cnt0) && desc_cnt0 == 1,
+            "initial BOOT descriptor emitted");
+    require(find_gr_text(routed_doc, labels::module_title, title_x0, title_y0, title_r0, title_cnt0) &&
+                title_cnt0 == 1,
+            "initial board title emitted");
+
+    const std::vector<std::pair<double, double>> injected_vias{
+        {ref_x0, ref_y0},
+        {desc_x0, desc_y0},
+        {title_x0 + title_via_dx.value, title_y0 + title_via_dy.value},
+    };
+    auto &routed_root = std::get<SexprList>(routed_doc.v);
+    for (std::size_t k = 0; k < injected_vias.size(); ++k) {
+        routed_root.push_back(emit_via(injected_vias[k].first, injected_vias[k].second,
+                                       via_size.value, via_drill.value, 0,
+                                       "routed-via-" + std::to_string(k), false));
+    }
+    const std::string routed_text = sexpr_dumps(routed_doc) + "\n";
+    const std::string refreshed_text = pcb_emission::refresh_routed_silkscreen(model, pol, routed_text);
+    Sexpr refreshed_doc = sexpr_loads(refreshed_text);
+
+    std::size_t via_count = 0;
+    std::set<std::string> seen_uuids;
+    for (const auto &node : std::get<SexprList>(refreshed_doc.v)) {
+        if (pcb_emission::tag(node, "via"))
+            ++via_count;
+        if (auto *u = pcb_emission::child(const_cast<Sexpr &>(node), "uuid")) {
+            const auto &ul = std::get<SexprList>(u->v);
+            if (ul.size() > 1 && std::holds_alternative<std::string>(ul[1].v))
+                require(seen_uuids.insert(std::get<std::string>(ul[1].v)).second,
+                        "refreshed routed PCB must not contain duplicate top-level UUIDs");
+        }
+    }
+    require(via_count == injected_vias.size(), "post-route silkscreen refresh preserves all routed vias");
+
+    double ref_x1 = 0.0, ref_y1 = 0.0, ref_r1 = 0.0;
+    double desc_x1 = 0.0, desc_y1 = 0.0, desc_r1 = 0.0;
+    double title_x1 = 0.0, title_y1 = 0.0, title_r1 = 0.0;
+    std::size_t desc_cnt1 = 0, title_cnt1 = 0;
+    require(find_sw_ref(refreshed_doc, ref_x1, ref_y1, ref_r1), "refreshed SW1 reference present");
+    require(find_gr_text(refreshed_doc, "BOOT", desc_x1, desc_y1, desc_r1, desc_cnt1) && desc_cnt1 == 1,
+            "refreshed BOOT descriptor emitted once without stale duplicate");
+    require(find_gr_text(refreshed_doc, labels::module_title, title_x1, title_y1, title_r1, title_cnt1) &&
+                title_cnt1 == 1,
+            "refreshed board title present");
+
+    require(std::hypot(ref_x1 - ref_x0, ref_y1 - ref_y0) > move_eps.value,
+            "SW1 reference label relocates away from injected routed via");
+    require(std::hypot(desc_x1 - desc_x0, desc_y1 - desc_y0) > move_eps.value,
+            "BOOT descriptor relocates away from injected routed via");
+    require(std::hypot(title_x1 - title_x0, title_y1 - title_y0) > move_eps.value,
+            "board title nudges away from injected routed via");
+
+    const double clearance = via_size.value / 2.0 + pol.drc_floors->silk_clearance;
+    const auto clears_all_vias = [&](const Box4 &box) {
+        for (const auto &[vx, vy] : injected_vias) {
+            const Box4 vbox{vx - clearance, vy - clearance, vx + clearance, vy + clearance};
+            if (rects_intersect_open(box, vbox))
+                return false;
+        }
+        return true;
+    };
+    const Box4 ref_local = turn_box(text_box("SW1", 0.0, 0.0, pol.drc_floors->text_height, 0.0), ref_r1);
+    const Box4 ref_box{ref_x1 + ref_local.x0, ref_y1 + ref_local.y0, ref_x1 + ref_local.x1, ref_y1 + ref_local.y1};
+    const Box4 desc_local = turn_box(text_box("BOOT", 0.0, 0.0, pol.drc_floors->text_height, 0.0), desc_r1);
+    const Box4 desc_box{desc_x1 + desc_local.x0, desc_y1 + desc_local.y0, desc_x1 + desc_local.x1, desc_y1 + desc_local.y1};
+    const Box4 title_base = text_box(labels::module_title, 0.0, 0.0, labels::constants::title_height.value, 0.0);
+    const Box4 title_box{title_x1, title_y1, title_x1 + 2.0 * title_base.x1, title_y1 + 2.0 * title_base.y1};
+    require(clears_all_vias(ref_box), "refreshed SW1 reference clears all routed vias");
+    require(clears_all_vias(desc_box), "refreshed BOOT descriptor clears all routed vias");
+    require(clears_all_vias(title_box), "nudged board title clears all routed vias");
+    require(rect_covers(*model.som_core, title_box), "nudged board title stays inside module outline");
+    std::cout << "Post-route silkscreen via-avoidance refresh contracts PASS\n";
+}
 }
 int main(int argc, char **argv) {
     try {
@@ -1799,6 +2071,8 @@ int main(int argc, char **argv) {
         bus_match_setup_and_verify_contracts();
         fptext_overlap_demotion_contracts();
         edge_adjacent_wide_descriptor_slides_inward_intact_contracts();
+        balanced_two_line_descriptor_avoids_truncation_contracts();
+        post_route_silkscreen_refresh_clears_routed_vias_contracts();
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

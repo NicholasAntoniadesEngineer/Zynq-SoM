@@ -152,6 +152,7 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
     const bool lengthen_first = gap < 0;
     const std::size_t slot = lengthen_first ? 0 : 1;
     std::vector<std::size_t>& items = lengthen_first ? result.first_items : result.second_items;
+    std::vector<std::size_t>& trunk = lengthen_first ? result.first_trunk : result.second_trunk;
     double& length = lengthen_first ? result.first_length : result.second_length;
     const bool from_near = lengthen_first == first_short_at_near;
     const double base_height = static_cast<double>(entry.pair_gap), flat = constants::pair_flat.value * static_cast<double>(entry.pair_width);
@@ -159,11 +160,13 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
     const std::size_t soft_cap = std::min(max_mult, static_cast<std::size_t>(constants::pair_bump_cap.value));
     const std::size_t orig_mark = world.mark();
     const std::vector<std::size_t> orig_items = items;
+    const std::vector<std::size_t> orig_trunk = trunk;
     const double orig_length = length, orig_gap = gap;
     const std::size_t orig_bumps = result.bumps;
     const auto run_cap = [&](std::size_t cap) {
         world.rollback(orig_mark);
         items = orig_items;
+        trunk = orig_trunk;
         length = orig_length;
         gap = orig_gap;
         result.bumps = orig_bumps;
@@ -235,6 +238,12 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
                     const std::size_t where = static_cast<std::size_t>(place - items.begin());
                     items.erase(place);
                     items.insert(items.begin() + static_cast<std::ptrdiff_t>(where), laid.begin(), laid.end());
+                    const auto trunk_place = std::find(trunk.begin(), trunk.end(), run[slot]);
+                    if (trunk_place != trunk.end()) {
+                        const std::size_t trunk_where = static_cast<std::size_t>(trunk_place - trunk.begin());
+                        trunk.erase(trunk_place);
+                        trunk.insert(trunk.begin() + static_cast<std::ptrdiff_t>(trunk_where), laid.begin(), laid.end());
+                    }
                     length += total - span;
                     gap += lengthen_first ? total - span : span - total;
                     result.bumps += count;
@@ -449,7 +458,8 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 blocked = " (track crosses a split in its reference plane)";
                 return false;
             }
-            if (item.kind == ItemKind::via && !world.has_pad_mask_dam(item, static_cast<Nm>(constants::pad_mask_dam.value))) {
+            const Nm vip_inset = spine_setup.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : Nm{0};
+            if (item.kind == ItemKind::via && !world.has_pad_mask_dam(item, static_cast<Nm>(constants::pad_mask_dam.value), vip_inset)) {
                 blocked = " (via at " + std::to_string(layout::to_mm(item.shape.core[0].x)) + "," + std::to_string(layout::to_mm(item.shape.core[0].y)) +
                           " leaves insufficient solder mask dam to an SMD pad)";
                 return false;
@@ -590,6 +600,8 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             }
             return fail(spine_why);
         }
+        result.first_trunk = result.first_items;
+        result.second_trunk = result.second_items;
         std::string stuck;
         std::vector<double> joined;
         SearchSetup own = setup;
@@ -934,7 +946,8 @@ PairResult route_sense_pair(World& world, const SearchSetup& setup, int first, i
                     return false;
                 }
                 if (item.kind == ItemKind::via) {
-                    if (!world.has_pad_mask_dam(item, static_cast<Nm>(constants::pad_mask_dam.value))) {
+                    const Nm vip_inset = spine_setup.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : Nm{0};
+                    if (!world.has_pad_mask_dam(item, static_cast<Nm>(constants::pad_mask_dam.value), vip_inset)) {
                         blocked = " (via leaves insufficient solder mask dam to an SMD pad)";
                         return false;
                     }
@@ -1064,6 +1077,8 @@ PairResult route_sense_pair(World& world, const SearchSetup& setup, int first, i
                 }
                 return false;
             }
+            result.first_trunk = result.first_items;
+            result.second_trunk = result.second_items;
             std::string stuck;
             SearchSetup own_base = setup;
             own_base.guide = nullptr;
@@ -1365,11 +1380,14 @@ PairResult route_sense_pair(World& world, const SearchSetup& setup, int first, i
                     world.rollback(off_mark);
                     continue;
                 }
+                const std::vector<std::size_t> leg2_trunk = leg2_items;
                 double near_len = 0.0, far_len = 0.0;
                 std::size_t near_vias = 0, far_vias = 0;
                 if (join_leg2(ends.near_second, trimmed.front(), leg2_items, near_len, near_vias) &&
                     join_leg2(ends.far_second, trimmed.back(), leg2_items, far_len, far_vias)) {
                     result.coupled = true;
+                    result.first_trunk = leg1_items;
+                    result.second_trunk = leg2_trunk;
                     result.first_items = std::move(leg1_items);
                     result.second_items = std::move(leg2_items);
                     result.first_length = copper_length(result.first_items);

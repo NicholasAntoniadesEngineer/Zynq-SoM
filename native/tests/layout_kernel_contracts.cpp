@@ -140,6 +140,11 @@ constexpr Nm relax_tight_hold = 7 * unit / 4, relax_tight_reach = 5 * unit / 4;
 constexpr Nm relax_authored_limit = 20 * unit, relax_probe_limit = 30 * unit;
 constexpr Nm frozen_ic_half = 5 * unit, frozen_ic_pin = 3 * unit;
 constexpr Point frozen_ic_site{50 * unit, 40 * unit};
+constexpr Point shadow_ind_site{26 * unit, 20 * unit}, shadow_res_site{25 * unit, 20 * unit};
+constexpr Nm sliver_overlap = unit / 2000;
+constexpr Point diff_ic_site{40 * unit, 20 * unit};
+constexpr Point diff_esd_offset{26 * unit, 24 * unit}, diff_cap_blocking{24 * unit, 20 * unit};
+constexpr Nm diff_rule_limit = 8 * unit;
 }
 
 void require(bool condition, const std::string& what) {
@@ -2991,9 +2996,200 @@ void repair_inherited_relaxes_frozen_under_ic_derived_hold() {
     }
 }
 
+void test_point_clears_opposite_face_mlcc_and_inductor_soft_penalty() {
+    {
+        Scene scene;
+        const auto cap_fp = scene.footprint("mlcc", square_variant(fixture::body_half, fixture::passive_pins, false));
+        const auto tp_fp = scene.footprint("tp", square_variant(fixture::pad_half, 1, false));
+        Part& cap = scene.add("C1", "pwr", cap_fp, fixture::subject_site);
+        cap.part_class = schgen::PartClass::capacitor;
+        Part& tp = scene.add("TP1", "pwr", tp_fp, fixture::subject_site, Face::bottom);
+        tp.part_class = schgen::PartClass::test_point;
+        require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+                "a test point directly opposite a 2-pin ceramic capacitor breaches overlap");
+        scene.placement.back().at = fixture::starved_site;
+        const Kernel apart(scene.problem, scene.placement);
+        require(apart.violations().empty(), "a test point clear of an opposite-face 2-pin capacitor is legal");
+        const auto stacked = apart.rejection(1, {fixture::subject_site, Turn::none, Face::bottom});
+        require(stacked && stacked->kind == Breach::overlap,
+                "moving a test point opposite a 2-pin capacitor is refused");
+        scene.placement.back().at = fixture::subject_site;
+        scene.problem.parts.front().part_class = schgen::PartClass::resistor;
+        require(Kernel(scene.problem, scene.placement).violations().empty(),
+                "a test point opposite a 2-pin resistor is permitted");
+        scene.problem.parts.front().part_class = schgen::PartClass::capacitor;
+        scene.problem.parts.front().fixed = scene.problem.parts.back().fixed = true;
+        require(Kernel(scene.problem, scene.placement).violations().empty(),
+                "two fixed parts do not create an unfixable test-point opposite-face breach");
+    }
+    {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        const auto ic_fp = scene.footprint("ic", square_variant(fixture::chip_half, fixture::row_pins, false), false);
+        const auto ind_fp = scene.footprint("ind", box_cap_variant(fixture::ind_half_x, fixture::ind_half_y), false);
+        const auto res_fp = scene.footprint("res", box_cap_variant(fixture::unit, fixture::pad_half));
+        Part& ic = scene.add("U1", "buck", ic_fp, fixture::subject_site);
+        ic.part_class = schgen::PartClass::integrated_circuit;
+        ic.fixed = true;
+        Part& ind = scene.add("L1", "buck", ind_fp, fixture::shadow_ind_site);
+        ind.part_class = schgen::PartClass::inductor;
+        ind.field_source = true;
+        ind.fixed = true;
+        Part& res = scene.add("R1", "buck", res_fp, fixture::shadow_res_site, Face::bottom);
+        res.part_class = schgen::PartClass::resistor;
+        res.field_sensitive = false;
+        const auto sig = scene.net("SIG", Category::signal);
+        const auto gnd = scene.net("GND", Category::plane);
+        const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+            scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({part, pad});
+        };
+        wire(0, 0, sig);
+        wire(0, 1, gnd);
+        wire(2, 0, sig);
+        wire(2, 1, gnd);
+        PadGap rule{0, 2, {0}, fixture::construct_reach, Sense::at_most, "owner of R1", true, false,
+                    fixture::construct_reach, false, false, false};
+        rule.member_names = {0};
+        scene.problem.constraints.soft_gaps.push_back(rule);
+        Kernel kernel(scene.problem, scene.placement);
+        require(kernel.violations().empty(),
+                "Kernel itself still permits a non-sensitive passive under an opposite-face switching inductor");
+        require(under_field_sources(kernel, 2, kernel.placement()[2]) == 1,
+                "R1 starts overlapping the opposite-face field_source courtyard");
+        attract(kernel, fixture::construct_pitch, fixture::construct_reach);
+        require(under_field_sources(kernel, 2, kernel.placement()[2]) == 0 && kernel.violations().empty(),
+                "attract moves a non-sensitive passive out from under an opposite-face switching inductor");
+    }
+    {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        const auto ic_fp = scene.footprint("ic", square_variant(fixture::chip_half, fixture::row_pins, false));
+        const auto cap_fp = scene.footprint("cap", square_variant(fixture::body_half, fixture::passive_pins, false));
+        scene.add("U1", "logic", ic_fp, fixture::subject_site, Face::bottom);
+        const Point sliver_site{fixture::subject_site.x + fixture::chip_half + fixture::body_half - fixture::sliver_overlap,
+                                fixture::subject_site.y};
+        scene.add("C1", "logic", cap_fp, sliver_site, Face::top);
+        scene.problem.constraints.face_pairs.push_back({0, 1, "bypass", true});
+        require(has(Kernel(scene.problem, scene.placement).violations(), Breach::contract),
+                "an opposite-face or_under bypass overlap below judging_resolution breaches contract");
+        scene.placement[1].at = {fixture::subject_site.x + fixture::chip_half, fixture::subject_site.y};
+        require(Kernel(scene.problem, scene.placement).violations().empty(),
+                "an opposite-face or_under bypass with full overlap clears judging_resolution legally");
+    }
+}
+
+void diff_corridor_guards_partner_segment_and_centers_esd() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    const auto make_diff_block = [&](const char* name, Nm pad_x) {
+        Variant var;
+        var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+        var.body_box = var.gate_box;
+        var.court_boxes.push_back(var.gate_box);
+        const auto add_pin = [&](const char* pin_name, Point at) {
+            const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad,
+                          at.y + fixture::strip_pad};
+            var.pads.push_back({pin_name, at, box, false, 0});
+            var.pad_hull = var.pad_hull ? united(*var.pad_hull, box) : box;
+        };
+        add_pin("1", {pad_x, -fixture::pad_half});
+        add_pin("2", {pad_x, fixture::pad_half});
+        add_pin("3", {0, -fixture::chip_half});
+        add_pin("4", {0, fixture::chip_half});
+        index_names(var);
+        return scene.footprint(name, var, false);
+    };
+    const auto make_esd = [&] {
+        Variant var;
+        var.gate_box = {-fixture::esd_half_x, -fixture::esd_half_y, fixture::esd_half_x, fixture::esd_half_y};
+        var.body_box = var.gate_box;
+        var.court_boxes.push_back(var.gate_box);
+        const auto add_pin = [&](const char* pin_name, Point at) {
+            const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad,
+                          at.y + fixture::strip_pad};
+            var.pads.push_back({pin_name, at, box, false, 0});
+            var.pad_hull = var.pad_hull ? united(*var.pad_hull, box) : box;
+        };
+        add_pin("1", {-fixture::esd_pad_x, -fixture::strip_pad});
+        add_pin("2", {-fixture::esd_pad_x, fixture::strip_pad});
+        add_pin("3", {fixture::esd_pad_x, 0});
+        index_names(var);
+        return scene.footprint("esd", var, false);
+    };
+    const auto conn_fp = make_diff_block("conn", fixture::chip_half);
+    const auto ic_fp = make_diff_block("ic", -fixture::chip_half);
+    const auto esd_fp = make_esd();
+    const auto cap_fp = scene.footprint("cap", box_cap_variant(fixture::unit, fixture::pad_half), false);
+    Part& conn = scene.add("J1", "usb", conn_fp, fixture::subject_site);
+    conn.part_class = schgen::PartClass::connector;
+    conn.connector = true;
+    conn.fixed = true;
+    Part& ic = scene.add("U1", "usb", ic_fp, fixture::diff_ic_site);
+    ic.part_class = schgen::PartClass::integrated_circuit;
+    ic.fixed = true;
+    Part& esd = scene.add("U2", "usb", esd_fp, fixture::diff_esd_offset);
+    esd.part_class = schgen::PartClass::integrated_circuit;
+    Part& cap = scene.add("C1", "usb", cap_fp, fixture::diff_cap_blocking);
+    cap.part_class = schgen::PartClass::capacitor;
+    const auto dp = scene.net("USB_DP", Category::signal);
+    const auto dm = scene.net("USB_DM", Category::signal);
+    const auto vbus = scene.net("VBUS", Category::power);
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    const std::size_t pad_dp = 0, pad_dm = 1, pad_vbus = 2, pad_gnd = pad_vbus + 1;
+    wire(0, pad_dp, dp);
+    wire(0, pad_dm, dm);
+    wire(0, pad_vbus, vbus);
+    wire(0, pad_gnd, gnd);
+    wire(1, pad_dp, dp);
+    wire(1, pad_dm, dm);
+    wire(1, pad_vbus, gnd);
+    wire(1, pad_gnd, gnd);
+    wire(2, 0, dp);
+    wire(2, 1, dm);
+    wire(2, 2, gnd);
+    const std::size_t cap_id = 2 + 1;
+    wire(cap_id, 0, vbus);
+    wire(cap_id, 1, gnd);
+    PadGap esd_rule{0, 2, {pad_dp, pad_dm}, fixture::diff_rule_limit, Sense::at_most, "protect", true, false,
+                    fixture::diff_rule_limit, true, false, true};
+    esd_rule.member_names = {0, 1};
+    PadGap cap_rule{0, cap_id, {pad_vbus}, fixture::diff_rule_limit, Sense::at_most, "bypass", true, false,
+                    fixture::diff_rule_limit, true, false, false};
+    cap_rule.member_names = {0};
+    scene.problem.constraints.soft_gaps.push_back(esd_rule);
+    scene.problem.constraints.soft_gaps.push_back(cap_rule);
+    Kernel kernel(scene.problem, scene.placement);
+    const auto start_cap_corridors = diff_pair_corridors(kernel, 0, kernel.placement()[0], cap_id);
+    const auto start_esd_corridors = diff_pair_corridors(kernel, 0, kernel.placement()[0], 2);
+    require(!start_cap_corridors.empty(), "diff_pair_corridors builds partner-to-partner corridors for non-pair cap");
+    require(start_esd_corridors.empty(), "diff-pair ESD part is exempt from its own diff-pair corridor");
+    require(blocked_sw_corridors(scene.problem, cap_id, kernel.placement()[cap_id], Face::top, start_cap_corridors) > 0,
+            "bypass cap starts blocking the partner-to-partner diff-pair corridor");
+    const Nm start_offset_y = kernel.placement()[2].at.y > fixture::subject_site.y
+                                  ? kernel.placement()[2].at.y - fixture::subject_site.y
+                                  : fixture::subject_site.y - kernel.placement()[2].at.y;
+    attract(kernel, fixture::construct_pitch, fixture::diff_rule_limit);
+    const Nm after_offset_y = kernel.placement()[2].at.y > fixture::subject_site.y
+                                  ? kernel.placement()[2].at.y - fixture::subject_site.y
+                                  : fixture::subject_site.y - kernel.placement()[2].at.y;
+    require(after_offset_y < start_offset_y && after_offset_y <= fixture::unit,
+            "attract centers the diff-pair ESD inline between the connector and downstream IC");
+    const auto after_cap_corridors = diff_pair_corridors(kernel, 0, kernel.placement()[0], cap_id);
+    require(blocked_sw_corridors(scene.problem, cap_id, kernel.placement()[cap_id], Face::top, after_cap_corridors) == 0 &&
+                kernel.violations().empty(),
+            "attract relocates the bypass cap clear of the partner-to-partner diff-pair corridor");
+}
+
 int main() {
     try {
         inductor_emi_fringe_holds_opposite_face();
+        test_point_clears_opposite_face_mlcc_and_inductor_soft_penalty();
+        diff_corridor_guards_partner_segment_and_centers_esd();
         switch_and_ic_do_not_stack_opposite_faces();
         derive_ownership_matches_shared_member_pad();
         attract_minimizes_return_loop_and_preserves_escape_lanes();

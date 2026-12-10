@@ -2,7 +2,15 @@
 
 namespace schgen {
 using namespace pcb_checks;
-std::string pcb_classify_net(const std::string& net){std::string up=net;for(char& c:up)if(c>='a'&&c<='z')c=char(c-'a'+'A');if(ends(up,"GND"))return "GND";if(starts(net,"+")||starts(up,"VCC")||starts(up,"VDD"))return "POWER";return "SIGNAL";}
+std::string pcb_classify_net(const std::string& net){
+    std::string up=net;
+    for(char& c:up)if(c>='a'&&c<='z')c=static_cast<char>(c-'a'+'A');
+    if(ends(up,"GND"))return "GND";
+    const auto slash=up.rfind('/');
+    const std::string base=slash==std::string::npos?up:up.substr(slash+1);
+    if(starts(net,"+")||starts(up,"VCC")||starts(up,"VDD")||base=="VBUS"||ends(base,"_VBUS"))return "POWER";
+    return "SIGNAL";
+}
 namespace {
 std::vector<std::string> tokens(const std::string& s){std::vector<std::string> out;std::size_t p=0;for(;;){auto q=s.find('_',p);out.push_back(s.substr(p,q==s.npos?q:q-p));if(q==s.npos)return out;p=q+1;}}
 std::optional<int> within_distance(const ReturnPathContact& c,const std::vector<ReturnPathContact>& contacts,int k){

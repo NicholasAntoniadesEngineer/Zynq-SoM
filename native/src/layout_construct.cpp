@@ -201,18 +201,15 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
             const Box grown = united(*hull, gate_at(problem, part, pose));
             return (grown.x1 - grown.x0) + (grown.y1 - grown.y0) - (hull->x1 - hull->x0) - (hull->y1 - hull->y0);
         };
-        const std::vector<Box> diff_corridors = led ? diff_pair_corridors(problem, rule.anchor, owner, part) : std::vector<Box>{};
+        const std::vector<SwCorridor> diff_corridors = led ? diff_pair_corridors(kernel, rule.anchor, owner, part) : std::vector<SwCorridor>{};
         const std::vector<SwCorridor> sw_corridors = led ? sw_node_corridors(kernel, rule.anchor, owner, part) : std::vector<SwCorridor>{};
         const Nm corridor_penalty = static_cast<Nm>(constants::diff_corridor_penalty.value);
         const Nm sw_penalty = static_cast<Nm>(constants::sw_corridor_penalty.value);
         const auto corridor_cost = [&](const Pose& pose) -> Nm {
-            if (pose.face != owner.face) return 0;
-            Nm penalty = 0;
-            if (!diff_corridors.empty()) {
-                const Box gate = gate_at(problem, part, pose);
-                for (const Box& corridor : diff_corridors)
-                    if (overlaps(gate, corridor)) penalty += corridor_penalty;
-            }
+            Nm penalty = static_cast<Nm>(under_field_sources(kernel, part, pose)) * sw_penalty;
+            if (pose.face != owner.face) return penalty;
+            if (!diff_corridors.empty())
+                penalty += static_cast<Nm>(blocked_sw_corridors(problem, part, pose, owner.face, diff_corridors)) * corridor_penalty;
             if (!sw_corridors.empty())
                 penalty += static_cast<Nm>(blocked_sw_corridors(problem, part, pose, owner.face, sw_corridors)) * sw_penalty;
             return penalty;
@@ -222,7 +219,7 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
                 if (!r->same_face) continue;
                 const Pose& anchor_pose = kernel.placement()[r->anchor];
                 if (led && r->anchor != rule.anchor && rule.same_face && anchor_pose.face != owner.face) continue;
-                if (!pair_faced(problem, kernel.board(), r->anchor, anchor_pose, part, pose, r->or_under))
+                if (!pair_faced_under(problem, kernel.board(), r->anchor, anchor_pose, part, pose, r->or_under))
                     return false;
             }
             return true;
@@ -581,8 +578,8 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
         for (const std::size_t part : order) {
             if (!by_rule[part] || kernel.parked(part)) continue;
             const PadGap& rule = *owner_rule(problem, part);
-            if (!rule.same_face || pair_faced(problem, kernel.board(), rule.anchor, kernel.placement()[rule.anchor], part,
-                                              kernel.placement()[part], rule.or_under))
+            if (!rule.same_face || pair_faced_under(problem, kernel.board(), rule.anchor, kernel.placement()[rule.anchor], part,
+                                                    kernel.placement()[part], rule.or_under))
                 continue;
             kernel.park(part);
             by_rule[part] = 0;

@@ -731,10 +731,28 @@ std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, con
             queue.push_back(part);
         }
     spread();
+    std::vector<char> owns_pour(count, 0);
+    for (const Reserve& reserve : problem.reserves)
+        if (reserve.pour && reserve.pour->owner < count) owns_pour[reserve.pour->owner] = 1;
+    std::vector<std::size_t> authored_child_count(count, 0);
+    std::set<std::pair<std::size_t, std::size_t>> authored_edges;
+    for (const Claim& claim : intent.claims)
+        if (claim.owner < count && claim.part < count && claim.owner != claim.part) {
+            ++authored_child_count[claim.owner];
+            authored_edges.emplace(claim.owner, claim.part);
+        }
+    const auto authored_owns = [&](std::size_t owner, std::size_t child) {
+        return authored_edges.count({owner, child}) != 0;
+    };
+    const auto root_key = [&](std::size_t part) {
+        return std::make_tuple(static_cast<int>(owns_pour[part]), authored_child_count[part], heavy[part].size(),
+                               problem.parts[part].fanout_pins);
+    };
     for (;;) {
         std::optional<std::size_t> root;
         for (std::size_t part = 0; part < count; ++part)
-            if (!next[part].empty() && hops[part] == unreached && (!root || heavy[part].size() > heavy[*root].size())) root = part;
+            if (!next[part].empty() && hops[part] == unreached && (!root || root_key(part) > root_key(*root)))
+                root = part;
         if (!root) break;
         hops[*root] = 0;
         queue.push_back(*root);
@@ -746,6 +764,10 @@ std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, con
         std::size_t anchor = edge.first, held = edge.second;
         if (hops[held] < hops[anchor]) std::swap(anchor, held);
         if (unmovable(held)) std::swap(anchor, held);
+        if (!unmovable(anchor) && authored_owns(held, anchor) && !authored_owns(anchor, held))
+            std::swap(anchor, held);
+        if (!unmovable(anchor) && owns_pour[held] && !owns_pour[anchor] && !authored_owns(anchor, held))
+            std::swap(anchor, held);
         Claim link{held, anchor, heavy[anchor][edge.net], currents.reach, "heavy-current path"};
         link.same_face = !face_neutral(problem, held) && !face_neutral(problem, anchor);
         link.part_names = heavy[held][edge.net];
@@ -955,6 +977,7 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         for (std::size_t pad = 0; pad < problem.parts[part].pad_nets.size(); ++pad) {
             const int net = problem.parts[part].pad_nets[pad];
             if (net == no_net || problem.nets[static_cast<std::size_t>(net)].category == Category::plane) continue;
+            problem.parts[part].field_sensitive = true;
             const std::string& name = problem.nets[static_cast<std::size_t>(net)].name;
             const bool fast = options.intent.fast_nets.count(name) != 0;
             problem.constraints.taps.push_back(

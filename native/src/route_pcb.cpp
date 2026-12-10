@@ -18,9 +18,13 @@ constexpr NamedConstant inductor_keepout_min_span{"inductor_keepout_min_span", 3
     "minimum total pad-to-pad body span of a two-pad SMD power inductor to emit a same-face ferrite-core keepout"};
 constexpr NamedConstant inductor_keepout_min_gap{"inductor_keepout_min_gap", 0.5e6, "nm", "policy",
     "minimum inner gap between the two SMD pads of a power inductor to emit a same-face core keepout"};
+constexpr NamedConstant diode_ko_min_span{"diode_ko_min_span", 3.0e6, "nm", "policy",
+    "minimum total pad-to-pad body span of a two-pad SMD diode to emit a same-face under-body keepout"};
+constexpr NamedConstant diode_ko_min_gap{"diode_ko_min_gap", 0.5e6, "nm", "policy",
+    "minimum inner gap between the two SMD pads of a diode to emit a same-face under-body keepout"};
 constexpr NamedConstant fiducial_min_margin{"fiducial_min_margin", 0.5e6, "nm", "policy",
     "minimum optical vision mask-opening margin enforced around unnetted circular fiducial pads"};
-[[maybe_unused]] constexpr std::array route_pcb_registry{inductor_keepout_min_span, inductor_keepout_min_gap, fiducial_min_margin};
+[[maybe_unused]] constexpr std::array route_pcb_registry{inductor_keepout_min_span, inductor_keepout_min_gap, diode_ko_min_span, diode_ko_min_gap, fiducial_min_margin};
 
 Nm nm(double millimetres) { return static_cast<Nm>(std::llround(millimetres * nano)); }
 
@@ -211,14 +215,15 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         }
     if (!outline) throw RouteError("route: the board file has no outline on Edge.Cuts");
     board.outline = *outline;
-    struct PendingInductorKo {
+    struct PendingBodyKo {
         std::string ref;
         std::size_t face = 0;
         Box body{};
         int net1 = no_net;
         int net2 = no_net;
+        bool is_diode = false;
     };
-    std::vector<PendingInductorKo> pending_inductor_kos;
+    std::vector<PendingBodyKo> pending_body_kos;
     for (const Sexpr* footprint : children(pcb, "footprint")) {
         ++read.footprints;
         const Sexpr* at = child(*footprint, "at");
@@ -230,6 +235,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         const Sexpr* own = child(*footprint, "clearance");
         const Nm part_clearance = own ? nm(need(*own, 1, "footprint clearance")) : 0;
         const bool inductor_ref = reference.size() >= 2 && reference[0] == 'L' && std::isdigit(static_cast<unsigned char>(reference[1])) != 0;
+        const bool diode_ref = reference.size() >= 2 && reference[0] == 'D' && std::isdigit(static_cast<unsigned char>(reference[1])) != 0;
         const bool fiducial_ref = reference.rfind("FID", 0) == 0;
         struct PadSpan {
             Box bound;
@@ -240,7 +246,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         std::map<std::string, PadSpan> smd_pads;
         bool any_drilled = false;
         const auto record_smd = [&](const std::string& pad_name, const Item& added) {
-            if (!inductor_ref || added.first != added.last) return;
+            if ((!inductor_ref && !diode_ref) || added.first != added.last) return;
             const Box box = added.shape.bound();
             const auto [it, fresh] = smd_pads.emplace(pad_name, PadSpan{box, added.net, added.first, true});
             if (!fresh) {
@@ -394,7 +400,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             record_smd(name, item);
             board.fixed.push_back(std::move(item));
         }
-        if (inductor_ref && !any_drilled && smd_pads.size() == 2) {
+        if ((inductor_ref || diode_ref) && !any_drilled && smd_pads.size() == 2) {
             const PadSpan& first_pad = smd_pads.begin()->second;
             const PadSpan& second_pad = std::next(smd_pads.begin())->second;
             if (first_pad.same_face && second_pad.same_face && first_pad.face == second_pad.face) {
@@ -403,15 +409,17 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                 const Nm gap_x = std::max(second_pad.bound.x0 - first_pad.bound.x1, first_pad.bound.x0 - second_pad.bound.x1);
                 const Nm gap_y = std::max(second_pad.bound.y0 - first_pad.bound.y1, first_pad.bound.y0 - second_pad.bound.y1);
                 const Nm inset = board.rules.classes.front().clearance / 2;
+                const Nm min_span = static_cast<Nm>(diode_ref ? diode_ko_min_span.value : inductor_keepout_min_span.value);
+                const Nm min_gap = static_cast<Nm>(diode_ref ? diode_ko_min_gap.value : inductor_keepout_min_gap.value);
                 std::optional<Box> core;
-                if (span >= static_cast<Nm>(inductor_keepout_min_span.value)) {
-                    if (gap_x >= gap_y && gap_x > static_cast<Nm>(inductor_keepout_min_gap.value)) {
+                if (span >= min_span) {
+                    if (gap_x >= gap_y && gap_x >= min_gap) {
                         const Nm x0 = std::min(first_pad.bound.x1, second_pad.bound.x1) + inset;
                         const Nm x1 = std::max(first_pad.bound.x0, second_pad.bound.x0) - inset;
                         const Nm y0 = std::min(first_pad.bound.y0, second_pad.bound.y0);
                         const Nm y1 = std::max(first_pad.bound.y1, second_pad.bound.y1);
                         if (x0 < x1 && y0 < y1) core = Box{x0, y0, x1, y1};
-                    } else if (gap_y > static_cast<Nm>(inductor_keepout_min_gap.value)) {
+                    } else if (gap_y >= min_gap) {
                         const Nm x0 = std::min(first_pad.bound.x0, second_pad.bound.x0);
                         const Nm x1 = std::max(first_pad.bound.x1, second_pad.bound.x1);
                         const Nm y0 = std::min(first_pad.bound.y1, second_pad.bound.y1) + inset;
@@ -467,7 +475,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                     const Box body{std::max(raw_body.x0, board.outline.x0), std::max(raw_body.y0, board.outline.y0),
                                    std::min(raw_body.x1, board.outline.x1), std::min(raw_body.y1, board.outline.y1)};
                     if (body.x0 < body.x1 && body.y0 < body.y1)
-                        pending_inductor_kos.push_back({reference, first_pad.face, body, first_pad.net, second_pad.net});
+                        pending_body_kos.push_back({reference, first_pad.face, body, first_pad.net, second_pad.net, diode_ref});
                 }
             }
         }
@@ -593,30 +601,42 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             plane.regions.push_back(std::move(region));
         }
     }
-    for (const PendingInductorKo& ko : pending_inductor_kos) {
+    enum class TouchMode : std::uint8_t { none, thru_hole_only, thru_hole_or_centered };
+    for (const PendingBodyKo& ko : pending_body_kos) {
         const Shape rect = rectangle(ko.body);
-        const auto add_ko = [&](std::size_t layer, const std::string& owner, bool allow_touching_pads) {
+        const auto add_ko = [&](std::size_t layer, const std::string& owner, TouchMode touch_mode) {
             std::vector<int>& allowed = board.iso_allowed[owner];
             if (ko.net1 != no_net) allowed.push_back(ko.net1);
             if (ko.net2 != no_net) allowed.push_back(ko.net2);
-            if (allow_touching_pads) {
-                for (const Item& item : board.fixed)
-                    if (item.kind == ItemKind::pad && item.net != no_net && item.first <= layer && layer <= item.last &&
-                        touching(item.shape, rect))
+            if (touch_mode != TouchMode::none) {
+                for (const Item& item : board.fixed) {
+                    if (item.kind != ItemKind::pad || item.net == no_net || item.first > layer || layer > item.last || !touching(item.shape, rect)) continue;
+                    if (item.drill > 0) {
                         allowed.push_back(item.net);
+                    } else if (touch_mode == TouchMode::thru_hole_or_centered) {
+                        const Box pbox = item.shape.bound();
+                        const Point pcentre{(pbox.x0 + pbox.x1) / 2, (pbox.y0 + pbox.y1) / 2};
+                        if (pcentre.x > ko.body.x0 && pcentre.x < ko.body.x1 && pcentre.y > ko.body.y0 && pcentre.y < ko.body.y1)
+                            allowed.push_back(item.net);
+                    }
+                }
             }
             std::sort(allowed.begin(), allowed.end());
             allowed.erase(std::unique(allowed.begin(), allowed.end()), allowed.end());
             board.fixed.push_back({ItemKind::keepout, no_net, layer, layer, rect, 0, owner, 0});
         };
-        add_ko(ko.face, "inductor_core_keepout_" + ko.ref, false);
+        if (ko.is_diode) {
+            add_ko(ko.face, "diode_body_keepout_" + ko.ref, TouchMode::none);
+            continue;
+        }
+        add_ko(ko.face, "inductor_core_keepout_" + ko.ref, TouchMode::none);
         for (std::size_t layer = 1; layer < rear; ++layer)
             if (board.rules.layers[layer].kind == LayerKind::signal)
-                add_ko(layer, "inductor_core_keepout_" + ko.ref + "_" + board.rules.layers[layer].name, true);
+                add_ko(layer, "inductor_core_keepout_" + ko.ref + "_" + board.rules.layers[layer].name, TouchMode::thru_hole_only);
         if (rear > 0) {
             const std::size_t opp = rear - ko.face;
             if (opp != ko.face && board.rules.layers[opp].kind == LayerKind::signal)
-                add_ko(opp, "inductor_core_keepout_" + ko.ref + "_" + board.rules.layers[opp].name, true);
+                add_ko(opp, "inductor_core_keepout_" + ko.ref + "_" + board.rules.layers[opp].name, TouchMode::thru_hole_or_centered);
         }
     }
     const std::string iso_prefix = "ethernet_isolation_keepout_";

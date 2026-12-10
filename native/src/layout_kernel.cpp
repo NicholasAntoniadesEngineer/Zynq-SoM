@@ -1,4 +1,5 @@
 #include "schgen/layout_kernel.hpp"
+#include "schgen/rules.hpp"
 
 #include <algorithm>
 #include <array>
@@ -1523,6 +1524,14 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
             court_bounds_overlap(first_shape, second_shape) &&
             courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
             return Breach::overlap;
+        if (!(above.fixed && below.fixed) &&
+            ((above.part_class == PartClass::test_point && below.part_class == PartClass::capacitor &&
+              below.fanout_pins == 2) ||
+             (below.part_class == PartClass::test_point && above.part_class == PartClass::capacitor &&
+              above.fanout_pins == 2)) &&
+            court_bounds_overlap(first_shape, second_shape) &&
+            courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
+            return Breach::overlap;
         if (!(above.fixed && below.fixed) && shares_diff_pair(first, second) &&
             !courts_apart(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs,
                           static_cast<Nm>(constants::diff_opposite_face_gap.value)))
@@ -2023,14 +2032,24 @@ bool Kernel::rule_breaches(std::size_t part, const Shape& shape, const Pose& pos
             continue;
         if (!tap_met(rule, part, &shape, &pose) && sink(Violation{Breach::stub, part, rule.part})) return true;
     }
+    const Nm under_margin = 2 * to_nm(rules::constants::judging_resolution.value) + guard;
     for (const std::size_t index : face_rules_[part]) {
         const FacePair& rule = rules.face_pairs[index];
         const bool first = rule.first == part;
         const std::size_t peer = first ? rule.second : rule.first;
         if (peer == part || absent_[peer] || (owned && !first)) continue;
-        if (!pair_faced(problem_, board_, rule.first, first ? pose : placement_[peer], rule.second,
-                        first ? placement_[peer] : pose, rule.or_under) &&
-            sink(Violation{Breach::contract, part, peer}))
+        const Pose& owner_pose = first ? pose : placement_[peer];
+        const Pose& member_pose = first ? placement_[peer] : pose;
+        bool faced = owner_pose.face == member_pose.face;
+        if (!faced && rule.or_under) {
+            const bool body = rules::under_region(problem_.parts[rule.first].module) == rules::UnderRegion::module_body &&
+                              board_.module_body.has_value();
+            const Box region = body ? *board_.module_body : gate_at(problem_, rule.first, owner_pose);
+            const Box cap = gate_at(problem_, rule.second, member_pose);
+            faced = std::min(cap.x1, region.x1) - std::max(cap.x0, region.x0) > under_margin &&
+                    std::min(cap.y1, region.y1) - std::max(cap.y0, region.y0) > under_margin;
+        }
+        if (!faced && sink(Violation{Breach::contract, part, peer}))
             return true;
     }
     for (const std::size_t index : order_rules_[part]) {

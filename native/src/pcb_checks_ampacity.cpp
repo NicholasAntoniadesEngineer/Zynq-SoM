@@ -7,7 +7,12 @@ namespace {
 const std::string rating_basis="Hirose DF40 series datasheet: rated current 0.3 A/contact (rated voltage 50 V AC/DC) — CITED (Hirose DF40 catalogue)";
 const std::string derating_basis="0.8 (20% power-derating margin on the rated per-contact current) — the standard connector power convention, covering uneven multi-contact load share + temp-rise tolerance — JUDGMENT, fixed floor (LAW 4)";
 std::string resolve(const std::string& net,const LinkMapping& m){for(auto p:{&m.rebound_som_rails,&m.vcco_rail_map,&m.function_map,&m.pudc_straps}){auto it=p->find(net);if(it!=p->end())return it->second;}return net;}
-bool power(const std::string& net){return starts(net,"+")||net=="VBUS"||starts(net,"VDD")||starts(net,"VCC");}
+bool power(const std::string& net){
+    const auto slash=net.rfind('/');
+    std::string base=slash==std::string::npos?net:net.substr(slash+1);
+    for(char& c:base)if(c>='a'&&c<='z')c=static_cast<char>(c-'a'+'A');
+    return starts(net,"+")||base=="VBUS"||ends(base,"_VBUS")||starts(net,"VDD")||starts(net,"VCC");
+}
 }
 double PcbRailAmpacity::util()const{return capacity_a()>0?current_a/capacity_a():std::numeric_limits<double>::infinity();}
 RailAmpacityResult analyze_rail_ampacity(const std::vector<ProjectCircuit>& sheets,const SheetRoles& roles,const SomInterface& iface,const LinkMapping& mapping,const PowerPolicy& policy){

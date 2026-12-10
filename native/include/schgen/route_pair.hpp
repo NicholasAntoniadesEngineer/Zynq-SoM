@@ -44,6 +44,7 @@ struct KelvinEnds {
 struct PairResult {
     bool coupled = false;
     std::vector<std::size_t> first_items, second_items;
+    std::vector<std::size_t> first_trunk, second_trunk;
     double coupled_length = 0, loose_length = 0, first_length = 0, second_length = 0;
     double min_hop_length = 0;
     std::size_t opened = 0, vias = 0, bumps = 0;

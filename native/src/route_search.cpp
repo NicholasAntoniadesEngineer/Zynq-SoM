@@ -13,6 +13,11 @@
 #include <unordered_set>
 
 namespace schgen::route {
+namespace {
+constexpr NamedConstant ep_vip_min_span{"ep_vip_min_span", 2.0e6, "nm", "policy",
+    "minimum square exposed-pad span on a reference plane net to place a 2x2 thermal and ground via-in-pad array"};
+[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span};
+}
 
 CongestionMap::CongestionMap(const Board& board, Nm pitch) : box(board.outline), cell(std::max<Nm>(1, pitch)), layers(board.rules.layers.size()) {
     columns = std::max<std::size_t>(1, static_cast<std::size_t>((box.x1 - box.x0 + cell - 1) / cell));
@@ -682,6 +687,7 @@ public:
         if (known != drilled_.end()) return known->second;
         const Point at = point(hub);
         const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
+        const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
         std::array<Item, 2> probes;
         std::array<bool, 2> open{};
         for (std::size_t index = 0; index < probes.size(); ++index) {
@@ -690,7 +696,7 @@ public:
             probes[index] = via(board_, which > 0 ? net_ : partner_, beside(at, heading, by));
             const Item& probe = probes[index];
             open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe) &&
-                          (!setup_.strict_dam || world_.has_pad_mask_dam(probe, mask_dam));
+                          (!setup_.strict_dam || world_.has_pad_mask_dam(probe, mask_dam, vip_inset));
         }
         bool clear = open[0] && open[1];
         for (std::size_t index = 0; index < probes.size(); ++index) {
@@ -827,9 +833,10 @@ public:
 
 
     bool gang_has_mask_dam(Point hub, Nm dam) const {
-        if (gang_.empty()) return world_.has_pad_mask_dam(via(board_, net_, hub), dam);
+        const Nm vip_inset = setup_.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : 0;
+        if (gang_.empty()) return world_.has_pad_mask_dam(via(board_, net_, hub), dam, vip_inset);
         for (const Point& offset : gang_)
-            if (!world_.has_pad_mask_dam(via(board_, net_, {hub.x + offset.x, hub.y + offset.y}), dam)) return false;
+            if (!world_.has_pad_mask_dam(via(board_, net_, {hub.x + offset.x, hub.y + offset.y}), dam, vip_inset)) return false;
         return true;
     }
 
@@ -2038,9 +2045,10 @@ public:
             std::uint8_t& cached = arena.via_point_cache[key];
             if (cached != 0) return cached == 2;
             const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
+            const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
             const Item probe = via(board_, which > 0 ? net_ : partner_, pt);
             const bool ok = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe) &&
-                            (!setup_.strict_dam || world_.has_pad_mask_dam(probe, mask_dam)) && world_.pierces_safely(probe);
+                            (!setup_.strict_dam || world_.has_pad_mask_dam(probe, mask_dam, vip_inset)) && world_.pierces_safely(probe);
             cached = ok ? 2 : 1;
             return ok;
         };
@@ -2789,6 +2797,53 @@ void snap_end_to_point(const World& world, const SearchSetup& setup, Path& path,
             return;
         }
     }
+    const double min_gap = constants::min_split_gap.value;
+    if (length_of(end_pt, target) < min_gap) {
+        const auto angle_ok = [&](Point next_pt) -> bool {
+            const Nm wx = next_pt.x - other_pt.x, wy = next_pt.y - other_pt.y;
+            if (dot_vec(vx, vy, wx, wy) < 0) return false;
+            if (path.items.size() >= 2) {
+                const Item& adj = at_start ? path.items[1] : path.items[path.items.size() - 2];
+                if (adj.kind == ItemKind::track && adj.first == proto.first && adj.shape.count >= 2) {
+                    const Point adj_near = at_start ? adj.shape.core[0] : adj.shape.core[1];
+                    const Point adj_far = at_start ? adj.shape.core[1] : adj.shape.core[0];
+                    if (adj_near == other_pt && dot_vec(other_pt.x - adj_far.x, other_pt.y - adj_far.y, wx, wy) < 0) return false;
+                }
+            }
+            return true;
+        };
+        const Nm dx = target.x - other_pt.x, dy = target.y - other_pt.y;
+        const Nm adx = std::abs(dx), ady = std::abs(dy);
+        if (dx != 0 && dy != 0 && adx != ady) {
+            const Nm diag = std::min(adx, ady);
+            const Nm sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+            const Point mid_diag{other_pt.x + sx * diag, other_pt.y + sy * diag};
+            const Point mid_str = adx > ady ? Point{other_pt.x + sx * (adx - ady), other_pt.y} : Point{other_pt.x, other_pt.y + sy * (ady - adx)};
+            for (const Point mid : {mid_diag, mid_str}) {
+                if (length_of(other_pt, mid) < min_gap || length_of(mid, target) < min_gap || !angle_ok(mid)) continue;
+                const Item seg1 = at_start ? make_seg(mid, other_pt) : make_seg(other_pt, mid);
+                const Item seg2 = at_start ? make_seg(target, mid) : make_seg(mid, target);
+                if (!snap_allowed(world, setup, seg1) || !snap_allowed(world, setup, seg2)) continue;
+                path.length += length_of(other_pt, mid) + length_of(mid, target) - length_of(other_pt, end_pt);
+                if (at_start) {
+                    path.items.front() = seg1;
+                    path.items.insert(path.items.begin(), seg2);
+                } else {
+                    path.items.back() = seg1;
+                    path.items.push_back(seg2);
+                }
+                return;
+            }
+        }
+        if (angle_ok(target)) {
+            const Item direct = at_start ? make_seg(target, other_pt) : make_seg(other_pt, target);
+            if (snap_allowed(world, setup, direct)) {
+                path.length += length_of(other_pt, target) - length_of(other_pt, end_pt);
+                (at_start ? path.items.front() : path.items.back()) = direct;
+                return;
+            }
+        }
+    }
     const auto try_octilinear = [&](Point anchor, bool allow_merge) -> bool {
         const Nm dx = target.x - anchor.x, dy = target.y - anchor.y;
         const Nm adx = std::abs(dx), ady = std::abs(dy);
@@ -3050,12 +3105,6 @@ SearchResult checked(const World& world, const SearchSetup& setup, int net, cons
         fine.opened += exact.opened;
         exact = std::move(fine);
     }
-    if (!exact.path && !exact.exhausted && active.strict_dam) {
-        active.strict_dam = false;
-        SearchResult relaxed = search(world, active, net, sources, goals, false);
-        relaxed.opened += exact.opened;
-        exact = std::move(relaxed);
-    }
     if (!exact.path || (setup.soft_from != 0 && !exact.crossed.empty())) return exact;
     const bool sound = sound_path(world, active, *exact.path);
     if (sound) {
@@ -3082,16 +3131,11 @@ SearchResult find_path_to(const World& world, const SearchSetup& setup, int net,
         retry.opened += exact.opened;
         exact = std::move(retry);
     }
-    if (!exact.path && !exact.exhausted && active.strict_dam) {
-        active.strict_dam = false;
-        SearchResult relaxed = search(world, active, net, sources, {}, false, &spot);
-        relaxed.opened += exact.opened;
-        exact = std::move(relaxed);
-    }
     if (!exact.path) return exact;
     const bool sound = sound_path(world, active, *exact.path);
     if (sound) {
         snap_path_end(world, active, net, *exact.path, true, sources);
+        snap_end_to_point(world, active, *exact.path, false, goal);
         widen_necked_path(world, active, net, *exact.path);
         return exact;
     }
@@ -3099,6 +3143,7 @@ SearchResult find_path_to(const World& world, const SearchSetup& setup, int net,
     guarded.opened += exact.opened;
     if (guarded.path) {
         snap_path_end(world, active, net, *guarded.path, true, sources);
+        snap_end_to_point(world, active, *guarded.path, false, goal);
         widen_necked_path(world, active, net, *guarded.path);
     }
     return guarded;
@@ -3428,23 +3473,53 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         return std::nullopt;
     };
     const Nm vip_inset_nm = static_cast<Nm>(constants::vip_edge_inset.value);
-    const Nm via_rad = board.rules.vias[entry.via].pad / 2;
-    if (board.rules.pad_vias) {
-        if (contains_disc(pad.shape, centre, via_rad + vip_inset_nm)) {
-            std::vector<std::size_t> direct_fails(quad_count, 0);
-            std::vector<Point> direct_deferred;
-            if (auto direct = consider(centre, true, vip_inset_nm, false, false, 1, direct_fails, direct_deferred)) return *direct;
-        } else if (contains_disc(pad.shape, centre, via_rad)) {
-            std::vector<std::size_t> direct_fails(quad_count, 0);
-            std::vector<Point> direct_deferred;
-            if (auto direct = consider(centre, true, 0, false, false, 1, direct_fails, direct_deferred)) return *direct;
+    const ViaKind& vk = board.rules.vias[entry.via];
+    const Nm via_rad = vk.pad / 2;
+    const Box pad_box = pad.shape.bound();
+    const Nm ep_min = static_cast<Nm>(ep_vip_min_span.value);
+    const Nm ep_sep = std::max({vk.pad + entry.clearance, vk.drill + board.rules.hole_spacing, (vk.drill + vk.pad) / 2 + board.rules.hole_clearance}) + 1;
+    std::vector<std::pair<bool, Nm>> tiers{{true, vip_inset_nm}, {true, 0}};
+    if (!setup.strict_dam) tiers.emplace_back(false, 0);
+    for (const auto& [require_dam, vip_inset] : tiers) {
+        if (board.rules.pad_vias && require_dam && vip_inset > 0 && pad.first == pad.last && board.references.count(net) != 0 &&
+            pad_box.x1 - pad_box.x0 >= ep_min && pad_box.y1 - pad_box.y0 >= ep_min) {
+            const Nm off_x = (pad_box.x1 - pad_box.x0) / static_cast<Nm>(quad_count);
+            const Nm off_y = (pad_box.y1 - pad_box.y0) / static_cast<Nm>(quad_count);
+            if (2 * off_x >= ep_sep && 2 * off_y >= ep_sep) {
+                const Nm group_rad = off_x + off_y + via_rad;
+                const Nm group_drill = 2 * (off_x + off_y) + vk.drill;
+                const Item group_probe{ItemKind::via, net, vk.first, vk.last, disc(centre, group_rad), group_drill, {}, 0};
+                if (world.pierces_safely(group_probe)) {
+                    const std::array grid_pts{
+                        Point{centre.x - off_x, centre.y - off_y},
+                        Point{centre.x + off_x, centre.y - off_y},
+                        Point{centre.x - off_x, centre.y + off_y},
+                        Point{centre.x + off_x, centre.y + off_y},
+                    };
+                    std::vector<Item> array_vias;
+                    for (const Point pt : grid_pts) {
+                        if (!contains_disc(pad.shape, pt, via_rad + vip_inset)) continue;
+                        std::vector<std::size_t> q_fails(quad_count, 0);
+                        std::vector<Point> q_def;
+                        if (auto hit = consider(pt, require_dam, vip_inset, false, false, 1, q_fails, q_def);
+                            hit && hit->path && hit->path->items.size() == 1 && hit->crossed.empty()) {
+                            array_vias.push_back(hit->path->items.front());
+                        }
+                    }
+                    if (array_vias.size() >= 2) {
+                        SearchResult grouped;
+                        grouped.opened = result.opened;
+                        grouped.path = Path{std::move(array_vias), 0, 0};
+                        grouped.path->vias = grouped.path->items.size();
+                        return grouped;
+                    }
+                }
+            }
         }
-    }
-    for (const auto& [require_dam, vip_inset] : {std::pair<bool, Nm>{true, vip_inset_nm}, std::pair<bool, Nm>{true, 0}, std::pair<bool, Nm>{false, 0}}) {
-        if (!require_dam && board.rules.pad_vias && contains_disc(pad.shape, centre, via_rad)) {
+        if (board.rules.pad_vias && contains_disc(pad.shape, centre, via_rad + vip_inset)) {
             std::vector<std::size_t> direct_fails(quad_count, 0);
             std::vector<Point> direct_deferred;
-            if (auto direct = consider(centre, false, 0, false, false, 1, direct_fails, direct_deferred)) return *direct;
+            if (auto direct = consider(centre, require_dam, vip_inset, false, false, 1, direct_fails, direct_deferred)) return *direct;
         }
         if (auto found = run_pass(require_dam, vip_inset, false)) return *found;
         if (require_dam && !result.exhausted && !setup.narrowest) {

@@ -454,6 +454,15 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
             for (std::size_t part = 0; part < count; ++part)
                 if (unit[part] && member[part] && !kernel.parked(part)) {
                     if (!kernel.movable_alone(part) && !kernel.release(part)) {
+                        const bool owns_pour = std::any_of(problem.reserves.begin(), problem.reserves.end(),
+                                                           [&](const Reserve& reserve) {
+                                                               return reserve.pour && reserve.pour->owner == part;
+                                                           });
+                        if (owns_pour && (face_neutral(problem, part) || kernel.placement()[part].face == face)) {
+                            seated[part] = 1;
+                            unit[part] = 0;
+                            continue;
+                        }
                         failed = problem.parts[part].reference + " cannot be lifted from its reserved field";
                         return false;
                     }
@@ -505,7 +514,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                 unit[rule.lead] = 1;
             }
             const std::string lead = lead_group();
-            bool started = std::any_of(group.begin(), group.end(), [&](std::size_t part) { return !member[part]; });
+            bool started = std::any_of(group.begin(), group.end(), [&](std::size_t part) { return !member[part] || seated[part] != 0; });
             const auto clustered = [&](std::size_t due) -> bool {
                 for (const std::size_t sensor : group) {
                     if (!member[sensor] || !unit[sensor] || seated[sensor]) continue;

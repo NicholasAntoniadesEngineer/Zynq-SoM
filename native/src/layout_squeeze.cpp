@@ -711,6 +711,8 @@ Bundles bundle(const Problem& problem) {
         if (rule.sense == Sense::at_most && rule.rigid) join(rule.anchor, rule.member);
     for (const auto& rule : problem.constraints.nearest_gaps)
         for (const std::size_t member : rule.members) join(rule.anchor, member);
+    for (const auto& rule : problem.constraints.face_pairs)
+        if (rule.or_under) join(rule.first, rule.second);
     for (const auto& reserve : problem.reserves) {
         std::optional<std::size_t> hub;
         for (const std::size_t member : reserve.members) {

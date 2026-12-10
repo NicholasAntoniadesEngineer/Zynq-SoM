@@ -101,8 +101,8 @@ std::size_t unmet_count(const Kernel& kernel) {
     for (const auto& [lead, part] : path_face_pairs(problem))
         if (kernel.placement()[lead].face != kernel.placement()[part].face) ++count;
     for (const PadGap& rule : problem.constraints.soft_gaps)
-        if (rule.same_face && !pair_faced(problem, kernel.board(), rule.anchor, kernel.placement()[rule.anchor],
-                                          rule.member, kernel.placement()[rule.member], rule.or_under))
+        if (rule.same_face && !pair_faced_under(problem, kernel.board(), rule.anchor, kernel.placement()[rule.anchor],
+                                                rule.member, kernel.placement()[rule.member], rule.or_under))
             ++count;
     for (const NetOrder& rule : net_orders_of(problem))
         if (!net_order_met(problem, rule, kernel.placement(), rule.lead, nullptr)) ++count;
@@ -238,8 +238,8 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
     for (const PadGap* next : tightest) {
         const PadGap& rule = *next;
         const auto faced = [&] {
-            return pair_faced(problem, kernel.board(), rule.anchor, kernel.placement()[rule.anchor], rule.member,
-                              kernel.placement()[rule.member], rule.or_under);
+            return pair_faced_under(problem, kernel.board(), rule.anchor, kernel.placement()[rule.anchor], rule.member,
+                                    kernel.placement()[rule.member], rule.or_under);
         };
         if (!rule.same_face || faced()) continue;
         const std::string subject = problem.parts[rule.member].reference + " -> " + problem.parts[rule.anchor].reference;
@@ -1739,8 +1739,8 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
         result.convergence = result.paths.report + (result.construct ? construct_summary(*result.construct) : std::string()) + convergence_text(result, left) + illegal_entry + illegal_separated + listed("after repair");
         const Problem& entry = attracted.problem();
         for (const PadGap& rule : entry.constraints.soft_gaps)
-            if (rule.same_face && !pair_faced(entry, attracted.board(), rule.anchor, attracted.placement()[rule.anchor], rule.member,
-                                              attracted.placement()[rule.member], rule.or_under))
+            if (rule.same_face && !pair_faced_under(entry, attracted.board(), rule.anchor, attracted.placement()[rule.anchor], rule.member,
+                                                    attracted.placement()[rule.member], rule.or_under))
                 result.convergence += "LEFT " + entry.parts[rule.member].reference + " -> " + entry.parts[rule.anchor].reference +
                                       " (" + rule.source + ") on the other face: " + seat_obstacles(attracted, rule, settings.pitch) + "\n";
         for (const auto& [lead, part] : path_face_pairs(entry))
@@ -1793,9 +1793,9 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
         if (net_order_met(problem, rule, attracted.placement(), rule.lead, nullptr))
             held.constraints.net_orders.push_back(std::move(rule));
     for (const PadGap& rule : problem.constraints.soft_gaps)
-        if (rule.same_face && pair_faced(problem, attracted.board(), rule.anchor,
-                                          attracted.placement()[rule.anchor], rule.member,
-                                          attracted.placement()[rule.member], rule.or_under)) {
+        if (rule.same_face && pair_faced_under(problem, attracted.board(), rule.anchor,
+                                               attracted.placement()[rule.anchor], rule.member,
+                                               attracted.placement()[rule.member], rule.or_under)) {
             held.constraints.face_pairs.push_back({rule.anchor, rule.member, "face of " + rule.source, rule.or_under});
             ++result.faced;
         } else if (rule.same_face) {

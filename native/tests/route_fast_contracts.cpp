@@ -149,6 +149,20 @@ constexpr Nm tri_branch_y = 7 * unit;
 constexpr Nm tri_dst_x = 14 * unit;
 constexpr Nm tri_dst_y = 10 * unit;
 constexpr Nm narrow_drop_w = 2 * unit / 10;
+constexpr Nm wide_cluster_w = 6 * unit / 10;
+constexpr Nm wide_gap_x = 992 * unit / 100;
+constexpr Nm wide_pin_y2 = 92 * unit / 10;
+constexpr Nm wide_graze_y = 846 * unit / 100;
+constexpr Nm wide_graze_x0 = 6 * unit;
+constexpr Nm wide_spear_x = 115 * unit / 10;
+constexpr Nm wide_turn_x = 11 * unit;
+constexpr Nm wide_turn_y = 87 * unit / 10;
+constexpr Nm wide_dst_y = 86 * unit / 10;
+constexpr Nm wide_dst_x = 16 * unit;
+constexpr Nm via_off_52 = 52 * unit / 1000;
+constexpr Nm via_off_40 = 40 * unit / 1000;
+constexpr Nm narrow_vip_w = 532 * unit / 1000;
+constexpr Nm narrow_vip_h = 900 * unit / 1000;
 }
 
 int checks = 0;
@@ -1631,6 +1645,176 @@ void pour_guard_progressive_dinic_and_cache_equivalence() {
     require(pguard.holds(pwr), "parallel PourGuard must preserve combined parallel ampacity");
 }
 
+void wide_track_overlapping_cluster_cleanup() {
+    using namespace fixture;
+    const int pwr = 0;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0},
+        {"POWER", wide_cluster_w, power_clear, 0},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 1}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"PWR_BUS", 1}};
+    board.fixed.push_back(rect_pad(pwr, {power_x0, power_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(pwr, {via_two_x, power_y}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(pwr, {via_two_x, wide_pin_y2}, pad_half, pad_half, "U2.2", 0));
+    board.fixed.push_back(rect_pad(pwr, {wide_dst_x, wide_dst_y}, pad_half, pad_half, "U3.1", 0));
+    board.fixed.push_back(rect_pad(pwr, {wide_graze_x0, clean_y0}, pad_half, pad_half, "U4.1", 0));
+    board.validate();
+    World world(board);
+    world.add(track(board, pwr, 0, {power_x0, power_y}, {wide_gap_x, power_y}));
+    world.add(track(board, pwr, 0, {power_x0, power_y}, {wide_gap_x, power_y}));
+    world.add(track(board, pwr, 0, {via_two_x, power_y}, {via_two_x, wide_pin_y2}));
+    world.add(track(board, pwr, 0, {wide_graze_x0, clean_y0}, {wide_graze_x0, wide_graze_y}));
+    world.add(track(board, pwr, 0, {wide_graze_x0, wide_graze_y}, {via_two_x, wide_graze_y}));
+    world.add(track(board, pwr, 0, {via_two_x, power_y}, {via_two_x + tri_step, power_y}));
+    world.add(track(board, pwr, 0, {via_two_x + tri_step, power_y}, {via_two_x + tri_step, power_y + tri_step}));
+    world.add(track(board, pwr, 0, {via_two_x, power_y}, {via_two_x + tri_step, power_y + tri_step}));
+    world.add(track(board, pwr, 0, {via_two_x, wide_pin_y2}, {wide_spear_x, wide_pin_y2}));
+    world.add(track(board, pwr, 0, {wide_spear_x, wide_pin_y2}, {wide_turn_x, wide_turn_y}));
+    world.add(track(board, pwr, 0, {wide_turn_x, wide_turn_y}, {wide_turn_x, wide_dst_y}));
+    world.add(track(board, pwr, 0, {wide_turn_x, wide_dst_y}, {wide_dst_x, wide_dst_y}));
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    setup.resume = true;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "wide-track overlapping cluster must remain fully connected after cleanup");
+    const std::vector<Item> routed = world.routed();
+    std::set<std::tuple<int, std::size_t, Nm, Nm, Nm, Nm>> seen;
+    for (const Item& item : routed) {
+        if (item.kind != ItemKind::track || item.shape.count < 2) continue;
+        const Point p0 = item.shape.core[0], p1 = item.shape.core[1];
+        require(length_of(p0, p1) >= constants::min_split_gap.value, "wide-track cluster cleanup must leave zero segments under 0.05 mm");
+        const bool swap = p1.x < p0.x || (p1.x == p0.x && p1.y < p0.y);
+        const Point lo = swap ? p1 : p0, hi = swap ? p0 : p1;
+        require(seen.insert({item.net, item.first, lo.x, lo.y, hi.x, hi.y}).second, "wide-track cluster cleanup must leave zero duplicate segments");
+    }
+    for (std::size_t i = 0; i < routed.size(); ++i) {
+        const Item& a = routed[i];
+        if (a.kind != ItemKind::track || a.shape.count < 2) continue;
+        for (std::size_t j = i + 1; j < routed.size(); ++j) {
+            const Item& b = routed[j];
+            if (b.kind != ItemKind::track || b.shape.count < 2 || b.net != a.net || b.first != a.first) continue;
+            for (std::size_t ea = 0; ea < 2; ++ea)
+                for (std::size_t eb = 0; eb < 2; ++eb) {
+                    if (a.shape.core[ea] != b.shape.core[eb]) continue;
+                    const Point v = a.shape.core[ea];
+                    const Point oa = a.shape.core[1 - ea], ob = b.shape.core[1 - eb];
+                    require(vec_dot(v, oa, ob) <= 0, "wide-track cluster cleanup must leave zero acute vertices");
+                }
+        }
+    }
+    const CheckReport clean = verify(board, routed);
+    require(fault_summary(clean).empty(), "wide-track cluster cleanup must pass verify cleanly: " + fault_summary(clean));
+}
+
+void snap_via_center_and_heal_acute_preservation() {
+    using namespace fixture;
+    const int sig = 0;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {{"Default", track_width, clearance, 0}};
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 1}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"SIG_VIA", 0}};
+    board.fixed.push_back(rect_pad(sig, {power_x0, track_row_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(sig, {power_x1, track_row_y}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(sig, {tri_dst_x, clean_y0}, pad_half, pad_half, "U3.1", 0));
+    board.validate();
+    World world(board);
+    world.add(track(board, sig, 0, {power_x0, track_row_y + via_off_52}, {via_one_x, track_row_y + via_off_52}));
+    world.add(via(board, sig, {via_one_x, track_row_y}));
+    world.add(track(board, sig, 1, {via_one_x, track_row_y}, {via_two_x, track_row_y}));
+    world.add(via(board, sig, {via_two_x, track_row_y}));
+    world.add(track(board, sig, 0, {via_two_x, track_row_y + via_off_40}, {power_x1, track_row_y + via_off_40}));
+    world.add(track(board, sig, 0, {via_two_x, track_row_y + via_off_40}, {tri_dst_x, clean_y0 + via_off_40}));
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    setup.resume = true;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "via-center preservation board must remain fully connected");
+    const std::vector<Item> routed = world.routed();
+    std::size_t via_count = 0;
+    for (const Item& v : routed) {
+        if (v.kind != ItemKind::via || v.net != sig) continue;
+        ++via_count;
+        const bool centered = std::any_of(routed.begin(), routed.end(), [&](const Item& seg) {
+            return seg.kind == ItemKind::track && seg.shape.count >= 2 && seg.net == sig && seg.first == 0 &&
+                   (seg.shape.core[0] == v.shape.core[0] || seg.shape.core[1] == v.shape.core[0]);
+        });
+        require(centered, "every 0.45 mm via must retain an F.Cu track endpoint centered exactly on its center after heal_acute_bends");
+    }
+    require(via_count == 2, "both vias must be preserved on SIG_VIA");
+    const CheckReport clean = verify(board, routed);
+    require(fault_summary(clean).empty(), "via-center preservation board must pass verify cleanly: " + fault_summary(clean));
+}
+
+void narrow_pad_vip_inset_plane_drop() {
+    using namespace fixture;
+    const int gnd = 0;
+    const std::size_t rear = four_layers - 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {{"Default", track_width, clearance, 0}};
+    board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.references = {gnd};
+    board.nets = {{"GND", 0}};
+    const Point pad_c{wall_x, branch_mid_y};
+    board.fixed.push_back(rect_pad(gnd, pad_c, narrow_vip_w / 2, narrow_vip_h / 2, "U1.1", 0));
+    board.validate();
+    World world(board);
+    const Nm dam = static_cast<Nm>(constants::pad_mask_dam.value);
+    const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
+    require(!world.has_pad_mask_dam(via(board, gnd, pad_c), dam, vip_inset),
+            "0.45 mm via dead-center in 0.532 mm pad leaves 0.041 mm inset and must fail 0.050 mm vip_edge_inset check");
+    SearchSetup ss;
+    ss.pitch = search_pitch;
+    ss.strict_dam = true;
+    const SearchResult drop = find_plane_drop(world, ss, gnd, {0});
+    require(drop.path.has_value(), "find_plane_drop on narrow 0.532 mm pad with strict_dam must succeed: " + drop.note);
+    bool found_via = false;
+    for (const Item& item : drop.path->items) {
+        if (item.kind != ItemKind::via) continue;
+        found_via = true;
+        require(apart(item.shape, board.fixed.front().shape, 0), "plane-drop via on 0.532 mm pad must drop strictly outside the pad");
+        require(apart(item.shape, board.fixed.front().shape, dam), "plane-drop via on 0.532 mm pad must preserve at least 0.12 mm solder-mask dam");
+    }
+    require(found_via, "find_plane_drop must place a via");
+    const CheckReport clean = verify(board, drop.path->items);
+    require(fault_summary(clean).empty(), "narrow 0.532 mm pad plane drop must pass verify cleanly: " + fault_summary(clean));
+}
+
 }
 
 int main() {
@@ -1657,6 +1841,9 @@ int main() {
         micro_triangle_collapse_and_anchored_acute_heal();
         truthful_plane_net_least_width_summary();
         pour_guard_progressive_dinic_and_cache_equivalence();
+        wide_track_overlapping_cluster_cleanup();
+        snap_via_center_and_heal_acute_preservation();
+        narrow_pad_vip_inset_plane_drop();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

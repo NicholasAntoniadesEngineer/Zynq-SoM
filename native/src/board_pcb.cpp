@@ -1,4 +1,5 @@
 #include "schgen/board_pcb.hpp"
+#include "pcb_emit_internal.hpp"
 #include "schgen/constraints.hpp"
 #include "schgen/module_symbols.hpp"
 #include "schgen/land_spacing.hpp"
@@ -704,6 +705,11 @@ RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string
     if (!ready.ready())
         return {board_text, ready.report, route::setup_text(setup), "not route ready, " + std::to_string(ready.findings()) + " findings (reports/route_ready.txt)", false, false, ready.report};
     route::RoutedBoard routed = route::route_board(board_text, project, setup);
+    if (!routed.board_text.empty()) {
+        const PcbEmitPolicy policy = pcb_emit_policy(stage.inputs.floorplan.project);
+        routed.board_text =
+            pcb_emission::refresh_routed_silkscreen(stage.placement.model, policy, routed.board_text);
+    }
     return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), std::move(routed.left), routed.complete, true, ready.report};
 }
 PouredBoard pour_power_layers(const BoardPcbStage& stage, const std::string& project_text, const PcbEmitPolicy& policy, std::size_t power_seeds, std::size_t threads) {
