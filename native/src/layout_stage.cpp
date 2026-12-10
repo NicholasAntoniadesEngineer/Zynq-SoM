@@ -283,13 +283,43 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
                         return rebuilt.arranged == 1 && rebuilt.unseated.empty() && faced();
                     }))
             continue;
-        attempt({"4", rule.source, subject, "widen every side one step at a time and reseat"}, [&] {
+        if (attempt({"4", rule.source, subject, "widen every side one step at a time and reseat"}, [&] {
             for (std::size_t step = 0; step < static_cast<std::size_t>(constants::widen_steps.value); ++step) {
                 for (const Side side : {Side::north, Side::south, Side::west, Side::east})
                     widen(kernel, settings, side, settings.first_step);
                 if (seat_faced(kernel, rule, coarse, wide, true, aside)) return true;
             }
             return false;
+        }))
+            continue;
+        attempt({"4", rule.source, subject, "relax derived holds frozen on the opposite face and reseat"}, [&] {
+            if (kernel.placement()[rule.member].face != opposite(kernel.placement()[rule.anchor].face)) return false;
+            std::vector<std::size_t> relaxed;
+            for (std::size_t ri = 0; ri < problem.constraints.pad_gaps.size(); ++ri) {
+                const PadGap& hold = problem.constraints.pad_gaps[ri];
+                if (!hold.derived || !hold.rigid || hold.path || hold.sense != Sense::at_most) continue;
+                if (hold.member == rule.member || hold.anchor == rule.member) relaxed.push_back(ri);
+            }
+            if (relaxed.empty()) return false;
+            const Board& b = kernel.board();
+            const Nm board_span = std::min(
+                static_cast<Nm>(std::ceil(std::hypot(static_cast<double>(b.width), static_cast<double>(b.height)))),
+                static_cast<Nm>(constants::span_limit.value));
+            for (const std::size_t ri : relaxed)
+                kernel.set_derived_hold(ri, std::max(kernel.pad_gap_limit(ri), board_span));
+            const bool seated = seat_faced(kernel, rule, settings.pitch, near, false, aside) ||
+                                seat_faced(kernel, rule, settings.pitch, near, true, aside) ||
+                                seat_faced(kernel, rule, coarse, wide, true, aside);
+            if (!seated) return false;
+            const Nm slack = hold_policy().hold_slack;
+            for (const std::size_t ri : relaxed) {
+                const PadGap& hold = problem.constraints.pad_gaps[ri];
+                const Nm tightened = std::max(
+                    hold.limit,
+                    std::max(hold.reach, pad_gap_length(problem, hold, kernel.placement())) + slack);
+                kernel.set_derived_hold(ri, tightened);
+            }
+            return true;
         });
     }
     const std::vector<Point> aside_ring = seat_ring(settings.pitch, static_cast<Nm>(constants::aside_reach.value), {0, 0});
@@ -1667,6 +1697,16 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
         seated_board = gathering.board();
     }
     Problem problem = without_cut(stated, result.paths.cut);
+    if (!result.paths.relaxed_parts.empty()) {
+        std::vector<char> relaxed(problem.parts.size(), 0);
+        for (const std::size_t part : result.paths.relaxed_parts)
+            if (part < relaxed.size()) relaxed[part] = 1;
+        const Nm slack = hold_policy().hold_slack;
+        for (PadGap& rule : problem.constraints.pad_gaps)
+            if (!rule.path && rule.derived && rule.rigid && rule.sense == Sense::at_most &&
+                (relaxed[rule.member] || relaxed[rule.anchor]))
+                rule.limit = std::max(rule.limit, std::max(rule.reach, pad_gap_length(problem, rule, placement)) + slack);
+    }
     for (PadGap& rule : problem.constraints.pad_gaps)
         if (rule.path && rule.derived && rule.rigid)
             rule.limit = std::min(rule.limit, std::max(rule.reach, pad_gap_length(problem, rule, placement)) + hold_policy().hold_slack);
@@ -1691,6 +1731,9 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
             throw LayoutError("layout: no seat by rule for some owned parts\n" + construct_summary(*result.construct));
     }
     repair_start(attracted, settings, result, [&](bool separated) { (separated ? illegal_separated : illegal_entry) = listed(separated ? "after connector separation" : "handed over"); });
+    for (std::size_t ri = 0; ri < problem.constraints.pad_gaps.size(); ++ri)
+        if (attracted.pad_gap_limit(ri) > problem.constraints.pad_gaps[ri].limit)
+            problem.constraints.pad_gaps[ri].limit = attracted.pad_gap_limit(ri);
     {
         const std::size_t left = start_debt(attracted);
         result.convergence = result.paths.report + (result.construct ? construct_summary(*result.construct) : std::string()) + convergence_text(result, left) + illegal_entry + illegal_separated + listed("after repair");
@@ -1888,6 +1931,37 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
                         pull_to_owner(crowding.part);
             }
             if (!opened) break;
+        }
+        if (!homed) {
+            std::vector<std::size_t> relaxed;
+            for (std::size_t ri = 0; ri < held.constraints.pad_gaps.size(); ++ri) {
+                const PadGap& rule = held.constraints.pad_gaps[ri];
+                if (!rule.derived || !rule.rigid || rule.path || rule.sense != Sense::at_most) continue;
+                if (rule.member == crowding.part || rule.anchor == crowding.part) relaxed.push_back(ri);
+            }
+            if (!relaxed.empty()) {
+                const Snapshot before_relax = kernel.snapshot();
+                const Board& b = kernel.board();
+                const Nm board_span = std::min(
+                    static_cast<Nm>(std::ceil(std::hypot(static_cast<double>(b.width), static_cast<double>(b.height)))),
+                    static_cast<Nm>(constants::span_limit.value));
+                for (const std::size_t ri : relaxed)
+                    kernel.set_derived_hold(ri, std::max(kernel.pad_gap_limit(ri), board_span));
+                homed = pull_to_owner(crowding.part) || rehome(kernel, {crowding.part}) || rehome(kernel, unit);
+                if (homed) {
+                    const Nm slack = hold_policy().hold_slack;
+                    for (const std::size_t ri : relaxed) {
+                        const PadGap& rule = held.constraints.pad_gaps[ri];
+                        const Nm tightened = std::max(
+                            rule.limit,
+                            std::max(rule.reach, pad_gap_length(held, rule, kernel.placement())) + slack);
+                        kernel.set_derived_hold(ri, tightened);
+                        held.constraints.pad_gaps[ri].limit = tightened;
+                    }
+                } else {
+                    kernel.restore(before_relax);
+                }
+            }
         }
         if (!homed)
             throw LayoutError("layout: " + held.parts[crowding.part].reference +
@@ -2149,6 +2223,9 @@ LaidProblem warm_problem(const Problem& stated, const Placement& handed, const P
                  << (left[index].other < problem.parts.size() && left[index].other != left[index].part ? "/" + problem.parts[left[index].other].reference : std::string());
         throw LayoutError("layout: " + text.str() + "\n" + result.convergence);
     }
+    for (std::size_t ri = 0; ri < problem.constraints.pad_gaps.size(); ++ri)
+        if (kernel.pad_gap_limit(ri) > problem.constraints.pad_gaps[ri].limit)
+            problem.constraints.pad_gaps[ri].limit = kernel.pad_gap_limit(ri);
     result.convergence = text.str() + result.convergence;
     result.paths.report = text.str();
     result.paths.cut = cut;

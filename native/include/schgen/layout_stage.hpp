@@ -40,6 +40,7 @@ inline constexpr std::array stage_registry{widen_steps, spread_rounds, tap_evict
 struct PathSeating {
     std::string report;
     std::vector<std::pair<std::size_t, std::size_t>> cut;
+    std::vector<std::size_t> relaxed_parts;
 };
 struct RepairRow {
     std::string level, rule, subject, action;

@@ -3739,16 +3739,22 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states) {
                                                                      v.y + static_cast<Nm>(std::llround(static_cast<double>(pt_short.y - v.y) * frac))};
                                         const Point p1 = project_along_leg(v, pt_long, p2, false);
                                         if (p1 == v || p2 == v) continue;
+                                        if (p1 != p2 && dot128(p1, v, p1, p2) > 0) continue;
+                                        if (pt_long != p1 && p1 != p2 && dot128(p1, pt_long, p1, p2) > 0) continue;
                                         if (p1 != p2 && p2 != pt_short && dot128(p2, p1, p2, pt_short) > 0) continue;
                                         const Point short_next = pt_short != p2 ? p2 : p1;
                                         if (short_next != pt_short && !no_acute_at(pt_short, short_next, layer, it_short, e_long, e_short)) continue;
                                         if (p1 == pt_long && p1 != p2 && !no_acute_at(pt_long, p2, layer, it_long, e_long, e_short)) continue;
+                                        if (p1 != p2 && !no_acute_at(p1, p2, layer, it_short, e_long, e_short)) continue;
                                         std::vector<Item> pieces;
                                         if (pt_long != p1) pieces.push_back(make_seg(it_long, pt_long, p1, it_long.shape.radius));
                                         if (p1 != v) pieces.push_back(make_seg(it_long, p1, v, std::max(it_long.shape.radius, it_short.shape.radius)));
                                         if (pt_short != p2) pieces.push_back(make_seg(it_short, pt_short, p2, it_short.shape.radius));
                                         if (p2 != p1) pieces.push_back(make_seg(it_short, p2, p1, it_short.shape.radius));
-                                        if (commit_replace(e_long, e_short, pieces)) {
+                                        const bool tiny_piece = std::any_of(pieces.begin(), pieces.end(), [&](const Item& seg) {
+                                            return length_of(seg.shape.core[0], seg.shape.core[1]) < micro_lim;
+                                        });
+                                        if (!tiny_piece && commit_replace(e_long, e_short, pieces)) {
                                             touched.insert(e_long);
                                             touched.insert(e_short);
                                             healed_v = true;
@@ -3771,7 +3777,11 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states) {
                                                 if (pt_short != p2) oct_pieces.push_back(make_seg(it_short, pt_short, p2, it_short.shape.radius));
                                                 for (std::size_t m = 0; m + 1 < pts.size(); ++m)
                                                     if (pts[m] != pts[m + 1]) oct_pieces.push_back(make_seg(it_short, pts[m], pts[m + 1], it_short.shape.radius));
-                                                if (commit_replace(e_long, e_short, oct_pieces)) {
+                                                const bool tiny_oct = std::any_of(oct_pieces.begin(), oct_pieces.end(), [&](const Item& seg) {
+                                                    return length_of(seg.shape.core[0], seg.shape.core[1]) < micro_lim;
+                                                });
+                                                if (!tiny_oct && no_acute_at(p1, last_knee, layer, it_short, e_long, e_short) &&
+                                                    commit_replace(e_long, e_short, oct_pieces)) {
                                                     touched.insert(e_long);
                                                     touched.insert(e_short);
                                                     healed_v = true;
@@ -3822,14 +3832,20 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states) {
                                                              v.y + static_cast<Nm>(std::llround(static_cast<double>(pt_short.y - v.y) * frac))};
                                 const Point p1 = project_along_leg(v, pt_long, p2, false);
                                 if (p1 == v || p2 == v) continue;
+                                if (p1 != p2 && dot128(p1, v, p1, p2) > 0) continue;
+                                if (pt_long != p1 && p1 != p2 && dot128(p1, pt_long, p1, p2) > 0) continue;
                                 if (p1 != p2 && p2 != pt_short && dot128(p2, p1, p2, pt_short) > 0) continue;
                                 const Point short_next = pt_short != p2 ? p2 : p1;
                                 if (short_next != pt_short && !no_acute_at(pt_short, short_next, layer, it_short, e_long, e_short)) continue;
                                 if (p1 == pt_long && p1 != p2 && !no_acute_at(pt_long, p2, layer, it_long, e_long, e_short)) continue;
+                                if (p1 != p2 && !no_acute_at(p1, p2, layer, it_short, e_long, e_short)) continue;
                                 std::vector<Item> pieces;
                                 if (pt_short != p2) pieces.push_back(make_seg(it_short, pt_short, p2, it_short.shape.radius));
                                 if (p2 != p1) pieces.push_back(make_seg(it_short, p2, p1, it_short.shape.radius));
-                                if (commit_replace_one(e_short, pieces)) {
+                                const bool tiny_piece = std::any_of(pieces.begin(), pieces.end(), [&](const Item& seg) {
+                                    return length_of(seg.shape.core[0], seg.shape.core[1]) < micro_lim;
+                                });
+                                if (!tiny_piece && commit_replace_one(e_short, pieces)) {
                                     touched.insert(e_short);
                                     healed_v = true;
                                     pass_changed = true;
@@ -3849,7 +3865,11 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states) {
                                         if (pt_short != p2) oct_pieces.push_back(make_seg(it_short, pt_short, p2, it_short.shape.radius));
                                         for (std::size_t m = 0; m + 1 < pts.size(); ++m)
                                             if (pts[m] != pts[m + 1]) oct_pieces.push_back(make_seg(it_short, pts[m], pts[m + 1], it_short.shape.radius));
-                                        if (commit_replace_one(e_short, oct_pieces)) {
+                                        const bool tiny_oct = std::any_of(oct_pieces.begin(), oct_pieces.end(), [&](const Item& seg) {
+                                            return length_of(seg.shape.core[0], seg.shape.core[1]) < micro_lim;
+                                        });
+                                        if (!tiny_oct && no_acute_at(p1, last_knee, layer, it_short, e_long, e_short) &&
+                                            commit_replace_one(e_short, oct_pieces)) {
                                             touched.insert(e_short);
                                             healed_v = true;
                                             pass_changed = true;

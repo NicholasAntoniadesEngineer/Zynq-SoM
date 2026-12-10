@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace schgen::route {
@@ -124,6 +125,7 @@ private:
     };
     struct Tile {
         std::unordered_map<Site, bool, SiteHash> verdicts;
+        std::unordered_map<Site, bool, SiteHash> block_safe;
         std::map<std::vector<std::size_t>, Cut> cuts;
         Box centres{};
         Nm radius = 0;
@@ -137,6 +139,7 @@ private:
         std::vector<std::uint16_t> blocked;
         std::vector<std::uint8_t> sides;
         std::vector<std::uint8_t> pin_role;
+        std::vector<std::uint64_t> judge_touch_mask;
         std::vector<Judge> judges;
         std::vector<Hole> holes;
         std::vector<Pin> pins;
@@ -166,14 +169,23 @@ private:
         std::vector<std::uint8_t> comp_role, comp_exhausted;
         std::uint32_t hole_stamp = 0;
         std::uint32_t stamp = 0;
-        std::vector<std::size_t> free_source, free_sink, chain, cut_cells, lim_starts, lim_ends;
+        std::vector<std::size_t> free_source, free_sink, chain, chain_back, cut_cells, lim_starts, lim_ends;
         std::vector<std::pair<std::int32_t, std::size_t>> crossing;
         std::vector<std::size_t> touched_pours, touched_groups, block_pours, block_groups;
         std::vector<std::vector<std::size_t>> pour_cells;
+        std::vector<std::uint64_t> pour_touch_mask;
         std::vector<std::uint32_t> pour_cell_stamp;
         std::uint32_t pour_cell_epoch = 0;
         std::vector<std::pair<std::size_t, const Judge*>> mending;
         std::vector<std::size_t> group_crossing, group_candidates;
+        std::vector<std::uint32_t> path_seen;
+        std::uint32_t path_seen_epoch = 0;
+        std::vector<std::uint8_t> loc_state, loc_state_tmp;
+        std::vector<std::int32_t> loc_sink_slot, loc_sink_slot_tmp;
+        std::vector<std::pair<std::uint32_t, std::int32_t>> loc_starts;
+        std::vector<std::uint32_t> loc_level, loc_level_stamp, loc_queue, loc_dfs_path;
+        std::vector<std::uint8_t> loc_arc;
+        std::uint32_t loc_epoch = 0;
     };
 
     void discover();
@@ -188,13 +200,15 @@ private:
     void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed) const;
     bool keeps(const Pour& pour, const std::vector<std::size_t>& cells);
     bool keeps(const Pour& pour, const Item& drilled);
+    bool keeps_zero_reroute(const Pour& pour, const std::vector<std::size_t>& cells);
     bool keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells);
     bool keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups);
     bool parallel_zero_reroute_safe(const Item& block);
     void compute_via_caps(ParallelGroup& group, bool routed);
     void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
+    std::size_t count_crossing(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells);
     std::size_t reroute_count(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, std::size_t widths, bool& whole);
-    bool reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths, bool& whole);
+    std::size_t reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted);
     void cut(const Pour& pour, Judge& judge) const;
     void label(Judge& judge) const;
     void augment(const Pour& pour, Judge& judge, std::size_t goal);
@@ -207,9 +221,11 @@ private:
     std::vector<ParallelGroup> groups_;
     std::vector<std::string> lonely_;
     std::size_t seen_ = 0;
-    std::vector<std::uint32_t> came_, stamps_, line_;
+    std::vector<std::uint32_t> level_, stamps_, line_, dfs_path_;
+    std::vector<std::uint8_t> arc_;
     std::uint32_t stamp_ = 0;
     std::uint64_t parallel_epoch_ = 0;
+    std::unordered_set<int> parallel_nets_;
     std::unordered_map<ParallelSiteKey, bool, ParallelSiteHash> parallel_verdicts_, parallel_block_safe_;
     Scratch scratch_;
 };

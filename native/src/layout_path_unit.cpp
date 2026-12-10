@@ -186,6 +186,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
         std::map<std::size_t, std::string> refused_at;
         std::map<std::size_t, std::size_t> sensed_with;
         std::set<std::string> dispersed;
+        std::vector<std::size_t> group_relaxed_parts;
         const auto active = [&](std::size_t index) {
             const PadGap& rule = *own_rules[index];
             return !cut_rule[index] && !(member[rule.member] && exiled.count(problem.parts[rule.member].group)) &&
@@ -440,6 +441,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
             order_text.clear();
             sensed_with.clear();
             dispersed.clear();
+            group_relaxed_parts.clear();
             for (std::size_t part = 0; part < count; ++part) {
                 const bool kept = member[part] && in_group[part] && !exiled.count(problem.parts[part].group);
                 unit[part] = kept;
@@ -957,25 +959,207 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                                 if (area_a != area_b) return area_a > area_b;
                                 return a < b;
                             });
-                            const auto seat_parked = [&](std::size_t p, const Pose& orig) -> bool {
+                            const auto primary_hold = [&](std::size_t p) -> const PadGap* {
+                                const PadGap* best = nullptr;
+                                for (const PadGap& rule : problem.constraints.pad_gaps) {
+                                    if (!rule.derived || !rule.rigid || rule.path || rule.sense != Sense::at_most) continue;
+                                    if (rule.member != p || kernel.parked(rule.anchor)) continue;
+                                    if (!best || rule.limit < best->limit) best = &rule;
+                                }
+                                if (best) return best;
+                                for (const PadGap& rule : problem.constraints.pad_gaps) {
+                                    if (!rule.derived || !rule.rigid || rule.path || rule.sense != Sense::at_most) continue;
+                                    if (rule.anchor != p || kernel.parked(rule.member)) continue;
+                                    if (!best || rule.limit < best->limit) best = &rule;
+                                }
+                                return best;
+                            };
+                            const auto anchor_target = [&](std::size_t p, const Pose& orig) -> Point {
+                                const PadGap* hold = primary_hold(p);
+                                if (!hold) return orig.at;
+                                const std::size_t peer = other_end(*hold, p);
+                                const Pose& peer_pose = kernel.placement()[peer];
+                                const Variant& variant = problem.footprints[problem.parts[peer].footprint].on(peer_pose.face);
+                                if (variant.name_boxes.empty()) return orig.at;
+                                return middle(pads_at(problem, peer, peer_pose, names_of(*hold, peer)));
+                            };
+                            const auto hold_gap = [&](std::size_t p, const PadGap* hold, const Pose& pose) -> Nm {
+                                if (!hold) return 0;
+                                const Pose& anchor_pose = hold->anchor == p ? pose : kernel.placement()[hold->anchor];
+                                const Pose& member_pose = hold->member == p ? pose : kernel.placement()[hold->member];
+                                return squared_pad_gap(problem, *hold, anchor_pose, member_pose);
+                            };
+                            const auto active_pad_gaps_ok = [&](std::size_t p, const Pose& pose) -> bool {
+                                for (std::size_t ri = 0; ri < problem.constraints.pad_gaps.size(); ++ri) {
+                                    const PadGap& rule = problem.constraints.pad_gaps[ri];
+                                    if (rule.anchor != p && rule.member != p) continue;
+                                    const std::size_t peer = other_end(rule, p);
+                                    if (peer != p && kernel.parked(peer)) continue;
+                                    const Pose& anchor_pose = rule.anchor == p ? pose : kernel.placement()[rule.anchor];
+                                    const Pose& member_pose = rule.member == p ? pose : kernel.placement()[rule.member];
+                                    const Nm sq = squared_pad_gap(problem, rule, anchor_pose, member_pose);
+                                    const Nm lim = kernel.pad_gap_limit(ri);
+                                    if (rule.sense == Sense::at_least) {
+                                        if (sq < squared(lim)) return false;
+                                    } else {
+                                        if (sq > squared(lim)) return false;
+                                    }
+                                }
+                                return true;
+                            };
+                            const auto evict_and_seat_parked = [&](std::size_t p, const Pose& orig, bool minimize_anchor_gap) -> bool {
                                 const Part& item = problem.parts[p];
                                 const Footprint& fp = problem.footprints[item.footprint];
                                 const Face other = opposite(orig.face);
                                 const bool can_other = !item.fixed && fp.flippable && (other == Face::top || !item.top_only);
+                                const Point target = minimize_anchor_gap ? anchor_target(p, orig) : orig.at;
+                                const PadGap* hold = minimize_anchor_gap ? primary_hold(p) : nullptr;
+                                const std::size_t max_tries = static_cast<std::size_t>(constants::evict_tries.value);
+                                const std::size_t max_blockers = static_cast<std::size_t>(constants::clear_crowd_cap.value);
+                                const int small_limit = static_cast<int>(constants::small_pins.value);
+                                const auto is_evictable = [&](const Violation& rej) {
+                                    if (rej.kind == Breach::contract || rej.kind == Breach::group_bound || rej.kind == Breach::dispersion)
+                                        return false;
+                                    const std::size_t b = rej.part == p ? rej.other : rej.part;
+                                    if (b >= count || b == p || unit[b] || in_pileup[b] || kernel.parked(b)) return false;
+                                    const Part& bp = problem.parts[b];
+                                    return !stays(bp) && bp.fanout_pins <= small_limit &&
+                                           (kernel.movable_alone(b) || kernel.releasable(b));
+                                };
+                                const auto reseat_bystander = [&](std::size_t b, const Pose& orig_b) -> bool {
+                                    const Part& bp = problem.parts[b];
+                                    const Footprint& bfp = problem.footprints[bp.footprint];
+                                    const Face alt = opposite(orig_b.face);
+                                    const bool can_alt = !bp.fixed && bfp.flippable && (alt == Face::top || !bp.top_only);
+                                    for (const std::vector<Point>* ring : {&aside, &wide}) {
+                                        for (const Point by : *ring) {
+                                            for (const Face f : {orig_b.face, alt}) {
+                                                if (f != orig_b.face && !can_alt) continue;
+                                                for (int q = 0; q < turn_count; ++q) {
+                                                    const Pose pose{shifted(orig_b.at, by), combined(orig_b.turn, static_cast<Turn>(q)), f};
+                                                    if (kernel.crowds_escape(b, pose)) continue;
+                                                    if (kernel.seat(b, pose)) return true;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    return false;
+                                };
+                                std::size_t tries = 0;
+                                const auto try_evict_pose = [&](const Pose& pose) -> bool {
+                                    if (tries >= max_tries) return false;
+                                    if (kernel.crowds_escape(p, pose) || !active_pad_gaps_ok(p, pose)) return false;
+                                    const auto initial = kernel.seat_rejection(p, pose);
+                                    if (!initial) return kernel.seat(p, pose);
+                                    if (!is_evictable(*initial)) return false;
+                                    ++tries;
+                                    const Snapshot snap = kernel.snapshot();
+                                    std::vector<std::pair<std::size_t, Pose>> evicted;
+                                    bool cleared = false;
+                                    for (std::size_t step = 0; step < max_blockers; ++step) {
+                                        const auto rej = kernel.seat_rejection(p, pose);
+                                        if (!rej) {
+                                            cleared = true;
+                                            break;
+                                        }
+                                        if (!is_evictable(*rej)) break;
+                                        const std::size_t b = rej->part == p ? rej->other : rej->part;
+                                        if (!kernel.movable_alone(b) && !kernel.release(b)) break;
+                                        evicted.emplace_back(b, kernel.placement()[b]);
+                                        kernel.park(b);
+                                    }
+                                    if (!cleared && !kernel.seat_rejection(p, pose)) cleared = true;
+                                    bool ok = cleared && kernel.seat(p, pose);
+                                    for (std::size_t idx = 0; ok && idx < evicted.size(); ++idx)
+                                        ok = reseat_bystander(evicted[idx].first, evicted[idx].second) &&
+                                             !kernel.breach(evicted[idx].first).has_value();
+                                    if (ok && !kernel.breach(p).has_value()) return true;
+                                    kernel.restore(snap);
+                                    return false;
+                                };
+                                if (!minimize_anchor_gap && try_evict_pose(orig)) return true;
+                                for (const std::vector<Point>* ring : {&aside, &wide}) {
+                                    if (tries >= max_tries) break;
+                                    for (const Point by : *ring) {
+                                        if (tries >= max_tries) break;
+                                        const Point at = minimize_anchor_gap
+                                                             ? Point{on_grid(target.x + by.x, pitch), on_grid(target.y + by.y, pitch)}
+                                                             : shifted(orig.at, by);
+                                        for (const Face face : {orig.face, other}) {
+                                            if (face != orig.face && !can_other) continue;
+                                            if (minimize_anchor_gap && hold) {
+                                                std::array<std::pair<Nm, Pose>, turn_count> turns;
+                                                for (int q = 0; q < turn_count; ++q) {
+                                                    const Pose pose{at, combined(orig.turn, static_cast<Turn>(q)), face};
+                                                    turns[static_cast<std::size_t>(q)] = {hold_gap(p, hold, pose), pose};
+                                                }
+                                                std::stable_sort(turns.begin(), turns.end(),
+                                                                 [](const auto& a, const auto& b) { return a.first < b.first; });
+                                                for (const auto& [g, pose] : turns) {
+                                                    (void)g;
+                                                    if (try_evict_pose(pose)) return true;
+                                                    if (tries >= max_tries) break;
+                                                }
+                                            } else {
+                                                for (int q = 0; q < turn_count; ++q) {
+                                                    const Pose pose{at, combined(orig.turn, static_cast<Turn>(q)), face};
+                                                    if (try_evict_pose(pose)) return true;
+                                                    if (tries >= max_tries) break;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                return false;
+                            };
+                            const auto seat_parked = [&](std::size_t p, const Pose& orig, bool minimize_anchor_gap) -> bool {
+                                const Part& item = problem.parts[p];
+                                const Footprint& fp = problem.footprints[item.footprint];
+                                const Face other = opposite(orig.face);
+                                const bool can_other = !item.fixed && fp.flippable && (other == Face::top || !item.top_only);
+                                const PadGap* hold = minimize_anchor_gap ? primary_hold(p) : nullptr;
+                                const Point target = minimize_anchor_gap ? anchor_target(p, orig) : orig.at;
                                 const auto try_pose = [&](const Pose& pose) {
                                     return !kernel.crowds_escape(p, pose) && kernel.seat(p, pose);
                                 };
-                                if (try_pose(orig)) return true;
+                                const auto seat_best_turn = [&](Point at, Face face, const Box* check_outline) -> bool {
+                                    if (!minimize_anchor_gap || !hold) {
+                                        for (int quarter = 0; quarter < turn_count; ++quarter) {
+                                            const Pose pose{at, combined(orig.turn, static_cast<Turn>(quarter)), face};
+                                            if (check_outline && !inside(gate_at(problem, p, pose), *check_outline)) continue;
+                                            if (try_pose(pose)) return true;
+                                        }
+                                        return false;
+                                    }
+                                    std::optional<Pose> best_pose;
+                                    Nm best_gap = std::numeric_limits<Nm>::max();
+                                    for (int quarter = 0; quarter < turn_count; ++quarter) {
+                                        const Pose pose{at, combined(orig.turn, static_cast<Turn>(quarter)), face};
+                                        if (check_outline && !inside(gate_at(problem, p, pose), *check_outline)) continue;
+                                        if (kernel.crowds_escape(p, pose) || kernel.seat_rejection(p, pose).has_value()) continue;
+                                        const Nm gap = hold_gap(p, hold, pose);
+                                        if (!best_pose || gap < best_gap) {
+                                            best_gap = gap;
+                                            best_pose = pose;
+                                        }
+                                    }
+                                    return best_pose && kernel.seat(p, *best_pose);
+                                };
+                                if (!minimize_anchor_gap) {
+                                    if (try_pose(orig)) return true;
+                                } else {
+                                    if (seat_best_turn(orig.at, orig.face, nullptr)) return true;
+                                }
                                 for (const std::vector<Point>* ring : {&aside, &wide}) {
-                                    for (const Point by : *ring)
+                                    for (const Point by : *ring) {
+                                        const Point at = minimize_anchor_gap
+                                                             ? Point{on_grid(target.x + by.x, pitch), on_grid(target.y + by.y, pitch)}
+                                                             : shifted(orig.at, by);
                                         for (const Face face : {orig.face, other}) {
                                             if (face != orig.face && !can_other) continue;
-                                            for (int quarter = 0; quarter < turn_count; ++quarter) {
-                                                const Pose pose{shifted(orig.at, by),
-                                                                combined(orig.turn, static_cast<Turn>(quarter)), face};
-                                                if (try_pose(pose)) return true;
-                                            }
+                                            if (seat_best_turn(at, face, nullptr)) return true;
                                         }
+                                    }
                                 }
                                 const Box outline = kernel.board().outline();
                                 const Nm step = static_cast<Nm>(constants::rehome_pitch.value);
@@ -983,7 +1167,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                                 for (Nm x = on_grid(outline.x0, step); x <= outline.x1; x += step)
                                     for (Nm y = on_grid(outline.y0, step); y <= outline.y1; y += step) {
                                         const Point at{x, y};
-                                        sites.emplace_back(apart(at, orig.at), at);
+                                        sites.emplace_back(apart(at, target), at);
                                     }
                                 std::sort(sites.begin(), sites.end(), [](const auto& a, const auto& b) {
                                     if (a.first != b.first) return a.first < b.first;
@@ -993,16 +1177,12 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                                     (void)dist;
                                     for (const Face face : {orig.face, other}) {
                                         if (face != orig.face && !can_other) continue;
-                                        for (int quarter = 0; quarter < turn_count; ++quarter) {
-                                            const Pose pose{at, combined(orig.turn, static_cast<Turn>(quarter)), face};
-                                            if (!inside(gate_at(problem, p, pose), outline)) continue;
-                                            if (try_pose(pose)) return true;
-                                        }
+                                        if (seat_best_turn(at, face, &outline)) return true;
                                     }
                                 }
-                                return false;
+                                return evict_and_seat_parked(p, orig, minimize_anchor_gap);
                             };
-                            const auto reseat_pileup = [&] {
+                            const auto reseat_pileup = [&](bool minimize_anchor_gap) {
                                 for (const std::size_t p : pileup) {
                                     if (!kernel.parked(p)) continue;
                                     Pose orig = saved_poses[p];
@@ -1017,21 +1197,59 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                                             shifted_orig = true;
                                         }
                                     }
-                                    if (seat_parked(p, orig)) continue;
-                                    if (shifted_orig) seat_parked(p, saved_poses[p]);
+                                    if (seat_parked(p, orig, minimize_anchor_gap)) continue;
+                                    if (shifted_orig) seat_parked(p, saved_poses[p], minimize_anchor_gap);
                                 }
                             };
                             const auto any_parked = [&] {
                                 return std::any_of(pileup.begin(), pileup.end(),
                                                    [&](std::size_t p) { return kernel.parked(p); });
                             };
-                            reseat_pileup();
+                            const auto current_board_span = [&] {
+                                const Board& b = kernel.board();
+                                return std::min(
+                                    static_cast<Nm>(std::ceil(std::hypot(static_cast<double>(b.width), static_cast<double>(b.height)))),
+                                    static_cast<Nm>(constants::span_limit.value));
+                            };
+                            const Snapshot parked_snap = kernel.snapshot();
+                            reseat_pileup(false);
+                            std::vector<std::size_t> relaxed_rules;
+                            std::vector<char> stuck_parts(count, 0);
+                            bool used_relax = false;
+                            if (any_parked()) {
+                                for (const std::size_t p : pileup)
+                                    if (kernel.parked(p)) stuck_parts[p] = 1;
+                                std::vector<std::size_t> to_relax;
+                                for (std::size_t ri = 0; ri < problem.constraints.pad_gaps.size(); ++ri) {
+                                    const PadGap& rule = problem.constraints.pad_gaps[ri];
+                                    if (!rule.derived || !rule.rigid || rule.path || rule.sense != Sense::at_most) continue;
+                                    if (stuck_parts[rule.member] || stuck_parts[rule.anchor]) to_relax.push_back(ri);
+                                }
+                                if (!to_relax.empty()) {
+                                    kernel.restore(parked_snap);
+                                    const Nm board_span = current_board_span();
+                                    for (const std::size_t ri : to_relax) {
+                                        const PadGap& rule = problem.constraints.pad_gaps[ri];
+                                        if (kernel.set_derived_hold(ri, std::max(rule.limit, board_span)))
+                                            relaxed_rules.push_back(ri);
+                                    }
+                                    used_relax = !relaxed_rules.empty();
+                                    reseat_pileup(used_relax);
+                                }
+                            }
                             for (std::size_t step = 0;
                                  step < static_cast<std::size_t>(constants::widen_steps.value) && any_parked(); ++step) {
                                 for (const Side side : {Side::east, Side::south, Side::west, Side::north})
                                     if (!widen(kernel, settings, side, settings.first_step))
                                         open_side(kernel, settings, side, settings.first_step);
-                                reseat_pileup();
+                                if (!relaxed_rules.empty()) {
+                                    const Nm board_span = current_board_span();
+                                    for (const std::size_t ri : relaxed_rules) {
+                                        const PadGap& rule = problem.constraints.pad_gaps[ri];
+                                        kernel.set_derived_hold(ri, std::max(rule.limit, board_span));
+                                    }
+                                }
+                                reseat_pileup(used_relax);
                             }
                             bool side_effect = false;
                             for (const Violation& violation : kernel.violations()) {
@@ -1045,7 +1263,25 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                                                     std::none_of(pileup.begin(), pileup.end(), [&](std::size_t p) {
                                                         return kernel.breach(p).has_value();
                                                     });
-                            if (!pile_clean) kernel.restore(pre_pileup);
+                            if (!pile_clean) {
+                                kernel.restore(pre_pileup);
+                            } else if (!relaxed_rules.empty()) {
+                                const Nm slack = hold_policy().hold_slack;
+                                for (const std::size_t ri : relaxed_rules) {
+                                    const PadGap& rule = problem.constraints.pad_gaps[ri];
+                                    const Nm tightened = std::max(
+                                        rule.limit,
+                                        std::max(rule.reach, pad_gap_length(problem, rule, kernel.placement())) + slack);
+                                    kernel.set_derived_hold(ri, tightened);
+                                    if (tightened > rule.limit) {
+                                        for (const std::size_t endpoint : {rule.member, rule.anchor})
+                                            if (stuck_parts[endpoint] &&
+                                                std::find(group_relaxed_parts.begin(), group_relaxed_parts.end(), endpoint) ==
+                                                    group_relaxed_parts.end())
+                                                group_relaxed_parts.push_back(endpoint);
+                                    }
+                                }
+                            }
                         } else {
                             kernel.restore(pre_pileup);
                         }
@@ -1122,6 +1358,9 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
             text << "  LEFT path through " << name << " where it was handed over: " << failed << "\n" << cuts << "  as composed when it was given up:\n" << composed;
             continue;
         }
+        for (const std::size_t p : group_relaxed_parts)
+            if (std::find(seating.relaxed_parts.begin(), seating.relaxed_parts.end(), p) == seating.relaxed_parts.end())
+                seating.relaxed_parts.push_back(p);
         text << "  path through " << name << " (" << group.size() << " parts) on the " << (face == Face::top ? "top" : "rear") << " face, composed in the order "
              << order_text << "\n" << cuts << links.str();
     }

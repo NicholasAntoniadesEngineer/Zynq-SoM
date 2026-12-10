@@ -55,6 +55,8 @@ struct Snapshot {
     std::shared_ptr<const FieldState> field_state;
     std::vector<char> absent = {};
     std::uint64_t field_epoch = 0;
+    std::shared_ptr<const std::vector<Nm>> pad_limits = {};
+    std::uint64_t pad_limit_epoch = 0;
 };
 
 struct TapFigure {
@@ -82,7 +84,13 @@ public:
     const Placement& placement() const { return placement_; }
     const Board& board() const { return board_; }
     void set_board(const Board& board);
-    Snapshot snapshot() const { return {placement_, board_, reserve_boxes_, field_state_, absent_, field_version_}; }
+    Snapshot snapshot() const {
+        return {placement_, board_, reserve_boxes_, field_state_, absent_, field_version_, pad_limits_, pad_limit_version_};
+    }
+    Nm pad_gap_limit(std::size_t index) const {
+        return pad_limits_ ? (*pad_limits_)[index] : problem_.constraints.pad_gaps[index].limit;
+    }
+    bool set_derived_hold(std::size_t index, Nm limit);
     void park(std::size_t part);
     bool parked(std::size_t part) const { return absent_[part] != 0; }
     bool movable_alone(std::size_t part) const { return !problem_.parts[part].fixed && field_state_->fields[part].empty(); }
@@ -205,7 +213,7 @@ private:
     bool group_dispersed(std::size_t group_id, std::size_t moved, const Shape* shape) const;
     Nm named_gap(const Shape& anchor, const std::vector<std::size_t>& names, const Shape& member,
                  const std::vector<std::size_t>& member_names) const;
-    bool pad_gap_met(const PadGap& rule, const Shape& anchor, const Shape& member, Nm guard) const;
+    bool pad_gap_met(const PadGap& rule, Nm limit, const Shape& anchor, const Shape& member, Nm guard) const;
     bool nearest_met(const NearestGap& rule, std::size_t moved, const Shape* shape, const Pose* pose, Nm guard) const;
     bool tap_met(const Tap& rule, std::size_t moved, const Shape* shape, const Pose* pose) const;
     Nm tap_allowance(std::size_t mate, const Box& land, const Shape& tap, Face face) const;
@@ -253,6 +261,7 @@ private:
     Board board_;
     std::vector<Box> reserve_boxes_;
     std::shared_ptr<const FieldState> field_state_;
+    std::shared_ptr<const std::vector<Nm>> pad_limits_;
     std::vector<char> absent_, taps_met_before_;
     Placement placement_;
     std::vector<std::array<std::vector<ExitPad>, 2>> exit_pads_;
@@ -293,6 +302,7 @@ private:
     mutable std::uint32_t neighbour_epoch_ = 0;
     mutable Shape scratch_shape_;
     std::uint64_t epoch_ = 1, field_version_ = 1, next_field_version_ = 2;
+    std::uint64_t pad_limit_version_ = 1, next_pad_limit_version_ = 2;
     bool checking_ = false;
 };
 

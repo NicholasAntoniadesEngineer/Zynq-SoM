@@ -656,10 +656,24 @@ bool evicts(Kernel& kernel, std::size_t guest, const Pose& seat, const std::vect
             item.fanout_pins > static_cast<int>(constants::small_pins.value))
             return false;
     }
+    const Box guest_box = gate_at(problem, guest, seat);
+    const bool large_guest =
+        std::max(guest_box.width(), guest_box.height()) / 2 > static_cast<Nm>(constants::aside_reach.value);
+    std::vector<Point> wide_aside;
     const Snapshot before = kernel.snapshot();
     bool sound = kernel.force({{guest, seat}});
-    for (std::size_t index = 0; sound && index < probe.blockers.size(); ++index)
-        sound = steps_aside(kernel, probe.blockers[index], aside);
+    for (std::size_t index = 0; sound && index < probe.blockers.size(); ++index) {
+        const std::size_t blocker = probe.blockers[index];
+        sound = kernel.movable_alone(blocker) || kernel.release(blocker);
+        if (!sound) break;
+        sound = steps_aside(kernel, blocker, aside);
+        if (!sound && large_guest) {
+            if (wide_aside.empty())
+                wide_aside = seat_ring(static_cast<Nm>(constants::far_pitch.value),
+                                       static_cast<Nm>(constants::wide_reach.value), {0, 0});
+            sound = steps_aside(kernel, blocker, wide_aside);
+        }
+    }
     sound = sound && !kernel.breach(guest);
     for (std::size_t index = 0; sound && index < probe.blockers.size(); ++index)
         sound = !kernel.breach(probe.blockers[index]);

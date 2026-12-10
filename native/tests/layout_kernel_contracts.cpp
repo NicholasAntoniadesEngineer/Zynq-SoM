@@ -129,6 +129,17 @@ constexpr Point sw_ind_fixed{28 * unit, 20 * unit}, sw_cap_blocking{49 * unit / 
 constexpr Point sw_cap_far_vin{40 * unit, 26 * unit}, sw_cap_far_boot{40 * unit, 14 * unit};
 constexpr Point div_rtop_far{40 * unit, 16 * unit}, div_rbot_far{40 * unit, 20 * unit}, div_cff_far{40 * unit, 24 * unit};
 constexpr Nm sw_loose_reach = 4 * unit;
+constexpr Nm relax_jack_hx = 3 * unit / 2, relax_jack_hy = 3 * unit, relax_jack_pad_y = 2 * unit;
+constexpr Nm relax_cap_half = 3 * unit, relax_cap_pad_x = 5 * unit / 2;
+constexpr Nm relax_wall_half = 4 * unit;
+constexpr Point relax_jack_site{50 * unit, 3 * unit};
+constexpr Point relax_c1_site{45 * unit, 7 * unit / 2}, relax_c2_site{50 * unit, 19 * unit / 2};
+constexpr Point relax_wall_site{115 * unit / 2, 9 * unit / 2};
+constexpr Point relax_f_site{50 * unit, 17 * unit}, relax_q_site{55 * unit, 17 * unit};
+constexpr Nm relax_tight_hold = 7 * unit / 4, relax_tight_reach = 5 * unit / 4;
+constexpr Nm relax_authored_limit = 20 * unit, relax_probe_limit = 30 * unit;
+constexpr Nm frozen_ic_half = 5 * unit, frozen_ic_pin = 3 * unit;
+constexpr Point frozen_ic_site{50 * unit, 40 * unit};
 }
 
 void require(bool condition, const std::string& what) {
@@ -2778,6 +2789,208 @@ void high_z_divider_clusters_beside_ic_pin_and_each_other() {
     }
 }
 
+void path_unit_relaxes_derived_hold_for_displaced_top_only_blocker() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    Variant jack_var;
+    jack_var.gate_box = {-fixture::relax_jack_hx, -fixture::relax_jack_hy, fixture::relax_jack_hx, fixture::relax_jack_hy};
+    jack_var.body_box = jack_var.gate_box;
+    jack_var.court_boxes.push_back(jack_var.gate_box);
+    for (const Nm y : {fixture::relax_jack_pad_y, -fixture::relax_jack_pad_y}) {
+        const Box box{-fixture::pad_half, y - fixture::pad_half, fixture::pad_half, y + fixture::pad_half};
+        jack_var.pads.push_back({std::to_string(jack_var.pads.size() + 1), {0, y}, box, false, 0});
+        jack_var.pad_hull = jack_var.pad_hull ? united(*jack_var.pad_hull, box) : box;
+    }
+    index_names(jack_var);
+    Variant big_cap_var;
+    big_cap_var.gate_box = {-fixture::relax_cap_half, -fixture::relax_cap_half, fixture::relax_cap_half, fixture::relax_cap_half};
+    big_cap_var.body_box = big_cap_var.gate_box;
+    big_cap_var.court_boxes.push_back(big_cap_var.gate_box);
+    for (const Nm x : {-fixture::relax_cap_pad_x, fixture::relax_cap_pad_x}) {
+        const Box box{x - fixture::pad_half, -fixture::pad_half, x + fixture::pad_half, fixture::pad_half};
+        big_cap_var.pads.push_back({std::to_string(big_cap_var.pads.size() + 1), {x, 0}, box, false, 0});
+        big_cap_var.pad_hull = big_cap_var.pad_hull ? united(*big_cap_var.pad_hull, box) : box;
+    }
+    index_names(big_cap_var);
+    const auto jack_fp = scene.footprint("north_jack", jack_var, false);
+    const auto path_fp = scene.footprint("path_smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    const auto cap_fp = scene.footprint("big_cap", big_cap_var);
+    const auto wall_fp = scene.footprint("east_wall", block_variant(fixture::relax_wall_half, fixture::relax_wall_half), false);
+    Part& jack = scene.add("J", "inlet", jack_fp, fixture::relax_jack_site);
+    jack.connector = true;
+    jack.fixed = true;
+    jack.edge = EdgeRule{{0, -1}, {0, 1}, fixture::edge_reach, fixture::relax_jack_site.y};
+    scene.add("F", "inlet", path_fp, fixture::relax_f_site);
+    scene.add("Q", "inlet", path_fp, fixture::relax_q_site);
+    const std::size_t c1_id = scene.problem.parts.size();
+    Part& c1 = scene.add("C1", "inlet", cap_fp, fixture::relax_c1_site);
+    c1.part_class = schgen::PartClass::capacitor;
+    c1.top_only = true;
+    scene.placement[c1_id].turn = Turn::half;
+    const std::size_t c2_id = scene.problem.parts.size();
+    Part& c2 = scene.add("C2", "inlet", cap_fp, fixture::relax_c2_site);
+    c2.part_class = schgen::PartClass::capacitor;
+    c2.top_only = true;
+    scene.placement[c2_id].turn = Turn::three_quarter;
+    scene.add("W", "wall", wall_fp, fixture::relax_wall_site).fixed = true;
+    const auto vin = scene.net("VIN", Category::power);
+    const auto mid = scene.net("VMID", Category::power);
+    const auto vout = scene.net("VOUT", Category::power);
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(0, 0, vin);
+    wire(0, 1, gnd);
+    wire(1, 0, vin);
+    wire(1, 1, mid);
+    wire(2, 0, mid);
+    wire(2, 1, vout);
+    wire(c1_id, 0, vin);
+    wire(c1_id, 1, gnd);
+    wire(c2_id, 0, vin);
+    wire(c2_id, 1, gnd);
+    scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+    scene.problem.ownership[c1_id] = {Tie::rail, 0};
+    scene.problem.ownership[c2_id] = {Tie::rail, 0};
+    const auto add_path = [&](std::size_t anchor, std::size_t member) {
+        PadGap link{anchor, member, {0}, fixture::tap_limit, Sense::at_most, "heavy-current path", true, false, fixture::tap_limit};
+        link.path = true;
+        link.same_face = true;
+        link.member_names = {0};
+        link.track = fixture::wide_track;
+        scene.problem.constraints.soft_gaps.push_back(link);
+    };
+    add_path(0, 1);
+    add_path(1, 2);
+    const auto add_hold = [&](std::size_t member, bool derived, Sense sense, Nm limit) {
+        PadGap hold{0, member, {0}, limit, sense, "hold", true, derived, fixture::relax_tight_reach};
+        hold.member_names = {0};
+        scene.problem.constraints.pad_gaps.push_back(hold);
+    };
+    add_hold(c1_id, true, Sense::at_most, fixture::relax_tight_hold);
+    add_hold(c2_id, true, Sense::at_most, fixture::relax_tight_hold);
+    const std::size_t authored_idx = scene.problem.constraints.pad_gaps.size();
+    add_hold(c1_id, false, Sense::at_most, fixture::relax_authored_limit);
+    const std::size_t at_least_idx = scene.problem.constraints.pad_gaps.size();
+    add_hold(c1_id, true, Sense::at_least, 0);
+    {
+        Kernel probe_kernel(scene.problem, scene.placement);
+        require(probe_kernel.violations().empty(), "path-unit relaxation fixture starts legal");
+        require(!probe_kernel.set_derived_hold(authored_idx, fixture::relax_probe_limit),
+                "set_derived_hold refuses non-derived authored pad_gaps");
+        require(!probe_kernel.set_derived_hold(at_least_idx, fixture::relax_probe_limit),
+                "set_derived_hold refuses at_least pad_gaps");
+        require(!probe_kernel.set_derived_hold(1, fixture::relax_tight_hold - 1),
+                "set_derived_hold refuses shrinking below the base derived hold limit");
+        const Snapshot before_mut = probe_kernel.snapshot();
+        require(probe_kernel.set_derived_hold(1, fixture::relax_probe_limit) &&
+                    probe_kernel.pad_gap_limit(1) == fixture::relax_probe_limit,
+                "set_derived_hold widens an eligible derived hold");
+        probe_kernel.restore(before_mut);
+        require(probe_kernel.pad_gap_limit(1) == fixture::relax_tight_hold,
+                "Kernel::restore rolls back CoW pad_gap_limit atomically");
+    }
+    Kernel kernel(scene.problem, scene.placement);
+    const PathSeating seating = seat_path_units(kernel, default_squeeze());
+    require(seating.report.find("LEFT") == std::string::npos,
+            "seat_path_units succeeds without leaving the path behind: " + seating.report);
+    require(kernel.violations().empty(), "seat_path_units leaves zero violations after relaxing C2's derived hold");
+    require(kernel.placement()[c1_id].face == Face::top && kernel.placement()[c2_id].face == Face::top,
+            "both top_only capacitors remain on Face::top");
+    require(std::find(seating.relaxed_parts.begin(), seating.relaxed_parts.end(), c2_id) != seating.relaxed_parts.end(),
+            "seating.relaxed_parts records displaced C2");
+    require(kernel.pad_gap_limit(authored_idx) == fixture::relax_authored_limit,
+            "authored non-derived pad_gap limit stays strictly immutable");
+    const LaidProblem laid = lay_problem(scene.problem, scene.placement, LayFlags{});
+    Kernel final_kernel(laid.held, laid.placement);
+    final_kernel.set_board(laid.board);
+    require(final_kernel.violations().empty(), "lay_problem completes cleanly with relaxed derived hold propagated");
+    require(laid.placement[c1_id].face == Face::top && laid.placement[c2_id].face == Face::top,
+            "lay_problem keeps both top_only capacitors on Face::top");
+}
+
+void repair_inherited_relaxes_frozen_under_ic_derived_hold() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    Variant ic_var;
+    ic_var.gate_box = {-fixture::frozen_ic_half, -fixture::frozen_ic_half, fixture::frozen_ic_half, fixture::frozen_ic_half};
+    ic_var.body_box = ic_var.gate_box;
+    ic_var.court_boxes.push_back(ic_var.gate_box);
+    const auto add_pin = [&](const char* name, Point at) {
+        const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad, at.y + fixture::strip_pad};
+        ic_var.pads.push_back({name, at, box, false, 0});
+        ic_var.pad_hull = ic_var.pad_hull ? united(*ic_var.pad_hull, box) : box;
+    };
+    add_pin("1", {-fixture::frozen_ic_pin, 0});
+    add_pin("2", {fixture::frozen_ic_pin, 0});
+    add_pin("3", {0, -fixture::frozen_ic_pin});
+    add_pin("4", {0, fixture::frozen_ic_pin});
+    index_names(ic_var);
+    const auto ic_fp = scene.footprint("frozen_ic", ic_var, false);
+    const auto cap_fp = scene.footprint("frozen_cap", box_cap_variant(fixture::unit, fixture::pad_half));
+    Part& ic = scene.add("U1", "buck", ic_fp, fixture::frozen_ic_site);
+    ic.part_class = schgen::PartClass::integrated_circuit;
+    ic.fixed = true;
+    Part& cap = scene.add("C1", "buck", cap_fp, fixture::frozen_ic_site, Face::bottom);
+    cap.part_class = schgen::PartClass::capacitor;
+    const auto cboot = scene.net("CBOOT", Category::signal);
+    const auto sw = scene.net("SW", Category::signal);
+    const auto vin = scene.net("VIN", Category::power);
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    const std::size_t pad_cboot = 0, pad_sw = 1, pad_vin = 2, pad_gnd = pad_vin + 1;
+    wire(0, pad_cboot, cboot);
+    wire(0, pad_sw, sw);
+    wire(0, pad_vin, vin);
+    wire(0, pad_gnd, gnd);
+    wire(1, 0, cboot);
+    wire(1, 1, sw);
+    derive_ownership(scene.problem, scene.placement, hold_policy(), Intent{});
+    require(scene.problem.constraints.soft_gaps.size() == 2 && scene.problem.constraints.pad_gaps.size() == 2,
+            "frozen under-IC loop capacitor receives two same-face soft gaps and two derived holds");
+    for (const PadGap& rule : scene.problem.constraints.soft_gaps)
+        require(rule.same_face && !rule.or_under, "both loop soft gaps require same face without or_under");
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "handed-over bottom placement directly under the IC starts legal under its frozen holds");
+    const Nm board_span = static_cast<Nm>(std::hypot(static_cast<double>(scene.problem.board.width),
+                                                     static_cast<double>(scene.problem.board.height)));
+    const Nm slack = hold_policy().hold_slack;
+    {
+        Kernel repair_kernel(scene.problem, scene.placement);
+        StageResult repaired;
+        repair_start(repair_kernel, default_squeeze(), repaired, [](bool) {});
+        require(repair_kernel.placement()[1].face == Face::top && repair_kernel.violations().empty(),
+                "repair_start moves C1 onto Face::top with zero violations");
+        bool grew = false;
+        for (std::size_t ri = 0; ri < scene.problem.constraints.pad_gaps.size(); ++ri) {
+            const PadGap& hold = scene.problem.constraints.pad_gaps[ri];
+            const Nm actual = pad_gap_length(scene.problem, hold, repair_kernel.placement());
+            const Nm expected = std::max(hold.limit, std::max(hold.reach, actual) + slack);
+            const Nm active = repair_kernel.pad_gap_limit(ri);
+            require(active == expected && active < board_span,
+                    "repair_inherited immediately re-tightens each relaxed derived hold around the new top-face pose");
+            if (active > hold.limit) grew = true;
+        }
+        require(grew, "at least one frozen under-IC derived hold grew to fit outside the IC courtyard");
+    }
+    const LaidProblem laid = lay_problem(scene.problem, scene.placement, LayFlags{});
+    require(laid.placement[1].face == Face::top,
+            "lay_problem moves the under-IC capacitor cleanly onto Face::top by relaxing its frozen derived holds");
+    Kernel final_kernel(laid.held, laid.placement);
+    final_kernel.set_board(laid.board);
+    require(final_kernel.violations().empty(), "lay_problem leaves zero violations after moving C1 to Face::top");
+    for (const PadGap& hold : laid.held.constraints.pad_gaps) {
+        const Nm actual = pad_gap_length(laid.held, hold, laid.placement);
+        require(hold.limit >= actual && hold.limit < board_span,
+                "propagated derived holds remain legal and tightly bounded after lay_problem");
+    }
+}
+
 int main() {
     try {
         inductor_emi_fringe_holds_opposite_face();
@@ -2798,6 +3011,8 @@ int main() {
         turn_about_handles_interleaved_usbc_and_passthrough_esd();
         sw_corridor_protects_switching_highway_and_exempts_cboot();
         high_z_divider_clusters_beside_ic_pin_and_each_other();
+        path_unit_relaxes_derived_hold_for_displaced_top_only_blocker();
+        repair_inherited_relaxes_frozen_under_ic_derived_hold();
         test_points_stay_on_their_net();
         test_points_keep_no_added_gap_from_their_net();
         heavy_current_paths_tie_series_parts_in_order();

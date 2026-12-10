@@ -370,6 +370,10 @@ void Kernel::restore(const Snapshot& snapshot) {
         }
         field_version_ = snapshot.field_epoch != 0 ? snapshot.field_epoch : next_field_version_++;
     }
+    if (snapshot.pad_limit_epoch != pad_limit_version_) {
+        pad_limits_ = snapshot.pad_limits;
+        pad_limit_version_ = snapshot.pad_limit_epoch != 0 ? snapshot.pad_limit_epoch : next_pad_limit_version_++;
+    }
     std::vector<Move> changed;
     for (std::size_t part = 0; part < placement_.size(); ++part)
         if (placement_[part] != snapshot.placement[part]) changed.push_back({part, snapshot.placement[part]});
@@ -391,6 +395,26 @@ void Kernel::restore(const Snapshot& snapshot) {
     else if (!changed.empty()) refresh_nets(changed);
     ++epoch_;
     if (checking_) verify();
+}
+
+bool Kernel::set_derived_hold(std::size_t index, Nm limit) {
+    if (index >= problem_.constraints.pad_gaps.size()) return false;
+    const PadGap& rule = problem_.constraints.pad_gaps[index];
+    if (!rule.derived || !rule.rigid || rule.path || rule.sense != Sense::at_most || limit < rule.limit) return false;
+    if (pad_gap_limit(index) == limit) return true;
+    std::shared_ptr<std::vector<Nm>> next;
+    if (pad_limits_) {
+        next = std::make_shared<std::vector<Nm>>(*pad_limits_);
+    } else {
+        next = std::make_shared<std::vector<Nm>>();
+        next->reserve(problem_.constraints.pad_gaps.size());
+        for (const PadGap& item : problem_.constraints.pad_gaps) next->push_back(item.limit);
+    }
+    (*next)[index] = limit;
+    pad_limits_ = std::move(next);
+    pad_limit_version_ = next_pad_limit_version_++;
+    ++epoch_;
+    return true;
 }
 
 void Kernel::park(std::size_t part) {
@@ -1556,10 +1580,10 @@ Nm Kernel::named_gap(const Shape& anchor, const std::vector<std::size_t>& names,
     return best;
 }
 
-bool Kernel::pad_gap_met(const PadGap& rule, const Shape& anchor, const Shape& member, Nm guard) const {
+bool Kernel::pad_gap_met(const PadGap& rule, Nm limit, const Shape& anchor, const Shape& member, Nm guard) const {
     const Nm gap = named_gap(anchor, rule.anchor_names, member, rule.member_names);
-    if (rule.sense == Sense::at_least) return gap >= squared(rule.limit + guard);
-    return rule.limit >= guard && gap <= squared(rule.limit - guard);
+    if (rule.sense == Sense::at_least) return gap >= squared(limit + guard);
+    return limit >= guard && gap <= squared(limit - guard);
 }
 
 bool Kernel::nearest_met(const NearestGap& rule, std::size_t moved, const Shape* shape, const Pose* pose,
@@ -1756,9 +1780,11 @@ std::vector<Margin> Kernel::margins() const {
         return squared_length == std::numeric_limits<Nm>::max() ? std::numeric_limits<double>::infinity()
                                                                  : std::sqrt(static_cast<double>(squared_length));
     };
-    for (const auto& rule : rules.pad_gaps)
-        out.push_back({"pad_gap", rule.source, signed_margin(rule.sense, rule.limit,
+    for (std::size_t index = 0; index < rules.pad_gaps.size(); ++index) {
+        const auto& rule = rules.pad_gaps[index];
+        out.push_back({"pad_gap", rule.source, signed_margin(rule.sense, pad_gap_limit(index),
             length(named_gap(shapes_[rule.anchor], rule.anchor_names, shapes_[rule.member], rule.member_names)))});
+    }
     for (const auto& rule : rules.soft_gaps)
         out.push_back({"soft_gap", rule.source, signed_margin(rule.sense, rule.limit,
             length(named_gap(shapes_[rule.anchor], rule.anchor_names, shapes_[rule.member], rule.member_names)))});
@@ -1976,7 +2002,7 @@ bool Kernel::rule_breaches(std::size_t part, const Shape& shape, const Pose& pos
         if (peer != part && absent_[peer]) continue;
         const Shape& anchor = rule.anchor == part ? shape : shapes_[rule.anchor];
         const Shape& member = rule.member == part ? shape : shapes_[rule.member];
-        if (!pad_gap_met(rule, anchor, member, guard_for(peer)) && sink(Violation{Breach::contract, part, peer}))
+        if (!pad_gap_met(rule, pad_gap_limit(index), anchor, member, guard_for(peer)) && sink(Violation{Breach::contract, part, peer}))
             return true;
     }
     for (const std::size_t index : nearest_rules_[part]) {

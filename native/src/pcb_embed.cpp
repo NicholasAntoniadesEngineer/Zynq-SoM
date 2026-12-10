@@ -51,7 +51,6 @@ std::vector<std::pair<bool, double>> scan_pad_optical_info(const Sexpr &doc) {
         }
         return nullptr;
     };
-    const std::size_t shape_idx = 2 + 1;
     for (const Sexpr &entry : std::get<SexprList>(doc.v)) {
         if (!tag(entry, "pad")) continue;
         const auto &lst = std::get<SexprList>(entry.v);
@@ -61,8 +60,14 @@ std::vector<std::pair<bool, double>> scan_pad_optical_info(const Sexpr &doc) {
             !std::holds_alternative<double>((*at)[2].v) || !size || size->size() <= 2 ||
             !std::holds_alternative<double>((*size)[1].v) || !std::holds_alternative<double>((*size)[2].v))
             continue;
-        const bool is_circle = lst.size() > shape_idx && std::holds_alternative<Sexpr::Sym>(lst[shape_idx].v) &&
-                               std::get<Sexpr::Sym>(lst[shape_idx].v).name == "circle";
+        bool is_circle = false;
+        for (std::size_t idx = 1; idx < lst.size(); ++idx) {
+            if (std::holds_alternative<Sexpr::Sym>(lst[idx].v) &&
+                std::get<Sexpr::Sym>(lst[idx].v).name == "circle") {
+                is_circle = true;
+                break;
+            }
+        }
         double mask_margin = 0.0;
         if (const SexprList *mask = find_sub(lst, "solder_mask_margin");
             mask && mask->size() >= 2 && std::holds_alternative<double>((*mask)[1].v))

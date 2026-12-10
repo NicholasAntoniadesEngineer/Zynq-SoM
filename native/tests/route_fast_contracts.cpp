@@ -1467,6 +1467,170 @@ void truthful_plane_net_least_width_summary() {
     require(fault_summary(clean).empty(), "plane-net least_width board must pass verify cleanly: " + fault_summary(clean));
 }
 
+void pour_guard_progressive_dinic_and_cache_equivalence() {
+    using namespace fixture;
+    const int gnd = 0, pwr = 1, dp = 2, dn = 2 + 1, sig_a = 2 + 2, sig_b = 2 + 2 + 1;
+    Board board = make_six_layer_board(gnd, pwr);
+    board.nets = {{"GND", 1}, {"V3V3", 1}, {"DP", 2}, {"DN", 2}, {"SIG_A", 0}, {"SIG_B", 0}};
+    board.pairs.insert({dp, dn});
+    board.rules.layers[pwr_layer].regions = {Region{pwr, {{guard_inset, guard_inset}, {board_w - guard_inset, guard_inset}, {board_w - guard_inset, board_h - guard_inset}, {guard_inset, board_h - guard_inset}}, 1, power_clear, power_width}};
+    board.fixed.push_back(rect_pad(pwr, {power_x0, power_y}, heavy_pad_half, heavy_pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(pwr, {power_x1, power_y}, heavy_pad_half, heavy_pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(dp, {power_x0, sig_y0}, pad_half, pad_half, "U3.1", 0));
+    board.fixed.push_back(rect_pad(dp, {power_x1, sig_y0}, pad_half, pad_half, "U4.1", bot_layer));
+    board.fixed.push_back(rect_pad(dn, {power_x0, sig_y0 + unit}, pad_half, pad_half, "U3.2", 0));
+    board.fixed.push_back(rect_pad(dn, {power_x1, sig_y0 + unit}, pad_half, pad_half, "U4.2", bot_layer));
+    board.pin_current["U1.1"] = heavy_amps;
+    board.pin_current["U2.1"] = -heavy_amps;
+    board.validate();
+
+    World world(board);
+    world.verify_guard();
+    PourGuard guard(world, {pwr_layer}, true);
+    guard.verify_caches(true);
+    require(guard.pours() == 1, "single-layer power pour must register 1 pour");
+
+    const ViaKind& vk = board.rules.vias.front();
+    const Nm pair_apart = std::max({vk.pad + clearance, vk.drill + hole_space, (vk.drill + vk.pad) / 2 + hole_clear}) + static_cast<Nm>(constants::pair_via_margin.value);
+    const Nm giant_radius = (pair_apart + vk.pad) / 2;
+    const Nm giant_drill = vk.drill + pair_apart;
+
+    const auto make_giant = [&](int net, Point at) -> Item {
+        return {ItemKind::via, net, 0, bot_layer, disc(at, giant_radius), giant_drill, {}, 0};
+    };
+
+    for (Nm dx = -unit; dx <= unit; dx += search_pitch * 2) {
+        const Point open_pt{wall_x + dx, power_y};
+        require(guard.admits(via(board, sig_a, open_pt)), "open copper single via must be admitted with verify_caches");
+        require(guard.admits(via(board, sig_b, open_pt)), "repeat site on another signal net must match cached verdict");
+        require(guard.admits(make_giant(dp, open_pt)), "giant diff-pair probe disc on open copper must be admitted with pair-disc slack");
+    }
+
+    const Point near_src{power_x0 + heavy_pad_half - via_pad / 2, power_y};
+    const Point near_snk{power_x1 - heavy_pad_half + via_pad / 2, power_y};
+    const bool src_ok = guard.admits(via(board, sig_a, near_src));
+    const bool snk_ok = guard.admits(via(board, sig_a, near_snk));
+    require(src_ok == guard.admits(via(board, sig_b, near_src)), "boundary hole near source pin must produce consistent verified verdict");
+    require(snk_ok == guard.admits(via(board, sig_b, near_snk)), "boundary hole near sink pin must produce consistent verified verdict");
+
+    std::vector<std::size_t> fence_ids;
+    for (Nm y = guard_inset + unit; y <= board_h - guard_inset - unit; y += via_pad + hole_space) {
+        if (std::abs(y - power_y) <= unit) continue;
+        const Item f = via(board, sig_a, {wall_x, y});
+        if (guard.admits(f)) fence_ids.push_back(world.add(f));
+    }
+    require(!fence_ids.empty(), "partial fence vias must be placed to force narrow corridor");
+    const bool mid_probe_1 = guard.admits(via(board, sig_a, {wall_x, power_y}));
+    const bool mid_probe_2 = guard.admits(via(board, sig_b, {wall_x, power_y}));
+    require(mid_probe_1 == mid_probe_2, "choke corridor single via must produce deterministic verified verdict");
+    const bool giant_probe_1 = guard.admits(make_giant(dp, {wall_x, power_y}));
+    const bool giant_probe_2 = guard.admits(make_giant(dn, {wall_x, power_y}));
+    require(giant_probe_1 == giant_probe_2, "choke corridor giant probe must produce deterministic verified verdict");
+
+    bool refused_any = false;
+    std::vector<std::size_t> choke_ids;
+    for (Nm y = power_y - unit; y <= power_y + unit; y += search_pitch * 2) {
+        const Item v = via(board, sig_a, {wall_x, y});
+        if (guard.admits(v)) choke_ids.push_back(world.add(v));
+        else refused_any = true;
+    }
+    require(refused_any, "sealing the power corridor completely must be refused by PourGuard");
+    require(guard.holds(pwr), "PourGuard must still hold ampacity after admitting only safe choke vias");
+    for (const std::size_t id : choke_ids) world.remove(id);
+    for (const std::size_t id : fence_ids) world.remove(id);
+    require(guard.admits(via(board, sig_a, {wall_x, power_y})), "removing choke vias must invalidate block_safe and restore admission");
+
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.joined == run.links, "diff-pair + power board must route cleanly with world.verify_guard() active");
+
+    const std::size_t in3 = 2 + 1, in4 = four_layers, bot8 = four_layers + 2 + 1;
+    const Nm split_w = 2 * board_w - 2 * four_layers * unit + four_layers * unit;
+    const Nm split_h = board_h;
+    const Nm src_x = 2 * four_layers * unit - 2 * unit;
+    const Nm snk_x = split_w - src_x;
+    const Nm mid_x = split_w / 2;
+    const Nm mid_y = split_h / 2;
+    const double high_amps = branch_total * four_layers + branch_half;
+    const double half_share = 1.0 / 2.0;
+
+    Board pboard;
+    pboard.outline = {0, 0, split_w, split_h};
+    const Region gnd_full{gnd, {{0, 0}, {split_w, 0}, {split_w, split_h}, {0, split_h}}, 0, power_clear, power_width, 0};
+    pboard.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {gnd_full}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In3.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In4.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In5.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In6.Cu", LayerKind::plane, gnd, {gnd_full}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    pboard.rules.classes = {{"Default", track_width, clearance, 0}, {"POWER", power_width, power_clear, 0}};
+    pboard.rules.vias = {{"through", via_pad, via_drill, 0, bot8}};
+    pboard.rules.edge_clearance = edge_clear;
+    pboard.rules.hole_clearance = hole_clear;
+    pboard.rules.hole_spacing = hole_space;
+    pboard.rules.least_track = least_track;
+    pboard.rules.pad_vias = true;
+    pboard.references = {gnd};
+    pboard.nets = {{"GND", 1}, {"+VHIGH", 1}, {"SIG_1", 0}, {"SIG_2", 0}};
+    pboard.fixed.push_back(rect_pad(pwr, {src_x, mid_y}, heavy_pad_half, heavy_pad_half, "J1.1", 0));
+    pboard.fixed.push_back(rect_pad(pwr, {snk_x, mid_y}, heavy_pad_half, heavy_pad_half, "U1.1", 0));
+    pboard.pin_current["J1.1"] = high_amps;
+    pboard.pin_current["U1.1"] = -high_amps;
+    pboard.validate();
+
+    const Nm pcell = static_cast<Nm>(constants::power_cell.value);
+    const PlanRules prules{power_clear, power_width, true};
+    const PowerVariant pvar = power_variant(0);
+    const World base_pw(pboard);
+    const PowerSite ps3 = power_site(base_pw, {pwr}, pcell, prules, {in3, in4});
+    const PowerPlan pp3 = plan_power(base_pw, ps3, in3, {pwr}, pcell, pvar, prules, {{pwr, half_share}});
+    PowerSite ps4 = ps3;
+    for (const PinDrop& drop : pp3.drops) ps4.dropped_pins[drop.pin] = drop.vias;
+    for (Item& item : drop_items(pboard, pp3.drops)) ps4.held.push_back(std::move(item));
+    const PowerPlan pp4 = plan_power(base_pw, ps4, in4, {pwr}, pcell, pvar, prules, {{pwr, half_share}});
+    const SplitStitch pst = stitch_split_rails(pboard, {pp3, pp4}, {{pwr, {in3, in4}}}, {{{pwr, in3}, half_share}, {{pwr, in4}, half_share}}, prules);
+    pboard.rules.layers[in3].kind = LayerKind::plane;
+    pboard.rules.layers[in3].regions = pp3.regions;
+    pboard.rules.layers[in3].plane_net = pwr;
+    pboard.rules.layers[in4].kind = LayerKind::plane;
+    pboard.rules.layers[in4].regions = pp4.regions;
+    pboard.rules.layers[in4].plane_net = pwr;
+    for (const Item& item : drop_items(pboard, pp3.drops)) pboard.fixed.push_back(item);
+    for (const Item& item : drop_items(pboard, pp4.drops)) pboard.fixed.push_back(item);
+    for (const Item& item : drop_items(pboard, pst.extra_drops)) pboard.fixed.push_back(item);
+    for (const Item& item : pst.stitches) pboard.fixed.push_back(item);
+    pboard.validate();
+
+    World pworld(pboard);
+    PourGuard pguard(pworld, {in3, in4}, true);
+    pguard.verify_caches(true);
+    const int psig1 = 2, psig2 = 2 + 1;
+    const Item pv1 = via(pboard, psig1, {mid_x, mid_y});
+    const Item pv2 = via(pboard, psig2, {mid_x, mid_y});
+    const Item pv_own = via(pboard, pwr, {mid_x, mid_y});
+    require(pguard.admits(pv1), "parallel PourGuard must admit signal 1 via with verify_caches");
+    require(pguard.admits(pv2), "parallel PourGuard must share normalized cache entry for signal 2 via and pass verify_caches");
+    require(pguard.admits(pv_own), "parallel PourGuard must keep own-net via distinct from normalized signal cache");
+
+    bool p_refused = false;
+    for (Nm y = unit; y <= split_h - unit; y += via_pad + hole_space) {
+        const Item v1 = via(pboard, psig1, {mid_x, y});
+        const Item v2 = via(pboard, psig2, {mid_x, y});
+        const bool ok1 = pguard.admits(v1);
+        const bool ok2 = pguard.admits(v2);
+        require(ok1 == ok2, "normalized parallel cache must agree between distinct signal nets at every fence step");
+        if (ok1) pworld.add(v1);
+        else p_refused = true;
+    }
+    require(p_refused, "parallel PourGuard must refuse signal fence once combined parallel headroom is exhausted");
+    require(pguard.holds(pwr), "parallel PourGuard must preserve combined parallel ampacity");
+}
+
 }
 
 int main() {
@@ -1492,6 +1656,7 @@ int main() {
         butt_joint_closure_and_clean_corners();
         micro_triangle_collapse_and_anchored_acute_heal();
         truthful_plane_net_least_width_summary();
+        pour_guard_progressive_dinic_and_cache_equivalence();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

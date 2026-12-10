@@ -200,6 +200,8 @@ int seat_paths_only(int argc, char** argv) {
     if (!written.empty()) {
         layout::Problem placed = document.problem;
         placed.board = kernel.board();
+        for (std::size_t ri = 0; ri < placed.constraints.pad_gaps.size(); ++ri)
+            placed.constraints.pad_gaps[ri].limit = kernel.pad_gap_limit(ri);
         const std::string text = layout::document_json(placed, kernel.placement());
         write_atomic_file(written, std::vector<uint8_t>(text.begin(), text.end()));
         std::cout << "layout-paths: placement written to " << written << "\n";
