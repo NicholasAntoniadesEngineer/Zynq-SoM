@@ -119,6 +119,16 @@ constexpr Point reseat_wall_n{22 * unit, 27 * unit}, reseat_wall_s{22 * unit, 18
 constexpr Point reseat_wall_w{18 * unit, 45 * unit / 2}, reseat_wall_e{26 * unit, 45 * unit / 2};
 constexpr Nm reseat_u1_limit = 5 * unit, reseat_u2_limit = 6 * unit, reseat_u3_limit = 3 * unit;
 constexpr Nm cavity_clear_shift = 14 * unit / 10;
+constexpr Point diff_stack_near{24 * unit, 20 * unit}, diff_stack_clear{49 * unit / 2, 20 * unit};
+constexpr Point usbc_site{10 * unit, 20 * unit}, usbc_east_anchor{30 * unit, 20 * unit};
+constexpr Point usbc_south_anchor{20 * unit, 30 * unit};
+constexpr Point esd_wall_north{20 * unit, 37 * unit / 2}, esd_wall_south{20 * unit, 43 * unit / 2};
+constexpr Nm esd_half_x = 3 * unit / 2, esd_half_y = 3 * unit / 4, esd_pad_x = unit;
+constexpr Nm ind_half_x = 3 * unit / 2, ind_half_y = unit;
+constexpr Point sw_ind_fixed{28 * unit, 20 * unit}, sw_cap_blocking{49 * unit / 2, 20 * unit};
+constexpr Point sw_cap_far_vin{40 * unit, 26 * unit}, sw_cap_far_boot{40 * unit, 14 * unit};
+constexpr Point div_rtop_far{40 * unit, 16 * unit}, div_rbot_far{40 * unit, 20 * unit}, div_cff_far{40 * unit, 24 * unit};
+constexpr Nm sw_loose_reach = 4 * unit;
 }
 
 void require(bool condition, const std::string& what) {
@@ -2410,6 +2420,364 @@ void diff_pair_nets_matches_suffix_and_infix_pairs() {
     require(has_pair(can_p, can_n), "diff_pair_nets matches +/- suffix pair");
 }
 
+void diff_pair_peers_keep_opposite_face_clearance() {
+    Scene scene;
+    const auto chip = scene.footprint("chip", square_variant(fixture::body_half, fixture::subject_pins, false));
+    const auto res = scene.footprint("res", square_variant(fixture::body_half, fixture::passive_pins, false));
+    scene.add("U1", "usb", chip, fixture::subject_site).fixed = true;
+    scene.add("U2", "usb", chip, fixture::subject_site, Face::bottom);
+    const auto dp = scene.net("USB_DP", Category::signal);
+    const auto dn = scene.net("USB_DN", Category::signal);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(0, 0, dp);
+    wire(0, 1, dn);
+    wire(1, 0, dp);
+    wire(1, 1, dn);
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+            "stacked opposite-face multi-pin diff-pair peers breach overlap");
+    scene.placement[1].at = fixture::diff_stack_near;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+            "opposite-face multi-pin diff-pair peers closer than diff_opposite_face_gap breach overlap");
+    scene.placement[1].at = fixture::diff_stack_clear;
+    const Kernel clear_kernel(scene.problem, scene.placement);
+    require(clear_kernel.violations().empty(),
+            "opposite-face multi-pin diff-pair peers at diff_opposite_face_gap are legal");
+    const auto refused = clear_kernel.rejection(1, {fixture::diff_stack_near, Turn::none, Face::bottom});
+    require(refused && refused->kind == Breach::overlap,
+            "moving an opposite-face diff-pair peer within diff_opposite_face_gap is rejected");
+    scene.placement[1].at = fixture::subject_site;
+    scene.problem.parts[1].fixed = true;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "two fixed diff-pair peers do not create an unfixable opposite-face breach");
+    scene.problem.parts[1].fixed = false;
+    scene.problem.parts[1].footprint = res;
+    scene.problem.parts[1].pad_nets = {static_cast<int>(dp), static_cast<int>(dn)};
+    scene.problem.parts[1].fanout_pins = fixture::passive_pins;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "two-pin termination resistor opposite a diff-pair peer remains exempt");
+}
+
+void turn_about_handles_interleaved_usbc_and_passthrough_esd() {
+    {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        Variant usbc_var;
+        usbc_var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+        usbc_var.body_box = usbc_var.gate_box;
+        usbc_var.court_boxes.push_back(usbc_var.gate_box);
+        const auto add_pad = [](Variant& var, const char* name, Point at) {
+            const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad,
+                          at.y + fixture::strip_pad};
+            var.pads.push_back({name, at, box, false, 0});
+            var.pad_hull = var.pad_hull ? united(*var.pad_hull, box) : box;
+        };
+        add_pad(usbc_var, "A6", {fixture::unit, fixture::strip_reach});
+        add_pad(usbc_var, "B6", {fixture::unit, -fixture::pad_half});
+        add_pad(usbc_var, "A7", {fixture::unit, -fixture::strip_reach});
+        add_pad(usbc_var, "B7", {fixture::unit, fixture::pad_half});
+        index_names(usbc_var);
+        Variant down_var;
+        down_var.gate_box = {-fixture::body_half, -fixture::body_half, fixture::body_half, fixture::body_half};
+        down_var.body_box = down_var.gate_box;
+        down_var.court_boxes.push_back(down_var.gate_box);
+        add_pad(down_var, "1", {-fixture::pad_half, -fixture::pad_half});
+        add_pad(down_var, "2", {-fixture::pad_half, fixture::pad_half});
+        index_names(down_var);
+        const auto usbc_fp = scene.footprint("usbc", usbc_var, false);
+        const auto down_fp = scene.footprint("down", down_var, false);
+        scene.add("J1", "usb", usbc_fp, fixture::usbc_site).fixed = true;
+        scene.add("W1", "anchor", down_fp, fixture::usbc_east_anchor).fixed = true;
+        scene.add("W2", "anchor", down_fp, fixture::usbc_south_anchor).fixed = true;
+        const std::size_t dev = scene.problem.parts.size();
+        scene.add("U1", "usb", down_fp, fixture::subject_site);
+        const auto dp = scene.net("USB_DP", Category::signal);
+        const auto dn = scene.net("USB_DN", Category::signal);
+        const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+            scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({part, pad});
+        };
+        wire(0, 0, dp);
+        wire(0, 1, dp);
+        wire(0, 2, dn);
+        wire(0, 3, dn);
+        wire(dev, 0, dp);
+        wire(dev, 1, dn);
+        scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+        const LaidProblem laid = lay_problem(scene.problem, scene.placement, LayFlags{});
+        require(laid.placement[dev].turn == Turn::none,
+                "turn_about searches interleaved USB-C pad pairs and keeps zero-crossing 0-degree orientation");
+    }
+    const auto check_esd = [](Turn start_turn) {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        const auto add_pad = [](Variant& var, const char* name, Point at) {
+            const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad,
+                          at.y + fixture::strip_pad};
+            var.pads.push_back({name, at, box, false, 0});
+            var.pad_hull = var.pad_hull ? united(*var.pad_hull, box) : box;
+        };
+        Variant esd_var;
+        esd_var.gate_box = {-fixture::esd_half_x, -fixture::esd_half_y, fixture::esd_half_x, fixture::esd_half_y};
+        esd_var.body_box = esd_var.gate_box;
+        esd_var.court_boxes.push_back(esd_var.gate_box);
+        add_pad(esd_var, "1", {-fixture::esd_pad_x, fixture::pad_half});
+        add_pad(esd_var, "2", {-fixture::esd_pad_x, -fixture::pad_half});
+        add_pad(esd_var, "3", {fixture::esd_pad_x, fixture::pad_half});
+        add_pad(esd_var, "4", {fixture::esd_pad_x, -fixture::pad_half});
+        index_names(esd_var);
+        const auto pair_fp = scene.footprint("pair", diff_pair_variant(), false);
+        const auto esd_fp = scene.footprint("esd", esd_var, false);
+        const auto wall_fp = scene.footprint("wall", block_variant(fixture::wall_long, fixture::wall_thin), false);
+        scene.add("J1", "usb", pair_fp, fixture::usbc_site).fixed = true;
+        scene.add("U1", "usb", pair_fp, fixture::usbc_east_anchor).fixed = true;
+        scene.add("WN", "wall", wall_fp, fixture::esd_wall_north).fixed = true;
+        scene.add("WS", "wall", wall_fp, fixture::esd_wall_south).fixed = true;
+        const std::size_t esd = scene.problem.parts.size();
+        scene.add("D1", "usb", esd_fp, fixture::subject_site);
+        scene.placement[esd].turn = start_turn;
+        const auto conn_p = scene.net("USB_CONN_P", Category::signal);
+        const auto conn_n = scene.net("USB_CONN_N", Category::signal);
+        const auto host_p = scene.net("USB_HOST_P", Category::signal);
+        const auto host_n = scene.net("USB_HOST_N", Category::signal);
+        const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+            scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({part, pad});
+        };
+        wire(0, 0, conn_p);
+        wire(0, 1, conn_n);
+        wire(1, 0, host_p);
+        wire(1, 1, host_n);
+        wire(esd, 0, conn_p);
+        wire(esd, 1, conn_n);
+        wire(esd, 2, host_p);
+        wire(esd, 3, host_n);
+        scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+        const LaidProblem laid = lay_problem(scene.problem, scene.placement, LayFlags{});
+        require(laid.placement[esd].turn == Turn::none,
+                "turn_about refuses 180-degree flow reversal on a pass-through ESD array");
+    };
+    check_esd(Turn::none);
+    check_esd(Turn::half);
+}
+
+void sw_corridor_protects_switching_highway_and_exempts_cboot() {
+    const auto make_reg = [](Scene& scene) {
+        Variant ic_var;
+        ic_var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+        ic_var.body_box = ic_var.gate_box;
+        ic_var.court_boxes.push_back(ic_var.gate_box);
+        const auto add_pin = [&](const char* name, Point at) {
+            const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad,
+                          at.y + fixture::strip_pad};
+            ic_var.pads.push_back({name, at, box, false, 0});
+            ic_var.pad_hull = ic_var.pad_hull ? united(*ic_var.pad_hull, box) : box;
+        };
+        add_pin("1", {fixture::chip_half, 0});
+        add_pin("2", {fixture::chip_half, -fixture::unit});
+        add_pin("3", {fixture::chip_half, fixture::unit});
+        add_pin("4", {-fixture::chip_half, 0});
+        index_names(ic_var);
+        return scene.footprint("reg_sw", ic_var, false);
+    };
+    const HoldPolicy policy{fixture::sw_loose_reach, fixture::land_spill, fixture::tie_reach, fixture::local_loop_limit};
+    {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        const auto ic_fp = make_reg(scene);
+        const auto ind_fp = scene.footprint("sw_ind", box_cap_variant(fixture::ind_half_x, fixture::ind_half_y), false);
+        const auto cap_fp = scene.footprint("sw_cap", box_cap_variant(fixture::unit, fixture::pad_half));
+        Part& ic = scene.add("U1", "buck", ic_fp, fixture::subject_site);
+        ic.part_class = schgen::PartClass::integrated_circuit;
+        ic.fixed = true;
+        Part& c_vin = scene.add("C1", "buck", cap_fp, fixture::sw_cap_far_vin);
+        c_vin.part_class = schgen::PartClass::capacitor;
+        Part& ind = scene.add("L1", "buck", ind_fp, fixture::cap_far_site);
+        ind.part_class = schgen::PartClass::inductor;
+        ind.field_source = true;
+        Part& c_boot = scene.add("C2", "buck", cap_fp, fixture::sw_cap_far_boot);
+        c_boot.part_class = schgen::PartClass::capacitor;
+        const auto sw = scene.net("SW", Category::signal);
+        const auto cboot = scene.net("CBOOT", Category::signal);
+        const auto vin = scene.net("VIN", Category::power);
+        const auto vout = scene.net("VOUT", Category::power);
+        const auto gnd = scene.net("GND", Category::plane);
+        const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+            scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({part, pad});
+        };
+        const std::size_t pad_sw = 0, pad_boot = 1, pad_vin = 2, pad_gnd = pad_vin + 1;
+        wire(0, pad_sw, sw);
+        wire(0, pad_boot, cboot);
+        wire(0, pad_vin, vin);
+        wire(0, pad_gnd, gnd);
+        wire(1, 0, vin);
+        wire(1, 1, gnd);
+        wire(2, 0, sw);
+        wire(2, 1, vout);
+        const std::size_t boot_id = 2 + 1;
+        wire(boot_id, 0, cboot);
+        wire(boot_id, 1, sw);
+        Intent intent;
+        intent.claims.push_back({1, 0, {pad_vin}, fixture::tap_limit, "bypass", true});
+        intent.claims.push_back({2, 0, {pad_sw}, fixture::sw_loose_reach, "inductor", true});
+        intent.claims.push_back({boot_id, 0, {pad_boot}, fixture::tap_limit, "bootstrap", true});
+        derive_ownership(scene.problem, scene.placement, policy, intent);
+        Kernel kernel(scene.problem, scene.placement);
+        const ConstructReport report = construct_owned(kernel, fixture::construct_pitch, fixture::construct_reach, false);
+        require(report.unseated.empty() && kernel.violations().empty(),
+                "construct_owned seats switching inductor ahead of VIN cap and CBOOT legally");
+        const auto vin_corridors = sw_node_corridors(kernel, 0, kernel.placement()[0], 1);
+        const auto ind_corridors = sw_node_corridors(kernel, 0, kernel.placement()[0], 2);
+        const auto boot_corridors = sw_node_corridors(kernel, 0, kernel.placement()[0], boot_id);
+        require(!vin_corridors.empty(), "non-SW passive sees regulator SW-to-L corridor");
+        require(ind_corridors.empty(), "switching inductor is exempt from its own SW corridor");
+        require(boot_corridors.empty(), "CBOOT connected to SW node is exempt from SW corridor penalty");
+        require(blocked_sw_corridors(scene.problem, 1, kernel.placement()[1], kernel.placement()[0].face, vin_corridors) == 0,
+                "construct_owned seats VIN cap clear of the IC.SW-to-L.SW corridor");
+    }
+    {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        const auto ic_fp = make_reg(scene);
+        const auto ind_fp = scene.footprint("sw_ind", box_cap_variant(fixture::ind_half_x, fixture::ind_half_y), false);
+        const auto cap_fp = scene.footprint("sw_cap", box_cap_variant(fixture::unit, fixture::pad_half), false);
+        Part& ic = scene.add("U1", "buck", ic_fp, fixture::subject_site);
+        ic.part_class = schgen::PartClass::integrated_circuit;
+        ic.fixed = true;
+        Part& ind = scene.add("L1", "buck", ind_fp, fixture::sw_ind_fixed);
+        ind.part_class = schgen::PartClass::inductor;
+        ind.field_source = true;
+        ind.fixed = true;
+        Part& c_vin = scene.add("C1", "buck", cap_fp, fixture::sw_cap_blocking);
+        c_vin.part_class = schgen::PartClass::capacitor;
+        const auto sw = scene.net("SW", Category::signal);
+        const auto vin = scene.net("VIN", Category::power);
+        const auto vout = scene.net("VOUT", Category::power);
+        const auto gnd = scene.net("GND", Category::plane);
+        const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+            scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({part, pad});
+        };
+        const std::size_t pad_sw = 0, pad_vin = 2, pad_gnd = pad_vin + 1;
+        wire(0, pad_sw, sw);
+        wire(0, pad_vin, vin);
+        wire(0, pad_gnd, gnd);
+        wire(1, 0, sw);
+        wire(1, 1, vout);
+        wire(2, 0, vin);
+        wire(2, 1, gnd);
+        Intent intent;
+        intent.claims.push_back({2, 0, {pad_vin}, fixture::sw_loose_reach, "bypass", true});
+        derive_ownership(scene.problem, scene.placement, policy, intent);
+        Kernel kernel(scene.problem, scene.placement);
+        const auto corridors = sw_node_corridors(kernel, 0, kernel.placement()[0], 2);
+        require(blocked_sw_corridors(scene.problem, 2, kernel.placement()[2], kernel.placement()[0].face, corridors) == 1,
+                "VIN cap starts blocking the direct IC.SW-to-L.SW highway");
+        attract(kernel, fixture::construct_pitch, fixture::tap_limit);
+        require(blocked_sw_corridors(scene.problem, 2, kernel.placement()[2], kernel.placement()[0].face, corridors) == 0 &&
+                    kernel.violations().empty(),
+                "attract moves a non-SW cap out of the IC.SW-to-L.SW highway");
+    }
+}
+
+void high_z_divider_clusters_beside_ic_pin_and_each_other() {
+    const auto build = []() {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        Variant ic_var;
+        ic_var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+        ic_var.body_box = ic_var.gate_box;
+        ic_var.court_boxes.push_back(ic_var.gate_box);
+        const auto add_pin = [&](const char* name, Point at) {
+            const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad,
+                          at.y + fixture::strip_pad};
+            ic_var.pads.push_back({name, at, box, false, 0});
+            ic_var.pad_hull = ic_var.pad_hull ? united(*ic_var.pad_hull, box) : box;
+        };
+        add_pin("1", {fixture::chip_half, 0});
+        add_pin("2", {-fixture::chip_half, -fixture::unit});
+        add_pin("3", {-fixture::chip_half, fixture::unit});
+        add_pin("4", {0, fixture::chip_half});
+        index_names(ic_var);
+        const auto ic_fp = scene.footprint("reg_fb", ic_var, false);
+        const auto pass_fp = scene.footprint("div_pass", box_cap_variant(fixture::unit, fixture::pad_half));
+        Part& ic = scene.add("U1", "buck", ic_fp, fixture::subject_site);
+        ic.part_class = schgen::PartClass::integrated_circuit;
+        ic.fixed = true;
+        Part& r_top = scene.add("R1", "buck", pass_fp, fixture::div_rtop_far);
+        r_top.part_class = schgen::PartClass::resistor;
+        Part& r_bot = scene.add("R2", "buck", pass_fp, fixture::div_rbot_far);
+        r_bot.part_class = schgen::PartClass::resistor;
+        Part& c_ff = scene.add("C1", "buck", pass_fp, fixture::div_cff_far);
+        c_ff.part_class = schgen::PartClass::capacitor;
+        const auto fb = scene.net("FB", Category::signal);
+        const auto vin = scene.net("VIN", Category::power);
+        const auto vout = scene.net("VOUT", Category::power);
+        const auto gnd = scene.net("GND", Category::plane);
+        const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+            scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({part, pad});
+        };
+        const std::size_t pad_fb = 0, pad_vin = 1, pad_vout = 2, pad_gnd = pad_vout + 1;
+        wire(0, pad_fb, fb);
+        wire(0, pad_vin, vin);
+        wire(0, pad_vout, vout);
+        wire(0, pad_gnd, gnd);
+        wire(1, 0, fb);
+        wire(1, 1, vout);
+        wire(2, 0, fb);
+        wire(2, 1, gnd);
+        const std::size_t cff_id = 2 + 1;
+        wire(cff_id, 0, fb);
+        wire(cff_id, 1, vout);
+        return scene;
+    };
+    const HoldPolicy policy{fixture::tap_limit, fixture::land_spill, fixture::tie_reach, fixture::local_loop_limit};
+    const std::size_t cff_id = 2 + 1;
+    const auto verify_cluster = [&](Scene& scene, const Intent& intent) {
+        derive_ownership(scene.problem, scene.placement, policy, intent);
+        require(scene.problem.ownership[1].owner == 0 && scene.problem.ownership[2].owner == 0 &&
+                    scene.problem.ownership[cff_id].owner == 0,
+                "all three FB divider passives are owned by the regulator IC");
+        const auto& soft = scene.problem.constraints.soft_gaps;
+        const std::size_t expected_rules = 2 + 2 + 1;
+        require(soft.size() == expected_rules,
+                "three-part high-Z divider emits three IC.FB owner gaps and two acyclic sibling ties");
+        for (const PadGap& rule : soft) {
+            require(rule.same_face && !rule.or_under && rule.limit == fixture::local_loop_limit,
+                    "divider owner and sibling rules require same face and tighten to local_loop_reach");
+        }
+        Kernel kernel(scene.problem, scene.placement);
+        const ConstructReport built = construct_owned(kernel, fixture::construct_pitch, fixture::construct_reach, false);
+        require(built.unseated.empty() && kernel.violations().empty(),
+                "construct_owned seats the full FB divider cluster legally");
+        const AttractReport attracted = attract(kernel, fixture::construct_pitch, fixture::tap_limit);
+        require(attracted.met_after == expected_rules && kernel.violations().empty(),
+                "attract satisfies every IC.FB and inter-divider proximity rule");
+        for (const PadGap& rule : soft) {
+            require(kernel.placement()[rule.member].face == kernel.placement()[0].face,
+                    "every FB divider passive stays on the regulator face");
+            require(pad_gap_length(scene.problem, rule, kernel.placement()) <= fixture::local_loop_limit,
+                    "every FB divider passive sits within local_loop_reach of IC.FB and its divider lead");
+        }
+    };
+    {
+        Scene scene = build();
+        verify_cluster(scene, Intent{});
+    }
+    {
+        Scene scene = build();
+        Intent intent;
+        intent.claims.push_back({1, 0, {0}, fixture::sw_loose_reach, "feedback", false});
+        intent.claims.push_back({2, 0, {0}, fixture::sw_loose_reach, "feedback", false});
+        intent.claims.push_back({cff_id, 0, {0}, fixture::sw_loose_reach, "feedback", false});
+        verify_cluster(scene, intent);
+    }
+}
+
 int main() {
     try {
         inductor_emi_fringe_holds_opposite_face();
@@ -2426,6 +2794,10 @@ int main() {
         constructor_reseat_recovers_from_multipin_tap_rollback();
         qfn_inward_cavity_rejects_opposite_face_foreign_pad();
         diff_pair_nets_matches_suffix_and_infix_pairs();
+        diff_pair_peers_keep_opposite_face_clearance();
+        turn_about_handles_interleaved_usbc_and_passthrough_esd();
+        sw_corridor_protects_switching_highway_and_exempts_cboot();
+        high_z_divider_clusters_beside_ic_pin_and_each_other();
         test_points_stay_on_their_net();
         test_points_keep_no_added_gap_from_their_net();
         heavy_current_paths_tie_series_parts_in_order();

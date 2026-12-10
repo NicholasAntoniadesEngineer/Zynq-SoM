@@ -670,6 +670,7 @@ void run(const std::filesystem::path &root, const std::string &name, const std::
         fixture_policy.default_clearance=default_pcb_emit_policy().default_clearance;
         fixture_policy.power_clearance=default_pcb_emit_policy().power_clearance;
         fixture_policy.pour_clearance=default_pcb_emit_policy().pour_clearance;
+        fixture_policy.hole_samenet_pad=default_pcb_emit_policy().hole_samenet_pad;
         require(render_pcb(expected,fixture_policy).pcb==
                     read(root/"native/tests/data/pcb_emit"/(name+".kicad_pcb")),
                 name+" immutable model still renders exact historical PCB bytes");

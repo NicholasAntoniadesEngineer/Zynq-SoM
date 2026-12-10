@@ -449,6 +449,65 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
                                       ? (policy.owner_reach > 0 ? std::min(policy.owner_reach, policy.local_loop_reach)
                                                                 : policy.local_loop_reach)
                                       : policy.owner_reach;
+    std::vector<char> diff_net(problem.nets.size(), 0);
+    for (const auto& [net_p, net_n] : diff_pair_nets(problem)) {
+        diff_net[net_p] = 1;
+        diff_net[net_n] = 1;
+    }
+    struct DividerNode {
+        std::size_t ic = 0;
+        int net = no_net;
+        std::vector<std::size_t> members;
+    };
+    std::vector<DividerNode> divider_nodes;
+    std::vector<std::optional<std::size_t>> divider_of(count);
+    const std::size_t max_div_degree = static_cast<std::size_t>(constants::divider_max_degree.value);
+    for (std::size_t net = 0; net < problem.nets.size(); ++net) {
+        if (problem.nets[net].category != Category::signal || diff_net[net]) continue;
+        std::vector<std::size_t> unique;
+        for (const Pin& pin : problem.nets[net].pins) {
+            if (problem.parts[pin.part].part_class == PartClass::test_point) continue;
+            if (std::find(unique.begin(), unique.end(), pin.part) == unique.end()) unique.push_back(pin.part);
+        }
+        if (unique.size() <= 2 || unique.size() > max_div_degree) continue;
+        bool valid = true;
+        std::vector<std::size_t> ics;
+        std::vector<std::size_t> members;
+        for (const std::size_t p : unique) {
+            const Part& item = problem.parts[p];
+            if (item.connector || item.module || item.part_class == PartClass::connector ||
+                item.part_class == PartClass::header || item.part_class == PartClass::module_connector ||
+                item.part_class == PartClass::control_switch || item.part_class == PartClass::crystal ||
+                item.part_class == PartClass::led) {
+                valid = false;
+                break;
+            }
+            if (item.part_class == PartClass::integrated_circuit && item.fanout_pins > 2) {
+                ics.push_back(p);
+            } else if ((item.part_class == PartClass::resistor || item.part_class == PartClass::capacitor) &&
+                       item.pad_nets.size() == 2 && !on_path[p] && !item.fixed && !released[p]) {
+                members.push_back(p);
+            } else {
+                valid = false;
+                break;
+            }
+        }
+        if (!valid || ics.size() != 1 || members.size() < 2) continue;
+        const std::size_t ic = ics.front();
+        if (shared_names(ic, static_cast<int>(net)).size() != 1) continue;
+        for (const std::size_t member : members) {
+            if ((claimed[member] && claimed[member]->owner != ic) ||
+                (contracted[member] && *contracted[member] != ic) || divider_of[member]) {
+                valid = false;
+                break;
+            }
+        }
+        if (!valid) continue;
+        std::sort(members.begin(), members.end());
+        const std::size_t node_id = divider_nodes.size();
+        for (const std::size_t member : members) divider_of[member] = node_id;
+        divider_nodes.push_back({ic, static_cast<int>(net), std::move(members)});
+    }
     for (std::size_t part = 0; part < count; ++part) {
         if (problem.parts[part].fixed || problem.parts[part].connector) continue;
         Ownership& entry = problem.ownership[part];
@@ -476,6 +535,15 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
                                               : claimed[part]->reach;
                     soft_tie(part, other, shared_names(other, xtal_net), loop_reach, can_match_face(part, other));
                 }
+                continue;
+            }
+            if (divider_of[part] && divider_nodes[*divider_of[part]].ic == claimed[part]->owner) {
+                const DividerNode& div = divider_nodes[*divider_of[part]];
+                const Nm div_reach = default_loop_reach > 0
+                                         ? std::min(claimed[part]->reach, default_loop_reach)
+                                         : claimed[part]->reach;
+                const bool match_face = claimed[part]->same_face || can_match_face(part, div.ic);
+                own(part, div.ic, shared_names(div.ic, div.net), div_reach, match_face, false, claimed[part]->first);
                 continue;
             }
             if (const auto rc = series_rc_partner(part)) {
@@ -515,6 +583,10 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
                 const bool match_face = can_match_face(part, ic);
                 own(part, ic, shared_names(ic, net_a), default_loop_reach, match_face, false, false);
                 own(part, ic, shared_names(ic, net_b), default_loop_reach, match_face, false, false);
+            } else if (divider_of[part] && divider_nodes[*divider_of[part]].ic == *contracted[part]) {
+                const DividerNode& div = divider_nodes[*divider_of[part]];
+                own(part, div.ic, shared_names(div.ic, div.net), default_loop_reach, can_match_face(part, div.ic),
+                    false, false);
             }
             continue;
         }
@@ -535,6 +607,13 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
             entry = {Tie::signal, y};
             own(part, y, shared_names(y, xtal_net), default_loop_reach, can_match_face(part, y));
             soft_tie(part, ic, shared_names(ic, xtal_net), default_loop_reach, can_match_face(part, ic));
+            continue;
+        }
+        if (divider_of[part]) {
+            const DividerNode& div = divider_nodes[*divider_of[part]];
+            entry = {Tie::signal, div.ic};
+            own(part, div.ic, shared_names(div.ic, div.net), default_loop_reach, can_match_face(part, div.ic),
+                false, false);
             continue;
         }
         const auto signal = peers(part, Category::signal, false);
@@ -581,6 +660,24 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
         }
         entry = {rail.size() == 1 ? Tie::rail : Tie::shared, rail[nearest].first};
         own(part, rail[nearest].first, shared_names(rail[nearest].first, rail[nearest].second), policy.owner_reach);
+    }
+    for (const DividerNode& div : divider_nodes) {
+        if (div.members.size() < 2) continue;
+        const std::size_t lead = div.members.front();
+        if (problem.ownership[lead].owner != div.ic) continue;
+        const auto reach_of = [&](std::size_t member) {
+            if (claimed[member])
+                return default_loop_reach > 0 ? std::min(claimed[member]->reach, default_loop_reach)
+                                              : claimed[member]->reach;
+            return default_loop_reach;
+        };
+        const std::vector<std::size_t> lead_names = shared_names(lead, div.net);
+        for (std::size_t index = 1; index < div.members.size(); ++index) {
+            const std::size_t follower = div.members[index];
+            if (problem.ownership[follower].owner != div.ic) continue;
+            const Nm div_reach = std::min(reach_of(follower), reach_of(lead));
+            soft_tie(follower, lead, lead_names, div_reach, can_match_face(follower, lead));
+        }
     }
     gaps.insert(gaps.end(), holds.begin(), holds.end());
 }

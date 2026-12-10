@@ -107,6 +107,8 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
     }
     std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
         if (depth[a] != depth[b]) return depth[a] < depth[b];
+        const bool sw_a = problem.parts[a].field_source, sw_b = problem.parts[b].field_source;
+        if (sw_a != sw_b) return sw_a;
         const bool faced_a = owner_rule(problem, a)->same_face, faced_b = owner_rule(problem, b)->same_face;
         if (faced_a != faced_b) return faced_a;
         if (ties[a].size() != ties[b].size()) return ties[a].size() > ties[b].size();
@@ -142,30 +144,42 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
         Placement trial = kernel.placement();
         std::vector<const PadGap*> bound;
         const bool led = !kernel.parked(rule.anchor);
+        std::vector<const PadGap*> active_rules;
+        if (led) active_rules = rules;
+        for (const PadGap& extra : problem.constraints.soft_gaps) {
+            if (extra.member != part || extra.anchor == rule.anchor || extra.path || extra.sense != Sense::at_most) continue;
+            if (kernel.parked(extra.anchor)) continue;
+            active_rules.push_back(&extra);
+        }
         std::vector<Point> centres;
-        if (led) {
-            if (rules.size() > 1) {
-                const Variant& owner_var = problem.footprints[problem.parts[rule.anchor].footprint].on(owner.face);
+        if (!active_rules.empty()) {
+            if (active_rules.size() > 1) {
                 std::optional<Box> pin_union;
-                for (const PadGap* r : rules) {
+                for (const PadGap* r : active_rules) {
+                    const Pose& anchor_pose = kernel.placement()[r->anchor];
+                    const Variant& anchor_var = problem.footprints[problem.parts[r->anchor].footprint].on(anchor_pose.face);
                     if (r->anchor_names.empty()) {
-                        for (const Box& nb : owner_var.name_boxes) {
-                            const Box box = placed(nb, owner.at, owner.turn);
+                        for (const Box& nb : anchor_var.name_boxes) {
+                            const Box box = placed(nb, anchor_pose.at, anchor_pose.turn);
                             pin_union = pin_union ? united(*pin_union, box) : box;
                         }
                     } else {
                         for (const std::size_t name : r->anchor_names) {
-                            const Box box = placed(owner_var.name_boxes[name], owner.at, owner.turn);
+                            const Box box = placed(anchor_var.name_boxes[name], anchor_pose.at, anchor_pose.turn);
                             pin_union = pin_union ? united(*pin_union, box) : box;
                         }
                     }
                 }
                 if (pin_union)
                     centres.push_back({(pin_union->x0 + pin_union->x1) / 2, (pin_union->y0 + pin_union->y1) / 2});
-                else
+                else if (led)
                     centres.push_back(owner.at);
-            } else {
+                else
+                    centres.push_back(kernel.placement()[active_rules.front()->anchor].at);
+            } else if (led) {
                 centres.push_back(owner.at);
+            } else {
+                centres.push_back(kernel.placement()[active_rules.front()->anchor].at);
             }
         }
         for (const PadGap* tie : ties[part]) {
@@ -188,19 +202,29 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
             return (grown.x1 - grown.x0) + (grown.y1 - grown.y0) - (hull->x1 - hull->x0) - (hull->y1 - hull->y0);
         };
         const std::vector<Box> diff_corridors = led ? diff_pair_corridors(problem, rule.anchor, owner, part) : std::vector<Box>{};
+        const std::vector<SwCorridor> sw_corridors = led ? sw_node_corridors(kernel, rule.anchor, owner, part) : std::vector<SwCorridor>{};
         const Nm corridor_penalty = static_cast<Nm>(constants::diff_corridor_penalty.value);
+        const Nm sw_penalty = static_cast<Nm>(constants::sw_corridor_penalty.value);
         const auto corridor_cost = [&](const Pose& pose) -> Nm {
-            if (pose.face != owner.face || diff_corridors.empty()) return 0;
-            const Box gate = gate_at(problem, part, pose);
+            if (pose.face != owner.face) return 0;
             Nm penalty = 0;
-            for (const Box& corridor : diff_corridors)
-                if (overlaps(gate, corridor)) penalty += corridor_penalty;
+            if (!diff_corridors.empty()) {
+                const Box gate = gate_at(problem, part, pose);
+                for (const Box& corridor : diff_corridors)
+                    if (overlaps(gate, corridor)) penalty += corridor_penalty;
+            }
+            if (!sw_corridors.empty())
+                penalty += static_cast<Nm>(blocked_sw_corridors(problem, part, pose, owner.face, sw_corridors)) * sw_penalty;
             return penalty;
         };
         const auto rules_faced = [&](const Pose& pose) {
-            for (const PadGap* r : rules)
-                if (r->same_face && !pair_faced(problem, kernel.board(), r->anchor, owner, part, pose, r->or_under))
+            for (const PadGap* r : active_rules) {
+                if (!r->same_face) continue;
+                const Pose& anchor_pose = kernel.placement()[r->anchor];
+                if (led && r->anchor != rule.anchor && rule.same_face && anchor_pose.face != owner.face) continue;
+                if (!pair_faced(problem, kernel.board(), r->anchor, anchor_pose, part, pose, r->or_under))
                     return false;
+            }
             return true;
         };
         std::vector<Candidate> candidates;
@@ -211,11 +235,10 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
                     for (const Face face : {owner.face, owner.face == Face::top ? Face::bottom : Face::top}) {
                         if (face != original[part].face && !flips) continue;
                         const Pose pose{shifted(centre, ring[rank]), static_cast<Turn>(turn), face};
-                        if (led && !rules_faced(pose)) continue;
+                        if (!active_rules.empty() && !rules_faced(pose)) continue;
                         trial[part] = pose;
                         Nm gap = 0;
-                        if (led)
-                            for (const PadGap* r : rules) gap += pad_gap_length(problem, *r, trial);
+                        for (const PadGap* r : active_rules) gap += pad_gap_length(problem, *r, trial);
                         bool within = true;
                         for (std::size_t index = 0; within && index < bound.size(); ++index) {
                             const Nm length = pad_gap_length(problem, *bound[index], trial);
@@ -225,10 +248,10 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
                         if (within) candidates.push_back({pose, gap + spread(pose) + corridor_cost(pose), rank});
                     }
         trial[part] = original[part];
-        if (led && rules_faced(original[part]) &&
+        if (!active_rules.empty() && rules_faced(original[part]) &&
             std::none_of(candidates.begin(), candidates.end(), [&](const Candidate& seat) { return seat.pose == original[part]; })) {
             Nm orig_gap = 0;
-            for (const PadGap* r : rules) orig_gap += pad_gap_length(problem, *r, trial);
+            for (const PadGap* r : active_rules) orig_gap += pad_gap_length(problem, *r, trial);
             candidates.push_back({original[part], orig_gap + corridor_cost(original[part]), ring.size()});
         }
         const bool leads = leads_face[part] != 0;

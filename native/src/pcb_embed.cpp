@@ -1,5 +1,6 @@
 #include "pcb_emit_internal.hpp"
 #include "schgen/embed_fp.hpp"
+#include "schgen/named_constant.hpp"
 #include "schgen/thermal_via_planning.hpp"
 #include "schgen/route_run.hpp"
 
@@ -34,6 +35,43 @@ Box4 body_box(const PcbFootprintInst &i) {
     return b;
 }
 namespace {
+constexpr NamedConstant fiducial_optical_margin_mm{"fiducial_optical_margin_mm", 0.5, "mm", "policy",
+    "minimum optical vision mask-opening margin enforced around unnetted circular fiducial pads when placing thermal vias"};
+[[maybe_unused]] constexpr std::array pcb_embed_registry{fiducial_optical_margin_mm};
+
+std::vector<std::pair<bool, double>> scan_pad_optical_info(const Sexpr &doc) {
+    std::vector<std::pair<bool, double>> out;
+    if (!std::holds_alternative<SexprList>(doc.v)) return out;
+    const auto find_sub = [](const SexprList &lst, const char *name) -> const SexprList * {
+        for (const Sexpr &item : lst) {
+            const auto *sub = std::get_if<SexprList>(&item.v);
+            if (sub && !sub->empty() && std::holds_alternative<Sexpr::Sym>((*sub)[0].v) &&
+                std::get<Sexpr::Sym>((*sub)[0].v).name == name)
+                return sub;
+        }
+        return nullptr;
+    };
+    const std::size_t shape_idx = 2 + 1;
+    for (const Sexpr &entry : std::get<SexprList>(doc.v)) {
+        if (!tag(entry, "pad")) continue;
+        const auto &lst = std::get<SexprList>(entry.v);
+        const SexprList *at = find_sub(lst, "at");
+        const SexprList *size = find_sub(lst, "size");
+        if (!at || at->size() <= 2 || !std::holds_alternative<double>((*at)[1].v) ||
+            !std::holds_alternative<double>((*at)[2].v) || !size || size->size() <= 2 ||
+            !std::holds_alternative<double>((*size)[1].v) || !std::holds_alternative<double>((*size)[2].v))
+            continue;
+        const bool is_circle = lst.size() > shape_idx && std::holds_alternative<Sexpr::Sym>(lst[shape_idx].v) &&
+                               std::get<Sexpr::Sym>(lst[shape_idx].v).name == "circle";
+        double mask_margin = 0.0;
+        if (const SexprList *mask = find_sub(lst, "solder_mask_margin");
+            mask && mask->size() >= 2 && std::holds_alternative<double>((*mask)[1].v))
+            mask_margin = std::max(0.0, std::get<double>((*mask)[1].v));
+        out.emplace_back(is_circle, mask_margin);
+    }
+    return out;
+}
+
 const std::string silk_layer_suffix = ".SilkS";
 const std::vector<std::string> silk_text_tags{"fp_text", "property"};
 const std::vector<std::string> silk_line_tags{"fp_line", "fp_arc", "fp_rect", "fp_circle", "fp_poly", "fp_curve"};
@@ -187,6 +225,8 @@ std::vector<ViaObstacle> thermal_obstacles(const PcbCheckModel &m, const PcbEmit
     // Scan each immutable source once per render, never cache by a mutable path.
     using Pads = decltype(scan_mod_pads(Sexpr{}));
     std::map<const PcbCheckFootprint *, Pads> scans;
+    using Opticals = std::vector<std::pair<bool, double>>;
+    std::map<const PcbCheckFootprint *, Opticals> optical_scans;
     // Through-vias must clear pads on both faces. Footprint origins do not
     // bound pad extent: connectors and offset-origin footprints can reach far
     // beyond them. Prepare actual world geometry once, shared by all subjects.
@@ -197,14 +237,28 @@ std::vector<ViaObstacle> thermal_obstacles(const PcbCheckModel &m, const PcbEmit
         auto found = scans.find(other.mod.get());
         if (found == scans.end())
             found = scans.emplace(other.mod.get(), scan_mod_pads(other.mod->document)).first;
+        auto opt_found = optical_scans.find(other.mod.get());
+        if (opt_found == optical_scans.end())
+            opt_found = optical_scans.emplace(other.mod.get(), scan_pad_optical_info(other.mod->document)).first;
+        const bool fiducial_inst = (other.part_class.has_value() && *other.part_class == PartClass::fiducial) ||
+                                   starts(other.ref, "FID");
+        const auto &mod_opt = opt_found->second;
+        std::size_t pad_idx = 0;
         std::vector<ViaObstacle> pads;
         for (const auto &[name, x, y, rot, w, h, drill] : found->second) {
+            const std::size_t idx = pad_idx++;
             auto [wx, wy] = world_turned_point(other.x, other.y, x, y, other.rotation, 4);
             auto [hx, hy] = pad_half_extent(w, h, other.rotation + rot);
             auto net = other.pad_nets.find(name);
-            pads.push_back({wx, wy, hx, hy,
-                            net == other.pad_nets.end() ? "" : net->second.second,
-                            drill, other.ref + "." + name});
+            const std::string net_name = net == other.pad_nets.end() ? "" : net->second.second;
+            const bool is_circle = idx < mod_opt.size() && mod_opt[idx].first;
+            const double mask_margin = idx < mod_opt.size() ? mod_opt[idx].second : 0.0;
+            if (net_name.empty() && drill <= 0.0 && (fiducial_inst || (is_circle && mask_margin > 0.0))) {
+                const double optical = std::max(mask_margin, fiducial_optical_margin_mm.value);
+                hx += optical;
+                hy += optical;
+            }
+            pads.push_back({wx, wy, hx, hy, net_name, drill, other.ref + "." + name});
         }
         const std::vector<ViaObstacle> escapes = escape_obstacles(pads, p);
         obstacles.insert(obstacles.end(), pads.begin(), pads.end());

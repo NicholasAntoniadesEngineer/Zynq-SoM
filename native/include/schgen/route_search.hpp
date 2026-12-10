@@ -98,7 +98,11 @@ inline constexpr NamedConstant drop_quadrant_cap{"drop_quadrant_cap", 2, "sites"
     "failed plane-drop attempts in one cardinal quadrant before deprioritizing that quadrant in favor of untested directions"};
 inline constexpr NamedConstant drop_quadrants{"drop_quadrants", 4, "quadrants", "geometry",
     "cardinal quadrants tracked around a pad during plane-drop via search"};
-inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, ride_length, pair_turn, pair_budget, pair_budget_floor, corridor_share, flat_limit, wide_pitch_floor, wide_pitch_cap, spot_pitch, gang_stub, pair_spurn_radius, congestion_cell, congestion_weight, congestion_via_weight, xtalk_coplanar_ratio, xtalk_broadside_ratio, xtalk_max_reach, xtalk_coplanar_weight, xtalk_broadside_weight, pad_mask_dam, pad_dam_toll, direct_snap_limit, pair_via_ratio, pair_min_hop, spine_flat_limit, spine_table_min, spine_table_scale, spine_load_percent, spine_percent_base, spine_hash_mix, spine_hash_shift, drop_sites_max, drop_quadrant_cap, drop_quadrants};
+inline constexpr NamedConstant vip_edge_inset{"vip_edge_inset", 50000, "nm", "policy",
+    "preferred minimum copper inset from an SMD pad boundary when seating a filled-and-capped via inside the pad, falling back to 0 on tight pads"};
+inline constexpr NamedConstant track_snap_gap{"track_snap_gap", 50000, "nm", "policy",
+    "maximum distance from an existing track endpoint within which pick_snap_center snaps directly to that endpoint"};
+inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, ride_length, pair_turn, pair_budget, pair_budget_floor, corridor_share, flat_limit, wide_pitch_floor, wide_pitch_cap, spot_pitch, gang_stub, pair_spurn_radius, congestion_cell, congestion_weight, congestion_via_weight, xtalk_coplanar_ratio, xtalk_broadside_ratio, xtalk_max_reach, xtalk_coplanar_weight, xtalk_broadside_weight, pad_mask_dam, pad_dam_toll, direct_snap_limit, pair_via_ratio, pair_min_hop, spine_flat_limit, spine_table_min, spine_table_scale, spine_load_percent, spine_percent_base, spine_hash_mix, spine_hash_shift, drop_sites_max, drop_quadrant_cap, drop_quadrants, vip_edge_inset, track_snap_gap};
 }
 
 struct Lane {

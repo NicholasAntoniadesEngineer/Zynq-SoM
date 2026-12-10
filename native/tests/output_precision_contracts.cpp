@@ -127,6 +127,7 @@ void board(std::ostream& out,const std::filesystem::path& root,const std::string
     policy.default_clearance=default_pcb_emit_policy().default_clearance;
     policy.power_clearance=default_pcb_emit_policy().power_clearance;
     policy.pour_clearance=default_pcb_emit_policy().pour_clearance;
+    policy.hole_samenet_pad=default_pcb_emit_policy().hole_samenet_pad;
     out<<"BOARD "<<name<<'\n';
     QuantizationCounts counts;
     // The immutable rendering oracle was captured with a supplied plan whose

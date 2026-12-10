@@ -570,6 +570,18 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
         if (skew_one != setup.pair_skew.end()) setup.pair_skew.emplace(cont.one, skew_one->second);
         else if (skew_two != setup.pair_skew.end()) setup.pair_skew.emplace(cont.one, skew_two->second);
     }
+    std::map<std::string, std::size_t> real_pad_count;
+    for (const PcbCheckInstance& inst : stage.placement.model.insts) {
+        if (inst.part_class.has_value() && *inst.part_class == PartClass::test_point) continue;
+        for (const auto& [pad, net] : inst.pad_nets) {
+            (void)pad;
+            if (!net.second.empty()) ++real_pad_count[net.second];
+        }
+    }
+    const auto is_routed_signal = [&](const std::string& net_name) {
+        const auto found = real_pad_count.find(net_name);
+        return found != real_pad_count.end() && found->second >= 2;
+    };
     std::map<std::string, std::string> se_bus_name;
     std::map<std::string, double> se_bus_hz;
     std::set<std::string> se_sd_nets;
@@ -580,6 +592,7 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
             const CircuitPortIr p = circuit_port_type(sheet, net.name);
             if (!port_fast(p) || !p.pair_with.empty()) continue;
             if (stage.placement.model.net_numbers.count(net.name) == 0 || paired_nets.count(net.name) != 0) continue;
+            if (!is_routed_signal(net.name)) continue;
             se_candidates.insert(net.name);
             if (!p.bus.empty()) se_bus_name.emplace(net.name, p.bus);
             if (p.kind == "sd_bus") se_sd_nets.insert(net.name);
@@ -616,6 +629,7 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
         if (paired_nets.count(pair.net_p) == 0 || paired_nets.count(pair.net_n) == 0) continue;
         const std::pair<std::string, std::string> canon{std::min(pair.net_p, pair.net_n), std::max(pair.net_p, pair.net_n)};
         if (active_pairs.count(canon) == 0) continue;
+        if (!is_routed_signal(canon.first) || !is_routed_signal(canon.second)) continue;
         const auto cp = stage.placement.model.netclass_of.find(canon.first);
         const auto cn = stage.placement.model.netclass_of.find(canon.second);
         if (cp == stage.placement.model.netclass_of.end() || cn == stage.placement.model.netclass_of.end() ||
@@ -640,6 +654,7 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
     for (const SeriesPairContinuation& cont : continuations) {
         const std::pair<std::string, std::string> canon{std::min(cont.one, cont.two), std::max(cont.one, cont.two)};
         if (active_pairs.count(canon) == 0) continue;
+        if (!is_routed_signal(canon.first) || !is_routed_signal(canon.second)) continue;
         const std::pair<std::string, std::string> src{std::min(cont.source_one, cont.source_two), std::max(cont.source_one, cont.source_two)};
         const auto found = source_iface.find(src);
         if (found == source_iface.end()) continue;

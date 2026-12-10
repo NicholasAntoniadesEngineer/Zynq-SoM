@@ -30,7 +30,11 @@ inline constexpr NamedConstant unit_lookahead{"unit_lookahead", 16, "seats", "po
     "best seats of a heavy-current path part, by its own links, at which the parts that sense across it are seated in trial before its seat is chosen, and the seats nearest its connector pin tried for a protection part in the exact search of a sensing cluster; the sensing part cannot be judged until its sensed part stands, and a protection part farther from its pin only shuts out the parts behind it"};
 inline constexpr NamedConstant mismatches_named{"mismatches_named", 12, "lines", "policy",
     "differences named when a saved placement is refused because it does not match the board, and breaches named when a warm start leaves some; enough to see whether a part, a pad or a net changed without listing a whole board"};
-inline constexpr std::array stage_registry{widen_steps, spread_rounds, tap_evictions, repair_rounds, push_parts, unit_slides, refusals_named, unit_rounds, unit_lookahead, mismatches_named};
+inline constexpr NamedConstant turn_rounds{"turn_rounds", 3, "rounds", "policy",
+    "passes over movable parts in turn_about so coupled diff-pair peers converge mutually"};
+inline constexpr NamedConstant turn_nudge_reach{"turn_nudge_reach", 0.5e6, "nm", "policy",
+    "local position nudge permitted in turn_about only when a strictly better diff-pair orientation is blocked in place by a sub-millimetre courtyard asymmetry"};
+inline constexpr std::array stage_registry{widen_steps, spread_rounds, tap_evictions, repair_rounds, push_parts, unit_slides, refusals_named, unit_rounds, unit_lookahead, mismatches_named, turn_rounds, turn_nudge_reach};
 }
 
 struct PathSeating {

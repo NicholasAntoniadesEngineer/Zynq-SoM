@@ -64,7 +64,13 @@ inline constexpr NamedConstant stitch_corridor_step{"stitch_corridor_step", 1000
     "minimum shared overlap corridor span before placing mid-corridor equalizing stitching vias"};
 inline constexpr NamedConstant stitch_corridor_cap{"stitch_corridor_cap", 4, "vias", "policy",
     "maximum mid-corridor equalizing stitching vias per parallel-split rail beyond source and sink clusters"};
-inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds, power_relief, press_spread, pinch_spread, plane_min_amps, plane_min_pins, plane_rail_cap, drop_trials, drop_stride, judge_starts, drop_hold_rounds, rail_lay_passes, split_min_width, split_min_share, split_rounds, stitch_margin, stitch_pitch, stitch_corridor_step, stitch_corridor_cap};
+inline constexpr NamedConstant plane_dist_amps{"plane_dist_amps", 0.25, "A", "policy",
+    "minimum current for a multi-load distribution rail to claim an inner power plane region"};
+inline constexpr NamedConstant plane_dist_pins{"plane_dist_pins", 10, "pads", "policy",
+    "minimum pad count for a medium-current multi-load distribution rail to claim an inner power plane region"};
+inline constexpr NamedConstant plane_dist_sinks{"plane_dist_sinks", 2, "pads", "policy",
+    "minimum drawing-pad count distinguishing a multi-load distribution rail from a point-to-point single-sink segment"};
+inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds, power_relief, press_spread, pinch_spread, plane_min_amps, plane_min_pins, plane_rail_cap, drop_trials, drop_stride, judge_starts, drop_hold_rounds, rail_lay_passes, split_min_width, split_min_share, split_rounds, stitch_margin, stitch_pitch, stitch_corridor_step, stitch_corridor_cap, plane_dist_amps, plane_dist_pins, plane_dist_sinks};
 inline constexpr SearchConstant axis_lay{"axis_lay", 9, "search axis A9, the order a power seed lays the rails of one power layer in every round and settles them in, rails that need more than the least width first"};
 inline constexpr SearchConstant axis_offer{"axis_offer", 10, "search axis A10, the order a power seed gives the rails a power layer in and offers them another"};
 inline constexpr SearchConstant axis_press{"axis_press", 11, "search axis A11, the growth of the sharing charge a power seed draws"};

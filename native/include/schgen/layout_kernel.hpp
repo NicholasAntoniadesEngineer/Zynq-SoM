@@ -19,7 +19,9 @@ inline constexpr NamedConstant mlcc_flex_min_span{"mlcc_flex_min_span", 2.65e6, 
     "minimum capacitor body-and-land length identifying 0805 and larger brittle MLCC packages sensitive to board-flex cracking opposite mating connectors"};
 inline constexpr NamedConstant mlcc_flex_min_width{"mlcc_flex_min_width", 1.15e6, "nm", "physical",
     "minimum capacitor body-and-land width paired with mlcc_flex_min_span so 0603 packages remain exempt while 0805 and larger packages are guarded"};
-inline constexpr std::array kernel_registry{hash_cell, key_shift, inductor_emi_fringe, mlcc_flex_min_span, mlcc_flex_min_width};
+inline constexpr NamedConstant diff_opposite_face_gap{"diff_opposite_face_gap", 2.5e6, "nm", "policy",
+    "minimum opposite-face courtyard clearance between two multi-pin parts sharing a differential pair so coupled breakout and two-via layer transitions have horizontal room"};
+inline constexpr std::array kernel_registry{hash_cell, key_shift, inductor_emi_fringe, mlcc_flex_min_span, mlcc_flex_min_width, diff_opposite_face_gap};
 }
 
 enum class Breach : std::uint8_t {
@@ -181,6 +183,7 @@ private:
     bool exits_clear(const Shape& subject, const Shape& other, bool same_face, bool tracks) const;
     bool held_together(std::size_t first, std::size_t second) const;
     bool fixed_together(std::size_t first, std::size_t second) const;
+    bool shares_diff_pair(std::size_t first, std::size_t second) const;
     Nm net_length(std::size_t net, std::size_t moved, const Pose* pose) const;
     const std::vector<std::size_t>& routed_nets(std::size_t part) const;
     std::vector<Key> keys_of(Box box) const;
@@ -271,6 +274,8 @@ private:
     std::vector<std::optional<bool>> footprint_mirrors_;
     std::vector<std::vector<std::size_t>> pad_rules_, nearest_rules_, face_rules_, order_rules_, tap_rules_;
     std::vector<std::size_t> connectors_, via_owners_, plug_owners_, fanout_subjects_;
+    std::vector<char> has_diff_peer_;
+    std::vector<std::vector<std::size_t>> diff_peers_;
     std::vector<std::vector<std::size_t>> part_routed_nets_;
     std::vector<Nm> net_lengths_;
     Nm routed_ = 0, pulled_ = 0, reach_ = 0;

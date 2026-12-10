@@ -90,9 +90,13 @@ inline constexpr NamedConstant via_direct_snap_limit{"via_direct_snap_limit", 15
     "maximum endpoint-to-via-center offset allowed to close with a direct chord when no collinear or octilinear dogleg fits"};
 inline constexpr NamedConstant power_redundant_via_amps{"power_redundant_via_amps", 0.5, "A", "policy",
     "minimum pin current on a plane net above which plane-drop routing attempts at least two parallel vias when space permits"};
-inline constexpr NamedConstant cleanup_passes{"cleanup_passes", 2, "passes", "policy",
-    "maximum convergence passes of via-center snapping, dangling pruning, T-junction splitting, and acute-bend healing"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes};
+inline constexpr NamedConstant cleanup_passes{"cleanup_passes", 3, "passes", "policy",
+    "maximum convergence passes of via-center snapping, dangling pruning, butt-joint closure, T-junction splitting, and acute-bend healing"};
+inline constexpr NamedConstant min_split_gap{"min_split_gap", 50000, "nm", "policy",
+    "minimum separation from an existing track endpoint or prior split vertex before split_t_junctions creates an interior split"};
+inline constexpr NamedConstant micro_seg_collapse{"micro_seg_collapse", 50000, "nm", "policy",
+    "maximum segment length eligible for redundant-cycle removal or vertex contraction in heal_acute_bends"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes, min_split_gap, micro_seg_collapse};
 }
 
 struct BusMatchRule {

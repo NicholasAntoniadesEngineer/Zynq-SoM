@@ -4,6 +4,7 @@
 #include "schgen/stackup.hpp"
 #include "pcb_emit_internal.hpp"
 #include "schgen/label_seats.hpp"
+#include "schgen/route_search.hpp"
 #include "schgen/schematic.hpp"
 
 namespace schgen {
@@ -49,6 +50,8 @@ PcbEmitPolicy pcb_emit_policy(const ProjectConfig &c) {
     const auto &fabrication = board_fabrication();
     p.drc_floors = drc_floors_of(fabrication);
     p.signal_via_size = layout::to_mm(layout::to_nm(p.signal_via_drill) + layout::to_nm(fabrication.profile.number(fabricator_key::via_over_hole_preferred)));
+    const double mask_dam = layout::to_mm(static_cast<layout::Nm>(route::constants::pad_mask_dam.value));
+    p.hole_samenet_pad = std::max(p.hole_samenet_pad, (p.thermal_via_size - p.thermal_via_drill) / 2.0 + mask_dam);
     const double fab_trace = fabrication.outer_value(fabricator_key::trace);
     const double fab_space = fabrication.outer_value(fabricator_key::space);
     p.default_track = std::max(0.10, fab_trace);

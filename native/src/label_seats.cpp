@@ -73,12 +73,15 @@ private:
     std::unordered_map<std::uint64_t, std::vector<std::size_t>> cells_;
 };
 
+enum class Priority : std::uint8_t { interface_part, major_part, passive_part };
+
 struct Subject {
     Face face = Face::top;
     Point at;
     Turn turn = Turn::none;
     Box court, body;
     bool silk = false, interface = false;
+    Priority priority = Priority::passive_part;
     std::size_t pads = 0;
 };
 
@@ -144,6 +147,25 @@ Box box_of(const Box4& box) {
             layout::nearest_nm(box.y1)};
 }
 
+Priority priority_of(const PcbCheckInstance& instance, bool is_interface) {
+    if (is_interface) return Priority::interface_part;
+    if (instance.part_class.has_value()) {
+        switch (*instance.part_class) {
+        case PartClass::integrated_circuit:
+        case PartClass::transistor:
+        case PartClass::inductor:
+        case PartClass::diode:
+        case PartClass::crystal:
+        case PartClass::transformer:
+        case PartClass::fuse:
+            return Priority::major_part;
+        default:
+            break;
+        }
+    }
+    return Priority::passive_part;
+}
+
 Subject subject_of(const PcbCheckInstance& instance, const PcbEmitPolicy& policy) {
     if (!instance.mod || !instance.mod->bbox)
         throw LabelError("labels: " + instance.ref + " has no footprint courtyard to seat a label beside");
@@ -157,6 +179,7 @@ Subject subject_of(const PcbCheckInstance& instance, const PcbEmitPolicy& policy
                        : subject.court;
     subject.silk = draws_reference(instance.mod->document);
     subject.interface = pcb_emission::interface_label_part(instance, policy);
+    subject.priority = priority_of(instance, subject.interface);
     subject.pads = instance.mod->pads.size();
     return subject;
 }
@@ -209,20 +232,18 @@ Point seat_centre(const Box& court, const Box& extent, Side side, Nm ring, Nm sl
 
 std::optional<Block> blocker(const Occupancy& face, const Occupancy& other_face, const Box& outline,
                              const Subject& subject, const Box& label, Point centre, std::size_t part,
-                             bool avoid_opposite_body) {
+                             bool avoid_opposite_body, Nm body_guard, Nm centre_reach) {
     if (!layout::inside(label, outline)) return Block::edge;
     if (const Claim* claim = face.first(label, [](const Claim&) { return true; })) return claim->block;
     if (avoid_opposite_body && other_face.first(label, [&](const Claim& claim) {
             return claim.block == Block::part && claim.owner != part;
         }))
         return Block::part;
-    const Nm body_guard = static_cast<Nm>(constants::part_body_guard.value);
     if (face.first(layout::grown(label, body_guard), [&](const Claim& claim) {
             return claim.block == Block::part && claim.owner != part;
         }))
         return Block::part;
     const Nm reach = static_cast<Nm>(constants::label_reach.value);
-    const Nm centre_reach = static_cast<Nm>(constants::label_centre_reach.value);
     const Nm own_sq = layout::squared_gap(label, subject.court);
     const Nm own_dist = own_sq > 0 ? static_cast<Nm>(std::ceil(std::sqrt(static_cast<double>(own_sq)))) : Nm{0};
     if (own_dist > reach) return Block::nearer;
@@ -246,12 +267,16 @@ std::optional<Block> blocker(const Occupancy& face, const Occupancy& other_face,
 bool seat_one(const Occupancy& face, const Occupancy& other_face, const Box& outline, const Subject& subject,
               std::size_t part, const PcbEmitPolicy& policy, LabelSeat& seat, Tally& tally) {
     const Nm step = static_cast<Nm>(constants::label_step.value), reach = static_cast<Nm>(constants::label_reach.value);
+    const Nm strict_guard = static_cast<Nm>(constants::part_body_guard.value);
+    const Nm tight_guard = static_cast<Nm>(constants::part_body_guard_tight.value);
+    const Nm strict_centre_reach = static_cast<Nm>(constants::label_centre_reach.value);
+    const Nm fallback_centre_reach = static_cast<Nm>(constants::label_centre_reach_fallback.value);
     const double fab_floor = board_fabrication().profile.number(fabricator_key::silk_height);
     const double floor = policy.drc_floors ? std::max(policy.drc_floors->text_height, fab_floor) : fab_floor;
     const double preferred = std::max(constants::label_height.value, floor);
     std::vector<double> heights{preferred};
     if (floor < preferred && floor >= fab_floor) heights.push_back(floor);
-    const auto try_ring = [&](Nm ring, bool avoid_opposite_body) {
+    const auto try_ring = [&](Nm ring, bool avoid_opposite_body, Nm body_guard, Nm centre_reach) {
         for (const double height : heights)
             for (const bool upright : {false, true}) {
                 const Box extent = label_extent(seat.reference, height, upright);
@@ -267,7 +292,7 @@ bool seat_one(const Occupancy& face, const Occupancy& other_face, const Box& out
                             const Box label = layout::shifted(extent, centre);
                             ++tally.tried;
                             if (const auto block = blocker(face, other_face, outline, subject, label, centre, part,
-                                                           avoid_opposite_body)) {
+                                                           avoid_opposite_body, body_guard, centre_reach)) {
                                 ++tally.blocked[static_cast<std::size_t>(*block)];
                                 continue;
                             }
@@ -282,11 +307,15 @@ bool seat_one(const Occupancy& face, const Occupancy& other_face, const Box& out
             }
         return false;
     };
-    if (try_ring(0, true)) return true;
-    if (try_ring(0, false)) return true;
-    for (Nm ring = step; ring <= reach; ring += step)
-        if (try_ring(ring, true)) return true;
-    return false;
+    const auto try_tier = [&](Nm body_guard, Nm centre_reach) {
+        if (try_ring(0, true, body_guard, centre_reach)) return true;
+        if (try_ring(0, false, body_guard, centre_reach)) return true;
+        for (Nm ring = step; ring <= reach; ring += step)
+            if (try_ring(ring, true, body_guard, centre_reach)) return true;
+        return false;
+    };
+    if (try_tier(strict_guard, strict_centre_reach)) return true;
+    return try_tier(tight_guard, fallback_centre_reach);
 }
 
 std::string unseated(const Tally& tally) {
@@ -373,7 +402,7 @@ LabelSeating seat_labels(const PcbModel& model, const PcbEmitPolicy& policy) {
     std::vector<std::size_t> order(model.insts.size());
     std::iota(order.begin(), order.end(), std::size_t{0});
     std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
-        if (subjects[a].interface != subjects[b].interface) return subjects[a].interface;
+        if (subjects[a].priority != subjects[b].priority) return subjects[a].priority < subjects[b].priority;
         if (subjects[a].pads != subjects[b].pads) return subjects[a].pads > subjects[b].pads;
         return model.insts[a].ref < model.insts[b].ref;
     });

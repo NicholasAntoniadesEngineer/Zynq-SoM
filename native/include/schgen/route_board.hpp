@@ -190,7 +190,7 @@ public:
     std::vector<std::size_t> conflicts(const Item& candidate) const;
     void conflicts_into(const Item& candidate, std::vector<std::size_t>& out, int ignore_net = no_net) const;
     bool clear_of(const Item& candidate) const;
-    bool has_pad_mask_dam(const Item& drilled, Nm dam) const;
+    bool has_pad_mask_dam(const Item& drilled, Nm dam, Nm vip_inset = 0) const;
     std::vector<std::size_t> meeting(const Item& candidate) const;
     bool pierces_safely(const Item& drilled) const;
     bool guard_quiet(const Item& drilled) const;

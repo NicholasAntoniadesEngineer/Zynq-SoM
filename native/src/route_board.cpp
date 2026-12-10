@@ -591,7 +591,7 @@ bool World::clear_of(const Item& candidate) const {
     return clear;
 }
 
-bool World::has_pad_mask_dam(const Item& drilled, Nm dam) const {
+bool World::has_pad_mask_dam(const Item& drilled, Nm dam, Nm vip_inset) const {
     if (drilled.kind != ItemKind::via || drilled.net == no_net || dam <= 0) return true;
     const Box box = layout::grown(drilled.shape.bound(), dam + 1);
     bool clear = true;
@@ -602,7 +602,7 @@ bool World::has_pad_mask_dam(const Item& drilled, Nm dam) const {
             const Item& other = items_[id];
             if (other.kind != ItemKind::pad || other.first != other.last || other.net != drilled.net) continue;
             if (other.first < drilled.first || other.first > drilled.last || !within_reach(box, other.shape.bound())) continue;
-            if (!apart(drilled.shape, other.shape, dam) && !contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius)) {
+            if (!apart(drilled.shape, other.shape, dam) && !contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius + vip_inset)) {
                 clear = false;
                 return;
             }
@@ -614,7 +614,7 @@ bool World::has_pad_mask_dam(const Item& drilled, Nm dam) const {
         const Item& other = items_[id];
         if (other.kind != ItemKind::pad || other.first != other.last || other.net != drilled.net) continue;
         if (other.first < drilled.first || other.first > drilled.last || !within_reach(box, other.shape.bound())) continue;
-        if (!apart(drilled.shape, other.shape, dam) && !contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius)) return false;
+        if (!apart(drilled.shape, other.shape, dam) && !contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius + vip_inset)) return false;
     }
     return true;
 }

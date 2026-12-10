@@ -823,7 +823,7 @@ std::size_t shut_count(const Kernel& kernel) {
         [](const Violation& violation) { return violation.kind == Breach::plug_path; }));
 }
 
-std::pair<std::size_t, Nm> turn_about(Kernel& kernel) {
+std::pair<std::size_t, Nm> turn_about(Kernel& kernel, Nm pitch) {
     if (!kernel.violations().empty()) return {0, 0};
     const Problem& problem = kernel.problem();
     const std::vector<std::pair<std::size_t, std::size_t>> all_diff_pairs = diff_pair_nets(problem);
@@ -844,6 +844,18 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel) {
         return (o1 == 0 && on_segment(a, b, c)) || (o2 == 0 && on_segment(a, b, d)) ||
                (o3 == 0 && on_segment(c, d, a)) || (o4 == 0 && on_segment(c, d, b));
     };
+    const auto pad_centres = [&](std::size_t part, std::size_t net) -> std::vector<Point> {
+        std::vector<Point> centres;
+        if (kernel.parked(part)) return centres;
+        const Pose& at = kernel.placement()[part];
+        const Variant& variant = problem.footprints[problem.parts[part].footprint].on(at.face);
+        const auto& pad_nets = problem.parts[part].pad_nets;
+        for (std::size_t pad = 0; pad < variant.pads.size(); ++pad) {
+            if (pad_nets[pad] != static_cast<int>(net)) continue;
+            centres.push_back(placed(variant.pads[pad].centre, at.at, at.turn));
+        }
+        return centres;
+    };
     const auto pad_centroid = [&](std::size_t part, std::size_t net) -> std::optional<Point> {
         if (kernel.parked(part)) return std::nullopt;
         const Pose& at = kernel.placement()[part];
@@ -862,11 +874,21 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel) {
         return Point{static_cast<Nm>(sx / static_cast<__int128>(count)),
                      static_cast<Nm>(sy / static_cast<__int128>(count))};
     };
-    const auto diff_crossings = [&](std::size_t part,
-                                    const std::vector<std::pair<std::size_t, std::size_t>>& pairs)
-        -> std::pair<std::size_t, double> {
-        std::size_t cross = 0;
+    struct DiffScore {
+        std::size_t all_reversed = 0;
+        std::size_t hard_cross = 0;
+        std::size_t flow_reversals = 0;
         double diff_span = 0.0;
+    };
+    const auto diff_crossings = [&](std::size_t part,
+                                    const std::vector<std::pair<std::size_t, std::size_t>>& pairs) -> DiffScore {
+        std::size_t hard_cross = 0;
+        std::size_t flow_reversals = 0;
+        std::size_t links_evaluated = 0;
+        double diff_span = 0.0;
+        const Box body = body_at(problem, part, kernel.placement()[part]);
+        const __int128 body_x2 = static_cast<__int128>(body.x0) + static_cast<__int128>(body.x1);
+        const __int128 body_y2 = static_cast<__int128>(body.y0) + static_cast<__int128>(body.y1);
         for (const auto& [net_p, net_n] : pairs) {
             const auto c_part_p = pad_centroid(part, net_p);
             const auto c_part_n = pad_centroid(part, net_n);
@@ -880,17 +902,42 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel) {
                     remotes.push_back(pin.part);
             }
             for (const std::size_t remote : remotes) {
-                const auto c_rem_p = pad_centroid(remote, net_p);
-                const auto c_rem_n = pad_centroid(remote, net_n);
-                if (!c_rem_p || !c_rem_n) continue;
-                if (segments_hit(*c_part_p, *c_rem_p, *c_part_n, *c_rem_n)) ++cross;
-                diff_span += std::hypot(static_cast<double>(c_part_p->x - c_rem_p->x),
-                                        static_cast<double>(c_part_p->y - c_rem_p->y)) +
-                             std::hypot(static_cast<double>(c_part_n->x - c_rem_n->x),
-                                        static_cast<double>(c_part_n->y - c_rem_n->y));
+                const std::vector<Point> rem_p = pad_centres(remote, net_p);
+                const std::vector<Point> rem_n = pad_centres(remote, net_n);
+                if (rem_p.empty() || rem_n.empty()) continue;
+                bool found = false;
+                std::size_t best_crossed = 0;
+                double best_span = std::numeric_limits<double>::infinity();
+                Point best_rp{}, best_rn{};
+                for (const Point rp : rem_p) {
+                    for (const Point rn : rem_n) {
+                        const std::size_t crossed = segments_hit(*c_part_p, rp, *c_part_n, rn) ? 1 : 0;
+                        const double span =
+                            std::hypot(static_cast<double>(c_part_p->x - rp.x), static_cast<double>(c_part_p->y - rp.y)) +
+                            std::hypot(static_cast<double>(c_part_n->x - rn.x), static_cast<double>(c_part_n->y - rn.y));
+                        if (!found || std::tie(crossed, span) < std::tie(best_crossed, best_span)) {
+                            found = true;
+                            best_crossed = crossed;
+                            best_span = span;
+                            best_rp = rp;
+                            best_rn = rn;
+                        }
+                    }
+                }
+                if (!found) continue;
+                hard_cross += best_crossed;
+                diff_span += best_span;
+                ++links_evaluated;
+                const __int128 pair_vx = static_cast<__int128>(c_part_p->x) + static_cast<__int128>(c_part_n->x) - body_x2;
+                const __int128 pair_vy = static_cast<__int128>(c_part_p->y) + static_cast<__int128>(c_part_n->y) - body_y2;
+                const __int128 rem_vx = static_cast<__int128>(best_rp.x) + static_cast<__int128>(best_rn.x) - body_x2;
+                const __int128 rem_vy = static_cast<__int128>(best_rp.y) + static_cast<__int128>(best_rn.y) - body_y2;
+                if (pair_vx * rem_vx + pair_vy * rem_vy < 0) ++flow_reversals;
             }
         }
-        return {cross, diff_span};
+        const std::size_t all_reversed =
+            (pairs.size() >= 2 && links_evaluated >= 2 && flow_reversals == links_evaluated) ? 1 : 0;
+        return DiffScore{all_reversed, hard_cross, flow_reversals, diff_span};
     };
     std::vector<std::optional<std::size_t>> owner_of(problem.parts.size());
     for (std::size_t part = 0; part < problem.ownership.size() && part < owner_of.size(); ++part)
@@ -1043,46 +1090,78 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel) {
     };
     std::size_t turned = 0;
     const Nm start = kernel.routed_length();
-    for (std::size_t part = 0; part < problem.parts.size(); ++part) {
-        const Part& subject = problem.parts[part];
-        if (subject.fixed || subject.edge || subject.pad_nets.size() < 2) continue;
-        if (subject.pad_nets.size() == 2 && subject.pad_nets.front() == subject.pad_nets.back()) continue;
-        std::vector<std::pair<std::size_t, std::size_t>> part_diff_pairs;
-        for (const auto& [net_p, net_n] : all_diff_pairs) {
-            const bool has_p = std::find(subject.pad_nets.begin(), subject.pad_nets.end(), static_cast<int>(net_p)) !=
-                               subject.pad_nets.end();
-            const bool has_n = std::find(subject.pad_nets.begin(), subject.pad_nets.end(), static_cast<int>(net_n)) !=
-                               subject.pad_nets.end();
-            if (has_p && has_n) part_diff_pairs.emplace_back(net_p, net_n);
-        }
-        const Pose base = kernel.placement()[part];
-        auto [best_cross, best_diff_span] = diff_crossings(part, part_diff_pairs);
-        auto [best_loop_cross, best_loop_euclid] = local_loop_score(part);
-        Nm best_pulled = kernel.pulled_length(), best_routed = kernel.routed_length();
-        Nm best_return = return_gap_of(part);
-        std::optional<Pose> best_pose;
-        for (int quarter = 1; quarter < turn_count; ++quarter) {
-            Pose pose = base;
-            pose.turn = combined(base.turn, static_cast<Turn>(quarter));
-            if (!kernel.move(part, pose)) continue;
-            const auto [cross, diff_span] = diff_crossings(part, part_diff_pairs);
-            const auto [loop_cross, loop_euclid] = local_loop_score(part);
-            const Nm pulled = kernel.pulled_length(), routed = kernel.routed_length();
-            const Nm return_gap = return_gap_of(part);
-            if (std::tie(cross, diff_span, loop_cross, loop_euclid, pulled, routed, return_gap) <
-                std::tie(best_cross, best_diff_span, best_loop_cross, best_loop_euclid, best_pulled, best_routed, best_return)) {
-                best_cross = cross;
-                best_diff_span = diff_span;
-                best_loop_cross = loop_cross;
-                best_loop_euclid = loop_euclid;
-                best_pulled = pulled;
-                best_routed = routed;
-                best_return = return_gap;
-                best_pose = pose;
+    const std::vector<Point> nudge_offsets =
+        pitch > 0 ? seat_ring(pitch, static_cast<Nm>(constants::turn_nudge_reach.value), {0, 0}) : std::vector<Point>{};
+    const std::size_t rounds = static_cast<std::size_t>(constants::turn_rounds.value);
+    for (std::size_t round = 0; round < rounds; ++round) {
+        std::size_t round_turned = 0;
+        for (std::size_t part = 0; part < problem.parts.size(); ++part) {
+            const Part& subject = problem.parts[part];
+            if (subject.fixed || subject.edge || subject.pad_nets.size() < 2) continue;
+            if (subject.pad_nets.size() == 2 && subject.pad_nets.front() == subject.pad_nets.back()) continue;
+            std::vector<std::pair<std::size_t, std::size_t>> part_diff_pairs;
+            for (const auto& [net_p, net_n] : all_diff_pairs) {
+                const bool has_p = std::find(subject.pad_nets.begin(), subject.pad_nets.end(), static_cast<int>(net_p)) !=
+                                   subject.pad_nets.end();
+                const bool has_n = std::find(subject.pad_nets.begin(), subject.pad_nets.end(), static_cast<int>(net_n)) !=
+                                   subject.pad_nets.end();
+                if (has_p && has_n) part_diff_pairs.emplace_back(net_p, net_n);
             }
-            if (!kernel.move(part, base)) kernel.force({{part, base}});
+            const Pose base = kernel.placement()[part];
+            const DiffScore base_ds = diff_crossings(part, part_diff_pairs);
+            DiffScore best_ds = base_ds;
+            const auto base_loop = local_loop_score(part);
+            std::size_t best_loop_cross = base_loop.first;
+            double best_loop_euclid = base_loop.second;
+            Nm best_pulled = kernel.pulled_length(), best_routed = kernel.routed_length();
+            Nm best_return = return_gap_of(part);
+            std::optional<Pose> best_pose;
+            const auto consider_pose = [&](const Pose& candidate, bool require_diff_improve) {
+                const DiffScore ds = diff_crossings(part, part_diff_pairs);
+                if (require_diff_improve &&
+                    !(std::tie(ds.all_reversed, ds.hard_cross, ds.flow_reversals) <
+                      std::tie(base_ds.all_reversed, base_ds.hard_cross, base_ds.flow_reversals)))
+                    return;
+                const auto [loop_cross, loop_euclid] = local_loop_score(part);
+                const Nm pulled = kernel.pulled_length(), routed = kernel.routed_length();
+                const Nm return_gap = return_gap_of(part);
+                if (std::tie(ds.all_reversed, ds.hard_cross, ds.flow_reversals, ds.diff_span, loop_cross, loop_euclid,
+                             pulled, routed, return_gap) <
+                    std::tie(best_ds.all_reversed, best_ds.hard_cross, best_ds.flow_reversals, best_ds.diff_span,
+                             best_loop_cross, best_loop_euclid, best_pulled, best_routed, best_return)) {
+                    best_ds = ds;
+                    best_loop_cross = loop_cross;
+                    best_loop_euclid = loop_euclid;
+                    best_pulled = pulled;
+                    best_routed = routed;
+                    best_return = return_gap;
+                    best_pose = candidate;
+                }
+            };
+            for (int quarter = 1; quarter < turn_count; ++quarter) {
+                Pose pose = base;
+                pose.turn = combined(base.turn, static_cast<Turn>(quarter));
+                if (kernel.move(part, pose)) {
+                    consider_pose(pose, false);
+                    if (!kernel.move(part, base)) kernel.force({{part, base}});
+                } else if (!part_diff_pairs.empty()) {
+                    for (const Point by : nudge_offsets) {
+                        if (by.x == 0 && by.y == 0) continue;
+                        Pose nudged = pose;
+                        nudged.at = shifted(base.at, by);
+                        if (!kernel.move(part, nudged)) continue;
+                        consider_pose(nudged, true);
+                        if (!kernel.move(part, base)) kernel.force({{part, base}});
+                        break;
+                    }
+                }
+            }
+            if (best_pose && kernel.move(part, *best_pose)) {
+                ++turned;
+                ++round_turned;
+            }
         }
-        if (best_pose && kernel.move(part, *best_pose)) ++turned;
+        if (round_turned == 0) break;
     }
     return {turned, start - kernel.routed_length()};
 }
@@ -1711,6 +1790,73 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
                 kernel.park(tap.part);
                 parked_for_core = true;
             }
+        const auto pull_to_owner = [&](std::size_t part) -> bool {
+            if (part >= held.ownership.size() || !held.ownership[part].owner) return false;
+            const std::size_t owner = *held.ownership[part].owner;
+            if (owner == part || kernel.parked(owner)) return false;
+            const Part& item = held.parts[part];
+            if (item.fixed || item.edge || item.corner) return false;
+            const Snapshot before = kernel.snapshot();
+            if (!kernel.movable_alone(part) && !kernel.release(part)) return false;
+            const Pose owner_pose = kernel.placement()[owner];
+            const Pose from = kernel.placement()[part];
+            std::vector<Face> faces;
+            const auto can_face = [&](Face target_face) {
+                return target_face == from.face ||
+                       (held.footprints[item.footprint].flippable && !(target_face == Face::bottom && item.top_only));
+            };
+            if (can_face(owner_pose.face)) faces.push_back(owner_pose.face);
+            const Face alt_face = opposite(owner_pose.face);
+            if (can_face(alt_face)) faces.push_back(alt_face);
+            if (faces.empty()) {
+                kernel.restore(before);
+                return false;
+            }
+            const Nm near_reach = static_cast<Nm>(constants::ring_limit.value);
+            const Nm wide = static_cast<Nm>(constants::wide_reach.value);
+            const Nm coarse = static_cast<Nm>(constants::far_pitch.value);
+            const std::vector<Point> near_ring = seat_ring(settings.pitch, near_reach, {0, 0});
+            const std::vector<Point> wide_ring = seat_ring(coarse, wide, {0, 0});
+            const std::vector<Point> aside =
+                seat_ring(settings.pitch, static_cast<Nm>(constants::aside_reach.value), {0, 0});
+            for (const Face target_face : faces) {
+                for (const std::vector<Point>* ring : {&near_ring, &wide_ring}) {
+                    for (const Point by : *ring) {
+                        for (int turn = 0; turn < turn_count; ++turn) {
+                            const Pose pose{shifted(owner_pose.at, by), static_cast<Turn>(turn), target_face};
+                            if (target_face == Face::bottom && kernel.crowds_escape(part, pose)) continue;
+                            if (kernel.move(part, pose) && !kernel.breach(part)) return true;
+                        }
+                    }
+                }
+            }
+            const std::size_t evict_budget = static_cast<std::size_t>(constants::evict_tries.value);
+            for (const Face target_face : faces) {
+                for (const std::vector<Point>* ring : {&near_ring, &wide_ring}) {
+                    std::size_t tries = 0;
+                    for (const Point by : *ring) {
+                        if (tries >= evict_budget) break;
+                        for (int turn = 0; turn < turn_count && tries < evict_budget; ++turn) {
+                            const Pose pose{shifted(owner_pose.at, by), static_cast<Turn>(turn), target_face};
+                            if (target_face == Face::bottom && kernel.crowds_escape(part, pose)) continue;
+                            const Probe probe = kernel.probe({{part, pose}});
+                            if (!probe.placeable || probe.blockers.empty()) continue;
+                            const bool evictable = std::all_of(
+                                probe.blockers.begin(), probe.blockers.end(), [&](std::size_t blocker) {
+                                    const Part& b = held.parts[blocker];
+                                    return blocker != owner && !b.fixed && !b.connector &&
+                                           b.fanout_pins <= static_cast<int>(constants::small_pins.value);
+                                });
+                            if (!evictable) continue;
+                            ++tries;
+                            if (takes_seat(kernel, part, pose, aside) && !kernel.breach(part)) return true;
+                        }
+                    }
+                }
+            }
+            kernel.restore(before);
+            return false;
+        };
         bool homed = false;
         if (unit.size() == 1 && !held.parts[crowding.part].top_only && held.footprints[held.parts[crowding.part].footprint].flippable) {
             Pose flipped = kernel.placement()[crowding.part];
@@ -1724,6 +1870,7 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
             homed = kernel.move(crowding.part, flipped) && !kernel.breach(crowding.part);
         }
         if (!homed && unit.size() > 1) homed = rehome(kernel, {crowding.part});
+        if (!homed) homed = pull_to_owner(crowding.part);
         for (std::size_t round = 0; !homed && round < static_cast<std::size_t>(constants::spread_rounds.value); ++round) {
             const Box hull = hull_at(held, kernel.placement(), unit);
             const Nm room = std::max(hull.width(), hull.height()) + result.spread.widest;
@@ -1737,7 +1884,8 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
                     continue;
                 }
                 opened = true;
-                homed = rehome(kernel, unit) || (unit.size() > 1 && rehome(kernel, {crowding.part}));
+                homed = rehome(kernel, unit) || (unit.size() > 1 && rehome(kernel, {crowding.part})) ||
+                        pull_to_owner(crowding.part);
             }
             if (!opened) break;
         }
@@ -1854,7 +2002,7 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
     }
     result.reseat = attract(kernel, settings.pitch, static_cast<Nm>(constants::sink_reach.value));
     result.rear_after = rear(kernel.placement());
-    std::tie(result.turned, result.turned_gain) = turn_about(kernel);
+    std::tie(result.turned, result.turned_gain) = turn_about(kernel, settings.pitch);
     const std::vector<RepairRow> settled = seat_taps(kernel, settings);
     result.repairs.insert(result.repairs.end(), settled.begin(), settled.end());
     follow_taps(kernel, settings, {});

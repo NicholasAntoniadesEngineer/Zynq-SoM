@@ -43,10 +43,19 @@ inline constexpr NamedConstant diff_corridor_penalty{"diff_corridor_penalty", 4.
     "soft penalty for seating a non-pair passive inside an owner diff-pair corridor"};
 inline constexpr NamedConstant clear_crowd_cap{"clear_crowd_cap", 12, "parts", "policy",
     "maximum movable blocking parts stepped aside when clearing a connector protection-order corridor"};
+inline constexpr NamedConstant sw_node_max_parts{"sw_node_max_parts", 4, "parts", "policy",
+    "maximum non-test-point parts on a switching node eligible for direct SW-corridor protection"};
+inline constexpr NamedConstant sw_corridor_margin{"sw_corridor_margin", 0.65e6, "nm", "policy",
+    "half-width lateral clearance margin around a regulator IC.SW-to-L.SW highway"};
+inline constexpr NamedConstant sw_corridor_depth{"sw_corridor_depth", 3.5e6, "nm", "policy",
+    "outward SW-pad exit corridor depth projected while the switching inductor is parked"};
+inline constexpr NamedConstant sw_corridor_penalty{"sw_corridor_penalty", 4.0e6, "nm", "policy",
+    "soft distance penalty for seating a non-SW passive inside a switching corridor"};
 inline constexpr std::array sink_registry{sink_reach, ring_limit, aside_reach, evict_tries, small_pins, far_pitch, obstacle_rows,
                                           order_tries, balance_samples, balance_reach, exchange_rounds, low_profile_height,
                                           loop_gap_tolerance, escape_lane_penalty, diff_corridor_depth, diff_corridor_margin,
-                                          diff_corridor_penalty, clear_crowd_cap};
+                                          diff_corridor_penalty, clear_crowd_cap, sw_node_max_parts, sw_corridor_margin,
+                                          sw_corridor_depth, sw_corridor_penalty};
 }
 
 struct AttractReport {
@@ -58,7 +67,16 @@ struct OrderReport {
     std::size_t wanted = 0, met_before = 0, reseated = 0, moved_back = 0, met_after = 0;
 };
 
+struct SwCorridor {
+    Point from;
+    Point to;
+    Nm half_width = 0;
+};
+
 std::vector<Box> diff_pair_corridors(const Problem& problem, std::size_t owner, Pose anchor, std::size_t part);
+std::vector<SwCorridor> sw_node_corridors(const Kernel& kernel, std::size_t owner, Pose anchor, std::size_t part);
+std::size_t blocked_sw_corridors(const Problem& problem, std::size_t part, const Pose& pose, Face owner_face,
+                                 const std::vector<SwCorridor>& corridors);
 std::vector<Point> seat_ring(Nm pitch, Nm reach, Point preferred);
 bool steps_aside(Kernel& kernel, std::size_t part, const std::vector<Point>& offsets);
 bool takes_seat(Kernel& kernel, std::size_t guest, const Pose& seat, const std::vector<Point>& aside);

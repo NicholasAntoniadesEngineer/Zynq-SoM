@@ -437,6 +437,107 @@ void labels_respect_centre_reach_nearer_centre_and_opposite_body() {
             "J4 prefers ring-0 side clear of opposite-face IC U1 over the side overlapping U1");
 }
 
+void tiered_fallback_recovers_flanked_long_refdes_and_prioritizes_major_parts() {
+    constexpr NamedConstant big_board{"big_board", 80.0, "mm", "test", "square test board span"};
+    constexpr NamedConstant tp_above_y{"tp_above_y", 37.44, "mm", "test", "upper neighbor IC centre y leaving 0.30 mm above TP11001 label"};
+    constexpr NamedConstant tp_below_y{"tp_below_y", 51.2, "mm", "test", "lower neighbor IC centre y blocking below TP11001"};
+    constexpr NamedConstant tp_side_dx{"tp_side_dx", 3.2, "mm", "test", "flanking resistor x offset around TP11001"};
+    constexpr NamedConstant tp_side_y{"tp_side_y", 45.3, "mm", "test", "flanking resistor y leaving 0.30 mm below TP11001 label"};
+    constexpr NamedConstant wall_x0{"wall_x0", 41.0, "mm", "test", "corridor via fence start x"};
+    constexpr NamedConstant wall_x1{"wall_x1", 54.0, "mm", "test", "corridor via fence end x"};
+    constexpr NamedConstant wall_top_y{"wall_top_y", 43.6, "mm", "test", "corridor upper via fence y"};
+    constexpr NamedConstant wall_bot_y{"wall_bot_y", 46.4, "mm", "test", "corridor lower via fence y"};
+    constexpr NamedConstant left_via_x{"left_via_x", 42.5, "mm", "test", "corridor left blocking via x"};
+    constexpr NamedConstant left_via_dy{"left_via_dy", 0.7, "mm", "test", "corridor left blocking via vertical offset"};
+    constexpr NamedConstant right_cap_x{"right_cap_x", 53.76, "mm", "test", "right neighbor capacitor centre x leaving 0.30 mm past L4001 label"};
+    [[maybe_unused]] constexpr std::array tiered_registry{
+        big_board, tp_above_y, tp_below_y, tp_side_dx, tp_side_y, wall_x0, wall_x1,
+        wall_top_y, wall_bot_y, left_via_x, left_via_dy, right_cap_x};
+
+    const Nm strict_guard = static_cast<Nm>(constants::part_body_guard.value);
+    const Nm tight_guard = static_cast<Nm>(constants::part_body_guard_tight.value);
+    const Nm strict_centre_sq = layout::squared(static_cast<Nm>(constants::label_centre_reach.value));
+    const Nm fallback_centre_sq = layout::squared(static_cast<Nm>(constants::label_centre_reach_fallback.value));
+
+    PcbModel tp_model = board(big_board.value, big_board.value);
+    add(tp_model, "TP11001", chip_text, "fixture:chip", expected::part_x, expected::part_y, 0, "top");
+    tp_model.insts.back().part_class = PartClass::test_point;
+    add(tp_model, "U11", mid_ic_text, "fixture:mid_ic", expected::part_x, tp_above_y.value, 0, "top");
+    tp_model.insts.back().part_class = PartClass::integrated_circuit;
+    add(tp_model, "U10", mid_ic_text, "fixture:mid_ic", expected::part_x, tp_below_y.value, 0, "top");
+    tp_model.insts.back().part_class = PartClass::integrated_circuit;
+    add(tp_model, "R10", chip_text, "fixture:chip", expected::part_x - tp_side_dx.value, tp_side_y.value, 0, "top");
+    tp_model.insts.back().part_class = PartClass::resistor;
+    add(tp_model, "R11", chip_text, "fixture:chip", expected::part_x + tp_side_dx.value, tp_side_y.value, 0, "top");
+    tp_model.insts.back().part_class = PartClass::resistor;
+
+    const LabelSeating tp_seating = seat_labels(tp_model, fixture_policy());
+    const LabelSeat& tp_seat = tp_seating.seats.front();
+    require(tp_seat.seat == Seat::beside, "7-char TP11001 flanked at 0.30 mm recovers a Pass 3 seat beside its part");
+    const auto box_of_inst = [](const PcbCheckInstance& inst) {
+        const Box local{layout::nearest_nm(inst.mod->bbox->x0), layout::nearest_nm(inst.mod->bbox->y0),
+                        layout::nearest_nm(inst.mod->bbox->x1), layout::nearest_nm(inst.mod->bbox->y1)};
+        return court_of(inst, local);
+    };
+    const Box u11_box = box_of_inst(tp_model.insts[1]);
+    require(!layout::gap_at_least(tp_seat.box, u11_box, strict_guard),
+            "TP11001 seat is inside strict part_body_guard and required Pass 3 fallback");
+    for (std::size_t j = 1; j < tp_model.insts.size(); ++j) {
+        const Box nb = box_of_inst(tp_model.insts[j]);
+        require(!layout::overlaps(tp_seat.box, nb), "TP11001 Pass 3 seat never overlaps neighbor " + tp_model.insts[j].ref);
+        require(layout::gap_at_least(tp_seat.box, nb, tight_guard),
+                "TP11001 Pass 3 seat maintains part_body_guard_tight from " + tp_model.insts[j].ref);
+        if (tp_seating.seats[j].seat != Seat::hidden)
+            require(!layout::overlaps(tp_seat.box, tp_seating.seats[j].box),
+                    "TP11001 Pass 3 seat never overlaps sibling label " + tp_seating.seats[j].reference);
+    }
+
+    const auto add_via = [](PcbModel& model, double x, double y) {
+        PcbCheckCopper via;
+        via.kind = "via";
+        via.x = x;
+        via.y = y;
+        via.size = expected::via_size;
+        via.drill = expected::via_drill;
+        model.copper.push_back(via);
+    };
+
+    PcbModel ind_model = board(big_board.value, big_board.value);
+    add(ind_model, "C1", chip_text, "fixture:chip", right_cap_x.value, expected::part_y, 0, "top");
+    ind_model.insts.back().part_class = PartClass::capacitor;
+    add(ind_model, "L4001", chip_text, "fixture:chip", expected::part_x, expected::part_y, 0, "top");
+    ind_model.insts.back().part_class = PartClass::inductor;
+    for (double x = wall_x0.value; x <= wall_x1.value; x += 1.0) {
+        add_via(ind_model, x, wall_top_y.value);
+        add_via(ind_model, x, wall_top_y.value - 1.0);
+        add_via(ind_model, x, wall_top_y.value - 2.0);
+        add_via(ind_model, x, wall_bot_y.value);
+        add_via(ind_model, x, wall_bot_y.value + 1.0);
+        add_via(ind_model, x, wall_bot_y.value + 2.0);
+    }
+    add_via(ind_model, left_via_x.value, expected::part_y - left_via_dy.value);
+    add_via(ind_model, left_via_x.value, expected::part_y);
+    add_via(ind_model, left_via_x.value, expected::part_y + left_via_dy.value);
+
+    const LabelSeating ind_seating = seat_labels(ind_model, fixture_policy());
+    const LabelSeat& cap_seat = ind_seating.seats[0];
+    const LabelSeat& ind_seat = ind_seating.seats[1];
+    const Box cap_court = court_of(ind_model.insts[0], expected::chip_court);
+    const Box ind_court = court_of(ind_model.insts[1], expected::chip_court);
+    require(ind_seat.seat == Seat::beside && ind_seat.centre.x > ind_court.x1,
+            "inductor L4001 prioritizes over passive C1 and recovers a Pass 3 seat in the flanked corridor");
+    const Box ind_centre{ind_seat.centre.x, ind_seat.centre.y, ind_seat.centre.x, ind_seat.centre.y};
+    const Nm ind_centre_sq = layout::squared_gap(ind_centre, ind_court);
+    require(ind_centre_sq > strict_centre_sq && ind_centre_sq <= fallback_centre_sq,
+            "L4001 Pass 3 seat uses label_centre_reach_fallback without exceeding 3.5 mm");
+    require(!layout::overlaps(ind_seat.box, cap_court) &&
+                layout::gap_at_least(ind_seat.box, cap_court, tight_guard) &&
+                !layout::gap_at_least(ind_seat.box, cap_court, strict_guard),
+            "L4001 Pass 3 seat clears C1 by part_body_guard_tight at 0.30 mm gap");
+    if (cap_seat.seat != Seat::hidden)
+        require(!layout::overlaps(ind_seat.box, cap_seat.box), "L4001 and C1 labels never overlap");
+}
+
 }
 
 int main(int argc, char** argv) {
@@ -451,6 +552,7 @@ int main(int argc, char** argv) {
         seats_are_repeatable();
         labels_respect_reach_neighbor_body_guard_and_nearest_owner();
         labels_respect_centre_reach_nearer_centre_and_opposite_body();
+        tiered_fallback_recovers_flanked_long_refdes_and_prioritizes_major_parts();
         std::cout << "label seat contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

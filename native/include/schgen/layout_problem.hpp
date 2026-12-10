@@ -10,6 +10,12 @@
 
 namespace schgen::layout {
 
+namespace constants {
+inline constexpr NamedConstant divider_max_degree{"divider_max_degree", 4, "parts", "policy",
+    "maximum non-test-point parts on a single-IC-pin high-impedance passive divider node clustered tightly on the IC face"};
+inline constexpr std::array problem_registry{divider_max_degree};
+}
+
 inline constexpr int no_net = -1;
 
 enum class Category : std::uint8_t { plane, power, signal };

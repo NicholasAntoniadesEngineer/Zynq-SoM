@@ -232,6 +232,7 @@ std::map<int, TrackedRail> left_to_tracks(const Board& board, const std::string&
 std::map<int, Box> rail_pins(const Board& board, const std::string& rail_class, const std::map<int, TrackedRail>& tracked) {
     std::map<int, Box> pins;
     std::map<int, std::size_t> counts;
+    std::map<int, std::size_t> drawing_pads;
     std::map<int, std::pair<double, double>> flows;
     std::map<std::string, std::size_t> named_pads;
     for (const Item& item : board.fixed)
@@ -247,7 +248,10 @@ std::map<int, Box> rail_pins(const Board& board, const std::string& rail_class, 
         if (stated != board.pin_current.end() && named_pads[item.owner] > 0) {
             const double share = stated->second / static_cast<double>(named_pads[item.owner]);
             if (share > 0) flows[item.net].first += share;
-            else flows[item.net].second += std::abs(share);
+            else {
+                flows[item.net].second += std::abs(share);
+                if (share < 0 && board.taps.count(item.owner) == 0) ++drawing_pads[item.net];
+            }
         }
     }
     if (pins.size() > static_cast<std::size_t>(constants::plane_rail_cap.value)) {
@@ -255,7 +259,10 @@ std::map<int, Box> rail_pins(const Board& board, const std::string& rail_class, 
         for (const auto& [net, box] : pins) {
             const auto flow = flows.find(net);
             const double amps = flow == flows.end() ? 0.0 : std::max(flow->second.first, flow->second.second);
-            if (amps >= constants::plane_min_amps.value || counts[net] >= static_cast<std::size_t>(constants::plane_min_pins.value)) bulk.emplace(net, box);
+            if (amps >= constants::plane_min_amps.value || counts[net] >= static_cast<std::size_t>(constants::plane_min_pins.value) ||
+                (amps >= constants::plane_dist_amps.value && counts[net] >= static_cast<std::size_t>(constants::plane_dist_pins.value) &&
+                 drawing_pads[net] >= static_cast<std::size_t>(constants::plane_dist_sinks.value)))
+                bulk.emplace(net, box);
         }
         if (!bulk.empty()) return bulk;
     }

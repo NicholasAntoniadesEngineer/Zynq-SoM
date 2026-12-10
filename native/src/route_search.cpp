@@ -2827,7 +2827,10 @@ void snap_end_to_point(const World& world, const SearchSetup& setup, Path& path,
                         other_pt.y + static_cast<Nm>(std::llround(static_cast<double>(vy) * static_cast<double>(dot_from_other) / static_cast<double>(len2)))};
             }
         }
-        if (proj != other_pt && proj != end_pt && try_octilinear(proj, false)) return;
+        if (proj != other_pt && proj != end_pt) {
+            if (try_octilinear(proj, false)) return;
+            if (length_of(proj, target) <= constants::direct_snap_limit.value && commit_one(proj, target)) return;
+        }
     }
     if (try_octilinear(end_pt, true)) return;
     if (length_of(end_pt, target) <= constants::direct_snap_limit.value && dot_from_end >= 0) commit_one(end_pt, target);
@@ -2858,13 +2861,165 @@ std::optional<Point> pick_snap_center(const World& world, const SearchSetup& set
         }
         if (best) return best;
     }
-    return std::nullopt;
+    const double endpoint_snap = constants::track_snap_gap.value;
+    std::optional<Point> best_track;
+    double best_track_dist = 0;
+    for (const std::size_t id : set) {
+        if (!world.present(id)) continue;
+        const Item& other = world.item(id);
+        if (other.kind != ItemKind::track || other.first > layer || layer > other.last || other.shape.count == 0) continue;
+        if (other.sense != seg.sense || (seg.sense && other.owner != seg.owner)) continue;
+        if (!touching(tip, other.shape)) continue;
+        const Point c0 = other.shape.core[0];
+        const Point c1 = other.shape.count > 1 ? other.shape.core[1] : c0;
+        if (touching(disc(end_pt, 1), capsule(c0, c1, 0))) return std::nullopt;
+        const double max_reach = static_cast<double>(other.shape.radius + seg.shape.radius);
+        const double d0 = length_of(end_pt, c0);
+        const double d1 = length_of(end_pt, c1);
+        Point cand = c0;
+        double dist = d0;
+        if (d0 <= max_reach || d1 <= max_reach) {
+            if (d1 < d0) {
+                cand = c1;
+                dist = d1;
+            }
+        } else {
+            const Nm vx = c1.x - c0.x, vy = c1.y - c0.y;
+            const __int128 len2 = static_cast<__int128>(vx) * vx + static_cast<__int128>(vy) * vy;
+            if (len2 == 0) continue;
+            const __int128 along = static_cast<__int128>(end_pt.x - c0.x) * vx + static_cast<__int128>(end_pt.y - c0.y) * vy;
+            if (along <= 0 || along >= len2) continue;
+            const Point foot{c0.x + static_cast<Nm>(std::llround(static_cast<double>(vx) * static_cast<double>(along) / static_cast<double>(len2))),
+                             c0.y + static_cast<Nm>(std::llround(static_cast<double>(vy) * static_cast<double>(along) / static_cast<double>(len2)))};
+            const double df = length_of(end_pt, foot);
+            if (df > max_reach) continue;
+            const double f0 = length_of(foot, c0);
+            const double f1 = length_of(foot, c1);
+            if (f0 <= endpoint_snap && f0 <= f1) {
+                cand = c0;
+                dist = d0;
+            } else if (f1 <= endpoint_snap) {
+                cand = c1;
+                dist = d1;
+            } else {
+                cand = foot;
+                dist = df;
+            }
+        }
+        if (!best_track || dist < best_track_dist) {
+            best_track = cand;
+            best_track_dist = dist;
+        }
+    }
+    return best_track;
 }
 
 void snap_path_end(const World& world, const SearchSetup& setup, int net, Path& path, bool at_start, const std::vector<std::size_t>& set) {
     if (path.items.empty() || set.empty()) return;
     const Item& seg = at_start ? path.items.front() : path.items.back();
     if (const std::optional<Point> target = pick_snap_center(world, setup, net, seg, at_start, set)) snap_end_to_point(world, setup, path, at_start, *target);
+}
+
+void widen_necked_path(const World& world, const SearchSetup& setup, int net, Path& path) {
+    if (!setup.sense.empty() || path.items.empty()) return;
+    const Board& board = world.board();
+    const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class];
+    const auto full_half_on = [&](std::size_t layer) -> Nm {
+        Nm needs_layer = 0;
+        if (setup.amps > 0 && layer < board.rules.layers.size() && board.routable(net, layer))
+            needs_layer = width_for(setup.amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size());
+        return (std::max(entry.track, needs_layer) + 1) / 2;
+    };
+    bool has_necked = false;
+    for (const Item& item : path.items)
+        if (item.kind == ItemKind::track && item.shape.count >= 2 && item.shape.radius < full_half_on(item.first)) {
+            has_necked = true;
+            break;
+        }
+    if (!has_necked) return;
+    const Nm step_pitch = std::max<Nm>(1, setup.pitch);
+    std::vector<Item> out;
+    out.reserve(path.items.size());
+    for (const Item& item : path.items) {
+        if (item.kind != ItemKind::track || item.shape.count < 2) {
+            out.push_back(item);
+            continue;
+        }
+        const Nm full_half = full_half_on(item.first);
+        const Nm cur_rad = item.shape.radius;
+        const Point a = item.shape.core[0], b = item.shape.core[1];
+        if (cur_rad >= full_half || a == b) {
+            out.push_back(item);
+            continue;
+        }
+        Item full_seg = item;
+        full_seg.shape = capsule(a, b, full_half);
+        if (snap_allowed(world, setup, full_seg)) {
+            out.push_back(std::move(full_seg));
+            continue;
+        }
+        const std::int64_t steps = std::max<std::int64_t>(1, static_cast<std::int64_t>(std::ceil(length_of(a, b) / static_cast<double>(step_pitch))));
+        std::vector<Point> pts;
+        pts.reserve(static_cast<std::size_t>(steps) + 1);
+        for (std::int64_t i = 0; i <= steps; ++i) {
+            pts.push_back({a.x + static_cast<Nm>(static_cast<__int128>(b.x - a.x) * i / steps),
+                           a.y + static_cast<Nm>(static_cast<__int128>(b.y - a.y) * i / steps)});
+        }
+        const auto step_ok = [&](Point p0, Point p1, Nm rad) -> bool {
+            Item probe = item;
+            probe.shape = capsule(p0, p1, rad);
+            return snap_allowed(world, setup, probe);
+        };
+        std::vector<Nm> radii(static_cast<std::size_t>(steps), cur_rad);
+        bool widened_any = false;
+        for (std::size_t s = 0; s < static_cast<std::size_t>(steps); ++s) {
+            if (step_ok(pts[s], pts[s + 1], full_half)) {
+                radii[s] = full_half;
+                widened_any = true;
+                continue;
+            }
+            if (!step_ok(pts[s], pts[s + 1], cur_rad)) continue;
+            Nm lo = cur_rad, hi = full_half;
+            while (hi - lo > neck_step) {
+                const Nm mid = lo + (hi - lo) / 2;
+                if (step_ok(pts[s], pts[s + 1], mid)) lo = mid;
+                else hi = mid;
+            }
+            if (lo > cur_rad) {
+                radii[s] = lo;
+                widened_any = true;
+            }
+        }
+        if (!widened_any) {
+            out.push_back(item);
+            continue;
+        }
+        std::vector<Item> pieces;
+        bool all_ok = true;
+        for (std::size_t s = 0; s < radii.size();) {
+            std::size_t end = s + 1;
+            while (end < radii.size() && radii[end] == radii[s]) ++end;
+            Item piece = item;
+            piece.shape = capsule(pts[s], pts[end], radii[s]);
+            if (!snap_allowed(world, setup, piece)) {
+                all_ok = false;
+                break;
+            }
+            pieces.push_back(std::move(piece));
+            s = end;
+        }
+        if (all_ok && !pieces.empty()) {
+            for (Item& piece : pieces) out.push_back(std::move(piece));
+        } else {
+            out.push_back(item);
+        }
+    }
+    Nm least = 0;
+    for (const Item& piece : out)
+        if (piece.kind == ItemKind::track)
+            least = least == 0 ? 2 * piece.shape.radius : std::min(least, 2 * piece.shape.radius);
+    path.items = std::move(out);
+    path.least_width = least;
 }
 
 SearchResult checked(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals) {
@@ -2891,9 +3046,13 @@ SearchResult checked(const World& world, const SearchSetup& setup, int net, cons
     }
     if (!exact.path || (setup.soft_from != 0 && !exact.crossed.empty())) return exact;
     const bool sound = sound_path(world, active, *exact.path);
-    if (sound) return exact;
+    if (sound) {
+        widen_necked_path(world, active, net, *exact.path);
+        return exact;
+    }
     SearchResult guarded = search(world, active, net, sources, goals, true);
     guarded.opened += exact.opened;
+    if (guarded.path) widen_necked_path(world, active, net, *guarded.path);
     return guarded;
 }
 
@@ -2921,11 +3080,15 @@ SearchResult find_path_to(const World& world, const SearchSetup& setup, int net,
     const bool sound = sound_path(world, active, *exact.path);
     if (sound) {
         snap_path_end(world, active, net, *exact.path, true, sources);
+        widen_necked_path(world, active, net, *exact.path);
         return exact;
     }
     SearchResult guarded = search(world, active, net, sources, {}, true, &spot);
     guarded.opened += exact.opened;
-    if (guarded.path) snap_path_end(world, active, net, *guarded.path, true, sources);
+    if (guarded.path) {
+        snap_path_end(world, active, net, *guarded.path, true, sources);
+        widen_necked_path(world, active, net, *guarded.path);
+    }
     return guarded;
 }
 
@@ -3128,7 +3291,7 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         if (std::abs(dx) >= std::abs(dy)) return dx >= 0 ? 0 : 1;
         return dy >= 0 ? 2 : quad_count - 1;
     };
-    const auto consider = [&](Point at, bool require_dam, bool force_narrow, bool defer_capped, std::size_t site_limit,
+    const auto consider = [&](Point at, bool require_dam, Nm vip_inset, bool force_narrow, bool defer_capped, std::size_t site_limit,
                               std::vector<std::size_t>& quad_fails, std::vector<Point>& deferred) -> std::optional<SearchResult> {
         const Item probe = via(board, net, at);
         if (!within(probe.shape, board.outline, board.rules.edge_clearance)) return std::nullopt;
@@ -3141,7 +3304,7 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         if (std::any_of(setup.spurned.begin(), setup.spurned.end(), [&](Point spot) { return !apart(probe.shape, disc(spot, probe.shape.radius), 2 * entry.clearance); })) return std::nullopt;
         const std::vector<std::size_t> met = world.meeting(probe);
         if (std::any_of(met.begin(), met.end(), [&](std::size_t id) { return world.item(id).drill > 0 && world.item(id).shape.core[0] == at; })) return std::nullopt;
-        if (require_dam && !world.has_pad_mask_dam(probe, mask_dam)) return std::nullopt;
+        if (require_dam && !world.has_pad_mask_dam(probe, mask_dam, vip_inset)) return std::nullopt;
         std::vector<std::size_t> via_crossed;
         if (setup.soft_from == 0) {
             if (const auto hit = world.conflict(probe)) {
@@ -3218,7 +3381,7 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         ++quad_fails[q];
         return std::nullopt;
     };
-    const auto run_pass = [&](bool require_dam, bool force_narrow) -> std::optional<SearchResult> {
+    const auto run_pass = [&](bool require_dam, Nm vip_inset, bool force_narrow) -> std::optional<SearchResult> {
         const std::size_t site_limit = require_dam ? static_cast<std::size_t>(constants::drop_sites_max.value) : static_cast<std::size_t>(constants::drop_sites.value);
         tried = 0;
         std::vector<std::size_t> quad_fails(quad_count, 0);
@@ -3239,12 +3402,12 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
             for (const auto& [across, down] : offsets) {
                 if (tried >= site_limit || all_quads_capped()) break;
                 const Point at{board.outline.x0 + (column + across) * pitch, board.outline.y0 + (row + down) * pitch};
-                if (auto found = consider(at, require_dam, force_narrow, require_dam, site_limit, quad_fails, deferred)) return found;
+                if (auto found = consider(at, require_dam, vip_inset, force_narrow, require_dam, site_limit, quad_fails, deferred)) return found;
             }
         }
         for (const Point at : deferred) {
             if (tried >= site_limit) break;
-            if (auto found = consider(at, require_dam, force_narrow, false, site_limit, quad_fails, deferred)) return found;
+            if (auto found = consider(at, require_dam, vip_inset, force_narrow, false, site_limit, quad_fails, deferred)) return found;
         }
         if (best_soft) {
             best_soft->opened = result.opened;
@@ -3252,15 +3415,28 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         }
         return std::nullopt;
     };
-    if (board.rules.pad_vias && contains_disc(pad.shape, centre, board.rules.vias[entry.via].pad / 2)) {
-        std::vector<std::size_t> direct_fails(quad_count, 0);
-        std::vector<Point> direct_deferred;
-        if (auto direct = consider(centre, false, false, false, 1, direct_fails, direct_deferred)) return *direct;
+    const Nm vip_inset_nm = static_cast<Nm>(constants::vip_edge_inset.value);
+    const Nm via_rad = board.rules.vias[entry.via].pad / 2;
+    if (board.rules.pad_vias) {
+        if (contains_disc(pad.shape, centre, via_rad + vip_inset_nm)) {
+            std::vector<std::size_t> direct_fails(quad_count, 0);
+            std::vector<Point> direct_deferred;
+            if (auto direct = consider(centre, true, vip_inset_nm, false, false, 1, direct_fails, direct_deferred)) return *direct;
+        } else if (contains_disc(pad.shape, centre, via_rad)) {
+            std::vector<std::size_t> direct_fails(quad_count, 0);
+            std::vector<Point> direct_deferred;
+            if (auto direct = consider(centre, true, 0, false, false, 1, direct_fails, direct_deferred)) return *direct;
+        }
     }
-    for (const bool require_dam : {true, false}) {
-        if (auto found = run_pass(require_dam, false)) return *found;
+    for (const auto& [require_dam, vip_inset] : {std::pair<bool, Nm>{true, vip_inset_nm}, std::pair<bool, Nm>{true, 0}, std::pair<bool, Nm>{false, 0}}) {
+        if (!require_dam && board.rules.pad_vias && contains_disc(pad.shape, centre, via_rad)) {
+            std::vector<std::size_t> direct_fails(quad_count, 0);
+            std::vector<Point> direct_deferred;
+            if (auto direct = consider(centre, false, 0, false, false, 1, direct_fails, direct_deferred)) return *direct;
+        }
+        if (auto found = run_pass(require_dam, vip_inset, false)) return *found;
         if (require_dam && !result.exhausted && !setup.narrowest) {
-            if (auto found = run_pass(true, true)) return *found;
+            if (auto found = run_pass(true, vip_inset, true)) return *found;
         }
     }
     result.note = tried > 0 ? "no way to any of the " + std::to_string(tried) + " nearest places for a via to its plane"

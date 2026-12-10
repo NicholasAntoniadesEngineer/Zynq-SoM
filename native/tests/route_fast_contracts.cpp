@@ -130,6 +130,25 @@ constexpr Nm split_pair_y2 = 10 * unit;
 constexpr Nm split_agg_y = 3 * unit;
 constexpr std::size_t yield_gpios = 3;
 constexpr std::size_t ic_row_pins = 8;
+constexpr Nm butt_x1 = 9 * unit;
+constexpr Nm butt_x2 = 11 * unit;
+constexpr Nm butt_x3 = 13 * unit;
+constexpr Nm butt_x4 = 16 * unit;
+constexpr Nm butt_y = 5 * unit;
+constexpr Nm butt_col_gap = 95 * unit / 1000;
+constexpr Nm butt_lat_dx = 90 * unit / 1000;
+constexpr Nm butt_lat_dy = 30 * unit / 1000;
+constexpr Nm clean_y0 = 10 * unit;
+constexpr Nm clean_y1 = 11 * unit;
+constexpr Nm clean_y2 = 12 * unit;
+constexpr Nm tri_x = 7 * unit;
+constexpr Nm tri_step = 30 * unit / 1000;
+constexpr Nm tri_pad_x = 10 * unit;
+constexpr Nm tri_branch_x = 11 * unit;
+constexpr Nm tri_branch_y = 7 * unit;
+constexpr Nm tri_dst_x = 14 * unit;
+constexpr Nm tri_dst_y = 10 * unit;
+constexpr Nm narrow_drop_w = 2 * unit / 10;
 }
 
 int checks = 0;
@@ -1261,6 +1280,193 @@ void bus_skew_3w_meander_and_interpair() {
             "intra-pair skew of meandered P0/N0 must remain within its pair skew tolerance");
 }
 
+void butt_joint_closure_and_clean_corners() {
+    using namespace fixture;
+    const int sig_butt = 0, sig_clean = 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {{"Default", track_width, clearance, 0}};
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 1}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"SIG_BUTT", 0}, {"SIG_CLEAN", 0}};
+    board.fixed.push_back(rect_pad(sig_butt, {power_x0, butt_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(sig_butt, {butt_x4, butt_y}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(sig_clean, {power_x0, clean_y0}, pad_half, pad_half, "U3.1", 0));
+    board.fixed.push_back(rect_pad(sig_clean, {butt_x4, clean_y2}, pad_half, pad_half, "U4.1", 0));
+    board.validate();
+    World world(board);
+    world.add(track(board, sig_butt, 0, {power_x0, butt_y}, {butt_x1, butt_y}));
+    world.add(track(board, sig_butt, 0, {butt_x1 + butt_col_gap, butt_y}, {butt_x2, butt_y}));
+    world.add(track(board, sig_butt, 0, {butt_x2, butt_y}, {butt_x3, butt_y}));
+    world.add(track(board, sig_butt, 0, {butt_x3 + butt_lat_dx, butt_y + butt_lat_dy}, {butt_x4, butt_y + butt_lat_dy}));
+    world.add(track(board, sig_clean, 0, {power_x0, clean_y0}, {via_one_x, clean_y0}));
+    world.add(track(board, sig_clean, 0, {via_one_x, clean_y0}, {via_one_x, clean_y1}));
+    world.add(track(board, sig_clean, 0, {via_one_x, clean_y1}, {dup_end_x, clean_y2}));
+    world.add(track(board, sig_clean, 0, {dup_end_x, clean_y2}, {butt_x4, clean_y2}));
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    setup.resume = true;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "butt-joint and clean-corner board must remain fully connected");
+    const std::vector<Item> routed = world.routed();
+    std::vector<Item> butt_tracks, clean_tracks;
+    for (const Item& item : routed) {
+        if (item.kind != ItemKind::track || item.shape.count < 2) continue;
+        if (item.net == sig_butt) butt_tracks.push_back(item);
+        if (item.net == sig_clean) clean_tracks.push_back(item);
+    }
+    require(clean_tracks.size() == four_layers, "clean 90/45 corners must receive zero false bridges: got " + std::to_string(clean_tracks.size()));
+    require(!butt_tracks.empty(), "SIG_BUTT must retain routed copper");
+    const auto seg_dist = [](Point p, Point a, Point b) {
+        const double dx = static_cast<double>(b.x - a.x), dy = static_cast<double>(b.y - a.y);
+        const double len2 = dx * dx + dy * dy;
+        if (len2 <= 0.0) return length_of(p, a);
+        const double t = std::clamp((static_cast<double>(p.x - a.x) * dx + static_cast<double>(p.y - a.y) * dy) / len2, 0.0, 1.0);
+        return std::hypot(static_cast<double>(p.x) - (static_cast<double>(a.x) + t * dx),
+                          static_cast<double>(p.y) - (static_cast<double>(a.y) + t * dy));
+    };
+    const auto center_linked = [&](const Item& a, const Item& b) {
+        const Point a0 = a.shape.core[0], a1 = a.shape.core[1], b0 = b.shape.core[0], b1 = b.shape.core[1];
+        return a0 == b0 || a0 == b1 || a1 == b0 || a1 == b1 ||
+               seg_dist(a0, b0, b1) <= 1.0 || seg_dist(a1, b0, b1) <= 1.0 ||
+               seg_dist(b0, a0, a1) <= 1.0 || seg_dist(b1, a0, a1) <= 1.0;
+    };
+    std::vector<std::size_t> comp(butt_tracks.size());
+    for (std::size_t i = 0; i < comp.size(); ++i) comp[i] = i;
+    const auto root = [&](std::size_t x) {
+        while (comp[x] != x) x = comp[x] = comp[comp[x]];
+        return x;
+    };
+    for (std::size_t i = 0; i < butt_tracks.size(); ++i) {
+        require(2 * butt_tracks[i].shape.radius >= track_width, "butt-joint closure must preserve minimum track width");
+        for (std::size_t j = i + 1; j < butt_tracks.size(); ++j)
+            if (center_linked(butt_tracks[i], butt_tracks[j])) comp[root(i)] = root(j);
+    }
+    for (std::size_t i = 0; i < butt_tracks.size(); ++i)
+        for (std::size_t j = i + 1; j < butt_tracks.size(); ++j)
+            if (touching(butt_tracks[i].shape, butt_tracks[j].shape))
+                require(root(i) == root(j), "every touching pair on SIG_BUTT must share centerline connectivity after butt-joint closure");
+    const CheckReport clean = verify(board, routed);
+    require(fault_summary(clean).empty(), "butt-joint closure board must pass verify cleanly: " + fault_summary(clean));
+}
+
+void micro_triangle_collapse_and_anchored_acute_heal() {
+    using namespace fixture;
+    const int sig = 0;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {{"Default", track_width, clearance, 0}};
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 1}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"SIG_LOOP", 0}};
+    board.fixed.push_back(rect_pad(sig, {power_x0, track_row_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(sig, {tri_pad_x, track_row_y}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(sig, {power_x1, track_row_y}, pad_half, pad_half, "U3.1", 0));
+    board.fixed.push_back(rect_pad(sig, {tri_dst_x, tri_dst_y}, pad_half, pad_half, "U4.1", 0));
+    board.validate();
+    World world(board);
+    const Point tri_a{tri_x, track_row_y};
+    const Point tri_b{tri_x + tri_step, track_row_y};
+    const Point tri_c{tri_x + tri_step, track_row_y + tri_step};
+    world.add(track(board, sig, 0, {power_x0, track_row_y}, tri_a));
+    world.add(track(board, sig, 0, tri_a, tri_b));
+    world.add(track(board, sig, 0, tri_b, tri_c));
+    world.add(track(board, sig, 0, tri_a, tri_c));
+    world.add(track(board, sig, 0, tri_b, {tri_pad_x, track_row_y}));
+    world.add(track(board, sig, 0, {tri_pad_x, track_row_y}, {power_x1, track_row_y}));
+    world.add(track(board, sig, 0, {tri_pad_x, track_row_y}, {tri_branch_x, tri_branch_y}));
+    world.add(track(board, sig, 0, {tri_branch_x, tri_branch_y}, {tri_branch_x, tri_dst_y}));
+    world.add(track(board, sig, 0, {tri_branch_x, tri_dst_y}, {tri_dst_x, tri_dst_y}));
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    setup.resume = true;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "micro-triangle and anchored-acute board must remain fully connected");
+    const std::vector<Item> routed = world.routed();
+    for (const Item& item : routed) {
+        if (item.kind != ItemKind::track || item.shape.count < 2) continue;
+        require(length_of(item.shape.core[0], item.shape.core[1]) >= constants::min_split_gap.value,
+                "micro-triangle collapse must leave zero sub-50 um track segments");
+    }
+    for (std::size_t i = 0; i < routed.size(); ++i) {
+        const Item& a = routed[i];
+        if (a.kind != ItemKind::track || a.shape.count < 2) continue;
+        for (std::size_t j = i + 1; j < routed.size(); ++j) {
+            const Item& b = routed[j];
+            if (b.kind != ItemKind::track || b.shape.count < 2 || b.net != a.net || b.first != a.first) continue;
+            for (std::size_t ea = 0; ea < 2; ++ea)
+                for (std::size_t eb = 0; eb < 2; ++eb) {
+                    if (a.shape.core[ea] != b.shape.core[eb]) continue;
+                    const Point v = a.shape.core[ea];
+                    const Point oa = a.shape.core[1 - ea], ob = b.shape.core[1 - eb];
+                    require(vec_dot(v, oa, ob) <= 0, "micro-triangle and anchored acute bend must heal to zero acute vertices");
+                }
+        }
+    }
+    const CheckReport clean = verify(board, routed);
+    require(fault_summary(clean).empty(), "healed micro-triangle board must pass verify cleanly: " + fault_summary(clean));
+}
+
+void truthful_plane_net_least_width_summary() {
+    using namespace fixture;
+    const int gnd = 0, v3v3 = 1;
+    Board board = make_six_layer_board(gnd, v3v3);
+    board.nets = {{"GND", 1}, {"V3V3", 1}};
+    const Region full_gnd{gnd, {{guard_inset, guard_inset}, {board_w - guard_inset, guard_inset}, {board_w - guard_inset, board_h - guard_inset}, {guard_inset, board_h - guard_inset}}, 1, power_clear, power_width};
+    const Region full_v3{v3v3, {{guard_inset, guard_inset}, {board_w - guard_inset, guard_inset}, {board_w - guard_inset, board_h - guard_inset}, {guard_inset, board_h - guard_inset}}, 1, power_clear, power_width};
+    board.rules.layers[1].regions = {full_gnd};
+    board.rules.layers[pwr_layer].regions = {full_v3};
+    board.rules.layers[four_layers].regions = {full_gnd};
+    board.fixed.push_back(rect_pad(gnd, {power_x0, power_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(v3v3, {power_x1, power_y}, pad_half, pad_half, "U2.1", 0));
+    board.validate();
+    World world(board);
+    const Point gnd_via{power_x0 + unit, power_y};
+    const Point v3_via{power_x1 - unit, power_y};
+    Item narrow_track = track(board, gnd, 0, {power_x0, power_y}, gnd_via);
+    narrow_track.shape = capsule({power_x0, power_y}, gnd_via, narrow_drop_w / 2);
+    world.add(narrow_track);
+    world.add(via(board, gnd, gnd_via));
+    world.add(track(board, v3v3, 0, {power_x1, power_y}, v3_via));
+    world.add(via(board, v3v3, v3_via));
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    setup.resume = true;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "plane-net least_width test board must complete");
+    Nm gnd_least = 0, v3_least = 0;
+    for (const NetOutcome& outcome : run.nets) {
+        if (outcome.net == gnd) gnd_least = outcome.least_width;
+        if (outcome.net == v3v3) v3_least = outcome.least_width;
+    }
+    require(gnd_least == narrow_drop_w, "plane net GND must truthfully report its narrowed drop width: got " + std::to_string(gnd_least));
+    require(v3_least == power_width, "plane net V3V3 must truthfully report its full class width: got " + std::to_string(v3_least));
+    const std::string text = run.summary(board);
+    require(text.find("nets with a neck narrower than their class width: 1\n") != std::string::npos,
+            "RunReport::summary must report 1 necked plane net: " + text);
+    const CheckReport clean = verify(board, world.routed());
+    require(fault_summary(clean).empty(), "plane-net least_width board must pass verify cleanly: " + fault_summary(clean));
+}
+
 }
 
 int main() {
@@ -1283,6 +1489,9 @@ int main() {
         flat_spine_arena_equivalence_and_multilayer();
         parallel_multilayer_power_split_and_stitch();
         bus_skew_3w_meander_and_interpair();
+        butt_joint_closure_and_clean_corners();
+        micro_triangle_collapse_and_anchored_acute_heal();
+        truthful_plane_net_least_width_summary();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

@@ -1699,6 +1699,75 @@ void fptext_overlap_demotion_contracts() {
     require(clear_silk == 1, "well-separated fp_text remains on F.SilkS");
     std::cout << "fp_text silk_overlap demotion contracts PASS\n";
 }
+void edge_adjacent_wide_descriptor_slides_inward_intact_contracts() {
+    constexpr NamedConstant board_span{"board_span", 60.0, "mm", "test", "square test board span"};
+    constexpr NamedConstant sw_x{"sw_x", 5.5, "mm", "test", "edge-adjacent switch centre x near left board edge"};
+    constexpr NamedConstant sw_y{"sw_y", 6.0, "mm", "test", "edge-adjacent switch centre y near top board edge"};
+    constexpr NamedConstant sw_half_w{"sw_half_w", 3.0, "mm", "test", "switch courtyard half width"};
+    [[maybe_unused]] constexpr std::array edge_slide_registry{board_span, sw_x, sw_y, sw_half_w};
+    ProjectConfig cfg;
+    cfg.switch_desc = {{"SW1", "BOOT: DFU BSEL0 BSEL1"}};
+    auto pol = pcb_emit_policy(cfg);
+    pol.board_stem = "Descriptor_Edge_Slide_Test";
+    PcbModel model;
+    model.origin_x = 0;
+    model.origin_y = 0;
+    model.board_w = board_span.value;
+    model.board_h = board_span.value;
+    PcbFootprintInst sw;
+    sw.ref = "SW1";
+    sw.value = "SW_DIP";
+    sw.footprint = "Button_Switch:SW_DIP";
+    sw.side = "top";
+    sw.part_class = PartClass::control_switch;
+    sw.x = sw_x.value;
+    sw.y = sw_y.value;
+    sw.mod = pcb_check_footprint("sw-edge-wide", R"((footprint "sw-edge-wide" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -2 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "SW_DIP" (at 0 2 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -3 -2) (end 3 2) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_rect (start -3 -2) (end 3 2) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+      (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    model.insts.push_back(std::move(sw));
+
+    const auto rendered = render_pcb(model, pol);
+    bool saw_full = false;
+    bool saw_truncated = false;
+    const Box4 sw_court = pcb_emission::courtyard(model.insts.front());
+    const double edge_gap = std::max(pol.drc_floors->silk_clearance,
+                                     labels::constant_mm(labels::constants::label_inset));
+    for (const auto &node : std::get<SexprList>(rendered.document.v)) {
+        if (!pcb_emission::tag(node, "gr_text"))
+            continue;
+        const auto &items = std::get<SexprList>(node.v);
+        if (items.size() <= 1 || !std::holds_alternative<std::string>(items[1].v))
+            continue;
+        const std::string &txt = std::get<std::string>(items[1].v);
+        if (txt == "BOOT: DFU BSEL0 BSEL1") {
+            saw_full = true;
+            const auto *at = pcb_emission::child(const_cast<Sexpr &>(node), "at");
+            require(at != nullptr, "intact edge-adjacent BOOT descriptor has placement");
+            const auto &at_list = std::get<SexprList>(at->v);
+            const double tx = std::get<double>(at_list[1].v);
+            const double ty = std::get<double>(at_list[2].v);
+            require(tx > sw_x.value + sw_half_w.value,
+                    "wide edge-adjacent BOOT descriptor slides inward beyond switch half-width");
+            const double dx = std::max({tx - sw_court.x1, sw_court.x0 - tx, double{0}});
+            const double dy = std::max({ty - sw_court.y1, sw_court.y0 - ty, double{0}});
+            require(std::hypot(dx, dy) <= labels::constants::descriptor_tight_reach.value,
+                    "inward-slid BOOT descriptor stays within descriptor_tight_reach");
+            const Box4 tbox = text_box(txt, tx, ty, pol.drc_floors->text_height, labels::constants::label_margin.value);
+            require(tbox.x0 >= edge_gap && tbox.y0 >= edge_gap &&
+                        tbox.x1 <= board_span.value - edge_gap && tbox.y1 <= board_span.value - edge_gap,
+                    "inward-slid BOOT descriptor remains inside silk edge clearance");
+        } else if (txt == "BOOT") {
+            saw_truncated = true;
+        }
+    }
+    require(saw_full && !saw_truncated,
+            "edge-adjacent wide switch legend seats intact as BOOT: DFU BSEL0 BSEL1 without truncating to BOOT");
+    std::cout << "Edge-adjacent wide descriptor inward-slide contracts PASS\n";
+}
 }
 int main(int argc, char **argv) {
     try {
@@ -1729,6 +1798,7 @@ int main(int argc, char **argv) {
         descriptor_shortening_and_tight_anchor_contracts();
         bus_match_setup_and_verify_contracts();
         fptext_overlap_demotion_contracts();
+        edge_adjacent_wide_descriptor_slides_inward_intact_contracts();
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

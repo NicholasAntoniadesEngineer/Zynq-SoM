@@ -271,6 +271,37 @@ Kernel::Kernel(const Problem& problem, Placement placement)
             }
         }
     }
+    has_diff_peer_.assign(placement_.size(), 0);
+    diff_peers_.resize(placement_.size());
+    bool any_diff_peer = false;
+    for (const auto& [net_p, net_n] : diff_pair_nets(problem_)) {
+        std::vector<std::size_t> members;
+        for (const Pin& pin : problem_.nets[net_p].pins) {
+            const std::size_t part = pin.part;
+            if (problem_.parts[part].fanout_pins <= 2) continue;
+            if (std::find(members.begin(), members.end(), part) != members.end()) continue;
+            const auto& pnets = problem_.parts[part].pad_nets;
+            if (std::find(pnets.begin(), pnets.end(), static_cast<int>(net_n)) != pnets.end())
+                members.push_back(part);
+        }
+        for (std::size_t i = 0; i < members.size(); ++i) {
+            for (std::size_t j = i + 1; j < members.size(); ++j) {
+                const std::size_t a = members[i], b = members[j];
+                if (problem_.parts[a].fixed && problem_.parts[b].fixed) continue;
+                diff_peers_[a].push_back(b);
+                diff_peers_[b].push_back(a);
+                has_diff_peer_[a] = 1;
+                has_diff_peer_[b] = 1;
+                any_diff_peer = true;
+            }
+        }
+    }
+    for (auto& peers : diff_peers_) {
+        std::sort(peers.begin(), peers.end());
+        peers.erase(std::unique(peers.begin(), peers.end()), peers.end());
+    }
+    if (any_diff_peer)
+        reach_ = std::max(reach_, static_cast<Nm>(constants::diff_opposite_face_gap.value));
     rebuild();
 }
 
@@ -1321,6 +1352,12 @@ bool Kernel::fixed_together(std::size_t first, std::size_t second) const {
     return problem_.parts[first].fixed && problem_.parts[second].fixed;
 }
 
+bool Kernel::shares_diff_pair(std::size_t first, std::size_t second) const {
+    if (!has_diff_peer_[first] || !has_diff_peer_[second]) return false;
+    const auto& peers = diff_peers_[first];
+    return std::binary_search(peers.begin(), peers.end(), second);
+}
+
 bool Kernel::held_together(std::size_t first, std::size_t second) const {
     if (problem_.parts[first].fixed && problem_.parts[second].fixed) return true;
     const auto& first_fields = field_state_->fields[first];
@@ -1461,6 +1498,10 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
              (mating_flex_source(below) && flex_sensitive_mlcc(above, first_shape.body))) &&
             court_bounds_overlap(first_shape, second_shape) &&
             courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
+            return Breach::overlap;
+        if (!(above.fixed && below.fixed) && shares_diff_pair(first, second) &&
+            !courts_apart(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs,
+                          static_cast<Nm>(constants::diff_opposite_face_gap.value)))
             return Breach::overlap;
         if (courts_overlap(first_shape.holes, {}, second_shape.courts, second_shape.discs) ||
             courts_overlap(second_shape.holes, {}, first_shape.courts, first_shape.discs))
