@@ -1,9 +1,13 @@
 #pragma once
 #include "schgen/json.hpp"
+#include "schgen/named_constant.hpp"
 #include "schgen/verification_audits.hpp"
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <mutex>
 #include <limits>
+#include <thread>
 #include <type_traits>
 
 namespace schgen {
@@ -146,21 +150,30 @@ struct CppAuditTiming {
         visitor_seconds=0, preprocessing_seconds=0, final_dependency_seconds=0;
     double first_byte_seconds=0, projection_wait_seconds=0, parsing_seconds=0;
 };
+inline constexpr NamedConstant kAuditMinWorkers{
+    "audit_min_workers", 1, "threads", "definition",
+    "minimum parallel compiler workers for native C++ source audits"};
+inline constexpr NamedConstant kAuditDefaultBoardWorkers{
+    "audit_default_board_workers", 10, "threads", "policy",
+    "default board-policy parallel compiler worker cap for native C++ source audits"};
+inline constexpr NamedConstant kAuditMaxWorkers{
+    "audit_max_workers", 16, "threads", "policy",
+    "upper bound on parallel compiler workers for native C++ source audits"};
+inline constexpr std::array<NamedConstant, 3> kAuditWorkerPolicyRegistry{
+    kAuditMinWorkers, kAuditDefaultBoardWorkers, kAuditMaxWorkers};
+inline std::size_t default_native_audit_workers(){
+    const auto hw=static_cast<std::size_t>(std::thread::hardware_concurrency());
+    const auto cap=static_cast<std::size_t>(kAuditDefaultBoardWorkers.value);
+    const auto floor=static_cast<std::size_t>(kAuditMinWorkers.value);
+    return hw==0?cap:std::min(cap,std::max(floor,hw));
+}
 struct CppAuditOptions {
     std::string compiler="clang++";
-    std::vector<std::string> flags; // same include paths/defines/target as build
+    std::vector<std::string> flags;
     std::chrono::milliseconds timeout{180000};
-    // Bound concurrent full translation-unit scans. Census order is always
-    // manifest order, independent of worker completion. One is the serial path.
     std::size_t workers=2;
-    // Memory/throughput choice, not an audit-coverage limit. Waiting compilers
-    // retain bounded pipe backpressure; each slot holds at most one full AST.
     std::size_t projection_slots=1;
-    // Optional diagnostics, published in manifest order only after success.
-    // Per-file elapsed phases overlap between workers; do not sum as wall time.
-    // ast_seconds includes compiler, pipe/projection wait and AST parsing.
-    // The three AST subphases are nested, not additional time. Parsing includes
-    // pipe input waits; these elapsed measurements do not identify CPU usage.
+    bool use_pch=true;
     std::vector<CppAuditTiming>* timings=nullptr;
 };
 struct CppAuditSource { std::string path; }; // repo-relative .cpp OR header

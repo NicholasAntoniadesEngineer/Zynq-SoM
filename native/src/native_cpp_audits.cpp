@@ -8,10 +8,15 @@
 #include "audit_parallel_internal.hpp"
 #include <cctype>
 #include <cstring>
+#include <deque>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <map>
+#include <optional>
+#include <string_view>
 #include <array>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace schgen {
@@ -100,18 +105,42 @@ bool numeric_macro(const std::string& expression,const std::set<std::string>& kn
     return value;
 }
 void macros(const std::string& preprocessed,const std::filesystem::path& absolute,const std::string& path,CppSourceCensus& out){
-    std::istringstream input(preprocessed);std::string row,current;std::size_t line=0;std::set<std::string> numbers;
-    while(std::getline(input,row)){
-        if(row.compare(0,2,"# ")==0){std::istringstream marker(row.substr(2));marker>>line>>std::quoted(current);continue;}
-        if(row.compare(0,8,"#define ")==0){const auto start=std::size_t(8);auto end=start;
-            while(end<row.size()&&(std::isalnum(static_cast<unsigned char>(row[end]))||row[end]=='_'))++end;
-            const auto name=row.substr(start,end-start);
-            if(end<row.size()&&row[end]!='('&&numeric_macro(row.substr(end),numbers)){
-                numbers.insert(name);if(std::filesystem::path(current).lexically_normal()==absolute)
-                    out.constants.push_back({path+"::macro::"+name,path+":"+std::to_string(line),false});
+    const std::string_view marker_prefix("# "),define_prefix("#define "),undef_prefix("#undef ");
+    std::string current;std::size_t line=0;std::set<std::string> numbers;
+    bool in_main_file=false;
+    std::size_t pos=0;
+    while(pos<preprocessed.size()){
+        const auto nl=preprocessed.find('\n',pos);
+        const auto end=nl==std::string::npos?preprocessed.size():nl;
+        const auto len=end-pos;
+        if(len>0&&preprocessed[pos]=='#'){
+            const std::string_view view(preprocessed.data()+pos,len);
+            if(view.size()>=marker_prefix.size()&&view.compare(0,marker_prefix.size(),marker_prefix)==0){
+                std::istringstream marker(std::string(view.substr(marker_prefix.size())));
+                std::string next_file;
+                if(marker>>line>>std::quoted(next_file)){
+                    if(next_file!=current){
+                        current=std::move(next_file);
+                        in_main_file=std::filesystem::path(current).lexically_normal()==absolute;
+                    }
+                }
+                pos=nl==std::string::npos?preprocessed.size():nl+1;
+                continue;
             }
-        }else if(row.compare(0,7,"#undef ")==0)numbers.erase(verification::strip(row.substr(7)));
+            if(view.size()>=define_prefix.size()&&view.compare(0,define_prefix.size(),define_prefix)==0){
+                const auto start=define_prefix.size();auto stop=start;
+                while(stop<view.size()&&(std::isalnum(static_cast<unsigned char>(view[stop]))||view[stop]=='_'))++stop;
+                const std::string name(view.substr(start,stop-start));
+                if(stop<view.size()&&view[stop]!='('&&numeric_macro(std::string(view.substr(stop)),numbers)){
+                    numbers.insert(name);
+                    if(in_main_file)out.constants.push_back({path+"::macro::"+name,path+":"+std::to_string(line),false});
+                }
+            }else if(view.size()>=undef_prefix.size()&&view.compare(0,undef_prefix.size(),undef_prefix)==0){
+                numbers.erase(verification::strip(std::string(view.substr(undef_prefix.size()))));
+            }
+        }
         ++line;
+        pos=nl==std::string::npos?preprocessed.size():nl+1;
     }
 }
 struct Visitor {
@@ -256,15 +285,169 @@ struct Visitor {
         for(const auto& c:children(n))visit(c,scope,function,in_main,in_class,ordinal_enum);
     }
 };
+struct SdkStat {
+    dev_t dev;
+    ino_t ino;
+    off_t size;
+    std::int64_t mtime_sec;
+    std::int64_t mtime_nsec;
+    bool operator==(const SdkStat& other) const {
+        return dev==other.dev&&ino==other.ino&&size==other.size&&
+               mtime_sec==other.mtime_sec&&mtime_nsec==other.mtime_nsec;
+    }
+    bool operator!=(const SdkStat& other) const { return !(*this==other); }
+};
+std::optional<SdkStat> stat_regular(const std::filesystem::path& path){
+    struct stat st{};
+    if(::stat(path.c_str(),&st)!=0||!S_ISREG(st.st_mode))return std::nullopt;
+#ifdef __APPLE__
+    const auto sec=static_cast<std::int64_t>(st.st_mtimespec.tv_sec);
+    const auto nsec=static_cast<std::int64_t>(st.st_mtimespec.tv_nsec);
+#else
+    const auto sec=static_cast<std::int64_t>(st.st_mtim.tv_sec);
+    const auto nsec=static_cast<std::int64_t>(st.st_mtim.tv_nsec);
+#endif
+    return SdkStat{st.st_dev,st.st_ino,st.st_size,sec,nsec};
+}
+std::string directory_prefix(const std::filesystem::path& base){
+    auto s=base.lexically_normal().generic_string();
+    if(!s.empty()&&s.back()!='/')s+='/';
+    return s;
+}
+std::string canonical_directory_prefix(const std::filesystem::path& base){
+    std::error_code ec;
+    const auto resolved=std::filesystem::weakly_canonical(base,ec);
+    return ec?directory_prefix(base):directory_prefix(resolved);
+}
+bool starts_with_prefix(const std::string& value,const std::string& prefix){
+    return !prefix.empty()&&value.size()>=prefix.size()&&value.compare(0,prefix.size(),prefix)==0;
+}
+bool immutable_sdk_header(const std::filesystem::path& path,const std::string& repo_prefix,const std::string& repo_canonical_prefix,
+                          const std::string& temp_prefix,const std::string& temp_canonical_prefix){
+    const auto value=path.generic_string();
+    if(starts_with_prefix(value,repo_prefix)||starts_with_prefix(value,repo_canonical_prefix)||
+       starts_with_prefix(value,temp_prefix)||starts_with_prefix(value,temp_canonical_prefix))return false;
+    for(const char* prefix:{"/Library/Developer/","/Applications/Xcode.app/","/System/Library/","/usr/include/","/usr/lib/clang/"}){
+        const std::string_view p(prefix);
+        if(value.size()>=p.size()&&value.compare(0,p.size(),p.data(),p.size())==0)return true;
+    }
+    return false;
+}
+bool is_stdlib_pch_header(const std::string& name){
+    static const std::set<std::string> headers{
+        "algorithm","array","atomic","bitset","cctype","cerrno","charconv",
+        "chrono","climits","cmath","complex","condition_variable","cstddef",
+        "cstdint","cstdio","cstdlib","cstring","ctime","deque","exception",
+        "filesystem","fstream","functional","future","initializer_list",
+        "iomanip","ios","iosfwd","iostream","istream","iterator","limits",
+        "list","locale","map","memory","mutex","new","numeric","optional",
+        "ostream","queue","random","ratio","regex","set","shared_mutex",
+        "sstream","stack","stdexcept","streambuf","string","string_view",
+        "system_error","thread","tuple","type_traits","unordered_map",
+        "unordered_set","utility","valarray","variant","vector"};
+    return headers.count(name)!=0;
+}
+std::vector<std::filesystem::path> extract_include_dirs(const std::vector<std::string>& flags){
+    std::vector<std::filesystem::path> dirs;
+    const std::string_view flag_i("-I"),flag_iquote("-iquote"),flag_isystem("-isystem");
+    const auto push=[&](const std::string& raw){
+        if(!raw.empty())dirs.push_back(std::filesystem::absolute(raw).lexically_normal());
+    };
+    for(std::size_t i=0;i<flags.size();++i){
+        const auto& f=flags[i];
+        if(f==flag_i||f==flag_iquote||f==flag_isystem){if(i+1<flags.size())push(flags[++i]);}
+        else if(f.size()>flag_i.size()&&f.compare(0,flag_i.size(),flag_i.data(),flag_i.size())==0)push(f.substr(flag_i.size()));
+        else if(f.size()>flag_iquote.size()&&f.compare(0,flag_iquote.size(),flag_iquote.data(),flag_iquote.size())==0)push(f.substr(flag_iquote.size()));
+        else if(f.size()>flag_isystem.size()&&f.compare(0,flag_isystem.size(),flag_isystem.data(),flag_isystem.size())==0)push(f.substr(flag_isystem.size()));
+    }
+    return dirs;
+}
+struct SourceDirectives {
+    std::vector<std::string> quoted_includes;
+    std::vector<std::string> angle_includes;
+    std::vector<std::string> quoted_probes;
+};
+SourceDirectives scan_include_directives(const std::string& content){
+    SourceDirectives out;
+    const std::string_view kw_include("include");
+    const std::string_view kw_has_include("__has_include");
+    bool in_block=false;
+    std::size_t pos=0;
+    while(pos<content.size()){
+        const auto nl=content.find('\n',pos);
+        const auto end=nl==std::string::npos?content.size():nl;
+        std::string line;
+        line.reserve(end-pos);
+        bool in_string=false;
+        for(std::size_t i=pos;i<end;++i){
+            const char c=content[i];
+            const char next=i+1<end?content[i+1]:'\0';
+            if(in_block){
+                if(c=='*'&&next=='/'){in_block=false;++i;}
+                continue;
+            }
+            if(!in_string&&c=='/'&&next=='/')break;
+            if(!in_string&&c=='/'&&next=='*'){in_block=true;++i;continue;}
+            if(c=='"'&&(i==pos||content[i-1]!='\\'))in_string=!in_string;
+            line.push_back(c);
+        }
+        pos=nl==std::string::npos?content.size():nl+1;
+        std::size_t i=0;
+        while(i<line.size()&&std::isspace(static_cast<unsigned char>(line[i])))++i;
+        if(i>=line.size()||line[i]!='#')continue;
+        ++i;
+        while(i<line.size()&&std::isspace(static_cast<unsigned char>(line[i])))++i;
+        if(line.size()-i>=kw_include.size()&&line.compare(i,kw_include.size(),kw_include.data(),kw_include.size())==0){
+            std::size_t j=i+kw_include.size();
+            if(j<line.size()&&(std::isspace(static_cast<unsigned char>(line[j]))||line[j]=='"'||line[j]=='<')){
+                while(j<line.size()&&std::isspace(static_cast<unsigned char>(line[j])))++j;
+                if(j<line.size()&&(line[j]=='"'||line[j]=='<')){
+                    const char close=line[j]=='"'?'"':'>';
+                    const auto start=j+1;
+                    const auto stop=line.find(close,start);
+                    if(stop!=std::string::npos&&stop>start){
+                        const auto target=line.substr(start,stop-start);
+                        if(close=='"')out.quoted_includes.push_back(target);
+                        else out.angle_includes.push_back(target);
+                    }
+                }
+            }
+        }
+        std::size_t search=i;
+        while((search=line.find(kw_has_include.data(),search,kw_has_include.size()))!=std::string::npos){
+            std::size_t j=search+kw_has_include.size();
+            while(j<line.size()&&std::isspace(static_cast<unsigned char>(line[j])))++j;
+            if(j<line.size()&&line[j]=='('){
+                ++j;
+                while(j<line.size()&&std::isspace(static_cast<unsigned char>(line[j])))++j;
+                if(j<line.size()&&line[j]=='"'){
+                    const auto start=j+1;
+                    const auto stop=line.find('"',start);
+                    if(stop!=std::string::npos&&stop>start)out.quoted_probes.push_back(line.substr(start,stop-start));
+                }
+            }
+            search+=kw_has_include.size();
+        }
+    }
+    return out;
+}
+bool graphs_equal_modulo_pch(const std::set<std::filesystem::path>& ast_graph,
+                             const std::set<std::filesystem::path>& pre_graph,
+                             const std::set<std::filesystem::path>& pch_deps){
+    for(const auto& p:ast_graph)if(!pch_deps.count(p)&&!pre_graph.count(p))return false;
+    for(const auto& p:pre_graph)if(!pch_deps.count(p)&&!ast_graph.count(p))return false;
+    return true;
+}
 }
 CppSourceCensus scan_cpp_audit_sources(const std::filesystem::path& root,const std::vector<CppAuditSource>& files,const CppAuditOptions& options){
+    const auto min_workers=static_cast<std::size_t>(kAuditMinWorkers.value);
+    const auto max_workers=static_cast<std::size_t>(kAuditMaxWorkers.value);
     if(files.empty())throw std::invalid_argument("native source audit requires a nonempty decision-file manifest");
     if(options.compiler.empty())throw std::invalid_argument("native source audit requires a compiler");
-    if(options.workers<1||options.workers>4)throw std::invalid_argument("native source audit workers must be between 1 and 4");
-    if(options.projection_slots<1||options.projection_slots>2||options.projection_slots>options.workers)
-        throw std::invalid_argument("native source audit projection slots must be 1 or 2 and not exceed workers");
+    if(options.workers<min_workers||options.workers>max_workers)throw std::invalid_argument("native source audit workers must be between 1 and 16");
+    if(options.projection_slots<min_workers||options.projection_slots>max_workers||options.projection_slots>options.workers)
+        throw std::invalid_argument("native source audit projection slots must be between 1 and workers");
     CppSourceCensus result;std::set<std::string> unique;
-    // Validate the whole explicit manifest before launching compiler work.
     std::vector<std::filesystem::path> relative_paths;
     std::vector<std::string> source_snapshots;
     for(const auto& file:files){
@@ -276,19 +459,20 @@ CppSourceCensus scan_cpp_audit_sources(const std::filesystem::path& root,const s
         relative_paths.push_back(relative);
         source_snapshots.push_back(model_checks::read(path));
     }
-    // Bind source-offset interpretation and both compiler passes to the same
-    // observed source contents. This is not a transitive-input cache key or a
-    // filesystem snapshot: edits restored between checks remain undetectable.
     const auto unchanged=[&](std::size_t index){
         const auto path=std::filesystem::absolute(root/relative_paths[index]).lexically_normal();
         if(model_checks::read(path)!=source_snapshots[index])
             throw AuditSyntaxError(path.string()+": source changed during audit");
     };
-    // Share immutable byte snapshots across TUs, including system/transitive
-    // headers. Per-TU graph comparison also detects newly appearing includes.
-    // This is observed consistency, not an atomic filesystem snapshot/cache.
+    const auto repo_abs=std::filesystem::absolute(root).lexically_normal();
+    const auto repo_prefix=directory_prefix(repo_abs);
+    const auto repo_canonical_prefix=canonical_directory_prefix(repo_abs);
+    const auto temp_dir=std::filesystem::temp_directory_path();
+    const auto temp_prefix=directory_prefix(temp_dir);
+    const auto temp_canonical_prefix=canonical_directory_prefix(temp_dir);
     std::mutex dependencies_mutex;
     std::map<std::filesystem::path,std::shared_ptr<const std::string>> dependencies;
+    std::map<std::filesystem::path,SdkStat> sdk_dependencies;
     std::vector<std::set<std::filesystem::path>> dependency_graphs(files.size());
     using Dependency=std::pair<std::filesystem::path,std::shared_ptr<const std::string>>;
     const auto unchanged_dependencies=[](const auto& watched) {
@@ -296,6 +480,118 @@ CppSourceCensus scan_cpp_audit_sources(const std::filesystem::path& root,const s
             if(!std::filesystem::is_regular_file(path)||model_checks::read(path)!=*bytes)
                 throw AuditSyntaxError(path.string()+": dependency changed during audit");
     };
+    const auto unchanged_sdk_dependencies=[](const auto& watched) {
+        for(const auto& [path,expected]:watched){
+            const auto current=stat_regular(path);
+            if(!current||*current!=expected)
+                throw AuditSyntaxError(path.string()+": dependency changed during audit");
+        }
+    };
+    const auto include_dirs=extract_include_dirs(options.flags);
+    std::set<std::string> used_std_headers;
+    std::vector<std::vector<Dependency>> pre_watched(files.size());
+    std::vector<std::set<std::filesystem::path>> absent_probes(files.size());
+    std::map<std::filesystem::path,SourceDirectives> parsed_directives;
+    const auto resolve_local=[&](const std::filesystem::path& from_dir,const std::string& target,bool quoted)->std::optional<std::filesystem::path>{
+        const auto try_dir=[&](const std::filesystem::path& dir)->std::optional<std::filesystem::path>{
+            const auto candidate=(dir/target).lexically_normal();
+            if(std::filesystem::is_regular_file(candidate))return candidate;
+            return std::nullopt;
+        };
+        if(quoted){if(const auto hit=try_dir(from_dir))return hit;}
+        for(const auto& dir:include_dirs)if(const auto hit=try_dir(dir))return hit;
+        return std::nullopt;
+    };
+    for(std::size_t i=0;i<files.size();++i){
+        const auto source_path=std::filesystem::absolute(root/relative_paths[i]).lexically_normal();
+        std::set<std::filesystem::path> visited_local{source_path};
+        std::vector<std::pair<std::filesystem::path,const std::string*>> queue{{source_path,&source_snapshots[i]}};
+        for(std::size_t q=0;q<queue.size();++q){
+            const auto cur_path=queue[q].first;
+            const auto* cur_bytes=queue[q].second;
+            auto dir_it=parsed_directives.find(cur_path);
+            if(dir_it==parsed_directives.end())dir_it=parsed_directives.emplace(cur_path,scan_include_directives(*cur_bytes)).first;
+            const auto& dirs=dir_it->second;
+            const auto parent_dir=cur_path.parent_path();
+            const auto track_header=[&](const std::filesystem::path& header){
+                if(immutable_sdk_header(header,repo_prefix,repo_canonical_prefix,temp_prefix,temp_canonical_prefix))return;
+                auto it=dependencies.find(header);
+                if(it==dependencies.end()){
+                    auto bytes=std::make_shared<const std::string>(model_checks::read(header));
+                    it=dependencies.emplace(header,std::move(bytes)).first;
+                }
+                if(visited_local.insert(header).second){
+                    pre_watched[i].push_back(*it);
+                    queue.push_back({header,it->second.get()});
+                }
+            };
+            for(const auto& inc:dirs.quoted_includes){
+                if(const auto hit=resolve_local(parent_dir,inc,true))track_header(*hit);
+            }
+            for(const auto& inc:dirs.angle_includes){
+                if(is_stdlib_pch_header(inc))used_std_headers.insert(inc);
+                else if(const auto hit=resolve_local(parent_dir,inc,false))track_header(*hit);
+            }
+            for(const auto& probe:dirs.quoted_probes){
+                if(const auto hit=resolve_local(parent_dir,probe,true))track_header(*hit);
+                else{
+                    absent_probes[i].insert((parent_dir/probe).lexically_normal());
+                    for(const auto& dir:include_dirs)absent_probes[i].insert((dir/probe).lexically_normal());
+                }
+            }
+        }
+    }
+    DependencyScratch pch_scratch;
+    std::filesystem::path active_pch;
+    std::set<std::filesystem::path> pch_deps;
+    if(options.use_pch&&!used_std_headers.empty()){
+        const auto pch_header=pch_scratch.path/"stdlib_pch.hpp";
+        const auto pch_output=pch_scratch.path/"stdlib.pch";
+        const auto pch_dep_file=pch_scratch.path/"pch.d";
+        try{
+            {
+                std::ofstream out(pch_header,std::ios::binary);
+                for(const auto& hdr:used_std_headers)out<<"#include <"<<hdr<<">\n";
+                out.close();
+            }
+            if(std::filesystem::is_regular_file(pch_header)){
+                std::vector<std::string> pch_cmd{options.compiler};
+                pch_cmd.insert(pch_cmd.end(),options.flags.begin(),options.flags.end());
+                pch_cmd.insert(pch_cmd.end(),{"-std=c++17","-ffp-contract=off","-x","c++-header","-MD","-MF",pch_dep_file.string(),"-MT","schgen_audit_deps",pch_header.string(),"-o",pch_output.string()});
+                const auto built=run_process(pch_cmd,options.timeout);
+                if(built.exit_code==0&&std::filesystem::is_regular_file(pch_output)&&std::filesystem::is_regular_file(pch_dep_file)){
+                    auto parsed=audit_detail::dependency_paths(model_checks::read(pch_dep_file));
+                    bool clean_pch=true;
+                    for(const auto& dep:parsed){
+                        const auto dep_str=dep.generic_string();
+                        if(starts_with_prefix(dep_str,repo_prefix)||starts_with_prefix(dep_str,repo_canonical_prefix)){clean_pch=false;break;}
+                    }
+                    std::map<std::filesystem::path,SdkStat> new_sdk;
+                    std::map<std::filesystem::path,std::shared_ptr<const std::string>> new_files;
+                    if(clean_pch){
+                        for(const auto& dep:parsed){
+                            if(immutable_sdk_header(dep,repo_prefix,repo_canonical_prefix,temp_prefix,temp_canonical_prefix)){
+                                const auto st=stat_regular(dep);
+                                if(!st){clean_pch=false;break;}
+                                new_sdk.emplace(dep,*st);
+                            }else if(std::filesystem::is_regular_file(dep)){
+                                new_files.emplace(dep,std::make_shared<const std::string>(model_checks::read(dep)));
+                            }else{clean_pch=false;break;}
+                        }
+                    }
+                    if(clean_pch){
+                        for(auto& [dep,st]:new_sdk)sdk_dependencies.emplace(dep,st);
+                        for(auto& [dep,bytes]:new_files)dependencies.emplace(dep,std::move(bytes));
+                        active_pch=pch_output;
+                        pch_deps=std::move(parsed);
+                    }
+                }
+            }
+        }catch(...){
+            active_pch.clear();
+            pch_deps.clear();
+        }
+    }
     const auto discover_dependencies=[&](const std::filesystem::path& path) {
         std::vector<std::string> command{options.compiler};command.insert(command.end(),options.flags.begin(),options.flags.end());
         command.insert(command.end(),{"-std=c++17","-ffp-contract=off","-x","c++","-M","-MT","schgen_audit_deps",path.string()});
@@ -305,9 +601,33 @@ CppSourceCensus scan_cpp_audit_sources(const std::filesystem::path& root,const s
         if(!graph.count(path))throw AuditSyntaxError(path.string()+": compiler dependency graph omitted source");
         return graph;
     };
-    // Invocation-local, bounded projection stripes; no shared cache or DOM
-    // queue. Preserve the compiler-worker and transactional dependency checks.
-    std::array<std::mutex,2> projection_slots;
+    const auto record_graph_dependencies=[&](const std::set<std::filesystem::path>& graph,std::vector<Dependency>& watched,std::set<std::filesystem::path>& watched_paths){
+        for(const auto& dependency:graph){
+            if(!pch_deps.empty()&&pch_deps.count(dependency))continue;
+            if(immutable_sdk_header(dependency,repo_prefix,repo_canonical_prefix,temp_prefix,temp_canonical_prefix)){
+                {
+                    std::lock_guard<std::mutex> guard(dependencies_mutex);
+                    if(sdk_dependencies.count(dependency))continue;
+                }
+                const auto st=stat_regular(dependency);
+                if(!st)throw AuditSyntaxError("native audit dependency is missing/not a file: "+dependency.string());
+                std::lock_guard<std::mutex> guard(dependencies_mutex);
+                const auto [it,added]=sdk_dependencies.emplace(dependency,*st);
+                if(!added&&it->second!=*st)throw AuditSyntaxError(dependency.string()+": dependency changed during audit");
+                continue;
+            }
+            if(watched_paths.count(dependency))continue;
+            if(!std::filesystem::is_regular_file(dependency))throw AuditSyntaxError("native audit dependency is missing/not a file: "+dependency.string());
+            auto bytes=std::make_shared<const std::string>(model_checks::read(dependency));
+            std::lock_guard<std::mutex> guard(dependencies_mutex);
+            const auto [it,added]=dependencies.emplace(dependency,bytes);
+            if(!added&&*it->second!=*bytes)throw AuditSyntaxError(dependency.string()+": dependency changed during audit");
+            watched.push_back(*it);
+            watched_paths.insert(dependency);
+        }
+    };
+    std::deque<std::mutex> projection_slots;
+    for(std::size_t i=0;i<options.projection_slots;++i)projection_slots.emplace_back();
     std::vector<CppAuditTiming> timings(files.size());
     using Clock=std::chrono::steady_clock;
     const auto elapsed=[](Clock::time_point start){return std::chrono::duration<double>(Clock::now()-start).count();};
@@ -315,22 +635,19 @@ CppSourceCensus scan_cpp_audit_sources(const std::filesystem::path& root,const s
         const auto& relative=relative_paths[index];
         const auto path=std::filesystem::absolute(root/relative).lexically_normal();
         unchanged(index);
+        std::vector<Dependency> watched=pre_watched[index];
+        std::set<std::filesystem::path> watched_paths;
+        for(const auto& item:watched)watched_paths.insert(item.first);
+        unchanged_dependencies(watched);
         auto& timing=timings[index];timing.source=relative.generic_string();
-        auto start=Clock::now();const auto graph=discover_dependencies(path);
-        timing.dependency_seconds=elapsed(start);start=Clock::now();
-        std::vector<Dependency> watched;
-        for(const auto& dependency:graph) {
-            if(!std::filesystem::is_regular_file(dependency))throw AuditSyntaxError("native audit dependency is missing/not a file: "+dependency.string());
-            auto bytes=std::make_shared<const std::string>(model_checks::read(dependency));
-            std::lock_guard<std::mutex> guard(dependencies_mutex);
-            const auto [it,added]=dependencies.emplace(dependency,bytes);
-            if(!added&&*it->second!=*bytes)throw AuditSyntaxError(dependency.string()+": dependency changed during audit");
-            watched.push_back(*it);
-        }
-        unchanged(index);unchanged_dependencies(watched);
-        timing.snapshot_seconds=elapsed(start);start=Clock::now();
+        DependencyScratch tu_scratch;
+        const auto ast_dependency_file=tu_scratch.path/"ast_dependencies.d";
+        const auto pre_dependency_file=tu_scratch.path/"pre_dependencies.d";
+        auto start=Clock::now();
         std::vector<std::string> command{options.compiler};command.insert(command.end(),options.flags.begin(),options.flags.end());
-        command.insert(command.end(),{"-std=c++17","-ffp-contract=off","-x","c++","-fsyntax-only","-Xclang","-ast-dump=json",path.string()});
+        command.insert(command.end(),{"-std=c++17","-ffp-contract=off"});
+        if(!active_pch.empty())command.insert(command.end(),{"-include-pch",active_pch.string()});
+        command.insert(command.end(),{"-x","c++","-fsyntax-only","-Xclang","-ast-dump=json","-MD","-MF",ast_dependency_file.string(),"-MT","schgen_audit_deps",path.string()});
         std::unique_lock<std::mutex> projection_lock(projection_slots[index%options.projection_slots],std::defer_lock);
         AuditAstProcessTiming ast_timing;
         auto compiled=run_audit_ast_process(command,path.string()+" compiler AST",options.timeout,projection_lock,&ast_timing);
@@ -347,21 +664,39 @@ CppSourceCensus scan_cpp_audit_sources(const std::filesystem::path& root,const s
         visitor.index_lines();visitor.index(ast);visitor.visit(ast);visitor.finish();
         ast=JsonNode{};projection_lock.unlock();
         timing.visitor_seconds=elapsed(start);start=Clock::now();
-        // Clang's JSON AST contains macro *expansions*, not definitions. Keep
-        // object-like numeric policy macros visible using its preprocessor,
-        // with the same target/defines/includes and compiler line markers.
+        std::set<std::filesystem::path> ast_graph;
+        if(std::filesystem::is_regular_file(ast_dependency_file)){
+            ast_graph=audit_detail::dependency_paths(model_checks::read(ast_dependency_file));
+            if(!ast_graph.count(path))throw AuditSyntaxError(path.string()+": compiler dependency graph omitted source");
+            timing.dependency_seconds=0;
+        }else{
+            ast_graph=discover_dependencies(path);
+            timing.dependency_seconds=elapsed(start);
+        }
+        start=Clock::now();
+        for(const auto& probe:absent_probes[index])
+            if(ast_graph.count(probe)||std::filesystem::exists(probe))
+                throw AuditSyntaxError(path.string()+": dependency graph changed during audit");
+        record_graph_dependencies(ast_graph,watched,watched_paths);
+        unchanged(index);unchanged_dependencies(watched);
+        timing.snapshot_seconds=elapsed(start);start=Clock::now();
         command={options.compiler};command.insert(command.end(),options.flags.begin(),options.flags.end());
-        DependencyScratch scratch;
-        const auto dependency_file=scratch.path/"dependencies.d";
-        command.insert(command.end(),{"-std=c++17","-ffp-contract=off","-x","c++","-E","-dD","-MD","-MF",dependency_file.string(),"-MT","schgen_audit_deps",path.string()});
+        command.insert(command.end(),{"-std=c++17","-ffp-contract=off","-x","c++","-E","-dD","-MD","-MF",pre_dependency_file.string(),"-MT","schgen_audit_deps",path.string()});
         const auto expanded=run_process(command,options.timeout);
         if(expanded.exit_code!=0)throw AuditSyntaxError(path.string()+": C++ preprocessing failed\n"+expanded.stderr_text);
         unchanged(index);unchanged_dependencies(watched);
-        if(audit_detail::dependency_paths(model_checks::read(dependency_file))!=graph)
-            throw AuditSyntaxError(path.string()+": dependency graph changed during audit");
+        const auto pre_graph=audit_detail::dependency_paths(model_checks::read(pre_dependency_file));
+        if(active_pch.empty()){
+            if(pre_graph!=ast_graph)throw AuditSyntaxError(path.string()+": dependency graph changed during audit");
+        }else{
+            if(!graphs_equal_modulo_pch(ast_graph,pre_graph,pch_deps))
+                throw AuditSyntaxError(path.string()+": dependency graph changed during audit");
+            record_graph_dependencies(pre_graph,watched,watched_paths);
+            unchanged_dependencies(watched);
+        }
         macros(expanded.stdout_text,path,relative.generic_string(),local);
         timing.preprocessing_seconds=elapsed(start);
-        dependency_graphs[index]=graph;
+        dependency_graphs[index]=pre_graph;
         local.n_files=1;
         return local;
     };
@@ -376,8 +711,7 @@ CppSourceCensus scan_cpp_audit_sources(const std::filesystem::path& root,const s
     for(auto& census:completed)merge(std::move(census));
     for(std::size_t i=0;i<files.size();++i)unchanged(i);
     unchanged_dependencies(dependencies);
-    // An absent __has_include target is not a file snapshot. Re-resolve every
-    // graph before publication, including TUs completed before a later edit.
+    unchanged_sdk_dependencies(sdk_dependencies);
     audit_detail::for_each_input(files.size(),options.workers,[&](std::size_t i) {
         const auto path=std::filesystem::absolute(root/relative_paths[i]).lexically_normal();
         const auto start=Clock::now();
@@ -387,6 +721,7 @@ CppSourceCensus scan_cpp_audit_sources(const std::filesystem::path& root,const s
     });
     for(std::size_t i=0;i<files.size();++i)unchanged(i);
     unchanged_dependencies(dependencies);
+    unchanged_sdk_dependencies(sdk_dependencies);
     if(options.timings)*options.timings=std::move(timings);
     return result;
 }

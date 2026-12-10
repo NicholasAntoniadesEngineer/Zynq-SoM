@@ -2412,6 +2412,67 @@ void thermal_fiducial_and_inductor_keepout_contracts() {
 
     std::cout << "Thermal fiducial and inductor keepout contracts PASS\n";
 }
+void sexpr_multiline_escape_roundtrip_contracts() {
+    constexpr NamedConstant tx{"tx", 42.5, "mm", "test", "synthetic multiline gr_text anchor x"};
+    constexpr NamedConstant ty{"ty", 18.25, "mm", "test", "synthetic multiline gr_text anchor y"};
+    constexpr NamedConstant tsz{"tsz", 1.0, "mm", "test", "synthetic multiline gr_text height"};
+    constexpr NamedConstant tth{"tth", 0.15, "mm", "test", "synthetic multiline gr_text stroke"};
+    [[maybe_unused]] constexpr std::array sexpr_escape_registry{tx, ty, tsz, tth};
+
+    const std::string wrapped = "BOOT: DFU\nBSEL0 BSEL1";
+    const Sexpr gr = emit_gr_text(wrapped, tx.value, ty.value, 0.0, "F.SilkS",
+                                  "00000000-0000-0000-0000-0000000000aa",
+                                  tsz.value, tth.value, "");
+    const std::string dumped = sexpr_dumps(gr);
+    bool in_quotes = false;
+    bool escaped = false;
+    for (const char ch : dumped) {
+        if (in_quotes) {
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (ch == '\\') {
+                escaped = true;
+                continue;
+            }
+            if (ch == '"') {
+                in_quotes = false;
+                continue;
+            }
+            require(ch != '\n' && ch != '\r' && ch != '\t',
+                    "sexpr_dumps must never emit raw newline, carriage return, or tab inside quoted strings");
+        } else if (ch == '"') {
+            in_quotes = true;
+        }
+    }
+    require(!in_quotes, "dumped S-expr quoted strings must be balanced");
+    require(dumped.find("\"BOOT: DFU\\nBSEL0 BSEL1\"") != std::string::npos,
+            "sexpr_dumps must escape newline as \\n inside quoted gr_text token");
+    const Sexpr parsed = sexpr_loads(dumped);
+    const auto &items = std::get<SexprList>(parsed.v);
+    require(items.size() > 1 && std::holds_alternative<std::string>(items[1].v) &&
+                std::get<std::string>(items[1].v) == wrapped,
+            "sexpr_loads must decode \\n back to newline preserving wrapped gr_text string");
+    require(sexpr_dumps(parsed) == dumped,
+            "multiline gr_text S-expr dump/load round-trip must be idempotent");
+
+    const std::string tricky = "line1\nline2\r\ttab\"quote\\slash\\nliteral";
+    const Sexpr tricky_node = Sexpr{SexprList{Sexpr{Sexpr::Sym{"gr_text"}}, Sexpr{tricky}}};
+    const std::string tricky_dumped = sexpr_dumps(tricky_node);
+    require(tricky_dumped.find('\n') == std::string::npos &&
+                tricky_dumped.find('\r') == std::string::npos &&
+                tricky_dumped.find('\t') == std::string::npos,
+            "flat quoted S-expr with control characters must emit zero literal control bytes");
+    const Sexpr tricky_parsed = sexpr_loads(tricky_dumped);
+    const auto &tricky_items = std::get<SexprList>(tricky_parsed.v);
+    require(tricky_items.size() == 2 && std::holds_alternative<std::string>(tricky_items[1].v) &&
+                std::get<std::string>(tricky_items[1].v) == tricky,
+            "sexpr_loads must round-trip newline, CR, tab, quote, backslash, and literal \\n");
+    require(sexpr_dumps(tricky_parsed) == tricky_dumped,
+            "tricky escape sequence S-expr round-trip must be idempotent");
+    std::cout << "S-expr multiline escape round-trip contracts PASS\n";
+}
 }
 int main(int argc, char **argv) {
     try {
@@ -2448,6 +2509,7 @@ int main(int argc, char **argv) {
         boot_legend_preserves_full_text_among_small_passives_and_wraps_three_lines_contracts();
         sw_cboot_and_bulk_rails_route_setup_contracts();
         thermal_fiducial_and_inductor_keepout_contracts();
+        sexpr_multiline_escape_roundtrip_contracts();
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

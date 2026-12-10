@@ -34,9 +34,9 @@ struct Scratch {
     ~Scratch(){std::error_code e;std::filesystem::remove_all(path,e);}
 };
 void write(const std::filesystem::path& path,const std::string& text){std::ofstream out(path);out<<text;out.close();require(bool(out),"cannot write proof file");}
-CppAuditOptions options(const std::filesystem::path& root,std::size_t workers){CppAuditOptions o;o.workers=workers;o.projection_slots=std::min(workers,std::size_t{2});o.flags={"-I"+(root/"native/include").string(),"-I"+(root/"native/src").string()};return o;}
+CppAuditOptions options(const std::filesystem::path& root,std::size_t workers){CppAuditOptions o;o.workers=workers;o.projection_slots=workers;o.flags={"-I"+(root/"native/include").string(),"-I"+(root/"native/src").string()};return o;}
 void contracts(const std::filesystem::path& root,const std::string& self){
-    for(std::size_t workers:{1,2,3,4}) {
+    for(std::size_t workers:{1,2,3,4,8,16}) {
         std::atomic<std::size_t> live{0},peak{0};std::vector<int> visited(13);
         audit_detail::for_each_input(visited.size(),workers,[&](std::size_t i){
             const auto n=live.fetch_add(1)+1;auto maximum=peak.load();
@@ -61,7 +61,7 @@ void contracts(const std::filesystem::path& root,const std::string& self){
         });});
         require(message=="earliest input"&&live==0,"audit phase lost failure ordering or failed to join");
     }
-    for(std::size_t workers:{0,5})failure([&]{audit_detail::for_each_input(1,workers,[](std::size_t){});});
+    for(std::size_t workers:{0,17})failure([&]{audit_detail::for_each_input(1,workers,[](std::size_t){});});
     const auto parsed=audit_detail::dependency_paths("schgen_audit_deps: source.cpp \\" "\n"
         " folder\\ name/\\#policy$$.hpp\n");
     require(parsed.size()==2,"dependency continuation added a spurious path");
@@ -98,7 +98,43 @@ void contracts(const std::filesystem::path& root,const std::string& self){
     }
     std::reverse(files.begin(),files.end());
     require(census_text(scan_cpp_audit_sources(root,files,options(root,1)))==census_text(scan_cpp_audit_sources(root,files,options(root,2))),"reversed manifest order was not preserved");
-    for(std::size_t workers:{0,5})failure([&]{scan_cpp_audit_sources(root,files,options(root,workers));});
+    for(std::size_t workers:{0,17})failure([&]{scan_cpp_audit_sources(root,files,options(root,workers));});
+    for(std::size_t bad_slots:{std::size_t{0},std::size_t{5},std::size_t{17}}){
+        auto bad_opt=options(root,4);bad_opt.projection_slots=bad_slots;
+        failure([&]{scan_cpp_audit_sources(root,files,bad_opt);});
+    }
+    {
+        ProjectPaths paths;paths.repository_root=root;
+        FloorplanInput in;in.som.w=30;in.som.h=40;
+        BoardPipelineOptions auto_opts;
+        (void)configure_native_board_policy(auto_opts,paths,in);
+        const auto expected_workers=default_native_audit_workers();
+        require(auto_opts.audit.workers==expected_workers&&auto_opts.audit.projection_slots==expected_workers,
+                "board policy must configure recommended parallel workers and projection slots by default");
+        BoardPipelineOptions explicit_opts;
+        explicit_opts.audit.workers=3;explicit_opts.audit.projection_slots=2;
+        (void)configure_native_board_policy(explicit_opts,paths,in);
+        require(explicit_opts.audit.workers==3&&explicit_opts.audit.projection_slots==2,
+                "board policy must respect explicit caller audit worker and projection overrides");
+    }
+    {
+        const std::vector<CppAuditSource> pch_sources{
+            {"native/src/quantize.cpp"},
+            {"native/include/schgen/quantize.hpp"},
+            {"native/src/occupancy_precision.cpp"},
+            {"native/src/floorplan_cross.cpp"},
+            {"native/src/pack_precision.cpp"}};
+        auto with_pch=options(root,default_native_audit_workers());
+        with_pch.use_pch=true;
+        auto without_pch=options(root,default_native_audit_workers());
+        without_pch.use_pch=false;
+        const auto census_pch=scan_cpp_audit_sources(root,pch_sources,with_pch);
+        const auto census_no_pch=scan_cpp_audit_sources(root,pch_sources,without_pch);
+        require(census_pch.n_files==pch_sources.size()&&!census_pch.constants.empty()&&!census_pch.functions.empty(),
+                "real repo PCH parity census must contain files, constants, and functions");
+        require(census_text(census_pch)==census_text(census_no_pch),
+                "PCH and non-PCH scans must produce bit-exact identical CppSourceCensus");
+    }
     auto duplicate=files;duplicate.push_back(files.front());failure([&]{scan_cpp_audit_sources(root,duplicate,options(root,2));});
     failure([&]{scan_cpp_audit_sources(root,{{"../escape.cpp"}},options(root,2));});
     failure([&]{scan_cpp_audit_sources(root,{{"missing.cpp"}},options(root,2));});

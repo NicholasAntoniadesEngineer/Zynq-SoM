@@ -124,6 +124,12 @@ NativeBoardPolicy configure_native_board_policy(BoardPipelineOptions& options,co
     auto policy=make_native_board_policy(paths,in);auto next=options;
     next.ledger_declarations=policy.ledger_declarations;next.pipeline_metadata=policy.pipeline_metadata;next.audit_sources=policy.audit_sources;
     for(const auto& flag:policy.compiler_include_flags)if(std::find(next.audit.flags.begin(),next.audit.flags.end(),flag)==next.audit.flags.end())next.audit.flags.push_back(flag);
+    const CppAuditOptions audit_defaults;
+    if(next.audit.workers==audit_defaults.workers){
+        const auto recommended=default_native_audit_workers();
+        next.audit.workers=recommended;
+        if(next.audit.projection_slots<=audit_defaults.workers)next.audit.projection_slots=recommended;
+    }
     options=std::move(next);return policy;
 }
 }

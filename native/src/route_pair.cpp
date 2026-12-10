@@ -143,6 +143,73 @@ std::vector<Point> trim_polyline(const std::vector<Point>& pts, double trim_star
     return trimmed;
 }
 
+std::vector<Point> clean_pair_polyline(const std::vector<Point>& pts) {
+    if (pts.size() <= 2) return pts;
+    const double min_seg = constants::min_pair_segment.value;
+    std::vector<Point> out;
+    out.reserve(pts.size());
+    out.push_back(pts.front());
+    for (std::size_t i = 1; i + 1 < pts.size(); ++i) {
+        if (length_of(out.back(), pts[i]) < min_seg) continue;
+        if (length_of(pts[i], pts.back()) < min_seg) continue;
+        out.push_back(pts[i]);
+    }
+    if (pts.back() != out.back()) out.push_back(pts.back());
+    std::vector<Point> merged;
+    merged.reserve(out.size());
+    for (const Point& p : out) {
+        while (merged.size() >= 2) {
+            const Point a = merged[merged.size() - 2];
+            const Point b = merged.back();
+            const __int128 ax = static_cast<__int128>(b.x) - a.x;
+            const __int128 ay = static_cast<__int128>(b.y) - a.y;
+            const __int128 bx = static_cast<__int128>(p.x) - b.x;
+            const __int128 by = static_cast<__int128>(p.y) - b.y;
+            if (ax * by - ay * bx == 0 && ax * bx + ay * by >= 0) {
+                merged.pop_back();
+                continue;
+            }
+            break;
+        }
+        merged.push_back(p);
+    }
+    return merged;
+}
+
+double point_to_seg_dist(Point pt, Point a, Point b) {
+    const double dx = static_cast<double>(b.x - a.x), dy = static_cast<double>(b.y - a.y);
+    const double len2 = dx * dx + dy * dy;
+    if (len2 <= 0.0) return length_of(pt, a);
+    const double t = std::clamp((static_cast<double>(pt.x - a.x) * dx + static_cast<double>(pt.y - a.y) * dy) / len2, 0.0, 1.0);
+    const double px = static_cast<double>(a.x) + t * dx, py = static_cast<double>(a.y) + t * dy;
+    return std::hypot(static_cast<double>(pt.x) - px, static_cast<double>(pt.y) - py);
+}
+
+std::vector<Point> via_lead_points(Point tip, Point prev, Point via_pt, Point other_via, double need_clear) {
+    if (point_to_seg_dist(other_via, tip, via_pt) >= need_clear) return {tip, via_pt};
+    const Spot u = unit(prev, tip);
+    double nx = -u.y, ny = u.x;
+    if (nx * static_cast<double>(tip.x - other_via.x) + ny * static_cast<double>(tip.y - other_via.y) < 0.0) {
+        nx = -nx;
+        ny = -ny;
+    }
+    const double deficit = std::max(constants::min_pair_segment.value, need_clear - point_to_seg_dist(other_via, tip, via_pt));
+    const std::size_t steps = static_cast<std::size_t>(constants::pair_via_elbow_steps.value);
+    for (std::size_t k = 1; k <= steps; ++k) {
+        const double push = static_cast<double>(k) * deficit;
+        const Point elbow{tip.x + static_cast<Nm>(std::llround((u.x + nx) * push)),
+                          tip.y + static_cast<Nm>(std::llround((u.y + ny) * push))};
+        if (elbow == tip || elbow == via_pt) continue;
+        const __int128 d_tip = static_cast<__int128>(prev.x - tip.x) * (elbow.x - tip.x) + static_cast<__int128>(prev.y - tip.y) * (elbow.y - tip.y);
+        const __int128 d_elb = static_cast<__int128>(tip.x - elbow.x) * (via_pt.x - elbow.x) + static_cast<__int128>(tip.y - elbow.y) * (via_pt.y - elbow.y);
+        if (d_tip > 0 || d_elb > 0) continue;
+        if (point_to_seg_dist(other_via, tip, elbow) >= std::min(need_clear, length_of(other_via, tip)) &&
+            point_to_seg_dist(other_via, elbow, via_pt) >= need_clear)
+            return {tip, elbow, via_pt};
+    }
+    return {tip, via_pt};
+}
+
 }
 
 void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, bool first_short_at_near,
@@ -215,6 +282,7 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
             const std::size_t wanted = static_cast<std::size_t>(std::ceil(owed / gain));
             for (std::size_t count = std::min(wanted, static_cast<std::size_t>((span - flat) / stride)); count > 0; --count) {
                 const double rise = std::min(height, owed / (static_cast<double>(count) * 2.0 * (std::sqrt(2.0) - 1.0)));
+                if (rise < constants::min_bump_amplitude.value) continue;
                 std::vector<Point> line{from};
                 for (std::size_t bump = 0; bump < count; ++bump) {
                     const double start = flat + static_cast<double>(bump) * stride;
@@ -224,20 +292,22 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
                     line.push_back(at(start + 2.0 * rise + flat, 0.0));
                 }
                 line.push_back(to);
+                line = clean_pair_polyline(line);
+                if (line.size() <= 2) continue;
                 const std::size_t mark = world.mark();
                 world.remove(run[slot]);
                 std::vector<std::size_t> laid;
                 double total = 0.0;
                 bool clear = true;
                 for (std::size_t point = 0; clear && point + 1 < line.size(); ++point) {
-                    if (line[point].x == line[point + 1].x && line[point].y == line[point + 1].y) continue;
+                    if (length_of(line[point], line[point + 1]) < constants::min_pair_segment.value) continue;
                     const Item piece{ItemKind::track, straight.net, straight.first, straight.last, capsule(line[point], line[point + 1], straight.shape.radius), 0, {}, 0};
                     clear = !world.conflict(piece) && !crosses_split(world.board(), piece);
                     if (!clear) break;
                     laid.push_back(world.add(piece));
                     total += length_of(line[point], line[point + 1]);
                 }
-                if (!clear) {
+                if (!clear || laid.size() <= 1) {
                     world.rollback(mark);
                     continue;
                 }
@@ -612,23 +682,64 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             const Leg& leg = legs[index];
             const double sign = signs[index];
             std::vector<Point> first_line = offset(leg.points, sign * away), second_line = offset(leg.points, -sign * away);
+            const Nm pair_half = (std::max(entry.pair_width, board.rules.least_track) + 1) / 2;
             const double fan = std::max(0.0, static_cast<double>(apart_by) / 2 - away);
-            if (landing && fan > 0 && first_line.size() >= 2 &&
-                length_of(first_line[0], first_line[1]) > 2 * fan && length_of(second_line[0], second_line[1]) > 2 * fan) {
+            const double need_via_clear = static_cast<double>(std::max(drilled.pad / 2 + entry.clearance, drilled.drill / 2 + board.rules.hole_clearance) + pair_half + static_cast<Nm>(constants::pair_via_margin.value));
+            double fan_out = fan;
+            if (landing && first_line.size() >= 2) {
                 const Spot fwd = unit(leg.points[0], leg.points[1]);
-                const Point shift{static_cast<Nm>(std::llround(fwd.x * fan)), static_cast<Nm>(std::llround(fwd.y * fan))};
+                const Point hub_in = leg.points.front();
+                const double p1 = fwd.x * static_cast<double>(landing->first.x - hub_in.x) + fwd.y * static_cast<double>(landing->first.y - hub_in.y);
+                const double p2 = fwd.x * static_cast<double>(landing->second.x - hub_in.x) + fwd.y * static_cast<double>(landing->second.y - hub_in.y);
+                const double l1 = std::abs(-fwd.y * static_cast<double>(landing->first.x - hub_in.x) + fwd.x * static_cast<double>(landing->first.y - hub_in.y));
+                const double l2 = std::abs(-fwd.y * static_cast<double>(landing->second.x - hub_in.x) + fwd.x * static_cast<double>(landing->second.y - hub_in.y));
+                const double fwd_proj = std::max(0.0, std::max(p1, p2));
+                const double lat_out = std::max(0.0, std::max(l1, l2) - away);
+                const double cross_perp_out = std::min(l1, l2) + away;
+                const double clear_out = cross_perp_out < need_via_clear
+                                             ? std::sqrt(need_via_clear * need_via_clear - cross_perp_out * cross_perp_out) + constants::pair_via_margin.value
+                                             : 0.0;
+                fan_out = std::max({fan, fwd_proj + lat_out, fwd_proj + clear_out});
+            }
+            if (landing && fan_out > 0 && first_line.size() >= 2 &&
+                length_of(first_line[0], first_line[1]) > fan_out + constants::min_pair_segment.value &&
+                length_of(second_line[0], second_line[1]) > fan_out + constants::min_pair_segment.value) {
+                const Spot fwd = unit(leg.points[0], leg.points[1]);
+                const Point shift{static_cast<Nm>(std::llround(fwd.x * fan_out)), static_cast<Nm>(std::llround(fwd.y * fan_out))};
                 first_line[0] = {first_line[0].x + shift.x, first_line[0].y + shift.y};
                 second_line[0] = {second_line[0].x + shift.x, second_line[0].y + shift.y};
             }
-            if (index + 1 < legs.size() && fan > 0 && first_line.size() >= 2 &&
-                length_of(first_line[first_line.size() - 2], first_line.back()) > 2 * fan &&
-                length_of(second_line[second_line.size() - 2], second_line.back()) > 2 * fan) {
+            double fan_in = fan;
+            if (index + 1 < legs.size() && first_line.size() >= 2) {
                 const Spot back_dir = unit(leg.points[leg.points.size() - 2], leg.points.back());
-                const Point shift{static_cast<Nm>(std::llround(back_dir.x * fan)), static_cast<Nm>(std::llround(back_dir.y * fan))};
+                const Spot next_dir = unit(legs[index + 1].points[0], legs[index + 1].points[1]);
+                double nx = -back_dir.y, ny = back_dir.x;
+                if (std::abs(back_dir.x * next_dir.x + back_dir.y * next_dir.y) < 1.0 / 2 / 2) {
+                    const double bx = -back_dir.y - next_dir.y, by = back_dir.x + next_dir.x;
+                    const double blen = std::hypot(bx, by);
+                    if (blen > 0) {
+                        nx = bx / blen;
+                        ny = by / blen;
+                    }
+                }
+                const double half_apart = static_cast<double>(apart_by) / 2.0;
+                const double back_proj = std::abs(nx * back_dir.x + ny * back_dir.y) * half_apart;
+                const double perp_via = std::abs(-back_dir.y * nx + back_dir.x * ny) * half_apart;
+                const double lat_in = std::max(0.0, perp_via - away);
+                const double cross_perp_in = perp_via + away;
+                const double clear_in = cross_perp_in < need_via_clear
+                                            ? std::sqrt(need_via_clear * need_via_clear - cross_perp_in * cross_perp_in) + constants::pair_via_margin.value
+                                            : 0.0;
+                fan_in = std::max({fan, back_proj + lat_in, back_proj + clear_in});
+            }
+            if (index + 1 < legs.size() && fan_in > 0 && first_line.size() >= 2 &&
+                length_of(first_line[first_line.size() - 2], first_line.back()) > fan_in + constants::min_pair_segment.value &&
+                length_of(second_line[second_line.size() - 2], second_line.back()) > fan_in + constants::min_pair_segment.value) {
+                const Spot back_dir = unit(leg.points[leg.points.size() - 2], leg.points.back());
+                const Point shift{static_cast<Nm>(std::llround(back_dir.x * fan_in)), static_cast<Nm>(std::llround(back_dir.y * fan_in))};
                 first_line.back() = {first_line.back().x - shift.x, first_line.back().y - shift.y};
                 second_line.back() = {second_line.back().x - shift.x, second_line.back().y - shift.y};
             }
-            const Nm pair_half = (std::max(entry.pair_width, board.rules.least_track) + 1) / 2;
             const auto track = [&](int net, Point a, Point b) { return Item{ItemKind::track, net, leg.layer, leg.layer, capsule(a, b, pair_half), 0, {}, 0}; };
             if (index == 0) {
                 first_start = first_line.front();
@@ -637,21 +748,35 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 second_start_next = second_line[1];
             }
             if (landing) {
-                if (segment_folds_on_stubs(world, landing->first, first_line.front(), leg.layer, ends.near_first, ends.far_first) ||
-                    segment_folds_on_stubs(world, landing->second, second_line.front(), leg.layer, ends.near_second, ends.far_second)) {
+                std::vector<Point> out_first = via_lead_points(first_line.front(), first_line[1], landing->first, landing->second, need_via_clear);
+                std::vector<Point> out_second = via_lead_points(second_line.front(), second_line[1], landing->second, landing->first, need_via_clear);
+                std::reverse(out_first.begin(), out_first.end());
+                std::reverse(out_second.begin(), out_second.end());
+                bool out_fold = false, out_acute = false;
+                for (std::size_t k = 0; k + 1 < out_first.size(); ++k)
+                    if (segment_folds_on_stubs(world, out_first[k], out_first[k + 1], leg.layer, ends.near_first, ends.far_first)) out_fold = true;
+                for (std::size_t k = 0; k + 1 < out_second.size(); ++k)
+                    if (segment_folds_on_stubs(world, out_second[k], out_second[k + 1], leg.layer, ends.near_second, ends.far_second)) out_fold = true;
+                if (out_fold) {
                     laid_spine = false;
                     failed_hub = leg.points.front();
                     spine_why = "the pair folds back acutely onto an existing stub where it leaves its vias";
                     break;
                 }
-                if (dot128(first_line.front(), landing->first, first_line[1]) > 0 ||
-                    dot128(second_line.front(), landing->second, second_line[1]) > 0) {
+                if (dot128(first_line.front(), out_first[out_first.size() - 2], first_line[1]) > 0 ||
+                    dot128(second_line.front(), out_second[out_second.size() - 2], second_line[1]) > 0) out_acute = true;
+                if (out_acute) {
                     laid_spine = false;
                     failed_hub = leg.points.front();
                     spine_why = "the pair turns acutely where it leaves its vias";
                     break;
                 }
-                if (!lay(track(first, landing->first, first_line.front()), result.first_items) || !lay(track(second, landing->second, second_line.front()), result.second_items)) {
+                bool out_laid = true;
+                for (std::size_t k = 0; out_laid && k + 1 < out_first.size(); ++k)
+                    if (!lay(track(first, out_first[k], out_first[k + 1]), result.first_items)) out_laid = false;
+                for (std::size_t k = 0; out_laid && k + 1 < out_second.size(); ++k)
+                    if (!lay(track(second, out_second[k], out_second[k + 1]), result.second_items)) out_laid = false;
+                if (!out_laid) {
                     laid_spine = false;
                     failed_hub = leg.points.front();
                     spine_why = "the pair does not clear its neighbours where it leaves its vias" + blocked;
@@ -687,22 +812,32 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             const Point hub = leg.points.back();
             const Point first_via{hub.x + static_cast<Nm>(std::llround(nx * half)), hub.y + static_cast<Nm>(std::llround(ny * half))};
             const Point second_via{hub.x - static_cast<Nm>(std::llround(nx * half)), hub.y - static_cast<Nm>(std::llround(ny * half))};
-            if (segment_folds_on_stubs(world, first_line.back(), first_via, leg.layer, ends.near_first, ends.far_first) ||
-                segment_folds_on_stubs(world, second_line.back(), second_via, leg.layer, ends.near_second, ends.far_second)) {
+            const std::vector<Point> in_first = via_lead_points(first_line.back(), first_line[first_line.size() - 2], first_via, second_via, need_via_clear);
+            const std::vector<Point> in_second = via_lead_points(second_line.back(), second_line[second_line.size() - 2], second_via, first_via, need_via_clear);
+            bool in_fold = false;
+            for (std::size_t k = 0; k + 1 < in_first.size(); ++k)
+                if (segment_folds_on_stubs(world, in_first[k], in_first[k + 1], leg.layer, ends.near_first, ends.far_first)) in_fold = true;
+            for (std::size_t k = 0; k + 1 < in_second.size(); ++k)
+                if (segment_folds_on_stubs(world, in_second[k], in_second[k + 1], leg.layer, ends.near_second, ends.far_second)) in_fold = true;
+            if (in_fold) {
                 laid_spine = false;
                 failed_hub = hub;
                 spine_why = "the pair folds back acutely onto an existing stub where it enters its vias";
                 break;
             }
-            if (dot128(first_line.back(), first_via, first_line[first_line.size() - 2]) > 0 ||
-                dot128(second_line.back(), second_via, second_line[second_line.size() - 2]) > 0) {
+            if (dot128(first_line.back(), in_first[1], first_line[first_line.size() - 2]) > 0 ||
+                dot128(second_line.back(), in_second[1], second_line[second_line.size() - 2]) > 0) {
                 laid_spine = false;
                 failed_hub = hub;
                 spine_why = "the pair turns acutely where it enters its vias";
                 break;
             }
-            if (!lay(track(first, first_line.back(), first_via), result.first_items) || !lay(track(second, second_line.back(), second_via), result.second_items) ||
-                !lay(via(board, first, first_via), result.first_items) || !lay(via(board, second, second_via), result.second_items)) {
+            bool in_laid = true;
+            for (std::size_t k = 0; in_laid && k + 1 < in_first.size(); ++k)
+                if (!lay(track(first, in_first[k], in_first[k + 1]), result.first_items)) in_laid = false;
+            for (std::size_t k = 0; in_laid && k + 1 < in_second.size(); ++k)
+                if (!lay(track(second, in_second[k], in_second[k + 1]), result.second_items)) in_laid = false;
+            if (!in_laid || !lay(via(board, first, first_via), result.first_items) || !lay(via(board, second, second_via), result.second_items)) {
                 laid_spine = false;
                 failed_hub = hub;
                 spine_why = "no room for the pair's two vias side by side" + blocked;

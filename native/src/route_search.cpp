@@ -16,7 +16,9 @@ namespace schgen::route {
 namespace {
 constexpr NamedConstant ep_vip_min_span{"ep_vip_min_span", 2.0e6, "nm", "policy",
     "minimum square exposed-pad span on a reference plane net to place a 2x2 thermal and ground via-in-pad array"};
-[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span};
+constexpr NamedConstant pair_via_reversal_penalty{"pair_via_reversal_penalty", 25000000, "nm", "policy",
+    "equivalent track-length penalty added when a coupled differential pair enters a transition via heading in direction d on one layer and exits in direction -d on another layer, encouraging smooth forward or 90 degree continuation out of pair vias"};
+[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty};
 }
 
 CongestionMap::CongestionMap(const Board& board, Nm pitch) : box(board.outline), cell(std::max<Nm>(1, pitch)), layers(board.rules.layers.size()) {
@@ -433,6 +435,8 @@ public:
         for (const std::size_t id : setup.shun)
             if (world_.present(id)) shunned_.push_back(id);
         bound_ = board_.nets[static_cast<std::size_t>(net)].bound;
+        net_on_plane_ = std::any_of(board_.rules.layers.begin(), board_.rules.layers.end(),
+                                    [&](const Layer& layer) { return layer.kind == LayerKind::plane && layer.carries(net_); });
         const Nm reach = half_ + entry.clearance;
         sag_ = guarded ? setup.pitch * setup.pitch / (4 * std::max<Nm>(reach, 1)) + 1 : 0;
         greed_ = static_cast<std::int64_t>(setup.greed * static_cast<double>(greed_base));
@@ -584,8 +588,11 @@ public:
     void as_spine(const PairShape& shape) {
         turn_ *= static_cast<std::int64_t>(constants::pair_turn.value);
         via_ = static_cast<std::int64_t>(std::llround(static_cast<double>(via_) * constants::pair_via_ratio.value));
+        via_reversal_ = static_cast<std::int64_t>(std::llround(pair_via_reversal_penalty.value)) * straight / setup_.pitch;
         min_hop_cost_ = static_cast<Nm>(constants::pair_min_hop.value) * straight / setup_.pitch;
         partner_ = shape.partner;
+        partner_on_plane_ = partner_ != no_net && std::any_of(board_.rules.layers.begin(), board_.rules.layers.end(),
+                                                              [&](const Layer& layer) { return layer.kind == LayerKind::plane && layer.carries(partner_); });
         spine_half_ = shape.half;
         spine_via_ = shape.via_half;
         spine_drill_ = shape.via_drill;
@@ -812,7 +819,7 @@ public:
         bool clear = open[0] && open[1];
         for (std::size_t index = 0; index < probes.size(); ++index) {
             if (!open[index] || (!clear && world_.guard_quiet(probes[index]))) continue;
-            if (!world_.pierces_safely(probes[index])) clear = false;
+            if (!pierces_safely_cached(probes[index])) clear = false;
         }
         drilled_.emplace(key, clear);
         return clear;
@@ -977,7 +984,7 @@ public:
                 for (const std::size_t id : found) blockers_.insert(id);
             } else if (!dam_ok) {
                 free = false;
-            } else if (!world_.pierces_safely(probe)) {
+            } else if (!pierces_safely_cached(probe)) {
                 free = false;
             } else {
                 val = val_free;
@@ -1185,6 +1192,7 @@ public:
                     }
                     const std::size_t leave = static_cast<std::size_t>(out);
                     const int turn_steps = back ? static_cast<int>(constants::pair_hairpin_turns.value) : std::abs(delta);
+                    const std::int64_t rev_toll = back ? via_reversal_ : 0;
                     for (std::size_t layer = low; layer <= high; ++layer) {
                         if (layer == here.cell.layer || !board_.routable(net_, layer)) continue;
                         if (bound_) {
@@ -1207,7 +1215,7 @@ public:
                         const std::int64_t leg_in = run * (here.heading % 2 == 0 ? straight : diagonal);
                         const std::int64_t leg_out = run * (out % 2 == 0 ? straight : diagonal);
                         const std::int64_t hop_penalty = (here.drilled && here.since_via < min_hop_cost_) ? via_ : 0;
-                        const std::int64_t cost = here.cost + via_ + ref_mismatch_toll(here.cell.layer, layer, point(hub)) + hop_penalty + leg_in + leg_out + turn_steps * turn_ + dam_toll(hub);
+                        const std::int64_t cost = here.cost + via_ + rev_toll + ref_mismatch_toll(here.cell.layer, layer, point(hub)) + hop_penalty + leg_in + leg_out + turn_steps * turn_ + dam_toll(hub);
                         if (known != visits_.end() && (known->second.closed || known->second.cost <= cost)) continue;
                         visits_[key] = {cost, next.key, landing, out, false, false, side, hub, true, delta == 0 ? here.straight_steps + 2 * run : run, true,
                                         first_via, second_via, serial, leg_out};
@@ -1541,7 +1549,7 @@ public:
                     for (const std::size_t id : arena.scratch) blockers_.insert(id);
                 } else if (!dam_ok) {
                     free = false;
-                } else if (!world_.pierces_safely(probe)) {
+                } else if (!pierces_safely_cached(probe)) {
                     free = false;
                 } else {
                     for (const std::size_t id : arena.scratch) blockers_.insert(id);
@@ -2147,7 +2155,7 @@ public:
                     for (const std::size_t id : found) blockers_.insert(id);
                 } else if (!dam_ok) {
                     free = false;
-                } else if (!world_.pierces_safely(probe)) {
+                } else if (!pierces_safely_cached(probe)) {
                     free = false;
                 } else {
                     for (const std::size_t id : found) blockers_.insert(id);
@@ -2174,7 +2182,7 @@ public:
             const Nm vip_inset = setup_.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : 0;
             const Item probe = via(board_, which > 0 ? net_ : partner_, pt);
             const bool ok = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe) &&
-                            world_.has_pad_mask_dam(probe, mask_dam, vip_inset) && world_.pierces_safely(probe);
+                            world_.has_pad_mask_dam(probe, mask_dam, vip_inset) && pierces_safely_cached(probe);
             cached = ok ? 2 : 1;
             return ok;
         };
@@ -2377,8 +2385,9 @@ public:
                                          length_of(second_via, here.first_drill) < static_cast<double>(pair_apart_) || length_of(second_via, here.second_drill) < static_cast<double>(pair_apart_)))
                         continue;
                     const int turn_steps = back ? static_cast<int>(constants::pair_hairpin_turns.value) : std::abs(delta);
+                    const std::int64_t rev_toll = back ? via_reversal_ : 0;
                     const std::int64_t leg_out = run_steps * (out % 2 == 0 ? straight : diagonal);
-                    const std::int64_t cost = here.cost + via_ + hop_penalty + leg_in + leg_out + turn_steps * turn_ + hub_dam;
+                    const std::int64_t cost = here.cost + via_ + rev_toll + hop_penalty + leg_in + leg_out + turn_steps * turn_ + hub_dam;
                     const std::int64_t est = cost + greed_ * estimate_spine({lc, lr, here_cell.layer}) / greed_base;
                     if (best && est >= best_cost) continue;
                     if (bound_) {
@@ -2594,9 +2603,10 @@ public:
                 if (!in_bounds(lc, lr)) continue;
                 const bool back = delta == directions / 2;
                 const int turn_steps = back ? static_cast<int>(constants::pair_hairpin_turns.value) : std::abs(delta);
+                const std::int64_t rev_toll = back ? via_reversal_ : 0;
                 const std::int64_t leg_out = run_steps * (out % 2 == 0 ? straight : diagonal);
                 const Cell landing{lc, lr, here_cell.layer};
-                const std::int64_t f_lb = here.cost + via_ + hop_penalty + leg_in + leg_out + turn_steps * turn_ + greed_ * estimate_spine(landing) / greed_base;
+                const std::int64_t f_lb = here.cost + via_ + rev_toll + hop_penalty + leg_in + leg_out + turn_steps * turn_ + greed_ * estimate_spine(landing) / greed_base;
                 if (!any_delta || f_lb < min_f) {
                     min_f = f_lb;
                     any_delta = true;
@@ -2666,7 +2676,41 @@ private:
     std::vector<Nm> needs_, halves_;
     std::vector<std::size_t> shunned_;
     Nm clearance_ = 0;
-    std::int64_t turn_ = 0, via_ = 0, greed_ = 0, cross_ = 0, ride_ = 0, pad_dam_toll_ = 0, min_hop_cost_ = 0;
+    std::int64_t turn_ = 0, via_ = 0, via_reversal_ = 0, greed_ = 0, cross_ = 0, ride_ = 0, pad_dam_toll_ = 0, min_hop_cost_ = 0;
+    struct PierceKey {
+        std::size_t first = 0, last = 0;
+        Nm radius = 0, drill = 0, x = 0, y = 0;
+        int plane_net = no_net;
+        bool operator==(const PierceKey& other) const {
+            return first == other.first && last == other.last && radius == other.radius && drill == other.drill && x == other.x && y == other.y && plane_net == other.plane_net;
+        }
+    };
+    struct PierceHash {
+        std::size_t operator()(const PierceKey& key) const {
+            const std::uint64_t mix = static_cast<std::uint64_t>(constants::spine_hash_mix.value);
+            const unsigned shift = static_cast<unsigned>(constants::spine_hash_shift.value);
+            std::uint64_t h = static_cast<std::uint64_t>(key.x) * mix ^ (static_cast<std::uint64_t>(key.y) * (mix + 2u));
+            h ^= (static_cast<std::uint64_t>(key.first) * mix) ^ (static_cast<std::uint64_t>(key.last) << (shift / 2u));
+            h ^= static_cast<std::uint64_t>(key.radius) ^ (static_cast<std::uint64_t>(key.drill) * mix);
+            h ^= static_cast<std::uint64_t>(key.plane_net) * mix;
+            h ^= h >> shift;
+            return static_cast<std::size_t>(h);
+        }
+    };
+    bool pierces_safely_cached(const Item& probe) const {
+        const bool carries = (probe.net == net_ && net_on_plane_) || (probe.net == partner_ && partner_on_plane_) ||
+                             (probe.net != net_ && probe.net != partner_ && probe.net != no_net &&
+                              std::any_of(board_.rules.layers.begin(), board_.rules.layers.end(),
+                                          [&](const Layer& layer) { return layer.kind == LayerKind::plane && layer.carries(probe.net); }));
+        const PierceKey key{probe.first, probe.last, probe.shape.radius, probe.drill, probe.shape.core[0].x, probe.shape.core[0].y, carries ? probe.net : no_net};
+        const auto found = pierce_cache_.find(key);
+        if (found != pierce_cache_.end()) return found->second;
+        const bool ok = world_.pierces_safely(probe);
+        pierce_cache_.emplace(key, ok);
+        return ok;
+    }
+    bool net_on_plane_ = false, partner_on_plane_ = false;
+    mutable std::unordered_map<PierceKey, bool, PierceHash> pierce_cache_;
     Box window_;
     std::unordered_map<Key, bool> legal_;
     std::unordered_map<Key, std::uint8_t> drill_;
@@ -3044,7 +3088,10 @@ std::optional<Point> pick_snap_center(const World& world, const SearchSetup& set
             const Box bound = other.shape.bound();
             const Point c{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
             const double dist = length_of(end_pt, c);
-            const double limit = static_cast<double>((wanted == ItemKind::via ? other.shape.radius : via_rad) + setup.pitch);
+            const double pad_half = std::hypot(static_cast<double>(bound.x1 - bound.x0) / 2.0, static_cast<double>(bound.y1 - bound.y0) / 2.0);
+            const double limit = wanted == ItemKind::via
+                                     ? static_cast<double>(other.shape.radius + setup.pitch)
+                                     : std::max(static_cast<double>(via_rad), pad_half) + static_cast<double>(seg.shape.radius + setup.pitch);
             if (dist > limit) continue;
             if (!best || dist < best_dist) {
                 best = c;
@@ -3293,6 +3340,8 @@ SearchResult find_spine(const World& world, const SearchSetup& setup, int net, c
     const double scaled = static_cast<double>(constants::pair_budget_floor.value) * length_of(from, to) / constants::lane_length.value;
     wide.budget = std::clamp(static_cast<std::size_t>(std::llround(scaled)), static_cast<std::size_t>(constants::pair_budget_floor.value),
                              static_cast<std::size_t>(constants::pair_budget.value));
+    if (setup.budget > 0 && setup.budget < static_cast<std::size_t>(constants::search_budget.value))
+        wide.budget = std::min(wide.budget, setup.budget);
     Search engine(world, wide, net, true);
     engine.as_spine(shape);
     engine.orient({tips.near_first.x - tips.near_second.x, tips.near_first.y - tips.near_second.y}, {tips.far_first.x - tips.far_second.x, tips.far_first.y - tips.far_second.y});

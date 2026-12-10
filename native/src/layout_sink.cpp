@@ -163,6 +163,30 @@ std::string held_by(const Problem& problem, const Placement& placement, const st
     return text;
 }
 
+bool is_path_part(const Problem& problem, std::size_t part) {
+    for (const PadGap& rule : problem.constraints.soft_gaps)
+        if (rule.path && (rule.anchor == part || rule.member == part)) return true;
+    for (const PadGap& rule : problem.constraints.pad_gaps)
+        if (rule.path && (rule.anchor == part || rule.member == part)) return true;
+    return false;
+}
+
+bool has_strict_face_tie(const Problem& problem, std::size_t part) {
+    for (const PadGap& rule : problem.constraints.soft_gaps)
+        if ((rule.path || (rule.same_face && !rule.or_under)) && (rule.anchor == part || rule.member == part))
+            return true;
+    for (const PadGap& rule : problem.constraints.pad_gaps)
+        if ((rule.path || (rule.same_face && !rule.or_under)) && (rule.anchor == part || rule.member == part))
+            return true;
+    for (const FacePair& rule : problem.constraints.face_pairs)
+        if (!rule.or_under && (rule.first == part || rule.second == part)) return true;
+    for (const NearestGap& rule : problem.constraints.nearest_gaps)
+        if (rule.same_face &&
+            (rule.anchor == part || std::find(rule.members.begin(), rule.members.end(), part) != rule.members.end()))
+            return true;
+    return false;
+}
+
 }
 
 BalanceReport balance_faces(Kernel& kernel, Nm pitch, Nm reach, BalanceScope scope) {
@@ -581,24 +605,32 @@ BalanceReport balance_faces(Kernel& kernel, Nm pitch, Nm reach, BalanceScope sco
 bool steps_aside(Kernel& kernel, std::size_t part, const std::vector<Point>& offsets) {
     const Problem& problem = kernel.problem();
     const Pose from = kernel.placement()[part];
-    const bool flips = may_sink(problem, kernel.placement(), part) || from.face == Face::bottom;
+    const bool flips = (may_sink(problem, kernel.placement(), part) || from.face == Face::bottom) &&
+                       !has_strict_face_tie(problem, part);
     const Face other = from.face == Face::top ? Face::bottom : Face::top;
+    for (const Point by : offsets) {
+        if (by.x == 0 && by.y == 0) continue;
+        const Pose pose{shifted(from.at, by), from.turn, from.face};
+        if (kernel.crowds_escape(part, pose)) continue;
+        if (kernel.move(part, pose)) return true;
+    }
     for (const Point by : offsets)
-        for (const Face face : {from.face, other}) {
-            if (face != from.face && !flips) continue;
-            if (face == from.face && by.x == 0 && by.y == 0) continue;
-            const Pose pose{shifted(from.at, by), from.turn, face};
+        for (int quarter = 1; quarter < turn_count; ++quarter) {
+            const Pose pose{shifted(from.at, by), combined(from.turn, static_cast<Turn>(quarter)), from.face};
             if (kernel.crowds_escape(part, pose)) continue;
             if (kernel.move(part, pose)) return true;
         }
+    if (!flips) return false;
+    for (const Point by : offsets) {
+        const Pose pose{shifted(from.at, by), from.turn, other};
+        if (kernel.crowds_escape(part, pose)) continue;
+        if (kernel.move(part, pose)) return true;
+    }
     for (const Point by : offsets)
-        for (const Face face : {from.face, other}) {
-            if (face != from.face && !flips) continue;
-            for (int quarter = 1; quarter < turn_count; ++quarter) {
-                const Pose pose{shifted(from.at, by), combined(from.turn, static_cast<Turn>(quarter)), face};
-                if (kernel.crowds_escape(part, pose)) continue;
-                if (kernel.move(part, pose)) return true;
-            }
+        for (int quarter = 1; quarter < turn_count; ++quarter) {
+            const Pose pose{shifted(from.at, by), combined(from.turn, static_cast<Turn>(quarter)), other};
+            if (kernel.crowds_escape(part, pose)) continue;
+            if (kernel.move(part, pose)) return true;
         }
     return false;
 }
@@ -733,8 +765,9 @@ std::tuple<int, int, int> part_priority_rank(const Problem& problem, std::size_t
 bool can_evict_settled(const Problem& problem, std::size_t guest, const PadGap* guest_rule, std::size_t blocker) {
     if (blocker == guest) return false;
     const Part& item = problem.parts[blocker];
-    if (item.fixed || item.connector || item.fanout_pins > static_cast<int>(constants::small_pins.value))
+    if (item.fixed || item.connector || item.field_source || item.fanout_pins > static_cast<int>(constants::small_pins.value))
         return false;
+    if (is_path_part(problem, blocker)) return false;
     if (guest_rule && blocker == guest_rule->anchor) return false;
     const PadGap* blocker_rule = primary_soft_rule(problem, blocker);
     if (!blocker_rule) return guest_rule != nullptr;
@@ -755,8 +788,9 @@ std::optional<Probe> evictable_probe(Kernel& kernel, std::size_t guest, const Po
     const int small_limit = static_cast<int>(constants::small_pins.value);
     for (const std::size_t blocker : probe.blockers) {
         const Part& item = problem.parts[blocker];
-        if (item.fixed || item.connector || item.fanout_pins > small_limit || !kernel.movable_alone(blocker))
+        if (item.fixed || item.connector || item.field_source || item.fanout_pins > small_limit || !kernel.movable_alone(blocker))
             return std::nullopt;
+        if (is_path_part(problem, blocker)) return std::nullopt;
         if (guest_rule && blocker == guest_rule->anchor) return std::nullopt;
         if (settled[blocker]) {
             if (!allow_swap_lower_priority || !can_evict_settled(problem, guest, guest_rule, blocker))
@@ -1918,6 +1952,16 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
     for (const std::size_t index : order)
         if (met(rules[index])) ++report.met_before;
     std::vector<char> settled(problem.parts.size(), 0);
+    for (const PadGap& rule : rules)
+        if (rule.path) {
+            settled[rule.anchor] = 1;
+            settled[rule.member] = 1;
+        }
+    for (const PadGap& rule : problem.constraints.pad_gaps)
+        if (rule.path) {
+            settled[rule.anchor] = 1;
+            settled[rule.member] = 1;
+        }
     std::vector<std::vector<std::size_t>> served(problem.parts.size());
     for (const std::size_t index : order) served[rules[index].anchor].push_back(rules[index].member);
     const auto train = [&](std::size_t head, const Pose& pose) {

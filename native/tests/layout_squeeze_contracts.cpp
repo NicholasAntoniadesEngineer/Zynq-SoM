@@ -1,3 +1,6 @@
+#include "schgen/json.hpp"
+#include "schgen/layout_construct.hpp"
+#include "schgen/layout_json.hpp"
 #include "schgen/layout_sink.hpp"
 #include "schgen/layout_squeeze.hpp"
 #include "schgen/layout_stage.hpp"
@@ -45,6 +48,16 @@ constexpr double pour_reach = 5.0;
 constexpr Point roof_site{7 * unit / 2, 79 * unit / 2}, shaft_site{7 * unit / 2, 15 * unit};
 constexpr std::size_t worker_count = 4;
 constexpr Nm tight_path_hold = unit / 2, path_reach = 4 * unit, low_height = unit;
+constexpr Nm tight_box_w = 8 * unit, tight_box_h = 5 * unit, narrow_reach = 6 * unit;
+constexpr Point tight_ind_site{5 * unit / 2, 5 * unit / 2}, tight_wall_site{5 * unit, 5 * unit / 2};
+constexpr Point tight_reg_site{13 * unit / 2, 5 * unit / 2};
+constexpr Nm tight_wall_half_x = unit / 2;
+constexpr Point cap_near_north{20 * unit, 12 * unit}, cap_near_south{20 * unit, 18 * unit};
+constexpr Point cap_near_west{17 * unit, 15 * unit};
+constexpr Point wall_north_site{20 * unit, 10 * unit}, wall_south_site{20 * unit, 20 * unit};
+constexpr Point wall_west_site{14 * unit, 15 * unit}, wall_east_site{26 * unit, 15 * unit};
+constexpr Nm barrier_half_long = 7 * unit, barrier_half_short = unit, barrier_side_half = 4 * unit;
+constexpr Nm construct_test_reach = 6 * unit;
 }
 
 void require(bool condition, const std::string& what) {
@@ -532,6 +545,147 @@ void attract_prefers_same_face_for_non_module_and_bottom_under_module() {
     }
 }
 
+void steps_aside_and_attract_never_rear_evict_field_source_or_path_part() {
+    {
+        Scene scene(fixture::board_width, fixture::board_height);
+        const std::size_t mover = scene.add("M1", block(fixture::cap_half, fixture::cap_half), fixture::owner_site, false, true);
+        Kernel kernel(scene.problem, scene.placement);
+        const std::vector<Point> offsets = seat_ring(fixture::seat_pitch, fixture::seat_reach, {0, 0});
+        require(steps_aside(kernel, mover, offsets), "steps_aside moves an unconstrained part");
+        require(kernel.placement()[mover].face == Face::top && kernel.placement()[mover].at != fixture::owner_site,
+                "steps_aside exhausts same-face shifts before flipping to the rear face");
+    }
+    {
+        Scene scene(fixture::tight_box_w, fixture::tight_box_h);
+        const std::size_t reg = scene.add("U1", block(fixture::cap_half, fixture::cap_half), fixture::tight_reg_site, true, false);
+        const std::size_t wall = scene.add("W1", block(fixture::tight_wall_half_x, fixture::plug_half), fixture::tight_wall_site, true, false);
+        const std::size_t ind = scene.add("L1", block(fixture::plug_half, fixture::plug_half), fixture::tight_ind_site, false, true);
+        const std::size_t guest = scene.add("G1", block(fixture::cap_half, fixture::cap_half), fixture::tight_ind_site, true, false);
+        (void)wall;
+        (void)guest;
+        scene.problem.parts[ind].field_source = true;
+        scene.problem.parts[ind].part_class = schgen::PartClass::inductor;
+        const std::vector<Point> offsets = seat_ring(fixture::seat_pitch, fixture::seat_reach, {0, 0});
+        {
+            Kernel unconstrained(scene.problem, scene.placement);
+            require(steps_aside(unconstrained, ind, offsets),
+                    "without a strict face/path tie, a fully boxed-in part falls back to the opposite face");
+            require(unconstrained.placement()[ind].face == Face::bottom,
+                    "fallback lands on the rear face after exhausting same-face moves");
+        }
+        scene.problem.constraints.soft_gaps.push_back(
+            {reg, ind, {0}, fixture::path_reach, Sense::at_most, "path", true, false, fixture::path_reach, true, false, false, true, {0}});
+        Kernel tied(scene.problem, scene.placement);
+        require(!steps_aside(tied, ind, offsets),
+                "steps_aside refuses to flip a path-tied part onto the rear face when same-face moves are blocked");
+        require(tied.placement()[ind].face == Face::top, "blocked path part stays on top");
+    }
+    {
+        Scene scene(fixture::board_width, fixture::board_height);
+        const std::size_t reg = scene.add("U1", block(fixture::plug_half, fixture::plug_half), fixture::owner_site, true, false);
+        const std::size_t ind = scene.add("L1", block(fixture::cap_half, fixture::cap_half), fixture::ring_site, false, true);
+        const std::size_t cap = scene.add("C1", block(fixture::cap_half, fixture::cap_half), fixture::stray_site, false, true);
+        scene.problem.parts[reg].part_class = schgen::PartClass::integrated_circuit;
+        scene.problem.parts[ind].part_class = schgen::PartClass::inductor;
+        scene.problem.parts[ind].field_source = true;
+        scene.problem.parts[ind].fanout_pins = 2;
+        scene.problem.parts[cap].part_class = schgen::PartClass::capacitor;
+        scene.problem.parts[cap].fanout_pins = 2;
+        scene.problem.constraints.soft_gaps.push_back(
+            {reg, ind, {0}, fixture::path_reach, Sense::at_most, "path", true, false, fixture::path_reach, true, false, false, true, {0}});
+        scene.problem.constraints.soft_gaps.push_back(
+            {reg, cap, {0}, fixture::owner_limit, Sense::at_most, "bypass", true, false, fixture::owner_limit, true, false, false, false, {0}});
+        scene.add("N_WALL", block(fixture::barrier_half_long, fixture::barrier_half_short), fixture::wall_north_site, true);
+        scene.add("S_WALL", block(fixture::barrier_half_long, fixture::barrier_half_short), fixture::wall_south_site, true);
+        scene.add("W_WALL", block(fixture::barrier_half_short, fixture::barrier_side_half), fixture::wall_west_site, true);
+        scene.add("E_WALL", block(fixture::barrier_half_short, fixture::barrier_side_half), fixture::wall_east_site, true);
+        Kernel kernel(scene.problem, scene.placement);
+        require(kernel.violations().empty(), "inductor enclosure starts legal");
+        attract(kernel, fixture::seat_pitch, fixture::narrow_reach);
+        require(kernel.placement()[ind].face == Face::top && kernel.placement()[ind].at == fixture::ring_site,
+                "attract never rear-evicts or displaces a field_source / path inductor");
+        require(kernel.violations().empty(), "board stays legal after attract");
+        kernel.verify();
+    }
+}
+
+void layout_json_preserves_thermal_hot() {
+    Scene scene(fixture::board_width, fixture::board_height);
+    const std::size_t hot = scene.add("U1", block(fixture::plug_half, fixture::plug_half), fixture::owner_site, false, true);
+    const std::size_t cool = scene.add("C1", block(fixture::cap_half, fixture::cap_half), fixture::stray_site, false, true);
+    scene.problem.parts[hot].thermal_hot = true;
+    scene.problem.parts[cool].thermal_hot = false;
+    const std::string encoded = document_json(scene.problem, scene.placement);
+    const schgen::JsonNode parsed = schgen::parse_json_text(encoded);
+    const Document decoded = read_document(parsed);
+    require(decoded.problem.parts.size() == 2, "decoded document keeps both parts");
+    require(decoded.problem.parts[hot].thermal_hot, "layout_json round-trip preserves thermal_hot=true");
+    require(!decoded.problem.parts[cool].thermal_hot, "layout_json round-trip preserves thermal_hot=false");
+}
+
+void construct_owned_topk_seats_optimal_cluster() {
+    Scene scene(fixture::board_width, fixture::board_height);
+    const std::size_t ic = scene.add("U1", block(fixture::plug_half, fixture::plug_half), fixture::owner_site, true, false);
+    const std::size_t ind = scene.add("L1", block(fixture::cap_half, fixture::cap_half), fixture::ring_site, true, false);
+    const std::size_t c1 = scene.add("C1", block(fixture::cap_half, fixture::cap_half), fixture::stray_site, false, true);
+    const std::size_t c2 = scene.add("C2", block(fixture::cap_half, fixture::cap_half), fixture::cap_near_north, false, true);
+    const std::size_t c3 = scene.add("C3", block(fixture::cap_half, fixture::cap_half), fixture::cap_near_south, false, true);
+    scene.problem.parts[ic].part_class = schgen::PartClass::integrated_circuit;
+    scene.problem.parts[ind].part_class = schgen::PartClass::inductor;
+    scene.problem.parts[ind].field_source = true;
+    for (const std::size_t cap : {c1, c2, c3}) {
+        scene.problem.parts[cap].part_class = schgen::PartClass::capacitor;
+        scene.problem.parts[cap].height = fixture::low_height;
+    }
+    scene.problem.ownership.resize(scene.problem.parts.size());
+    for (const std::size_t cap : {c1, c2, c3}) {
+        scene.problem.ownership[cap] = {Tie::contract, ic};
+        scene.problem.constraints.soft_gaps.push_back(
+            {ic, cap, {0}, fixture::owner_limit, Sense::at_most, "bypass", true, false, fixture::owner_limit, true, false, false, false, {0}});
+    }
+    scene.problem.constraints.pad_gaps.push_back({c1, c2, {0}, fixture::construct_test_reach, Sense::at_most, "tie", false, false, 0, false, false, false, false, {0}});
+    Kernel kernel(scene.problem, scene.placement);
+    const ConstructReport report = construct_owned(kernel, fixture::seat_pitch, fixture::construct_test_reach, false);
+    require(report.taken == 3 && report.seated == 3 && report.unseated.empty(),
+            "construct_owned seats all three owned capacitors cleanly");
+    require(kernel.violations().empty(), "construct_owned produces a legal placement");
+    for (const std::size_t cap : {c1, c2, c3}) {
+        require(kernel.placement()[cap].face == Face::top, "same_face owned capacitors stay on owner's face");
+        require(squared_pad_gap(scene.problem, scene.problem.constraints.soft_gaps[cap - c1],
+                                kernel.placement()[ic], kernel.placement()[cap]) <= squared(fixture::owner_limit),
+                "each owned capacitor lands within its optimal pad-gap reach");
+    }
+    kernel.verify();
+}
+
+void repair_start_flips_owner_tree_for_split_path() {
+    Scene scene(fixture::board_width, fixture::board_height);
+    const std::size_t reg = scene.add("U1", block(fixture::plug_half, fixture::plug_half), fixture::owner_site, false, true);
+    const std::size_t ind = scene.add("L1", block(fixture::cap_half, fixture::cap_half), fixture::ring_site, true, false);
+    const std::size_t cap = scene.add("C1", block(fixture::cap_half, fixture::cap_half), fixture::cap_near_west, false, true);
+    scene.problem.parts[reg].part_class = schgen::PartClass::integrated_circuit;
+    scene.problem.parts[ind].part_class = schgen::PartClass::inductor;
+    scene.problem.parts[ind].field_source = true;
+    scene.problem.parts[cap].part_class = schgen::PartClass::capacitor;
+    scene.placement[ind].face = Face::bottom;
+    scene.problem.ownership.resize(scene.problem.parts.size());
+    scene.problem.ownership[cap] = {Tie::contract, reg};
+    scene.problem.constraints.soft_gaps.push_back(
+        {reg, ind, {0}, fixture::path_reach, Sense::at_most, "path", true, false, fixture::path_reach, true, false, false, true, {0}});
+    scene.problem.constraints.soft_gaps.push_back(
+        {reg, cap, {0}, fixture::owner_limit, Sense::at_most, "bypass", true, false, fixture::owner_limit, true, false, false, false, {0}});
+    Kernel kernel(scene.problem, scene.placement);
+    require(kernel.violations().empty(), "split-face path tree starts legal");
+    require(start_debt(kernel) > 0, "split-face path starts in debt");
+    StageResult result;
+    repair_start(kernel, default_squeeze(), result, [](bool) {});
+    require(kernel.placement()[reg].face == Face::bottom && kernel.placement()[cap].face == Face::bottom,
+            "repair_start flips owner root and owned tree onto the fixed path member's face");
+    require(start_debt(kernel) == 0 && kernel.violations().empty(),
+            "repair_start clears split-face path debt with zero violations");
+    kernel.verify();
+}
+
 }
 
 int main() {
@@ -555,6 +709,10 @@ int main() {
         search_choice_workers_propagates_cleanly();
         repair_start_recovers_opposite_face_path_hold();
         attract_prefers_same_face_for_non_module_and_bottom_under_module();
+        steps_aside_and_attract_never_rear_evict_field_source_or_path_part();
+        layout_json_preserves_thermal_hot();
+        construct_owned_topk_seats_optimal_cluster();
+        repair_start_flips_owner_tree_for_split_path();
         std::cout << "layout squeeze contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

@@ -70,7 +70,15 @@ inline constexpr NamedConstant plane_dist_pins{"plane_dist_pins", 10, "pads", "p
     "minimum pad count for a medium-current multi-load distribution rail to claim an inner power plane region"};
 inline constexpr NamedConstant plane_dist_sinks{"plane_dist_sinks", 2, "pads", "policy",
     "minimum drawing-pad count distinguishing a multi-load distribution rail from a point-to-point single-sink segment"};
-inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds, power_relief, press_spread, pinch_spread, plane_min_amps, plane_min_pins, plane_rail_cap, drop_trials, drop_stride, judge_starts, drop_hold_rounds, rail_lay_passes, split_min_width, split_min_share, split_rounds, stitch_margin, stitch_pitch, stitch_corridor_step, stitch_corridor_cap, plane_dist_amps, plane_dist_pins, plane_dist_sinks};
+inline constexpr NamedConstant feed_anchor_amps{"feed_anchor_amps", 0.1, "A", "policy",
+    "minimum pin current for a rail feed or draw pin to receive priority seating and anchor protection against being orphaned from its power pour"};
+inline constexpr NamedConstant feed_drop_reach{"feed_drop_reach", 10000000, "nm", "policy",
+    "maximum outer-copper reach for a planned drop or track handoff connecting a stranded single-via feed or sole-draw pin to its power pour before flagging the rail unmeasured"};
+inline constexpr NamedConstant relief_probe_cells{"relief_probe_cells", 6, "cells", "policy",
+    "grid-cell radius around a pour pinch neck scanned to discover adjacent donor rails and bound local pinch-relief borrowing"};
+inline constexpr NamedConstant relief_local_depth{"relief_local_depth", 2, "cells", "policy",
+    "maximum iterative local cell-borrowing depth tried along a pinch neighborhood when a single-cell boundary shift does not yet open the bottleneck"};
+inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds, power_relief, press_spread, pinch_spread, plane_min_amps, plane_min_pins, plane_rail_cap, drop_trials, drop_stride, judge_starts, drop_hold_rounds, rail_lay_passes, split_min_width, split_min_share, split_rounds, stitch_margin, stitch_pitch, stitch_corridor_step, stitch_corridor_cap, plane_dist_amps, plane_dist_pins, plane_dist_sinks, feed_anchor_amps, feed_drop_reach, relief_probe_cells, relief_local_depth};
 inline constexpr SearchConstant axis_lay{"axis_lay", 9, "search axis A9, the order a power seed lays the rails of one power layer in every round and settles them in, rails that need more than the least width first"};
 inline constexpr SearchConstant axis_offer{"axis_offer", 10, "search axis A10, the order a power seed gives the rails a power layer in and offers them another"};
 inline constexpr SearchConstant axis_press{"axis_press", 11, "search axis A11, the growth of the sharing charge a power seed draws"};

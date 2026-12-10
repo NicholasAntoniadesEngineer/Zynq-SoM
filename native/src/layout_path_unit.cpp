@@ -66,6 +66,53 @@ struct Score {
     }
 };
 
+constexpr NamedConstant unit_search_breadth{"unit_search_breadth", 24, "seats", "policy",
+    "most legal seats tried per non-lead part in the sensing-cluster exact search once a feasible solution is known"};
+constexpr NamedConstant unit_search_initial_breadth{"unit_search_initial_breadth", 48, "seats", "policy",
+    "most legal seats tried per non-lead part in the sensing-cluster exact search before the first feasible solution is found"};
+constexpr NamedConstant unit_search_nodes{"unit_search_nodes", 200000, "seats", "policy",
+    "most candidate seats tested in the sensing-cluster exact search once a feasible solution is known"};
+constexpr NamedConstant unit_search_max_nodes{"unit_search_max_nodes", 500000, "seats", "policy",
+    "maximum candidate seats tested in the sensing-cluster exact search before declaring no feasible arrangement"};
+
+std::vector<Box> placed_name_boxes(const Problem& problem, std::size_t part, const Pose& pose,
+                                   const std::vector<std::size_t>& names) {
+    const Variant& var = problem.footprints[problem.parts[part].footprint].on(pose.face);
+    std::vector<Box> boxes;
+    if (names.empty()) {
+        boxes.reserve(var.name_boxes.size());
+        for (const Box& box : var.name_boxes) boxes.push_back(placed(box, pose.at, pose.turn));
+    } else {
+        boxes.reserve(names.size());
+        for (const std::size_t name : names) boxes.push_back(placed(var.name_boxes[name], pose.at, pose.turn));
+    }
+    return boxes;
+}
+
+std::vector<Box> turned_name_boxes(const Variant& var, Turn turn, const std::vector<std::size_t>& names) {
+    std::vector<Box> boxes;
+    if (names.empty()) {
+        boxes.reserve(var.name_boxes.size());
+        for (const Box& box : var.name_boxes) boxes.push_back(turned(box, turn));
+    } else {
+        boxes.reserve(names.size());
+        for (const std::size_t name : names) boxes.push_back(turned(var.name_boxes[name], turn));
+    }
+    return boxes;
+}
+
+Nm fast_squared_gap(const std::vector<Box>& first_boxes, const std::vector<Box>& local_boxes, Point at) {
+    Nm best = std::numeric_limits<Nm>::max();
+    for (const Box& first : first_boxes)
+        for (const Box& local : local_boxes)
+            best = std::min(best, squared_gap(first, shifted(local, at)));
+    return best;
+}
+
+bool pose_less(const Pose& a, const Pose& b) {
+    return std::tie(a.at.x, a.at.y, a.turn, a.face) < std::tie(b.at.x, b.at.y, b.turn, b.face);
+}
+
 }
 
 PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
@@ -289,24 +336,6 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
             }
         };
         const std::vector<Point> centre_ring = seat_ring(slide_pitch, static_cast<Nm>(constants::ring_limit.value), {0, 0});
-        const auto grid = [&](std::size_t part) {
-            std::vector<Choice> found;
-            for (std::size_t index = 0; index < own_rules.size(); ++index) {
-                const PadGap* rule = own_rules[index];
-                if (!active(index) || (rule->anchor != part && rule->member != part)) continue;
-                const std::size_t peer = other_end(*rule, part);
-                if (!seated[peer]) continue;
-                const Point centre = middle(pads_at(problem, peer, kernel.placement()[peer], names_of(*rule, peer)));
-                for (int turn = 0; turn < turn_count; ++turn) {
-                    const Point local = middle(pads_at(problem, part, Pose{{0, 0}, static_cast<Turn>(turn), face}, names_of(*rule, part)));
-                    for (const Point by : centre_ring) {
-                        const Pose pose{{on_grid(centre.x + by.x - local.x, pitch), on_grid(centre.y + by.y - local.y, pitch)}, static_cast<Turn>(turn), face};
-                        found.push_back({score(part, pose), pose});
-                    }
-                }
-            }
-            return found;
-        };
         const auto between = [&](std::size_t part, std::vector<Choice>& found) {
             double x = 0, y = 0, sum = 0;
             for (std::size_t index = 0; index < own_rules.size(); ++index) {
@@ -599,58 +628,260 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                             }
                         throw LayoutError("layout: " + problem.parts[lead].reference + " leads no protection order");
                     };
-                    const auto cost_of = [&](std::size_t part, const Pose& pose) {
-                        double sum = 0;
-                        for (std::size_t index = 0; index < own_rules.size(); ++index) {
-                            const PadGap* rule = own_rules[index];
-                            if (!active(index) || rule->track == 0 || (rule->anchor != part && rule->member != part)) continue;
-                            const std::size_t peer = other_end(*rule, part);
-                            if (!seated[peer]) continue;
-                            const Pose& anchor = rule->anchor == part ? pose : kernel.placement()[rule->anchor];
-                            const Pose& held = rule->member == part ? pose : kernel.placement()[rule->member];
-                            sum += weight(rule) * std::sqrt(static_cast<double>(squared_pad_gap(problem, *rule, anchor, held)));
-                        }
-                        return sum;
+                    for (const std::size_t lead : leads) seated[lead] = 0;
+                    const Box board_outline = kernel.board().outline();
+                    const Box board_pad_limit = grown(board_outline, -problem.rules.edge_clearance);
+                    const Box board_gate_limit = grown(board_outline, -problem.rules.edge_setback);
+                    struct LevelRule {
+                        const PadGap* rule = nullptr;
+                        std::size_t peer = 0;
+                        bool static_peer = false;
+                        bool heavy = false;
+                        bool sense = false;
+                        double rule_weight = 0.0;
+                        Nm reach_sq = 0;
+                        std::array<Point, turn_count> local_mid{};
+                        std::array<std::vector<Box>, turn_count> local_boxes;
+                        std::vector<Box> static_peer_boxes;
+                        Point static_peer_centre{};
                     };
-                    const auto within_sense = [&](const Pose& pose) {
-                        for (std::size_t index = 0; index < own_rules.size(); ++index) {
-                            const PadGap* rule = own_rules[index];
-                            if (!active(index) || !senses(rule) || rule->member != sensor) continue;
-                            if (squared_pad_gap(problem, *rule, kernel.placement()[rule->anchor], pose) > squared(rule->reach)) return false;
-                        }
+                    struct LevelPrep {
+                        std::size_t part = 0;
+                        bool is_lead = false;
+                        bool is_sensor = false;
+                        bool is_edge = false;
+                        bool has_pads = false;
+                        bool all_peers_static = true;
+                        std::optional<PadGap> lead_pin;
+                        std::array<Box, turn_count> local_gate{};
+                        std::array<Box, turn_count> local_pad_hull{};
+                        std::vector<LevelRule> rules;
+                        std::vector<Pose> static_grid;
+                        std::vector<std::pair<double, Pose>> static_ranked;
+                    };
+                    std::vector<LevelPrep> preps(levels.size());
+                    const auto pose_fits_board = [&](const LevelPrep& prep, const Pose& pose) {
+                        const std::size_t t = static_cast<std::size_t>(pose.turn);
+                        const Box gate = shifted(prep.local_gate[t], pose.at);
+                        if (prep.has_pads && !inside(shifted(prep.local_pad_hull[t], pose.at), board_pad_limit))
+                            return false;
+                        if (!prep.is_edge && problem.rules.edge_setback > 0 && !inside(gate, board_gate_limit))
+                            return false;
+                        if (!prep.is_edge && !prep.has_pads && !inside(gate, board_outline)) return false;
                         return true;
                     };
+                    for (std::size_t li = 0; li < levels.size(); ++li) {
+                        LevelPrep& prep = preps[li];
+                        prep.part = levels[li];
+                        prep.is_lead = li < leads.size();
+                        prep.is_sensor = prep.part == sensor;
+                        const Part& item = problem.parts[prep.part];
+                        prep.is_edge = item.edge.has_value();
+                        const Variant& var = problem.footprints[item.footprint].on(face);
+                        prep.has_pads = var.pad_hull.has_value();
+                        for (int t = 0; t < turn_count; ++t) {
+                            const Turn turn = static_cast<Turn>(t);
+                            prep.local_gate[static_cast<std::size_t>(t)] = turned(var.gate_box, turn);
+                            if (var.pad_hull) prep.local_pad_hull[static_cast<std::size_t>(t)] = turned(*var.pad_hull, turn);
+                        }
+                        if (prep.is_lead) {
+                            prep.lead_pin = pin_rule(prep.part);
+                            continue;
+                        }
+                        for (std::size_t index = 0; index < own_rules.size(); ++index) {
+                            const PadGap* rule = own_rules[index];
+                            if (!active(index) || (rule->anchor != prep.part && rule->member != prep.part)) continue;
+                            const std::size_t peer = other_end(*rule, prep.part);
+                            const bool static_peer = seated[peer] != 0;
+                            bool earlier_level = false;
+                            for (std::size_t prev = 0; prev < li; ++prev)
+                                if (levels[prev] == peer) earlier_level = true;
+                            if (!static_peer && !earlier_level) continue;
+                            if (!static_peer) prep.all_peers_static = false;
+                            LevelRule lr;
+                            lr.rule = rule;
+                            lr.peer = peer;
+                            lr.static_peer = static_peer;
+                            lr.heavy = rule->track > 0;
+                            lr.sense = senses(rule) && rule->member == sensor;
+                            lr.rule_weight = weight(rule);
+                            lr.reach_sq = squared(rule->reach);
+                            const std::vector<std::size_t>& part_names = names_of(*rule, prep.part);
+                            for (int t = 0; t < turn_count; ++t) {
+                                const Turn turn = static_cast<Turn>(t);
+                                lr.local_mid[static_cast<std::size_t>(t)] =
+                                    middle(pads_at(problem, prep.part, Pose{{0, 0}, turn, face}, part_names));
+                                lr.local_boxes[static_cast<std::size_t>(t)] = turned_name_boxes(var, turn, part_names);
+                            }
+                            if (static_peer) {
+                                const Pose& peer_pose = kernel.placement()[peer];
+                                const std::vector<std::size_t>& peer_names = names_of(*rule, peer);
+                                lr.static_peer_boxes = placed_name_boxes(problem, peer, peer_pose, peer_names);
+                                lr.static_peer_centre = middle(pads_at(problem, peer, peer_pose, peer_names));
+                                for (int t = 0; t < turn_count; ++t) {
+                                    const Point local = lr.local_mid[static_cast<std::size_t>(t)];
+                                    for (const Point by : centre_ring) {
+                                        const Pose pose{{on_grid(lr.static_peer_centre.x + by.x - local.x, pitch),
+                                                         on_grid(lr.static_peer_centre.y + by.y - local.y, pitch)},
+                                                        static_cast<Turn>(t), face};
+                                        if (pose_fits_board(prep, pose)) prep.static_grid.push_back(pose);
+                                    }
+                                }
+                            }
+                            prep.rules.push_back(std::move(lr));
+                        }
+                        std::sort(prep.static_grid.begin(), prep.static_grid.end(), pose_less);
+                        prep.static_grid.erase(std::unique(prep.static_grid.begin(), prep.static_grid.end()),
+                                               prep.static_grid.end());
+                        if (prep.all_peers_static && !prep.is_sensor) {
+                            prep.static_ranked.reserve(prep.static_grid.size());
+                            for (const Pose& pose : prep.static_grid) {
+                                const std::size_t t = static_cast<std::size_t>(pose.turn);
+                                double added = 0.0;
+                                for (const LevelRule& lr : prep.rules) {
+                                    if (!lr.heavy) continue;
+                                    added += lr.rule_weight *
+                                             std::sqrt(static_cast<double>(
+                                                 fast_squared_gap(lr.static_peer_boxes, lr.local_boxes[t], pose.at)));
+                                }
+                                prep.static_ranked.emplace_back(added, pose);
+                            }
+                            std::stable_sort(prep.static_ranked.begin(), prep.static_ranked.end(),
+                                             [](const auto& a, const auto& b) { return a.first < b.first; });
+                        }
+                    }
                     std::optional<std::pair<double, std::vector<Pose>>> best;
                     std::vector<Pose> poses;
                     std::size_t tried = 0;
-                    const std::size_t breadth = static_cast<std::size_t>(constants::unit_lookahead.value);
+                    const std::size_t lead_breadth = static_cast<std::size_t>(constants::unit_lookahead.value);
+                    const std::size_t non_lead_breadth = static_cast<std::size_t>(unit_search_breadth.value);
+                    const std::size_t initial_breadth = static_cast<std::size_t>(unit_search_initial_breadth.value);
+                    const std::size_t node_limit_best = static_cast<std::size_t>(unit_search_nodes.value);
+                    const std::size_t node_limit_max = static_cast<std::size_t>(unit_search_max_nodes.value);
                     const std::function<void(std::size_t, double)> search = [&](std::size_t level, double sum) {
+                        if (best && sum >= best->first) return;
+                        if (tried >= (best ? node_limit_best : node_limit_max)) return;
                         if (level == levels.size()) {
                             if (!best || sum < best->first) best = std::make_pair(sum, poses);
                             return;
                         }
-                        const std::size_t part = levels[level];
-                        const bool is_lead = level < leads.size();
-                        std::vector<std::pair<double, Pose>> seats;
-                        if (is_lead) {
-                            const PadGap pin = pin_rule(part);
+                        const LevelPrep& prep = preps[level];
+                        const std::size_t part = prep.part;
+                        if (prep.is_lead) {
+                            const PadGap& pin = *prep.lead_pin;
                             std::vector<Choice> found;
                             beside(part, pin, found);
+                            std::vector<std::pair<double, Pose>> seats;
+                            seats.reserve(found.size());
                             for (const Choice& seat : found)
-                                seats.emplace_back(static_cast<double>(squared_pad_gap(problem, pin, kernel.placement()[pin.anchor], seat.pose)), seat.pose);
-                        } else {
-                            for (const Choice& seat : grid(part)) {
-                                if (part == sensor && !within_sense(seat.pose)) continue;
-                                const double added = cost_of(part, seat.pose);
-                                if (best && sum + added >= best->first) continue;
-                                seats.emplace_back(added, seat.pose);
+                                seats.emplace_back(
+                                    static_cast<double>(squared_pad_gap(problem, pin, kernel.placement()[pin.anchor], seat.pose)),
+                                    seat.pose);
+                            std::stable_sort(seats.begin(), seats.end(),
+                                             [](const auto& a, const auto& b) { return a.first < b.first; });
+                            std::size_t taken = 0;
+                            for (const auto& [added, pose] : seats) {
+                                if (taken >= lead_breadth || tried >= (best ? node_limit_best : node_limit_max)) break;
+                                if (best && sum >= best->first) break;
+                                ++tried;
+                                if (refused(part, pose) || !kernel.seat(part, pose)) continue;
+                                ++taken;
+                                seated[part] = 1;
+                                poses.push_back(pose);
+                                search(level + 1, sum);
+                                poses.pop_back();
+                                kernel.park(part);
+                                seated[part] = 0;
+                            }
+                            return;
+                        }
+                        if (prep.all_peers_static && !prep.is_sensor) {
+                            std::size_t taken = 0;
+                            for (const auto& [added, pose] : prep.static_ranked) {
+                                const std::size_t cap = best ? non_lead_breadth : initial_breadth;
+                                if (taken >= cap || tried >= (best ? node_limit_best : node_limit_max)) break;
+                                const double next = sum + added;
+                                if (best && next >= best->first) break;
+                                ++tried;
+                                if (refused(part, pose) || !kernel.seat(part, pose)) continue;
+                                ++taken;
+                                seated[part] = 1;
+                                poses.push_back(pose);
+                                search(level + 1, next);
+                                poses.pop_back();
+                                kernel.park(part);
+                                seated[part] = 0;
+                            }
+                            return;
+                        }
+                        std::vector<std::vector<Box>> peer_boxes(prep.rules.size());
+                        std::vector<Pose> candidates = prep.static_grid;
+                        for (std::size_t ri = 0; ri < prep.rules.size(); ++ri) {
+                            const LevelRule& lr = prep.rules[ri];
+                            if (lr.static_peer) continue;
+                            const Pose& peer_pose = kernel.placement()[lr.peer];
+                            const std::vector<std::size_t>& peer_names = names_of(*lr.rule, lr.peer);
+                            peer_boxes[ri] = placed_name_boxes(problem, lr.peer, peer_pose, peer_names);
+                            const Point peer_centre = middle(pads_at(problem, lr.peer, peer_pose, peer_names));
+                            for (int t = 0; t < turn_count; ++t) {
+                                const Point local = lr.local_mid[static_cast<std::size_t>(t)];
+                                for (const Point by : centre_ring) {
+                                    const Pose pose{{on_grid(peer_centre.x + by.x - local.x, pitch),
+                                                     on_grid(peer_centre.y + by.y - local.y, pitch)},
+                                                    static_cast<Turn>(t), face};
+                                    if (pose_fits_board(prep, pose)) candidates.push_back(pose);
+                                }
                             }
                         }
-                        std::stable_sort(seats.begin(), seats.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+                        std::sort(candidates.begin(), candidates.end(), pose_less);
+                        candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
+                        if (prep.is_sensor) {
+                            for (const Pose& pose : candidates) {
+                                if (tried >= (best ? node_limit_best : node_limit_max)) break;
+                                const std::size_t t = static_cast<std::size_t>(pose.turn);
+                                bool sense_ok = true;
+                                for (std::size_t ri = 0; ri < prep.rules.size(); ++ri) {
+                                    const LevelRule& lr = prep.rules[ri];
+                                    if (!lr.sense) continue;
+                                    const std::vector<Box>& pboxes = lr.static_peer ? lr.static_peer_boxes : peer_boxes[ri];
+                                    if (fast_squared_gap(pboxes, lr.local_boxes[t], pose.at) > lr.reach_sq) {
+                                        sense_ok = false;
+                                        break;
+                                    }
+                                }
+                                if (!sense_ok) continue;
+                                ++tried;
+                                if (refused(part, pose) || !kernel.seat(part, pose)) continue;
+                                poses.push_back(pose);
+                                best = std::make_pair(sum, poses);
+                                poses.pop_back();
+                                kernel.park(part);
+                                return;
+                            }
+                            return;
+                        }
+                        std::vector<std::pair<double, Pose>> seats;
+                        seats.reserve(candidates.size());
+                        for (const Pose& pose : candidates) {
+                            const std::size_t t = static_cast<std::size_t>(pose.turn);
+                            double added = 0.0;
+                            for (std::size_t ri = 0; ri < prep.rules.size(); ++ri) {
+                                const LevelRule& lr = prep.rules[ri];
+                                if (!lr.heavy) continue;
+                                const std::vector<Box>& pboxes = lr.static_peer ? lr.static_peer_boxes : peer_boxes[ri];
+                                added += lr.rule_weight *
+                                         std::sqrt(static_cast<double>(fast_squared_gap(pboxes, lr.local_boxes[t], pose.at)));
+                            }
+                            if (best && sum + added >= best->first) continue;
+                            seats.emplace_back(added, pose);
+                        }
+                        std::stable_sort(seats.begin(), seats.end(),
+                                         [](const auto& a, const auto& b) { return a.first < b.first; });
                         std::size_t taken = 0;
                         for (const auto& [added, pose] : seats) {
-                            if (is_lead && taken >= breadth) break;
-                            const double next = is_lead ? sum : sum + added;
+                            const std::size_t cap = best ? non_lead_breadth : initial_breadth;
+                            if (taken >= cap || tried >= (best ? node_limit_best : node_limit_max)) break;
+                            const double next = sum + added;
                             if (best && next >= best->first) break;
                             ++tried;
                             if (refused(part, pose) || !kernel.seat(part, pose)) continue;
@@ -665,7 +896,6 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                     };
                     refusals.clear();
                     const auto started_at = std::chrono::steady_clock::now();
-                    for (const std::size_t lead : leads) seated[lead] = 0;
                     search(0, 0);
                     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started_at).count();
                     if (!best) {

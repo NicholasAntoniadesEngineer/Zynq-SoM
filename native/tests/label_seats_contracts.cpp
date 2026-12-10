@@ -1,9 +1,11 @@
 #include "schgen/label_seats.hpp"
 
+#include "schgen/emit.hpp"
 #include "schgen/pcb_checks.hpp"
 #include "schgen/pcb_scan.hpp"
 #include "schgen/run_config.hpp"
 #include "schgen/sexpr.hpp"
+#include "../src/pcb_emit_internal.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -647,6 +649,150 @@ void oversized_mating_courtyard_caps_body_reach_and_voronoi() {
             "J12002 relocates to a side beside its own body instead of hovering over SW1002");
 }
 
+void gr_text_board_and_zone_labels_avoid_routed_vias() {
+    constexpr NamedConstant board_w{"board_w", 90.0, "mm", "test", "board width for gr_text via avoidance regression"};
+    constexpr NamedConstant board_h{"board_h", 80.0, "mm", "test", "board height for gr_text via avoidance regression"};
+    constexpr NamedConstant som_x0{"som_x0", 40.0, "mm", "test", "module outline left edge"};
+    constexpr NamedConstant som_y0{"som_y0", 35.0, "mm", "test", "module outline top edge"};
+    constexpr NamedConstant som_x1{"som_x1", 82.0, "mm", "test", "module outline right edge"};
+    constexpr NamedConstant som_y1{"som_y1", 72.0, "mm", "test", "module outline bottom edge"};
+    constexpr NamedConstant via_dia{"via_dia", 0.45, "mm", "test", "routed signal via pad diameter"};
+    constexpr NamedConstant via_drill{"via_drill", 0.30, "mm", "test", "routed signal via drill diameter"};
+    constexpr NamedConstant title_right_clip_dx{"title_right_clip_dx", 11.70, "mm", "test", "x offset placing routed via across right edge of left-top module title"};
+    constexpr NamedConstant title_right_clip_dy{"title_right_clip_dy", 0.03, "mm", "test", "y offset placing routed via across right edge of left-top module title"};
+    constexpr NamedConstant fence_dx_max{"fence_dx_max", 12.0, "mm", "test", "horizontal span of local via fence around initial title"};
+    constexpr NamedConstant fence_dy_max{"fence_dy_max", 7.0, "mm", "test", "vertical span of local via fence exceeding local nudge reach"};
+    constexpr NamedConstant fence_pitch{"fence_pitch", 2.5, "mm", "test", "spacing of local via fence blocking default 6 mm nudge window"};
+    constexpr NamedConstant fzone_x{"fzone_x", 50.0, "mm", "test", "front zone gr_text centre x"};
+    constexpr NamedConstant fzone_y{"fzone_y", 82.0, "mm", "test", "front zone gr_text centre y"};
+    constexpr NamedConstant bzone_x{"bzone_x", 45.0, "mm", "test", "back zone gr_text left-top x"};
+    constexpr NamedConstant bzone_y{"bzone_y", 92.0, "mm", "test", "back zone gr_text left-top y"};
+    constexpr NamedConstant bzone_via_dx{"bzone_via_dx", 3.5, "mm", "test", "via offset inside left-top back zone gr_text"};
+    constexpr NamedConstant bzone_via_dy{"bzone_via_dy", 0.5, "mm", "test", "via vertical offset inside left-top back zone gr_text"};
+    constexpr NamedConstant zone_text_h{"zone_text_h", 1.2, "mm", "test", "zone gr_text font height"};
+    constexpr NamedConstant zone_text_th{"zone_text_th", 0.20, "mm", "test", "zone gr_text font stroke thickness"};
+    constexpr NamedConstant move_eps{"move_eps", 1e-3, "mm", "test", "minimum displacement verifying gr_text moved"};
+    [[maybe_unused]] constexpr std::array gr_text_via_registry{
+        board_w, board_h, som_x0, som_y0, som_x1, som_y1, via_dia, via_drill,
+        title_right_clip_dx, title_right_clip_dy, fence_dx_max, fence_dy_max, fence_pitch,
+        fzone_x, fzone_y, bzone_x, bzone_y, bzone_via_dx, bzone_via_dy,
+        zone_text_h, zone_text_th, move_eps};
+
+    ProjectConfig cfg;
+    auto pol = pcb_emit_policy(cfg);
+    pol.board_stem = "Gr_Text_Via_Avoidance_Test";
+    PcbModel model = board(board_w.value, board_h.value);
+    model.som_core = Box4{som_x0.value, som_y0.value, som_x1.value, som_y1.value};
+    model.som_keepout = model.som_core;
+    add(model, "J1", chip_text, "fixture:chip", expected::board_origin + fence_dx_max.value,
+        expected::board_origin + fence_dx_max.value, 0, "top");
+    model.insts.back().part_class = PartClass::connector;
+
+    const LabelSeating seats = seat_labels(model, pol);
+    const PcbEmissionResult rendered = render_pcb(model, pol, nullptr, &seats);
+    Sexpr routed_doc = rendered.document;
+    auto &root = std::get<SexprList>(routed_doc.v);
+
+    auto find_text = [](const Sexpr &doc, const std::string &needle,
+                        double &x, double &y, std::string &layer) -> bool {
+        for (const Sexpr &node : std::get<SexprList>(doc.v)) {
+            if (!pcb_emission::tag(node, "gr_text")) continue;
+            const auto &fl = std::get<SexprList>(node.v);
+            if (fl.size() <= 1 || !std::holds_alternative<std::string>(fl[1].v)) continue;
+            const std::string &txt = std::get<std::string>(fl[1].v);
+            if (txt != needle) continue;
+            const auto *at = pcb_emission::child(const_cast<Sexpr &>(node), "at");
+            const auto *ly = pcb_emission::child(const_cast<Sexpr &>(node), "layer");
+            if (!at || !ly) continue;
+            const auto &al = std::get<SexprList>(at->v);
+            const auto &ll = std::get<SexprList>(ly->v);
+            if (al.size() <= 2 || ll.size() <= 1) continue;
+            x = std::get<double>(al[1].v);
+            y = std::get<double>(al[2].v);
+            layer = std::get<std::string>(ll[1].v);
+            return true;
+        }
+        return false;
+    };
+
+    double title_x0 = 0.0, title_y0 = 0.0;
+    std::string title_layer0;
+    require(find_text(routed_doc, module_title, title_x0, title_y0, title_layer0) &&
+                title_layer0 == "F.SilkS",
+            "initial board title gr_text is emitted on F.SilkS");
+
+    root.push_back(emit_gr_text("POWER ZONE", fzone_x.value, fzone_y.value, 0.0, "F.SilkS",
+                                "zone-front-0", zone_text_h.value, zone_text_th.value, ""));
+    root.push_back(emit_gr_text("DEBUG ZONE", bzone_x.value, bzone_y.value, 0.0, "B.SilkS",
+                                "zone-back-0", zone_text_h.value, zone_text_th.value, "left top"));
+
+    std::size_t vid = 0;
+    auto inject_via = [&](double vx, double vy) {
+        root.push_back(emit_via(vx, vy, via_dia.value, via_drill.value, 0,
+                                "routed-grtext-via-" + std::to_string(vid++), false));
+    };
+    inject_via(title_x0 + title_right_clip_dx.value, title_y0 + title_right_clip_dy.value);
+    for (double dy = fence_pitch.value; dy <= fence_dy_max.value; dy += fence_pitch.value) {
+        for (double dx = 0.0; dx <= fence_dx_max.value; dx += fence_pitch.value) {
+            inject_via(title_x0 + dx, title_y0 + dy);
+        }
+    }
+    inject_via(fzone_x.value, fzone_y.value);
+    inject_via(bzone_x.value + bzone_via_dx.value, bzone_y.value + bzone_via_dy.value);
+
+    PcbDfmPolicy dfm_pol;
+    if (pol.drc_floors) dfm_pol.silk_clearance_mm = pol.drc_floors->silk_clearance;
+    const PcbDfmAuditResult before_dfm = check_pcb_dfm(routed_doc, dfm_pol);
+    require(before_dfm.silk_over_via_count >= 2 + 1,
+            "injected routed vias collide with module title, front zone label, and back zone label before refresh");
+
+    const std::string refreshed_text =
+        pcb_emission::refresh_routed_silkscreen(model, pol, sexpr_dumps(routed_doc) + "\n");
+    const Sexpr refreshed_doc = sexpr_loads(refreshed_text);
+    const PcbDfmAuditResult after_dfm = check_pcb_dfm(refreshed_doc, dfm_pol);
+    require(after_dfm.silk_over_via_count == 0,
+            "post-route silkscreen refresh yields zero silk-over-via collisions across all gr_text labels");
+    require(after_dfm.silk_over_pad_count == 0 && after_dfm.silk_over_edge_count == 0,
+            "re-seated gr_text labels stay clear of all pads and board edges");
+
+    double fzone_x1 = 0.0, fzone_y1 = 0.0;
+    std::string fzone_layer1;
+    require(find_text(refreshed_doc, "POWER ZONE", fzone_x1, fzone_y1, fzone_layer1) &&
+                fzone_layer1 == "F.SilkS" &&
+                std::hypot(fzone_x1 - fzone_x.value, fzone_y1 - fzone_y.value) > move_eps.value,
+            "front zone gr_text relocates cleanly on F.SilkS away from routed via");
+
+    double bzone_x1 = 0.0, bzone_y1 = 0.0;
+    std::string bzone_layer1;
+    require(find_text(refreshed_doc, "DEBUG ZONE", bzone_x1, bzone_y1, bzone_layer1) &&
+                bzone_layer1 == "B.SilkS" &&
+                std::hypot(bzone_x1 - bzone_x.value, bzone_y1 - bzone_y.value) > move_eps.value,
+            "back left-top zone gr_text relocates cleanly on B.SilkS away from routed via");
+
+    bool saw_title_on_front = false;
+    for (const Sexpr &node : std::get<SexprList>(refreshed_doc.v)) {
+        if (!pcb_emission::tag(node, "gr_text")) continue;
+        const auto &fl = std::get<SexprList>(node.v);
+        if (fl.size() <= 1 || !std::holds_alternative<std::string>(fl[1].v)) continue;
+        const std::string &txt = std::get<std::string>(fl[1].v);
+        if (txt != module_title && txt != "Zynq\nSoM") continue;
+        const auto *at = pcb_emission::child(const_cast<Sexpr &>(node), "at");
+        const auto *ly = pcb_emission::child(const_cast<Sexpr &>(node), "layer");
+        if (!at || !ly) continue;
+        const auto &al = std::get<SexprList>(at->v);
+        const auto &ll = std::get<SexprList>(ly->v);
+        if (al.size() > 2 && ll.size() > 1 && std::get<std::string>(ll[1].v) == "F.SilkS") {
+            const double tx1 = std::get<double>(al[1].v);
+            const double ty1 = std::get<double>(al[2].v);
+            require(tx1 >= som_x0.value && tx1 <= som_x1.value &&
+                        ty1 >= som_y0.value && ty1 <= som_y1.value,
+                    "re-seated module title remains inside som_core outline");
+            saw_title_on_front = true;
+        }
+    }
+    require(saw_title_on_front, "module title stays legible on F.SilkS after escaping local via fence");
+}
+
 }
 
 int main(int argc, char** argv) {
@@ -663,6 +809,7 @@ int main(int argc, char** argv) {
         labels_respect_centre_reach_nearer_centre_and_opposite_body();
         tiered_fallback_recovers_flanked_long_refdes_and_prioritizes_major_parts();
         oversized_mating_courtyard_caps_body_reach_and_voronoi();
+        gr_text_board_and_zone_labels_avoid_routed_vias();
         std::cout << "label seat contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

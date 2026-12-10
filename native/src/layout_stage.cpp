@@ -24,6 +24,8 @@ namespace {
 inline constexpr double percent = 100;
 inline constexpr std::size_t straggler_rows = 12;
 inline constexpr std::size_t stuck_rows = 4;
+constexpr NamedConstant reface_tries{"reface_tries", 24, "seats", "policy",
+    "most legal opposite-face seats tried for an anchor in reface or Level-4 tree flip before giving up"};
 
 std::vector<Box> ordered(std::vector<Box> boxes) {
     std::sort(boxes.begin(), boxes.end(), [](const Box& a, const Box& b) {
@@ -169,12 +171,39 @@ bool reface(Kernel& kernel, const PadGap& rule, Nm pitch, Nm radius, std::size_t
     if (to == from.face || item.fixed || item.edge || !problem.footprints[item.footprint].flippable ||
         (item.top_only && to == Face::bottom))
         return false;
+    std::size_t gained = 0;
+    std::size_t broken = 0;
+    const Box anchor_gate = gate_at(problem, anchor, from);
+    for (const PadGap& other : problem.constraints.soft_gaps) {
+        if (!other.same_face || (other.anchor != anchor && other.member != anchor)) continue;
+        const std::size_t peer = other.anchor == anchor ? other.member : other.anchor;
+        const Pose& peer_pose = kernel.placement()[peer];
+        const bool met_now = pair_faced_under(problem, kernel.board(), other.anchor,
+                                              other.anchor == anchor ? from : peer_pose, other.member,
+                                              other.member == anchor ? from : peer_pose, other.or_under);
+        if (peer_pose.face == to) {
+            if (!met_now) ++gained;
+        } else if (met_now && peer != rule.member) {
+            if (!other.or_under || !overlaps(anchor_gate, gate_at(problem, peer, peer_pose))) ++broken;
+        }
+    }
+    for (const auto& [lead, part] : path_face_pairs(problem)) {
+        if (lead != anchor && part != anchor) continue;
+        const std::size_t peer = lead == anchor ? part : lead;
+        if (kernel.placement()[peer].face == to) ++gained;
+        else ++broken;
+    }
+    if (broken >= gained) return false;
     const Snapshot before = kernel.snapshot();
+    std::size_t tries = 0;
+    const std::size_t max_tries = static_cast<std::size_t>(reface_tries.value);
     for (const Point by : seat_ring(pitch, radius, {0, 0})) {
+        if (tries >= max_tries) break;
         Pose pose = from;
         pose.at = shifted(from.at, by);
         pose.face = to;
         if (!kernel.move(anchor, pose)) continue;
+        ++tries;
         if (seat_faced(kernel, rule, pitch, radius, true, aside)) return true;
         kernel.restore(before);
     }
@@ -298,7 +327,7 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
             return false;
         }))
             continue;
-        attempt({"4", rule.source, subject, "relax derived holds frozen on the opposite face and reseat"}, [&] {
+        if (attempt({"4", rule.source, subject, "relax derived holds frozen on the opposite face and reseat"}, [&] {
             if (kernel.placement()[rule.member].face != opposite(kernel.placement()[rule.anchor].face)) return false;
             std::vector<std::size_t> relaxed;
             for (std::size_t ri = 0; ri < problem.constraints.pad_gaps.size(); ++ri) {
@@ -333,7 +362,51 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
                 kernel.set_derived_hold(ri, tightened);
             }
             return true;
-        });
+        }))
+            continue;
+        if (rule.path) {
+            const std::size_t root = owner_root(problem, rule.anchor);
+            attempt({"4", rule.source, subject,
+                     "flip " + problem.parts[root].reference + " and its owned tree to " +
+                         problem.parts[rule.member].reference + "'s face"},
+                    [&] {
+                        const Face target_face = kernel.placement()[rule.member].face;
+                        if (target_face == kernel.placement()[rule.anchor].face) return false;
+                        const Part& root_item = problem.parts[root];
+                        if (root_item.fixed || root_item.edge || root_item.corner ||
+                            !problem.footprints[root_item.footprint].flippable ||
+                            (target_face == Face::bottom && root_item.top_only))
+                            return false;
+                        if (!kernel.movable_alone(root) && !kernel.release(root)) return false;
+                        const std::size_t before_unmet = unmet_count(kernel);
+                        const Pose root_from = kernel.placement()[root];
+                        const std::vector<char> under = owned_under(problem, root);
+                        const Snapshot base = kernel.snapshot();
+                        park_owned(kernel, under);
+                        kernel.park(root);
+                        const Snapshot parked_snap = kernel.snapshot();
+                        const Nm reach_c = static_cast<Nm>(constants::construct_reach.value);
+                        const std::size_t max_tries = static_cast<std::size_t>(reface_tries.value);
+                        std::size_t tried = 0;
+                        for (const Point by : seat_ring(coarse, wide, {0, 0})) {
+                            if (tried >= max_tries) break;
+                            for (int quarter = 0; quarter < turn_count && tried < max_tries; ++quarter) {
+                                const Pose pose{shifted(root_from.at, by),
+                                                combined(root_from.turn, static_cast<Turn>(quarter)), target_face};
+                                if (pose.face == Face::bottom && kernel.crowds_escape(root, pose)) continue;
+                                if (!kernel.seat(root, pose)) continue;
+                                ++tried;
+                                const ConstructReport rebuilt =
+                                    construct_owned(kernel, settings.pitch, reach_c, false, &under);
+                                if (rebuilt.unseated.empty() && faced() && unmet_count(kernel) < before_unmet)
+                                    return true;
+                                kernel.restore(parked_snap);
+                            }
+                        }
+                        kernel.restore(base);
+                        return false;
+                    });
+        }
     }
     const std::vector<Point> aside_ring = seat_ring(settings.pitch, static_cast<Nm>(constants::aside_reach.value), {0, 0});
     const auto reseat_on_face = [&](std::size_t part, Face target, Nm pitch, Nm radius, bool evict) -> bool {

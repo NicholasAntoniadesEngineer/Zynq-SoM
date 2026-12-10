@@ -372,6 +372,82 @@ public:
             reach(rail, std::numeric_limits<std::size_t>::max());
             swell(rail);
         }
+        const auto orphaned_sole_amps_of = [&](const Rail& rail) {
+            const double anchor_floor = constants::feed_anchor_amps.value;
+            std::size_t feeds = 0, draws = 0;
+            for (const Seat& seat : rail.seats) {
+                if (!seat.seated) continue;
+                if (seat.amps >= anchor_floor) ++feeds;
+                else if (-seat.amps >= anchor_floor) ++draws;
+            }
+            double missed = 0.0;
+            for (const Seat& seat : rail.seats) {
+                if (!seat.seated || rail.centre[seat.cell]) continue;
+                const bool is_sole_feed = feeds == 1 && seat.amps >= anchor_floor;
+                const bool is_sole_draw = draws == 1 && -seat.amps >= anchor_floor;
+                if ((is_sole_feed || is_sole_draw) && needs_of(rail.net, std::abs(seat.amps)) > rules_.least)
+                    missed += std::abs(seat.amps);
+            }
+            return missed;
+        };
+        double orphaned_before = 0.0;
+        std::vector<char> had_orphan(rails_.size(), 0);
+        for (std::size_t index = 0; index < rails_.size(); ++index) {
+            const double missed = orphaned_sole_amps_of(rails_[index]);
+            if (missed > 0.0) {
+                orphaned_before += missed;
+                had_orphan[index] = 1;
+            }
+        }
+        if (orphaned_before > 0.0) {
+            std::vector<std::size_t> saved_roots(rails_.size(), 0);
+            std::vector<std::vector<char>> saved_owned(rails_.size()), saved_claimed(rails_.size()), saved_centre(rails_.size());
+            std::vector<std::vector<std::uint8_t>> saved_flags(rails_.size());
+            std::vector<std::vector<std::size_t>> saved_parent(rails_.size()), saved_trail(rails_.size());
+            std::vector<std::vector<std::int64_t>> saved_girth(rails_.size());
+            std::vector<double> saved_heaviest(rails_.size(), 0);
+            for (std::size_t index = 0; index < rails_.size(); ++index) {
+                saved_roots[index] = rails_[index].root;
+                saved_owned[index] = rails_[index].owned;
+                saved_claimed[index] = rails_[index].claimed;
+                saved_centre[index] = rails_[index].centre;
+                saved_flags[index] = rails_[index].flags;
+                saved_parent[index] = rails_[index].parent;
+                saved_trail[index] = rails_[index].trail;
+                saved_girth[index] = rails_[index].girth;
+                saved_heaviest[index] = rails_[index].heaviest;
+            }
+            const std::vector<int> saved_claims = claims_, saved_firm = firm_;
+            for (Rail& rail : rails_) lift(rail);
+            std::vector<std::size_t> promoted_order = order;
+            std::stable_sort(promoted_order.begin(), promoted_order.end(), [&](std::size_t a, std::size_t b) {
+                if (had_orphan[a] != had_orphan[b]) return had_orphan[a] != 0;
+                return rails_[a].trunk > rails_[b].trunk;
+            });
+            for (const std::size_t index : promoted_order) {
+                Rail& rail = rails_[index];
+                if (!root_again(rail)) continue;
+                reach(rail, std::numeric_limits<std::size_t>::max());
+                swell(rail);
+            }
+            double orphaned_after = 0.0;
+            for (const Rail& rail : rails_) orphaned_after += orphaned_sole_amps_of(rail);
+            if (orphaned_after >= orphaned_before) {
+                for (std::size_t index = 0; index < rails_.size(); ++index) {
+                    rails_[index].root = saved_roots[index];
+                    rails_[index].owned = std::move(saved_owned[index]);
+                    rails_[index].claimed = std::move(saved_claimed[index]);
+                    rails_[index].centre = std::move(saved_centre[index]);
+                    rails_[index].flags = std::move(saved_flags[index]);
+                    rails_[index].parent = std::move(saved_parent[index]);
+                    rails_[index].trail = std::move(saved_trail[index]);
+                    rails_[index].girth = std::move(saved_girth[index]);
+                    rails_[index].heaviest = saved_heaviest[index];
+                }
+                claims_ = saved_claims;
+                firm_ = saved_firm;
+            }
+        }
         PowerPlan plan = spread();
         plan.disputed = std::move(disputed);
         return plan;
@@ -682,9 +758,19 @@ private:
         seat_of_.assign(cells_, unowned);
         for (const Item& item : board_.fixed)
             if (item.kind == ItemKind::pad) ++pads_of_[item.owner];
+        struct PendingSeat {
+            std::size_t rail_index = 0;
+            std::size_t seat_index = 0;
+            std::int64_t column = 0;
+            std::int64_t row = 0;
+            int tier = 0;
+            double magnitude = 0;
+        };
+        std::vector<PendingSeat> pending;
+        std::vector<std::size_t> feed_counts(rails_.size(), 0), draw_counts(rails_.size(), 0);
+        const double anchor_floor = constants::feed_anchor_amps.value;
         for (std::size_t index = 0; index < rails_.size(); ++index) {
             Rail& rail = rails_[index];
-            const int self = static_cast<int>(index);
             rail.sensed.assign(cells_, 0);
             const NetClass& entry = board_.rules.classes[board_.nets[static_cast<std::size_t>(rail.net)].net_class];
             const Nm clear = board_.rules.vias[entry.via].pad + 2 * entry.clearance + grid_.cell;
@@ -702,24 +788,44 @@ private:
                 const auto stated = board_.pin_current.find(item.owner);
                 Seat seat{0, item.owner, false, stated == board_.pin_current.end() ? 0 : stated->second / static_cast<double>(pads_of_[item.owner]), board_.taps.count(item.owner) != 0,
                           grid_.index(std::clamp<std::int64_t>(column, 0, grid_.columns - 1), std::clamp<std::int64_t>(row, 0, grid_.rows - 1))};
-                if (seat.senses) {
-                    rail.seats.push_back(std::move(seat));
-                    continue;
+                const std::size_t seat_index = rail.seats.size();
+                if (!seat.senses) {
+                    if (seat.amps >= anchor_floor) ++feed_counts[index];
+                    else if (-seat.amps >= anchor_floor) ++draw_counts[index];
+                    pending.push_back({index, seat_index, column, row, 0, std::abs(seat.amps)});
                 }
-                for (std::int64_t ring = 0; ring <= static_cast<std::int64_t>(constants::power_seek.value) && !seat.seated; ++ring)
-                    for (std::int64_t down = -ring; down <= ring && !seat.seated; ++down)
-                        for (std::int64_t across = -ring; across <= ring && !seat.seated; ++across) {
-                            if (std::max(std::abs(down), std::abs(across)) != ring || !grid_.inside(column + across, row + down)) continue;
-                            const std::size_t at = grid_.index(column + across, row + down);
-                            bool clear = bare(rail, at);
-                            around(at, [&](std::size_t beside) { clear = clear && (seat_of_[beside] == unowned || seat_of_[beside] == self); });
-                            if (!clear) continue;
-                            seat.cell = at;
-                            seat.seated = true;
-                        }
-                if (seat.seated) seat_of_[seat.cell] = self;
                 rail.seats.push_back(std::move(seat));
             }
+        }
+        for (PendingSeat& entry : pending) {
+            const Seat& seat = rails_[entry.rail_index].seats[entry.seat_index];
+            if (seat.amps >= anchor_floor) entry.tier = feed_counts[entry.rail_index] == 1 ? (2 + 2) : (2 + 1);
+            else if (-seat.amps >= anchor_floor) entry.tier = draw_counts[entry.rail_index] == 1 ? 2 : 1;
+        }
+        std::stable_sort(pending.begin(), pending.end(), [](const PendingSeat& a, const PendingSeat& b) {
+            const bool a_anchor = a.tier > 0;
+            const bool b_anchor = b.tier > 0;
+            if (a_anchor != b_anchor) return a_anchor;
+            if (a_anchor && a.magnitude != b.magnitude) return a.magnitude > b.magnitude;
+            if (a_anchor && a.tier != b.tier) return a.tier > b.tier;
+            return false;
+        });
+        for (const PendingSeat& entry : pending) {
+            Rail& rail = rails_[entry.rail_index];
+            Seat& seat = rail.seats[entry.seat_index];
+            const int self = static_cast<int>(entry.rail_index);
+            for (std::int64_t ring = 0; ring <= static_cast<std::int64_t>(constants::power_seek.value) && !seat.seated; ++ring)
+                for (std::int64_t down = -ring; down <= ring && !seat.seated; ++down)
+                    for (std::int64_t across = -ring; across <= ring && !seat.seated; ++across) {
+                        if (std::max(std::abs(down), std::abs(across)) != ring || !grid_.inside(entry.column + across, entry.row + down)) continue;
+                        const std::size_t at = grid_.index(entry.column + across, entry.row + down);
+                        bool clear = bare(rail, at);
+                        around(at, [&](std::size_t beside) { clear = clear && (seat_of_[beside] == unowned || seat_of_[beside] == self); });
+                        if (!clear) continue;
+                        seat.cell = at;
+                        seat.seated = true;
+                    }
+            if (seat.seated) seat_of_[seat.cell] = self;
         }
     }
 
@@ -851,12 +957,16 @@ private:
 
     bool fits(int net, Point at, Nm vip_inset = 0) const { return lands(world_, site_.surface_pads, rules_, net, at, true, vip_inset); }
 
-    std::vector<Spot> far_spots(const PourLoad& load, int self, const std::vector<int>& owner, const Layer& on, const PlaneGrid& grid) const {
+    std::vector<Spot> far_spots(const PourLoad& load, int self, const std::vector<int>& owner, const Layer& on, const PlaneGrid& grid, Nm max_distance = 0) const {
         Box box = load.pads.front()->shape.bound();
         for (const Item* pad : load.pads) box = layout::united(box, pad->shape.bound());
         std::vector<std::pair<Nm, std::size_t>> cells;
-        for (std::size_t at = 0; at < cells_; ++at)
-            if (owner[at] == self) cells.emplace_back(apart_from(grid_.centre(grid_.column_of(at), grid_.row_of(at)), box), at);
+        for (std::size_t at = 0; at < cells_; ++at) {
+            if (owner[at] != self) continue;
+            const Nm away = apart_from(grid_.centre(grid_.column_of(at), grid_.row_of(at)), box);
+            if (max_distance > 0 && away > max_distance) continue;
+            cells.emplace_back(away, at);
+        }
         std::stable_sort(cells.begin(), cells.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         const Nm margin = landing_margin(load.net);
         for (const auto& [distance, at] : cells) {
@@ -916,12 +1026,35 @@ private:
         }
     }
 
+    int best_group(const Rail& rail, const std::vector<int>& group, const std::vector<std::size_t>& held) const {
+        std::vector<double> feed_amps(held.size(), 0.0), draw_amps(held.size(), 0.0);
+        const double anchor_floor = constants::feed_anchor_amps.value;
+        for (const Seat& seat : rail.seats) {
+            if (!seat.seated || group[seat.cell] == unowned) continue;
+            const std::size_t id = static_cast<std::size_t>(group[seat.cell]);
+            if (seat.amps >= anchor_floor) feed_amps[id] += seat.amps;
+            else if (-seat.amps >= anchor_floor) draw_amps[id] += -seat.amps;
+        }
+        int pick = 0;
+        for (std::size_t id = 1; id < held.size(); ++id) {
+            const std::size_t cur = static_cast<std::size_t>(pick);
+            const bool id_both = feed_amps[id] > 0.0 && draw_amps[id] > 0.0;
+            const bool cur_both = feed_amps[cur] > 0.0 && draw_amps[cur] > 0.0;
+            if (id_both != cur_both) {
+                if (id_both) pick = static_cast<int>(id);
+                continue;
+            }
+            if (held[id] > held[cur]) pick = static_cast<int>(id);
+        }
+        return pick;
+    }
+
     void keep_widest() {
         for (Rail& rail : rails_) {
             std::vector<std::size_t> held;
             const std::vector<int> group = groups_of(rail, [&](std::size_t at) { return rail.roomy[at] || rail.wanted[at]; }, held);
             if (held.empty()) continue;
-            const int widest = static_cast<int>(std::max_element(held.begin(), held.end()) - held.begin());
+            const int widest = best_group(rail, group, held);
             for (Seat& seat : rail.seats)
                 if (seat.seated && group[seat.cell] != widest) {
                     seat.seated = false;
@@ -941,7 +1074,7 @@ private:
             return shut == 0;
         }, held);
         if (held.empty()) return false;
-        root_in(rail, group, static_cast<int>(std::max_element(held.begin(), held.end()) - held.begin()));
+        root_in(rail, group, best_group(rail, group, held));
         return true;
     }
 
@@ -1309,8 +1442,44 @@ private:
             for (const RailReport& rail : judged.rails) sum += rail.joined;
             return sum;
         };
+        std::vector<int> pinned_seat(cells_, unowned);
+        for (std::size_t index = 0; index < rails_.size(); ++index)
+            for (const Seat& seat : rails_[index].seats)
+                if (seat.seated) pinned_seat[seat.cell] = static_cast<int>(index);
+        const auto borrow_step = [&](std::vector<int>& trial, int tight, const std::vector<int>& donors, const std::vector<char>* mask) {
+            const auto is_donor = [&](int who) { return std::find(donors.begin(), donors.end(), who) != donors.end(); };
+            std::vector<std::size_t> gained;
+            for (std::size_t at = 0; at < cells_; ++at) {
+                if (trial[at] != unowned || !bare(rails_[static_cast<std::size_t>(tight)], at)) continue;
+                if (mask != nullptr && !(*mask)[at]) continue;
+                bool mine = false, theirs = false, third = false, hits_seat = false;
+                around(at, [&](std::size_t near) {
+                    const int who = trial[near];
+                    if (who == tight) mine = true;
+                    else if (is_donor(who)) {
+                        theirs = true;
+                        if (pinned_seat[near] == who) hits_seat = true;
+                    } else if (who != unowned) third = true;
+                });
+                if (mine && theirs && !third && !hits_seat) gained.push_back(at);
+            }
+            if (gained.empty()) return false;
+            for (const std::size_t at : gained) trial[at] = tight;
+            for (const std::size_t at : gained)
+                around(at, [&](std::size_t near) {
+                    if (is_donor(trial[near])) trial[near] = unowned;
+                });
+            return true;
+        };
+        const auto relief_spared = [&](const PowerPlan& judged, int tight) {
+            for (std::size_t index = 0; index < plan.rails.size(); ++index)
+                if (static_cast<int>(index) != tight && judged.rails[index].needed - judged.rails[index].corridor > plan.rails[index].needed - plan.rails[index].corridor) return false;
+            return true;
+        };
         std::vector<std::pair<int, int>> pushes;
         const std::size_t relief_rounds = variant_.relief ? static_cast<std::size_t>(constants::power_relief.value) : 0;
+        const std::int64_t probe_cells = static_cast<std::int64_t>(constants::relief_probe_cells.value);
+        const std::size_t local_depth = static_cast<std::size_t>(constants::relief_local_depth.value);
         for (std::size_t round = 0; round < relief_rounds; ++round) {
             int tight = unowned;
             Nm worst = 0;
@@ -1320,45 +1489,97 @@ private:
                     tight = static_cast<int>(index);
                 }
             if (tight != unowned) {
+                std::vector<std::size_t> focus = necks[static_cast<std::size_t>(tight)];
+                if (focus.empty()) {
+                    const Point weak = plan.rails[static_cast<std::size_t>(tight)].weakest;
+                    const std::int64_t wc = (weak.x - grid_.origin.x) / grid_.cell, wr = (weak.y - grid_.origin.y) / grid_.cell;
+                    if (grid_.inside(wc, wr)) focus.push_back(grid_.index(wc, wr));
+                }
                 std::vector<int> beside;
-                for (const std::size_t at : necks[static_cast<std::size_t>(tight)])
+                for (const std::size_t at : focus)
                     within(at, 2, [&](std::size_t near) {
                         if (owner[near] != unowned && owner[near] != tight && std::find(beside.begin(), beside.end(), owner[near]) == beside.end()) beside.push_back(owner[near]);
                     });
-                std::sort(beside.begin(), beside.end());
+                if (beside.empty())
+                    for (const std::size_t at : focus)
+                        within(at, probe_cells, [&](std::size_t near) {
+                            if (owner[near] != unowned && owner[near] != tight && std::find(beside.begin(), beside.end(), owner[near]) == beside.end()) beside.push_back(owner[near]);
+                        });
+                std::vector<int> local_beside = beside;
+                if (beside.empty()) {
+                    for (std::size_t at = 0; at < cells_; ++at) {
+                        if (owner[at] != unowned || !bare(rails_[static_cast<std::size_t>(tight)], at)) continue;
+                        bool mine = false;
+                        around(at, [&](std::size_t near) { mine = mine || owner[near] == tight; });
+                        if (!mine) continue;
+                        around(at, [&](std::size_t near) {
+                            if (owner[near] != unowned && owner[near] != tight && std::find(beside.begin(), beside.end(), owner[near]) == beside.end()) beside.push_back(owner[near]);
+                        });
+                    }
+                }
+                const auto by_donor_rank = [&](int a, int b) {
+                    if (rails_[static_cast<std::size_t>(a)].trunk != rails_[static_cast<std::size_t>(b)].trunk)
+                        return rails_[static_cast<std::size_t>(a)].trunk < rails_[static_cast<std::size_t>(b)].trunk;
+                    return a < b;
+                };
+                std::stable_sort(beside.begin(), beside.end(), by_donor_rank);
+                std::stable_sort(local_beside.begin(), local_beside.end(), by_donor_rank);
+                if (local_beside.size() > 2) local_beside.resize(2);
                 int into = unowned;
                 PowerPlan best;
                 std::vector<int> best_owner;
                 std::vector<std::vector<std::size_t>> best_necks;
                 for (const int other : beside) {
-                    std::vector<std::size_t> gained;
-                    for (std::size_t at = 0; at < cells_; ++at) {
-                        if (owner[at] != unowned || !bare(rails_[static_cast<std::size_t>(tight)], at)) continue;
-                        bool mine = false, theirs = false, third = false;
-                        around(at, [&](std::size_t near) {
-                            mine = mine || owner[near] == tight;
-                            theirs = theirs || owner[near] == other;
-                            third = third || (owner[near] != unowned && owner[near] != tight && owner[near] != other);
-                        });
-                        if (mine && theirs && !third) gained.push_back(at);
-                    }
-                    if (gained.empty()) continue;
                     std::vector<int> trial = owner;
-                    for (const std::size_t at : gained) trial[at] = tight;
-                    for (const std::size_t at : gained)
-                        around(at, [&](std::size_t near) {
-                            if (trial[near] == other) trial[near] = unowned;
-                        });
+                    if (!borrow_step(trial, tight, {other}, nullptr)) continue;
                     std::vector<std::vector<std::size_t>> trial_necks;
                     PowerPlan judged = settle(trial, trial_necks);
-                    bool spared = true;
-                    for (std::size_t index = 0; index < plan.rails.size(); ++index)
-                        spared = spared && (static_cast<int>(index) == tight || judged.rails[index].needed - judged.rails[index].corridor <= plan.rails[index].needed - plan.rails[index].corridor);
-                    if (!spared || seated(judged) < seated(plan) || lacking(judged) >= lacking(into == unowned ? plan : best)) continue;
+                    if (!relief_spared(judged, tight) || seated(judged) < seated(plan) || lacking(judged) >= lacking(into == unowned ? plan : best)) continue;
                     into = other;
                     best = std::move(judged);
                     best_owner = std::move(trial);
                     best_necks = std::move(trial_necks);
+                    if (best.rails[static_cast<std::size_t>(tight)].needed == 0) break;
+                }
+                const Nm pinch_limit = 2 * probe_cells * grid_.cell;
+                if (into == unowned && !focus.empty() && !local_beside.empty() && local_depth > 0 && plan.rails[static_cast<std::size_t>(tight)].corridor > 0 && worst <= pinch_limit) {
+                    const std::int64_t needed_cells = (plan.rails[static_cast<std::size_t>(tight)].needed + grid_.cell - 1) / grid_.cell;
+                    const std::int64_t local_radius = std::max<std::int64_t>(2 * probe_cells, needed_cells);
+                    std::vector<char> local_mask(cells_, 0);
+                    for (const std::size_t at : focus) within(at, local_radius, [&](std::size_t near) { local_mask[near] = 1; });
+                    for (const int other : local_beside) {
+                        std::vector<int> trial = owner;
+                        for (std::size_t step = 0; step < local_depth; ++step) {
+                            if (!borrow_step(trial, tight, {other}, &local_mask)) break;
+                            std::vector<std::vector<std::size_t>> trial_necks;
+                            PowerPlan judged = settle(trial, trial_necks);
+                            if (!relief_spared(judged, tight) || seated(judged) < seated(plan)) break;
+                            if (lacking(judged) < lacking(into == unowned ? plan : best)) {
+                                into = other;
+                                best = std::move(judged);
+                                best_owner = trial;
+                                best_necks = std::move(trial_necks);
+                                if (best.rails[static_cast<std::size_t>(tight)].needed == 0) break;
+                            }
+                        }
+                        if (into != unowned && best.rails[static_cast<std::size_t>(tight)].needed == 0) break;
+                    }
+                    if (into == unowned && local_beside.size() >= 2) {
+                        std::vector<int> trial = owner;
+                        for (std::size_t step = 0; step < local_depth; ++step) {
+                            if (!borrow_step(trial, tight, local_beside, &local_mask)) break;
+                            std::vector<std::vector<std::size_t>> trial_necks;
+                            PowerPlan judged = settle(trial, trial_necks);
+                            if (!relief_spared(judged, tight) || seated(judged) < seated(plan)) break;
+                            if (lacking(judged) < lacking(into == unowned ? plan : best)) {
+                                into = local_beside.front();
+                                best = std::move(judged);
+                                best_owner = trial;
+                                best_necks = std::move(trial_necks);
+                                if (best.rails[static_cast<std::size_t>(tight)].needed == 0) break;
+                            }
+                        }
+                    }
                 }
                 if (into == unowned) break;
                 pushes.emplace_back(rails_[static_cast<std::size_t>(tight)].net, rails_[static_cast<std::size_t>(into)].net);
@@ -1536,7 +1757,22 @@ private:
         std::vector<PourFinding> findings;
         std::vector<std::pair<std::size_t, std::vector<Spot>>> entries;
         std::vector<char> landed(loads_.size(), 0);
+        std::vector<char> anchor_orphan(loads_.size(), 0);
         std::vector<double> magnitude(loads_.size(), 0);
+        std::map<int, std::size_t> feed_loads, draw_loads;
+        std::map<int, double> total_feed_amps, total_draw_amps;
+        std::map<int, bool> direct_feed, direct_draw;
+        const double anchor_floor = constants::feed_anchor_amps.value;
+        const Nm anchor_reach = static_cast<Nm>(constants::feed_drop_reach.value);
+        for (const PourLoad& load : loads_) {
+            if (load.amps >= anchor_floor) {
+                ++feed_loads[load.net];
+                total_feed_amps[load.net] += load.amps;
+            } else if (-load.amps >= anchor_floor) {
+                ++draw_loads[load.net];
+                total_draw_amps[load.net] += -load.amps;
+            }
+        }
         std::vector<PinDrop> chosen;
         const auto planted_at = [&](PourLoad& load, const PinDrop& drop) {
             load.drills.clear();
@@ -1552,6 +1788,8 @@ private:
                 return item->first <= layer_ && layer_ <= item->last && on.net_at(centre_of(*item), &grid) == load.net;
             });
             landed[index] = planted;
+            if (planted && load.amps >= anchor_floor) direct_feed[load.net] = true;
+            if (planted && -load.amps >= anchor_floor) direct_draw[load.net] = true;
             if (!planted && !site_.dropped_pins.empty()) {
                 std::set<std::string> seen_pins;
                 std::vector<Point> reused_vias;
@@ -1574,6 +1812,8 @@ private:
                         load.drills.push_back(&made.back());
                     }
                     landed[index] = 1;
+                    if (load.amps >= anchor_floor) direct_feed[load.net] = true;
+                    if (-load.amps >= anchor_floor) direct_draw[load.net] = true;
                     loads.push_back(std::move(load));
                     continue;
                 }
@@ -1583,16 +1823,29 @@ private:
                 std::vector<Spot> legal;
                 for (const Spot& spot : landings_[index])
                     if (on.holds(load.net, spot.first, margin, &grid)) legal.push_back(spot);
-                const bool near = !legal.empty(), heavy = load.amps != 0 && needs_of(load.net, std::abs(load.amps)) > rules_.least && vias_for(std::abs(load.amps), via_kind(load.net).drill) > 1;
+                const bool near = !legal.empty();
+                const bool needs_wide = load.amps != 0 && needs_of(load.net, std::abs(load.amps)) > rules_.least;
+                const bool heavy = needs_wide && vias_for(std::abs(load.amps), via_kind(load.net).drill) > 1;
+                const bool sole_anchor = needs_wide && std::abs(load.amps) >= anchor_floor &&
+                                         ((load.amps > 0 && feed_loads[load.net] == 1) || (load.amps < 0 && draw_loads[load.net] == 1));
+                if (near && load.amps >= anchor_floor) direct_feed[load.net] = true;
+                if (near && -load.amps >= anchor_floor) direct_draw[load.net] = true;
                 if (!near && heavy)
                     if (std::optional<PinDrop> drop = drop_for(load, owner, on, grid, islands, chosen, made)) {
                         planted_at(load, *drop);
                         chosen.push_back(std::move(*drop));
                         landed[index] = 1;
+                        if (load.amps >= anchor_floor) direct_feed[load.net] = true;
+                        if (-load.amps >= anchor_floor) direct_draw[load.net] = true;
                         loads.push_back(std::move(load));
                         continue;
                     }
-                if (!near && heavy) {
+                if (!near && !heavy) {
+                    const Nm cap = needs_wide && std::abs(load.amps) >= anchor_floor ? anchor_reach : Nm{0};
+                    legal = far_spots(load, static_cast<int>(rail_of_.at(load.net)), owner, on, grid, cap);
+                }
+                if (!near && (heavy || (sole_anchor && legal.empty()))) {
+                    anchor_orphan[index] = 1;
                     PourFinding finding;
                     finding.net = load.net;
                     finding.measured = false;
@@ -1605,9 +1858,10 @@ private:
                                    " mm of them, so the router would take that current along a track to a place the plan cannot foresee";
                     findings.push_back(std::move(finding));
                 }
-                if (!near && !heavy) legal = far_spots(load, static_cast<int>(rail_of_.at(load.net)), owner, on, grid);
                 if (!legal.empty()) {
                     landed[index] = 1;
+                    if (load.amps >= anchor_floor) direct_feed[load.net] = true;
+                    if (-load.amps >= anchor_floor) direct_draw[load.net] = true;
                     Nm nearest = legal.front().second;
                     for (const Spot& spot : legal) nearest = std::min(nearest, spot.second);
                     for (const Spot& spot : legal) {
@@ -1620,8 +1874,46 @@ private:
             }
             loads.push_back(std::move(load));
         }
+        for (const auto& entry : feed_loads) {
+            const int net = entry.first;
+            const std::size_t count = entry.second;
+            if (count == 0 || direct_feed[net]) continue;
+            const double fed_amps = total_feed_amps[net];
+            if (needs_of(net, fed_amps) <= rules_.least) continue;
+            const bool already = std::any_of(findings.begin(), findings.end(), [&](const PourFinding& f) { return f.net == net && !f.measured; });
+            if (already) continue;
+            PourFinding finding;
+            finding.net = net;
+            finding.measured = false;
+            finding.amps = fed_amps;
+            for (const PourLoad& load : loads_)
+                if (load.net == net && load.amps >= anchor_floor)
+                    for (const Item* pad : load.pads) finding.neck.push_back(centre_of(*pad));
+            finding.text = base.name + ": " + board_.nets[static_cast<std::size_t>(net)].name + " has " + std::to_string(fed_amps) +
+                           " A of feed current with no feed pin over its pour or joined by a planned drop, so its copper was not measured";
+            findings.push_back(std::move(finding));
+        }
+        for (const auto& entry : draw_loads) {
+            const int net = entry.first;
+            const std::size_t count = entry.second;
+            if (count == 0 || direct_draw[net]) continue;
+            const double drawn_amps = total_draw_amps[net];
+            if (needs_of(net, drawn_amps) <= rules_.least) continue;
+            const bool already = std::any_of(findings.begin(), findings.end(), [&](const PourFinding& f) { return f.net == net && !f.measured; });
+            if (already) continue;
+            PourFinding finding;
+            finding.net = net;
+            finding.measured = false;
+            finding.amps = drawn_amps;
+            for (const PourLoad& load : loads_)
+                if (load.net == net && -load.amps >= anchor_floor)
+                    for (const Item* pad : load.pads) finding.neck.push_back(centre_of(*pad));
+            finding.text = base.name + ": " + board_.nets[static_cast<std::size_t>(net)].name + " has " + std::to_string(drawn_amps) +
+                           " A of load current with no load pin over its pour or joined by a planned drop, so its copper was not measured";
+            findings.push_back(std::move(finding));
+        }
         for (std::size_t index = 0; index < loads.size(); ++index) {
-            if (landed[index] || loads[index].amps == 0) continue;
+            if (landed[index] || anchor_orphan[index] || loads[index].amps == 0) continue;
             std::optional<std::size_t> onto;
             Nm best = 0;
             for (std::size_t other = 0; other < loads.size(); ++other) {
@@ -1746,6 +2038,16 @@ private:
             carved = islands.carved_with(probe, layer_, extra);
         }
         plan.drops = chosen;
+        for (const auto& [net, rail_idx] : rail_of_) {
+            double fed_on = 0.0, drawn_on = 0.0;
+            for (std::size_t idx = 0; idx < loads.size(); ++idx) {
+                if (!landed[idx] || loads[idx].net != net || loads[idx].amps == 0) continue;
+                if (loads[idx].amps > 0) fed_on += loads[idx].amps;
+                else drawn_on += -loads[idx].amps;
+            }
+            const double flowed = std::min(fed_on, drawn_on);
+            if (flowed > plan.rails[rail_idx].current) plan.rails[rail_idx].current = flowed;
+        }
         const Islands& active_islands = carved ? *carved : islands;
         for (PourFinding& finding : judge_pours(probe, layer_, active_islands, loads, shares_)) findings.push_back(std::move(finding));
         if (findings.empty() && variant_.relief) {

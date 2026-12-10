@@ -51,7 +51,16 @@ struct Parser {
             while (i < text.size()) {
                 const char ch = text[i];
                 if (ch == '\\' && i + 1 < text.size()) {
-                    buf.push_back(text[i + 1]);
+                    const char esc = text[i + 1];
+                    if (esc == 'n') {
+                        buf.push_back('\n');
+                    } else if (esc == 'r') {
+                        buf.push_back('\r');
+                    } else if (esc == 't') {
+                        buf.push_back('\t');
+                    } else {
+                        buf.push_back(esc);
+                    }
                     i += 2;
                     continue;
                 }
@@ -139,13 +148,24 @@ std::string sexpr_dumps(const Sexpr& node, int indent) {
         return std::get<Sexpr::Sym>(node.v).name;
     }
     if (std::holds_alternative<std::string>(node.v)) {
-        std::string esc = std::get<std::string>(node.v);
+        const std::string& esc = std::get<std::string>(node.v);
         std::string out = "\"";
         for (char ch : esc) {
-            if (ch == '\\' || ch == '"') {
+            if (ch == '\n') {
                 out.push_back('\\');
+                out.push_back('n');
+            } else if (ch == '\r') {
+                out.push_back('\\');
+                out.push_back('r');
+            } else if (ch == '\t') {
+                out.push_back('\\');
+                out.push_back('t');
+            } else {
+                if (ch == '\\' || ch == '"') {
+                    out.push_back('\\');
+                }
+                out.push_back(ch);
             }
-            out.push_back(ch);
         }
         out.push_back('"');
         return out;

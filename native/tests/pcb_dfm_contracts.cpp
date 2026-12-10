@@ -289,13 +289,80 @@ void dfm_foreign_dam_tiers_and_tht() {
     require(!tht_fail.ok && tht_fail.mask_dam_sliver_count == 1,
             "foreign via 0.109 mm from POWER THT pad must fail once across outer layers: " + format_pcb_dfm_report(tht_fail));
 
-    const std::string tht_ok_body =
+    const std::string tht_ok =
         " (footprint \"Test:HDR\" (at 50 50)\n"
         "  (pad \"1\" thru_hole oval (at 0 0 0) (size 1.4 1.4) (drill 0.8) (layers \"*.Cu\" \"*.Mask\") (net 3 \"+3V3\")))\n"
         " (via (at 51.06 50) (size 0.4) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 2))\n";
-    const auto tht_ok = check_pcb_dfm(sexpr_loads(wrap_board(tht_ok_body)));
-    require(tht_ok.ok && tht_ok.mask_dam_sliver_count == 0,
-            "foreign via 0.160 mm from POWER THT pad must pass: " + format_pcb_dfm_report(tht_ok));
+    const auto tht_ok_res = check_pcb_dfm(sexpr_loads(wrap_board(tht_ok)));
+    require(tht_ok_res.ok && tht_ok_res.mask_dam_sliver_count == 0,
+            "foreign via 0.160 mm from POWER THT pad must pass: " + format_pcb_dfm_report(tht_ok_res));
+}
+
+void dfm_reference_plane_aware_return_via() {
+    const std::string stackup_head =
+        "(kicad_pcb (version 20240108) (generator \"test\")\n"
+        " (layers\n"
+        "  (0 \"F.Cu\" signal)\n"
+        "  (1 \"In1.Cu\" power)\n"
+        "  (2 \"In2.Cu\" signal)\n"
+        "  (3 \"In3.Cu\" power)\n"
+        "  (4 \"In4.Cu\" power)\n"
+        "  (31 \"B.Cu\" signal)\n"
+        "  (44 \"Edge.Cuts\" user))\n"
+        " (net 0 \"\")\n"
+        " (net 1 \"GND\")\n"
+        " (net 2 \"SIG_A\")\n"
+        " (net 3 \"+3V3\")\n"
+        " (net 4 \"SIG_B\")\n"
+        " (net 5 \"SIG_C\")\n"
+        " (net 6 \"SIG_D\")\n"
+        " (gr_rect (start 0 0) (end 100 100) (stroke (width 0.1)) (layer \"Edge.Cuts\"))\n"
+        " (zone (net 1) (net_name \"GND\") (layer \"In1.Cu\") (polygon (pts (xy 1 1) (xy 99 1) (xy 99 99) (xy 1 99))))\n"
+        " (zone (net 3) (net_name \"+3V3\") (layer \"In3.Cu\") (polygon (pts (xy 1 1) (xy 99 1) (xy 99 99) (xy 1 99))))\n"
+        " (zone (net 1) (net_name \"GND\") (layer \"In4.Cu\") (polygon (pts (xy 1 1) (xy 99 1) (xy 99 99) (xy 1 99))))\n";
+
+    const std::string same_plane_body =
+        " (footprint \"Test:P\" (at 10 20)\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_A\"))\n"
+        "  (pad \"2\" smd rect (at 20 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_A\")))\n"
+        " (segment (start 10 20) (end 20 20) (width 0.2) (layer \"F.Cu\") (net 2))\n"
+        " (via (at 20 20) (size 0.45) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 2))\n"
+        " (segment (start 20 20) (end 30 20) (width 0.2) (layer \"In2.Cu\") (net 2))\n"
+        " (via (at 30 20) (size 0.45) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 2))\n"
+        " (via (at 90 90) (size 0.45) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 1))\n";
+    const auto same_res = check_pcb_dfm(sexpr_loads(stackup_head + same_plane_body + "\n)"));
+    require(same_res.ok && same_res.hs_return_via_far_count == 0,
+            "F.Cu <-> In2.Cu sharing In1.Cu GND must not false-positive hs_return_via_far: " +
+                format_pcb_dfm_report(same_res));
+
+    const std::string mixed_planes_body = same_plane_body +
+        " (footprint \"Test:Q\" (at 10 40)\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 1 1) (layers \"B.Cu\" \"B.Mask\") (net 4 \"SIG_B\"))\n"
+        "  (pad \"2\" smd rect (at 20 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 4 \"SIG_B\")))\n"
+        " (segment (start 10 40) (end 20 40) (width 0.2) (layer \"B.Cu\") (net 4))\n"
+        " (via (at 20 40) (size 0.45) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 4))\n"
+        " (segment (start 20 40) (end 30 40) (width 0.2) (layer \"In2.Cu\") (net 4))\n"
+        " (via (at 30 40) (size 0.45) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 4))\n"
+        " (footprint \"Test:R\" (at 10 60)\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 5 \"SIG_C\"))\n"
+        "  (pad \"2\" smd rect (at 20 0 0) (size 1 1) (layers \"B.Cu\" \"B.Mask\") (net 5 \"SIG_C\")))\n"
+        " (segment (start 10 60) (end 20 60) (width 0.2) (layer \"F.Cu\") (net 5))\n"
+        " (via (at 20 60) (size 0.45) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 5))\n"
+        " (segment (start 20 60) (end 30 60) (width 0.2) (layer \"B.Cu\") (net 5))\n"
+        " (footprint \"Test:S\" (at 50 60)\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 1 1) (layers \"B.Cu\" \"B.Mask\") (net 6 \"SIG_D\"))\n"
+        "  (pad \"2\" smd rect (at 20 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 6 \"SIG_D\")))\n"
+        " (segment (start 50 60) (end 60 60) (width 0.2) (layer \"B.Cu\") (net 6))\n"
+        " (via (at 60 60) (size 0.45) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 6))\n"
+        " (segment (start 60 60) (end 70 60) (width 0.2) (layer \"In2.Cu\") (net 6))\n"
+        " (via (at 70 60) (size 0.45) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 6))\n"
+        " (via (at 60 61.0) (size 0.45) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 1))\n";
+    const auto mixed_res = check_pcb_dfm(sexpr_loads(stackup_head + mixed_planes_body + "\n)"));
+    require(mixed_res.ok, "real plane-jump return-via checks are warnings, not errors: " +
+                              format_pcb_dfm_report(mixed_res));
+    require(mixed_res.hs_return_via_far_count == 2,
+            "expected exactly 2 far return-via warnings (B.Cu<->In2.Cu on SIG_B and F.Cu<->B.Cu on SIG_C; SIG_D has nearby GND via): " +
+                format_pcb_dfm_report(mixed_res));
 }
 
 }
@@ -310,6 +377,7 @@ int main() {
         dfm_foreign_via_mask_web();
         dfm_roundrect_and_oval_sdf();
         dfm_foreign_dam_tiers_and_tht();
+        dfm_reference_plane_aware_return_via();
         std::cout << checks << " PCB microscopic DFM contracts PASS\n";
         return 0;
     } catch (const std::exception& e) {

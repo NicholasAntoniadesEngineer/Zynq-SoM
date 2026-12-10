@@ -31,7 +31,13 @@ inline constexpr NamedConstant kelvin_offset_trim_steps{"kelvin_offset_trim_step
     "maximum endpoint trim steps tried on parallel companion-offset fallback polylines for Kelvin sense pairs"};
 inline constexpr NamedConstant pair_target_skew{"pair_target_skew", 500000, "nm", "policy",
     "target intra-pair length skew that even_out actively meanders toward whenever the net-class skew limit is wider, keeping high-speed differential pairs well inside margin"};
-inline constexpr std::array route_pair_registry{pair_reach, breakout_reach, pair_via_margin, pair_flat, spine_retries, pair_tap_span, pair_bump_cap, kelvin_min_reach, kelvin_offset_trim_steps, pair_target_skew};
+inline constexpr NamedConstant min_bump_amplitude{"min_bump_amplitude", 50000, "nm", "policy",
+    "minimum perpendicular amplitude of a differential-pair trapezoid length-matching bump below which bump emission is skipped to prevent degenerate sub-micron risers and micro-stubs"};
+inline constexpr NamedConstant min_pair_segment{"min_pair_segment", 1000, "nm", "policy",
+    "minimum segment length preserved when coalescing differential-pair tracks so zero-length and sub-micron collinear stubs are pruned"};
+inline constexpr NamedConstant pair_via_elbow_steps{"pair_via_elbow_steps", 4, "steps", "policy",
+    "discrete 45-degree outward elbow expansion steps tried when fanning a differential-pair via lead clear of its partner via at a 45 or 90 degree layer transition"};
+inline constexpr std::array route_pair_registry{pair_reach, breakout_reach, pair_via_margin, pair_flat, spine_retries, pair_tap_span, pair_bump_cap, kelvin_min_reach, kelvin_offset_trim_steps, pair_target_skew, min_bump_amplitude, min_pair_segment, pair_via_elbow_steps};
 }
 
 struct PairEnds {

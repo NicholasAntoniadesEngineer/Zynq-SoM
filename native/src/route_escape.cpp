@@ -201,7 +201,9 @@ EscapeRoom escape_room(const EscapeRow& row) {
     return room;
 }
 
-EscapePlan escape_plan(Nm pitch, Nm pad_width, Nm least_track, Nm hole_gap, const std::vector<EscapePin>& pins) {
+namespace {
+
+EscapePlan build_escape_plan(Nm pitch, Nm pad_width, Nm least_track, Nm hole_gap, const std::vector<EscapePin>& pins, const std::vector<Nm>& min_tracks) {
     if (pins.empty()) throw RouteError("route: an escape row needs pins");
     EscapePlan plan;
     plan.row.pitch = pitch;
@@ -217,7 +219,13 @@ EscapePlan escape_plan(Nm pitch, Nm pad_width, Nm least_track, Nm hole_gap, cons
     for (std::size_t index = 0; index < pins.size(); ++index) {
         const EscapePin& pin = pins[index];
         const Nm clear = std::max(plan.row.clearance, pin.clearance);
-        plan.width[index] = std::max(least_track, std::min({pin.track, pad_width, 2 * (pitch - pad_width / 2 - clear)}));
+        const Nm pitch_fit = 2 * (pitch - pad_width / 2 - clear);
+        Nm stub_w = std::max(least_track, std::min({pin.track, pad_width, pitch_fit}));
+        if (index < min_tracks.size() && min_tracks[index] > 0) {
+            const Nm max_clear = std::max(least_track, std::min(pitch_fit, pitch - clear));
+            stub_w = std::max(stub_w, std::min(min_tracks[index], max_clear));
+        }
+        plan.width[index] = stub_w;
         plan.reach[index] = std::max(clear, mask_dam) + pin.via_pad / 2;
         if (pin.need != EscapeNeed::plane) continue;
         if (last != pins.size()) {
@@ -237,6 +245,12 @@ EscapePlan escape_plan(Nm pitch, Nm pad_width, Nm least_track, Nm hole_gap, cons
     }
     plan.room = escape_room(plan.row);
     return plan;
+}
+
+}
+
+EscapePlan escape_plan(Nm pitch, Nm pad_width, Nm least_track, Nm hole_gap, const std::vector<EscapePin>& pins) {
+    return build_escape_plan(pitch, pad_width, least_track, hole_gap, pins, {});
 }
 
 namespace {
@@ -400,12 +414,14 @@ Escape plan_escape(const Board& board, const std::string& rail_class) {
             made.codes.assign(row.pads.size(), '.');
             const auto along = [&](std::size_t index) { return (row.along_x ? centre(board.fixed[row.pads[index]]).x : centre(board.fixed[row.pads[index]]).y) - planned.frame.origin; };
             std::vector<EscapePin> pins;
+            std::vector<Nm> min_tracks;
             bool sensed = false;
             for (std::size_t index = 0; index < row.pads.size(); ++index) {
                 const Item& pad = board.fixed[row.pads[index]];
                 const NetClass& entry = class_of(pad.net);
                 const ViaKind& kind = board.rules.vias.at(entry.via);
-                EscapePin pin{along(index), EscapeNeed::none, entry.track, entry.clearance, kind.pad, kind.drill};
+                const Nm net_min = pad.net != no_net ? board.nets[static_cast<std::size_t>(pad.net)].min_track : Nm{0};
+                EscapePin pin{along(index), EscapeNeed::none, std::max(entry.track, net_min), entry.clearance, kind.pad, kind.drill};
                 if (pad.net != no_net && board.taps.count(pad.owner) != 0) {
                     out.failures.push_back({name, pad.owner, "a pin whose current is sensed at it, which the escape does not lay"});
                     sensed = true;
@@ -421,9 +437,14 @@ Escape plan_escape(const Board& board, const std::string& rail_class) {
                     pin.need = EscapeNeed::signal;
                 }
                 pins.push_back(pin);
+                min_tracks.push_back(pin.need == EscapeNeed::pair ? Nm{0} : net_min);
             }
             if (sensed) continue;
-            const EscapePlan plan = escape_plan(planned.pitch, planned.width, board.rules.least_track, board.rules.hole_spacing, pins);
+            EscapePlan plan = build_escape_plan(planned.pitch, planned.width, board.rules.least_track, board.rules.hole_spacing, pins, min_tracks);
+            if (!plan.room.unfit.empty()) {
+                EscapePlan fallback = escape_plan(planned.pitch, planned.width, board.rules.least_track, board.rules.hole_spacing, pins);
+                if (fallback.room.unfit.empty()) plan = std::move(fallback);
+            }
             made.room = plan.room;
             if (!made.room.unfit.empty()) {
                 out.failures.push_back({name, board.fixed[row.pads.front()].owner, made.room.unfit});
@@ -483,16 +504,34 @@ Escape plan_escape(const Board& board, const std::string& rail_class) {
                     points.push_back(planned.frame.at(path.offset, path.bend));
                 }
                 points.push_back(planned.frame.at(path.offset, path.end));
-                std::vector<Item> items;
-                for (std::size_t at = 0; at + 1 < points.size(); ++at)
-                    if (points[at].x != points[at + 1].x || points[at].y != points[at + 1].y)
-                        items.push_back(Item{ItemKind::track, pad.net, pad.first, pad.first, capsule(points[at], points[at + 1], (std::max(shape.lanes[lane].width, board.rules.least_track) + 1) / 2), 0, planned_escape, 0});
-                if (shape.lanes[lane].drilled()) {
-                    Item drilled = via(board, pad.net, points.back());
-                    drilled.owner = planned_escape;
-                    items.push_back(drilled);
+                const Nm base_w = std::max(board.rules.least_track, std::min({pins[index].track, planned.width, 2 * (planned.pitch - planned.width / 2 - pins[index].clearance)}));
+                const Nm wanted_w = std::max(shape.lanes[lane].width, board.rules.least_track);
+                const auto make_lane_items = [&](Nm w) {
+                    std::vector<Item> built;
+                    for (std::size_t at = 0; at + 1 < points.size(); ++at)
+                        if (points[at].x != points[at + 1].x || points[at].y != points[at + 1].y)
+                            built.push_back(Item{ItemKind::track, pad.net, pad.first, pad.first, capsule(points[at], points[at + 1], (w + 1) / 2), 0, planned_escape, 0});
+                    if (shape.lanes[lane].drilled()) {
+                        Item drilled = via(board, pad.net, points.back());
+                        drilled.owner = planned_escape;
+                        built.push_back(drilled);
+                    }
+                    return built;
+                };
+                const std::size_t fail_before = out.failures.size();
+                bool laid_lane = lay(pad.owner, make_lane_items(wanted_w));
+                if (!laid_lane && wanted_w > base_w) {
+                    const Nm step = static_cast<Nm>(constants::stub_step.value);
+                    for (Nm w = wanted_w - step; w >= base_w; w -= step) {
+                        out.failures.resize(fail_before);
+                        if (lay(pad.owner, make_lane_items(std::max(w, base_w)))) {
+                            laid_lane = true;
+                            break;
+                        }
+                        if (w == base_w) break;
+                    }
                 }
-                if (!lay(pad.owner, items)) {
+                if (!laid_lane) {
                     made.codes[index] = '!';
                     continue;
                 }

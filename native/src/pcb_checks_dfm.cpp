@@ -409,6 +409,19 @@ struct ZoneRec {
     Box4 bbox{};
 };
 
+struct SegRec {
+    double x0 = 0.0;
+    double y0 = 0.0;
+    double x1 = 0.0;
+    double y1 = 0.0;
+    layout::Nm net_key = 0;
+    std::string layer;
+};
+
+bool is_copper_layer_name(const std::string& name) {
+    return name == "F.Cu" || name == "B.Cu" || (starts(name, "In") && ends(name, ".Cu"));
+}
+
 struct HoleRec {
     std::string label;
     double x = 0.0;
@@ -821,10 +834,25 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
     std::vector<ViaRec> vias;
     std::vector<PadRec> pads;
     std::vector<ZoneRec> zones;
+    std::vector<SegRec> segs;
+    std::vector<std::pair<layout::Nm, std::string>> cu_entries;
     std::vector<HoleRec> holes;
     std::vector<CapRec> decaps;
 
     for (const Sexpr& node : root) {
+        if (tag(node, "layers")) {
+            const SexprList* ll = list(node);
+            if (ll) {
+                for (std::size_t k = 1; k < ll->size(); ++k) {
+                    const SexprList* entry = list((*ll)[k]);
+                    double lid = 0.0;
+                    if (!entry || entry->size() < 2 || !try_num((*entry)[0], lid)) continue;
+                    const std::string lname = try_str((*entry)[1]);
+                    if (is_copper_layer_name(lname)) cu_entries.emplace_back(layout::nearest_nm(lid), lname);
+                }
+            }
+            continue;
+        }
         if (tag(node, "net")) {
             const SexprList* nl = list(node);
             double nval = 0.0;
@@ -1120,6 +1148,7 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
         auto& g = adj[{layer, nk}];
         g[p0].push_back(p1);
         g[p1].push_back(p0);
+        segs.push_back({x0, y0, x1, y1, nk, layer});
     }
 
     const double anchor_tol = dfm_anchor_tol_mm.value;
@@ -1276,8 +1305,97 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
         }
     }
 
+    std::sort(cu_entries.begin(), cu_entries.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    std::vector<std::string> cu_layers;
+    std::map<std::string, std::size_t> cu_index;
+    for (const auto& entry : cu_entries) {
+        if (cu_index.count(entry.second) != 0) continue;
+        cu_index.emplace(entry.second, cu_layers.size());
+        cu_layers.push_back(entry.second);
+    }
+    std::vector<bool> inner_gnd_plane(cu_layers.size(), false);
+    std::vector<std::vector<Box4>> gnd_plane_boxes(cu_layers.size());
+    if (cu_layers.size() > 2) {
+        std::vector<bool> has_gnd(cu_layers.size(), false);
+        std::vector<bool> has_non_gnd(cu_layers.size(), false);
+        for (const ZoneRec& z : zones) {
+            const auto it = cu_index.find(z.layer);
+            if (it == cu_index.end()) continue;
+            const std::size_t idx = it->second;
+            if (idx == 0 || idx + 1 >= cu_layers.size()) continue;
+            const std::string zname = net_names.count(z.net_key) ? net_names.at(z.net_key) : std::string{};
+            if (is_ground_net(zname)) {
+                has_gnd[idx] = true;
+                gnd_plane_boxes[idx].push_back(z.bbox);
+            } else {
+                has_non_gnd[idx] = true;
+            }
+        }
+        for (std::size_t idx = 1; idx + 1 < cu_layers.size(); ++idx) {
+            inner_gnd_plane[idx] = has_gnd[idx] && !has_non_gnd[idx];
+        }
+    }
+    DfmSpatialGrid seg_grid;
+    seg_grid.init();
+    for (std::size_t i = 0; i < segs.size(); ++i) {
+        const SegRec& s = segs[i];
+        seg_grid.insert(i, {std::min(s.x0, s.x1), std::min(s.y0, s.y1), std::max(s.x0, s.x1), std::max(s.y0, s.y1)});
+    }
+    const auto shares_reference_plane = [&](const ViaRec& v) {
+        if (cu_layers.size() <= 2) return false;
+        const double reach = v.size / 2.0 + anchor_tol;
+        const Box4 qb{v.x - reach, v.y - reach, v.x + reach, v.y + reach};
+        std::set<std::size_t> active_indices;
+        seg_grid.query(qb, cand);
+        for (const std::size_t si : cand) {
+            const SegRec& s = segs[si];
+            if (s.net_key != v.net_key) continue;
+            if (point_segment_dist(v.x, v.y, s.x0, s.y0, s.x1, s.y1, eps) > reach) continue;
+            const auto it = cu_index.find(s.layer);
+            if (it == cu_index.end()) return false;
+            active_indices.insert(it->second);
+        }
+        auto gather_pad_layers = [&](std::size_t side, const std::string& lname) {
+            const auto it = cu_index.find(lname);
+            if (it == cu_index.end()) return;
+            pad_side_grid[side].query(qb, cand);
+            for (const std::size_t pi : cand) {
+                const PadRec& p = pads[pi];
+                if (!p.is_smd || p.net_key != v.net_key) continue;
+                if (pad_anchors_point(p, v.x, v.y, reach, eps)) {
+                    active_indices.insert(it->second);
+                    break;
+                }
+            }
+        };
+        if (v.on_front) gather_pad_layers(0, "F.Cu");
+        if (v.on_back) gather_pad_layers(1, "B.Cu");
+        if (active_indices.size() < 2) return false;
+        for (std::size_t p = 1; p + 1 < cu_layers.size(); ++p) {
+            if (!inner_gnd_plane[p]) continue;
+            bool covered = false;
+            for (const Box4& zb : gnd_plane_boxes[p]) {
+                if (contains(zb, v.x, v.y)) {
+                    covered = true;
+                    break;
+                }
+            }
+            if (!covered) continue;
+            bool all_adjacent = true;
+            for (const std::size_t lay_idx : active_indices) {
+                if (lay_idx + 1 != p && lay_idx != p + 1) {
+                    all_adjacent = false;
+                    break;
+                }
+            }
+            if (all_adjacent) return true;
+        }
+        return false;
+    };
+
     for (const ViaRec& v : vias) {
         if (v.net_key == 0 || !v.spans_multiple || is_ground_net(v.net_name) || is_power_net(v.net_name)) continue;
+        if (shares_reference_plane(v)) continue;
         const double dist = nearest_return_dist(v.x, v.y, gnd_returns, gnd_grid);
         if (dist > policy.hs_return_via_max_mm + eps) {
             ++res.hs_return_via_far_count;
