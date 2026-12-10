@@ -7,11 +7,14 @@
 #include "schgen/route_search.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <iomanip>
 #include <limits>
 #include <map>
 #include <numeric>
-#include <set>
 #include <optional>
+#include <set>
+#include <sstream>
 
 namespace schgen::route {
 namespace {
@@ -109,6 +112,27 @@ std::map<std::string, std::size_t> pads_by_name(const Board& board) {
     return named;
 }
 
+double point_box_distance(Point at, const Box& box) {
+    const double across = static_cast<double>(std::max<Nm>({0, box.x0 - at.x, at.x - box.x1}));
+    const double down = static_cast<double>(std::max<Nm>({0, box.y0 - at.y, at.y - box.y1}));
+    return std::sqrt(across * across + down * down);
+}
+
+double min_distance_to_boxes(Point at, const std::vector<Box>& boxes) {
+    double best = std::numeric_limits<double>::infinity();
+    for (const Box& box : boxes) best = std::min(best, point_box_distance(at, box));
+    return best;
+}
+
+std::vector<Box> side_boxes(const std::vector<const PourLoad*>& side) {
+    std::vector<Box> out;
+    for (const PourLoad* load : side) {
+        const std::vector<const Item*>& items = load->pads.empty() ? load->drills : load->pads;
+        for (const Item* item : items) out.push_back(item->shape.bound());
+    }
+    return out;
+}
+
 }
 
 std::vector<ChangeShortfall> short_changes(const Board& board, const std::vector<const Item*>& items, const std::vector<std::vector<std::size_t>>& touching, const std::vector<double>& amps) {
@@ -198,6 +222,10 @@ std::vector<PourLoad> pour_loads(const Board& board, const std::vector<const Ite
 }
 
 std::vector<PourFinding> judge_pours(const Board& board, std::size_t layer, const Islands& islands, const std::vector<PourLoad>& loads) {
+    return judge_pours(board, layer, islands, loads, {});
+}
+
+std::vector<PourFinding> judge_pours(const Board& board, std::size_t layer, const Islands& islands, const std::vector<PourLoad>& loads, const std::map<int, double>& shares) {
     std::vector<PourFinding> findings;
     const Layer& on = board.rules.layers.at(layer);
     std::map<std::size_t, std::vector<const PourLoad*>> feeding, drawing;
@@ -246,8 +274,12 @@ std::vector<PourFinding> judge_pours(const Board& board, std::size_t layer, cons
             continue;
         }
         const double fed = total(feeds), drawn = total(draws);
+        const auto share_it = shares.find(islands.net(island));
         const auto judge = [&](const std::vector<const PourLoad*>& from, const std::vector<const PourLoad*>& to, double amps, const std::string& who) {
-            const Nm needs = width_for(amps, on.copper, layer > 0 && layer + 1 < board.rules.layers.size());
+            const Nm full = width_for(amps, on.copper, layer > 0 && layer + 1 < board.rules.layers.size());
+            const Nm needs = (share_it != shares.end() && share_it->second < 1.0)
+                                 ? static_cast<Nm>(std::ceil(static_cast<double>(full) * std::max(0.0, share_it->second)))
+                                 : full;
             if (needs <= islands.least()) return;
             PourFinding finding;
             finding.has = islands.width_between(island, drills_on(from), drills_on(to), needs, &finding.neck);
@@ -262,6 +294,298 @@ std::vector<PourFinding> judge_pours(const Board& board, std::size_t layer, cons
         judge(feeds, draws, std::min(fed, drawn), "between the pins that feed it and those that draw from it");
         for (const PourLoad* feed : feeds) judge({feed}, draws, std::min(std::abs(feed->amps), drawn), "from " + pins_of({feed}));
         for (const PourLoad* draw : draws) judge(feeds, {draw}, std::min(std::abs(draw->amps), fed), "to " + pins_of({draw}));
+    }
+    return findings;
+}
+
+std::vector<PourFinding> judge_pours_stack(const Board& board, const std::vector<std::size_t>& layers, const std::vector<const Islands*>& islands, const std::vector<PourLoad>& loads, const std::vector<const Item*>& drilled) {
+    std::vector<PourFinding> findings;
+    if (layers.empty() || layers.size() != islands.size()) return findings;
+    std::vector<std::size_t> valid_slots;
+    for (std::size_t slot = 0; slot < layers.size(); ++slot) {
+        if (islands[slot] == nullptr || layers[slot] >= board.rules.layers.size()) continue;
+        if (board.rules.layers[layers[slot]].copper <= 0) continue;
+        valid_slots.push_back(slot);
+    }
+    if (valid_slots.empty()) return findings;
+    std::map<int, std::vector<std::size_t>> net_slots;
+    for (const PourLoad& load : loads) {
+        if (load.net == no_net || load.amps == 0 || board.references.count(load.net) != 0) continue;
+        if (net_slots.count(load.net) != 0) continue;
+        std::vector<std::size_t> slots;
+        for (const std::size_t slot : valid_slots)
+            if (board.rules.layers[layers[slot]].carries(load.net)) slots.push_back(slot);
+        net_slots.emplace(load.net, std::move(slots));
+    }
+    for (const std::size_t slot : valid_slots) {
+        std::vector<PourLoad> single_loads;
+        for (const PourLoad& load : loads) {
+            const auto found = net_slots.find(load.net);
+            if (found != net_slots.end() && found->second.size() == 1 && found->second.front() == slot) single_loads.push_back(load);
+        }
+        if (single_loads.empty()) continue;
+        for (PourFinding& finding : judge_pours(board, layers[slot], *islands[slot], single_loads)) findings.push_back(std::move(finding));
+    }
+    const auto pins_of = [](const std::vector<const PourLoad*>& side) {
+        std::string out;
+        for (const PourLoad* load : side)
+            for (const std::string& pin : load->pins) out += (out.empty() ? "" : ", ") + pin;
+        return out;
+    };
+    const auto total = [](const std::vector<const PourLoad*>& side) {
+        double sum = 0;
+        for (const PourLoad* load : side) sum += std::abs(load->amps);
+        return sum;
+    };
+    const double eps = constants::split_ratio_eps.value;
+    for (const auto& net_entry : net_slots) {
+        const int net = net_entry.first;
+        const std::vector<std::size_t>& slots = net_entry.second;
+        if (slots.size() < 2) continue;
+        struct Node {
+            std::size_t slot = 0, island = 0;
+        };
+        std::vector<Node> nodes;
+        std::map<std::pair<std::size_t, std::size_t>, std::size_t> node_of;
+        for (const std::size_t slot : slots)
+            for (std::size_t u = 0; u < islands[slot]->count(); ++u) {
+                if (islands[slot]->net(u) != net) continue;
+                node_of[{slot, u}] = nodes.size();
+                nodes.push_back({slot, u});
+            }
+        if (nodes.empty()) continue;
+        std::vector<std::size_t> uf(nodes.size());
+        std::iota(uf.begin(), uf.end(), std::size_t{0});
+        struct ViaInfo {
+            const Item* item = nullptr;
+            double credit = 0;
+            std::vector<std::size_t> hit_nodes;
+        };
+        std::map<const Item*, double> via_load_amps;
+        for (const PourLoad& load : loads) {
+            if (load.net != net || load.amps == 0) continue;
+            std::size_t via_count = 0;
+            for (const Item* d : load.drills)
+                if (d->kind == ItemKind::via) ++via_count;
+            if (via_count == 0) continue;
+            const double per_via = std::abs(load.amps) / static_cast<double>(via_count);
+            for (const Item* d : load.drills)
+                if (d->kind == ItemKind::via) via_load_amps[d] += per_via;
+        }
+        std::vector<ViaInfo> vias;
+        for (const Item* d : drilled) {
+            if (d->net != net) continue;
+            std::vector<std::size_t> hit;
+            for (const std::size_t slot : slots) {
+                const std::size_t layer = layers[slot];
+                if (d->first > layer || layer > d->last) continue;
+                for (const std::size_t u : islands[slot]->under(*d)) {
+                    const auto it = node_of.find({slot, u});
+                    if (it != node_of.end()) hit.push_back(it->second);
+                }
+            }
+            std::sort(hit.begin(), hit.end());
+            hit.erase(std::unique(hit.begin(), hit.end()), hit.end());
+            for (std::size_t i = 1; i < hit.size(); ++i) uf[root(uf, hit[0])] = root(uf, hit[i]);
+            if (d->kind == ItemKind::via && !hit.empty()) {
+                const double rating = d->drill > 0 ? via_amps(d->drill) : 0.0;
+                const auto used = via_load_amps.find(d);
+                const double credit = used == via_load_amps.end() ? rating : std::max(0.0, rating - used->second);
+                vias.push_back({d, credit, std::move(hit)});
+            }
+        }
+        std::map<std::size_t, std::vector<std::size_t>> comps;
+        for (std::size_t idx = 0; idx < nodes.size(); ++idx) comps[root(uf, idx)].push_back(idx);
+        for (const auto& [comp_root, comp_nodes] : comps) {
+            std::set<std::size_t> comp_node_set(comp_nodes.begin(), comp_nodes.end());
+            std::map<std::size_t, std::vector<std::size_t>> slot_islands;
+            for (const std::size_t idx : comp_nodes) slot_islands[nodes[idx].slot].push_back(nodes[idx].island);
+            std::vector<const PourLoad*> feeds, draws;
+            for (const PourLoad& load : loads) {
+                if (load.net != net || load.amps == 0) continue;
+                bool touches_comp = false;
+                for (const Item* d : load.drills) {
+                    for (const auto& [slot, u_list] : slot_islands) {
+                        const std::size_t layer = layers[slot];
+                        if (d->first > layer || layer > d->last) continue;
+                        for (const std::size_t u : islands[slot]->under(*d)) {
+                            const auto it = node_of.find({slot, u});
+                            if (it != node_of.end() && comp_node_set.count(it->second) != 0) {
+                                touches_comp = true;
+                                break;
+                            }
+                        }
+                        if (touches_comp) break;
+                    }
+                    if (touches_comp) break;
+                }
+                if (touches_comp) (load.amps > 0 ? feeds : draws).push_back(&load);
+            }
+            if (feeds.empty() && draws.empty()) continue;
+            std::string layer_names;
+            for (const auto& [slot, u_list] : slot_islands)
+                layer_names += (layer_names.empty() ? "" : " + ") + board.rules.layers[layers[slot]].name;
+            const std::string place = net_name(board, net) + " on " + layer_names;
+            if (feeds.empty() || draws.empty()) {
+                const std::vector<const PourLoad*>& side = feeds.empty() ? draws : feeds;
+                PourFinding finding;
+                finding.net = net;
+                finding.measured = false;
+                finding.amps = total(side);
+                finding.text = place + ": " + pins_of(side) + " put " + std::to_string(total(side)) + " A into this pour, which joins no pin that " +
+                               (feeds.empty() ? "feeds it" : "draws from it") + ", so the copper their current crosses was not measured";
+                findings.push_back(std::move(finding));
+                continue;
+            }
+            struct InterVia {
+                const Item* item = nullptr;
+                double credit = 0;
+                std::vector<std::size_t> comp_slots;
+                std::set<std::pair<std::size_t, std::size_t>> hit_pairs;
+            };
+            std::vector<InterVia> inter_vias;
+            for (const ViaInfo& v : vias) {
+                std::set<std::size_t> touched_slots;
+                std::set<std::pair<std::size_t, std::size_t>> hit_pairs;
+                for (const std::size_t idx : v.hit_nodes) {
+                    if (comp_node_set.count(idx) == 0) continue;
+                    touched_slots.insert(nodes[idx].slot);
+                    hit_pairs.emplace(nodes[idx].slot, nodes[idx].island);
+                }
+                if (touched_slots.size() < 2) continue;
+                inter_vias.push_back({v.item, v.credit, std::vector<std::size_t>(touched_slots.begin(), touched_slots.end()), std::move(hit_pairs)});
+            }
+            const double fed = total(feeds), drawn = total(draws);
+            const auto judge = [&](const std::vector<const PourLoad*>& from, const std::vector<const PourLoad*>& to, double amps, const std::string& who) {
+                std::map<std::size_t, Nm> needs_by_slot;
+                bool all_tiny = true;
+                for (const auto& [slot, u_list] : slot_islands) {
+                    const std::size_t layer = layers[slot];
+                    const Layer& on = board.rules.layers[layer];
+                    const Nm need = width_for(amps, on.copper, layer > 0 && layer + 1 < board.rules.layers.size());
+                    needs_by_slot[slot] = need;
+                    if (need > islands[slot]->least()) all_tiny = false;
+                }
+                if (all_tiny) return;
+                const std::vector<Box> from_boxes = side_boxes(from);
+                const std::vector<Box> to_boxes = side_boxes(to);
+                std::vector<char> via_is_src(inter_vias.size(), 0);
+                for (std::size_t vi = 0; vi < inter_vias.size(); ++vi) {
+                    const Point at = inter_vias[vi].item->shape.core[0];
+                    via_is_src[vi] = min_distance_to_boxes(at, from_boxes) <= min_distance_to_boxes(at, to_boxes) ? 1 : 0;
+                }
+                std::map<std::size_t, double> r_cu;
+                std::map<std::size_t, bool> has_direct_from, has_direct_to;
+                std::map<std::size_t, std::vector<Point>> slot_neck;
+                for (const auto& [slot, u_list] : slot_islands) {
+                    const std::size_t layer = layers[slot];
+                    const Nm need = needs_by_slot[slot];
+                    Nm width_sum = 0;
+                    bool any_from = false, any_to = false, direct_from_only = true, direct_to_only = true;
+                    for (const std::size_t u : u_list) {
+                        std::vector<const Item*> src, snk;
+                        for (const PourLoad* load : from)
+                            for (const Item* d : load->drills)
+                                if (d->first <= layer && layer <= d->last) {
+                                    const std::vector<std::size_t> under = islands[slot]->under(*d);
+                                    if (std::find(under.begin(), under.end(), u) != under.end()) src.push_back(d);
+                                }
+                        for (const PourLoad* load : to)
+                            for (const Item* d : load->drills)
+                                if (d->first <= layer && layer <= d->last) {
+                                    const std::vector<std::size_t> under = islands[slot]->under(*d);
+                                    if (std::find(under.begin(), under.end(), u) != under.end()) snk.push_back(d);
+                                }
+                        const bool direct_from = !src.empty(), direct_to = !snk.empty();
+                        if (direct_from) any_from = true;
+                        if (direct_to) any_to = true;
+                        if (!direct_from)
+                            for (std::size_t vi = 0; vi < inter_vias.size(); ++vi)
+                                if (via_is_src[vi] && inter_vias[vi].hit_pairs.count({slot, u}) != 0) src.push_back(inter_vias[vi].item);
+                        if (!direct_to)
+                            for (std::size_t vi = 0; vi < inter_vias.size(); ++vi)
+                                if (!via_is_src[vi] && inter_vias[vi].hit_pairs.count({slot, u}) != 0) snk.push_back(inter_vias[vi].item);
+                        if (src.empty() || snk.empty() || need <= 0) continue;
+                        std::vector<Point> neck_u;
+                        const Nm w_u = islands[slot]->width_between(u, src, snk, need, &neck_u);
+                        width_sum += w_u;
+                        if (w_u > 0) {
+                            if (!direct_from) direct_from_only = false;
+                            if (!direct_to) direct_to_only = false;
+                        }
+                        if (!neck_u.empty() && slot_neck[slot].empty()) slot_neck[slot] = std::move(neck_u);
+                    }
+                    has_direct_from[slot] = any_from && direct_from_only;
+                    has_direct_to[slot] = any_to && direct_to_only;
+                    r_cu[slot] = need > 0 ? static_cast<double>(width_sum) / static_cast<double>(need) : 0.0;
+                }
+                std::size_t best_slot = slot_islands.begin()->first;
+                const auto direct_sides = [&](std::size_t s) -> int {
+                    return (has_direct_from[s] ? 1 : 0) + (has_direct_to[s] ? 1 : 0);
+                };
+                for (const auto& [slot, u_list] : slot_islands) {
+                    if (r_cu[slot] > r_cu[best_slot] + eps ||
+                        (std::abs(r_cu[slot] - r_cu[best_slot]) <= eps &&
+                         (direct_sides(slot) > direct_sides(best_slot) ||
+                          (direct_sides(slot) == direct_sides(best_slot) && layers[slot] < layers[best_slot]))))
+                        best_slot = slot;
+                }
+                if (r_cu[best_slot] >= 1.0 - eps && has_direct_from[best_slot] && has_direct_to[best_slot]) return;
+                std::map<std::size_t, double> c_src, c_snk;
+                for (std::size_t vi = 0; vi < inter_vias.size(); ++vi) {
+                    const InterVia& v = inter_vias[vi];
+                    const double share = v.credit / static_cast<double>(v.comp_slots.size() - 1);
+                    for (const std::size_t slot : v.comp_slots) {
+                        if (slot == best_slot && has_direct_from[best_slot] && has_direct_to[best_slot]) continue;
+                        (via_is_src[vi] ? c_src[slot] : c_snk[slot]) += share;
+                    }
+                }
+                double r_eff_sum = 0.0, r_cu_sum = 0.0;
+                for (const auto& [slot, u_list] : slot_islands) {
+                    r_cu_sum += r_cu[slot];
+                    double r_eff = r_cu[slot];
+                    if (slot != best_slot) {
+                        const double r_via = amps > 0 ? std::min(c_src[slot], c_snk[slot]) / amps : 0.0;
+                        r_eff = std::min(r_cu[slot], r_via);
+                    } else if (!has_direct_from[best_slot] || !has_direct_to[best_slot]) {
+                        double cap_amps = 0.0;
+                        if (!has_direct_from[best_slot] && !has_direct_to[best_slot]) cap_amps = std::min(c_src[best_slot], c_snk[best_slot]);
+                        else if (!has_direct_from[best_slot]) cap_amps = c_src[best_slot];
+                        else cap_amps = c_snk[best_slot];
+                        const double r_via = amps > 0 ? cap_amps / amps : 0.0;
+                        r_eff = std::min(r_cu[best_slot], r_via);
+                    }
+                    r_eff_sum += r_eff;
+                }
+                if (r_eff_sum + eps >= 1.0) return;
+                const Nm needs_ref = needs_by_slot[best_slot];
+                const Nm has_eff = static_cast<Nm>(std::floor(r_eff_sum * static_cast<double>(needs_ref)));
+                PourFinding finding;
+                finding.net = net;
+                finding.measured = true;
+                finding.amps = amps;
+                finding.needs = needs_ref;
+                finding.has = has_eff;
+                double worst_r = std::numeric_limits<double>::infinity();
+                for (const auto& [slot, u_list] : slot_islands) {
+                    if (slot_neck[slot].empty()) continue;
+                    if (r_cu[slot] < worst_r) {
+                        worst_r = r_cu[slot];
+                        finding.neck = slot_neck[slot];
+                    }
+                }
+                std::string cause;
+                if (r_cu_sum + eps >= 1.0) cause = " (stitching-via ampacity shortfall between parallel layers; copper capacity is sufficient)";
+                else if (r_eff_sum + eps < r_cu_sum) cause = " (copper width shortfall and stitching-via ampacity shortfall across parallel layers)";
+                else cause = " (copper width shortfall across parallel layers)";
+                finding.text = place + ": " + std::to_string(amps) + " A " + who + " crosses combined parallel capacity " +
+                               std::to_string(layout::to_mm(finding.has)) + " mm equivalent where " + std::to_string(layout::to_mm(needs_ref)) + " mm is needed" + cause;
+                findings.push_back(std::move(finding));
+            };
+            judge(feeds, draws, std::min(fed, drawn), "between the pins that feed it and those that draw from it");
+            for (const PourLoad* feed : feeds) judge({feed}, draws, std::min(std::abs(feed->amps), drawn), "from " + pins_of({feed}));
+            for (const PourLoad* draw : draws) judge(feeds, {draw}, std::min(std::abs(draw->amps), fed), "to " + pins_of({draw}));
+        }
     }
     return findings;
 }
@@ -517,11 +841,15 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         plane_nodes += islands.back().count();
     }
     const std::vector<PourLoad> poured = pour_loads(board, joined);
+    std::vector<std::size_t> plane_layers;
+    std::vector<const Islands*> plane_islands;
     for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
         const Layer& on = board.rules.layers[layer];
         if (on.kind != LayerKind::plane || on.copper <= 0 || on.regions.empty()) continue;
-        for (const PourFinding& finding : judge_pours(board, layer, islands[layer], poured)) report.pours.push_back(finding.text);
+        plane_layers.push_back(layer);
+        plane_islands.push_back(&islands[layer]);
     }
+    for (const PourFinding& finding : judge_pours_stack(board, plane_layers, plane_islands, poured, drilled)) report.pours.push_back(finding.text);
     std::vector<std::size_t> parent(entries.size() + plane_nodes);
     std::iota(parent.begin(), parent.end(), std::size_t{0});
     for (const Entry& entry : entries) {
@@ -590,6 +918,37 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
         const bool tied = found != pads.end() && std::any_of(found->second.begin(), found->second.end(), [&](std::size_t pad) { return root(parent, pad) == root(parent, entry.index); });
         if (!tied) report.strays.push_back(where(*entry.item) + " on " + net_name(board, entry.item->net) + " reaches no pad of its net");
     }
+    if (!board.bus_matches.empty()) {
+        std::map<int, double> net_length;
+        for (const Entry& entry : entries) {
+            const Item& item = *entry.item;
+            if (item.kind == ItemKind::track && item.net != no_net && item.shape.count >= 2)
+                net_length[item.net] += length_of(item.shape.core[0], item.shape.core[1]);
+        }
+        for (const BusMatchGroup& group : board.bus_matches) {
+            if (group.members.size() < 2 || group.tolerance <= 0) continue;
+            double lo = std::numeric_limits<double>::max(), hi = 0;
+            std::size_t valid = 0;
+            for (const std::vector<int>& member : group.members) {
+                if (member.empty()) continue;
+                double sum = 0;
+                for (const int net : member) {
+                    const auto found = net_length.find(net);
+                    if (found != net_length.end()) sum += found->second;
+                }
+                const double avg = sum / static_cast<double>(member.size());
+                lo = std::min(lo, avg);
+                hi = std::max(hi, avg);
+                ++valid;
+            }
+            if (valid >= 2 && hi - lo > static_cast<double>(group.tolerance)) {
+                std::ostringstream line;
+                line << std::fixed << std::setprecision(2) << group.name << ": skew " << ((hi - lo) / layout::constants::nano_scale.value) << " mm exceeds "
+                     << (static_cast<double>(group.tolerance) / layout::constants::nano_scale.value) << " mm";
+                report.bus_skews.push_back(line.str());
+            }
+        }
+    }
     return report;
 }
 
@@ -612,6 +971,7 @@ std::string CheckReport::summary() const {
     section("pours too narrow for the current they carry, or not measured", pours);
     section(capped ? "vias standing in a pad of their own net, which the fabricator fills and caps" : "vias standing in a pad of their own net, where the fabricator does not fill and cap them",
             padded);
+    if (!bus_skews.empty()) section("bus match groups exceeding their skew tolerance", bus_skews);
     return out;
 }
 

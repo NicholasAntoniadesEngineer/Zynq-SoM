@@ -8,6 +8,7 @@
 #include "schgen/turn.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
@@ -15,6 +16,8 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace schgen {
@@ -23,6 +26,21 @@ using Point = RoutePoint;
 using Cell = RouteCell;
 using Leg = std::pair<Point, Point>;
 constexpr double grid_mm = 1.27;
+constexpr NamedConstant split_pass_limit{
+    "split_pass_limit", 64, "passes", "policy",
+    "maximum plan-splitting passes before terminating orthogonal leg subdivision"};
+constexpr NamedConstant cell_key_shift{
+    "cell_key_shift", 32, "bits", "definition",
+    "bit shift packing two 32-bit cell coordinates into a 64-bit occupancy key"};
+[[maybe_unused]] constexpr std::array schematic_route_registry{
+    split_pass_limit,
+    cell_key_shift};
+
+std::uint64_t pack_cell(Cell c) {
+    const auto shift = static_cast<unsigned>(cell_key_shift.value);
+    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(c.first)) << shift)
+        ^ static_cast<std::uint32_t>(c.second);
+}
 
 std::string repr(const std::string& value) {
     const char quote = value.find('\'') != std::string::npos && value.find('"') == std::string::npos ? '"' : '\'';
@@ -298,34 +316,62 @@ std::vector<Point> bfs_points(const std::vector<Point>& comp) {
 std::vector<Point> bfs_points(const PointSet& comp) { return bfs_points(comp.values()); }
 
 void split_plans(NetGeom& g) {
-    std::set<Cell> anchors;
-    for (auto p : g.label_pts.values()) anchors.insert(cell(p));
-    for (const auto& [a, b] : g.legs) { anchors.insert(cell(a)); anchors.insert(cell(b)); }
-    for (int pass = 0; pass < 64; ++pass) {
+    std::unordered_set<std::uint64_t> anchors;
+    for (auto p : g.label_pts.values()) anchors.insert(pack_cell(cell(p)));
+    for (const auto& [a, b] : g.legs) {
+        anchors.insert(pack_cell(cell(a)));
+        anchors.insert(pack_cell(cell(b)));
+    }
+    const int max_passes = static_cast<int>(split_pass_limit.value);
+    for (int pass = 0; pass < max_passes; ++pass) {
         bool changed = false;
         auto endpoints = anchors;
-        for (const auto& [a, b] : g.legs) { endpoints.insert(cell(a)); endpoints.insert(cell(b)); }
-        std::vector<Leg> out;
+        std::vector<std::vector<Cell>> seg_cells;
+        seg_cells.reserve(g.legs.size());
+        std::unordered_map<std::uint64_t, std::uint32_t> occ;
+        std::map<Leg, std::uint32_t> leg_counts;
         for (const auto& leg : g.legs) {
-            const auto segment = cells(leg.first, leg.second);
+            auto segment = cells(leg.first, leg.second);
+            if (!segment.empty()) {
+                endpoints.insert(pack_cell(segment.front()));
+                endpoints.insert(pack_cell(segment.back()));
+            }
+            for (const Cell c : segment) {
+                ++occ[pack_cell(c)];
+            }
+            ++leg_counts[leg];
+            seg_cells.push_back(std::move(segment));
+        }
+        std::vector<Leg> out;
+        out.reserve(g.legs.size());
+        for (std::size_t idx = 0; idx < g.legs.size(); ++idx) {
+            const auto& leg = g.legs[idx];
+            const auto& segment = seg_cells[idx];
+            const std::uint32_t self_count = leg_counts.at(leg);
             std::optional<Cell> cut;
-            std::set<Cell> interior;
             for (std::size_t i = 1; i + 1 < segment.size(); ++i) {
-                interior.insert(segment[i]);
-                if (!cut && endpoints.count(segment[i])) cut = segment[i];
+                if (endpoints.count(pack_cell(segment[i])) != 0) {
+                    cut = segment[i];
+                    break;
+                }
             }
             if (!cut) {
-                for (const auto& other : g.legs) {
-                    if (other == leg) continue;
-                    for (auto c : cells(other.first, other.second)) if (interior.count(c)) { cut = c; break; }
-                    if (cut) break;
+                for (std::size_t i = 1; i + 1 < segment.size(); ++i) {
+                    const auto it = occ.find(pack_cell(segment[i]));
+                    if (it != occ.end() && it->second > self_count) {
+                        cut = segment[i];
+                        break;
+                    }
                 }
             }
             if (cut && *cut != segment.front() && *cut != segment.back()) {
                 const auto mid = point(*cut);
-                out.emplace_back(leg.first, mid); out.emplace_back(mid, leg.second);
+                out.emplace_back(leg.first, mid);
+                out.emplace_back(mid, leg.second);
                 changed = true;
-            } else out.push_back(leg);
+            } else {
+                out.push_back(leg);
+            }
         }
         g.legs = std::move(out);
         if (!changed) break;
@@ -337,6 +383,36 @@ void split_plans(NetGeom& g) {
         if (seen.emplace(a <= b ? Leg{a, b} : Leg{b, a}).second) unique.emplace_back(a, b);
     }
     g.legs = std::move(unique);
+}
+
+void merge_collinear_legs(NetGeom& g) {
+    bool merged = true;
+    while (merged) {
+        merged = false;
+        std::map<Point, std::vector<std::size_t>> incident;
+        for (std::size_t i = 0; i < g.legs.size(); ++i) {
+            incident[g.legs[i].first].push_back(i);
+            incident[g.legs[i].second].push_back(i);
+        }
+        for (const auto& [pt, idxs] : incident) {
+            if (idxs.size() != 2) continue;
+            if (idxs[0] == idxs[1]) continue;
+            if (g.pin_parts.count(pt) != 0) continue;
+            if (g.power_pts.contains(pt)) continue;
+            if (g.label_pts.contains(pt)) continue;
+            const auto& l0 = g.legs[idxs[0]];
+            const auto& l1 = g.legs[idxs[1]];
+            const Point u = l0.first == pt ? l0.second : l0.first;
+            const Point w = l1.first == pt ? l1.second : l1.first;
+            const bool collinear = (u.first == pt.first && pt.first == w.first)
+                || (u.second == pt.second && pt.second == w.second);
+            if (!collinear || u == w) continue;
+            g.legs[idxs[0]] = {u, w};
+            g.legs.erase(g.legs.begin() + static_cast<std::ptrdiff_t>(idxs[1]));
+            merged = true;
+            break;
+        }
+    }
 }
 
 void check_overlap(const std::string& net, const NetGeom& g) {
@@ -391,7 +467,8 @@ std::vector<RoutePoint> schematic_route_join(const RouteGrid& grid,
 
 SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
                                     const SchematicRoutePlacement& placement,
-                                    const SchematicSymbolResolver& symbols) {
+                                    const SchematicSymbolResolver& symbols,
+                                    const SchematicRouteOptions& options) {
     RouteGrid grid;
     std::map<std::string, std::string> net_of_pin;
     std::map<std::string, NetGeom> geoms;
@@ -457,6 +534,20 @@ SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
     for (const auto& box : placement.boxes) {
         check_range({box.x0, box.y0}); check_range({box.x1, box.y1});
         grid.block_box(box.x0, box.y0, box.x1, box.y1, grid_mm);
+        if (options.clearance_aware) {
+            if (visual_text_kind(box.kind)) {
+                std::string exempt;
+                const std::string label_prefix = "label:";
+                if (box.kind == "label" && box.owner.rfind(label_prefix, 0) == 0) {
+                    exempt = box.owner.substr(label_prefix.size());
+                }
+                grid.block_box_clear(box.x0, box.y0, box.x1, box.y1, grid_mm,
+                                     options.wire_clearance, exempt);
+            } else if (box.kind == "body" && !box.rail.empty()) {
+                grid.block_box_clear(box.x0, box.y0, box.x1, box.y1, grid_mm,
+                                     options.wire_clearance, box.rail);
+            }
+        }
     }
     for (const auto& [net, paths] : placement.plans) {
         const auto found = geoms.find(net);
@@ -482,15 +573,27 @@ SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
             const bool bridged = placement.label_bridged.count(net.name) ||
                 (net.net_class == "port" && comps.size() > 1 && std::all_of(comps.begin(), comps.end(),
                     [&](const auto& comp) { return intersects(comp, g.label_pts); }));
+            bool used_bfs = false;
             if (bridged) {
                 for (const auto& comp : comps) if (!intersects(comp, g.label_pts))
                     throw SchematicRouteError("label-bridged net " + net.name + ": islet " + islet(comp) +
                         "… has no " + net.name + " label — opens forbidden");
             } else while (comps.size() > 1) {
+                used_bfs = true;
                 std::stable_sort(comps.begin(), comps.end(), [](const auto& a, const auto& b) { return a.size() > b.size(); });
                 std::vector<Point> path;
                 const auto a = bfs_points(comps[0]), b = bfs_points(comps[1]);
-                try { path = route_bfs_join(grid, net.name, a, b, grid_mm); }
+                try {
+                    if (options.clearance_aware) {
+                        RouteJoinOptions join_options;
+                        join_options.bend_penalty = options.bend_penalty;
+                        join_options.proximity_penalty = options.proximity_penalty;
+                        join_options.clearance_aware = true;
+                        path = route_dijkstra_join(grid, net.name, a, b, grid_mm, join_options);
+                    } else {
+                        path = route_bfs_join(grid, net.name, a, b, grid_mm);
+                    }
+                }
                 catch (const std::runtime_error&) {
                     throw SchematicRouteError("net " + net.name + ": no free corridor joins its parts — placement must expand");
                 }
@@ -499,11 +602,14 @@ SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
                     g.legs.emplace_back(path[i - 1], path[i]);
                 }
                 auto next = components(g);
-                // Near-grid floating points can quantize together without
-                // joining the original graph. Fail instead of looping forever.
                 if (next.size() >= comps.size())
                     throw SchematicRouteError("net " + net.name + ": grid join made no connectivity progress");
                 comps = std::move(next);
+            }
+            if (options.post_bfs_split && used_bfs) {
+                split_plans(g);
+                merge_collinear_legs(g);
+                check_overlap(net.name, g);
             }
             if (net.net_class == "port" && g.label_pts.size() == 0)
                 throw SchematicRouteError("PORT net " + net.name + ": no label placed");
@@ -528,8 +634,21 @@ SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
 
 SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
                                     const SchematicRoutePlacement& placement,
+                                    const SchematicSymbolResolver& symbols) {
+    return route_schematic(circuit, placement, symbols, SchematicRouteOptions{});
+}
+
+SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
+                                    const SchematicRoutePlacement& placement,
+                                    SymbolLibrary& library,
+                                    const SchematicRouteOptions& options) {
+    return route_schematic(circuit, placement, [&library](const std::string& id) -> const SymbolDef& { return library.get(id); }, options);
+}
+
+SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
+                                    const SchematicRoutePlacement& placement,
                                     SymbolLibrary& library) {
-    return route_schematic(circuit, placement, [&library](const std::string& id) -> const SymbolDef& { return library.get(id); });
+    return route_schematic(circuit, placement, library, SchematicRouteOptions{});
 }
 
 SheetGeometry schematic_route_geometry(const SchematicRoutePlacement& placement, const SchematicRoutedSheet& routed) {

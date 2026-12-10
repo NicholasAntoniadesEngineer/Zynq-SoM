@@ -1,6 +1,8 @@
+#include "schgen/route_ampacity.hpp"
 #include "schgen/route_board.hpp"
 #include "schgen/route_check.hpp"
 #include "schgen/route_guard.hpp"
+#include "schgen/route_meander.hpp"
 #include "schgen/route_pair.hpp"
 #include "schgen/route_power.hpp"
 #include "schgen/route_run.hpp"
@@ -1035,6 +1037,230 @@ void flat_spine_arena_equivalence_and_multilayer() {
     require(fault_summary(clean).empty(), "FlatSpineArena board must pass verify cleanly: " + fault_summary(clean));
 }
 
+void parallel_multilayer_power_split_and_stitch() {
+    using namespace fixture;
+    const int gnd = 0, vhigh = 1, sig = 2;
+    const std::size_t in3 = 3, in4 = 4, bot8 = 7;
+    const Nm split_w = 36 * unit;
+    const Nm split_h = 16 * unit;
+    const Nm src_x = 6 * unit;
+    const Nm snk_x = 30 * unit;
+    const Nm mid_x = 18 * unit;
+    const Nm mid_y = 8 * unit;
+    const Nm fence_step = 7 * unit / 10;
+    const double high_amps = 6.8;
+    const double half_share = 0.5;
+    const Nm single_need = width_for(high_amps, inner_copper, true);
+    require(single_need > split_h, "6.8 A on 0.5 oz inner copper must exceed single-layer corridor width");
+
+    Board board;
+    board.outline = {0, 0, split_w, split_h};
+    const Region gnd_full{gnd, {{0, 0}, {split_w, 0}, {split_w, split_h}, {0, split_h}}, 0, power_clear, power_width, 0};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {gnd_full}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In3.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In4.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In5.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In6.Cu", LayerKind::plane, gnd, {gnd_full}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0},
+        {"POWER", power_width, power_clear, 0},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, bot8}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.references = {gnd};
+    board.nets = {{"GND", 1}, {"+VHIGH", 1}, {"SIG_TEST", 0}};
+    board.fixed.push_back(rect_pad(vhigh, {src_x, mid_y}, heavy_pad_half, heavy_pad_half, "J1.1", 0));
+    board.fixed.push_back(rect_pad(vhigh, {snk_x, mid_y}, heavy_pad_half, heavy_pad_half, "U1.1", 0));
+    board.pin_current["J1.1"] = high_amps;
+    board.pin_current["U1.1"] = -high_amps;
+    board.validate();
+
+    const Nm cell = static_cast<Nm>(constants::power_cell.value);
+    const PlanRules rules{power_clear, power_width, true};
+    const PowerVariant variant = power_variant(0);
+    const World base_world(board);
+    const PowerSite site3 = power_site(base_world, {vhigh}, cell, rules, {in3, in4});
+    const PowerPlan plan3 = plan_power(base_world, site3, in3, {vhigh}, cell, variant, rules, {{vhigh, half_share}});
+    PowerSite site4 = site3;
+    for (const PinDrop& drop : plan3.drops) site4.dropped_pins[drop.pin] = drop.vias;
+    for (Item& item : drop_items(board, plan3.drops)) site4.held.push_back(std::move(item));
+    const PowerPlan plan4 = plan_power(base_world, site4, in4, {vhigh}, cell, variant, rules, {{vhigh, half_share}});
+
+    const std::vector<PowerPlan> plans{plan3, plan4};
+    const std::map<int, std::vector<std::size_t>> split_layers{{vhigh, {in3, in4}}};
+    const std::map<std::pair<int, std::size_t>, double> rail_shares{{{vhigh, in3}, half_share}, {{vhigh, in4}, half_share}};
+    const SplitStitch stitched = stitch_split_rails(board, plans, split_layers, rail_shares, rules);
+    require(!stitched.stitches.empty(), "stitch_split_rails must place at least one stitching via");
+    for (const Item& st : stitched.stitches)
+        require(st.kind == ItemKind::via && st.owner == planned_stitch, "stitch_split_rails must tag every stitch via with planned_stitch");
+    require(stitched.achieved_ratios.count({vhigh, in3}) != 0 && stitched.achieved_ratios.count({vhigh, in4}) != 0,
+            "stitch_split_rails must report achieved_ratios on both split layers");
+    const double ratio_sum = stitched.achieved_ratios.at({vhigh, in3}) + stitched.achieved_ratios.at({vhigh, in4});
+    require(ratio_sum >= 1.0 - constants::split_ratio_eps.value,
+            "combined achieved_ratios across In3.Cu + In4.Cu must be >= 1.0: " + std::to_string(ratio_sum));
+    require(stitched.findings.empty(), "stitch_split_rails must report zero stack findings on split 6.8 A rail");
+
+    board.rules.layers[in3].kind = LayerKind::plane;
+    board.rules.layers[in3].regions = plan3.regions;
+    board.rules.layers[in3].plane_net = vhigh;
+    board.rules.layers[in4].kind = LayerKind::plane;
+    board.rules.layers[in4].regions = plan4.regions;
+    board.rules.layers[in4].plane_net = vhigh;
+    std::vector<PinDrop> all_drops;
+    all_drops.insert(all_drops.end(), plan3.drops.begin(), plan3.drops.end());
+    all_drops.insert(all_drops.end(), plan4.drops.begin(), plan4.drops.end());
+    all_drops.insert(all_drops.end(), stitched.extra_drops.begin(), stitched.extra_drops.end());
+    const std::vector<Item> drop_copper = drop_items(board, all_drops);
+    std::vector<Item> full_copper = drop_copper;
+    full_copper.insert(full_copper.end(), stitched.stitches.begin(), stitched.stitches.end());
+
+    const CheckReport full_check = verify(board, full_copper);
+    require(full_check.ok(), "stitched parallel split power stack must pass verify cleanly: " + fault_summary(full_check));
+    require(full_check.shorts.empty() && full_check.clearances.empty() && full_check.opens.empty() && full_check.pours.empty() && full_check.starved.empty(),
+            "stitched parallel split power stack must have zero shorts, clearances, opens, pours, and starved findings");
+
+    const CheckReport no_stitch_check = verify(board, drop_copper);
+    require(!no_stitch_check.ok() && !no_stitch_check.pours.empty(),
+            "removing all stitching vias from split 6.8 A rail must fail verify with a pour/stitching shortfall");
+
+    Board guard_board = board;
+    for (const Item& item : full_copper) guard_board.fixed.push_back(item);
+    guard_board.validate();
+    World guard_world(guard_board);
+    PourGuard guard(guard_world, {in3, in4}, true, {}, {});
+    const Item mid_via = via(guard_board, sig, {mid_x, mid_y});
+    require(guard.admits(mid_via), "PourGuard on split stack must admit a single non-starving via in the middle");
+    std::size_t admitted_fence = 0;
+    bool rejected_fence = false;
+    for (Nm y = unit; y <= split_h - unit; y += fence_step) {
+        const Item picket = via(guard_board, sig, {mid_x, y});
+        if (guard_world.conflict(picket)) continue;
+        if (guard.admits(picket)) {
+            guard_world.add(picket);
+            ++admitted_fence;
+        } else {
+            rejected_fence = true;
+            break;
+        }
+    }
+    require(admitted_fence > 0 && rejected_fence,
+            "PourGuard on split stack must admit initial vias and reject a picket fence starving both layers below combined 1.0 capacity");
+}
+
+void bus_skew_3w_meander_and_interpair() {
+    using namespace fixture;
+    const int gnd = 0;
+    const std::size_t rear = four_layers - 1;
+    const Nm bus_w = 36 * unit;
+    const Nm bus_h = 24 * unit;
+    const Nm x_start = 4 * unit;
+    const Nm bus_tol = 25 * unit / 10;
+    const Nm pair_bus_tol = 15 * unit / 10;
+
+    Board se_board;
+    se_board.outline = {0, 0, bus_w, bus_h};
+    const Region gnd_region{gnd, {{0, 0}, {bus_w, 0}, {bus_w, bus_h}, {0, bus_h}}, 0, clearance, track_width, 0};
+    se_board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {gnd_region}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::plane, gnd, {gnd_region}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    se_board.rules.classes = {
+        {"Default", track_width, clearance, 0},
+        {"POWER", power_width, power_clear, 0},
+        {"DIFF", pair_width, clearance, 0, pair_width, pair_gap},
+    };
+    se_board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+    se_board.rules.edge_clearance = edge_clear;
+    se_board.rules.hole_clearance = hole_clear;
+    se_board.rules.hole_spacing = hole_space;
+    se_board.rules.least_track = least_track;
+    se_board.rules.pad_vias = true;
+    se_board.references = {gnd};
+    se_board.nets = {{"GND", 1}, {"D0", 0, true}, {"D1", 0, true}, {"D2", 0, true}, {"D3", 0, true}};
+    const std::array<Nm, 4> se_lens{10 * unit, 12 * unit, 14 * unit, 22 * unit};
+    const std::array<Nm, 4> se_ys{4 * unit, 9 * unit, 14 * unit, 19 * unit};
+    for (std::size_t i = 0; i < se_lens.size(); ++i) {
+        const int net = static_cast<int>(i + 1);
+        se_board.fixed.push_back(rect_pad(net, {x_start, se_ys[i]}, pad_half, pad_half, "U1." + std::to_string(i + 1), 0));
+        se_board.fixed.push_back(rect_pad(net, {x_start + se_lens[i], se_ys[i]}, pad_half, pad_half, "U2." + std::to_string(i + 1), 0));
+    }
+    se_board.bus_matches.push_back({"BUS:SD", bus_tol, {{1}, {2}, {3}, {4}}});
+    se_board.validate();
+
+    World se_world(se_board);
+    for (std::size_t i = 0; i < se_lens.size(); ++i) {
+        const int net = static_cast<int>(i + 1);
+        se_world.add(track(se_board, net, 0, {x_start, se_ys[i]}, {x_start + se_lens[i], se_ys[i]}));
+    }
+    const MeanderReport se_report = match_buses(se_world);
+    require(se_report.groups == 1, "single-ended bus match must report 1 group");
+    require(se_report.waves > 0, "single-ended bus match must insert trombone meander waves");
+    require(se_report.added_length > 0, "single-ended bus match must add copper length");
+    require(se_report.group_skews.size() == 1, "single-ended bus match must report one group skew entry");
+    require(se_report.group_skews[0].skew_after < se_report.group_skews[0].skew_before,
+            "single-ended bus skew must strictly decrease after meandering");
+    require(se_report.group_skews[0].matched && se_report.group_skews[0].skew_after <= static_cast<double>(bus_tol),
+            "single-ended bus skew must finish within 2.5 mm tolerance");
+    const CheckReport se_check = verify(se_board, se_world.routed());
+    require(se_check.ok(), "meandered single-ended bus must pass verify cleanly: " + fault_summary(se_check));
+    require(se_check.shorts.empty() && se_check.clearances.empty() && se_check.splits.empty() && se_check.bus_skews.empty(),
+            "meandered single-ended bus must have zero shorts, clearances, split crossings, and bus_skews");
+
+    Board dp_board = se_board;
+    dp_board.fixed.clear();
+    dp_board.bus_matches.clear();
+    dp_board.nets = {{"GND", 1}, {"P0", 2, true}, {"N0", 2, true}, {"P1", 2, true}, {"N1", 2, true}};
+    const int p0 = 1, n0 = 2, p1 = 3, n1 = 4;
+    dp_board.pairs.insert({p0, n0});
+    dp_board.pairs.insert({p1, n1});
+    dp_board.pair_skew["P0"] = pair_skew;
+    dp_board.pair_skew["P1"] = pair_skew;
+    const Nm d_pair = pair_width + pair_gap;
+    const Nm dp_pad_h = pair_width / 2;
+    const Nm short_len = 14 * unit;
+    const Nm long_len = 20 * unit;
+    const Nm pair0_y = 7 * unit;
+    const Nm pair1_y = 17 * unit;
+    dp_board.fixed.push_back(rect_pad(p0, {x_start, pair0_y}, pad_half, dp_pad_h, "U1.1", 0));
+    dp_board.fixed.push_back(rect_pad(n0, {x_start, pair0_y + d_pair}, pad_half, dp_pad_h, "U1.2", 0));
+    dp_board.fixed.push_back(rect_pad(p0, {x_start + short_len, pair0_y}, pad_half, dp_pad_h, "J1.1", 0));
+    dp_board.fixed.push_back(rect_pad(n0, {x_start + short_len, pair0_y + d_pair}, pad_half, dp_pad_h, "J1.2", 0));
+    dp_board.fixed.push_back(rect_pad(p1, {x_start, pair1_y}, pad_half, dp_pad_h, "U1.3", 0));
+    dp_board.fixed.push_back(rect_pad(n1, {x_start, pair1_y + d_pair}, pad_half, dp_pad_h, "U1.4", 0));
+    dp_board.fixed.push_back(rect_pad(p1, {x_start + long_len, pair1_y}, pad_half, dp_pad_h, "J1.3", 0));
+    dp_board.fixed.push_back(rect_pad(n1, {x_start + long_len, pair1_y + d_pair}, pad_half, dp_pad_h, "J1.4", 0));
+    dp_board.bus_matches.push_back({"PAIR_BUS:LVDS", pair_bus_tol, {{p0, n0}, {p1, n1}}});
+    dp_board.validate();
+
+    World dp_world(dp_board);
+    dp_world.add(track(dp_board, p0, 0, {x_start, pair0_y}, {x_start + short_len, pair0_y}));
+    dp_world.add(track(dp_board, n0, 0, {x_start, pair0_y + d_pair}, {x_start + short_len, pair0_y + d_pair}));
+    dp_world.add(track(dp_board, p1, 0, {x_start, pair1_y}, {x_start + long_len, pair1_y}));
+    dp_world.add(track(dp_board, n1, 0, {x_start, pair1_y + d_pair}, {x_start + long_len, pair1_y + d_pair}));
+    const MeanderReport dp_report = match_buses(dp_world);
+    require(dp_report.groups == 1 && dp_report.waves > 0 && dp_report.added_length > 0,
+            "inter-pair LVDS bus match must meander the shorter differential pair");
+    require(dp_report.group_skews.size() == 1 && dp_report.group_skews[0].skew_after < dp_report.group_skews[0].skew_before,
+            "inter-pair LVDS bus skew must strictly decrease");
+    const CheckReport dp_check = verify(dp_board, dp_world.routed());
+    require(dp_check.ok() && dp_check.bus_skews.empty(),
+            "meandered inter-pair LVDS bus must pass verify cleanly: " + fault_summary(dp_check));
+    const double intra_skew = std::abs(net_copper_length(dp_world, p0) - net_copper_length(dp_world, n0));
+    require(intra_skew <= static_cast<double>(dp_board.skew_of(p0, n0)),
+            "intra-pair skew of meandered P0/N0 must remain within its pair skew tolerance");
+}
+
 }
 
 int main() {
@@ -1055,6 +1281,8 @@ int main() {
         prune_overhang_stacked_and_acute_bends();
         diff_pair_stub_yield_no_short_hop();
         flat_spine_arena_equivalence_and_multilayer();
+        parallel_multilayer_power_split_and_stitch();
+        bus_skew_3w_meander_and_interpair();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

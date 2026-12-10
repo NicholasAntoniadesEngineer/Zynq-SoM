@@ -10,6 +10,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <tuple>
 
 namespace schgen::route {
 namespace {
@@ -41,9 +42,15 @@ double distance_to(Point at, const Box& box) {
     return std::sqrt(across * across + down * down);
 }
 
+double min_distance_to_boxes(Point at, const std::vector<Box>& boxes) {
+    double best = std::numeric_limits<double>::infinity();
+    for (const Box& box : boxes) best = std::min(best, distance_to(at, box));
+    return best;
 }
 
-PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare, const std::map<std::size_t, const Islands*>& prebuilt)
+}
+
+PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare, const std::map<std::size_t, const Islands*>& prebuilt, const std::map<int, double>& shares)
     : world_(world), spare_(spare), seen_(world.board().fixed.size()) {
     const Board& board = world.board();
     std::vector<const Item*> drilled;
@@ -60,18 +67,57 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
     const Nm coarse = static_cast<Nm>(constants::current_cell.value);
     Nm widest = 0;
     for (const ViaKind& kind : board.rules.vias) widest = std::max(widest, kind.pad);
+    std::vector<std::size_t> active_layers;
+    std::map<std::size_t, std::vector<const PourLoad*>> carried_by_layer;
+    std::map<int, std::size_t> net_layer_count;
     for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
         const Layer& on = board.rules.layers[layer];
         if (on.kind != LayerKind::plane || on.copper <= 0 || on.regions.empty() || std::find(layers.begin(), layers.end(), layer) == layers.end()) continue;
         std::vector<const PourLoad*> carried;
+        std::set<int> layer_nets;
         for (const PourLoad& load : loads)
-            if (load.amps != 0 && !load.pads.empty() && board.references.count(load.net) == 0 && on.carries(load.net)) carried.push_back(&load);
+            if (load.amps != 0 && !load.pads.empty() && board.references.count(load.net) == 0 && on.carries(load.net)) {
+                carried.push_back(&load);
+                layer_nets.insert(load.net);
+            }
         if (carried.empty()) continue;
         const auto existing = prebuilt.find(layer);
         const Islands* source_islands = existing != prebuilt.end() ? existing->second : nullptr;
         if (!source_islands) source_islands = &islands_.emplace(layer, Islands(board, layer, all_drilled())).first->second;
         island_refs_[layer] = source_islands;
-        const Islands& islands = *source_islands;
+        active_layers.push_back(layer);
+        carried_by_layer.emplace(layer, std::move(carried));
+        for (const int net : layer_nets) ++net_layer_count[net];
+    }
+    std::set<int> multi_nets;
+    std::map<int, std::vector<Box>> feed_boxes, draw_boxes;
+    std::map<int, std::vector<const Item*>> stitch_vias;
+    if (shares.empty()) {
+        for (const auto& [net, count] : net_layer_count)
+            if (count >= 2) multi_nets.insert(net);
+        if (!multi_nets.empty()) {
+            for (const PourLoad& load : loads) {
+                if (load.amps == 0 || load.pads.empty() || multi_nets.count(load.net) == 0) continue;
+                std::vector<Box>& dst = load.amps > 0 ? feed_boxes[load.net] : draw_boxes[load.net];
+                for (const Item* pad : load.pads) dst.push_back(pad->shape.bound());
+            }
+            for (const Item* item : all_drilled()) {
+                if (item->kind != ItemKind::via || multi_nets.count(item->net) == 0) continue;
+                std::size_t hit_layers = 0;
+                for (const std::size_t layer : active_layers) {
+                    if (item->first > layer || layer > item->last) continue;
+                    const Islands& on_isl = *island_refs_.at(layer);
+                    const std::vector<std::size_t> under = on_isl.under(*item);
+                    if (std::any_of(under.begin(), under.end(), [&](std::size_t u) { return on_isl.net(u) == item->net; })) ++hit_layers;
+                }
+                if (hit_layers >= 2) stitch_vias[item->net].push_back(item);
+            }
+        }
+    }
+    for (const std::size_t layer : active_layers) {
+        const Layer& on = board.rules.layers[layer];
+        const std::vector<const PourLoad*>& carried = carried_by_layer.at(layer);
+        const Islands& islands = *island_refs_.at(layer);
         const bool inner = layer > 0 && layer + 1 < board.rules.layers.size();
         const Nm reach = islands.reach(), least = islands.least();
         const std::size_t slack = cells_for(static_cast<Nm>(std::ceil(static_cast<double>(widest + 2 * reach) / constants::diagonal_share.value)), coarse) + 2;
@@ -79,17 +125,37 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
         struct Side {
             const PourLoad* load = nullptr;
             std::vector<std::size_t> cells;
+            bool has_direct = false;
         };
         std::map<std::size_t, std::vector<Side>> feeding, drawing;
         for (const PourLoad* load : carried) {
             const ViaKind& kind = board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(load->net)].net_class].via];
             std::map<std::size_t, std::vector<std::size_t>> marks;
+            std::set<std::size_t> direct_islands;
             for (const Item* item : load->drills)
                 if (item->first <= layer && layer <= item->last)
                     for (const std::size_t island : islands.under(*item)) {
                         const std::vector<std::size_t> found = marked(picture_of(island), item->shape, coarse);
                         marks[island].insert(marks[island].end(), found.begin(), found.end());
+                        direct_islands.insert(island);
                     }
+            if (multi_nets.count(load->net) != 0) {
+                const auto sv = stitch_vias.find(load->net);
+                if (sv != stitch_vias.end()) {
+                    std::vector<Box> my_boxes;
+                    for (const Item* pad : load->pads) my_boxes.push_back(pad->shape.bound());
+                    const std::vector<Box>& opp_boxes = load->amps > 0 ? draw_boxes[load->net] : feed_boxes[load->net];
+                    for (const Item* v : sv->second) {
+                        if (v->first > layer || layer > v->last) continue;
+                        if (!opp_boxes.empty() && min_distance_to_boxes(v->shape.core[0], my_boxes) > min_distance_to_boxes(v->shape.core[0], opp_boxes)) continue;
+                        for (const std::size_t island : islands.under(*v)) {
+                            if (islands.net(island) != load->net || direct_islands.count(island) != 0) continue;
+                            const std::vector<std::size_t> found = marked(picture_of(island), v->shape, coarse);
+                            marks[island].insert(marks[island].end(), found.begin(), found.end());
+                        }
+                    }
+                }
+            }
             if (marks.empty()) {
                 const Nm landing = kind.pad + coarse;
                 for (const Item* pad : load->pads) {
@@ -126,7 +192,7 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
             for (auto& [island, cells] : marks) {
                 std::sort(cells.begin(), cells.end());
                 cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
-                if (!cells.empty()) (load->amps > 0 ? feeding : drawing)[island].push_back({load, std::move(cells)});
+                if (!cells.empty()) (load->amps > 0 ? feeding : drawing)[island].push_back({load, std::move(cells), direct_islands.count(island) != 0});
             }
         }
         std::set<std::size_t> touched;
@@ -158,6 +224,7 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
                     Pin pin;
                     pin.amps = side.load->amps;
                     for (const Item* pad : side.load->pads) pin.pads.push_back(static_cast<std::size_t>(pad - &world_.item(0)));
+                    pin.has_direct = side.has_direct;
                     pin.settled = std::any_of(side.load->drills.begin(), side.load->drills.end(), [&](const Item* item) { return item->first <= layer && layer <= item->last; });
                     pin.landed = pin.settled;
                     pin.band = side.cells;
@@ -184,10 +251,18 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
                         if (next_column >= 0 && next_row >= 0 && next_column < picture.columns && next_row < picture.rows)
                             pour.sides[static_cast<std::size_t>(row * picture.columns + column)] |= static_cast<std::uint8_t>(1u << side);
                     }
-            const auto judge = [&](const std::vector<std::size_t>& from, const std::vector<std::size_t>& to, double amps) {
-                const Nm needs = width_for(amps, on.copper, inner);
+            const auto share_it = shares.find(pour.net);
+            const auto judge = [&](const std::vector<std::size_t>& from, const std::vector<std::size_t>& to, double amps, CutKind kind, std::size_t pin_pad) {
+                const Nm full = width_for(amps, on.copper, inner);
+                const Nm needs = (share_it != shares.end() && share_it->second < 1.0)
+                                     ? static_cast<Nm>(std::ceil(static_cast<double>(full) * std::max(0.0, share_it->second)))
+                                     : full;
                 if (needs <= least) return;
                 Judge one;
+                one.full_need = full;
+                one.amps = amps;
+                one.kind = kind;
+                one.pin_pad = pin_pad;
                 one.need = cells_for(needs, coarse);
                 one.cap = one.need + slack;
                 one.from = from;
@@ -201,9 +276,11 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
                 one.absorbed.assign(to.size(), 0);
                 pour.judges.push_back(std::move(one));
             };
-            judge(feed_pins, draw_pins, std::min(fed, drawn));
-            for (const std::size_t feed : feed_pins) judge({feed}, draw_pins, std::min(std::abs(pour.pins[feed].amps), drawn));
-            for (const std::size_t draw : draw_pins) judge(feed_pins, {draw}, std::min(std::abs(pour.pins[draw].amps), fed));
+            judge(feed_pins, draw_pins, std::min(fed, drawn), CutKind::total, 0);
+            for (const std::size_t feed : feed_pins)
+                judge({feed}, draw_pins, std::min(std::abs(pour.pins[feed].amps), drawn), CutKind::feed, pour.pins[feed].pads.empty() ? std::size_t{0} : pour.pins[feed].pads.front());
+            for (const std::size_t draw : draw_pins)
+                judge(feed_pins, {draw}, std::min(std::abs(pour.pins[draw].amps), fed), CutKind::draw, pour.pins[draw].pads.empty() ? std::size_t{0} : pour.pins[draw].pads.front());
             if (pour.judges.empty()) continue;
             for (std::size_t one = 0; one < pour.judges.size(); ++one)
                 for (std::size_t earlier = 0; earlier < one && !pour.judges[one].twin; ++earlier) {
@@ -219,18 +296,190 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
             pours_.push_back(std::move(pour));
         }
     }
+    if (shares.empty() && !multi_nets.empty()) {
+        using GroupKey = std::tuple<int, CutKind, std::size_t>;
+        std::map<GroupKey, std::vector<std::pair<std::size_t, std::size_t>>> grouped;
+        for (std::size_t pi = 0; pi < pours_.size(); ++pi) {
+            if (multi_nets.count(pours_[pi].net) == 0) continue;
+            for (std::size_t ji = 0; ji < pours_[pi].judges.size(); ++ji) {
+                const Judge& judge = pours_[pi].judges[ji];
+                grouped[{pours_[pi].net, judge.kind, judge.pin_pad}].emplace_back(pi, ji);
+            }
+        }
+        for (const auto& [key, members] : grouped) {
+            std::set<std::size_t> distinct_layers;
+            for (const auto& [pi, ji] : members) distinct_layers.insert(pours_[pi].layer);
+            if (distinct_layers.size() < 2) continue;
+            const std::size_t group_idx = groups_.size();
+            ParallelGroup group;
+            group.net = std::get<0>(key);
+            group.kind = std::get<1>(key);
+            group.pin_pad = std::get<2>(key);
+            for (const auto& [pi, ji] : members) {
+                Pour& pour = pours_[pi];
+                Judge& judge = pour.judges[ji];
+                pour.parallel = true;
+                judge.group = group_idx;
+                group.amps = std::max(group.amps, judge.amps);
+                group.legs.push_back({pi, ji, judge.full_need, 0.0});
+            }
+            compute_via_caps(group, false);
+            groups_.push_back(std::move(group));
+        }
+    }
+}
+
+void PourGuard::compute_via_caps(ParallelGroup& group, bool routed) {
+    const std::size_t last = routed ? world_.size() : world_.board().fixed.size();
+    const std::vector<PourLoad> loads = loads_of(group.net, routed);
+    std::map<const Item*, double> via_load_amps;
+    std::map<std::size_t, const PourLoad*> load_by_pad;
+    for (const PourLoad& load : loads) {
+        for (const Item* pad : load.pads) load_by_pad[static_cast<std::size_t>(pad - &world_.item(0))] = &load;
+        if (load.amps == 0) continue;
+        std::size_t via_count = 0;
+        for (const Item* d : load.drills)
+            if (d->kind == ItemKind::via) ++via_count;
+        if (via_count == 0) continue;
+        const double per_via = std::abs(load.amps) / static_cast<double>(via_count);
+        for (const Item* d : load.drills)
+            if (d->kind == ItemKind::via) via_load_amps[d] += per_via;
+    }
+    std::vector<Box> from_boxes, to_boxes;
+    std::map<std::size_t, double> r_cu_layer;
+    std::map<std::size_t, bool> direct_from_layer, direct_to_layer;
+    bool any_direct_from = false, any_direct_to = false;
+    std::map<std::pair<std::size_t, std::size_t>, std::vector<std::size_t>> legs_at;
+    for (std::size_t li = 0; li < group.legs.size(); ++li) {
+        const ParallelLeg& leg = group.legs[li];
+        const Pour& pour = pours_[leg.pour];
+        const Judge& judge = pour.judges[leg.judge];
+        const Islands& islands = *island_refs_.at(pour.layer);
+        legs_at[{pour.layer, pour.island}].push_back(li);
+        const double r_leg = leg.full_need > 0 ? static_cast<double>(judge.flow) * static_cast<double>(pour.picture.step) / static_cast<double>(leg.full_need) : 0.0;
+        r_cu_layer[pour.layer] += r_leg;
+        const auto check_side = [&](const std::vector<std::size_t>& side, std::vector<Box>& boxes, bool& direct_flag, bool& any_flag) {
+            for (const std::size_t p : side) {
+                const Pin& pin = pour.pins[p];
+                for (const std::size_t pad_id : pin.pads) boxes.push_back(world_.item(pad_id).shape.bound());
+                if (pin.pads.empty()) continue;
+                const auto found = load_by_pad.find(pin.pads.front());
+                if (found == load_by_pad.end()) continue;
+                for (const Item* d : found->second->drills) {
+                    if (d->first > pour.layer || pour.layer > d->last) continue;
+                    const std::vector<std::size_t> under = islands.under(*d);
+                    if (std::find(under.begin(), under.end(), pour.island) != under.end()) {
+                        direct_flag = true;
+                        any_flag = true;
+                        break;
+                    }
+                }
+            }
+        };
+        check_side(judge.from, from_boxes, direct_from_layer[pour.layer], any_direct_from);
+        check_side(judge.to, to_boxes, direct_to_layer[pour.layer], any_direct_to);
+    }
+    const double eps = constants::parallel_ratio_eps.value;
+    std::size_t best_layer = r_cu_layer.begin()->first;
+    const auto direct_sides = [&](std::size_t layer) -> int {
+        return (direct_from_layer[layer] ? 1 : 0) + (direct_to_layer[layer] ? 1 : 0);
+    };
+    for (const auto& [layer, ratio] : r_cu_layer) {
+        if (ratio > r_cu_layer[best_layer] + eps ||
+            (std::abs(ratio - r_cu_layer[best_layer]) <= eps &&
+             (direct_sides(layer) > direct_sides(best_layer) || (direct_sides(layer) == direct_sides(best_layer) && layer < best_layer))))
+            best_layer = layer;
+    }
+    std::vector<double> c_src(group.legs.size(), 0.0), c_snk(group.legs.size(), 0.0);
+    for (std::size_t id = 0; id < last; ++id) {
+        if (!world_.present(id)) continue;
+        const Item& v = world_.item(id);
+        if (v.net != group.net || v.kind != ItemKind::via) continue;
+        std::set<std::size_t> hit_layers;
+        std::vector<std::size_t> hit_legs;
+        for (const auto& [layer_ratio, ignored] : r_cu_layer) {
+            if (v.first > layer_ratio || layer_ratio > v.last) continue;
+            const Islands& islands = *island_refs_.at(layer_ratio);
+            for (const std::size_t u : islands.under(v)) {
+                const auto it = legs_at.find({layer_ratio, u});
+                if (it == legs_at.end()) continue;
+                hit_layers.insert(layer_ratio);
+                hit_legs.insert(hit_legs.end(), it->second.begin(), it->second.end());
+            }
+        }
+        if (hit_layers.size() < 2) continue;
+        const double rating = v.drill > 0 ? via_amps(v.drill) : 0.0;
+        const auto used = via_load_amps.find(&v);
+        const double credit = used == via_load_amps.end() ? rating : std::max(0.0, rating - used->second);
+        const double share = credit / static_cast<double>(hit_layers.size() - 1);
+        const bool is_src = min_distance_to_boxes(v.shape.core[0], from_boxes) <= min_distance_to_boxes(v.shape.core[0], to_boxes);
+        for (const std::size_t li : hit_legs) {
+            const std::size_t leg_layer = pours_[group.legs[li].pour].layer;
+            if (leg_layer == best_layer && direct_from_layer[best_layer] && direct_to_layer[best_layer]) continue;
+            (is_src ? c_src[li] : c_snk[li]) += share;
+        }
+    }
+    for (std::size_t li = 0; li < group.legs.size(); ++li) {
+        ParallelLeg& leg = group.legs[li];
+        const std::size_t leg_layer = pours_[leg.pour].layer;
+        if (leg_layer != best_layer) {
+            leg.via_cap = group.amps > 0 ? std::min(c_src[li], c_snk[li]) / group.amps : 0.0;
+        } else {
+            const bool need_src = any_direct_from && !direct_from_layer[best_layer];
+            const bool need_snk = any_direct_to && !direct_to_layer[best_layer];
+            if (need_src && need_snk) leg.via_cap = group.amps > 0 ? std::min(c_src[li], c_snk[li]) / group.amps : 0.0;
+            else if (need_src) leg.via_cap = group.amps > 0 ? c_src[li] / group.amps : 0.0;
+            else if (need_snk) leg.via_cap = group.amps > 0 ? c_snk[li] / group.amps : 0.0;
+            else leg.via_cap = std::numeric_limits<double>::infinity();
+        }
+    }
 }
 
 std::vector<PourShortfall> PourGuard::shortfalls(Nm spare) const {
     std::vector<PourShortfall> out;
     for (const Pour& pour : pours_)
         for (const Judge& judge : pour.judges) {
+            if (judge.group.has_value()) continue;
             const Nm step = pour.picture.step, needs = static_cast<Nm>(judge.need) * step, has = static_cast<Nm>(judge.flow) * step;
             if (has >= needs + spare) continue;
             PourShortfall gap{pour.net, pour.layer, needs + spare, has, {}};
             for (const std::size_t at : judge.neck) gap.neck.push_back(pour.picture.centre(at));
             out.push_back(std::move(gap));
         }
+    const double eps = constants::parallel_ratio_eps.value;
+    for (const ParallelGroup& group : groups_) {
+        if (group.legs.empty()) continue;
+        double combined = 0.0, best_r = -1.0, worst_r = std::numeric_limits<double>::infinity();
+        std::size_t ref_idx = 0;
+        std::optional<std::size_t> neck_idx;
+        for (std::size_t li = 0; li < group.legs.size(); ++li) {
+            const ParallelLeg& leg = group.legs[li];
+            const Pour& pour = pours_[leg.pour];
+            const Judge& judge = pour.judges[leg.judge];
+            const double r_cu = leg.full_need > 0 ? static_cast<double>(judge.flow) * static_cast<double>(pour.picture.step) / static_cast<double>(leg.full_need) : 0.0;
+            combined += std::min(leg.via_cap, r_cu);
+            if (r_cu > best_r) {
+                best_r = r_cu;
+                ref_idx = li;
+            }
+            if (!judge.neck.empty() && r_cu < worst_r) {
+                worst_r = r_cu;
+                neck_idx = li;
+            }
+        }
+        const ParallelLeg& ref_leg = group.legs[ref_idx];
+        const Nm needs_ref = ref_leg.full_need;
+        const double req_ratio = needs_ref > 0 ? static_cast<double>(needs_ref + spare) / static_cast<double>(needs_ref) : 1.0;
+        if (combined + eps >= req_ratio) continue;
+        const Nm has_eff = static_cast<Nm>(std::floor(combined * static_cast<double>(needs_ref)));
+        PourShortfall gap{group.net, pours_[ref_leg.pour].layer, needs_ref + spare, has_eff, {}};
+        if (neck_idx) {
+            const ParallelLeg& weak = group.legs[*neck_idx];
+            const Pour& weak_pour = pours_[weak.pour];
+            for (const std::size_t at : weak_pour.judges[weak.judge].neck) gap.neck.push_back(weak_pour.picture.centre(at));
+        }
+        out.push_back(std::move(gap));
+    }
     return out;
 }
 
@@ -384,46 +633,53 @@ void PourGuard::refresh(Pour& pour) {
             }
         }
     }
-    if (!cutting && !freeing && !landed) return;
-    std::vector<Flow> before;
-    for (std::size_t idx = 0; idx < pour.judges.size(); ++idx) {
-        Judge& judge = pour.judges[idx];
-        judge.wrote.clear();
-        bool pin_hit = false;
-        if (landed) {
-            for (const std::size_t p : judge.from)
-                if (pin_changed[p]) {
-                    pin_hit = true;
-                    break;
-                }
-            for (std::size_t i = 0; !pin_hit && i < judge.to.size(); ++i)
-                if (pin_changed[judge.to[i]]) pin_hit = true;
+    if (cutting || freeing || landed) {
+        std::vector<Flow> before;
+        for (std::size_t idx = 0; idx < pour.judges.size(); ++idx) {
+            Judge& judge = pour.judges[idx];
+            judge.wrote.clear();
+            bool pin_hit = false;
+            if (landed) {
+                for (const std::size_t p : judge.from)
+                    if (pin_changed[p]) {
+                        pin_hit = true;
+                        break;
+                    }
+                for (std::size_t i = 0; !pin_hit && i < judge.to.size(); ++i)
+                    if (pin_changed[judge.to[i]]) pin_hit = true;
+            }
+            if (pin_hit) {
+                share(pour, judge);
+                place(pour, judge);
+            }
+            bool hit_cut = false;
+            if (!pin_hit && cutting) {
+                for (const std::size_t at : newly_cut)
+                    if (judge.used[at] || judge.source_of[at] != none || judge.sink_of[at] != none) {
+                        hit_cut = true;
+                        break;
+                    }
+            }
+            const bool can_grow = judge.flow < judge.cap && (!judge.maxed || freeing || pin_hit);
+            if (!pin_hit && !hit_cut && !can_grow) continue;
+            before.push_back({idx, judge.flow, judge.path});
+            const std::size_t old_flow = judge.flow;
+            if (hit_cut || pin_hit) {
+                cut(pour, judge);
+                if (judge.flow < old_flow) judge.maxed = false;
+            }
+            if (freeing || pin_hit) judge.maxed = false;
+            if (judge.flow < judge.cap && !judge.maxed) augment(pour, judge, judge.cap);
+            label(judge);
         }
-        if (pin_hit) {
-            share(pour, judge);
-            place(pour, judge);
-        }
-        bool hit_cut = false;
-        if (!pin_hit && cutting) {
-            for (const std::size_t at : newly_cut)
-                if (judge.used[at] || judge.source_of[at] != none || judge.sink_of[at] != none) {
-                    hit_cut = true;
-                    break;
-                }
-        }
-        const bool can_grow = judge.flow < judge.cap && (!judge.maxed || freeing || pin_hit);
-        if (!pin_hit && !hit_cut && !can_grow) continue;
-        before.push_back({idx, judge.flow, judge.path});
-        const std::size_t old_flow = judge.flow;
-        if (hit_cut || pin_hit) {
-            cut(pour, judge);
-            if (judge.flow < old_flow) judge.maxed = false;
-        }
-        if (freeing || pin_hit) judge.maxed = false;
-        if (judge.flow < judge.cap && !judge.maxed) augment(pour, judge, judge.cap);
-        label(judge);
+        forget(pour, before, moved, changed);
     }
-    forget(pour, before, moved, changed);
+    if (joined && pour.parallel) {
+        std::set<std::size_t> affected_groups;
+        for (const Judge& judge : pour.judges)
+            if (judge.group.has_value()) affected_groups.insert(*judge.group);
+        for (const std::size_t group_idx : affected_groups) compute_via_caps(groups_[group_idx], true);
+    }
 }
 
 void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed) const {
@@ -522,8 +778,16 @@ PourGuard::Tile& PourGuard::tile_of(Pour& pour, const Site& key) const {
 bool PourGuard::admits(const Item& drilled) {
     if (!drilled_item(drilled)) return true;
     discover();
-    for (Pour& pour : pours_) {
+    std::vector<std::size_t> touched_pours, touched_groups;
+    for (std::size_t pour_idx = 0; pour_idx < pours_.size(); ++pour_idx) {
+        Pour& pour = pours_[pour_idx];
         if (!touches(pour, drilled)) continue;
+        if (pour.parallel) {
+            touched_pours.push_back(pour_idx);
+            for (const Judge& judge : pour.judges)
+                if (judge.group.has_value()) touched_groups.push_back(*judge.group);
+            continue;
+        }
         refresh(pour);
         const auto checked = [&](const Item& hole, bool kept) {
             if (verify_ && keeps(pour, hole) != kept)
@@ -573,14 +837,25 @@ bool PourGuard::admits(const Item& drilled) {
         }
         if (!judged(drilled)) return false;
     }
-    return true;
+    if (touched_pours.empty()) return true;
+    std::sort(touched_groups.begin(), touched_groups.end());
+    touched_groups.erase(std::unique(touched_groups.begin(), touched_groups.end()), touched_groups.end());
+    return keeps_parallel(drilled, touched_pours, touched_groups);
 }
 
 bool PourGuard::quiet(const Item& drilled) {
     if (!drilled_item(drilled)) return true;
     discover();
-    for (Pour& pour : pours_)
-        if (touches(pour, drilled) && !settle(pour)) return false;
+    for (Pour& pour : pours_) {
+        if (!touches(pour, drilled)) continue;
+        if (!settle(pour)) return false;
+        if (!pour.parallel) continue;
+        for (const Judge& judge : pour.judges) {
+            if (!judge.group.has_value()) continue;
+            for (const ParallelLeg& leg : groups_[*judge.group].legs)
+                if (!settle(pours_[leg.pour])) return false;
+        }
+    }
     return true;
 }
 
@@ -589,8 +864,22 @@ bool PourGuard::holds(int net) {
     for (Pour& pour : pours_) {
         if (pour.net != net) continue;
         refresh(pour);
-        for (const Judge& judge : pour.judges)
+        for (const Judge& judge : pour.judges) {
+            if (judge.group.has_value()) continue;
             if (judge.flow < judge.need) return false;
+        }
+    }
+    const double eps = constants::parallel_ratio_eps.value;
+    for (const ParallelGroup& group : groups_) {
+        if (group.net != net) continue;
+        double combined = 0.0;
+        for (const ParallelLeg& leg : group.legs) {
+            const Pour& pour = pours_[leg.pour];
+            const Judge& judge = pour.judges[leg.judge];
+            const double r_cu = leg.full_need > 0 ? static_cast<double>(judge.flow) * static_cast<double>(pour.picture.step) / static_cast<double>(leg.full_need) : 0.0;
+            combined += std::min(leg.via_cap, r_cu);
+        }
+        if (combined + eps < 1.0) return false;
     }
     return true;
 }
@@ -627,6 +916,11 @@ bool PourGuard::keeps(const Pour& pour, const std::vector<std::size_t>& cells) {
         if (!kept && !whole) kept = reroutes(pour, *judge, cells, wanted, static_cast<std::size_t>(constants::reroute_far.value), whole);
         if (!kept) return false;
     }
+    return keeps_connectivity(pour, cells);
+}
+
+bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells) {
+    if (cells.empty()) return true;
     const IslandPicture& picture = pour.picture;
     const std::size_t total_cells = picture.copper.size();
     Scratch& work = scratch_;
@@ -816,6 +1110,112 @@ bool PourGuard::keeps(const Pour& pour, const std::vector<std::size_t>& cells) {
     return false;
 }
 
+bool PourGuard::keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups) {
+    for (const std::size_t pour_idx : touched_pours) refresh(pours_[pour_idx]);
+    for (const std::size_t group_idx : touched_groups)
+        for (const ParallelLeg& leg : groups_[group_idx].legs) refresh(pours_[leg.pour]);
+    std::map<std::size_t, std::vector<std::size_t>> touched_cells;
+    std::vector<std::pair<std::int32_t, std::size_t>> crossed;
+    for (const std::size_t pour_idx : touched_pours) {
+        const Pour& pour = pours_[pour_idx];
+        std::vector<std::size_t> cells = pierced(pour.picture, drilled, pour.reach);
+        cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());
+        std::sort(cells.begin(), cells.end());
+        if (cells.empty()) continue;
+        if (!keeps_connectivity(pour, cells)) return false;
+        std::vector<std::pair<std::size_t, const Judge*>> mending;
+        for (const Judge& judge : pour.judges) {
+            if (judge.group.has_value() || judge.twin) continue;
+            crossed.clear();
+            for (const std::size_t at : cells) cuts(pour, judge, at, crossed);
+            std::sort(crossed.begin(), crossed.end());
+            std::size_t crossing = static_cast<std::size_t>(
+                std::unique(crossed.begin(), crossed.end(), [](const auto& one, const auto& other) { return one.first == other.first; }) - crossed.begin());
+            for (const auto& [from, to] : judge.direct)
+                if (std::binary_search(cells.begin(), cells.end(), from) || std::binary_search(cells.begin(), cells.end(), to)) ++crossing;
+            if (crossing == 0 || judge.flow >= judge.need + crossing) continue;
+            if (judge.flow < judge.need) return false;
+            mending.emplace_back(crossing - (judge.flow - judge.need), &judge);
+        }
+        std::sort(mending.begin(), mending.end(), [](const auto& one, const auto& other) { return one.first > other.first; });
+        for (const auto& [wanted, judge] : mending) {
+            bool kept = false, whole = false;
+            for (std::size_t widths = 1; widths <= static_cast<std::size_t>(constants::reroute_reach.value) && !kept && !whole; ++widths)
+                kept = reroutes(pour, *judge, cells, wanted, widths, whole);
+            if (!kept && !whole) kept = reroutes(pour, *judge, cells, wanted, static_cast<std::size_t>(constants::reroute_far.value), whole);
+            if (!kept) return false;
+        }
+        touched_cells.emplace(pour_idx, std::move(cells));
+    }
+    if (touched_cells.empty()) return true;
+    const double eps = constants::parallel_ratio_eps.value;
+    for (const std::size_t group_idx : touched_groups) {
+        const ParallelGroup& group = groups_[group_idx];
+        std::vector<std::size_t> crossing(group.legs.size(), 0);
+        std::vector<std::size_t> candidates;
+        double r_min = 0.0, total_headroom = 0.0;
+        std::size_t total_crossing = 0;
+        for (std::size_t li = 0; li < group.legs.size(); ++li) {
+            const ParallelLeg& leg = group.legs[li];
+            const Pour& pour = pours_[leg.pour];
+            const Judge& judge = pour.judges[leg.judge];
+            const double unit = leg.full_need > 0 ? static_cast<double>(pour.picture.step) / static_cast<double>(leg.full_need) : 0.0;
+            const auto cell_it = touched_cells.find(leg.pour);
+            if (cell_it != touched_cells.end()) {
+                crossed.clear();
+                for (const std::size_t at : cell_it->second) cuts(pour, judge, at, crossed);
+                std::sort(crossed.begin(), crossed.end());
+                std::size_t cross = static_cast<std::size_t>(
+                    std::unique(crossed.begin(), crossed.end(), [](const auto& one, const auto& other) { return one.first == other.first; }) - crossed.begin());
+                for (const auto& [from, to] : judge.direct)
+                    if (std::binary_search(cell_it->second.begin(), cell_it->second.end(), from) || std::binary_search(cell_it->second.begin(), cell_it->second.end(), to)) ++cross;
+                crossing[li] = std::min(cross, judge.flow);
+                total_crossing += crossing[li];
+            }
+            const std::size_t base_flow = judge.flow - crossing[li];
+            const double r_leg_min = std::min(leg.via_cap, static_cast<double>(base_flow) * unit);
+            const double r_leg_cap = std::min(leg.via_cap, static_cast<double>(judge.flow) * unit);
+            const double headroom = std::max(0.0, r_leg_cap - r_leg_min);
+            r_min += r_leg_min;
+            total_headroom += headroom;
+            if (crossing[li] > 0 && headroom > 0.0 && unit > 0.0) candidates.push_back(li);
+        }
+        if (total_crossing == 0 || r_min + eps >= 1.0) continue;
+        if (r_min + total_headroom + eps < 1.0) return false;
+        std::sort(candidates.begin(), candidates.end(), [&](std::size_t a, std::size_t b) {
+            return group.legs[a].full_need < group.legs[b].full_need;
+        });
+        double r_post = r_min;
+        for (const std::size_t li : candidates) {
+            const double deficit = 1.0 - eps - r_post;
+            if (deficit <= 0.0) break;
+            const ParallelLeg& leg = group.legs[li];
+            const Pour& pour = pours_[leg.pour];
+            const Judge& judge = pour.judges[leg.judge];
+            const double unit = static_cast<double>(pour.picture.step) / static_cast<double>(leg.full_need);
+            const std::size_t base_flow = judge.flow - crossing[li];
+            const double r_leg_min = std::min(leg.via_cap, static_cast<double>(base_flow) * unit);
+            const double leg_max_gain = std::max(0.0, std::min(leg.via_cap, static_cast<double>(judge.flow) * unit) - r_leg_min);
+            if (leg_max_gain <= 0.0) continue;
+            const double want_gain = std::min(deficit, leg_max_gain);
+            std::size_t max_wanted = static_cast<std::size_t>(std::ceil(want_gain / unit));
+            max_wanted = std::min(max_wanted, crossing[li]);
+            if (max_wanted == 0) continue;
+            const std::vector<std::size_t>& cells = touched_cells.at(leg.pour);
+            std::size_t best_mended = 0;
+            bool whole = false;
+            for (std::size_t widths = 1; widths <= static_cast<std::size_t>(constants::reroute_reach.value) && best_mended < max_wanted && !whole; ++widths)
+                best_mended = std::max(best_mended, reroute_count(pour, judge, cells, max_wanted, widths, whole));
+            if (best_mended < max_wanted && !whole)
+                best_mended = std::max(best_mended, reroute_count(pour, judge, cells, max_wanted, static_cast<std::size_t>(constants::reroute_far.value), whole));
+            const double r_leg_post = std::min(leg.via_cap, static_cast<double>(base_flow + best_mended) * unit);
+            r_post += std::max(0.0, r_leg_post - r_leg_min);
+        }
+        if (r_post + eps < 1.0) return false;
+    }
+    return true;
+}
+
 void PourGuard::cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const {
     if (judge.used[at]) {
         paths.emplace_back(judge.path[at], at);
@@ -834,7 +1234,8 @@ void PourGuard::cuts(const Pour& pour, const Judge& judge, std::size_t at, std::
     }
 }
 
-bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths, bool& whole) {
+std::size_t PourGuard::reroute_count(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, std::size_t widths, bool& whole) {
+    if (max_wanted == 0) return 0;
     const IslandPicture& picture = pour.picture;
     const Nm columns = picture.columns, rows = picture.rows;
     Scratch& work = scratch_;
@@ -925,7 +1326,7 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
         if (found == 0) end = begin;
         if (sink_holed) end = chain.size();
         found += static_cast<std::size_t>(source_holed) + static_cast<std::size_t>(sink_holed);
-        if (found < holed || (begin == 0 && !from_source) || (end == chain.size() && !to_sink)) return false;
+        if (found < holed || (begin == 0 && !from_source) || (end == chain.size() && !to_sink)) return 0;
         for (std::size_t index = begin; index < end; ++index) {
             const std::int32_t local = local_of(chain[index]);
             if (local == none) continue;
@@ -954,7 +1355,8 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
     std::uint32_t& stamp = work.stamp;
     const std::array<std::int32_t, 4> offsets{1, static_cast<std::int32_t>(span), -1, -static_cast<std::int32_t>(span)};
     const std::uint32_t unreached = static_cast<std::uint32_t>(2 * count);
-    for (std::size_t mended = 0; mended < wanted; ++mended) {
+    std::size_t mended = 0;
+    for (; mended < max_wanted; ++mended) {
         if (++stamp == 0) {
             std::fill(marks.begin(), marks.end(), Mark{});
             stamp = 1;
@@ -997,7 +1399,7 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
                 if (from.feeder >= 0) visit(2 * static_cast<std::uint32_t>(from.feeder) + 1, here);
             }
         }
-        if (reached == unreached) return false;
+        if (reached == unreached) return mended;
         std::uint32_t origin = reached;
         for (std::uint32_t step = reached; marks[step].came != step; step = marks[step].came) {
             const std::uint32_t before = marks[step].came, at = step / 2, behind = before / 2;
@@ -1018,7 +1420,11 @@ bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector
         if (spot[end].limited_end) spot[end].limited_end = 0;
         else --free_sink[static_cast<std::size_t>(spot[end].sink_of)];
     }
-    return true;
+    return mended;
+}
+
+bool PourGuard::reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths, bool& whole) {
+    return reroute_count(pour, judge, cells, wanted, widths, whole) >= wanted;
 }
 
 void PourGuard::cut(const Pour& pour, Judge& judge) const {

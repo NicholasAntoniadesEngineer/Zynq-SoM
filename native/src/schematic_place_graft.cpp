@@ -28,8 +28,21 @@ std::optional<std::vector<RouteCell>> cells_along(Point a, Point b) {
     if (!ca || !cb || (ca->first != cb->first && ca->second != cb->second)) return std::nullopt;
     return route_cells_between({r3(a.first), r3(a.second)}, {r3(b.first), r3(b.second)}, U);
 }
-const std::string* owner_at(const std::map<RouteCell, std::string>& map, RouteCell cell) {
-    const auto found = map.find(cell);
+std::uint64_t pack_cell(RouteCell cell) {
+    const auto shift = static_cast<unsigned>(spatial_key_shift.value);
+    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(cell.first)) << shift)
+        ^ static_cast<std::uint32_t>(cell.second);
+}
+int bucket_of(double value) {
+    return static_cast<int>(std::floor(value / spatial_cell_mm.value));
+}
+std::uint64_t pack_bucket(int gx, int gy) {
+    const auto shift = static_cast<unsigned>(spatial_key_shift.value);
+    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(gx)) << shift)
+        ^ static_cast<std::uint32_t>(gy);
+}
+const std::string* owner_at(const std::unordered_map<std::uint64_t, std::string>& map, RouteCell cell) {
+    const auto found = map.find(pack_cell(cell));
     return found == map.end() ? nullptr : &found->second;
 }
 std::string at_text(RouteCell cell) {
@@ -94,11 +107,13 @@ void Engine::_rollback(const Checkpoint& saved) {
         ++entry;
     }
     _pwr = saved.powers; _flg = saved.flags; _done = saved.done; pl.label_bridged = saved.bridged;
+    _spatial_index.invalidate();
 }
 
 Occupancy Engine::_occupancy(const PlacementMark& upto, bool guard_pins) {
     Occupancy out;
     out.strict = guard_pins;
+    out.box_count = upto.boxes;
     for (std::size_t i = 0; i < upto.parts; ++i) {
         const auto& placed = pl.parts[i];
         const auto& symbol = lib.get(placed.lib_id);
@@ -106,22 +121,38 @@ Occupancy Engine::_occupancy(const PlacementMark& upto, bool guard_pins) {
             const auto* n = net_of(placed.ref, pin.number);
             const auto run = stem_run(placed, pin, n);
             if (!run) continue;
-            for (const auto cell : run->cells) out.fixed.emplace(cell, run->owner);
-            if (guard_pins && n && has(multi, placed.ref)) for (const auto cell : run->escape) out.guard.emplace(cell, run->owner);
+            for (const auto cell : run->cells) out.fixed.emplace(pack_cell(cell), run->owner);
+            if (guard_pins && n && has(multi, placed.ref))
+                for (const auto cell : run->escape) out.guard.emplace(pack_cell(cell), run->owner);
         }
     }
     for (std::size_t i = 0; i < upto.powers; ++i)
-        if (const auto cell = cell_at({pl.powers[i].x, pl.powers[i].y})) out.fixed.emplace(*cell, pl.powers[i].net_name());
+        if (const auto cell = cell_at({pl.powers[i].x, pl.powers[i].y}))
+            out.fixed.emplace(pack_cell(*cell), pl.powers[i].net_name());
     for (std::size_t i = 0; i < upto.hlabels; ++i)
-        if (const auto cell = cell_at({pl.hlabels[i].x, pl.hlabels[i].y})) out.fixed.emplace(*cell, pl.hlabels[i].name);
+        if (const auto cell = cell_at({pl.hlabels[i].x, pl.hlabels[i].y}))
+            out.fixed.emplace(pack_cell(*cell), pl.hlabels[i].name);
     for (std::size_t i = 0; i < upto.llabels; ++i)
-        if (const auto cell = cell_at({pl.llabels[i].x, pl.llabels[i].y})) out.fixed.emplace(*cell, pl.llabels[i].name);
-    for (std::size_t i = 0; i < upto.boxes; ++i)
-        out.walls.block_box(pl.boxes[i].x0, pl.boxes[i].y0, pl.boxes[i].x1, pl.boxes[i].y1, U);
+        if (const auto cell = cell_at({pl.llabels[i].x, pl.llabels[i].y}))
+            out.fixed.emplace(pack_cell(*cell), pl.llabels[i].name);
+    for (std::size_t i = 0; i < upto.boxes; ++i) {
+        const auto& box = pl.boxes[i];
+        out.walls.block_box(box.x0, box.y0, box.x1, box.y1, U);
+        const int gx0 = bucket_of(box.x0);
+        const int gx1 = bucket_of(box.x1);
+        const int gy0 = bucket_of(box.y0);
+        const int gy1 = bucket_of(box.y1);
+        for (int gx = gx0; gx <= gx1; ++gx) {
+            for (int gy = gy0; gy <= gy1; ++gy) {
+                out.box_buckets[pack_bucket(gx, gy)].push_back(i);
+            }
+        }
+    }
     const auto wire = [&](const std::string& name, Point a, Point b) {
         if (a == b) return;
         out.wires.push_back({a.first, a.second, b.first, b.second, name});
-        if (const auto cells = cells_along(a, b)) for (const auto cell : *cells) out.wired.emplace(cell, name);
+        if (const auto cells = cells_along(a, b))
+            for (const auto cell : *cells) out.wired.emplace(pack_cell(cell), name);
     };
     for (const auto& [name, paths] : pl.plans) {
         const auto kept = upto.plans.find(name);
@@ -134,14 +165,14 @@ Occupancy Engine::_occupancy(const PlacementMark& upto, bool guard_pins) {
 }
 
 std::optional<std::string> Engine::_fault_since(const PlacementMark& since, const Occupancy& base) {
-    std::map<RouteCell, std::string> fixed, wired;
+    std::unordered_map<std::uint64_t, std::string> fixed, wired;
     const auto pin_down = [&](std::optional<RouteCell> cell, const std::string& owner, const std::string& what) -> std::optional<std::string> {
         if (!cell) return what + " is off the drawing grid";
-        for (const std::map<RouteCell, std::string>* map : {&base.fixed, &base.wired, &base.guard, &std::as_const(fixed)})
+        for (const std::unordered_map<std::uint64_t, std::string>* map : {&base.fixed, &base.wired, &base.guard, &std::as_const(fixed)})
             if (const auto* other = owner_at(*map, *cell); other && *other != owner)
                 return what + " lands on " + *other + " at " + at_text(*cell);
         if (base.strict && !base.walls.free_or(owner, *cell)) return what + " lands inside a symbol or text at " + at_text(*cell);
-        fixed.emplace(*cell, owner);
+        fixed.emplace(pack_cell(*cell), owner);
         return std::nullopt;
     };
     for (std::size_t i = since.parts; i < pl.parts.size(); ++i) {
@@ -162,14 +193,40 @@ std::optional<std::string> Engine::_fault_since(const PlacementMark& since, cons
 
     RouteGrid fresh;
     const double clearance = default_engine_config.visual_clearance_mm;
+    const bool use_box_buckets = base.box_count == since.boxes;
     for (std::size_t i = since.boxes; i < pl.boxes.size(); ++i) {
         const auto& box = pl.boxes[i];
         fresh.block_box(box.x0, box.y0, box.x1, box.y1, U);
-        for (std::size_t j = 0; j < i; ++j) {
-            const auto& other = pl.boxes[j];
-            if (other.owner == box.owner && !(visual_text_kind(other.kind) && visual_text_kind(box.kind))) continue;
-            if (other.intersects(box, clearance))
-                return box.kind + "(" + box.owner + ") overlaps " + other.kind + "(" + other.owner + ")";
+        if (use_box_buckets) {
+            const int gx0 = bucket_of(box.x0 - clearance);
+            const int gx1 = bucket_of(box.x1 + clearance);
+            const int gy0 = bucket_of(box.y0 - clearance);
+            const int gy1 = bucket_of(box.y1 + clearance);
+            for (int gx = gx0; gx <= gx1; ++gx) {
+                for (int gy = gy0; gy <= gy1; ++gy) {
+                    const auto bit = base.box_buckets.find(pack_bucket(gx, gy));
+                    if (bit == base.box_buckets.end()) continue;
+                    for (const std::size_t j : bit->second) {
+                        const auto& other = pl.boxes[j];
+                        if (other.owner == box.owner && !(visual_text_kind(other.kind) && visual_text_kind(box.kind))) continue;
+                        if (other.intersects(box, clearance))
+                            return box.kind + "(" + box.owner + ") overlaps " + other.kind + "(" + other.owner + ")";
+                    }
+                }
+            }
+            for (std::size_t j = since.boxes; j < i; ++j) {
+                const auto& other = pl.boxes[j];
+                if (other.owner == box.owner && !(visual_text_kind(other.kind) && visual_text_kind(box.kind))) continue;
+                if (other.intersects(box, clearance))
+                    return box.kind + "(" + box.owner + ") overlaps " + other.kind + "(" + other.owner + ")";
+            }
+        } else {
+            for (std::size_t j = 0; j < i; ++j) {
+                const auto& other = pl.boxes[j];
+                if (other.owner == box.owner && !(visual_text_kind(other.kind) && visual_text_kind(box.kind))) continue;
+                if (other.intersects(box, clearance))
+                    return box.kind + "(" + box.owner + ") overlaps " + other.kind + "(" + other.owner + ")";
+            }
         }
     }
     const std::string nobody;
@@ -194,11 +251,19 @@ std::optional<std::string> Engine::_fault_since(const PlacementMark& since, cons
                 for (const auto cell : *cells)
                     if (walled(fresh, cell) && !own_fixed(cell, wire.net)) return "wire(" + wire.net + ") is covered at " + at_text(cell);
         }
-        for (const auto& [cell, owner] : base.guard)
-            if (walled(fresh, cell) && !own_fixed(cell, owner)) return "the way out of a pin on " + owner + " is covered at " + at_text(cell);
-        if (base.strict) for (const auto& [cell, owner] : base.fixed)
-            if (walled(fresh, cell)) return "a pin or symbol end on " + owner + " is covered at " + at_text(cell);
+        const auto fresh_cells = fresh.occupied();
+        for (const auto cell : fresh_cells) {
+            if (const auto* owner = owner_at(base.guard, cell); owner && !own_fixed(cell, *owner))
+                return "the way out of a pin on " + *owner + " is covered at " + at_text(cell);
+        }
+        if (base.strict) {
+            for (const auto cell : fresh_cells) {
+                if (const auto* owner = owner_at(base.fixed, cell))
+                    return "a pin or symbol end on " + *owner + " is covered at " + at_text(cell);
+            }
+        }
     }
+    const double wire_query_pad = std::max(clearance, route_grid_constants::schematic_wire_clearance.value);
     for (const auto& [name, paths] : pl.plans) {
         const auto kept = since.plans.find(name);
         for (std::size_t i = kept == since.plans.end() ? 0 : kept->second; i < paths.size(); ++i)
@@ -208,15 +273,15 @@ std::optional<std::string> Engine::_fault_since(const PlacementMark& since, cons
                 const auto cells = cells_along(a, b);
                 if (!cells) return "wire(" + name + ") is off the drawing grid or not orthogonal";
                 for (const auto cell : *cells) {
-                    for (const std::map<RouteCell, std::string>* map : {&base.fixed, &std::as_const(fixed)})
+                    for (const std::unordered_map<std::uint64_t, std::string>* map : {&base.fixed, &std::as_const(fixed)})
                         if (const auto* held = owner_at(*map, cell); held && *held != name)
                             return "wire(" + name + ") runs into " + *held + " at " + at_text(cell);
                     if (!own_fixed(cell, name) && (walled(base.walls, cell) || walled(fresh, cell)))
                         return "wire(" + name + ") runs through a symbol or text at " + at_text(cell);
-                    for (const std::map<RouteCell, std::string>* map : {&base.wired, &base.guard, &std::as_const(wired)})
+                    for (const std::unordered_map<std::uint64_t, std::string>* map : {&base.wired, &base.guard, &std::as_const(wired)})
                         if (const auto* held = owner_at(*map, cell); held && *held != name)
                             return "wire(" + name + ") runs into " + *held + " at " + at_text(cell);
-                    wired.emplace(cell, name);
+                    wired.emplace(pack_cell(cell), name);
                 }
                 const VisualSegment wire{a.first, a.second, b.first, b.second, name};
                 const Point first = paths[i].front(), last = paths[i].back();
@@ -227,10 +292,33 @@ std::optional<std::string> Engine::_fault_since(const PlacementMark& since, cons
                             && box.y0 - clearance <= end.second && end.second <= box.y1 + clearance) return true;
                     return false;
                 };
-                for (const auto& box : pl.boxes) {
-                    if (wire_over_text(wire, box)) return "wire(" + name + ") over " + box.kind + "(" + box.owner + ")";
+                const auto check_box = [&](const VisualBox& box, const std::string& wire_net) -> std::optional<std::string> {
+                    if (wire_over_text(wire, box)) return "wire(" + wire_net + ") over " + box.kind + "(" + box.owner + ")";
                     if (base.strict && lane.intersects(box, clearance) && !ends_in(box))
-                        return "wire(" + name + ") brushes " + box.kind + "(" + box.owner + ")";
+                        return "wire(" + wire_net + ") brushes " + box.kind + "(" + box.owner + ")";
+                    return std::nullopt;
+                };
+                if (use_box_buckets) {
+                    const int gx0 = bucket_of(lane.x0 - wire_query_pad);
+                    const int gx1 = bucket_of(lane.x1 + wire_query_pad);
+                    const int gy0 = bucket_of(lane.y0 - wire_query_pad);
+                    const int gy1 = bucket_of(lane.y1 + wire_query_pad);
+                    for (int gx = gx0; gx <= gx1; ++gx) {
+                        for (int gy = gy0; gy <= gy1; ++gy) {
+                            const auto bit = base.box_buckets.find(pack_bucket(gx, gy));
+                            if (bit == base.box_buckets.end()) continue;
+                            for (const std::size_t bi : bit->second) {
+                                if (const auto fault = check_box(pl.boxes[bi], name)) return fault;
+                            }
+                        }
+                    }
+                    for (std::size_t bi = since.boxes; bi < pl.boxes.size(); ++bi) {
+                        if (const auto fault = check_box(pl.boxes[bi], name)) return fault;
+                    }
+                } else {
+                    for (const auto& box : pl.boxes) {
+                        if (const auto fault = check_box(box, name)) return fault;
+                    }
                 }
             }
     }
@@ -297,14 +385,18 @@ bool Engine::_graftable(const std::string& ref) {
     return !decoupling;
 }
 
-bool Engine::_graft_settled(const std::string& ref, bool plant) {
+bool Engine::_graft_settled(const std::string& ref, bool plant, const Occupancy* prebuilt) {
     const auto before = _done;
-    if (!_graft(ref, plant, static_cast<int>(GRAFT_REACH.value))) return false;
+    if (!_graft_with_base(ref, plant, static_cast<int>(GRAFT_REACH.value), prebuilt)) return false;
     for (const auto& seated : _done) if (!before.count(seated)) _forget(seated);
     return true;
 }
 
 bool Engine::_graft(const std::string& ref, bool plant, int reach) {
+    return _graft_with_base(ref, plant, reach, nullptr);
+}
+
+bool Engine::_graft_with_base(const std::string& ref, bool plant, int reach, const Occupancy* prebuilt) {
     require(_graftable(ref), ref + ": only a two-pin part off a signal net can be seated beside its net");
     const auto numbers = lib.pin_numbers(part(ref).lib_id);
     const std::array<const CircuitNetIr*, 2> ends{net_of(ref, *numbers.begin()), net_of(ref, *std::next(numbers.begin()))};
@@ -346,7 +438,9 @@ bool Engine::_graft(const std::string& ref, bool plant, int reach) {
     }
     std::stable_sort(poses.begin(), poses.end(), [](const Pose& a, const Pose& b) { return a.rank < b.rank; });
     const auto saved = _checkpoint();
-    const auto base = _occupancy(saved.mark, true);
+    std::optional<Occupancy> owned_base;
+    if (!prebuilt) owned_base.emplace(_occupancy(saved.mark, true));
+    const Occupancy& base = prebuilt ? *prebuilt : *owned_base;
     static const std::vector<Offset> offsets = ring_offsets();
     Refs followers;
     if (!rail(*far)) for (const auto& p : c.parts)
@@ -418,7 +512,16 @@ void Engine::_stack_or_defer(const FloatChain& chain, Point pt, const std::strin
 void Engine::_graft_pending() {
     const auto pending = _grafts;
     _grafts.clear();
-    for (const auto& ref : pending) if (!_done.count(ref) && !_graft_settled(ref, false)) _grafts.push_back(ref);
+    std::optional<Occupancy> shared_base;
+    for (const auto& ref : pending) {
+        if (_done.count(ref)) continue;
+        if (!shared_base) shared_base.emplace(_occupancy(_mark(), true));
+        if (_graft_settled(ref, false, &*shared_base)) {
+            shared_base.reset();
+        } else {
+            _grafts.push_back(ref);
+        }
+    }
 }
 
 void Engine::_graft_unplaced() {

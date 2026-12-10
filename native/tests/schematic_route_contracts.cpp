@@ -263,6 +263,98 @@ void contracts(const fs::path& dir,const std::optional<fs::path>& repo) {
         }
         throw std::runtime_error("blocked join accepted");
     });
+    suite.run("dijkstra join avoids clear text/rail walls and minimizes bends over zig-zag",[&] {
+        constexpr double g = 1.27;
+        constexpr double clr = route_grid_constants::schematic_wire_clearance.value;
+        RouteGrid clear_grid;
+        clear_grid.block_box(g, 0.0, 3.0 * g, g, g);
+        clear_grid.block_box_clear(g, 0.0, 3.0 * g, g, g, clr);
+        clear_grid.block_box_clear(4.0 * g, 0.0, 5.0 * g, g, g, clr, "VCC");
+        const auto bfs_grazing = route_bfs_join(clear_grid, "SIG", {{0.0, 0.0}}, {{6.0 * g, 0.0}}, g);
+        require(bfs_grazing == std::vector<RoutePoint>{{0.0, 0.0}, {6.0 * g, 0.0}}, "baseline bfs should graze unpadded edge");
+        const auto clean_path = route_dijkstra_join(clear_grid, "SIG", {{0.0, 0.0}}, {{6.0 * g, 0.0}}, g);
+        require(clean_path.size() >= 4 && clean_path.front() == RoutePoint{0.0, 0.0} && clean_path.back() == RoutePoint{6.0 * g, 0.0},
+                "dijkstra join must detour around clear walls");
+        const std::vector<std::array<double, 4>> walls{{g, 0.0, 3.0 * g, g}, {4.0 * g, 0.0, 5.0 * g, g}};
+        for (std::size_t i = 0; i + 1 < clean_path.size(); ++i) {
+            const double lo_x = std::min(clean_path[i].first, clean_path[i + 1].first);
+            const double hi_x = std::max(clean_path[i].first, clean_path[i + 1].first);
+            const double lo_y = std::min(clean_path[i].second, clean_path[i + 1].second);
+            const double hi_y = std::max(clean_path[i].second, clean_path[i + 1].second);
+            for (const auto& w : walls) {
+                const bool hits = lo_x - clr < w[2] && hi_x + clr > w[0] && lo_y - clr < w[3] && hi_y + clr > w[1];
+                require(!hits, "dijkstra path violated 0.127 mm clearance against text/rail wall");
+            }
+        }
+        RouteGrid bend_grid;
+        bend_grid.claim("WALL", {{1, 0}, {3, 0}, {2, 1}, {0, 2}, {4, 2}, {1, -1}, {2, -1}, {3, -1}, {1, -2}, {2, -2}, {3, -2}}, "chicane");
+        const auto zigzag = route_bfs_join(bend_grid, "SIG", {{0.0, 0.0}}, {{4.0 * g, 0.0}}, g);
+        const auto smooth = route_dijkstra_join(bend_grid, "SIG", {{0.0, 0.0}}, {{4.0 * g, 0.0}}, g);
+        require(zigzag.size() >= 2 && smooth.size() >= 2, "both paths must connect");
+        const std::size_t zigzag_bends = zigzag.size() - 2;
+        const std::size_t smooth_bends = smooth.size() - 2;
+        require(smooth_bends < zigzag_bends && smooth_bends == 2,
+                "dijkstra join must minimize bends compared to zig-zag path (" + std::to_string(smooth_bends) + " vs " + std::to_string(zigzag_bends) + ")");
+    });
+    suite.run("clean schematic routing reduces bends with zero clearance violations while 3-arg remains untouched",[&] {
+        constexpr double g = 1.27;
+        CircuitSheetIr circuit;
+        circuit.name = "clean_route_test";
+        circuit.nets.push_back({"SIG", "signal", {{"U1", "1"}, {"U2", "1"}, {"U3", "1"}}});
+        SymbolDef sym;
+        sym.lib_id = "Test:Pin";
+        sym.pins.push_back({"1", "P1", "passive", 0.0, 0.0, 0, 0.0, false});
+        SchematicRoutePlacement placement;
+        const auto add_part = [&](const std::string& ref, double x, double y) {
+            SchematicPlacedPart part;
+            part.ref = ref;
+            part.lib_id = "Test:Pin";
+            part.value = "P";
+            part.x = x;
+            part.y = y;
+            part.rotation = 0;
+            part.footprint = "Test:FP";
+            placement.parts.push_back(std::move(part));
+        };
+        add_part("U1", 0.0, 0.0);
+        add_part("U2", 6.0 * g, 0.0);
+        add_part("U3", 6.0 * g, 1.0 * g);
+        placement.boxes.push_back({1.5 * g, -1.0 * g, 4.5 * g, 1.0 * g, "value", "R99"});
+        const SchematicSymbolResolver resolver = [&](const std::string& id) -> const SymbolDef& {
+            require(id == sym.lib_id, "unexpected symbol id");
+            return sym;
+        };
+        const auto legacy = route_schematic(circuit, placement, resolver);
+        const auto legacy_again = route_schematic(circuit, placement, resolver);
+        same(legacy, legacy_again);
+        const auto clean = route_schematic(circuit, placement, resolver, SchematicRouteOptions::clean());
+        require(!clean.segs.empty(), "clean schematic route must emit wires");
+        const auto legacy_vis = check_visual_geometry(schematic_route_geometry(placement, legacy));
+        require(!legacy_vis.ok, "3-arg route_schematic must retain legacy grazing behavior untouched");
+        const auto clean_vis = check_visual_geometry(schematic_route_geometry(placement, clean));
+        require(clean_vis.ok, "SchematicRouteOptions::clean() must produce zero box/wire clearance violations: " + clean_vis.summary());
+        const auto count_bends = [](const std::vector<VisualSegment>& segs) -> std::size_t {
+            std::map<RoutePoint, std::pair<bool, bool>> dirs;
+            for (const auto& s : segs) {
+                const bool horiz = s.y0 == s.y1;
+                const bool vert = s.x0 == s.x1;
+                for (const RoutePoint p : {RoutePoint{s.x0, s.y0}, RoutePoint{s.x1, s.y1}}) {
+                    auto& d = dirs[p];
+                    d.first = d.first || horiz;
+                    d.second = d.second || vert;
+                }
+            }
+            std::size_t bends = 0;
+            for (const auto& [pt, d] : dirs) {
+                if (d.first && d.second) ++bends;
+            }
+            return bends;
+        };
+        const std::size_t legacy_bends = count_bends(legacy.segs);
+        const std::size_t clean_bends = count_bends(clean.segs);
+        require(clean_bends <= legacy_bends,
+                "SchematicRouteOptions::clean() must produce fewer or equal bends (" + std::to_string(clean_bends) + " vs " + std::to_string(legacy_bends) + ")");
+    });
     std::cout<<suite.count<<" schematic routing contracts passed ("<<real<<" real carrier sheets, "
         <<successes<<" successful baselines, "<<failures<<" rejection baselines, "
         <<wires<<" ordered wires, "<<junctions<<" ordered junctions)\n";

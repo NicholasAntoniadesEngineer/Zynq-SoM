@@ -351,8 +351,174 @@ std::vector<Box4> Engine::_nc_boxes() const {
     for (const auto& p : pl.no_connects) boxes.push_back({p.x - half, p.y - half, p.x + half, p.y + half});
     return boxes;
 }
+namespace {
+bool box_eq(const Box4& a, const Box4& b) {
+    return a.x0 == b.x0 && a.y0 == b.y0 && a.x1 == b.x1 && a.y1 == b.y1;
+}
+}
+
+void SpatialBoxIndex::invalidate() {
+    padded_boxes_.clear();
+    seg_boxes_.clear();
+    padded_buckets_.clear();
+    seg_buckets_.clear();
+    box_count_ = 0;
+    nc_count_ = 0;
+    first_box_ = {};
+    last_box_ = {};
+    last_nc_ = {};
+    plan_marks_.clear();
+}
+
+int SpatialBoxIndex::cell_of(double value) {
+    return static_cast<int>(std::floor(value / spatial_cell_mm.value));
+}
+
+std::uint64_t SpatialBoxIndex::pack_key(int gx, int gy) {
+    const auto shift = static_cast<unsigned>(spatial_key_shift.value);
+    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(gx)) << shift)
+        ^ static_cast<std::uint32_t>(gy);
+}
+
+void SpatialBoxIndex::insert_box(
+    std::unordered_map<std::uint64_t, std::vector<std::size_t>>& buckets,
+    std::vector<Box4>& storage, const Box4& box) {
+    const std::size_t idx = storage.size();
+    storage.push_back(box);
+    const int gx0 = cell_of(box.x0);
+    const int gx1 = cell_of(box.x1);
+    const int gy0 = cell_of(box.y0);
+    const int gy1 = cell_of(box.y1);
+    for (int gx = gx0; gx <= gx1; ++gx) {
+        for (int gy = gy0; gy <= gy1; ++gy) {
+            buckets[pack_key(gx, gy)].push_back(idx);
+        }
+    }
+}
+
+bool SpatialBoxIndex::needs_rebuild(const SchematicPlacement& pl) const {
+    if (pl.boxes.size() < box_count_) return true;
+    if (box_count_ > 0) {
+        if (!box_eq(pl.boxes[0].bounds(), first_box_)) return true;
+        if (!box_eq(pl.boxes[box_count_ - 1].bounds(), last_box_)) return true;
+    }
+    if (pl.no_connects.size() < nc_count_) return true;
+    if (nc_count_ > 0) {
+        const auto& nc = pl.no_connects[nc_count_ - 1];
+        if (nc.x != last_nc_.first || nc.y != last_nc_.second) return true;
+    }
+    if (pl.plans.size() < plan_marks_.size()) return true;
+    for (std::size_t k = 0; k < plan_marks_.size(); ++k) {
+        const auto& mark = plan_marks_[k];
+        const auto& entry = pl.plans[k];
+        if (entry.first != mark.net || entry.second.size() < mark.paths) return true;
+        if (mark.has_last) {
+            const auto& path = entry.second[mark.paths - 1];
+            if (path.empty() || path.back() != mark.last_pt) return true;
+        }
+    }
+    return false;
+}
+
+void SpatialBoxIndex::sync(const SchematicPlacement& pl) {
+    if (needs_rebuild(pl)) invalidate();
+    for (std::size_t i = box_count_; i < pl.boxes.size(); ++i) {
+        insert_box(padded_buckets_, padded_boxes_, pl.boxes[i].bounds());
+    }
+    box_count_ = pl.boxes.size();
+    if (box_count_ > 0) {
+        first_box_ = pl.boxes[0].bounds();
+        last_box_ = pl.boxes[box_count_ - 1].bounds();
+    }
+    const double half_nc = NC_MARKER / 2;
+    for (std::size_t i = nc_count_; i < pl.no_connects.size(); ++i) {
+        const auto& p = pl.no_connects[i];
+        insert_box(padded_buckets_, padded_boxes_,
+                   {p.x - half_nc, p.y - half_nc, p.x + half_nc, p.y + half_nc});
+    }
+    nc_count_ = pl.no_connects.size();
+    if (nc_count_ > 0) {
+        const auto& nc = pl.no_connects[nc_count_ - 1];
+        last_nc_ = {nc.x, nc.y};
+    }
+    const double wire_half = route_grid_constants::schematic_wire_clearance.value;
+    for (std::size_t k = 0; k < pl.plans.size(); ++k) {
+        const auto& [name, paths] = pl.plans[k];
+        if (k == plan_marks_.size()) {
+            plan_marks_.push_back({name, 0, false, {}});
+        }
+        auto& mark = plan_marks_[k];
+        for (std::size_t pi = mark.paths; pi < paths.size(); ++pi) {
+            const auto& path = paths[pi];
+            for (std::size_t i = 1; i < path.size(); ++i) {
+                const auto& a = path[i - 1];
+                const auto& b = path[i];
+                insert_box(seg_buckets_, seg_boxes_,
+                           {std::min(a.first, b.first) - wire_half,
+                            std::min(a.second, b.second) - wire_half,
+                            std::max(a.first, b.first) + wire_half,
+                            std::max(a.second, b.second) + wire_half});
+            }
+        }
+        mark.paths = paths.size();
+        if (mark.paths > 0 && !paths[mark.paths - 1].empty()) {
+            mark.has_last = true;
+            mark.last_pt = paths[mark.paths - 1].back();
+        } else {
+            mark.has_last = false;
+        }
+    }
+}
+
+bool SpatialBoxIndex::spot_free(const SchematicPlacement& pl, const Box4& bx, double pad) {
+    sync(pl);
+    if (pad < 0.0) {
+        for (const Box4& b : padded_boxes_) {
+            if (bx.x0 - pad < b.x1 && bx.x1 + pad > b.x0
+                && bx.y0 - pad < b.y1 && bx.y1 + pad > b.y0) {
+                return false;
+            }
+        }
+    } else {
+        const int gx0 = cell_of(bx.x0 - pad);
+        const int gx1 = cell_of(bx.x1 + pad);
+        const int gy0 = cell_of(bx.y0 - pad);
+        const int gy1 = cell_of(bx.y1 + pad);
+        for (int gx = gx0; gx <= gx1; ++gx) {
+            for (int gy = gy0; gy <= gy1; ++gy) {
+                const auto it = padded_buckets_.find(pack_key(gx, gy));
+                if (it == padded_buckets_.end()) continue;
+                for (const std::size_t idx : it->second) {
+                    const Box4& b = padded_boxes_[idx];
+                    if (bx.x0 - pad < b.x1 && bx.x1 + pad > b.x0
+                        && bx.y0 - pad < b.y1 && bx.y1 + pad > b.y0) {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    const int sgx0 = cell_of(bx.x0);
+    const int sgx1 = cell_of(bx.x1);
+    const int sgy0 = cell_of(bx.y0);
+    const int sgy1 = cell_of(bx.y1);
+    for (int gx = sgx0; gx <= sgx1; ++gx) {
+        for (int gy = sgy0; gy <= sgy1; ++gy) {
+            const auto it = seg_buckets_.find(pack_key(gx, gy));
+            if (it == seg_buckets_.end()) continue;
+            for (const std::size_t idx : it->second) {
+                const Box4& s = seg_boxes_[idx];
+                if (bx.x0 < s.x1 && bx.x1 > s.x0 && bx.y0 < s.y1 && bx.y1 > s.y0) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
 bool Engine::_spot_free(const Box4& b, double pad) const {
-    return spot_free(b, pad, _boxes(), _plan_seg_boxes(), _nc_boxes());
+    return _spatial_index.spot_free(pl, b, pad);
 }
 Box4 Engine::_extent() const {
     std::vector<Point> points;
@@ -640,6 +806,7 @@ void Engine::_restore_label_nets(SchematicPlacement& out) {
     for (const auto& entry : label_of) bridged.insert(entry.second);
     out.label_bridged = std::move(bridged);
     for (auto& stub : _open_stubs) stub.net = drawn(stub.net);
+    if (&out == &pl) _spatial_index.invalidate();
 }
 
 }  // namespace schematic_place

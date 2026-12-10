@@ -91,6 +91,15 @@ inline constexpr NamedConstant via_direct_snap_limit{"via_direct_snap_limit", 15
 inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit};
 }
 
+struct BusMatchRule {
+    std::string name;
+    Nm tolerance = 0;
+    std::vector<std::vector<std::string>> members;
+    bool operator==(const BusMatchRule& other) const {
+        return name == other.name && tolerance == other.tolerance && members == other.members;
+    }
+};
+
 struct RunSetup {
     SearchSetup search;
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
@@ -100,6 +109,7 @@ struct RunSetup {
     std::map<std::string, double> pin_current = {};
     std::map<std::string, Nm> pair_skew = {};
     std::vector<std::pair<std::string, std::string>> pairs = {};
+    std::vector<BusMatchRule> bus_match = {};
     std::vector<std::string> bound = {};
     std::map<std::string, std::string> taps = {};
     std::vector<std::string> references = {};
@@ -153,6 +163,9 @@ struct RunReport {
     std::vector<RunStage> stages;
     std::vector<RunPart> parts;
     std::vector<std::pair<double, std::string>> pair_skews;
+    std::size_t bus_groups = 0, matched_bus_groups = 0, meander_waves = 0;
+    double meander_length = 0;
+    std::vector<std::pair<double, std::string>> bus_skews;
     double length = 0;
     std::vector<std::size_t> pass_failures;
     std::vector<std::size_t> sensed;

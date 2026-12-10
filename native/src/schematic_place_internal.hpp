@@ -1,21 +1,31 @@
 #pragma once
 
 #include "schgen/schematic_place.hpp"
+#include "schgen/named_constant.hpp"
 #include "schgen/quantize.hpp"
 #include "schgen/schematic_grid.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string_view>
 #include <tuple>
+#include <unordered_map>
 
 namespace schgen::schematic_place {
 
 inline constexpr double U = symbol_grid;
+inline constexpr NamedConstant spatial_cell_mm{
+    "spatial_cell_mm", 20.32, "mm", "policy",
+    "grid bucket size for the schematic placement spatial box index equal to eight 2.54 mm pin pitches"};
+inline constexpr NamedConstant spatial_key_shift{
+    "spatial_key_shift", 32, "bits", "definition",
+    "bit shift packing two 32-bit spatial bucket coordinates into a 64-bit hash key"};
+inline constexpr std::array schematic_place_registry{spatial_cell_mm, spatial_key_shift};
 inline constexpr double NC_MARKER = 1.27;
 inline constexpr RoutePoint A4_CENTER{148.59, 100.33}, A3_CENTER{210.82, 148.59};
 inline constexpr double A3_TITLEBLOCK_LEFT = 300.0, A3_TITLEBLOCK_TOP = 252.9;
@@ -189,10 +199,44 @@ struct Checkpoint {
     std::set<std::string> done, bridged;
 };
 struct Occupancy {
-    std::map<RouteCell, std::string> fixed, wired, guard;
+    std::unordered_map<std::uint64_t, std::string> fixed, wired, guard;
     bool strict = false;
     RouteGrid walls;
     std::vector<VisualSegment> wires;
+    std::unordered_map<std::uint64_t, std::vector<std::size_t>> box_buckets;
+    std::size_t box_count = 0;
+};
+
+class SpatialBoxIndex {
+public:
+    void invalidate();
+    bool spot_free(const SchematicPlacement& pl, const Box4& b, double pad);
+
+private:
+    struct PlanMark {
+        std::string net;
+        std::size_t paths = 0;
+        bool has_last = false;
+        Point last_pt{};
+    };
+
+    static int cell_of(double value);
+    static std::uint64_t pack_key(int gx, int gy);
+    void insert_box(std::unordered_map<std::uint64_t, std::vector<std::size_t>>& buckets,
+                    std::vector<Box4>& storage, const Box4& box);
+    bool needs_rebuild(const SchematicPlacement& pl) const;
+    void sync(const SchematicPlacement& pl);
+
+    std::vector<Box4> padded_boxes_;
+    std::vector<Box4> seg_boxes_;
+    std::unordered_map<std::uint64_t, std::vector<std::size_t>> padded_buckets_;
+    std::unordered_map<std::uint64_t, std::vector<std::size_t>> seg_buckets_;
+    std::size_t box_count_ = 0;
+    std::size_t nc_count_ = 0;
+    Box4 first_box_{};
+    Box4 last_box_{};
+    Point last_nc_{};
+    std::vector<PlanMark> plan_marks_;
 };
 
 VisualBox body_box_page(const SymbolDef&, double ax, double ay, int rotation,
@@ -421,7 +465,8 @@ public:
     void _graft_end(const std::string& net, const std::string& ref, Point at, Point outward);
     bool _graftable(const std::string& ref);
     bool _graft(const std::string& ref, bool plant, int reach);
-    bool _graft_settled(const std::string& ref, bool plant);
+    bool _graft_with_base(const std::string& ref, bool plant, int reach, const Occupancy* prebuilt);
+    bool _graft_settled(const std::string& ref, bool plant, const Occupancy* prebuilt = nullptr);
     void _forget(const std::string& ref);
     void _defer(const Refs& refs);
     void _stack_or_defer(const FloatChain&, Point, const std::string& side);
@@ -433,6 +478,7 @@ public:
 private:
     std::map<std::string, std::size_t> parts_, nets_;
     std::map<PinKey, std::size_t> pin2net_;
+    mutable SpatialBoxIndex _spatial_index;
 };
 
 // schematic_place_pages.cpp: auxiliary split/add, centering, visual retries and

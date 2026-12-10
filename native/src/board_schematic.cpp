@@ -2,16 +2,19 @@
 #include "schgen/board_files.hpp"
 
 #include "schgen/atomic_file.hpp"
+#include "schgen/named_constant.hpp"
 #include "schgen/pack.hpp"
 #include "schgen/quantize.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cerrno>
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <fstream>
 #include <future>
 #include <iterator>
@@ -33,6 +36,10 @@ using Pin = std::pair<std::string, std::string>;
 using Point = std::pair<double, double>;
 constexpr std::int64_t stride = 1000;
 constexpr double gap = 12.7, pitch = 2.54, stub = 12.7, top = 25.4;
+constexpr NamedConstant schematic_build_workers{
+    "schematic_build_workers", 8, "threads", "policy",
+    "maximum worker threads executing parallel unprepared sheet placement and routing"};
+[[maybe_unused]] constexpr std::array board_schematic_registry{schematic_build_workers};
 bool starts(const std::string& s, const std::string& p) { return s.rfind(p, 0) == 0; }
 bool rail(const CircuitNetIr& n) { return n.net_class == "power" || n.net_class == "ground"; }
 std::string repr(const std::string& s) {
@@ -507,33 +514,119 @@ bool BoardSchematicResult::ok() const {
 BoardSchematicResult build_board_schematic(const std::vector<BoardSheetInput>& inputs, SymbolLibrary& library,
                                          const fs::path& outdir, const BoardSchematicOptions& options) {
     BoardSchematicResult out; std::vector<BoardSheetDesign> designs; BoardSheetPages drawn;
-    for (const auto& in : inputs) {
-        const auto whole = check_circuit_electrical(in.circuit, library);
-        // Bad pin tables cannot safely enter the placer; retain the full native
-        // completeness diagnostics rather than failing inside geometry lookup.
-        if (!whole.completeness_errors.empty()) throw BoardSchematicError(whole.completeness_summary());
-        std::vector<CircuitSheetIr> circuits; std::vector<BoardPreparedSheet> prepared;
-        auto page_of = in.page_of;
-        if (in.prepared) { circuits.push_back(in.circuit); prepared.push_back(*in.prepared); }
-        else {
-            auto split = in.page_of ? SchematicPages{} : place_schematic_pages(in.circuit, library, {}, placement_attempts, options.counts);
-            if (in.page_of) split.pages.push_back(place_and_route_schematic(in.circuit, library, {}, placement_attempts, options.counts));
-            if (split.paged()) page_of = in.circuit.name;
-            for (auto& page : split.pages) {
-                circuits.push_back(std::move(page.circuit));
-                prepared.push_back({std::move(page.placement), std::move(page.routed)});
+    std::vector<std::size_t> unprepared;
+    for (std::size_t i = 0; i < inputs.size(); ++i) {
+        if (!inputs[i].prepared) unprepared.push_back(i);
+    }
+    struct UnpreparedSlot {
+        std::vector<BoardSheetDesign> designs;
+        std::vector<BoardSheetGateResult> gates;
+        std::vector<std::pair<std::string, std::string>> drawn_entries;
+        QuantizationCounts counts;
+        std::exception_ptr error;
+    };
+    std::vector<UnpreparedSlot> slots(inputs.size());
+    if (!unprepared.empty()) {
+        for (const std::size_t idx : unprepared) {
+            for (const auto& part : inputs[idx].circuit.parts) {
+                try { (void)library.get(part.lib_id); }
+                catch (const std::bad_alloc&) { throw; }
+                catch (const std::exception&) {}
             }
         }
-        for (std::size_t k = 0; k < circuits.size(); ++k) {
-            BoardSheetGateResult gate; gate.name = circuits[k].name;
-            gate.electrical = circuits.size() == 1 ? whole : check_circuit_electrical(circuits[k], library);
-            gate.visual = check_visual_geometry(schematic_route_geometry(prepared[k].placement, prepared[k].routed));
-            const auto& p = prepared[k].placement; SchematicDesign d; d.circuit = circuits[k];
-            d.parts = p.parts; d.powers = p.powers; d.hlabels = p.hlabels; d.llabels = p.llabels;
-            d.no_connects = p.no_connects; d.paper = p.paper; apply_schematic_route(d, prepared[k].routed);
-            drawn[page_of ? *page_of : circuits[k].name].push_back(circuits[k].name);
-            designs.push_back({std::move(d), in.reference_band, page_of}); out.per_sheet.push_back(std::move(gate));
+        std::atomic<std::size_t> build_next{0};
+        const std::size_t hw = std::max<std::size_t>(1, std::thread::hardware_concurrency());
+        const std::size_t cap = static_cast<std::size_t>(schematic_build_workers.value);
+        const std::size_t worker_limit = options.netlist_workers
+            ? std::min(options.netlist_workers, cap)
+            : std::min(hw, cap);
+        const std::size_t worker_count = std::min(unprepared.size(), std::max<std::size_t>(1, worker_limit));
+        std::vector<std::future<void>> build_workers;
+        build_workers.reserve(worker_count);
+        for (std::size_t w = 0; w < worker_count; ++w) {
+            build_workers.push_back(std::async(std::launch::async, [&] {
+                SymbolLibrary local_lib = library;
+                for (;;) {
+                    const std::size_t pos = build_next.fetch_add(1);
+                    if (pos >= unprepared.size()) return;
+                    const std::size_t idx = unprepared[pos];
+                    const auto& in = inputs[idx];
+                    auto& slot = slots[idx];
+                    try {
+                        const auto whole = check_circuit_electrical(in.circuit, local_lib);
+                        if (!whole.completeness_errors.empty()) {
+                            throw BoardSchematicError(whole.completeness_summary());
+                        }
+                        auto page_of = in.page_of;
+                        QuantizationCounts* local_counts = options.counts ? &slot.counts : nullptr;
+                        auto split = in.page_of
+                            ? SchematicPages{}
+                            : place_schematic_pages(in.circuit, local_lib, {}, placement_attempts, local_counts);
+                        if (in.page_of) {
+                            split.pages.push_back(place_and_route_schematic(in.circuit, local_lib, {}, placement_attempts, local_counts));
+                        }
+                        if (split.paged()) page_of = in.circuit.name;
+                        const std::size_t page_count = split.pages.size();
+                        for (std::size_t k = 0; k < page_count; ++k) {
+                            auto& page = split.pages[k];
+                            BoardSheetGateResult gate;
+                            gate.name = page.circuit.name;
+                            gate.electrical = page_count == 1 ? whole : check_circuit_electrical(page.circuit, local_lib);
+                            gate.visual = check_visual_geometry(schematic_route_geometry(page.placement, page.routed));
+                            const auto& p = page.placement;
+                            SchematicDesign d;
+                            d.circuit = page.circuit;
+                            d.parts = p.parts;
+                            d.powers = p.powers;
+                            d.hlabels = p.hlabels;
+                            d.llabels = p.llabels;
+                            d.no_connects = p.no_connects;
+                            d.paper = p.paper;
+                            apply_schematic_route(d, page.routed);
+                            slot.drawn_entries.emplace_back(page_of ? *page_of : page.circuit.name, page.circuit.name);
+                            slot.designs.push_back({std::move(d), in.reference_band, page_of});
+                            slot.gates.push_back(std::move(gate));
+                        }
+                    } catch (const std::bad_alloc&) {
+                        throw;
+                    } catch (...) {
+                        slot.error = std::current_exception();
+                    }
+                }
+            }));
         }
+        std::exception_ptr fatal;
+        for (auto& worker : build_workers) {
+            try { worker.get(); }
+            catch (...) { if (!fatal) fatal = std::current_exception(); }
+        }
+        if (fatal) std::rethrow_exception(fatal);
+    }
+    for (std::size_t i = 0; i < inputs.size(); ++i) {
+        const auto& in = inputs[i];
+        if (in.prepared) {
+            const auto whole = check_circuit_electrical(in.circuit, library);
+            if (!whole.completeness_errors.empty()) throw BoardSchematicError(whole.completeness_summary());
+            BoardSheetGateResult gate; gate.name = in.circuit.name;
+            gate.electrical = whole;
+            gate.visual = check_visual_geometry(schematic_route_geometry(in.prepared->placement, in.prepared->routed));
+            const auto& p = in.prepared->placement; SchematicDesign d; d.circuit = in.circuit;
+            d.parts = p.parts; d.powers = p.powers; d.hlabels = p.hlabels; d.llabels = p.llabels;
+            d.no_connects = p.no_connects; d.paper = p.paper; apply_schematic_route(d, in.prepared->routed);
+            drawn[in.page_of ? *in.page_of : in.circuit.name].push_back(in.circuit.name);
+            designs.push_back({std::move(d), in.reference_band, in.page_of}); out.per_sheet.push_back(std::move(gate));
+            continue;
+        }
+        auto& slot = slots[i];
+        if (options.counts && !slot.counts.empty()) {
+            checked_quantization_merge(*options.counts, slot.counts);
+        }
+        if (slot.error) std::rethrow_exception(slot.error);
+        for (const auto& [owner, page_name] : slot.drawn_entries) {
+            drawn[owner].push_back(page_name);
+        }
+        for (auto& design : slot.designs) designs.push_back(std::move(design));
+        for (auto& gate : slot.gates) out.per_sheet.push_back(std::move(gate));
     }
     auto hierarchy = make_board_hierarchy(designs, library, options.root_name, options.sheet_subdir, options.counts);
     const auto sheet_dir = outdir / options.sheet_subdir;

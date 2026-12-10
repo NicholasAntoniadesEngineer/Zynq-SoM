@@ -26,7 +26,9 @@ inline constexpr NamedConstant verdict_tile{"verdict_tile", 32, "cells", "policy
     "side, in cells of a pour's current picture, of the squares the guard files its answers about via sites in; when the pour's current paths move, only the squares within a reroute window of the move are looked through. About the reach of the widest window a via hole is rerouted in, so a move reaches few squares"};
 inline constexpr NamedConstant verdict_block{"verdict_block", 2, "cells", "policy",
     "side, in cells of a pour's current picture, of the square of via sites the guard first answers for together: it judges one hole at the square's middle, wider by the square's half diagonal, which holds every hole of that size centred in the square. If the pour keeps its current with that hole it keeps it with each smaller one inside, so the sites share the answer; if not, each site is judged alone. Two cells is four steps of the search lattice, so sixteen sites share one answer where the copper has room"};
-inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block};
+inline constexpr NamedConstant parallel_ratio_eps{"parallel_ratio_eps", 1e-9, "ratio", "policy",
+    "floating-point tolerance when PourGuard checks combined parallel power-plane capacity sum_L (flow_L * step / full_need_L) >= 1.0"};
+inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps};
 }
 
 struct PourShortfall {
@@ -38,7 +40,7 @@ struct PourShortfall {
 
 class PourGuard {
 public:
-    PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare, const std::map<std::size_t, const Islands*>& prebuilt = {});
+    PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare = true, const std::map<std::size_t, const Islands*>& prebuilt = {}, const std::map<int, double>& shares = {});
     bool admits(const Item& drilled);
     bool quiet(const Item& drilled);
     bool holds(int net);
@@ -48,8 +50,26 @@ public:
     std::vector<PourShortfall> shortfalls(Nm spare) const;
 
 private:
+    enum class CutKind : std::uint8_t { total, feed, draw };
+    struct ParallelLeg {
+        std::size_t pour = 0, judge = 0;
+        Nm full_need = 0;
+        double via_cap = 0;
+    };
+    struct ParallelGroup {
+        int net = no_net;
+        CutKind kind = CutKind::total;
+        std::size_t pin_pad = 0;
+        double amps = 0;
+        std::vector<ParallelLeg> legs;
+    };
     struct Judge {
         std::size_t need = 0, cap = 0, flow = 0;
+        Nm full_need = 0;
+        double amps = 0;
+        CutKind kind = CutKind::total;
+        std::size_t pin_pad = 0;
+        std::optional<std::size_t> group = std::nullopt;
         bool twin = false, maxed = false;
         std::vector<std::int32_t> source_of, sink_of;
         std::vector<std::size_t> source_room, sink_room, emitted, absorbed;
@@ -63,7 +83,7 @@ private:
     struct Pin {
         double amps = 0;
         std::vector<std::size_t> pads;
-        bool settled = false, landed = false;
+        bool settled = false, landed = false, has_direct = false;
         std::vector<std::size_t> band, cells;
     };
     struct Join {
@@ -112,6 +132,7 @@ private:
         std::vector<Tile> tiles;
         Nm tile_columns = 0, tile_rows = 0;
         std::optional<std::size_t> settled;
+        bool parallel = false;
     };
 
     struct Spot {
@@ -147,7 +168,11 @@ private:
     void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed) const;
     bool keeps(const Pour& pour, const std::vector<std::size_t>& cells);
     bool keeps(const Pour& pour, const Item& drilled);
+    bool keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells);
+    bool keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups);
+    void compute_via_caps(ParallelGroup& group, bool routed);
     void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
+    std::size_t reroute_count(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, std::size_t widths, bool& whole);
     bool reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths, bool& whole);
     void cut(const Pour& pour, Judge& judge) const;
     void label(Judge& judge) const;
@@ -158,6 +183,7 @@ private:
     std::map<std::size_t, Islands> islands_;
     std::map<std::size_t, const Islands*> island_refs_;
     std::vector<Pour> pours_;
+    std::vector<ParallelGroup> groups_;
     std::vector<std::string> lonely_;
     std::size_t seen_ = 0;
     std::vector<std::uint32_t> came_, stamps_, line_;

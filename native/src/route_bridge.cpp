@@ -157,7 +157,10 @@ namespace {
 
 struct LaidPower {
     std::vector<PowerPlan> plans;
+    std::vector<Item> stitches = {};
+    std::vector<PinDrop> extra_drops = {};
     std::string moves;
+    std::string splits;
 };
 
 struct TrackedRail {
@@ -293,8 +296,10 @@ LaidPower lay_power(const Board& board, const World& world, const PowerSite& sit
         std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
         PowerSite own_site = site;
         for (std::size_t other = 0; other < beside.size(); ++other)
-            if (other != share)
+            if (other != share) {
+                for (const PinDrop& drop : beside[other].drops) own_site.dropped_pins[drop.pin] = drop.vias;
                 for (Item& item : drop_items(board, beside[other].drops)) own_site.held.push_back(std::move(item));
+            }
         PowerVariant tuned = variant;
         tuned.relief = with_relief;
         return plan_power(world, own_site, layers[share], rails, static_cast<Nm>(constants::power_cell.value), tuned, rules);
@@ -375,8 +380,253 @@ LaidPower lay_power(const Board& board, const World& world, const PowerSite& sit
         given[pick->first] = pick->second;
         plans = std::move(best);
     }
-    if (shares > 1 && variant.relief && !trial_relief)
-        for (std::size_t share = 0; share < shares; ++share) plans[share] = planned(given, share, plans, true);
+    std::map<int, std::vector<std::size_t>> assigned;
+    for (const auto& [net, share] : given) assigned[net] = {share};
+    std::map<std::pair<int, std::size_t>, double> rail_shares;
+    const auto planned_multi = [&](const std::map<int, std::vector<std::size_t>>& mapping, std::size_t share, const std::vector<PowerPlan>& beside, bool with_relief,
+                                   const std::map<std::pair<int, std::size_t>, double>& share_table) {
+        std::vector<int> rails;
+        for (const auto& [net, assigned_shares] : mapping)
+            if (std::find(assigned_shares.begin(), assigned_shares.end(), share) != assigned_shares.end()) rails.push_back(net);
+        std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
+        PowerSite own_site = site;
+        for (std::size_t other = 0; other < beside.size(); ++other)
+            if (other != share) {
+                for (const PinDrop& drop : beside[other].drops) own_site.dropped_pins[drop.pin] = drop.vias;
+                for (Item& item : drop_items(board, beside[other].drops)) own_site.held.push_back(std::move(item));
+            }
+        std::map<int, double> layer_shares;
+        for (const int net : rails) {
+            const auto found = share_table.find({net, layers[share]});
+            if (found != share_table.end()) layer_shares[net] = found->second;
+        }
+        PowerVariant tuned = variant;
+        tuned.relief = with_relief;
+        return plan_power(world, own_site, layers[share], rails, static_cast<Nm>(constants::power_cell.value), tuned, rules, layer_shares);
+    };
+    const auto seated_nets = [](const std::vector<PowerPlan>& current_plans) {
+        std::map<int, std::size_t> best_joined;
+        for (const PowerPlan& plan : current_plans)
+            for (const RailReport& rail : plan.rails) best_joined[rail.net] = std::max(best_joined[rail.net], rail.joined);
+        std::size_t sum = 0;
+        for (const auto& [net, count] : best_joined) sum += count;
+        return sum;
+    };
+    const auto split_layers_of = [&](const std::map<int, std::vector<std::size_t>>& mapping) {
+        std::map<int, std::vector<std::size_t>> result;
+        for (const auto& [net, assigned_shares] : mapping)
+            if (assigned_shares.size() >= 2) {
+                std::vector<std::size_t> board_layers;
+                board_layers.reserve(assigned_shares.size());
+                for (const std::size_t share : assigned_shares) board_layers.push_back(layers[share]);
+                result.emplace(net, std::move(board_layers));
+            }
+        return result;
+    };
+    const auto primary_share_of = [&](int net, const std::map<int, std::vector<std::size_t>>& mapping, const std::map<std::pair<int, std::size_t>, double>& share_table) {
+        const std::vector<std::size_t>& list = mapping.at(net);
+        std::size_t best_share = list.front();
+        double best_ratio = 0.0;
+        bool has_best = false;
+        for (const std::size_t share : list) {
+            const auto found = share_table.find({net, layers[share]});
+            const double ratio = found != share_table.end() ? found->second : 1.0 / static_cast<double>(list.size());
+            if (!has_best || ratio > best_ratio) {
+                best_ratio = ratio;
+                best_share = share;
+                has_best = true;
+            }
+        }
+        return best_share;
+    };
+    const auto apply_stack_findings = [&](std::vector<PowerPlan>& target_plans, const std::map<int, std::vector<std::size_t>>& mapping,
+                                          const std::map<std::pair<int, std::size_t>, double>& share_table, const std::map<int, std::vector<std::size_t>>& splits,
+                                          const SplitStitch& stitch) {
+        for (const auto& [net, board_layers] : splits)
+            for (PowerPlan& plan : target_plans)
+                for (RailReport& report : plan.rails)
+                    if (report.net == net) {
+                        report.needed = 0;
+                        report.corridor = 0;
+                        report.findings.clear();
+                    }
+        for (const PourFinding& finding : stitch.findings) {
+            if (splits.count(finding.net) == 0) continue;
+            const std::size_t primary_share = primary_share_of(finding.net, mapping, share_table);
+            const std::size_t primary_layer = layers[primary_share];
+            for (RailReport& report : target_plans[primary_share].rails) {
+                if (report.net != finding.net) continue;
+                report.findings.push_back(finding.text);
+                const bool is_inner = primary_layer > 0 && primary_layer + 1 < board.rules.layers.size();
+                const Nm full_needs = board.rules.layers[primary_layer].copper > 0 ? width_for(finding.amps, board.rules.layers[primary_layer].copper, is_inner) : 0;
+                const Nm needs = finding.measured ? finding.needs : std::max<Nm>(1, full_needs);
+                const Nm has = finding.measured ? finding.has : 0;
+                if (needs - has > report.needed - report.corridor) {
+                    report.needed = needs;
+                    report.corridor = has;
+                    if (!finding.neck.empty()) {
+                        Nm sum_x = 0, sum_y = 0;
+                        for (const Point pt : finding.neck) {
+                            sum_x += pt.x;
+                            sum_y += pt.y;
+                        }
+                        report.weakest = {sum_x / static_cast<Nm>(finding.neck.size()), sum_y / static_cast<Nm>(finding.neck.size())};
+                    }
+                }
+                break;
+            }
+        }
+    };
+    const auto replan_shares = [&](std::vector<PowerPlan>& target_plans, const std::vector<std::size_t>& affected, const std::map<int, std::vector<std::size_t>>& mapping,
+                                   const std::map<std::pair<int, std::size_t>, double>& share_table, int focus_net, bool with_relief) {
+        std::vector<std::size_t> ordered = affected;
+        std::stable_sort(ordered.begin(), ordered.end(), [&](std::size_t a, std::size_t b) {
+            const auto fa = share_table.find({focus_net, layers[a]});
+            const auto fb = share_table.find({focus_net, layers[b]});
+            const double ra = fa != share_table.end() ? fa->second : 0.0;
+            const double rb = fb != share_table.end() ? fb->second : 0.0;
+            return ra > rb;
+        });
+        for (const std::size_t share : ordered) target_plans[share] = planned_multi(mapping, share, target_plans, with_relief, share_table);
+    };
+    bool stitch_fresh = false;
+    if (shares >= 2 && lacking(plans) > 0) {
+        std::set<int> tried_split;
+        for (;;) {
+            int tight = no_net;
+            Nm worst_gap = 0;
+            Nm worst_needed = 0;
+            std::size_t from_share = 0;
+            for (std::size_t share = 0; share < shares; ++share)
+                for (const RailReport& rail : plans[share].rails) {
+                    if (tried_split.count(rail.net) != 0 || assigned[rail.net].size() >= shares) continue;
+                    const Nm gap = rail.needed - rail.corridor;
+                    if (gap > worst_gap) {
+                        worst_gap = gap;
+                        worst_needed = rail.needed;
+                        tight = rail.net;
+                        from_share = share;
+                    }
+                }
+            if (tight == no_net) break;
+            tried_split.insert(tight);
+            bool solo_impossible = plans[from_share].rails.size() <= 1;
+            if (!solo_impossible && worst_needed < static_cast<Nm>(constants::split_min_width.value)) {
+                PowerVariant solo_variant = variant;
+                solo_variant.relief = false;
+                const PowerPlan solo = plan_power(world, site, layers[from_share], {tight}, static_cast<Nm>(constants::power_cell.value), solo_variant, rules);
+                solo_impossible = !solo.ample();
+            }
+            if (!solo_impossible && worst_needed < static_cast<Nm>(constants::split_min_width.value)) continue;
+            const Nm before = lacking(plans);
+            const std::size_t held_before = seated_nets(plans);
+            std::optional<std::size_t> pick_to;
+            std::vector<PowerPlan> best_plans;
+            std::map<int, std::vector<std::size_t>> best_assigned;
+            std::map<std::pair<int, std::size_t>, double> best_shares;
+            SplitStitch best_stitch;
+            for (std::size_t to = 0; to < shares; ++to) {
+                if (std::find(assigned[tight].begin(), assigned[tight].end(), to) != assigned[tight].end()) continue;
+                std::map<int, std::vector<std::size_t>> trial_assigned = assigned;
+                trial_assigned[tight].push_back(to);
+                std::map<std::pair<int, std::size_t>, double> trial_shares = rail_shares;
+                double total_copper = 0.0;
+                for (const std::size_t share : trial_assigned[tight]) total_copper += static_cast<double>(board.rules.layers[layers[share]].copper);
+                for (const std::size_t share : trial_assigned[tight]) {
+                    const double ratio = total_copper > 0.0 ? static_cast<double>(board.rules.layers[layers[share]].copper) / total_copper
+                                                            : 1.0 / static_cast<double>(trial_assigned[tight].size());
+                    trial_shares[{tight, layers[share]}] = ratio;
+                }
+                std::vector<PowerPlan> trial = plans;
+                replan_shares(trial, trial_assigned[tight], trial_assigned, trial_shares, tight, trial_relief);
+                const std::map<int, std::vector<std::size_t>> trial_splits = split_layers_of(trial_assigned);
+                SplitStitch stitch = stitch_split_rails(board, trial, trial_splits, trial_shares, rules);
+                apply_stack_findings(trial, trial_assigned, trial_shares, trial_splits, stitch);
+                const std::size_t rebalance_limit = static_cast<std::size_t>(constants::split_rounds.value);
+                for (std::size_t round = 0; round < rebalance_limit; ++round) {
+                    Nm tight_gap = 0;
+                    for (const PowerPlan& plan : trial)
+                        for (const RailReport& report : plan.rails)
+                            if (report.net == tight) tight_gap += std::max<Nm>(0, report.needed - report.corridor);
+                    if (tight_gap == 0) break;
+                    std::vector<std::size_t> capped, roomy;
+                    for (const std::size_t share : trial_assigned[tight]) {
+                        const double target_share = trial_shares.at({tight, layers[share]});
+                        const auto got = stitch.achieved_ratios.find({tight, layers[share]});
+                        const double achieved = got != stitch.achieved_ratios.end() ? got->second : 0.0;
+                        if (achieved < target_share) capped.push_back(share);
+                        else roomy.push_back(share);
+                    }
+                    if (capped.empty() || roomy.empty()) break;
+                    std::map<std::pair<int, std::size_t>, double> next_shares = trial_shares;
+                    double fixed_sum = 0.0;
+                    for (const std::size_t share : capped) {
+                        const auto got = stitch.achieved_ratios.find({tight, layers[share]});
+                        const double achieved = got != stitch.achieved_ratios.end() ? got->second : 0.0;
+                        const double clamped = std::max(constants::split_min_share.value, achieved);
+                        next_shares[{tight, layers[share]}] = clamped;
+                        fixed_sum += clamped;
+                    }
+                    const double roomy_floor = constants::split_min_share.value * static_cast<double>(roomy.size());
+                    if (fixed_sum + roomy_floor >= 1.0) break;
+                    const double remainder = 1.0 - fixed_sum;
+                    double roomy_copper = 0.0;
+                    for (const std::size_t share : roomy) roomy_copper += static_cast<double>(board.rules.layers[layers[share]].copper);
+                    for (const std::size_t share : roomy) {
+                        const double weight = roomy_copper > 0.0 ? static_cast<double>(board.rules.layers[layers[share]].copper) / roomy_copper
+                                                                 : 1.0 / static_cast<double>(roomy.size());
+                        next_shares[{tight, layers[share]}] = remainder * weight;
+                    }
+                    bool changed = false;
+                    for (const std::size_t share : trial_assigned[tight])
+                        if (std::abs(next_shares[{tight, layers[share]}] - trial_shares[{tight, layers[share]}]) > std::numeric_limits<double>::epsilon()) changed = true;
+                    if (!changed) break;
+                    std::vector<PowerPlan> re_trial = trial;
+                    replan_shares(re_trial, trial_assigned[tight], trial_assigned, next_shares, tight, trial_relief);
+                    SplitStitch re_stitch = stitch_split_rails(board, re_trial, trial_splits, next_shares, rules);
+                    apply_stack_findings(re_trial, trial_assigned, next_shares, trial_splits, re_stitch);
+                    if (seated_nets(re_trial) < seated_nets(trial) || lacking(re_trial) >= lacking(trial)) break;
+                    trial = std::move(re_trial);
+                    trial_shares = std::move(next_shares);
+                    stitch = std::move(re_stitch);
+                }
+                if (seated_nets(trial) < held_before || lacking(trial) >= (pick_to ? lacking(best_plans) : before)) continue;
+                pick_to = to;
+                best_plans = std::move(trial);
+                best_assigned = std::move(trial_assigned);
+                best_shares = std::move(trial_shares);
+                best_stitch = std::move(stitch);
+            }
+            if (!pick_to) continue;
+            std::string share_desc;
+            for (std::size_t idx = 0; idx < best_assigned[tight].size(); ++idx) {
+                const std::size_t sh = best_assigned[tight][idx];
+                share_desc += (idx == 0 ? "" : " + ") + layer_names[sh] + " (" + std::to_string(best_shares[{tight, layers[sh]}]) + ")";
+            }
+            out.splits += "  " + board.nets[static_cast<std::size_t>(tight)].name + " split across " + share_desc + ": copper short by " + std::to_string(layout::to_mm(before)) +
+                          " mm in all before, " + std::to_string(layout::to_mm(lacking(best_plans))) + " mm after, with " + std::to_string(best_stitch.stitches.size()) + " stitching vias\n";
+            assigned = std::move(best_assigned);
+            rail_shares = std::move(best_shares);
+            plans = std::move(best_plans);
+            out.stitches = std::move(best_stitch.stitches);
+            out.extra_drops = std::move(best_stitch.extra_drops);
+            stitch_fresh = true;
+            if (lacking(plans) == 0) break;
+            if (assigned[tight].size() < shares) tried_split.erase(tight);
+        }
+    }
+    const bool ran_final_relief = shares > 1 && variant.relief && !trial_relief;
+    if (ran_final_relief) {
+        for (std::size_t share = 0; share < shares; ++share) plans[share] = planned_multi(assigned, share, plans, true, rail_shares);
+        stitch_fresh = false;
+    }
+    const std::map<int, std::vector<std::size_t>> final_splits = split_layers_of(assigned);
+    if (!final_splits.empty() && !stitch_fresh) {
+        SplitStitch final_stitch = stitch_split_rails(board, plans, final_splits, rail_shares, rules);
+        apply_stack_findings(plans, assigned, rail_shares, final_splits, final_stitch);
+        out.stitches = std::move(final_stitch.stitches);
+        out.extra_drops = std::move(final_stitch.extra_drops);
+    }
     return out;
 }
 
@@ -414,7 +664,10 @@ std::string planned_text(const std::string& board_text, const Board& board, cons
         if (!plan.regions.empty()) text = with_regions(text, board, plan);
         drops.insert(drops.end(), plan.drops.begin(), plan.drops.end());
     }
-    return drops.empty() || !with_drops ? text : copper_into(text, board, drop_items(board, drops), dropped_family);
+    drops.insert(drops.end(), laid.extra_drops.begin(), laid.extra_drops.end());
+    if (with_drops && !drops.empty()) text = copper_into(text, board, drop_items(board, drops), dropped_family);
+    if (with_drops && !laid.stitches.empty()) text = copper_into(text, board, laid.stitches, stitched_family);
+    return text;
 }
 
 std::string unready_text(const Readiness& ready) {
@@ -424,7 +677,9 @@ std::string unready_text(const Readiness& ready) {
     for (const ShutPad& shut : ready.shut) {
         std::vector<std::string> planned;
         for (const std::string& blocker : shut.blockers)
-            if (blocker.find(planned_track) != std::string::npos || blocker.find(planned_sense) != std::string::npos || blocker.find(planned_drop) != std::string::npos) planned.push_back(blocker);
+            if (blocker.find(planned_track) != std::string::npos || blocker.find(planned_sense) != std::string::npos || blocker.find(planned_drop) != std::string::npos ||
+                blocker.find(planned_stitch) != std::string::npos)
+                planned.push_back(blocker);
         out << (out.tellp() > 0 ? "; " : "") << shut.pin << " on " << shut.net << " shut in";
         for (std::size_t index = 0; index < planned.size(); ++index) out << (index == 0 ? " by " : ", ") << planned[index];
         if (planned.empty()) out << " with no planned copper among what it meets";
@@ -997,9 +1252,11 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     for (const PowerPlan& plan : kept.plans) out.report += plan.summary(board);
     std::vector<PinDrop> drops;
     for (const PowerPlan& plan : kept.plans) drops.insert(drops.end(), plan.drops.begin(), plan.drops.end());
+    drops.insert(drops.end(), kept.extra_drops.begin(), kept.extra_drops.end());
     if (!drops.empty()) out.report += drop_summary(board, drops);
     if (!kept.moves.empty())
         out.report += "RAILS MOVED BETWEEN POWER LAYERS: a rail whose pour came out too narrow, or a neighbour over the same ground, is tried on another power layer and stays there when less copper is missing\n" + kept.moves;
+    if (!kept.splits.empty()) out.report += "RAILS SPLIT ACROSS PARALLEL POWER LAYERS:\n" + kept.splits;
     if (readiness) out.report += std::string("ROUTE READINESS OF THE KEPT POWER SEED, with its pours, pin drops and rail copper in place: ") + (readiness->ready() ? "ROUTE READY: PASS" : "ROUTE READY: FAIL, " + unready_text(*readiness)) + "\n";
     out.timing = timing.str();
     return out;
@@ -1008,7 +1265,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "route_seeds", "pairs_only", "via_in_pad", "reference_nets", "class_layers", "pin_current_a", "pair_skew_mm", "pairs", "continuous_reference", "taps"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "route_seeds", "pairs_only", "via_in_pad", "reference_nets", "class_layers", "pin_current_a", "pair_skew_mm", "pairs", "continuous_reference", "taps", "bus_match"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -1078,6 +1335,36 @@ RunSetup read_setup(const JsonNode& root) {
         if (value.kind != JsonKind::String || value.string_value.empty()) throw RouteError("route setup: taps '" + name + "' must name the pad it senses at");
         setup.taps[name] = value.string_value;
     }
+    if (const JsonNode* matched = object_field(root, "bus_match")) {
+        if (matched->kind != JsonKind::Array)
+            throw RouteError("route setup: 'bus_match' must be a list of bus length-matching groups");
+        for (const JsonNode& entry : matched->array_value) {
+            if (entry.kind != JsonKind::Object) throw RouteError("route setup: each entry of 'bus_match' must be an object");
+            reject_unknown_keys(entry, {"name", "tolerance_mm", "members"}, "route setup bus_match");
+            const JsonNode* gname = object_field(entry, "name");
+            const JsonNode* gtol = object_field(entry, "tolerance_mm");
+            const JsonNode* gmembers = object_field(entry, "members");
+            if (!gname || gname->kind != JsonKind::String || gname->string_value.empty())
+                throw RouteError("route setup: bus_match 'name' must be a non-empty string");
+            if (!gtol || gtol->kind != JsonKind::Number || gtol->number_value <= 0)
+                throw RouteError("route setup: bus_match 'tolerance_mm' must be a positive length in millimetres");
+            if (!gmembers || gmembers->kind != JsonKind::Array || gmembers->array_value.size() < 2)
+                throw RouteError("route setup: bus_match 'members' must list at least two members");
+            BusMatchRule rule{gname->string_value, layout::to_nm(gtol->number_value), {}};
+            for (const JsonNode& member : gmembers->array_value) {
+                if (member.kind != JsonKind::Array || member.array_value.empty())
+                    throw RouteError("route setup: each member of bus_match '" + rule.name + "' must be a non-empty list of net names");
+                std::vector<std::string> nets;
+                for (const JsonNode& net : member.array_value) {
+                    if (net.kind != JsonKind::String || net.string_value.empty())
+                        throw RouteError("route setup: bus_match '" + rule.name + "' members must list net names");
+                    nets.push_back(net.string_value);
+                }
+                rule.members.push_back(std::move(nets));
+            }
+            setup.bus_match.push_back(std::move(rule));
+        }
+    }
     return setup;
 }
 
@@ -1126,7 +1413,23 @@ std::string setup_text(const RunSetup& setup) {
         out << (first ? "\n  " : ",\n  ") << quoted(tap.first) << ": " << quoted(tap.second);
         first = false;
     }
-    out << (first ? "" : "\n ") << "}\n}\n";
+    out << (first ? "" : "\n ") << "}";
+    if (!setup.bus_match.empty()) {
+        out << ",\n \"bus_match\": [";
+        for (std::size_t index = 0; index < setup.bus_match.size(); ++index) {
+            const BusMatchRule& rule = setup.bus_match[index];
+            out << (index ? "," : "") << "\n  {\"name\": " << quoted(rule.name) << ", \"tolerance_mm\": " << layout::to_mm(rule.tolerance) << ", \"members\": [";
+            for (std::size_t mi = 0; mi < rule.members.size(); ++mi) {
+                out << (mi ? ", [" : "[");
+                for (std::size_t ni = 0; ni < rule.members[mi].size(); ++ni)
+                    out << (ni ? ", " : "") << quoted(rule.members[mi][ni]);
+                out << "]";
+            }
+            out << "]}";
+        }
+        out << "\n ]";
+    }
+    out << "\n}\n";
     return out.str();
 }
 
@@ -1191,6 +1494,21 @@ void keep_to_layers(Board& board, const RunSetup& setup) {
         if (board.rules.classes[klass].pair_width <= 0 || board.rules.classes[klass].pair_gap <= 0)
             throw RouteError("route setup: the pair " + positive + " / " + negative + " is in the net class " + board.rules.classes[klass].name + ", which states no pair width and gap");
         board.pairs.insert({std::min(one, two), std::max(one, two)});
+    }
+    board.bus_matches.clear();
+    for (const BusMatchRule& rule : setup.bus_match) {
+        if (rule.tolerance <= 0 || rule.members.size() < 2) continue;
+        BusMatchGroup group{rule.name, rule.tolerance, {}};
+        for (const std::vector<std::string>& member : rule.members) {
+            std::vector<int> ids;
+            for (const std::string& name : member) {
+                const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == name; });
+                if (net == board.nets.end()) throw RouteError("route setup: bus_match names the net " + name + ", which the board does not have");
+                ids.push_back(static_cast<int>(net - board.nets.begin()));
+            }
+            if (!ids.empty()) group.members.push_back(std::move(ids));
+        }
+        if (group.members.size() >= 2) board.bus_matches.push_back(std::move(group));
     }
     for (const auto& kept : setup.class_layers) {
         const std::string& name = kept.first;
@@ -1344,7 +1662,7 @@ std::string without_copper(const std::string& board_text, const std::set<std::st
         out += board_text.substr(from, at - from);
         const std::string prefix = copper_identity;
         bool kept = block.find("(net 0)") != std::string::npos || block.find(prefix + dropped_family + "-") != std::string::npos || block.find(prefix + planned_family + "-") != std::string::npos ||
-                    block.find(prefix + sensed_family + "-") != std::string::npos;
+                    block.find(prefix + sensed_family + "-") != std::string::npos || block.find(prefix + stitched_family + "-") != std::string::npos;
         if (!kept && !keep_uuids.empty())
             for (const std::string& id : keep_uuids)
                 if (block.find(id) != std::string::npos) {
@@ -1371,7 +1689,7 @@ RoutedBoard route_once(const std::string& board_text, const JsonNode& project, c
             if (item.kind == ItemKind::via && item.owner.rfind(thermal_prefix, 0) == 0) thermal_uuids.insert(item.owner.substr(thermal_prefix.size()));
         const auto moved = std::stable_partition(board.fixed.begin(), board.fixed.end(), [&](const Item& item) {
             return !((item.kind == ItemKind::track || item.kind == ItemKind::via) && item.net != no_net && item.owner != planned_drop && item.owner != planned_track && item.owner != planned_sense &&
-                     item.owner.rfind(thermal_prefix, 0) != 0);
+                     item.owner != planned_stitch && item.owner.rfind(thermal_prefix, 0) != 0);
         });
         laid.assign(moved, board.fixed.end());
         board.fixed.erase(moved, board.fixed.end());

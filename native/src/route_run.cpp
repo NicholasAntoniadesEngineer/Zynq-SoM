@@ -7,6 +7,7 @@
 #include "schgen/route_check.hpp"
 
 #include "schgen/route_pair.hpp"
+#include "schgen/route_meander.hpp"
 #include "schgen/route_power.hpp"
 
 #include <algorithm>
@@ -4315,6 +4316,61 @@ RunReport route_all(World& world, const RunSetup& stated) {
         if (better == 0) break;
     }
     stage("tidy", joined_now());
+    if (!board.bus_matches.empty() && joined_now() == links_now()) {
+        const std::size_t bus_mark = world.mark();
+        const std::vector<State> bus_states = states;
+        const std::pair<std::size_t, std::size_t> bus_faults = faults_at_start();
+        const std::size_t before_world_size = world.size();
+        const MeanderReport matched = match_buses(world);
+        bool rolled_back = false;
+        if (matched.waves > 0) {
+            const std::pair<std::size_t, std::size_t> after_faults = faults_now();
+            if (after_faults.first > bus_faults.first || after_faults.second > bus_faults.second) {
+                world.rollback(bus_mark);
+                states = bus_states;
+                known_faults = bus_faults;
+                rolled_back = true;
+                tell("bus length matching rolled back: faults " + std::to_string(after_faults.second) + " against " + std::to_string(bus_faults.second));
+            } else {
+                known_faults = after_faults;
+                std::map<int, std::vector<std::size_t>> added_by_net;
+                for (std::size_t id = before_world_size; id < world.size(); ++id)
+                    if (world.present(id) && world.item(id).net != no_net) added_by_net[world.item(id).net].push_back(id);
+                for (State& state : states) {
+                    const auto added_it = added_by_net.find(state.job.net);
+                    const bool touched = added_it != added_by_net.end() ||
+                                         std::any_of(state.items.begin(), state.items.end(), [&](std::size_t id) { return matched.replaced.count(id) != 0 || !world.present(id); });
+                    if (!touched) continue;
+                    NetAudit audit(world, state);
+                    std::set<std::size_t> gone;
+                    for (const std::size_t id : state.items)
+                        if (!world.present(id) && matched.replaced.count(id) == 0) gone.insert(id);
+                    const std::vector<std::size_t> extra = added_it != added_by_net.end() ? added_it->second : std::vector<std::size_t>{};
+                    audit.finish(matched.replaced, gone, extra);
+                }
+            }
+        }
+        report.bus_groups = matched.groups;
+        report.meander_waves = rolled_back ? 0 : matched.waves;
+        report.meander_length = rolled_back ? 0 : matched.added_length;
+        report.matched_bus_groups = 0;
+        for (const BusGroupSkew& group : matched.group_skews) {
+            const double skew_now = rolled_back ? group.skew_before : group.skew_after;
+            const std::size_t waves_now = rolled_back ? 0 : group.waves;
+            const bool ok_now = skew_now <= static_cast<double>(group.tolerance);
+            if (ok_now) ++report.matched_bus_groups;
+            std::ostringstream row;
+            row << std::fixed << std::setprecision(2) << group.name << " (" << group.members.size() << " members): skew "
+                << skew_now / layout::constants::nano_scale.value << " mm (limit " << layout::to_mm(group.tolerance) << " mm)";
+            if (waves_now > 0)
+                row << " after " << waves_now << " meander waves (was " << group.skew_before / layout::constants::nano_scale.value << " mm)";
+            if (!ok_now) row << "; OVER tolerance";
+            report.bus_skews.emplace_back(skew_now, row.str());
+        }
+        tell("bus match: " + std::to_string(report.matched_bus_groups) + " of " + std::to_string(report.bus_groups) + " groups matched, " +
+             std::to_string(report.meander_waves) + " meander waves");
+        stage("bus match", joined_now());
+    }
     const std::size_t snapped = snap_via_centers(world, states);
     if (snapped > 0) tell("snapped " + std::to_string(snapped) + " track endpoints to via centers");
     const std::size_t pruned = prune_dangling(world, states);
@@ -4373,6 +4429,16 @@ std::string RunReport::summary(const Board& board) const {
     std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
     if (!ranked.empty()) out += "  track lengths of each coupled pair, the least equal first (exit stubs counted, vias not):\n";
     for (const auto& [gap, row] : ranked) out += "    " + row + "\n";
+    if (bus_groups > 0 || !bus_skews.empty()) {
+        std::ostringstream bus_head;
+        bus_head << std::fixed << std::setprecision(2) << "  bus length matching: " << matched_bus_groups << " of " << bus_groups
+                 << " groups within tolerance, " << meander_waves << " meander waves adding "
+                 << meander_length / layout::constants::nano_scale.value << " mm\n";
+        out += bus_head.str();
+        std::vector<std::pair<double, std::string>> ranked_buses = bus_skews;
+        std::sort(ranked_buses.begin(), ranked_buses.end(), [](const auto& a, const auto& b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
+        for (const auto& [gap, row] : ranked_buses) out += "    " + row + "\n";
+    }
     out += "  nets made shorter or given fewer vias when routed again alone: " + std::to_string(tidied) + ", saving the equal of " +
            std::to_string(static_cast<long long>(std::llround(tidy_saved / 1e6))) + " mm\n";
     std::size_t necked = 0;

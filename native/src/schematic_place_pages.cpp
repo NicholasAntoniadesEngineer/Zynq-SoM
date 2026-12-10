@@ -508,7 +508,7 @@ schematic_place::PageOperations native_page_operations(QuantizationCounts* count
     return {[counts](const auto& c, auto& lib, const auto& spacing) {
             return build_schematic_placement(c, lib, spacing, counts);
         },
-        [](const auto& c, const auto& pl, auto& lib) { return route_schematic(c, pl, lib); },
+        [](const auto& c, const auto& pl, auto& lib) { return route_schematic(c, pl, lib, SchematicRouteOptions::clean()); },
         [](const auto& geometry) { return check_visual_geometry(geometry); }};
 }
 SchematicPlacedPage place_page(const CircuitSheetIr& c, SymbolLibrary& lib,

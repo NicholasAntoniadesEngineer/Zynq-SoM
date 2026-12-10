@@ -294,6 +294,30 @@ void Board::validate() const {
         if (item.net != no_net && static_cast<std::size_t>(item.net) >= nets.size()) throw RouteError("route: " + item.owner + " names a net that is not stated");
         if (item.shape.count == 0) throw RouteError("route: " + item.owner + " has no shape");
     }
+    for (const BusMatchGroup& group : bus_matches) {
+        if (group.tolerance <= 0) throw RouteError("route: bus match group " + group.name + " needs a positive tolerance");
+        if (group.members.size() < 2) throw RouteError("route: bus match group " + group.name + " needs at least two members");
+        std::set<int> seen;
+        for (const std::vector<int>& member : group.members) {
+            if (member.size() != 1 && member.size() != 2) throw RouteError("route: bus match group " + group.name + " member must contain 1 or 2 nets");
+            for (const int net : member) {
+                if (net < 0 || static_cast<std::size_t>(net) >= nets.size())
+                    throw RouteError("route: bus match group " + group.name + " names a net that is not stated");
+                if (!seen.insert(net).second)
+                    throw RouteError("route: bus match group " + group.name + " repeats net " + nets[static_cast<std::size_t>(net)].name);
+            }
+            if (member.size() == 2) {
+                const int first = std::min(member[0], member[1]);
+                const int second = std::max(member[0], member[1]);
+                if (pairs.count({first, second}) == 0)
+                    throw RouteError("route: bus match group " + group.name + " names a differential member that is not in pairs");
+                const NetClass& cls_a = rules.classes[nets[static_cast<std::size_t>(first)].net_class];
+                const NetClass& cls_b = rules.classes[nets[static_cast<std::size_t>(second)].net_class];
+                if (cls_a.pair_width <= 0 || cls_a.pair_gap <= 0 || cls_b.pair_width <= 0 || cls_b.pair_gap <= 0)
+                    throw RouteError("route: bus match group " + group.name + " differential member lacks pair width and gap");
+            }
+        }
+    }
 }
 
 Item track(const Board& board, int net, std::size_t layer, Point from, Point to) {

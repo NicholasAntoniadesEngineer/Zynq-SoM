@@ -2,23 +2,270 @@
 #include "schgen/route.hpp"
 
 #include <algorithm>
-#include <climits>
+#include <array>
 #include <cmath>
-#include <deque>
+#include <limits>
+#include <queue>
 #include <stdexcept>
-#include <unordered_set>
 
 namespace schgen {
 namespace {
 
-constexpr double kSnapTol = 1e-3;
-constexpr double kBlockEps = 1e-6;
-constexpr int kJoinMargin = 12;
+constexpr NamedConstant route_key_shift{
+    "route_key_shift", 32, "bits", "definition",
+    "bit shift packing two 32-bit cell coordinates into a 64-bit hash key"};
+constexpr NamedConstant route_round_digits{
+    "route_round_digits", 3, "digits", "definition",
+    "decimal places used when converting integer grid cells to millimetre coordinates"};
+constexpr NamedConstant route_cardinal_dirs{
+    "route_cardinal_dirs", 4, "directions", "definition",
+    "four orthogonal cardinal steps on the schematic routing grid"};
+[[maybe_unused]] constexpr std::array route_internal_registry{
+    route_key_shift,
+    route_round_digits,
+    route_cardinal_dirs};
 
-}  // namespace
+constexpr std::size_t kCardinalDirs =
+    static_cast<std::size_t>(route_cardinal_dirs.value);
+
+std::vector<RoutePoint> compress_chain(const std::vector<RouteCell>& chain,
+                                       double grid_mm) {
+    std::vector<RoutePoint> pts;
+    pts.reserve(chain.size());
+    for (const RouteCell& c : chain) {
+        pts.push_back(route_point_of(c.first, c.second, grid_mm));
+    }
+    std::vector<RoutePoint> way{pts.front()};
+    for (std::size_t i = 1; i + 1 < pts.size(); ++i) {
+        const auto [x0, y0] = pts[i - 1];
+        const auto [x1, y1] = pts[i];
+        const auto [x2, y2] = pts[i + 1];
+        if (!((x0 == x1 && x1 == x2) || (y0 == y1 && y1 == y2))) {
+            way.push_back(pts[i]);
+        }
+    }
+    way.push_back(pts.back());
+    return way;
+}
+
+struct SearchWindow {
+    int i0 = 0;
+    int i1 = 0;
+    int j0 = 0;
+    int j1 = 0;
+    int w = 0;
+    int h = 0;
+    std::vector<RouteCell> starts;
+    std::vector<RouteCell> goals;
+};
+
+SearchWindow build_search_window(const RouteGrid& grid,
+                                 const std::vector<RoutePoint>& comp_a,
+                                 const std::vector<RoutePoint>& comp_b,
+                                 double grid_mm) {
+    SearchWindow win;
+    win.starts.reserve(comp_a.size());
+    win.goals.reserve(comp_b.size());
+    bool any = false;
+    auto absorb = [&](int i, int j) {
+        if (!any) {
+            win.i0 = win.i1 = i;
+            win.j0 = win.j1 = j;
+            any = true;
+            return;
+        }
+        win.i0 = std::min(win.i0, i);
+        win.i1 = std::max(win.i1, i);
+        win.j0 = std::min(win.j0, j);
+        win.j1 = std::max(win.j1, j);
+    };
+    if (const auto b = grid.bounds()) {
+        absorb(b->min_i, b->min_j);
+        absorb(b->max_i, b->max_j);
+    }
+    for (const RoutePoint& p : comp_a) {
+        const RouteCell c = route_cell_of(p.first, p.second, grid_mm);
+        win.starts.push_back(c);
+        absorb(c.first, c.second);
+    }
+    for (const RoutePoint& p : comp_b) {
+        const RouteCell c = route_cell_of(p.first, p.second, grid_mm);
+        win.goals.push_back(c);
+        absorb(c.first, c.second);
+    }
+    if (!any) {
+        throw std::runtime_error("route: bfs join has no occupied cells");
+    }
+    const int margin = static_cast<int>(route_grid_constants::schematic_join_margin.value);
+    win.i0 -= margin;
+    win.i1 += margin;
+    win.j0 -= margin;
+    win.j1 += margin;
+    const std::int64_t w64 = static_cast<std::int64_t>(win.i1) - win.i0 + 1;
+    const std::int64_t h64 = static_cast<std::int64_t>(win.j1) - win.j0 + 1;
+    const std::int64_t max_states =
+        static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max())
+        / static_cast<std::int64_t>(kCardinalDirs);
+    if (w64 <= 0 || h64 <= 0 || w64 > max_states / h64) {
+        throw std::runtime_error("route: join window exceeds native grid range");
+    }
+    win.w = static_cast<int>(w64);
+    win.h = static_cast<int>(h64);
+    return win;
+}
+
+struct DijkstraNode {
+    int f = 0;
+    int g = 0;
+    std::int32_t state = 0;
+    bool operator>(const DijkstraNode& o) const {
+        if (f != o.f) return f > o.f;
+        if (g != o.g) return g < o.g;
+        return state > o.state;
+    }
+};
+
+std::optional<std::vector<RoutePoint>> run_dijkstra(
+    const RouteGrid& grid, const std::string& net, const SearchWindow& win,
+    double grid_mm, int bend_penalty, int proximity_penalty,
+    bool clearance_aware) {
+    if (win.starts.empty() || win.goals.empty()) {
+        return std::nullopt;
+    }
+    const std::size_t cells =
+        static_cast<std::size_t>(win.w) * static_cast<std::size_t>(win.h);
+    const std::size_t states = cells * kCardinalDirs;
+    const int inf = std::numeric_limits<int>::max();
+    const std::int32_t start_sentinel = std::numeric_limits<std::int32_t>::min();
+
+    std::vector<std::uint8_t> is_goal(cells, 0);
+    int g_min_i = win.goals.front().first;
+    int g_max_i = win.goals.front().first;
+    int g_min_j = win.goals.front().second;
+    int g_max_j = win.goals.front().second;
+    auto cell_index = [&](int i, int j) -> std::int32_t {
+        return (i - win.i0) * win.h + (j - win.j0);
+    };
+    for (const RouteCell& c : win.goals) {
+        is_goal[static_cast<std::size_t>(cell_index(c.first, c.second))] = 1;
+        g_min_i = std::min(g_min_i, c.first);
+        g_max_i = std::max(g_max_i, c.first);
+        g_min_j = std::min(g_min_j, c.second);
+        g_max_j = std::max(g_max_j, c.second);
+    }
+    auto heuristic = [&](int i, int j) -> int {
+        const int dx = i < g_min_i ? (g_min_i - i) : (i > g_max_i ? (i - g_max_i) : 0);
+        const int dy = j < g_min_j ? (g_min_j - j) : (j > g_max_j ? (j - g_max_j) : 0);
+        return dx + dy;
+    };
+
+    std::vector<int> dist(states, inf);
+    std::vector<std::int32_t> parent(states, -1);
+    std::vector<std::int8_t> foreign_cache;
+    if (proximity_penalty > 0) {
+        foreign_cache.assign(cells, -1);
+    }
+    std::priority_queue<DijkstraNode, std::vector<DijkstraNode>,
+                        std::greater<DijkstraNode>>
+        pq;
+    const std::int32_t dirs_i32 = static_cast<std::int32_t>(kCardinalDirs);
+    for (const RouteCell& c : win.starts) {
+        const std::int32_t ci = cell_index(c.first, c.second);
+        const std::int32_t base = ci * dirs_i32;
+        if (parent[static_cast<std::size_t>(base)] == start_sentinel) {
+            continue;
+        }
+        for (std::size_t d = 0; d < kCardinalDirs; ++d) {
+            dist[static_cast<std::size_t>(base + static_cast<std::int32_t>(d))] = 0;
+        }
+        parent[static_cast<std::size_t>(base)] = start_sentinel;
+        pq.push({heuristic(c.first, c.second), 0, base});
+    }
+
+    const RouteCell dirs[kCardinalDirs] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    const std::int32_t cell_step[kCardinalDirs] = {win.h, -win.h, 1, -1};
+    std::int32_t hit = -1;
+    while (!pq.empty()) {
+        const DijkstraNode cur = pq.top();
+        pq.pop();
+        if (cur.g > dist[static_cast<std::size_t>(cur.state)]) {
+            continue;
+        }
+        const std::int32_t cidx = cur.state / dirs_i32;
+        const std::size_t cdir = static_cast<std::size_t>(cur.state % dirs_i32);
+        if (is_goal[static_cast<std::size_t>(cidx)] != 0) {
+            hit = cur.state;
+            break;
+        }
+        const int ci = win.i0 + cidx / win.h;
+        const int cj = win.j0 + cidx % win.h;
+        const RouteCell c{ci, cj};
+        const bool at_start =
+            parent[static_cast<std::size_t>(cur.state)] == start_sentinel;
+        for (std::size_t di = 0; di < kCardinalDirs; ++di) {
+            const int ni = ci + dirs[di].first;
+            const int nj = cj + dirs[di].second;
+            if (ni < win.i0 || ni > win.i1 || nj < win.j0 || nj > win.j1) {
+                continue;
+            }
+            const std::int32_t nidx = cidx + cell_step[di];
+            const RouteCell n{ni, nj};
+            if (!grid.free_or(net, n)) {
+                continue;
+            }
+            const bool blocked = clearance_aware
+                ? grid.crosses_box_clear(c, n, grid_mm, net)
+                : grid.crosses_box(c, n, grid_mm);
+            if (blocked) {
+                continue;
+            }
+            int step_cost = 1;
+            if (!at_start && di != cdir) {
+                step_cost += bend_penalty;
+            }
+            if (proximity_penalty > 0
+                && is_goal[static_cast<std::size_t>(nidx)] == 0) {
+                std::int8_t& cached = foreign_cache[static_cast<std::size_t>(nidx)];
+                if (cached == -1) {
+                    cached = grid.has_foreign_neighbor(net, n) ? 1 : 0;
+                }
+                if (cached != 0) {
+                    step_cost += proximity_penalty;
+                }
+            }
+            const int ng = cur.g + step_cost;
+            const std::int32_t nst =
+                nidx * dirs_i32 + static_cast<std::int32_t>(di);
+            if (ng < dist[static_cast<std::size_t>(nst)]) {
+                dist[static_cast<std::size_t>(nst)] = ng;
+                parent[static_cast<std::size_t>(nst)] = cur.state;
+                pq.push({ng + heuristic(ni, nj), ng, nst});
+            }
+        }
+    }
+    if (hit == -1) {
+        return std::nullopt;
+    }
+    std::vector<RouteCell> chain;
+    std::int32_t st = hit;
+    while (true) {
+        const std::int32_t cidx = st / dirs_i32;
+        chain.emplace_back(win.i0 + cidx / win.h, win.j0 + cidx % win.h);
+        const std::int32_t p = parent[static_cast<std::size_t>(st)];
+        if (p == start_sentinel) {
+            break;
+        }
+        st = p;
+    }
+    std::reverse(chain.begin(), chain.end());
+    return compress_chain(chain, grid_mm);
+}
+
+}
 
 bool route_snap_ok(double value, double grid) {
-    return std::abs(value / grid - std::round(value / grid)) < kSnapTol;
+    return std::abs(value / grid - std::round(value / grid))
+        < route_grid_constants::schematic_snap_tol.value;
 }
 
 RouteCell route_cell_of(double x, double y, double grid) {
@@ -30,8 +277,9 @@ RouteCell route_cell_of(double x, double y, double grid) {
 }
 
 RoutePoint route_point_of(int i, int j, double grid) {
-    return {py_round(static_cast<double>(i) * grid, 3),
-            py_round(static_cast<double>(j) * grid, 3)};
+    const int digits = static_cast<int>(route_round_digits.value);
+    return {py_round(static_cast<double>(i) * grid, digits),
+            py_round(static_cast<double>(j) * grid, digits)};
 }
 
 std::vector<RouteCell> route_cells_between(RoutePoint a, RoutePoint b,
@@ -61,8 +309,22 @@ std::vector<RouteCell> route_cells_between(RoutePoint a, RoutePoint b,
 }
 
 std::uint64_t RouteGrid::pack(int i, int j) {
-    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(i)) << 32)
+    const auto shift = static_cast<unsigned>(route_key_shift.value);
+    return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(i)) << shift)
         ^ static_cast<std::uint32_t>(j);
+}
+
+void RouteGrid::note_cell(int i, int j) {
+    if (!has_bounds_) {
+        min_i_ = max_i_ = i;
+        min_j_ = max_j_ = j;
+        has_bounds_ = true;
+        return;
+    }
+    min_i_ = std::min(min_i_, i);
+    max_i_ = std::max(max_i_, i);
+    min_j_ = std::min(min_j_, j);
+    max_j_ = std::max(max_j_, j);
 }
 
 void RouteGrid::claim(const std::string& owner,
@@ -76,15 +338,16 @@ void RouteGrid::claim(const std::string& owner,
                 + " (" + what + ")");
         }
     }
-    // A conflict must not leave a partially claimed route behind.
     for (const RouteCell& c : cells) {
         owner_[pack(c.first, c.second)] = owner;
+        note_cell(c.first, c.second);
     }
 }
 
 void RouteGrid::block_box(double x0, double y0, double x1, double y1,
                           double grid) {
     walls_.push_back({x0, y0, x1, y1});
+    const double eps = route_grid_constants::schematic_block_eps.value;
     const int i0 = static_cast<int>(x0 / grid) - 1;
     const int i1 = static_cast<int>(x1 / grid) + 2;
     const int j0 = static_cast<int>(y0 / grid) - 1;
@@ -93,24 +356,73 @@ void RouteGrid::block_box(double x0, double y0, double x1, double y1,
         for (int j = j0; j < j1; ++j) {
             const double x = static_cast<double>(i) * grid;
             const double y = static_cast<double>(j) * grid;
-            if (x0 + kBlockEps < x && x < x1 - kBlockEps
-                && y0 + kBlockEps < y && y < y1 - kBlockEps) {
+            if (x0 + eps < x && x < x1 - eps
+                && y0 + eps < y && y < y1 - eps) {
                 owner_.emplace(pack(i, j), "#blocked");
+                note_cell(i, j);
             }
         }
     }
 }
 
+void RouteGrid::block_box_clear(double x0, double y0, double x1, double y1,
+                                double grid, double clearance,
+                                const std::string& exempt_net) {
+    clear_walls_.push_back({x0, y0, x1, y1, clearance, exempt_net});
+    const int i0 = static_cast<int>(std::floor((x0 - clearance) / grid));
+    const int i1 = static_cast<int>(std::ceil((x1 + clearance) / grid));
+    const int j0 = static_cast<int>(std::floor((y0 - clearance) / grid));
+    const int j1 = static_cast<int>(std::ceil((y1 + clearance) / grid));
+    note_cell(i0, j0);
+    note_cell(i1, j1);
+}
+
 bool RouteGrid::crosses_box(RouteCell from, RouteCell to, double grid) const {
-    const double xa = static_cast<double>(from.first) * grid, ya = static_cast<double>(from.second) * grid;
-    const double xb = static_cast<double>(to.first) * grid, yb = static_cast<double>(to.second) * grid;
-    const double lo_x = std::min(xa, xb), hi_x = std::max(xa, xb), lo_y = std::min(ya, yb), hi_y = std::max(ya, yb);
-    for (const auto& wall : walls_) {
-        const double x0 = wall[0] + kBlockEps, y0 = wall[1] + kBlockEps, x1 = wall[2] - kBlockEps, y1 = wall[3] - kBlockEps;
+    const double eps = route_grid_constants::schematic_block_eps.value;
+    const double xa = static_cast<double>(from.first) * grid;
+    const double ya = static_cast<double>(from.second) * grid;
+    const double xb = static_cast<double>(to.first) * grid;
+    const double yb = static_cast<double>(to.second) * grid;
+    const double lo_x = std::min(xa, xb);
+    const double hi_x = std::max(xa, xb);
+    const double lo_y = std::min(ya, yb);
+    const double hi_y = std::max(ya, yb);
+    for (const Wall& wall : walls_) {
+        const double x0 = wall.x0 + eps;
+        const double y0 = wall.y0 + eps;
+        const double x1 = wall.x1 - eps;
+        const double y1 = wall.y1 - eps;
         if (x0 >= x1 || y0 >= y1) continue;
         if (from.first == to.first) {
             if (x0 < xa && xa < x1 && lo_y < y1 && y0 < hi_y) return true;
         } else if (y0 < ya && ya < y1 && lo_x < x1 && x0 < hi_x) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool RouteGrid::crosses_box_clear(RouteCell from, RouteCell to, double grid,
+                                  const std::string& net) const {
+    if (crosses_box(from, to, grid)) {
+        return true;
+    }
+    const double eps = route_grid_constants::schematic_block_eps.value;
+    const double xa = static_cast<double>(from.first) * grid;
+    const double ya = static_cast<double>(from.second) * grid;
+    const double xb = static_cast<double>(to.first) * grid;
+    const double yb = static_cast<double>(to.second) * grid;
+    const double lo_x = std::min(xa, xb);
+    const double hi_x = std::max(xa, xb);
+    const double lo_y = std::min(ya, yb);
+    const double hi_y = std::max(ya, yb);
+    for (const ClearWall& wall : clear_walls_) {
+        if (!wall.exempt_net.empty() && wall.exempt_net == net) {
+            continue;
+        }
+        const double pad = wall.pad + eps;
+        if (lo_x - pad < wall.x1 && hi_x + pad > wall.x0
+            && lo_y - pad < wall.y1 && hi_y + pad > wall.y0) {
             return true;
         }
     }
@@ -122,11 +434,31 @@ bool RouteGrid::free_or(const std::string& net, RouteCell cell) const {
     return it == owner_.end() || it->second == net;
 }
 
+bool RouteGrid::has_foreign_neighbor(const std::string& net,
+                                     RouteCell cell) const {
+    const RouteCell dirs[kCardinalDirs] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (const RouteCell& d : dirs) {
+        const auto it = owner_.find(pack(cell.first + d.first, cell.second + d.second));
+        if (it != owner_.end() && it->second != net) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::optional<RouteGrid::Bounds> RouteGrid::bounds() const {
+    if (!has_bounds_) {
+        return std::nullopt;
+    }
+    return Bounds{min_i_, max_i_, min_j_, max_j_};
+}
+
 std::vector<RouteCell> RouteGrid::occupied() const {
+    const auto shift = static_cast<unsigned>(route_key_shift.value);
     std::vector<RouteCell> out;
     out.reserve(owner_.size());
     for (const auto& [k, _n] : owner_) {
-        const int i = static_cast<int>(static_cast<std::uint32_t>(k >> 32));
+        const int i = static_cast<int>(static_cast<std::uint32_t>(k >> shift));
         const int j = static_cast<int>(static_cast<std::uint32_t>(k));
         out.emplace_back(i, j);
     }
@@ -134,10 +466,11 @@ std::vector<RouteCell> RouteGrid::occupied() const {
 }
 
 std::vector<std::tuple<int, int, std::string>> RouteGrid::owners() const {
+    const auto shift = static_cast<unsigned>(route_key_shift.value);
     std::vector<std::tuple<int, int, std::string>> out;
     out.reserve(owner_.size());
     for (const auto& [key, owner] : owner_) {
-        const auto i = static_cast<int>(static_cast<std::uint32_t>(key >> 32));
+        const auto i = static_cast<int>(static_cast<std::uint32_t>(key >> shift));
         const auto j = static_cast<int>(static_cast<std::uint32_t>(key));
         out.emplace_back(i, j, owner);
     }
@@ -149,102 +482,100 @@ std::vector<RoutePoint> route_bfs_join(
     const RouteGrid& grid, const std::string& net,
     const std::vector<RoutePoint>& comp_a,
     const std::vector<RoutePoint>& comp_b, double grid_mm) {
-    std::unordered_set<std::uint64_t> starts;
-    std::unordered_set<std::uint64_t> goals;
-    auto pack = [](RouteCell c) {
-        return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(c.first))
-                << 32)
-            ^ static_cast<std::uint32_t>(c.second);
+    const SearchWindow win = build_search_window(grid, comp_a, comp_b, grid_mm);
+    const std::size_t total =
+        static_cast<std::size_t>(win.w) * static_cast<std::size_t>(win.h);
+    const std::int32_t start_sentinel = std::numeric_limits<std::int32_t>::min();
+    auto cell_index = [&](int i, int j) -> std::int32_t {
+        return (i - win.i0) * win.h + (j - win.j0);
     };
-    std::vector<RouteCell> occ = grid.occupied();
-    for (const RoutePoint& p : comp_a) {
-        const RouteCell c = route_cell_of(p.first, p.second, grid_mm);
-        starts.insert(pack(c));
-        occ.push_back(c);
-    }
-    for (const RoutePoint& p : comp_b) {
-        const RouteCell c = route_cell_of(p.first, p.second, grid_mm);
-        goals.insert(pack(c));
-        occ.push_back(c);
-    }
-    if (occ.empty()) {
-        throw std::runtime_error("route: bfs join has no occupied cells");
-    }
-    int i0 = occ[0].first;
-    int i1 = occ[0].first;
-    int j0 = occ[0].second;
-    int j1 = occ[0].second;
-    for (const RouteCell& c : occ) {
-        i0 = std::min(i0, c.first);
-        i1 = std::max(i1, c.first);
-        j0 = std::min(j0, c.second);
-        j1 = std::max(j1, c.second);
-    }
-    i0 -= kJoinMargin;
-    i1 += kJoinMargin;
-    j0 -= kJoinMargin;
-    j1 += kJoinMargin;
 
-    std::unordered_map<std::uint64_t, RouteCell> prev;
-    std::deque<RouteCell> q;
-    for (const RoutePoint& p : comp_a) {
-        const RouteCell c = route_cell_of(p.first, p.second, grid_mm);
-        prev.emplace(pack(c), RouteCell{INT32_MIN, INT32_MIN});
-        q.push_back(c);
+    std::vector<std::uint8_t> is_goal(total, 0);
+    for (const RouteCell& c : win.goals) {
+        is_goal[static_cast<std::size_t>(cell_index(c.first, c.second))] = 1;
     }
-    RouteCell hit{0, 0};
+
+    std::vector<std::int32_t> parent(total, -1);
+    std::vector<std::int32_t> q;
+    q.reserve(win.starts.size());
+    for (const RouteCell& c : win.starts) {
+        const std::int32_t idx = cell_index(c.first, c.second);
+        if (parent[static_cast<std::size_t>(idx)] == -1) {
+            parent[static_cast<std::size_t>(idx)] = start_sentinel;
+            q.push_back(idx);
+        }
+    }
+
+    std::int32_t hit = -1;
     bool found = false;
-    const RouteCell dirs[4] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    while (!q.empty()) {
-        const RouteCell c = q.front();
-        q.pop_front();
-        if (goals.count(pack(c)) != 0) {
-            hit = c;
+    const RouteCell dirs[kCardinalDirs] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    const std::int32_t step[kCardinalDirs] = {win.h, -win.h, 1, -1};
+    std::size_t head = 0;
+    while (head < q.size()) {
+        const std::int32_t cur = q[head++];
+        if (is_goal[static_cast<std::size_t>(cur)] != 0) {
+            hit = cur;
             found = true;
             break;
         }
-        for (const RouteCell& d : dirs) {
-            const RouteCell n{c.first + d.first, c.second + d.second};
-            if (!(i0 <= n.first && n.first <= i1 && j0 <= n.second
-                  && n.second <= j1)) {
+        const int ci = win.i0 + cur / win.h;
+        const int cj = win.j0 + cur % win.h;
+        const RouteCell c{ci, cj};
+        for (std::size_t di = 0; di < kCardinalDirs; ++di) {
+            const int ni = ci + dirs[di].first;
+            const int nj = cj + dirs[di].second;
+            if (ni < win.i0 || ni > win.i1 || nj < win.j0 || nj > win.j1) {
                 continue;
             }
-            if (prev.count(pack(n)) != 0 || !grid.free_or(net, n) || grid.crosses_box(c, n, grid_mm)) {
+            const std::int32_t nidx = cur + step[di];
+            if (parent[static_cast<std::size_t>(nidx)] != -1) {
                 continue;
             }
-            prev.emplace(pack(n), c);
-            q.push_back(n);
+            const RouteCell n{ni, nj};
+            if (!grid.free_or(net, n) || grid.crosses_box(c, n, grid_mm)) {
+                continue;
+            }
+            parent[static_cast<std::size_t>(nidx)] = cur;
+            q.push_back(nidx);
         }
     }
     if (!found) {
         throw std::runtime_error(
             "route: no free corridor joins its parts — placement must expand");
     }
-    std::vector<RouteCell> chain{hit};
+    std::vector<RouteCell> chain;
+    std::int32_t cur = hit;
     while (true) {
-        const RouteCell p = prev.at(pack(chain.back()));
-        if (p.first == INT32_MIN && p.second == INT32_MIN) {
+        chain.emplace_back(win.i0 + cur / win.h, win.j0 + cur % win.h);
+        const std::int32_t p = parent[static_cast<std::size_t>(cur)];
+        if (p == start_sentinel) {
             break;
         }
-        chain.push_back(p);
+        cur = p;
     }
     std::reverse(chain.begin(), chain.end());
-    std::vector<RoutePoint> pts;
-    pts.reserve(chain.size());
-    for (const RouteCell& c : chain) {
-        pts.push_back(route_point_of(c.first, c.second, grid_mm));
-    }
-    std::vector<RoutePoint> way{pts.front()};
-    for (std::size_t i = 1; i + 1 < pts.size(); ++i) {
-        const auto [x0, y0] = pts[i - 1];
-        const auto [x1, y1] = pts[i];
-        const auto [x2, y2] = pts[i + 1];
-        if (!((x0 == x1 && x1 == x2) || (y0 == y1 && y1 == y2))) {
-            way.push_back(pts[i]);
-        }
-    }
-    way.push_back(pts.back());
-    return way;
+    return compress_chain(chain, grid_mm);
 }
 
-}  // namespace schgen
+std::vector<RoutePoint> route_dijkstra_join(
+    const RouteGrid& grid, const std::string& net,
+    const std::vector<RoutePoint>& comp_a,
+    const std::vector<RoutePoint>& comp_b, double grid_mm,
+    const RouteJoinOptions& options) {
+    const SearchWindow win = build_search_window(grid, comp_a, comp_b, grid_mm);
+    const int bend = std::max(0, options.bend_penalty);
+    const int prox = std::max(0, options.proximity_penalty);
+    if (auto path = run_dijkstra(grid, net, win, grid_mm, bend, prox,
+                                 options.clearance_aware)) {
+        return std::move(*path);
+    }
+    if (options.clearance_aware) {
+        if (auto fallback = run_dijkstra(grid, net, win, grid_mm, bend, prox, false)) {
+            return std::move(*fallback);
+        }
+    }
+    throw std::runtime_error(
+        "route: no free corridor joins its parts — placement must expand");
+}
+
+}

@@ -5,15 +5,22 @@
 #include "schgen/diagram.hpp"
 #include "schgen/constraints.hpp"
 #include "schgen/authoring_gates.hpp"
+#include "schgen/named_constant.hpp"
 #include "schgen/project_authoring.hpp"
+#include <array>
 #include <cstdlib>
 #include <atomic>
+#include <exception>
 #include <future>
 #include <thread>
 #include <unistd.h>
 
 namespace schgen::board_pipeline_detail {
 namespace {
+constexpr NamedConstant schematic_build_workers{
+    "schematic_build_workers", 8, "threads", "policy",
+    "maximum worker threads executing parallel per-sheet schematic placement, routing, and emission"};
+[[maybe_unused]] constexpr std::array board_pipeline_schematic_registry{schematic_build_workers};
 struct Scratch {
     fs::path path;
     Scratch(){auto name=(fs::temp_directory_path()/"schgen_board_pipeline_XXXXXX").string();if(!::mkdtemp(name.data()))throw ProjectError("cannot create board pipeline scratch");path=name;}
@@ -55,46 +62,132 @@ void schematic_stage(Context& c){
     };
     std::vector<SheetCheck> checks;
     std::size_t placed=0;
-    const auto resolve=[&](const std::string& id)->const SymbolDef&{return c.library.get(id);};
     auto sheets_timing=c.timed("sheet_prepare_other");
     for(const auto& sc:c.circuits){
-        try {
-            const auto electrical=c.measure("sheet_electrical_validation",[&]{return check_circuit_electrical(sc.circuit,c.library);});
-            if(!electrical.ok()){sheet_ok=false;sheet_reports.push_back(sc.name+": "+electrical.summary());continue;}
-            auto split=with_precision_receipt([&](QuantizationCounts& counts){
-                return c.measure("sheet_place_route_with_internal_checks",[&]{
-                    return place_schematic_pages(sc.circuit,c.library,{},placement_attempts,&counts);
-                });
-            },[&](const QuantizationCounts& counts){
-                // One sheet invocation includes all attempts and retains a throwing prefix.
-                c.inbox.merge_once("schematic/"+sc.name+"/grid",NativeAccountingBatch{native_counter_batch(counts),{}});
-            });
-            const auto band=std::find_if(c.index.begin(),c.index.end(),[&](const auto& x){return x.first==sc.name;});
-            if(band==c.index.end())throw ProjectError("missing stable reference band "+sc.name);
-            const auto page_of=split.paged()?std::optional<std::string>(sc.name):std::nullopt;
-            std::vector<std::string> sheet_cc,drawn,rescued;std::vector<SheetCheck> sheet_checks;std::vector<BoardSheetInput> sheet_inputs;bool sheet_cc_ok=true;
-            for(auto& page:split.pages){
-                const auto& name=page.circuit.name;
-                if(page.rescue.used())rescued.push_back(page.rescue.summary(name));
-                const auto cc=c.measure("sheet_cc_validation",[&]{return check_board_sheet_cc(page.circuit,page.placement,page.routed,resolve);});
-                sheet_cc_ok=sheet_cc_ok&&cc.ok();sheet_cc.push_back(cc.summary());
-                SchematicDesign d;d.circuit=page.circuit;const auto& p=page.placement;
-                d.parts=p.parts;d.powers=p.powers;d.hlabels=p.hlabels;d.llabels=p.llabels;d.no_connects=p.no_connects;d.paper=p.paper;apply_schematic_route(d,page.routed);
-                const auto sch=scratch.path/(name+".kicad_sch");
-                c.measure("sheet_emit_and_publish",[&]{publish_text(sch,emit_schematic(d,resolve,{"","","",project_name}).text);});
-                publish_text(sch.parent_path()/(name+".kicad_pro"),board_project_json(parse_json_text("{}"),name));
-                const auto vis=c.measure("sheet_visual_validation",[&]{return check_visual_geometry(page.geometry);});
-                sheet_checks.push_back({page.circuit,sch,p.paper,vis.summary(),0,vis.ok});
-                drawn.push_back(name);
-                sheet_inputs.push_back({page.circuit,band->second,BoardPreparedSheet{std::move(page.placement),std::move(page.routed)},page_of});
-            }
-            cc_ok=cc_ok&&sheet_cc_ok;cc_reports.insert(cc_reports.end(),sheet_cc.begin(),sheet_cc.end());
-            if(!split.blobs.empty())sheet_reports.push_back(sheet_pages_report(sc.circuit,split));
-            sheet_reports.insert(sheet_reports.end(),rescued.begin(),rescued.end());
-            for(auto& check:sheet_checks){check.report_index=sheet_reports.size();sheet_reports.emplace_back();checks.push_back(std::move(check));}
-            for(auto& in:sheet_inputs)inputs.push_back(std::move(in));
-            c.pages[sc.name]=std::move(drawn);++placed;
-        }catch(const std::bad_alloc&){throw;}catch(const std::exception& e){sheet_ok=false;cc_ok=false;sheet_reports.push_back(sc.name+": place/route/gate FAIL: "+e.what());}
+        for(const auto& part:sc.circuit.parts){
+            try{(void)c.library.get(part.lib_id);}
+            catch(const std::bad_alloc&){throw;}
+            catch(const std::exception&){}
+        }
+    }
+    struct SheetBuildResult {
+        bool placed=false;
+        bool electrical_ok=true;
+        bool cc_ok=true;
+        bool failed=false;
+        bool has_counts=false;
+        QuantizationCounts counts;
+        std::string electrical_report,error_text,pages_report;
+        std::vector<std::string> cc_reports,rescued,drawn;
+        std::vector<SheetCheck> checks;
+        std::vector<BoardSheetInput> inputs;
+    };
+    std::vector<SheetBuildResult> build_results(c.circuits.size());
+    {
+        auto build_timing=c.timed("sheet_place_route_with_internal_checks");
+        std::atomic<std::size_t> build_next{0};
+        const std::size_t hw=std::max<std::size_t>(1,std::thread::hardware_concurrency());
+        const std::size_t cap=static_cast<std::size_t>(schematic_build_workers.value);
+        const std::size_t worker_limit=c.options.netlist_workers
+            ? std::min(c.options.netlist_workers,cap)
+            : std::min(hw,cap);
+        const std::size_t worker_count=std::min(c.circuits.size(),std::max<std::size_t>(1,worker_limit));
+        std::vector<std::future<void>> build_workers;
+        build_workers.reserve(worker_count);
+        for(std::size_t w=0;w<worker_count;++w){
+            build_workers.push_back(std::async(std::launch::async,[&]{
+                SymbolLibrary local_lib=c.library;
+                const auto local_resolve=[&](const std::string& id)->const SymbolDef&{return local_lib.get(id);};
+                for(;;){
+                    const auto idx=build_next.fetch_add(1);
+                    if(idx>=c.circuits.size())return;
+                    const auto& sc=c.circuits[idx];
+                    auto& res=build_results[idx];
+                    try{
+                        const auto electrical=check_circuit_electrical(sc.circuit,local_lib);
+                        if(!electrical.ok()){
+                            res.electrical_ok=false;
+                            res.electrical_report=sc.name+": "+electrical.summary();
+                            continue;
+                        }
+                        auto split=with_precision_receipt([&](QuantizationCounts& counts){
+                            return place_schematic_pages(sc.circuit,local_lib,{},placement_attempts,&counts);
+                        },[&](const QuantizationCounts& counts){
+                            res.has_counts=true;
+                            res.counts=counts;
+                        });
+                        const auto band=std::find_if(c.index.begin(),c.index.end(),[&](const auto& x){return x.first==sc.name;});
+                        if(band==c.index.end())throw ProjectError("missing stable reference band "+sc.name);
+                        const auto page_of=split.paged()?std::optional<std::string>(sc.name):std::nullopt;
+                        for(auto& page:split.pages){
+                            const auto& name=page.circuit.name;
+                            if(page.rescue.used())res.rescued.push_back(page.rescue.summary(name));
+                            const auto cc=check_board_sheet_cc(page.circuit,page.placement,page.routed,local_resolve);
+                            res.cc_ok=res.cc_ok&&cc.ok();
+                            res.cc_reports.push_back(cc.summary());
+                            SchematicDesign d;d.circuit=page.circuit;const auto& p=page.placement;
+                            d.parts=p.parts;d.powers=p.powers;d.hlabels=p.hlabels;d.llabels=p.llabels;d.no_connects=p.no_connects;d.paper=p.paper;
+                            apply_schematic_route(d,page.routed);
+                            const auto sch=scratch.path/(name+".kicad_sch");
+                            publish_text(sch,emit_schematic(d,local_resolve,{"","","",project_name}).text);
+                            publish_text(sch.parent_path()/(name+".kicad_pro"),board_project_json(parse_json_text("{}"),name));
+                            const auto vis=check_visual_geometry(page.geometry);
+                            res.checks.push_back({page.circuit,sch,p.paper,vis.summary(),0,vis.ok});
+                            res.drawn.push_back(name);
+                            res.inputs.push_back({page.circuit,band->second,BoardPreparedSheet{std::move(page.placement),std::move(page.routed)},page_of});
+                        }
+                        if(!split.blobs.empty())res.pages_report=sheet_pages_report(sc.circuit,split);
+                        res.placed=true;
+                    }catch(const std::bad_alloc&){
+                        throw;
+                    }catch(const std::exception& e){
+                        res.failed=true;
+                        res.error_text=sc.name+": place/route/gate FAIL: "+e.what();
+                    }
+                }
+            }));
+        }
+        std::exception_ptr fatal;
+        for(auto& worker:build_workers){
+            try{worker.get();}
+            catch(...){if(!fatal)fatal=std::current_exception();}
+        }
+        build_timing.finish();
+        if(fatal)std::rethrow_exception(fatal);
+    }
+    for(std::size_t idx=0;idx<c.circuits.size();++idx){
+        const auto& sc=c.circuits[idx];
+        auto& res=build_results[idx];
+        if(res.has_counts){
+            c.inbox.merge_once("schematic/"+sc.name+"/grid",NativeAccountingBatch{native_counter_batch(res.counts),{}});
+        }
+        if(!res.electrical_ok){
+            sheet_ok=false;
+            sheet_reports.push_back(std::move(res.electrical_report));
+            continue;
+        }
+        if(res.failed){
+            sheet_ok=false;
+            cc_ok=false;
+            sheet_reports.push_back(std::move(res.error_text));
+            continue;
+        }
+        cc_ok=cc_ok&&res.cc_ok;
+        cc_reports.insert(cc_reports.end(),
+                          std::make_move_iterator(res.cc_reports.begin()),
+                          std::make_move_iterator(res.cc_reports.end()));
+        if(!res.pages_report.empty())sheet_reports.push_back(std::move(res.pages_report));
+        sheet_reports.insert(sheet_reports.end(),
+                             std::make_move_iterator(res.rescued.begin()),
+                             std::make_move_iterator(res.rescued.end()));
+        for(auto& check:res.checks){
+            check.report_index=sheet_reports.size();
+            sheet_reports.emplace_back();
+            checks.push_back(std::move(check));
+        }
+        for(auto& in:res.inputs)inputs.push_back(std::move(in));
+        c.pages[sc.name]=std::move(res.drawn);
+        if(res.placed)++placed;
     }
     // Only external checks/rasterization run concurrently. Authoring, mutable
     // symbol caches, placement and emission above retain their ordered owner.

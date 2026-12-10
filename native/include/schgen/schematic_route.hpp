@@ -44,12 +44,35 @@ public:
 // Python runtime. Caller-owned inputs and immutable symbols are never changed.
 // Nonfinite/unrepresentable coordinates and joins that make no graph progress
 // throw explicitly, rather than entering undefined casts or an infinite loop.
+struct SchematicRouteOptions {
+    bool clearance_aware = false;
+    bool post_bfs_split = false;
+    int bend_penalty = static_cast<int>(route_grid_constants::schematic_bend_penalty.value);
+    int proximity_penalty = static_cast<int>(route_grid_constants::schematic_proximity_penalty.value);
+    double wire_clearance = route_grid_constants::schematic_wire_clearance.value;
+
+    static SchematicRouteOptions clean() {
+        SchematicRouteOptions options;
+        options.clearance_aware = true;
+        options.post_bfs_split = true;
+        return options;
+    }
+};
+
 SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
                                     const SchematicRoutePlacement& placement,
                                     const SchematicSymbolResolver& symbols);
 SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
                                     const SchematicRoutePlacement& placement,
                                     SymbolLibrary& library);
+SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
+                                    const SchematicRoutePlacement& placement,
+                                    const SchematicSymbolResolver& symbols,
+                                    const SchematicRouteOptions& options);
+SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
+                                    const SchematicRoutePlacement& placement,
+                                    SymbolLibrary& library,
+                                    const SchematicRouteOptions& options);
 
 // Compatibility/diagnostic entry points use the same graph walk and normalized
 // BFS starts as route_schematic, with no interpreter-owned geometry or fallback.

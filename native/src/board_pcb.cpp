@@ -1,4 +1,5 @@
 #include "schgen/board_pcb.hpp"
+#include "schgen/constraints.hpp"
 #include "schgen/module_symbols.hpp"
 #include "schgen/land_spacing.hpp"
 #include "schgen/board_files.hpp"
@@ -35,9 +36,17 @@ constexpr NamedConstant series_pair_max_hops{"series_pair_max_hops", 4, "hops", 
     "maximum number of series component hops followed when propagating differential pair continuations"};
 constexpr NamedConstant two_pin_passive_pads{"two_pin_passive_pads", 2, "pads", "definition",
     "exact pad count of a two-terminal series passive component"};
+constexpr NamedConstant sd_bus_match_tol_nm{"sd_bus_match_tol_nm", 2500000, "nm", "source",
+    "inter-signal length matching tolerance for single-ended clocked SD/SDIO buses (2.5 mm from SD physical layer timing budget)"};
+constexpr NamedConstant high_freq_bus_hz{"high_freq_bus_hz", 100e6, "Hz", "policy",
+    "clock frequency threshold at or above which single-ended clocked buses use tighter length matching tolerance"};
+constexpr NamedConstant high_freq_bus_tol_nm{"high_freq_bus_tol_nm", 1270000, "nm", "policy",
+    "inter-signal length matching tolerance for single-ended clocked buses at or above 100 MHz (50 mil)"};
 [[maybe_unused]] constexpr std::array board_pcb_registry{sw_min_current_a, surge_tvs_min_current_a,
                                                          surge_tvs_min_pad_area_mm2, esd_series_max_pins,
-                                                         series_pair_max_hops, two_pin_passive_pads};
+                                                         series_pair_max_hops, two_pin_passive_pads,
+                                                         sd_bus_match_tol_nm, high_freq_bus_hz,
+                                                         high_freq_bus_tol_nm};
 
 std::vector<std::string> instance_pads_on(const PcbCheckInstance& part, const std::string& net_name) {
     std::vector<std::string> pads;
@@ -545,6 +554,92 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
         const auto skew_two = setup.pair_skew.find(cont.source_two);
         if (skew_one != setup.pair_skew.end()) setup.pair_skew.emplace(cont.one, skew_one->second);
         else if (skew_two != setup.pair_skew.end()) setup.pair_skew.emplace(cont.one, skew_two->second);
+    }
+    std::map<std::string, std::string> se_bus_name;
+    std::map<std::string, double> se_bus_hz;
+    std::set<std::string> se_sd_nets;
+    std::set<std::string> se_candidates;
+    for (const CircuitSheetIr& sheet : active_sheets)
+        for (const CircuitNetIr& net : sheet.nets) {
+            if (net.net_class != "port") continue;
+            const CircuitPortIr p = circuit_port_type(sheet, net.name);
+            if (!port_fast(p) || !p.pair_with.empty()) continue;
+            if (stage.placement.model.net_numbers.count(net.name) == 0 || paired_nets.count(net.name) != 0) continue;
+            se_candidates.insert(net.name);
+            if (!p.bus.empty()) se_bus_name.emplace(net.name, p.bus);
+            if (p.kind == "sd_bus") se_sd_nets.insert(net.name);
+            if (p.has_speed_hz && p.speed_hz > 0)
+                se_bus_hz[net.name] = std::max(se_bus_hz[net.name], static_cast<double>(p.speed_hz));
+        }
+    std::map<std::string, std::set<std::string>> se_groups;
+    std::map<std::string, double> se_group_hz;
+    for (const std::string& net_name : se_candidates) {
+        const auto bus_it = se_bus_name.find(net_name);
+        const std::string bus = bus_it != se_bus_name.end() ? bus_it->second : std::string();
+        if (bus.empty() && se_sd_nets.count(net_name) == 0) continue;
+        const std::string group_name = "BUS:" + (bus.empty() ? std::string("SD") : bus);
+        se_groups[group_name].insert(net_name);
+        const auto hz_it = se_bus_hz.find(net_name);
+        if (hz_it != se_bus_hz.end()) se_group_hz[group_name] = std::max(se_group_hz[group_name], hz_it->second);
+    }
+    for (const auto& [group_name, nets] : se_groups) {
+        if (nets.size() < 2) continue;
+        const double max_hz = se_group_hz[group_name];
+        const layout::Nm tol = static_cast<layout::Nm>(max_hz >= high_freq_bus_hz.value ? high_freq_bus_tol_nm.value : sd_bus_match_tol_nm.value);
+        route::BusMatchRule rule{group_name, tol, {}};
+        for (const std::string& net_name : nets) rule.members.push_back({net_name});
+        setup.bus_match.push_back(std::move(rule));
+    }
+    std::set<std::pair<std::string, std::string>> active_pairs;
+    for (const auto& [one, two] : setup.pairs)
+        active_pairs.emplace(std::min(one, two), std::max(one, two));
+    std::map<std::string, std::set<std::pair<std::string, std::string>>> iface_pairs;
+    std::map<std::string, layout::Nm> iface_tol;
+    std::map<std::pair<std::string, std::string>, std::pair<std::string, layout::Nm>> source_iface;
+    for (const PairSignalSpec& pair : stage.inputs.floorplan.si_pairs) {
+        if (pair.interface.empty() || pair.match_tol_mil <= 0) continue;
+        if (paired_nets.count(pair.net_p) == 0 || paired_nets.count(pair.net_n) == 0) continue;
+        const std::pair<std::string, std::string> canon{std::min(pair.net_p, pair.net_n), std::max(pair.net_p, pair.net_n)};
+        if (active_pairs.count(canon) == 0) continue;
+        const auto cp = stage.placement.model.netclass_of.find(canon.first);
+        const auto cn = stage.placement.model.netclass_of.find(canon.second);
+        if (cp == stage.placement.model.netclass_of.end() || cn == stage.placement.model.netclass_of.end() ||
+            setup.class_layers.count(cp->second) == 0 || setup.class_layers.count(cn->second) == 0)
+            continue;
+        const layout::Nm tol_nm = layout::to_nm(pair.match_tol_mm());
+        if (tol_nm <= 0) continue;
+        iface_pairs[pair.interface].insert(canon);
+        const auto [it, fresh] = iface_tol.emplace(pair.interface, tol_nm);
+        if (!fresh) it->second = std::min(it->second, tol_nm);
+        source_iface.emplace(canon, std::make_pair(pair.interface, tol_nm));
+    }
+    for (const auto& [iface, members] : iface_pairs) {
+        if (members.size() < 2) continue;
+        route::BusMatchRule rule{"PAIR_BUS:" + iface, iface_tol.at(iface), {}};
+        for (const auto& [lo, hi] : members) rule.members.push_back({lo, hi});
+        setup.bus_match.push_back(std::move(rule));
+    }
+    std::map<std::pair<std::string, std::string>, std::size_t> cont_hop_of;
+    std::map<std::pair<std::string, std::size_t>, std::set<std::pair<std::string, std::string>>> cont_groups;
+    std::map<std::pair<std::string, std::size_t>, layout::Nm> cont_tols;
+    for (const SeriesPairContinuation& cont : continuations) {
+        const std::pair<std::string, std::string> canon{std::min(cont.one, cont.two), std::max(cont.one, cont.two)};
+        if (active_pairs.count(canon) == 0) continue;
+        const std::pair<std::string, std::string> src{std::min(cont.source_one, cont.source_two), std::max(cont.source_one, cont.source_two)};
+        const auto found = source_iface.find(src);
+        if (found == source_iface.end()) continue;
+        const std::size_t hop = cont_hop_of[src]++;
+        const std::pair<std::string, std::size_t> key{found->second.first, hop};
+        cont_groups[key].insert(canon);
+        const auto [it, fresh] = cont_tols.emplace(key, found->second.second);
+        if (!fresh) it->second = std::min(it->second, found->second.second);
+    }
+    for (const auto& [key, members] : cont_groups) {
+        if (members.size() < 2) continue;
+        const std::string suffix = key.second == 0 ? std::string("_CONT") : ("_CONT" + std::to_string(key.second + 1));
+        route::BusMatchRule rule{"PAIR_BUS:" + key.first + suffix, cont_tols.at(key), {}};
+        for (const auto& [lo, hi] : members) rule.members.push_back({lo, hi});
+        setup.bus_match.push_back(std::move(rule));
     }
     return setup;
 }

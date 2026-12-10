@@ -6,6 +6,7 @@
 #include "schgen/pcb_emit.hpp"
 #include "schgen/label_seats.hpp"
 #include "schgen/route_bridge.hpp"
+#include "schgen/route_check.hpp"
 #include "schgen/stackup.hpp"
 #include "connector_facts_fixture.hpp"
 #include "schgen/thermal_via_planning.hpp"
@@ -1548,6 +1549,91 @@ void descriptor_shortening_and_tight_anchor_contracts() {
             "hemmed-in descriptor omits instead of falling back outside descriptor_tight_reach");
     std::cout << "Descriptor shortening and tight anchor contracts PASS\n";
 }
+void bus_match_setup_and_verify_contracts() {
+    route::RunSetup setup;
+    setup.search.pitch = layout::to_nm(0.1);
+    setup.search.budget = 250000;
+    setup.passes = 4;
+    setup.orders = 1;
+    setup.references = {"GND"};
+    setup.bus_match = {
+        {"BUS:SDIO", layout::to_nm(2.5), {{"SD_CLK"}, {"SD_CMD"}, {"SD_D0"}, {"SD_D1"}}},
+        {"PAIR_BUS:LVDS", layout::to_nm(1.5), {{"LVDS0_P", "LVDS0_N"}, {"LVDS1_P", "LVDS1_N"}}},
+    };
+    const std::string encoded = route::setup_text(setup);
+    require(encoded.find("\"bus_match\"") != std::string::npos,
+            "setup_text must serialize non-empty RunSetup::bus_match");
+    const route::RunSetup restored = route::read_setup(parse_json_text(encoded));
+    require(restored.bus_match == setup.bus_match,
+            "read_setup must round-trip both single-ended and differential RunSetup::bus_match entries identically");
+
+    const std::string legacy_json = R"({
+      "schema": "schgen.route.setup/1",
+      "pitch_mm": 0.1,
+      "passes": 4,
+      "search_budget": 250000,
+      "route_seeds": 1,
+      "pairs_only": false,
+      "via_in_pad": true,
+      "reference_nets": ["GND"],
+      "class_layers": {},
+      "pin_current_a": {},
+      "pair_skew_mm": {},
+      "pairs": [],
+      "continuous_reference": [],
+      "taps": {}
+    })";
+    const route::RunSetup legacy = route::read_setup(parse_json_text(legacy_json));
+    require(legacy.bus_match.empty(),
+            "legacy route_setup.json without bus_match key must parse cleanly with empty bus_match");
+
+    route::Board board;
+    board.outline = {0, 0, layout::to_nm(36.0), layout::to_nm(18.0)};
+    board.rules.layers = {
+        {"F.Cu", route::LayerKind::signal, route::no_net, {}, {}, layout::to_nm(0.035), layout::to_nm(0.1)},
+        {"B.Cu", route::LayerKind::signal, route::no_net, {}, {}, layout::to_nm(0.035), 0},
+    };
+    board.rules.classes = {{"Default", layout::to_nm(0.15), layout::to_nm(0.15), 0}};
+    board.rules.vias = {{"through", layout::to_nm(0.45), layout::to_nm(0.3), 0, 1}};
+    board.rules.edge_clearance = layout::to_nm(0.3);
+    board.rules.hole_clearance = layout::to_nm(0.2);
+    board.rules.hole_spacing = layout::to_nm(0.2);
+    board.rules.least_track = layout::to_nm(0.1);
+    board.rules.pad_vias = true;
+    board.nets = {{"D0", 0}, {"D1", 0}};
+    const auto make_pad = [](int net, double x, double y, const std::string &owner) {
+        const route::Nm cx = layout::to_nm(x), cy = layout::to_nm(y), half = layout::to_nm(0.25);
+        return route::Item{route::ItemKind::pad, net, 0, 0, route::rectangle({cx - half, cy - half, cx + half, cy + half}), 0, owner};
+    };
+    board.fixed.push_back(make_pad(0, 4.0, 6.0, "U1.1"));
+    board.fixed.push_back(make_pad(0, 14.0, 6.0, "U2.1"));
+    board.fixed.push_back(make_pad(1, 4.0, 12.0, "U1.2"));
+    board.fixed.push_back(make_pad(1, 24.0, 12.0, "U2.2"));
+    board.bus_matches = {{"BUS:VERIFY", layout::to_nm(2.0), {{0}, {1}}}};
+    board.validate();
+
+    const std::vector<route::Item> skewed_copper{
+        route::track(board, 0, 0, {layout::to_nm(4.0), layout::to_nm(6.0)}, {layout::to_nm(14.0), layout::to_nm(6.0)}),
+        route::track(board, 1, 0, {layout::to_nm(4.0), layout::to_nm(12.0)}, {layout::to_nm(24.0), layout::to_nm(12.0)}),
+    };
+    const route::CheckReport skewed = route::verify(board, skewed_copper);
+    require(skewed.ok() && skewed.bus_skews.size() == 1,
+            "verify must populate CheckReport::bus_skews when a BusMatchGroup exceeds tolerance");
+    require(skewed.bus_skews.front().find("BUS:VERIFY") != std::string::npos,
+            "CheckReport::bus_skews entry must identify the violating bus match group");
+
+    route::Board matched_board = board;
+    matched_board.fixed.back() = make_pad(1, 15.0, 12.0, "U2.2");
+    matched_board.validate();
+    const std::vector<route::Item> matched_copper{
+        route::track(matched_board, 0, 0, {layout::to_nm(4.0), layout::to_nm(6.0)}, {layout::to_nm(14.0), layout::to_nm(6.0)}),
+        route::track(matched_board, 1, 0, {layout::to_nm(4.0), layout::to_nm(12.0)}, {layout::to_nm(15.0), layout::to_nm(12.0)}),
+    };
+    const route::CheckReport matched = route::verify(matched_board, matched_copper);
+    require(matched.ok() && matched.bus_skews.empty(),
+            "verify must leave CheckReport::bus_skews empty when BusMatchGroup is within tolerance");
+    std::cout << "Bus match setup and verify contracts PASS\n";
+}
 } // namespace
 int main(int argc, char **argv) {
     try {
@@ -1576,6 +1662,7 @@ int main(int argc, char **argv) {
         series_pair_hierarchical_and_multihop_contracts();
         inductor_fab_body_keepout_contracts();
         descriptor_shortening_and_tight_anchor_contracts();
+        bus_match_setup_and_verify_contracts();
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

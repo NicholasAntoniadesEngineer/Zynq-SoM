@@ -63,6 +63,7 @@ std::string copper_owner(const Sexpr& entry, const std::string& kind) {
     if (text.rfind(prefix + dropped_family + "-", 0) == 0) return planned_drop;
     if (text.rfind(prefix + planned_family + "-", 0) == 0) return planned_track;
     if (text.rfind(prefix + sensed_family + "-", 0) == 0) return planned_sense;
+    if (text.rfind(prefix + stitched_family + "-", 0) == 0) return planned_stitch;
     return kind;
 }
 

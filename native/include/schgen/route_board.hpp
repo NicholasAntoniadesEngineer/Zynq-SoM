@@ -133,6 +133,12 @@ struct Item {
     Nm guard = 0;
 };
 
+struct BusMatchGroup {
+    std::string name;
+    Nm tolerance = 0;
+    std::vector<std::vector<int>> members;
+};
+
 struct Board {
     Box outline;
     Rules rules;
@@ -143,6 +149,7 @@ struct Board {
     std::map<std::string, std::string> taps = {};
     std::set<int> references = {};
     std::set<std::pair<int, int>> pairs = {};
+    std::vector<BusMatchGroup> bus_matches = {};
     std::map<std::string, std::vector<int>> iso_allowed = {};
     bool iso_allows(const std::string& owner, int net) const;
     Nm skew_of(int first, int second) const;

@@ -1,6 +1,7 @@
 #include "schgen/place_search.hpp"
 
 #include "schgen/legalize.hpp"
+#include "schgen/named_constant.hpp"
 #include "schgen/occupancy.hpp"
 #include "schgen/pack.hpp"
 #include "schgen/quantize.hpp"
@@ -8,11 +9,11 @@
 #include "schgen/turn.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <map>
 #include <optional>
 #include <queue>
 #include <string>
@@ -20,6 +21,28 @@
 
 namespace schgen {
 namespace {
+
+constexpr NamedConstant escape_unreachable_shift{
+    "escape_unreachable_shift", 60, "bits", "definition",
+    "bit shift defining sentinel unreachable cost in schematic escape search"};
+constexpr NamedConstant escape_turn_cost{
+    "escape_turn_cost", 1000, "steps", "policy",
+    "turn penalty applied per direction change during schematic escape search"};
+constexpr NamedConstant escape_box_eps{
+    "escape_box_eps", 1e-6, "mm", "policy",
+    "interior epsilon matching cell_free_point when rasterizing blocking boxes for escape search"};
+constexpr NamedConstant escape_round_digits{
+    "escape_round_digits", 3, "digits", "definition",
+    "decimal places matching py_round when projecting escape grid indices to millimetres"};
+constexpr NamedConstant escape_cardinal_dirs{
+    "escape_cardinal_dirs", 4, "directions", "definition",
+    "four orthogonal compass steps in schematic escape search"};
+[[maybe_unused]] constexpr std::array place_search_registry{
+    escape_unreachable_shift,
+    escape_turn_cost,
+    escape_box_eps,
+    escape_round_digits,
+    escape_cardinal_dirs};
 
 bool value_hits_nc(const std::string& text, double px, double py, double size,
                    double char_w, double line_h,
@@ -430,70 +453,149 @@ std::optional<std::vector<std::pair<double, double>>> bfs_escape(
     const int start_i = static_cast<int>(py_round(pt_x / unit, 0));
     const int start_j = static_cast<int>(py_round(pt_y / unit, 0));
     const int jty = static_cast<int>(py_round(ty / unit, 0));
-    constexpr std::int64_t kUnreachable = 1LL << 60;
-    constexpr std::int64_t kTurn = 1000;
-    const int dirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    using State = std::tuple<int, int, int>;
+    const int w = i1 - i0 + 1;
+    const int h = j1 - j0 + 1;
+    if (w <= 0 || h <= 0) {
+        return std::nullopt;
+    }
+    const int round_digits = static_cast<int>(escape_round_digits.value);
+    std::vector<double> xs(static_cast<std::size_t>(w));
+    std::vector<double> ys(static_cast<std::size_t>(h));
+    for (int ci = 0; ci < w; ++ci) {
+        xs[static_cast<std::size_t>(ci)] =
+            py_round(static_cast<double>(i0 + ci) * unit, round_digits);
+    }
+    for (int cj = 0; cj < h; ++cj) {
+        ys[static_cast<std::size_t>(cj)] =
+            py_round(static_cast<double>(j0 + cj) * unit, round_digits);
+    }
+    const std::size_t grid_cells =
+        static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
+    std::vector<std::uint8_t> blocked(grid_cells, 0);
+    const double min_x = xs.front();
+    const double max_x = xs.back();
+    const double min_y = ys.front();
+    const double max_y = ys.back();
+    const double box_eps = escape_box_eps.value;
+    for (const Box4& b : boxes) {
+        if (b.x1 - box_eps <= min_x || b.x0 + box_eps >= max_x
+            || b.y1 - box_eps <= min_y || b.y0 + box_eps >= max_y) {
+            continue;
+        }
+        const int ci0 = std::max(0, static_cast<int>(std::floor(b.x0 / unit)) - i0 - 1);
+        const int ci1 = std::min(w - 1, static_cast<int>(std::ceil(b.x1 / unit)) - i0 + 1);
+        const int cj0 = std::max(0, static_cast<int>(std::floor(b.y0 / unit)) - j0 - 1);
+        const int cj1 = std::min(h - 1, static_cast<int>(std::ceil(b.y1 / unit)) - j0 + 1);
+        for (int ci = ci0; ci <= ci1; ++ci) {
+            const double wx = xs[static_cast<std::size_t>(ci)];
+            if (!(b.x0 + box_eps < wx && wx < b.x1 - box_eps)) continue;
+            const std::size_t row = static_cast<std::size_t>(ci) * static_cast<std::size_t>(h);
+            for (int cj = cj0; cj <= cj1; ++cj) {
+                const double wy = ys[static_cast<std::size_t>(cj)];
+                if (b.y0 + box_eps < wy && wy < b.y1 - box_eps) {
+                    blocked[row + static_cast<std::size_t>(cj)] = 1;
+                }
+            }
+        }
+    }
+    for (const Seg2& s : segs) {
+        const double sx0 = std::min(s.x0, s.x1);
+        const double sx1 = std::max(s.x0, s.x1);
+        const double sy0 = std::min(s.y0, s.y1);
+        const double sy1 = std::max(s.y0, s.y1);
+        if (sx1 + cell_pad < min_x || sx0 - cell_pad > max_x
+            || sy1 + cell_pad < min_y || sy0 - cell_pad > max_y) {
+            continue;
+        }
+        const int ci0 = std::max(0, static_cast<int>(std::floor((sx0 - cell_pad) / unit)) - i0 - 1);
+        const int ci1 = std::min(w - 1, static_cast<int>(std::ceil((sx1 + cell_pad) / unit)) - i0 + 1);
+        const int cj0 = std::max(0, static_cast<int>(std::floor((sy0 - cell_pad) / unit)) - j0 - 1);
+        const int cj1 = std::min(h - 1, static_cast<int>(std::ceil((sy1 + cell_pad) / unit)) - j0 + 1);
+        for (int ci = ci0; ci <= ci1; ++ci) {
+            const double wx = xs[static_cast<std::size_t>(ci)];
+            if (!(sx0 - cell_pad <= wx && wx <= sx1 + cell_pad)) continue;
+            const std::size_t row = static_cast<std::size_t>(ci) * static_cast<std::size_t>(h);
+            for (int cj = cj0; cj <= cj1; ++cj) {
+                const double wy = ys[static_cast<std::size_t>(cj)];
+                if (sy0 - cell_pad <= wy && wy <= sy1 + cell_pad) {
+                    blocked[row + static_cast<std::size_t>(cj)] = 1;
+                }
+            }
+        }
+    }
+
+    const std::int64_t unreachable =
+        std::int64_t{1} << static_cast<unsigned>(escape_unreachable_shift.value);
+    const std::int64_t turn_cost = static_cast<std::int64_t>(escape_turn_cost.value);
+    constexpr std::size_t kDirs =
+        static_cast<std::size_t>(escape_cardinal_dirs.value);
+    const int dirs_i = static_cast<int>(kDirs);
+    const int dirs[kDirs][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     using Item = std::tuple<std::int64_t, int, int, int>;
-    std::map<State, std::int64_t> dist;
-    std::map<State, std::optional<State>> prev;
-    const State start{start_i, start_j, -1};
-    dist[start] = 0;
-    prev[start] = std::nullopt;
+    const std::size_t state_count = grid_cells * kDirs;
+    std::vector<std::int64_t> dist(state_count, unreachable);
+    std::vector<std::int32_t> prev(state_count, -1);
+    const std::int32_t start_sentinel = std::numeric_limits<std::int32_t>::min();
+    auto state_of = [&](int i, int j, int dir) -> std::int32_t {
+        return ((i - i0) * h + (j - j0)) * dirs_i + dir;
+    };
+
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> pq;
     pq.push({0, start_i, start_j, -1});
-    std::optional<State> hit;
+    std::optional<std::int32_t> hit_state;
     while (!pq.empty()) {
         const auto [cost, cell_i, cell_j, came] = pq.top();
         pq.pop();
-        const State cell{cell_i, cell_j, came};
-        auto it = dist.find(cell);
-        if (it != dist.end() && it->second < cost) {
-            continue;
+        std::int32_t cur_state = start_sentinel;
+        if (came != -1) {
+            cur_state = state_of(cell_i, cell_j, came);
+            if (dist[static_cast<std::size_t>(cur_state)] < cost) {
+                continue;
+            }
         }
         if (cell_j == jty && !(cell_i == start_i && cell_j == start_j)) {
-            hit = cell;
+            hit_state = cur_state;
             break;
         }
-        for (int di = 0; di < 4; ++di) {
+        for (int di = 0; di < dirs_i; ++di) {
             const int ni = cell_i + dirs[di][0];
             const int nj = cell_j + dirs[di][1];
             if (!(i0 <= ni && ni <= i1 && j0 <= nj && nj <= j1)) {
                 continue;
             }
-            const double wx = py_round(static_cast<double>(ni) * unit, 3);
-            const double wy = py_round(static_cast<double>(nj) * unit, 3);
-            if (!cell_free_point(wx, wy, boxes, segs, cell_pad)) {
+            const std::size_t ncell =
+                static_cast<std::size_t>(ni - i0) * static_cast<std::size_t>(h)
+                + static_cast<std::size_t>(nj - j0);
+            if (blocked[ncell] != 0) {
                 continue;
             }
             const std::int64_t nc =
-                cost + 1 + ((came != -1 && came != di) ? kTurn : 0);
-            const State st{ni, nj, di};
-            auto found = dist.find(st);
-            const std::int64_t cur =
-                found == dist.end() ? kUnreachable : found->second;
-            if (nc < cur) {
-                dist[st] = nc;
-                prev[st] = cell;
+                cost + 1 + ((came != -1 && came != di) ? turn_cost : 0);
+            const std::int32_t nst = state_of(ni, nj, di);
+            if (nc < dist[static_cast<std::size_t>(nst)]) {
+                dist[static_cast<std::size_t>(nst)] = nc;
+                prev[static_cast<std::size_t>(nst)] = cur_state;
                 pq.push({nc, ni, nj, di});
             }
         }
     }
-    if (!hit) {
+    if (!hit_state) {
         return std::nullopt;
     }
     std::vector<std::pair<int, int>> chain;
-    std::optional<State> st = hit;
-    while (st) {
-        chain.emplace_back(std::get<0>(*st), std::get<1>(*st));
-        st = prev[*st];
+    std::int32_t st = *hit_state;
+    while (st != start_sentinel) {
+        const std::int32_t cell_idx = st / dirs_i;
+        chain.emplace_back(i0 + cell_idx / h, j0 + cell_idx % h);
+        st = prev[static_cast<std::size_t>(st)];
     }
+    chain.emplace_back(start_i, start_j);
     std::reverse(chain.begin(), chain.end());
     std::vector<std::pair<double, double>> pts;
     pts.reserve(chain.size());
     for (const auto& c : chain) {
-        pts.emplace_back(py_round(static_cast<double>(c.first) * unit, 3),
-                         py_round(static_cast<double>(c.second) * unit, 3));
+        pts.emplace_back(py_round(static_cast<double>(c.first) * unit, round_digits),
+                         py_round(static_cast<double>(c.second) * unit, round_digits));
     }
     if (pts.empty()) {
         return std::nullopt;

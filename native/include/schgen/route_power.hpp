@@ -50,7 +50,21 @@ inline constexpr NamedConstant drop_hold_rounds{"drop_hold_rounds", 4, "rounds",
     "most cumulative retry rounds in lay_tracks holding displaced plane-pin drop vias while rerouting off-plane power rails and sense tracks"};
 inline constexpr NamedConstant rail_lay_passes{"rail_lay_passes", 3, "passes", "policy",
     "maximum negotiation passes used when laying off-plane power rails and Kelvin sense tracks inside route-power"};
-inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds, power_relief, press_spread, pinch_spread, plane_min_amps, plane_min_pins, plane_rail_cap, drop_trials, drop_stride, judge_starts, drop_hold_rounds, rail_lay_passes};
+inline constexpr NamedConstant split_min_width{"split_min_width", 10000000, "nm", "policy",
+    "minimum single-layer required pour width above which a high-current rail still short after single-layer moves may split across parallel power layers"};
+inline constexpr NamedConstant split_min_share{"split_min_share", 0.2, "ratio", "policy",
+    "minimum target width fraction assigned to any layer of a parallel-split rail during adaptive share rebalance"};
+inline constexpr NamedConstant split_rounds{"split_rounds", 2, "rounds", "policy",
+    "maximum adaptive share-rebalance rounds after splitting a high-current rail across parallel power layers"};
+inline constexpr NamedConstant stitch_margin{"stitch_margin", 1.15, "ratio", "policy",
+    "ampacity safety multiplier on auxiliary split current when sizing plane-to-plane stitching via arrays"};
+inline constexpr NamedConstant stitch_pitch{"stitch_pitch", 1000000, "nm", "policy",
+    "preferred centre-to-centre spacing between parallel-plane stitching vias"};
+inline constexpr NamedConstant stitch_corridor_step{"stitch_corridor_step", 10000000, "nm", "policy",
+    "minimum shared overlap corridor span before placing mid-corridor equalizing stitching vias"};
+inline constexpr NamedConstant stitch_corridor_cap{"stitch_corridor_cap", 4, "vias", "policy",
+    "maximum mid-corridor equalizing stitching vias per parallel-split rail beyond source and sink clusters"};
+inline constexpr std::array route_power_registry{power_cell, power_seek, power_reach, power_rounds, power_press, power_pinch, power_memory, share_rounds, power_relief, press_spread, pinch_spread, plane_min_amps, plane_min_pins, plane_rail_cap, drop_trials, drop_stride, judge_starts, drop_hold_rounds, rail_lay_passes, split_min_width, split_min_share, split_rounds, stitch_margin, stitch_pitch, stitch_corridor_step, stitch_corridor_cap};
 inline constexpr SearchConstant axis_lay{"axis_lay", 9, "search axis A9, the order a power seed lays the rails of one power layer in every round and settles them in, rails that need more than the least width first"};
 inline constexpr SearchConstant axis_offer{"axis_offer", 10, "search axis A10, the order a power seed gives the rails a power layer in and offers them another"};
 inline constexpr SearchConstant axis_press{"axis_press", 11, "search axis A11, the growth of the sharing charge a power seed draws"};
@@ -61,11 +75,13 @@ inline constexpr std::array power_seed_registry{axis_lay, axis_offer, axis_press
 inline constexpr const char* planned_drop = "planned drop";
 inline constexpr const char* planned_track = "planned track";
 inline constexpr const char* planned_sense = "planned sense track";
+inline constexpr const char* planned_stitch = "planned stitch";
 inline constexpr const char* copper_identity = "5c68656e-726f-4575-";
 inline constexpr const char* routed_family = "8000";
 inline constexpr const char* dropped_family = "a000";
 inline constexpr const char* planned_family = "b000";
 inline constexpr const char* sensed_family = "c000";
+inline constexpr const char* stitched_family = "d000";
 
 struct PinDrop {
     int net = no_net;
@@ -122,6 +138,7 @@ struct PowerSite {
     std::vector<std::vector<std::pair<Point, Nm>>> landings;
     std::map<int, std::vector<Box>> surface_pads;
     std::vector<Item> held = {};
+    std::map<std::string, std::vector<Point>> dropped_pins = {};
     std::map<std::size_t, std::shared_ptr<const LayerSurvey>> surveys = {};
 };
 
@@ -148,8 +165,18 @@ struct PowerPlan {
     bool ample() const;
 };
 
-PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant, const PlanRules& rules);
-PowerPlan plan_power(const World& world, const PowerSite& site, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant, const PlanRules& rules);
+PowerPlan plan_power(const World& world, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant, const PlanRules& rules, const std::map<int, double>& shares = {});
+PowerPlan plan_power(const World& world, const PowerSite& site, std::size_t layer, const std::vector<int>& rails, Nm cell, const PowerVariant& variant, const PlanRules& rules, const std::map<int, double>& shares = {});
+
+struct SplitStitch {
+    std::vector<Item> stitches = {};
+    std::vector<PinDrop> extra_drops = {};
+    std::vector<PourFinding> findings = {};
+    std::map<std::pair<int, std::size_t>, double> achieved_ratios = {};
+};
+
+SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>& plans, const std::map<int, std::vector<std::size_t>>& split_layers,
+                               const std::map<std::pair<int, std::size_t>, double>& rail_shares, const PlanRules& rules);
 std::vector<Item> drop_items(const Board& board, const std::vector<PinDrop>& drops);
 Nm missing_copper(const PowerPlan& plan);
 
