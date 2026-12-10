@@ -111,10 +111,7 @@ void schematic_stage(Context& c){
                             continue;
                         }
                         auto split=with_precision_receipt([&](QuantizationCounts& counts){
-                            SchematicSpacing refined_spacing;
-                            refined_spacing.refine=true;
-                            try{return place_schematic_pages(sc.circuit,local_lib,refined_spacing,placement_attempts,&counts);}
-                            catch(const SchematicPlaceError&){return place_schematic_pages(sc.circuit,local_lib,{},placement_attempts,&counts);}
+                            return place_schematic_pages(sc.circuit,local_lib,{},placement_attempts,&counts);
                         },[&](const QuantizationCounts& counts){
                             res.has_counts=true;
                             res.counts=counts;

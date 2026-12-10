@@ -607,21 +607,11 @@ BoardSchematicResult build_board_schematic(const std::vector<BoardSheetInput>& i
                         }
                         auto page_of = in.page_of;
                         QuantizationCounts* local_counts = options.counts ? &slot.counts : nullptr;
-                        SchematicSpacing refined_spacing;
-                        refined_spacing.refine = true;
-                        auto split = SchematicPages{};
-                        if (!in.page_of) {
-                            try {
-                                split = place_schematic_pages(in.circuit, local_lib, refined_spacing, placement_attempts, local_counts);
-                            } catch (const SchematicPlaceError&) {
-                                split = place_schematic_pages(in.circuit, local_lib, {}, placement_attempts, local_counts);
-                            }
-                        } else {
-                            try {
-                                split.pages.push_back(place_and_route_schematic(in.circuit, local_lib, refined_spacing, placement_attempts, local_counts));
-                            } catch (const SchematicPlaceError&) {
-                                split.pages.push_back(place_and_route_schematic(in.circuit, local_lib, {}, placement_attempts, local_counts));
-                            }
+                        auto split = in.page_of
+                            ? SchematicPages{}
+                            : place_schematic_pages(in.circuit, local_lib, {}, placement_attempts, local_counts);
+                        if (in.page_of) {
+                            split.pages.push_back(place_and_route_schematic(in.circuit, local_lib, {}, placement_attempts, local_counts));
                         }
                         if (split.paged()) page_of = in.circuit.name;
                         const std::size_t page_count = split.pages.size();
