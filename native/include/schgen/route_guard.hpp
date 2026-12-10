@@ -99,6 +99,18 @@ private:
         std::vector<std::size_t> cells;
         bool applied = false;
     };
+    struct ParallelSiteKey {
+        Nm x = 0, y = 0, radius = 0;
+        std::int64_t first = 0, last = 0, net = 0;
+        bool operator==(const ParallelSiteKey& other) const {
+            return x == other.x && y == other.y && radius == other.radius && first == other.first && last == other.last && net == other.net;
+        }
+    };
+    struct ParallelSiteHash {
+        std::size_t operator()(const ParallelSiteKey& key) const {
+            return std::hash<std::string_view>{}(std::string_view(reinterpret_cast<const char*>(&key), sizeof(key)));
+        }
+    };
     struct Site {
         Nm x = 0, y = 0, radius = 0;
         bool operator==(const Site& other) const { return x == other.x && y == other.y && radius == other.radius; }
@@ -135,15 +147,17 @@ private:
         bool parallel = false;
     };
 
-    struct Spot {
-        std::int32_t feeder, source_of, sink_of;
-        char open, used, limited_start, limited_end;
+    struct Overlay {
+        std::int32_t feeder = 0;
+        std::uint8_t used = 0, limited_start = 0, limited_end = 0;
     };
     struct Mark {
         std::uint32_t stamp = 0, came = 0;
     };
     struct Scratch {
-        std::vector<Spot> spots;
+        std::vector<Overlay> ov;
+        std::vector<std::uint32_t> ov_stamp;
+        std::uint32_t ov_epoch = 0;
         std::vector<Mark> marks;
         std::vector<std::uint32_t> queue, starts;
         std::vector<std::uint32_t> holed;
@@ -152,8 +166,14 @@ private:
         std::vector<std::uint8_t> comp_role, comp_exhausted;
         std::uint32_t hole_stamp = 0;
         std::uint32_t stamp = 0;
-        std::vector<std::size_t> free_source, free_sink, chain;
+        std::vector<std::size_t> free_source, free_sink, chain, cut_cells, lim_starts, lim_ends;
         std::vector<std::pair<std::int32_t, std::size_t>> crossing;
+        std::vector<std::size_t> touched_pours, touched_groups, block_pours, block_groups;
+        std::vector<std::vector<std::size_t>> pour_cells;
+        std::vector<std::uint32_t> pour_cell_stamp;
+        std::uint32_t pour_cell_epoch = 0;
+        std::vector<std::pair<std::size_t, const Judge*>> mending;
+        std::vector<std::size_t> group_crossing, group_candidates;
     };
 
     void discover();
@@ -170,6 +190,7 @@ private:
     bool keeps(const Pour& pour, const Item& drilled);
     bool keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells);
     bool keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups);
+    bool parallel_zero_reroute_safe(const Item& block);
     void compute_via_caps(ParallelGroup& group, bool routed);
     void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
     std::size_t reroute_count(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, std::size_t widths, bool& whole);
@@ -188,6 +209,8 @@ private:
     std::size_t seen_ = 0;
     std::vector<std::uint32_t> came_, stamps_, line_;
     std::uint32_t stamp_ = 0;
+    std::uint64_t parallel_epoch_ = 0;
+    std::unordered_map<ParallelSiteKey, bool, ParallelSiteHash> parallel_verdicts_, parallel_block_safe_;
     Scratch scratch_;
 };
 

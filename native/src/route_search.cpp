@@ -8,6 +8,7 @@
 #include <cmath>
 #include <limits>
 #include <queue>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -129,6 +130,7 @@ struct SpineNode {
     std::int64_t cost = 0;
     std::int64_t straight_steps = 0;
     std::int64_t since_via = 0;
+    std::uint64_t written = 0;
     std::uint32_t parent = 0;
     std::uint32_t slot = 0;
     std::uint32_t hub_slot = 0;
@@ -149,8 +151,32 @@ struct SpineOpen {
     std::int64_t estimate = 0;
     std::uint64_t serial = 0;
     std::uint32_t node = 0;
+    std::uint32_t order = 0;
+    std::size_t event = 0;
     bool operator>(const SpineOpen& other) const {
-        return estimate != other.estimate ? estimate > other.estimate : serial > other.serial;
+        if (estimate != other.estimate) return estimate > other.estimate;
+        return serial != other.serial ? serial > other.serial : order > other.order;
+    }
+};
+
+struct SpinePending {
+    std::uint32_t node = 0;
+    std::uint32_t hub_xy = 0;
+    std::uint32_t hub_slot = 0;
+    std::uint64_t serial = 0;
+};
+
+struct SpineViaPointKey {
+    Nm x = 0, y = 0;
+    std::int64_t which = 0;
+    bool operator==(const SpineViaPointKey& other) const {
+        return x == other.x && y == other.y && which == other.which;
+    }
+};
+
+struct SpineViaPointHash {
+    std::size_t operator()(const SpineViaPointKey& key) const {
+        return std::hash<std::string_view>{}(std::string_view(reinterpret_cast<const char*>(&key), sizeof(key)));
     }
 };
 
@@ -159,6 +185,8 @@ struct FlatSpineArena {
     std::vector<SpineBucket> buckets;
     std::vector<SpineNode> nodes;
     std::vector<SpineOpen> heap;
+    std::vector<SpinePending> pending;
+    std::unordered_map<SpineViaPointKey, std::uint8_t, SpineViaPointHash> via_point_cache;
     std::vector<std::uint32_t> legal_gen, paired_gen, corner_gen, drill_gen, pdrill_gen, gate_gen, under_gen, xtalk_gen;
     std::vector<std::uint8_t> legal_val, drill_val, gate_val;
     std::vector<std::uint16_t> paired_known, paired_ok, pdrill_known, pdrill_ok;
@@ -1748,6 +1776,8 @@ public:
         std::uint32_t table_s = bump_buckets(arena.table_stamp, arena.buckets, active_cap);
         arena.nodes.clear();
         arena.heap.clear();
+        arena.pending.clear();
+        arena.via_point_cache.clear();
         std::unordered_map<std::uint32_t, std::vector<std::size_t>> soft_flat, soft_drill_flat;
         const std::uint32_t none_node = std::numeric_limits<std::uint32_t>::max();
         const unsigned hash_shift = static_cast<unsigned>(constants::spine_hash_shift.value);
@@ -2003,6 +2033,17 @@ public:
         const auto dam_toll_spine = [&](std::uint32_t xy) -> std::int64_t {
             return arena.drill_gen[xy] == drill_s && (arena.drill_val[xy] & val_tight_dam) != 0 ? pad_dam_toll_ : 0;
         };
+        const auto via_point_ok = [&](Point pt, int which) -> bool {
+            const SpineViaPointKey key{pt.x, pt.y, which > 0 ? 1 : 0};
+            std::uint8_t& cached = arena.via_point_cache[key];
+            if (cached != 0) return cached == 2;
+            const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
+            const Item probe = via(board_, which > 0 ? net_ : partner_, pt);
+            const bool ok = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe) &&
+                            (!setup_.strict_dam || world_.has_pad_mask_dam(probe, mask_dam)) && world_.pierces_safely(probe);
+            cached = ok ? 2 : 1;
+            return ok;
+        };
         const auto pair_drills_spine = [&](std::uint32_t xy, const Cell& hub, int heading, int side) -> bool {
             const std::uint16_t bit = static_cast<std::uint16_t>(std::uint16_t{1} << (static_cast<unsigned>(heading) * 2u + (side > 0 ? 1u : 0u)));
             if (arena.pdrill_gen[xy] != pdrill_s) {
@@ -2013,21 +2054,13 @@ public:
                 return (arena.pdrill_ok[xy] & bit) != 0;
             }
             const Point at = point(hub);
-            const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
-            std::array<Item, 2> probes;
-            std::array<bool, 2> open{};
-            for (std::size_t index = 0; index < probes.size(); ++index) {
-                const int which = index == 0 ? 1 : -1;
+            bool clear = true;
+            for (const int which : {1, -1}) {
                 const double by = static_cast<double>(side * which) * static_cast<double>(pair_apart_) / 2;
-                probes[index] = via(board_, which > 0 ? net_ : partner_, beside(at, heading, by));
-                const Item& probe = probes[index];
-                open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe) &&
-                              (!setup_.strict_dam || world_.has_pad_mask_dam(probe, mask_dam));
-            }
-            bool clear = open[0] && open[1];
-            for (std::size_t index = 0; index < probes.size(); ++index) {
-                if (!open[index] || (!clear && world_.guard_quiet(probes[index]))) continue;
-                if (!world_.pierces_safely(probes[index])) clear = false;
+                if (!via_point_ok(beside(at, heading, by), which)) {
+                    clear = false;
+                    break;
+                }
             }
             arena.pdrill_known[xy] = static_cast<std::uint16_t>(arena.pdrill_known[xy] | bit);
             if (clear) arena.pdrill_ok[xy] = static_cast<std::uint16_t>(arena.pdrill_ok[xy] | bit);
@@ -2142,12 +2175,13 @@ public:
             SpineNode first;
             first.key = skey;
             first.cost = cost;
+            first.written = serial;
             first.slot = s;
             first.heading = static_cast<std::uint8_t>(undirected);
             first.flags = flag_start;
             const std::uint32_t id = insert_node(skey, first);
             arena.nodes[id].parent = id;
-            heap_push({cost + greed_ * estimate_spine(cell) / greed_base, serial++, id});
+            heap_push({cost + greed_ * estimate_spine(cell) / greed_base, serial++, id, 0, 0});
         }
         const std::pair<std::size_t, std::size_t> layers = *span();
         const std::size_t low = layers.first, high = layers.second;
@@ -2158,6 +2192,132 @@ public:
             const SpineOpen peek = arena.heap.front();
             if (best && peek.estimate >= best_cost) return best;
             const SpineOpen next = heap_pop();
+            if (next.event != 0) {
+                const SpinePending pvia = arena.pending[next.event - 1];
+                const SpineNode here = arena.nodes[pvia.node];
+                const Cell here_cell = decode(here.slot);
+                const int here_heading = static_cast<int>(here.heading);
+                const bool here_drilled = (here.flags & flag_drilled) != 0;
+                const int here_side = static_cast<int>(here.side);
+                const std::int64_t run_steps = (spine_run_ + setup_.pitch - 1) / setup_.pitch;
+                const std::size_t way = static_cast<std::size_t>(here_heading);
+                const std::int64_t hc = here_cell.column + run_steps * step_x[way];
+                const std::int64_t hr = here_cell.row + run_steps * step_y[way];
+                const Cell hub{hc, hr, here_cell.layer};
+                const std::uint32_t hub_xy = pvia.hub_xy;
+                const std::uint32_t hub_slot = pvia.hub_slot;
+                bool clear = true;
+                for (std::int64_t step = 1; clear && step <= run_steps; ++step) {
+                    const std::int64_t sc = here_cell.column + step * step_x[way];
+                    const std::int64_t sr = here_cell.row + step * step_y[way];
+                    if (!in_bounds(sc, sr)) {
+                        clear = false;
+                        break;
+                    }
+                    const Cell scell{sc, sr, here_cell.layer};
+                    const std::uint32_t sslot = slot_of(here_cell.layer, xy_of(sc, sr));
+                    clear = open_spine(sslot, scell) && (!has_lanes || !barred(scell)) && (!oriented_ || pair_clear_spine(sslot, scell, here_heading, here_side)) &&
+                            !(bound_ && parts_spine(here.slot, here_cell, sslot, scell));
+                }
+                if (!clear || !via_fits_spine(hub_xy, hub)) continue;
+                const std::int64_t hop_penalty = (here_drilled && here.since_via < min_hop_cost_) ? via_ : 0;
+                const std::int64_t hub_dam = dam_toll_spine(hub_xy);
+                const std::int64_t leg_in = run_steps * (here_heading % 2 == 0 ? straight : diagonal);
+                std::uint32_t order = 0;
+                for (const int delta : {0, 1, -1, 2, -2, directions / 2}) {
+                    if (delta != 0 && !oriented_) continue;
+                    const int out = (here_heading + delta + directions) % directions;
+                    const bool back = delta == directions / 2;
+                    const int side = back ? -here_side : here_side;
+                    const int via_h = (delta == 2 || delta == -2) ? (here_heading + delta / 2 + directions) % directions : here_heading;
+                    if (!pair_drills_spine(hub_xy, hub, via_h, here_side)) continue;
+                    const double apart_d = static_cast<double>(here_side) * static_cast<double>(pair_apart_) / 2;
+                    const Point hub_pt = point(hub);
+                    const Point first_via = beside(hub_pt, via_h, apart_d), second_via = beside(hub_pt, via_h, -apart_d);
+                    if (here_drilled && (length_of(first_via, here.first_drill) < static_cast<double>(pair_apart_) || length_of(first_via, here.second_drill) < static_cast<double>(pair_apart_) ||
+                                         length_of(second_via, here.first_drill) < static_cast<double>(pair_apart_) || length_of(second_via, here.second_drill) < static_cast<double>(pair_apart_)))
+                        continue;
+                    if (bound_) {
+                        const double off = static_cast<double>(here_side) * static_cast<double>(pair_offset_);
+                        if (!bound_segment_clear(beside(hub_pt, here_heading, off), first_via, here_cell.layer) ||
+                            !bound_segment_clear(beside(hub_pt, here_heading, -off), second_via, here_cell.layer))
+                            continue;
+                    }
+                    const std::size_t leave = static_cast<std::size_t>(out);
+                    const int turn_steps = back ? 0 : std::abs(delta);
+                    const std::int64_t lc = hub.column + run_steps * step_x[leave];
+                    const std::int64_t lr = hub.row + run_steps * step_y[leave];
+                    if (!in_bounds(lc, lr)) continue;
+                    const std::uint32_t land_xy = xy_of(lc, lr);
+                    const std::int64_t leg_out = run_steps * (out % 2 == 0 ? straight : diagonal);
+                    for (std::size_t layer = low; layer <= high; ++layer) {
+                        if (layer == here_cell.layer || layer_to_slot[layer] < 0) continue;
+                        if (bound_) {
+                            const double out_off = static_cast<double>(side) * static_cast<double>(pair_offset_);
+                            if (!bound_segment_clear(first_via, beside(hub_pt, out, out_off), layer) ||
+                                !bound_segment_clear(second_via, beside(hub_pt, out, -out_off), layer))
+                                continue;
+                        }
+                        bool passes = true;
+                        Cell prev{hub.column, hub.row, layer};
+                        std::uint32_t prev_slot = slot_of(layer, hub_xy);
+                        for (std::int64_t step = 0; passes && step <= run_steps; ++step) {
+                            const std::int64_t sc = hub.column + step * step_x[leave];
+                            const std::int64_t sr = hub.row + step * step_y[leave];
+                            if (!in_bounds(sc, sr)) {
+                                passes = false;
+                                break;
+                            }
+                            const Cell cell{sc, sr, layer};
+                            const std::uint32_t sslot = slot_of(layer, xy_of(sc, sr));
+                            passes = open_spine(sslot, cell) && (!has_lanes || !barred(cell)) && (!oriented_ || pair_clear_spine(sslot, cell, out, side)) &&
+                                     (step == 0 || !(bound_ && parts_spine(prev_slot, prev, sslot, cell)));
+                            prev = cell;
+                            prev_slot = sslot;
+                        }
+                        if (!passes) continue;
+                        const Cell landing{lc, lr, layer};
+                        const std::uint32_t land_slot = slot_of(layer, land_xy);
+                        const std::uint64_t skey = pack_key(land_slot, side, turned_at(landing, out));
+                        const std::int64_t cost = here.cost + via_ + hop_penalty + leg_in + leg_out + turn_steps * turn_ + hub_dam;
+                        const std::uint32_t existing = lookup(skey);
+                        if (existing != none_node) {
+                            SpineNode& dst = arena.nodes[existing];
+                            if ((dst.flags & flag_closed) != 0 || dst.cost < cost || (dst.cost == cost && dst.written <= pvia.serial)) continue;
+                            dst.cost = cost;
+                            dst.written = pvia.serial;
+                            dst.parent = pvia.node;
+                            dst.heading = static_cast<std::uint8_t>(out);
+                            dst.side = static_cast<std::int8_t>(side);
+                            dst.hub_slot = hub_slot;
+                            dst.straight_steps = delta == 0 ? here.straight_steps + 2 * run_steps : run_steps;
+                            dst.since_via = leg_out;
+                            dst.first_drill = first_via;
+                            dst.second_drill = second_via;
+                            dst.flags = static_cast<std::uint8_t>(flag_jumped | flag_drilled);
+                            heap_push({cost + greed_ * estimate_spine(landing) / greed_base, pvia.serial, existing, ++order, 0});
+                        } else {
+                            SpineNode fresh;
+                            fresh.key = skey;
+                            fresh.cost = cost;
+                            fresh.written = pvia.serial;
+                            fresh.parent = pvia.node;
+                            fresh.slot = land_slot;
+                            fresh.heading = static_cast<std::uint8_t>(out);
+                            fresh.side = static_cast<std::int8_t>(side);
+                            fresh.hub_slot = hub_slot;
+                            fresh.straight_steps = delta == 0 ? here.straight_steps + 2 * run_steps : run_steps;
+                            fresh.since_via = leg_out;
+                            fresh.first_drill = first_via;
+                            fresh.second_drill = second_via;
+                            fresh.flags = static_cast<std::uint8_t>(flag_jumped | flag_drilled);
+                            const std::uint32_t id = insert_node(skey, fresh);
+                            heap_push({cost + greed_ * estimate_spine(landing) / greed_base, pvia.serial, id, ++order, 0});
+                        }
+                    }
+                }
+                continue;
+            }
             SpineNode& visit = arena.nodes[next.node];
             if ((visit.flags & flag_closed) != 0) continue;
             visit.flags = static_cast<std::uint8_t>(visit.flags | flag_closed);
@@ -2236,6 +2396,7 @@ public:
                     SpineNode& dst = arena.nodes[existing];
                     if ((dst.flags & flag_closed) != 0 || dst.cost <= cost) continue;
                     dst.cost = cost;
+                    dst.written = serial;
                     dst.parent = next.node;
                     dst.heading = static_cast<std::uint8_t>(heading);
                     dst.side = static_cast<std::int8_t>(side);
@@ -2245,11 +2406,12 @@ public:
                     dst.first_drill = here.first_drill;
                     dst.second_drill = here.second_drill;
                     dst.flags = here_drilled ? flag_drilled : 0;
-                    heap_push({cost + greed_ * estimate_spine(cell) / greed_base, serial++, existing});
+                    heap_push({cost + greed_ * estimate_spine(cell) / greed_base, serial++, existing, 0, 0});
                 } else {
                     SpineNode fresh;
                     fresh.key = skey;
                     fresh.cost = cost;
+                    fresh.written = serial;
                     fresh.parent = next.node;
                     fresh.slot = ns;
                     fresh.heading = static_cast<std::uint8_t>(heading);
@@ -2260,7 +2422,7 @@ public:
                     fresh.second_drill = here.second_drill;
                     fresh.flags = here_drilled ? flag_drilled : 0;
                     const std::uint32_t id = insert_node(skey, fresh);
-                    heap_push({cost + greed_ * estimate_spine(cell) / greed_base, serial++, id});
+                    heap_push({cost + greed_ * estimate_spine(cell) / greed_base, serial++, id, 0, 0});
                 }
             }
             if (spine_via_ == 0 || here_start || here_heading == undirected || here_cell.layer < low || here_cell.layer > high) continue;
@@ -2269,117 +2431,40 @@ public:
             const std::int64_t hc = here_cell.column + run_steps * step_x[way];
             const std::int64_t hr = here_cell.row + run_steps * step_y[way];
             if (!in_bounds(hc, hr)) continue;
-            const Cell hub{hc, hr, here_cell.layer};
-            const std::uint32_t hub_xy = xy_of(hc, hr);
-            const std::uint32_t hub_slot = slot_of(here_cell.layer, hub_xy);
-            const int here_side = static_cast<int>(here.side);
-            bool clear = true;
-            for (std::int64_t step = 1; clear && step <= run_steps; ++step) {
-                const std::int64_t sc = here_cell.column + step * step_x[way];
-                const std::int64_t sr = here_cell.row + step * step_y[way];
-                if (!in_bounds(sc, sr)) {
-                    clear = false;
+            bool has_other_layer = false;
+            for (std::size_t layer = low; layer <= high; ++layer) {
+                if (layer != here_cell.layer && layer_to_slot[layer] >= 0) {
+                    has_other_layer = true;
                     break;
                 }
-                const Cell scell{sc, sr, here_cell.layer};
-                const std::uint32_t sslot = slot_of(here_cell.layer, xy_of(sc, sr));
-                clear = open_spine(sslot, scell) && (!has_lanes || !barred(scell)) && (!oriented_ || pair_clear_spine(sslot, scell, here_heading, here_side)) &&
-                        !(bound_ && parts_spine(here.slot, here_cell, sslot, scell));
             }
-            if (!clear || !via_fits_spine(hub_xy, hub)) continue;
+            if (!has_other_layer) continue;
             const std::int64_t hop_penalty = (here_drilled && here.since_via < min_hop_cost_) ? via_ : 0;
-            const std::int64_t hub_dam = dam_toll_spine(hub_xy);
             const std::int64_t leg_in = run_steps * (here_heading % 2 == 0 ? straight : diagonal);
+            bool any_delta = false;
+            std::int64_t min_f = 0;
             for (const int delta : {0, 1, -1, 2, -2, directions / 2}) {
                 if (delta != 0 && !oriented_) continue;
                 const int out = (here_heading + delta + directions) % directions;
-                const bool back = delta == directions / 2;
-                const int side = back ? -here_side : here_side;
-                const int via_h = (delta == 2 || delta == -2) ? (here_heading + delta / 2 + directions) % directions : here_heading;
-                if (!pair_drills_spine(hub_xy, hub, via_h, here_side)) continue;
-                const double apart_d = static_cast<double>(here_side) * static_cast<double>(pair_apart_) / 2;
-                const Point hub_pt = point(hub);
-                const Point first_via = beside(hub_pt, via_h, apart_d), second_via = beside(hub_pt, via_h, -apart_d);
-                if (here_drilled && (length_of(first_via, here.first_drill) < static_cast<double>(pair_apart_) || length_of(first_via, here.second_drill) < static_cast<double>(pair_apart_) ||
-                                     length_of(second_via, here.first_drill) < static_cast<double>(pair_apart_) || length_of(second_via, here.second_drill) < static_cast<double>(pair_apart_)))
-                    continue;
-                if (bound_) {
-                    const double off = static_cast<double>(here_side) * static_cast<double>(pair_offset_);
-                    if (!bound_segment_clear(beside(hub_pt, here_heading, off), first_via, here_cell.layer) ||
-                        !bound_segment_clear(beside(hub_pt, here_heading, -off), second_via, here_cell.layer))
-                        continue;
-                }
                 const std::size_t leave = static_cast<std::size_t>(out);
-                const int turn_steps = back ? 0 : std::abs(delta);
-                const std::int64_t lc = hub.column + run_steps * step_x[leave];
-                const std::int64_t lr = hub.row + run_steps * step_y[leave];
+                const std::int64_t lc = hc + run_steps * step_x[leave];
+                const std::int64_t lr = hr + run_steps * step_y[leave];
                 if (!in_bounds(lc, lr)) continue;
-                const std::uint32_t land_xy = xy_of(lc, lr);
+                const bool back = delta == directions / 2;
+                const int turn_steps = back ? 0 : std::abs(delta);
                 const std::int64_t leg_out = run_steps * (out % 2 == 0 ? straight : diagonal);
-                for (std::size_t layer = low; layer <= high; ++layer) {
-                    if (layer == here_cell.layer || layer_to_slot[layer] < 0) continue;
-                    if (bound_) {
-                        const double out_off = static_cast<double>(side) * static_cast<double>(pair_offset_);
-                        if (!bound_segment_clear(first_via, beside(hub_pt, out, out_off), layer) ||
-                            !bound_segment_clear(second_via, beside(hub_pt, out, -out_off), layer))
-                            continue;
-                    }
-                    bool passes = true;
-                    Cell prev{hub.column, hub.row, layer};
-                    std::uint32_t prev_slot = slot_of(layer, hub_xy);
-                    for (std::int64_t step = 0; passes && step <= run_steps; ++step) {
-                        const std::int64_t sc = hub.column + step * step_x[leave];
-                        const std::int64_t sr = hub.row + step * step_y[leave];
-                        if (!in_bounds(sc, sr)) {
-                            passes = false;
-                            break;
-                        }
-                        const Cell cell{sc, sr, layer};
-                        const std::uint32_t sslot = slot_of(layer, xy_of(sc, sr));
-                        passes = open_spine(sslot, cell) && (!has_lanes || !barred(cell)) && (!oriented_ || pair_clear_spine(sslot, cell, out, side)) &&
-                                 (step == 0 || !(bound_ && parts_spine(prev_slot, prev, sslot, cell)));
-                        prev = cell;
-                        prev_slot = sslot;
-                    }
-                    if (!passes) continue;
-                    const Cell landing{lc, lr, layer};
-                    const std::uint32_t land_slot = slot_of(layer, land_xy);
-                    const std::uint64_t skey = pack_key(land_slot, side, turned_at(landing, out));
-                    const std::int64_t cost = here.cost + via_ + hop_penalty + leg_in + leg_out + turn_steps * turn_ + hub_dam;
-                    const std::uint32_t existing = lookup(skey);
-                    if (existing != none_node) {
-                        SpineNode& dst = arena.nodes[existing];
-                        if ((dst.flags & flag_closed) != 0 || dst.cost <= cost) continue;
-                        dst.cost = cost;
-                        dst.parent = next.node;
-                        dst.heading = static_cast<std::uint8_t>(out);
-                        dst.side = static_cast<std::int8_t>(side);
-                        dst.hub_slot = hub_slot;
-                        dst.straight_steps = delta == 0 ? here.straight_steps + 2 * run_steps : run_steps;
-                        dst.since_via = leg_out;
-                        dst.first_drill = first_via;
-                        dst.second_drill = second_via;
-                        dst.flags = static_cast<std::uint8_t>(flag_jumped | flag_drilled);
-                        heap_push({cost + greed_ * estimate_spine(landing) / greed_base, serial++, existing});
-                    } else {
-                        SpineNode fresh;
-                        fresh.key = skey;
-                        fresh.cost = cost;
-                        fresh.parent = next.node;
-                        fresh.slot = land_slot;
-                        fresh.heading = static_cast<std::uint8_t>(out);
-                        fresh.side = static_cast<std::int8_t>(side);
-                        fresh.hub_slot = hub_slot;
-                        fresh.straight_steps = delta == 0 ? here.straight_steps + 2 * run_steps : run_steps;
-                        fresh.since_via = leg_out;
-                        fresh.first_drill = first_via;
-                        fresh.second_drill = second_via;
-                        fresh.flags = static_cast<std::uint8_t>(flag_jumped | flag_drilled);
-                        const std::uint32_t id = insert_node(skey, fresh);
-                        heap_push({cost + greed_ * estimate_spine(landing) / greed_base, serial++, id});
-                    }
+                const Cell landing{lc, lr, here_cell.layer};
+                const std::int64_t f_lb = here.cost + via_ + hop_penalty + leg_in + leg_out + turn_steps * turn_ + greed_ * estimate_spine(landing) / greed_base;
+                if (!any_delta || f_lb < min_f) {
+                    min_f = f_lb;
+                    any_delta = true;
                 }
             }
+            if (!any_delta || (best && min_f >= best_cost)) continue;
+            const std::uint32_t hub_xy = xy_of(hc, hr);
+            const std::uint32_t hub_slot = slot_of(here_cell.layer, hub_xy);
+            arena.pending.push_back({next.node, hub_xy, hub_slot, serial});
+            heap_push({min_f, serial++, 0, 0, arena.pending.size()});
         }
         return best;
     }

@@ -998,6 +998,22 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         part.field_sensitive = part.field_sensitive || role.field_sensitive;
         part.field_source = part.field_source || loop_inductor[claim.part] != 0;
     }
+    for (Part& part : problem.parts) {
+        if (part.part_class != PartClass::capacitor || part.pad_nets.size() != 2) continue;
+        const int n0 = part.pad_nets[0], n1 = part.pad_nets[1];
+        if (n0 == no_net || n1 == no_net || n0 == n1) continue;
+        const Category c0 = problem.nets[static_cast<std::size_t>(n0)].category;
+        const Category c1 = problem.nets[static_cast<std::size_t>(n1)].category;
+        int sig_net = no_net;
+        if (c0 == Category::signal && c1 == Category::plane) sig_net = n0;
+        else if (c1 == Category::signal && c0 == Category::plane) sig_net = n1;
+        if (sig_net == no_net) continue;
+        const auto& pins = problem.nets[static_cast<std::size_t>(sig_net)].pins;
+        if (std::any_of(pins.begin(), pins.end(), [&](const Pin& pin) {
+                return problem.parts[pin.part].part_class == PartClass::crystal;
+            }))
+            part.field_sensitive = true;
+    }
     std::vector<char> bound(problem.parts.size(), 0);
     for (const PadGap& rule : problem.constraints.pad_gaps) bound[rule.anchor] = bound[rule.member] = 1;
     for (const NearestGap& rule : problem.constraints.nearest_gaps) {

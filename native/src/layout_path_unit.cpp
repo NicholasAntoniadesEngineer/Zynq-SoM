@@ -81,6 +81,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
             if (!stays(problem.parts[rule.anchor])) member[rule.anchor] = 1;
         }
     if (rules.empty()) return seating;
+    const Bundles clusters = bundle(problem);
     const std::vector<std::vector<std::size_t>> groups = path_groups(problem);
     const std::vector<NetOrder> orders = net_orders_of(problem);
     std::vector<char> protecting(count, 0);
@@ -803,40 +804,273 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                 failed = "the composed unit cannot carry the copper fields of its parts";
                 return false;
             }
-            std::set<std::tuple<int, std::size_t, std::size_t>> tried;
-            std::string blocked;
-            for (;;) {
-                std::optional<Violation> next;
+            const auto unit_breaches = [&] {
+                std::vector<Violation> found;
                 for (const Violation& violation : kernel.violations()) {
                     const bool touches = unit[violation.part] || (violation.other < count && unit[violation.other]);
-                    if (!touches || violation.kind == Breach::stub) continue;
-                    if (!tried.insert({static_cast<int>(violation.kind), violation.part, violation.other}).second) continue;
-                    next = violation;
-                    break;
+                    if (touches && violation.kind != Breach::stub) found.push_back(violation);
                 }
-                if (!next) break;
-                if (next->kind == Breach::dispersion) {
-                    dispersed.insert(problem.parts[next->part].group);
-                    continue;
+                return found;
+            };
+            const auto part_area = [&](std::size_t part, const Placement& place) {
+                return area_mm2(gate_at(problem, part, place[part]));
+            };
+            const auto try_rehome = [&](std::size_t mover) -> bool {
+                if (stays(problem.parts[mover])) return false;
+                const auto& cluster = clusters.units[clusters.unit_of[mover]];
+                const bool use_cluster = std::none_of(cluster.begin(), cluster.end(), [&](std::size_t p) {
+                    return unit[p] || stays(problem.parts[p]);
+                });
+                const std::vector<std::size_t> target = use_cluster ? cluster : std::vector<std::size_t>{mover};
+                const Snapshot snap = kernel.snapshot();
+                bool free = true;
+                for (const std::size_t p : target)
+                    if (!kernel.parked(p) && !kernel.movable_alone(p) && !kernel.release(p)) {
+                        free = false;
+                        break;
+                    }
+                if (free && rehome(kernel, target)) return true;
+                kernel.restore(snap);
+                if (use_cluster && target.size() > 1) {
+                    const Snapshot single_snap = kernel.snapshot();
+                    if ((kernel.movable_alone(mover) || kernel.release(mover)) && rehome(kernel, {mover})) return true;
+                    kernel.restore(single_snap);
                 }
-                const std::size_t mover = unit[next->part] ? next->other : next->part;
-                if (mover < count && !unit[mover] && problem.parts[mover].part_class == PartClass::test_point && !kernel.parked(mover) &&
-                    (kernel.movable_alone(mover) || kernel.release(mover))) {
-                    kernel.park(mover);
-                    continue;
+                return false;
+            };
+            for (;;) {
+                for (bool stepped_any = true; stepped_any;) {
+                    stepped_any = false;
+                    std::vector<std::size_t> movers;
+                    for (const Violation& violation : unit_breaches()) {
+                        if (violation.kind == Breach::dispersion) {
+                            dispersed.insert(problem.parts[violation.part].group);
+                            continue;
+                        }
+                        const std::size_t mover = unit[violation.part] ? violation.other : violation.part;
+                        if (mover >= count || unit[mover]) continue;
+                        if (problem.parts[mover].part_class == PartClass::test_point && !kernel.parked(mover) &&
+                            (kernel.movable_alone(mover) || kernel.release(mover))) {
+                            kernel.park(mover);
+                            stepped_any = true;
+                            continue;
+                        }
+                        if (std::find(movers.begin(), movers.end(), mover) == movers.end()) movers.push_back(mover);
+                    }
+                    std::sort(movers.begin(), movers.end(), [&](std::size_t a, std::size_t b) {
+                        const double area_a = part_area(a, kernel.placement());
+                        const double area_b = part_area(b, kernel.placement());
+                        if (area_a != area_b) return area_a < area_b;
+                        if (problem.parts[a].fanout_pins != problem.parts[b].fanout_pins)
+                            return problem.parts[a].fanout_pins < problem.parts[b].fanout_pins;
+                        return a < b;
+                    });
+                    for (const std::size_t mover : movers) {
+                        const Part& item = problem.parts[mover];
+                        if (stays(item) || kernel.parked(mover)) continue;
+                        if (!(kernel.movable_alone(mover) || kernel.release(mover))) continue;
+                        if (steps_aside(kernel, mover, aside) || steps_aside(kernel, mover, wide)) stepped_any = true;
+                    }
                 }
-                if (mover >= count || unit[mover]) {
-                    blocked += (blocked.empty() ? " " : ", ") + std::string(breach_name(next->kind)) + " at " + problem.parts[next->part].reference;
-                    continue;
+                std::vector<std::size_t> rehome_movers;
+                for (const Violation& violation : unit_breaches()) {
+                    if (violation.kind == Breach::dispersion) continue;
+                    const std::size_t mover = unit[violation.part] ? violation.other : violation.part;
+                    if (mover >= count || unit[mover] || stays(problem.parts[mover]) || kernel.parked(mover)) continue;
+                    if (std::find(rehome_movers.begin(), rehome_movers.end(), mover) == rehome_movers.end())
+                        rehome_movers.push_back(mover);
                 }
-                const Part& item = problem.parts[mover];
-                const bool free = !stays(item) && (kernel.movable_alone(mover) || kernel.release(mover));
-                if (!free || !(steps_aside(kernel, mover, aside) || steps_aside(kernel, mover, wide)))
-                    blocked += (blocked.empty() ? " " : ", ") + item.reference + " (" + breach_name(next->kind) + ")";
+                std::sort(rehome_movers.begin(), rehome_movers.end(), [&](std::size_t a, std::size_t b) {
+                    const double area_a = part_area(a, kernel.placement());
+                    const double area_b = part_area(b, kernel.placement());
+                    if (area_a != area_b) return area_a < area_b;
+                    if (problem.parts[a].fanout_pins != problem.parts[b].fanout_pins)
+                        return problem.parts[a].fanout_pins < problem.parts[b].fanout_pins;
+                    return a < b;
+                });
+                bool rehomed_any = false;
+                for (const std::size_t mover : rehome_movers)
+                    if (try_rehome(mover)) rehomed_any = true;
+                if (!rehomed_any) break;
             }
-            std::size_t left = 0;
-            for (const Violation& violation : kernel.violations())
-                if ((unit[violation.part] || (violation.other < count && unit[violation.other])) && violation.kind != Breach::stub) ++left;
+            const std::vector<Violation> remaining = unit_breaches();
+            if (!remaining.empty()) {
+                bool all_movable = true;
+                std::vector<std::size_t> pileup;
+                for (const Violation& violation : remaining) {
+                    if (violation.kind == Breach::dispersion) {
+                        all_movable = false;
+                        break;
+                    }
+                    const std::size_t mover = unit[violation.part] ? violation.other : violation.part;
+                    if (mover >= count || unit[mover] || stays(problem.parts[mover])) {
+                        all_movable = false;
+                        break;
+                    }
+                    if (std::find(pileup.begin(), pileup.end(), mover) == pileup.end()) pileup.push_back(mover);
+                }
+                if (all_movable && !pileup.empty()) {
+                    const std::size_t base_count = pileup.size();
+                    for (std::size_t idx = 0; idx < base_count; ++idx) {
+                        const std::vector<char> under = owned_under(problem, pileup[idx]);
+                        for (std::size_t other = 0; other < count; ++other)
+                            if (under[other] && !unit[other] && !stays(problem.parts[other]) && !kernel.parked(other) &&
+                                std::find(pileup.begin(), pileup.end(), other) == pileup.end())
+                                pileup.push_back(other);
+                    }
+                    std::vector<char> in_pileup(count, 0);
+                    for (const std::size_t p : pileup) in_pileup[p] = 1;
+                    const auto vkey = [](const Violation& violation) {
+                        return std::make_tuple(static_cast<int>(violation.kind),
+                                               std::min(violation.part, violation.other),
+                                               std::max(violation.part, violation.other));
+                    };
+                    std::set<std::tuple<int, std::size_t, std::size_t>> pre_other_breaches;
+                    for (const Violation& violation : kernel.violations()) {
+                        if (violation.kind == Breach::stub) continue;
+                        const bool touches_unit = unit[violation.part] || (violation.other < count && unit[violation.other]);
+                        const bool touches_pile = in_pileup[violation.part] || (violation.other < count && in_pileup[violation.other]);
+                        if (!touches_unit && !touches_pile) pre_other_breaches.insert(vkey(violation));
+                    }
+                    const Snapshot pre_pileup = kernel.snapshot();
+                    const Placement saved_poses = kernel.placement();
+                    bool released_all = true;
+                    for (const std::size_t p : pileup)
+                        if (!kernel.parked(p) && !kernel.movable_alone(p) && !kernel.release(p)) {
+                            released_all = false;
+                            break;
+                        }
+                    if (released_all) {
+                        for (const std::size_t p : pileup)
+                            if (!kernel.parked(p)) kernel.park(p);
+                        if (unit_breaches().empty()) {
+                            const auto owner_in_pileup = [&](std::size_t p) {
+                                return p < problem.ownership.size() && problem.ownership[p].owner &&
+                                       in_pileup[*problem.ownership[p].owner];
+                            };
+                            std::sort(pileup.begin(), pileup.end(), [&](std::size_t a, std::size_t b) {
+                                const int tier_a = owner_in_pileup(a) ? 1 : 0;
+                                const int tier_b = owner_in_pileup(b) ? 1 : 0;
+                                if (tier_a != tier_b) return tier_a < tier_b;
+                                const double area_a = part_area(a, saved_poses);
+                                const double area_b = part_area(b, saved_poses);
+                                if (area_a != area_b) return area_a > area_b;
+                                return a < b;
+                            });
+                            const auto seat_parked = [&](std::size_t p, const Pose& orig) -> bool {
+                                const Part& item = problem.parts[p];
+                                const Footprint& fp = problem.footprints[item.footprint];
+                                const Face other = opposite(orig.face);
+                                const bool can_other = !item.fixed && fp.flippable && (other == Face::top || !item.top_only);
+                                const auto try_pose = [&](const Pose& pose) {
+                                    return !kernel.crowds_escape(p, pose) && kernel.seat(p, pose);
+                                };
+                                if (try_pose(orig)) return true;
+                                for (const std::vector<Point>* ring : {&aside, &wide}) {
+                                    for (const Point by : *ring)
+                                        for (const Face face : {orig.face, other}) {
+                                            if (face != orig.face && !can_other) continue;
+                                            for (int quarter = 0; quarter < turn_count; ++quarter) {
+                                                const Pose pose{shifted(orig.at, by),
+                                                                combined(orig.turn, static_cast<Turn>(quarter)), face};
+                                                if (try_pose(pose)) return true;
+                                            }
+                                        }
+                                }
+                                const Box outline = kernel.board().outline();
+                                const Nm step = static_cast<Nm>(constants::rehome_pitch.value);
+                                std::vector<std::pair<double, Point>> sites;
+                                for (Nm x = on_grid(outline.x0, step); x <= outline.x1; x += step)
+                                    for (Nm y = on_grid(outline.y0, step); y <= outline.y1; y += step) {
+                                        const Point at{x, y};
+                                        sites.emplace_back(apart(at, orig.at), at);
+                                    }
+                                std::sort(sites.begin(), sites.end(), [](const auto& a, const auto& b) {
+                                    if (a.first != b.first) return a.first < b.first;
+                                    return a.second.x != b.second.x ? a.second.x < b.second.x : a.second.y < b.second.y;
+                                });
+                                for (const auto& [dist, at] : sites) {
+                                    (void)dist;
+                                    for (const Face face : {orig.face, other}) {
+                                        if (face != orig.face && !can_other) continue;
+                                        for (int quarter = 0; quarter < turn_count; ++quarter) {
+                                            const Pose pose{at, combined(orig.turn, static_cast<Turn>(quarter)), face};
+                                            if (!inside(gate_at(problem, p, pose), outline)) continue;
+                                            if (try_pose(pose)) return true;
+                                        }
+                                    }
+                                }
+                                return false;
+                            };
+                            const auto reseat_pileup = [&] {
+                                for (const std::size_t p : pileup) {
+                                    if (!kernel.parked(p)) continue;
+                                    Pose orig = saved_poses[p];
+                                    bool shifted_orig = false;
+                                    if (p < problem.ownership.size() && problem.ownership[p].owner) {
+                                        const std::size_t owner = *problem.ownership[p].owner;
+                                        if (!kernel.parked(owner) &&
+                                            kernel.placement()[owner].at != saved_poses[owner].at) {
+                                            orig.at = shifted(orig.at,
+                                                              {kernel.placement()[owner].at.x - saved_poses[owner].at.x,
+                                                               kernel.placement()[owner].at.y - saved_poses[owner].at.y});
+                                            shifted_orig = true;
+                                        }
+                                    }
+                                    if (seat_parked(p, orig)) continue;
+                                    if (shifted_orig) seat_parked(p, saved_poses[p]);
+                                }
+                            };
+                            const auto any_parked = [&] {
+                                return std::any_of(pileup.begin(), pileup.end(),
+                                                   [&](std::size_t p) { return kernel.parked(p); });
+                            };
+                            reseat_pileup();
+                            for (std::size_t step = 0;
+                                 step < static_cast<std::size_t>(constants::widen_steps.value) && any_parked(); ++step) {
+                                for (const Side side : {Side::east, Side::south, Side::west, Side::north})
+                                    if (!widen(kernel, settings, side, settings.first_step))
+                                        open_side(kernel, settings, side, settings.first_step);
+                                reseat_pileup();
+                            }
+                            bool side_effect = false;
+                            for (const Violation& violation : kernel.violations()) {
+                                if (violation.kind == Breach::stub) continue;
+                                if (!pre_other_breaches.count(vkey(violation))) {
+                                    side_effect = true;
+                                    break;
+                                }
+                            }
+                            const bool pile_clean = !any_parked() && unit_breaches().empty() && !side_effect &&
+                                                    std::none_of(pileup.begin(), pileup.end(), [&](std::size_t p) {
+                                                        return kernel.breach(p).has_value();
+                                                    });
+                            if (!pile_clean) kernel.restore(pre_pileup);
+                        } else {
+                            kernel.restore(pre_pileup);
+                        }
+                    } else {
+                        kernel.restore(pre_pileup);
+                    }
+                }
+            }
+            std::string blocked;
+            const std::vector<Violation> final_breaches = unit_breaches();
+            for (const Violation& violation : final_breaches) {
+                if (violation.kind == Breach::dispersion) {
+                    dispersed.insert(problem.parts[violation.part].group);
+                    continue;
+                }
+                const std::size_t mover = unit[violation.part] ? violation.other : violation.part;
+                if (mover >= count || unit[mover]) {
+                    blocked += (blocked.empty() ? " " : ", ") + std::string(breach_name(violation.kind)) + " at " +
+                               problem.parts[violation.part].reference;
+                } else {
+                    blocked += (blocked.empty() ? " " : ", ") + problem.parts[mover].reference + " (" +
+                               breach_name(violation.kind) + ")";
+                }
+            }
+            const std::size_t left = final_breaches.size();
             if (left > 0) {
                 failed = std::to_string(left) + " breaches at the composed unit that no part could step aside from:" + blocked;
                 return false;

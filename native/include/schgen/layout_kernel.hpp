@@ -3,6 +3,7 @@
 #include "schgen/layout_problem.hpp"
 
 #include <map>
+#include <memory>
 #include <unordered_map>
 
 namespace schgen::layout {
@@ -41,11 +42,15 @@ struct Move {
     Pose pose;
 };
 
+struct FieldState {
+    std::vector<std::vector<std::size_t>> fields, freed;
+};
+
 struct Snapshot {
     Placement placement;
     Board board;
     std::vector<Box> reserves;
-    std::vector<std::vector<std::size_t>> fields, freed;
+    std::shared_ptr<const FieldState> field_state;
     std::vector<char> absent = {};
     std::uint64_t field_epoch = 0;
 };
@@ -75,10 +80,10 @@ public:
     const Placement& placement() const { return placement_; }
     const Board& board() const { return board_; }
     void set_board(const Board& board);
-    Snapshot snapshot() const { return {placement_, board_, reserve_boxes_, fields_, freed_, absent_, field_version_}; }
+    Snapshot snapshot() const { return {placement_, board_, reserve_boxes_, field_state_, absent_, field_version_}; }
     void park(std::size_t part);
     bool parked(std::size_t part) const { return absent_[part] != 0; }
-    bool movable_alone(std::size_t part) const { return !problem_.parts[part].fixed && fields_[part].empty(); }
+    bool movable_alone(std::size_t part) const { return !problem_.parts[part].fixed && field_state_->fields[part].empty(); }
     bool releasable(std::size_t part) const;
     std::size_t parked_count() const;
     std::optional<Violation> seat_rejection(std::size_t part, const Pose& pose) const;
@@ -120,6 +125,7 @@ private:
     };
     struct Exit {
         Box box;
+        Box hull;
         int net = no_net;
         Disc seat;
         bool inward = false;
@@ -133,7 +139,7 @@ private:
         bool flanked = false;
     };
     struct Shape {
-        Box gate, body, bound;
+        Box gate, body, bound, court_bound;
         std::vector<Exit> exits;
         Box lane;
         std::array<bool, edge_count> escape{};
@@ -144,6 +150,14 @@ private:
         std::optional<Box> pads, plug;
         std::vector<Point> via_sites;
         Box via_field{};
+    };
+    struct ProtoShape {
+        bool ready = false;
+        bool has_odd_exit = false;
+        bool has_odd_plug = false;
+        Box via_sites_bound{};
+        Box exits_bound{};
+        Shape shape;
     };
     struct GroupSummary {
         std::optional<Box> hull;
@@ -156,8 +170,12 @@ private:
     using Key = std::uint64_t;
 
     Shape shape_of(std::size_t part, const Pose& pose) const;
+    const ProtoShape& proto_of(std::size_t part, Face face, Turn turn) const;
+    void fill_shape_exact(std::size_t part, const Pose& pose, Shape& shape) const;
     void fill_shape(std::size_t part, const Pose& pose, Shape& shape) const;
+    bool fast_self_reject(std::size_t part, const ProtoShape& proto, const Pose& pose) const;
     static bool same_shape(const Shape& a, const Shape& b);
+    static bool court_bounds_overlap(const Shape& a, const Shape& b);
     std::vector<ExitPad> exit_pads_of(const Variant& variant) const;
     Nm fan_depth(Nm pitch) const;
     bool exits_clear(const Shape& subject, const Shape& other, bool same_face, bool tracks) const;
@@ -167,9 +185,11 @@ private:
     const std::vector<std::size_t>& routed_nets(std::size_t part) const;
     std::vector<Key> keys_of(Box box) const;
     std::vector<std::size_t> neighbours(Box box, std::size_t self, Nm extra = 0) const;
-    void neighbours_into(Box box, std::size_t self, std::vector<std::size_t>& found, Nm extra = 0) const;
+    void neighbours_into(Box box, std::size_t self, std::vector<std::size_t>& found, Nm extra = 0, bool sorted = true) const;
     std::vector<std::size_t>* cell_bucket(Nm column, Nm row);
     const std::vector<std::size_t>* find_bucket(Nm column, Nm row) const;
+    std::vector<std::size_t>* obstacle_cell_bucket(Nm column, Nm row);
+    const std::vector<std::size_t>* find_obstacle_bucket(Nm column, Nm row) const;
     std::optional<Breach> self_breach(std::size_t part, const Shape& shape, const Pose& pose) const;
     std::optional<Breach> pair_breach(std::size_t first, const Shape& first_shape, Face first_face,
                                       std::size_t second, const Shape& second_shape, Face second_face,
@@ -192,6 +212,7 @@ private:
                            const Pose* pose) const;
     std::optional<double> group_distance(std::size_t rule_index, std::size_t moved, const Shape* shape,
                                          const Pose* pose) const;
+    bool edge_met_gate(const Part& item, const Box& gate, const Pose& pose) const;
     bool edge_met(const Part& item, const Shape& shape, const Pose& pose) const;
     bool connectors_met(std::size_t part, const Shape& shape, const Pose& pose, std::size_t other, const Shape& other_shape,
                         Nm guard) const;
@@ -199,10 +220,10 @@ private:
                       Face other_face, Nm guard) const;
     template <typename Sink>
     bool geometry_breaches(std::size_t part, const Shape& shape, const Pose& pose, Nm guard, bool owned,
-                           Sink&& sink) const;
+                           Sink&& sink, bool sorted = true) const;
     template <typename Sink>
     bool rule_breaches(std::size_t part, const Shape& shape, const Pose& pose, Nm guard, const std::vector<char>* moved,
-                       bool owned, Sink&& sink) const;
+                       bool owned, Sink&& sink, bool sorted = true) const;
     std::optional<Violation> first_breach(std::size_t part, const Shape& shape, const Pose& pose, Nm guard,
                                           const std::vector<char>* moved) const;
     std::optional<Violation> breach_at(std::size_t part, Nm guard, const std::vector<char>* moved) const;
@@ -228,14 +249,21 @@ private:
     const Problem& problem_;
     Board board_;
     std::vector<Box> reserve_boxes_;
-    std::vector<std::vector<std::size_t>> fields_, freed_;
+    std::shared_ptr<const FieldState> field_state_;
     std::vector<char> absent_, taps_met_before_;
     Placement placement_;
     std::vector<std::array<std::vector<ExitPad>, 2>> exit_pads_;
+    mutable std::vector<std::array<std::array<ProtoShape, static_cast<std::size_t>(turn_count)>, 2>> proto_shapes_;
     std::vector<Shape> shapes_;
     std::unordered_map<Key, std::vector<std::size_t>> cells_;
     std::vector<std::vector<std::size_t>> flat_cells_;
     Nm flat_col0_ = 0, flat_row0_ = 0, flat_cols_ = 0, flat_rows_ = 0;
+    bool has_obstacles_ = false;
+    Box obstacles_bound_{};
+    std::unordered_map<Key, std::vector<std::size_t>> obstacle_cells_;
+    std::vector<std::vector<std::size_t>> obstacle_flat_cells_;
+    mutable std::vector<std::uint32_t> seen_obstacle_;
+    mutable std::uint32_t obstacle_epoch_ = 0;
     std::unordered_map<Key, Nm> spacing_limits_;
     std::vector<std::size_t> part_group_;
     std::vector<std::vector<std::size_t>> group_cohesion_, group_members_, group_rules_;

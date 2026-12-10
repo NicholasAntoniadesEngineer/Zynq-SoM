@@ -41,10 +41,12 @@ inline constexpr NamedConstant diff_corridor_margin{"diff_corridor_margin", 0.75
     "lateral clearance margin around diff-pair exit corridor"};
 inline constexpr NamedConstant diff_corridor_penalty{"diff_corridor_penalty", 4.0e6, "nm", "policy",
     "soft penalty for seating a non-pair passive inside an owner diff-pair corridor"};
+inline constexpr NamedConstant clear_crowd_cap{"clear_crowd_cap", 12, "parts", "policy",
+    "maximum movable blocking parts stepped aside when clearing a connector protection-order corridor"};
 inline constexpr std::array sink_registry{sink_reach, ring_limit, aside_reach, evict_tries, small_pins, far_pitch, obstacle_rows,
                                           order_tries, balance_samples, balance_reach, exchange_rounds, low_profile_height,
                                           loop_gap_tolerance, escape_lane_penalty, diff_corridor_depth, diff_corridor_margin,
-                                          diff_corridor_penalty};
+                                          diff_corridor_penalty, clear_crowd_cap};
 }
 
 struct AttractReport {

@@ -24,6 +24,10 @@ namespace {
 
 constexpr int unowned = -1;
 constexpr std::array<std::int64_t, 4> side_x{1, 0, -1, 0}, side_y{0, 1, 0, -1};
+constexpr std::uint8_t flag_wanted = 1u;
+constexpr std::uint8_t flag_roomy = static_cast<std::uint8_t>(std::uint8_t{1} << 1);
+constexpr std::uint8_t flag_broad = static_cast<std::uint8_t>(std::uint8_t{1} << 2);
+constexpr std::uint8_t flag_centre = static_cast<std::uint8_t>(std::uint8_t{1} << (2 + 1));
 
 struct Grid {
     Point origin;
@@ -92,6 +96,8 @@ struct Rail {
     int net = no_net;
     std::vector<Seat> seats;
     std::vector<char> open, roomy, broad, wanted, centre, owned, claimed, sensed;
+    std::vector<std::uint8_t> flags;
+    std::vector<std::size_t> wanted_cells;
     std::vector<std::int64_t> clearance;
     std::int64_t trunk = 1;
     std::vector<double> draw;
@@ -620,6 +626,8 @@ private:
             rail.open.assign(cells_, 0);
             rail.roomy.assign(cells_, 0);
             rail.wanted.assign(cells_, 0);
+            rail.flags.assign(cells_, 0);
+            rail.wanted_cells.clear();
             for (std::size_t at = 0; at < cells_; ++at) {
                 bool clear = bare(rail, at);
                 if (clear) around(at, [&](std::size_t beside) { clear = clear && (seat_of_[beside] == unowned || seat_of_[beside] == self); });
@@ -630,7 +638,11 @@ private:
             double fed = 0;
             for (const Seat& seat : rail.seats)
                 if (seat.seated) {
-                    rail.wanted[seat.cell] = 1;
+                    if (!rail.wanted[seat.cell]) {
+                        rail.wanted[seat.cell] = 1;
+                        rail.flags[seat.cell] = static_cast<std::uint8_t>(rail.flags[seat.cell] | flag_wanted);
+                        rail.wanted_cells.push_back(seat.cell);
+                    }
                     rail.draw[seat.cell] += seat.amps;
                     fed += std::max(seat.amps, 0.0);
                     ++rail.sought;
@@ -670,9 +682,18 @@ private:
             }
         rail.roomy.assign(cells_, 0);
         rail.broad.assign(cells_, 0);
+        const std::uint8_t keep_mask = static_cast<std::uint8_t>(~(flag_roomy | flag_broad));
         for (std::size_t at = 0; at < cells_; ++at) {
-            if (rail.clearance[at] > least_) rail.roomy[at] = 1;
-            if (rail.clearance[at] > rail.trunk) rail.broad[at] = 1;
+            std::uint8_t f = static_cast<std::uint8_t>(rail.flags[at] & keep_mask);
+            if (rail.clearance[at] > least_) {
+                rail.roomy[at] = 1;
+                f = static_cast<std::uint8_t>(f | flag_roomy);
+            }
+            if (rail.clearance[at] > rail.trunk) {
+                rail.broad[at] = 1;
+                f = static_cast<std::uint8_t>(f | flag_broad);
+            }
+            rail.flags[at] = f;
         }
     }
 
@@ -827,6 +848,8 @@ private:
                 if (rail.settled) --firm_[at];
             }
         rail.centre.assign(cells_, 0);
+        const std::uint8_t clear_centre = static_cast<std::uint8_t>(~flag_centre);
+        for (std::uint8_t& f : rail.flags) f = static_cast<std::uint8_t>(f & clear_centre);
         rail.owned.assign(cells_, 0);
         rail.claimed.assign(cells_, 0);
         rail.heaviest = 0;
@@ -851,6 +874,7 @@ private:
 
     void take(Rail& rail, std::size_t centre) {
         rail.centre[centre] = 1;
+        rail.flags[centre] = static_cast<std::uint8_t>(rail.flags[centre] | flag_centre);
         if (rail.wanted[centre]) own(rail, centre);
         else within(centre, least_, [&](std::size_t at) { own(rail, at); });
     }
@@ -858,93 +882,163 @@ private:
     std::size_t reach(Rail& rail, std::size_t most) {
         if (rail.centre.empty()) lift(rail);
         if (rail.sought == 0) return 0;
-        if (summed_.size() != cells_) {
-            summed_.assign(cells_, 0);
-            crowding_.assign(cells_, {});
+        if (nodes_.size() != cells_) {
+            nodes_.assign(cells_, ReachNode{});
+            cost_epoch_ = 0;
             sweep_ = 0;
         }
         if (++sweep_ == 0) {
-            std::fill(summed_.begin(), summed_.end(), 0);
+            for (ReachNode& node : nodes_) node.weight_stamp = 0;
             sweep_ = 1;
         }
-        using Entry = std::pair<double, std::size_t>;
-        std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
-        if (cost_.size() != cells_) {
-            cost_.assign(cells_, std::numeric_limits<double>::infinity());
-            came_.assign(cells_, 0);
-            cost_stamp_.assign(cells_, 0);
-            cost_epoch_ = 0;
-        }
         if (++cost_epoch_ == 0) {
-            std::fill(cost_stamp_.begin(), cost_stamp_.end(), 0);
+            for (ReachNode& node : nodes_) node.cost_stamp = 0;
             cost_epoch_ = 1;
         }
-        const auto cost_of = [&](std::size_t at) { return cost_stamp_[at] == cost_epoch_ ? cost_[at] : std::numeric_limits<double>::infinity(); };
-        const auto set_cost = [&](std::size_t at, double value) {
-            cost_stamp_[at] = cost_epoch_;
-            cost_[at] = value;
+        const std::uint32_t sweep = sweep_;
+        const std::uint32_t cost_epoch = cost_epoch_;
+        constexpr std::size_t heap_arity = side_x.size();
+        const auto better = [](const ReachEntry& a, const ReachEntry& b) {
+            return a.cost < b.cost || (a.cost == b.cost && a.cell < b.cell);
+        };
+        open_.clear();
+        const auto heap_push = [&](ReachEntry entry) {
+            std::size_t i = open_.size();
+            open_.push_back(entry);
+            while (i > 0) {
+                const std::size_t p = (i - 1) / heap_arity;
+                if (!better(entry, open_[p])) break;
+                open_[i] = open_[p];
+                i = p;
+            }
+            open_[i] = entry;
+        };
+        const auto heap_pop = [&]() -> ReachEntry {
+            const ReachEntry top = open_.front();
+            const ReachEntry last = open_.back();
+            open_.pop_back();
+            const std::size_t n = open_.size();
+            if (n > 0) {
+                std::size_t i = 0;
+                for (;;) {
+                    const std::size_t first = i * heap_arity + 1;
+                    if (first >= n) break;
+                    std::size_t best = first;
+                    const std::size_t end = std::min(n, first + heap_arity);
+                    for (std::size_t c = first + 1; c < end; ++c)
+                        if (better(open_[c], open_[best])) best = c;
+                    if (!better(open_[best], last)) break;
+                    open_[i] = open_[best];
+                    i = best;
+                }
+                open_[i] = last;
+            }
+            return top;
         };
         if (rail.trail.empty()) {
             take(rail, rail.root);
             rail.parent[rail.root] = rail.root;
             rail.trail.push_back(rail.root);
         }
+        ReachNode* const nodes = nodes_.data();
+        const std::uint8_t* const flags = rail.flags.data();
         for (const std::size_t at : rail.trail) {
-            set_cost(at, 0);
-            open.push({0, at});
+            nodes[at].cost_stamp = cost_epoch;
+            nodes[at].cost = 0;
+            heap_push({0, at});
         }
         std::size_t left = 0, joined = 0;
-        for (std::size_t at = 0; at < cells_; ++at) left += rail.wanted[at] && !rail.centre[at] ? 1 : 0;
-        while (!open.empty() && left > 0 && joined < most) {
-            const auto [spent, at] = open.top();
-            open.pop();
-            if (spent > cost_of(at)) continue;
-            if (rail.wanted[at] && !rail.centre[at]) {
-                std::vector<std::size_t> path;
-                for (std::size_t step = at; !rail.centre[step]; step = came_[step]) path.push_back(step);
-                std::reverse(path.begin(), path.end());
-                for (const std::size_t step : path) {
-                    if (rail.wanted[step]) --left;
+        for (const std::size_t cell : rail.wanted_cells)
+            if ((flags[cell] & flag_centre) == 0) ++left;
+        const std::int64_t cols = grid_.columns, rows = grid_.rows;
+        const std::size_t ucols = static_cast<std::size_t>(cols);
+        const double* const mem = memory_.data();
+        const int* const claims = claims_.data();
+        const int* const firm = firm_.data();
+        const char* const claimed = rail.claimed.data();
+        const bool settled = rail.settled;
+        const double press = press_;
+        const double pinch = variant_.pinch;
+        const bool unit_reach = least_ == 1;
+        while (!open_.empty() && left > 0 && joined < most) {
+            const ReachEntry cur = heap_pop();
+            const double spent = cur.cost;
+            const std::size_t at = cur.cell;
+            if (spent > nodes[at].cost) continue;
+            if ((flags[at] & (flag_wanted | flag_centre)) == flag_wanted) {
+                path_.clear();
+                for (std::size_t step = at; (flags[step] & flag_centre) == 0; step = static_cast<std::size_t>(nodes[step].came)) path_.push_back(step);
+                std::reverse(path_.begin(), path_.end());
+                for (const std::size_t step : path_) {
+                    if ((flags[step] & flag_wanted) != 0) --left;
                     take(rail, step);
-                    rail.parent[step] = came_[step];
+                    rail.parent[step] = static_cast<std::size_t>(nodes[step].came);
                     rail.trail.push_back(step);
-                    set_cost(step, 0);
-                    open.push({0, step});
+                    nodes[step].cost_stamp = cost_epoch;
+                    nodes[step].cost = 0;
+                    heap_push({0, step});
                 }
                 ++joined;
                 continue;
             }
-            for (std::size_t side = 0; side < side_x.size(); ++side) {
-                const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
-                if (!grid_.inside(column, row)) continue;
-                const std::size_t next = grid_.index(column, row);
-                const bool pin = rail.wanted[next] != 0;
-                if (!pin && !rail.roomy[next]) continue;
-                double load = pin ? memory_[next] : 0, crowd = pin ? others(rail, next) : 0;
-                int shut = pin ? barred(rail, next) : 0;
-                if (!pin) {
-                    if (summed_[next] != sweep_) {
-                        double near_load = 0, near_crowd = 0;
-                        int near_shut = 0;
+            const auto relax = [&](std::size_t next, std::int64_t ncol, std::int64_t nrow) {
+                const std::uint8_t f = flags[next];
+                const bool pin = (f & flag_wanted) != 0;
+                if (!pin && (f & flag_roomy) == 0) return;
+                ReachNode& dst = nodes[next];
+                const double min_w = (pin || (f & flag_broad) != 0) ? 1.0 : pinch;
+                const bool has_cost = dst.cost_stamp == cost_epoch;
+                if (has_cost && spent + min_w >= dst.cost) return;
+                if (dst.weight_stamp != sweep) {
+                    double load = 0, crowd = 0;
+                    int shut = 0;
+                    if (pin) {
+                        load = mem[next];
+                        const int cl = claimed[next] ? 1 : 0;
+                        crowd = static_cast<double>(claims[next] - cl);
+                        if (settled) shut = firm[next] - cl;
+                    } else if (unit_reach && ncol > 0 && ncol + 1 < cols && nrow > 0 && nrow + 1 < rows) {
+                        const auto add_cell = [&](std::size_t idx) {
+                            load += mem[idx];
+                            const int cl = claimed[idx] ? 1 : 0;
+                            crowd += static_cast<double>(claims[idx] - cl);
+                            if (settled) shut += firm[idx] - cl;
+                        };
+                        const std::size_t up = next - ucols, dn = next + ucols;
+                        add_cell(up - 1);
+                        add_cell(up);
+                        add_cell(up + 1);
+                        add_cell(next - 1);
+                        add_cell(next);
+                        add_cell(next + 1);
+                        add_cell(dn - 1);
+                        add_cell(dn);
+                        add_cell(dn + 1);
+                    } else {
                         within(next, least_, [&](std::size_t beside) {
-                            near_load += memory_[beside];
-                            near_crowd += others(rail, beside);
-                            near_shut += barred(rail, beside);
+                            load += mem[beside];
+                            const int cl = claimed[beside] ? 1 : 0;
+                            crowd += static_cast<double>(claims[beside] - cl);
+                            if (settled) shut += firm[beside] - cl;
                         });
-                        crowding_[next] = {near_load, near_crowd, near_shut};
-                        summed_[next] = sweep_;
                     }
-                    load = crowding_[next].load;
-                    crowd = crowding_[next].crowd;
-                    shut = crowding_[next].shut;
+                    dst.step_w = shut > 0 ? -1 : (1.0 + load) * (1.0 + press * crowd) * min_w;
+                    dst.weight_stamp = sweep;
                 }
-                if (shut > 0) continue;
-                const double reached = spent + (1 + load) * (1 + press_ * crowd) * (pin || rail.broad[next] ? 1 : variant_.pinch);
-                if (reached >= cost_of(next)) continue;
-                set_cost(next, reached);
-                came_[next] = at;
-                open.push({reached, next});
-            }
+                if (dst.step_w < 0.0) return;
+                const double reached = spent + dst.step_w;
+                if (has_cost && reached >= dst.cost) return;
+                dst.cost_stamp = cost_epoch;
+                dst.cost = reached;
+                dst.came = static_cast<std::uint32_t>(at);
+                heap_push({reached, next});
+            };
+            const std::int64_t col = static_cast<std::int64_t>(at) % cols;
+            const std::int64_t row = static_cast<std::int64_t>(at) / cols;
+            if (col + 1 < cols) relax(at + 1, col + 1, row);
+            if (row + 1 < rows) relax(at + ucols, col, row + 1);
+            if (col > 0) relax(at - 1, col - 1, row);
+            if (row > 0) relax(at - ucols, col, row - 1);
         }
         return joined;
     }
@@ -1517,18 +1611,23 @@ private:
     std::map<std::string, std::size_t> pads_of_;
     std::vector<std::size_t> tight_;
     std::vector<double> memory_;
-    std::vector<double> cost_;
-    std::vector<std::size_t> came_;
-    std::vector<std::uint32_t> cost_stamp_;
+    struct ReachNode {
+        double cost = 0;
+        double step_w = 0;
+        std::uint32_t came = 0;
+        std::uint32_t cost_stamp = 0;
+        std::uint32_t weight_stamp = 0;
+    };
+    struct ReachEntry {
+        double cost = 0;
+        std::size_t cell = 0;
+    };
+    std::vector<ReachNode> nodes_;
+    std::vector<ReachEntry> open_;
+    std::vector<std::size_t> path_;
     std::uint32_t cost_epoch_ = 0;
     std::vector<double> through_, carry_;
     std::vector<std::int64_t> horiz_;
-    struct Crowding {
-        double load = 0, crowd = 0;
-        int shut = 0;
-    };
-    std::vector<Crowding> crowding_;
-    std::vector<std::uint32_t> summed_;
     std::uint32_t sweep_ = 0;
     double press_ = 1;
     std::int64_t least_ = static_cast<std::int64_t>(constants::power_reach.value), solid_ = 1;

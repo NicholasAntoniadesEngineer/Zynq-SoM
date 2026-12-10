@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace schgen::route {
 namespace {
@@ -78,6 +79,68 @@ __int128 dot128(Point v, Point a, Point b) {
 bool segment_folds_on_stubs(const World& world, Point a, Point b, std::size_t layer, const std::vector<std::size_t>& near_stubs, const std::vector<std::size_t>& far_stubs) {
     return folds_back_on(world, a, b, layer, near_stubs) || folds_back_on(world, b, a, layer, near_stubs) ||
            folds_back_on(world, a, b, layer, far_stubs) || folds_back_on(world, b, a, layer, far_stubs);
+}
+
+std::vector<Point> safe_offset(const std::vector<Point>& spine, double by) {
+    if (spine.size() < 2) return {};
+    for (std::size_t i = 0; i + 1 < spine.size(); ++i)
+        if (spine[i] == spine[i + 1]) return {};
+    std::vector<Point> out;
+    out.reserve(spine.size());
+    for (std::size_t index = 0; index < spine.size(); ++index) {
+        const Spot before = index == 0 ? unit(spine[0], spine[1]) : unit(spine[index - 1], spine[index]);
+        const Spot after = index + 1 == spine.size() ? before : unit(spine[index], spine[index + 1]);
+        const Spot first{-before.y, before.x}, second{-after.y, after.x};
+        const double denom = 1.0 + first.x * second.x + first.y * second.y;
+        if (denom <= std::numeric_limits<double>::epsilon()) return {};
+        const double scale = by / denom;
+        out.push_back({spine[index].x + static_cast<Nm>(std::llround((first.x + second.x) * scale)),
+                       spine[index].y + static_cast<Nm>(std::llround((first.y + second.y) * scale))});
+    }
+    for (std::size_t i = 0; i + 1 < spine.size(); ++i) {
+        const double in_x = static_cast<double>(spine[i + 1].x - spine[i].x);
+        const double in_y = static_cast<double>(spine[i + 1].y - spine[i].y);
+        const double out_x = static_cast<double>(out[i + 1].x - out[i].x);
+        const double out_y = static_cast<double>(out[i + 1].y - out[i].y);
+        if (in_x * out_x + in_y * out_y <= 0.0) return {};
+    }
+    return out;
+}
+
+std::vector<Point> trim_front(const std::vector<Point>& pts, double amount) {
+    if (pts.size() < 2 || amount <= 0.0) return pts;
+    double left = amount;
+    for (std::size_t i = 0; i + 1 < pts.size(); ++i) {
+        const double seg = length_of(pts[i], pts[i + 1]);
+        if (seg <= 0.0) continue;
+        if (left >= seg) {
+            left -= seg;
+            continue;
+        }
+        const double frac = left / seg;
+        const Point start{pts[i].x + static_cast<Nm>(std::llround(static_cast<double>(pts[i + 1].x - pts[i].x) * frac)),
+                          pts[i].y + static_cast<Nm>(std::llround(static_cast<double>(pts[i + 1].y - pts[i].y) * frac))};
+        std::vector<Point> out;
+        if (start != pts[i + 1]) out.push_back(start);
+        for (std::size_t j = i + 1; j < pts.size(); ++j)
+            if (out.empty() || pts[j] != out.back()) out.push_back(pts[j]);
+        return out;
+    }
+    return {};
+}
+
+std::vector<Point> trim_polyline(const std::vector<Point>& pts, double trim_start, double trim_end) {
+    if (pts.size() < 2) return {};
+    double total = 0.0;
+    for (std::size_t i = 0; i + 1 < pts.size(); ++i) total += length_of(pts[i], pts[i + 1]);
+    if (total <= trim_start + trim_end + std::numeric_limits<double>::epsilon()) return {};
+    std::vector<Point> trimmed = trim_front(pts, trim_start);
+    if (trimmed.size() < 2) return {};
+    std::reverse(trimmed.begin(), trimmed.end());
+    trimmed = trim_front(trimmed, trim_end);
+    if (trimmed.size() < 2) return {};
+    std::reverse(trimmed.begin(), trimmed.end());
+    return trimmed;
 }
 
 }
@@ -688,6 +751,644 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     result = {};
     result.opened = total_opened;
     result.why = last_why;
+    return result;
+}
+
+PairResult route_sense_pair(World& world, const SearchSetup& setup, int first, int second, const KelvinEnds& ends) {
+    PairResult result;
+    if (ends.near_first.empty() || ends.near_second.empty() || ends.far_first.empty() || ends.far_second.empty()) {
+        result.why = "missing Kelvin sense pair endpoint pads";
+        return result;
+    }
+    const Board& board = world.board();
+    const std::size_t nc1_idx = board.nets[static_cast<std::size_t>(first)].net_class;
+    const std::size_t nc2_idx = board.nets[static_cast<std::size_t>(second)].net_class;
+    const NetClass& nc1 = board.rules.classes[nc1_idx];
+    const NetClass& nc2 = board.rules.classes[nc2_idx];
+    const Nm track_w = std::min({nc1.track, nc2.track, board.rules.classes.front().track});
+    const Nm gap = std::max({nc1.clearance, nc2.clearance, board.rules.clearance(nc1_idx, nc2_idx)});
+    if (track_w <= 0) {
+        result.why = "invalid Kelvin sense track width";
+        return result;
+    }
+    const Nm track_r = (track_w + 1) / 2;
+    const ViaKind& d1 = board.rules.vias[nc1.via];
+    const ViaKind& d2 = board.rules.vias[nc2.via];
+    const Nm via_pad = std::max(d1.pad, d2.pad);
+    const Nm via_drill = std::max(d1.drill, d2.drill);
+    const Nm apart_by = std::max({via_pad + gap, via_drill + board.rules.hole_spacing, (via_drill + via_pad) / 2 + board.rules.hole_clearance}) +
+                        static_cast<Nm>(constants::pair_via_margin.value);
+    PairShape shape;
+    shape.partner = second;
+    shape.half = track_w + gap / 2;
+    shape.track_half = track_w / 2;
+    shape.offset = (track_w + gap) / 2;
+    shape.via_half = (apart_by + via_pad) / 2;
+    shape.via_drill = via_drill + apart_by;
+    shape.via_apart = apart_by;
+    shape.via_run = via_pad + gap;
+
+    const Item& near_one = world.item(ends.near_first.front());
+    const Item& near_two = world.item(ends.near_second.front());
+    const Item& far_one = world.item(ends.far_first.front());
+    const Item& far_two = world.item(ends.far_second.front());
+    const auto reached = [&](const Item& one, const Item& two) {
+        std::vector<std::size_t> layers;
+        for (std::size_t on = std::max(one.first, two.first); on <= std::min(one.last, two.last); ++on)
+            if (board.routable(first, on) && board.routable(second, on)) layers.push_back(on);
+        return layers;
+    };
+    const std::vector<std::size_t> near_layers = reached(near_one, near_two);
+    const std::vector<std::size_t> far_layers = reached(far_one, far_two);
+    std::vector<std::size_t> shared_outer;
+    const std::size_t last_layer = board.rules.layers.empty() ? 0 : board.rules.layers.size() - 1;
+    for (const std::size_t on : near_layers)
+        if ((on == 0 || on == last_layer) && std::find(far_layers.begin(), far_layers.end(), on) != far_layers.end())
+            shared_outer.push_back(on);
+
+    const auto tip = [&](const std::vector<std::size_t>& items) {
+        const Point pad = centre_of(world.item(items.front()));
+        Point best = pad;
+        for (const std::size_t id : items) {
+            const Item& item = world.item(id);
+            if (item.kind != ItemKind::track) continue;
+            for (std::size_t corner = 0; corner < item.shape.count; ++corner)
+                if (length_of(pad, item.shape.core[corner]) > length_of(pad, best)) best = item.shape.core[corner];
+        }
+        return best;
+    };
+    const PairTips tips{tip(ends.near_first), tip(ends.near_second), tip(ends.far_first), tip(ends.far_second)};
+    const Point near_mid{(tips.near_first.x + tips.near_second.x) / 2, (tips.near_first.y + tips.near_second.y) / 2};
+    const Point far_mid{(tips.far_first.x + tips.far_second.x) / 2, (tips.far_first.y + tips.far_second.y) / 2};
+    const double span = length_of(near_mid, far_mid);
+    const Nm reach = std::min(static_cast<Nm>(constants::pair_reach.value),
+                              std::max(static_cast<Nm>(constants::kelvin_min_reach.value), static_cast<Nm>(std::llround(span / 2.0))));
+
+    const auto off_plane_blocked = [&](const Item& item) {
+        if (item.kind != ItemKind::via) return false;
+        const Nm via_clear = board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].clearance;
+        for (std::size_t on = item.first; on <= item.last; ++on)
+            if (board.rules.layers[on].meets(item.net, item.shape.core[0], item.shape.radius + via_clear, world.plane(on))) return true;
+        return false;
+    };
+    const auto copper_length = [&](const std::vector<std::size_t>& laid) {
+        double total = 0.0;
+        for (const std::size_t id : laid) {
+            const Item& item = world.item(id);
+            if (item.kind == ItemKind::track && item.shape.count > 1) total += length_of(item.shape.core[0], item.shape.core[1]);
+        }
+        return total;
+    };
+
+    std::size_t total_opened = 0;
+    std::string last_why;
+    const std::size_t max_tries = static_cast<std::size_t>(constants::spine_retries.value);
+    const auto run_tier1 = [&](bool surface_only, const std::vector<std::size_t>& use_near, const std::vector<std::size_t>& use_far) -> bool {
+        if (use_near.empty() || use_far.empty()) return false;
+        PairShape use_shape = shape;
+        if (surface_only) use_shape.via_half = 0;
+        SearchSetup spine_setup = setup;
+        spine_setup.guide = nullptr;
+        spine_setup.off_plane = true;
+        spine_setup.surface = surface_only;
+        spine_setup.sense = ends.first_owner;
+        spine_setup.strict_dam = true;
+        spine_setup.lanes.erase(std::remove_if(spine_setup.lanes.begin(), spine_setup.lanes.end(),
+                                               [&](const Lane& lane) { return lane.net == first || lane.net == second; }),
+                                spine_setup.lanes.end());
+        const PairGate empty_gate{};
+        for (std::size_t attempt = 0; attempt < max_tries; ++attempt) {
+            result = {};
+            const SearchResult spine = find_spine(world, spine_setup, first, use_shape, use_near, use_far, tips, empty_gate, empty_gate, reach);
+            total_opened += spine.opened;
+            result.opened = total_opened;
+            if (!spine.path || spine.path->items.empty()) {
+                last_why = spine.exhausted ? "search budget spent on Kelvin sense spine" : "no room for Kelvin sense spine";
+                return false;
+            }
+            struct Leg {
+                std::size_t layer = 0;
+                std::vector<Point> points;
+            };
+            std::vector<Leg> legs;
+            for (const Item& item : spine.path->items) {
+                if (item.kind == ItemKind::via) {
+                    legs.push_back({});
+                    continue;
+                }
+                if (legs.empty() || legs.back().points.empty()) {
+                    if (legs.empty()) legs.push_back({});
+                    legs.back().layer = item.first;
+                    legs.back().points.push_back(item.shape.core[0]);
+                }
+                const Point next = item.shape.core[item.shape.count > 1 ? 1 : 0];
+                std::vector<Point>& points = legs.back().points;
+                if (next == points.back()) continue;
+                if (points.size() > 1) {
+                    const Point before = points[points.size() - 2], last = points.back();
+                    const Nm turn = (last.x - before.x) * (next.y - last.y) - (last.y - before.y) * (next.x - last.x);
+                    const Nm ahead = (last.x - before.x) * (next.x - last.x) + (last.y - before.y) * (next.y - last.y);
+                    if (turn == 0 && ahead > 0) {
+                        points.back() = next;
+                        continue;
+                    }
+                }
+                points.push_back(next);
+            }
+            bool short_leg = legs.empty();
+            for (const Leg& leg : legs)
+                if (leg.points.size() < 2) short_leg = true;
+            if (short_leg) {
+                last_why = "Kelvin sense spine leg is too short to lay";
+                return false;
+            }
+            const double away = static_cast<double>(track_w + gap) / 2.0;
+            const std::vector<Point>& opening = legs.front().points;
+            const std::vector<Point>& closing = legs.back().points;
+            std::vector<double> signs(legs.size(), 0.0);
+            signs[0] = side_of(unit(opening[0], opening[1]), tips.near_first, tips.near_second) > 0.0 ? 1.0 : -1.0;
+            for (std::size_t index = 1; index < legs.size(); ++index) {
+                signs[index] = signs[index - 1];
+                const std::vector<Point>& before = legs[index - 1].points;
+                const Spot in = unit(before[before.size() - 2], before.back()), out = unit(legs[index].points[0], legs[index].points[1]);
+                if (in.x * out.x + in.y * out.y < -1.0 / 2.0) signs[index] = -signs[index];
+            }
+            const double start_side = side_of(unit(opening[0], opening[1]), tips.near_first, tips.near_second);
+            const double end_side = side_of(unit(closing[closing.size() - 2], closing.back()), tips.far_first, tips.far_second);
+            if (start_side == 0.0 || end_side == 0.0 || (signs.back() > 0.0) != (end_side > 0.0)) {
+                last_why = "Kelvin sense pair would cross itself at its far pads";
+                spine_setup.spurned.push_back(closing.back());
+                continue;
+            }
+            const std::size_t mark = world.mark();
+            std::string blocked;
+            const auto lay = [&](Item item, const std::string& owner, std::vector<std::size_t>& items) {
+                item.sense = true;
+                item.owner = owner;
+                if (!within(item.shape, board.outline, board.rules.edge_clearance)) {
+                    blocked = " (outside board edge clearance)";
+                    return false;
+                }
+                if (item.kind == ItemKind::track && crosses_split(board, item)) {
+                    blocked = " (track crosses a split in its reference plane)";
+                    return false;
+                }
+                if (item.kind == ItemKind::via) {
+                    if (!world.has_pad_mask_dam(item, static_cast<Nm>(constants::pad_mask_dam.value))) {
+                        blocked = " (via leaves insufficient solder mask dam to an SMD pad)";
+                        return false;
+                    }
+                    if (!world.pours_admit(item)) {
+                        blocked = " (via narrows a power pour below its current requirement)";
+                        return false;
+                    }
+                    if (off_plane_blocked(item)) {
+                        blocked = " (via would short into its rail plane)";
+                        return false;
+                    }
+                }
+                if (world.conflict(item)) {
+                    blocked = " (clearance or keepout conflict)";
+                    return false;
+                }
+                items.push_back(world.add(item));
+                return true;
+            };
+            Point first_start{}, second_start{}, first_end{}, second_end{};
+            Point first_start_next{}, second_start_next{}, first_end_prev{}, second_end_prev{};
+            std::optional<std::pair<Point, Point>> landing;
+            std::optional<Point> failed_hub;
+            bool laid_spine = true;
+            std::string spine_why;
+            for (std::size_t index = 0; index < legs.size(); ++index) {
+                const Leg& leg = legs[index];
+                const double sign = signs[index];
+                std::vector<Point> first_line = offset(leg.points, sign * away);
+                std::vector<Point> second_line = offset(leg.points, -sign * away);
+                const double fan = std::max(0.0, static_cast<double>(apart_by) / 2.0 - away);
+                if (landing && fan > 0.0 && first_line.size() >= 2 &&
+                    length_of(first_line[0], first_line[1]) > 2.0 * fan && length_of(second_line[0], second_line[1]) > 2.0 * fan) {
+                    const Spot fwd = unit(leg.points[0], leg.points[1]);
+                    const Point shift{static_cast<Nm>(std::llround(fwd.x * fan)), static_cast<Nm>(std::llround(fwd.y * fan))};
+                    first_line[0] = {first_line[0].x + shift.x, first_line[0].y + shift.y};
+                    second_line[0] = {second_line[0].x + shift.x, second_line[0].y + shift.y};
+                }
+                if (index + 1 < legs.size() && fan > 0.0 && first_line.size() >= 2 &&
+                    length_of(first_line[first_line.size() - 2], first_line.back()) > 2.0 * fan &&
+                    length_of(second_line[second_line.size() - 2], second_line.back()) > 2.0 * fan) {
+                    const Spot back_dir = unit(leg.points[leg.points.size() - 2], leg.points.back());
+                    const Point shift{static_cast<Nm>(std::llround(back_dir.x * fan)), static_cast<Nm>(std::llround(back_dir.y * fan))};
+                    first_line.back() = {first_line.back().x - shift.x, first_line.back().y - shift.y};
+                    second_line.back() = {second_line.back().x - shift.x, second_line.back().y - shift.y};
+                }
+                const auto track = [&](int net, Point a, Point b) {
+                    return Item{ItemKind::track, net, leg.layer, leg.layer, capsule(a, b, track_r), 0, {}, 0};
+                };
+                if (index == 0) {
+                    first_start = first_line.front();
+                    second_start = second_line.front();
+                    first_start_next = first_line[1];
+                    second_start_next = second_line[1];
+                }
+                if (landing) {
+                    if (dot128(first_line.front(), landing->first, first_line[1]) > 0 ||
+                        dot128(second_line.front(), landing->second, second_line[1]) > 0) {
+                        laid_spine = false;
+                        failed_hub = leg.points.front();
+                        spine_why = "Kelvin sense pair turns acutely leaving its vias";
+                        break;
+                    }
+                    if (!lay(track(first, landing->first, first_line.front()), ends.first_owner, result.first_items) ||
+                        !lay(track(second, landing->second, second_line.front()), ends.second_owner, result.second_items)) {
+                        laid_spine = false;
+                        failed_hub = leg.points.front();
+                        spine_why = "Kelvin sense pair blocked leaving its vias" + blocked;
+                        break;
+                    }
+                }
+                for (std::size_t point = 0; point + 1 < first_line.size(); ++point) {
+                    if (!lay(track(first, first_line[point], first_line[point + 1]), ends.first_owner, result.first_items) ||
+                        !lay(track(second, second_line[point], second_line[point + 1]), ends.second_owner, result.second_items)) {
+                        laid_spine = false;
+                        spine_why = "Kelvin sense coupled tracks blocked" + blocked;
+                        break;
+                    }
+                    result.runs.push_back({result.first_items.back(), result.second_items.back()});
+                }
+                if (!laid_spine) break;
+                first_end = first_line.back();
+                second_end = second_line.back();
+                first_end_prev = first_line[first_line.size() - 2];
+                second_end_prev = second_line[second_line.size() - 2];
+                if (index + 1 == legs.size()) break;
+                const Spot heading = unit(leg.points[leg.points.size() - 2], leg.points.back());
+                const Spot next_heading = unit(legs[index + 1].points[0], legs[index + 1].points[1]);
+                double nx = -heading.y, ny = heading.x;
+                if (std::abs(heading.x * next_heading.x + heading.y * next_heading.y) < 1.0 / 2.0 / 2.0) {
+                    const double bx = -heading.y - next_heading.y, by = heading.x + next_heading.x;
+                    const double blen = std::hypot(bx, by);
+                    if (blen > 0.0) {
+                        nx = bx / blen;
+                        ny = by / blen;
+                    }
+                }
+                const double half = sign * static_cast<double>(apart_by) / 2.0;
+                const Point hub = leg.points.back();
+                const Point first_via{hub.x + static_cast<Nm>(std::llround(nx * half)), hub.y + static_cast<Nm>(std::llround(ny * half))};
+                const Point second_via{hub.x - static_cast<Nm>(std::llround(nx * half)), hub.y - static_cast<Nm>(std::llround(ny * half))};
+                if (dot128(first_line.back(), first_via, first_line[first_line.size() - 2]) > 0 ||
+                    dot128(second_line.back(), second_via, second_line[second_line.size() - 2]) > 0) {
+                    laid_spine = false;
+                    failed_hub = hub;
+                    spine_why = "Kelvin sense pair turns acutely entering its vias";
+                    break;
+                }
+                if (!lay(track(first, first_line.back(), first_via), ends.first_owner, result.first_items) ||
+                    !lay(track(second, second_line.back(), second_via), ends.second_owner, result.second_items) ||
+                    !lay(via(board, first, first_via), ends.first_owner, result.first_items) ||
+                    !lay(via(board, second, second_via), ends.second_owner, result.second_items)) {
+                    laid_spine = false;
+                    failed_hub = hub;
+                    spine_why = "no room for Kelvin sense paired vias" + blocked;
+                    break;
+                }
+                landing = std::make_pair(first_via, second_via);
+                ++result.vias;
+            }
+            if (!laid_spine) {
+                world.rollback(mark);
+                last_why = spine_why;
+                if (attempt + 1 < max_tries) {
+                    spine_setup.spurned.push_back(failed_hub ? *failed_hub : (legs.size() > 1 ? legs.front().points.back() : opening.front()));
+                    continue;
+                }
+                return false;
+            }
+            std::string stuck;
+            SearchSetup own_base = setup;
+            own_base.guide = nullptr;
+            own_base.off_plane = true;
+            own_base.strict_dam = true;
+            own_base.surface = surface_only;
+            own_base.lanes.erase(std::remove_if(own_base.lanes.begin(), own_base.lanes.end(),
+                                                [&](const Lane& lane) { return lane.net == first || lane.net == second; }),
+                                 own_base.lanes.end());
+            const auto join = [&](int net, const std::string& owner, const std::vector<std::size_t>& pads, Point anchor, Point trunk_next, std::size_t on,
+                                  std::vector<std::size_t>& items, double& out_len) {
+                SearchSetup own = own_base;
+                own.sense = owner;
+                const SearchResult found = find_path_to(world, own, net, pads, anchor, on);
+                total_opened += found.opened;
+                result.opened = total_opened;
+                if (!found.path) {
+                    stuck = owner + (found.exhausted ? " (search budget spent)" : " (walled in)");
+                    return false;
+                }
+                if (found.path->length > 2.0 * constants::breakout_reach.value) {
+                    stuck = owner + " (Kelvin breakout exceeds reach limit)";
+                    return false;
+                }
+                for (auto it = found.path->items.rbegin(); it != found.path->items.rend(); ++it) {
+                    if (it->kind != ItemKind::track || it->shape.count < 2 || it->shape.core[0] == it->shape.core[1]) continue;
+                    const Point prev = it->shape.core[0], tip_pt = it->shape.core[1];
+                    const double tx = static_cast<double>(trunk_next.x - anchor.x), ty = static_cast<double>(trunk_next.y - anchor.y);
+                    const double bx = static_cast<double>(prev.x - tip_pt.x), by = static_cast<double>(prev.y - tip_pt.y);
+                    if (bx * tx + by * ty > 0.0) {
+                        stuck = owner + " (Kelvin breakout folds back acutely onto coupled trunk)";
+                        return false;
+                    }
+                    break;
+                }
+                for (Item item : found.path->items) {
+                    item.sense = true;
+                    item.owner = owner;
+                    if (!within(item.shape, board.outline, board.rules.edge_clearance)) {
+                        stuck = owner + " (breakout outside board edge clearance)";
+                        return false;
+                    }
+                    if (item.kind == ItemKind::track && crosses_split(board, item)) {
+                        stuck = owner + " (breakout crosses reference plane split)";
+                        return false;
+                    }
+                    if (item.kind == ItemKind::via && (!world.pours_admit(item) || off_plane_blocked(item))) {
+                        stuck = owner + " (breakout via blocked by power plane)";
+                        return false;
+                    }
+                    if (world.conflict(item)) {
+                        stuck = owner + " (breakout conflict)";
+                        return false;
+                    }
+                    items.push_back(world.add(item));
+                }
+                out_len = found.path->length;
+                return true;
+            };
+            const std::size_t layer = legs.front().layer, far_layer = legs.back().layer;
+            const auto join_end = [&](const std::vector<std::size_t>& first_pads, Point first_anchor, Point first_trunk_next,
+                                      const std::vector<std::size_t>& second_pads, Point second_anchor, Point second_trunk_next, std::size_t on) {
+                struct Trial {
+                    bool ok = false;
+                    double first_len = 0.0, second_len = 0.0;
+                    std::vector<Item> first_copper, second_copper;
+                    std::string why;
+                };
+                const auto run_order = [&](bool swap) {
+                    Trial trial;
+                    const std::size_t end_mark = world.mark();
+                    const std::size_t prev_first = result.first_items.size(), prev_second = result.second_items.size();
+                    stuck.clear();
+                    bool ok = false;
+                    if (!swap) {
+                        ok = join(first, ends.first_owner, first_pads, first_anchor, first_trunk_next, on, result.first_items, trial.first_len) &&
+                             join(second, ends.second_owner, second_pads, second_anchor, second_trunk_next, on, result.second_items, trial.second_len);
+                    } else {
+                        ok = join(second, ends.second_owner, second_pads, second_anchor, second_trunk_next, on, result.second_items, trial.second_len) &&
+                             join(first, ends.first_owner, first_pads, first_anchor, first_trunk_next, on, result.first_items, trial.first_len);
+                    }
+                    trial.ok = ok;
+                    trial.why = stuck;
+                    if (ok) {
+                        for (std::size_t i = prev_first; i < result.first_items.size(); ++i) trial.first_copper.push_back(world.item(result.first_items[i]));
+                        for (std::size_t i = prev_second; i < result.second_items.size(); ++i) trial.second_copper.push_back(world.item(result.second_items[i]));
+                    }
+                    world.rollback(end_mark);
+                    result.first_items.resize(prev_first);
+                    result.second_items.resize(prev_second);
+                    return trial;
+                };
+                const Trial direct = run_order(false);
+                const Trial swapped = run_order(true);
+                const Trial* pick = nullptr;
+                if (direct.ok && swapped.ok)
+                    pick = std::abs(swapped.first_len - swapped.second_len) < std::abs(direct.first_len - direct.second_len) ? &swapped : &direct;
+                else if (direct.ok) pick = &direct;
+                else if (swapped.ok) pick = &swapped;
+                if (!pick) {
+                    stuck = direct.why;
+                    return false;
+                }
+                for (const Item& item : pick->first_copper) result.first_items.push_back(world.add(item));
+                for (const Item& item : pick->second_copper) result.second_items.push_back(world.add(item));
+                result.loose_length += pick->first_len + pick->second_len;
+                return true;
+            };
+            if (!join_end(ends.near_first, first_start, first_start_next, ends.near_second, second_start, second_start_next, layer)) {
+                world.rollback(mark);
+                last_why = "no Kelvin breakout from " + stuck;
+                spine_setup.spurned.push_back(opening.front());
+                continue;
+            }
+            if (!join_end(ends.far_first, first_end, first_end_prev, ends.far_second, second_end, second_end_prev, far_layer)) {
+                world.rollback(mark);
+                last_why = "no Kelvin breakout from " + stuck;
+                spine_setup.spurned.push_back(closing.back());
+                continue;
+            }
+            result.first_length = copper_length(result.first_items);
+            result.second_length = copper_length(result.second_items);
+            result.coupled = true;
+            result.coupled_length = spine.path->length;
+            result.skew_before = std::abs(result.first_length - result.second_length);
+            return true;
+        }
+        return false;
+    };
+
+    if (!shared_outer.empty() && run_tier1(true, shared_outer, shared_outer)) return result;
+    if (run_tier1(false, near_layers, far_layers)) return result;
+
+    result = {};
+    const std::size_t tier2_mark = world.mark();
+    SearchSetup leg1_setup = setup;
+    leg1_setup.guide = nullptr;
+    leg1_setup.off_plane = true;
+    leg1_setup.sense = ends.first_owner;
+    leg1_setup.strict_dam = true;
+    leg1_setup.lanes.erase(std::remove_if(leg1_setup.lanes.begin(), leg1_setup.lanes.end(),
+                                          [&](const Lane& lane) { return lane.net == first || lane.net == second; }),
+                           leg1_setup.lanes.end());
+    SearchResult leg1_found;
+    if (!shared_outer.empty()) {
+        leg1_setup.surface = true;
+        leg1_found = find_path(world, leg1_setup, first, ends.near_first, ends.far_first);
+        total_opened += leg1_found.opened;
+    }
+    if (!leg1_found.path) {
+        leg1_setup.surface = false;
+        leg1_found = find_path(world, leg1_setup, first, ends.near_first, ends.far_first);
+        total_opened += leg1_found.opened;
+    }
+    if (!leg1_found.path || leg1_found.path->items.empty()) {
+        world.rollback(tier2_mark);
+        result.opened = total_opened;
+        result.why = last_why.empty() ? "Kelvin Tier 2 Leg 1 path not found" : last_why;
+        return result;
+    }
+    bool single_layer = true;
+    std::size_t leg1_layer = 0;
+    bool have_layer = false;
+    Nm max_r1 = track_r;
+    std::vector<Point> poly;
+    for (const Item& item : leg1_found.path->items) {
+        if (item.kind != ItemKind::track || item.first != item.last || item.shape.count < 2) {
+            single_layer = false;
+            break;
+        }
+        if (!have_layer) {
+            leg1_layer = item.first;
+            have_layer = true;
+        } else if (item.first != leg1_layer) {
+            single_layer = false;
+            break;
+        }
+        max_r1 = std::max(max_r1, item.shape.radius);
+        const Point p0 = item.shape.core[0], p1 = item.shape.core[1];
+        if (p0 == p1) continue;
+        if (poly.empty()) {
+            poly.push_back(p0);
+            poly.push_back(p1);
+            continue;
+        }
+        Point next = p1;
+        if (p0 != poly.back()) {
+            if (p1 == poly.back()) {
+                next = p0;
+            } else {
+                single_layer = false;
+                break;
+            }
+        }
+        if (next == poly.back()) continue;
+        if (poly.size() > 1) {
+            const Point before = poly[poly.size() - 2], last = poly.back();
+            const Nm turn = (last.x - before.x) * (next.y - last.y) - (last.y - before.y) * (next.x - last.x);
+            const Nm ahead = (last.x - before.x) * (next.x - last.x) + (last.y - before.y) * (next.y - last.y);
+            if (turn == 0 && ahead > 0) {
+                poly.back() = next;
+                continue;
+            }
+        }
+        poly.push_back(next);
+    }
+    if (!single_layer || !have_layer || poly.size() < 2 || !board.routable(second, leg1_layer)) {
+        world.rollback(tier2_mark);
+        result.opened = total_opened;
+        result.why = last_why.empty() ? "Kelvin Tier 2 Leg 1 is not a single-layer polyline" : last_why;
+        return result;
+    }
+    if (length_of(poly.front(), tips.near_first) > length_of(poly.back(), tips.near_first)) std::reverse(poly.begin(), poly.end());
+    std::vector<std::size_t> leg1_items;
+    for (Item item : leg1_found.path->items) {
+        item.sense = true;
+        item.owner = ends.first_owner;
+        if (!within(item.shape, board.outline, board.rules.edge_clearance) || (item.kind == ItemKind::track && crosses_split(board, item)) || world.conflict(item)) {
+            world.rollback(tier2_mark);
+            result.opened = total_opened;
+            result.why = "Kelvin Tier 2 Leg 1 copper conflicted";
+            return result;
+        }
+        leg1_items.push_back(world.add(item));
+    }
+    const double sep = static_cast<double>(std::max<Nm>(track_w + gap, max_r1 + track_r + gap));
+    const double near_s = side_of(unit(poly[0], poly[1]), tips.near_second, poly[0]);
+    const double far_s = side_of(unit(poly[poly.size() - 2], poly.back()), tips.far_second, poly.back());
+    const double pref_sign = (near_s != 0.0 ? near_s : (far_s != 0.0 ? far_s : 1.0)) >= 0.0 ? 1.0 : -1.0;
+    const std::size_t max_trims = static_cast<std::size_t>(constants::kelvin_offset_trim_steps.value);
+    const auto touches_pads = [&](Point pt, std::size_t on, const std::vector<std::size_t>& pads) {
+        const Shape probe = disc(pt, track_r);
+        return std::any_of(pads.begin(), pads.end(), [&](std::size_t id) {
+            const Item& pad = world.item(id);
+            return pad.first <= on && on <= pad.last && touching(probe, pad.shape);
+        });
+    };
+    SearchSetup own2 = setup;
+    own2.guide = nullptr;
+    own2.off_plane = true;
+    own2.sense = ends.second_owner;
+    own2.strict_dam = true;
+    own2.lanes.erase(std::remove_if(own2.lanes.begin(), own2.lanes.end(),
+                                    [&](const Lane& lane) { return lane.net == first || lane.net == second; }),
+                     own2.lanes.end());
+    const auto join_leg2 = [&](const std::vector<std::size_t>& pads, Point anchor, std::vector<std::size_t>& items, double& out_len, std::size_t& out_vias) {
+        out_len = 0.0;
+        out_vias = 0;
+        if (touches_pads(anchor, leg1_layer, pads)) return true;
+        SearchSetup try_own = own2;
+        try_own.surface = true;
+        SearchResult found = find_path_to(world, try_own, second, pads, anchor, leg1_layer);
+        total_opened += found.opened;
+        if (!found.path) {
+            try_own.surface = false;
+            found = find_path_to(world, try_own, second, pads, anchor, leg1_layer);
+            total_opened += found.opened;
+        }
+        if (!found.path || found.path->length > 2.0 * constants::breakout_reach.value) return false;
+        for (Item item : found.path->items) {
+            item.sense = true;
+            item.owner = ends.second_owner;
+            if (!within(item.shape, board.outline, board.rules.edge_clearance)) return false;
+            if (item.kind == ItemKind::track && crosses_split(board, item)) return false;
+            if (item.kind == ItemKind::via && (!world.pours_admit(item) || off_plane_blocked(item))) return false;
+            if (world.conflict(item)) return false;
+            if (item.kind == ItemKind::via) ++out_vias;
+            items.push_back(world.add(item));
+        }
+        out_len = found.path->length;
+        return true;
+    };
+    for (const double side : {pref_sign, -pref_sign}) {
+        const std::vector<Point> full_off = safe_offset(poly, side * sep);
+        if (full_off.size() < 2) continue;
+        for (std::size_t total_trim = 0; total_trim <= 2 * max_trims; ++total_trim) {
+            const std::size_t s_limit = std::min(total_trim, max_trims);
+            for (std::size_t s_trim = 0; s_trim <= s_limit; ++s_trim) {
+                const std::size_t e_trim = total_trim - s_trim;
+                if (e_trim > max_trims) continue;
+                const std::vector<Point> trimmed = trim_polyline(full_off, static_cast<double>(s_trim * static_cast<std::size_t>(setup.pitch)),
+                                                                 static_cast<double>(e_trim * static_cast<std::size_t>(setup.pitch)));
+                if (trimmed.size() < 2) continue;
+                const std::size_t off_mark = world.mark();
+                std::vector<std::size_t> leg2_items;
+                double off_len = 0.0;
+                bool ok = true;
+                for (std::size_t i = 0; i + 1 < trimmed.size(); ++i) {
+                    if (trimmed[i] == trimmed[i + 1]) continue;
+                    Item seg{ItemKind::track, second, leg1_layer, leg1_layer, capsule(trimmed[i], trimmed[i + 1], track_r), 0, ends.second_owner, 0, true};
+                    if (!within(seg.shape, board.outline, board.rules.edge_clearance) || crosses_split(board, seg) || world.conflict(seg)) {
+                        ok = false;
+                        break;
+                    }
+                    leg2_items.push_back(world.add(seg));
+                    off_len += length_of(trimmed[i], trimmed[i + 1]);
+                }
+                if (!ok || leg2_items.empty()) {
+                    world.rollback(off_mark);
+                    continue;
+                }
+                double near_len = 0.0, far_len = 0.0;
+                std::size_t near_vias = 0, far_vias = 0;
+                if (join_leg2(ends.near_second, trimmed.front(), leg2_items, near_len, near_vias) &&
+                    join_leg2(ends.far_second, trimmed.back(), leg2_items, far_len, far_vias)) {
+                    result.coupled = true;
+                    result.first_items = std::move(leg1_items);
+                    result.second_items = std::move(leg2_items);
+                    result.first_length = copper_length(result.first_items);
+                    result.second_length = copper_length(result.second_items);
+                    result.coupled_length = off_len;
+                    result.loose_length = near_len + far_len;
+                    result.vias = near_vias + far_vias;
+                    result.opened = total_opened;
+                    result.skew_before = std::abs(result.first_length - result.second_length);
+                    return result;
+                }
+                world.rollback(off_mark);
+            }
+        }
+    }
+    world.rollback(tier2_mark);
+    result = {};
+    result.opened = total_opened;
+    result.why = last_why.empty() ? "Kelvin Tier 2 parallel companion offset failed" : last_why;
     return result;
 }
 

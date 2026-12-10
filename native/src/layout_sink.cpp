@@ -518,6 +518,15 @@ bool steps_aside(Kernel& kernel, std::size_t part, const std::vector<Point>& off
             if (kernel.crowds_escape(part, pose)) continue;
             if (kernel.move(part, pose)) return true;
         }
+    for (const Point by : offsets)
+        for (const Face face : {from.face, other}) {
+            if (face != from.face && !flips) continue;
+            for (int quarter = 1; quarter < turn_count; ++quarter) {
+                const Pose pose{shifted(from.at, by), combined(from.turn, static_cast<Turn>(quarter)), face};
+                if (kernel.crowds_escape(part, pose)) continue;
+                if (kernel.move(part, pose)) return true;
+            }
+        }
     return false;
 }
 
@@ -772,13 +781,19 @@ bool seat_first(Kernel& kernel, const NetOrder& rule, Nm pitch) {
                 break;
             }
             bool moved = false;
+            const bool flips = may_sink(problem, kernel.placement(), rival) || from.face == Face::bottom;
+            const Face other = from.face == Face::top ? Face::bottom : Face::top;
             for (const std::vector<Point>* offsets : {&ring, &far_ring}) {
               for (const Point by : *offsets) {
-                for (int turn = 0; turn < turn_count && !moved; ++turn) {
-                    const Pose pose{shifted(from.at, by), static_cast<Turn>(turn), from.face};
-                    if (gap_of(rival, pose) <= seat.gap || kernel.crowds_escape(rival, pose))
-                        continue;
-                    moved = kernel.move(rival, pose);
+                for (const Face face : {from.face, other}) {
+                    if (face != from.face && !flips) continue;
+                    for (int turn = 0; turn < turn_count && !moved; ++turn) {
+                        const Pose pose{shifted(from.at, by), static_cast<Turn>(turn), face};
+                        if (gap_of(rival, pose) <= seat.gap || kernel.crowds_escape(rival, pose))
+                            continue;
+                        moved = kernel.move(rival, pose);
+                    }
+                    if (moved) break;
                 }
                 if (moved) break;
               }
@@ -1039,18 +1054,27 @@ bool clear_first(Kernel& kernel, const NetOrder& rule, Nm pitch) {
     for (const auto& box : pins) pin = united(pin, box);
     const Nm near = static_cast<Nm>(constants::ring_limit.value);
     const std::vector<Point> ring = seat_ring(static_cast<Nm>(constants::far_pitch.value), near, {0, 0});
-    std::vector<std::pair<Nm, std::size_t>> crowd;
+    struct Crowd {
+        int priority = 0;
+        Nm apart = 0;
+        std::size_t part = 0;
+    };
+    std::vector<Crowd> crowd;
     for (std::size_t part = 0; part < problem.parts.size(); ++part) {
         const Part& item = problem.parts[part];
         if (part == rule.anchor || part == rule.lead || kernel.parked(part) || item.fixed || item.edge || item.corner || item.connector ||
-            !item.fanout_subject || (part < problem.ownership.size() && problem.ownership[part].owner && *problem.ownership[part].owner == rule.anchor))
+            (part < problem.ownership.size() && problem.ownership[part].owner && *problem.ownership[part].owner == rule.anchor))
             continue;
         const Nm apart = squared_gap(pin, gate_at(problem, part, kernel.placement()[part]));
-        if (apart <= squared(near)) crowd.emplace_back(apart, part);
+        if (apart <= squared(near)) crowd.push_back({item.fanout_subject ? 0 : 1, apart, part});
     }
-    std::sort(crowd.begin(), crowd.end());
+    std::sort(crowd.begin(), crowd.end(), [](const Crowd& a, const Crowd& b) {
+        return std::tie(a.priority, a.apart, a.part) < std::tie(b.priority, b.apart, b.part);
+    });
+    const std::size_t cap = static_cast<std::size_t>(constants::clear_crowd_cap.value);
+    if (crowd.size() > cap) crowd.resize(cap);
     for (const auto& entry : crowd) {
-        std::vector<std::size_t> set{entry.second};
+        std::vector<std::size_t> set{entry.part};
         for (std::size_t index = 0; index < set.size(); ++index) {
             const auto follow = [&](const PadGap& tie) {
                 if (tie.anchor == set[index] && tie.member != rule.lead && tie.member != rule.anchor && !problem.parts[tie.member].fixed &&
@@ -1063,9 +1087,9 @@ bool clear_first(Kernel& kernel, const NetOrder& rule, Nm pitch) {
         std::size_t tries = 0;
         for (const Point by : ring) {
             if (tries >= static_cast<std::size_t>(constants::order_tries.value)) break;
-            Pose moved = kernel.placement()[entry.second];
+            Pose moved = kernel.placement()[entry.part];
             moved.at = shifted(moved.at, by);
-            if (squared_gap(pin, gate_at(problem, entry.second, moved)) <= entry.first) continue;
+            if (squared_gap(pin, gate_at(problem, entry.part, moved)) <= entry.apart) continue;
             std::vector<Move> moves;
             for (const std::size_t member : set) {
                 Pose pose = kernel.placement()[member];

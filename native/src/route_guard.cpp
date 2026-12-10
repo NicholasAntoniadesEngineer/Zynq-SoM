@@ -760,6 +760,11 @@ void PourGuard::refresh(Pour& pour) {
             if (judge.group.has_value()) affected_groups.insert(*judge.group);
         for (const std::size_t group_idx : affected_groups) compute_via_caps(groups_[group_idx], true);
     }
+    if (pour.parallel && (cutting || freeing || landed || joined)) {
+        ++parallel_epoch_;
+        parallel_verdicts_.clear();
+        parallel_block_safe_.clear();
+    }
 }
 
 void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed) const {
@@ -858,7 +863,10 @@ PourGuard::Tile& PourGuard::tile_of(Pour& pour, const Site& key) const {
 bool PourGuard::admits(const Item& drilled) {
     if (!drilled_item(drilled)) return true;
     discover();
-    std::vector<std::size_t> touched_pours, touched_groups;
+    std::vector<std::size_t>& touched_pours = scratch_.touched_pours;
+    std::vector<std::size_t>& touched_groups = scratch_.touched_groups;
+    touched_pours.clear();
+    touched_groups.clear();
     for (std::size_t pour_idx = 0; pour_idx < pours_.size(); ++pour_idx) {
         Pour& pour = pours_[pour_idx];
         if (!touches(pour, drilled)) continue;
@@ -920,6 +928,37 @@ bool PourGuard::admits(const Item& drilled) {
     if (touched_pours.empty()) return true;
     std::sort(touched_groups.begin(), touched_groups.end());
     touched_groups.erase(std::unique(touched_groups.begin(), touched_groups.end()), touched_groups.end());
+    for (const std::size_t pour_idx : touched_pours) refresh(pours_[pour_idx]);
+    for (const std::size_t group_idx : touched_groups)
+        for (const ParallelLeg& leg : groups_[group_idx].legs) refresh(pours_[leg.pour]);
+    if (drilled.shape.count == 1) {
+        const ParallelSiteKey site_key{drilled.shape.core[0].x, drilled.shape.core[0].y, drilled.shape.radius,
+                                       static_cast<std::int64_t>(drilled.first), static_cast<std::int64_t>(drilled.last), static_cast<std::int64_t>(drilled.net)};
+        const auto check_parallel = [&](bool kept) {
+            if (verify_ && keeps_parallel(drilled, touched_pours, touched_groups) != kept)
+                throw RouteError("route: the pour guard's cached parallel verdict for a hole at " + std::to_string(layout::to_mm(drilled.shape.core[0].x)) + "," +
+                                 std::to_string(layout::to_mm(drilled.shape.core[0].y)) + " differs from the verdict judged again");
+            return kept;
+        };
+        const auto found = parallel_verdicts_.find(site_key);
+        if (found != parallel_verdicts_.end()) return check_parallel(found->second);
+        const Nm side = static_cast<Nm>(constants::verdict_block.value) * pours_[touched_pours.front()].picture.step;
+        Item block = drilled;
+        block.shape.core[0] = {floor_of(site_key.x, side) * side + side / 2, floor_of(site_key.y, side) * side + side / 2};
+        block.shape.radius += static_cast<Nm>(std::ceil(static_cast<double>(side) * constants::diagonal_share.value));
+        const ParallelSiteKey block_key{block.shape.core[0].x, block.shape.core[0].y, block.shape.radius, site_key.first, site_key.last, site_key.net};
+        const auto block_found = parallel_block_safe_.find(block_key);
+        if (block_found != parallel_block_safe_.end()) {
+            if (block_found->second) return check_parallel(true);
+        } else {
+            const bool safe = parallel_zero_reroute_safe(block);
+            parallel_block_safe_.emplace(block_key, safe);
+            if (safe) return check_parallel(true);
+        }
+        const bool kept = keeps_parallel(drilled, touched_pours, touched_groups);
+        parallel_verdicts_.emplace(site_key, kept);
+        return kept;
+    }
     return keeps_parallel(drilled, touched_pours, touched_groups);
 }
 
@@ -1190,12 +1229,109 @@ bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size
     return false;
 }
 
+bool PourGuard::parallel_zero_reroute_safe(const Item& block) {
+    Scratch& work = scratch_;
+    std::vector<std::size_t>& block_pours = work.block_pours;
+    std::vector<std::size_t>& block_groups = work.block_groups;
+    block_pours.clear();
+    block_groups.clear();
+    for (std::size_t pour_idx = 0; pour_idx < pours_.size(); ++pour_idx) {
+        const Pour& pour = pours_[pour_idx];
+        if (!pour.parallel || !touches(pour, block)) continue;
+        block_pours.push_back(pour_idx);
+        for (const Judge& judge : pour.judges)
+            if (judge.group.has_value()) block_groups.push_back(*judge.group);
+    }
+    if (block_pours.empty()) return true;
+    std::sort(block_groups.begin(), block_groups.end());
+    block_groups.erase(std::unique(block_groups.begin(), block_groups.end()), block_groups.end());
+    for (const std::size_t pour_idx : block_pours) refresh(pours_[pour_idx]);
+    for (const std::size_t group_idx : block_groups)
+        for (const ParallelLeg& leg : groups_[group_idx].legs) refresh(pours_[leg.pour]);
+    if (work.pour_cells.size() < pours_.size()) {
+        work.pour_cells.resize(pours_.size());
+        work.pour_cell_stamp.assign(pours_.size(), 0);
+        work.pour_cell_epoch = 0;
+    }
+    if (++work.pour_cell_epoch == 0) {
+        std::fill(work.pour_cell_stamp.begin(), work.pour_cell_stamp.end(), 0);
+        work.pour_cell_epoch = 1;
+    }
+    const std::uint32_t cell_epoch = work.pour_cell_epoch;
+    bool any_cells = false;
+    std::vector<std::pair<std::int32_t, std::size_t>>& crossed = work.crossing;
+    for (const std::size_t pour_idx : block_pours) {
+        const Pour& pour = pours_[pour_idx];
+        std::vector<std::size_t> cells = pierced(pour.picture, block, pour.reach);
+        cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());
+        std::sort(cells.begin(), cells.end());
+        if (cells.empty()) continue;
+        if (!keeps_connectivity(pour, cells)) return false;
+        for (const Judge& judge : pour.judges) {
+            if (judge.group.has_value() || judge.twin) continue;
+            crossed.clear();
+            for (const std::size_t at : cells) cuts(pour, judge, at, crossed);
+            std::sort(crossed.begin(), crossed.end());
+            std::size_t crossing = static_cast<std::size_t>(
+                std::unique(crossed.begin(), crossed.end(), [](const auto& one, const auto& other) { return one.first == other.first; }) - crossed.begin());
+            for (const auto& [from, to] : judge.direct)
+                if (std::binary_search(cells.begin(), cells.end(), from) || std::binary_search(cells.begin(), cells.end(), to)) ++crossing;
+            if (crossing > 0 && judge.flow < judge.need + crossing) return false;
+        }
+        work.pour_cells[pour_idx] = std::move(cells);
+        work.pour_cell_stamp[pour_idx] = cell_epoch;
+        any_cells = true;
+    }
+    if (!any_cells) return true;
+    const double eps = constants::parallel_ratio_eps.value;
+    for (const std::size_t group_idx : block_groups) {
+        const ParallelGroup& group = groups_[group_idx];
+        double r_min = 0.0;
+        std::size_t total_crossing = 0;
+        for (std::size_t li = 0; li < group.legs.size(); ++li) {
+            const ParallelLeg& leg = group.legs[li];
+            const Pour& pour = pours_[leg.pour];
+            const Judge& judge = pour.judges[leg.judge];
+            const double unit = leg.full_need > 0 ? static_cast<double>(pour.picture.step) / static_cast<double>(leg.full_need) : 0.0;
+            std::size_t leg_cross = 0;
+            if (work.pour_cell_stamp[leg.pour] == cell_epoch) {
+                const std::vector<std::size_t>& pcells = work.pour_cells[leg.pour];
+                crossed.clear();
+                for (const std::size_t at : pcells) cuts(pour, judge, at, crossed);
+                std::sort(crossed.begin(), crossed.end());
+                std::size_t cross = static_cast<std::size_t>(
+                    std::unique(crossed.begin(), crossed.end(), [](const auto& one, const auto& other) { return one.first == other.first; }) - crossed.begin());
+                for (const auto& [from, to] : judge.direct)
+                    if (std::binary_search(pcells.begin(), pcells.end(), from) || std::binary_search(pcells.begin(), pcells.end(), to)) ++cross;
+                leg_cross = std::min(cross, judge.flow);
+                total_crossing += leg_cross;
+            }
+            const std::size_t base_flow = judge.flow - leg_cross;
+            r_min += std::min(leg.via_cap, static_cast<double>(base_flow) * unit);
+        }
+        if (total_crossing > 0 && r_min + eps < 1.0) return false;
+    }
+    return true;
+}
+
 bool PourGuard::keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups) {
     for (const std::size_t pour_idx : touched_pours) refresh(pours_[pour_idx]);
     for (const std::size_t group_idx : touched_groups)
         for (const ParallelLeg& leg : groups_[group_idx].legs) refresh(pours_[leg.pour]);
-    std::map<std::size_t, std::vector<std::size_t>> touched_cells;
-    std::vector<std::pair<std::int32_t, std::size_t>> crossed;
+    Scratch& work = scratch_;
+    if (work.pour_cells.size() < pours_.size()) {
+        work.pour_cells.resize(pours_.size());
+        work.pour_cell_stamp.assign(pours_.size(), 0);
+        work.pour_cell_epoch = 0;
+    }
+    if (++work.pour_cell_epoch == 0) {
+        std::fill(work.pour_cell_stamp.begin(), work.pour_cell_stamp.end(), 0);
+        work.pour_cell_epoch = 1;
+    }
+    const std::uint32_t cell_epoch = work.pour_cell_epoch;
+    bool any_cells = false;
+    std::vector<std::pair<std::int32_t, std::size_t>>& crossed = work.crossing;
+    std::vector<std::pair<std::size_t, const Judge*>>& mending = work.mending;
     for (const std::size_t pour_idx : touched_pours) {
         const Pour& pour = pours_[pour_idx];
         std::vector<std::size_t> cells = pierced(pour.picture, drilled, pour.reach);
@@ -1203,7 +1339,7 @@ bool PourGuard::keeps_parallel(const Item& drilled, const std::vector<std::size_
         std::sort(cells.begin(), cells.end());
         if (cells.empty()) continue;
         if (!keeps_connectivity(pour, cells)) return false;
-        std::vector<std::pair<std::size_t, const Judge*>> mending;
+        mending.clear();
         for (const Judge& judge : pour.judges) {
             if (judge.group.has_value() || judge.twin) continue;
             crossed.clear();
@@ -1225,14 +1361,18 @@ bool PourGuard::keeps_parallel(const Item& drilled, const std::vector<std::size_
             if (!kept && !whole) kept = reroutes(pour, *judge, cells, wanted, static_cast<std::size_t>(constants::reroute_far.value), whole);
             if (!kept) return false;
         }
-        touched_cells.emplace(pour_idx, std::move(cells));
+        work.pour_cells[pour_idx] = std::move(cells);
+        work.pour_cell_stamp[pour_idx] = cell_epoch;
+        any_cells = true;
     }
-    if (touched_cells.empty()) return true;
+    if (!any_cells) return true;
     const double eps = constants::parallel_ratio_eps.value;
+    std::vector<std::size_t>& crossing = work.group_crossing;
+    std::vector<std::size_t>& candidates = work.group_candidates;
     for (const std::size_t group_idx : touched_groups) {
         const ParallelGroup& group = groups_[group_idx];
-        std::vector<std::size_t> crossing(group.legs.size(), 0);
-        std::vector<std::size_t> candidates;
+        crossing.assign(group.legs.size(), 0);
+        candidates.clear();
         double r_min = 0.0, total_headroom = 0.0;
         std::size_t total_crossing = 0;
         for (std::size_t li = 0; li < group.legs.size(); ++li) {
@@ -1240,15 +1380,15 @@ bool PourGuard::keeps_parallel(const Item& drilled, const std::vector<std::size_
             const Pour& pour = pours_[leg.pour];
             const Judge& judge = pour.judges[leg.judge];
             const double unit = leg.full_need > 0 ? static_cast<double>(pour.picture.step) / static_cast<double>(leg.full_need) : 0.0;
-            const auto cell_it = touched_cells.find(leg.pour);
-            if (cell_it != touched_cells.end()) {
+            if (work.pour_cell_stamp[leg.pour] == cell_epoch) {
+                const std::vector<std::size_t>& pcells = work.pour_cells[leg.pour];
                 crossed.clear();
-                for (const std::size_t at : cell_it->second) cuts(pour, judge, at, crossed);
+                for (const std::size_t at : pcells) cuts(pour, judge, at, crossed);
                 std::sort(crossed.begin(), crossed.end());
                 std::size_t cross = static_cast<std::size_t>(
                     std::unique(crossed.begin(), crossed.end(), [](const auto& one, const auto& other) { return one.first == other.first; }) - crossed.begin());
                 for (const auto& [from, to] : judge.direct)
-                    if (std::binary_search(cell_it->second.begin(), cell_it->second.end(), from) || std::binary_search(cell_it->second.begin(), cell_it->second.end(), to)) ++cross;
+                    if (std::binary_search(pcells.begin(), pcells.end(), from) || std::binary_search(pcells.begin(), pcells.end(), to)) ++cross;
                 crossing[li] = std::min(cross, judge.flow);
                 total_crossing += crossing[li];
             }
@@ -1281,7 +1421,7 @@ bool PourGuard::keeps_parallel(const Item& drilled, const std::vector<std::size_
             std::size_t max_wanted = static_cast<std::size_t>(std::ceil(want_gain / unit));
             max_wanted = std::min(max_wanted, crossing[li]);
             if (max_wanted == 0) continue;
-            const std::vector<std::size_t>& cells = touched_cells.at(leg.pour);
+            const std::vector<std::size_t>& cells = work.pour_cells[leg.pour];
             std::size_t best_mended = 0;
             bool whole = false;
             for (std::size_t widths = 1; widths <= static_cast<std::size_t>(constants::reroute_reach.value) && best_mended < max_wanted && !whole; ++widths)
@@ -1318,23 +1458,26 @@ std::size_t PourGuard::reroute_count(const Pour& pour, const Judge& judge, const
     if (max_wanted == 0) return 0;
     const IslandPicture& picture = pour.picture;
     const Nm columns = picture.columns, rows = picture.rows;
+    const std::size_t total_cells = picture.copper.size();
     Scratch& work = scratch_;
-    if (work.holed.size() < picture.copper.size()) {
-        work.holed.assign(picture.copper.size(), 0);
+    if (work.holed.size() < total_cells) {
+        work.holed.assign(total_cells, 0);
         work.hole_stamp = 0;
     }
     if (++work.hole_stamp == 0) {
         std::fill(work.holed.begin(), work.holed.end(), 0);
         work.hole_stamp = 1;
     }
-    for (const std::size_t at : cells) work.holed[at] = work.hole_stamp;
-    const auto in_hole = [&](std::size_t at) { return work.holed[at] == work.hole_stamp; };
+    const std::uint32_t hole_tag = work.hole_stamp;
+    for (const std::size_t at : cells) work.holed[at] = hole_tag;
+    const auto in_hole = [&](std::size_t at) { return work.holed[at] == hole_tag; };
     Nm low_column = columns, low_row = rows, high_column = -1, high_row = -1;
     for (const std::size_t at : cells) {
-        low_column = std::min(low_column, static_cast<Nm>(at) % columns);
-        high_column = std::max(high_column, static_cast<Nm>(at) % columns);
-        low_row = std::min(low_row, static_cast<Nm>(at) / columns);
-        high_row = std::max(high_row, static_cast<Nm>(at) / columns);
+        const Nm col = static_cast<Nm>(at) % columns, row = static_cast<Nm>(at) / columns;
+        low_column = std::min(low_column, col);
+        high_column = std::max(high_column, col);
+        low_row = std::min(low_row, row);
+        high_row = std::max(high_row, row);
     }
     const Nm reach = static_cast<Nm>(widths) * (std::max(high_column - low_column, high_row - low_row) + 1);
     low_column = std::max<Nm>(0, low_column - reach);
@@ -1342,34 +1485,12 @@ std::size_t PourGuard::reroute_count(const Pour& pour, const Judge& judge, const
     high_column = std::min(columns - 1, high_column + reach);
     high_row = std::min(rows - 1, high_row + reach);
     whole = low_column == 0 && low_row == 0 && high_column == columns - 1 && high_row == rows - 1;
-    const Nm wide = high_column - low_column + 1, tall = high_row - low_row + 1, span = wide + 2;
-    const std::size_t count = static_cast<std::size_t>(span * (tall + 2));
-    const auto local_of = [&](std::size_t at) -> std::int32_t {
+    const Nm wide = high_column - low_column + 1, tall = high_row - low_row + 1;
+    const std::size_t count = static_cast<std::size_t>((wide + 2) * (tall + 2));
+    const auto in_window = [&](std::size_t at) -> bool {
         const Nm column = static_cast<Nm>(at) % columns, row = static_cast<Nm>(at) / columns;
-        if (column < low_column || column > high_column || row < low_row || row > high_row) return none;
-        return static_cast<std::int32_t>((row - low_row + 1) * span + column - low_column + 1);
+        return column >= low_column && column <= high_column && row >= low_row && row <= high_row;
     };
-    work.spots.assign(count, Spot{none, none, none, 0, 0, 0, 0});
-    if (work.marks.size() < 2 * count) {
-        work.marks.assign(2 * count, Mark{});
-        work.queue.assign(2 * count, 0);
-        work.stamp = 0;
-    }
-    std::vector<Spot>& spot = work.spots;
-    std::vector<std::uint32_t>& starts = work.starts;
-    starts.clear();
-    for (Nm row = 0; row < tall; ++row) {
-        const std::size_t base = static_cast<std::size_t>((row + low_row) * columns + low_column), line = static_cast<std::size_t>((row + 1) * span + 1);
-        for (Nm column = 0; column < wide; ++column) {
-            const std::size_t at = base + static_cast<std::size_t>(column), local = line + static_cast<std::size_t>(column);
-            spot[local].open = picture.copper[at] && pour.blocked[at] == 0;
-            spot[local].used = judge.used[at];
-            spot[local].source_of = judge.source_of[at];
-            spot[local].sink_of = judge.sink_of[at];
-            if (judge.feeder[at] != none) spot[local].feeder = local_of(static_cast<std::size_t>(judge.feeder[at]));
-        }
-    }
-    for (const std::size_t at : cells) spot[static_cast<std::size_t>(local_of(at))].open = 0;
     std::vector<std::size_t>&free_source = work.free_source, &free_sink = work.free_sink;
     free_source.assign(judge.source_room.size(), 0);
     free_sink.assign(judge.sink_room.size(), 0);
@@ -1379,17 +1500,25 @@ std::size_t PourGuard::reroute_count(const Pour& pour, const Judge& judge, const
         cuts(pour, judge, at, crossing);
     std::sort(crossing.begin(), crossing.end());
     std::vector<std::size_t>& chain = work.chain;
+    std::vector<std::size_t>& cut_cells = work.cut_cells;
+    std::vector<std::size_t>& lim_starts = work.lim_starts;
+    std::vector<std::size_t>& lim_ends = work.lim_ends;
+    cut_cells.clear();
+    lim_starts.clear();
+    lim_ends.clear();
     for (std::size_t group = 0; group < crossing.size();) {
         std::size_t following = group;
         while (following < crossing.size() && crossing[following].first == crossing[group].first) ++following;
         const std::size_t inside = crossing[group].second, holed = following - group;
         group = following;
         chain.assign(1, inside);
-        for (std::int32_t at = judge.feeder[inside]; at != none && judge.used[static_cast<std::size_t>(at)] && local_of(static_cast<std::size_t>(at)) != none && chain.size() <= count; at = judge.feeder[static_cast<std::size_t>(at)])
+        for (std::int32_t at = judge.feeder[inside]; at != none && judge.used[static_cast<std::size_t>(at)] && in_window(static_cast<std::size_t>(at)) && chain.size() <= count;
+             at = judge.feeder[static_cast<std::size_t>(at)])
             chain.push_back(static_cast<std::size_t>(at));
         const bool from_source = judge.feeder[chain.back()] != none && !judge.used[static_cast<std::size_t>(judge.feeder[chain.back()])];
         std::reverse(chain.begin(), chain.end());
-        for (std::int32_t at = judge.after[inside]; at != none && local_of(static_cast<std::size_t>(at)) != none && chain.size() <= count; at = judge.after[static_cast<std::size_t>(at)]) chain.push_back(static_cast<std::size_t>(at));
+        for (std::int32_t at = judge.after[inside]; at != none && in_window(static_cast<std::size_t>(at)) && chain.size() <= count; at = judge.after[static_cast<std::size_t>(at)])
+            chain.push_back(static_cast<std::size_t>(at));
         if (chain.size() > count)
             throw RouteError("route: the pour guard's current paths on " + world_.board().nets[static_cast<std::size_t>(pour.net)].name + " on " + world_.board().rules.layers[pour.layer].name + " run round in a loop");
         const bool to_sink = judge.after[chain.back()] == none;
@@ -1407,34 +1536,71 @@ std::size_t PourGuard::reroute_count(const Pour& pour, const Judge& judge, const
         if (sink_holed) end = chain.size();
         found += static_cast<std::size_t>(source_holed) + static_cast<std::size_t>(sink_holed);
         if (found < holed || (begin == 0 && !from_source) || (end == chain.size() && !to_sink)) return 0;
-        for (std::size_t index = begin; index < end; ++index) {
-            const std::int32_t local = local_of(chain[index]);
-            if (local == none) continue;
-            spot[static_cast<std::size_t>(local)].used = 0;
-            spot[static_cast<std::size_t>(local)].feeder = none;
-        }
+        for (std::size_t index = begin; index < end; ++index)
+            if (in_window(chain[index])) cut_cells.push_back(chain[index]);
         if (begin == 0) ++free_source[static_cast<std::size_t>(judge.source_of[static_cast<std::size_t>(judge.feeder[chain.front()])])];
-        else spot[static_cast<std::size_t>(local_of(chain[begin - 1]))].limited_start = 1;
+        else lim_starts.push_back(chain[begin - 1]);
         if (end == chain.size()) ++free_sink[static_cast<std::size_t>(judge.sink_of[static_cast<std::size_t>(judge.outlet[chain.back()])])];
-        else {
-            const std::size_t after = static_cast<std::size_t>(local_of(chain[end]));
-            spot[after].limited_end = 1;
-            spot[after].feeder = none;
-        }
+        else lim_ends.push_back(chain[end]);
     }
     for (const auto& [from, to] : judge.direct)
         if (in_hole(from) || in_hole(to)) {
             ++free_source[static_cast<std::size_t>(judge.source_of[from])];
             ++free_sink[static_cast<std::size_t>(judge.sink_of[to])];
         }
-    for (std::size_t local = 0; local < count; ++local)
-        if (spot[local].limited_start || (spot[local].source_of != none && spot[local].open)) starts.push_back(static_cast<std::uint32_t>(local));
-    for (Spot& one : spot) one.open = one.open && one.source_of == none;
+    if (work.ov.size() < total_cells) {
+        work.ov.resize(total_cells);
+        work.ov_stamp.assign(total_cells, 0);
+        work.ov_epoch = 0;
+    }
+    if (++work.ov_epoch == 0) {
+        std::fill(work.ov_stamp.begin(), work.ov_stamp.end(), 0);
+        work.ov_epoch = 1;
+    }
+    const std::uint32_t ov_epoch = work.ov_epoch;
+    if (work.marks.size() < 2 * total_cells) {
+        work.marks.assign(2 * total_cells, Mark{});
+        work.queue.assign(2 * total_cells, 0);
+        work.stamp = 0;
+    }
+    const auto clipped_feeder = [&](std::size_t at) -> std::int32_t {
+        const std::int32_t f = judge.feeder[at];
+        return (f != none && in_window(static_cast<std::size_t>(f))) ? f : none;
+    };
+    const auto ensure_ov = [&](std::size_t at) -> Overlay& {
+        if (work.ov_stamp[at] != ov_epoch) {
+            work.ov_stamp[at] = ov_epoch;
+            work.ov[at] = Overlay{clipped_feeder(at), static_cast<std::uint8_t>(judge.used[at] != 0 ? 1 : 0), 0, 0};
+        }
+        return work.ov[at];
+    };
+    for (const std::size_t at : cut_cells) {
+        Overlay& o = ensure_ov(at);
+        o.used = 0;
+        o.feeder = none;
+    }
+    for (const std::size_t at : lim_starts) ensure_ov(at).limited_start = 1;
+    for (const std::size_t at : lim_ends) {
+        Overlay& o = ensure_ov(at);
+        o.limited_end = 1;
+        o.feeder = none;
+    }
+    std::vector<std::uint32_t>& starts = work.starts;
+    starts.clear();
+    for (const std::size_t at : lim_starts) starts.push_back(static_cast<std::uint32_t>(at));
+    for (std::size_t slot = 0; slot < judge.from.size(); ++slot) {
+        if (free_source[slot] == 0) continue;
+        const std::int32_t slot_id = static_cast<std::int32_t>(slot);
+        for (const std::size_t at : pour.pins[judge.from[slot]].cells)
+            if (judge.source_of[at] == slot_id && in_window(at) && picture.copper[at] && pour.blocked[at] == 0 && !in_hole(at))
+                starts.push_back(static_cast<std::uint32_t>(at));
+    }
+    std::sort(starts.begin(), starts.end());
+    starts.erase(std::unique(starts.begin(), starts.end()), starts.end());
     std::vector<Mark>& marks = work.marks;
     std::vector<std::uint32_t>& queue = work.queue;
     std::uint32_t& stamp = work.stamp;
-    const std::array<std::int32_t, 4> offsets{1, static_cast<std::int32_t>(span), -1, -static_cast<std::int32_t>(span)};
-    const std::uint32_t unreached = static_cast<std::uint32_t>(2 * count);
+    const std::uint32_t unreached = static_cast<std::uint32_t>(2 * total_cells);
     std::size_t mended = 0;
     for (; mended < max_wanted; ++mended) {
         if (++stamp == 0) {
@@ -1450,33 +1616,43 @@ std::size_t PourGuard::reroute_count(const Pour& pour, const Judge& judge, const
             seen.came = via;
             queue[tail++] = next;
         };
-        for (const std::uint32_t local : starts) {
-            if (!spot[local].limited_start && !(spot[local].source_of != none && free_source[static_cast<std::size_t>(spot[local].source_of)] > 0)) continue;
-            const std::uint32_t leaving = 2 * local + 1;
+        for (const std::uint32_t at : starts) {
+            const bool lim_start = work.ov_stamp[at] == ov_epoch && work.ov[at].limited_start != 0;
+            if (!lim_start && !(judge.source_of[at] != none && free_source[static_cast<std::size_t>(judge.source_of[at])] > 0)) continue;
+            const std::uint32_t leaving = 2 * at + 1;
             visit(leaving, leaving);
         }
         std::uint32_t reached = unreached;
         while (head < tail) {
             const std::uint32_t here = queue[head++], at = here / 2;
-            const Spot& from = spot[at];
+            const bool has_ov = work.ov_stamp[at] == ov_epoch;
+            const bool from_used = has_ov ? (work.ov[at].used != 0) : (judge.used[at] != 0);
             if (here % 2 == 1) {
-                for (const std::int32_t offset : offsets) {
-                    const std::uint32_t next = static_cast<std::uint32_t>(static_cast<std::int32_t>(at) + offset);
-                    const Spot& to = spot[next];
-                    if (!to.open || to.feeder == static_cast<std::int32_t>(at)) continue;
-                    const bool sink = to.sink_of != none;
-                    if (sink && free_sink[static_cast<std::size_t>(to.sink_of)] == 0) continue;
+                const Nm col = static_cast<Nm>(at) % columns, row = static_cast<Nm>(at) / columns;
+                for (std::size_t side = 0; side < step_x.size(); ++side) {
+                    const Nm nc = col + step_x[side], nr = row + step_y[side];
+                    if (nc < low_column || nc > high_column || nr < low_row || nr > high_row) continue;
+                    const std::uint32_t next = static_cast<std::uint32_t>(nr * columns + nc);
+                    if (!picture.copper[next] || pour.blocked[next] != 0 || in_hole(next) || judge.source_of[next] != none) continue;
+                    const bool next_ov = work.ov_stamp[next] == ov_epoch;
+                    const std::int32_t next_feeder = next_ov ? work.ov[next].feeder : judge.feeder[next];
+                    if (next_feeder == static_cast<std::int32_t>(at)) continue;
+                    const std::int32_t snk = judge.sink_of[next];
+                    const bool sink = snk != none;
+                    if (sink && free_sink[static_cast<std::size_t>(snk)] == 0) continue;
                     visit(2 * next, here);
-                    if (sink || to.limited_end) {
+                    if (sink || (next_ov && work.ov[next].limited_end != 0)) {
                         reached = 2 * next;
                         break;
                     }
                 }
                 if (reached != unreached) break;
-                if (from.used && from.source_of == none && !from.limited_start) visit(2 * at, here);
+                const bool from_lim_start = has_ov && work.ov[at].limited_start != 0;
+                if (from_used && judge.source_of[at] == none && !from_lim_start) visit(2 * at, here);
             } else {
-                if (!from.used) visit(here + 1, here);
-                if (from.feeder >= 0) visit(2 * static_cast<std::uint32_t>(from.feeder) + 1, here);
+                if (!from_used) visit(here + 1, here);
+                const std::int32_t from_feeder = has_ov ? work.ov[at].feeder : clipped_feeder(at);
+                if (from_feeder >= 0) visit(2 * static_cast<std::uint32_t>(from_feeder) + 1, here);
             }
         }
         if (reached == unreached) return mended;
@@ -1484,21 +1660,22 @@ std::size_t PourGuard::reroute_count(const Pour& pour, const Judge& judge, const
         for (std::uint32_t step = reached; marks[step].came != step; step = marks[step].came) {
             const std::uint32_t before = marks[step].came, at = step / 2, behind = before / 2;
             if (step % 2 == 0 && before % 2 == 1 && at != behind) {
-                if (spot[at].sink_of == none) spot[at].feeder = static_cast<std::int32_t>(behind);
+                if (judge.sink_of[at] == none) ensure_ov(at).feeder = static_cast<std::int32_t>(behind);
             } else if (step % 2 == 1 && before % 2 == 0 && at == behind) {
-                spot[at].used = 1;
+                ensure_ov(at).used = 1;
             } else if (step % 2 == 0 && before % 2 == 1 && at == behind) {
-                spot[at].used = 0;
+                ensure_ov(at).used = 0;
             } else if (step % 2 == 1 && before % 2 == 0 && at != behind) {
-                if (spot[behind].feeder == static_cast<std::int32_t>(at)) spot[behind].feeder = none;
+                Overlay& o = ensure_ov(behind);
+                if (o.feeder == static_cast<std::int32_t>(at)) o.feeder = none;
             }
             origin = marks[step].came;
         }
         const std::uint32_t start = origin / 2, end = reached / 2;
-        if (spot[start].limited_start) spot[start].limited_start = 0;
-        else --free_source[static_cast<std::size_t>(spot[start].source_of)];
-        if (spot[end].limited_end) spot[end].limited_end = 0;
-        else --free_sink[static_cast<std::size_t>(spot[end].sink_of)];
+        if (work.ov_stamp[start] == ov_epoch && work.ov[start].limited_start != 0) work.ov[start].limited_start = 0;
+        else --free_source[static_cast<std::size_t>(judge.source_of[start])];
+        if (work.ov_stamp[end] == ov_epoch && work.ov[end].limited_end != 0) work.ov[end].limited_end = 0;
+        else --free_sink[static_cast<std::size_t>(judge.sink_of[end])];
     }
     return mended;
 }

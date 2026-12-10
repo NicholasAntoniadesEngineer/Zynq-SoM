@@ -145,7 +145,7 @@ bool flip_set(Kernel& kernel, std::size_t anchor) {
     std::vector<Move> moves;
     for (const std::size_t part : set) {
         const Part& item = problem.parts[part];
-        if (item.fixed || item.top_only || !problem.footprints[item.footprint].flippable || item.edge) return false;
+        if (item.fixed || (to == Face::bottom && item.top_only) || !problem.footprints[item.footprint].flippable || item.edge) return false;
         Pose pose = kernel.placement()[part];
         pose.face = to;
         moves.push_back({part, pose});
@@ -292,6 +292,98 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
             return false;
         });
     }
+    const std::vector<Point> aside_ring = seat_ring(settings.pitch, static_cast<Nm>(constants::aside_reach.value), {0, 0});
+    const auto reseat_on_face = [&](std::size_t part, Face target, Nm pitch, Nm radius, bool evict) -> bool {
+        const Part& item = problem.parts[part];
+        if (item.fixed || item.edge || !problem.footprints[item.footprint].flippable ||
+            (target == Face::bottom && item.top_only))
+            return false;
+        if (!kernel.movable_alone(part) && !kernel.release(part)) return false;
+        const Pose from = kernel.placement()[part];
+        std::size_t tries = 0;
+        for (const Point by : seat_ring(pitch, radius, {0, 0}))
+            for (int quarter = 0; quarter < turn_count; ++quarter) {
+                const Pose pose{shifted(from.at, by), combined(from.turn, static_cast<Turn>(quarter)), target};
+                if (kernel.crowds_escape(part, pose)) continue;
+                if (kernel.move(part, pose)) return true;
+                if (evict && tries < static_cast<std::size_t>(constants::evict_tries.value)) {
+                    const Probe probe = kernel.probe({{part, pose}});
+                    if (probe.placeable && !probe.blockers.empty()) {
+                        ++tries;
+                        if (takes_seat(kernel, part, pose, aside_ring)) return true;
+                    }
+                }
+            }
+        return false;
+    };
+    const auto flip_and_rehome = [&](const std::vector<std::size_t>& members, Face target) -> bool {
+        const Snapshot local = kernel.snapshot();
+        std::vector<Move> flipped;
+        for (const std::size_t member : members) {
+            const Part& item = problem.parts[member];
+            if (item.fixed || item.edge || item.corner) {
+                kernel.restore(local);
+                return false;
+            }
+            if (!kernel.movable_alone(member) && !kernel.release(member)) {
+                kernel.restore(local);
+                return false;
+            }
+            Pose pose = kernel.placement()[member];
+            if (pose.face != target) {
+                if (!problem.footprints[item.footprint].flippable || (target == Face::bottom && item.top_only)) {
+                    kernel.restore(local);
+                    return false;
+                }
+                pose.face = target;
+            }
+            flipped.push_back({member, pose});
+        }
+        if (!kernel.force(flipped)) {
+            kernel.restore(local);
+            return false;
+        }
+        if (std::none_of(members.begin(), members.end(),
+                         [&](std::size_t member) { return kernel.breach(member).has_value(); }))
+            return true;
+        if (rehome(kernel, members)) return true;
+        kernel.restore(local);
+        return false;
+    };
+    for (const std::vector<std::size_t>& group : path_groups(problem)) {
+        const Face target = path_face(problem, kernel.placement(), group);
+        const std::string lead_name = problem.parts[group.front()].reference;
+        for (const std::size_t part : group) {
+            if (face_neutral(problem, part) || kernel.placement()[part].face == target) continue;
+            const std::string subject = problem.parts[part].reference + " -> " + lead_name;
+            if (attempt({"1", "heavy-current path face", subject, "reseat on the path face near its place"}, [&] {
+                    return reseat_on_face(part, target, settings.pitch, near, true) ||
+                           reseat_on_face(part, target, coarse, wide, true);
+                }))
+                continue;
+            if (attempt({"2", "heavy-current path face", subject, "move the part and its face-tied set to the path face"},
+                        [&] { return flip_set(kernel, part); }))
+                continue;
+            if (attempt({"3", "heavy-current path face", subject, "flip and re-home the cluster onto the path face"}, [&] {
+                    const auto& unit = clusters.units[clusters.unit_of[part]];
+                    return flip_and_rehome(unit, target) || (unit.size() > 1 && flip_and_rehome({part}, target));
+                }))
+                continue;
+            attempt({"4", "heavy-current path face", subject, "widen every side one step at a time and reseat on the path face"},
+                    [&] {
+                        for (std::size_t step = 0; step < static_cast<std::size_t>(constants::widen_steps.value); ++step) {
+                            for (const Side side : {Side::north, Side::south, Side::west, Side::east})
+                                if (!widen(kernel, settings, side, settings.first_step))
+                                    open_side(kernel, settings, side, settings.first_step);
+                            if (reseat_on_face(part, target, coarse, wide, true)) return true;
+                            const auto& unit = clusters.units[clusters.unit_of[part]];
+                            if (flip_and_rehome(unit, target) || (unit.size() > 1 && flip_and_rehome({part}, target)))
+                                return true;
+                        }
+                        return false;
+                    });
+        }
+    }
     for (const NetOrder& rule : net_orders_of(problem)) {
         if (net_order_met(problem, rule, kernel.placement(), rule.lead, nullptr)) continue;
         const std::string subject = problem.parts[rule.lead].reference + " -> " + problem.parts[rule.anchor].reference;
@@ -302,12 +394,41 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
         if (attempt({"2", "protection order", subject, "move the parts that crowd the pin back with the parts tied to them and seat the protection part"},
                     [&] { return clear_first(kernel, rule, settings.pitch); }))
             continue;
+        if (attempt({"3", "protection order", subject, "re-home rival clusters nearer the pin and seat the protection part"}, [&] {
+                const Pose& anchor_pose = kernel.placement()[rule.anchor];
+                const Nm lead_gap = squared_net_gap(problem, rule.anchor, anchor_pose, rule.anchor_names, rule.lead,
+                                                    kernel.placement()[rule.lead], rule.net);
+                std::set<std::size_t> moved_units;
+                bool any_rehomed = false;
+                for (const std::size_t rival : rule.rivals) {
+                    if (kernel.parked(rival) || problem.parts[rival].fixed || problem.parts[rival].edge ||
+                        problem.parts[rival].corner)
+                        continue;
+                    const Nm rival_gap = squared_net_gap(problem, rule.anchor, anchor_pose, rule.anchor_names, rival,
+                                                         kernel.placement()[rival], rule.net);
+                    if (rival_gap >= lead_gap) continue;
+                    const std::size_t unit_id = clusters.unit_of[rival];
+                    if (!moved_units.insert(unit_id).second) continue;
+                    const auto& unit = clusters.units[unit_id];
+                    const bool safe_unit = std::none_of(unit.begin(), unit.end(), [&](std::size_t member) {
+                        return member == rule.anchor || member == rule.lead;
+                    });
+                    bool done = safe_unit && rehome(kernel, unit);
+                    if (!done && (!safe_unit || unit.size() > 1)) done = rehome(kernel, {rival});
+                    any_rehomed = any_rehomed || done;
+                }
+                if (net_order_met(problem, rule, kernel.placement(), rule.lead, nullptr)) return true;
+                return any_rehomed && seat_first(kernel, rule, settings.pitch);
+            }))
+            continue;
         attempt({"4", "protection order", subject, "widen every side one step at a time and reorder"}, [&] {
             for (std::size_t step = 0; step < static_cast<std::size_t>(constants::widen_steps.value); ++step) {
                 for (const Side side : {Side::north, Side::south, Side::west, Side::east})
                     widen(kernel, settings, side, settings.first_step);
                 lead_first(kernel, settings.pitch);
                 if (net_order_met(problem, rule, kernel.placement(), rule.lead, nullptr)) return true;
+                if (seat_first(kernel, rule, settings.pitch)) return true;
+                if (clear_first(kernel, rule, settings.pitch)) return true;
             }
             return false;
         });
@@ -851,17 +972,34 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel) {
     };
     const auto local_loop_score = [&](std::size_t part) -> std::pair<std::size_t, double> {
         const Part& subject = problem.parts[part];
-        if (subject.part_class != PartClass::capacitor && subject.part_class != PartClass::resistor) return {0, 0.0};
-        if (subject.pad_nets.size() != 2) return {0, 0.0};
-        const int net0 = subject.pad_nets[0], net1 = subject.pad_nets[1];
-        if (net0 == no_net || net1 == no_net || net0 == net1) return {0, 0.0};
+        int net0 = no_net, net1 = no_net;
+        if (subject.part_class == PartClass::crystal) {
+            std::vector<int> sig_nets;
+            for (const int net : subject.pad_nets) {
+                if (net == no_net || problem.nets[static_cast<std::size_t>(net)].category != Category::signal) continue;
+                if (std::find(sig_nets.begin(), sig_nets.end(), net) == sig_nets.end()) sig_nets.push_back(net);
+            }
+            if (sig_nets.size() != 2) return {0, 0.0};
+            net0 = sig_nets[0];
+            net1 = sig_nets[1];
+        } else if (subject.part_class == PartClass::capacitor || subject.part_class == PartClass::resistor) {
+            if (subject.pad_nets.size() != 2) return {0, 0.0};
+            net0 = subject.pad_nets[0];
+            net1 = subject.pad_nets[1];
+            if (net0 == no_net || net1 == no_net || net0 == net1) return {0, 0.0};
+            if (problem.nets[static_cast<std::size_t>(net0)].category != Category::signal ||
+                problem.nets[static_cast<std::size_t>(net1)].category != Category::signal)
+                return {0, 0.0};
+        } else {
+            return {0, 0.0};
+        }
         const Net& first_net = problem.nets[static_cast<std::size_t>(net0)];
         const Net& second_net = problem.nets[static_cast<std::size_t>(net1)];
-        if (first_net.category != Category::signal || second_net.category != Category::signal) return {0, 0.0};
-        const Pose& pose = kernel.placement()[part];
-        const Variant& var = problem.footprints[subject.footprint].on(pose.face);
-        const Point p0 = placed(var.pads[0].centre, pose.at, pose.turn);
-        const Point p1 = placed(var.pads[1].centre, pose.at, pose.turn);
+        const auto c0 = pad_centroid(part, static_cast<std::size_t>(net0));
+        const auto c1 = pad_centroid(part, static_cast<std::size_t>(net1));
+        if (!c0 || !c1) return {0, 0.0};
+        const Point p0 = *c0;
+        const Point p1 = *c1;
         const auto nearest_ic_pad = [&](std::size_t ic, const Net& net, Point from_pt) -> std::optional<Point> {
             if (kernel.parked(ic)) return std::nullopt;
             const Pose& ic_pose = kernel.placement()[ic];
@@ -1580,6 +1718,12 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
             homed = kernel.move(crowding.part, flipped) && !kernel.breach(crowding.part);
         }
         if (!homed) homed = rehome(kernel, unit);
+        if (!homed && unit.size() > 1 && !held.parts[crowding.part].top_only && held.footprints[held.parts[crowding.part].footprint].flippable) {
+            Pose flipped = kernel.placement()[crowding.part];
+            flipped.face = Face::bottom;
+            homed = kernel.move(crowding.part, flipped) && !kernel.breach(crowding.part);
+        }
+        if (!homed && unit.size() > 1) homed = rehome(kernel, {crowding.part});
         for (std::size_t round = 0; !homed && round < static_cast<std::size_t>(constants::spread_rounds.value); ++round) {
             const Box hull = hull_at(held, kernel.placement(), unit);
             const Nm room = std::max(hull.width(), hull.height()) + result.spread.widest;
@@ -1593,7 +1737,7 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
                     continue;
                 }
                 opened = true;
-                homed = rehome(kernel, unit);
+                homed = rehome(kernel, unit) || (unit.size() > 1 && rehome(kernel, {crowding.part}));
             }
             if (!opened) break;
         }

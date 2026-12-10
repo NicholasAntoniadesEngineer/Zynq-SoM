@@ -36,7 +36,7 @@ bool Kernel::same_shape(const Shape& a, const Shape& b) {
     const auto same_exits = [](const std::vector<Exit>& x, const std::vector<Exit>& y) {
         if (x.size() != y.size()) return false;
         for (std::size_t index = 0; index < x.size(); ++index)
-            if (x[index].box != y[index].box || x[index].net != y[index].net ||
+            if (x[index].box != y[index].box || x[index].hull != y[index].hull || x[index].net != y[index].net ||
                 !same_disc(x[index].seat, y[index].seat) || x[index].inward != y[index].inward)
                 return false;
         return true;
@@ -47,9 +47,15 @@ bool Kernel::same_shape(const Shape& a, const Shape& b) {
             if (!same_disc(x[index], y[index])) return false;
         return true;
     };
-    return a.gate == b.gate && a.body == b.body && a.bound == b.bound && same_exits(a.exits, b.exits) && a.lane == b.lane && a.escape == b.escape &&
+    return a.gate == b.gate && a.body == b.body && a.bound == b.bound && a.court_bound == b.court_bound && same_exits(a.exits, b.exits) && a.lane == b.lane && a.escape == b.escape &&
            same_lands(a.lands, b.lands) && a.named == b.named && a.courts == b.courts && a.holes == b.holes && same_discs(a.discs, b.discs) &&
            a.pads == b.pads && a.plug == b.plug && a.via_sites == b.via_sites && (a.via_sites.empty() || a.via_field == b.via_field);
+}
+
+bool Kernel::court_bounds_overlap(const Shape& a, const Shape& b) {
+    if ((a.courts.empty() && a.discs.empty()) || (b.courts.empty() && b.discs.empty())) return false;
+    return a.court_bound.x0 < b.court_bound.x1 && b.court_bound.x0 < a.court_bound.x1 &&
+           a.court_bound.y0 < b.court_bound.y1 && b.court_bound.y0 < a.court_bound.y1;
 }
 
 namespace {
@@ -165,13 +171,16 @@ Kernel::Kernel(const Problem& problem, Placement placement)
         const auto found = spacing_limits_.find(key);
         if (found == spacing_limits_.end() || limit.limit < found->second) spacing_limits_[key] = limit.limit;
     }
-    fields_.resize(placement_.size());
-    freed_.resize(placement_.size());
+    auto initial_fields = std::make_shared<FieldState>();
+    initial_fields->fields.resize(placement_.size());
+    initial_fields->freed.resize(placement_.size());
     absent_.assign(placement_.size(), 0);
     for (std::size_t reserve = 0; reserve < problem_.reserves.size(); ++reserve) {
         reserve_boxes_.push_back(problem_.reserves[reserve].box);
-        for (const std::size_t member : problem_.reserves[reserve].members) fields_.at(member).push_back(reserve);
+        for (const std::size_t member : problem_.reserves[reserve].members) initial_fields->fields.at(member).push_back(reserve);
     }
+    field_state_ = std::move(initial_fields);
+    proto_shapes_.resize(placement_.size());
     part_routed_nets_.resize(placement_.size());
     seen_neighbour_.assign(placement_.size(), 0);
     scratch_moved_.assign(placement_.size(), 0);
@@ -276,6 +285,26 @@ void Kernel::rebuild() {
     flat_cols_ = std::max<Nm>(1, cell_of(outline.x1 + pad_x) - flat_col0_ + 1);
     flat_rows_ = std::max<Nm>(1, cell_of(outline.y1 + pad_y) - flat_row0_ + 1);
     flat_cells_.assign(static_cast<std::size_t>(flat_cols_ * flat_rows_), {});
+    obstacle_cells_.clear();
+    has_obstacles_ = !problem_.obstacles.empty();
+    if (has_obstacles_) {
+        obstacle_flat_cells_.assign(static_cast<std::size_t>(flat_cols_ * flat_rows_), {});
+        seen_obstacle_.assign(problem_.obstacles.size(), 0);
+        obstacle_epoch_ = 0;
+        obstacles_bound_ = problem_.obstacles.front().box;
+        for (std::size_t index = 0; index < problem_.obstacles.size(); ++index) {
+            const Box& box = problem_.obstacles[index].box;
+            obstacles_bound_ = united(obstacles_bound_, box);
+            for (Nm column = cell_of(box.x0); column <= cell_of(box.x1); ++column)
+                for (Nm row = cell_of(box.y0); row <= cell_of(box.y1); ++row)
+                    obstacle_cell_bucket(column, row)->push_back(index);
+        }
+    } else {
+        obstacle_flat_cells_.clear();
+        seen_obstacle_.clear();
+        obstacle_epoch_ = 0;
+        obstacles_bound_ = {};
+    }
     where_.assign(placement_.size(), {});
     spares_.assign(placement_.size(), {});
     where_range_.assign(placement_.size(), {});
@@ -300,8 +329,14 @@ void Kernel::restore(const Snapshot& snapshot) {
     board_ = snapshot.board;
     if (reserve_boxes_ != snapshot.reserves) reserve_boxes_ = snapshot.reserves;
     if (snapshot.field_epoch != field_version_) {
-        fields_ = snapshot.fields;
-        freed_ = snapshot.freed;
+        if (snapshot.field_state) {
+            field_state_ = snapshot.field_state;
+        } else {
+            auto empty_state = std::make_shared<FieldState>();
+            empty_state->fields.resize(placement_.size());
+            empty_state->freed.resize(placement_.size());
+            field_state_ = std::move(empty_state);
+        }
         field_version_ = snapshot.field_epoch != 0 ? snapshot.field_epoch : next_field_version_++;
     }
     std::vector<Move> changed;
@@ -321,7 +356,8 @@ void Kernel::restore(const Snapshot& snapshot) {
         if (checking_) verify();
         return;
     }
-    if (!changed.empty()) refresh_nets(changed);
+    if (changed.size() == 1) refresh_nets_part(changed.front().part);
+    else if (!changed.empty()) refresh_nets(changed);
     ++epoch_;
     if (checking_) verify();
 }
@@ -329,12 +365,12 @@ void Kernel::restore(const Snapshot& snapshot) {
 void Kernel::park(std::size_t part) {
     ++epoch_;
     const Part& item = problem_.parts.at(part);
-    if (item.fixed || !fields_[part].empty())
+    if (item.fixed || !field_state_->fields[part].empty())
         throw LayoutError("layout: " + item.reference + " is fixed or field-bound and cannot be taken off the board");
     if (absent_[part]) return;
     remove(part);
     absent_[part] = 1;
-    refresh_nets({{part, placement_[part]}});
+    refresh_nets_part(part);
     ++epoch_;
     if (checking_) verify();
 }
@@ -359,7 +395,7 @@ bool Kernel::seat(std::size_t part, const Pose& pose) {
     fill_shape(part, pose, shapes_[part]);
     insert(part);
     absent_[part] = 0;
-    refresh_nets({{part, pose}});
+    refresh_nets_part(part);
     ++epoch_;
     if (checking_) verify();
     return true;
@@ -391,8 +427,8 @@ bool Kernel::seat_together(const std::vector<Move>& moves) {
         geometry_breaches(part, shapes_[part], placement_[part], guard, false, [&](const Violation&) {
             sound = false;
             return true;
-        });
-        if (sound && rule_breaches(part, shapes_[part], placement_[part], guard, &moved, false, [](const Violation&) { return true; })) sound = false;
+        }, false);
+        if (sound && rule_breaches(part, shapes_[part], placement_[part], guard, &moved, false, [](const Violation&) { return true; }, false)) sound = false;
     }
     if (sound) {
         refresh_nets(moves);
@@ -452,13 +488,15 @@ void Kernel::refresh_nets_part(std::size_t part) {
 }
 
 bool Kernel::release(std::size_t part) {
-    for (const std::size_t reserve : fields_[part]) {
+    for (const std::size_t reserve : field_state_->fields[part]) {
         const std::optional<PourRule>& pour = problem_.reserves[reserve].pour;
         if (pour && pour->owner == part) return false;
     }
-    if (!fields_[part].empty()) {
-        freed_[part].insert(freed_[part].end(), fields_[part].begin(), fields_[part].end());
-        fields_[part].clear();
+    if (!field_state_->fields[part].empty()) {
+        auto next = std::make_shared<FieldState>(*field_state_);
+        next->freed[part].insert(next->freed[part].end(), next->fields[part].begin(), next->fields[part].end());
+        next->fields[part].clear();
+        field_state_ = std::move(next);
         field_version_ = next_field_version_++;
     }
     return true;
@@ -476,11 +514,13 @@ bool Kernel::free_field(std::size_t owner) {
         }
     }
     if (!holders.empty()) {
+        auto next = std::make_shared<FieldState>(*field_state_);
         for (const auto& [member, reserve] : holders) {
-            auto& fields = fields_[member];
+            auto& fields = next->fields[member];
             fields.erase(std::find(fields.begin(), fields.end(), reserve));
-            freed_[member].push_back(reserve);
+            next->freed[member].push_back(reserve);
         }
+        field_state_ = std::move(next);
         field_version_ = next_field_version_++;
     }
     return true;
@@ -488,7 +528,7 @@ bool Kernel::free_field(std::size_t owner) {
 
 bool Kernel::releasable(std::size_t part) const {
     if (problem_.parts[part].fixed) return false;
-    for (const std::size_t reserve : fields_[part]) {
+    for (const std::size_t reserve : field_state_->fields[part]) {
         const std::optional<PourRule>& pour = problem_.reserves[reserve].pour;
         if (pour && pour->owner == part) return false;
     }
@@ -496,7 +536,7 @@ bool Kernel::releasable(std::size_t part) const {
 }
 
 bool Kernel::owns(std::size_t reserve, std::size_t part) const {
-    const auto& fields = fields_[part];
+    const auto& fields = field_state_->fields[part];
     return std::find(fields.begin(), fields.end(), reserve) != fields.end();
 }
 
@@ -577,7 +617,7 @@ bool Kernel::force(const std::vector<Move>& all) {
     const std::vector<Move> waiting = waiting_moves(all, moves);
     bool has_reserve = false;
     for (const auto& move : moves)
-        if (!fields_.at(move.part).empty()) has_reserve = true;
+        if (!field_state_->fields.at(move.part).empty()) has_reserve = true;
     std::vector<Box> boxes;
     if (has_reserve) {
         std::vector<char> moved(placement_.size(), 0);
@@ -588,7 +628,8 @@ bool Kernel::force(const std::vector<Move>& all) {
     }
     for (const auto& move : moves) place(move.part, move.pose);
     if (has_reserve) reserve_boxes_ = std::move(boxes);
-    refresh_nets(moves);
+    if (moves.size() == 1) refresh_nets_part(moves.front().part);
+    else if (!moves.empty()) refresh_nets(moves);
     carry_waiting(waiting);
     ++epoch_;
     if (checking_) verify();
@@ -618,7 +659,6 @@ void Kernel::note_taps(const std::vector<Move>& moves) {
 bool Kernel::attempt(const std::vector<Move>& all, std::vector<std::size_t>* blockers, bool keep) {
     std::vector<Move> moves;
     const std::vector<Move> waiting = waiting_moves(all, moves);
-    note_taps(moves);
     std::vector<char>& moved = scratch_moved_;
     struct MovedScope {
         std::vector<char>& flags;
@@ -634,9 +674,11 @@ bool Kernel::attempt(const std::vector<Move>& all, std::vector<std::size_t>* blo
         if (item.fixed || moved[move.part]) return false;
         if (move.pose.face != placement_[move.part].face && !problem_.footprints[item.footprint].flippable)
             return false;
+        if (fast_self_reject(move.part, proto_of(move.part, move.pose.face, move.pose.turn), move.pose))
+            return false;
         moved[move.part] = 1;
         ++moved_scope.count;
-        if (!fields_[move.part].empty()) has_reserve = true;
+        if (!field_state_->fields[move.part].empty()) has_reserve = true;
     }
     std::vector<Box> boxes;
     std::vector<std::size_t> carried;
@@ -644,6 +686,7 @@ bool Kernel::attempt(const std::vector<Move>& all, std::vector<std::size_t>* blo
         boxes = reserve_boxes_;
         if (!reserves_follow(moves, moved, boxes, carried)) return false;
     }
+    note_taps(moves);
     std::vector<Pose> before;
     before.reserve(moves.size());
     for (const auto& move : moves) {
@@ -668,13 +711,13 @@ bool Kernel::attempt(const std::vector<Move>& all, std::vector<std::size_t>* blo
             }
             sound = false;
             return true;
-        });
-        if (sound && rule_breaches(part, shape, pose, guard, &moved, false, [](const Violation&) { return true; }))
+        }, false);
+        if (sound && rule_breaches(part, shape, pose, guard, &moved, false, [](const Violation&) { return true; }, false))
             sound = false;
     }
     for (std::size_t index = 0; sound && index < carried.size(); ++index) {
         const Box field = reserve_boxes_[carried[index]];
-        neighbours_into(field, placement_.size(), scratch_aux_peers_);
+        neighbours_into(field, placement_.size(), scratch_aux_peers_, 0, false);
         for (const std::size_t other : scratch_aux_peers_) {
             if (moved[other] || owns(carried[index], other) || !overlaps(shapes_[other].bound, field)) continue;
             if (!blockers || problem_.parts[other].fixed) {
@@ -727,7 +770,47 @@ Kernel::Shape Kernel::shape_of(std::size_t part, const Pose& pose) const {
     return shape;
 }
 
-void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const {
+const Kernel::ProtoShape& Kernel::proto_of(std::size_t part, Face face, Turn turn) const {
+    ProtoShape& proto = proto_shapes_[part][face == Face::top ? 0 : 1][static_cast<std::size_t>(turn)];
+    if (!proto.ready) {
+        const Pose origin{Point{0, 0}, turn, face};
+        fill_shape_exact(part, origin, proto.shape);
+        const auto& nets = problem_.parts[part].pad_nets;
+        for (const ExitPad& exit : exit_pads_[problem_.parts[part].footprint][face == Face::top ? 0 : 1]) {
+            if (nets[exit.pad] == no_net ||
+                std::all_of(exit.crowders.begin(), exit.crowders.end(), [&](std::size_t other) { return nets[other] == nets[exit.pad]; }))
+                continue;
+            const Box& land = proto.shape.lands[exit.pad].box;
+            if ((land.x0 + land.x1) % 2 != 0 || (land.y0 + land.y1) % 2 != 0) {
+                proto.has_odd_exit = true;
+                break;
+            }
+        }
+        if (const auto& plug = problem_.parts[part].plug) {
+            if (plug->width > 0) {
+                const Point out = turned(plug->mouth_on(face), turn);
+                const Nm sum = out.x != 0 ? proto.shape.gate.y0 + proto.shape.gate.y1 - plug->width
+                                          : proto.shape.gate.x0 + proto.shape.gate.x1 - plug->width;
+                proto.has_odd_plug = sum % 2 != 0;
+            }
+        }
+        if (!proto.shape.via_sites.empty()) {
+            const Point first = proto.shape.via_sites.front();
+            Box vbound{first.x, first.y, first.x, first.y};
+            for (const Point& at : proto.shape.via_sites) vbound = united(vbound, Box{at.x, at.y, at.x, at.y});
+            proto.via_sites_bound = vbound;
+        }
+        if (!proto.shape.exits.empty()) {
+            Box ebound = proto.shape.exits.front().hull;
+            for (const Exit& exit : proto.shape.exits) ebound = united(ebound, exit.hull);
+            proto.exits_bound = ebound;
+        }
+        proto.ready = true;
+    }
+    return proto;
+}
+
+void Kernel::fill_shape_exact(std::size_t part, const Pose& pose, Shape& shape) const {
     const Variant& variant = problem_.footprints[problem_.parts[part].footprint].on(pose.face);
     shape.exits.clear();
     shape.escape = {};
@@ -741,6 +824,7 @@ void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const 
     shape.gate = placed(variant.gate_box, pose.at, pose.turn);
     shape.body = placed(variant.body_box, pose.at, pose.turn);
     shape.bound = shape.gate;
+    shape.court_bound = {};
     const std::array<Point, edge_count> sides{Point{0, -1}, Point{0, 1}, Point{-1, 0}, Point{1, 0}};
     const auto& escape = problem_.parts[part].escape_on(pose.face);
     for (std::size_t side = 0; side < edge_count; ++side) {
@@ -748,8 +832,20 @@ void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const 
         const Point out = turned(sides[side], pose.turn);
         shape.escape[out.y < 0 ? north_slot : out.y > 0 ? south_slot : out.x < 0 ? west_slot : east_slot] = true;
     }
-    for (const auto& box : variant.court_boxes) shape.courts.push_back(placed(box, pose.at, pose.turn));
-    for (const auto& disc : variant.court_discs) shape.discs.push_back(placed(disc, pose.at, pose.turn));
+    bool has_court = false;
+    for (const auto& box : variant.court_boxes) {
+        const Box placed_box = placed(box, pose.at, pose.turn);
+        shape.courts.push_back(placed_box);
+        shape.court_bound = has_court ? united(shape.court_bound, placed_box) : placed_box;
+        has_court = true;
+    }
+    for (const auto& disc : variant.court_discs) {
+        const Disc placed_disc = placed(disc, pose.at, pose.turn);
+        shape.discs.push_back(placed_disc);
+        const Box disc_box = seat_box(placed_disc);
+        shape.court_bound = has_court ? united(shape.court_bound, disc_box) : disc_box;
+        has_court = true;
+    }
     const auto& nets = problem_.parts[part].pad_nets;
     for (std::size_t pad = 0; pad < variant.pads.size(); ++pad) {
         const Box box = placed(variant.pads[pad].copper(), pose.at, pose.turn);
@@ -759,6 +855,7 @@ void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const 
         if (variant.pads[pad].through) shape.holes.push_back(box);
     }
     shape.via_sites.clear();
+    shape.via_field = {};
     const Part& item = problem_.parts[part];
     if (!item.via_sites.empty() && (pose.face == item.via_face || footprint_mirrors_[item.footprint].has_value())) {
         const bool flipped = pose.face != item.via_face;
@@ -784,9 +881,9 @@ void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const 
         const Nm across_x = out.x == 0 ? half : 0, across_y = out.y == 0 ? half : 0;
         const Nm seated = length - half;
         const Disc seat{{centre.x + out.x * seated, centre.y + out.y * seated}, problem_.rules.exit_via / 2};
-        shape.exits.push_back({Box{std::min(centre.x, end.x) - across_x, std::min(centre.y, end.y) - across_y, std::max(centre.x, end.x) + across_x,
-                                   std::max(centre.y, end.y) + across_y},
-                               nets[exit.pad], seat, false});
+        const Box exit_box{std::min(centre.x, end.x) - across_x, std::min(centre.y, end.y) - across_y,
+                           std::max(centre.x, end.x) + across_x, std::max(centre.y, end.y) + across_y};
+        shape.exits.push_back({exit_box, united(exit_box, seat_box(seat)), nets[exit.pad], seat, false});
         if (exit.flanked && !exit.shut && problem_.rules.exit_via > 0) {
             const Nm pad_half_along = (out.x != 0 ? land.width() : land.height()) / 2;
             const Nm in_radius = problem_.rules.exit_via / 2;
@@ -816,7 +913,7 @@ void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const 
                     }
                 }
             }
-            if (clear) shape.exits.push_back({in_box, nets[exit.pad], in_seat, true});
+            if (clear) shape.exits.push_back({in_box, in_box, nets[exit.pad], in_seat, true});
         }
     }
     for (const auto& box : variant.name_boxes) shape.named.push_back(placed(box, pose.at, pose.turn));
@@ -825,11 +922,92 @@ void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const 
         shape.bound = united(shape.bound, *shape.pads);
     }
     shape.lane = shape.bound;
-    for (const Exit& exit : shape.exits) shape.lane = united(united(shape.lane, exit.box), seat_box(exit.seat));
+    for (const Exit& exit : shape.exits) shape.lane = united(shape.lane, exit.hull);
     if (const auto& plug = problem_.parts[part].plug) {
         const Point out = turned(plug->mouth_on(pose.face), pose.turn);
         shape.plug = path_ahead(shape.gate, static_cast<int>(out.x), static_cast<int>(out.y), plug->depth, plug->width);
     }
+}
+
+void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const {
+    const ProtoShape& proto = proto_of(part, pose.face, pose.turn);
+    const Point at = pose.at;
+    if (proto.has_odd_exit && (at.x != 0 || at.y != 0)) {
+        fill_shape_exact(part, pose, shape);
+        return;
+    }
+    const Shape& base = proto.shape;
+    shape.gate = shifted(base.gate, at);
+    shape.body = shifted(base.body, at);
+    shape.bound = shifted(base.bound, at);
+    shape.court_bound = shifted(base.court_bound, at);
+    shape.lane = shifted(base.lane, at);
+    shape.escape = base.escape;
+    shape.courts.resize(base.courts.size());
+    for (std::size_t index = 0; index < base.courts.size(); ++index) shape.courts[index] = shifted(base.courts[index], at);
+    shape.discs.resize(base.discs.size());
+    for (std::size_t index = 0; index < base.discs.size(); ++index)
+        shape.discs[index] = {shifted(base.discs[index].centre, at), base.discs[index].radius};
+    shape.lands.resize(base.lands.size());
+    for (std::size_t index = 0; index < base.lands.size(); ++index) {
+        const Land& src = base.lands[index];
+        shape.lands[index] = {shifted(src.box, at), src.net, src.through, {shifted(src.disc.centre, at), src.disc.radius}, src.drill};
+    }
+    shape.holes.resize(base.holes.size());
+    for (std::size_t index = 0; index < base.holes.size(); ++index) shape.holes[index] = shifted(base.holes[index], at);
+    shape.via_sites.resize(base.via_sites.size());
+    for (std::size_t index = 0; index < base.via_sites.size(); ++index)
+        shape.via_sites[index] = shifted(base.via_sites[index], at);
+    shape.via_field = shifted(base.via_field, at);
+    shape.exits.resize(base.exits.size());
+    for (std::size_t index = 0; index < base.exits.size(); ++index) {
+        const Exit& src = base.exits[index];
+        shape.exits[index] = {shifted(src.box, at), shifted(src.hull, at), src.net,
+                              {shifted(src.seat.centre, at), src.seat.radius}, src.inward};
+    }
+    shape.named.resize(base.named.size());
+    for (std::size_t index = 0; index < base.named.size(); ++index) shape.named[index] = shifted(base.named[index], at);
+    if (base.pads) shape.pads = shifted(*base.pads, at);
+    else shape.pads.reset();
+    if (base.plug) {
+        if (proto.has_odd_plug && (at.x != 0 || at.y != 0)) {
+            const auto& plug = problem_.parts[part].plug;
+            const Point out = turned(plug->mouth_on(pose.face), pose.turn);
+            shape.plug = path_ahead(shape.gate, static_cast<int>(out.x), static_cast<int>(out.y), plug->depth, plug->width);
+        } else {
+            shape.plug = shifted(*base.plug, at);
+        }
+    } else {
+        shape.plug.reset();
+    }
+}
+
+bool Kernel::fast_self_reject(std::size_t part, const ProtoShape& proto, const Pose& pose) const {
+    const Part& item = problem_.parts[part];
+    if (pose.face == Face::bottom && item.top_only) return true;
+    if (item.corner && pose.at != corner_site(board_, *item.corner)) return true;
+    const Box outline = board_.outline();
+    if (proto.shape.pads &&
+        !inside(shifted(*proto.shape.pads, pose.at), grown(outline, -problem_.rules.edge_clearance)))
+        return true;
+    const Box gate = shifted(proto.shape.gate, pose.at);
+    if (!item.edge && problem_.rules.edge_setback > 0 &&
+        !inside(gate, grown(outline, -problem_.rules.edge_setback)))
+        return true;
+    if (problem_.rules.via_edge > 0 && !proto.shape.via_sites.empty() &&
+        !inside(shifted(proto.via_sites_bound, pose.at), grown(outline, -problem_.rules.via_edge)))
+        return true;
+    if (!item.fixed && !item.edge && !proto.has_odd_exit && !proto.shape.exits.empty() &&
+        !inside(shifted(proto.exits_bound, pose.at), grown(outline, -problem_.rules.edge_clearance)))
+        return true;
+    if (board_.module_body && pose.face == Face::top && !item.core_exempt &&
+        !gap_at_least(shifted(proto.shape.bound, pose.at), *board_.module_body,
+                      module_gap_needed(item.height ? *item.height : Nm{0}, problem_.rules.module_stack_height,
+                                        problem_.rules.module_clearance,
+                                        problem_.rules.tall_module_clearance)))
+        return true;
+    if (item.edge && !edge_met_gate(item, gate, pose)) return true;
+    return false;
 }
 
 Nm Kernel::net_length(std::size_t net, std::size_t moved, const Pose* pose) const {
@@ -889,6 +1067,19 @@ const std::vector<std::size_t>* Kernel::find_bucket(Nm column, Nm row) const {
     return cell == cells_.end() ? nullptr : &cell->second;
 }
 
+std::vector<std::size_t>* Kernel::obstacle_cell_bucket(Nm column, Nm row) {
+    if (column >= flat_col0_ && column < flat_col0_ + flat_cols_ && row >= flat_row0_ && row < flat_row0_ + flat_rows_)
+        return &obstacle_flat_cells_[static_cast<std::size_t>((column - flat_col0_) * flat_rows_ + (row - flat_row0_))];
+    return &obstacle_cells_[key_of(column, row)];
+}
+
+const std::vector<std::size_t>* Kernel::find_obstacle_bucket(Nm column, Nm row) const {
+    if (column >= flat_col0_ && column < flat_col0_ + flat_cols_ && row >= flat_row0_ && row < flat_row0_ + flat_rows_)
+        return &obstacle_flat_cells_[static_cast<std::size_t>((column - flat_col0_) * flat_rows_ + (row - flat_row0_))];
+    const auto cell = obstacle_cells_.find(key_of(column, row));
+    return cell == obstacle_cells_.end() ? nullptr : &cell->second;
+}
+
 std::vector<Kernel::Key> Kernel::keys_of(Box box) const {
     std::vector<Key> keys;
     for (Nm column = cell_of(box.x0); column <= cell_of(box.x1); ++column)
@@ -922,7 +1113,7 @@ void Kernel::remove(std::size_t part) {
     }
 }
 
-void Kernel::neighbours_into(Box box, std::size_t self, std::vector<std::size_t>& found, Nm extra) const {
+void Kernel::neighbours_into(Box box, std::size_t self, std::vector<std::size_t>& found, Nm extra, bool sorted) const {
     found.clear();
     if (++neighbour_epoch_ == 0) {
         std::fill(seen_neighbour_.begin(), seen_neighbour_.end(), 0);
@@ -940,7 +1131,7 @@ void Kernel::neighbours_into(Box box, std::size_t self, std::vector<std::size_t>
                     found.push_back(part);
                 }
         }
-    std::sort(found.begin(), found.end());
+    if (sorted) std::sort(found.begin(), found.end());
 }
 
 std::vector<std::size_t> Kernel::neighbours(Box box, std::size_t self, Nm extra) const {
@@ -967,23 +1158,39 @@ bool Kernel::crowds(const Part& crowder, const Part& subject) const {
 }
 
 bool Kernel::copper_clear(const Shape& shape, Face face) const {
+    if (!has_obstacles_) return true;
     const Nm need = problem_.rules.copper_clearance;
-    for (const auto& obstacle : problem_.obstacles) {
-        if (gap_at_least(shape.lane, obstacle.box, need + 1)) continue;
-        const bool faced = face == Face::top ? obstacle.top : obstacle.bottom;
-        for (const auto& land : shape.lands) {
-            const bool shares = land.through || faced;
-            if (!shares || (land.net != no_net && land.net == obstacle.net)) continue;
-            const bool clear = obstacle.disc ? gap_at_least(land.box, *obstacle.disc, need)
-                                             : gap_at_least(land.box, obstacle.box, need);
-            if (!clear) return false;
-        }
-        for (const Exit& exit : shape.exits) {
-            if (exit.net != no_net && exit.net == obstacle.net) continue;
-            if (!exit.inward && faced && !(obstacle.disc ? gap_at_least(exit.box, *obstacle.disc, need) : gap_at_least(exit.box, obstacle.box, need))) return false;
-            if (!(obstacle.disc ? gap_at_least(exit.seat, *obstacle.disc, need) : gap_at_least(obstacle.box, exit.seat, need))) return false;
-        }
+    if (gap_at_least(shape.lane, obstacles_bound_, need + 1)) return true;
+    if (++obstacle_epoch_ == 0) {
+        std::fill(seen_obstacle_.begin(), seen_obstacle_.end(), 0);
+        obstacle_epoch_ = 1;
     }
+    const std::uint32_t mark = obstacle_epoch_;
+    const Box reach = grown(shape.lane, std::max<Nm>(0, need));
+    for (Nm column = cell_of(reach.x0); column <= cell_of(reach.x1); ++column)
+        for (Nm row = cell_of(reach.y0); row <= cell_of(reach.y1); ++row) {
+            const std::vector<std::size_t>* bucket = find_obstacle_bucket(column, row);
+            if (!bucket) continue;
+            for (const std::size_t index : *bucket) {
+                if (seen_obstacle_[index] == mark) continue;
+                seen_obstacle_[index] = mark;
+                const Obstacle& obstacle = problem_.obstacles[index];
+                if (gap_at_least(shape.lane, obstacle.box, need + 1)) continue;
+                const bool faced = face == Face::top ? obstacle.top : obstacle.bottom;
+                for (const auto& land : shape.lands) {
+                    const bool shares = land.through || faced;
+                    if (!shares || (land.net != no_net && land.net == obstacle.net)) continue;
+                    const bool clear = obstacle.disc ? gap_at_least(land.box, *obstacle.disc, need)
+                                                     : gap_at_least(land.box, obstacle.box, need);
+                    if (!clear) return false;
+                }
+                for (const Exit& exit : shape.exits) {
+                    if (exit.net != no_net && exit.net == obstacle.net) continue;
+                    if (!exit.inward && faced && !(obstacle.disc ? gap_at_least(exit.box, *obstacle.disc, need) : gap_at_least(exit.box, obstacle.box, need))) return false;
+                    if (!(obstacle.disc ? gap_at_least(exit.seat, *obstacle.disc, need) : gap_at_least(obstacle.box, exit.seat, need))) return false;
+                }
+            }
+        }
     return true;
 }
 
@@ -1116,15 +1323,19 @@ bool Kernel::fixed_together(std::size_t first, std::size_t second) const {
 
 bool Kernel::held_together(std::size_t first, std::size_t second) const {
     if (problem_.parts[first].fixed && problem_.parts[second].fixed) return true;
-    return std::any_of(fields_[first].begin(), fields_[first].end(), [&](std::size_t field) {
-        return std::find(fields_[second].begin(), fields_[second].end(), field) != fields_[second].end();
+    const auto& first_fields = field_state_->fields[first];
+    const auto& second_fields = field_state_->fields[second];
+    return std::any_of(first_fields.begin(), first_fields.end(), [&](std::size_t field) {
+        return std::find(second_fields.begin(), second_fields.end(), field) != second_fields.end();
     });
 }
 
 bool Kernel::exits_clear(const Shape& subject, const Shape& other, bool same_face, bool tracks) const {
+    if (subject.exits.empty() || other.lands.empty() ||
+        gap_at_least(subject.lane, other.bound, problem_.rules.copper_clearance))
+        return true;
     for (const Exit& exit : subject.exits) {
-        const Box seat = seat_box(exit.seat);
-        if (gap_at_least(united(exit.box, seat), other.bound, problem_.rules.copper_clearance)) continue;
+        if (gap_at_least(exit.hull, other.bound, problem_.rules.copper_clearance)) continue;
         for (const Land& land : other.lands) {
             if (land.net != no_net && land.net == exit.net) continue;
             const Nm need = std::max(land_clearance(exit.net), land_clearance(land.net));
@@ -1152,6 +1363,8 @@ Nm Kernel::spacing_needed(std::size_t first, std::size_t second) const {
 }
 
 bool Kernel::lands_clear(const Shape& first, Face first_face, const Shape& second, Face second_face) const {
+    if (first.lands.empty() || second.lands.empty()) return true;
+    if (first_face != second_face && first.holes.empty() && second.holes.empty()) return true;
     if (gap_at_least(first.bound, second.bound, problem_.rules.copper_clearance)) return true;
     for (const auto& a : first.lands)
         for (const auto& b : second.lands) {
@@ -1181,7 +1394,7 @@ std::optional<Breach> Kernel::self_breach(std::size_t part, const Shape& shape, 
         return Breach::off_board;
     if (!item.fixed && !item.edge) {
         const Box legal = grown(board_.outline(), -problem_.rules.edge_clearance);
-        if (std::any_of(shape.exits.begin(), shape.exits.end(), [&](const Exit& exit) { return !inside(exit.box, legal) || !inside(seat_box(exit.seat), legal); }))
+        if (std::any_of(shape.exits.begin(), shape.exits.end(), [&](const Exit& exit) { return !inside(exit.hull, legal); }))
             return Breach::exit;
     }
     if (item.corner && pose.at != corner_site(board_, *item.corner)) return Breach::corner;
@@ -1190,7 +1403,8 @@ std::optional<Breach> Kernel::self_breach(std::size_t part, const Shape& shape, 
         const Reserve& field = problem_.reserves[reserve];
         const bool faced = pose.face == Face::top ? field.top : field.bottom;
         const bool guest = std::find(field.guests.begin(), field.guests.end(), part) != field.guests.end() || taps_member(part, field);
-        const bool freed = std::find(freed_[part].begin(), freed_[part].end(), reserve) != freed_[part].end();
+        const auto& part_freed = field_state_->freed[part];
+        const bool freed = std::find(part_freed.begin(), part_freed.end(), reserve) != part_freed.end();
         if ((!faced && shape.holes.empty()) || owns(reserve, part) || freed || (guest && shape.holes.empty())) continue;
         if (overlaps(shape.bound, reserve_boxes_[reserve])) return Breach::reserved;
     }
@@ -1222,7 +1436,7 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
     if (first_face != second_face) {
         const Part& above = problem_.parts[first];
         const Part& below = problem_.parts[second];
-        if ((above.isolated || below.isolated) &&
+        if ((above.isolated || below.isolated) && court_bounds_overlap(first_shape, second_shape) &&
             courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
             return Breach::overlap;
         if (((above.field_source && below.field_sensitive) || (below.field_source && above.field_sensitive)) &&
@@ -1233,16 +1447,19 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
             ((above.thermal_hot && below.thermal_hot) ||
              (part_group_[first] != part_group_[second] &&
               ((above.thermal_hot && below.field_sensitive) || (below.thermal_hot && above.field_sensitive)))) &&
+            court_bounds_overlap(first_shape, second_shape) &&
             courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
             return Breach::overlap;
         if (!(above.fixed && below.fixed) &&
             ((above.part_class == PartClass::control_switch && below.part_class == PartClass::integrated_circuit) ||
              (below.part_class == PartClass::control_switch && above.part_class == PartClass::integrated_circuit)) &&
+            court_bounds_overlap(first_shape, second_shape) &&
             courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
             return Breach::overlap;
         if (!(above.fixed && below.fixed) &&
             ((mating_flex_source(above) && flex_sensitive_mlcc(below, second_shape.body)) ||
              (mating_flex_source(below) && flex_sensitive_mlcc(above, first_shape.body))) &&
+            court_bounds_overlap(first_shape, second_shape) &&
             courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
             return Breach::overlap;
         if (courts_overlap(first_shape.holes, {}, second_shape.courts, second_shape.discs) ||
@@ -1255,7 +1472,8 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
         }
         return std::nullopt;
     }
-    if (courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
+    if (court_bounds_overlap(first_shape, second_shape) &&
+        courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
         return Breach::overlap;
     if (!lands_clear(first_shape, first_face, second_shape, second_face)) return Breach::copper;
     if (!fixed_together(first, second)) {
@@ -1520,10 +1738,10 @@ std::vector<Margin> Kernel::margins() const {
     return out;
 }
 
-bool Kernel::edge_met(const Part& item, const Shape& shape, const Pose& pose) const {
+bool Kernel::edge_met_gate(const Part& item, const Box& gate, const Pose& pose) const {
     const Box outline = board_.outline();
-    const std::array<Nm, edge_count> distance{shape.gate.y0 - outline.y0, outline.y1 - shape.gate.y1,
-                                              shape.gate.x0 - outline.x0, outline.x1 - shape.gate.x1};
+    const std::array<Nm, edge_count> distance{gate.y0 - outline.y0, outline.y1 - gate.y1,
+                                              gate.x0 - outline.x0, outline.x1 - gate.x1};
     const std::array<Point, edge_count> outward{Point{0, -1}, Point{0, 1}, Point{-1, 0}, Point{1, 0}};
     const std::array<Nm, edge_count> seat{pose.at.y - outline.y0, outline.y1 - pose.at.y,
                                           pose.at.x - outline.x0, outline.x1 - pose.at.x};
@@ -1531,6 +1749,10 @@ bool Kernel::edge_met(const Part& item, const Shape& shape, const Pose& pose) co
     return distance[nearest] <= item.edge->reach &&
            turned(item.edge->mouth_on(pose.face), pose.turn) == outward[nearest] &&
            seat[nearest] == item.edge->seat;
+}
+
+bool Kernel::edge_met(const Part& item, const Shape& shape, const Pose& pose) const {
+    return edge_met_gate(item, shape.gate, pose);
 }
 
 bool Kernel::connectors_met(std::size_t part, const Shape& shape, const Pose& pose, std::size_t other,
@@ -1615,23 +1837,25 @@ bool Kernel::plug_blocked(std::size_t owner, const Box& path, Face face, std::si
 
 template <typename Sink>
 bool Kernel::geometry_breaches(std::size_t part, const Shape& shape, const Pose& pose, Nm guard, bool owned,
-                               Sink&& sink) const {
+                               Sink&& sink, bool sorted) const {
     if (const auto breach = self_breach(part, shape, pose)) {
         if (sink(Violation{*breach, part, part})) return true;
     }
     const Part& subject = problem_.parts[part];
     const Nm extra = subject.fanout_subject ? subject.fanout_need : 0;
     std::vector<std::size_t>& peers = scratch_peers_;
-    neighbours_into(shape.bound, part, peers, extra);
+    neighbours_into(shape.bound, part, peers, extra, sorted);
     if (!fanout_subjects_.empty()) {
+        const std::uint32_t mark = neighbour_epoch_;
         bool appended = false;
         for (const std::size_t other : fanout_subjects_) {
-            if (other == part || absent_[other] || std::binary_search(peers.begin(), peers.end(), other)) continue;
+            if (other == part || absent_[other] || seen_neighbour_[other] == mark) continue;
             if (gap_at_least(shape.body, shapes_[other].body, problem_.parts[other].fanout_need)) continue;
+            seen_neighbour_[other] = mark;
             peers.push_back(other);
             appended = true;
         }
-        if (appended) std::sort(peers.begin(), peers.end());
+        if (appended && sorted) std::sort(peers.begin(), peers.end());
     }
     for (const std::size_t other : peers) {
         if (owned && other < part) continue;
@@ -1645,7 +1869,7 @@ bool Kernel::geometry_breaches(std::size_t part, const Shape& shape, const Pose&
 
 template <typename Sink>
 bool Kernel::rule_breaches(std::size_t part, const Shape& shape, const Pose& pose, Nm guard,
-                           const std::vector<char>* moved, bool owned, Sink&& sink) const {
+                           const std::vector<char>* moved, bool owned, Sink&& sink, bool sorted) const {
     const auto guard_for = [&](std::size_t peer) { return moved && (*moved)[peer] ? Nm{0} : guard; };
     const Part& item = problem_.parts[part];
     const Constraints& rules = problem_.constraints;
@@ -1660,15 +1884,17 @@ bool Kernel::rule_breaches(std::size_t part, const Shape& shape, const Pose& pos
     if (!shape.via_sites.empty()) {
         const std::vector<Point>& sites = shape.via_sites;
         const Box& field = shape.via_field;
-        for (const auto& obstacle : problem_.obstacles)
-            if (obstacle.disc && !gap_at_least(field, obstacle.box, problem_.rules.via_pad))
-                for (const Point& at : sites) {
-                    if (!gap_at_least(Box{at.x, at.y, at.x, at.y}, *obstacle.disc, problem_.rules.via_pad) &&
-                        sink(Violation{Breach::via_field, part, part}))
-                        return true;
-                }
+        if (has_obstacles_ && !gap_at_least(field, obstacles_bound_, problem_.rules.via_pad)) {
+            for (const auto& obstacle : problem_.obstacles)
+                if (obstacle.disc && !gap_at_least(field, obstacle.box, problem_.rules.via_pad))
+                    for (const Point& at : sites) {
+                        if (!gap_at_least(Box{at.x, at.y, at.x, at.y}, *obstacle.disc, problem_.rules.via_pad) &&
+                            sink(Violation{Breach::via_field, part, part}))
+                            return true;
+                    }
+        }
         if (via_closes_exit(sites, shape) && sink(Violation{Breach::via_field, part, part})) return true;
-        neighbours_into(grown(field, rules_reach()), part, scratch_peers_);
+        neighbours_into(grown(field, rules_reach()), part, scratch_peers_, 0, sorted);
         for (const std::size_t peer : scratch_peers_)
             if (via_blocked(shape, shapes_[peer]) && sink(Violation{Breach::via_field, part, peer})) return true;
     }
@@ -1683,7 +1909,7 @@ bool Kernel::rule_breaches(std::size_t part, const Shape& shape, const Pose& pos
         if (board_.module_body && pose.face == Face::top && overlaps(grown(*shape.plug, guard), *board_.module_body) &&
             sink(Violation{Breach::plug_path, part, part}))
             return true;
-        neighbours_into(*shape.plug, part, scratch_peers_);
+        neighbours_into(*shape.plug, part, scratch_peers_, 0, sorted);
         for (const std::size_t peer : scratch_peers_)
             if (plug_blocked(part, *shape.plug, pose.face, peer, shapes_[peer], placement_[peer].face, guard) &&
                 sink(Violation{Breach::plug_path, part, peer}))
@@ -1817,7 +2043,7 @@ std::vector<Violation> Kernel::breaches(std::size_t part) const {
 
 std::optional<Violation> Kernel::rejection(std::size_t part, const Pose& pose) const {
     const Part& item = problem_.parts.at(part);
-    if (item.fixed || !fields_[part].empty()) return Violation{Breach::locked, part, part};
+    if (item.fixed || !field_state_->fields[part].empty()) return Violation{Breach::locked, part, part};
     if (pose.face != placement_[part].face && !problem_.footprints[item.footprint].flippable)
         return Violation{Breach::locked, part, part};
     fill_shape(part, pose, scratch_shape_);
@@ -1826,16 +2052,36 @@ std::optional<Violation> Kernel::rejection(std::size_t part, const Pose& pose) c
 
 bool Kernel::move(std::size_t part, const Pose& pose) {
     const Part& item = problem_.parts.at(part);
-    if (absent_[part] || !fields_[part].empty()) return attempt({{part, pose}}, nullptr, true);
+    if (absent_[part] || !field_state_->fields[part].empty()) return attempt({{part, pose}}, nullptr, true);
     if (item.fixed) return false;
     if (pose.face != placement_[part].face && !problem_.footprints[item.footprint].flippable) return false;
-    note_taps_part(part);
+    if (fast_self_reject(part, proto_of(part, pose.face, pose.turn), pose)) return false;
     fill_shape(part, pose, scratch_shape_);
+    const Nm extra = item.fanout_subject ? item.fanout_need : 0;
+    const Box& bound = scratch_shape_.bound;
+    const Box reach = grown(bound, reach_ + extra);
+    const Nm bx0 = cell_of(bound.x0), bx1 = cell_of(bound.x1);
+    const Nm by0 = cell_of(bound.y0), by1 = cell_of(bound.y1);
+    if (cell_of(reach.x0) < bx0 || cell_of(reach.x1) > bx1 || cell_of(reach.y0) < by0 || cell_of(reach.y1) > by1) {
+        for (Nm column = bx0; column <= bx1; ++column)
+            for (Nm row = by0; row <= by1; ++row) {
+                const std::vector<std::size_t>* bucket = find_bucket(column, row);
+                if (!bucket) continue;
+                for (const std::size_t other : *bucket) {
+                    if (other == part || placement_[other].face != pose.face) continue;
+                    if (court_bounds_overlap(scratch_shape_, shapes_[other]) &&
+                        courts_overlap(scratch_shape_.courts, scratch_shape_.discs,
+                                       shapes_[other].courts, shapes_[other].discs))
+                        return false;
+                }
+            }
+    }
     const Nm guard = problem_.rules.compare_guard;
     const auto reject = [](const Violation&) { return true; };
-    if (geometry_breaches(part, scratch_shape_, pose, guard, false, reject)) return false;
+    if (geometry_breaches(part, scratch_shape_, pose, guard, false, reject, false)) return false;
+    note_taps_part(part);
     scratch_moved_[part] = 1;
-    const bool broken = rule_breaches(part, scratch_shape_, pose, guard, &scratch_moved_, false, reject);
+    const bool broken = rule_breaches(part, scratch_shape_, pose, guard, &scratch_moved_, false, reject, false);
     scratch_moved_[part] = 0;
     if (broken) return false;
     remove(part);
@@ -1868,7 +2114,8 @@ void Kernel::verify() const {
     std::unordered_map<Key, std::vector<std::size_t>> cells;
     std::unordered_map<Key, std::pair<Nm, Nm>> coords;
     for (std::size_t part = 0; part < placement_.size(); ++part) {
-        const Shape shape = shape_of(part, placement_[part]);
+        Shape shape;
+        fill_shape_exact(part, placement_[part], shape);
         if (!same_shape(shape, shapes_[part])) throw LayoutError("layout: stored shape of " + problem_.parts[part].reference + " differs from a full recompute");
         if (!absent_[part])
             for (Nm column = cell_of(shape.bound.x0); column <= cell_of(shape.bound.x1); ++column)

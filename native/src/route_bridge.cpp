@@ -727,7 +727,7 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
     for (const auto& entry : off) rails.insert(entry.first);
     std::set<int> sensing;
     for (const Item& item : board.fixed)
-        if (item.kind == ItemKind::pad && item.net != no_net && board.taps.count(item.owner) != 0 && rails.count(item.net) == 0) sensing.insert(item.net);
+        if (item.kind == ItemKind::pad && item.net != no_net && board.taps.count(item.owner) != 0) sensing.insert(item.net);
     if (!sensing.empty()) {
         World world(board);
         const RunReport run = route_all(world, laying_setup(board, setup, sensing, true));
@@ -749,11 +749,14 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
             net.joined = net.links - std::min(net.links, failed);
             net.length = laid[net.net].length;
             net.vias = laid[net.net].vias;
-            out.nets.push_back(net);
-            out.sensed.insert(net.net);
+            if (rails.count(net.net) == 0) {
+                out.nets.push_back(net);
+                out.sensed.insert(net.net);
+            }
             if (out.refused == no_net && !net.failure.empty()) {
                 out.refused = net.net;
                 out.why = "a sense track cannot be laid: " + net.failure;
+                out.sensed.insert(net.net);
             }
         }
         for (const std::size_t id : run.sensed) out.sense.push_back(world.item(id));

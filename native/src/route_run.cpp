@@ -390,6 +390,7 @@ struct State {
     std::vector<std::vector<std::size_t>> sensed;
     std::vector<char> held;
     bool resumed = false;
+    bool kelvin_coupled = false;
     double sensed_length = 0;
     std::size_t sensed_vias = 0;
 };
@@ -3180,6 +3181,164 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states) {
     return total_healed;
 }
 
+struct KelvinPair {
+    std::size_t state_a = 0, term_a = 0;
+    std::size_t state_b = 0, term_b = 0;
+    std::string owner_a, owner_b;
+    std::string ic_ref, target_ref;
+    double span = 0.0;
+};
+
+std::vector<KelvinPair> kelvin_sense_pairs(const Board& board, const std::vector<State>& states) {
+    std::map<std::string, std::set<std::string>> part_pads;
+    for (const Item& item : board.fixed) {
+        if (item.kind != ItemKind::pad || item.owner.empty()) continue;
+        const std::size_t dot = item.owner.find('.');
+        if (dot == std::string::npos || dot == 0 || dot + 1 >= item.owner.size()) continue;
+        part_pads[item.owner.substr(0, dot)].insert(item.owner.substr(dot + 1));
+    }
+    struct TapEntry {
+        std::size_t state = 0, term = 0;
+        std::string owner, ic_pin, target_pad;
+    };
+    std::map<std::pair<std::string, std::string>, std::vector<TapEntry>> groups;
+    for (std::size_t s = 0; s < states.size(); ++s) {
+        const State& st = states[s];
+        if (st.coupled) continue;
+        for (std::size_t t = 0; t < st.job.terminals.size(); ++t) {
+            if (t >= st.taps.size() || st.taps[t].empty()) continue;
+            if (st.job.plane && t < st.done.size() && st.done[t] != 0) continue;
+            if (!st.job.plane && t < st.sensed.size() && !st.sensed[t].empty()) continue;
+            std::string src_owner;
+            for (const std::size_t id : st.job.terminals[t].items)
+                if (board.taps.count(board.fixed[id].owner) != 0) {
+                    src_owner = board.fixed[id].owner;
+                    break;
+                }
+            if (src_owner.empty()) src_owner = board.fixed[st.job.terminals[t].items.front()].owner;
+            const std::string& dst_owner = board.fixed[st.taps[t].front()].owner;
+            const std::size_t sdot = src_owner.find('.');
+            const std::size_t ddot = dst_owner.find('.');
+            if (sdot == std::string::npos || sdot == 0 || sdot + 1 >= src_owner.size()) continue;
+            if (ddot == std::string::npos || ddot == 0 || ddot + 1 >= dst_owner.size()) continue;
+            const std::string ic_ref = src_owner.substr(0, sdot);
+            const std::string ic_pin = src_owner.substr(sdot + 1);
+            const std::string target_ref = dst_owner.substr(0, ddot);
+            const std::string target_pad = dst_owner.substr(ddot + 1);
+            const auto pit = part_pads.find(target_ref);
+            if (pit == part_pads.end() || pit->second.size() != 2) continue;
+            groups[{ic_ref, target_ref}].push_back({s, t, src_owner, ic_pin, target_pad});
+        }
+    }
+    std::vector<KelvinPair> out;
+    for (const auto& [key, entries] : groups) {
+        if (entries.size() != 2) continue;
+        const TapEntry& a = entries[0];
+        const TapEntry& b = entries[1];
+        if (a.ic_pin == b.ic_pin || a.target_pad == b.target_pad || states[a.state].job.net == states[b.state].job.net) continue;
+        const Point near_a = states[a.state].job.terminals[a.term].centre;
+        const Point near_b = states[b.state].job.terminals[b.term].centre;
+        const Point far_a = centre_of(board.fixed[states[a.state].taps[a.term].front()]);
+        const Point far_b = centre_of(board.fixed[states[b.state].taps[b.term].front()]);
+        const Point near_mid{(near_a.x + near_b.x) / 2, (near_a.y + near_b.y) / 2};
+        const Point far_mid{(far_a.x + far_b.x) / 2, (far_a.y + far_b.y) / 2};
+        out.push_back({a.state, a.term, b.state, b.term, a.owner, b.owner, key.first, key.second, length_of(near_mid, far_mid)});
+    }
+    std::stable_sort(out.begin(), out.end(), [](const KelvinPair& a, const KelvinPair& b) {
+        if (a.span != b.span) return a.span < b.span;
+        if (a.ic_ref != b.ic_ref) return a.ic_ref < b.ic_ref;
+        return a.target_ref < b.target_ref;
+    });
+    return out;
+}
+
+void route_kelvin_sense_pairs(World& world, RunSetup& setup, std::vector<State>& states, RunReport& report) {
+    const Board& board = world.board();
+    const std::vector<KelvinPair> pairs = kelvin_sense_pairs(board, states);
+    report.kelvin_pairs += pairs.size();
+    const auto measure_leg = [&](const std::vector<std::size_t>& items) {
+        double len = 0.0;
+        std::size_t vias = 0;
+        for (const std::size_t id : items) {
+            const Item& item = world.item(id);
+            if (item.kind == ItemKind::via) ++vias;
+            else if (item.kind == ItemKind::track && item.shape.count > 1) len += length_of(item.shape.core[0], item.shape.core[1]);
+        }
+        return std::make_pair(len, vias);
+    };
+    const auto commit_leg = [&](State& st, std::size_t term, const std::vector<std::size_t>& items) {
+        const auto [len, vias] = measure_leg(items);
+        st.kelvin_coupled = true;
+        st.items.insert(st.items.end(), items.begin(), items.end());
+        if (st.job.plane) {
+            if (st.done.empty()) {
+                st.done.assign(st.job.terminals.size(), 0);
+                st.drops.assign(st.job.terminals.size(), {});
+                st.leans.assign(st.job.terminals.size(), 0);
+            }
+            st.done[term] = 1;
+            st.drops[term] = items;
+            st.outcome.net = st.job.net;
+            st.outcome.links = st.job.terminals.size();
+            ++st.outcome.joined;
+            st.outcome.length += len;
+            st.outcome.vias += vias;
+        } else {
+            if (st.sensed.size() != st.job.terminals.size()) st.sensed.assign(st.job.terminals.size(), {});
+            st.sensed[term] = items;
+            st.sensed_length += len;
+            st.sensed_vias += vias;
+            st.outcome.net = st.job.net;
+            st.outcome.links = st.job.terminals.size() - 1;
+            ++st.outcome.joined;
+            st.outcome.length = st.sensed_length;
+            st.outcome.vias = st.sensed_vias;
+        }
+    };
+    for (const KelvinPair& pair : pairs) {
+        State& st_a = states[pair.state_a];
+        State& st_b = states[pair.state_b];
+        const bool a_done = st_a.job.plane ? (pair.term_a < st_a.done.size() && st_a.done[pair.term_a] != 0)
+                                           : (pair.term_a < st_a.sensed.size() && !st_a.sensed[pair.term_a].empty());
+        const bool b_done = st_b.job.plane ? (pair.term_b < st_b.done.size() && st_b.done[pair.term_b] != 0)
+                                           : (pair.term_b < st_b.sensed.size() && !st_b.sensed[pair.term_b].empty());
+        if (a_done || b_done) continue;
+        const std::size_t pair_mark = world.mark();
+        const std::vector<std::size_t> saved_stub_a = pair.term_a < st_a.stubs.size() ? st_a.stubs[pair.term_a] : std::vector<std::size_t>{};
+        const std::vector<std::size_t> saved_stub_b = pair.term_b < st_b.stubs.size() ? st_b.stubs[pair.term_b] : std::vector<std::size_t>{};
+        for (const std::size_t id : saved_stub_a)
+            if (world.present(id)) world.remove(id);
+        for (const std::size_t id : saved_stub_b)
+            if (world.present(id)) world.remove(id);
+        if (pair.term_a < st_a.stubs.size()) st_a.stubs[pair.term_a].clear();
+        if (pair.term_b < st_b.stubs.size()) st_b.stubs[pair.term_b].clear();
+        KelvinEnds ends;
+        ends.near_first = st_a.job.terminals[pair.term_a].items;
+        ends.near_second = st_b.job.terminals[pair.term_b].items;
+        ends.far_first = st_a.taps[pair.term_a];
+        ends.far_second = st_b.taps[pair.term_b];
+        ends.first_owner = pair.owner_a;
+        ends.second_owner = pair.owner_b;
+        const PairResult res = route_sense_pair(world, setup.search, st_a.job.net, st_b.job.net, ends);
+        report.opened += res.opened;
+        if (!res.coupled) {
+            world.rollback(pair_mark);
+            if (pair.term_a < st_a.stubs.size()) st_a.stubs[pair.term_a] = saved_stub_a;
+            if (pair.term_b < st_b.stubs.size()) st_b.stubs[pair.term_b] = saved_stub_b;
+            continue;
+        }
+        std::set<std::size_t> lifted_stubs(saved_stub_a.begin(), saved_stub_a.end());
+        lifted_stubs.insert(saved_stub_b.begin(), saved_stub_b.end());
+        if (!lifted_stubs.empty())
+            setup.search.lanes.erase(std::remove_if(setup.search.lanes.begin(), setup.search.lanes.end(),
+                                                    [&](const Lane& lane) { return lifted_stubs.count(lane.stub) != 0; }),
+                                     setup.search.lanes.end());
+        commit_leg(st_a, pair.term_a, res.first_items);
+        commit_leg(st_b, pair.term_b, res.second_items);
+        ++report.kelvin_coupled;
+    }
+}
+
 }
 
 void stitch_returns(World& world, const PairResult& laid, const std::string& name, RunReport& report, Keeper& keeper) {
@@ -4531,6 +4690,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
             if (total_healed > 0) tell("healed " + std::to_string(total_healed) + " acute bends and collinear segments");
         }
     };
+    route_kelvin_sense_pairs(world, setup, states, report);
+    if (report.kelvin_pairs > 0)
+        tell("Kelvin sense pairs coupled " + std::to_string(report.kelvin_coupled) + " of " + std::to_string(report.kelvin_pairs));
     if (setup.senses_alone) {
         for (const auto& entry : sensing) route(setup, states[entry.second], true);
         run_cleanup(false);
@@ -5059,7 +5221,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
         std::size_t better = 0;
         for (State& state : states) {
             const bool has_coupled = std::any_of(state.paths.begin(), state.paths.end(), [](const State::Laid& laid) { return laid.coupled; });
-            if (state.job.plane || state.coupled || has_coupled || (state.resumed && !setup.tidy_resumed) || state.outcome.joined != state.outcome.links || state.items.empty()) continue;
+            if (state.job.plane || state.coupled || state.kelvin_coupled || has_coupled || (state.resumed && !setup.tidy_resumed) || state.outcome.joined != state.outcome.links || state.items.empty()) continue;
             const std::size_t mark = world.mark();
             const State before = state;
             lift(world, state);
@@ -5191,6 +5353,8 @@ std::string RunReport::summary(const Board& board) const {
     out += "  differential pairs: " + std::to_string(coupled_pairs) + " of " + std::to_string(pairs) + " routed as coupled pairs, " +
            std::to_string(static_cast<long long>(std::llround(coupled_length / 1e6))) + " mm coupled and " +
            std::to_string(static_cast<long long>(std::llround(breakout_length / 1e6))) + " mm of breakout, laid in " + std::to_string(pair_rounds) + " orders\n";
+    if (kelvin_pairs > 0)
+        out += "  Kelvin sense pairs: " + std::to_string(kelvin_coupled) + " of " + std::to_string(kelvin_pairs) + " routed as coupled differential pairs\n";
     if (kept_pairs > 0) out += "    pairs whose two nets were joined whole on the board and are kept as they were laid: " + std::to_string(kept_pairs) + "\n";
     for (const std::string& row : loose_pairs) out += "    routed as two single tracks: " + row + "\n";
     std::vector<std::pair<double, std::string>> ranked = pair_skews;

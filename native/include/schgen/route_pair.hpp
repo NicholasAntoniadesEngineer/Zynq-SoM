@@ -25,11 +25,20 @@ inline constexpr NamedConstant pair_tap_span{"pair_tap_span", 2500000, "nm", "po
     "maximum span length for a secondary termination or ESD tap in a multi-terminal differential pair to drop directly onto the already-laid coupled trunk as a short matched breakout when no separate coupled spine fits"};
 inline constexpr NamedConstant pair_bump_cap{"pair_bump_cap", 2, "pair gaps", "policy",
     "initial cap on differential-pair length-matching meander height in multiples of pair gap so clean low-profile meanders are tried before wider excursions up to pair_flat"};
-inline constexpr std::array route_pair_registry{pair_reach, breakout_reach, pair_via_margin, pair_flat, spine_retries, pair_tap_span, pair_bump_cap};
+inline constexpr NamedConstant kelvin_min_reach{"kelvin_min_reach", 1500000, "nm", "policy",
+    "minimum breakout reach passed to find_spine for short Kelvin current-sense shunt differential pairs"};
+inline constexpr NamedConstant kelvin_offset_trim_steps{"kelvin_offset_trim_steps", 4, "steps", "policy",
+    "maximum endpoint trim steps tried on parallel companion-offset fallback polylines for Kelvin sense pairs"};
+inline constexpr std::array route_pair_registry{pair_reach, breakout_reach, pair_via_margin, pair_flat, spine_retries, pair_tap_span, pair_bump_cap, kelvin_min_reach, kelvin_offset_trim_steps};
 }
 
 struct PairEnds {
     std::vector<std::size_t> near_first, near_second, far_first, far_second;
+};
+
+struct KelvinEnds {
+    std::vector<std::size_t> near_first, near_second, far_first, far_second;
+    std::string first_owner, second_owner;
 };
 
 struct PairResult {
@@ -45,5 +54,6 @@ struct PairResult {
 
 void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, bool first_short_at_near);
 PairResult route_pair(World& world, const SearchSetup& setup, int first, int second, const PairEnds& ends);
+PairResult route_sense_pair(World& world, const SearchSetup& setup, int first, int second, const KelvinEnds& ends);
 
 }

@@ -244,7 +244,11 @@ private:
             Nm left = reach / options_.pitch, stride = 1;
             while (stride * 2 <= left) stride *= 2;
             const Nm start_pulled = kernel_.pulled_length();
-            Snapshot before = kernel_.snapshot();
+            const bool fast = unit_reserve_free(faller.unit);
+            std::vector<Move> orig;
+            std::optional<Snapshot> before;
+            if (fast) orig = unit_poses(faller.unit);
+            else before = kernel_.snapshot();
             while (stride > 0 && left > 0) {
                 if (stride > left) {
                     stride /= 2;
@@ -255,10 +259,12 @@ private:
                     if (kernel_.pulled_length() <= start_pulled + wire_slack) {
                         moved += static_cast<std::size_t>(stride);
                         left -= stride;
-                        before = kernel_.snapshot();
+                        if (fast) orig = unit_poses(faller.unit);
+                        else before = kernel_.snapshot();
                         continue;
                     }
-                    kernel_.restore(before);
+                    if (fast) kernel_.force(orig);
+                    else kernel_.restore(*before);
                 }
                 stride /= 2;
             }
@@ -382,11 +388,31 @@ private:
         return true;
     }
 
+    bool unit_reserve_free(std::size_t unit) const {
+        for (const std::size_t member : bundles_.units[unit])
+            if (!kernel_.parked(member) && !kernel_.movable_alone(member)) return false;
+        return true;
+    }
+
+    std::vector<Move> unit_poses(std::size_t unit) const {
+        std::vector<Move> orig;
+        orig.reserve(bundles_.units[unit].size());
+        for (const std::size_t member : bundles_.units[unit])
+            if (!kernel_.parked(member)) orig.push_back({member, kernel_.placement()[member]});
+        return orig;
+    }
+
     bool move_part(std::size_t part, const std::vector<Point>& offsets) {
-        if (kernel_.parked(part)) return false;
+        if (kernel_.parked(part) || problem_.parts[part].fixed) return false;
         const std::size_t limit = static_cast<std::size_t>(constants::relocate_choices.value);
         const Pose from = kernel_.placement()[part];
-        const Snapshot before = kernel_.snapshot();
+        const bool fast = kernel_.movable_alone(part);
+        std::optional<Snapshot> before;
+        if (!fast) before = kernel_.snapshot();
+        const auto revert = [&] {
+            if (fast) kernel_.force({{part, from}});
+            else kernel_.restore(*before);
+        };
         std::optional<Pose> best;
         Nm best_pulled = 0;
         std::size_t found = 0;
@@ -402,19 +428,27 @@ private:
                 best_pulled = pulled;
             }
             if (++found >= limit) break;
-            kernel_.restore(before);
+            revert();
             at_before = true;
         }
         if (!best) return false;
         if (!at_before && kernel_.placement()[part] == *best) return true;
-        if (!at_before) kernel_.restore(before);
+        if (!at_before) revert();
         return kernel_.move(part, *best);
     }
 
     bool move_unit(std::size_t unit, const std::vector<Point>& offsets) {
         if (waiting(unit)) return false;
         const std::size_t limit = static_cast<std::size_t>(constants::relocate_choices.value);
-        const Snapshot before = kernel_.snapshot();
+        const bool fast = unit_reserve_free(unit);
+        std::vector<Move> orig;
+        std::optional<Snapshot> before;
+        if (fast) orig = unit_poses(unit);
+        else before = kernel_.snapshot();
+        const auto revert = [&] {
+            if (fast) kernel_.force(orig);
+            else kernel_.restore(*before);
+        };
         std::optional<Point> best, current;
         Nm best_pulled = 0;
         std::size_t found = 0;
@@ -429,12 +463,12 @@ private:
                 best_pulled = pulled;
             }
             if (++found >= limit) break;
-            kernel_.restore(before);
+            revert();
             at_before = true;
         }
         if (!best) return false;
         if (!at_before && current == best) return true;
-        if (!at_before) kernel_.restore(before);
+        if (!at_before) revert();
         return kernel_.move_many(carried(unit, *best));
     }
 
