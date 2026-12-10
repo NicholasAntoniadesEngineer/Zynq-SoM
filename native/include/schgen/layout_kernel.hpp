@@ -80,6 +80,8 @@ const char* breach_name(Breach breach);
 class Kernel {
 public:
     Kernel(const Problem& problem, Placement placement);
+    Kernel(const Kernel& other);
+    Kernel& operator=(const Kernel&) = delete;
     const Problem& problem() const { return problem_; }
     const Placement& placement() const { return placement_; }
     const Board& board() const { return board_; }
@@ -111,6 +113,7 @@ public:
     }
     bool crowds_escape(std::size_t part, const Pose& pose) const;
     Probe probe(const std::vector<Move>& moves);
+    bool move_or_probe(const std::vector<Move>& moves, std::vector<std::size_t>& blockers);
     std::optional<Violation> breach(std::size_t part) const { return breach_at(part, 0, nullptr); }
     std::vector<Violation> breaches(std::size_t part) const;
     TapFigure tap_figure(const Tap& rule) const;
@@ -118,8 +121,14 @@ public:
     std::vector<Violation> violations() const;
     std::optional<Violation> rejection(std::size_t part, const Pose& pose) const;
     bool move(std::size_t part, const Pose& pose);
-    Nm routed_length() const { return routed_; }
-    Nm pulled_length() const { return pulled_; }
+    Nm routed_length() const {
+        flush_nets();
+        return routed_;
+    }
+    Nm pulled_length() const {
+        flush_nets();
+        return pulled_;
+    }
     Wirelength measured_wirelength() const;
     void verify() const;
     void set_checking(bool checking) { checking_ = checking; }
@@ -184,6 +193,8 @@ private:
     void fill_shape_exact(std::size_t part, const Pose& pose, Shape& shape) const;
     void fill_shape(std::size_t part, const Pose& pose, Shape& shape) const;
     bool fast_self_reject(std::size_t part, const ProtoShape& proto, const Pose& pose) const;
+    bool fast_rule_reject(std::size_t part, const ProtoShape& proto, const Pose& pose,
+                          const std::vector<char>* moved) const;
     static bool same_shape(const Shape& a, const Shape& b);
     static bool court_bounds_overlap(const Shape& a, const Shape& b);
     std::vector<ExitPad> exit_pads_of(const Variant& variant) const;
@@ -251,8 +262,10 @@ private:
     void carry_waiting(const std::vector<Move>& waiting);
     std::vector<Point> via_sites_at(std::size_t owner, const Pose& pose) const;
     void place(std::size_t part, const Pose& pose);
-    void refresh_nets(const std::vector<Move>& moves);
-    void refresh_nets_part(std::size_t part);
+    void mark_nets_dirty(const std::vector<Move>& moves);
+    void mark_nets_dirty_part(std::size_t part);
+    void flush_nets() const;
+    void rebind_where();
     void rebuild();
     void insert(std::size_t part);
     void remove(std::size_t part);
@@ -271,6 +284,8 @@ private:
     std::vector<std::vector<std::size_t>> flat_cells_;
     Nm flat_col0_ = 0, flat_row0_ = 0, flat_cols_ = 0, flat_rows_ = 0;
     bool has_obstacles_ = false;
+    bool obstacle_grid_ready_ = false;
+    Nm obstacle_col0_ = 0, obstacle_row0_ = 0, obstacle_cols_ = 0, obstacle_rows_ = 0;
     Box obstacles_bound_{};
     std::unordered_map<Key, std::vector<std::size_t>> obstacle_cells_;
     std::vector<std::vector<std::size_t>> obstacle_flat_cells_;
@@ -286,12 +301,19 @@ private:
     std::vector<char> has_diff_peer_;
     std::vector<std::vector<std::size_t>> diff_peers_;
     std::vector<std::vector<std::size_t>> part_routed_nets_;
-    std::vector<Nm> net_lengths_;
-    Nm routed_ = 0, pulled_ = 0, reach_ = 0;
+    mutable std::vector<Nm> net_lengths_;
+    mutable std::vector<char> net_dirty_;
+    mutable std::vector<std::size_t> dirty_net_list_;
+    mutable Nm routed_ = 0, pulled_ = 0;
+    Nm reach_ = 0;
     std::vector<std::uint64_t> tap_epochs_;
     std::vector<std::vector<std::vector<std::size_t>*>> where_;
     std::vector<std::array<Nm, 4>> where_range_;
     std::vector<Shape> spares_;
+    std::vector<Move> scratch_moves_, scratch_waiting_;
+    std::vector<Pose> scratch_before_;
+    std::vector<Box> scratch_boxes_;
+    std::vector<std::size_t> scratch_carried_;
     mutable std::vector<Point> scratch_points_;
     mutable std::vector<Nm> scratch_best_;
     mutable std::vector<char> scratch_used_, scratch_moved_;

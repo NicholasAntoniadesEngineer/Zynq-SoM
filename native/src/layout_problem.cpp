@@ -262,10 +262,12 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
     };
     std::vector<PadGap> holds;
     const auto own = [&](std::size_t part, std::size_t owner, std::vector<std::size_t> names, Nm reach,
-                         bool same_face = false, bool or_under = false, bool first = false) {
+                         bool same_face = false, bool or_under = false, bool first = false,
+                         LoopTier hot_tier = LoopTier::standard) {
         PadGap rule{owner, part, std::move(names), reach, Sense::at_most, "owner of " + problem.parts[part].reference,
                     true, false, reach, same_face, or_under, first};
         rule.member_names = member_slots_for(part, owner, rule.anchor_names);
+        rule.hot_tier = hot_tier;
         problem.constraints.soft_gaps.push_back(rule);
         rule.source = "hold of " + problem.parts[part].reference;
         rule.derived = true;
@@ -288,6 +290,7 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
         rule.path = true;
         rule.member_names = link.part_names;
         rule.track = link.track;
+        rule.hot_tier = link.hot_tier;
         problem.constraints.soft_gaps.push_back(rule);
         rule.source = "hold of " + rule.source;
         rule.derived = true;
@@ -508,6 +511,147 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
         for (const std::size_t member : members) divider_of[member] = node_id;
         divider_nodes.push_back({ic, static_cast<int>(net), std::move(members)});
     }
+    std::vector<char> regulator_ic(count, 0);
+    for (const Claim& claim : intent.claims)
+        if (claim.owner < count && (problem.parts[claim.part].field_source || claim.role == "switching"))
+            regulator_ic[claim.owner] = 1;
+    for (const PadGap& rule : gaps)
+        if (rule.anchor < count && rule.member < count && problem.parts[rule.member].field_source)
+            regulator_ic[rule.anchor] = 1;
+    for (const Net& net : problem.nets) {
+        if (net.category == Category::plane) continue;
+        std::vector<std::size_t> sources;
+        for (const Pin& pin : net.pins)
+            if (problem.parts[pin.part].field_source &&
+                std::find(sources.begin(), sources.end(), pin.part) == sources.end())
+                sources.push_back(pin.part);
+        if (sources.empty()) continue;
+        for (const Pin& pin : net.pins) {
+            const Part& item = problem.parts[pin.part];
+            if (item.part_class != PartClass::integrated_circuit || item.fanout_pins <= 2) continue;
+            if (std::any_of(sources.begin(), sources.end(), [&](std::size_t src) {
+                    return problem.parts[src].group == item.group;
+                }))
+                regulator_ic[pin.part] = 1;
+        }
+    }
+    for (const DividerNode& div : divider_nodes) {
+        if (!regulator_ic[div.ic]) continue;
+        for (const std::size_t member : div.members)
+            if (!problem.parts[member].field_source) problem.parts[member].field_sensitive = true;
+    }
+    struct GateDriveNode {
+        std::size_t ic = 0, fet = 0;
+        int ic_net = no_net, fet_net = no_net;
+        std::vector<std::size_t> members;
+    };
+    std::vector<GateDriveNode> gate_drive_nodes;
+    std::vector<std::optional<std::size_t>> gate_drive_of(count);
+    const auto gate_disqualifies = [&](const Part& item) {
+        return item.connector || item.module || item.part_class == PartClass::connector ||
+               item.part_class == PartClass::header || item.part_class == PartClass::module_connector ||
+               item.part_class == PartClass::control_switch || item.part_class == PartClass::crystal ||
+               item.part_class == PartClass::led;
+    };
+    for (std::size_t net = 0; net < problem.nets.size(); ++net) {
+        if (problem.nets[net].category != Category::signal || diff_net[net]) continue;
+        std::vector<std::size_t> unique;
+        for (const Pin& pin : problem.nets[net].pins) {
+            if (problem.parts[pin.part].part_class == PartClass::test_point) continue;
+            if (std::find(unique.begin(), unique.end(), pin.part) == unique.end()) unique.push_back(pin.part);
+        }
+        if (unique.size() <= 2 || unique.size() > max_div_degree) continue;
+        bool valid = true;
+        std::vector<std::size_t> ics, fets, members;
+        for (const std::size_t p : unique) {
+            const Part& item = problem.parts[p];
+            if (gate_disqualifies(item)) {
+                valid = false;
+                break;
+            }
+            if (item.part_class == PartClass::integrated_circuit && item.fanout_pins > 2) {
+                ics.push_back(p);
+            } else if (item.part_class == PartClass::transistor) {
+                fets.push_back(p);
+            } else if ((item.part_class == PartClass::resistor || item.part_class == PartClass::diode) &&
+                       item.pad_nets.size() == 2 && !on_path[p] && !item.fixed && !released[p]) {
+                members.push_back(p);
+            } else {
+                valid = false;
+                break;
+            }
+        }
+        if (!valid || ics.size() != 1 || fets.size() != 1 || members.empty()) continue;
+        const std::size_t ic = ics.front(), fet = fets.front();
+        if (shared_names(ic, static_cast<int>(net)).empty() || shared_names(fet, static_cast<int>(net)).empty())
+            continue;
+        std::vector<std::size_t> eligible;
+        for (const std::size_t member : members)
+            if (!divider_of[member] && !gate_drive_of[member]) eligible.push_back(member);
+        if (eligible.empty()) continue;
+        std::sort(eligible.begin(), eligible.end());
+        const std::size_t node_id = gate_drive_nodes.size();
+        for (const std::size_t member : eligible) gate_drive_of[member] = node_id;
+        gate_drive_nodes.push_back({ic, fet, static_cast<int>(net), static_cast<int>(net), std::move(eligible)});
+    }
+    const auto scan_gate_endpoint = [&](int net) -> std::tuple<bool, std::vector<std::size_t>, std::vector<std::size_t>> {
+        if (net == no_net || problem.nets[static_cast<std::size_t>(net)].category != Category::signal ||
+            diff_net[static_cast<std::size_t>(net)])
+            return {false, {}, {}};
+        std::vector<std::size_t> unique;
+        for (const Pin& pin : problem.nets[static_cast<std::size_t>(net)].pins) {
+            if (problem.parts[pin.part].part_class == PartClass::test_point) continue;
+            if (std::find(unique.begin(), unique.end(), pin.part) == unique.end()) unique.push_back(pin.part);
+        }
+        if (unique.size() < 2 || unique.size() > max_div_degree) return {false, {}, {}};
+        std::vector<std::size_t> ics, fets;
+        for (const std::size_t p : unique) {
+            const Part& item = problem.parts[p];
+            if (gate_disqualifies(item)) return {false, {}, {}};
+            if (item.part_class == PartClass::integrated_circuit && item.fanout_pins > 2) {
+                ics.push_back(p);
+            } else if (item.part_class == PartClass::transistor) {
+                fets.push_back(p);
+            } else if ((item.part_class == PartClass::resistor || item.part_class == PartClass::diode ||
+                        item.part_class == PartClass::capacitor) &&
+                       item.pad_nets.size() == 2) {
+            } else {
+                return {false, {}, {}};
+            }
+        }
+        return {true, std::move(ics), std::move(fets)};
+    };
+    for (std::size_t part = 0; part < count; ++part) {
+        const Part& item = problem.parts[part];
+        if ((item.part_class != PartClass::resistor && item.part_class != PartClass::diode) ||
+            item.pad_nets.size() != 2 || on_path[part] || item.fixed || released[part] || divider_of[part] ||
+            gate_drive_of[part])
+            continue;
+        const int n0 = item.pad_nets[0], n1 = item.pad_nets[1];
+        if (n0 == no_net || n1 == no_net || n0 == n1) continue;
+        const auto [ok0, ics0, fets0] = scan_gate_endpoint(n0);
+        const auto [ok1, ics1, fets1] = scan_gate_endpoint(n1);
+        if (!ok0 || !ok1) continue;
+        std::size_t ic = count, fet = count;
+        int ic_net = no_net, fet_net = no_net;
+        if (ics0.size() == 1 && fets0.empty() && fets1.size() == 1 && ics1.empty()) {
+            ic = ics0.front();
+            fet = fets1.front();
+            ic_net = n0;
+            fet_net = n1;
+        } else if (ics1.size() == 1 && fets1.empty() && fets0.size() == 1 && ics0.empty()) {
+            ic = ics1.front();
+            fet = fets0.front();
+            ic_net = n1;
+            fet_net = n0;
+        } else {
+            continue;
+        }
+        if (shared_names(ic, ic_net).empty() || shared_names(fet, fet_net).empty()) continue;
+        const std::size_t node_id = gate_drive_nodes.size();
+        gate_drive_of[part] = node_id;
+        gate_drive_nodes.push_back({ic, fet, ic_net, fet_net, {part}});
+    }
     for (std::size_t part = 0; part < count; ++part) {
         if (problem.parts[part].fixed || problem.parts[part].connector) continue;
         Ownership& entry = problem.ownership[part];
@@ -520,14 +664,15 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
                                           ? std::min(claimed[part]->reach, policy.local_loop_reach)
                                           : claimed[part]->reach;
                 const bool match_face = claimed[part]->same_face || can_match_face(part, ic);
-                own(part, ic, shared_names(ic, net_a), loop_reach, match_face, false, claimed[part]->first);
-                own(part, ic, shared_names(ic, net_b), loop_reach, match_face, false, false);
+                own(part, ic, shared_names(ic, net_a), loop_reach, match_face, false, claimed[part]->first,
+                    claimed[part]->hot_tier);
+                own(part, ic, shared_names(ic, net_b), loop_reach, match_face, false, false, claimed[part]->hot_tier);
                 continue;
             }
             if (const auto load = crystal_load_cap(part)) {
                 const auto [y, ic, xtal_net] = *load;
                 own(part, claimed[part]->owner, claimed[part]->names, claimed[part]->reach, claimed[part]->same_face,
-                    claimed[part]->or_under, claimed[part]->first);
+                    claimed[part]->or_under, claimed[part]->first, claimed[part]->hot_tier);
                 if (claimed[part]->owner == ic || claimed[part]->owner == y) {
                     const std::size_t other = claimed[part]->owner == ic ? y : ic;
                     const Nm loop_reach = policy.local_loop_reach > 0
@@ -543,8 +688,22 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
                                          ? std::min(claimed[part]->reach, default_loop_reach)
                                          : claimed[part]->reach;
                 const bool match_face = claimed[part]->same_face || can_match_face(part, div.ic);
-                own(part, div.ic, shared_names(div.ic, div.net), div_reach, match_face, false, claimed[part]->first);
+                own(part, div.ic, shared_names(div.ic, div.net), div_reach, match_face, false, claimed[part]->first,
+                    claimed[part]->hot_tier);
                 continue;
+            }
+            if (gate_drive_of[part]) {
+                const GateDriveNode& gate = gate_drive_nodes[*gate_drive_of[part]];
+                if (claimed[part]->owner == gate.ic || claimed[part]->owner == gate.fet) {
+                    const Nm gate_reach = default_loop_reach > 0
+                                              ? std::min(claimed[part]->reach, default_loop_reach)
+                                              : claimed[part]->reach;
+                    const int owner_net = claimed[part]->owner == gate.ic ? gate.ic_net : gate.fet_net;
+                    const bool match_face = claimed[part]->same_face || can_match_face(part, claimed[part]->owner);
+                    own(part, claimed[part]->owner, shared_names(claimed[part]->owner, owner_net), gate_reach,
+                        match_face, false, claimed[part]->first, claimed[part]->hot_tier);
+                    continue;
+                }
             }
             if (const auto rc = series_rc_partner(part)) {
                 const auto [partner, mid_net, other_cat, a_other_cat] = *rc;
@@ -554,11 +713,11 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
                                             : claimed[part]->reach;
                     own(part, claimed[part]->owner, claimed[part]->names, rc_reach,
                         claimed[part]->same_face || can_match_face(part, partner), claimed[part]->or_under,
-                        claimed[part]->first);
+                        claimed[part]->first, claimed[part]->hot_tier);
                     continue;
                 }
                 own(part, claimed[part]->owner, claimed[part]->names, claimed[part]->reach, claimed[part]->same_face,
-                    claimed[part]->or_under, claimed[part]->first);
+                    claimed[part]->or_under, claimed[part]->first, claimed[part]->hot_tier);
                 if (claimed[partner] && claimed[partner]->owner == claimed[part]->owner) {
                     const bool directed = (other_cat == Category::plane && a_other_cat != Category::plane) ||
                                           (other_cat == Category::power && a_other_cat == Category::signal) ||
@@ -571,7 +730,7 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
                 continue;
             }
             own(part, claimed[part]->owner, claimed[part]->names, claimed[part]->reach, claimed[part]->same_face,
-                claimed[part]->or_under, claimed[part]->first);
+                claimed[part]->or_under, claimed[part]->first, claimed[part]->hot_tier);
             continue;
         }
         const auto crystal_loop = problem.parts[part].part_class == PartClass::crystal ? local_ic_loop(part) : std::nullopt;
@@ -613,6 +772,13 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
             const DividerNode& div = divider_nodes[*divider_of[part]];
             entry = {Tie::signal, div.ic};
             own(part, div.ic, shared_names(div.ic, div.net), default_loop_reach, can_match_face(part, div.ic),
+                false, false);
+            continue;
+        }
+        if (gate_drive_of[part]) {
+            const GateDriveNode& gate = gate_drive_nodes[*gate_drive_of[part]];
+            entry = {Tie::signal, gate.ic};
+            own(part, gate.ic, shared_names(gate.ic, gate.ic_net), default_loop_reach, can_match_face(part, gate.ic),
                 false, false);
             continue;
         }
@@ -677,6 +843,24 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
             if (problem.ownership[follower].owner != div.ic) continue;
             const Nm div_reach = std::min(reach_of(follower), reach_of(lead));
             soft_tie(follower, lead, lead_names, div_reach, can_match_face(follower, lead));
+        }
+    }
+    const auto has_soft_tie = [&](std::size_t member, std::size_t anchor) {
+        return std::any_of(problem.constraints.soft_gaps.begin(), problem.constraints.soft_gaps.end(),
+                           [&](const PadGap& r) { return r.member == member && r.anchor == anchor && !r.path; });
+    };
+    for (const GateDriveNode& gate : gate_drive_nodes) {
+        for (const std::size_t member : gate.members) {
+            const Nm gate_reach = claimed[member]
+                                      ? (default_loop_reach > 0 ? std::min(claimed[member]->reach, default_loop_reach)
+                                                                : claimed[member]->reach)
+                                      : default_loop_reach;
+            if (!has_soft_tie(member, gate.ic))
+                soft_tie(member, gate.ic, shared_names(gate.ic, gate.ic_net), gate_reach,
+                         can_match_face(member, gate.ic));
+            if (!has_soft_tie(member, gate.fet))
+                soft_tie(member, gate.fet, shared_names(gate.fet, gate.fet_net), gate_reach,
+                         can_match_face(member, gate.fet));
         }
     }
     gaps.insert(gaps.end(), holds.begin(), holds.end());

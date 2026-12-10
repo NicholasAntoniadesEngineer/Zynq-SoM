@@ -11,7 +11,7 @@
 namespace schgen::layout {
 
 namespace constants {
-inline constexpr NamedConstant divider_max_degree{"divider_max_degree", 4, "parts", "policy",
+inline constexpr NamedConstant divider_max_degree{"divider_max_degree", 5, "parts", "policy",
     "maximum non-test-point parts on a single-IC-pin high-impedance passive divider node clustered tightly on the IC face"};
 inline constexpr std::array problem_registry{divider_max_degree};
 }
@@ -122,6 +122,8 @@ enum class Sense : std::uint8_t { at_most, at_least };
 
 enum class GroupMeasure : std::uint8_t { hull_gap, centre_distance };
 
+enum class LoopTier : std::uint8_t { standard, output_cap, boot_cap, input_cap, sw_inductor };
+
 struct PadGap {
     std::size_t anchor = 0, member = 0;
     std::vector<std::size_t> anchor_names;
@@ -133,6 +135,7 @@ struct PadGap {
     bool same_face = false, or_under = false, first = false, path = false;
     std::vector<std::size_t> member_names = {};
     Nm track = 0;
+    LoopTier hot_tier = LoopTier::standard;
 };
 
 struct NearestGap {
@@ -280,6 +283,7 @@ struct Claim {
     bool same_face = false, or_under = false, first = false;
     std::vector<std::size_t> part_names = {};
     Nm track = 0;
+    LoopTier hot_tier = LoopTier::standard;
 };
 struct Intent {
     std::vector<Claim> claims, paths;

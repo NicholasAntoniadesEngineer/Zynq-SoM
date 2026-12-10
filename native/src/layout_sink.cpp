@@ -590,7 +590,166 @@ struct Seat {
     bool within = false;
     std::size_t under_field = 0;
     double diff_span = 0.0;
+    std::size_t same_face_emi = 0;
+    std::size_t loop_cross = 0;
+    Nm tier = 0;
 };
+
+struct PartLocal {
+    Box gate{};
+    bool has_pads = false;
+    Box pad_hull{};
+    std::vector<Box> rule_boxes;
+    std::vector<std::vector<Box>> sib_boxes;
+    Box ret_box{};
+};
+
+Nm fast_squared_gap(const std::vector<Box>& anchor_boxes, const std::vector<Box>& local_member_boxes, Point at) {
+    Nm best = std::numeric_limits<Nm>::max();
+    for (const Box& first : anchor_boxes)
+        for (const Box& local : local_member_boxes)
+            best = std::min(best, squared_gap(first, shifted(local, at)));
+    return best;
+}
+
+bool box_in_under_region(const Box& cap, const Box& region, Nm margin) {
+    return std::min(cap.x1, region.x1) - std::max(cap.x0, region.x0) > margin &&
+           std::min(cap.y1, region.y1) - std::max(cap.y0, region.y0) > margin;
+}
+
+Box under_region_box(const Problem& problem, const Board& board, std::size_t owner, const Pose& owner_pose) {
+    const bool body = rules::under_region(problem.parts[owner].module) == rules::UnderRegion::module_body &&
+                      board.module_body.has_value();
+    return body ? *board.module_body : gate_at(problem, owner, owner_pose);
+}
+
+int orient_point(Point origin, Point a, Point b) {
+    const __int128 cross = static_cast<__int128>(a.x - origin.x) * (b.y - origin.y) -
+                           static_cast<__int128>(a.y - origin.y) * (b.x - origin.x);
+    return cross > 0 ? 1 : cross < 0 ? -1 : 0;
+}
+
+bool point_on_segment(Point a, Point b, Point p) {
+    return p.x >= std::min(a.x, b.x) && p.x <= std::max(a.x, b.x) &&
+           p.y >= std::min(a.y, b.y) && p.y <= std::max(a.y, b.y);
+}
+
+bool segments_hit_pts(Point a, Point b, Point c, Point d) {
+    if (a == c || a == d || b == c || b == d) return false;
+    const int o1 = orient_point(a, b, c), o2 = orient_point(a, b, d);
+    const int o3 = orient_point(c, d, a), o4 = orient_point(c, d, b);
+    if (o1 != o2 && o3 != o4) return true;
+    return (o1 == 0 && point_on_segment(a, b, c)) || (o2 == 0 && point_on_segment(a, b, d)) ||
+           (o3 == 0 && point_on_segment(c, d, a)) || (o4 == 0 && point_on_segment(c, d, b));
+}
+
+bool is_local_ic_loop_part(const Problem& problem, std::size_t part) {
+    const Part& subject = problem.parts[part];
+    if (subject.part_class == PartClass::crystal) {
+        std::vector<int> sig_nets;
+        for (const int net : subject.pad_nets) {
+            if (net == no_net || problem.nets[static_cast<std::size_t>(net)].category != Category::signal) continue;
+            if (std::find(sig_nets.begin(), sig_nets.end(), net) == sig_nets.end()) sig_nets.push_back(net);
+        }
+        return sig_nets.size() == 2;
+    }
+    if (subject.part_class != PartClass::capacitor && subject.part_class != PartClass::resistor) return false;
+    if (subject.pad_nets.size() != 2) return false;
+    const int n0 = subject.pad_nets[0], n1 = subject.pad_nets[1];
+    if (n0 == no_net || n1 == no_net || n0 == n1) return false;
+    return problem.nets[static_cast<std::size_t>(n0)].category == Category::signal &&
+           problem.nets[static_cast<std::size_t>(n1)].category == Category::signal;
+}
+
+const PadGap* primary_soft_rule(const Problem& problem, std::size_t part) {
+    const std::optional<std::size_t> owned =
+        part < problem.ownership.size() ? problem.ownership[part].owner : std::nullopt;
+    const PadGap* best = nullptr;
+    for (const PadGap& rule : problem.constraints.soft_gaps) {
+        if (rule.sense != Sense::at_most || rule.path || rule.member != part) continue;
+        if (owned && rule.anchor == *owned) {
+            if (!best || rule.limit < best->limit) best = &rule;
+        }
+    }
+    if (best) return best;
+    for (const PadGap& rule : problem.constraints.soft_gaps) {
+        if (rule.sense != Sense::at_most || rule.path || rule.member != part) continue;
+        if (!best || rule.limit < best->limit) best = &rule;
+    }
+    return best;
+}
+
+std::tuple<int, int, int> part_priority_rank(const Problem& problem, std::size_t part, const PadGap* rule) {
+    const int first = rule && rule->first ? 1 : 0;
+    const int source = problem.parts[part].field_source ? 1 : 0;
+    const int tier = rule ? static_cast<int>(rule->hot_tier) : 0;
+    return {first, source, tier};
+}
+
+bool can_evict_settled(const Problem& problem, std::size_t guest, const PadGap* guest_rule, std::size_t blocker) {
+    if (blocker == guest) return false;
+    const Part& item = problem.parts[blocker];
+    if (item.fixed || item.connector || item.fanout_pins > static_cast<int>(constants::small_pins.value))
+        return false;
+    if (guest_rule && blocker == guest_rule->anchor) return false;
+    const PadGap* blocker_rule = primary_soft_rule(problem, blocker);
+    if (!blocker_rule) return guest_rule != nullptr;
+    if (blocker_rule->first || item.field_source) return false;
+    const auto g_rank = part_priority_rank(problem, guest, guest_rule);
+    const auto b_rank = part_priority_rank(problem, blocker, blocker_rule);
+    if (g_rank > b_rank) return !guest_rule || guest_rule->limit <= blocker_rule->limit;
+    if (g_rank == b_rank && guest_rule && guest_rule->limit < blocker_rule->limit) return true;
+    return false;
+}
+
+std::optional<Probe> evictable_probe(Kernel& kernel, std::size_t guest, const Pose& seat,
+                                     const std::vector<char>& settled, bool allow_swap_lower_priority,
+                                     const PadGap* guest_rule = nullptr) {
+    const Problem& problem = kernel.problem();
+    Probe probe = kernel.probe({{guest, seat}});
+    if (!probe.placeable || probe.blockers.empty()) return std::nullopt;
+    const int small_limit = static_cast<int>(constants::small_pins.value);
+    for (const std::size_t blocker : probe.blockers) {
+        const Part& item = problem.parts[blocker];
+        if (item.fixed || item.connector || item.fanout_pins > small_limit || !kernel.movable_alone(blocker))
+            return std::nullopt;
+        if (guest_rule && blocker == guest_rule->anchor) return std::nullopt;
+        if (settled[blocker]) {
+            if (!allow_swap_lower_priority || !can_evict_settled(problem, guest, guest_rule, blocker))
+                return std::nullopt;
+        }
+    }
+    return probe;
+}
+
+bool repack_under_owner(Kernel& kernel, std::size_t blocker, const PadGap& blocker_rule, Nm pitch) {
+    const Problem& problem = kernel.problem();
+    const Pose& anchor = kernel.placement()[blocker_rule.anchor];
+    const std::vector<Box> pins = named_boxes(problem, blocker_rule.anchor, anchor, blocker_rule.anchor_names);
+    if (pins.empty()) return false;
+    Box pin = pins.front();
+    for (const auto& box : pins) pin = united(pin, box);
+    const Point target{(pin.x0 + pin.x1) / 2, (pin.y0 + pin.y1) / 2};
+    const Pose from = kernel.placement()[blocker];
+    const bool flips = may_sink(problem, kernel.placement(), blocker) || from.face == Face::bottom;
+    const Nm repack_reach = std::max(blocker_rule.limit, static_cast<Nm>(constants::aside_reach.value));
+    const Nm margin = 2 * to_nm(rules::constants::judging_resolution.value) + problem.rules.compare_guard;
+    const Box region = under_region_box(problem, kernel.board(), blocker_rule.anchor, anchor);
+    const Face under_face = opposite(anchor.face);
+    for (const Point by : seat_ring(pitch, repack_reach, {0, 0})) {
+        for (const Face face : {under_face, anchor.face}) {
+            if (face != from.face && !flips) continue;
+            for (int turn = 0; turn < turn_count; ++turn) {
+                const Pose pose{shifted(target, by), static_cast<Turn>(turn), face};
+                if (face != anchor.face && !box_in_under_region(gate_at(problem, blocker, pose), region, margin))
+                    continue;
+                if (kernel.crowds_escape(blocker, pose)) continue;
+                if (kernel.move(blocker, pose)) return true;
+            }
+        }
+    }
+    return false;
+}
 
 std::optional<std::pair<std::size_t, int>> plane_return_pad(const Problem& problem, std::size_t part) {
     const auto& nets = problem.parts[part].pad_nets;
@@ -652,26 +811,6 @@ std::vector<Box> owner_signal_lanes(const Problem& problem, std::size_t owner, c
     return lanes;
 }
 
-Nm seat_return_gap(const Problem& problem, std::size_t part, const Pose& pose, std::size_t return_pad,
-                   const std::vector<Box>& targets) {
-    if (targets.empty()) return 0;
-    const Box pad_box = placed(problem.footprints[problem.parts[part].footprint].on(pose.face).pads[return_pad].box,
-                               pose.at, pose.turn);
-    Nm best = std::numeric_limits<Nm>::max();
-    for (const Box& target : targets) best = std::min(best, squared_gap(pad_box, target));
-    return best == std::numeric_limits<Nm>::max() ? Nm{0} : static_cast<Nm>(std::sqrt(static_cast<double>(best)));
-}
-
-std::size_t seat_blocked_lanes(const Problem& problem, std::size_t part, const Pose& pose, Face owner_face,
-                               const std::vector<Box>& lanes) {
-    if (pose.face != owner_face || lanes.empty()) return 0;
-    const Box gate = gate_at(problem, part, pose);
-    std::size_t blocked = 0;
-    for (const Box& lane : lanes)
-        if (overlaps(gate, lane)) ++blocked;
-    return blocked;
-}
-
 bool segment_hits_box(Point a, Point b, const Box& box) {
     const Nm dx = b.x - a.x;
     const Nm dy = b.y - a.y;
@@ -693,17 +832,35 @@ bool segment_hits_box(Point a, Point b, const Box& box) {
            clip(-dy, a.y - box.y0) && clip(dy, box.y1 - a.y) && t0 < t1;
 }
 
-bool evicts(Kernel& kernel, std::size_t guest, const Pose& seat, const std::vector<char>& settled,
-            const std::vector<Point>& aside, std::size_t& moved_aside) {
+std::vector<Box> return_targets_for(const Kernel& kernel, std::size_t owner, const Pose& anchor, int plane_net) {
     const Problem& problem = kernel.problem();
-    const Probe probe = kernel.probe({{guest, seat}});
-    if (!probe.placeable || probe.blockers.empty()) return false;
-    for (const std::size_t blocker : probe.blockers) {
-        const Part& item = problem.parts[blocker];
-        if (settled[blocker] || item.fixed || item.connector ||
-            item.fanout_pins > static_cast<int>(constants::small_pins.value))
-            return false;
+    std::vector<Box> targets = owner_return_boxes(problem, owner, anchor, plane_net);
+    if (!targets.empty() || !problem.parts[owner].field_source) return targets;
+    if (owner < problem.ownership.size() && problem.ownership[owner].owner) {
+        const std::size_t reg = *problem.ownership[owner].owner;
+        if (reg != owner && !kernel.parked(reg))
+            targets = owner_return_boxes(problem, reg, kernel.placement()[reg], plane_net);
     }
+    if (!targets.empty()) return targets;
+    for (const int net_id : problem.parts[owner].pad_nets) {
+        if (net_id == no_net || problem.nets[static_cast<std::size_t>(net_id)].category == Category::plane) continue;
+        for (const Pin& pin : problem.nets[static_cast<std::size_t>(net_id)].pins) {
+            if (pin.part == owner || kernel.parked(pin.part)) continue;
+            const Part& candidate = problem.parts[pin.part];
+            if (candidate.part_class != PartClass::integrated_circuit || candidate.fanout_pins <= 2) continue;
+            if (candidate.group != problem.parts[owner].group) continue;
+            const std::vector<Box> extra = owner_return_boxes(problem, pin.part, kernel.placement()[pin.part], plane_net);
+            targets.insert(targets.end(), extra.begin(), extra.end());
+        }
+        if (!targets.empty()) break;
+    }
+    return targets;
+}
+
+bool apply_evict(Kernel& kernel, std::size_t guest, const Pose& seat, const Probe& probe,
+                 const std::vector<char>& settled, const std::vector<Point>& aside, std::size_t& moved_aside,
+                 Nm pitch, Nm radius, const PadGap* guest_rule) {
+    const Problem& problem = kernel.problem();
     const Box guest_box = gate_at(problem, guest, seat);
     const bool large_guest =
         std::max(guest_box.width(), guest_box.height()) / 2 > static_cast<Nm>(constants::aside_reach.value);
@@ -714,12 +871,24 @@ bool evicts(Kernel& kernel, std::size_t guest, const Pose& seat, const std::vect
         const std::size_t blocker = probe.blockers[index];
         sound = kernel.movable_alone(blocker) || kernel.release(blocker);
         if (!sound) break;
-        sound = steps_aside(kernel, blocker, aside);
-        if (!sound && large_guest) {
-            if (wide_aside.empty())
-                wide_aside = seat_ring(static_cast<Nm>(constants::far_pitch.value),
-                                       static_cast<Nm>(constants::wide_reach.value), {0, 0});
-            sound = steps_aside(kernel, blocker, wide_aside);
+        const PadGap* blocker_rule = primary_soft_rule(problem, blocker);
+        if (settled[blocker] && blocker_rule) {
+            std::size_t sub_moved = 0;
+            const Nm reseat_radius = std::max(blocker_rule->limit, radius);
+            sound = seat_faced(kernel, *blocker_rule, pitch, reseat_radius, false, sub_moved) &&
+                    squared_pad_gap(problem, *blocker_rule, kernel.placement()[blocker_rule->anchor],
+                                    kernel.placement()[blocker]) <= squared(blocker_rule->limit);
+        } else {
+            sound = steps_aside(kernel, blocker, aside);
+            if (!sound && guest_rule && guest_rule->or_under && blocker_rule &&
+                blocker_rule->anchor == guest_rule->anchor && blocker_rule->or_under && pitch > 0)
+                sound = repack_under_owner(kernel, blocker, *blocker_rule, pitch);
+            if (!sound && large_guest) {
+                if (wide_aside.empty())
+                    wide_aside = seat_ring(static_cast<Nm>(constants::far_pitch.value),
+                                           static_cast<Nm>(constants::wide_reach.value), {0, 0});
+                sound = steps_aside(kernel, blocker, wide_aside);
+            }
         }
     }
     sound = sound && !kernel.breach(guest);
@@ -731,6 +900,15 @@ bool evicts(Kernel& kernel, std::size_t guest, const Pose& seat, const std::vect
     }
     moved_aside += probe.blockers.size();
     return true;
+}
+
+bool evicts(Kernel& kernel, std::size_t guest, const Pose& seat, const std::vector<char>& settled,
+            const std::vector<Point>& aside, std::size_t& moved_aside) {
+    const auto probe = evictable_probe(kernel, guest, seat, settled, false, nullptr);
+    if (!probe) return false;
+    return apply_evict(kernel, guest, seat, *probe, settled, aside, moved_aside,
+                       static_cast<Nm>(constants::search_pitch.value),
+                       static_cast<Nm>(constants::ring_limit.value), nullptr);
 }
 
 }
@@ -761,10 +939,109 @@ std::size_t under_field_sources(const Kernel& kernel, std::size_t part, const Po
     return hits;
 }
 
+std::size_t same_face_emi_hits(const Kernel& kernel, std::size_t part, const Pose& pose) {
+    const Problem& problem = kernel.problem();
+    if (!problem.parts[part].field_sensitive || problem.parts[part].field_source) return 0;
+    const Box gate = gate_at(problem, part, pose);
+    const Nm emi_reach = static_cast<Nm>(constants::inductor_same_face_emi_reach.value);
+    std::size_t hits = 0;
+    for (std::size_t other = 0; other < problem.parts.size(); ++other) {
+        if (other == part || kernel.parked(other) || !problem.parts[other].field_source) continue;
+        const Pose& other_pose = kernel.placement()[other];
+        if (other_pose.face == pose.face && !gap_at_least(gate, gate_at(problem, other, other_pose), emi_reach)) ++hits;
+    }
+    return hits;
+}
+
+std::size_t local_loop_crosses(const Kernel& kernel, std::size_t part, const Pose& pose) {
+    const Problem& problem = kernel.problem();
+    const Part& subject = problem.parts[part];
+    int net0 = no_net, net1 = no_net;
+    if (subject.part_class == PartClass::crystal) {
+        std::vector<int> sig_nets;
+        for (const int net : subject.pad_nets) {
+            if (net == no_net || problem.nets[static_cast<std::size_t>(net)].category != Category::signal) continue;
+            if (std::find(sig_nets.begin(), sig_nets.end(), net) == sig_nets.end()) sig_nets.push_back(net);
+        }
+        if (sig_nets.size() != 2) return 0;
+        net0 = sig_nets[0];
+        net1 = sig_nets[1];
+    } else if (subject.part_class == PartClass::capacitor || subject.part_class == PartClass::resistor) {
+        if (subject.pad_nets.size() != 2) return 0;
+        net0 = subject.pad_nets[0];
+        net1 = subject.pad_nets[1];
+        if (net0 == no_net || net1 == no_net || net0 == net1) return 0;
+        if (problem.nets[static_cast<std::size_t>(net0)].category != Category::signal ||
+            problem.nets[static_cast<std::size_t>(net1)].category != Category::signal)
+            return 0;
+    } else {
+        return 0;
+    }
+    const Net& first_net = problem.nets[static_cast<std::size_t>(net0)];
+    const Net& second_net = problem.nets[static_cast<std::size_t>(net1)];
+    std::vector<std::size_t> shared_ics;
+    for (const Pin& pin : first_net.pins) {
+        const std::size_t ic = pin.part;
+        if (ic == part || kernel.parked(ic) || problem.parts[ic].part_class != PartClass::integrated_circuit ||
+            problem.parts[ic].fanout_pins <= 2)
+            continue;
+        if (std::find(shared_ics.begin(), shared_ics.end(), ic) != shared_ics.end()) continue;
+        if (std::any_of(second_net.pins.begin(), second_net.pins.end(), [&](const Pin& p) { return p.part == ic; }))
+            shared_ics.push_back(ic);
+    }
+    if (shared_ics.empty()) return 0;
+    std::size_t chosen = shared_ics.front();
+    if (part < problem.ownership.size() && problem.ownership[part].owner &&
+        std::find(shared_ics.begin(), shared_ics.end(), *problem.ownership[part].owner) != shared_ics.end())
+        chosen = *problem.ownership[part].owner;
+    const Variant& part_var = problem.footprints[subject.footprint].on(pose.face);
+    const auto part_centroid = [&](int net) -> std::optional<Point> {
+        __int128 sx = 0, sy = 0;
+        std::size_t cnt = 0;
+        for (std::size_t pad = 0; pad < part_var.pads.size(); ++pad) {
+            if (subject.pad_nets[pad] != net) continue;
+            const Point c = placed(part_var.pads[pad].centre, pose.at, pose.turn);
+            sx += c.x;
+            sy += c.y;
+            ++cnt;
+        }
+        if (cnt == 0) return std::nullopt;
+        return Point{static_cast<Nm>(sx / static_cast<__int128>(cnt)),
+                     static_cast<Nm>(sy / static_cast<__int128>(cnt))};
+    };
+    const auto p0 = part_centroid(net0);
+    const auto p1 = part_centroid(net1);
+    if (!p0 || !p1) return 0;
+    const Pose& ic_pose = kernel.placement()[chosen];
+    const Variant& ic_var = problem.footprints[problem.parts[chosen].footprint].on(ic_pose.face);
+    const auto nearest_ic = [&](const Net& net, Point from_pt) -> std::optional<Point> {
+        std::optional<Point> best;
+        double best_d = std::numeric_limits<double>::infinity();
+        for (const Pin& pin : net.pins) {
+            if (pin.part != chosen) continue;
+            const Point c = placed(ic_var.pads[pin.pad].centre, ic_pose.at, ic_pose.turn);
+            const double d = std::hypot(static_cast<double>(c.x - from_pt.x), static_cast<double>(c.y - from_pt.y));
+            if (d < best_d) {
+                best_d = d;
+                best = c;
+            }
+        }
+        return best;
+    };
+    const auto ic0 = nearest_ic(first_net, *p0);
+    const auto ic1 = nearest_ic(second_net, *p1);
+    if (!ic0 || !ic1) return 0;
+    return segments_hit_pts(*p0, *ic0, *p1, *ic1) ? 1 : 0;
+}
+
 std::vector<SwCorridor> diff_pair_corridors(const Kernel& kernel, std::size_t owner, Pose anchor, std::size_t part) {
+    return diff_pair_corridors(kernel, owner, anchor, part, diff_pair_nets(kernel.problem()));
+}
+
+std::vector<SwCorridor> diff_pair_corridors(const Kernel& kernel, std::size_t owner, Pose anchor, std::size_t part,
+                                            const std::vector<std::pair<std::size_t, std::size_t>>& pairs) {
     std::vector<SwCorridor> corridors;
     const Problem& problem = kernel.problem();
-    const auto pairs = diff_pair_nets(problem);
     if (pairs.empty()) return corridors;
     const Part& owner_part = problem.parts[owner];
     const auto& member_nets = problem.parts[part].pad_nets;
@@ -1072,16 +1349,52 @@ bool seat_faced(Kernel& kernel, const PadGap& rule, Nm pitch, Nm radius, bool ev
     const Point target{(pin.x0 + pin.x1) / 2, (pin.y0 + pin.y1) / 2};
     const Pose from = kernel.placement()[part];
     const bool flips = may_sink(problem, kernel.placement(), part) || from.face == Face::bottom;
-    std::vector<Seat> seats;
-    for (const Point by : seat_ring(pitch, radius, {0, 0}))
-        for (const Face face : {Face::top, Face::bottom}) {
-            if (face != from.face && !flips) continue;
-            for (int turn = 0; turn < turn_count; ++turn) {
-                const Pose pose{shifted(target, by), static_cast<Turn>(turn), face};
-                if (!pair_faced_under(problem, kernel.board(), rule.anchor, anchor, part, pose, rule.or_under)) continue;
-                seats.push_back({pose, squared_pad_gap(problem, rule, anchor, pose)});
+    const Box outline = kernel.board().outline();
+    const Box pad_limit = grown(outline, -problem.rules.edge_clearance);
+    const Box gate_limit = grown(outline, -problem.rules.edge_setback);
+    const Part& part_item = problem.parts[part];
+    const Box owner_region = under_region_box(problem, kernel.board(), rule.anchor, anchor);
+    const Nm under_margin = 2 * to_nm(rules::constants::judging_resolution.value) + problem.rules.compare_guard;
+    std::array<std::array<PartLocal, turn_count>, 2> locals;
+    for (int f = 0; f < 2; ++f) {
+        const Face face = f == 0 ? Face::top : Face::bottom;
+        const Variant& var = problem.footprints[part_item.footprint].on(face);
+        const std::size_t mcount = rule.member_names.empty() ? var.name_boxes.size() : rule.member_names.size();
+        for (int t = 0; t < turn_count; ++t) {
+            const Turn turn = static_cast<Turn>(t);
+            PartLocal& loc = locals[static_cast<std::size_t>(f)][static_cast<std::size_t>(t)];
+            loc.gate = turned(var.gate_box, turn);
+            if (var.pad_hull) {
+                loc.has_pads = true;
+                loc.pad_hull = turned(*var.pad_hull, turn);
+            }
+            loc.rule_boxes.reserve(mcount);
+            for (std::size_t b = 0; b < mcount; ++b) {
+                const std::size_t bi = rule.member_names.empty() ? b : rule.member_names[b];
+                loc.rule_boxes.push_back(turned(var.name_boxes[bi], turn));
             }
         }
+    }
+    std::vector<Seat> seats;
+    for (const Point by : seat_ring(pitch, radius, {0, 0})) {
+        const Point at = shifted(target, by);
+        for (const Face face : {Face::top, Face::bottom}) {
+            if (face != from.face && !flips) continue;
+            if (rule.same_face && !rule.or_under && face != anchor.face) continue;
+            const std::size_t fi = face == Face::top ? 0 : 1;
+            for (int turn = 0; turn < turn_count; ++turn) {
+                const PartLocal& loc = locals[fi][static_cast<std::size_t>(turn)];
+                const Box gate = shifted(loc.gate, at);
+                if (loc.has_pads && !inside(shifted(loc.pad_hull, at), pad_limit)) continue;
+                if (!part_item.edge && problem.rules.edge_setback > 0 && !inside(gate, gate_limit)) continue;
+                if (!part_item.edge && !loc.has_pads && !inside(gate, outline)) continue;
+                if (rule.same_face && face != anchor.face && !box_in_under_region(gate, owner_region, under_margin))
+                    continue;
+                const Pose pose{at, static_cast<Turn>(turn), face};
+                seats.push_back({pose, fast_squared_gap(pins, loc.rule_boxes, at)});
+            }
+        }
+    }
     std::stable_sort(seats.begin(), seats.end(), [](const Seat& a, const Seat& b) { return a.gap < b.gap; });
     const std::vector<char> settled(problem.parts.size(), 0);
     const std::vector<Point> aside = seat_ring(pitch, static_cast<Nm>(constants::aside_reach.value), {0, 0});
@@ -1090,8 +1403,11 @@ bool seat_faced(Kernel& kernel, const PadGap& rule, Nm pitch, Nm radius, bool ev
         if (kernel.crowds_escape(part, seat.pose)) continue;
         if (kernel.move(part, seat.pose)) return true;
         if (evict && tries < static_cast<std::size_t>(constants::evict_tries.value)) {
+            const auto probe = evictable_probe(kernel, part, seat.pose, settled, false, &rule);
+            if (!probe) continue;
             ++tries;
-            if (evicts(kernel, part, seat.pose, settled, aside, moved_aside)) return true;
+            if (apply_evict(kernel, part, seat.pose, *probe, settled, aside, moved_aside, pitch, radius, &rule))
+                return true;
         }
     }
     return false;
@@ -1461,6 +1777,7 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
                pair_faced_under(problem, kernel.board(), rule.anchor, anchor, rule.member, member, rule.or_under);
     };
     const auto met = [&](const PadGap& rule) {
+        if (kernel.parked(rule.anchor) || kernel.parked(rule.member)) return false;
         if (!faced(rule, kernel.placement()[rule.anchor], kernel.placement()[rule.member])) return false;
         return squared_pad_gap(problem, rule, kernel.placement()[rule.anchor], kernel.placement()[rule.member]) <=
                squared(rule.limit);
@@ -1468,15 +1785,23 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
     std::vector<std::size_t> order;
     for (std::size_t index = 0; index < rules.size(); ++index)
         if (rules[index].sense == Sense::at_most && !rules[index].path) order.push_back(index);
+    const auto effective_tier = [&](const PadGap& rule) {
+        return rule.hot_tier != LoopTier::standard
+                   ? rule.hot_tier
+                   : (problem.parts[rule.member].field_source ? LoopTier::sw_inductor : LoopTier::standard);
+    };
     std::stable_sort(order.begin(), order.end(),
                      [&](std::size_t a, std::size_t b) {
                          if (rules[a].first != rules[b].first) return rules[a].first;
-                         const bool sw_a = problem.parts[rules[a].member].field_source;
-                         const bool sw_b = problem.parts[rules[b].member].field_source;
-                         if (sw_a != sw_b) return sw_a;
+                         const LoopTier ta = effective_tier(rules[a]), tb = effective_tier(rules[b]);
+                         if (ta != tb) return ta > tb;
+                         if (rules[a].same_face != rules[b].same_face) return rules[a].same_face;
                          return rules[a].limit < rules[b].limit;
                      });
     const auto all_diff_pairs = diff_pair_nets(problem);
+    std::vector<std::size_t> field_source_parts;
+    for (std::size_t p = 0; p < problem.parts.size(); ++p)
+        if (problem.parts[p].field_source) field_source_parts.push_back(p);
     for (const std::size_t index : order)
         if (met(rules[index])) ++report.met_before;
     std::vector<char> settled(problem.parts.size(), 0);
@@ -1505,20 +1830,89 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
                 sibs.push_back(&other);
         return sibs;
     };
+    const auto sib_anchor_met = [&](std::size_t sib_anchor, std::size_t primary_anchor) {
+        for (const PadGap& r : rules) {
+            if (r.sense != Sense::at_most || r.path || r.member != sib_anchor) continue;
+            const bool is_owner = r.anchor == primary_anchor ||
+                                  (sib_anchor < problem.ownership.size() && problem.ownership[sib_anchor].owner == r.anchor);
+            if (is_owner && !met(r)) return false;
+        }
+        return true;
+    };
+    const Box outline = kernel.board().outline();
+    const Box pad_limit = grown(outline, -problem.rules.edge_clearance);
+    const Box gate_limit = grown(outline, -problem.rules.edge_setback);
+    const Nm under_margin = 2 * to_nm(rules::constants::judging_resolution.value) + problem.rules.compare_guard;
+    const Nm emi_reach = static_cast<Nm>(constants::inductor_same_face_emi_reach.value);
+    const double tol = constants::loop_gap_tolerance.value;
+    const double lane_penalty = constants::escape_lane_penalty.value;
+    const double diff_penalty = constants::diff_corridor_penalty.value;
+    const double sw_penalty = constants::sw_corridor_penalty.value;
+    const double emi_penalty = constants::inductor_same_face_emi_penalty.value;
+    const auto build_source_boxes = [&](std::size_t self) {
+        std::array<std::vector<Box>, 2> boxes;
+        for (const std::size_t src : field_source_parts) {
+            if (src == self || kernel.parked(src)) continue;
+            const Pose& sp = kernel.placement()[src];
+            boxes[sp.face == Face::top ? 0 : 1].push_back(gate_at(problem, src, sp));
+        }
+        return boxes;
+    };
+    const auto count_corridors_box = [](const Box& gate, Face pose_face, Face owner_face,
+                                        const std::vector<SwCorridor>& corridors) -> std::size_t {
+        if (pose_face != owner_face || corridors.empty()) return 0;
+        std::size_t blocked = 0;
+        for (const SwCorridor& corridor : corridors)
+            if (segment_hits_box(corridor.from, corridor.to, grown(gate, corridor.half_width))) ++blocked;
+        return blocked;
+    };
+    const auto count_lanes_box = [](const Box& gate, Face pose_face, Face owner_face,
+                                    const std::vector<Box>& lanes) -> std::size_t {
+        if (pose_face != owner_face || lanes.empty()) return 0;
+        std::size_t blocked = 0;
+        for (const Box& lane : lanes)
+            if (overlaps(gate, lane)) ++blocked;
+        return blocked;
+    };
     for (const std::size_t index : order) {
         const PadGap& rule = rules[index];
         const std::size_t part = rule.member;
+        const Part& part_item = problem.parts[part];
         const std::vector<const PadGap*> sibs = part_siblings(rule);
         const Pose from = kernel.placement()[part];
         const Pose& anchor = kernel.placement()[rule.anchor];
-        const std::vector<SwCorridor> diff_corridors = diff_pair_corridors(kernel, rule.anchor, anchor, part);
+        const std::vector<SwCorridor> diff_corridors =
+            diff_pair_corridors(kernel, rule.anchor, anchor, part, all_diff_pairs);
         const std::vector<SwCorridor> sw_corridors = sw_node_corridors(kernel, rule.anchor, anchor, part);
-        const std::size_t start_blocked_diff = blocked_sw_corridors(problem, part, from, anchor.face, diff_corridors);
-        const std::size_t start_blocked_sw = blocked_sw_corridors(problem, part, from, anchor.face, sw_corridors);
-        const std::size_t start_under_field = under_field_sources(kernel, part, from);
+        const auto source_boxes = build_source_boxes(part);
+        const bool check_under = !part_item.field_source && !part_item.field_sensitive && !field_source_parts.empty();
+        const bool check_emi = part_item.field_sensitive && !part_item.field_source && !field_source_parts.empty();
+        const bool check_loop_cross = is_local_ic_loop_part(problem, part);
+        const auto count_under = [&](const Box& gate, Face face) -> std::size_t {
+            if (!check_under) return 0;
+            const auto& opp = source_boxes[face == Face::top ? 1 : 0];
+            std::size_t hits = 0;
+            for (const Box& sb : opp)
+                if (overlaps(gate, sb)) ++hits;
+            return hits;
+        };
+        const auto count_emi = [&](const Box& gate, Face face) -> std::size_t {
+            if (!check_emi) return 0;
+            const auto& same = source_boxes[face == Face::top ? 0 : 1];
+            std::size_t hits = 0;
+            for (const Box& sb : same)
+                if (!gap_at_least(gate, sb, emi_reach)) ++hits;
+            return hits;
+        };
+        const Box from_gate = gate_at(problem, part, from);
+        const std::size_t start_blocked_diff = count_corridors_box(from_gate, from.face, anchor.face, diff_corridors);
+        const std::size_t start_blocked_sw = count_corridors_box(from_gate, from.face, anchor.face, sw_corridors);
+        const std::size_t start_under_field = count_under(from_gate, from.face);
+        const std::size_t start_same_face_emi = count_emi(from_gate, from.face);
+        const std::size_t start_loop_cross = check_loop_cross ? local_loop_crosses(kernel, part, from) : 0;
         std::vector<std::pair<std::size_t, std::size_t>> part_diff_pairs;
         if (rule.first && !all_diff_pairs.empty()) {
-            const auto& pnets = problem.parts[part].pad_nets;
+            const auto& pnets = part_item.pad_nets;
             for (const auto& [net_p, net_n] : all_diff_pairs)
                 if (std::find(pnets.begin(), pnets.end(), static_cast<int>(net_p)) != pnets.end() &&
                     std::find(pnets.begin(), pnets.end(), static_cast<int>(net_n)) != pnets.end())
@@ -1558,13 +1952,12 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
         const bool center_diff = diff_first && !diff_targets.empty();
         const auto diff_span_of = [&](const Pose& pose) -> double {
             if (!center_diff) return 0.0;
-            const Part& item = problem.parts[part];
-            const Variant& var = problem.footprints[item.footprint].on(pose.face);
+            const Variant& var = problem.footprints[part_item.footprint].on(pose.face);
             double total = 0.0;
             for (const auto& [pair, centres] : diff_targets) {
                 std::optional<Box> span;
                 for (std::size_t pad = 0; pad < var.pads.size(); ++pad) {
-                    const int net = item.pad_nets[pad];
+                    const int net = part_item.pad_nets[pad];
                     if (net != static_cast<int>(pair.first) && net != static_cast<int>(pair.second)) continue;
                     const Box box = placed(var.pads[pad].copper(), pose.at, pose.turn);
                     span = span ? united(*span, box) : box;
@@ -1581,123 +1974,192 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
         const bool all_met_start = met(rule) && std::all_of(sibs.begin(), sibs.end(), [&](const PadGap* sib) { return met(*sib); });
         const bool same_face_start = from.face == anchor.face;
         if (sibs.empty()) {
-            if (met(rule) && start_blocked_diff == 0 && start_blocked_sw == 0 && start_under_field == 0 && !center_diff) {
+            if (met(rule) && start_blocked_diff == 0 && start_blocked_sw == 0 && start_under_field == 0 &&
+                start_same_face_emi == 0 && start_loop_cross == 0 && !center_diff) {
                 settled[part] = 1;
                 continue;
             }
         } else if (settled[part] && all_met_start && same_face_start && start_blocked_diff == 0 &&
-                   start_blocked_sw == 0 && start_under_field == 0 && !center_diff) {
+                   start_blocked_sw == 0 && start_under_field == 0 && start_same_face_emi == 0 &&
+                   start_loop_cross == 0 && !center_diff) {
             continue;
         }
         ++report.wanted;
-        const auto all_faced = [&](const Pose& pose) {
-            return faced(rule, anchor, pose) &&
-                   std::all_of(sibs.begin(), sibs.end(), [&](const PadGap* sib) {
-                       return faced(*sib, kernel.placement()[sib->anchor], pose);
-                   });
+        const std::vector<Box> anchor_boxes = named_boxes(problem, rule.anchor, anchor, rule.anchor_names);
+        std::vector<std::vector<Box>> sib_anchor_boxes;
+        sib_anchor_boxes.reserve(sibs.size());
+        std::vector<Box> sib_regions;
+        sib_regions.reserve(sibs.size());
+        std::vector<Face> sib_faces;
+        sib_faces.reserve(sibs.size());
+        std::vector<Box> pins = anchor_boxes;
+        for (const PadGap* sib : sibs) {
+            const Pose& sp = kernel.placement()[sib->anchor];
+            sib_faces.push_back(sp.face);
+            sib_regions.push_back(under_region_box(problem, kernel.board(), sib->anchor, sp));
+            std::vector<Box> extra = named_boxes(problem, sib->anchor, sp, sib->anchor_names);
+            if (sib_anchor_met(sib->anchor, rule.anchor))
+                pins.insert(pins.end(), extra.begin(), extra.end());
+            sib_anchor_boxes.push_back(std::move(extra));
+        }
+        if (pins.empty()) continue;
+        Box pin = pins.front();
+        for (const auto& box : pins) pin = united(pin, box);
+        const Point target{(pin.x0 + pin.x1) / 2, (pin.y0 + pin.y1) / 2};
+        const Box owner_region = under_region_box(problem, kernel.board(), rule.anchor, anchor);
+        const auto ret_pad = plane_return_pad(problem, part);
+        const std::vector<Box> ret_targets = ret_pad ? return_targets_for(kernel, rule.anchor, anchor, ret_pad->second)
+                                                     : std::vector<Box>{};
+        const std::vector<Box> sig_lanes = owner_signal_lanes(problem, rule.anchor, anchor, part);
+        std::array<std::array<PartLocal, turn_count>, 2> locals;
+        for (int f = 0; f < 2; ++f) {
+            const Face face = f == 0 ? Face::top : Face::bottom;
+            const Variant& var = problem.footprints[part_item.footprint].on(face);
+            const std::size_t mcount = rule.member_names.empty() ? var.name_boxes.size() : rule.member_names.size();
+            for (int t = 0; t < turn_count; ++t) {
+                const Turn turn = static_cast<Turn>(t);
+                PartLocal& loc = locals[static_cast<std::size_t>(f)][static_cast<std::size_t>(t)];
+                loc.gate = turned(var.gate_box, turn);
+                if (var.pad_hull) {
+                    loc.has_pads = true;
+                    loc.pad_hull = turned(*var.pad_hull, turn);
+                }
+                loc.rule_boxes.reserve(mcount);
+                for (std::size_t b = 0; b < mcount; ++b) {
+                    const std::size_t bi = rule.member_names.empty() ? b : rule.member_names[b];
+                    loc.rule_boxes.push_back(turned(var.name_boxes[bi], turn));
+                }
+                loc.sib_boxes.resize(sibs.size());
+                for (std::size_t si = 0; si < sibs.size(); ++si) {
+                    const PadGap* sib = sibs[si];
+                    const std::size_t sc = sib->member_names.empty() ? var.name_boxes.size() : sib->member_names.size();
+                    loc.sib_boxes[si].reserve(sc);
+                    for (std::size_t b = 0; b < sc; ++b) {
+                        const std::size_t bi = sib->member_names.empty() ? b : sib->member_names[b];
+                        loc.sib_boxes[si].push_back(turned(var.name_boxes[bi], turn));
+                    }
+                }
+                if (ret_pad) loc.ret_box = turned(var.pads[ret_pad->first].box, turn);
+            }
+        }
+        const auto all_faced_fast = [&](const Box& gate, Face face) {
+            if (rule.same_face && face != anchor.face) {
+                if (!rule.or_under || !box_in_under_region(gate, owner_region, under_margin)) return false;
+            }
+            for (std::size_t si = 0; si < sibs.size(); ++si) {
+                if (!sibs[si]->same_face || face == sib_faces[si]) continue;
+                if (!sibs[si]->or_under || !box_in_under_region(gate, sib_regions[si], under_margin)) return false;
+            }
+            return true;
         };
         struct GapScore {
             Nm worst = 0, total = 0;
             double sum_euclid = 0.0;
             bool ok = false;
         };
-        const auto measure = [&](const Pose& pose) {
-            const Nm first_sq = squared_pad_gap(problem, rule, anchor, pose);
+        const Nm rule_limit_sq = squared(rule.limit);
+        std::vector<Nm> sib_limit_sq;
+        sib_limit_sq.reserve(sibs.size());
+        for (const PadGap* sib : sibs) sib_limit_sq.push_back(squared(sib->limit));
+        const auto measure_fast = [&](const PartLocal& loc, Point at) {
+            const Nm first_sq = fast_squared_gap(anchor_boxes, loc.rule_boxes, at);
             Nm worst = first_sq;
             Nm total = first_sq;
             double sum_euclid = first_sq == std::numeric_limits<Nm>::max()
                                     ? std::numeric_limits<double>::infinity()
                                     : std::sqrt(static_cast<double>(first_sq));
-            bool ok = first_sq <= squared(rule.limit);
-            for (const PadGap* sib : sibs) {
-                const Nm sib_gap = squared_pad_gap(problem, *sib, kernel.placement()[sib->anchor], pose);
+            bool ok = first_sq <= rule_limit_sq;
+            for (std::size_t si = 0; si < sibs.size(); ++si) {
+                const Nm sib_gap = fast_squared_gap(sib_anchor_boxes[si], loc.sib_boxes[si], at);
                 worst = std::max(worst, sib_gap);
                 total += sib_gap;
                 sum_euclid += sib_gap == std::numeric_limits<Nm>::max()
                                   ? std::numeric_limits<double>::infinity()
                                   : std::sqrt(static_cast<double>(sib_gap));
-                ok = ok && sib_gap <= squared(sib->limit);
+                ok = ok && sib_gap <= sib_limit_sq[si];
             }
             return GapScore{worst, total, sum_euclid, ok};
         };
-        const GapScore start = measure(from);
+        const PartLocal& from_loc = locals[from.face == Face::top ? 0 : 1][static_cast<std::size_t>(from.turn)];
+        const GapScore start = measure_fast(from_loc, from.at);
         const Nm before = start.worst, before_sum = start.total;
-        std::vector<Box> pins = named_boxes(problem, rule.anchor, anchor, rule.anchor_names);
-        for (const PadGap* sib : sibs) {
-            const std::vector<Box> extra =
-                named_boxes(problem, sib->anchor, kernel.placement()[sib->anchor], sib->anchor_names);
-            pins.insert(pins.end(), extra.begin(), extra.end());
-        }
-        if (pins.empty()) continue;
-        Box pin = pins.front();
-        for (const auto& box : pins) pin = united(pin, box);
-        const Point target{(pin.x0 + pin.x1) / 2, (pin.y0 + pin.y1) / 2};
         const Nm radius = std::max(reach, static_cast<Nm>(constants::ring_limit.value));
         auto ring = rings.find(radius);
         if (ring == rings.end()) ring = rings.emplace(radius, seat_ring(pitch, radius, {0, 0})).first;
         const bool flips = may_sink(problem, kernel.placement(), part) || from.face == Face::bottom;
         const bool pin_same_face = rule.same_face && !rule.or_under;
-        const auto ret_pad = plane_return_pad(problem, part);
-        const std::vector<Box> ret_targets = ret_pad ? owner_return_boxes(problem, rule.anchor, anchor, ret_pad->second)
-                                                     : std::vector<Box>{};
-        const std::vector<Box> sig_lanes = owner_signal_lanes(problem, rule.anchor, anchor, part);
-        const double tol = constants::loop_gap_tolerance.value;
-        const double lane_penalty = constants::escape_lane_penalty.value;
-        const double diff_penalty = constants::diff_corridor_penalty.value;
-        const double sw_penalty = constants::sw_corridor_penalty.value;
         const auto tier_of = [&](const Seat& seat) {
             const double eff = std::sqrt(static_cast<double>(seat.gap)) +
                                static_cast<double>(seat.blocked_lanes) * lane_penalty +
                                static_cast<double>(seat.blocked_diff) * diff_penalty +
-                               static_cast<double>(seat.blocked_sw + seat.under_field) * sw_penalty;
+                               static_cast<double>(seat.blocked_sw + seat.under_field + seat.loop_cross) * sw_penalty +
+                               static_cast<double>(seat.same_face_emi) * emi_penalty;
             return static_cast<Nm>(eff / tol);
         };
         const auto loop_key = [&](const Seat& seat) {
             return std::make_tuple(seat.within ? 0 : 1,
                                    seat.pose.face == anchor.face ? 0 : 1,
                                    seat.under_field,
+                                   seat.same_face_emi,
                                    seat.blocked_diff,
                                    seat.blocked_sw,
+                                   seat.loop_cross,
                                    seat.diff_span,
                                    seat.sum_euclid,
                                    seat.gap);
         };
         const Seat start_seat{from, start.worst, 0, 0, start_blocked_diff, start_blocked_sw, start.total,
-                              start.sum_euclid, start.ok, start_under_field, start_diff_span};
+                              start.sum_euclid, start.ok, start_under_field, start_diff_span,
+                              start_same_face_emi, start_loop_cross, 0};
         const auto start_loop_key = loop_key(start_seat);
-        const bool from_faced = all_faced(from);
+        const bool from_faced = all_faced_fast(from_gate, from.face);
+        const std::size_t start_soft_hits =
+            start_blocked_diff + start_blocked_sw + start_under_field + start_same_face_emi + start_loop_cross;
         const auto seats_on = [&](const std::vector<Point>& offsets, bool include_in_place) {
             std::vector<Seat> seats;
             const auto consider = [&](const Pose& pose) {
-                if (!all_faced(pose)) return;
-                const GapScore score = measure(pose);
-                const std::size_t blocked_diff = blocked_sw_corridors(problem, part, pose, anchor.face, diff_corridors);
-                const std::size_t blocked_sw = blocked_sw_corridors(problem, part, pose, anchor.face, sw_corridors);
-                const std::size_t under_field = under_field_sources(kernel, part, pose);
+                const PartLocal& loc = locals[pose.face == Face::top ? 0 : 1][static_cast<std::size_t>(pose.turn)];
+                const Box gate = shifted(loc.gate, pose.at);
+                if (loc.has_pads && !inside(shifted(loc.pad_hull, pose.at), pad_limit)) return;
+                if (!part_item.edge && problem.rules.edge_setback > 0 && !inside(gate, gate_limit)) return;
+                if (!part_item.edge && !loc.has_pads && !inside(gate, outline)) return;
+                if (!all_faced_fast(gate, pose.face)) return;
+                const GapScore score = measure_fast(loc, pose.at);
+                const std::size_t blocked_diff = count_corridors_box(gate, pose.face, anchor.face, diff_corridors);
+                const std::size_t blocked_sw = count_corridors_box(gate, pose.face, anchor.face, sw_corridors);
+                const std::size_t under_field = count_under(gate, pose.face);
+                const std::size_t same_face_emi = count_emi(gate, pose.face);
+                const std::size_t loop_cross = check_loop_cross ? local_loop_crosses(kernel, part, pose) : 0;
                 const double cand_diff_span = diff_span_of(pose);
                 if (!sibs.empty()) {
                     const Seat cand{pose, score.worst, 0, 0, blocked_diff, blocked_sw, score.total, score.sum_euclid,
-                                    score.ok, under_field, cand_diff_span};
+                                    score.ok, under_field, cand_diff_span, same_face_emi, loop_cross, 0};
                     if (!from_faced || !same_face_start || loop_key(cand) < start_loop_key) seats.push_back(cand);
                     return;
                 }
-                const bool improves_corridor =
-                    score.ok && (blocked_diff + blocked_sw + under_field <
-                                 start_blocked_diff + start_blocked_sw + start_under_field);
+                const std::size_t cand_soft_hits =
+                    blocked_diff + blocked_sw + under_field + same_face_emi + loop_cross;
+                const bool improves_corridor = score.ok && cand_soft_hits < start_soft_hits;
                 const bool improves_diff_span =
-                    center_diff && score.ok && blocked_diff + blocked_sw + under_field <=
-                                                   start_blocked_diff + start_blocked_sw + start_under_field &&
+                    center_diff && score.ok && cand_soft_hits <= start_soft_hits &&
                     cand_diff_span + diff_eps < start_diff_span;
                 const bool improves_gap = !all_met_start &&
                                           (score.worst < before || (score.worst == before && score.total < before_sum) || !from_faced);
                 if (improves_gap || improves_corridor || improves_diff_span) {
-                    const Nm ret = score.ok && ret_pad
-                                       ? seat_return_gap(problem, part, pose, ret_pad->first, ret_targets)
-                                       : Nm{0};
+                    Nm ret = 0;
+                    if (score.ok && ret_pad && !ret_targets.empty()) {
+                        const Box rbox = shifted(loc.ret_box, pose.at);
+                        Nm best_ret = std::numeric_limits<Nm>::max();
+                        for (const Box& target_box : ret_targets) best_ret = std::min(best_ret, squared_gap(rbox, target_box));
+                        if (best_ret != std::numeric_limits<Nm>::max())
+                            ret = static_cast<Nm>(std::sqrt(static_cast<double>(best_ret)));
+                    }
                     const std::size_t blocked =
-                        score.ok ? seat_blocked_lanes(problem, part, pose, anchor.face, sig_lanes) : 0;
-                    seats.push_back({pose, score.worst, ret, blocked, blocked_diff, blocked_sw, score.total,
-                                     score.sum_euclid, score.ok, under_field, cand_diff_span});
+                        score.ok ? count_lanes_box(gate, pose.face, anchor.face, sig_lanes) : 0;
+                    Seat cand{pose, score.worst, ret, blocked, blocked_diff, blocked_sw, score.total,
+                              score.sum_euclid, score.ok, under_field, cand_diff_span, same_face_emi, loop_cross, 0};
+                    if (score.ok) cand.tier = tier_of(cand);
+                    seats.push_back(cand);
                 }
             };
             if (include_in_place && !sibs.empty() && same_face_start) {
@@ -1713,7 +2175,7 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
                     for (int turn = 0; turn < turn_count; ++turn)
                         consider(Pose{shifted(target, by), static_cast<Turn>(turn), face});
                 }
-            const bool low_profile = problem.parts[part].height.value_or(0) <= to_nm(constants::low_profile_height.value);
+            const bool low_profile = part_item.height.value_or(0) <= to_nm(constants::low_profile_height.value);
             if (!sibs.empty()) {
                 std::stable_sort(seats.begin(), seats.end(), [&](const Seat& a, const Seat& b) {
                     return loop_key(a) < loop_key(b);
@@ -1722,6 +2184,7 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
                 std::stable_sort(seats.begin(), seats.end(), [&](const Seat& a, const Seat& b) {
                     if (a.within != b.within) return a.within;
                     if (a.under_field != b.under_field) return a.under_field < b.under_field;
+                    if (a.same_face_emi != b.same_face_emi) return a.same_face_emi < b.same_face_emi;
                     if (a.blocked_diff != b.blocked_diff) return a.blocked_diff < b.blocked_diff;
                     if (a.blocked_sw != b.blocked_sw) return a.blocked_sw < b.blocked_sw;
                     if (a.within && std::fabs(a.diff_span - b.diff_span) > diff_eps) return a.diff_span < b.diff_span;
@@ -1733,9 +2196,9 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
                     if (a.within != b.within) return a.within;
                     if (a.within) {
                         if (a.under_field != b.under_field) return a.under_field < b.under_field;
+                        if (a.same_face_emi != b.same_face_emi) return a.same_face_emi < b.same_face_emi;
                         if (low_profile && a.pose.face != b.pose.face) return a.pose.face == Face::bottom;
-                        const Nm tier_a = tier_of(a), tier_b = tier_of(b);
-                        if (tier_a != tier_b) return tier_a < tier_b;
+                        if (a.tier != b.tier) return a.tier < b.tier;
                         if (a.return_gap != b.return_gap) return a.return_gap < b.return_gap;
                     }
                     if (a.gap != b.gap) return a.gap < b.gap;
@@ -1746,8 +2209,7 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
         };
         bool seated = false;
         std::size_t tries = 0;
-        const bool may_evict = !all_met_start || start_blocked_diff > 0 || start_blocked_sw > 0 ||
-                               start_under_field > 0 || center_diff;
+        const bool may_evict = !all_met_start || start_soft_hits > 0 || center_diff;
         for (const Seat& seat : seats_on(ring->second, true)) {
             if (kernel.crowds_escape(part, seat.pose)) continue;
             if (!served[part].empty()) {
@@ -1755,8 +2217,11 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
             } else if (kernel.move(part, seat.pose)) {
                 seated = true;
             } else if (may_evict && seat.within && tries < static_cast<std::size_t>(constants::evict_tries.value)) {
+                const auto probe = evictable_probe(kernel, part, seat.pose, settled, true, &rule);
+                if (!probe) continue;
                 ++tries;
-                seated = evicts(kernel, part, seat.pose, settled, aside, report.moved_aside);
+                seated = apply_evict(kernel, part, seat.pose, *probe, settled, aside, report.moved_aside,
+                                     pitch, radius, &rule);
             }
             if (seated) break;
         }
@@ -1790,122 +2255,229 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
     }
     const Nm near_radius = std::max(reach, static_cast<Nm>(constants::ring_limit.value));
     const std::vector<Point> near = seat_ring(pitch, near_radius, {0, 0});
+    const auto part_area = [&](std::size_t part) {
+        const Box gate = problem.footprints[problem.parts[part].footprint].top.gate_box;
+        return static_cast<double>(gate.width()) * static_cast<double>(gate.height());
+    };
     for (const auto& [owner, wanting] : siblings) {
         if (wanting.size() < 2) continue;
         const Snapshot before = kernel.snapshot();
-        std::vector<char> pending(problem.parts.size(), 0);
-        for (const std::size_t index : wanting) pending[rules[index].member] = 1;
-        std::vector<std::size_t> touched;
+        std::vector<std::size_t> to_park;
         for (const std::size_t index : wanting) {
+            const std::size_t part = rules[index].member;
+            if (problem.parts[part].fixed || !served[part].empty()) continue;
+            if (!kernel.movable_alone(part) && !kernel.release(part)) continue;
+            to_park.push_back(index);
+        }
+        if (to_park.size() < 2) {
+            kernel.restore(before);
+            continue;
+        }
+        std::vector<char> in_park(problem.parts.size(), 0), is_sib_anchor(problem.parts.size(), 0);
+        for (const std::size_t index : to_park) in_park[rules[index].member] = 1;
+        for (const std::size_t index : to_park) {
+            for (const PadGap* sib : part_siblings(rules[index]))
+                if (in_park[sib->anchor]) is_sib_anchor[sib->anchor] = 1;
+        }
+        std::stable_sort(to_park.begin(), to_park.end(), [&](std::size_t a, std::size_t b) {
+            if (rules[a].limit != rules[b].limit) return rules[a].limit < rules[b].limit;
+            if (is_sib_anchor[rules[a].member] != is_sib_anchor[rules[b].member])
+                return is_sib_anchor[rules[a].member] > is_sib_anchor[rules[b].member];
+            const double area_a = part_area(rules[a].member), area_b = part_area(rules[b].member);
+            if (area_a != area_b) return area_a > area_b;
+            return a < b;
+        });
+        for (const std::size_t index : to_park) kernel.park(rules[index].member);
+        bool all_reseated = true;
+        for (const std::size_t index : to_park) {
             const PadGap& rule = rules[index];
             const std::size_t part = rule.member;
-            const std::vector<const PadGap*> sibs = part_siblings(rule);
-            pending[part] = 0;
-            const Pose from = kernel.placement()[part];
+            const Part& part_item = problem.parts[part];
+            const std::vector<const PadGap*> all_sibs = part_siblings(rule);
+            std::vector<const PadGap*> sibs;
+            for (const PadGap* sib : all_sibs)
+                if (!kernel.parked(sib->anchor)) sibs.push_back(sib);
+            const Pose from = before.placement[part];
             const Pose anchor = kernel.placement()[owner];
-            std::vector<Box> pins = named_boxes(problem, owner, anchor, rule.anchor_names);
+            const std::vector<Box> anchor_boxes = named_boxes(problem, owner, anchor, rule.anchor_names);
+            std::vector<std::vector<Box>> sib_anchor_boxes;
+            std::vector<Box> sib_regions;
+            std::vector<Face> sib_faces;
+            std::vector<Box> pins = anchor_boxes;
             for (const PadGap* sib : sibs) {
-                const std::vector<Box> extra =
-                    named_boxes(problem, sib->anchor, kernel.placement()[sib->anchor], sib->anchor_names);
-                pins.insert(pins.end(), extra.begin(), extra.end());
+                const Pose& sp = kernel.placement()[sib->anchor];
+                sib_faces.push_back(sp.face);
+                sib_regions.push_back(under_region_box(problem, kernel.board(), sib->anchor, sp));
+                std::vector<Box> extra = named_boxes(problem, sib->anchor, sp, sib->anchor_names);
+                if (sib_anchor_met(sib->anchor, owner))
+                    pins.insert(pins.end(), extra.begin(), extra.end());
+                sib_anchor_boxes.push_back(std::move(extra));
             }
-            if (pins.empty()) continue;
+            if (pins.empty()) {
+                all_reseated = false;
+                break;
+            }
             Box pin = pins.front();
             for (const auto& box : pins) pin = united(pin, box);
             const Point target{(pin.x0 + pin.x1) / 2, (pin.y0 + pin.y1) / 2};
-            const bool flips = may_sink(problem, kernel.placement(), part) || from.face == Face::bottom;
+            const Box owner_region = under_region_box(problem, kernel.board(), owner, anchor);
+            const bool flips = !part_item.fixed && !part_item.top_only && problem.footprints[part_item.footprint].flippable;
+            const bool pin_same_face = rule.same_face && !rule.or_under;
             const auto ret_pad = plane_return_pad(problem, part);
-            const std::vector<Box> ret_targets = ret_pad ? owner_return_boxes(problem, owner, anchor, ret_pad->second)
+            const std::vector<Box> ret_targets = ret_pad ? return_targets_for(kernel, owner, anchor, ret_pad->second)
                                                          : std::vector<Box>{};
             const std::vector<Box> sig_lanes = owner_signal_lanes(problem, owner, anchor, part);
-            const std::vector<SwCorridor> diff_corridors = diff_pair_corridors(kernel, owner, anchor, part);
+            const std::vector<SwCorridor> diff_corridors =
+                diff_pair_corridors(kernel, owner, anchor, part, all_diff_pairs);
             const std::vector<SwCorridor> sw_corridors = sw_node_corridors(kernel, owner, anchor, part);
-            std::vector<Seat> seats;
-            for (const Point by : near)
-                for (const Face face : {Face::bottom, Face::top}) {
-                    if (face != from.face && !flips) continue;
-                    for (int turn = 0; turn < turn_count; ++turn) {
-                        const Pose pose{shifted(target, by), static_cast<Turn>(turn), face};
-                        if (!faced(rule, anchor, pose) ||
-                            std::any_of(sibs.begin(), sibs.end(), [&](const PadGap* sib) {
-                                return !faced(*sib, kernel.placement()[sib->anchor], pose);
-                            }))
-                            continue;
-                        Nm gap = squared_pad_gap(problem, rule, anchor, pose);
-                        Nm total = gap;
-                        double sum_euclid = gap == std::numeric_limits<Nm>::max()
-                                                ? std::numeric_limits<double>::infinity()
-                                                : std::sqrt(static_cast<double>(gap));
-                        bool ok = gap <= squared(rule.limit);
-                        for (const PadGap* sib : sibs) {
-                            const Nm sib_gap = squared_pad_gap(problem, *sib, kernel.placement()[sib->anchor], pose);
-                            gap = std::max(gap, sib_gap);
-                            total += sib_gap;
-                            sum_euclid += sib_gap == std::numeric_limits<Nm>::max()
-                                              ? std::numeric_limits<double>::infinity()
-                                              : std::sqrt(static_cast<double>(sib_gap));
-                            ok = ok && sib_gap <= squared(sib->limit);
-                        }
-                        if (ok) {
-                            const Nm ret = ret_pad ? seat_return_gap(problem, part, pose, ret_pad->first, ret_targets) : Nm{0};
-                            const std::size_t blocked = seat_blocked_lanes(problem, part, pose, anchor.face, sig_lanes);
-                            const std::size_t blocked_diff = blocked_sw_corridors(problem, part, pose, anchor.face, diff_corridors);
-                            const std::size_t blocked_sw = blocked_sw_corridors(problem, part, pose, anchor.face, sw_corridors);
-                            const std::size_t under_field = under_field_sources(kernel, part, pose);
-                            seats.push_back({pose, gap, ret, blocked, blocked_diff, blocked_sw, total, sum_euclid, true,
-                                             under_field, 0.0});
+            const auto source_boxes = build_source_boxes(part);
+            const bool check_under = !part_item.field_source && !part_item.field_sensitive && !field_source_parts.empty();
+            const bool check_emi = part_item.field_sensitive && !part_item.field_source && !field_source_parts.empty();
+            const bool check_loop_cross = is_local_ic_loop_part(problem, part);
+            std::array<std::array<PartLocal, turn_count>, 2> locals;
+            for (int f = 0; f < 2; ++f) {
+                const Face face = f == 0 ? Face::top : Face::bottom;
+                const Variant& var = problem.footprints[part_item.footprint].on(face);
+                const std::size_t mcount = rule.member_names.empty() ? var.name_boxes.size() : rule.member_names.size();
+                for (int t = 0; t < turn_count; ++t) {
+                    const Turn turn = static_cast<Turn>(t);
+                    PartLocal& loc = locals[static_cast<std::size_t>(f)][static_cast<std::size_t>(t)];
+                    loc.gate = turned(var.gate_box, turn);
+                    if (var.pad_hull) {
+                        loc.has_pads = true;
+                        loc.pad_hull = turned(*var.pad_hull, turn);
+                    }
+                    loc.rule_boxes.reserve(mcount);
+                    for (std::size_t b = 0; b < mcount; ++b) {
+                        const std::size_t bi = rule.member_names.empty() ? b : rule.member_names[b];
+                        loc.rule_boxes.push_back(turned(var.name_boxes[bi], turn));
+                    }
+                    loc.sib_boxes.resize(sibs.size());
+                    for (std::size_t si = 0; si < sibs.size(); ++si) {
+                        const PadGap* sib = sibs[si];
+                        const std::size_t sc = sib->member_names.empty() ? var.name_boxes.size() : sib->member_names.size();
+                        loc.sib_boxes[si].reserve(sc);
+                        for (std::size_t b = 0; b < sc; ++b) {
+                            const std::size_t bi = sib->member_names.empty() ? b : sib->member_names[b];
+                            loc.sib_boxes[si].push_back(turned(var.name_boxes[bi], turn));
                         }
                     }
+                    if (ret_pad) loc.ret_box = turned(var.pads[ret_pad->first].box, turn);
                 }
-            const double tol = constants::loop_gap_tolerance.value;
-            const double lane_penalty = constants::escape_lane_penalty.value;
-            const double diff_penalty = constants::diff_corridor_penalty.value;
-            const double sw_penalty = constants::sw_corridor_penalty.value;
-            const auto tier_of = [&](const Seat& seat) {
-                const double eff = std::sqrt(static_cast<double>(seat.gap)) +
-                                   static_cast<double>(seat.blocked_lanes) * lane_penalty +
-                                   static_cast<double>(seat.blocked_diff) * diff_penalty +
-                                   static_cast<double>(seat.blocked_sw + seat.under_field) * sw_penalty;
-                return static_cast<Nm>(eff / tol);
-            };
+            }
+            const Nm rule_limit_sq = squared(rule.limit);
+            std::vector<Nm> sib_limit_sq;
+            sib_limit_sq.reserve(sibs.size());
+            for (const PadGap* sib : sibs) sib_limit_sq.push_back(squared(sib->limit));
+            std::vector<Seat> seats;
+            for (const Point by : near) {
+                const Point at = shifted(target, by);
+                for (const Face face : {Face::bottom, Face::top}) {
+                    if (face != from.face && !flips) continue;
+                    if (pin_same_face && face != anchor.face) continue;
+                    const std::size_t fi = face == Face::top ? 0 : 1;
+                    for (int turn = 0; turn < turn_count; ++turn) {
+                        const PartLocal& loc = locals[fi][static_cast<std::size_t>(turn)];
+                        const Box gate = shifted(loc.gate, at);
+                        if (loc.has_pads && !inside(shifted(loc.pad_hull, at), pad_limit)) continue;
+                        if (!part_item.edge && problem.rules.edge_setback > 0 && !inside(gate, gate_limit)) continue;
+                        if (!part_item.edge && !loc.has_pads && !inside(gate, outline)) continue;
+                        if (rule.same_face && face != anchor.face &&
+                            (!rule.or_under || !box_in_under_region(gate, owner_region, under_margin)))
+                            continue;
+                        bool sibs_faced = true;
+                        for (std::size_t si = 0; si < sibs.size(); ++si) {
+                            if (sibs[si]->same_face && face != sib_faces[si] &&
+                                (!sibs[si]->or_under || !box_in_under_region(gate, sib_regions[si], under_margin))) {
+                                sibs_faced = false;
+                                break;
+                            }
+                        }
+                        if (!sibs_faced) continue;
+                        Nm gap = fast_squared_gap(anchor_boxes, loc.rule_boxes, at);
+                        if (gap > rule_limit_sq) continue;
+                        Nm total = gap;
+                        double sum_euclid = std::sqrt(static_cast<double>(gap));
+                        bool ok = true;
+                        for (std::size_t si = 0; si < sibs.size(); ++si) {
+                            const Nm sib_gap = fast_squared_gap(sib_anchor_boxes[si], loc.sib_boxes[si], at);
+                            if (sib_gap > sib_limit_sq[si]) {
+                                ok = false;
+                                break;
+                            }
+                            gap = std::max(gap, sib_gap);
+                            total += sib_gap;
+                            sum_euclid += std::sqrt(static_cast<double>(sib_gap));
+                        }
+                        if (!ok) continue;
+                        const Pose pose{at, static_cast<Turn>(turn), face};
+                        Nm ret = 0;
+                        if (ret_pad && !ret_targets.empty()) {
+                            const Box rbox = shifted(loc.ret_box, at);
+                            Nm best_ret = std::numeric_limits<Nm>::max();
+                            for (const Box& target_box : ret_targets) best_ret = std::min(best_ret, squared_gap(rbox, target_box));
+                            if (best_ret != std::numeric_limits<Nm>::max())
+                                ret = static_cast<Nm>(std::sqrt(static_cast<double>(best_ret)));
+                        }
+                        const std::size_t blocked = count_lanes_box(gate, face, anchor.face, sig_lanes);
+                        const std::size_t blocked_diff = count_corridors_box(gate, face, anchor.face, diff_corridors);
+                        const std::size_t blocked_sw = count_corridors_box(gate, face, anchor.face, sw_corridors);
+                        std::size_t under_field = 0;
+                        if (check_under)
+                            for (const Box& sb : source_boxes[face == Face::top ? 1 : 0])
+                                if (overlaps(gate, sb)) ++under_field;
+                        std::size_t same_face_emi = 0;
+                        if (check_emi)
+                            for (const Box& sb : source_boxes[face == Face::top ? 0 : 1])
+                                if (!gap_at_least(gate, sb, emi_reach)) ++same_face_emi;
+                        const std::size_t loop_cross = check_loop_cross ? local_loop_crosses(kernel, part, pose) : 0;
+                        const double eff = std::sqrt(static_cast<double>(gap)) +
+                                           static_cast<double>(blocked) * lane_penalty +
+                                           static_cast<double>(blocked_diff) * diff_penalty +
+                                           static_cast<double>(blocked_sw + under_field + loop_cross) * sw_penalty +
+                                           static_cast<double>(same_face_emi) * emi_penalty;
+                        seats.push_back({pose, gap, ret, blocked, blocked_diff, blocked_sw, total, sum_euclid, true,
+                                         under_field, 0.0, same_face_emi, loop_cross, static_cast<Nm>(eff / tol)});
+                    }
+                }
+            }
             std::stable_sort(seats.begin(), seats.end(), [&](const Seat& a, const Seat& b) {
                 if (!sibs.empty()) {
                     const auto key = [&](const Seat& s) {
-                        return std::make_tuple(s.pose.face == anchor.face ? 0 : 1, s.under_field, s.blocked_diff,
-                                               s.blocked_sw, s.sum_euclid, s.gap);
+                        return std::make_tuple(s.pose.face == anchor.face ? 0 : 1, s.under_field, s.same_face_emi,
+                                               s.blocked_diff, s.blocked_sw, s.loop_cross, s.sum_euclid, s.gap);
                     };
                     return key(a) < key(b);
                 }
                 if (a.under_field != b.under_field) return a.under_field < b.under_field;
-                const Nm tier_a = tier_of(a), tier_b = tier_of(b);
-                if (tier_a != tier_b) return tier_a < tier_b;
+                if (a.same_face_emi != b.same_face_emi) return a.same_face_emi < b.same_face_emi;
+                if (a.tier != b.tier) return a.tier < b.tier;
                 if (a.return_gap != b.return_gap) return a.return_gap < b.return_gap;
                 if (a.gap != b.gap) return a.gap < b.gap;
                 return a.sum_gap < b.sum_gap;
             });
+            bool placed_part = false;
             for (const Seat& seat : seats) {
                 if (kernel.crowds_escape(part, seat.pose)) continue;
-                const std::vector<Move> moves = train(part, seat.pose);
-                std::vector<Move> back;
-                for (const Move& move : moves) back.push_back({move.part, kernel.placement()[move.part]});
-                if (!kernel.force(moves)) continue;
-                const bool sound = std::all_of(moves.begin(), moves.end(), [&](const Move& move) {
-                    const auto found = kernel.breach(move.part);
-                    return !found || (found->kind == Breach::contract && pending[found->other]);
-                });
-                if (sound) {
-                    for (const Move& move : moves) touched.push_back(move.part);
+                if (kernel.seat(part, seat.pose)) {
+                    placed_part = true;
                     break;
                 }
-                kernel.force(back);
+            }
+            if (!placed_part) {
+                all_reseated = false;
+                break;
             }
         }
-        const bool legal = std::none_of(touched.begin(), touched.end(),
-                                        [&](std::size_t part) { return kernel.breach(part).has_value(); }) &&
+        const bool legal = all_reseated &&
+                           std::none_of(to_park.begin(), to_park.end(), [&](std::size_t index) {
+                               const std::size_t part = rules[index].member;
+                               return kernel.parked(part) || kernel.breach(part).has_value();
+                           }) &&
                            std::none_of(wanting.begin(), wanting.end(), [&](std::size_t index) {
                                return kernel.breach(rules[index].member).has_value();
                            });
-        if (!legal || touched.empty()) {
+        if (!legal) {
             kernel.restore(before);
             continue;
         }

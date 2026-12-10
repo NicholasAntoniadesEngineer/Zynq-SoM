@@ -5,6 +5,7 @@
 #include "schgen/json.hpp"
 
 #include <functional>
+#include <future>
 #include <iomanip>
 #include <optional>
 #include <cmath>
@@ -1118,6 +1119,18 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel, Nm pitch) {
         const std::size_t loop_cross = segments_hit(p0, *ic0, p1, *ic1) ? 1 : 0;
         return {loop_cross, loop_euclid};
     };
+    const auto is_hot_loop_cap = [&](std::size_t part) {
+        if (problem.parts[part].part_class != PartClass::capacitor) return false;
+        for (const PadGap* rule : member_rules[part])
+            if (rule->hot_tier == LoopTier::input_cap || rule->hot_tier == LoopTier::boot_cap ||
+                rule->hot_tier == LoopTier::output_cap)
+                return true;
+        if (owner_of[part]) {
+            const Part& own_part = problem.parts[*owner_of[part]];
+            if (own_part.field_source || (own_part.thermal_hot && own_part.fanout_pins > 2)) return true;
+        }
+        return false;
+    };
     std::size_t turned = 0;
     const Nm start = kernel.routed_length();
     const std::vector<Point> nudge_offsets =
@@ -1137,24 +1150,38 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel, Nm pitch) {
                                    subject.pad_nets.end();
                 if (has_p && has_n) part_diff_pairs.emplace_back(net_p, net_n);
             }
+            const bool hot_cap = is_hot_loop_cap(part);
             const Pose base = kernel.placement()[part];
             const DiffScore base_ds = diff_crossings(part, part_diff_pairs);
             DiffScore best_ds = base_ds;
             const auto base_loop = local_loop_score(part);
             std::size_t best_loop_cross = base_loop.first;
             double best_loop_euclid = base_loop.second;
-            Nm best_pulled = kernel.pulled_length(), best_routed = kernel.routed_length();
-            Nm best_return = return_gap_of(part);
+            const Nm base_pulled = kernel.pulled_length();
+            Nm best_pulled = base_pulled, best_routed = kernel.routed_length();
+            const Nm base_return = return_gap_of(part);
+            Nm best_return = base_return;
             std::optional<Pose> best_pose;
-            const auto consider_pose = [&](const Pose& candidate, bool require_diff_improve) {
+            const auto consider_pose = [&](const Pose& candidate, bool is_nudged) {
                 const DiffScore ds = diff_crossings(part, part_diff_pairs);
-                if (require_diff_improve &&
-                    !(std::tie(ds.all_reversed, ds.hard_cross, ds.flow_reversals) <
-                      std::tie(base_ds.all_reversed, base_ds.hard_cross, base_ds.flow_reversals)))
-                    return;
                 const auto [loop_cross, loop_euclid] = local_loop_score(part);
                 const Nm pulled = kernel.pulled_length(), routed = kernel.routed_length();
                 const Nm return_gap = return_gap_of(part);
+                if (is_nudged) {
+                    const bool diff_better =
+                        std::tie(ds.all_reversed, ds.hard_cross, ds.flow_reversals) <
+                        std::tie(base_ds.all_reversed, base_ds.hard_cross, base_ds.flow_reversals);
+                    const bool diff_ok =
+                        std::tie(ds.all_reversed, ds.hard_cross, ds.flow_reversals) <=
+                        std::tie(base_ds.all_reversed, base_ds.hard_cross, base_ds.flow_reversals);
+                    const bool loop_better =
+                        base_loop.first > 0 && diff_ok &&
+                        std::tie(loop_cross, loop_euclid) < std::tie(base_loop.first, base_loop.second);
+                    const bool cap_better =
+                        hot_cap && diff_ok && loop_cross <= base_loop.first &&
+                        std::tie(pulled, return_gap) < std::tie(base_pulled, base_return);
+                    if (!diff_better && !loop_better && !cap_better) return;
+                }
                 if (std::tie(ds.all_reversed, ds.hard_cross, ds.flow_reversals, ds.diff_span, loop_cross, loop_euclid,
                              pulled, routed, return_gap) <
                     std::tie(best_ds.all_reversed, best_ds.hard_cross, best_ds.flow_reversals, best_ds.diff_span,
@@ -1174,7 +1201,7 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel, Nm pitch) {
                 if (kernel.move(part, pose)) {
                     consider_pose(pose, false);
                     if (!kernel.move(part, base)) kernel.force({{part, base}});
-                } else if (!part_diff_pairs.empty()) {
+                } else if (!part_diff_pairs.empty() || base_loop.first > 0 || hot_cap) {
                     for (const Point by : nudge_offsets) {
                         if (by.x == 0 && by.y == 0) continue;
                         Pose nudged = pose;
@@ -2006,33 +2033,90 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
         return stranded_taps(kernel).empty();
     });
     const Snapshot seated = kernel.snapshot();
-    SqueezeReport plain = squeeze_seated();
-    const Snapshot plain_state = kernel.snapshot();
     const Nm sink_reach = static_cast<Nm>(constants::sink_reach.value);
     const auto smaller = [&](const SqueezeReport& one, const SqueezeReport& other) {
         return std::make_tuple(area(one), one.pulled_after, one.routed_after) <
                std::make_tuple(area(other), other.pulled_after, other.routed_after);
     };
-    std::optional<SqueezeReport> balanced;
-    std::optional<Snapshot> balanced_state;
+    const auto prepare_taps = [&] {
+        const std::vector<RepairRow> seated_points = seat_taps(kernel, settings);
+        std::string why;
+        for (const RepairRow& row : seated_points)
+            if (!row.kept) why += "\n  " + row.subject + ": " + row.action;
+        if (!why.empty()) throw LayoutError("layout: test points lost their net when other parts moved and have no seat within the stub limit" + why);
+        (void)kernel.routed_length();
+        return seated_points;
+    };
+    struct ParallelJob {
+        std::optional<std::size_t> trial_index;
+        std::vector<RepairRow> tap_repairs;
+        Snapshot start_state;
+    };
+    std::vector<ParallelJob> jobs;
+    jobs.push_back({std::nullopt, prepare_taps(), kernel.snapshot()});
     std::vector<Placement> starts;
     for (const BalanceScope scope : {BalanceScope::mirrored, BalanceScope::anywhere}) {
         kernel.restore(seated);
         BalanceTrial trial{scope, balance_faces(kernel, settings.pitch, sink_reach, scope)};
         const bool repeats = std::find(starts.begin(), starts.end(), kernel.placement()) != starts.end();
-        if (trial.balance.flipped != 0 && !repeats) {
-            starts.push_back(kernel.placement());
-            SqueezeReport squeezed = squeeze_seated();
-            trial.area = area(squeezed);
-            trial.squeezed = true;
-            if (!balanced || smaller(squeezed, *balanced)) {
-                balanced = std::move(squeezed);
-                balanced_state = kernel.snapshot();
-                for (BalanceTrial& earlier : result.trials) earlier.kept = false;
-                trial.kept = true;
-            }
-        }
+        const std::size_t tidx = result.trials.size();
         result.trials.push_back(std::move(trial));
+        if (result.trials.back().balance.flipped != 0 && !repeats) {
+            starts.push_back(kernel.placement());
+            jobs.push_back({tidx, prepare_taps(), kernel.snapshot()});
+        }
+    }
+    struct ParallelOutcome {
+        SqueezeReport report;
+        Snapshot state;
+    };
+    std::vector<ParallelOutcome> outcomes;
+    const std::size_t max_workers = std::max<std::size_t>(
+        1, settings.workers > 0 ? settings.workers : static_cast<std::size_t>(constants::squeeze_workers.value));
+    if (jobs.size() == 1 || max_workers == 1) {
+        outcomes.reserve(jobs.size());
+        for (const ParallelJob& job : jobs) {
+            kernel.restore(job.start_state);
+            SqueezeOptions job_opts = settings;
+            job_opts.diagnose_blockers = false;
+            SqueezeReport squeezed = squeeze_best(kernel, job_opts);
+            outcomes.push_back({std::move(squeezed), kernel.snapshot()});
+        }
+    } else {
+        std::vector<std::future<ParallelOutcome>> futures;
+        futures.reserve(jobs.size());
+        SqueezeOptions job_opts = settings;
+        job_opts.diagnose_blockers = false;
+        job_opts.workers = std::max<std::size_t>(1, max_workers / jobs.size());
+        for (const ParallelJob& job : jobs) {
+            kernel.restore(job.start_state);
+            Kernel worker(kernel);
+            futures.push_back(std::async(std::launch::async, [w = std::move(worker), job_opts]() mutable -> ParallelOutcome {
+                SqueezeReport squeezed = squeeze_best(w, job_opts);
+                return {std::move(squeezed), w.snapshot()};
+            }));
+        }
+        outcomes.reserve(jobs.size());
+        for (auto& fut : futures) outcomes.push_back(fut.get());
+    }
+    for (const ParallelJob& job : jobs)
+        result.repairs.insert(result.repairs.end(), job.tap_repairs.begin(), job.tap_repairs.end());
+    SqueezeReport plain = std::move(outcomes.front().report);
+    const Snapshot plain_state = std::move(outcomes.front().state);
+    std::optional<SqueezeReport> balanced;
+    std::optional<Snapshot> balanced_state;
+    for (std::size_t idx = 1; idx < jobs.size(); ++idx) {
+        const std::size_t tidx = *jobs[idx].trial_index;
+        BalanceTrial& trial = result.trials[tidx];
+        SqueezeReport squeezed = std::move(outcomes[idx].report);
+        trial.area = area(squeezed);
+        trial.squeezed = true;
+        if (!balanced || smaller(squeezed, *balanced)) {
+            balanced = std::move(squeezed);
+            balanced_state = std::move(outcomes[idx].state);
+            for (std::size_t prev = 0; prev < tidx; ++prev) result.trials[prev].kept = false;
+            trial.kept = true;
+        }
     }
     result.plain_area = area(plain);
     result.balanced_area = balanced ? area(*balanced) : result.plain_area;

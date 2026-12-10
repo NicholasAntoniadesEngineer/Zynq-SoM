@@ -97,6 +97,7 @@ struct PinDrop {
     Nm width = 0, needs = 0, has = 0;
     std::vector<Point> vias;
     std::vector<Point> path = {};
+    std::vector<Nm> widths = {};
 };
 
 struct PowerVariant {

@@ -7,6 +7,7 @@
 #include <functional>
 #include <chrono>
 #include <cmath>
+#include <future>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -202,16 +203,19 @@ Box beyond(const Box& outline, const Box& body, Side side) {
 
 std::vector<Box> repulsion_rivals(const Kernel& kernel, const std::vector<std::size_t>& members, const std::string& sheet) {
     const Problem& problem = kernel.problem();
+    const auto is_noisy = [](const Part& part) {
+        return part.field_source || (part.part_class == PartClass::transistor && part.thermal_hot);
+    };
     bool noisy = false, sensitive = false;
     for (const std::size_t part : members) {
-        noisy = noisy || problem.parts[part].field_source;
+        noisy = noisy || is_noisy(problem.parts[part]);
         sensitive = sensitive || problem.parts[part].field_sensitive;
     }
     std::vector<Box> rivals;
     if (!noisy && !sensitive) return rivals;
     for (std::size_t part = 0; part < problem.parts.size(); ++part) {
         if (kernel.parked(part) || problem.parts[part].group == sheet) continue;
-        if ((noisy && problem.parts[part].field_sensitive) || (sensitive && problem.parts[part].field_source))
+        if ((noisy && problem.parts[part].field_sensitive) || (sensitive && is_noisy(problem.parts[part])))
             rivals.push_back(gate_at(problem, part, kernel.placement()[part]));
     }
     return rivals;
@@ -1007,16 +1011,6 @@ ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::
         std::size_t crossings = 0;
         Nm pulled = 0;
     };
-    const auto squeezed = [&](const Snapshot& from) -> SqueezedScore {
-        kernel.restore(from);
-        const bool seated = !settle || settle();
-        if (!seated || kernel.parked_count() > 0)
-            return {std::numeric_limits<double>::infinity(), std::numeric_limits<std::size_t>::max(),
-                    std::numeric_limits<Nm>::max()};
-        const SqueezeReport result = squeeze(kernel, options);
-        return {to_mm(result.after.width) * to_mm(result.after.height), ratsnest_crossings(kernel),
-                kernel.pulled_length()};
-    };
     const Problem& problem = kernel.problem();
     std::vector<char> movable(problem.parts.size(), 0);
     for (const Cluster& cluster : clusters)
@@ -1072,14 +1066,68 @@ ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::
                std::make_tuple(area_mm2(report.plans[b].span), report.plans[b].crossings, report.plans[b].pulled);
     });
     const auto score_tuple = [](const SqueezedScore& s) { return std::make_tuple(s.area, s.crossings, s.pulled); };
-    SqueezedScore best = squeezed(start);
-    report.unarranged = best.area;
-    Snapshot kept_state = start;
     const std::size_t skip = ranked.empty() ? 0 : options.plan_skip % ranked.size();
     const std::size_t finalists = std::min(ranked.size(), skip + static_cast<std::size_t>(constants::arrange_finalists.value));
+    struct CandidateEval {
+        bool valid = false;
+        Snapshot settled_state;
+        SqueezedScore score{std::numeric_limits<double>::infinity(), std::numeric_limits<std::size_t>::max(),
+                            std::numeric_limits<Nm>::max()};
+    };
+    const auto prepare_eval = [&](const Snapshot& from) -> CandidateEval {
+        CandidateEval item;
+        kernel.restore(from);
+        const bool seated = !settle || settle();
+        if (!seated || kernel.parked_count() > 0) return item;
+        (void)kernel.routed_length();
+        item.valid = true;
+        item.settled_state = kernel.snapshot();
+        return item;
+    };
+    std::vector<CandidateEval> evals;
+    evals.reserve(1 + (finalists > skip ? finalists - skip : 0));
+    evals.push_back(prepare_eval(start));
+    for (std::size_t place = skip; place < finalists; ++place)
+        evals.push_back(prepare_eval(states[ranked[place]]));
+    SqueezeOptions trial_opts = options;
+    trial_opts.diagnose_blockers = false;
+    trial_opts.workers = 1;
+    const std::size_t max_workers = std::max<std::size_t>(
+        1, options.workers > 0 ? options.workers : static_cast<std::size_t>(constants::squeeze_workers.value));
+    const auto run_squeeze_score = [](Kernel worker, const SqueezeOptions& opts) -> SqueezedScore {
+        const SqueezeReport result = squeeze(worker, opts);
+        return {to_mm(result.after.width) * to_mm(result.after.height), ratsnest_crossings(worker),
+                worker.pulled_length()};
+    };
+    if (max_workers == 1 || evals.size() <= 1) {
+        for (CandidateEval& item : evals) {
+            if (!item.valid) continue;
+            kernel.restore(item.settled_state);
+            const SqueezeReport result = squeeze(kernel, trial_opts);
+            item.score = {to_mm(result.after.width) * to_mm(result.after.height), ratsnest_crossings(kernel),
+                          kernel.pulled_length()};
+        }
+    } else {
+        for (std::size_t cursor = 0; cursor < evals.size(); cursor += max_workers) {
+            const std::size_t batch = std::min(max_workers, evals.size() - cursor);
+            std::vector<std::pair<std::size_t, std::future<SqueezedScore>>> futures;
+            futures.reserve(batch);
+            for (std::size_t j = 0; j < batch; ++j) {
+                const std::size_t idx = cursor + j;
+                if (!evals[idx].valid) continue;
+                kernel.restore(evals[idx].settled_state);
+                Kernel worker(kernel);
+                futures.emplace_back(idx, std::async(std::launch::async, run_squeeze_score, std::move(worker), trial_opts));
+            }
+            for (auto& [idx, fut] : futures) evals[idx].score = fut.get();
+        }
+    }
+    SqueezedScore best = evals.front().score;
+    report.unarranged = best.area;
+    Snapshot kept_state = start;
     for (std::size_t place = skip; place < finalists; ++place) {
         ArrangePlan& plan = report.plans[ranked[place]];
-        const SqueezedScore score = squeezed(states[ranked[place]]);
+        const SqueezedScore score = evals[1 + (place - skip)].score;
         plan.squeezed = score.area;
         if (!(score_tuple(score) < score_tuple(best))) continue;
         best = score;

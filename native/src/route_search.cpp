@@ -235,6 +235,79 @@ std::int64_t floor_div(Nm num, Nm den) {
     return num >= 0 ? num / den : (num - den + 1) / den;
 }
 
+template <typename T> void heap4_push(std::vector<T>& heap, const T& item) {
+    constexpr std::size_t arity = static_cast<std::size_t>(constants::heap_arity.value);
+    std::size_t i = heap.size();
+    heap.push_back(item);
+    while (i > 0) {
+        const std::size_t p = (i - 1) / arity;
+        if (!(heap[p] > item)) break;
+        heap[i] = heap[p];
+        i = p;
+    }
+    heap[i] = item;
+}
+
+template <typename T> T heap4_pop(std::vector<T>& heap) {
+    constexpr std::size_t arity = static_cast<std::size_t>(constants::heap_arity.value);
+    const T top = heap.front();
+    const T last = heap.back();
+    heap.pop_back();
+    const std::size_t n = heap.size();
+    if (n > 0) {
+        std::size_t i = 0;
+        for (;;) {
+            const std::size_t first = i * arity + 1;
+            if (first >= n) break;
+            std::size_t best = first;
+            const std::size_t end = std::min(n, first + arity);
+            for (std::size_t c = first + 1; c < end; ++c)
+                if (heap[best] > heap[c]) best = c;
+            if (!(last > heap[best])) break;
+            heap[i] = heap[best];
+            i = best;
+        }
+        heap[i] = last;
+    }
+    return top;
+}
+
+struct SiteKey {
+    Nm x = 0, y = 0;
+    bool operator==(const SiteKey& other) const { return x == other.x && y == other.y; }
+};
+
+struct SiteKeyHash {
+    std::size_t operator()(const SiteKey& key) const {
+        return std::hash<std::string_view>{}(std::string_view(reinterpret_cast<const char*>(&key), sizeof(key)));
+    }
+};
+
+const std::vector<std::pair<Nm, Nm>>& ring_offsets(Nm ring) {
+    thread_local std::vector<std::vector<std::pair<Nm, Nm>>> cache;
+    const std::size_t idx = static_cast<std::size_t>(ring);
+    if (idx >= cache.size()) cache.resize(idx + 1);
+    std::vector<std::pair<Nm, Nm>>& offsets = cache[idx];
+    if (!offsets.empty()) return offsets;
+    if (ring == 0) {
+        offsets.emplace_back(0, 0);
+        return offsets;
+    }
+    for (Nm across = -ring; across <= ring; ++across) {
+        offsets.emplace_back(across, -ring);
+        offsets.emplace_back(across, ring);
+    }
+    for (Nm down = -ring + 1; down <= ring - 1; ++down) {
+        offsets.emplace_back(-ring, down);
+        offsets.emplace_back(ring, down);
+    }
+    std::sort(offsets.begin(), offsets.end(), [](const std::pair<Nm, Nm>& a, const std::pair<Nm, Nm>& b) {
+        const Nm da = a.first * a.first + a.second * a.second, db = b.first * b.first + b.second * b.second;
+        return da != db ? da < db : a < b;
+    });
+    return offsets;
+}
+
 struct Cell {
     std::int64_t column = 0, row = 0;
     std::size_t layer = 0;
@@ -571,20 +644,20 @@ public:
         const Key key = cell_key(cell);
         const auto known = under_.find(key);
         if (known != under_.end()) return known->second;
-        const int ground = board_.ground_under(cell.layer, point(cell));
+        const int ground = world_.ground_under(cell.layer, point(cell));
         under_.emplace(key, ground);
         return ground;
     }
 
     bool parts(const Cell& from, const Cell& to) {
         const int before = under(from), after = under(to);
-        if (before > 0 && after == 0) return !board_.gap_holds(to.layer, point(to), net_);
+        if (before > 0 && after == 0) return !world_.gap_holds(to.layer, point(to), net_);
         if (before > 0 ? after != before : before < 0 && after < 0) return true;
         if (before > 0) {
             const Point p0 = point(from), p1 = point(to);
             const Point mid{(p0.x + p1.x) / 2, (p0.y + p1.y) / 2};
-            const int middle = board_.ground_under(to.layer, mid);
-            if (middle == 0 ? !board_.gap_holds(to.layer, mid, net_) : middle != before) return true;
+            const int middle = world_.ground_under(to.layer, mid);
+            if (middle == 0 ? !world_.gap_holds(to.layer, mid, net_) : middle != before) return true;
             if (spine_half_ > 0 && pair_offset_ > 0) {
                 const double span = length_of(p0, p1);
                 if (span > 0) {
@@ -593,8 +666,8 @@ public:
                     for (const Point base : {mid, p1})
                         for (const Nm s : {Nm{-1}, Nm{1}}) {
                             const Point probe{base.x + s * ox, base.y + s * oy};
-                            const int g = board_.ground_under(to.layer, probe);
-                            if (g == 0 ? !board_.gap_holds(to.layer, probe, net_) : g != before) return true;
+                            const int g = world_.ground_under(to.layer, probe);
+                            if (g == 0 ? !world_.gap_holds(to.layer, probe, net_) : g != before) return true;
                         }
                 }
             }
@@ -611,7 +684,15 @@ public:
         bool free = at.x >= window_.x0 && at.x <= window_.x1 && at.y >= window_.y0 && at.y <= window_.y1;
         if (free) {
             if (!within(probe.shape, board_.outline, board_.rules.edge_clearance)) free = false;
-            else {
+            else if (setup_.soft_from == 0) {
+                std::size_t blocker = 0;
+                if (!world_.first_conflict_ignoring(probe, partner_, &blocker)) {
+                    if (shunned(probe)) free = false;
+                } else {
+                    blockers_.insert(blocker);
+                    free = false;
+                }
+            } else {
                 world_.conflicts_into(probe, flat_arena.scratch, partner_);
                 free = flat_arena.scratch.empty();
                 for (const std::size_t id : flat_arena.scratch) blockers_.insert(id);
@@ -671,11 +752,11 @@ public:
     bool bound_segment_clear(Point from, Point to, std::size_t layer) const {
         if (!bound_) return true;
         const std::int64_t steps = std::max<std::int64_t>(1, static_cast<std::int64_t>(length_of(from, to) / static_cast<double>(setup_.pitch)) + 1);
-        int before = board_.ground_under(layer, from);
+        int before = world_.ground_under(layer, from);
         for (std::int64_t step = 1; step <= steps; ++step) {
             const Point at{from.x + (to.x - from.x) * step / steps, from.y + (to.y - from.y) * step / steps};
-            const int here = board_.ground_under(layer, at);
-            if (before > 0 && here == 0 ? !board_.gap_holds(layer, at, net_) : before > 0 ? here != before : before < 0 && here < 0) return false;
+            const int here = world_.ground_under(layer, at);
+            if (before > 0 && here == 0 ? !world_.gap_holds(layer, at, net_) : before > 0 ? here != before : before < 0 && here < 0) return false;
             before = here;
         }
         return true;
@@ -753,6 +834,14 @@ public:
         if (setup_.history == nullptr) return 0;
         const float h = setup_.history->via_at(point(cell));
         return h <= 0 ? 0 : static_cast<std::int64_t>(std::llround(static_cast<double>(via_) * static_cast<double>(h) * constants::congestion_via_weight.value));
+    }
+
+    std::int64_t ref_mismatch_toll(std::size_t from_layer, std::size_t to_layer, Point at) const {
+        if ((!bound_ && spine_half_ == 0) || world_.ref_layer(from_layer) == world_.ref_layer(to_layer)) return 0;
+        const int from_net = world_.ref_net_at(from_layer, at);
+        const int to_net = world_.ref_net_at(to_layer, at);
+        if (from_net != no_net && from_net == to_net) return 0;
+        return static_cast<std::int64_t>(std::llround(static_cast<double>(via_) * constants::ref_plane_mismatch_toll.value));
     }
 
     static std::int64_t xtalk_cost(XtalkMask mask, int heading, std::int64_t length) {
@@ -941,7 +1030,7 @@ public:
                 children(via, [&](const Cell& cell) {
                     if ((!goal(cell) || !setup_.sense.empty()) && !open_cell(cell)) return;
                     if (!gang_side_clear(cell)) return;
-                    const std::int64_t cost = via.here.cost + via_ + crossing(via.here.cell, cell) + drilling(cell) + hist_via(via.here.cell) + dam_toll(via.here.cell);
+                    const std::int64_t cost = via.here.cost + via_ + ref_mismatch_toll(via.here.cell.layer, cell.layer, point(via.here.cell)) + crossing(via.here.cell, cell) + drilling(cell) + hist_via(via.here.cell) + dam_toll(via.here.cell);
                     const Key key = state_key(cell, via.here.side, turned_at(cell, undirected));
                     const auto found = visits_.find(key);
                     if (found != visits_.end() && (found->second.closed || found->second.cost < cost || (found->second.cost == cost && found->second.written < via.serial))) return;
@@ -1089,7 +1178,7 @@ public:
                         const std::int64_t leg_in = run * (here.heading % 2 == 0 ? straight : diagonal);
                         const std::int64_t leg_out = run * (out % 2 == 0 ? straight : diagonal);
                         const std::int64_t hop_penalty = (here.drilled && here.since_via < min_hop_cost_) ? via_ : 0;
-                        const std::int64_t cost = here.cost + via_ + hop_penalty + leg_in + leg_out + turn_steps * turn_ + dam_toll(hub);
+                        const std::int64_t cost = here.cost + via_ + ref_mismatch_toll(here.cell.layer, layer, point(hub)) + hop_penalty + leg_in + leg_out + turn_steps * turn_ + dam_toll(hub);
                         if (known != visits_.end() && (known->second.closed || known->second.cost <= cost)) continue;
                         visits_[key] = {cost, next.key, landing, out, false, false, side, hub, true, delta == 0 ? here.straight_steps + 2 * run : run, true,
                                         first_via, second_via, serial, leg_out};
@@ -1113,7 +1202,7 @@ public:
                 const Cell cell{here.cell.column, here.cell.row, layer};
                 if ((!goal(cell) || !setup_.sense.empty()) && !open_cell(cell)) continue;
                 if (!gang_side_clear(cell)) continue;
-                relax(cell, undirected, here.cost + via_ + crossing(here.cell, cell) + drilling(cell) + hist_via(here.cell) + dam_toll(here.cell), 0);
+                relax(cell, undirected, here.cost + via_ + ref_mismatch_toll(here.cell.layer, layer, point(here.cell)) + crossing(here.cell, cell) + drilling(cell) + hist_via(here.cell) + dam_toll(here.cell), 0);
             }
         }
         settle_pending();
@@ -1332,20 +1421,20 @@ public:
         };
         const auto under_flat = [&](std::uint32_t slot, const Cell& cell) -> int {
             if (arena.under_gen[slot] == under_s) return arena.under_val[slot];
-            const int ground = board_.ground_under(cell.layer, point(cell));
+            const int ground = world_.ground_under(cell.layer, point(cell));
             arena.under_gen[slot] = under_s;
             arena.under_val[slot] = ground;
             return ground;
         };
         const auto parts_flat = [&](std::uint32_t from_slot, const Cell& from, std::uint32_t to_slot, const Cell& to) -> bool {
             const int before = under_flat(from_slot, from), after = under_flat(to_slot, to);
-            if (before > 0 && after == 0) return !board_.gap_holds(to.layer, point(to), net_);
+            if (before > 0 && after == 0) return !world_.gap_holds(to.layer, point(to), net_);
             if (before > 0 ? after != before : before < 0 && after < 0) return true;
             if (before > 0) {
                 const Point p0 = point(from), p1 = point(to);
                 const Point mid{(p0.x + p1.x) / 2, (p0.y + p1.y) / 2};
-                const int middle = board_.ground_under(to.layer, mid);
-                if (middle == 0 ? !board_.gap_holds(to.layer, mid, net_) : middle != before) return true;
+                const int middle = world_.ground_under(to.layer, mid);
+                if (middle == 0 ? !world_.gap_holds(to.layer, mid, net_) : middle != before) return true;
             }
             return false;
         };
@@ -1356,14 +1445,23 @@ public:
             if (at.x >= window_.x0 && at.x <= window_.x1 && at.y >= window_.y0 && at.y <= window_.y1) {
                 const Item probe = own({ItemKind::track, net_, cell.layer, cell.layer, disc(at, half_at(cell) + sag_), 0, {}, 0});
                 if (within(probe.shape, board_.outline, board_.rules.edge_clearance)) {
-                    world_.conflicts_into(probe, arena.scratch, partner_);
-                    if (arena.scratch.empty()) {
-                        if (!shunned(probe)) val = val_free;
+                    if (setup_.soft_from == 0) {
+                        std::size_t blocker = 0;
+                        if (!world_.first_conflict_ignoring(probe, partner_, &blocker)) {
+                            if (!shunned(probe)) val = val_free;
+                        } else {
+                            blockers_.insert(blocker);
+                        }
                     } else {
-                        for (const std::size_t id : arena.scratch) blockers_.insert(id);
-                        if (soft(arena.scratch) && !shunned(probe)) {
-                            val = static_cast<std::uint8_t>(val_free | val_soft);
-                            soft_flat[slot] = arena.scratch;
+                        world_.conflicts_into(probe, arena.scratch, partner_);
+                        if (arena.scratch.empty()) {
+                            if (!shunned(probe)) val = val_free;
+                        } else {
+                            for (const std::size_t id : arena.scratch) blockers_.insert(id);
+                            if (soft(arena.scratch) && !shunned(probe)) {
+                                val = static_cast<std::uint8_t>(val_free | val_soft);
+                                soft_flat[slot] = arena.scratch;
+                            }
                         }
                     }
                 }
@@ -1513,16 +1611,8 @@ public:
         };
         arena.heap.clear();
         arena.pending.clear();
-        const auto heap_push = [&](const FlatOpen& item) {
-            arena.heap.push_back(item);
-            std::push_heap(arena.heap.begin(), arena.heap.end(), std::greater<FlatOpen>{});
-        };
-        const auto heap_pop = [&]() -> FlatOpen {
-            std::pop_heap(arena.heap.begin(), arena.heap.end(), std::greater<FlatOpen>{});
-            FlatOpen top = arena.heap.back();
-            arena.heap.pop_back();
-            return top;
-        };
+        const auto heap_push = [&](const FlatOpen& item) { heap4_push(arena.heap, item); };
+        const auto heap_pop = [&]() -> FlatOpen { return heap4_pop(arena.heap); };
         std::uint64_t serial = 0;
         std::vector<Cell> sound;
         for (const Cell& cell : starts) {
@@ -1612,7 +1702,7 @@ public:
                     const bool is_goal = arena.goal_gen[cs] == goal_s;
                     if (!is_goal && (!in_corridor(child) || !open_flat(cs, child))) continue;
                     if (!gang_side_clear(child)) continue;
-                    const std::int64_t cost = pvia.cost + via_ + crossing_flat(pvia.slot, cs) + drilling_flat(xy) + hist_via(vcell) + dam_toll_flat(xy);
+                    const std::int64_t cost = pvia.cost + via_ + ref_mismatch_toll(vcell.layer, layer, point(vcell)) + crossing_flat(pvia.slot, cs) + drilling_flat(xy) + hist_via(vcell) + dam_toll_flat(xy);
                     FlatVisit& dst = arena.visits[cs];
                     if (dst.stamp == visit_s && ((dst.flags & flag_closed) != 0 || dst.cost < cost || (dst.cost == cost && dst.written < pvia.serial))) continue;
                     dst = {cost, pvia.slot, visit_s, pvia.serial, static_cast<std::uint8_t>(undirected), 0};
@@ -1693,7 +1783,7 @@ public:
                 const bool is_goal = arena.goal_gen[cs] == goal_s;
                 if (!is_goal && (!in_corridor(cell) || !open_flat(cs, cell))) continue;
                 if (!gang_side_clear(cell)) continue;
-                const std::int64_t cost = here_cost + via_ + crossing_flat(next.slot, cs) + drilling_flat(xy) + hist_via(here_cell) + dam_toll_flat(xy);
+                const std::int64_t cost = here_cost + via_ + ref_mismatch_toll(here_cell.layer, layer, point(here_cell)) + crossing_flat(next.slot, cs) + drilling_flat(xy) + hist_via(here_cell) + dam_toll_flat(xy);
                 FlatVisit& dst = arena.visits[cs];
                 if (dst.stamp == visit_s && ((dst.flags & flag_closed) != 0 || dst.cost <= cost)) continue;
                 dst = {cost, next.slot, visit_s, serial, static_cast<std::uint8_t>(undirected), 0};
@@ -1888,20 +1978,20 @@ public:
         };
         const auto under_spine = [&](std::uint32_t slot, const Cell& cell) -> int {
             if (arena.under_gen[slot] == under_s) return arena.under_val[slot];
-            const int ground = board_.ground_under(cell.layer, point(cell));
+            const int ground = world_.ground_under(cell.layer, point(cell));
             arena.under_gen[slot] = under_s;
             arena.under_val[slot] = ground;
             return ground;
         };
         const auto parts_spine = [&](std::uint32_t from_slot, const Cell& from, std::uint32_t to_slot, const Cell& to) -> bool {
             const int before = under_spine(from_slot, from), after = under_spine(to_slot, to);
-            if (before > 0 && after == 0) return !board_.gap_holds(to.layer, point(to), net_);
+            if (before > 0 && after == 0) return !world_.gap_holds(to.layer, point(to), net_);
             if (before > 0 ? after != before : before < 0 && after < 0) return true;
             if (before > 0) {
                 const Point p0 = point(from), p1 = point(to);
                 const Point mid{(p0.x + p1.x) / 2, (p0.y + p1.y) / 2};
-                const int middle = board_.ground_under(to.layer, mid);
-                if (middle == 0 ? !board_.gap_holds(to.layer, mid, net_) : middle != before) return true;
+                const int middle = world_.ground_under(to.layer, mid);
+                if (middle == 0 ? !world_.gap_holds(to.layer, mid, net_) : middle != before) return true;
                 if (spine_half_ > 0 && pair_offset_ > 0) {
                     const double span = length_of(p0, p1);
                     if (span > 0) {
@@ -1910,8 +2000,8 @@ public:
                         for (const Point base : {mid, p1})
                             for (const Nm s : {Nm{-1}, Nm{1}}) {
                                 const Point probe{base.x + s * ox, base.y + s * oy};
-                                const int g = board_.ground_under(to.layer, probe);
-                                if (g == 0 ? !board_.gap_holds(to.layer, probe, net_) : g != before) return true;
+                                const int g = world_.ground_under(to.layer, probe);
+                                if (g == 0 ? !world_.gap_holds(to.layer, probe, net_) : g != before) return true;
                             }
                     }
                 }
@@ -1925,14 +2015,23 @@ public:
             if (at.x >= window_.x0 && at.x <= window_.x1 && at.y >= window_.y0 && at.y <= window_.y1) {
                 const Item probe = own({ItemKind::track, net_, cell.layer, cell.layer, disc(at, half_at(cell) + sag_), 0, {}, 0});
                 if (within(probe.shape, board_.outline, board_.rules.edge_clearance)) {
-                    world_.conflicts_into(probe, arena.scratch, partner_);
-                    if (arena.scratch.empty()) {
-                        if (!shunned(probe)) val = val_free;
+                    if (setup_.soft_from == 0) {
+                        std::size_t blocker = 0;
+                        if (!world_.first_conflict_ignoring(probe, partner_, &blocker)) {
+                            if (!shunned(probe)) val = val_free;
+                        } else {
+                            blockers_.insert(blocker);
+                        }
                     } else {
-                        for (const std::size_t id : arena.scratch) blockers_.insert(id);
-                        if (soft(arena.scratch) && !shunned(probe)) {
-                            val = static_cast<std::uint8_t>(val_free | val_soft);
-                            soft_flat[slot] = arena.scratch;
+                        world_.conflicts_into(probe, arena.scratch, partner_);
+                        if (arena.scratch.empty()) {
+                            if (!shunned(probe)) val = val_free;
+                        } else {
+                            for (const std::size_t id : arena.scratch) blockers_.insert(id);
+                            if (soft(arena.scratch) && !shunned(probe)) {
+                                val = static_cast<std::uint8_t>(val_free | val_soft);
+                                soft_flat[slot] = arena.scratch;
+                            }
                         }
                     }
                 }
@@ -2151,16 +2250,8 @@ public:
             }
             return path;
         };
-        const auto heap_push = [&](const SpineOpen& item) {
-            arena.heap.push_back(item);
-            std::push_heap(arena.heap.begin(), arena.heap.end(), std::greater<SpineOpen>{});
-        };
-        const auto heap_pop = [&]() -> SpineOpen {
-            std::pop_heap(arena.heap.begin(), arena.heap.end(), std::greater<SpineOpen>{});
-            SpineOpen top = arena.heap.back();
-            arena.heap.pop_back();
-            return top;
-        };
+        const auto heap_push = [&](const SpineOpen& item) { heap4_push(arena.heap, item); };
+        const auto heap_pop = [&]() -> SpineOpen { return heap4_pop(arena.heap); };
         std::uint64_t serial = 0;
         std::vector<Cell> sound;
         for (const Cell& cell : starts) {
@@ -2273,6 +2364,10 @@ public:
                     const std::uint32_t land_xy = xy_of(lc, lr);
                     for (std::size_t layer = low; layer <= high; ++layer) {
                         if (layer == here_cell.layer || layer_to_slot[layer] < 0) continue;
+                        const std::int64_t ref_toll = ref_mismatch_toll(here_cell.layer, layer, hub_pt);
+                        const std::int64_t layer_cost = cost + ref_toll;
+                        const std::int64_t layer_est = est + ref_toll;
+                        if (best && layer_est >= best_cost) continue;
                         if (bound_) {
                             const double out_off = static_cast<double>(side) * static_cast<double>(pair_offset_);
                             if (!bound_segment_clear(first_via, beside(hub_pt, out, out_off), layer) ||
@@ -2303,8 +2398,8 @@ public:
                         const std::uint32_t existing = lookup(skey);
                         if (existing != none_node) {
                             SpineNode& dst = arena.nodes[existing];
-                            if ((dst.flags & flag_closed) != 0 || dst.cost < cost || (dst.cost == cost && dst.written <= pvia.serial)) continue;
-                            dst.cost = cost;
+                            if ((dst.flags & flag_closed) != 0 || dst.cost < layer_cost || (dst.cost == layer_cost && dst.written <= pvia.serial)) continue;
+                            dst.cost = layer_cost;
                             dst.written = pvia.serial;
                             dst.parent = pvia.node;
                             dst.heading = static_cast<std::uint8_t>(out);
@@ -2315,11 +2410,11 @@ public:
                             dst.first_drill = first_via;
                             dst.second_drill = second_via;
                             dst.flags = static_cast<std::uint8_t>(flag_jumped | flag_drilled);
-                            heap_push({est, pvia.serial, existing, ++order, 0});
+                            heap_push({layer_est, pvia.serial, existing, ++order, 0});
                         } else {
                             SpineNode fresh;
                             fresh.key = skey;
-                            fresh.cost = cost;
+                            fresh.cost = layer_cost;
                             fresh.written = pvia.serial;
                             fresh.parent = pvia.node;
                             fresh.slot = land_slot;
@@ -2332,7 +2427,7 @@ public:
                             fresh.second_drill = second_via;
                             fresh.flags = static_cast<std::uint8_t>(flag_jumped | flag_drilled);
                             const std::uint32_t id = insert_node(skey, fresh);
-                            heap_push({est, pvia.serial, id, ++order, 0});
+                            heap_push({layer_est, pvia.serial, id, ++order, 0});
                         }
                     }
                 }
@@ -2708,15 +2803,16 @@ SearchSetup pitched_setup(const World& world, const SearchSetup& setup, int net)
     return coarse;
 }
 
-bool track_crosses_split(const Board& board, const Item& item) {
+bool track_crosses_split(const World& world, const Item& item) {
+    const Board& board = world.board();
     if (item.kind != ItemKind::track || item.shape.count < 2 || item.net == no_net || !board.nets[static_cast<std::size_t>(item.net)].bound) return false;
     const Point from = item.shape.core[0], to = item.shape.core[1];
     const std::int64_t steps = std::max<std::int64_t>(1, static_cast<std::int64_t>(length_of(from, to) / constants::split_probe.value) + 1);
-    int before = board.ground_under(item.first, from);
+    int before = world.ground_under(item.first, from);
     for (std::int64_t step = 1; step <= steps; ++step) {
         const Point at{from.x + (to.x - from.x) * step / steps, from.y + (to.y - from.y) * step / steps};
-        const int here = board.ground_under(item.first, at);
-        if (before > 0 && here == 0 ? !board.gap_holds(item.first, at, item.net) : before > 0 ? here != before : before < 0 && here < 0) return true;
+        const int here = world.ground_under(item.first, at);
+        if (before > 0 && here == 0 ? !world.gap_holds(item.first, at, item.net) : before > 0 ? here != before : before < 0 && here < 0) return true;
         before = here;
     }
     return false;
@@ -2724,7 +2820,7 @@ bool track_crosses_split(const Board& board, const Item& item) {
 
 bool snap_allowed(const World& world, const SearchSetup& setup, const Item& item) {
     if (!within(item.shape, world.board().outline, world.board().rules.edge_clearance)) return false;
-    if (world.conflict(item) || track_crosses_split(world.board(), item)) return false;
+    if (world.conflict(item) || track_crosses_split(world, item)) return false;
     for (const std::size_t id : setup.shun) {
         if (!world.present(id)) continue;
         const Item& other = world.item(id);
@@ -3107,13 +3203,9 @@ SearchResult checked(const World& world, const SearchSetup& setup, int net, cons
     }
     if (!exact.path || (setup.soft_from != 0 && !exact.crossed.empty())) return exact;
     const bool sound = sound_path(world, active, *exact.path);
-    if (sound) {
-        widen_necked_path(world, active, net, *exact.path);
-        return exact;
-    }
+    if (sound) return exact;
     SearchResult guarded = search(world, active, net, sources, goals, true);
     guarded.opened += exact.opened;
-    if (guarded.path) widen_necked_path(world, active, net, *guarded.path);
     return guarded;
 }
 
@@ -3297,6 +3389,7 @@ SearchResult find_path(const World& world, const SearchSetup& setup, int net, co
     const SearchSetup snap_setup = pitched_setup(world, setup, net);
     snap_path_end(world, snap_setup, net, *found.path, true, sources);
     snap_path_end(world, snap_setup, net, *found.path, false, goals);
+    if (setup.soft_from == 0 || found.crossed.empty()) widen_necked_path(world, snap_setup, net, *found.path);
     return found;
 }
 
@@ -3348,33 +3441,45 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         if (std::abs(dx) >= std::abs(dy)) return dx >= 0 ? 0 : 1;
         return dy >= 0 ? 2 : quad_count - 1;
     };
+    std::unordered_set<SiteKey, SiteKeyHash> failed_geom, failed_pour;
     const auto consider = [&](Point at, bool require_dam, Nm vip_inset, bool force_narrow, bool defer_capped, std::size_t site_limit,
                               std::vector<std::size_t>& quad_fails, std::vector<Point>& deferred) -> std::optional<SearchResult> {
+        const SiteKey sk{at.x, at.y};
+        if (failed_geom.count(sk) != 0 || failed_pour.count(sk) != 0) return std::nullopt;
         const Item probe = via(board, net, at);
-        if (!within(probe.shape, board.outline, board.rules.edge_clearance)) return std::nullopt;
-        bool lands = false;
-        for (std::size_t layer = probe.first; layer <= probe.last && !lands; ++layer)
-            lands = board.rules.layers[layer].kind == LayerKind::plane &&
-                    board.rules.layers[layer].holds(net, at, probe.shape.radius + entry.clearance, world.plane(layer)) &&
-                    world.lands_on_main_plane(layer, probe);
-        if (!lands) return std::nullopt;
-        if (std::any_of(setup.spurned.begin(), setup.spurned.end(), [&](Point spot) { return !apart(probe.shape, disc(spot, probe.shape.radius), 2 * entry.clearance); })) return std::nullopt;
-        const std::vector<std::size_t> met = world.meeting(probe);
-        if (std::any_of(met.begin(), met.end(), [&](std::size_t id) { return world.item(id).drill > 0 && world.item(id).shape.core[0] == at; })) return std::nullopt;
+        if (!within(probe.shape, board.outline, board.rules.edge_clearance)) {
+            failed_geom.insert(sk);
+            return std::nullopt;
+        }
+        std::uint32_t holds_mask = 0;
+        for (std::size_t layer = probe.first; layer <= probe.last; ++layer)
+            if (board.rules.layers[layer].kind == LayerKind::plane &&
+                board.rules.layers[layer].holds(net, at, probe.shape.radius + entry.clearance, world.plane(layer)))
+                holds_mask |= (std::uint32_t{1} << layer);
+        if (holds_mask == 0) {
+            failed_geom.insert(sk);
+            return std::nullopt;
+        }
+        if (std::any_of(setup.spurned.begin(), setup.spurned.end(), [&](Point spot) { return !apart(probe.shape, disc(spot, probe.shape.radius), 2 * entry.clearance); })) {
+            failed_geom.insert(sk);
+            return std::nullopt;
+        }
         if (require_dam && !world.has_pad_mask_dam(probe, mask_dam, vip_inset)) return std::nullopt;
         std::vector<std::size_t> via_crossed;
         if (setup.soft_from == 0) {
-            if (const auto hit = world.conflict(probe)) {
-                if (!hit->edge) result.blockers.push_back(hit->item);
-                refuse(at, hit->edge ? std::string("the board edge")
-                                     : std::string(kind_name(world.item(hit->item).kind)) + " " + world.item(hit->item).owner + " of " +
-                                           (world.item(hit->item).net == no_net ? std::string("no net") : board.nets[static_cast<std::size_t>(world.item(hit->item).net)].name));
+            std::size_t blocker = 0;
+            if (world.first_conflict_ignoring(probe, no_net, &blocker)) {
+                failed_geom.insert(sk);
+                result.blockers.push_back(blocker);
+                refuse(at, std::string(kind_name(world.item(blocker).kind)) + " " + world.item(blocker).owner + " of " +
+                               (world.item(blocker).net == no_net ? std::string("no net") : board.nets[static_cast<std::size_t>(world.item(blocker).net)].name));
                 return std::nullopt;
             }
         } else {
-            const std::vector<std::size_t> hits = world.conflicts(probe);
-            for (const std::size_t id : hits) {
+            world.conflicts_into(probe, flat_arena.scratch, no_net);
+            for (const std::size_t id : flat_arena.scratch) {
                 if (id < setup.soft_from || std::binary_search(setup.firm.begin(), setup.firm.end(), id)) {
+                    failed_geom.insert(sk);
                     result.blockers.push_back(id);
                     refuse(at, std::string(kind_name(world.item(id).kind)) + " " + world.item(id).owner + " of " +
                                    (world.item(id).net == no_net ? std::string("no net") : board.nets[static_cast<std::size_t>(world.item(id).net)].name));
@@ -3383,7 +3488,27 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
                 via_crossed.push_back(id);
             }
         }
+        bool same_drill = false;
+        world.each_meeting(probe, [&](std::size_t id) {
+            if (world.item(id).drill > 0 && world.item(id).shape.core[0] == at) {
+                same_drill = true;
+                return false;
+            }
+            return true;
+        });
+        if (same_drill) {
+            failed_geom.insert(sk);
+            return std::nullopt;
+        }
+        bool on_main = false;
+        for (std::size_t layer = probe.first; layer <= probe.last && !on_main; ++layer)
+            if ((holds_mask & (std::uint32_t{1} << layer)) != 0 && world.lands_on_main_plane(layer, probe)) on_main = true;
+        if (!on_main) {
+            failed_geom.insert(sk);
+            return std::nullopt;
+        }
         if (!world.pierces_safely(probe)) {
+            failed_pour.insert(sk);
             refuse(at, "the pour guard, as a hole there would leave a pour narrower than its current needs");
             return std::nullopt;
         }
@@ -3448,14 +3573,7 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
                    std::all_of(quad_fails.begin(), quad_fails.end(), [&](std::size_t count) { return count >= quad_cap; });
         };
         for (Nm ring = 0; ring * pitch <= reach && tried < site_limit && !all_quads_capped(); ++ring) {
-            std::vector<std::pair<Nm, Nm>> offsets;
-            for (Nm across = -ring; across <= ring; ++across)
-                for (Nm down = -ring; down <= ring; ++down)
-                    if (std::max(std::abs(across), std::abs(down)) == ring) offsets.emplace_back(across, down);
-            std::sort(offsets.begin(), offsets.end(), [](const std::pair<Nm, Nm>& a, const std::pair<Nm, Nm>& b) {
-                const Nm da = a.first * a.first + a.second * a.second, db = b.first * b.first + b.second * b.second;
-                return da != db ? da < db : a < b;
-            });
+            const std::vector<std::pair<Nm, Nm>>& offsets = ring_offsets(ring);
             for (const auto& [across, down] : offsets) {
                 if (tried >= site_limit || all_quads_capped()) break;
                 const Point at{board.outline.x0 + (column + across) * pitch, board.outline.y0 + (row + down) * pitch};

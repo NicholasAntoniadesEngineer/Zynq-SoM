@@ -34,6 +34,13 @@ inline constexpr std::array route_pair_registry{pair_reach, breakout_reach, pair
 
 struct PairEnds {
     std::vector<std::size_t> near_first, near_second, far_first, far_second;
+    std::optional<Point> near_first_tip = std::nullopt;
+    std::optional<Point> near_second_tip = std::nullopt;
+    std::optional<Point> far_first_tip = std::nullopt;
+    std::optional<Point> far_second_tip = std::nullopt;
+    double prior_skew = 0.0;
+    std::optional<Nm> skew_limit = std::nullopt;
+    bool count_near_copper = true;
 };
 
 struct KelvinEnds {
@@ -53,7 +60,8 @@ struct PairResult {
     std::string why;
 };
 
-void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, bool first_short_at_near);
+void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, bool first_short_at_near,
+              double prior_skew = 0.0, std::optional<double> near_skew = std::nullopt);
 PairResult route_pair(World& world, const SearchSetup& setup, int first, int second, const PairEnds& ends);
 PairResult route_sense_pair(World& world, const SearchSetup& setup, int first, int second, const KelvinEnds& ends);
 

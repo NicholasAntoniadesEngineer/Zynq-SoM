@@ -1,14 +1,18 @@
 #include "schgen/validation.hpp"
 
+#include "schgen/named_constant.hpp"
 #include "schgen/pack.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <iomanip>
 #include <locale>
 #include <map>
 #include <set>
 #include <sstream>
+#include <unordered_map>
 #include <utility>
 
 namespace schgen {
@@ -266,6 +270,99 @@ std::string VisualResult::summary() const {
 }
 
 namespace {
+constexpr NamedConstant visual_grid_cell_mm{
+    "visual_grid_cell_mm", 20.32, "mm", "policy",
+    "spatial hash bucket width indexing visual boxes and wire segments during schematic geometry validation"};
+constexpr NamedConstant visual_grid_key_shift{
+    "visual_grid_key_shift", 32, "bits", "definition",
+    "bit shift packing two 32-bit spatial bucket coordinates into a 64-bit hash key"};
+constexpr NamedConstant visual_grid_max_cells{
+    "visual_grid_max_cells", 4096, "cells", "policy",
+    "maximum spatial buckets populated by one primitive before falling back to the overflow list"};
+[[maybe_unused]] constexpr std::array validation_registry{
+    visual_grid_cell_mm, visual_grid_key_shift, visual_grid_max_cells};
+
+class VisualSpatialGrid {
+public:
+    void insert(std::size_t idx, double x0, double y0, double x1, double y1) {
+        const int gx0 = cell_of(x0);
+        const int gx1 = cell_of(x1);
+        const int gy0 = cell_of(y0);
+        const int gy1 = cell_of(y1);
+        const std::int64_t span_x = static_cast<std::int64_t>(gx1) - gx0 + 1;
+        const std::int64_t span_y = static_cast<std::int64_t>(gy1) - gy0 + 1;
+        const auto limit = static_cast<std::int64_t>(visual_grid_max_cells.value);
+        if (span_x <= 0 || span_y <= 0 || span_x > limit / span_y) {
+            overflow_.push_back(idx);
+            return;
+        }
+        for (int gx = gx0; gx <= gx1; ++gx) {
+            for (int gy = gy0; gy <= gy1; ++gy) {
+                buckets_[pack_key(gx, gy)].push_back(idx);
+            }
+        }
+    }
+
+    void query(double x0, double y0, double x1, double y1,
+               std::vector<std::size_t>& out,
+               std::vector<std::uint32_t>& stamp,
+               std::uint32_t& gen) const {
+        out.clear();
+        ++gen;
+        if (gen == 0) {
+            std::fill(stamp.begin(), stamp.end(), 0);
+            gen = 1;
+        }
+        auto emit = [&](std::size_t idx) {
+            if (stamp[idx] != gen) {
+                stamp[idx] = gen;
+                out.push_back(idx);
+            }
+        };
+        for (const std::size_t idx : overflow_) {
+            emit(idx);
+        }
+        const int gx0 = cell_of(x0);
+        const int gx1 = cell_of(x1);
+        const int gy0 = cell_of(y0);
+        const int gy1 = cell_of(y1);
+        const std::int64_t span_x = static_cast<std::int64_t>(gx1) - gx0 + 1;
+        const std::int64_t span_y = static_cast<std::int64_t>(gy1) - gy0 + 1;
+        const auto limit = static_cast<std::int64_t>(visual_grid_max_cells.value);
+        if (span_x <= 0 || span_y <= 0 || span_x > limit / span_y) {
+            for (const auto& [k, bucket] : buckets_) {
+                (void)k;
+                for (const std::size_t idx : bucket) {
+                    emit(idx);
+                }
+            }
+        } else {
+            for (int gx = gx0; gx <= gx1; ++gx) {
+                for (int gy = gy0; gy <= gy1; ++gy) {
+                    const auto it = buckets_.find(pack_key(gx, gy));
+                    if (it == buckets_.end()) continue;
+                    for (const std::size_t idx : it->second) {
+                        emit(idx);
+                    }
+                }
+            }
+        }
+        std::sort(out.begin(), out.end());
+    }
+
+private:
+    static int cell_of(double value) {
+        return static_cast<int>(std::floor(value / visual_grid_cell_mm.value));
+    }
+    static std::uint64_t pack_key(int gx, int gy) {
+        const auto shift = static_cast<unsigned>(visual_grid_key_shift.value);
+        return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(gx)) << shift)
+            ^ static_cast<std::uint32_t>(gy);
+    }
+    std::unordered_map<std::uint64_t, std::vector<std::size_t>> buckets_;
+    std::vector<std::size_t> overflow_;
+};
+
 bool wire_box_over_text(const VisualBox& wb, const std::string& net, const VisualBox& box) {
     if (box.kind == "body" && box.owner.find("net:") != std::string::npos) return false;
     const double pad = box.kind == "label" && box.owner == "label:" + net ? -0.14 : 0.0;
@@ -286,9 +383,31 @@ VisualResult check_visual_geometry(const SheetGeometry& geo, double clearance_mm
         out.ok = false;
         out.findings.push_back(std::move(message));
     };
+    VisualSpatialGrid box_grid;
     for (std::size_t i = 0; i < geo.boxes.size(); ++i) {
-        for (std::size_t j = i + 1; j < geo.boxes.size(); ++j) {
-            const auto& a = geo.boxes[i];
+        const auto& b = geo.boxes[i];
+        box_grid.insert(i, b.x0, b.y0, b.x1, b.y1);
+    }
+    VisualSpatialGrid wire_grid;
+    std::vector<VisualBox> wire_boxes;
+    wire_boxes.reserve(geo.wires.size());
+    for (std::size_t i = 0; i < geo.wires.size(); ++i) {
+        const auto wb = segment_box(geo.wires[i]);
+        wire_grid.insert(i, wb.x0, wb.y0, wb.x1, wb.y1);
+        wire_boxes.push_back(wb);
+    }
+    std::vector<std::uint32_t> box_stamp(geo.boxes.size(), 0);
+    std::uint32_t box_gen = 0;
+    std::vector<std::uint32_t> wire_stamp(geo.wires.size(), 0);
+    std::uint32_t wire_gen = 0;
+    std::vector<std::size_t> candidates;
+    for (std::size_t i = 0; i < geo.boxes.size(); ++i) {
+        const auto& a = geo.boxes[i];
+        box_grid.query(a.x0 - clearance_mm, a.y0 - clearance_mm,
+                       a.x1 + clearance_mm, a.y1 + clearance_mm,
+                       candidates, box_stamp, box_gen);
+        for (const std::size_t j : candidates) {
+            if (j <= i) continue;
             const auto& b = geo.boxes[j];
             if (a.owner == b.owner && !(is_text(a.kind) && is_text(b.kind))) continue;
             if (a.intersects(b, clearance_mm)) finding(a.kind + "(" + a.owner + ") overlaps " + b.kind + "(" + b.owner + ")");
@@ -296,17 +415,23 @@ VisualResult check_visual_geometry(const SheetGeometry& geo, double clearance_mm
     }
     for (const auto& box : geo.boxes)
         if (rail_upside_down(box)) finding("the " + box.rail + " symbol " + box.owner + " is drawn upside down @" + point(box.x0, box.y0) + "-" + point(box.x1, box.y1));
-    for (const auto& wire : geo.wires) {
-        const auto wb = segment_box(wire);
-        for (const auto& box : geo.boxes) {
+    for (std::size_t wi = 0; wi < geo.wires.size(); ++wi) {
+        const auto& wire = geo.wires[wi];
+        const auto& wb = wire_boxes[wi];
+        box_grid.query(wb.x0, wb.y0, wb.x1, wb.y1, candidates, box_stamp, box_gen);
+        for (const std::size_t bi : candidates) {
+            const auto& box = geo.boxes[bi];
             if (wire_box_over_text(wb, wire.net, box)) finding("wire(" + wire.net + ") over " + box.kind + "(" + box.owner + ")");
             if (wire_along_body(wire, box))
                 finding("wire(" + wire.net + ") runs through or along the " + box.rail + " symbol " + box.owner + " @" + point(wire.x0, wire.y0) + "-" + point(wire.x1, wire.y1));
         }
     }
     for (std::size_t i = 0; i < geo.wires.size(); ++i) {
-        for (std::size_t j = i + 1; j < geo.wires.size(); ++j) {
-            const auto& a = geo.wires[i];
+        const auto& a = geo.wires[i];
+        const auto& wb = wire_boxes[i];
+        wire_grid.query(wb.x0, wb.y0, wb.x1, wb.y1, candidates, wire_stamp, wire_gen);
+        for (const std::size_t j : candidates) {
+            if (j <= i) continue;
             const auto& b = geo.wires[j];
             if (visual_hv_cross(a.x0, a.y0, a.x1, a.y1, b.x0, b.y0, b.x1, b.y1)) {
                 finding("wires CROSS: " + a.net + " x " + b.net + " @" + point(a.x0, a.y0) + "-" + point(b.x0, b.y0));
@@ -320,7 +445,9 @@ VisualResult check_visual_geometry(const SheetGeometry& geo, double clearance_mm
     }
     for (const auto& junction : geo.junctions) {
         std::set<std::string> nets;
-        for (const auto& wire : geo.wires) {
+        wire_grid.query(junction.x, junction.y, junction.x, junction.y, candidates, wire_stamp, wire_gen);
+        for (const std::size_t wi : candidates) {
+            const auto& wire = geo.wires[wi];
             if (point_on_seg(junction.x, junction.y, wire.x0, wire.y0, wire.x1, wire.y1, false)) nets.insert(wire.net);
         }
         if (nets.size() > 1) {

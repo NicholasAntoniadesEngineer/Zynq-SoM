@@ -3,12 +3,14 @@
 #include "schgen/named_constant.hpp"
 #include "schgen/route_geometry.hpp"
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -189,9 +191,16 @@ public:
     std::optional<Conflict> conflict(const Item& candidate) const;
     std::vector<std::size_t> conflicts(const Item& candidate) const;
     void conflicts_into(const Item& candidate, std::vector<std::size_t>& out, int ignore_net = no_net) const;
+    bool first_conflict_ignoring(const Item& candidate, int ignore_net = no_net, std::size_t* first_blocker = nullptr) const;
+    bool first_conflict_ignoring(const Item& candidate, const std::vector<std::size_t>& ignored, std::size_t* first_blocker = nullptr) const;
     bool clear_of(const Item& candidate) const;
     bool has_pad_mask_dam(const Item& drilled, Nm dam, Nm vip_inset = 0) const;
+    template <typename Fn> void each_meeting(const Item& candidate, Fn&& fn) const;
     std::vector<std::size_t> meeting(const Item& candidate) const;
+    std::optional<std::size_t> ref_layer(std::size_t layer) const;
+    int ground_under(std::size_t layer, Point at) const;
+    bool gap_holds(std::size_t layer, Point at, int net) const;
+    int ref_net_at(std::size_t layer, Point at) const;
     bool pierces_safely(const Item& drilled) const;
     bool guard_quiet(const Item& drilled) const;
     bool pours_admit(const Item& drilled) const;
@@ -209,8 +218,9 @@ public:
     std::vector<Item> routed() const;
 
 private:
+    static Nm floor_step(Nm value, Nm step) { return value >= 0 ? value / step : -((-value + step - 1) / step); }
     template <typename Visit> void each_bucket(std::size_t first, std::size_t last, Box box, const Visit& visit) const;
-    template <typename Visit> void each_cell(const Item& item, const Visit& visit) const;
+    template <typename Visit> void each_wide_bucket(std::size_t first, std::size_t last, Box box, const Visit& visit) const;
     template <typename Visit> void each_near(const Item& candidate, const Visit& visit) const;
     Nm own_reach(const Item& item) const;
     bool clash(const Item& candidate, const Item& other) const;
@@ -229,11 +239,17 @@ private:
     std::vector<Reach> reaches_;
     std::size_t fixed_ = 0;
     Nm grid_column_ = 0, grid_row_ = 0, grid_columns_ = 0, grid_rows_ = 0;
+    Nm wide_cell_ = 0, wide_column_ = 0, wide_row_ = 0, wide_columns_ = 0, wide_rows_ = 0;
     std::vector<std::vector<std::size_t>> grid_;
+    std::vector<std::vector<std::size_t>> wide_grid_;
+    std::size_t wide_count_ = 0;
+    std::vector<std::size_t> smd_layers_;
+    std::vector<std::vector<std::size_t>> smd_pad_grid_;
     std::vector<std::vector<std::size_t>> xtalk_grid_;
     std::vector<std::uint8_t> xtalk_flags_;
     std::vector<std::vector<std::size_t>> adj_signal_;
-    std::vector<std::size_t> wide_;
+    std::vector<std::optional<std::size_t>> ref_layer_;
+    std::vector<std::vector<std::vector<int>>> void_allows_net_;
     std::vector<std::pair<std::size_t, bool>> journal_;
     std::size_t changes_ = 0;
     std::vector<PlaneGrid> planes_;
@@ -241,5 +257,52 @@ private:
     mutable std::shared_ptr<PourGuard> guard_;
     mutable std::shared_ptr<MainIslands> main_islands_;
 };
+
+template <typename Fn> void World::each_meeting(const Item& candidate, Fn&& fn) const {
+    const Box bound = candidate.shape.bound();
+    const Nm cell = static_cast<Nm>(constants::index_cell.value);
+    const Nm low_col = std::clamp<Nm>(floor_step(bound.x0 - 1, cell) - grid_column_, 0, grid_columns_ - 1);
+    const Nm high_col = std::clamp<Nm>(floor_step(bound.x1 + 1, cell) - grid_column_, 0, grid_columns_ - 1);
+    const Nm low_row = std::clamp<Nm>(floor_step(bound.y0 - 1, cell) - grid_row_, 0, grid_rows_ - 1);
+    const Nm high_row = std::clamp<Nm>(floor_step(bound.y1 + 1, cell) - grid_row_, 0, grid_rows_ - 1);
+    for (std::size_t layer = candidate.first; layer <= candidate.last; ++layer)
+        for (Nm col = low_col; col <= high_col; ++col)
+            for (Nm row = low_row; row <= high_row; ++row)
+                for (const std::size_t id : grid_[static_cast<std::size_t>((static_cast<Nm>(layer) * grid_columns_ + col) * grid_rows_ + row)]) {
+                    const Reach& seat = reaches_[id];
+                    if (std::max(candidate.first, seat.layer) != layer || std::max(low_col, seat.column) != col || std::max(low_row, seat.row) != row) continue;
+                    const Item& other = items_[id];
+                    if (live_[id] && other.kind != ItemKind::keepout && other.first <= candidate.last && candidate.first <= other.last &&
+                        touching(candidate.shape, other.shape)) {
+                        if constexpr (std::is_convertible_v<std::invoke_result_t<Fn&, std::size_t>, bool>) {
+                            if (!fn(id)) return;
+                        } else {
+                            fn(id);
+                        }
+                    }
+                }
+    if (wide_count_ > 0) {
+        const Nm w_low_col = std::clamp<Nm>(floor_step(bound.x0 - 1, wide_cell_) - wide_column_, 0, wide_columns_ - 1);
+        const Nm w_high_col = std::clamp<Nm>(floor_step(bound.x1 + 1, wide_cell_) - wide_column_, 0, wide_columns_ - 1);
+        const Nm w_low_row = std::clamp<Nm>(floor_step(bound.y0 - 1, wide_cell_) - wide_row_, 0, wide_rows_ - 1);
+        const Nm w_high_row = std::clamp<Nm>(floor_step(bound.y1 + 1, wide_cell_) - wide_row_, 0, wide_rows_ - 1);
+        for (std::size_t layer = candidate.first; layer <= candidate.last; ++layer)
+            for (Nm col = w_low_col; col <= w_high_col; ++col)
+                for (Nm row = w_low_row; row <= w_high_row; ++row)
+                    for (const std::size_t id : wide_grid_[static_cast<std::size_t>((static_cast<Nm>(layer) * wide_columns_ + col) * wide_rows_ + row)]) {
+                        const Reach& seat = reaches_[id];
+                        if (std::max(candidate.first, seat.layer) != layer || std::max(w_low_col, seat.column) != col || std::max(w_low_row, seat.row) != row) continue;
+                        const Item& other = items_[id];
+                        if (live_[id] && other.kind != ItemKind::keepout && other.first <= candidate.last && candidate.first <= other.last &&
+                            touching(candidate.shape, other.shape)) {
+                            if constexpr (std::is_convertible_v<std::invoke_result_t<Fn&, std::size_t>, bool>) {
+                                if (!fn(id)) return;
+                            } else {
+                                fn(id);
+                            }
+                        }
+                    }
+    }
+}
 
 }

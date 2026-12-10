@@ -8,6 +8,7 @@
 #include <map>
 #include <cstdlib>
 #include <deque>
+#include <future>
 #include <numeric>
 #include <tuple>
 
@@ -171,8 +172,11 @@ public:
         Attempt attempt;
         attempt.scaled = true;
         attempt.step = options_.last_step;
+        const bool saved_diagnose = options_.diagnose_blockers;
+        options_.diagnose_blockers = true;
         settled_.assign(bundles_.units.size(), 0);
         const bool legal = settle(attempt);
+        options_.diagnose_blockers = saved_diagnose;
         blocker = attempt.blocker;
         return legal;
     }
@@ -494,19 +498,16 @@ private:
         if (waiting(unit) || std::any_of(members.begin(), members.end(), [&](std::size_t part) { return problem_.parts[part].fixed; }))
             return false;
         std::size_t branches = 0;
+        std::vector<std::size_t> blockers;
         for (const Point by : offsets) {
             if (budget == 0) return false;
             --budget;
             const std::vector<Move> moves = carried(unit, by);
-            const Probe probe = kernel_.probe(moves);
-            if (!probe.placeable) continue;
-            if (probe.blockers.empty()) {
-                if (kernel_.move_many(moves)) return true;
-                continue;
-            }
+            if (!kernel_.move_or_probe(moves, blockers)) continue;
+            if (blockers.empty()) return true;
             if (depth == 0 || branches == static_cast<std::size_t>(constants::eject_branch.value)) continue;
             std::vector<std::size_t> pushed;
-            for (const std::size_t blocker : probe.blockers) pushed.push_back(bundles_.unit_of[blocker]);
+            for (const std::size_t blocker : blockers) pushed.push_back(bundles_.unit_of[blocker]);
             std::sort(pushed.begin(), pushed.end());
             pushed.erase(std::unique(pushed.begin(), pushed.end()), pushed.end());
             if (pushed.size() > static_cast<std::size_t>(constants::eject_width.value) ||
@@ -652,7 +653,8 @@ private:
                 if (!blockers) {
                     stuck[part] = 1;
                     if (attempt.blocker.empty())
-                        attempt.blocker = named(*breach) + (attempt.step == options_.last_step ? pinned(part, wide) : std::string());
+                        attempt.blocker = named(*breach) +
+                            (options_.diagnose_blockers && attempt.step == options_.last_step ? pinned(part, wide) : std::string());
                     continue;
                 }
                 ++attempt.pushed;
@@ -743,6 +745,7 @@ SqueezeOptions default_squeeze() {
     options.first_step = static_cast<Nm>(constants::first_step.value);
     options.last_step = static_cast<Nm>(constants::last_step.value);
     options.rounds = static_cast<std::size_t>(constants::settle_rounds.value);
+    options.workers = static_cast<std::size_t>(constants::squeeze_workers.value);
     return options;
 }
 
@@ -763,23 +766,58 @@ bool open_side(Kernel& kernel, const SqueezeOptions& options, Side side, Nm by) 
 }
 
 SqueezeReport squeeze_best(Kernel& kernel, const SqueezeOptions& options) {
+    (void)kernel.routed_length();
     const Snapshot start = kernel.snapshot();
     const auto area = [](const SqueezeReport& report) {
         return to_mm(report.after.width) * to_mm(report.after.height);
     };
+    std::vector<SqueezeOptions> variants;
+    variants.reserve(edge_count * 2);
+    for (std::size_t first = 0; first < edge_count; ++first)
+        for (const bool backwards : {false, true}) {
+            SqueezeOptions variant = options;
+            variant.diagnose_blockers = false;
+            variant.workers = 1;
+            for (std::size_t index = 0; index < edge_count; ++index)
+                variant.order[index] =
+                    options.order[(backwards ? first + edge_count - index : first + index) % edge_count];
+            variants.push_back(variant);
+        }
+    const std::size_t max_workers = std::max<std::size_t>(
+        1, options.workers > 0 ? options.workers : static_cast<std::size_t>(constants::squeeze_workers.value));
+    const std::size_t patience = static_cast<std::size_t>(constants::order_patience.value);
     std::optional<SqueezeReport> best;
     Snapshot kept = start;
     std::vector<double> tried;
     std::size_t idle = 0;
-    for (std::size_t first = 0; first < edge_count; ++first)
-        for (const bool backwards : {false, true}) {
-            if (idle >= static_cast<std::size_t>(constants::order_patience.value)) continue;
-            SqueezeOptions variant = options;
-            for (std::size_t index = 0; index < edge_count; ++index)
-                variant.order[index] =
-                    options.order[(backwards ? first + edge_count - index : first + index) % edge_count];
+    struct TrialOutcome {
+        SqueezeReport report;
+        Snapshot state;
+    };
+    for (std::size_t cursor = 0; cursor < variants.size() && idle < patience;) {
+        const std::size_t batch = std::min(max_workers, variants.size() - cursor);
+        std::vector<TrialOutcome> outcomes;
+        if (batch == 1) {
             kernel.restore(start);
-            SqueezeReport report = squeeze(kernel, variant);
+            SqueezeReport report = squeeze(kernel, variants[cursor]);
+            outcomes.push_back({std::move(report), kernel.snapshot()});
+        } else {
+            kernel.restore(start);
+            std::vector<std::future<TrialOutcome>> futures;
+            futures.reserve(batch);
+            for (std::size_t j = 0; j < batch; ++j) {
+                Kernel worker(kernel);
+                const SqueezeOptions variant = variants[cursor + j];
+                futures.push_back(std::async(std::launch::async, [w = std::move(worker), variant]() mutable -> TrialOutcome {
+                    SqueezeReport report = squeeze(w, variant);
+                    return {std::move(report), w.snapshot()};
+                }));
+            }
+            outcomes.reserve(batch);
+            for (auto& fut : futures) outcomes.push_back(fut.get());
+        }
+        for (std::size_t j = 0; j < outcomes.size() && idle < patience; ++j) {
+            SqueezeReport& report = outcomes[j].report;
             tried.push_back(area(report));
             const bool better = !best ||
                                 std::make_tuple(area(report), report.pulled_after, report.routed_after) <
@@ -787,8 +825,10 @@ SqueezeReport squeeze_best(Kernel& kernel, const SqueezeOptions& options) {
             idle = better ? 0 : idle + 1;
             if (!better) continue;
             best = std::move(report);
-            kept = kernel.snapshot();
+            kept = std::move(outcomes[j].state);
         }
+        cursor += batch;
+    }
     kernel.restore(kept);
     best->tried = std::move(tried);
     return *best;

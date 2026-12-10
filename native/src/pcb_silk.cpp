@@ -17,9 +17,11 @@ constexpr NamedConstant title_nudge_step_mm{"title_nudge_step_mm", 0.25, "mm", "
     "grid step when nudging board title silkscreen clear of routed vias"};
 constexpr NamedConstant title_nudge_reach_mm{"title_nudge_reach_mm", 6.0, "mm", "policy",
     "maximum axis offset when nudging board title silkscreen clear of routed vias"};
+constexpr NamedConstant silk_sanitize_cell_mm{"silk_sanitize_cell_mm", 4.0, "mm", "policy",
+    "spatial hash cell size indexing pad obstacles and committed silkscreen primitives during sanitization"};
 [[maybe_unused]] constexpr std::array pcb_silk_local_registry{
     multiline_line_pitch, text_box_stroke_ratio, via_dedup_tol_mm,
-    title_nudge_step_mm, title_nudge_reach_mm};
+    title_nudge_step_mm, title_nudge_reach_mm, silk_sanitize_cell_mm};
 double default_text_stroke(double size) {
     return std::max(labels::constants::silk_default_stroke.value, size * text_box_stroke_ratio.value);
 }
@@ -592,13 +594,97 @@ void subtract_committed_seg(std::vector<Interval> &intervals, double ax, double 
     double du = dx * ux + dy * uy, dv = dx * nx + dy * ny;
     subtract_box(intervals, au, av, du, dv, {-margin, -margin, len + margin, margin}, eps);
 }
+struct SanitizeCellHash {
+    std::size_t operator()(const std::pair<layout::Nm, layout::Nm> &k) const noexcept {
+        const std::size_t h1 = std::hash<layout::Nm>{}(k.first);
+        const std::size_t h2 = std::hash<layout::Nm>{}(k.second);
+        return h1 ^ (h2 + (h1 << 1) + (h1 >> 2));
+    }
+};
+struct SanitizeGrid {
+    layout::Nm cell_nm = 0;
+    std::unordered_map<std::pair<layout::Nm, layout::Nm>, std::vector<std::size_t>, SanitizeCellHash> buckets;
+    std::vector<std::uint32_t> stamp;
+    std::uint32_t gen = 0;
+
+    void init() {
+        cell_nm = layout::nearest_nm(silk_sanitize_cell_mm.value);
+        if (cell_nm <= 0)
+            cell_nm = 1;
+    }
+    layout::Nm cell_of(double v) const {
+        const layout::Nm nm = layout::nearest_nm(v);
+        return nm >= 0 ? nm / cell_nm : -((-nm + cell_nm - 1) / cell_nm);
+    }
+    void insert(std::size_t idx, const Box4 &b) {
+        const layout::Nm gx0 = cell_of(b.x0);
+        const layout::Nm gx1 = cell_of(b.x1);
+        const layout::Nm gy0 = cell_of(b.y0);
+        const layout::Nm gy1 = cell_of(b.y1);
+        for (layout::Nm gx = gx0; gx <= gx1; ++gx)
+            for (layout::Nm gy = gy0; gy <= gy1; ++gy)
+                buckets[{gx, gy}].push_back(idx);
+        if (stamp.size() <= idx)
+            stamp.resize(idx + 1, 0);
+    }
+    void query(const Box4 &b, std::vector<std::size_t> &out) {
+        out.clear();
+        ++gen;
+        if (gen == 0) {
+            std::fill(stamp.begin(), stamp.end(), 0);
+            gen = 1;
+        }
+        const layout::Nm gx0 = cell_of(b.x0);
+        const layout::Nm gx1 = cell_of(b.x1);
+        const layout::Nm gy0 = cell_of(b.y0);
+        const layout::Nm gy1 = cell_of(b.y1);
+        for (layout::Nm gx = gx0; gx <= gx1; ++gx) {
+            for (layout::Nm gy = gy0; gy <= gy1; ++gy) {
+                const auto it = buckets.find({gx, gy});
+                if (it == buckets.end())
+                    continue;
+                for (const std::size_t idx : it->second) {
+                    if (stamp[idx] != gen) {
+                        stamp[idx] = gen;
+                        out.push_back(idx);
+                    }
+                }
+            }
+        }
+    }
+};
+struct SanitizeIndex {
+    std::array<SanitizeGrid, labels::face_count> obs;
+    std::array<SanitizeGrid, labels::face_count> boxes;
+    std::array<SanitizeGrid, labels::face_count> segs;
+    std::vector<std::size_t> scratch;
+
+    void init(const std::array<std::vector<Box4>, labels::face_count> &obstacles) {
+        for (std::size_t s = 0; s < labels::face_count; ++s) {
+            obs[s].init();
+            boxes[s].init();
+            segs[s].init();
+            for (std::size_t i = 0; i < obstacles[s].size(); ++i)
+                obs[s].insert(i, obstacles[s][i]);
+        }
+    }
+    void add_box(std::size_t sidx, std::size_t idx, const CommittedBox &cb) {
+        boxes[sidx].insert(idx, grow_rect(cb.box, cb.half_w));
+    }
+    void add_seg(std::size_t sidx, std::size_t idx, const CommittedSeg &cs) {
+        const Box4 b{std::min(cs.ax, cs.bx) - cs.half_w, std::min(cs.ay, cs.by) - cs.half_w,
+                     std::max(cs.ax, cs.bx) + cs.half_w, std::max(cs.ay, cs.by) + cs.half_w};
+        segs[sidx].insert(idx, b);
+    }
+};
 std::vector<Interval> clip_world_segment(double ax, double ay, double bx, double by, double half_stroke,
                                          SilkSide side, std::size_t owner, const Box4 &board,
                                          double silk_pad_gap, double silk_edge_gap, double silk_line_gap,
                                          double guard, double min_seg_len, double eps,
                                          const std::array<std::vector<Box4>, labels::face_count> &obstacles,
                                          const std::array<std::vector<CommittedBox>, labels::face_count> &committed_boxes,
-                                         const std::array<std::vector<CommittedSeg>, labels::face_count> &committed_segs) {
+                                         const std::array<std::vector<CommittedSeg>, labels::face_count> &committed_segs,
+                                         SanitizeIndex &spatial) {
     double dx = bx - ax, dy = by - ay;
     double seg_len = std::hypot(dx, dy);
     if (seg_len <= eps)
@@ -615,7 +701,9 @@ std::vector<Interval> clip_world_segment(double ax, double ay, double bx, double
     Box4 seg_aabb{std::min(ax, bx), std::min(ay, by), std::max(ax, bx), std::max(ay, by)};
     std::size_t sidx = side_index(side);
     double pad_margin = silk_pad_gap + half_stroke + guard;
-    for (const Box4 &obs : obstacles[sidx]) {
+    spatial.obs[sidx].query(grow_rect(seg_aabb, pad_margin), spatial.scratch);
+    for (const std::size_t oi : spatial.scratch) {
+        const Box4 &obs = obstacles[sidx][oi];
         Box4 grown = grow_rect(obs, pad_margin);
         if (seg_aabb.x1 < grown.x0 || seg_aabb.x0 > grown.x1 ||
             seg_aabb.y1 < grown.y0 || seg_aabb.y0 > grown.y1)
@@ -624,10 +712,14 @@ std::vector<Interval> clip_world_segment(double ax, double ay, double bx, double
         if (intervals.empty())
             return {};
     }
-    for (const CommittedBox &cb : committed_boxes[sidx]) {
+    const double line_base = silk_line_gap + half_stroke + guard;
+    const Box4 line_query = grow_rect(seg_aabb, line_base);
+    spatial.boxes[sidx].query(line_query, spatial.scratch);
+    for (const std::size_t bi : spatial.scratch) {
+        const CommittedBox &cb = committed_boxes[sidx][bi];
         if (!cb.is_text && cb.owner == owner)
             continue;
-        double box_margin = silk_line_gap + half_stroke + cb.half_w + guard;
+        double box_margin = line_base + cb.half_w;
         Box4 grown = grow_rect(cb.box, box_margin);
         if (seg_aabb.x1 < grown.x0 || seg_aabb.x0 > grown.x1 ||
             seg_aabb.y1 < grown.y0 || seg_aabb.y0 > grown.y1)
@@ -636,10 +728,12 @@ std::vector<Interval> clip_world_segment(double ax, double ay, double bx, double
         if (intervals.empty())
             return {};
     }
-    for (const CommittedSeg &cs : committed_segs[sidx]) {
+    spatial.segs[sidx].query(line_query, spatial.scratch);
+    for (const std::size_t si : spatial.scratch) {
+        const CommittedSeg &cs = committed_segs[sidx][si];
         if (cs.owner == owner)
             continue;
-        double line_margin = silk_line_gap + half_stroke + cs.half_w + guard;
+        double line_margin = line_base + cs.half_w;
         subtract_committed_seg(intervals, ax, ay, dx, dy, seg_aabb, cs, line_margin, eps);
         if (intervals.empty())
             return {};
@@ -669,7 +763,7 @@ bool non_clippable_violates(const Box4 &prim_box, double half_stroke, SilkSide s
                             const std::array<std::vector<Box4>, labels::face_count> &obstacles,
                             const std::array<std::vector<CommittedBox>, labels::face_count> &committed_boxes,
                             const std::array<std::vector<CommittedSeg>, labels::face_count> &committed_segs,
-                            bool ring_circle = false) {
+                            SanitizeIndex &spatial, bool ring_circle = false) {
     double edge_margin = silk_edge_gap + half_stroke + guard;
     Box4 inset{board.x0 + edge_margin, board.y0 + edge_margin,
                board.x1 - edge_margin, board.y1 - edge_margin};
@@ -680,25 +774,33 @@ bool non_clippable_violates(const Box4 &prim_box, double half_stroke, SilkSide s
     double ring_cx = (prim_box.x0 + prim_box.x1) / 2;
     double ring_cy = (prim_box.y0 + prim_box.y1) / 2;
     double ring_rad = (prim_box.x1 - prim_box.x0) / 2;
-    for (const Box4 &obs : obstacles[sidx]) {
+    spatial.obs[sidx].query(grow_rect(prim_box, pad_margin), spatial.scratch);
+    for (const std::size_t oi : spatial.scratch) {
+        const Box4 &obs = obstacles[sidx][oi];
         if (ring_circle ? circle_ring_hits_box(ring_cx, ring_cy, ring_rad, obs, pad_margin)
                         : rects_intersect_open(prim_box, grow_rect(obs, pad_margin)))
             return true;
     }
     if (!check_committed)
         return false;
-    for (const CommittedBox &cb : committed_boxes[sidx]) {
+    const double line_base = silk_line_gap + half_stroke + guard;
+    const Box4 line_query = grow_rect(prim_box, line_base);
+    spatial.boxes[sidx].query(line_query, spatial.scratch);
+    for (const std::size_t bi : spatial.scratch) {
+        const CommittedBox &cb = committed_boxes[sidx][bi];
         if (!cb.is_text && cb.owner == owner)
             continue;
-        double box_margin = silk_line_gap + half_stroke + cb.half_w + guard;
+        double box_margin = line_base + cb.half_w;
         if (ring_circle ? circle_ring_hits_box(ring_cx, ring_cy, ring_rad, cb.box, box_margin)
                         : rects_intersect_open(prim_box, grow_rect(cb.box, box_margin)))
             return true;
     }
-    for (const CommittedSeg &cs : committed_segs[sidx]) {
+    spatial.segs[sidx].query(line_query, spatial.scratch);
+    for (const std::size_t si : spatial.scratch) {
+        const CommittedSeg &cs = committed_segs[sidx][si];
         if (cs.owner == owner)
             continue;
-        double seg_margin = silk_line_gap + half_stroke + cs.half_w + guard;
+        double seg_margin = line_base + cs.half_w;
         Box4 expanded = grow_rect(prim_box, seg_margin);
         double t0 = 0, t1 = 1;
         if (clip_against_box(cs.ax, cs.ay, cs.bx - cs.ax, cs.by - cs.ay, expanded, eps, t0, t1))
@@ -1302,6 +1404,20 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
     const auto obstacles = collect_pad_obstacles(doc);
     std::array<std::vector<CommittedBox>, labels::face_count> committed_boxes;
     std::array<std::vector<CommittedSeg>, labels::face_count> committed_segs;
+    SanitizeIndex spatial;
+    spatial.init(obstacles);
+    auto push_box = [&](SilkSide s, const CommittedBox &cb) {
+        const std::size_t si = side_index(s);
+        const std::size_t bi = committed_boxes[si].size();
+        committed_boxes[si].push_back(cb);
+        spatial.add_box(si, bi, cb);
+    };
+    auto push_seg = [&](SilkSide s, const CommittedSeg &cs) {
+        const std::size_t si = side_index(s);
+        const std::size_t li = committed_segs[si].size();
+        committed_segs[si].push_back(cs);
+        spatial.add_seg(si, li, cs);
+    };
     const std::size_t board_owner = root.size();
     for (std::size_t idx = 0; idx < root.size(); ++idx) {
         Sexpr &node_item = root[idx];
@@ -1314,7 +1430,7 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
             double sz = 0, th = 0;
             font_dims_of(node_item, sz, th);
             Box4 box = world_text_box(node_item, sexpr_text((*gl)[1]), tx, ty, trot, sz, true);
-            committed_boxes[side_index(*side)].push_back({box, th / 2, board_owner, true});
+            push_box(*side, {box, th / 2, board_owner, true});
             continue;
         }
         if (!tag(node_item, "footprint"))
@@ -1342,11 +1458,11 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
             if (is_fptext && non_clippable_violates(box, th / 2, *side, idx, true, board,
                                                     silk_pad_gap, silk_edge_gap, silk_line_gap,
                                                     guard, eps, obstacles, committed_boxes,
-                                                    committed_segs)) {
+                                                    committed_segs, spatial)) {
                 demote_silk_layer(item, *side);
                 continue;
             }
-            committed_boxes[side_index(*side)].push_back({box, th / 2, idx, true});
+            push_box(*side, {box, th / 2, idx, true});
         }
     }
     std::set<std::string> used_uuids;
@@ -1387,9 +1503,10 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
             double half_w = stroke_width_of(node_item, floors.text_thickness) / 2;
             auto ivs = clip_world_segment(ax, ay, bx, by, half_w, *side, board_owner, board,
                                           silk_pad_gap, silk_edge_gap, silk_line_gap, guard,
-                                          min_seg_len, eps, obstacles, committed_boxes, committed_segs);
+                                          min_seg_len, eps, obstacles, committed_boxes, committed_segs,
+                                          spatial);
             if (is_unchanged_intervals(ivs, eps)) {
-                committed_segs[side_index(*side)].push_back({ax, ay, bx, by, half_w, board_owner});
+                push_seg(*side, {ax, ay, bx, by, half_w, board_owner});
                 rebuilt_root.push_back(std::move(node_item));
                 continue;
             }
@@ -1402,7 +1519,7 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
                 set_line_endpoints(frag, wax, way, wbx, wby);
                 if (k > 0)
                     restamp_uuid(frag, next_clip_uuid());
-                committed_segs[side_index(*side)].push_back({wax, way, wbx, wby, half_w, board_owner});
+                push_seg(*side, {wax, way, wbx, wby, half_w, board_owner});
                 rebuilt_root.push_back(std::move(frag));
             }
             continue;
@@ -1436,9 +1553,10 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
                 double half_w = stroke_width_of(item, floors.text_thickness) / 2;
                 auto ivs = clip_world_segment(wa.x, wa.y, wb.x, wb.y, half_w, *side, idx, board,
                                               silk_pad_gap, silk_edge_gap, silk_line_gap, guard,
-                                              min_seg_len, eps, obstacles, committed_boxes, committed_segs);
+                                              min_seg_len, eps, obstacles, committed_boxes, committed_segs,
+                                              spatial);
                 if (is_unchanged_intervals(ivs, eps)) {
-                    committed_segs[side_index(*side)].push_back({wa.x, wa.y, wb.x, wb.y, half_w, idx});
+                    push_seg(*side, {wa.x, wa.y, wb.x, wb.y, half_w, idx});
                     rebuilt_fp.push_back(std::move(item));
                     continue;
                 }
@@ -1453,7 +1571,7 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
                     set_line_endpoints(frag, la.x, la.y, lb.x, lb.y);
                     if (k > 0)
                         restamp_uuid(frag, next_clip_uuid());
-                    committed_segs[side_index(*side)].push_back({wax, way, wbx, wby, half_w, idx});
+                    push_seg(*side, {wax, way, wbx, wby, half_w, idx});
                     rebuilt_fp.push_back(std::move(frag));
                 }
                 continue;
@@ -1470,10 +1588,10 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
                     if (box && non_clippable_violates(*box, half_w, *side, idx, true, board,
                                                       silk_pad_gap, silk_edge_gap, silk_line_gap,
                                                       guard, eps, obstacles, committed_boxes,
-                                                      committed_segs)) {
+                                                      committed_segs, spatial)) {
                         demote_silk_layer(item, *side);
                     } else if (box) {
-                        committed_boxes[side_index(*side)].push_back({*box, half_w, idx, false});
+                        push_box(*side, {*box, half_w, idx, false});
                     }
                     rebuilt_fp.push_back(std::move(item));
                     continue;
@@ -1490,7 +1608,7 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
                     edge_ivs[e] = clip_world_segment(a.x, a.y, b.x, b.y, half_w, *side, idx, board,
                                                      silk_pad_gap, silk_edge_gap, silk_line_gap, guard,
                                                      min_seg_len, eps, obstacles, committed_boxes,
-                                                     committed_segs);
+                                                     committed_segs, spatial);
                     if (!is_unchanged_intervals(edge_ivs[e], eps))
                         all_unchanged = false;
                 }
@@ -1498,7 +1616,7 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
                     for (std::size_t e = 0; e < layout::edge_count; ++e) {
                         const Point2 &a = wc[e];
                         const Point2 &b = wc[(e + 1) % layout::edge_count];
-                        committed_segs[side_index(*side)].push_back({a.x, a.y, b.x, b.y, half_w, idx});
+                        push_seg(*side, {a.x, a.y, b.x, b.y, half_w, idx});
                     }
                     rebuilt_fp.push_back(std::move(item));
                     continue;
@@ -1513,7 +1631,7 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
                         double wby = a.y + iv.t1 * (b.y - a.y);
                         Point2 la = to_local(wax, way, fx, fy, fp_rot);
                         Point2 lb = to_local(wbx, wby, fx, fy, fp_rot);
-                        committed_segs[side_index(*side)].push_back({wax, way, wbx, wby, half_w, idx});
+                        push_seg(*side, {wax, way, wbx, wby, half_w, idx});
                         rebuilt_fp.push_back(make_fp_line_from_rect(item, la.x, la.y, lb.x, lb.y,
                                                                     next_clip_uuid()));
                     }
@@ -1528,10 +1646,10 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
                 if (box && non_clippable_violates(*box, half_w, *side, idx, true, board,
                                                   silk_pad_gap, silk_edge_gap, silk_line_gap,
                                                   guard, eps, obstacles, committed_boxes,
-                                                  committed_segs, ring_circle)) {
+                                                  committed_segs, spatial, ring_circle)) {
                     demote_silk_layer(item, *side);
                 } else if (box) {
-                    committed_boxes[side_index(*side)].push_back({*box, half_w, idx, false});
+                    push_box(*side, {*box, half_w, idx, false});
                 }
                 rebuilt_fp.push_back(std::move(item));
                 continue;

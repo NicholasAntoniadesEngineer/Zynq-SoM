@@ -40,7 +40,7 @@ add_library(schgen_core STATIC
     src/spice.cpp src/spice_process.cpp src/process.cpp
     src/bringup_facts.cpp src/firmware_docs_power_sequence.cpp
     src/pcb_checks_model.cpp src/pcb_checks_connectors.cpp src/pcb_checks_placement.cpp src/pcb_checks_plug_paths.cpp
-    src/pcb_checks_return_path.cpp src/pcb_checks_ampacity.cpp src/pcb_checks_escape.cpp src/pcb_checks_stitch.cpp)
+    src/pcb_checks_return_path.cpp src/pcb_checks_ampacity.cpp src/pcb_checks_escape.cpp src/pcb_checks_stitch.cpp src/pcb_checks_dfm.cpp)
 target_compile_definitions(schgen_core PRIVATE SCHGEN_STACKUP_CATALOG="${CMAKE_CURRENT_SOURCE_DIR}/stackups.json")
 target_compile_definitions(schgen_core PRIVATE SCHGEN_FABRICATOR_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../fabricators")
 target_compile_definitions(schgen_core PRIVATE SCHGEN_PART_RATINGS="${CMAKE_CURRENT_SOURCE_DIR}/../parts/part_ratings.json")
@@ -185,7 +185,7 @@ set_source_files_properties(src/turn.cpp src/pack_anchor.cpp src/symbols.cpp
                             src/pack_edges.cpp src/power_checks.cpp src/board_power.cpp src/thermal_checks.cpp src/part_checks.cpp
                             src/bom_values.cpp src/spice.cpp src/spice_process.cpp
                             src/pcb_checks_model.cpp src/pcb_checks_connectors.cpp src/pcb_checks_placement.cpp src/pcb_checks_plug_paths.cpp
-                            src/pcb_checks_return_path.cpp src/pcb_checks_ampacity.cpp src/pcb_checks_escape.cpp src/pcb_checks_stitch.cpp src/placement_integrity.cpp PROPERTIES
+                            src/pcb_checks_return_path.cpp src/pcb_checks_ampacity.cpp src/pcb_checks_escape.cpp src/pcb_checks_stitch.cpp src/pcb_checks_dfm.cpp src/placement_integrity.cpp PROPERTIES
     COMPILE_OPTIONS "-ffp-contract=off")
 
 add_executable(schgen src/main.cpp src/project_cli.cpp src/run_cli.cpp src/study_cli.cpp)
@@ -1289,6 +1289,10 @@ if(BUILD_TESTING)
     target_link_libraries(schgen_plug_path_contracts PRIVATE schgen_core)
     target_compile_options(schgen_plug_path_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME native_plug_path_contracts COMMAND schgen_plug_path_contracts)
+    add_executable(schgen_pcb_dfm_contracts tests/pcb_dfm_contracts.cpp)
+    target_link_libraries(schgen_pcb_dfm_contracts PRIVATE schgen_core)
+    target_compile_options(schgen_pcb_dfm_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
+    add_test(NAME native_pcb_dfm_contracts COMMAND schgen_pcb_dfm_contracts)
     add_executable(schgen_part_engineering_facts_contracts tests/part_engineering_facts_contracts.cpp)
     target_link_libraries(schgen_part_engineering_facts_contracts PRIVATE schgen_core)
     target_compile_options(schgen_part_engineering_facts_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)

@@ -337,4 +337,68 @@ struct RailAmpacityResult {
 RailAmpacityResult analyze_rail_ampacity(const std::vector<ProjectCircuit>&, const SheetRoles&,
     const SomInterface&, const LinkMapping&, const PowerPolicy&);
 
-} // namespace schgen
+namespace pcb_dfm_constants {
+inline constexpr NamedConstant mask_dam_mm{"dfm_mask_dam_mm", 0.1, "mm", "policy",
+    "minimum solder mask dam width between a via outer copper rim and an adjacent same-net SMD pad edge"};
+inline constexpr NamedConstant vip_edge_inset_mm{"dfm_vip_edge_inset_mm", 0.05, "mm", "policy",
+    "minimum inset of a via-in-pad outer copper rim inside its enclosing SMD pad edge for clean VIP classification"};
+inline constexpr NamedConstant acute_angle_deg{"dfm_acute_angle_deg", 90.0, "deg", "policy",
+    "minimum copper trace interior bend angle below which an acute acid-trap corner is flagged"};
+inline constexpr NamedConstant acute_angle_eps_deg{"dfm_acute_angle_eps_deg", 1.5, "deg", "policy",
+    "angular tolerance subtracted from the acute-angle threshold to absorb discrete routing grid rounding"};
+inline constexpr NamedConstant silk_clearance_mm{"dfm_silk_clearance_mm", 0.15, "mm", "policy",
+    "minimum clearance between visible silkscreen graphics or text and pads, vias, or board edge"};
+inline constexpr NamedConstant hs_return_via_max_mm{"dfm_hs_return_via_max_mm", 2.0, "mm", "policy",
+    "maximum Euclidean distance from a layer-transition signal via to the nearest ground return via or through-hole pin"};
+inline constexpr NamedConstant cap_gnd_via_max_mm{"dfm_cap_gnd_via_max_mm", 2.5, "mm", "policy",
+    "maximum Euclidean distance from a two-pad power-to-ground decoupling capacitor ground pad to the nearest ground return via or through-hole pin"};
+inline constexpr NamedConstant min_annular_ring_mm{"dfm_min_annular_ring_mm", 0.075, "mm", "policy",
+    "minimum copper annular ring width around a via drill hole"};
+inline constexpr NamedConstant hole_to_hole_mm{"dfm_hole_to_hole_mm", 0.25, "mm", "policy",
+    "minimum drill-edge to drill-edge spacing between distinct drilled holes"};
+inline constexpr std::array pcb_dfm_registry{
+    mask_dam_mm, vip_edge_inset_mm, acute_angle_deg, acute_angle_eps_deg,
+    silk_clearance_mm, hs_return_via_max_mm, cap_gnd_via_max_mm,
+    min_annular_ring_mm, hole_to_hole_mm};
+}
+
+struct PcbDfmPolicy {
+    double mask_dam_mm = pcb_dfm_constants::mask_dam_mm.value;
+    double vip_edge_inset_mm = pcb_dfm_constants::vip_edge_inset_mm.value;
+    double acute_angle_deg = pcb_dfm_constants::acute_angle_deg.value;
+    double acute_angle_eps_deg = pcb_dfm_constants::acute_angle_eps_deg.value;
+    double silk_clearance_mm = pcb_dfm_constants::silk_clearance_mm.value;
+    double hs_return_via_max_mm = pcb_dfm_constants::hs_return_via_max_mm.value;
+    double cap_gnd_via_max_mm = pcb_dfm_constants::cap_gnd_via_max_mm.value;
+    double min_annular_ring_mm = pcb_dfm_constants::min_annular_ring_mm.value;
+    double hole_to_hole_mm = pcb_dfm_constants::hole_to_hole_mm.value;
+};
+
+struct PcbDfmAuditResult {
+    bool ok = true;
+    int vias_checked = 0;
+    int pads_checked = 0;
+    int segments_checked = 0;
+    int clean_vip_count = 0;
+    int shallow_vip_count = 0;
+    int pad_straddle_count = 0;
+    int mask_dam_sliver_count = 0;
+    int acute_angle_count = 0;
+    int zero_length_segment_count = 0;
+    int micro_stub_count = 0;
+    int silk_over_via_count = 0;
+    int silk_over_pad_count = 0;
+    int silk_over_edge_count = 0;
+    int refdes_overlap_count = 0;
+    int hs_return_via_far_count = 0;
+    int cap_gnd_via_far_count = 0;
+    int annular_ring_fail_count = 0;
+    int hole_to_hole_fail_count = 0;
+    std::vector<std::string> errors;
+    std::vector<std::string> warnings;
+};
+
+PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& policy = {});
+std::string format_pcb_dfm_report(const PcbDfmAuditResult& result);
+
+}

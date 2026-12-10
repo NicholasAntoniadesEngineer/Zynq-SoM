@@ -39,7 +39,28 @@ constexpr double gap = 12.7, pitch = 2.54, stub = 12.7, top = 25.4;
 constexpr NamedConstant schematic_build_workers{
     "schematic_build_workers", 8, "threads", "policy",
     "maximum worker threads executing parallel unprepared sheet placement and routing"};
-[[maybe_unused]] constexpr std::array board_schematic_registry{schematic_build_workers};
+constexpr NamedConstant root_text_size_mm{
+    "root_text_size_mm", 1.27, "mm", "definition",
+    "schematic text size used on board hierarchy root sheet symbols and labels"};
+constexpr NamedConstant root_line_height{
+    "root_line_height", 1.6, "ratio", "definition",
+    "line height multiplier for root sheet title, filename, and port label bounding boxes"};
+constexpr NamedConstant root_sheetname_gap_mm{
+    "root_sheetname_gap_mm", 0.7116, "mm", "definition",
+    "vertical offset above a sheet symbol rectangle where Sheetname text baseline sits"};
+constexpr NamedConstant root_sheetfile_gap_mm{
+    "root_sheetfile_gap_mm", 0.5846, "mm", "definition",
+    "vertical offset below a sheet symbol rectangle where Sheetfile text top sits"};
+constexpr NamedConstant root_label_pad_len{
+    "root_label_pad_len", 2.0, "chars", "definition",
+    "horizontal padding factor of hierarchical labels on the root sheet"};
+constexpr NamedConstant root_label_inset_mm{
+    "root_label_inset_mm", 0.254, "mm", "definition",
+    "horizontal inset of hierarchical label body from its pin anchor on the root sheet"};
+[[maybe_unused]] constexpr std::array board_schematic_registry{
+    schematic_build_workers, root_text_size_mm, root_line_height,
+    root_sheetname_gap_mm, root_sheetfile_gap_mm, root_label_pad_len,
+    root_label_inset_mm};
 bool starts(const std::string& s, const std::string& p) { return s.rfind(p, 0) == 0; }
 bool rail(const CircuitNetIr& n) { return n.net_class == "power" || n.net_class == "ground"; }
 std::string repr(const std::string& s) {
@@ -374,6 +395,33 @@ BoardHierarchy make_board_hierarchy(const std::vector<BoardSheetDesign>& inputs,
             out.root.sheets.push_back(std::move(sym)); y += e.h + gap;
         }
     }
+    SheetGeometry root_geo;
+    for (const auto& sym : out.root.sheets) {
+        const std::string owner = "sheet:" + sym.name;
+        root_geo.boxes.push_back({sym.x, sym.y, sym.x + sym.w, sym.y + sym.h, "body", owner});
+        const auto [nw, nh] = text_wh(sym.name, root_text_size_mm.value, default_engine_config.char_w, root_line_height.value);
+        root_geo.boxes.push_back({sym.x, sym.y - root_sheetname_gap_mm.value - nh,
+                                  sym.x + nw, sym.y - root_sheetname_gap_mm.value, "reference", owner});
+        const auto [fw, fh] = text_wh(sym.file, root_text_size_mm.value, default_engine_config.char_w, root_line_height.value);
+        root_geo.boxes.push_back({sym.x, sym.y + sym.h + root_sheetfile_gap_mm.value,
+                                  sym.x + fw, sym.y + sym.h + root_sheetfile_gap_mm.value + fh, "value", owner});
+    }
+    for (std::size_t k = 0; k < out.root.hlabels.size(); ++k) {
+        const auto& h = out.root.hlabels[k];
+        const Box4 lb = glabel_box(h.name, h.x, h.y, h.rotation, root_text_size_mm.value,
+                                   default_engine_config.char_w, root_line_height.value,
+                                   root_label_pad_len.value, root_line_height.value,
+                                   root_label_inset_mm.value);
+        root_geo.boxes.push_back({lb.x0, lb.y0, lb.x1, lb.y1, "label", "label:" + h.name});
+        if (k < out.root.wires.size()) {
+            const auto& w = out.root.wires[k];
+            root_geo.wires.push_back({w.x0, w.y0, w.x1, w.y1, h.name});
+        }
+    }
+    const VisualResult root_vis = check_visual_geometry(root_geo);
+    if (!root_vis.ok) {
+        throw BoardSchematicError("root hierarchy visual gate failed:\n" + root_vis.summary());
+    }
     return out;
 }
 
@@ -559,11 +607,21 @@ BoardSchematicResult build_board_schematic(const std::vector<BoardSheetInput>& i
                         }
                         auto page_of = in.page_of;
                         QuantizationCounts* local_counts = options.counts ? &slot.counts : nullptr;
-                        auto split = in.page_of
-                            ? SchematicPages{}
-                            : place_schematic_pages(in.circuit, local_lib, {}, placement_attempts, local_counts);
-                        if (in.page_of) {
-                            split.pages.push_back(place_and_route_schematic(in.circuit, local_lib, {}, placement_attempts, local_counts));
+                        SchematicSpacing refined_spacing;
+                        refined_spacing.refine = true;
+                        auto split = SchematicPages{};
+                        if (!in.page_of) {
+                            try {
+                                split = place_schematic_pages(in.circuit, local_lib, refined_spacing, placement_attempts, local_counts);
+                            } catch (const SchematicPlaceError&) {
+                                split = place_schematic_pages(in.circuit, local_lib, {}, placement_attempts, local_counts);
+                            }
+                        } else {
+                            try {
+                                split.pages.push_back(place_and_route_schematic(in.circuit, local_lib, refined_spacing, placement_attempts, local_counts));
+                            } catch (const SchematicPlaceError&) {
+                                split.pages.push_back(place_and_route_schematic(in.circuit, local_lib, {}, placement_attempts, local_counts));
+                            }
                         }
                         if (split.paged()) page_of = in.circuit.name;
                         const std::size_t page_count = split.pages.size();

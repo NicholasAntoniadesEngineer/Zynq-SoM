@@ -20,10 +20,14 @@ constexpr NamedConstant route_round_digits{
 constexpr NamedConstant route_cardinal_dirs{
     "route_cardinal_dirs", 4, "directions", "definition",
     "four orthogonal cardinal steps on the schematic routing grid"};
+constexpr NamedConstant text_clearance_penalty{
+    "text_clearance_penalty", 50, "cells", "policy",
+    "extra path cost charged per grid edge entering a text or rail clearance halo in the soft-clearance fallback tier"};
 [[maybe_unused]] constexpr std::array route_internal_registry{
     route_key_shift,
     route_round_digits,
-    route_cardinal_dirs};
+    route_cardinal_dirs,
+    text_clearance_penalty};
 
 constexpr std::size_t kCardinalDirs =
     static_cast<std::size_t>(route_cardinal_dirs.value);
@@ -125,10 +129,67 @@ struct DijkstraNode {
     }
 };
 
+enum class ClearMode : std::uint8_t { strict, soft, hard_only };
+
+enum class EdgeState : std::uint8_t { unknown, open, clear_or_hard, soft_clear, hard };
+
+struct WindowCache {
+    std::vector<std::int8_t> free_cache;
+    std::vector<std::int8_t> foreign_cache;
+    std::vector<EdgeState> edge_blocked;
+};
+
+int query_edge_cost(const RouteGrid& grid, const std::string& net, double grid_mm,
+                    ClearMode mode, int soft_penalty, WindowCache& cache,
+                    std::int32_t cidx, std::int32_t nidx, std::size_t di,
+                    RouteCell c, RouteCell n) {
+    std::size_t slot = 0;
+    if (di == 0) {
+        slot = static_cast<std::size_t>(cidx) * 2;
+    } else if (di == 1) {
+        slot = static_cast<std::size_t>(nidx) * 2;
+    } else if (di == 2) {
+        slot = static_cast<std::size_t>(cidx) * 2 + 1;
+    } else {
+        slot = static_cast<std::size_t>(nidx) * 2 + 1;
+    }
+    EdgeState& st = cache.edge_blocked[slot];
+    if (mode == ClearMode::strict) {
+        if (st == EdgeState::unknown) {
+            st = grid.crosses_box_clear(c, n, grid_mm, net)
+                ? EdgeState::clear_or_hard
+                : EdgeState::open;
+        }
+        return st == EdgeState::open ? 0 : -1;
+    }
+    if (mode == ClearMode::soft) {
+        if (st == EdgeState::unknown) {
+            st = grid.crosses_box_clear(c, n, grid_mm, net)
+                ? EdgeState::clear_or_hard
+                : EdgeState::open;
+        }
+        if (st == EdgeState::clear_or_hard) {
+            st = grid.crosses_box(c, n, grid_mm)
+                ? EdgeState::hard
+                : EdgeState::soft_clear;
+        }
+        if (st == EdgeState::hard) {
+            return -1;
+        }
+        return st == EdgeState::soft_clear ? soft_penalty : 0;
+    }
+    if (st == EdgeState::unknown || st == EdgeState::clear_or_hard) {
+        st = grid.crosses_box(c, n, grid_mm)
+            ? EdgeState::hard
+            : EdgeState::soft_clear;
+    }
+    return st == EdgeState::hard ? -1 : 0;
+}
+
 std::optional<std::vector<RoutePoint>> run_dijkstra(
     const RouteGrid& grid, const std::string& net, const SearchWindow& win,
     double grid_mm, int bend_penalty, int proximity_penalty,
-    bool clearance_aware) {
+    ClearMode mode, int soft_penalty, WindowCache& cache) {
     if (win.starts.empty() || win.goals.empty()) {
         return std::nullopt;
     }
@@ -137,6 +198,16 @@ std::optional<std::vector<RoutePoint>> run_dijkstra(
     const std::size_t states = cells * kCardinalDirs;
     const int inf = std::numeric_limits<int>::max();
     const std::int32_t start_sentinel = std::numeric_limits<std::int32_t>::min();
+
+    if (cache.free_cache.empty()) {
+        cache.free_cache.assign(cells, -1);
+    }
+    if (cache.edge_blocked.empty()) {
+        cache.edge_blocked.assign(cells * 2, EdgeState::unknown);
+    }
+    if (proximity_penalty > 0 && cache.foreign_cache.empty()) {
+        cache.foreign_cache.assign(cells, -1);
+    }
 
     std::vector<std::uint8_t> is_goal(cells, 0);
     int g_min_i = win.goals.front().first;
@@ -159,31 +230,51 @@ std::optional<std::vector<RoutePoint>> run_dijkstra(
         return dx + dy;
     };
 
+    const RouteCell dirs[kCardinalDirs] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    const std::int32_t cell_step[kCardinalDirs] = {win.h, -win.h, 1, -1};
+
     std::vector<int> dist(states, inf);
     std::vector<std::int32_t> parent(states, -1);
-    std::vector<std::int8_t> foreign_cache;
-    if (proximity_penalty > 0) {
-        foreign_cache.assign(cells, -1);
-    }
+    std::vector<std::uint8_t> start_seeded(cells, 0);
+    std::vector<std::uint8_t> start_biased(cells, 0);
     std::priority_queue<DijkstraNode, std::vector<DijkstraNode>,
                         std::greater<DijkstraNode>>
         pq;
     const std::int32_t dirs_i32 = static_cast<std::int32_t>(kCardinalDirs);
+    const std::string empty_net;
     for (const RouteCell& c : win.starts) {
         const std::int32_t ci = cell_index(c.first, c.second);
-        const std::int32_t base = ci * dirs_i32;
-        if (parent[static_cast<std::size_t>(base)] == start_sentinel) {
+        if (start_seeded[static_cast<std::size_t>(ci)] != 0) {
             continue;
         }
+        start_seeded[static_cast<std::size_t>(ci)] = 1;
+        const std::int32_t base = ci * dirs_i32;
         for (std::size_t d = 0; d < kCardinalDirs; ++d) {
             dist[static_cast<std::size_t>(base + static_cast<std::int32_t>(d))] = 0;
         }
-        parent[static_cast<std::size_t>(base)] = start_sentinel;
-        pq.push({heuristic(c.first, c.second), 0, base});
+        std::size_t owned_count = 0;
+        std::size_t owned_dir = 0;
+        if (!net.empty()) {
+            for (std::size_t d = 0; d < kCardinalDirs; ++d) {
+                const RouteCell nb{c.first + dirs[d].first, c.second + dirs[d].second};
+                if (grid.free_or(net, nb) && !grid.free_or(empty_net, nb)) {
+                    ++owned_count;
+                    owned_dir = d;
+                }
+            }
+        }
+        if (owned_count == 1) {
+            const std::size_t out_dir = owned_dir ^ static_cast<std::size_t>(1);
+            const std::int32_t seed_state = base + static_cast<std::int32_t>(out_dir);
+            start_biased[static_cast<std::size_t>(ci)] = 1;
+            parent[static_cast<std::size_t>(seed_state)] = start_sentinel;
+            pq.push({heuristic(c.first, c.second), 0, seed_state});
+        } else {
+            parent[static_cast<std::size_t>(base)] = start_sentinel;
+            pq.push({heuristic(c.first, c.second), 0, base});
+        }
     }
 
-    const RouteCell dirs[kCardinalDirs] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    const std::int32_t cell_step[kCardinalDirs] = {win.h, -win.h, 1, -1};
     std::int32_t hit = -1;
     while (!pq.empty()) {
         const DijkstraNode cur = pq.top();
@@ -202,6 +293,8 @@ std::optional<std::vector<RoutePoint>> run_dijkstra(
         const RouteCell c{ci, cj};
         const bool at_start =
             parent[static_cast<std::size_t>(cur.state)] == start_sentinel;
+        const bool free_turn =
+            at_start && start_biased[static_cast<std::size_t>(cidx)] == 0;
         for (std::size_t di = 0; di < kCardinalDirs; ++di) {
             const int ni = ci + dirs[di].first;
             const int nj = cj + dirs[di].second;
@@ -210,28 +303,34 @@ std::optional<std::vector<RoutePoint>> run_dijkstra(
             }
             const std::int32_t nidx = cidx + cell_step[di];
             const RouteCell n{ni, nj};
-            if (!grid.free_or(net, n)) {
+            std::int8_t& free_entry = cache.free_cache[static_cast<std::size_t>(nidx)];
+            if (free_entry == -1) {
+                free_entry = grid.free_or(net, n) ? 1 : 0;
+            }
+            if (free_entry == 0) {
                 continue;
             }
-            const bool blocked = clearance_aware
-                ? grid.crosses_box_clear(c, n, grid_mm, net)
-                : grid.crosses_box(c, n, grid_mm);
-            if (blocked) {
+            const int edge_cost = query_edge_cost(
+                grid, net, grid_mm, mode, soft_penalty, cache, cidx, nidx, di, c, n);
+            if (edge_cost < 0) {
                 continue;
             }
-            int step_cost = 1;
-            if (!at_start && di != cdir) {
+            int step_cost = 1 + edge_cost;
+            if (!free_turn && di != cdir) {
                 step_cost += bend_penalty;
             }
             if (proximity_penalty > 0
                 && is_goal[static_cast<std::size_t>(nidx)] == 0) {
-                std::int8_t& cached = foreign_cache[static_cast<std::size_t>(nidx)];
+                std::int8_t& cached = cache.foreign_cache[static_cast<std::size_t>(nidx)];
                 if (cached == -1) {
                     cached = grid.has_foreign_neighbor(net, n) ? 1 : 0;
                 }
                 if (cached != 0) {
                     step_cost += proximity_penalty;
                 }
+            }
+            if (cur.g > inf - step_cost) {
+                continue;
             }
             const int ng = cur.g + step_cost;
             const std::int32_t nst =
@@ -565,14 +664,24 @@ std::vector<RoutePoint> route_dijkstra_join(
     const SearchWindow win = build_search_window(grid, comp_a, comp_b, grid_mm);
     const int bend = std::max(0, options.bend_penalty);
     const int prox = std::max(0, options.proximity_penalty);
-    if (auto path = run_dijkstra(grid, net, win, grid_mm, bend, prox,
-                                 options.clearance_aware)) {
-        return std::move(*path);
-    }
+    const int soft_penalty = static_cast<int>(text_clearance_penalty.value);
+    WindowCache cache;
     if (options.clearance_aware) {
-        if (auto fallback = run_dijkstra(grid, net, win, grid_mm, bend, prox, false)) {
+        if (auto path = run_dijkstra(grid, net, win, grid_mm, bend, prox,
+                                     ClearMode::strict, soft_penalty, cache)) {
+            return std::move(*path);
+        }
+        if (auto soft = run_dijkstra(grid, net, win, grid_mm, bend, prox,
+                                     ClearMode::soft, soft_penalty, cache)) {
+            return std::move(*soft);
+        }
+        if (auto fallback = run_dijkstra(grid, net, win, grid_mm, bend, prox,
+                                         ClearMode::hard_only, soft_penalty, cache)) {
             return std::move(*fallback);
         }
+    } else if (auto path = run_dijkstra(grid, net, win, grid_mm, bend, prox,
+                                        ClearMode::hard_only, soft_penalty, cache)) {
+        return std::move(*path);
     }
     throw std::runtime_error(
         "route: no free corridor joins its parts — placement must expand");

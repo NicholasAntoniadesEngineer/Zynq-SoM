@@ -581,8 +581,29 @@ SchematicRoutedSheet route_schematic(const CircuitSheetIr& circuit,
             } else while (comps.size() > 1) {
                 used_bfs = true;
                 std::stable_sort(comps.begin(), comps.end(), [](const auto& a, const auto& b) { return a.size() > b.size(); });
+                std::size_t best_i = 0;
+                std::size_t best_j = 1;
+                if (options.clearance_aware && comps.size() > 2) {
+                    double best_dist = std::numeric_limits<double>::infinity();
+                    for (std::size_t i = 0; i < comps.size(); ++i) {
+                        for (std::size_t j = i + 1; j < comps.size(); ++j) {
+                            double pair_dist = std::numeric_limits<double>::infinity();
+                            for (const Point& pa : comps[i].values()) {
+                                for (const Point& pb : comps[j].values()) {
+                                    const double d = std::fabs(pa.first - pb.first) + std::fabs(pa.second - pb.second);
+                                    if (d < pair_dist) pair_dist = d;
+                                }
+                            }
+                            if (pair_dist < best_dist) {
+                                best_dist = pair_dist;
+                                best_i = i;
+                                best_j = j;
+                            }
+                        }
+                    }
+                }
                 std::vector<Point> path;
-                const auto a = bfs_points(comps[0]), b = bfs_points(comps[1]);
+                const auto a = bfs_points(comps[best_i]), b = bfs_points(comps[best_j]);
                 try {
                     if (options.clearance_aware) {
                         RouteJoinOptions join_options;

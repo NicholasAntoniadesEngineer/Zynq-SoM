@@ -5,6 +5,7 @@
 #include "schgen/layout_json.hpp"
 #include "schgen/layout_kernel.hpp"
 #include "schgen/layout_stage.hpp"
+#include "schgen/stackup.hpp"
 
 #include <algorithm>
 #include <iostream>
@@ -145,6 +146,26 @@ constexpr Nm sliver_overlap = unit / 2000;
 constexpr Point diff_ic_site{40 * unit, 20 * unit};
 constexpr Point diff_esd_offset{26 * unit, 24 * unit}, diff_cap_blocking{24 * unit, 20 * unit};
 constexpr Nm diff_rule_limit = 8 * unit;
+constexpr Point evict_wall_n{20 * unit, 16 * unit}, evict_wall_s{20 * unit, 24 * unit}, evict_wall_w{15 * unit, 20 * unit};
+constexpr Point evict_blocker_site{47 * unit / 2, 20 * unit};
+constexpr Point hot_wall_n{24 * unit, 37 * unit / 2}, hot_wall_s{24 * unit, 43 * unit / 2};
+constexpr Point hot_bias_site{23 * unit, 20 * unit}, hot_cin_far{42 * unit, 20 * unit};
+constexpr Point div_ind_west{14 * unit, 20 * unit};
+constexpr Point div_p1{28 * unit, 17 * unit}, div_p2{28 * unit, 19 * unit};
+constexpr Point div_p3{28 * unit, 21 * unit}, div_p4{28 * unit, 23 * unit};
+constexpr Point gate_fet_site{28 * unit, 20 * unit}, gate_r_far{42 * unit, 18 * unit}, gate_d_far{42 * unit, 22 * unit};
+constexpr Point sib_a_site{23 * unit, 19 * unit}, sib_b_site{23 * unit, 21 * unit};
+constexpr Point emi_ind_site{26 * unit, 20 * unit}, emi_res_start{23 * unit, 20 * unit};
+constexpr Point fuzz_tp_site{24 * unit, 20 * unit};
+constexpr std::uint64_t fuzz_seed = 20261210;
+constexpr int fuzz_steps = 160;
+constexpr std::uint64_t fuzz_ops = 5;
+constexpr Nm fuzz_step = unit / 4;
+constexpr Nm par_board_w = 40 * unit, par_board_h = 30 * unit;
+constexpr Point par_fixed{20 * unit, 15 * unit};
+constexpr Point par_p1{10 * unit, 8 * unit}, par_p2{30 * unit, 8 * unit};
+constexpr Point par_p3{10 * unit, 22 * unit}, par_p4{30 * unit, 22 * unit};
+constexpr Point par_p5{14 * unit, 15 * unit}, par_p6{26 * unit, 15 * unit};
 }
 
 void require(bool condition, const std::string& what) {
@@ -3185,8 +3206,582 @@ void diff_corridor_guards_partner_segment_and_centers_esd() {
             "attract relocates the bypass cap clear of the partner-to-partner diff-pair corridor");
 }
 
+void evict_tries_skips_ic_overlap() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    Variant ic_var;
+    ic_var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+    ic_var.body_box = ic_var.gate_box;
+    ic_var.court_boxes.push_back(ic_var.gate_box);
+    const auto add_pin = [&](const char* name, Point at) {
+        const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad,
+                      at.y + fixture::strip_pad};
+        ic_var.pads.push_back({name, at, box, false, 0});
+        ic_var.pad_hull = ic_var.pad_hull ? united(*ic_var.pad_hull, box) : box;
+    };
+    add_pin("1", {fixture::chip_half, 0});
+    add_pin("2", {-fixture::chip_half, -fixture::unit});
+    add_pin("3", {-fixture::chip_half, fixture::unit});
+    add_pin("4", {0, fixture::chip_half});
+    index_names(ic_var);
+    const auto ic_fp = scene.footprint("ic", ic_var, false);
+    const auto cap_fp = scene.footprint("cap", box_cap_variant(fixture::unit, fixture::pad_half), false);
+    const auto wall_h = scene.footprint("wall_h", box_cap_variant(fixture::wall_long, fixture::body_half), false);
+    const auto wall_v = scene.footprint("wall_v", box_cap_variant(fixture::body_half, fixture::wall_long), false);
+    Part& ic = scene.add("U1", "pwr", ic_fp, fixture::subject_site);
+    ic.part_class = schgen::PartClass::integrated_circuit;
+    ic.fixed = true;
+    Part& blk = scene.add("R1", "pwr", cap_fp, fixture::evict_blocker_site);
+    blk.part_class = schgen::PartClass::resistor;
+    Part& cap = scene.add("C1", "pwr", cap_fp, fixture::cap_far_site);
+    cap.part_class = schgen::PartClass::capacitor;
+    scene.add("WN", "wall", wall_h, fixture::evict_wall_n).fixed = true;
+    scene.add("WS", "wall", wall_h, fixture::evict_wall_s).fixed = true;
+    scene.add("WW", "wall", wall_v, fixture::evict_wall_w).fixed = true;
+    const auto vdd = scene.net("VDD", Category::power);
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(0, 0, vdd);
+    wire(0, 1, gnd);
+    wire(2, 0, vdd);
+    wire(2, 1, gnd);
+    PadGap rule{0, 2, {0}, fixture::tap_limit, Sense::at_most, "bypass C1", true, false, fixture::tap_limit, true};
+    rule.member_names = {0};
+    scene.problem.constraints.soft_gaps.push_back(rule);
+    {
+        Kernel kernel(scene.problem, scene.placement);
+        require(kernel.violations().empty(), "evict_tries fixture starts legal");
+        const AttractReport report = attract(kernel, fixture::construct_pitch, fixture::tap_limit);
+        require(report.met_after == 1 && report.moved_aside > 0 && kernel.violations().empty(),
+                "attract skips unevictable IC overlap seats without starving evict_tries and evicts R1");
+        require(pad_gap_length(scene.problem, rule, kernel.placement()) <= fixture::tap_limit,
+                "C1 seats within tap_limit after evicting R1");
+    }
+    {
+        Kernel kernel(scene.problem, scene.placement);
+        std::size_t moved_aside = 0;
+        const bool seated = seat_faced(kernel, rule, fixture::construct_pitch, fixture::tap_limit, true, moved_aside);
+        require(seated && moved_aside > 0 && kernel.violations().empty(),
+                "seat_faced skips unevictable IC overlap seats without starving evict_tries and evicts R1");
+    }
+}
+
+void hot_loop_input_cap_beats_bias_resistor() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    Variant ic_var;
+    ic_var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+    ic_var.body_box = ic_var.gate_box;
+    ic_var.court_boxes.push_back(ic_var.gate_box);
+    const auto add_pin = [&](const char* name, Point at) {
+        const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad,
+                      at.y + fixture::strip_pad};
+        ic_var.pads.push_back({name, at, box, false, 0});
+        ic_var.pad_hull = ic_var.pad_hull ? united(*ic_var.pad_hull, box) : box;
+    };
+    add_pin("1", {fixture::chip_half, 0});
+    add_pin("2", {fixture::chip_half, 0});
+    add_pin("3", {-fixture::chip_half, -fixture::unit});
+    add_pin("4", {-fixture::chip_half, fixture::unit});
+    index_names(ic_var);
+    const auto ic_fp = scene.footprint("reg", ic_var, false);
+    const auto pass_fp = scene.footprint("pass", box_cap_variant(fixture::unit, fixture::pad_half), false);
+    const auto wall_h = scene.footprint("wall_h", box_cap_variant(fixture::chip_half, fixture::body_half), false);
+    const auto wall_v = scene.footprint("wall_v", box_cap_variant(fixture::body_half, fixture::wall_long), false);
+    Part& ic = scene.add("U1", "buck", ic_fp, fixture::subject_site);
+    ic.part_class = schgen::PartClass::integrated_circuit;
+    ic.fixed = true;
+    Part& r_bias = scene.add("R1", "buck", pass_fp, fixture::hot_bias_site);
+    r_bias.part_class = schgen::PartClass::resistor;
+    Part& c_in = scene.add("C1", "buck", pass_fp, fixture::hot_cin_far);
+    c_in.part_class = schgen::PartClass::capacitor;
+    scene.add("WN", "wall", wall_h, fixture::hot_wall_n).fixed = true;
+    scene.add("WS", "wall", wall_h, fixture::hot_wall_s).fixed = true;
+    scene.add("WW", "wall", wall_v, fixture::evict_wall_w).fixed = true;
+    const auto vin = scene.net("VIN", Category::power);
+    const auto bias = scene.net("BIAS", Category::signal);
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(0, 0, vin);
+    wire(0, 1, bias);
+    wire(0, 2, gnd);
+    wire(1, 0, bias);
+    wire(1, 1, gnd);
+    wire(2, 0, vin);
+    wire(2, 1, gnd);
+    scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+    scene.problem.ownership[1] = {Tie::authored, 0};
+    scene.problem.ownership[2] = {Tie::authored, 0};
+    PadGap bias_rule{0, 1, {1}, fixture::construct_reach, Sense::at_most, "bias R1", true, false,
+                     fixture::construct_reach, true, false, false};
+    bias_rule.member_names = {0};
+    bias_rule.hot_tier = LoopTier::standard;
+    PadGap cin_rule{0, 2, {0}, fixture::tap_limit, Sense::at_most, "input cap C1", true, false,
+                    fixture::tap_limit, true, false, false};
+    cin_rule.member_names = {0};
+    cin_rule.hot_tier = LoopTier::input_cap;
+    scene.problem.constraints.soft_gaps.push_back(bias_rule);
+    scene.problem.constraints.soft_gaps.push_back(cin_rule);
+    {
+        Kernel kernel(scene.problem, scene.placement);
+        require(kernel.violations().empty(), "hot-loop fixture starts legal");
+        const AttractReport report = attract(kernel, fixture::construct_pitch, fixture::tap_limit);
+        require(report.met_after == 2 && kernel.violations().empty(),
+                "attract seats hot-loop input cap and bias resistor cleanly");
+        require(pad_gap_length(scene.problem, cin_rule, kernel.placement()) <
+                    pad_gap_length(scene.problem, bias_rule, kernel.placement()),
+                "hot-loop input cap takes priority over standard bias resistor even when bias starts in the prime slot");
+    }
+    {
+        Kernel kernel(scene.problem, scene.placement);
+        const ConstructReport built = construct_owned(kernel, fixture::construct_pitch, fixture::construct_reach, false);
+        require(built.unseated.empty() && kernel.violations().empty(),
+                "construct_owned seats hot-loop input cap and bias resistor legally");
+        require(pad_gap_length(scene.problem, cin_rule, kernel.placement()) <=
+                    pad_gap_length(scene.problem, bias_rule, kernel.placement()),
+                "construct_owned orders hot-loop input cap ahead of standard bias resistor");
+    }
+}
+
+void divider_and_gate_drive_sibling_park_reseat() {
+    const HoldPolicy policy{fixture::tap_limit, fixture::land_spill, fixture::tie_reach, fixture::local_loop_limit};
+    {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        Variant ic_var;
+        ic_var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+        ic_var.body_box = ic_var.gate_box;
+        ic_var.court_boxes.push_back(ic_var.gate_box);
+        const auto add_pin = [&](const char* name, Point at) {
+            const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad,
+                          at.y + fixture::strip_pad};
+            ic_var.pads.push_back({name, at, box, false, 0});
+            ic_var.pad_hull = ic_var.pad_hull ? united(*ic_var.pad_hull, box) : box;
+        };
+        add_pin("1", {fixture::chip_half, 0});
+        add_pin("2", {-fixture::chip_half, -fixture::unit});
+        add_pin("3", {-fixture::chip_half, fixture::unit});
+        add_pin("4", {0, fixture::chip_half});
+        index_names(ic_var);
+        const auto ic_fp = scene.footprint("reg5", ic_var, false);
+        const auto pass_fp = scene.footprint("p5", box_cap_variant(fixture::unit, fixture::pad_half));
+        Part& ic = scene.add("U1", "buck", ic_fp, fixture::subject_site);
+        ic.part_class = schgen::PartClass::integrated_circuit;
+        ic.fixed = true;
+        Part& r1 = scene.add("R1", "buck", pass_fp, fixture::div_p1);
+        r1.part_class = schgen::PartClass::resistor;
+        Part& r2 = scene.add("R2", "buck", pass_fp, fixture::div_p2);
+        r2.part_class = schgen::PartClass::resistor;
+        Part& c1 = scene.add("C1", "buck", pass_fp, fixture::div_p3);
+        c1.part_class = schgen::PartClass::capacitor;
+        Part& r3 = scene.add("R3", "buck", pass_fp, fixture::div_p4);
+        r3.part_class = schgen::PartClass::resistor;
+        Part& l1 = scene.add("L1", "buck", pass_fp, fixture::div_ind_west);
+        l1.part_class = schgen::PartClass::inductor;
+        l1.field_source = true;
+        l1.fixed = true;
+        const auto fb = scene.net("FB", Category::signal);
+        const auto sw = scene.net("SW", Category::signal);
+        const auto vout = scene.net("VOUT", Category::power);
+        const auto gnd = scene.net("GND", Category::plane);
+        const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+            scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({part, pad});
+        };
+        const std::size_t id_c1 = 2 + 1, id_r3 = id_c1 + 1, id_l1 = id_r3 + 1;
+        wire(0, 0, fb);
+        wire(0, 1, sw);
+        wire(0, 2, vout);
+        wire(0, id_c1, gnd);
+        wire(1, 0, fb);
+        wire(1, 1, vout);
+        wire(2, 0, fb);
+        wire(2, 1, gnd);
+        wire(id_c1, 0, fb);
+        wire(id_c1, 1, vout);
+        wire(id_r3, 0, fb);
+        wire(id_r3, 1, gnd);
+        wire(id_l1, 0, sw);
+        wire(id_l1, 1, vout);
+        derive_ownership(scene.problem, scene.placement, policy, Intent{});
+        for (const std::size_t m : {std::size_t{1}, std::size_t{2}, id_c1, id_r3}) {
+            require(scene.problem.ownership[m].owner == 0,
+                    "5-part divider node owns all four passives under regulator IC");
+            require(scene.problem.parts[m].field_sensitive,
+                    "regulator-owned divider passives are marked field_sensitive");
+        }
+        Kernel kernel(scene.problem, scene.placement);
+        require(kernel.violations().empty(), "5-part divider fixture starts legal");
+        const AttractReport attracted = attract(kernel, fixture::construct_pitch, fixture::tap_limit);
+        require(attracted.met_after >= id_r3 && kernel.violations().empty(),
+                "attract seats 4-passive divider node cleanly with zero violations");
+    }
+    {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        Variant ic_var;
+        ic_var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+        ic_var.body_box = ic_var.gate_box;
+        ic_var.court_boxes.push_back(ic_var.gate_box);
+        const auto add_pin = [&](Variant& v, const char* name, Point at) {
+            const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad,
+                          at.y + fixture::strip_pad};
+            v.pads.push_back({name, at, box, false, 0});
+            v.pad_hull = v.pad_hull ? united(*v.pad_hull, box) : box;
+        };
+        add_pin(ic_var, "1", {fixture::chip_half, 0});
+        add_pin(ic_var, "2", {-fixture::chip_half, -fixture::unit});
+        add_pin(ic_var, "3", {-fixture::chip_half, fixture::unit});
+        add_pin(ic_var, "4", {0, fixture::chip_half});
+        index_names(ic_var);
+        Variant fet_var;
+        fet_var.gate_box = {-fixture::body_half, -fixture::body_half, fixture::body_half, fixture::body_half};
+        fet_var.body_box = fet_var.gate_box;
+        fet_var.court_boxes.push_back(fet_var.gate_box);
+        add_pin(fet_var, "1", {-fixture::body_half, 0});
+        add_pin(fet_var, "2", {fixture::body_half, -fixture::pad_half});
+        add_pin(fet_var, "3", {fixture::body_half, fixture::pad_half});
+        index_names(fet_var);
+        const auto ic_fp = scene.footprint("drv", ic_var, false);
+        const auto fet_fp = scene.footprint("fet", fet_var, false);
+        const auto pass_fp = scene.footprint("gd_pass", box_cap_variant(fixture::unit, fixture::pad_half));
+        Part& drv = scene.add("U2", "stage", ic_fp, fixture::subject_site);
+        drv.part_class = schgen::PartClass::integrated_circuit;
+        drv.fixed = true;
+        Part& fet = scene.add("Q1", "stage", fet_fp, fixture::gate_fet_site);
+        fet.part_class = schgen::PartClass::transistor;
+        fet.fixed = true;
+        Part& rg = scene.add("R10", "stage", pass_fp, fixture::gate_r_far);
+        rg.part_class = schgen::PartClass::resistor;
+        Part& dg = scene.add("D10", "stage", pass_fp, fixture::gate_d_far);
+        dg.part_class = schgen::PartClass::diode;
+        const auto gate_net = scene.net("GATE_NET", Category::signal);
+        const auto drv_net = scene.net("DRV_OUT", Category::signal);
+        const auto gnd = scene.net("GND", Category::plane);
+        const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+            scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({part, pad});
+        };
+        const std::size_t id_dg = 2 + 1;
+        wire(0, 0, drv_net);
+        wire(0, 1, gnd);
+        wire(1, 0, gate_net);
+        wire(1, 1, gnd);
+        wire(2, 0, drv_net);
+        wire(2, 1, gate_net);
+        wire(id_dg, 0, drv_net);
+        wire(id_dg, 1, gate_net);
+        derive_ownership(scene.problem, scene.placement, policy, Intent{});
+        const auto has_same_face_tie = [&](std::size_t member, std::size_t anchor) {
+            return std::any_of(scene.problem.constraints.soft_gaps.begin(), scene.problem.constraints.soft_gaps.end(),
+                               [&](const PadGap& r) { return r.member == member && r.anchor == anchor && r.same_face; });
+        };
+        require(has_same_face_tie(2, 0) && has_same_face_tie(2, 1),
+                "gate-drive resistor gets same-face soft ties to both driver IC and transistor gate");
+        require(has_same_face_tie(id_dg, 0) && has_same_face_tie(id_dg, 1),
+                "gate-drive diode gets same-face soft ties to both driver IC and transistor gate");
+        Kernel kernel(scene.problem, scene.placement);
+        attract(kernel, fixture::construct_pitch, fixture::tap_limit);
+        require(kernel.violations().empty(), "attract seats gate-drive resistor and diode legally");
+        require(kernel.placement()[2].face == Face::top && kernel.placement()[id_dg].face == Face::top,
+                "gate-drive resistor and diode remain on the driver/transistor face");
+        require(kernel.placement()[2].at.x > fixture::subject_site.x && kernel.placement()[2].at.x < fixture::gate_fet_site.x,
+                "gate-drive resistor seats between driver IC pin and transistor gate pin");
+    }
+    {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        const auto ic_fp = scene.footprint("ic3", square_variant(fixture::chip_half, fixture::row_pins, false), false);
+        const auto pass_fp = scene.footprint("p3", box_cap_variant(fixture::unit, fixture::pad_half), false);
+        Part& ic = scene.add("U3", "sib", ic_fp, fixture::subject_site);
+        ic.fixed = true;
+        scene.add("R20", "sib", pass_fp, fixture::sib_a_site);
+        scene.add("R21", "sib", pass_fp, fixture::sib_b_site);
+        PadGap rule_a{0, 1, {0}, fixture::local_loop_limit, Sense::at_most, "R20", true, false,
+                      fixture::local_loop_limit, true};
+        PadGap rule_b{0, 2, {0}, fixture::local_loop_limit, Sense::at_most, "R21", true, false,
+                      fixture::local_loop_limit, true};
+        scene.problem.constraints.soft_gaps.push_back(rule_a);
+        scene.problem.constraints.soft_gaps.push_back(rule_b);
+        Kernel kernel(scene.problem, scene.placement);
+        attract(kernel, fixture::construct_pitch, fixture::tap_limit);
+        require(kernel.violations().empty() && kernel.parked_count() == 0,
+                "sibling park-and-reseat leaves zero parked parts and zero breaches");
+    }
+}
+
+void emi_crystal_resistor_and_sense_tap_sensitive() {
+    schgen::Stackup stackup;
+    const double cu_mm = to_mm(fixture::outer_copper);
+    stackup.copper = {
+        {0, "F.Cu", schgen::CopperRole::signal, cu_mm, "L1"},
+        {1, "In1.Cu", schgen::CopperRole::ground, cu_mm, "L2"},
+        {2, "In2.Cu", schgen::CopperRole::ground, cu_mm, "L3"},
+        {2 + 1, "B.Cu", schgen::CopperRole::signal, cu_mm, "L4"},
+    };
+    schgen::select_stackup(std::move(stackup));
+    const std::string two_pad_fp =
+        "(footprint \"R_0603\" (layer \"F.Cu\") "
+        "(fp_rect (start -1.0 -0.5) (end 1.0 0.5) (layer \"F.CrtYd\") (width 0.05)) "
+        "(pad \"1\" smd rect (at -0.75 0) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"2\" smd rect (at 0.75 0) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")))";
+    const auto fp_ptr = schgen::pcb_check_footprint("lib.pretty/R_0603.kicad_mod", two_pad_fp);
+    schgen::PcbModel model;
+    model.board_w = to_mm(fixture::board_width);
+    model.board_h = to_mm(fixture::board_height);
+    const auto add_inst = [&](const std::string& ref, const std::string& sheet, schgen::PartClass cls,
+                              double x, double y, const std::string& n1, const std::string& n2) {
+        schgen::PcbCheckInstance inst;
+        inst.ref = ref;
+        inst.value = ref;
+        inst.footprint = "R_0603";
+        inst.sheet = sheet;
+        inst.side = "top";
+        inst.x = x;
+        inst.y = y;
+        inst.mod = fp_ptr;
+        inst.part_class = cls;
+        inst.height = schgen::PartHeight{1.0, "test"};
+        if (!n1.empty()) inst.pad_nets["1"] = {1, n1};
+        if (!n2.empty()) inst.pad_nets["2"] = {2, n2};
+        model.insts.push_back(std::move(inst));
+    };
+    const double step_mm = to_mm(fixture::construct_reach);
+    add_inst("Y1", "clk", schgen::PartClass::crystal, step_mm * 2, step_mm * 2, "XTAL_P", "XTAL_N");
+    add_inst("R1", "clk", schgen::PartClass::resistor, step_mm * 2 + step_mm, step_mm * 2, "XTAL_P", "MCU_XTAL");
+    add_inst("R2", "sense", schgen::PartClass::resistor, step_mm * 2, step_mm * 2 + step_mm, "ISNS_P", "SHUNT_P");
+    add_inst("C2", "sense", schgen::PartClass::capacitor, step_mm * 2 + step_mm, step_mm * 2 + step_mm, "ISNS_P", "GND");
+    add_inst("U5", "sense", schgen::PartClass::integrated_circuit, step_mm * 2 + step_mm * 2, step_mm * 2 + step_mm, "ISNS_P", "GND");
+    add_inst("R_SHUNT", "sense", schgen::PartClass::resistor, step_mm * 2, step_mm * 2 + step_mm * 2, "SHUNT_P", "VBAT");
+    add_inst("C_PLAIN", "pwr", schgen::PartClass::capacitor, step_mm * 2 + step_mm * 2, step_mm * 2, "VBAT", "GND");
+    schgen::PcbEmitPolicy policy = schgen::default_pcb_emit_policy();
+    policy.board_stem = "emi_test";
+    AdapterOptions opts;
+    opts.density.board = 2;
+    opts.plane_net = "GND";
+    opts.edge_clearance = to_mm(fixture::copper_clearance);
+    opts.sense_taps["U5.1"] = "R_SHUNT.1";
+    const ModelBinding bound = bind_model(model, policy, nullptr, opts);
+    const auto sensitive_of = [&](const std::string& ref) {
+        for (const Part& p : bound.problem.parts)
+            if (p.reference == ref) return p.field_sensitive;
+        throw std::runtime_error("missing ref " + ref);
+    };
+    require(sensitive_of("R1"), "crystal-net 2-pin resistor is marked field_sensitive");
+    require(sensitive_of("U5") && sensitive_of("R_SHUNT"), "parts participating in sense_taps are marked field_sensitive");
+    require(sensitive_of("R2") && sensitive_of("C2"), "2-pin RC filter parts on sense_taps net are marked field_sensitive");
+    require(!sensitive_of("C_PLAIN"), "unrelated bypass capacitor remains non-sensitive");
+
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    const auto ic_fp = scene.footprint("ic", square_variant(fixture::chip_half, fixture::row_pins, false), false);
+    const auto ind_fp = scene.footprint("ind", box_cap_variant(fixture::ind_half_x, fixture::ind_half_y), false);
+    const auto res_fp = scene.footprint("res", box_cap_variant(fixture::unit, fixture::pad_half));
+    Part& ic = scene.add("U1", "buck", ic_fp, fixture::subject_site);
+    ic.fixed = true;
+    Part& ind = scene.add("L1", "buck", ind_fp, fixture::emi_ind_site);
+    ind.part_class = schgen::PartClass::inductor;
+    ind.field_source = true;
+    ind.fixed = true;
+    Part& r_sens = scene.add("R1", "buck", res_fp, fixture::emi_res_start);
+    r_sens.part_class = schgen::PartClass::resistor;
+    r_sens.field_sensitive = true;
+    Part& c_under = scene.add("C9", "buck", res_fp, fixture::emi_ind_site, Face::bottom);
+    c_under.part_class = schgen::PartClass::capacitor;
+    c_under.field_sensitive = false;
+    c_under.fixed = true;
+    PadGap rule{0, 2, {0}, fixture::construct_reach, Sense::at_most, "R1", true, false,
+                fixture::construct_reach, true, false, false};
+    scene.problem.constraints.soft_gaps.push_back(rule);
+    Kernel kernel(scene.problem, scene.placement);
+    require(kernel.violations().empty(),
+            "Kernel still permits non-sensitive cap under inductor and same-sheet sensitive part near inductor");
+    require(same_face_emi_hits(kernel, 2, kernel.placement()[2]) == 1,
+            "same_face_emi_hits detects same-sheet field_sensitive part within inductor_same_face_emi_reach");
+    attract(kernel, fixture::construct_pitch, fixture::construct_reach);
+    require(same_face_emi_hits(kernel, 2, kernel.placement()[2]) == 0 && kernel.violations().empty(),
+            "attract softly moves same-sheet field_sensitive resistor clear of inductor_same_face_emi_reach");
+}
+
+void kernel_speedup_bit_exact_equivalence() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    scene.problem.rules.copper_clearance = fixture::copper_clearance;
+    const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    const auto chip = scene.footprint("chip", square_variant(fixture::chip_half, fixture::row_pins, false));
+    const auto tp_fp = scene.footprint("tp", square_variant(fixture::pad_half, 1, false));
+    Part& u1 = scene.add("U1", "pwr", chip, fixture::subject_site);
+    u1.fixed = true;
+    u1.fanout_subject = true;
+    u1.fanout_need = fixture::subject_need;
+    scene.add("C1", "pwr", smd, fixture::cluster_first);
+    scene.add("C2", "pwr", smd, fixture::cluster_second);
+    scene.add("R1", "pwr", smd, fixture::cluster_third);
+    scene.add("R2", "sig", smd, fixture::cluster_fourth);
+    Part& l1 = scene.add("L1", "pwr", smd, fixture::first_site);
+    l1.field_source = true;
+    Part& r3 = scene.add("R3", "sig", smd, fixture::remote_site);
+    r3.field_sensitive = true;
+    Part& tp = scene.add("TP1", "pwr", tp_fp, fixture::fuzz_tp_site);
+    tp.part_class = schgen::PartClass::test_point;
+    const std::size_t n_parts = scene.problem.parts.size();
+    const std::size_t tp_id = n_parts - 1;
+    const auto net_a = scene.net("NET_A", Category::signal);
+    const auto net_b = scene.net("NET_B", Category::power);
+    const auto net_tp = scene.net("NET_TP", Category::signal);
+    scene.problem.nets[net_b].pull = 2;
+    scene.connect(net_a, 0);
+    scene.connect(net_a, 1);
+    scene.connect(net_a, 2);
+    scene.problem.parts[0].pad_nets[1] = static_cast<int>(net_tp);
+    scene.problem.nets[net_tp].pins.push_back({0, 1});
+    scene.connect(net_tp, tp_id);
+    scene.problem.parts[1].pad_nets[1] = static_cast<int>(net_b);
+    scene.problem.nets[net_b].pins.push_back({1, 1});
+    scene.connect(net_b, 2 + 1);
+    scene.connect(net_b, 2 + 2);
+    scene.problem.constraints.face_pairs.push_back({0, 1, "or_under_test", true});
+    scene.problem.constraints.pad_gaps.push_back({1, 2, {}, fixture::construct_reach, Sense::at_most, "pair_gap"});
+    scene.problem.constraints.taps.push_back({tp_id, 0, static_cast<int>(net_tp), fixture::construct_reach, "tp"});
+    scene.problem.obstacles.push_back({Box{fixture::unit, fixture::unit, fixture::unit * 2, fixture::unit * 2},
+                                       std::nullopt, true, false, no_net});
+    Kernel kernel(scene.problem, scene.placement);
+    kernel.set_checking(true);
+    std::mt19937_64 rng(fixture::fuzz_seed);
+    std::vector<Snapshot> history{kernel.snapshot()};
+    for (int step = 0; step < fixture::fuzz_steps; ++step) {
+        const std::size_t part = 1 + static_cast<std::size_t>(rng() % (n_parts - 1));
+        const std::uint64_t op = rng() % fixture::fuzz_ops;
+        const Nm dx = (static_cast<Nm>(rng() % (2 + 2 + 1)) - 2) * fixture::fuzz_step;
+        const Nm dy = (static_cast<Nm>(rng() % (2 + 2 + 1)) - 2) * fixture::fuzz_step;
+        const Pose cur = kernel.placement()[part];
+        const Pose cand{shifted(cur.at, {dx, dy}), static_cast<Turn>(rng() % static_cast<std::uint64_t>(turn_count)),
+                        (rng() % 2 == 0) ? Face::top : Face::bottom};
+        if (op == 0) {
+            if (!kernel.parked(part)) {
+                const bool rejected = kernel.rejection(part, cand).has_value();
+                const bool moved = kernel.move(part, cand);
+                require(moved == !rejected, "fast move agrees bit-exactly with rejection");
+            }
+        } else if (op == 1) {
+            if (kernel.parked(part)) {
+                const bool rejected = kernel.seat_rejection(part, cand).has_value();
+                const bool seated = kernel.seat(part, cand);
+                require(seated == !rejected, "fast seat agrees bit-exactly with seat_rejection");
+            } else if (kernel.movable_alone(part)) {
+                kernel.park(part);
+            }
+        } else if (op == 2) {
+            if (!kernel.parked(part)) {
+                std::vector<Move> batch{{part, cand}};
+                const std::size_t peer = 1 + static_cast<std::size_t>(rng() % (n_parts - 1));
+                if (peer != part && !kernel.parked(peer)) {
+                    Pose pc = kernel.placement()[peer];
+                    pc.at = shifted(pc.at, {dx, dy});
+                    batch.push_back({peer, pc});
+                }
+                const Snapshot before = kernel.snapshot();
+                const Probe p = kernel.probe(batch);
+                std::vector<std::size_t> blockers;
+                const bool ok = kernel.move_or_probe(batch, blockers);
+                require(ok == p.placeable && blockers == p.blockers,
+                        "move_or_probe matches probe placeability and blockers bit-exactly");
+                if (!ok || !blockers.empty()) {
+                    require(kernel.placement() == before.placement,
+                            "move_or_probe leaves board unchanged when blocked or unplaceable");
+                } else {
+                    const Nm r_after = kernel.routed_length();
+                    const Nm p_after = kernel.pulled_length();
+                    kernel.restore(before);
+                    require(kernel.placement() == before.placement,
+                            "restore after move_or_probe reverts placement");
+                    if (kernel.move_many(batch)) {
+                        require(kernel.routed_length() == r_after && kernel.pulled_length() == p_after,
+                                "move_or_probe commit matches move_many wirelength bit-exactly");
+                    }
+                }
+            }
+        } else if (op == 2 + 1) {
+            if (history.size() < 2 + 2 + 2) history.push_back(kernel.snapshot());
+            else history[static_cast<std::size_t>(rng() % history.size())] = kernel.snapshot();
+        } else {
+            const Snapshot& target = history[static_cast<std::size_t>(rng() % history.size())];
+            kernel.restore(target);
+            require(kernel.placement() == target.placement, "incremental restore matches snapshot placement");
+            if (!target.absent.empty()) {
+                for (std::size_t i = 0; i < n_parts; ++i)
+                    require(kernel.parked(i) == (target.absent[i] != 0),
+                            "incremental restore matches snapshot absent delta");
+            }
+        }
+        (void)kernel.routed_length();
+        (void)kernel.pulled_length();
+    }
+    const Snapshot saved = kernel.snapshot();
+    Board wider = kernel.board();
+    wider.width += fixture::unit * 2;
+    kernel.set_board(wider);
+    kernel.restore(saved);
+    kernel.verify();
+    Kernel copy(kernel);
+    copy.set_checking(true);
+    copy.verify();
+    require(copy.routed_length() == kernel.routed_length() && copy.pulled_length() == kernel.pulled_length(),
+            "copied Kernel preserves lazy wirelength and spatial hash independently");
+}
+
+void parallel_squeeze_determinism() {
+    Scene scene;
+    scene.problem.board.width = fixture::par_board_w;
+    scene.problem.board.height = fixture::par_board_h;
+    scene.problem.rules.compare_guard = 1;
+    const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    scene.add("U1", "core", smd, fixture::par_fixed).fixed = true;
+    scene.add("C1", "a", smd, fixture::par_p1);
+    scene.add("C2", "a", smd, fixture::par_p2);
+    scene.add("C3", "b", smd, fixture::par_p3);
+    scene.add("C4", "b", smd, fixture::par_p4);
+    scene.add("R1", "c", smd, fixture::par_p5);
+    scene.add("R2", "c", smd, fixture::par_p6);
+    const auto n1 = scene.net("N1", Category::signal);
+    const auto n2 = scene.net("N2", Category::power);
+    scene.problem.nets[n2].pull = 2;
+    for (std::size_t i = 0; i < scene.problem.parts.size(); ++i)
+        scene.connect(i % 2 == 0 ? n1 : n2, i);
+    SqueezeOptions opts1 = default_squeeze();
+    opts1.first_step = fixture::unit;
+    opts1.last_step = fixture::unit / 2;
+    opts1.workers = 1;
+    SqueezeOptions opts4 = opts1;
+    opts4.workers = static_cast<std::size_t>(constants::squeeze_workers.value);
+    Kernel k1(scene.problem, scene.placement);
+    Kernel k4(scene.problem, scene.placement);
+    const SqueezeReport r1 = squeeze_best(k1, opts1);
+    const SqueezeReport r4 = squeeze_best(k4, opts4);
+    require(r1.after.outline() == r4.after.outline(),
+            "parallel squeeze_best matches serial board outline bit-exactly");
+    require(k1.placement() == k4.placement(),
+            "parallel squeeze_best matches serial placement bit-exactly");
+    require(r1.routed_after == r4.routed_after && r1.pulled_after == r4.pulled_after && r1.tried == r4.tried,
+            "parallel squeeze_best matches serial wirelength and tried areas bit-exactly");
+    require(k1.violations().empty() && k4.violations().empty(),
+            "parallel squeeze_best leaves zero violations");
+}
+
 int main() {
     try {
+        evict_tries_skips_ic_overlap();
+        hot_loop_input_cap_beats_bias_resistor();
+        divider_and_gate_drive_sibling_park_reseat();
+        emi_crystal_resistor_and_sense_tap_sensitive();
+        kernel_speedup_bit_exact_equivalence();
+        parallel_squeeze_determinism();
         inductor_emi_fringe_holds_opposite_face();
         test_point_clears_opposite_face_mlcc_and_inductor_soft_penalty();
         diff_corridor_guards_partner_segment_and_centers_esd();

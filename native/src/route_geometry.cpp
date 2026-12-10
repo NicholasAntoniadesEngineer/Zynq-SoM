@@ -112,6 +112,28 @@ Shape rectangle(Box box) {
 
 bool closer(const Shape& first, const Shape& second, Nm reach) {
     if (reach <= 0) return false;
+    if (first.count == 1 && second.count == 1) {
+        const Point p = first.core[0], q = second.core[0];
+        if (q.x - p.x >= reach || p.x - q.x >= reach || q.y - p.y >= reach || p.y - q.y >= reach) return false;
+        const Wide dx = static_cast<Wide>(q.x) - static_cast<Wide>(p.x);
+        const Wide dy = static_cast<Wide>(q.y) - static_cast<Wide>(p.y);
+        const Wide lim = static_cast<Wide>(reach);
+        return dx * dx + dy * dy < lim * lim;
+    }
+    if (first.count == 1 && second.count == 2) {
+        const Point p = first.core[0], a = second.core[0], b = second.core[1];
+        const Nm left = std::min(a.x, b.x), right = std::max(a.x, b.x);
+        const Nm top = std::min(a.y, b.y), bottom = std::max(a.y, b.y);
+        if (left - p.x >= reach || p.x - right >= reach || top - p.y >= reach || p.y - bottom >= reach) return false;
+        return point_closer(p, a, b, reach);
+    }
+    if (first.count == 2 && second.count == 1) {
+        const Point p = second.core[0], a = first.core[0], b = first.core[1];
+        const Nm left = std::min(a.x, b.x), right = std::max(a.x, b.x);
+        const Nm top = std::min(a.y, b.y), bottom = std::max(a.y, b.y);
+        if (left - p.x >= reach || p.x - right >= reach || top - p.y >= reach || p.y - bottom >= reach) return false;
+        return point_closer(p, a, b, reach);
+    }
     Nm low_x = first.core[0].x, high_x = low_x, low_y = first.core[0].y, high_y = low_y;
     for (std::size_t point = 1; point < first.count; ++point) {
         low_x = std::min(low_x, first.core[point].x);

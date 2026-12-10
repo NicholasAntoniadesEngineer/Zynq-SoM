@@ -105,17 +105,24 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
         ties[rule.anchor].push_back(&rule);
         ties[rule.member].push_back(&rule);
     }
+    const auto effective_tier = [&](std::size_t part, const PadGap* rule) {
+        return rule->hot_tier != LoopTier::standard
+                   ? rule->hot_tier
+                   : (problem.parts[part].field_source ? LoopTier::sw_inductor : LoopTier::standard);
+    };
     std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
         if (depth[a] != depth[b]) return depth[a] < depth[b];
-        const bool sw_a = problem.parts[a].field_source, sw_b = problem.parts[b].field_source;
-        if (sw_a != sw_b) return sw_a;
-        const bool faced_a = owner_rule(problem, a)->same_face, faced_b = owner_rule(problem, b)->same_face;
-        if (faced_a != faced_b) return faced_a;
+        const PadGap* rule_a = owner_rule(problem, a);
+        const PadGap* rule_b = owner_rule(problem, b);
+        if (rule_a->first != rule_b->first) return rule_a->first;
+        const LoopTier ta = effective_tier(a, rule_a), tb = effective_tier(b, rule_b);
+        if (ta != tb) return ta > tb;
+        if (rule_a->same_face != rule_b->same_face) return rule_a->same_face;
         if (ties[a].size() != ties[b].size()) return ties[a].size() > ties[b].size();
-        const Nm limit_a = owner_rule(problem, a)->limit, limit_b = owner_rule(problem, b)->limit;
-        if (limit_a != limit_b) return limit_a < limit_b;
+        if (rule_a->limit != rule_b->limit) return rule_a->limit < rule_b->limit;
         return a < b;
     });
+    const auto all_diff_pairs = diff_pair_nets(problem);
     const Placement original = kernel.placement();
     for (const std::size_t part : order) {
         if (kernel.parked(part)) continue;
@@ -201,12 +208,17 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
             const Box grown = united(*hull, gate_at(problem, part, pose));
             return (grown.x1 - grown.x0) + (grown.y1 - grown.y0) - (hull->x1 - hull->x0) - (hull->y1 - hull->y0);
         };
-        const std::vector<SwCorridor> diff_corridors = led ? diff_pair_corridors(kernel, rule.anchor, owner, part) : std::vector<SwCorridor>{};
+        const std::vector<SwCorridor> diff_corridors =
+            led ? diff_pair_corridors(kernel, rule.anchor, owner, part, all_diff_pairs) : std::vector<SwCorridor>{};
         const std::vector<SwCorridor> sw_corridors = led ? sw_node_corridors(kernel, rule.anchor, owner, part) : std::vector<SwCorridor>{};
         const Nm corridor_penalty = static_cast<Nm>(constants::diff_corridor_penalty.value);
         const Nm sw_penalty = static_cast<Nm>(constants::sw_corridor_penalty.value);
+        const Nm emi_penalty = static_cast<Nm>(constants::inductor_same_face_emi_penalty.value);
         const auto corridor_cost = [&](const Pose& pose) -> Nm {
             Nm penalty = static_cast<Nm>(under_field_sources(kernel, part, pose)) * sw_penalty;
+            if (item.field_sensitive && !item.field_source)
+                penalty += static_cast<Nm>(same_face_emi_hits(kernel, part, pose)) * emi_penalty;
+            penalty += static_cast<Nm>(local_loop_crosses(kernel, part, pose)) * sw_penalty;
             if (pose.face != owner.face) return penalty;
             if (!diff_corridors.empty())
                 penalty += static_cast<Nm>(blocked_sw_corridors(problem, part, pose, owner.face, diff_corridors)) * corridor_penalty;

@@ -683,6 +683,27 @@ struct PlannedVerdict {
 };
 std::mutex planned_mutex;
 std::list<PlannedVerdict> planned_verdicts;
+struct PublishedBoardDir {
+    std::string board;
+    std::filesystem::path directory;
+};
+std::list<PublishedBoardDir> published_dirs;
+void keep_published_dir(const std::string& board, const std::filesystem::path& directory) {
+    const std::lock_guard<std::mutex> lock(planned_mutex);
+    for (PublishedBoardDir& row : published_dirs) {
+        if (row.board == board) {
+            row.directory = directory;
+            return;
+        }
+    }
+    published_dirs.push_back({board, directory});
+}
+std::optional<std::filesystem::path> find_published_dir(const std::string& board) {
+    const std::lock_guard<std::mutex> lock(planned_mutex);
+    for (const PublishedBoardDir& row : published_dirs)
+        if (row.board == board) return row.directory;
+    return std::nullopt;
+}
 void keep_verdict(const std::string& board, const std::string& project, const std::string& setup, const route::Readiness& ready) {
     const std::lock_guard<std::mutex> lock(planned_mutex);
     for (const PlannedVerdict& known : planned_verdicts)
@@ -709,6 +730,24 @@ RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string
         const PcbEmitPolicy policy = pcb_emit_policy(stage.inputs.floorplan.project);
         routed.board_text =
             pcb_emission::refresh_routed_silkscreen(stage.placement.model, policy, routed.board_text);
+        try {
+            PcbDfmPolicy dfm_policy;
+            if (policy.drc_floors) {
+                dfm_policy.silk_clearance_mm = policy.drc_floors->silk_clearance;
+            }
+            const PcbDfmAuditResult dfm = check_pcb_dfm(sexpr_loads(routed.board_text), dfm_policy);
+            const std::string dfm_report = format_pcb_dfm_report(dfm);
+            routed.report += "\n" + dfm_report;
+            if (const auto dir = find_published_dir(board_text)) {
+                const auto reports_dir = *dir / "reports";
+                std::filesystem::create_directories(reports_dir);
+                write_atomic_file((reports_dir / "dfm_audit.txt").string(),
+                                  {dfm_report.begin(), dfm_report.end()});
+            }
+        } catch (const std::bad_alloc&) {
+            throw;
+        } catch (const std::exception&) {
+        }
     }
     return {std::move(routed.board_text), std::move(routed.report), route::setup_text(setup), std::move(routed.left), routed.complete, true, ready.report};
 }
@@ -773,6 +812,7 @@ PouredBoard publish_board_pcb(const BoardPcbStage& stage, const std::filesystem:
         write_atomic_file((directory / name).string(), {text.begin(), text.end()});
     };
     const PouredBoard poured = pours.pour(stage, project, policy);
+    keep_published_dir(poured.board_text, directory);
     publish(board_file_name(stem, BoardFileKind::Pcb), poured.board_text);
     if (!poured.report.empty()) publish("reports/power_layer.txt", poured.report);
     publish(board_file_name(stem, BoardFileKind::Project), project);

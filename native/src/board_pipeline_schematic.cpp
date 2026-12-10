@@ -111,7 +111,10 @@ void schematic_stage(Context& c){
                             continue;
                         }
                         auto split=with_precision_receipt([&](QuantizationCounts& counts){
-                            return place_schematic_pages(sc.circuit,local_lib,{},placement_attempts,&counts);
+                            SchematicSpacing refined_spacing;
+                            refined_spacing.refine=true;
+                            try{return place_schematic_pages(sc.circuit,local_lib,refined_spacing,placement_attempts,&counts);}
+                            catch(const SchematicPlaceError&){return place_schematic_pages(sc.circuit,local_lib,{},placement_attempts,&counts);}
                         },[&](const QuantizationCounts& counts){
                             res.has_counts=true;
                             res.counts=counts;
@@ -195,7 +198,8 @@ void schematic_stage(Context& c){
     auto external_timing=c.timed("sheet_parallel_checks_and_render_wall");
     std::atomic<std::size_t> next{0};
     const auto requested=c.options.netlist_workers?c.options.netlist_workers:
-        std::min<std::size_t>(4,std::max(1u,std::thread::hardware_concurrency()));
+        std::min<std::size_t>(static_cast<std::size_t>(schematic_build_workers.value),
+                              std::max<std::size_t>(1,std::thread::hardware_concurrency()));
     std::vector<std::future<void>> workers;
     for(std::size_t worker=0;worker<std::min(requested,checks.size());++worker)
         workers.push_back(std::async(std::launch::async,[&]{

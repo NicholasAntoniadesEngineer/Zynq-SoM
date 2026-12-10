@@ -41,10 +41,12 @@ inline constexpr NamedConstant relocate_choices{"relocate_choices", 4, "seats", 
     "legal relocation seats compared by weighted airwire length before one is taken for a jammed part or bundle"};
 inline constexpr NamedConstant fall_wire_slack{"fall_wire_slack", 2.0e6, "nm", "policy",
     "maximum weighted airwire increase permitted when a cluster falls inward before an edge step"};
+inline constexpr NamedConstant squeeze_workers{"squeeze_workers", 4, "threads", "policy",
+    "maximum parallel worker threads used for independent deterministic squeeze trials"};
 inline constexpr std::array squeeze_registry{search_pitch, part_reach, unit_reach, first_step, last_step,
                                              step_ratio, settle_rounds, wide_reach, wide_pitch, order_patience, eject_depth,
                                              eject_width, eject_branch, eject_budget, pinned_rows, relocate_choices,
-                                             fall_wire_slack};
+                                             fall_wire_slack, squeeze_workers};
 }
 
 enum class Side : std::uint8_t { north, south, west, east };
@@ -64,6 +66,8 @@ struct SqueezeOptions {
     std::size_t rounds = 0;
     std::array<Side, edge_count> order{Side::east, Side::south, Side::west, Side::north};
     std::size_t plan_skip = 0;
+    bool diagnose_blockers = false;
+    std::size_t workers = 0;
 };
 
 SqueezeOptions default_squeeze();

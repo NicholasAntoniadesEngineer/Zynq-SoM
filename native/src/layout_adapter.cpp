@@ -1020,22 +1020,86 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         Part& part = problem.parts[claim.part];
         part.field_sensitive = part.field_sensitive || role.field_sensitive;
         part.field_source = part.field_source || loop_inductor[claim.part] != 0;
+        if (loop_inductor[claim.part] != 0) {
+            claim.hot_tier = LoopTier::sw_inductor;
+        } else if (regulator[claim.owner] != 0 && part.part_class == PartClass::capacitor) {
+            const bool is_boot =
+                part.pad_nets.size() == 2 && part.pad_nets[0] != no_net && part.pad_nets[1] != no_net &&
+                part.pad_nets[0] != part.pad_nets[1] &&
+                problem.nets[static_cast<std::size_t>(part.pad_nets[0])].category == Category::signal &&
+                problem.nets[static_cast<std::size_t>(part.pad_nets[1])].category == Category::signal &&
+                std::any_of(problem.nets[static_cast<std::size_t>(part.pad_nets[0])].pins.begin(),
+                            problem.nets[static_cast<std::size_t>(part.pad_nets[0])].pins.end(),
+                            [&](const Pin& pin) { return pin.part == claim.owner; }) &&
+                std::any_of(problem.nets[static_cast<std::size_t>(part.pad_nets[1])].pins.begin(),
+                            problem.nets[static_cast<std::size_t>(part.pad_nets[1])].pins.end(),
+                            [&](const Pin& pin) { return pin.part == claim.owner; });
+            if (is_boot || role.marks_regulator) claim.hot_tier = LoopTier::boot_cap;
+            else if (role.loop_capacitor) claim.hot_tier = LoopTier::input_cap;
+        } else if (loop_inductor[claim.owner] != 0 && part.part_class == PartClass::capacitor && role.loop_capacitor) {
+            claim.hot_tier = LoopTier::output_cap;
+        }
     }
     for (Part& part : problem.parts) {
-        if (part.part_class != PartClass::capacitor || part.pad_nets.size() != 2) continue;
+        if ((part.part_class != PartClass::capacitor && part.part_class != PartClass::resistor) ||
+            part.pad_nets.size() != 2)
+            continue;
         const int n0 = part.pad_nets[0], n1 = part.pad_nets[1];
         if (n0 == no_net || n1 == no_net || n0 == n1) continue;
-        const Category c0 = problem.nets[static_cast<std::size_t>(n0)].category;
-        const Category c1 = problem.nets[static_cast<std::size_t>(n1)].category;
-        int sig_net = no_net;
-        if (c0 == Category::signal && c1 == Category::plane) sig_net = n0;
-        else if (c1 == Category::signal && c0 == Category::plane) sig_net = n1;
-        if (sig_net == no_net) continue;
-        const auto& pins = problem.nets[static_cast<std::size_t>(sig_net)].pins;
-        if (std::any_of(pins.begin(), pins.end(), [&](const Pin& pin) {
+        const auto touches_crystal = [&](int net) {
+            if (problem.nets[static_cast<std::size_t>(net)].category != Category::signal) return false;
+            const auto& pins = problem.nets[static_cast<std::size_t>(net)].pins;
+            return std::any_of(pins.begin(), pins.end(), [&](const Pin& pin) {
                 return problem.parts[pin.part].part_class == PartClass::crystal;
-            }))
-            part.field_sensitive = true;
+            });
+        };
+        if (part.part_class == PartClass::resistor) {
+            if (touches_crystal(n0) || touches_crystal(n1)) part.field_sensitive = true;
+        } else {
+            const Category c0 = problem.nets[static_cast<std::size_t>(n0)].category;
+            const Category c1 = problem.nets[static_cast<std::size_t>(n1)].category;
+            if ((c0 == Category::signal && c1 == Category::plane && touches_crystal(n0)) ||
+                (c1 == Category::signal && c0 == Category::plane && touches_crystal(n1)))
+                part.field_sensitive = true;
+        }
+    }
+    if (!options.sense_taps.empty()) {
+        std::map<std::string, std::size_t> by_ref;
+        for (std::size_t idx = 0; idx < problem.parts.size(); ++idx) by_ref.emplace(problem.parts[idx].reference, idx);
+        std::set<int> sense_nets;
+        const auto mark_sense_pin = [&](const std::string& pin_text) {
+            const std::size_t dot = pin_text.find('.');
+            if (dot == std::string::npos) return;
+            const auto found = by_ref.find(pin_text.substr(0, dot));
+            if (found == by_ref.end()) return;
+            const std::size_t pidx = found->second;
+            Part& target = problem.parts[pidx];
+            if (!target.field_source) target.field_sensitive = true;
+            const std::string pad_name = pin_text.substr(dot + 1);
+            const Variant& variant = problem.footprints[target.footprint].top;
+            for (std::size_t pad = 0; pad < variant.pads.size(); ++pad) {
+                if (variant.pads[pad].name != pad_name) continue;
+                const int net = target.pad_nets[pad];
+                if (net != no_net && problem.nets[static_cast<std::size_t>(net)].category == Category::signal)
+                    sense_nets.insert(net);
+            }
+        };
+        for (const auto& [pin, tapped] : options.sense_taps) {
+            mark_sense_pin(pin);
+            mark_sense_pin(tapped);
+        }
+        if (!sense_nets.empty()) {
+            for (Part& part : problem.parts) {
+                if ((part.part_class != PartClass::resistor && part.part_class != PartClass::capacitor) ||
+                    part.pad_nets.size() != 2 || part.field_source)
+                    continue;
+                for (const int net : part.pad_nets)
+                    if (sense_nets.count(net) != 0) {
+                        part.field_sensitive = true;
+                        break;
+                    }
+            }
+        }
     }
     std::vector<char> bound(problem.parts.size(), 0);
     for (const PadGap& rule : problem.constraints.pad_gaps) bound[rule.anchor] = bound[rule.member] = 1;

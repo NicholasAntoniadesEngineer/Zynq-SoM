@@ -51,11 +51,16 @@ inline constexpr NamedConstant sw_corridor_depth{"sw_corridor_depth", 3.5e6, "nm
     "outward SW-pad exit corridor depth projected while the switching inductor is parked"};
 inline constexpr NamedConstant sw_corridor_penalty{"sw_corridor_penalty", 4.0e6, "nm", "policy",
     "soft distance penalty for seating a non-SW passive inside a switching corridor"};
+inline constexpr NamedConstant inductor_same_face_emi_reach{"inductor_same_face_emi_reach", 2.0e6, "nm", "policy",
+    "same-face courtyard distance around a switching inductor softly penalized for field-sensitive parts"};
+inline constexpr NamedConstant inductor_same_face_emi_penalty{"inductor_same_face_emi_penalty", 3.0e6, "nm", "policy",
+    "soft distance penalty for seating a field-sensitive part within inductor_same_face_emi_reach of a same-face switching inductor"};
 inline constexpr std::array sink_registry{sink_reach, ring_limit, aside_reach, evict_tries, small_pins, far_pitch, obstacle_rows,
                                           order_tries, balance_samples, balance_reach, exchange_rounds, low_profile_height,
                                           loop_gap_tolerance, escape_lane_penalty, diff_corridor_depth, diff_corridor_margin,
                                           diff_corridor_penalty, clear_crowd_cap, sw_node_max_parts, sw_corridor_margin,
-                                          sw_corridor_depth, sw_corridor_penalty};
+                                          sw_corridor_depth, sw_corridor_penalty, inductor_same_face_emi_reach,
+                                          inductor_same_face_emi_penalty};
 }
 
 struct AttractReport {
@@ -74,10 +79,14 @@ struct SwCorridor {
 };
 
 std::vector<SwCorridor> diff_pair_corridors(const Kernel& kernel, std::size_t owner, Pose anchor, std::size_t part);
+std::vector<SwCorridor> diff_pair_corridors(const Kernel& kernel, std::size_t owner, Pose anchor, std::size_t part,
+                                            const std::vector<std::pair<std::size_t, std::size_t>>& pairs);
 std::vector<SwCorridor> sw_node_corridors(const Kernel& kernel, std::size_t owner, Pose anchor, std::size_t part);
 std::size_t blocked_sw_corridors(const Problem& problem, std::size_t part, const Pose& pose, Face owner_face,
                                  const std::vector<SwCorridor>& corridors);
 std::size_t under_field_sources(const Kernel& kernel, std::size_t part, const Pose& pose);
+std::size_t same_face_emi_hits(const Kernel& kernel, std::size_t part, const Pose& pose);
+std::size_t local_loop_crosses(const Kernel& kernel, std::size_t part, const Pose& pose);
 bool pair_faced_under(const Problem& problem, const Board& board, std::size_t owner, const Pose& owner_pose,
                       std::size_t member, const Pose& member_pose, bool or_under);
 std::vector<Point> seat_ring(Nm pitch, Nm reach, Point preferred);

@@ -86,6 +86,93 @@ std::vector<Point> simplify_path(const std::vector<Point>& raw) {
     return out;
 }
 
+bool within_neck_box(const Box& box, Point at) {
+    const Nm reach = static_cast<Nm>(constants::neck_reach.value);
+    const Nm across = std::max<Nm>({0, box.x0 - at.x, at.x - box.x1});
+    const Nm down = std::max<Nm>({0, box.y0 - at.y, at.y - box.y1});
+    return static_cast<double>(across) * static_cast<double>(across) + static_cast<double>(down) * static_cast<double>(down) <=
+           static_cast<double>(reach) * static_cast<double>(reach);
+}
+
+template <typename NearOk>
+bool build_feeder_segments(const Board& board, const World& world, int net, std::size_t face, const Box& box, Nm width, Nm track_min, Nm step_tol,
+                           const std::vector<Point>& path, const std::string& owner_tag, NearOk near_ok,
+                           std::vector<Point>& out_path, std::vector<Nm>& out_widths, std::vector<Item>& out_feeders) {
+    out_path.clear();
+    out_widths.clear();
+    out_feeders.clear();
+    if (path.size() < 2) return false;
+    out_path.push_back(path.front());
+    bool stepped = false;
+    const auto legal_seg = [&](const Item& seg) {
+        return schgen::route::within(seg.shape, board.outline, board.rules.edge_clearance) && world.conflicts(seg).empty() && near_ok(seg);
+    };
+    const Nm box_w = box.x1 - box.x0, box_h = box.y1 - box.y0;
+    const Nm neck_width = std::min(width, std::max(track_min, std::min(box_w, box_h)));
+    const double neck_reach = static_cast<double>(constants::neck_reach.value);
+    for (std::size_t idx = 0; idx + 1 < path.size(); ++idx) {
+        Item seg{ItemKind::track, net, face, face, capsule(path[idx], path[idx + 1], (width + 1) / 2), 0, owner_tag, 0};
+        if (legal_seg(seg)) {
+            out_feeders.push_back(std::move(seg));
+            out_path.push_back(path[idx + 1]);
+            out_widths.push_back(width);
+            continue;
+        }
+        if (idx != 0 || neck_width >= width) return false;
+        const Point p0 = path[0], p1 = path[1];
+        const double seg_len = length_of(p0, p1);
+        if (seg_len <= 0.0 || !within_neck_box(box, p0)) return false;
+        const auto point_at = [&](double dist) {
+            if (dist >= seg_len) return p1;
+            const double frac = dist / seg_len;
+            Point mid{p0.x + static_cast<Nm>(std::llround(static_cast<double>(p1.x - p0.x) * frac)),
+                      p0.y + static_cast<Nm>(std::llround(static_cast<double>(p1.y - p0.y) * frac))};
+            if (!within_neck_box(box, mid)) {
+                mid = {p0.x + static_cast<Nm>(std::trunc(static_cast<double>(p1.x - p0.x) * frac)),
+                       p0.y + static_cast<Nm>(std::trunc(static_cast<double>(p1.y - p0.y) * frac))};
+            }
+            return mid;
+        };
+        const auto try_neck = [&](double dist) -> bool {
+            const Point mid = point_at(dist);
+            if (mid == p0 || !within_neck_box(box, mid)) return false;
+            Item neck_seg{ItemKind::track, net, face, face, capsule(p0, mid, (neck_width + 1) / 2), 0, owner_tag, 0};
+            if (!legal_seg(neck_seg)) return false;
+            if (mid == p1) {
+                out_feeders.push_back(std::move(neck_seg));
+                out_path.push_back(p1);
+                out_widths.push_back(neck_width);
+                return true;
+            }
+            Item tail_seg{ItemKind::track, net, face, face, capsule(mid, p1, (width + 1) / 2), 0, owner_tag, 0};
+            if (!legal_seg(tail_seg)) return false;
+            out_feeders.push_back(std::move(neck_seg));
+            out_feeders.push_back(std::move(tail_seg));
+            out_path.push_back(mid);
+            out_path.push_back(p1);
+            out_widths.push_back(neck_width);
+            out_widths.push_back(width);
+            return true;
+        };
+        const double d0 = std::min(seg_len, neck_reach);
+        bool ok = try_neck(d0);
+        if (!ok && d0 < seg_len) {
+            double lo = d0, hi = seg_len;
+            const double tol = static_cast<double>(std::max<Nm>(1, step_tol)) / 2.0;
+            while (hi - lo > tol) {
+                const double mid_d = lo + (hi - lo) / 2.0;
+                if (within_neck_box(box, point_at(mid_d))) lo = mid_d;
+                else hi = mid_d;
+            }
+            if (lo > d0) ok = try_neck(lo);
+        }
+        if (!ok) return false;
+        stepped = true;
+    }
+    if (!stepped) out_widths.clear();
+    return true;
+}
+
 std::pair<Nm, Nm> octilinear_step(int ux, int uy, Nm pitch) {
     if (ux == 0 || uy == 0) return {static_cast<Nm>(ux) * pitch, static_cast<Nm>(uy) * pitch};
     Nm diag = static_cast<Nm>(std::llround(static_cast<double>(pitch) * constants::diagonal_share.value));
@@ -395,14 +482,13 @@ private:
                 }
                 std::vector<Point> raw = prefix;
                 raw.push_back(vias.back());
-                std::vector<Point> path = simplify_path(raw);
+                const std::vector<Point> simplified = simplify_path(raw);
+                std::vector<Point> path;
+                std::vector<Nm> widths;
                 std::vector<Item> feeders;
-                feeders.reserve(path.size() - 1);
-                for (std::size_t idx = 0; idx + 1 < path.size(); ++idx) {
-                    Item seg{ItemKind::track, load.net, face, face, capsule(path[idx], path[idx + 1], (width + 1) / 2), 0, {}, 0};
-                    if (!schgen::route::within(seg.shape, board_.outline, board_.rules.edge_clearance) || !world_.conflicts(seg).empty() || !clear_of(seg, near)) return std::nullopt;
-                    feeders.push_back(std::move(seg));
-                }
+                if (!build_feeder_segments(board_, world_, load.net, face, box, width, entry.track, grid_.cell, simplified, {},
+                                           [&](const Item& seg) { return clear_of(seg, near); }, path, widths, feeders))
+                    return std::nullopt;
                 if (tapped) {
                     const std::array pad_corners{Point{box.x0, box.y0}, Point{box.x1, box.y0}, Point{box.x1, box.y1}, Point{box.x0, box.y1}};
                     const bool sense_open = std::any_of(pad_corners.begin(), pad_corners.end(), [&](Point corner) {
@@ -429,7 +515,7 @@ private:
                 const Nm edge = static_cast<Nm>(constants::current_cell.value);
                 const Box window{hull.x0 - out - edge, hull.y0 - out - edge, hull.x1 + out + edge, hull.y1 + out + edge};
                 const Nm has = islands.width_between(under.front(), sources, sinks, needs, nullptr, &window);
-                return PinDrop{load.net, (*pad)->owner, face, anchor, width, needs, has, std::move(vias), std::move(path)};
+                return PinDrop{load.net, (*pad)->owner, face, anchor, width, needs, has, std::move(vias), std::move(path), std::move(widths)};
             };
             const auto search_spread = [&](const auto& make_at, bool& legal_found) -> std::optional<PinDrop> {
                 for (std::size_t spread = steps + 1; spread-- > 0;) {
@@ -1173,19 +1259,42 @@ private:
             around(at, [&](std::size_t beside) { clear = clear && (owner[beside] == unowned || owner[beside] == rail); });
             return clear;
         };
-        std::deque<std::size_t> open;
-        for (std::size_t index = 0; index < rails_.size(); ++index)
+        std::vector<std::size_t> spread_order(rails_.size());
+        for (std::size_t index = 0; index < spread_order.size(); ++index) spread_order[index] = index;
+        std::stable_sort(spread_order.begin(), spread_order.end(), [&](std::size_t a, std::size_t b) {
+            const Rail& one = rails_[a];
+            const Rail& two = rails_[b];
+            const bool one_heavy = one.heaviest > 0.0;
+            const bool two_heavy = two.heaviest > 0.0;
+            if (one_heavy != two_heavy) return one_heavy;
+            if (one.trunk != two.trunk) return one.trunk > two.trunk;
+            return one.sought > two.sought;
+        });
+        std::vector<std::vector<std::size_t>> frontiers(rails_.size());
+        for (const std::size_t index : spread_order)
             for (std::size_t at = 0; at < cells_; ++at)
-                if (owner[at] == static_cast<int>(index)) open.push_back(at);
-        while (!open.empty()) {
-            const std::size_t at = open.front();
-            open.pop_front();
-            const int rail = owner[at];
-            for (std::size_t side = 0; side < side_x.size(); ++side) {
-                const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
-                if (!grid_.inside(column, row) || owner[grid_.index(column, row)] != unowned || !usable(rail, grid_.index(column, row))) continue;
-                owner[grid_.index(column, row)] = rail;
-                open.push_back(grid_.index(column, row));
+                if (owner[at] == static_cast<int>(index)) frontiers[index].push_back(at);
+        std::vector<std::vector<std::size_t>> next_frontiers(rails_.size());
+        bool expanded = true;
+        while (expanded) {
+            expanded = false;
+            for (const std::size_t index : spread_order) {
+                const int rail = static_cast<int>(index);
+                std::vector<std::size_t>& cur = frontiers[index];
+                std::vector<std::size_t>& nxt = next_frontiers[index];
+                nxt.clear();
+                for (const std::size_t at : cur) {
+                    for (std::size_t side = 0; side < side_x.size(); ++side) {
+                        const std::int64_t column = grid_.column_of(at) + side_x[side], row = grid_.row_of(at) + side_y[side];
+                        if (!grid_.inside(column, row)) continue;
+                        const std::size_t dest = grid_.index(column, row);
+                        if (owner[dest] != unowned || !usable(rail, dest)) continue;
+                        owner[dest] = rail;
+                        nxt.push_back(dest);
+                        expanded = true;
+                    }
+                }
+                cur.swap(nxt);
             }
         }
         std::vector<std::vector<std::size_t>> necks;
@@ -1210,52 +1319,119 @@ private:
                     worst = plan.rails[index].needed - plan.rails[index].corridor;
                     tight = static_cast<int>(index);
                 }
-            if (tight == unowned) break;
-            std::vector<int> beside;
-            for (const std::size_t at : necks[static_cast<std::size_t>(tight)])
-                within(at, 2, [&](std::size_t near) {
-                    if (owner[near] != unowned && owner[near] != tight && std::find(beside.begin(), beside.end(), owner[near]) == beside.end()) beside.push_back(owner[near]);
-                });
-            std::sort(beside.begin(), beside.end());
-            int into = unowned;
-            PowerPlan best;
-            std::vector<int> best_owner;
-            std::vector<std::vector<std::size_t>> best_necks;
-            for (const int other : beside) {
-                std::vector<std::size_t> gained;
-                for (std::size_t at = 0; at < cells_; ++at) {
-                    if (owner[at] != unowned || !bare(rails_[static_cast<std::size_t>(tight)], at)) continue;
-                    bool mine = false, theirs = false, third = false;
-                    around(at, [&](std::size_t near) {
-                        mine = mine || owner[near] == tight;
-                        theirs = theirs || owner[near] == other;
-                        third = third || (owner[near] != unowned && owner[near] != tight && owner[near] != other);
+            if (tight != unowned) {
+                std::vector<int> beside;
+                for (const std::size_t at : necks[static_cast<std::size_t>(tight)])
+                    within(at, 2, [&](std::size_t near) {
+                        if (owner[near] != unowned && owner[near] != tight && std::find(beside.begin(), beside.end(), owner[near]) == beside.end()) beside.push_back(owner[near]);
                     });
-                    if (mine && theirs && !third) gained.push_back(at);
+                std::sort(beside.begin(), beside.end());
+                int into = unowned;
+                PowerPlan best;
+                std::vector<int> best_owner;
+                std::vector<std::vector<std::size_t>> best_necks;
+                for (const int other : beside) {
+                    std::vector<std::size_t> gained;
+                    for (std::size_t at = 0; at < cells_; ++at) {
+                        if (owner[at] != unowned || !bare(rails_[static_cast<std::size_t>(tight)], at)) continue;
+                        bool mine = false, theirs = false, third = false;
+                        around(at, [&](std::size_t near) {
+                            mine = mine || owner[near] == tight;
+                            theirs = theirs || owner[near] == other;
+                            third = third || (owner[near] != unowned && owner[near] != tight && owner[near] != other);
+                        });
+                        if (mine && theirs && !third) gained.push_back(at);
+                    }
+                    if (gained.empty()) continue;
+                    std::vector<int> trial = owner;
+                    for (const std::size_t at : gained) trial[at] = tight;
+                    for (const std::size_t at : gained)
+                        around(at, [&](std::size_t near) {
+                            if (trial[near] == other) trial[near] = unowned;
+                        });
+                    std::vector<std::vector<std::size_t>> trial_necks;
+                    PowerPlan judged = settle(trial, trial_necks);
+                    bool spared = true;
+                    for (std::size_t index = 0; index < plan.rails.size(); ++index)
+                        spared = spared && (static_cast<int>(index) == tight || judged.rails[index].needed - judged.rails[index].corridor <= plan.rails[index].needed - plan.rails[index].corridor);
+                    if (!spared || seated(judged) < seated(plan) || lacking(judged) >= lacking(into == unowned ? plan : best)) continue;
+                    into = other;
+                    best = std::move(judged);
+                    best_owner = std::move(trial);
+                    best_necks = std::move(trial_necks);
                 }
-                if (gained.empty()) continue;
-                std::vector<int> trial = owner;
-                for (const std::size_t at : gained) trial[at] = tight;
-                for (const std::size_t at : gained)
-                    around(at, [&](std::size_t near) {
-                        if (trial[near] == other) trial[near] = unowned;
-                    });
-                std::vector<std::vector<std::size_t>> trial_necks;
-                PowerPlan judged = settle(trial, trial_necks);
-                bool spared = true;
-                for (std::size_t index = 0; index < plan.rails.size(); ++index)
-                    spared = spared && (static_cast<int>(index) == tight || judged.rails[index].needed - judged.rails[index].corridor <= plan.rails[index].needed - plan.rails[index].corridor);
-                if (!spared || seated(judged) < seated(plan) || lacking(judged) >= lacking(into == unowned ? plan : best)) continue;
-                into = other;
-                best = std::move(judged);
-                best_owner = std::move(trial);
-                best_necks = std::move(trial_necks);
+                if (into == unowned) break;
+                pushes.emplace_back(rails_[static_cast<std::size_t>(tight)].net, rails_[static_cast<std::size_t>(into)].net);
+                owner = std::move(best_owner);
+                plan = std::move(best);
+                necks = std::move(best_necks);
+                continue;
             }
-            if (into == unowned) break;
-            pushes.emplace_back(rails_[static_cast<std::size_t>(tight)].net, rails_[static_cast<std::size_t>(into)].net);
-            owner = std::move(best_owner);
-            plan = std::move(best);
-            necks = std::move(best_necks);
+            std::vector<std::size_t> stranded_rails;
+            for (std::size_t index = 0; index < plan.rails.size(); ++index)
+                if (!plan.rails[index].stranded.empty()) stranded_rails.push_back(index);
+            if (stranded_rails.empty()) break;
+            std::stable_sort(stranded_rails.begin(), stranded_rails.end(), [&](std::size_t a, std::size_t b) {
+                return plan.rails[a].stranded.size() > plan.rails[b].stranded.size();
+            });
+            bool pushed = false;
+            for (const std::size_t candidate : stranded_rails) {
+                const int target = static_cast<int>(candidate);
+                std::vector<int> beside;
+                for (std::size_t at = 0; at < cells_; ++at) {
+                    if (owner[at] != unowned || !bare(rails_[candidate], at)) continue;
+                    bool mine = false, third = false;
+                    int neighbor = unowned;
+                    around(at, [&](std::size_t near) {
+                        if (owner[near] == target) mine = true;
+                        else if (owner[near] != unowned) {
+                            if (neighbor == unowned || neighbor == owner[near]) neighbor = owner[near];
+                            else third = true;
+                        }
+                    });
+                    if (mine && neighbor != unowned && !third && std::find(beside.begin(), beside.end(), neighbor) == beside.end()) beside.push_back(neighbor);
+                }
+                std::sort(beside.begin(), beside.end());
+                int into = unowned;
+                PowerPlan best;
+                std::vector<int> best_owner;
+                std::vector<std::vector<std::size_t>> best_necks;
+                for (const int other : beside) {
+                    std::vector<std::size_t> gained;
+                    for (std::size_t at = 0; at < cells_; ++at) {
+                        if (owner[at] != unowned || !bare(rails_[candidate], at)) continue;
+                        bool mine = false, theirs = false, third = false;
+                        around(at, [&](std::size_t near) {
+                            mine = mine || owner[near] == target;
+                            theirs = theirs || owner[near] == other;
+                            third = third || (owner[near] != unowned && owner[near] != target && owner[near] != other);
+                        });
+                        if (mine && theirs && !third) gained.push_back(at);
+                    }
+                    if (gained.empty()) continue;
+                    std::vector<int> trial = owner;
+                    for (const std::size_t at : gained) trial[at] = target;
+                    for (const std::size_t at : gained)
+                        around(at, [&](std::size_t near) {
+                            if (trial[near] == other) trial[near] = unowned;
+                        });
+                    std::vector<std::vector<std::size_t>> trial_necks;
+                    PowerPlan judged = settle(trial, trial_necks);
+                    if (lacking(judged) != 0 || seated(judged) <= seated(into == unowned ? plan : best)) continue;
+                    into = other;
+                    best = std::move(judged);
+                    best_owner = std::move(trial);
+                    best_necks = std::move(trial_necks);
+                }
+                if (into == unowned) continue;
+                pushes.emplace_back(rails_[candidate].net, rails_[static_cast<std::size_t>(into)].net);
+                owner = std::move(best_owner);
+                plan = std::move(best);
+                necks = std::move(best_necks);
+                pushed = true;
+                break;
+            }
+            if (!pushed) break;
         }
         plan.pushes = std::move(pushes);
         return plan;
@@ -1321,7 +1497,7 @@ private:
             for (const Seat& seat : rail.seats) {
                 if (!seat.senses) report.stated += std::max(seat.amps, 0.0);
                 if (seat.senses) report.sensing.push_back(seat.owner);
-                else if (seat.seated && rail.centre[seat.cell] && owner[seat.cell] == self) ++report.joined;
+                else if (seat.seated && owner[seat.cell] == self) ++report.joined;
                 else report.stranded.push_back(seat.owner);
             }
             plan.rails.push_back(std::move(report));
@@ -1881,14 +2057,13 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                     }
                     std::vector<Point> raw = prefix;
                     raw.push_back(vias.back());
-                    std::vector<Point> path = simplify_path(raw);
+                    const std::vector<Point> simplified = simplify_path(raw);
+                    std::vector<Point> path;
+                    std::vector<Nm> widths;
                     std::vector<Item> feeders;
-                    feeders.reserve(path.size() - 1);
-                    for (std::size_t idx = 0; idx + 1 < path.size(); ++idx) {
-                        Item seg{ItemKind::track, net, face, face, capsule(path[idx], path[idx + 1], (width + 1) / 2), 0, planned_drop, 0};
-                        if (!within(seg.shape, probe.outline, probe.rules.edge_clearance) || !probe_world.conflicts(seg).empty()) return std::nullopt;
-                        feeders.push_back(std::move(seg));
-                    }
+                    if (!build_feeder_segments(probe, probe_world, net, face, box, width, entry.track, cell, simplified, planned_drop,
+                                               [](const Item&) { return true; }, path, widths, feeders))
+                        return std::nullopt;
                     if (tapped) {
                         const std::array pad_corners{Point{box.x0, box.y0}, Point{box.x1, box.y0}, Point{box.x1, box.y1}, Point{box.x0, box.y1}};
                         const bool sense_open = std::any_of(pad_corners.begin(), pad_corners.end(), [&](Point corner) {
@@ -1897,7 +2072,7 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                         if (!sense_open) return std::nullopt;
                     }
                     const Nm target_needs = static_cast<Nm>(std::ceil(static_cast<double>(full_needs) * std::max(0.0, primary_share)));
-                    return PinDrop{net, smd_pad.owner, face, anchor, width, target_needs, target_needs, std::move(vias), std::move(path)};
+                    return PinDrop{net, smd_pad.owner, face, anchor, width, target_needs, target_needs, std::move(vias), std::move(path), std::move(widths)};
                 };
                 const Nm vip_inset_nm = static_cast<Nm>(constants::vip_edge_inset.value);
                 std::optional<PinDrop> best_drop;
@@ -2377,8 +2552,10 @@ std::vector<Item> drop_items(const Board& board, const std::vector<PinDrop>& dro
         if (drop.vias.empty()) throw RouteError("route: a planned drop of " + drop.pin + " has no vias");
         const Nm radius = (drop.width + 1) / 2;
         if (drop.path.size() >= 2) {
-            for (std::size_t idx = 0; idx + 1 < drop.path.size(); ++idx)
-                out.push_back(Item{ItemKind::track, drop.net, drop.face, drop.face, capsule(drop.path[idx], drop.path[idx + 1], radius), 0, planned_drop, 0});
+            for (std::size_t idx = 0; idx + 1 < drop.path.size(); ++idx) {
+                const Nm seg_w = idx < drop.widths.size() && drop.widths[idx] > 0 ? drop.widths[idx] : drop.width;
+                out.push_back(Item{ItemKind::track, drop.net, drop.face, drop.face, capsule(drop.path[idx], drop.path[idx + 1], (seg_w + 1) / 2), 0, planned_drop, 0});
+            }
         } else {
             out.push_back(Item{ItemKind::track, drop.net, drop.face, drop.face, capsule(drop.from, drop.vias.back(), radius), 0, planned_drop, 0});
         }

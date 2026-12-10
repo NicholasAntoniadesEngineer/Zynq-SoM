@@ -1,0 +1,144 @@
+#include "schgen/pcb_checks.hpp"
+#include "schgen/sexpr.hpp"
+
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+namespace {
+using namespace schgen;
+
+std::size_t checks = 0;
+
+void require(bool condition, const std::string& message) {
+    ++checks;
+    if (!condition) {
+        throw std::runtime_error(message);
+    }
+}
+
+std::string wrap_board(const std::string& body) {
+    return "(kicad_pcb (version 20240108) (generator \"test\")\n"
+           " (net 0 \"\")\n"
+           " (net 1 \"GND\")\n"
+           " (net 2 \"SIG_CLK\")\n"
+           " (net 3 \"+3V3\")\n"
+           " (gr_rect (start 0 0) (end 100 100) (stroke (width 0.1)) (layer \"Edge.Cuts\"))\n"
+           + body + "\n)";
+}
+
+void dfm_mask_dam_and_vip_straddle() {
+    const std::string clean_body =
+        " (footprint \"Test:LargePad\" (at 20 20)\n"
+        "  (property \"Reference\" \"U1\" (at 0 -4 0) (layer \"F.SilkS\") (effects (font (size 1 1) (thickness 0.15))))\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 2.0 2.0) (layers \"F.Cu\" \"F.Mask\") (net 1 \"GND\"))\n"
+        "  (pad \"2\" smd rect (at 5 0 0) (size 1.0 1.0) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_CLK\")))\n"
+        " (via (at 20 20) (size 0.4) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 1))\n"
+        " (via (at 26.0 20) (size 0.4) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 2))\n"
+        " (via (at 26.5 21.0) (size 0.4) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 1))\n";
+    const auto clean_res = check_pcb_dfm(sexpr_loads(wrap_board(clean_body)));
+    require(clean_res.ok, "clean VIP + spaced via board should pass: " + format_pcb_dfm_report(clean_res));
+    require(clean_res.clean_vip_count == 1, "expected 1 clean VIP");
+    require(clean_res.shallow_vip_count == 0, "expected 0 shallow VIPs");
+    require(clean_res.pad_straddle_count == 0, "expected 0 pad straddles");
+    require(clean_res.mask_dam_sliver_count == 0, "expected 0 mask dam slivers");
+
+    const std::string sliver_body =
+        " (footprint \"Test:Pad\" (at 20 20)\n"
+        "  (property \"Reference\" \"U1\" (at 0 -4 0) (layer \"F.SilkS\") (effects (font (size 1 1) (thickness 0.15))))\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 1.0 1.0) (layers \"F.Cu\" \"F.Mask\") (net 1 \"GND\")))\n"
+        " (via (at 20.75 20) (size 0.4) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 1))\n";
+    const auto sliver_res = check_pcb_dfm(sexpr_loads(wrap_board(sliver_body)));
+    require(!sliver_res.ok && sliver_res.mask_dam_sliver_count == 1,
+            "via rim 0.05 mm outside same-net SMD pad edge must flag mask dam sliver");
+
+    const std::string shallow_body =
+        " (footprint \"Test:Pad\" (at 20 20)\n"
+        "  (property \"Reference\" \"U1\" (at 0 -4 0) (layer \"F.SilkS\") (effects (font (size 1 1) (thickness 0.15))))\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 0.44 0.44) (layers \"F.Cu\" \"F.Mask\") (net 1 \"GND\")))\n"
+        " (via (at 20 20) (size 0.4) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 1))\n";
+    const auto shallow_res = check_pcb_dfm(sexpr_loads(wrap_board(shallow_body)));
+    require(shallow_res.shallow_vip_count == 1 && shallow_res.pad_straddle_count == 0 && !shallow_res.warnings.empty(),
+            "via with 0.02 mm inset inside SMD pad must classify as shallow VIP warning");
+
+    const std::string straddle_body =
+        " (footprint \"Test:Pad\" (at 20 20)\n"
+        "  (property \"Reference\" \"U1\" (at 0 -4 0) (layer \"F.SilkS\") (effects (font (size 1 1) (thickness 0.15))))\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 1.0 1.0) (layers \"F.Cu\" \"F.Mask\") (net 1 \"GND\")))\n"
+        " (via (at 20.4 20) (size 0.4) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 1))\n";
+    const auto straddle_res = check_pcb_dfm(sexpr_loads(wrap_board(straddle_body)));
+    require(!straddle_res.ok && straddle_res.pad_straddle_count == 1,
+            "via disc overhanging SMD pad edge must fail as pad-straddle");
+}
+
+void dfm_acute_angle_and_micro_stub() {
+    const std::string clean_route =
+        " (footprint \"Test:P\" (at 10 10)\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_CLK\"))\n"
+        "  (pad \"2\" smd rect (at 10 5 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_CLK\")))\n"
+        " (segment (start 10 10) (end 15 10) (width 0.2) (layer \"F.Cu\") (net 2))\n"
+        " (segment (start 15 10) (end 20 15) (width 0.2) (layer \"F.Cu\") (net 2))\n";
+    const auto clean_res = check_pcb_dfm(sexpr_loads(wrap_board(clean_route)));
+    require(clean_res.ok && clean_res.acute_angle_count == 0 &&
+            clean_res.zero_length_segment_count == 0 && clean_res.micro_stub_count == 0,
+            "135-deg pad-to-pad route must pass copper audit: " + format_pcb_dfm_report(clean_res));
+
+    const std::string bad_copper =
+        " (footprint \"Test:P\" (at 10 10)\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_CLK\"))\n"
+        "  (pad \"2\" smd rect (at 2 3 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_CLK\"))\n"
+        "  (pad \"3\" smd rect (at 20 20 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_CLK\")))\n"
+        " (segment (start 10 10) (end 15 10) (width 0.2) (layer \"F.Cu\") (net 2))\n"
+        " (segment (start 15 10) (end 12 13) (width 0.2) (layer \"F.Cu\") (net 2))\n"
+        " (segment (start 40 40) (end 40 40) (width 0.2) (layer \"F.Cu\") (net 2))\n"
+        " (segment (start 30 30) (end 31.0 30) (width 0.2) (layer \"F.Cu\") (net 2))\n";
+    const auto bad_res = check_pcb_dfm(sexpr_loads(wrap_board(bad_copper)));
+    require(!bad_res.ok, "acute corner, zero-length segment, and dangling stub must fail DFM audit");
+    require(bad_res.acute_angle_count == 1, "expected 1 acute 45-deg corner");
+    require(bad_res.zero_length_segment_count == 1, "expected 1 zero-length segment");
+    require(bad_res.micro_stub_count == 1, "expected 1 dangling micro-stub");
+}
+
+void dfm_silk_over_via_and_hs_return_via() {
+    const std::string bad_board =
+        " (footprint \"Capacitor_SMD:C_0603\" (at 60 50)\n"
+        "  (property \"Reference\" \"C1\" (at 0 -2 0) (layer \"F.SilkS\") (effects (font (size 1 1) (thickness 0.15))))\n"
+        "  (pad \"1\" smd rect (at -0.8 0 0) (size 0.8 0.8) (layers \"F.Cu\" \"F.Mask\") (net 3 \"+3V3\"))\n"
+        "  (pad \"2\" smd rect (at 0.8 0 0) (size 0.8 0.8) (layers \"F.Cu\" \"F.Mask\") (net 1 \"GND\"))\n"
+        "  (fp_line (start -1.0 0) (end -0.5 0) (stroke (width 0.15)) (layer \"F.SilkS\")))\n"
+        " (footprint \"Resistor_SMD:R_0603\" (at 60 48)\n"
+        "  (property \"Reference\" \"R1\" (at 0 0 0) (layer \"F.SilkS\") (effects (font (size 1 1) (thickness 0.15)))))\n"
+        " (gr_text \"SILK_ON_VIA\" (at 50 50 0) (layer \"F.SilkS\") (effects (font (size 1 1) (thickness 0.15))))\n"
+        " (via (at 50 50) (size 0.45) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 2))\n"
+        " (via (at 55 50) (size 0.45) (drill 0.2) (layers \"F.Cu\" \"B.Cu\") (net 1))\n"
+        " (via (at 80 80) (size 0.35) (drill 0.30) (layers \"F.Cu\" \"B.Cu\") (net 1))\n"
+        " (via (at 80.40 80) (size 0.45) (drill 0.30) (layers \"F.Cu\" \"B.Cu\") (net 1))\n";
+    const auto res = check_pcb_dfm(sexpr_loads(wrap_board(bad_board)));
+    require(!res.ok, "board with silk-over-via, silk-over-pad, refdes overlap, and hole faults must fail");
+    require(res.silk_over_via_count >= 1, "expected silk-over-via finding");
+    require(res.silk_over_pad_count >= 1, "expected silk-over-pad finding");
+    require(res.refdes_overlap_count >= 1, "expected refdes overlap finding");
+    require(res.hs_return_via_far_count == 1, "expected HS signal layer-transition return-via distance warning");
+    require(res.cap_gnd_via_far_count == 1, "expected decoupling cap GND return-via distance warning");
+    require(res.annular_ring_fail_count >= 1, "expected annular ring failure");
+    require(res.hole_to_hole_fail_count >= 1, "expected hole-to-hole spacing failure");
+    const std::string report = format_pcb_dfm_report(res);
+    require(report.find("MICROSCOPIC DFM AUDIT: FAIL") != std::string::npos, "report must include header");
+    require(report.find("silk_over_via=") != std::string::npos, "report must include silk counters");
+    require(report.find("hs_return_via_far=1") != std::string::npos, "report must include HS return-via counter");
+}
+
+}
+
+int main() {
+    try {
+        dfm_mask_dam_and_vip_straddle();
+        dfm_acute_angle_and_micro_stub();
+        dfm_silk_over_via_and_hs_return_via();
+        std::cout << checks << " PCB microscopic DFM contracts PASS\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "PCB DFM contracts FAILED: " << e.what() << "\n";
+        return 1;
+    }
+}

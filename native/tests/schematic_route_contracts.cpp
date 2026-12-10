@@ -4,7 +4,11 @@
 // No Python/KiCad runtime is required. Run DATA_DIR [REPOSITORY_ROOT]; the optional
 // repository argument also resolves every real fixture through SymbolLibrary.
 #include "schgen/schematic_route.hpp"
+#include "../src/schematic_place_internal.hpp"
+#include "schgen/board_schematic.hpp"
 #include "schgen/json.hpp"
+#include "schgen/sexpr.hpp"
+#include "schgen/symbols.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -354,6 +358,140 @@ void contracts(const fs::path& dir,const std::optional<fs::path>& repo) {
         const std::size_t clean_bends = count_bends(clean.segs);
         require(clean_bends <= legacy_bends,
                 "SchematicRouteOptions::clean() must produce fewer or equal bends (" + std::to_string(clean_bends) + " vs " + std::to_string(legacy_bends) + ")");
+    });
+    suite.run("passive_90deg_text_no_overlap",[&] {
+        const std::string sym_raw =
+            "(symbol \"Device:R\""
+            " (symbol \"R_0_1\" (rectangle (start -1.016 -2.54) (end 1.016 2.54)))"
+            " (symbol \"R_1_1\""
+            "  (pin passive line (at 0 3.81 270) (length 1.27) (name \"~\" (effects (font (size 1.27 1.27)))) (number \"1\" (effects (font (size 1.27 1.27)))))"
+            "  (pin passive line (at 0 -3.81 90) (length 1.27) (name \"~\" (effects (font (size 1.27 1.27)))) (number \"2\" (effects (font (size 1.27 1.27)))))))";
+        SymbolLibrary base_lib(std::vector<fs::path>{});
+        auto lib = base_lib.with_definitions({parse_symbol("Device:R", sexpr_loads(sym_raw))});
+        CircuitSheetIr circuit;
+        circuit.name = "passive_90deg";
+        CircuitPartIr r1;
+        r1.ref = "R1";
+        r1.lib_id = "Device:R";
+        r1.value = "100k_1pct";
+        r1.footprint = "R_0603";
+        CircuitPartIr r2;
+        r2.ref = "R2";
+        r2.lib_id = "Device:R";
+        r2.value = "4k7_0.1pct";
+        r2.footprint = "R_0603";
+        circuit.parts.push_back(std::move(r1));
+        circuit.parts.push_back(std::move(r2));
+        circuit.nets.push_back({"+3V3", "power", {{"R1", "1"}, {"R2", "1"}}});
+        circuit.nets.push_back({"GND", "ground", {{"R1", "2"}, {"R2", "2"}}});
+        SchematicSpacing sp;
+        sp.refine = true;
+        schematic_place::Engine eng(circuit, lib, sp);
+        eng.passive("R1", 50.8, 50.8, 90, "right");
+        eng.passive("R2", 80.01, 50.8, 270, "left");
+        require(eng.pl.parts.size() == 2, "expected both horizontal passives placed");
+        for (std::size_t idx = 0; idx < eng.pl.parts.size(); ++idx) {
+            const auto& part = eng.pl.parts[idx];
+            require(part.ref_pos.has_value() && part.val_pos.has_value(), "passive text positions missing");
+            require(part.ref_pos->rotation == 0 && part.val_pos->rotation == 0,
+                    "90-deg rotated passive must emit horizontal readable text");
+            require(std::fabs(part.ref_pos->x - part.x) < 1e-6 && std::fabs(part.val_pos->x - part.x) < 1e-6,
+                    "horizontal passive text must center on part x");
+            const auto body = schematic_place::body_box_page(lib.get("Device:R"), part.x, part.y, part.rotation, "body", part.ref);
+            require(part.ref_pos->y < body.y0 && part.val_pos->y > body.y1,
+                    "horizontal passive reference and value must sit above and below body");
+        }
+        const auto vis = check_visual_geometry({eng.pl.boxes, {}, {}});
+        require(vis.ok, "90-deg passive text boxes must pass visual gate with zero overlap: " + vis.summary());
+    });
+    suite.run("dijkstra_preraster_equivalence_and_nearest_comp",[&] {
+        constexpr double g = 1.27;
+        constexpr double clr = route_grid_constants::schematic_wire_clearance.value;
+        RouteGrid stem_grid;
+        stem_grid.claim("SIG", {{-1, 0}, {0, 0}}, "stem");
+        const auto stem_path = route_dijkstra_join(stem_grid, "SIG", {{0.0, 0.0}}, {{3.0 * g, 2.0 * g}}, g);
+        require(stem_path.size() == 3 && stem_path[0] == RoutePoint{0.0, 0.0} &&
+                stem_path[1] == RoutePoint{3.0 * g, 0.0} && stem_path[2] == RoutePoint{3.0 * g, 2.0 * g},
+                "pin-exit stem bias must exit straight out of the pin tip before turning");
+
+        RouteGrid soft_grid;
+        soft_grid.block_box(g, -0.5 * g, 5.0 * g, 0.5 * g, g);
+        soft_grid.block_box_clear(2.5 * g, -4.0 * g, 3.5 * g, -0.5 * g, g, clr);
+        soft_grid.block_box_clear(1.0 * g, 0.5 * g, 5.0 * g, 4.0 * g, g, clr);
+        soft_grid.claim("WALL", {{3, -5}, {3, -6}, {3, -7}, {3, -8}, {3, -9}, {3, -10}, {3, -11}, {3, -12},
+                                 {3, -13}, {3, -14}, {3, -15}, {3, -16}, {3, -17}, {3, 5}, {3, 6}, {3, 7},
+                                 {3, 8}, {3, 9}, {3, 10}, {3, 11}, {3, 12}, {3, 13}, {3, 14}, {3, 15}, {3, 16}, {3, 17}},
+                        "corridor_fence");
+        const auto soft_path = route_dijkstra_join(soft_grid, "SIG", {{0.0, 0.0}}, {{6.0 * g, 0.0}}, g);
+        require(soft_path.size() >= 4 && soft_path.front() == RoutePoint{0.0, 0.0} &&
+                soft_path.back() == RoutePoint{6.0 * g, 0.0},
+                "soft-clearance tier must connect when strict clear corridors are blocked");
+        const bool took_shorter_clear_crossing = std::all_of(soft_path.begin(), soft_path.end(),
+                                                             [](const RoutePoint& pt) { return pt.second <= 0.0; });
+        require(took_shorter_clear_crossing,
+                "soft-clearance tier must prefer fewer penalized clear-wall crossings over longer text slicing");
+
+        CircuitSheetIr circuit;
+        circuit.name = "nearest_comp_mst";
+        circuit.nets.push_back({"MST", "signal", {{"U1", "1"}, {"U2", "1"}, {"U3", "1"}}});
+        SymbolDef sym;
+        sym.lib_id = "Test:Pin";
+        sym.pins.push_back({"1", "P1", "passive", 0.0, 0.0, 0, 0.0, false});
+        SchematicRoutePlacement placement;
+        const auto add_pin = [&](const std::string& ref, double x, double y) {
+            SchematicPlacedPart part;
+            part.ref = ref;
+            part.lib_id = "Test:Pin";
+            part.value = "P";
+            part.x = x;
+            part.y = y;
+            part.rotation = 0;
+            part.footprint = "Test:FP";
+            placement.parts.push_back(std::move(part));
+        };
+        add_pin("U1", 0.0, 0.0);
+        add_pin("U2", 10.0 * g, 0.0);
+        add_pin("U3", 2.0 * g, 0.0);
+        placement.boxes.push_back({5.0 * g, -2.0 * g, 7.0 * g, 2.0 * g, "body", "BLK"});
+        const SchematicSymbolResolver resolver = [&](const std::string&) -> const SymbolDef& { return sym; };
+        const auto routed = route_schematic(circuit, placement, resolver, SchematicRouteOptions::clean());
+        const auto vis = check_visual_geometry(schematic_route_geometry(placement, routed));
+        require(vis.ok, "nearest-component MST route must pass visual check: " + vis.summary());
+        double total_len = 0.0;
+        for (const auto& s : routed.segs) {
+            total_len += std::fabs(s.x1 - s.x0) + std::fabs(s.y1 - s.y0);
+        }
+        require(total_len <= 16.5 * g,
+                "nearest-component join must connect nearby U1-U3 directly before detouring to U2 (len=" + std::to_string(total_len) + ")");
+    });
+    suite.run("root_hierarchy_visual_gate",[&] {
+        SymbolLibrary lib(std::vector<fs::path>{});
+        auto make_sheet = [](const std::string& name, int n_ports, std::int64_t band) {
+            SchematicDesign d;
+            d.circuit.schema = "schgen.circuit/1";
+            d.circuit.name = name;
+            d.circuit.title = name;
+            for (int k = 0; k < n_ports; ++k) {
+                const std::string pname = "P" + std::to_string(k);
+                d.circuit.nets.push_back({pname, "port", {}});
+                d.hlabels.push_back({pname, 0.0, 0.0, 0, "bidirectional"});
+            }
+            return BoardSheetDesign{std::move(d), band, std::nullopt};
+        };
+        const auto clean = make_board_hierarchy({make_sheet("alpha", 2, 1), make_sheet("beta", 2, 2)}, lib, "root_ok", "schematic");
+        require(clean.root.sheets.size() == 2, "clean root hierarchy must succeed");
+
+        std::vector<BoardSheetDesign> colliding{
+            make_sheet("very_long_sheet_name_causing_root_filename_overlap_regression_00", 0, 1),
+            make_sheet("tall_filler", 80, 2),
+            make_sheet("col1_sheet", 20, 3)};
+        bool rejected = false;
+        try {
+            (void)make_board_hierarchy(colliding, lib, "root_bad", "schematic");
+        } catch (const BoardSchematicError& err) {
+            rejected = std::string(err.what()).find("root hierarchy visual gate failed") != std::string::npos;
+        }
+        require(rejected, "make_board_hierarchy must reject overlapping root sheet filename and next-column labels");
     });
     std::cout<<suite.count<<" schematic routing contracts passed ("<<real<<" real carrier sheets, "
         <<successes<<" successful baselines, "<<failures<<" rejection baselines, "

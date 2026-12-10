@@ -308,15 +308,28 @@ void Engine::passive(const std::string& ref, double x, double y, int rotation, c
     const auto& p = part(ref);
     const auto& symbol = lib.get(p.lib_id);
     const auto body = body_box_page(symbol, x, y, rotation, "body", ref);
-    const double rw = text_wh(ref).first, vw = text_wh(p.value).first;
-    const double rx = side == "right" ? body.x1 + 0.42 + rw / 2 : body.x0 - 0.42 - rw / 2;
-    const double vx = side == "right" ? body.x1 + 0.42 + vw / 2 : body.x0 - 0.42 - vw / 2;
-    const int ta = (rotation % 180 + 180) % 180 == 90 ? 90 : 0;
-    const SchematicTextPosition rp{rx, y - 1.27, ta}, vp{vx, y + 1.27, ta};
+    const int half_turn = static_cast<int>(HALF_TURN.value);
+    const int quarter_turn = static_cast<int>(QUARTER_TURN.value);
+    const bool horizontal_passive = (rotation % half_turn + half_turn) % half_turn == quarter_turn;
+    SchematicTextPosition rp{};
+    SchematicTextPosition vp{};
+    if (sp.refine && horizontal_passive) {
+        rp = {x, body.y0 - U, 0};
+        vp = {x, body.y1 + U, 0};
+    } else {
+        const double rw = text_wh(ref).first, vw = text_wh(p.value).first;
+        const double rx = side == "right" ? body.x1 + TEXT_GAP + rw / 2 : body.x0 - TEXT_GAP - rw / 2;
+        const double vx = side == "right" ? body.x1 + TEXT_GAP + vw / 2 : body.x0 - TEXT_GAP - vw / 2;
+        const int ta = horizontal_passive ? quarter_turn : 0;
+        rp = {rx, y - U, ta};
+        vp = {vx, y + U, ta};
+    }
     pl.parts.push_back({ref, p.lib_id, p.value, x, y, rotation, p.footprint, rp, vp});
     pl.boxes.push_back(body);
-    pl.boxes.push_back(visual(centered_box(ref, rp.x, rp.y), "reference", ref));
-    pl.boxes.push_back(visual(centered_box(p.value, vp.x, vp.y), "value", ref));
+    const bool ref_vertical = sp.refine && rp.rotation == quarter_turn;
+    const bool val_vertical = sp.refine && vp.rotation == quarter_turn;
+    pl.boxes.push_back(visual(centered_box(ref, rp.x, rp.y, ref_vertical), "reference", ref));
+    pl.boxes.push_back(visual(centered_box(p.value, vp.x, vp.y, val_vertical), "value", ref));
     _done.insert(ref);
 }
 void Engine::label(const std::string& name, double x, double y, int rotation, const std::string& shape) {

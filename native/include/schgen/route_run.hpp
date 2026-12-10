@@ -100,7 +100,17 @@ inline constexpr NamedConstant lean_detour_trigger{"lean_detour_trigger", 250000
     "surface plane-drop detour length above which an off-plane single-via terminal probes leaning onto an already-dropped same-net terminal"};
 inline constexpr NamedConstant lean_saving_floor{"lean_saving_floor", 500000, "nm", "policy",
     "minimum copper length reduction required before an off-plane terminal replaces a long surface plane drop with a lean onto a nearby same-net terminal"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes, min_split_gap, micro_seg_collapse, lean_detour_trigger, lean_saving_floor};
+inline constexpr NamedConstant bridge_arch_max{"bridge_arch_max", 3000000, "nm", "policy",
+    "maximum back-side standoff height tried for an analytic octilinear U-arch bridging redundant differential-pair pads on a shared signal layer"};
+inline constexpr NamedConstant bridge_exit_clear{"bridge_exit_clear", 1000000, "nm", "policy",
+    "partner-facing exit corridor depth kept clear in front of the chosen differential-pair exit pads during redundant-pad bridging"};
+inline constexpr NamedConstant power_cap_bridge_reach{"power_cap_bridge_reach", 4000000, "nm", "policy",
+    "maximum centre-to-centre distance from a high-current power plane pad to a same-face two-pad shunt passive eligible for local surface bridging"};
+inline constexpr NamedConstant power_busbar_pitch_margin{"power_busbar_pitch_margin", 10000, "nm", "policy",
+    "extra centre-to-centre clearance margin added when probing an adjacent octilinear companion via for a compact two-via power busbar drop"};
+inline constexpr NamedConstant pair_return_existing{"pair_return_existing", 1200000, "nm", "policy",
+    "radius within which an existing reference-plane via or through-hole pad already stitches a differential-pair layer transition before adding new return vias"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes, min_split_gap, micro_seg_collapse, lean_detour_trigger, lean_saving_floor, bridge_arch_max, bridge_exit_clear, power_cap_bridge_reach, power_busbar_pitch_margin, pair_return_existing};
 }
 
 struct BusMatchRule {
