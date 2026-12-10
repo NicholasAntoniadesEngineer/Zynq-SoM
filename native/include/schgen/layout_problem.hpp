@@ -264,7 +264,7 @@ std::vector<std::vector<std::size_t>> path_groups(const Problem& problem);
 Face path_face(const Problem& problem, const Placement& placement, const std::vector<std::size_t>& group);
 void index_names(Variant& variant);
 struct HoldPolicy {
-    Nm owner_reach = 0, hold_slack = 0, tether_slack = 0;
+    Nm owner_reach = 0, hold_slack = 0, tether_slack = 0, local_loop_reach = 0;
 };
 struct Claim {
     std::size_t part = 0, owner = 0;

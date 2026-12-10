@@ -1255,6 +1255,299 @@ void fast_speed_and_route_setup_contracts() {
             "series ESD continuation marks connector-side USB pair nets as bound");
     std::cout << "Fast speed and route setup contracts PASS\n";
 }
+void series_pair_hierarchical_and_multihop_contracts() {
+    constexpr NamedConstant usb_z{"usb_z", 90.0, "ohm", "test", "USB differential impedance"};
+    constexpr NamedConstant pcie_z{"pcie_z", 100.0, "ohm", "test", "PCIe differential impedance"};
+    constexpr NamedConstant diff_w{"diff_w", 0.15, "mm", "test", "differential trace width"};
+    constexpr NamedConstant expected_pairs{"expected_pairs", 3, "pairs", "test", "expected total continuations across USB-C and two-hop PCIe"};
+    [[maybe_unused]] constexpr std::array cont_registry{usb_z, pcie_z, diff_w, expected_pairs};
+
+    CircuitSheetIr usb_sheet;
+    usb_sheet.name = "usb";
+    usb_sheet.nets = {
+        {"USB_DP", "port", {{"U1", "6"}}},
+        {"USB_DM", "port", {{"U1", "4"}}},
+        {"USB_DP_CONN", "signal", {{"U1", "1"}, {"J1", "A6"}, {"J1", "B6"}}},
+        {"USB_DM_CONN", "signal", {{"U1", "3"}, {"J1", "A7"}, {"J1", "B7"}}},
+        {"USB_UART_VBUS", "port", {{"U1", "5"}, {"J1", "A4"}, {"C1", "1"}}},
+        {"VBUS_FILT", "signal", {{"U1", "7"}, {"J1", "B4"}, {"C2", "1"}}},
+        {"GND", "ground", {{"U1", "2"}, {"J1", "A1"}, {"C1", "2"}, {"C2", "2"}}},
+    };
+    CircuitPortIr usb_pair;
+    usb_pair.net = "USB_DP";
+    usb_pair.kind = "usb_hs_pair";
+    usb_pair.pair_with = "USB_DM";
+    usb_pair.has_pair_with = true;
+    usb_sheet.port_types = {usb_pair};
+    CircuitServiceIr usb_protect;
+    usb_protect.part = "U1";
+    usb_protect.role = "protect";
+    usb_sheet.layout.serves = {usb_protect};
+
+    CircuitSheetIr pcie_sheet;
+    pcie_sheet.name = "pcie";
+    pcie_sheet.nets = {
+        {"PCIE_TXP", "port", {{"U10", "1"}, {"C10", "1"}}},
+        {"PCIE_TXN", "port", {{"U10", "2"}, {"C11", "1"}}},
+        {"TXP_AC", "signal", {{"C10", "2"}, {"U20", "1"}}},
+        {"TXN_AC", "signal", {{"C11", "2"}, {"U20", "2"}}},
+        {"TXP_CONN", "signal", {{"U20", "4"}, {"J20", "1"}}},
+        {"TXN_CONN", "signal", {{"U20", "5"}, {"J20", "2"}}},
+        {"GND", "ground", {{"U20", "3"}}},
+    };
+    CircuitPortIr pcie_pair;
+    pcie_pair.net = "PCIE_TXP";
+    pcie_pair.kind = "diff_pair";
+    pcie_pair.pair_with = "PCIE_TXN";
+    pcie_pair.has_pair_with = true;
+    pcie_sheet.port_types = {pcie_pair};
+    CircuitServiceIr pcie_protect;
+    pcie_protect.part = "U20";
+    pcie_protect.role = "protect";
+    pcie_sheet.layout.serves = {pcie_protect};
+
+    PcbModel model;
+    int next_net = 1;
+    const auto add_net = [&](const std::string &name) {
+        const int id = next_net++;
+        model.net_numbers.emplace(name, id);
+        return std::make_pair(id, name);
+    };
+    const auto n_gnd = add_net("GND");
+    const auto n_usb_dp = add_net("USB_DP");
+    const auto n_usb_dm = add_net("USB_DM");
+    const auto n_usb_dp_c = add_net("/usb/USB_DP_CONN");
+    const auto n_usb_dm_c = add_net("/usb/USB_DM_CONN");
+    const auto n_vbus = add_net("USB_UART_VBUS");
+    const auto n_vbus_filt = add_net("/usb/VBUS_FILT");
+    const auto n_pcie_p = add_net("PCIE_TXP");
+    const auto n_pcie_n = add_net("PCIE_TXN");
+    const auto n_txp_ac = add_net("/pcie/TXP_AC");
+    const auto n_txn_ac = add_net("/pcie/TXN_AC");
+    const auto n_txp_c = add_net("/pcie/TXP_CONN");
+    const auto n_txn_c = add_net("/pcie/TXN_CONN");
+
+    model.netclass_of = {{"USB_DP", "DP90_USB"}, {"USB_DM", "DP90_USB"},
+                         {"PCIE_TXP", "DP100_DIFF"}, {"PCIE_TXN", "DP100_DIFF"}};
+    model.classes["DP90_USB"] = DifferentialGeometry{static_cast<int>(usb_z.value), diff_w.value, diff_w.value, "test"};
+    model.classes["DP100_DIFF"] = DifferentialGeometry{static_cast<int>(pcie_z.value), diff_w.value, diff_w.value, "test"};
+
+    PcbCheckInstance u_esd;
+    u_esd.ref = "U1";
+    u_esd.sheet = "usb";
+    u_esd.part_class = PartClass::integrated_circuit;
+    u_esd.pad_nets = {{"1", n_usb_dp_c}, {"2", n_gnd}, {"3", n_usb_dm_c}, {"4", n_usb_dm},
+                      {"5", n_vbus}, {"6", n_usb_dp}, {"7", n_vbus_filt}};
+    PcbCheckInstance j_usbc;
+    j_usbc.ref = "J1";
+    j_usbc.sheet = "usb";
+    j_usbc.part_class = PartClass::connector;
+    j_usbc.pad_nets = {{"A6", n_usb_dp_c}, {"B6", n_usb_dp_c}, {"A7", n_usb_dm_c}, {"B7", n_usb_dm_c},
+                       {"A4", n_vbus}, {"B4", n_vbus_filt}, {"A1", n_gnd}};
+    PcbCheckInstance c_vbus;
+    c_vbus.ref = "C1";
+    c_vbus.sheet = "usb";
+    c_vbus.part_class = PartClass::capacitor;
+    c_vbus.pad_nets = {{"1", n_vbus}, {"2", n_gnd}};
+    PcbCheckInstance c_filt;
+    c_filt.ref = "C2";
+    c_filt.sheet = "usb";
+    c_filt.part_class = PartClass::capacitor;
+    c_filt.pad_nets = {{"1", n_vbus_filt}, {"2", n_gnd}};
+
+    PcbCheckInstance u_soc;
+    u_soc.ref = "U10";
+    u_soc.sheet = "pcie";
+    u_soc.part_class = PartClass::integrated_circuit;
+    u_soc.pad_nets = {{"1", n_pcie_p}, {"2", n_pcie_n}};
+    PcbCheckInstance c_ac_p;
+    c_ac_p.ref = "C10";
+    c_ac_p.sheet = "pcie";
+    c_ac_p.part_class = PartClass::capacitor;
+    c_ac_p.pad_nets = {{"1", n_pcie_p}, {"2", n_txp_ac}};
+    PcbCheckInstance c_ac_n;
+    c_ac_n.ref = "C11";
+    c_ac_n.sheet = "pcie";
+    c_ac_n.part_class = PartClass::capacitor;
+    c_ac_n.pad_nets = {{"1", n_pcie_n}, {"2", n_txn_ac}};
+    PcbCheckInstance u_pcie_esd;
+    u_pcie_esd.ref = "U20";
+    u_pcie_esd.sheet = "pcie";
+    u_pcie_esd.part_class = PartClass::integrated_circuit;
+    u_pcie_esd.pad_nets = {{"1", n_txp_ac}, {"2", n_txn_ac}, {"3", n_gnd}, {"4", n_txp_c}, {"5", n_txn_c}};
+    PcbCheckInstance j_pcie;
+    j_pcie.ref = "J20";
+    j_pcie.sheet = "pcie";
+    j_pcie.part_class = PartClass::connector;
+    j_pcie.pad_nets = {{"1", n_txp_c}, {"2", n_txn_c}};
+    model.insts = {u_esd, j_usbc, c_vbus, c_filt, u_soc, c_ac_p, c_ac_n, u_pcie_esd, j_pcie};
+
+    const std::vector<CircuitSheetIr> sheets{usb_sheet, pcie_sheet};
+    const SheetIndex index{};
+    const auto conts = series_pair_continuations(sheets, index, model);
+    require(conts.size() == static_cast<std::size_t>(expected_pairs.value),
+            "hierarchical search finds USB-C shorted-pin continuation plus two-hop AC-cap to ESD to connector");
+    const auto has_cont = [&](const std::string &a, const std::string &b, const std::string &cls) {
+        return std::any_of(conts.begin(), conts.end(), [&](const SeriesPairContinuation &c) {
+            return c.one == a && c.two == b && c.net_class == cls;
+        });
+    };
+    require(has_cont("/usb/USB_DM_CONN", "/usb/USB_DP_CONN", "DP90_USB"),
+            "USB-C shorted A6/B6 and A7/B7 continuation matches DP90_USB despite VBUS and decoupled rail on ESD");
+    require(has_cont("/pcie/TXN_AC", "/pcie/TXP_AC", "DP100_DIFF"),
+            "hop 1 through matched AC coupling capacitors propagates DP100_DIFF");
+    require(has_cont("/pcie/TXN_CONN", "/pcie/TXP_CONN", "DP100_DIFF"),
+            "hop 2 through ESD to connector propagates DP100_DIFF");
+    propagate_series_pair_classes(sheets, index, model);
+    require(model.netclass_of.at("/usb/USB_DP_CONN") == "DP90_USB" &&
+                model.netclass_of.at("/usb/USB_DM_CONN") == "DP90_USB",
+            "propagate_series_pair_classes updates USB-C connector netclasses");
+    require(model.netclass_of.at("/pcie/TXP_AC") == "DP100_DIFF" &&
+                model.netclass_of.at("/pcie/TXN_AC") == "DP100_DIFF" &&
+                model.netclass_of.at("/pcie/TXP_CONN") == "DP100_DIFF" &&
+                model.netclass_of.at("/pcie/TXN_CONN") == "DP100_DIFF",
+            "propagate_series_pair_classes updates all multi-hop PCIe netclasses");
+    require(model.netclass_of.count("USB_UART_VBUS") == 0 && model.netclass_of.count("/usb/VBUS_FILT") == 0,
+            "excluded VBUS port and capacitor-decoupled rail never receive differential netclasses");
+    std::cout << "Hierarchical multi-hop series pair continuation contracts PASS\n";
+}
+void inductor_fab_body_keepout_contracts() {
+    constexpr NamedConstant ind_x{"ind_x", 20.0, "mm", "test", "inductor centre x"};
+    constexpr NamedConstant ind_y{"ind_y", 20.0, "mm", "test", "inductor centre y"};
+    constexpr NamedConstant perim_y{"perim_y", 23.5, "mm", "test", "perimeter track y inside 8x8 Fab body but outside pads"};
+    constexpr NamedConstant track_half{"track_half", 6.0, "mm", "test", "foreign track half-length"};
+    constexpr NamedConstant pad_x{"pad_x", 17.0, "mm", "test", "pad 1 centre x"};
+    constexpr NamedConstant exit_y0{"exit_y0", 22.0, "mm", "test", "own-net exit start y at pad edge"};
+    constexpr NamedConstant exit_y1{"exit_y1", 26.0, "mm", "test", "own-net exit end y outside Fab body"};
+    [[maybe_unused]] constexpr std::array fab_registry{ind_x, ind_y, perim_y, track_half, pad_x, exit_y0, exit_y1};
+    const std::string pcb_text = R"((kicad_pcb
+      (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))
+      (setup (stackup (layer "F.Cu" (thickness 0.035)) (layer "dielectric 1" (thickness 1.5)) (layer "B.Cu" (thickness 0.035))))
+      (net 0 "") (net 1 "SW") (net 2 "+5V") (net 3 "FOREIGN_SIG")
+      (gr_rect (start 0 0) (end 50 50) (layer "Edge.Cuts"))
+      (footprint "L_8x8" (layer "F.Cu") (at 20 20 0)
+        (property "Reference" "L4002")
+        (fp_rect (start -4 -4) (end 4 4) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+        (pad "1" smd rect (at -3.0 0) (size 2.0 4.0) (layers "F.Cu" "F.Mask") (net 1 "SW"))
+        (pad "2" smd rect (at 3.0 0) (size 2.0 4.0) (layers "F.Cu" "F.Mask") (net 2 "+5V")))
+    ))";
+    const std::string pro_text = R"({
+      "board": {"design_settings": {"rules": {"min_copper_edge_clearance": 0.3, "min_hole_clearance": 0.2, "min_hole_to_hole": 0.4, "min_track_width": 0.1}}},
+      "net_settings": {"classes": [{"name": "Default", "track_width": 0.15, "clearance": 0.15, "via_diameter": 0.45, "via_drill": 0.3}]}
+    })";
+    const route::Board board = route::board_from_pcb(sexpr_loads(pcb_text), parse_json_text(pro_text));
+    const route::World world(board);
+    const route::Point pa{layout::to_nm(ind_x.value - track_half.value), layout::to_nm(perim_y.value)};
+    const route::Point pb{layout::to_nm(ind_x.value + track_half.value), layout::to_nm(perim_y.value)};
+    require(world.conflict(route::track(board, 2, 0, pa, pb)).has_value(),
+            "foreign track clipping outer perimeter of 8x8 inductor Fab body on F.Cu is blocked");
+    require(!world.conflict(route::track(board, 2, 1, pa, pb)).has_value(),
+            "same-face full-body inductor keepout on F.Cu leaves opposite face B.Cu unobstructed");
+    const route::Point own_a{layout::to_nm(pad_x.value), layout::to_nm(exit_y0.value)};
+    const route::Point own_b{layout::to_nm(pad_x.value), layout::to_nm(exit_y1.value)};
+    require(!world.conflict(route::track(board, 0, 0, own_a, own_b)).has_value(),
+            "inductor own net exits freely across full-body Fab keepout");
+    std::cout << "Full-body inductor Fab keepout contracts PASS\n";
+}
+void descriptor_shortening_and_tight_anchor_contracts() {
+    constexpr NamedConstant board_w{"board_w", 60.0, "mm", "test", "descriptor test board width"};
+    constexpr NamedConstant board_h{"board_h", 60.0, "mm", "test", "descriptor test board height"};
+    constexpr NamedConstant sw_x{"sw_x", 20.0, "mm", "test", "boot switch centre x"};
+    constexpr NamedConstant sw_y{"sw_y", 20.0, "mm", "test", "boot switch centre y"};
+    constexpr NamedConstant wall_dx{"wall_dx", 6.0, "mm", "test", "horizontal wall offset around boot switch"};
+    constexpr NamedConstant wall_dy{"wall_dy", 5.0, "mm", "test", "vertical wall offset above boot switch"};
+    constexpr NamedConstant locked_x{"locked_x", 45.0, "mm", "test", "hemmed-in switch centre x"};
+    constexpr NamedConstant locked_y{"locked_y", 45.0, "mm", "test", "hemmed-in switch centre y"};
+    constexpr NamedConstant cage_off{"cage_off", 4.5, "mm", "test", "blocking wall offset around hemmed-in switch"};
+    [[maybe_unused]] constexpr std::array anchor_registry{
+        board_w, board_h, sw_x, sw_y, wall_dx, wall_dy, locked_x, locked_y, cage_off};
+    ProjectConfig cfg;
+    cfg.switch_desc = {{"SW1", "BOOT: 1=QSPI 0=JTAG 2=SD"}, {"SW2", "LOCKED"}};
+    auto pol = pcb_emit_policy(cfg);
+    pol.board_stem = "Descriptor_Shorten_Test";
+    PcbModel model;
+    model.origin_x = 0;
+    model.origin_y = 0;
+    model.board_w = board_w.value;
+    model.board_h = board_h.value;
+    const auto sw_fp = pcb_check_footprint("sw-anchor", R"((footprint "sw-anchor" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -2 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "SW" (at 0 2 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -2 -2) (end 2 2) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_rect (start -2 -2) (end 2 2) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+      (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    const auto wall_fp = pcb_check_footprint("ic-wall", R"((footprint "ic-wall" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -3 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "IC" (at 0 3 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -3 -3) (end 3 3) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_rect (start -3 -3) (end 3 3) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+      (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    const auto add_part = [&](const std::string &ref, PartClass kind, double x, double y, const PcbCheckFootprintPtr &fp) {
+        PcbFootprintInst inst;
+        inst.ref = ref;
+        inst.value = ref;
+        inst.footprint = "Test:" + ref;
+        inst.side = "top";
+        inst.part_class = kind;
+        inst.x = x;
+        inst.y = y;
+        inst.mod = fp;
+        model.insts.push_back(std::move(inst));
+    };
+    add_part("SW1", PartClass::control_switch, sw_x.value, sw_y.value, sw_fp);
+    add_part("U1", PartClass::integrated_circuit, sw_x.value - wall_dx.value, sw_y.value, wall_fp);
+    add_part("U2", PartClass::integrated_circuit, sw_x.value + wall_dx.value, sw_y.value, wall_fp);
+    add_part("U3", PartClass::integrated_circuit, sw_x.value, sw_y.value - wall_dy.value, wall_fp);
+    add_part("U4", PartClass::integrated_circuit, sw_x.value - wall_dx.value, sw_y.value + wall_dy.value, wall_fp);
+    add_part("U5", PartClass::integrated_circuit, sw_x.value + wall_dx.value, sw_y.value + wall_dy.value, wall_fp);
+
+    add_part("SW2", PartClass::control_switch, locked_x.value, locked_y.value, sw_fp);
+    add_part("U6", PartClass::integrated_circuit, locked_x.value - cage_off.value, locked_y.value, wall_fp);
+    add_part("U7", PartClass::integrated_circuit, locked_x.value + cage_off.value, locked_y.value, wall_fp);
+    add_part("U8", PartClass::integrated_circuit, locked_x.value, locked_y.value - cage_off.value, wall_fp);
+    add_part("U9", PartClass::integrated_circuit, locked_x.value, locked_y.value + cage_off.value, wall_fp);
+    add_part("U10", PartClass::integrated_circuit, locked_x.value - cage_off.value, locked_y.value - cage_off.value, wall_fp);
+    add_part("U11", PartClass::integrated_circuit, locked_x.value + cage_off.value, locked_y.value - cage_off.value, wall_fp);
+    add_part("U12", PartClass::integrated_circuit, locked_x.value - cage_off.value, locked_y.value + cage_off.value, wall_fp);
+    add_part("U13", PartClass::integrated_circuit, locked_x.value + cage_off.value, locked_y.value + cage_off.value, wall_fp);
+
+    const auto rendered = render_pcb(model, pol);
+    bool saw_boot_short = false;
+    bool saw_boot_long = false;
+    bool saw_locked = false;
+    const Box4 sw1_court = pcb_emission::courtyard(model.insts.front());
+    const double body_guard = labels::constant_mm(labels::constants::part_body_guard);
+    for (const auto &node : std::get<SexprList>(rendered.document.v)) {
+        if (!pcb_emission::tag(node, "gr_text")) continue;
+        const auto &items = std::get<SexprList>(node.v);
+        if (items.size() <= 1 || !std::holds_alternative<std::string>(items[1].v)) continue;
+        const std::string &txt = std::get<std::string>(items[1].v);
+        if (txt == "BOOT") {
+            saw_boot_short = true;
+            const auto *at = pcb_emission::child(const_cast<Sexpr &>(node), "at");
+            require(at != nullptr, "shortened BOOT descriptor has placement");
+            const auto &at_list = std::get<SexprList>(at->v);
+            const double tx = std::get<double>(at_list[1].v), ty = std::get<double>(at_list[2].v);
+            const double dx = std::max({tx - sw1_court.x1, sw1_court.x0 - tx, double{0}});
+            const double dy = std::max({ty - sw1_court.y1, sw1_court.y0 - ty, double{0}});
+            require(std::hypot(dx, dy) <= labels::constants::descriptor_tight_reach.value,
+                    "shortened BOOT descriptor stays tightly anchored within descriptor_tight_reach");
+            const Box4 tbox = text_box(txt, tx, ty, pol.drc_floors->text_height, labels::constants::label_margin.value);
+            for (std::size_t idx = 1; idx < model.insts.size(); ++idx)
+                require(!rects_intersect_open(tbox, grow_rect(pcb_emission::body_box(model.insts[idx]), body_guard)),
+                        "shortened BOOT descriptor clears neighbor bodies by part_body_guard");
+        } else if (txt.rfind("BOOT:", 0) == 0) {
+            saw_boot_long = true;
+        } else if (txt == "LOCKED") {
+            saw_locked = true;
+        }
+    }
+    require(saw_boot_short && !saw_boot_long,
+            "colon-qualified descriptor shortens to BOOT to stay tightly anchored beside SW1");
+    require(!saw_locked,
+            "hemmed-in descriptor omits instead of falling back outside descriptor_tight_reach");
+    std::cout << "Descriptor shortening and tight anchor contracts PASS\n";
+}
 } // namespace
 int main(int argc, char **argv) {
     try {
@@ -1280,6 +1573,9 @@ int main(int argc, char **argv) {
         stackup_2l_4l_isolation_contracts();
         descriptor_near_and_outside_som_contracts();
         fast_speed_and_route_setup_contracts();
+        series_pair_hierarchical_and_multihop_contracts();
+        inductor_fab_body_keepout_contracts();
+        descriptor_shortening_and_tight_anchor_contracts();
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

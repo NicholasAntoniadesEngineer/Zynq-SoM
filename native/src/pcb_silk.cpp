@@ -6,11 +6,11 @@
 namespace schgen::pcb_emission {
 namespace {
 Sexpr silk_text(const std::string &s, double x, double y, double size, const std::string &id,
-                QuantizationCounts* counts, double min_stroke = 0) {
+                QuantizationCounts* counts, double min_stroke = 0, double rotation = 0) {
     const double stroke = std::max(min_stroke, std::max(labels::constants::silk_default_stroke.value,
                                                         size * labels::constants::silk_stroke_ratio.value));
     return emit_gr_text(s, pcb_silk_position_precision3dp(x, counts),
-                        pcb_silk_position_precision3dp(y, counts), 0, "F.SilkS", id, size,
+                        pcb_silk_position_precision3dp(y, counts), rotation, "F.SilkS", id, size,
                         pcb_silk_stroke_precision3dp(stroke, counts), "");
 }
 double label_size(const std::string &s) {
@@ -681,15 +681,37 @@ void add_module_mating_obstacles(const PcbModel &m, SilkBoxIndex &occupied, Quan
             occupied.add(hull, counts);
     }
 }
-std::optional<ClearLabel> seat_descriptor_near(const Box4 &b, const std::string &text, double size,
-                                               int preferred_dir, const SilkBoxIndex &occupied,
-                                               const Box4 &bounds, QuantizationCounts *counts) {
+struct PartBody {
+    std::string ref;
+    Box4 box;
+    bool major = false;
+};
+struct DescriptorSeat {
+    double x = 0;
+    double y = 0;
+    double rot = 0;
+    double size = 0;
+    double true_dist = 0;
+    Box4 box;
+};
+double box_gap_mm(const Box4 &a, const Box4 &b) {
+    const double dx = std::max({a.x0 - b.x1, b.x0 - a.x1, double{0}});
+    const double dy = std::max({a.y0 - b.y1, b.y0 - a.y1, double{0}});
+    return std::hypot(dx, dy);
+}
+std::optional<DescriptorSeat> seat_descriptor_near(const Box4 &b, const std::string &text,
+                                                   double preferred_size, double min_text_height,
+                                                   int preferred_dir, const SilkBoxIndex &occupied,
+                                                   const Box4 &bounds,
+                                                   const std::vector<PartBody> &part_bodies,
+                                                   const std::string &self_ref,
+                                                   QuantizationCounts *counts) {
     const double margin = labels::constants::label_margin.value;
     const double step = labels::constants::descriptor_step.value;
     const double start_gap = labels::constants::descriptor_gap.value;
-    const double max_reach = labels::constants::descriptor_max_reach.value;
-    const Box4 base = text_box(text, 0, 0, size, margin);
-    const double hw = base.x1, hh = base.y1;
+    const double tight_reach = labels::constants::descriptor_tight_reach.value;
+    const double body_guard = labels::constant_mm(labels::constants::part_body_guard);
+    const double eps = labels::constants::silk_clip_epsilon.value;
     const double mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2;
     const double half_w = (b.x1 - b.x0) / 2, half_h = (b.y1 - b.y0) / 2;
     std::array<int, layout::edge_count> dirs{0, 1, 2, 2 + 1};
@@ -699,36 +721,84 @@ std::optional<ClearLabel> seat_descriptor_near(const Box4 &b, const std::string 
         dirs = {2, 2 + 1, 0, 1};
     else if (preferred_dir == 2 + 1)
         dirs = {2 + 1, 2, 0, 1};
-    for (double ring = start_gap; ring <= max_reach; ring += step) {
-        for (const int dir : dirs) {
-            const bool vertical = dir == 0 || dir == 1;
-            const double slide_max = std::min(max_reach, vertical ? std::max(hw, half_w) : std::max(hh, half_h));
-            for (double slide = 0; slide <= slide_max; slide += step) {
-                const std::size_t sign_count = slide == 0 ? std::size_t{1} : std::size_t{2};
-                for (std::size_t s = 0; s < sign_count; ++s) {
-                    const double shift = s == 0 ? slide : -slide;
-                    double x = mx, y = my;
-                    if (dir == 0) {
-                        x = mx + shift;
-                        y = b.y1 + ring + hh;
-                    } else if (dir == 1) {
-                        x = mx + shift;
-                        y = b.y0 - ring - hh;
-                    } else if (dir == 2) {
-                        x = b.x1 + ring + hw;
-                        y = my + shift;
-                    } else {
-                        x = b.x0 - ring - hw;
-                        y = my + shift;
+    const std::array<double, 2> rotations{0, layout::constants::quarter_degrees.value};
+    const auto search_for_size = [&](double size) -> std::optional<std::pair<DescriptorSeat, double>> {
+        const Box4 base = text_box(text, 0, 0, size, margin);
+        std::optional<DescriptorSeat> best;
+        double best_centre_dist = 0;
+        for (double ring = start_gap; ring <= tight_reach + eps; ring += step) {
+            for (const double rot : rotations) {
+                const double half_x = rot == 0 ? base.x1 : base.y1;
+                const double half_y = rot == 0 ? base.y1 : base.x1;
+                for (const int dir : dirs) {
+                    const bool vertical = dir == 0 || dir == 1;
+                    const double slide_max = vertical ? half_w : half_h;
+                    for (double slide = 0; slide <= slide_max + eps; slide += step) {
+                        const std::size_t sign_count = slide == 0 ? std::size_t{1} : std::size_t{2};
+                        for (std::size_t s = 0; s < sign_count; ++s) {
+                            const double shift = s == 0 ? slide : -slide;
+                            double x = mx, y = my;
+                            if (dir == 0) {
+                                x = mx + shift;
+                                y = b.y1 + ring + half_y;
+                            } else if (dir == 1) {
+                                x = mx + shift;
+                                y = b.y0 - ring - half_y;
+                            } else if (dir == 2) {
+                                x = b.x1 + ring + half_x;
+                                y = my + shift;
+                            } else {
+                                x = b.x0 - ring - half_x;
+                                y = my + shift;
+                            }
+                            const Box4 candidate{x - half_x, y - half_y, x + half_x, y + half_y};
+                            const double true_dist = box_gap_mm(candidate, b);
+                            const double centre_dist = box_gap_mm(Box4{x, y, x, y}, b);
+                            if (true_dist > tight_reach + eps || centre_dist > tight_reach + eps)
+                                continue;
+                            if (!rect_covers(bounds, candidate) || occupied.hits(candidate, counts))
+                                continue;
+                            bool conflict = false;
+                            for (const PartBody &nb : part_bodies) {
+                                if (nb.ref == self_ref)
+                                    continue;
+                                if (rects_intersect_open(candidate, grow_rect(nb.box, body_guard))) {
+                                    conflict = true;
+                                    break;
+                                }
+                                if (nb.major && box_gap_mm(candidate, nb.box) + eps < true_dist) {
+                                    conflict = true;
+                                    break;
+                                }
+                            }
+                            if (conflict)
+                                continue;
+                            const bool closer = !best || centre_dist + eps < best_centre_dist;
+                            const bool better_rot = best && std::fabs(centre_dist - best_centre_dist) <= eps &&
+                                                    rot == 0 && best->rot != 0;
+                            if (closer || better_rot) {
+                                best = DescriptorSeat{x, y, rot, size, true_dist, candidate};
+                                best_centre_dist = centre_dist;
+                            }
+                        }
                     }
-                    const Box4 candidate = text_box(text, x, y, size, margin);
-                    if (rect_covers(bounds, candidate) && !occupied.hits(candidate, counts))
-                        return ClearLabel{x, y, candidate, ring};
                 }
             }
         }
+        if (!best)
+            return std::nullopt;
+        return std::make_pair(*best, best_centre_dist);
+    };
+    const auto pref = search_for_size(preferred_size);
+    if (min_text_height > 0 && min_text_height + eps < preferred_size) {
+        const auto small = search_for_size(min_text_height);
+        if (!pref)
+            return small ? std::optional<DescriptorSeat>(small->first) : std::nullopt;
+        if (small && (small->first.true_dist + eps < pref->first.true_dist ||
+                      small->second + (preferred_size - min_text_height) + eps < pref->second))
+            return small->first;
     }
-    return std::nullopt;
+    return pref ? std::optional<DescriptorSeat>(pref->first) : std::nullopt;
 }
 }
 std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const Uid &uid,
@@ -762,9 +832,30 @@ std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const 
     }
     if (p.silk_to_floor)
         add_module_mating_obstacles(m, occupied, counts);
+    std::vector<PartBody> part_bodies;
     for (const auto &i : m.insts)
-        if (!p.silk_to_floor || i.side == "top")
-            occupied.add(courtyard(i), counts);
+        if (!p.silk_to_floor || i.side == "top") {
+            const Box4 c = courtyard(i);
+            occupied.add(c, counts);
+            if (p.silk_to_floor) {
+                Box4 body = c;
+                if (i.mod && i.mod->body) {
+                    const Box4 b = body_box(i);
+                    occupied.add(b, counts);
+                    body = {std::min(body.x0, b.x0), std::min(body.y0, b.y0),
+                            std::max(body.x1, b.x1), std::max(body.y1, b.y1)};
+                }
+                const bool class_major = i.part_class.has_value() &&
+                                         (*i.part_class == PartClass::connector || *i.part_class == PartClass::header ||
+                                          *i.part_class == PartClass::module_connector || *i.part_class == PartClass::control_switch ||
+                                          *i.part_class == PartClass::integrated_circuit);
+                const bool is_major = class_major ||
+                                      connector_fact(p.connectors, i.value) != nullptr ||
+                                      lookup(p.header_descriptions, i.ref) != nullptr ||
+                                      lookup(p.switch_descriptions, i.ref) != nullptr;
+                part_bodies.push_back({i.ref, body, is_major});
+            }
+        }
     for (auto b : collect_emitted_text_boxes(doc, true, 1))
         occupied.add(b, counts);
     if (seats)
@@ -802,11 +893,27 @@ std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const 
                size = std::max(labels::constants::descriptor_height.value, min_text_height);
         bool clear = false;
         if (p.silk_to_floor) {
-            if (const auto seated = seat_descriptor_near(b, desc, size, direction, occupied, bounds, counts)) {
-                x = seated->x;
-                y = seated->y;
-                clear = true;
+            auto seated = seat_descriptor_near(b, desc, size, min_text_height, direction, occupied, bounds,
+                                               part_bodies, i.ref, counts);
+            if (desc.find(':') != desc.npos &&
+                (!seated || seated->true_dist > labels::constants::descriptor_short_reach.value)) {
+                const auto short_text = trim(desc.substr(0, desc.find(':')));
+                if (!short_text.empty()) {
+                    const double ss = std::max(labels::constants::descriptor_height.value, min_text_height);
+                    const auto short_seated = seat_descriptor_near(b, short_text, ss, min_text_height, direction,
+                                                                   occupied, bounds, part_bodies, i.ref, counts);
+                    if (short_seated && (!seated || short_seated->true_dist < seated->true_dist)) {
+                        desc = short_text;
+                        seated = short_seated;
+                    }
+                }
             }
+            if (!seated)
+                continue;
+            out.push_back(silk_text(desc, seated->x, seated->y, seated->size, uid("conn-desc:" + i.ref),
+                                    counts, min_text_stroke, seated->rot));
+            occupied.add(seated->box, counts);
+            continue;
         } else {
             for (double gap : {1.8, 3.2, 4.6, 6., 7.6, 9.4}) {
                 if (direction == 0) {
@@ -852,34 +959,27 @@ std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const 
         double size = std::max(label_size(text), min_text_height);
         ClearLabel seat{};
         if (p.silk_to_floor) {
-            auto seated = seat_descriptor_near(b, text, size, 0, occupied, bounds, counts);
+            auto seated = seat_descriptor_near(b, text, size, min_text_height, 0, occupied, bounds,
+                                               part_bodies, i.ref, counts);
             if (text.find(':') != text.npos &&
-                (!seated || seated->extra > labels::constants::descriptor_max_reach.value / 2)) {
+                (!seated || seated->true_dist > labels::constants::descriptor_short_reach.value)) {
                 const auto short_text = trim(text.substr(0, text.find(':')));
-                const double ss = std::max(label_size(short_text), min_text_height);
-                const auto short_seated = seat_descriptor_near(b, short_text, ss, 0, occupied, bounds, counts);
-                if (short_seated && (!seated || short_seated->extra < seated->extra)) {
-                    text = short_text;
-                    size = ss;
-                    seated = short_seated;
-                }
-            }
-            if (seated) {
-                seat = *seated;
-            } else {
-                seat = place_clear_label(b.x0, b.y0, b.x1, b.y1, text, size, occupied, nullptr, bounds, counts);
-                if (seat.extra > labels::constants::descriptor_max_reach.value && text.find(':') != text.npos) {
-                    const auto short_text = trim(text.substr(0, text.find(':')));
+                if (!short_text.empty()) {
                     const double ss = std::max(label_size(short_text), min_text_height);
-                    const auto short_seat =
-                        place_clear_label(b.x0, b.y0, b.x1, b.y1, short_text, ss, occupied, nullptr, bounds, counts);
-                    if (short_seat.extra < seat.extra) {
+                    const auto short_seated = seat_descriptor_near(b, short_text, ss, min_text_height, 0,
+                                                                   occupied, bounds, part_bodies, i.ref, counts);
+                    if (short_seated && (!seated || short_seated->true_dist < seated->true_dist)) {
                         text = short_text;
-                        size = ss;
-                        seat = short_seat;
+                        seated = short_seated;
                     }
                 }
             }
+            if (!seated)
+                continue;
+            occupied.add(seated->box, counts);
+            out.push_back(silk_text(text, seated->x, seated->y, seated->size, uid(prefix + ":" + i.ref),
+                                    counts, min_text_stroke, seated->rot));
+            continue;
         } else {
             seat = place_clear_label(b.x0, b.y0, b.x1, b.y1, text, size, occupied, nullptr, bounds, counts);
             if (seat.extra > 8 && text.find(':') != text.npos) {

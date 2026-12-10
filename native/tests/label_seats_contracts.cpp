@@ -59,6 +59,14 @@ const char* bare_text = R"((footprint "fixture:bare" (layer "F.Cu")
   (fp_rect (start -1.5 -0.8) (end 1.5 0.8) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
   (pad "1" smd rect (at 0 0) (size 0.9 0.95) (layers "F.Cu" "F.Paste" "F.Mask"))))";
 
+const char* overhang_text = R"((footprint "fixture:overhang" (layer "F.Cu")
+  (property "Reference" "REF**" (at 0 -1.6 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+  (property "Value" "overhang" (at 0 1.6 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+  (fp_rect (start -1.5 -0.8) (end 1.5 0.8) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+  (fp_rect (start -2.0 -1.4) (end 2.0 1.4) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+  (pad "1" smd rect (at -0.8 0) (size 0.9 0.95) (layers "F.Cu" "F.Paste" "F.Mask"))
+  (pad "2" smd rect (at 0.8 0) (size 0.9 0.95) (layers "F.Cu" "F.Paste" "F.Mask"))))";
+
 void require(bool condition, const std::string& what) {
     if (!condition) throw std::runtime_error("label seat contract failed: " + what);
 }
@@ -264,6 +272,52 @@ void seats_are_repeatable() {
     throw std::runtime_error("label seat contract failed: accepted two parts with one reference");
 }
 
+void labels_respect_reach_neighbor_body_guard_and_nearest_owner() {
+    constexpr NamedConstant nb_above_y{"nb_above_y", 41.35, "mm", "test", "neighbor overhang y just above J1 first seat"};
+    constexpr NamedConstant nb_left_x{"nb_left_x", 40.8, "mm", "test", "neighbor overhang x left of J1"};
+    constexpr NamedConstant nb_right_x{"nb_right_x", 49.0, "mm", "test", "neighbor chip x right of J1"};
+    [[maybe_unused]] constexpr std::array neighbor_registry{nb_above_y, nb_left_x, nb_right_x};
+    PcbModel model = board(expected::wide_board, expected::wide_board);
+    add(model, "J1", chip_text, "fixture:chip", expected::part_x, expected::part_y, 0, "top");
+    add(model, "J2", overhang_text, "fixture:overhang", expected::part_x, nb_above_y.value, 0, "top");
+    add(model, "J3", overhang_text, "fixture:overhang", nb_left_x.value, expected::part_y, 0, "top");
+    add(model, "J4", chip_text, "fixture:chip", nb_right_x.value, expected::part_y, 0, "top");
+    const LabelSeating seating = seat_labels(model, fixture_policy());
+    const Box first_above = layout::shifted(
+        label_extent("J1", constants::label_height.value, false),
+        Point{layout::to_nm(expected::part_x),
+              court_of(model.insts[0], expected::chip_court).y0 -
+                  label_extent("J1", constants::label_height.value, false).y1});
+    require(seating.seats[0].seat != Seat::hidden, "J1 still seats cleanly away from neighbor body");
+    require(seating.seats[0].box != first_above, "J1 avoids the seat violating part_body_guard against J2 Fab body");
+    const auto body_of = [](const PcbCheckInstance& part) {
+        const auto to_box = [](const Box4& b) {
+            return Box{layout::nearest_nm(b.x0), layout::nearest_nm(b.y0), layout::nearest_nm(b.x1), layout::nearest_nm(b.y1)};
+        };
+        const Point at{layout::to_nm(part.x), layout::to_nm(part.y)};
+        const layout::Turn turn = layout::turn_of(part.rotation);
+        const Box court = layout::placed(to_box(*part.mod->bbox), at, turn);
+        return part.mod->body ? layout::united(court, layout::placed(to_box(*part.mod->body), at, turn)) : court;
+    };
+    const Nm max_reach_sq = layout::squared(static_cast<Nm>(constants::label_reach.value));
+    const Nm guard_nm = static_cast<Nm>(constants::part_body_guard.value);
+    for (std::size_t i = 0; i < seating.seats.size(); ++i) {
+        const LabelSeat& seat = seating.seats[i];
+        require(seat.seat != Seat::hidden, "cluster part " + seat.reference + " finds a valid seat");
+        const Box own_court = court_of(model.insts[i], expected::chip_court);
+        const Nm own_sq = layout::squared_gap(seat.box, own_court);
+        require(own_sq <= max_reach_sq, seat.reference + " stays within label_reach");
+        for (std::size_t j = 0; j < model.insts.size(); ++j) {
+            if (j == i || model.insts[j].side != model.insts[i].side) continue;
+            const Box nb_body = body_of(model.insts[j]);
+            require(layout::gap_at_least(seat.box, nb_body, guard_nm),
+                    seat.reference + " maintains part_body_guard from " + model.insts[j].ref);
+            require(layout::squared_gap(seat.box, nb_body) >= own_sq,
+                    seat.reference + " is never strictly nearer to " + model.insts[j].ref);
+        }
+    }
+}
+
 }
 
 int main(int argc, char** argv) {
@@ -276,6 +330,7 @@ int main(int argc, char** argv) {
         a_label_never_covers_a_via();
         crowded_labels_keep_apart_and_pass_the_gate();
         seats_are_repeatable();
+        labels_respect_reach_neighbor_body_guard_and_nearest_owner();
         std::cout << "label seat contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

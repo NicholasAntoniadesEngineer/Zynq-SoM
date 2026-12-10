@@ -107,6 +107,17 @@ constexpr Point fall_anchor_site{26 * unit, 10 * unit}, fall_member_site{23 * un
 constexpr int high_pull = 10;
 constexpr Point rehome_fixed_site{40 * unit, 20 * unit}, rehome_start_site{10 * unit, 10 * unit};
 constexpr Point escape_cap_far{35 * unit, 20 * unit};
+constexpr Nm local_loop_limit = 3 * unit / 2;
+constexpr Nm mlcc_0805_half_x = 57 * unit / 40, mlcc_0805_half_y = 27 * unit / 40;
+constexpr Nm mlcc_0603_half_x = 23 * unit / 20, mlcc_0603_half_y = 19 * unit / 40;
+constexpr Nm wide_evict_half_x = 3 * unit, wide_evict_half_y = unit / 2;
+constexpr Nm reseat_wall_hx = 6 * unit, reseat_wall_hy = 2 * unit;
+constexpr Nm reseat_side_hx = 2 * unit, reseat_side_hy = 5 * unit / 2;
+constexpr Point reseat_owner{22 * unit, 24 * unit}, reseat_u1{21 * unit / 2, 22 * unit}, reseat_u2{47 * unit / 2, 24 * unit};
+constexpr Point reseat_u3{35 * unit, 24 * unit}, reseat_tp{41 * unit / 2, 41 * unit / 2};
+constexpr Point reseat_wall_n{22 * unit, 27 * unit}, reseat_wall_s{22 * unit, 18 * unit};
+constexpr Point reseat_wall_w{18 * unit, 45 * unit / 2}, reseat_wall_e{26 * unit, 45 * unit / 2};
+constexpr Nm reseat_u1_limit = 5 * unit, reseat_u2_limit = 6 * unit, reseat_u3_limit = 3 * unit;
 }
 
 void require(bool condition, const std::string& what) {
@@ -2121,6 +2132,210 @@ void turn_about_uncrosses_differential_pair() {
     check_pair("CAN+", "CAN-");
 }
 
+Variant box_cap_variant(Nm half_x, Nm half_y) {
+    Variant variant;
+    variant.gate_box = {-half_x, -half_y, half_x, half_y};
+    variant.body_box = variant.gate_box;
+    variant.court_boxes.push_back(variant.gate_box);
+    const Nm px = half_x / 2;
+    for (const Nm x : {-px, px}) {
+        const Box box{x - fixture::strip_pad, -fixture::strip_pad, x + fixture::strip_pad, fixture::strip_pad};
+        variant.pads.push_back({std::to_string(variant.pads.size() + 1), {x, 0}, box, false, 0});
+        variant.pad_hull = variant.pad_hull ? united(*variant.pad_hull, box) : box;
+    }
+    index_names(variant);
+    return variant;
+}
+
+void local_ic_loop_ownership_targets_both_pins() {
+    const auto build = []() {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        Variant ic_var;
+        ic_var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+        ic_var.body_box = ic_var.gate_box;
+        ic_var.court_boxes.push_back(ic_var.gate_box);
+        const auto add_pin = [&](const char* name, Point at) {
+            const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad,
+                          at.y + fixture::strip_pad};
+            ic_var.pads.push_back({name, at, box, false, 0});
+            ic_var.pad_hull = ic_var.pad_hull ? united(*ic_var.pad_hull, box) : box;
+        };
+        add_pin("1", {fixture::chip_half, -fixture::unit});
+        add_pin("2", {fixture::chip_half, fixture::unit});
+        add_pin("3", {-fixture::chip_half, -fixture::unit});
+        add_pin("4", {-fixture::chip_half, fixture::unit});
+        index_names(ic_var);
+        const auto ic_fp = scene.footprint("reg_ic", ic_var, false);
+        const auto cap_fp = scene.footprint("boot_cap", box_cap_variant(fixture::unit, fixture::pad_half));
+        Part& ic = scene.add("U1", "buck", ic_fp, fixture::subject_site);
+        ic.part_class = schgen::PartClass::integrated_circuit;
+        ic.fixed = true;
+        Part& cap = scene.add("C1", "buck", cap_fp, fixture::cap_far_site);
+        cap.part_class = schgen::PartClass::capacitor;
+        const auto cboot = scene.net("CBOOT", Category::signal);
+        const auto sw = scene.net("SW", Category::signal);
+        const auto vin = scene.net("VIN", Category::power);
+        const auto gnd = scene.net("GND", Category::plane);
+        const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+            scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({part, pad});
+        };
+        const std::size_t pad_cboot = 0, pad_sw = 1, pad_vin = 2, pad_gnd = pad_vin + 1;
+        wire(0, pad_cboot, cboot);
+        wire(0, pad_sw, sw);
+        wire(0, pad_vin, vin);
+        wire(0, pad_gnd, gnd);
+        wire(1, 0, cboot);
+        wire(1, 1, sw);
+        return scene;
+    };
+    const HoldPolicy policy{fixture::tap_limit, fixture::land_spill, fixture::tie_reach, fixture::local_loop_limit};
+    {
+        Scene scene = build();
+        Intent intent;
+        intent.claims.push_back({1, 0, {0}, fixture::tap_limit, "bypass"});
+        derive_ownership(scene.problem, scene.placement, policy, intent);
+        require(scene.problem.ownership[1].tie == Tie::authored && scene.problem.ownership[1].owner == 0,
+                "single-pin authored bootstrap cap keeps authored ownership");
+        require(scene.problem.constraints.soft_gaps.size() == 2,
+                "single-pin authored bootstrap cap emits two local-loop soft gaps");
+        const auto& soft = scene.problem.constraints.soft_gaps;
+        require(soft[0].same_face && !soft[0].or_under && soft[1].same_face && !soft[1].or_under,
+                "both local-loop soft gaps require same face without or_under");
+        require(soft[0].limit == fixture::local_loop_limit && soft[1].limit == fixture::local_loop_limit,
+                "both local-loop soft gaps tighten reach to local_loop_reach");
+        require(soft[0].anchor_names == std::vector<std::size_t>{0} && soft[1].anchor_names == std::vector<std::size_t>{1},
+                "local-loop soft gaps target both IC signal pins");
+        require(soft[0].member_names == std::vector<std::size_t>{0} && soft[1].member_names == std::vector<std::size_t>{1},
+                "local-loop soft gaps bind each cap pad to its matching IC pin");
+        Kernel kernel(scene.problem, scene.placement);
+        const ConstructReport report = construct_owned(kernel, fixture::construct_pitch, fixture::construct_reach, false);
+        require(report.unseated.empty() && kernel.violations().empty(),
+                "construct_owned seats the authored bootstrap cap legally");
+        const AttractReport attracted = attract(kernel, fixture::construct_pitch, fixture::tap_limit);
+        require(attracted.met_after == 2 && kernel.violations().empty(),
+                "attract seats the authored bootstrap cap within local_loop_reach of both pins");
+        require(kernel.placement()[1].face == kernel.placement()[0].face,
+                "authored bootstrap cap stays on the regulator face");
+        require(pad_gap_length(scene.problem, soft[0], kernel.placement()) <= fixture::local_loop_limit &&
+                    pad_gap_length(scene.problem, soft[1], kernel.placement()) <= fixture::local_loop_limit,
+                "authored bootstrap cap sits within local_loop_reach of both CBOOT and SW");
+    }
+    {
+        Scene scene = build();
+        derive_ownership(scene.problem, scene.placement, policy, Intent{});
+        require(scene.problem.ownership[1].tie == Tie::signal && scene.problem.ownership[1].owner == 0,
+                "unclaimed 2-pin local IC loop cap derives signal ownership by the IC");
+        require(scene.problem.constraints.soft_gaps.size() == 2,
+                "unclaimed 2-pin local IC loop cap emits two soft gaps");
+        const auto& soft = scene.problem.constraints.soft_gaps;
+        require(soft[0].same_face && !soft[0].or_under && soft[1].same_face && !soft[1].or_under,
+                "unclaimed local-loop soft gaps require same face without or_under");
+        require(soft[0].limit == fixture::local_loop_limit && soft[1].limit == fixture::local_loop_limit,
+                "unclaimed local-loop soft gaps use local_loop_reach");
+        Kernel kernel(scene.problem, scene.placement);
+        const AttractReport attracted = attract(kernel, fixture::construct_pitch, fixture::tap_limit);
+        require(attracted.met_after == 2 && kernel.violations().empty(),
+                "attract seats the unclaimed bootstrap cap within local_loop_reach of both pins");
+        require(pad_gap_length(scene.problem, soft[0], kernel.placement()) <= fixture::local_loop_limit &&
+                    pad_gap_length(scene.problem, soft[1], kernel.placement()) <= fixture::local_loop_limit,
+                "unclaimed bootstrap cap sits within local_loop_reach of both IC pins");
+    }
+}
+
+void flex_crack_rejects_0805_opposite_connector_allows_0603() {
+    const auto check_source = [](schgen::PartClass source_class, bool expect_breach) {
+        Scene scene;
+        const auto conn_fp = scene.footprint("conn", square_variant(fixture::chip_half, fixture::subject_pins, false));
+        const auto cap_0805 = scene.footprint("c0805", box_cap_variant(fixture::mlcc_0805_half_x, fixture::mlcc_0805_half_y));
+        const auto cap_0603 = scene.footprint("c0603", box_cap_variant(fixture::mlcc_0603_half_x, fixture::mlcc_0603_half_y));
+        Part& source = scene.add("J1", "io", conn_fp, fixture::subject_site);
+        source.part_class = source_class;
+        source.fixed = true;
+        Part& mlcc = scene.add("C1", "pwr", cap_0805, fixture::subject_site, Face::bottom);
+        mlcc.part_class = schgen::PartClass::capacitor;
+        const auto found = Kernel(scene.problem, scene.placement).violations();
+        if (expect_breach) {
+            require(has(found, Breach::overlap), "0805 MLCC opposite a mating flex source breaches overlap");
+            scene.placement[1].at = fixture::cap_far_site;
+            const Kernel apart(scene.problem, scene.placement);
+            require(apart.violations().empty(), "0805 MLCC clear of mating flex source is legal");
+            const auto refused = apart.rejection(1, {fixture::subject_site, Turn::none, Face::bottom});
+            require(refused && refused->kind == Breach::overlap,
+                    "moving an 0805 MLCC opposite a mating flex source is refused");
+            scene.placement[1].at = fixture::subject_site;
+            scene.problem.parts[1].fixed = true;
+            require(Kernel(scene.problem, scene.placement).violations().empty(),
+                    "two fixed parts do not create an unfixable opposite-face flex breach");
+            scene.problem.parts[1].fixed = false;
+        } else {
+            require(found.empty(), "module connector opposite an 0805 MLCC remains legal");
+        }
+        scene.problem.parts[1].footprint = cap_0603;
+        require(Kernel(scene.problem, scene.placement).violations().empty(),
+                "0603 MLCC opposite any connector or switch remains exempt from flex-crack overlap");
+    };
+    check_source(schgen::PartClass::connector, true);
+    check_source(schgen::PartClass::header, true);
+    check_source(schgen::PartClass::control_switch, true);
+    check_source(schgen::PartClass::module_connector, false);
+}
+
+void constructor_reseat_recovers_from_multipin_tap_rollback() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    const auto small_fp = scene.footprint("small", square_variant(fixture::pad_half, fixture::passive_pins, false), false);
+    const auto wide_fp = scene.footprint("wide", box_cap_variant(fixture::wide_evict_half_x, fixture::wide_evict_half_y), false);
+    const auto tp_fp = scene.footprint("tp", square_variant(fixture::strip_pad, 1, false), false);
+    const auto wall_h_fp = scene.footprint("wall_h", box_cap_variant(fixture::reseat_wall_hx, fixture::reseat_wall_hy), false);
+    const auto wall_v_fp = scene.footprint("wall_v", box_cap_variant(fixture::reseat_side_hx, fixture::reseat_side_hy), false);
+    const auto add_id = [&](const std::string& ref, const std::string& grp, std::size_t fp, Point at) {
+        scene.add(ref, grp, fp, at);
+        return scene.problem.parts.size() - 1;
+    };
+    const std::size_t q1_id = add_id("Q1", "vbat", small_fp, fixture::reseat_owner);
+    scene.problem.parts[q1_id].fixed = true;
+    const std::size_t u1_id = add_id("U1", "vbat", small_fp, fixture::reseat_u1);
+    const std::size_t u2_id = add_id("U2", "vbat", small_fp, fixture::reseat_u2);
+    const std::size_t u3_id = add_id("U3", "vbat", wide_fp, fixture::reseat_u3);
+    for (const auto& [name, fp, at] : std::vector<std::tuple<std::string, std::size_t, Point>>{
+             {"WN", wall_h_fp, fixture::reseat_wall_n},
+             {"WS", wall_h_fp, fixture::reseat_wall_s},
+             {"WW", wall_v_fp, fixture::reseat_wall_w},
+             {"WE", wall_v_fp, fixture::reseat_wall_e}}) {
+        const std::size_t wall = add_id(name, "wall", fp, at);
+        scene.problem.parts[wall].fixed = true;
+    }
+    const std::size_t tp_id = add_id("TP1", "vbat", tp_fp, fixture::reseat_tp);
+    scene.problem.parts[tp_id].part_class = schgen::PartClass::test_point;
+    scene.problem.parts[tp_id].fixed = true;
+    const auto vin = scene.net("VIN", Category::power);
+    scene.connect(vin, u1_id);
+    scene.connect(vin, u2_id);
+    scene.connect(vin, tp_id);
+    scene.problem.constraints.taps.push_back({tp_id, 0, static_cast<int>(vin), fixture::tap_limit, "test point on VIN"});
+    scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+    const auto add_owned = [&](std::size_t member, Nm soft_limit, Nm hard_limit) {
+        scene.problem.ownership[member] = {Tie::path, q1_id};
+        PadGap soft{q1_id, member, {}, soft_limit, Sense::at_most, "owner of " + scene.problem.parts[member].reference,
+                    true, false, soft_limit, true};
+        scene.problem.constraints.soft_gaps.push_back(soft);
+        soft.source = "hold of " + scene.problem.parts[member].reference;
+        soft.derived = true;
+        soft.limit = hard_limit;
+        scene.problem.constraints.pad_gaps.push_back(soft);
+    };
+    add_owned(u1_id, fixture::reseat_u1_limit, fixture::construct_reach);
+    add_owned(u2_id, fixture::reseat_u2_limit, fixture::construct_reach);
+    add_owned(u3_id, fixture::reseat_u3_limit, fixture::reseat_u3_limit);
+    Kernel kernel(scene.problem, scene.placement);
+    kernel.set_checking(true);
+    const ConstructReport report = construct_owned(kernel, fixture::construct_pitch, fixture::construct_reach, false);
+    require(!kernel.parked(u1_id) && !kernel.parked(u2_id) && report.seated == 2 && kernel.violations().empty(),
+            "construct_owned rolls back multi-part tap-coupled eviction and cluster search atomically without throwing");
+}
+
 int main() {
     try {
         inductor_emi_fringe_holds_opposite_face();
@@ -2132,6 +2347,9 @@ int main() {
         squeezer_fall_respects_wire_slack_and_rehome_rotates();
         thermal_hotspots_do_not_stack_opposite_faces();
         turn_about_uncrosses_differential_pair();
+        local_ic_loop_ownership_targets_both_pins();
+        flex_crack_rejects_0805_opposite_connector_allows_0603();
+        constructor_reseat_recovers_from_multipin_tap_rollback();
         test_points_stay_on_their_net();
         test_points_keep_no_added_gap_from_their_net();
         heavy_current_paths_tie_series_parts_in_order();

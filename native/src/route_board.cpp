@@ -314,6 +314,13 @@ bool in_own_pad(const Item& drilled, const Item& pad) {
            pad.first <= drilled.last && touching(disc(drilled.shape.core[0], drilled.drill / 2), pad.shape);
 }
 
+bool straddles_own_pad(const Item& drilled, const Item& pad) {
+    if (drilled.kind != ItemKind::via || pad.kind != ItemKind::pad || pad.first != pad.last || drilled.net == no_net || pad.net != drilled.net ||
+        drilled.first > pad.first || pad.first > drilled.last || apart(drilled.shape, pad.shape, 0))
+        return false;
+    return !contains_disc(pad.shape, drilled.shape.core[0], drilled.shape.radius);
+}
+
 const char* kind_name(ItemKind kind) {
     switch (kind) {
     case ItemKind::pad: return "pad";
@@ -463,6 +470,7 @@ bool World::clash(const Item& candidate, const Item& other) const {
         return touching(candidate.shape, other.shape);
     }
     if (!board_.rules.pad_vias && (in_own_pad(candidate, other) || in_own_pad(other, candidate))) return true;
+    if (straddles_own_pad(candidate, other) || straddles_own_pad(other, candidate)) return true;
     const bool same = candidate.net != no_net && candidate.net == other.net && !kept_apart(candidate, other);
     if (candidate.drill > 0 && other.drill > 0 && !(same && candidate.shape.core[0] == other.shape.core[0])) {
         const Shape first = disc(candidate.shape.core[0], candidate.drill / 2), second = disc(other.shape.core[0], other.drill / 2);
@@ -556,6 +564,34 @@ bool World::clear_of(const Item& candidate) const {
         return clear;
     });
     return clear;
+}
+
+bool World::has_pad_mask_dam(const Item& drilled, Nm dam) const {
+    if (drilled.kind != ItemKind::via || drilled.net == no_net || dam <= 0) return true;
+    const Box box = layout::grown(drilled.shape.bound(), dam + 1);
+    bool clear = true;
+    each_bucket(drilled.first, drilled.last, box, [&](std::size_t slot) {
+        if (!clear) return;
+        for (const std::size_t id : grid_[slot]) {
+            if (!live_[id]) continue;
+            const Item& other = items_[id];
+            if (other.kind != ItemKind::pad || other.first != other.last || other.net != drilled.net) continue;
+            if (other.first < drilled.first || other.first > drilled.last || !within_reach(box, other.shape.bound())) continue;
+            if (!apart(drilled.shape, other.shape, dam) && !contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius)) {
+                clear = false;
+                return;
+            }
+        }
+    });
+    if (!clear) return false;
+    for (const std::size_t id : wide_) {
+        if (!live_[id]) continue;
+        const Item& other = items_[id];
+        if (other.kind != ItemKind::pad || other.first != other.last || other.net != drilled.net) continue;
+        if (other.first < drilled.first || other.first > drilled.last || !within_reach(box, other.shape.bound())) continue;
+        if (!apart(drilled.shape, other.shape, dam) && !contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius)) return false;
+    }
+    return true;
 }
 
 PourGuard& World::guard() const {

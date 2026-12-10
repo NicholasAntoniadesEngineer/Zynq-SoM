@@ -27,6 +27,7 @@ Shape rectangle(Box box);
 bool closer(const Shape& first, const Shape& second, Nm reach);
 bool apart(const Shape& first, const Shape& second, Nm need);
 bool touching(const Shape& first, const Shape& second);
+bool contains_disc(const Shape& outer, Point centre, Nm radius);
 bool within(const Shape& shape, Box box, Nm margin);
 double length_of(Point from, Point to);
 

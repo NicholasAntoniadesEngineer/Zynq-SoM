@@ -1070,7 +1070,7 @@ std::set<std::string> module_served(const PcbPlacementInput& inputs) {
 
 HoldPolicy hold_policy() {
     return {to_nm(constants::owner_reach.value), to_nm(constants::hold_slack.value),
-            to_nm(constants::tether_slack.value)};
+            to_nm(constants::tether_slack.value), to_nm(constants::local_loop_reach.value)};
 }
 
 double project_edge_clearance(const JsonNode& project_file) {

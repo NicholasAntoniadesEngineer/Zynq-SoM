@@ -102,6 +102,18 @@ double area_of(Box box) {
     return static_cast<double>(box.width()) * static_cast<double>(box.height());
 }
 
+bool mating_flex_source(const Part& part) {
+    return part.part_class == PartClass::connector || part.part_class == PartClass::header ||
+           part.part_class == PartClass::control_switch;
+}
+
+bool flex_sensitive_mlcc(const Part& part, const Box& body) {
+    if (part.part_class != PartClass::capacitor || part.fanout_pins != 2) return false;
+    const Nm wide = body.width(), tall = body.height();
+    return std::max(wide, tall) >= static_cast<Nm>(constants::mlcc_flex_min_span.value) &&
+           std::min(wide, tall) >= static_cast<Nm>(constants::mlcc_flex_min_width.value);
+}
+
 }
 
 const char* breach_name(Breach breach) {
@@ -1185,6 +1197,11 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
         if (!(above.fixed && below.fixed) &&
             ((above.part_class == PartClass::control_switch && below.part_class == PartClass::integrated_circuit) ||
              (below.part_class == PartClass::control_switch && above.part_class == PartClass::integrated_circuit)) &&
+            courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
+            return Breach::overlap;
+        if (!(above.fixed && below.fixed) &&
+            ((mating_flex_source(above) && flex_sensitive_mlcc(below, second_shape.body)) ||
+             (mating_flex_source(below) && flex_sensitive_mlcc(above, first_shape.body))) &&
             courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
             return Breach::overlap;
         if (courts_overlap(first_shape.holes, {}, second_shape.courts, second_shape.discs) ||

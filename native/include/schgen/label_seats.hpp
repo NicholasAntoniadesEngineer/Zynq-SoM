@@ -55,11 +55,18 @@ inline constexpr NamedConstant descriptor_step{"descriptor_step", 0.5, "mm", "po
     "radial and lateral search pitch when seating a functional silkscreen descriptor beside its part"};
 inline constexpr NamedConstant descriptor_gap{"descriptor_gap", 0.5, "mm", "policy",
     "minimum clearance gap between a connector or switch courtyard and its functional silkscreen descriptor"};
+inline constexpr NamedConstant part_body_guard{"part_body_guard", 0.20e6, "nm", "policy",
+    "minimum clearance kept between a silkscreen label and any neighboring part body"};
+inline constexpr NamedConstant descriptor_short_reach{"descriptor_short_reach", 2.5, "mm", "policy",
+    "distance beyond which a colon-qualified silkscreen descriptor attempts its shortened prefix"};
+inline constexpr NamedConstant descriptor_tight_reach{"descriptor_tight_reach", 5.0, "mm", "policy",
+    "maximum distance from a connector or switch courtyard for a tightly anchored silkscreen descriptor"};
 inline constexpr std::array label_registry{label_height, label_margin, label_guard, label_inset,
                                            label_step, label_reach, title_indent, title_rise, recorded_indent,
                                            recorded_rise, title_height, min_silk_segment, silk_clip_guard,
                                            silk_stroke_ratio, silk_default_stroke, silk_clip_epsilon,
-                                           descriptor_height, descriptor_max_reach, descriptor_step, descriptor_gap};
+                                           descriptor_height, descriptor_max_reach, descriptor_step, descriptor_gap,
+                                           part_body_guard, descriptor_short_reach, descriptor_tight_reach};
 }
 
 inline double constant_mm(const NamedConstant& constant) {

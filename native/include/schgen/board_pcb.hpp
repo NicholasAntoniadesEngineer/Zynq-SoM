@@ -47,6 +47,13 @@ struct RoutedBoardFiles {
     bool complete = false, ready = false;
     std::string ready_report;
 };
+struct SeriesPairContinuation {
+    std::string one, two, net_class, source_one, source_two;
+};
+std::vector<SeriesPairContinuation> series_pair_continuations(
+    const std::vector<CircuitSheetIr>& sheets, const SheetIndex& index, const PcbModel& model);
+void propagate_series_pair_classes(
+    const std::vector<CircuitSheetIr>& sheets, const SheetIndex& index, PcbModel& model);
 std::vector<std::pair<std::string, std::string>> declared_pairs(const std::vector<ProjectCircuit>& circuits);
 std::string board_route_setup(const BoardPcbStage& stage);
 RoutedBoardFiles route_board_files(const BoardPcbStage& stage, const std::string& board_text, const std::string& project_text);

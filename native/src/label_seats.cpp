@@ -3,6 +3,7 @@
 #include "pcb_emit_internal.hpp"
 #include "schgen/layout_kernel.hpp"
 
+#include <cmath>
 #include <map>
 #include <numeric>
 #include <optional>
@@ -76,7 +77,7 @@ struct Subject {
     Face face = Face::top;
     Point at;
     Turn turn = Turn::none;
-    Box court;
+    Box court, body;
     bool silk = false, interface = false;
     std::size_t pads = 0;
 };
@@ -151,6 +152,9 @@ Subject subject_of(const PcbCheckInstance& instance, const PcbEmitPolicy& policy
     subject.at = {layout::to_nm(instance.x), layout::to_nm(instance.y)};
     subject.turn = layout::turn_of(instance.rotation);
     subject.court = layout::placed(box_of(*instance.mod->bbox), subject.at, subject.turn);
+    subject.body = instance.mod->body
+                       ? layout::united(subject.court, layout::placed(box_of(*instance.mod->body), subject.at, subject.turn))
+                       : subject.court;
     subject.silk = draws_reference(instance.mod->document);
     subject.interface = pcb_emission::interface_label_part(instance, policy);
     subject.pads = instance.mod->pads.size();
@@ -203,11 +207,22 @@ Point seat_centre(const Box& court, const Box& extent, Side side, Nm ring, Nm sl
     return {court.x0 - ring - extent.x1, mid_y + slide};
 }
 
-std::optional<Block> blocker(const Occupancy& face, const Box& outline, const Box& label, std::size_t part, Nm ring) {
+std::optional<Block> blocker(const Occupancy& face, const Box& outline, const Subject& subject,
+                             const Box& label, std::size_t part) {
     if (!layout::inside(label, outline)) return Block::edge;
     if (const Claim* claim = face.first(label, [](const Claim&) { return true; })) return claim->block;
-    if (ring > 0 && face.first(layout::grown(label, ring), [&](const Claim& claim) {
+    const Nm body_guard = static_cast<Nm>(constants::part_body_guard.value);
+    if (face.first(layout::grown(label, body_guard), [&](const Claim& claim) {
             return claim.block == Block::part && claim.owner != part;
+        }))
+        return Block::part;
+    const Nm reach = static_cast<Nm>(constants::label_reach.value);
+    const Nm own_sq = layout::squared_gap(label, subject.court);
+    const Nm own_dist = own_sq > 0 ? static_cast<Nm>(std::ceil(std::sqrt(static_cast<double>(own_sq)))) : Nm{0};
+    if (own_dist > reach) return Block::nearer;
+    if (own_dist > 0 && face.first(layout::grown(label, own_dist), [&](const Claim& claim) {
+            return claim.block == Block::part && claim.owner != part &&
+                   layout::squared_gap(label, claim.box) < own_sq;
         }))
         return Block::nearer;
     return std::nullopt;
@@ -236,7 +251,7 @@ bool seat_one(const Occupancy& face, const Box& outline, const Subject& subject,
                             const Point centre = seat_centre(subject.court, extent, side, ring, offset);
                             const Box label = layout::shifted(extent, centre);
                             ++tally.tried;
-                            if (const auto block = blocker(face, outline, label, part, ring)) {
+                            if (const auto block = blocker(face, outline, subject, label, part)) {
                                 ++tally.blocked[static_cast<std::size_t>(*block)];
                                 continue;
                             }
@@ -314,7 +329,7 @@ LabelSeating seat_labels(const PcbModel& model, const PcbEmitPolicy& policy) {
             throw LabelError("labels: two parts share the reference " + instance.ref);
         subjects.push_back(subject_of(instance, policy));
         const Subject& subject = subjects.back();
-        on(faces, subject.face).add(subject.court, Block::part, part);
+        on(faces, subject.face).add(subject.body, Block::part, part);
         for (std::size_t pad = 0; pad < subject.pads; ++pad) {
             const Box box = layout::grown(pad_box(instance, subject, pad), pad_clearance);
             on(faces, subject.face).add(box, Block::pad, part);

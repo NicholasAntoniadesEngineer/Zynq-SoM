@@ -155,6 +155,7 @@ struct Board {
 
 Item track(const Board& board, int net, std::size_t layer, Point from, Point to);
 bool in_own_pad(const Item& drilled, const Item& pad);
+bool straddles_own_pad(const Item& drilled, const Item& pad);
 Item via(const Board& board, int net, Point at);
 const char* kind_name(ItemKind kind);
 
@@ -182,6 +183,7 @@ public:
     std::vector<std::size_t> conflicts(const Item& candidate) const;
     void conflicts_into(const Item& candidate, std::vector<std::size_t>& out, int ignore_net = no_net) const;
     bool clear_of(const Item& candidate) const;
+    bool has_pad_mask_dam(const Item& drilled, Nm dam) const;
     std::vector<std::size_t> meeting(const Item& candidate) const;
     bool pierces_safely(const Item& drilled) const;
     bool guard_quiet(const Item& drilled) const;

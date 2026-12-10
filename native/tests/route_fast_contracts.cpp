@@ -89,6 +89,45 @@ constexpr double branch_half = 0.75;
 constexpr double kelvin_amps = 2.0;
 constexpr std::size_t kelvin_vias = 3;
 constexpr Nm search_pitch = 100000;
+constexpr Nm df40c_pad_w = 23 * unit / 100;
+constexpr Nm df40c_pad_h = 66 * unit / 100;
+constexpr Nm qfn_oval_w = 28 * unit / 100;
+constexpr Nm qfn_oval_h = 80 * unit / 100;
+constexpr Nm r0402_pad_w = 80 * unit / 100;
+constexpr Nm r0402_pad_h = 95 * unit / 100;
+constexpr Nm r0402_corner = unit / 10;
+constexpr Nm r0402_edge_shift = 3 * unit / 10;
+constexpr Nm snap_off_x = 16 * unit / 100;
+constexpr Nm snap_off_y = 12 * unit / 100;
+constexpr Nm chamber_left_x = 13 * unit;
+constexpr Nm chamber_right_x = 17 * unit;
+constexpr Nm chamber_mid_x = 15 * unit;
+constexpr Nm chamber_top_y = 3 * unit;
+constexpr Nm chamber_bot_y = 9 * unit;
+constexpr Nm track_row_y = 6 * unit;
+constexpr Nm via_one_x = 8 * unit;
+constexpr Nm via_two_x = 10 * unit;
+constexpr Nm pad_mid_x = 12 * unit;
+constexpr Nm overhang_x = 7 * unit;
+constexpr Nm jog_x = 6 * unit;
+constexpr Nm jog_y = 4 * unit;
+constexpr Nm dup_end_x = 9 * unit;
+constexpr Nm acute_tip_x = 11 * unit;
+constexpr Nm acute_back_x = 10 * unit;
+constexpr Nm acute_mid_y = 5 * unit;
+constexpr Nm ic_pitch = 5 * unit / 10;
+constexpr Nm ic_pad_w = 25 * unit / 100;
+constexpr Nm ic_pad_h = 70 * unit / 100;
+constexpr Nm ic_row_y = 6 * unit;
+constexpr Nm ic_back_y = 2 * unit;
+constexpr Nm ic_dst_y_p = 75 * unit / 10;
+constexpr Nm ic_dst_y_n = 8 * unit;
+constexpr Nm ic_barrier_y = 11 * unit;
+constexpr Nm split_pair_y1 = 4 * unit;
+constexpr Nm split_pair_y2 = 10 * unit;
+constexpr Nm split_agg_y = 3 * unit;
+constexpr std::size_t yield_gpios = 3;
+constexpr std::size_t ic_row_pins = 8;
 }
 
 int checks = 0;
@@ -607,6 +646,395 @@ void bound_return_via_and_crosstalk() {
     require(shielded_miss.broadside == 0, "signal layer separated by a plane must see zero broadside crosstalk");
 }
 
+__int128 vec_dot(Point vertex, Point a, Point b) {
+    return static_cast<__int128>(a.x - vertex.x) * static_cast<__int128>(b.x - vertex.x) +
+           static_cast<__int128>(a.y - vertex.y) * static_cast<__int128>(b.y - vertex.y);
+}
+
+__int128 vec_cross(Point vertex, Point a, Point b) {
+    return static_cast<__int128>(a.x - vertex.x) * static_cast<__int128>(b.y - vertex.y) -
+           static_cast<__int128>(a.y - vertex.y) * static_cast<__int128>(b.x - vertex.x);
+}
+
+bool is_octilinear_seg(Point a, Point b) {
+    const Nm dx = std::abs(b.x - a.x), dy = std::abs(b.y - a.y);
+    return dx == 0 || dy == 0 || dx == dy;
+}
+
+void zero_straddle_via_law() {
+    using namespace fixture;
+    const int gnd = 0;
+    const std::size_t rear = four_layers - 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {{"Default", track_width, clearance, 0}};
+    board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.references = {gnd};
+    board.nets = {{"GND", 0}};
+    const Point df40_c{power_x0, branch_mid_y};
+    const Point qfn_c{wall_x, branch_mid_y};
+    const Point r0402_c{power_x1, branch_mid_y};
+    const Item df40_pad = rect_pad(gnd, df40_c, df40c_pad_w / 2, df40c_pad_h / 2, "J1.1", 0);
+    const Nm oval_r = qfn_oval_w / 2;
+    const Nm oval_span = (qfn_oval_h - qfn_oval_w) / 2;
+    const Item qfn_pad{ItemKind::pad, gnd, 0, 0, capsule({qfn_c.x, qfn_c.y - oval_span}, {qfn_c.x, qfn_c.y + oval_span}, oval_r), 0, "U1.1"};
+    Shape rr_shape = rectangle({r0402_c.x - r0402_pad_w / 2 + r0402_corner, r0402_c.y - r0402_pad_h / 2 + r0402_corner,
+                                r0402_c.x + r0402_pad_w / 2 - r0402_corner, r0402_c.y + r0402_pad_h / 2 - r0402_corner});
+    rr_shape.radius = r0402_corner;
+    const Item r0402_pad{ItemKind::pad, gnd, 0, 0, rr_shape, 0, "C1.1"};
+    const Nm via_r = via_pad / 2;
+    const Point r0402_edge{r0402_c.x + r0402_edge_shift, r0402_c.y};
+    const Point df40_out{df40_c.x + df40c_pad_w / 2 + via_r, df40_c.y};
+    require(!contains_disc(df40_pad.shape, df40_c, via_r), "0.45 mm via must not fit inside 0.23 x 0.66 mm DF40C rect");
+    require(!contains_disc(qfn_pad.shape, qfn_c, via_r), "0.45 mm via must not fit inside 0.28 x 0.80 mm QFN oval");
+    require(contains_disc(r0402_pad.shape, r0402_c, via_r), "0.45 mm via must fit centered inside 0.80 x 0.95 mm 0402 roundrect");
+    require(!contains_disc(r0402_pad.shape, r0402_edge, via_r), "0.45 mm via shifted to 0402 edge must not be contained");
+    board.fixed = {df40_pad, qfn_pad, r0402_pad};
+    board.validate();
+    World world(board);
+    require(world.conflict(via(board, gnd, df40_c)).has_value(), "World::conflict must refuse via centered on narrow DF40C pad");
+    require(world.conflict(via(board, gnd, qfn_c)).has_value(), "World::conflict must refuse via centered on narrow QFN oval pad");
+    require(world.conflict(via(board, gnd, r0402_edge)).has_value(), "World::conflict must refuse via straddling 0402 pad edge");
+    require(!world.conflict(via(board, gnd, r0402_c)).has_value(), "World::conflict must admit VIPPO via centered inside 0402 pad");
+    require(!world.conflict(via(board, gnd, df40_out)).has_value(), "World::conflict must admit non-overlapping via tangent outside DF40C pad");
+    const Nm dam = static_cast<Nm>(constants::pad_mask_dam.value);
+    require(!world.has_pad_mask_dam(via(board, gnd, df40_out), dam), "tangent via outside DF40C pad must fail 0.12 mm mask dam check");
+    require(world.has_pad_mask_dam(via(board, gnd, {df40_out.x + dam, df40_out.y}), dam), "via offset by 0.12 mm outside DF40C pad must pass mask dam check");
+    Board drop_board = board;
+    drop_board.fixed = {rect_pad(gnd, qfn_c, df40c_pad_w / 2, df40c_pad_h / 2, "J1.1", 0)};
+    drop_board.validate();
+    World drop_world(drop_board);
+    SearchSetup ss;
+    ss.pitch = search_pitch;
+    const SearchResult drop = find_plane_drop(drop_world, ss, gnd, {0});
+    require(drop.path.has_value(), "find_plane_drop must place a fanout via for DF40C GND pad: " + drop.note);
+    bool found_via = false;
+    for (const Item& item : drop.path->items) {
+        if (item.kind != ItemKind::via) continue;
+        found_via = true;
+        require(apart(item.shape, drop_board.fixed.front().shape, 0), "DF40C plane-drop via must stand strictly outside the pad");
+        require(apart(item.shape, drop_board.fixed.front().shape, dam), "DF40C plane-drop via must preserve at least pad_mask_dam clearance");
+    }
+    require(found_via, "find_plane_drop must emit a via");
+    const CheckReport clean = verify(drop_board, drop.path->items);
+    require(fault_summary(clean).empty(), "DF40C plane-drop must pass verify cleanly: " + fault_summary(clean));
+}
+
+void octilinear_via_center_snap() {
+    using namespace fixture;
+    const int net_a = 0, net_b = 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0, 0, 0, {1, 1}},
+        {"TOP_ONLY", track_width, clearance, 0, 0, 0, {1, 0}},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 1}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"SIG_A", 0}, {"SIG_B", 1}};
+    board.fixed.push_back(rect_pad(net_a, {power_x0, track_row_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(net_a, {pad_mid_x, track_row_y}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(net_a, {power_x1, track_row_y}, pad_half, pad_half, "U3.1", 0));
+    board.fixed.push_back(rect_pad(net_b, {chamber_mid_x, chamber_top_y}, pad_half, pad_half, "U4.1", 0));
+    board.fixed.push_back(rect_pad(net_b, {chamber_mid_x, chamber_bot_y}, pad_half, pad_half, "U5.1", 0));
+    for (const Nm wx : {chamber_left_x, chamber_right_x}) {
+        for (Nm y = edge_clear + pad_half; y <= board_h - edge_clear - pad_half; y += wall_step) {
+            if (std::abs(y - track_row_y) <= gap_half) continue;
+            board.fixed.push_back(rect_pad(no_net, {wx, y}, pad_half, pad_half, "W." + std::to_string(wx / unit) + "." + std::to_string(y / wall_step), 0));
+        }
+    }
+    board.validate();
+    World world(board);
+    world.add(track(board, net_a, 0, {power_x0, track_row_y + snap_off_y}, {via_one_x - snap_off_x, track_row_y + snap_off_y}));
+    world.add(via(board, net_a, {via_one_x, track_row_y}));
+    world.add(track(board, net_a, 1, {via_one_x, track_row_y}, {via_two_x, track_row_y}));
+    world.add(via(board, net_a, {via_two_x, track_row_y}));
+    world.add(track(board, net_a, 0, {via_two_x, track_row_y}, {pad_mid_x, track_row_y}));
+    world.add(track(board, net_a, 0, {pad_mid_x, track_row_y}, {power_x1, track_row_y}));
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    setup.resume = true;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.joined == run.links, "octilinear via-center snap board must connect all nets");
+    const std::vector<Item> routed = world.routed();
+    for (const Item& item : routed) {
+        if (item.kind != ItemKind::track || item.shape.count < 2) continue;
+        const Point p0 = item.shape.core[0], p1 = item.shape.core[1];
+        require(is_octilinear_seg(p0, p1) || length_of(p0, p1) <= constants::direct_snap_limit.value,
+                "every track segment must be octilinear or within direct_snap_limit");
+        for (const Point ep : {p0, p1}) {
+            for (const Item& other : routed) {
+                if (other.kind != ItemKind::via || other.net != item.net || other.first > item.first || item.first > other.last) continue;
+                if (touching(disc(ep, item.shape.radius), other.shape) && ep != other.shape.core[0]) {
+                    const Point vc = other.shape.core[0];
+                    const bool linked_to_center = std::any_of(routed.begin(), routed.end(), [&](const Item& seg) {
+                        return seg.kind == ItemKind::track && seg.shape.count >= 2 && seg.net == item.net && seg.first == item.first &&
+                               ((seg.shape.core[0] == ep && seg.shape.core[1] == vc) || (seg.shape.core[1] == ep && seg.shape.core[0] == vc));
+                    });
+                    require(linked_to_center, "track endpoint touching same-net via must land on via center or chain directly into it");
+                }
+            }
+        }
+    }
+    for (const Item& via_item : routed) {
+        if (via_item.kind != ItemKind::via || via_item.net != net_a) continue;
+        const bool centered = std::any_of(routed.begin(), routed.end(), [&](const Item& seg) {
+            return seg.kind == ItemKind::track && seg.shape.count >= 2 && seg.net == net_a && seg.first == 0 &&
+                   (seg.shape.core[0] == via_item.shape.core[0] || seg.shape.core[1] == via_item.shape.core[0]);
+        });
+        require(centered, "every via on SIG_A must have an F.Cu track endpoint centered exactly on its center");
+    }
+    for (std::size_t i = 0; i < routed.size(); ++i) {
+        const Item& a = routed[i];
+        if (a.kind != ItemKind::track || a.shape.count < 2) continue;
+        for (std::size_t j = i + 1; j < routed.size(); ++j) {
+            const Item& b = routed[j];
+            if (b.kind != ItemKind::track || b.shape.count < 2 || b.net != a.net || b.first != a.first) continue;
+            for (std::size_t ea = 0; ea < 2; ++ea) {
+                for (std::size_t eb = 0; eb < 2; ++eb) {
+                    if (a.shape.core[ea] != b.shape.core[eb]) continue;
+                    const Point v = a.shape.core[ea];
+                    const Point oa = a.shape.core[1 - ea], ob = b.shape.core[1 - eb];
+                    require(!(vec_cross(v, oa, ob) == 0 && vec_dot(v, oa, ob) > 0), "snapped tracks must have zero 0-degree fold-backs");
+                }
+            }
+        }
+    }
+    const CheckReport clean = verify(board, routed);
+    require(fault_summary(clean).empty(), "octilinear via-center snap must pass verify cleanly: " + fault_summary(clean));
+}
+
+void prune_overhang_stacked_and_acute_bends() {
+    using namespace fixture;
+    const int net_a = 0, net_b = 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0, 0, 0, {1, 1}},
+        {"TOP_ONLY", track_width, clearance, 0, 0, 0, {1, 0}},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 1}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"SIG_A", 0}, {"SIG_B", 1}};
+    board.fixed.push_back(rect_pad(net_a, {power_x0, track_row_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(net_a, {pad_mid_x, track_row_y}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(net_a, {power_x1, track_row_y}, pad_half, pad_half, "U3.1", 0));
+    board.fixed.push_back(rect_pad(net_b, {chamber_mid_x, chamber_top_y}, pad_half, pad_half, "U4.1", 0));
+    board.fixed.push_back(rect_pad(net_b, {chamber_mid_x, chamber_bot_y}, pad_half, pad_half, "U5.1", 0));
+    for (const Nm wx : {chamber_left_x, chamber_right_x}) {
+        for (Nm y = edge_clear + pad_half; y <= board_h - edge_clear - pad_half; y += wall_step) {
+            if (std::abs(y - track_row_y) <= gap_half) continue;
+            board.fixed.push_back(rect_pad(no_net, {wx, y}, pad_half, pad_half, "W." + std::to_string(wx / unit) + "." + std::to_string(y / wall_step), 0));
+        }
+    }
+    board.validate();
+    World world(board);
+    world.add(track(board, net_a, 0, {power_x0, track_row_y}, {overhang_x, track_row_y}));
+    world.add(track(board, net_a, 0, {jog_x, track_row_y}, {jog_x, jog_y}));
+    world.add(track(board, net_a, 0, {jog_x, jog_y}, {dup_end_x, jog_y}));
+    world.add(track(board, net_a, 0, {jog_x, jog_y}, {dup_end_x, jog_y}));
+    world.add(track(board, net_a, 0, {dup_end_x, jog_y}, {acute_tip_x, jog_y}));
+    world.add(track(board, net_a, 0, {acute_tip_x, jog_y}, {acute_back_x, acute_mid_y}));
+    world.add(track(board, net_a, 0, {acute_back_x, acute_mid_y}, {acute_back_x, track_row_y}));
+    world.add(track(board, net_a, 0, {acute_back_x, track_row_y}, {pad_mid_x, track_row_y}));
+    world.add(track(board, net_a, 0, {pad_mid_x, track_row_y}, {power_x1, track_row_y}));
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    setup.resume = true;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.joined == run.links, "prune/heal board must connect all nets");
+    const std::vector<Item> routed = world.routed();
+    const Point overhang_tip{overhang_x, track_row_y};
+    std::set<std::tuple<int, std::size_t, Nm, Nm, Nm, Nm>> seen_segs;
+    for (const Item& item : routed) {
+        if (item.kind != ItemKind::track || item.shape.count < 2) continue;
+        const Point p0 = item.shape.core[0], p1 = item.shape.core[1];
+        require(p0 != overhang_tip && p1 != overhang_tip, "overhang past mid-segment crossing must be trimmed");
+        const bool swap = p1.x < p0.x || (p1.x == p0.x && p1.y < p0.y);
+        const Point lo = swap ? p1 : p0, hi = swap ? p0 : p1;
+        require(seen_segs.insert({item.net, item.first, lo.x, lo.y, hi.x, hi.y}).second, "stacked duplicate segments must collapse to one");
+    }
+    for (std::size_t i = 0; i < routed.size(); ++i) {
+        const Item& a = routed[i];
+        if (a.kind != ItemKind::track || a.shape.count < 2) continue;
+        for (std::size_t j = i + 1; j < routed.size(); ++j) {
+            const Item& b = routed[j];
+            if (b.kind != ItemKind::track || b.shape.count < 2 || b.net != a.net || b.first != a.first) continue;
+            for (std::size_t ea = 0; ea < 2; ++ea) {
+                for (std::size_t eb = 0; eb < 2; ++eb) {
+                    if (a.shape.core[ea] != b.shape.core[eb]) continue;
+                    const Point v = a.shape.core[ea];
+                    const Point oa = a.shape.core[1 - ea], ob = b.shape.core[1 - eb];
+                    require(vec_dot(v, oa, ob) <= 0, "acute bends below 90 degrees must be healed completely");
+                }
+            }
+        }
+    }
+    const CheckReport clean = verify(board, routed);
+    require(fault_summary(clean).empty(), "pruned and healed board must pass verify cleanly: " + fault_summary(clean));
+}
+
+void diff_pair_stub_yield_no_short_hop() {
+    using namespace fixture;
+    const int gnd = 0, dp_p = 1, dp_n = 2;
+    const std::size_t rear = four_layers - 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0},
+        {"POWER", power_width, power_clear, 0},
+        {"DIFF", pair_width, clearance, 0, pair_width, pair_gap},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.references = {gnd};
+    board.nets = {{"GND", 1}, {"DP_P", 2, true}, {"DP_N", 2, true}};
+    for (std::size_t i = 0; i < yield_gpios; ++i) board.nets.push_back({"GPIO_" + std::to_string(i), 0});
+    board.pairs.insert({dp_p, dp_n});
+    board.pair_skew["DP_P"] = pair_skew;
+    for (std::size_t i = 0; i < ic_row_pins; ++i) {
+        const Nm px = power_x0 + static_cast<Nm>(i) * ic_pitch;
+        int pin_net = no_net;
+        if (i == 0) pin_net = dp_p;
+        else if (i == 1) pin_net = dp_n;
+        else if (i < 2 + yield_gpios) pin_net = static_cast<int>(i + 1);
+        board.fixed.push_back(rect_pad(pin_net, {px, ic_row_y}, ic_pad_w / 2, ic_pad_h / 2, "U1." + std::to_string(i + 1), 0));
+        board.fixed.push_back(rect_pad(no_net, {px, ic_back_y}, ic_pad_w / 2, ic_pad_h / 2, "U1." + std::to_string(ic_row_pins + i + 1), 0));
+    }
+    board.fixed.push_back(rect_pad(dp_n, {power_x1, ic_dst_y_p}, pad_half, pad_half, "J1.1", 0));
+    board.fixed.push_back(rect_pad(dp_p, {power_x1, ic_dst_y_n + wall_step}, pad_half, pad_half, "J1.2", 0));
+    for (std::size_t i = 0; i < yield_gpios; ++i) {
+        board.fixed.push_back(rect_pad(static_cast<int>(2 + 1 + i), {pad_mid_x + static_cast<Nm>(i) * dest_step, dest_y}, pad_half, pad_half, "J2." + std::to_string(i + 1), rear));
+    }
+    board.fixed.push_back(rect_pad(gnd, {power_x1, sig_y0}, pad_half, pad_half, "U2.1", 0));
+    for (Nm bx = power_x0; bx <= via_two_x; bx += wall_step) {
+        board.fixed.push_back(rect_pad(no_net, {bx, ic_barrier_y}, pad_half, pad_half, "B." + std::to_string(bx / wall_step), 0));
+    }
+    board.validate();
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.coupled_pairs == 1, "diff pair must couple on F.Cu after yielding blocking slow GPIO stubs");
+    require(run.joined == run.links, "diff pair and all slow GPIOs must complete: " + std::to_string(run.joined) + "/" + std::to_string(run.links));
+    std::size_t pair_vias = 0;
+    for (const Item& item : world.routed()) {
+        if (item.net != dp_p && item.net != dp_n) continue;
+        if (item.kind == ItemKind::via) ++pair_vias;
+        if (item.kind == ItemKind::track) require(item.first == 0, "yielded diff pair tracks must stay on F.Cu: " + run.summary(board));
+    }
+    require(pair_vias == 0, "diff pair must couple on F.Cu with zero vias instead of short-hop bouncing");
+    const CheckReport clean = verify(board, world.routed());
+    require(fault_summary(clean).empty(), "stub-yield diff pair board must pass verify cleanly: " + fault_summary(clean));
+}
+
+void flat_spine_arena_equivalence_and_multilayer() {
+    using namespace fixture;
+    const int gnd = 0, p1_p = 1, p1_n = 2, p2_p = 2 + 1, p2_n = 2 + 2, agg = 2 + 2 + 1;
+    const std::size_t rear = four_layers - 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {
+            {gnd, {{0, 0}, {wall_x - unit, 0}, {wall_x - unit, board_h}, {0, board_h}}, 0, clearance, track_width, 0},
+            {gnd, {{wall_x + unit, 0}, {board_w, 0}, {board_w, board_h}, {wall_x + unit, board_h}}, 0, clearance, track_width, 0},
+        }, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0},
+        {"POWER", power_width, power_clear, 0},
+        {"DIFF", pair_width, clearance, 0, pair_width, pair_gap},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.references = {gnd};
+    board.nets = {{"GND", 1}, {"P1_P", 2, true}, {"P1_N", 2, true}, {"P2_P", 2, true}, {"P2_N", 2, true}, {"AGG", 0, true}};
+    board.pairs.insert({p1_p, p1_n});
+    board.pairs.insert({p2_p, p2_n});
+    board.pair_skew["P1_P"] = pair_skew;
+    board.pair_skew["P2_P"] = pair_skew;
+    board.fixed.push_back(rect_pad(gnd, {power_x0, branch_mid_y}, pad_half, pad_half, "U0.1", 0));
+    board.fixed.push_back(rect_pad(gnd, {power_x1, branch_mid_y}, pad_half, pad_half, "U0.2", 0));
+    board.fixed.push_back(rect_pad(agg, {power_x0, split_agg_y}, pad_half, pad_half, "UA.1", rear));
+    board.fixed.push_back(rect_pad(agg, {power_x1, split_agg_y}, pad_half, pad_half, "UA.2", rear));
+    board.fixed.push_back(rect_pad(p1_p, {power_x0, split_pair_y1}, pad_half, pad_half, "U1.1", rear));
+    board.fixed.push_back(rect_pad(p1_n, {power_x0, split_pair_y1 + ic_pitch}, pad_half, pad_half, "U1.2", rear));
+    board.fixed.push_back(rect_pad(p1_p, {power_x1, split_pair_y1}, pad_half, pad_half, "J1.1", rear));
+    board.fixed.push_back(rect_pad(p1_n, {power_x1, split_pair_y1 + ic_pitch}, pad_half, pad_half, "J1.2", rear));
+    board.fixed.push_back(rect_pad(p2_p, {power_x0, split_pair_y2}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(p2_n, {power_x0, split_pair_y2 + ic_pitch}, pad_half, pad_half, "U2.2", 0));
+    board.fixed.push_back(rect_pad(p2_p, {power_x1, split_pair_y2}, pad_half, pad_half, "J2.1", 0));
+    board.fixed.push_back(rect_pad(p2_n, {power_x1, split_pair_y2 + ic_pitch}, pad_half, pad_half, "J2.2", 0));
+    board.validate();
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.pairs == 2 && run.coupled_pairs == 2, "both single-layer and split-plane multi-layer diff pairs must couple via FlatSpineArena");
+    require(run.unmatched_pairs == 0, "FlatSpineArena coupled pairs must meet skew bounds");
+    require(run.joined == run.links, "FlatSpineArena board must join all connections");
+    bool p2_front = false, p2_rear = false;
+    std::size_t p2_vias = 0;
+    for (const Item& item : world.routed()) {
+        if (item.net != p2_p && item.net != p2_n) continue;
+        if (item.kind == ItemKind::via) ++p2_vias;
+        if (item.kind == ItemKind::track) {
+            if (item.first == 0) p2_front = true;
+            if (item.first == rear) p2_rear = true;
+        }
+    }
+    require(p2_vias >= 2 && p2_front && p2_rear, "split-plane diff pair must transition from F.Cu to B.Cu around the In1.Cu plane split");
+    const CheckReport clean = verify(board, world.routed());
+    require(clean.splits.empty(), "FlatSpineArena multi-layer diff pair must have zero reference-plane splits: " + fault_summary(clean));
+    require(fault_summary(clean).empty(), "FlatSpineArena board must pass verify cleanly: " + fault_summary(clean));
+}
+
 }
 
 int main() {
@@ -622,6 +1050,11 @@ int main() {
         multi_terminal_diff_pair_and_dangling_pruner();
         spatial_congestion_and_weighted_global_plan();
         bound_return_via_and_crosstalk();
+        zero_straddle_via_law();
+        octilinear_via_center_snap();
+        prune_overhang_stacked_and_acute_bends();
+        diff_pair_stub_yield_no_short_hop();
+        flat_spine_arena_equivalence_and_multilayer();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

@@ -78,7 +78,17 @@ inline constexpr NamedConstant bound_return_existing{"bound_return_existing", 15
     "radius within which an existing reference-plane via already serves as the return path for a single-ended bound signal via before stitching a new return via"};
 inline constexpr NamedConstant mask_dam_gap{"mask_dam_gap", 120000, "nm", "policy",
     "minimum copper-to-copper solder mask dam gap kept between an SMD pad edge and its dogbone fanout via in lay_stubs and guard_straddled before falling back to tangent placement"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap};
+inline constexpr NamedConstant acute_heal_passes{"acute_heal_passes", 4, "passes", "policy",
+    "maximum passes of collinear track merging and acute-bend healing run per net after dangling-stub pruning"};
+inline constexpr NamedConstant acute_cutback_steps{"acute_cutback_steps", 4, "steps", "policy",
+    "discrete fractional cutback steps tried when chamfering a free acute bend or converting an anchored acute spearhead into an orthogonal T-junction"};
+inline constexpr NamedConstant pair_stub_yield_cap{"pair_stub_yield_cap", 4, "stubs", "policy",
+    "maximum non-pair exit stubs temporarily lifted when retrying a differential pair that failed to couple or bounced between layers over a short hop"};
+inline constexpr NamedConstant pair_short_hop_limit{"pair_short_hop_limit", 5000000, "nm", "policy",
+    "minimum intermediate leg length below which a multi-via differential pair on a shared signal layer retries by yielding nearby non-pair exit stubs"};
+inline constexpr NamedConstant via_direct_snap_limit{"via_direct_snap_limit", 150000, "nm", "policy",
+    "maximum endpoint-to-via-center offset allowed to close with a direct chord when no collinear or octilinear dogleg fits"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit};
 }
 
 struct RunSetup {

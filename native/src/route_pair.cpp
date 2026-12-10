@@ -51,6 +51,30 @@ std::vector<Point> offset(const std::vector<Point>& spine, double by) {
     return out;
 }
 
+bool folds_back_on(const World& world, Point from, Point to, std::size_t layer, const std::vector<std::size_t>& existing) {
+    if (from == to) return false;
+    const __int128 seg_dx = static_cast<__int128>(to.x) - from.x;
+    const __int128 seg_dy = static_cast<__int128>(to.y) - from.y;
+    for (const std::size_t pid : existing) {
+        const Item& stub = world.item(pid);
+        if (stub.kind != ItemKind::track || stub.first != layer || stub.shape.count < 2) continue;
+        const Point s0 = stub.shape.core[0], s1 = stub.shape.core[1];
+        if (s0 == s1) continue;
+        if (from == s0 || from == s1) {
+            const Point other = from == s0 ? s1 : s0;
+            const __int128 stub_dx = static_cast<__int128>(from.x) - other.x;
+            const __int128 stub_dy = static_cast<__int128>(from.y) - other.y;
+            if (seg_dx * stub_dx + seg_dy * stub_dy < 0) return true;
+        }
+    }
+    return false;
+}
+
+bool segment_folds_on_stubs(const World& world, Point a, Point b, std::size_t layer, const std::vector<std::size_t>& near_stubs, const std::vector<std::size_t>& far_stubs) {
+    return folds_back_on(world, a, b, layer, near_stubs) || folds_back_on(world, b, a, layer, near_stubs) ||
+           folds_back_on(world, a, b, layer, far_stubs) || folds_back_on(world, b, a, layer, far_stubs);
+}
+
 }
 
 void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, bool first_short_at_near) {
@@ -408,10 +432,18 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 first_start_next = first_line[1];
                 second_start_next = second_line[1];
             }
-            if (landing && (!lay(track(first, landing->first, first_line.front()), result.first_items) || !lay(track(second, landing->second, second_line.front()), result.second_items))) {
-                laid_spine = false;
-                spine_why = "the pair does not clear its neighbours where it leaves its vias" + blocked;
-                break;
+            if (landing) {
+                if (segment_folds_on_stubs(world, landing->first, first_line.front(), leg.layer, ends.near_first, ends.far_first) ||
+                    segment_folds_on_stubs(world, landing->second, second_line.front(), leg.layer, ends.near_second, ends.far_second)) {
+                    laid_spine = false;
+                    spine_why = "the pair folds back acutely onto an existing stub where it leaves its vias";
+                    break;
+                }
+                if (!lay(track(first, landing->first, first_line.front()), result.first_items) || !lay(track(second, landing->second, second_line.front()), result.second_items)) {
+                    laid_spine = false;
+                    spine_why = "the pair does not clear its neighbours where it leaves its vias" + blocked;
+                    break;
+                }
             }
             for (std::size_t point = 0; point + 1 < first_line.size(); ++point) {
                 if (!lay(track(first, first_line[point], first_line[point + 1]), result.first_items) || !lay(track(second, second_line[point], second_line[point + 1]), result.second_items)) {
@@ -442,6 +474,12 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             const Point hub = leg.points.back();
             const Point first_via{hub.x + static_cast<Nm>(std::llround(nx * half)), hub.y + static_cast<Nm>(std::llround(ny * half))};
             const Point second_via{hub.x - static_cast<Nm>(std::llround(nx * half)), hub.y - static_cast<Nm>(std::llround(ny * half))};
+            if (segment_folds_on_stubs(world, first_line.back(), first_via, leg.layer, ends.near_first, ends.far_first) ||
+                segment_folds_on_stubs(world, second_line.back(), second_via, leg.layer, ends.near_second, ends.far_second)) {
+                laid_spine = false;
+                spine_why = "the pair folds back acutely onto an existing stub where it enters its vias";
+                break;
+            }
             if (!lay(track(first, first_line.back(), first_via), result.first_items) || !lay(track(second, second_line.back(), second_via), result.second_items) ||
                 !lay(via(board, first, first_via), result.first_items) || !lay(via(board, second, second_via), result.second_items)) {
                 laid_spine = false;
@@ -476,6 +514,14 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             if (found.path->length > 2 * constants::breakout_reach.value) {
                 stuck = world.item(pads.front()).owner + " (uncoupled breakout detour exceeds limit)";
                 return false;
+            }
+            for (auto it = found.path->items.begin(); it != found.path->items.end(); ++it) {
+                if (it->kind != ItemKind::track || it->shape.count < 2 || it->shape.core[0] == it->shape.core[1]) continue;
+                if (folds_back_on(world, it->shape.core[0], it->shape.core[1], it->first, pads)) {
+                    stuck = world.item(pads.front()).owner + " (breakout folds back acutely onto its exit stub)";
+                    return false;
+                }
+                break;
             }
             for (auto it = found.path->items.rbegin(); it != found.path->items.rend(); ++it) {
                 if (it->kind != ItemKind::track || it->shape.count < 2 || it->shape.core[0] == it->shape.core[1]) continue;
@@ -592,8 +638,18 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 }
             return total;
         };
+        double min_hop = 0;
+        if (legs.size() > 2) {
+            for (std::size_t index = 1; index + 1 < legs.size(); ++index) {
+                double leg_len = 0;
+                const std::vector<Point>& pts = legs[index].points;
+                for (std::size_t p = 0; p + 1 < pts.size(); ++p) leg_len += length_of(pts[p], pts[p + 1]);
+                if (index == 1 || leg_len < min_hop) min_hop = leg_len;
+            }
+        }
         result.first_length = copper_length(result.first_items, ends.near_first, ends.far_first);
         result.second_length = copper_length(result.second_items, ends.near_second, ends.far_second);
+        result.min_hop_length = min_hop;
         result.coupled = true;
         result.coupled_length = spine.path->length;
         result.skew_before = std::abs(result.first_length - result.second_length);

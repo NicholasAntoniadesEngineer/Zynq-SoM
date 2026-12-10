@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <list>
 #include <mutex>
 #include <optional>
@@ -30,12 +31,13 @@ constexpr NamedConstant surge_tvs_min_pad_area_mm2{"surge_tvs_min_pad_area_mm2",
     "minimum copper pad area identifying a high-power surge TVS package such as SMA, SMB, or SMC"};
 constexpr NamedConstant esd_series_max_pins{"esd_series_max_pins", 8, "pins", "policy",
     "maximum pin count of a shared series ESD protection device carrying a differential pair continuation"};
+constexpr NamedConstant series_pair_max_hops{"series_pair_max_hops", 4, "hops", "policy",
+    "maximum number of series component hops followed when propagating differential pair continuations"};
+constexpr NamedConstant two_pin_passive_pads{"two_pin_passive_pads", 2, "pads", "definition",
+    "exact pad count of a two-terminal series passive component"};
 [[maybe_unused]] constexpr std::array board_pcb_registry{sw_min_current_a, surge_tvs_min_current_a,
-                                                         surge_tvs_min_pad_area_mm2, esd_series_max_pins};
-
-struct PairContinuation {
-    std::string one, two, net_class, source_one, source_two;
-};
+                                                         surge_tvs_min_pad_area_mm2, esd_series_max_pins,
+                                                         series_pair_max_hops, two_pin_passive_pads};
 
 std::vector<std::string> instance_pads_on(const PcbCheckInstance& part, const std::string& net_name) {
     std::vector<std::string> pads;
@@ -44,159 +46,11 @@ std::vector<std::string> instance_pads_on(const PcbCheckInstance& part, const st
     return pads;
 }
 
-std::vector<PairContinuation> series_pair_continuations(const std::vector<ProjectCircuit>& circuits,
-                                                        const SheetIndex& index, const PcbModel& model) {
-    const auto base_pairs = declared_pairs(circuits);
-    std::set<std::string> already_paired;
-    for (const auto& [a, b] : base_pairs) {
-        already_paired.insert(a);
-        already_paired.insert(b);
-    }
-    std::map<std::string, std::int64_t> band_of;
-    for (const auto& [sheet, band] : index) band_of.emplace(sheet, band);
-    std::map<std::string, const PcbCheckInstance*> by_ref;
-    std::map<std::string, std::size_t> board_net_pads;
-    for (const PcbCheckInstance& inst : model.insts) {
-        by_ref.emplace(inst.ref, &inst);
-        for (const auto& [pad, net] : inst.pad_nets) {
-            (void)pad;
-            if (!net.second.empty()) ++board_net_pads[net.second];
-        }
-    }
-    std::vector<PairContinuation> out;
-    for (const ProjectCircuit& source : circuits) {
-        const auto band_it = band_of.find(source.name);
-        const auto board_part = [&](const std::string& ref) -> const PcbCheckInstance* {
-            const std::string renamed = band_it != band_of.end() ? board_renamed_ref(ref, band_it->second, source.name) : ref;
-            const auto found = by_ref.find(renamed);
-            return found == by_ref.end() ? nullptr : found->second;
-        };
-        const auto board_net = [&](const std::string& ref, const std::string& pad) -> std::string {
-            const PcbCheckInstance* inst = board_part(ref);
-            if (!inst) return {};
-            const auto found = inst->pad_nets.find(pad);
-            return found == inst->pad_nets.end() ? std::string() : found->second.second;
-        };
-        const auto is_connector = [&](const std::string& ref) {
-            const PcbCheckInstance* inst = board_part(ref);
-            if (!inst) return false;
-            const PartClass kind = part_class_of(*inst);
-            return kind == PartClass::connector || kind == PartClass::header;
-        };
-        std::map<std::string, const CircuitNetIr*> sheet_nets;
-        std::map<std::string, std::vector<std::pair<std::string, std::string>>> part_pins;
-        for (const CircuitNetIr& net : source.circuit.nets) {
-            sheet_nets.emplace(net.name, &net);
-            for (const CircuitPinRefIr& pin : net.pins) part_pins[pin.ref].emplace_back(pin.pin, net.name);
-        }
-        std::set<std::string> protected_parts;
-        for (const CircuitServiceIr& service : source.circuit.layout.serves)
-            if (service.role == "protect") protected_parts.insert(service.part);
-        std::set<std::string> typed_single_ports;
-        for (const CircuitPortIr& port : source.circuit.port_types)
-            if (!port.has_pair_with) typed_single_ports.insert(port.net);
-        const auto connector_of = [&](const CircuitNetIr& net) -> std::string {
-            for (const CircuitPinRefIr& pin : net.pins)
-                if (is_connector(pin.ref)) return pin.ref;
-            return {};
-        };
-        const auto valid_continuation = [&](const CircuitNetIr& net, const std::string& bname) {
-            if (bname.empty() || bname == pcb_ground_plane_net || bname.front() == '+') return false;
-            if (net.net_class == "power" || net.net_class == "ground") return false;
-            if (already_paired.count(bname) != 0 || typed_single_ports.count(net.name) != 0) return false;
-            if (model.net_numbers.count(bname) == 0) return false;
-            const auto count = board_net_pads.find(bname);
-            return count != board_net_pads.end() && count->second >= 2;
-        };
-        for (const auto& [one, two] : base_pairs) {
-            const auto it_one = sheet_nets.find(one);
-            const auto it_two = sheet_nets.find(two);
-            if (it_one == sheet_nets.end() || it_two == sheet_nets.end()) continue;
-            const auto cls_one = model.netclass_of.find(one);
-            const auto cls_two = model.netclass_of.find(two);
-            if (cls_one == model.netclass_of.end() || cls_two == model.netclass_of.end() || cls_one->second != cls_two->second) continue;
-            const auto geom = model.classes.find(cls_one->second);
-            if (geom == model.classes.end() || !geom->second) continue;
-            if (!connector_of(*it_one->second).empty() || !connector_of(*it_two->second).empty()) continue;
-            std::set<std::string> parts_one, parts_two;
-            for (const CircuitPinRefIr& pin : it_one->second->pins) parts_one.insert(pin.ref);
-            for (const CircuitPinRefIr& pin : it_two->second->pins) parts_two.insert(pin.ref);
-            bool matched = false;
-            for (const std::string& shared : parts_one) {
-                if (parts_two.count(shared) == 0 || is_connector(shared)) continue;
-                const auto pins_it = part_pins.find(shared);
-                if (pins_it == part_pins.end()) continue;
-                if (protected_parts.count(shared) == 0 && pins_it->second.size() > static_cast<std::size_t>(esd_series_max_pins.value)) continue;
-                std::map<std::string, std::string> candidate_conn;
-                for (const auto& [pad, net_name] : pins_it->second) {
-                    if (net_name == one || net_name == two) continue;
-                    const auto nit = sheet_nets.find(net_name);
-                    if (nit == sheet_nets.end()) continue;
-                    const std::string conn = connector_of(*nit->second);
-                    if (conn.empty()) continue;
-                    const std::string bname = board_net(shared, pad);
-                    if (!valid_continuation(*nit->second, bname)) continue;
-                    candidate_conn.emplace(bname, conn);
-                }
-                if (candidate_conn.size() == 2) {
-                    const auto first = candidate_conn.begin();
-                    const auto second = std::next(first);
-                    if (first->second == second->second) {
-                        out.push_back({first->first, second->first, cls_one->second, one, two});
-                        already_paired.insert(first->first);
-                        already_paired.insert(second->first);
-                        matched = true;
-                        break;
-                    }
-                }
-            }
-            if (matched) continue;
-            const auto passive_exit = [&](const std::string& part_ref, const std::string& entry_net) -> std::pair<std::string, std::string> {
-                const PcbCheckInstance* inst = board_part(part_ref);
-                if (!inst) return {};
-                const PartClass kind = part_class_of(*inst);
-                if (kind != PartClass::capacitor && kind != PartClass::resistor) return {};
-                const auto pins_it = part_pins.find(part_ref);
-                if (pins_it == part_pins.end() || pins_it->second.size() != 2) return {};
-                for (const auto& [pad, net_name] : pins_it->second) {
-                    if (net_name == entry_net) continue;
-                    const auto nit = sheet_nets.find(net_name);
-                    if (nit == sheet_nets.end()) return {};
-                    const std::string conn = connector_of(*nit->second);
-                    const std::string bname = board_net(part_ref, pad);
-                    if (!conn.empty() && valid_continuation(*nit->second, bname)) return {bname, conn};
-                }
-                return {};
-            };
-            for (const std::string& pa : parts_one) {
-                if (parts_two.count(pa) != 0) continue;
-                const auto exit_a = passive_exit(pa, one);
-                if (exit_a.first.empty()) continue;
-                const PartClass kind_a = part_class_of(*board_part(pa));
-                for (const std::string& pb : parts_two) {
-                    if (pb == pa || parts_one.count(pb) != 0) continue;
-                    const PcbCheckInstance* inst_b = board_part(pb);
-                    if (!inst_b || part_class_of(*inst_b) != kind_a) continue;
-                    const auto exit_b = passive_exit(pb, two);
-                    if (exit_b.first.empty() || exit_b.first == exit_a.first || exit_b.second != exit_a.second) continue;
-                    out.push_back({std::min(exit_a.first, exit_b.first), std::max(exit_a.first, exit_b.first), cls_one->second, one, two});
-                    already_paired.insert(exit_a.first);
-                    already_paired.insert(exit_b.first);
-                    matched = true;
-                    break;
-                }
-                if (matched) break;
-            }
-        }
-    }
+std::vector<CircuitSheetIr> sheets_from_circuits(const std::vector<ProjectCircuit>& circuits) {
+    std::vector<CircuitSheetIr> out;
+    out.reserve(circuits.size());
+    for (const ProjectCircuit& source : circuits) out.push_back(source.circuit);
     return out;
-}
-
-void propagate_series_pair_classes(const std::vector<ProjectCircuit>& circuits, const SheetIndex& index, PcbModel& model) {
-    for (const PairContinuation& cont : series_pair_continuations(circuits, index, model)) {
-        model.netclass_of[cont.one] = cont.net_class;
-        model.netclass_of[cont.two] = cont.net_class;
-    }
 }
 
 void apply_switching_and_surge_floors(const BoardPcbStage& stage, const PcbEmitPolicy& policy, route::RunSetup& setup) {
@@ -356,7 +210,7 @@ BoardPcbStage prepare_board_pcb(const ProjectPaths& paths,
     out.circuits = circuits;
     out.inputs = load_board_inputs(paths, circuits, roles, link, nets, options);
     out.placement = build_pcb_model(out.inputs);
-    propagate_series_pair_classes(out.circuits, out.inputs.floorplan.sheet_index, out.placement.model);
+    propagate_series_pair_classes(out.inputs.floorplan.sheets, out.inputs.floorplan.sheet_index, out.placement.model);
     const auto policy = pcb_emit_policy(out.inputs.floorplan.project);
     std::optional<labels::LabelSeating> seats;
     if (policy.labels) seats = labels::seat_labels(out.placement.model, policy);
@@ -368,6 +222,249 @@ RailPinCurrents board_pin_currents(const BoardPcbStage& stage) {
 }
 RailPinCurrents model_pin_currents(const std::vector<ProjectCircuit>& circuits, const PcbPlacementInput& inputs, const PcbModel& model) {
     return rail_pin_currents(model.insts, analyze_power(circuits, inputs.floorplan.power), inputs.floorplan.sheet_index, pcb_ground_plane_net);
+}
+std::vector<SeriesPairContinuation> series_pair_continuations(
+    const std::vector<CircuitSheetIr>& sheets, const SheetIndex& index, const PcbModel& model) {
+    std::map<std::string, std::int64_t> band_of;
+    for (const auto& [sheet, band] : index) band_of.emplace(sheet, band);
+    const auto renamed_ref = [&](const std::string& sheet_name, const std::string& ref) -> std::string {
+        const auto band_it = band_of.find(sheet_name);
+        return band_it != band_of.end() ? board_renamed_ref(ref, band_it->second, sheet_name) : ref;
+    };
+    const auto ref_less = [](const PcbCheckInstance* a, const PcbCheckInstance* b) { return a->ref < b->ref; };
+    std::map<std::string, const PcbCheckInstance*> by_ref;
+    std::map<std::string, std::size_t> board_net_pads;
+    std::map<std::string, std::vector<const PcbCheckInstance*>> net_parts;
+    std::map<const PcbCheckInstance*, std::set<std::string>> part_nets;
+    for (const PcbCheckInstance& inst : model.insts) {
+        by_ref.emplace(inst.ref, &inst);
+        const bool skip_tp = part_class_of(inst) == PartClass::test_point;
+        for (const auto& [pad, net] : inst.pad_nets) {
+            (void)pad;
+            if (net.second.empty()) continue;
+            ++board_net_pads[net.second];
+            part_nets[&inst].insert(net.second);
+            if (!skip_tp) net_parts[net.second].push_back(&inst);
+        }
+    }
+    for (auto& [bname, parts] : net_parts) {
+        (void)bname;
+        std::sort(parts.begin(), parts.end(), ref_less);
+        parts.erase(std::unique(parts.begin(), parts.end()), parts.end());
+    }
+    const std::vector<const PcbCheckInstance*> empty_parts;
+    const auto parts_of = [&](const std::string& bname) -> const std::vector<const PcbCheckInstance*>& {
+        const auto found = net_parts.find(bname);
+        return found == net_parts.end() ? empty_parts : found->second;
+    };
+    const auto is_connector = [](const PcbCheckInstance& inst) {
+        const PartClass kind = part_class_of(inst);
+        return kind == PartClass::connector || kind == PartClass::header || kind == PartClass::module_connector;
+    };
+    const auto is_series_passive = [](const PcbCheckInstance& inst) {
+        if (inst.pad_nets.size() != static_cast<std::size_t>(two_pin_passive_pads.value)) return false;
+        const PartClass kind = part_class_of(inst);
+        return kind == PartClass::capacitor || kind == PartClass::resistor ||
+               kind == PartClass::ferrite || kind == PartClass::inductor;
+    };
+    const auto resolve_sheet_net = [&](const CircuitSheetIr& sheet, const CircuitNetIr& net) -> std::string {
+        for (const CircuitPinRefIr& pin : net.pins) {
+            const auto inst_it = by_ref.find(renamed_ref(sheet.name, pin.ref));
+            if (inst_it == by_ref.end()) continue;
+            const auto pad_it = inst_it->second->pad_nets.find(pin.pin);
+            if (pad_it != inst_it->second->pad_nets.end() && !pad_it->second.second.empty())
+                return pad_it->second.second;
+        }
+        return model.net_numbers.count(net.name) != 0 ? net.name : std::string();
+    };
+    const auto resolve_port_net = [&](const CircuitSheetIr& sheet, const std::string& net_name) -> std::string {
+        for (const CircuitNetIr& net : sheet.nets)
+            if (net.name == net_name) {
+                const std::string resolved = resolve_sheet_net(sheet, net);
+                if (!resolved.empty()) return resolved;
+            }
+        if (model.net_numbers.count(net_name) != 0) return net_name;
+        for (const CircuitSheetIr& other : sheets)
+            for (const CircuitNetIr& net : other.nets)
+                if (net.name == net_name) {
+                    const std::string resolved = resolve_sheet_net(other, net);
+                    if (!resolved.empty()) return resolved;
+                }
+        return {};
+    };
+    std::set<std::string> declared_pair_sheet_nets;
+    std::set<std::string> protected_refs;
+    for (const CircuitSheetIr& sheet : sheets) {
+        for (const CircuitPortIr& port : sheet.port_types)
+            if (port.has_pair_with) {
+                declared_pair_sheet_nets.insert(port.net);
+                declared_pair_sheet_nets.insert(port.pair_with);
+            }
+        for (const CircuitServiceIr& service : sheet.layout.serves)
+            if (service.role == "protect") protected_refs.insert(renamed_ref(sheet.name, service.part));
+    }
+    std::set<std::string> excluded_nets{pcb_ground_plane_net};
+    for (const auto& [bname, num] : model.net_numbers) {
+        (void)num;
+        if (!bname.empty() && bname.front() == '+') excluded_nets.insert(bname);
+    }
+    for (const auto& [bname, cls] : model.netclass_of)
+        if (cls == "POWER" || (!bname.empty() && bname.front() == '+')) excluded_nets.insert(bname);
+    for (const CircuitSheetIr& sheet : sheets)
+        for (const CircuitNetIr& net : sheet.nets) {
+            const bool is_power_or_gnd = net.net_class == "power" || net.net_class == "ground";
+            const bool is_unpaired_port = net.net_class == "port" && declared_pair_sheet_nets.count(net.name) == 0;
+            if (!is_power_or_gnd && !is_unpaired_port) continue;
+            const std::string bname = resolve_sheet_net(sheet, net);
+            if (!bname.empty()) excluded_nets.insert(bname);
+        }
+    for (const PcbCheckInstance& inst : model.insts) {
+        if (part_class_of(inst) != PartClass::capacitor ||
+            inst.pad_nets.size() != static_cast<std::size_t>(two_pin_passive_pads.value))
+            continue;
+        const auto first = inst.pad_nets.begin();
+        const auto second = std::next(first);
+        const std::string& n0 = first->second.second;
+        const std::string& n1 = second->second.second;
+        if (n0 == pcb_ground_plane_net && !n1.empty() && n1 != pcb_ground_plane_net)
+            excluded_nets.insert(n1);
+        else if (n1 == pcb_ground_plane_net && !n0.empty() && n0 != pcb_ground_plane_net)
+            excluded_nets.insert(n0);
+    }
+    std::set<std::string> already_paired;
+    std::set<std::pair<std::string, std::string>> seen_seeds;
+    std::vector<SeriesPairContinuation> frontier;
+    for (const CircuitSheetIr& sheet : sheets)
+        for (const CircuitPortIr& port : sheet.port_types) {
+            if (!port.has_pair_with) continue;
+            const std::string b1 = resolve_port_net(sheet, port.net);
+            const std::string b2 = resolve_port_net(sheet, port.pair_with);
+            if (b1.empty() || b2.empty() || b1 == b2) continue;
+            const std::string lo = std::min(b1, b2);
+            const std::string hi = std::max(b1, b2);
+            already_paired.insert(lo);
+            already_paired.insert(hi);
+            const auto cls1 = model.netclass_of.find(lo);
+            const auto cls2 = model.netclass_of.find(hi);
+            if (cls1 == model.netclass_of.end() || cls2 == model.netclass_of.end() || cls1->second != cls2->second)
+                continue;
+            const auto geom = model.classes.find(cls1->second);
+            if (geom == model.classes.end() || !geom->second) continue;
+            if (seen_seeds.emplace(lo, hi).second)
+                frontier.push_back({lo, hi, cls1->second, lo, hi});
+        }
+    const auto valid_cont = [&](const std::string& bname) {
+        if (bname.empty() || bname.front() == '+') return false;
+        if (model.net_numbers.count(bname) == 0) return false;
+        if (already_paired.count(bname) != 0 || excluded_nets.count(bname) != 0) return false;
+        const auto pads_it = board_net_pads.find(bname);
+        if (pads_it == board_net_pads.end() || pads_it->second < 2) return false;
+        return parts_of(bname).size() >= 2;
+    };
+    const auto passive_exit = [&](const PcbCheckInstance* inst, const std::string& entry_net) -> std::string {
+        if (!is_series_passive(*inst)) return {};
+        const auto first = inst->pad_nets.begin();
+        const auto second = std::next(first);
+        const std::string& n0 = first->second.second;
+        const std::string& n1 = second->second.second;
+        if (n0 == entry_net && n1 != entry_net && valid_cont(n1)) return n1;
+        if (n1 == entry_net && n0 != entry_net && valid_cont(n0)) return n0;
+        return {};
+    };
+    std::vector<SeriesPairContinuation> out;
+    const std::size_t max_hops = static_cast<std::size_t>(series_pair_max_hops.value);
+    for (std::size_t hop = 0; hop < max_hops && !frontier.empty(); ++hop) {
+        std::vector<SeriesPairContinuation> next_frontier;
+        for (const SeriesPairContinuation& item : frontier) {
+            const auto& parts_one = parts_of(item.one);
+            const auto& parts_two = parts_of(item.two);
+            std::vector<const PcbCheckInstance*> shared_parts;
+            std::set_intersection(parts_one.begin(), parts_one.end(), parts_two.begin(), parts_two.end(),
+                                  std::back_inserter(shared_parts), ref_less);
+            for (const PcbCheckInstance* shared : shared_parts) {
+                if (is_connector(*shared)) continue;
+                const PartClass kind = part_class_of(*shared);
+                const bool allowed_series = protected_refs.count(shared->ref) != 0 ||
+                                            shared->pad_nets.size() <= static_cast<std::size_t>(esd_series_max_pins.value) ||
+                                            kind == PartClass::transformer ||
+                                            kind == PartClass::ferrite ||
+                                            kind == PartClass::inductor;
+                if (!allowed_series) continue;
+                const auto nets_it = part_nets.find(shared);
+                if (nets_it == part_nets.end()) continue;
+                std::map<const PcbCheckInstance*, std::vector<std::string>, decltype(ref_less)> by_dest(ref_less);
+                for (const std::string& cand : nets_it->second) {
+                    if (cand == item.one || cand == item.two || !valid_cont(cand)) continue;
+                    std::vector<const PcbCheckInstance*> peers;
+                    for (const PcbCheckInstance* p : parts_of(cand))
+                        if (p != shared) peers.push_back(p);
+                    if (peers.size() != 1) continue;
+                    const PcbCheckInstance* dest = peers.front();
+                    if (std::binary_search(parts_one.begin(), parts_one.end(), dest, ref_less) ||
+                        std::binary_search(parts_two.begin(), parts_two.end(), dest, ref_less))
+                        continue;
+                    by_dest[dest].push_back(cand);
+                }
+                for (const auto& [dest, cands] : by_dest) {
+                    (void)dest;
+                    if (cands.size() != 2) continue;
+                    if (already_paired.count(cands[0]) != 0 || already_paired.count(cands[1]) != 0) continue;
+                    const std::string lo = std::min(cands[0], cands[1]);
+                    const std::string hi = std::max(cands[0], cands[1]);
+                    SeriesPairContinuation cont{lo, hi, item.net_class, item.source_one, item.source_two};
+                    already_paired.insert(lo);
+                    already_paired.insert(hi);
+                    out.push_back(cont);
+                    next_frontier.push_back(std::move(cont));
+                }
+            }
+            std::vector<const PcbCheckInstance*> only_one, only_two;
+            std::set_difference(parts_one.begin(), parts_one.end(), parts_two.begin(), parts_two.end(),
+                                std::back_inserter(only_one), ref_less);
+            std::set_difference(parts_two.begin(), parts_two.end(), parts_one.begin(), parts_one.end(),
+                                std::back_inserter(only_two), ref_less);
+            for (const PcbCheckInstance* pa : only_one) {
+                const std::string exit_a = passive_exit(pa, item.one);
+                if (exit_a.empty()) continue;
+                const PartClass kind_a = part_class_of(*pa);
+                std::vector<const PcbCheckInstance*> peers_a;
+                for (const PcbCheckInstance* p : parts_of(exit_a))
+                    if (p != pa) peers_a.push_back(p);
+                for (const PcbCheckInstance* pb : only_two) {
+                    if (pb == pa || part_class_of(*pb) != kind_a) continue;
+                    const std::string exit_b = passive_exit(pb, item.two);
+                    if (exit_b.empty() || exit_b == exit_a) continue;
+                    std::vector<const PcbCheckInstance*> peers_b;
+                    for (const PcbCheckInstance* p : parts_of(exit_b))
+                        if (p != pb) peers_b.push_back(p);
+                    std::vector<const PcbCheckInstance*> common;
+                    std::set_intersection(peers_a.begin(), peers_a.end(), peers_b.begin(), peers_b.end(),
+                                          std::back_inserter(common), ref_less);
+                    if (common.empty()) continue;
+                    const bool hits_shared = std::any_of(common.begin(), common.end(), [&](const PcbCheckInstance* p) {
+                        return std::binary_search(shared_parts.begin(), shared_parts.end(), p, ref_less);
+                    });
+                    if (hits_shared) continue;
+                    const std::string lo = std::min(exit_a, exit_b);
+                    const std::string hi = std::max(exit_a, exit_b);
+                    SeriesPairContinuation cont{lo, hi, item.net_class, item.source_one, item.source_two};
+                    already_paired.insert(lo);
+                    already_paired.insert(hi);
+                    out.push_back(cont);
+                    next_frontier.push_back(std::move(cont));
+                    break;
+                }
+            }
+        }
+        frontier = std::move(next_frontier);
+    }
+    return out;
+}
+void propagate_series_pair_classes(const std::vector<CircuitSheetIr>& sheets, const SheetIndex& index, PcbModel& model) {
+    for (const SeriesPairContinuation& cont : series_pair_continuations(sheets, index, model)) {
+        model.netclass_of[cont.one] = cont.net_class;
+        model.netclass_of[cont.two] = cont.net_class;
+    }
 }
 std::vector<std::pair<std::string, std::string>> declared_pairs(const std::vector<ProjectCircuit>& circuits) {
     std::map<std::string, std::pair<std::string, std::string>> partner;
@@ -406,11 +503,15 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
     setup.taps = currents.taps;
     setup.references = {pcb_ground_plane_net};
     apply_switching_and_surge_floors(stage, policy, setup);
-    const auto continuations = series_pair_continuations(stage.circuits, stage.inputs.floorplan.sheet_index, stage.placement.model);
+    const std::vector<CircuitSheetIr> fallback_sheets =
+        stage.inputs.floorplan.sheets.empty() ? sheets_from_circuits(stage.circuits) : std::vector<CircuitSheetIr>{};
+    const std::vector<CircuitSheetIr>& active_sheets =
+        stage.inputs.floorplan.sheets.empty() ? fallback_sheets : stage.inputs.floorplan.sheets;
+    const auto continuations = series_pair_continuations(active_sheets, stage.inputs.floorplan.sheet_index, stage.placement.model);
     std::set<std::string> bound = layout::authored_intent(stage.inputs).fast_nets;
     for (const auto& [net, name] : stage.placement.model.netclass_of)
         if (setup.class_layers.count(name) != 0) bound.insert(net);
-    for (const PairContinuation& cont : continuations)
+    for (const SeriesPairContinuation& cont : continuations)
         if (setup.class_layers.count(cont.net_class) != 0) {
             bound.insert(cont.one);
             bound.insert(cont.two);
@@ -430,7 +531,7 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
         if (found == stage.placement.model.netclass_of.end() || setup.class_layers.count(found->second) == 0 || pair.intra_pair_skew_mil <= 0) continue;
         setup.pair_skew[pair.net_p] = layout::to_nm(pair.intra_pair_skew_mm());
     }
-    for (const PairContinuation& cont : continuations) {
+    for (const SeriesPairContinuation& cont : continuations) {
         if (paired_nets.count(cont.one) != 0 || paired_nets.count(cont.two) != 0) continue;
         const auto c1 = stage.placement.model.netclass_of.find(cont.one);
         const auto c2 = stage.placement.model.netclass_of.find(cont.two);

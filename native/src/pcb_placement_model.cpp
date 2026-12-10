@@ -1,5 +1,6 @@
 #include "pcb_placement_internal.hpp"
 #include "floorplan_internal.hpp"
+#include "schgen/board_pcb.hpp"
 #include "schgen/layout_adapter.hpp"
 
 namespace schgen::pcb_placement {
@@ -329,6 +330,7 @@ void Placer::instantiate() {
         m.module_mates.push_back(std::move(mate));
     }
     m.som_core = som_core_rect(plan.som_x, plan.som_y, plan.som.w, plan.som.h, kPageOriginMm, kPageOriginMm, .03);
+    propagate_series_pair_classes(ctx.in.floorplan.sheets, ctx.in.floorplan.sheet_index, m);
     checkpoint("instantiate");
     checkpoint("emission_frame", true);
 }

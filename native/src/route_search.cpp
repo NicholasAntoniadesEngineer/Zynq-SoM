@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <queue>
 #include <unordered_map>
 #include <unordered_set>
@@ -74,7 +75,10 @@ constexpr int sharpest = 2;
 constexpr std::int64_t greed_base = 100;
 constexpr Nm neck_step = 1000, lane_cell = 1000000;
 constexpr std::uint8_t flag_start = 1, flag_closed = 2;
-constexpr std::uint8_t val_free = 1, val_soft = 2;
+constexpr std::uint8_t flag_jumped = static_cast<std::uint8_t>(std::uint8_t{1} << 2);
+constexpr std::uint8_t flag_drilled = static_cast<std::uint8_t>(std::uint8_t{1} << (2 + 1));
+constexpr std::uint8_t val_free = 1, val_soft = 2, val_tight_dam = static_cast<std::uint8_t>(std::uint8_t{1} << 2);
+constexpr std::uint8_t gate_goal = 1, gate_start = 2, gate_end = static_cast<std::uint8_t>(std::uint8_t{1} << 2);
 
 struct FlatVisit {
     std::int64_t cost = 0;
@@ -119,6 +123,62 @@ struct FlatArena {
 };
 
 thread_local FlatArena flat_arena;
+
+struct SpineNode {
+    std::uint64_t key = 0;
+    std::int64_t cost = 0;
+    std::int64_t straight_steps = 0;
+    std::int64_t since_via = 0;
+    std::uint32_t parent = 0;
+    std::uint32_t slot = 0;
+    std::uint32_t hub_slot = 0;
+    Point first_drill{};
+    Point second_drill{};
+    std::int8_t side = 0;
+    std::uint8_t heading = static_cast<std::uint8_t>(undirected);
+    std::uint8_t flags = 0;
+};
+
+struct SpineBucket {
+    std::uint64_t key = 0;
+    std::uint32_t stamp = 0;
+    std::uint32_t node = 0;
+};
+
+struct SpineOpen {
+    std::int64_t estimate = 0;
+    std::uint64_t serial = 0;
+    std::uint32_t node = 0;
+    bool operator>(const SpineOpen& other) const {
+        return estimate != other.estimate ? estimate > other.estimate : serial > other.serial;
+    }
+};
+
+struct FlatSpineArena {
+    std::uint32_t table_stamp = 0, legal_stamp = 0, paired_stamp = 0, corner_stamp = 0, drill_stamp = 0, pdrill_stamp = 0, gate_stamp = 0, under_stamp = 0, xtalk_stamp = 0;
+    std::vector<SpineBucket> buckets;
+    std::vector<SpineNode> nodes;
+    std::vector<SpineOpen> heap;
+    std::vector<std::uint32_t> legal_gen, paired_gen, corner_gen, drill_gen, pdrill_gen, gate_gen, under_gen, xtalk_gen;
+    std::vector<std::uint8_t> legal_val, drill_val, gate_val;
+    std::vector<std::uint16_t> paired_known, paired_ok, pdrill_known, pdrill_ok;
+    std::vector<std::uint64_t> corner_known, corner_ok;
+    std::vector<std::int32_t> under_val;
+    std::vector<XtalkMask> xtalk_val;
+    std::vector<std::size_t> scratch;
+    std::vector<char> way_mask;
+};
+
+thread_local FlatSpineArena spine_arena;
+
+std::uint32_t bump_buckets(std::uint32_t& stamp, std::vector<SpineBucket>& buckets, std::size_t needed) {
+    if (buckets.size() < needed) buckets.resize(needed);
+    if (++stamp == 0) {
+        for (SpineBucket& entry : buckets) entry.stamp = 0;
+        stamp = 1;
+    }
+    return stamp;
+}
 
 std::uint32_t bump_gen(std::uint32_t& stamp, std::vector<std::uint32_t>& gen, std::size_t needed) {
     if (gen.size() < needed) gen.resize(needed, 0);
@@ -183,6 +243,7 @@ struct Visit {
     bool drilled = false;
     Point first_drill, second_drill;
     std::uint64_t written = 0;
+    std::int64_t since_via = 0;
 };
 
 struct Open {
@@ -247,6 +308,7 @@ public:
         way_ = setup.guide == nullptr ? nullptr : setup.guide->way_of(net);
         turn_ = setup.turn * straight / setup.pitch;
         via_ = setup.via * straight / setup.pitch;
+        pad_dam_toll_ = static_cast<Nm>(constants::pad_dam_toll.value) * straight / setup.pitch;
         xtalk_active_ = setup.crosstalk && (world_.xtalk_flags(net) != 0 || !setup.sense.empty());
         const Nm width_now = 2 * half_;
         const Nm reach_cap = static_cast<Nm>(constants::xtalk_max_reach.value);
@@ -384,6 +446,8 @@ public:
 
     void as_spine(const PairShape& shape) {
         turn_ *= static_cast<std::int64_t>(constants::pair_turn.value);
+        via_ = static_cast<std::int64_t>(std::llround(static_cast<double>(via_) * constants::pair_via_ratio.value));
+        min_hop_cost_ = static_cast<Nm>(constants::pair_min_hop.value) * straight / setup_.pitch;
         partner_ = shape.partner;
         spine_half_ = shape.half;
         spine_via_ = shape.via_half;
@@ -734,10 +798,11 @@ public:
     bool via_fits(const Cell& cell) {
         const Key key = cell_key({cell.column, cell.row, 0});
         const auto known = drill_.find(key);
-        if (known != drill_.end()) return known->second;
+        if (known != drill_.end()) return (known->second & val_free) != 0;
         const Item probe = drill_probe(cell);
         const bool inside = within(probe.shape, board_.outline, board_.rules.edge_clearance);
         bool free = inside && drill_room(cell, probe);
+        std::uint8_t val = 0;
         if (free) {
             const std::vector<std::size_t> found = drill_conflicts(probe);
             const bool clashes = !found.empty() && !soft(found);
@@ -747,12 +812,20 @@ public:
             } else if (!world_.pierces_safely(probe)) {
                 free = false;
             } else {
+                val = val_free;
                 for (const std::size_t id : found) blockers_.insert(id);
                 if (!found.empty()) soft_drill_[key] = found;
+                if (!world_.has_pad_mask_dam(probe, static_cast<Nm>(constants::pad_mask_dam.value)))
+                    val = static_cast<std::uint8_t>(val | val_tight_dam);
             }
         }
-        drill_.emplace(key, free);
-        return free;
+        drill_.emplace(key, val);
+        return (val & val_free) != 0;
+    }
+
+    std::int64_t dam_toll(const Cell& cell) const {
+        const auto found = drill_.find(cell_key({cell.column, cell.row, 0}));
+        return found != drill_.end() && (found->second & val_tight_dam) != 0 ? pad_dam_toll_ : 0;
     }
 
     std::vector<std::size_t> drill_conflicts(const Item& probe) const {
@@ -820,12 +893,12 @@ public:
                 children(via, [&](const Cell& cell) {
                     if ((!goal(cell) || !setup_.sense.empty()) && !open_cell(cell)) return;
                     if (!gang_side_clear(cell)) return;
-                    const std::int64_t cost = via.here.cost + via_ + crossing(via.here.cell, cell) + drilling(cell) + hist_via(via.here.cell);
+                    const std::int64_t cost = via.here.cost + via_ + crossing(via.here.cell, cell) + drilling(cell) + hist_via(via.here.cell) + dam_toll(via.here.cell);
                     const Key key = state_key(cell, via.here.side, turned_at(cell, undirected));
                     const auto found = visits_.find(key);
                     if (found != visits_.end() && (found->second.closed || found->second.cost < cost || (found->second.cost == cost && found->second.written < via.serial))) return;
                     visits_[key] = {cost, via.key, cell, undirected, false, false, via.here.side, {}, false, undirected == via.here.heading ? via.here.straight_steps + 1 : 1, via.here.drilled,
-                                    via.here.first_drill, via.here.second_drill, via.serial};
+                                    via.here.first_drill, via.here.second_drill, via.serial, 0};
                     open.push({cost + greed_ * estimate(cell) / greed_base, via.serial, key, ++order, 0});
                 });
                 continue;
@@ -869,7 +942,7 @@ public:
                     best_cost = cost;
                 }
             }
-            const auto relax = [&](const Cell& cell, int heading, std::int64_t cost) {
+            const auto relax = [&](const Cell& cell, int heading, std::int64_t cost, std::int64_t since_via) {
                 int side = here.side;
                 if (oriented_ && side == 0) {
                     side = heading == undirected ? 0 : facing(heading, near_axis_);
@@ -878,7 +951,7 @@ public:
                 const Key key = state_key(cell, side, turned_at(cell, heading));
                 const auto found = visits_.find(key);
                 if (found != visits_.end() && (found->second.closed || found->second.cost <= cost)) return;
-                visits_[key] = {cost, next.key, cell, heading, false, false, side, {}, false, heading == here.heading ? here.straight_steps + 1 : 1, here.drilled, here.first_drill, here.second_drill, serial};
+                visits_[key] = {cost, next.key, cell, heading, false, false, side, {}, false, heading == here.heading ? here.straight_steps + 1 : 1, here.drilled, here.first_drill, here.second_drill, serial, since_via};
                 open.push({cost + greed_ * estimate(cell) / greed_base, serial++, key});
             };
             for (int heading = 0; heading < directions; ++heading) {
@@ -912,7 +985,8 @@ public:
                     if (bend > 0 && !corner_clear(here.cell, here.heading, heading, side)) continue;
                 }
                 const std::int64_t step_len = heading % 2 == 0 ? straight : diagonal;
-                relax(cell, heading, here.cost + step_len + bend * turn_ + crossing(here.cell, cell) + stray(cell, step_len) + hist_step(cell, step_len) + xtalk_step(cell, heading, step_len));
+                relax(cell, heading, here.cost + step_len + bend * turn_ + crossing(here.cell, cell) + stray(cell, step_len) + hist_step(cell, step_len) + xtalk_step(cell, heading, step_len),
+                      here.drilled ? here.since_via + step_len : 0);
             }
             if (spine_half_ > 0) {
                 if (spine_via_ == 0 || here.start || here.heading == undirected || here.cell.layer < low || here.cell.layer > high) continue;
@@ -966,10 +1040,11 @@ public:
                         const auto known = visits_.find(key);
                         const std::int64_t leg_in = run * (here.heading % 2 == 0 ? straight : diagonal);
                         const std::int64_t leg_out = run * (out % 2 == 0 ? straight : diagonal);
-                        const std::int64_t cost = here.cost + via_ + leg_in + leg_out + turn_steps * turn_;
+                        const std::int64_t hop_penalty = (here.drilled && here.since_via < min_hop_cost_) ? via_ : 0;
+                        const std::int64_t cost = here.cost + via_ + hop_penalty + leg_in + leg_out + turn_steps * turn_ + dam_toll(hub);
                         if (known != visits_.end() && (known->second.closed || known->second.cost <= cost)) continue;
                         visits_[key] = {cost, next.key, landing, out, false, false, side, hub, true, delta == 0 ? here.straight_steps + 2 * run : run, true,
-                                        first_via, second_via, serial};
+                                        first_via, second_via, serial, leg_out};
                         open.push({cost + greed_ * estimate(landing) / greed_base, serial++, key});
                     }
                 }
@@ -990,7 +1065,7 @@ public:
                 const Cell cell{here.cell.column, here.cell.row, layer};
                 if ((!goal(cell) || !setup_.sense.empty()) && !open_cell(cell)) continue;
                 if (!gang_side_clear(cell)) continue;
-                relax(cell, undirected, here.cost + via_ + crossing(here.cell, cell) + drilling(cell) + hist_via(here.cell));
+                relax(cell, undirected, here.cost + via_ + crossing(here.cell, cell) + drilling(cell) + hist_via(here.cell) + dam_toll(here.cell), 0);
             }
         }
         settle_pending();
@@ -1001,7 +1076,7 @@ public:
         const Key site = cell_key({cell.column, cell.row, 0});
         const auto known = drill_.find(site);
         if (known != drill_.end()) {
-            if (known->second) children([&](const Cell& child) { open_cell(child); });
+            if ((known->second & val_free) != 0) children([&](const Cell& child) { open_cell(child); });
             return;
         }
         const Item probe = drill_probe(cell);
@@ -1272,6 +1347,9 @@ public:
             const auto found = soft_drill_flat.find(xy);
             return found == soft_drill_flat.end() ? 0 : toll(found->second, nullptr);
         };
+        const auto dam_toll_flat = [&](std::uint32_t xy) -> std::int64_t {
+            return arena.drill_gen[xy] == drill_s && (arena.drill_val[xy] & val_tight_dam) != 0 ? pad_dam_toll_ : 0;
+        };
         const auto via_fits_flat = [&](std::uint32_t xy, const Cell& cell) -> bool {
             if (arena.drill_gen[xy] == drill_s) return (arena.drill_val[xy] & val_free) != 0;
             const Item probe = drill_probe(cell);
@@ -1294,6 +1372,8 @@ public:
                     } else {
                         val = val_free;
                     }
+                    if (!world_.has_pad_mask_dam(probe, static_cast<Nm>(constants::pad_mask_dam.value)))
+                        val = static_cast<std::uint8_t>(val | val_tight_dam);
                 }
             }
             arena.drill_gen[xy] = drill_s;
@@ -1481,7 +1561,7 @@ public:
                     const bool is_goal = arena.goal_gen[cs] == goal_s;
                     if (!is_goal && (!in_corridor(child) || !open_flat(cs, child))) continue;
                     if (!gang_side_clear(child)) continue;
-                    const std::int64_t cost = pvia.cost + via_ + crossing_flat(pvia.slot, cs) + drilling_flat(xy) + hist_via(vcell);
+                    const std::int64_t cost = pvia.cost + via_ + crossing_flat(pvia.slot, cs) + drilling_flat(xy) + hist_via(vcell) + dam_toll_flat(xy);
                     FlatVisit& dst = arena.visits[cs];
                     if (dst.stamp == visit_s && ((dst.flags & flag_closed) != 0 || dst.cost < cost || (dst.cost == cost && dst.written < pvia.serial))) continue;
                     dst = {cost, pvia.slot, visit_s, pvia.serial, static_cast<std::uint8_t>(undirected), 0};
@@ -1562,7 +1642,7 @@ public:
                 const bool is_goal = arena.goal_gen[cs] == goal_s;
                 if (!is_goal && (!in_corridor(cell) || !open_flat(cs, cell))) continue;
                 if (!gang_side_clear(cell)) continue;
-                const std::int64_t cost = here_cost + via_ + crossing_flat(next.slot, cs) + drilling_flat(xy) + hist_via(here_cell);
+                const std::int64_t cost = here_cost + via_ + crossing_flat(next.slot, cs) + drilling_flat(xy) + hist_via(here_cell) + dam_toll_flat(xy);
                 FlatVisit& dst = arena.visits[cs];
                 if (dst.stamp == visit_s && ((dst.flags & flag_closed) != 0 || dst.cost <= cost)) continue;
                 dst = {cost, next.slot, visit_s, serial, static_cast<std::uint8_t>(undirected), 0};
@@ -1571,6 +1651,716 @@ public:
         }
         settle_pending_flat();
         return std::nullopt;
+    }
+
+    bool can_run_spine_flat(const std::vector<Cell>& starts, const std::vector<Cell>& ends, std::int64_t& min_col, std::int64_t& max_col, std::int64_t& min_row, std::int64_t& max_row,
+                            std::vector<std::int32_t>& layer_to_slot, std::vector<std::size_t>& slot_to_layer) const {
+        if (spine_half_ <= 0) return false;
+        layer_to_slot.assign(board_.rules.layers.size(), -1);
+        slot_to_layer.clear();
+        for (std::size_t layer = 0; layer < board_.rules.layers.size(); ++layer) {
+            if (!board_.routable(net_, layer)) continue;
+            layer_to_slot[layer] = static_cast<std::int32_t>(slot_to_layer.size());
+            slot_to_layer.push_back(layer);
+        }
+        if (slot_to_layer.empty()) return false;
+        min_col = floor_div(window_.x0 - board_.outline.x0, setup_.pitch) - 1;
+        max_col = floor_div(window_.x1 - board_.outline.x0, setup_.pitch) + 1;
+        min_row = floor_div(window_.y0 - board_.outline.y0, setup_.pitch) - 1;
+        max_row = floor_div(window_.y1 - board_.outline.y0, setup_.pitch) + 1;
+        for (const Cell& cell : starts) {
+            min_col = std::min(min_col, cell.column);
+            max_col = std::max(max_col, cell.column);
+            min_row = std::min(min_row, cell.row);
+            max_row = std::max(max_row, cell.row);
+        }
+        for (const Cell& cell : ends) {
+            min_col = std::min(min_col, cell.column);
+            max_col = std::max(max_col, cell.column);
+            min_row = std::min(min_row, cell.row);
+            max_row = std::max(max_row, cell.row);
+        }
+        if (max_col < min_col || max_row < min_row) return false;
+        const std::uint64_t cols = static_cast<std::uint64_t>(max_col - min_col + 1);
+        const std::uint64_t rows = static_cast<std::uint64_t>(max_row - min_row + 1);
+        const std::uint64_t slots = cols * rows * static_cast<std::uint64_t>(slot_to_layer.size());
+        return slots <= static_cast<std::uint64_t>(constants::spine_flat_limit.value);
+    }
+
+    std::optional<Path> run_spine_flat(const std::vector<Cell>& starts, const std::vector<Cell>& ends) {
+        std::int64_t min_col = 0, max_col = 0, min_row = 0, max_row = 0;
+        std::vector<std::int32_t> layer_to_slot;
+        std::vector<std::size_t> slot_to_layer;
+        if (!can_run_spine_flat(starts, ends, min_col, max_col, min_row, max_row, layer_to_slot, slot_to_layer)) return std::nullopt;
+        const std::size_t cols = static_cast<std::size_t>(max_col - min_col + 1);
+        const std::size_t rows = static_cast<std::size_t>(max_row - min_row + 1);
+        const std::size_t xy_size = cols * rows;
+        const std::size_t cell_slots = slot_to_layer.size() * xy_size;
+        FlatSpineArena& arena = spine_arena;
+        const std::uint32_t legal_s = bump_gen(arena.legal_stamp, arena.legal_gen, cell_slots);
+        const std::uint32_t paired_s = bump_gen(arena.paired_stamp, arena.paired_gen, cell_slots);
+        const std::uint32_t corner_s = bump_gen(arena.corner_stamp, arena.corner_gen, cell_slots);
+        const std::uint32_t drill_s = bump_gen(arena.drill_stamp, arena.drill_gen, xy_size);
+        const std::uint32_t pdrill_s = bump_gen(arena.pdrill_stamp, arena.pdrill_gen, xy_size);
+        const std::uint32_t gate_s = bump_gen(arena.gate_stamp, arena.gate_gen, cell_slots);
+        const std::uint32_t under_s = bound_ ? bump_gen(arena.under_stamp, arena.under_gen, cell_slots) : 0;
+        const std::uint32_t xtalk_s = xtalk_active_ ? bump_gen(arena.xtalk_stamp, arena.xtalk_gen, cell_slots) : 0;
+        if (arena.legal_val.size() < cell_slots) arena.legal_val.resize(cell_slots, 0);
+        if (arena.paired_known.size() < cell_slots) {
+            arena.paired_known.resize(cell_slots, 0);
+            arena.paired_ok.resize(cell_slots, 0);
+        }
+        if (arena.corner_known.size() < cell_slots) {
+            arena.corner_known.resize(cell_slots, 0);
+            arena.corner_ok.resize(cell_slots, 0);
+        }
+        if (arena.drill_val.size() < xy_size) arena.drill_val.resize(xy_size, 0);
+        if (arena.pdrill_known.size() < xy_size) {
+            arena.pdrill_known.resize(xy_size, 0);
+            arena.pdrill_ok.resize(xy_size, 0);
+        }
+        if (arena.gate_val.size() < cell_slots) arena.gate_val.resize(cell_slots, 0);
+        if (bound_ && arena.under_val.size() < cell_slots) arena.under_val.resize(cell_slots, 0);
+        if (xtalk_active_ && arena.xtalk_val.size() < cell_slots) arena.xtalk_val.resize(cell_slots, {});
+        const std::size_t table_min = static_cast<std::size_t>(constants::spine_table_min.value);
+        const std::size_t table_scale = static_cast<std::size_t>(constants::spine_table_scale.value);
+        const std::size_t load_pct = static_cast<std::size_t>(constants::spine_load_percent.value);
+        const std::size_t pct_base = static_cast<std::size_t>(constants::spine_percent_base.value);
+        std::size_t active_cap = table_min;
+        const std::size_t init_need = starts.size() * table_scale;
+        while (active_cap < init_need) active_cap *= 2;
+        std::uint32_t table_s = bump_buckets(arena.table_stamp, arena.buckets, active_cap);
+        arena.nodes.clear();
+        arena.heap.clear();
+        std::unordered_map<std::uint32_t, std::vector<std::size_t>> soft_flat, soft_drill_flat;
+        const std::uint32_t none_node = std::numeric_limits<std::uint32_t>::max();
+        const unsigned hash_shift = static_cast<unsigned>(constants::spine_hash_shift.value);
+        const std::uint64_t hash_mix = static_cast<std::uint64_t>(constants::spine_hash_mix.value);
+        const auto hash_key = [&](std::uint64_t key) -> std::size_t {
+            std::uint64_t h = key;
+            h ^= h >> hash_shift;
+            h *= hash_mix;
+            h ^= h >> (hash_shift / 2);
+            h *= hash_mix;
+            h ^= h >> hash_shift;
+            return static_cast<std::size_t>(h);
+        };
+        const auto lookup = [&](std::uint64_t key) -> std::uint32_t {
+            const std::size_t mask = active_cap - 1;
+            std::size_t pos = hash_key(key) & mask;
+            while (arena.buckets[pos].stamp == table_s) {
+                if (arena.buckets[pos].key == key) return arena.buckets[pos].node;
+                pos = (pos + 1) & mask;
+            }
+            return none_node;
+        };
+        const auto insert_node = [&](std::uint64_t key, const SpineNode& node) -> std::uint32_t {
+            if (arena.nodes.size() * pct_base >= active_cap * load_pct) {
+                active_cap *= 2;
+                table_s = bump_buckets(arena.table_stamp, arena.buckets, active_cap);
+                const std::size_t new_mask = active_cap - 1;
+                for (std::uint32_t idx = 0; idx < static_cast<std::uint32_t>(arena.nodes.size()); ++idx) {
+                    std::size_t p = hash_key(arena.nodes[idx].key) & new_mask;
+                    while (arena.buckets[p].stamp == table_s) p = (p + 1) & new_mask;
+                    arena.buckets[p] = {arena.nodes[idx].key, table_s, idx};
+                }
+            }
+            const std::uint32_t id = static_cast<std::uint32_t>(arena.nodes.size());
+            arena.nodes.push_back(node);
+            const std::size_t mask = active_cap - 1;
+            std::size_t pos = hash_key(key) & mask;
+            while (arena.buckets[pos].stamp == table_s) pos = (pos + 1) & mask;
+            arena.buckets[pos] = {key, table_s, id};
+            return id;
+        };
+        const auto in_bounds = [&](std::int64_t column, std::int64_t row) { return column >= min_col && column <= max_col && row >= min_row && row <= max_row; };
+        const auto xy_of = [&](std::int64_t column, std::int64_t row) -> std::uint32_t {
+            return static_cast<std::uint32_t>(static_cast<std::size_t>(row - min_row) * cols + static_cast<std::size_t>(column - min_col));
+        };
+        const auto slot_of = [&](std::size_t layer, std::uint32_t xy) -> std::uint32_t {
+            return static_cast<std::uint32_t>(static_cast<std::size_t>(layer_to_slot[layer]) * xy_size + static_cast<std::size_t>(xy));
+        };
+        const auto decode = [&](std::uint32_t slot) -> Cell {
+            const std::size_t ls = static_cast<std::size_t>(slot) / xy_size;
+            const std::size_t xy = static_cast<std::size_t>(slot) % xy_size;
+            return Cell{min_col + static_cast<std::int64_t>(xy % cols), min_row + static_cast<std::int64_t>(xy / cols), slot_to_layer[ls]};
+        };
+        const auto pack_key = [&](std::uint32_t slot, int side, int turned) -> std::uint64_t {
+            const std::uint64_t sided = (static_cast<std::uint64_t>(slot) << 2) | static_cast<std::uint64_t>(side == 0 ? 0 : side > 0 ? 1 : 2);
+            return sided * static_cast<std::uint64_t>(2 * directions) + static_cast<std::uint64_t>(turned);
+        };
+        const auto set_gate = [&](std::uint32_t s, std::uint8_t bit) {
+            if (arena.gate_gen[s] != gate_s) {
+                arena.gate_gen[s] = gate_s;
+                arena.gate_val[s] = bit;
+            } else {
+                arena.gate_val[s] = static_cast<std::uint8_t>(arena.gate_val[s] | bit);
+            }
+        };
+        for (const Cell& cell : starts) {
+            if (cell.layer >= layer_to_slot.size() || layer_to_slot[cell.layer] < 0 || !in_bounds(cell.column, cell.row)) continue;
+            if (gated_starts_.count(cell_key(cell)) != 0) set_gate(slot_of(cell.layer, xy_of(cell.column, cell.row)), gate_start);
+        }
+        for (const Cell& cell : ends) {
+            if (cell.layer >= layer_to_slot.size() || layer_to_slot[cell.layer] < 0 || !in_bounds(cell.column, cell.row)) continue;
+            const std::uint32_t s = slot_of(cell.layer, xy_of(cell.column, cell.row));
+            set_gate(s, gate_goal);
+            if (gated_ends_.count(cell_key(cell)) != 0) set_gate(s, gate_end);
+        }
+        const bool has_way = setup_.guide != nullptr && way_ != nullptr && !way_->empty();
+        std::size_t guide_cells = 0;
+        if (has_way) {
+            const GlobalGuide& g = *setup_.guide;
+            std::size_t g_slots = 0;
+            for (const std::int32_t s : g.slot_of)
+                if (s >= 0) g_slots = std::max(g_slots, static_cast<std::size_t>(s) + 1);
+            guide_cells = g_slots * g.rows * g.columns;
+            arena.way_mask.assign(guide_cells, 0);
+            for (const std::uint32_t node : *way_)
+                if (node < guide_cells) arena.way_mask[node] = 1;
+        }
+        const auto stray_spine = [&](const Cell& cell, std::int64_t length) -> std::int64_t {
+            if (!has_way) return 0;
+            const auto node = setup_.guide->node_of(point(cell), cell.layer);
+            if (!node || (*node < guide_cells && arena.way_mask[*node] != 0)) return 0;
+            return length * (static_cast<std::int64_t>(constants::stray_ratio.value) - 1);
+        };
+        const auto xtalk_spine = [&](std::uint32_t slot, const Cell& cell, int heading, std::int64_t length) -> std::int64_t {
+            if (!xtalk_active_) return 0;
+            if (arena.xtalk_gen[slot] != xtalk_s) {
+                arena.xtalk_gen[slot] = xtalk_s;
+                arena.xtalk_val[slot] = world_.xtalk_axes(cell.layer, point(cell), net_, partner_, xtalk_coplanar_, xtalk_broadside_);
+            }
+            return xtalk_cost(arena.xtalk_val[slot], heading, length);
+        };
+        const auto under_spine = [&](std::uint32_t slot, const Cell& cell) -> int {
+            if (arena.under_gen[slot] == under_s) return arena.under_val[slot];
+            const int ground = board_.ground_under(cell.layer, point(cell));
+            arena.under_gen[slot] = under_s;
+            arena.under_val[slot] = ground;
+            return ground;
+        };
+        const auto parts_spine = [&](std::uint32_t from_slot, const Cell& from, std::uint32_t to_slot, const Cell& to) -> bool {
+            const int before = under_spine(from_slot, from), after = under_spine(to_slot, to);
+            if (before > 0 && after == 0) return !board_.gap_holds(to.layer, point(to), net_);
+            if (before > 0 ? after != before : before < 0 && after < 0) return true;
+            if (before > 0) {
+                const Point p0 = point(from), p1 = point(to);
+                const Point mid{(p0.x + p1.x) / 2, (p0.y + p1.y) / 2};
+                const int middle = board_.ground_under(to.layer, mid);
+                if (middle == 0 ? !board_.gap_holds(to.layer, mid, net_) : middle != before) return true;
+                if (spine_half_ > 0 && pair_offset_ > 0) {
+                    const double span = length_of(p0, p1);
+                    if (span > 0) {
+                        const Nm ox = static_cast<Nm>(std::llround(-static_cast<double>(p1.y - p0.y) / span * static_cast<double>(pair_offset_)));
+                        const Nm oy = static_cast<Nm>(std::llround(static_cast<double>(p1.x - p0.x) / span * static_cast<double>(pair_offset_)));
+                        for (const Point base : {mid, p1})
+                            for (const Nm s : {Nm{-1}, Nm{1}}) {
+                                const Point probe{base.x + s * ox, base.y + s * oy};
+                                const int g = board_.ground_under(to.layer, probe);
+                                if (g == 0 ? !board_.gap_holds(to.layer, probe, net_) : g != before) return true;
+                            }
+                    }
+                }
+            }
+            return false;
+        };
+        const auto open_spine = [&](std::uint32_t slot, const Cell& cell) -> bool {
+            if (arena.legal_gen[slot] == legal_s) return (arena.legal_val[slot] & val_free) != 0;
+            const Point at = point(cell);
+            std::uint8_t val = 0;
+            if (at.x >= window_.x0 && at.x <= window_.x1 && at.y >= window_.y0 && at.y <= window_.y1) {
+                const Item probe = own({ItemKind::track, net_, cell.layer, cell.layer, disc(at, half_at(cell) + sag_), 0, {}, 0});
+                if (within(probe.shape, board_.outline, board_.rules.edge_clearance)) {
+                    world_.conflicts_into(probe, arena.scratch, partner_);
+                    if (arena.scratch.empty()) {
+                        if (!shunned(probe)) val = val_free;
+                    } else {
+                        for (const std::size_t id : arena.scratch) blockers_.insert(id);
+                        if (soft(arena.scratch) && !shunned(probe)) {
+                            val = static_cast<std::uint8_t>(val_free | val_soft);
+                            soft_flat[slot] = arena.scratch;
+                        }
+                    }
+                }
+            }
+            arena.legal_gen[slot] = legal_s;
+            arena.legal_val[slot] = val;
+            return (val & val_free) != 0;
+        };
+        const auto crossing_spine = [&](std::uint32_t from_slot, std::uint32_t to_slot) -> std::int64_t {
+            if (arena.legal_gen[to_slot] != legal_s || (arena.legal_val[to_slot] & val_soft) == 0) return 0;
+            const auto found = soft_flat.find(to_slot);
+            if (found == soft_flat.end()) return 0;
+            if (arena.legal_gen[from_slot] != legal_s || (arena.legal_val[from_slot] & val_soft) == 0) return ride_ + toll(found->second, nullptr);
+            const auto before = soft_flat.find(from_slot);
+            return ride_ + toll(found->second, before == soft_flat.end() ? nullptr : &before->second);
+        };
+        const auto pair_clear_spine = [&](std::uint32_t slot, const Cell& cell, int heading, int side) -> bool {
+            const std::uint16_t bit = static_cast<std::uint16_t>(std::uint16_t{1} << (static_cast<unsigned>(heading) * 2u + (side > 0 ? 1u : 0u)));
+            if (arena.paired_gen[slot] != paired_s) {
+                arena.paired_gen[slot] = paired_s;
+                arena.paired_known[slot] = 0;
+                arena.paired_ok[slot] = 0;
+            } else if ((arena.paired_known[slot] & bit) != 0) {
+                return (arena.paired_ok[slot] & bit) != 0;
+            }
+            const Point at = point(cell);
+            bool clear = true;
+            for (const int which : {1, -1}) {
+                const double by = static_cast<double>(side * which) * static_cast<double>(pair_offset_);
+                const Point centre = beside(at, heading, by);
+                const Item probe{ItemKind::track, which > 0 ? net_ : partner_, cell.layer, cell.layer, disc(centre, pair_half_ + pair_sag_), 0, {}, 0};
+                if (barred_at(centre, cell.layer) || !world_.clear_of(probe)) {
+                    clear = false;
+                    break;
+                }
+            }
+            arena.paired_known[slot] = static_cast<std::uint16_t>(arena.paired_known[slot] | bit);
+            if (clear) arena.paired_ok[slot] = static_cast<std::uint16_t>(arena.paired_ok[slot] | bit);
+            return clear;
+        };
+        const auto corner_clear_spine = [&](std::uint32_t slot, const Cell& cell, int from, int to, int side) -> bool {
+            const int diff = (to - from + directions) % directions;
+            const unsigned d_idx = diff == 1 ? 0u : diff == 2 ? 1u : diff == directions - 1 ? 2u : (2u + 1u);
+            const unsigned shift = (static_cast<unsigned>(from) * 2u + (side > 0 ? 1u : 0u)) * (2u + 2u) + d_idx;
+            const std::uint64_t bit = std::uint64_t{1} << shift;
+            if (arena.corner_gen[slot] != corner_s) {
+                arena.corner_gen[slot] = corner_s;
+                arena.corner_known[slot] = 0;
+                arena.corner_ok[slot] = 0;
+            } else if ((arena.corner_known[slot] & bit) != 0) {
+                return (arena.corner_ok[slot] & bit) != 0;
+            }
+            const Point at = point(cell), origin{0, 0};
+            const Point before = beside(origin, from, static_cast<double>(pair_offset_)), after = beside(origin, to, static_cast<double>(pair_offset_));
+            const double reach = static_cast<double>(pair_offset_) * static_cast<double>(pair_offset_);
+            const double scale = reach / (reach + static_cast<double>(before.x) * static_cast<double>(after.x) + static_cast<double>(before.y) * static_cast<double>(after.y));
+            bool clear = true;
+            for (const int which : {1, -1}) {
+                const double by = static_cast<double>(side * which) * scale;
+                const Point centre{at.x + static_cast<Nm>(std::llround(static_cast<double>(before.x + after.x) * by)),
+                                   at.y + static_cast<Nm>(std::llround(static_cast<double>(before.y + after.y) * by))};
+                const Item probe{ItemKind::track, which > 0 ? net_ : partner_, cell.layer, cell.layer, disc(centre, pair_half_ + pair_sag_), 0, {}, 0};
+                if (barred_at(centre, cell.layer) || !world_.clear_of(probe)) {
+                    clear = false;
+                    break;
+                }
+            }
+            arena.corner_known[slot] |= bit;
+            if (clear) arena.corner_ok[slot] |= bit;
+            return clear;
+        };
+        const auto via_fits_spine = [&](std::uint32_t xy, const Cell& cell) -> bool {
+            if (arena.drill_gen[xy] == drill_s) return (arena.drill_val[xy] & val_free) != 0;
+            const Item probe = drill_probe(cell);
+            const bool inside = within(probe.shape, board_.outline, board_.rules.edge_clearance);
+            bool free = inside && drill_room(cell, probe);
+            std::uint8_t val = 0;
+            if (free) {
+                const std::vector<std::size_t> found = drill_conflicts(probe);
+                const bool clashes = !found.empty() && !soft(found);
+                if (clashes) {
+                    free = false;
+                    for (const std::size_t id : found) blockers_.insert(id);
+                } else if (!world_.pierces_safely(probe)) {
+                    free = false;
+                } else {
+                    for (const std::size_t id : found) blockers_.insert(id);
+                    if (!found.empty()) {
+                        val = static_cast<std::uint8_t>(val_free | val_soft);
+                        soft_drill_flat[xy] = found;
+                    } else {
+                        val = val_free;
+                    }
+                    if (!world_.has_pad_mask_dam(probe, static_cast<Nm>(constants::pad_mask_dam.value)))
+                        val = static_cast<std::uint8_t>(val | val_tight_dam);
+                }
+            }
+            arena.drill_gen[xy] = drill_s;
+            arena.drill_val[xy] = val;
+            return (val & val_free) != 0;
+        };
+        const auto dam_toll_spine = [&](std::uint32_t xy) -> std::int64_t {
+            return arena.drill_gen[xy] == drill_s && (arena.drill_val[xy] & val_tight_dam) != 0 ? pad_dam_toll_ : 0;
+        };
+        const auto pair_drills_spine = [&](std::uint32_t xy, const Cell& hub, int heading, int side) -> bool {
+            const std::uint16_t bit = static_cast<std::uint16_t>(std::uint16_t{1} << (static_cast<unsigned>(heading) * 2u + (side > 0 ? 1u : 0u)));
+            if (arena.pdrill_gen[xy] != pdrill_s) {
+                arena.pdrill_gen[xy] = pdrill_s;
+                arena.pdrill_known[xy] = 0;
+                arena.pdrill_ok[xy] = 0;
+            } else if ((arena.pdrill_known[xy] & bit) != 0) {
+                return (arena.pdrill_ok[xy] & bit) != 0;
+            }
+            const Point at = point(hub);
+            std::array<Item, 2> probes;
+            std::array<bool, 2> open{};
+            for (std::size_t index = 0; index < probes.size(); ++index) {
+                const int which = index == 0 ? 1 : -1;
+                const double by = static_cast<double>(side * which) * static_cast<double>(pair_apart_) / 2;
+                probes[index] = via(board_, which > 0 ? net_ : partner_, beside(at, heading, by));
+                const Item& probe = probes[index];
+                open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe);
+            }
+            bool clear = open[0] && open[1];
+            for (std::size_t index = 0; index < probes.size(); ++index) {
+                if (!open[index] || (!clear && world_.guard_quiet(probes[index]))) continue;
+                if (!world_.pierces_safely(probes[index])) clear = false;
+            }
+            arena.pdrill_known[xy] = static_cast<std::uint16_t>(arena.pdrill_known[xy] | bit);
+            if (clear) arena.pdrill_ok[xy] = static_cast<std::uint16_t>(arena.pdrill_ok[xy] | bit);
+            return clear;
+        };
+        const auto clear_of_drills_spine = [&](const Cell& cell, int heading, int side, const SpineNode& from) -> bool {
+            const Point at = point(cell);
+            const double reach = static_cast<double>(side) * static_cast<double>(pair_offset_);
+            return length_of(beside(at, heading, reach), from.second_drill) >= static_cast<double>(pair_keep_) &&
+                   length_of(beside(at, heading, -reach), from.first_drill) >= static_cast<double>(pair_keep_);
+        };
+        const auto estimate_spine = [&](const Cell& cell) -> std::int64_t {
+            const Point at = point(cell);
+            const std::int64_t dx = std::abs(at.x - end_to_.x) / setup_.pitch;
+            const std::int64_t dy = std::abs(at.y - end_to_.y) / setup_.pitch;
+            return straight * std::max(dx, dy) + (diagonal - straight) * std::min(dx, dy);
+        };
+        const auto trace_spine = [&](std::uint32_t end_node) -> Path {
+            Path path;
+            std::vector<std::uint32_t> chain;
+            for (std::uint32_t idx = end_node;; idx = arena.nodes[idx].parent) {
+                chain.push_back(idx);
+                if ((arena.nodes[idx].flags & flag_start) != 0) break;
+            }
+            for (const std::uint32_t idx : chain) {
+                const SpineNode& node = arena.nodes[idx];
+                if (arena.legal_gen[node.slot] == legal_s && (arena.legal_val[node.slot] & val_soft) != 0) {
+                    const auto found = soft_flat.find(node.slot);
+                    if (found != soft_flat.end())
+                        for (const std::size_t id : found->second)
+                            if (std::find(crossed_.begin(), crossed_.end(), id) == crossed_.end()) crossed_.push_back(id);
+                }
+                if ((node.flags & flag_jumped) != 0) {
+                    const std::uint32_t hxy = static_cast<std::uint32_t>(static_cast<std::size_t>(node.hub_slot) % xy_size);
+                    if (arena.drill_gen[hxy] == drill_s && (arena.drill_val[hxy] & val_soft) != 0) {
+                        const auto found = soft_drill_flat.find(hxy);
+                        if (found != soft_drill_flat.end())
+                            for (const std::size_t id : found->second)
+                                if (std::find(crossed_.begin(), crossed_.end(), id) == crossed_.end()) crossed_.push_back(id);
+                    }
+                }
+            }
+            std::reverse(chain.begin(), chain.end());
+            std::vector<Cell> cells;
+            cells.reserve(chain.size());
+            for (const std::uint32_t idx : chain) cells.push_back(decode(arena.nodes[idx].slot));
+            std::size_t from = 0;
+            const auto flush = [&](std::size_t to) {
+                if (to == from) return;
+                const Point a = point(cells[from]), b = point(cells[to]);
+                Nm half = halves_[cells[from].layer];
+                for (std::size_t step = from; step <= to; ++step) half = std::min(half, half_at(cells[step]));
+                path.items.push_back(own({ItemKind::track, net_, cells[from].layer, cells[from].layer, capsule(a, b, half), 0, {}, 0}));
+                path.least_width = path.least_width == 0 ? 2 * half : std::min(path.least_width, 2 * half);
+                path.length += length_of(a, b);
+                from = to;
+            };
+            for (std::size_t index = 1; index < chain.size(); ++index) {
+                const SpineNode& cur = arena.nodes[chain[index]];
+                if (cells[index].layer != cells[index - 1].layer) {
+                    flush(index - 1);
+                    if ((cur.flags & flag_jumped) != 0) {
+                        const Point before = point(cells[index - 1]), hub = point(decode(cur.hub_slot)), after = point(cells[index]);
+                        path.items.push_back(own({ItemKind::track, net_, cells[index - 1].layer, cells[index - 1].layer, capsule(before, hub, half_at(cells[index - 1])), 0, {}, 0}));
+                        path.items.push_back(own(via(board_, net_, hub)));
+                        path.items.push_back(own({ItemKind::track, net_, cells[index].layer, cells[index].layer, capsule(hub, after, half_at(cells[index])), 0, {}, 0}));
+                        path.length += length_of(before, hub) + length_of(hub, after);
+                    } else {
+                        path.items.push_back(own(via(board_, net_, point(cells[index]))));
+                    }
+                    ++path.vias;
+                    from = index;
+                    continue;
+                }
+                if (index + 1 < chain.size() && cells[index + 1].layer == cells[index].layer &&
+                    arena.nodes[chain[index + 1]].heading == cur.heading &&
+                    half_at(cells[index + 1]) == half_at(cells[index]) && half_at(cells[index]) == half_at(cells[index - 1]))
+                    continue;
+                flush(index);
+            }
+            return path;
+        };
+        const auto heap_push = [&](const SpineOpen& item) {
+            arena.heap.push_back(item);
+            std::push_heap(arena.heap.begin(), arena.heap.end(), std::greater<SpineOpen>{});
+        };
+        const auto heap_pop = [&]() -> SpineOpen {
+            std::pop_heap(arena.heap.begin(), arena.heap.end(), std::greater<SpineOpen>{});
+            SpineOpen top = arena.heap.back();
+            arena.heap.pop_back();
+            return top;
+        };
+        std::uint64_t serial = 0;
+        std::vector<Cell> sound;
+        for (const Cell& cell : starts) {
+            if (cell.layer >= layer_to_slot.size() || layer_to_slot[cell.layer] < 0 || !in_bounds(cell.column, cell.row)) continue;
+            const std::uint32_t s = slot_of(cell.layer, xy_of(cell.column, cell.row));
+            if (open_spine(s, cell)) sound.push_back(cell);
+        }
+        for (const Cell& cell : sound.empty() ? starts : sound) {
+            if (cell.layer >= layer_to_slot.size() || layer_to_slot[cell.layer] < 0 || !in_bounds(cell.column, cell.row)) continue;
+            const std::uint32_t s = slot_of(cell.layer, xy_of(cell.column, cell.row));
+            const std::uint64_t skey = pack_key(s, 0, turned_at(cell, undirected));
+            if (lookup(skey) != none_node) continue;
+            if (arena.legal_gen[s] != legal_s) {
+                arena.legal_gen[s] = legal_s;
+                arena.legal_val[s] = val_free;
+            } else {
+                arena.legal_val[s] = static_cast<std::uint8_t>(arena.legal_val[s] | val_free);
+            }
+            const std::int64_t cost = end_toll(cell, end_from_);
+            SpineNode first;
+            first.key = skey;
+            first.cost = cost;
+            first.slot = s;
+            first.heading = static_cast<std::uint8_t>(undirected);
+            first.flags = flag_start;
+            const std::uint32_t id = insert_node(skey, first);
+            arena.nodes[id].parent = id;
+            heap_push({cost + greed_ * estimate_spine(cell) / greed_base, serial++, id});
+        }
+        const std::pair<std::size_t, std::size_t> layers = *span();
+        const std::size_t low = layers.first, high = layers.second;
+        const bool has_lanes = !lanes_.empty();
+        std::optional<Path> best;
+        std::int64_t best_cost = 0;
+        while (!arena.heap.empty()) {
+            const SpineOpen peek = arena.heap.front();
+            if (best && peek.estimate >= best_cost) return best;
+            const SpineOpen next = heap_pop();
+            SpineNode& visit = arena.nodes[next.node];
+            if ((visit.flags & flag_closed) != 0) continue;
+            visit.flags = static_cast<std::uint8_t>(visit.flags | flag_closed);
+            if (++opened_ > setup_.budget) {
+                exhausted_ = !best;
+                return best;
+            }
+            const SpineNode here = visit;
+            const Cell here_cell = decode(here.slot);
+            const int here_heading = static_cast<int>(here.heading);
+            const bool here_start = (here.flags & flag_start) != 0;
+            const bool here_drilled = (here.flags & flag_drilled) != 0;
+            const std::uint8_t here_gate = arena.gate_gen[here.slot] == gate_s ? arena.gate_val[here.slot] : 0;
+            const auto arriving_ok = [&]() {
+                if (!oriented_ || !tolled_ends_ || (here_gate & gate_end) != 0) return true;
+                const Point gp = point(here_cell);
+                if (length_of(gp, end_to_) < static_cast<double>(setup_.pitch)) return true;
+                const std::size_t h = static_cast<std::size_t>(here_heading);
+                return static_cast<Nm>(step_x[h]) * (end_to_.x - gp.x) + static_cast<Nm>(step_y[h]) * (end_to_.y - gp.y) >= 0;
+            };
+            if ((here_gate & gate_goal) != 0 &&
+                (!oriented_ || (here_heading != undirected && here.side != 0 && here.straight_steps >= least_run_ &&
+                                facing(here_heading, far_axis_) == static_cast<int>(here.side) &&
+                                ((here_gate & gate_end) == 0 ? arriving_ok() : here_heading == end_heading_)))) {
+                if (!tolled_ends_) return trace_spine(next.node);
+                const std::int64_t cost = here.cost + end_toll(here_cell, end_to_);
+                if (!best || cost < best_cost) {
+                    crossed_.clear();
+                    best = trace_spine(next.node);
+                    best_cost = cost;
+                }
+            }
+            for (int heading = 0; heading < directions; ++heading) {
+                int bend = 0;
+                if (here_heading != undirected) {
+                    bend = std::abs(heading - here_heading);
+                    bend = std::min(bend, directions - bend);
+                    if (bend > sharpest) continue;
+                    if (bend > 0 && here.straight_steps < least_run_) continue;
+                }
+                if (here_start) {
+                    if ((here_gate & gate_start) != 0) {
+                        if (heading != start_heading_) continue;
+                    } else if (oriented_ && tolled_ends_) {
+                        const Point sp = point(here_cell);
+                        if (length_of(sp, end_from_) >= static_cast<double>(setup_.pitch)) {
+                            const std::size_t h = static_cast<std::size_t>(heading);
+                            if (static_cast<Nm>(step_x[h]) * (sp.x - end_from_.x) + static_cast<Nm>(step_y[h]) * (sp.y - end_from_.y) < 0) continue;
+                        }
+                    }
+                }
+                const std::int64_t nc = here_cell.column + step_x[static_cast<std::size_t>(heading)];
+                const std::int64_t nr = here_cell.row + step_y[static_cast<std::size_t>(heading)];
+                if (!in_bounds(nc, nr)) continue;
+                const Cell cell{nc, nr, here_cell.layer};
+                const std::uint32_t nxy = xy_of(nc, nr);
+                const std::uint32_t ns = slot_of(here_cell.layer, nxy);
+                const bool is_goal = arena.gate_gen[ns] == gate_s && (arena.gate_val[ns] & gate_goal) != 0;
+                if ((oriented_ || !is_goal) && has_lanes && barred(cell)) continue;
+                if ((!is_goal || !setup_.sense.empty()) && !open_spine(ns, cell)) continue;
+                if (bound_ && parts_spine(here.slot, here_cell, ns, cell)) continue;
+                int side = static_cast<int>(here.side);
+                if (oriented_) {
+                    if (side == 0) side = facing(heading, near_axis_);
+                    if (side == 0 || !pair_clear_spine(ns, cell, heading, side)) continue;
+                    if (here_drilled && !clear_of_drills_spine(cell, heading, side, here)) continue;
+                    if (here_heading == undirected && !pair_clear_spine(here.slot, here_cell, heading, side)) continue;
+                    if (bend > 0 && !corner_clear_spine(here.slot, here_cell, here_heading, heading, side)) continue;
+                }
+                const std::int64_t step_len = heading % 2 == 0 ? straight : diagonal;
+                const std::int64_t cost = here.cost + step_len + bend * turn_ + crossing_spine(here.slot, ns) + stray_spine(cell, step_len) + hist_step(cell, step_len) +
+                                          xtalk_spine(ns, cell, heading, step_len);
+                const std::uint64_t skey = pack_key(ns, side, turned_at(cell, heading));
+                const std::uint32_t existing = lookup(skey);
+                if (existing != none_node) {
+                    SpineNode& dst = arena.nodes[existing];
+                    if ((dst.flags & flag_closed) != 0 || dst.cost <= cost) continue;
+                    dst.cost = cost;
+                    dst.parent = next.node;
+                    dst.heading = static_cast<std::uint8_t>(heading);
+                    dst.side = static_cast<std::int8_t>(side);
+                    dst.hub_slot = 0;
+                    dst.straight_steps = heading == here_heading ? here.straight_steps + 1 : 1;
+                    dst.since_via = here_drilled ? here.since_via + step_len : 0;
+                    dst.first_drill = here.first_drill;
+                    dst.second_drill = here.second_drill;
+                    dst.flags = here_drilled ? flag_drilled : 0;
+                    heap_push({cost + greed_ * estimate_spine(cell) / greed_base, serial++, existing});
+                } else {
+                    SpineNode fresh;
+                    fresh.key = skey;
+                    fresh.cost = cost;
+                    fresh.parent = next.node;
+                    fresh.slot = ns;
+                    fresh.heading = static_cast<std::uint8_t>(heading);
+                    fresh.side = static_cast<std::int8_t>(side);
+                    fresh.straight_steps = heading == here_heading ? here.straight_steps + 1 : 1;
+                    fresh.since_via = here_drilled ? here.since_via + step_len : 0;
+                    fresh.first_drill = here.first_drill;
+                    fresh.second_drill = here.second_drill;
+                    fresh.flags = here_drilled ? flag_drilled : 0;
+                    const std::uint32_t id = insert_node(skey, fresh);
+                    heap_push({cost + greed_ * estimate_spine(cell) / greed_base, serial++, id});
+                }
+            }
+            if (spine_via_ == 0 || here_start || here_heading == undirected || here_cell.layer < low || here_cell.layer > high) continue;
+            const std::int64_t run_steps = (spine_run_ + setup_.pitch - 1) / setup_.pitch;
+            const std::size_t way = static_cast<std::size_t>(here_heading);
+            const std::int64_t hc = here_cell.column + run_steps * step_x[way];
+            const std::int64_t hr = here_cell.row + run_steps * step_y[way];
+            if (!in_bounds(hc, hr)) continue;
+            const Cell hub{hc, hr, here_cell.layer};
+            const std::uint32_t hub_xy = xy_of(hc, hr);
+            const std::uint32_t hub_slot = slot_of(here_cell.layer, hub_xy);
+            const int here_side = static_cast<int>(here.side);
+            bool clear = true;
+            for (std::int64_t step = 1; clear && step <= run_steps; ++step) {
+                const std::int64_t sc = here_cell.column + step * step_x[way];
+                const std::int64_t sr = here_cell.row + step * step_y[way];
+                if (!in_bounds(sc, sr)) {
+                    clear = false;
+                    break;
+                }
+                const Cell scell{sc, sr, here_cell.layer};
+                const std::uint32_t sslot = slot_of(here_cell.layer, xy_of(sc, sr));
+                clear = open_spine(sslot, scell) && (!has_lanes || !barred(scell)) && (!oriented_ || pair_clear_spine(sslot, scell, here_heading, here_side)) &&
+                        !(bound_ && parts_spine(here.slot, here_cell, sslot, scell));
+            }
+            if (!clear || !via_fits_spine(hub_xy, hub)) continue;
+            const std::int64_t hop_penalty = (here_drilled && here.since_via < min_hop_cost_) ? via_ : 0;
+            const std::int64_t hub_dam = dam_toll_spine(hub_xy);
+            const std::int64_t leg_in = run_steps * (here_heading % 2 == 0 ? straight : diagonal);
+            for (const int delta : {0, 1, -1, 2, -2, directions / 2}) {
+                if (delta != 0 && !oriented_) continue;
+                const int out = (here_heading + delta + directions) % directions;
+                const bool back = delta == directions / 2;
+                const int side = back ? -here_side : here_side;
+                const int via_h = (delta == 2 || delta == -2) ? (here_heading + delta / 2 + directions) % directions : here_heading;
+                if (!pair_drills_spine(hub_xy, hub, via_h, here_side)) continue;
+                const double apart_d = static_cast<double>(here_side) * static_cast<double>(pair_apart_) / 2;
+                const Point hub_pt = point(hub);
+                const Point first_via = beside(hub_pt, via_h, apart_d), second_via = beside(hub_pt, via_h, -apart_d);
+                if (here_drilled && (length_of(first_via, here.first_drill) < static_cast<double>(pair_apart_) || length_of(first_via, here.second_drill) < static_cast<double>(pair_apart_) ||
+                                     length_of(second_via, here.first_drill) < static_cast<double>(pair_apart_) || length_of(second_via, here.second_drill) < static_cast<double>(pair_apart_)))
+                    continue;
+                if (bound_) {
+                    const double off = static_cast<double>(here_side) * static_cast<double>(pair_offset_);
+                    if (!bound_segment_clear(beside(hub_pt, here_heading, off), first_via, here_cell.layer) ||
+                        !bound_segment_clear(beside(hub_pt, here_heading, -off), second_via, here_cell.layer))
+                        continue;
+                }
+                const std::size_t leave = static_cast<std::size_t>(out);
+                const int turn_steps = back ? 0 : std::abs(delta);
+                const std::int64_t lc = hub.column + run_steps * step_x[leave];
+                const std::int64_t lr = hub.row + run_steps * step_y[leave];
+                if (!in_bounds(lc, lr)) continue;
+                const std::uint32_t land_xy = xy_of(lc, lr);
+                const std::int64_t leg_out = run_steps * (out % 2 == 0 ? straight : diagonal);
+                for (std::size_t layer = low; layer <= high; ++layer) {
+                    if (layer == here_cell.layer || layer_to_slot[layer] < 0) continue;
+                    if (bound_) {
+                        const double out_off = static_cast<double>(side) * static_cast<double>(pair_offset_);
+                        if (!bound_segment_clear(first_via, beside(hub_pt, out, out_off), layer) ||
+                            !bound_segment_clear(second_via, beside(hub_pt, out, -out_off), layer))
+                            continue;
+                    }
+                    bool passes = true;
+                    Cell prev{hub.column, hub.row, layer};
+                    std::uint32_t prev_slot = slot_of(layer, hub_xy);
+                    for (std::int64_t step = 0; passes && step <= run_steps; ++step) {
+                        const std::int64_t sc = hub.column + step * step_x[leave];
+                        const std::int64_t sr = hub.row + step * step_y[leave];
+                        if (!in_bounds(sc, sr)) {
+                            passes = false;
+                            break;
+                        }
+                        const Cell cell{sc, sr, layer};
+                        const std::uint32_t sslot = slot_of(layer, xy_of(sc, sr));
+                        passes = open_spine(sslot, cell) && (!has_lanes || !barred(cell)) && (!oriented_ || pair_clear_spine(sslot, cell, out, side)) &&
+                                 (step == 0 || !(bound_ && parts_spine(prev_slot, prev, sslot, cell)));
+                        prev = cell;
+                        prev_slot = sslot;
+                    }
+                    if (!passes) continue;
+                    const Cell landing{lc, lr, layer};
+                    const std::uint32_t land_slot = slot_of(layer, land_xy);
+                    const std::uint64_t skey = pack_key(land_slot, side, turned_at(landing, out));
+                    const std::int64_t cost = here.cost + via_ + hop_penalty + leg_in + leg_out + turn_steps * turn_ + hub_dam;
+                    const std::uint32_t existing = lookup(skey);
+                    if (existing != none_node) {
+                        SpineNode& dst = arena.nodes[existing];
+                        if ((dst.flags & flag_closed) != 0 || dst.cost <= cost) continue;
+                        dst.cost = cost;
+                        dst.parent = next.node;
+                        dst.heading = static_cast<std::uint8_t>(out);
+                        dst.side = static_cast<std::int8_t>(side);
+                        dst.hub_slot = hub_slot;
+                        dst.straight_steps = delta == 0 ? here.straight_steps + 2 * run_steps : run_steps;
+                        dst.since_via = leg_out;
+                        dst.first_drill = first_via;
+                        dst.second_drill = second_via;
+                        dst.flags = static_cast<std::uint8_t>(flag_jumped | flag_drilled);
+                        heap_push({cost + greed_ * estimate_spine(landing) / greed_base, serial++, existing});
+                    } else {
+                        SpineNode fresh;
+                        fresh.key = skey;
+                        fresh.cost = cost;
+                        fresh.parent = next.node;
+                        fresh.slot = land_slot;
+                        fresh.heading = static_cast<std::uint8_t>(out);
+                        fresh.side = static_cast<std::int8_t>(side);
+                        fresh.hub_slot = hub_slot;
+                        fresh.straight_steps = delta == 0 ? here.straight_steps + 2 * run_steps : run_steps;
+                        fresh.since_via = leg_out;
+                        fresh.first_drill = first_via;
+                        fresh.second_drill = second_via;
+                        fresh.flags = static_cast<std::uint8_t>(flag_jumped | flag_drilled);
+                        const std::uint32_t id = insert_node(skey, fresh);
+                        heap_push({cost + greed_ * estimate_spine(landing) / greed_base, serial++, id});
+                    }
+                }
+            }
+        }
+        return best;
     }
 
     void set_window(const Box& window) {
@@ -1627,9 +2417,10 @@ private:
     std::vector<Nm> needs_, halves_;
     std::vector<std::size_t> shunned_;
     Nm clearance_ = 0;
-    std::int64_t turn_ = 0, via_ = 0, greed_ = 0, cross_ = 0, ride_ = 0;
+    std::int64_t turn_ = 0, via_ = 0, greed_ = 0, cross_ = 0, ride_ = 0, pad_dam_toll_ = 0, min_hop_cost_ = 0;
     Box window_;
-    std::unordered_map<Key, bool> legal_, drill_;
+    std::unordered_map<Key, bool> legal_;
+    std::unordered_map<Key, std::uint8_t> drill_;
     std::unordered_set<Key> noted_;
     std::unordered_map<Key, std::vector<std::size_t>> lanes_, soft_, soft_drill_;
     std::unordered_map<Key, int> under_;
@@ -1818,28 +2609,122 @@ bool snap_allowed(const World& world, const SearchSetup& setup, const Item& item
 
 void snap_end_to_point(const World& world, const SearchSetup& setup, Path& path, bool at_start, Point target) {
     if (path.items.empty()) return;
-    Item& seg = at_start ? path.items.front() : path.items.back();
-    if (seg.kind != ItemKind::track || seg.shape.count < 2) return;
-    const Point end_pt = at_start ? seg.shape.core[0] : seg.shape.core[1];
-    const Point other_pt = at_start ? seg.shape.core[1] : seg.shape.core[0];
+    const Item proto = at_start ? path.items.front() : path.items.back();
+    if (proto.kind != ItemKind::track || proto.shape.count < 2) return;
+    const Point end_pt = at_start ? proto.shape.core[0] : proto.shape.core[1];
+    const Point other_pt = at_start ? proto.shape.core[1] : proto.shape.core[0];
     if (end_pt == target || other_pt == target) return;
-    const Nm cross = (end_pt.x - other_pt.x) * (target.y - end_pt.y) - (end_pt.y - other_pt.y) * (target.x - end_pt.x);
-    const Nm dot = (end_pt.x - other_pt.x) * (target.x - other_pt.x) + (end_pt.y - other_pt.y) * (target.y - other_pt.y);
-    if (cross == 0 && dot > 0) {
-        Item extended = seg;
-        extended.shape = at_start ? capsule(target, other_pt, seg.shape.radius) : capsule(other_pt, target, seg.shape.radius);
+    const auto cross_vec = [](Nm ax, Nm ay, Nm bx, Nm by) -> __int128 {
+        return static_cast<__int128>(ax) * static_cast<__int128>(by) - static_cast<__int128>(ay) * static_cast<__int128>(bx);
+    };
+    const auto dot_vec = [](Nm ax, Nm ay, Nm bx, Nm by) -> __int128 {
+        return static_cast<__int128>(ax) * static_cast<__int128>(bx) + static_cast<__int128>(ay) * static_cast<__int128>(by);
+    };
+    const auto make_seg = [&](Point a, Point b) {
+        Item item = proto;
+        item.shape = capsule(a, b, proto.shape.radius);
+        return item;
+    };
+    const auto commit_one = [&](Point anchor, Point next) -> bool {
+        const Item replaced = at_start ? make_seg(anchor, other_pt) : make_seg(other_pt, anchor);
+        const Item leg = at_start ? make_seg(next, anchor) : make_seg(anchor, next);
+        if (anchor != end_pt && !snap_allowed(world, setup, replaced)) return false;
+        if (!snap_allowed(world, setup, leg)) return false;
+        if (anchor != end_pt) {
+            (at_start ? path.items.front() : path.items.back()) = replaced;
+            path.length += length_of(other_pt, anchor) - length_of(other_pt, end_pt);
+        }
+        if (at_start) path.items.insert(path.items.begin(), leg);
+        else path.items.push_back(leg);
+        path.length += length_of(anchor, next);
+        return true;
+    };
+    const auto commit_two = [&](Point anchor, Point mid, Point next) -> bool {
+        const Item replaced = at_start ? make_seg(anchor, other_pt) : make_seg(other_pt, anchor);
+        const Item leg1 = at_start ? make_seg(mid, anchor) : make_seg(anchor, mid);
+        const Item leg2 = at_start ? make_seg(next, mid) : make_seg(mid, next);
+        if (anchor != end_pt && !snap_allowed(world, setup, replaced)) return false;
+        if (!snap_allowed(world, setup, leg1) || !snap_allowed(world, setup, leg2)) return false;
+        if (anchor != end_pt) {
+            (at_start ? path.items.front() : path.items.back()) = replaced;
+            path.length += length_of(other_pt, anchor) - length_of(other_pt, end_pt);
+        }
+        if (at_start) {
+            const std::array<Item, 2> added{leg2, leg1};
+            path.items.insert(path.items.begin(), added.begin(), added.end());
+        } else {
+            path.items.push_back(leg1);
+            path.items.push_back(leg2);
+        }
+        path.length += length_of(anchor, mid) + length_of(mid, next);
+        return true;
+    };
+    const Nm vx = end_pt.x - other_pt.x, vy = end_pt.y - other_pt.y;
+    const __int128 cross = cross_vec(vx, vy, target.x - end_pt.x, target.y - end_pt.y);
+    const __int128 dot_from_other = dot_vec(vx, vy, target.x - other_pt.x, target.y - other_pt.y);
+    const __int128 dot_from_end = dot_vec(vx, vy, target.x - end_pt.x, target.y - end_pt.y);
+    if (cross == 0 && dot_from_other > 0) {
+        const Item extended = at_start ? make_seg(target, other_pt) : make_seg(other_pt, target);
         if (snap_allowed(world, setup, extended)) {
             path.length += length_of(other_pt, target) - length_of(other_pt, end_pt);
-            seg = extended;
+            (at_start ? path.items.front() : path.items.back()) = extended;
             return;
         }
     }
-    Item snap = seg;
-    snap.shape = at_start ? capsule(target, end_pt, seg.shape.radius) : capsule(end_pt, target, seg.shape.radius);
-    if (!snap_allowed(world, setup, snap)) return;
-    if (at_start) path.items.insert(path.items.begin(), snap);
-    else path.items.push_back(snap);
-    path.length += length_of(end_pt, target);
+    const auto try_octilinear = [&](Point anchor, bool allow_merge) -> bool {
+        const Nm dx = target.x - anchor.x, dy = target.y - anchor.y;
+        const Nm adx = std::abs(dx), ady = std::abs(dy);
+        if (dx == 0 && dy == 0) return false;
+        if (dx == 0 || dy == 0 || adx == ady) {
+            if (dot_vec(vx, vy, dx, dy) < 0) return false;
+            return commit_one(anchor, target);
+        }
+        const Nm diag = std::min(adx, ady);
+        const Nm sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+        const Point mid_diag{anchor.x + sx * diag, anchor.y + sy * diag};
+        const Point mid_str = adx > ady ? Point{anchor.x + sx * (adx - ady), anchor.y} : Point{anchor.x, anchor.y + sy * (ady - adx)};
+        if (allow_merge) {
+            for (const Point mid : {mid_diag, mid_str}) {
+                const Nm lx = mid.x - anchor.x, ly = mid.y - anchor.y;
+                if (cross_vec(vx, vy, lx, ly) == 0 && dot_vec(vx, vy, lx, ly) > 0 && commit_one(mid, target)) return true;
+            }
+        }
+        for (const Point mid : {mid_diag, mid_str}) {
+            const Nm lx = mid.x - anchor.x, ly = mid.y - anchor.y;
+            if (dot_vec(vx, vy, lx, ly) >= 0 && commit_two(anchor, mid, target)) return true;
+        }
+        return false;
+    };
+    if (cross != 0 && dot_from_end < 0) {
+        Point proj = other_pt;
+        if (vy == 0) {
+            const Nm lo = std::min(other_pt.x, end_pt.x) + 1;
+            const Nm hi = std::max(other_pt.x, end_pt.x) - 1;
+            if (lo <= hi) proj = {std::clamp(target.x, lo, hi), other_pt.y};
+        } else if (vx == 0) {
+            const Nm lo = std::min(other_pt.y, end_pt.y) + 1;
+            const Nm hi = std::max(other_pt.y, end_pt.y) - 1;
+            if (lo <= hi) proj = {other_pt.x, std::clamp(target.y, lo, hi)};
+        } else if (std::abs(vx) == std::abs(vy)) {
+            const Nm sx = vx > 0 ? 1 : -1;
+            const Nm sy = vy > 0 ? 1 : -1;
+            const Nm span = std::abs(vx);
+            if (span > 1) {
+                const Nm along = (sx * (target.x - other_pt.x) + sy * (target.y - other_pt.y)) / 2;
+                const Nm clamped = std::clamp<Nm>(along, 1, span - 1);
+                proj = {other_pt.x + sx * clamped, other_pt.y + sy * clamped};
+            }
+        } else {
+            const __int128 len2 = dot_vec(vx, vy, vx, vy);
+            if (dot_from_other > 0 && dot_from_other < len2) {
+                proj = {other_pt.x + static_cast<Nm>(std::llround(static_cast<double>(vx) * static_cast<double>(dot_from_other) / static_cast<double>(len2))),
+                        other_pt.y + static_cast<Nm>(std::llround(static_cast<double>(vy) * static_cast<double>(dot_from_other) / static_cast<double>(len2)))};
+            }
+        }
+        if (proj != other_pt && proj != end_pt && try_octilinear(proj, false)) return;
+    }
+    if (try_octilinear(end_pt, true)) return;
+    if (length_of(end_pt, target) <= constants::direct_snap_limit.value && dot_from_end >= 0) commit_one(end_pt, target);
 }
 
 std::optional<Point> pick_snap_center(const World& world, const SearchSetup& setup, int net, const Item& seg, bool at_start, const std::vector<std::size_t>& set) {
@@ -2012,15 +2897,22 @@ SearchResult find_spine(const World& world, const SearchSetup& setup, int net, c
             none.note = std::string("no clear point within reach and in straight sight of its ") + (starts.empty() ? "first" : "far") + " pads";
             return none;
         }
-        std::unordered_set<Key> wanted;
-        for (const Cell& cell : ends) wanted.insert(cell_key(cell));
-        const auto goal = [&](const Cell& cell) { return wanted.count(cell_key(cell)) != 0; };
-        const auto estimate = [&](const Cell& cell) -> std::int64_t {
-            const Point at = engine.point(cell);
-            const std::int64_t dx = std::abs(at.x - to.x) / setup.pitch, dy = std::abs(at.y - to.y) / setup.pitch;
-            return straight * std::max(dx, dy) + (diagonal - straight) * std::min(dx, dy);
-        };
-        if (auto found = engine.run(starts, goal, estimate)) return engine.result(std::move(found));
+        std::int64_t mc = 0, xc = 0, mr = 0, xr = 0;
+        std::vector<std::int32_t> l2s;
+        std::vector<std::size_t> s2l;
+        if (engine.can_run_spine_flat(starts, ends, mc, xc, mr, xr, l2s, s2l)) {
+            if (auto found = engine.run_spine_flat(starts, ends)) return engine.result(std::move(found));
+        } else {
+            std::unordered_set<Key> wanted;
+            for (const Cell& cell : ends) wanted.insert(cell_key(cell));
+            const auto goal = [&](const Cell& cell) { return wanted.count(cell_key(cell)) != 0; };
+            const auto estimate = [&](const Cell& cell) -> std::int64_t {
+                const Point at = engine.point(cell);
+                const std::int64_t dx = std::abs(at.x - to.x) / setup.pitch, dy = std::abs(at.y - to.y) / setup.pitch;
+                return straight * std::max(dx, dy) + (diagonal - straight) * std::min(dx, dy);
+            };
+            if (auto found = engine.run(starts, goal, estimate)) return engine.result(std::move(found));
+        }
         if (engine.exhausted() || covers(window, engine.outline())) return engine.result(std::nullopt);
         margin *= static_cast<Nm>(constants::search_growth.value);
     }
@@ -2096,7 +2988,8 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
             if (world.present(id) && world.item(id).net != net) seen.insert(world.item(id).net);
         return seen.size();
     };
-    const auto consider = [&](Point at) -> std::optional<SearchResult> {
+    const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
+    const auto consider = [&](Point at, bool require_dam) -> std::optional<SearchResult> {
         const Item probe = via(board, net, at);
         if (!within(probe.shape, board.outline, board.rules.edge_clearance)) return std::nullopt;
         bool lands = false;
@@ -2108,6 +3001,7 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         if (std::any_of(setup.spurned.begin(), setup.spurned.end(), [&](Point spot) { return !apart(probe.shape, disc(spot, probe.shape.radius), 2 * entry.clearance); })) return std::nullopt;
         const std::vector<std::size_t> met = world.meeting(probe);
         if (std::any_of(met.begin(), met.end(), [&](std::size_t id) { return world.item(id).drill > 0 && world.item(id).shape.core[0] == at; })) return std::nullopt;
+        if (require_dam && !world.has_pad_mask_dam(probe, mask_dam)) return std::nullopt;
         std::vector<std::size_t> via_crossed;
         if (setup.soft_from == 0) {
             if (const auto hit = world.conflict(probe)) {
@@ -2173,27 +3067,30 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         }
         return std::nullopt;
     };
-    if (board.rules.pad_vias) {
-        if (auto direct = consider(centre)) return *direct;
+    if (board.rules.pad_vias && contains_disc(pad.shape, centre, board.rules.vias[entry.via].pad / 2)) {
+        if (auto direct = consider(centre, false)) return *direct;
     }
-    for (Nm ring = 0; ring * pitch <= reach && tried < static_cast<std::size_t>(constants::drop_sites.value); ++ring) {
-        std::vector<std::pair<Nm, Nm>> offsets;
-        for (Nm across = -ring; across <= ring; ++across)
-            for (Nm down = -ring; down <= ring; ++down)
-                if (std::max(std::abs(across), std::abs(down)) == ring) offsets.emplace_back(across, down);
-        std::sort(offsets.begin(), offsets.end(), [](const std::pair<Nm, Nm>& a, const std::pair<Nm, Nm>& b) {
-            const Nm da = a.first * a.first + a.second * a.second, db = b.first * b.first + b.second * b.second;
-            return da != db ? da < db : a < b;
-        });
-        for (const auto& [across, down] : offsets) {
-            if (tried >= static_cast<std::size_t>(constants::drop_sites.value)) break;
-            const Point at{board.outline.x0 + (column + across) * pitch, board.outline.y0 + (row + down) * pitch};
-            if (auto found = consider(at)) return *found;
+    for (const bool require_dam : {true, false}) {
+        tried = 0;
+        for (Nm ring = 0; ring * pitch <= reach && tried < static_cast<std::size_t>(constants::drop_sites.value); ++ring) {
+            std::vector<std::pair<Nm, Nm>> offsets;
+            for (Nm across = -ring; across <= ring; ++across)
+                for (Nm down = -ring; down <= ring; ++down)
+                    if (std::max(std::abs(across), std::abs(down)) == ring) offsets.emplace_back(across, down);
+            std::sort(offsets.begin(), offsets.end(), [](const std::pair<Nm, Nm>& a, const std::pair<Nm, Nm>& b) {
+                const Nm da = a.first * a.first + a.second * a.second, db = b.first * b.first + b.second * b.second;
+                return da != db ? da < db : a < b;
+            });
+            for (const auto& [across, down] : offsets) {
+                if (tried >= static_cast<std::size_t>(constants::drop_sites.value)) break;
+                const Point at{board.outline.x0 + (column + across) * pitch, board.outline.y0 + (row + down) * pitch};
+                if (auto found = consider(at, require_dam)) return *found;
+            }
         }
-    }
-    if (best_soft) {
-        best_soft->opened = result.opened;
-        return *best_soft;
+        if (best_soft) {
+            best_soft->opened = result.opened;
+            return *best_soft;
+        }
     }
     result.note = tried > 0 ? "no way to any of the " + std::to_string(tried) + " nearest places for a via to its plane"
                             : "no place for a via to its plane within " + std::to_string(layout::to_mm(reach)) + " mm" + (refused.empty() ? "" : ", " + refused + " (" + std::to_string(layout::to_mm(static_cast<Nm>(refused_at))) + " mm away)");

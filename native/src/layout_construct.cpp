@@ -206,6 +206,7 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
         for (std::size_t index = 0; !seated && index < candidates.size() && tried < evict_window; ++index) {
             const Pose& pose = candidates[index].pose;
             std::vector<std::pair<std::size_t, Pose>> lifted;
+            std::optional<Snapshot> before;
             bool open = false;
             while (true) {
                 const auto refusal = kernel.seat_rejection(part, pose);
@@ -217,6 +218,7 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
                 if (blocker == part || !taken[blocker] || kernel.parked(blocker) || !by_rule[blocker]) break;
                 if (scope && !(*scope)[blocker]) break;
                 if (evictions[part] + lifted.size() >= evict_budget) break;
+                if (!before) before = kernel.snapshot();
                 lifted.emplace_back(blocker, kernel.placement()[blocker]);
                 kernel.park(blocker);
             }
@@ -230,9 +232,13 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
                 seated = true;
                 break;
             }
-            for (auto entry = lifted.rbegin(); entry != lifted.rend(); ++entry)
-                if (!kernel.seat(entry->first, entry->second))
-                    throw LayoutError("layout: the constructor could not put " + problem.parts[entry->first].reference + " back on its seat");
+            if (!lifted.empty()) {
+                std::vector<Move> back;
+                back.reserve(lifted.size());
+                for (auto entry = lifted.rbegin(); entry != lifted.rend(); ++entry)
+                    back.push_back({entry->first, entry->second});
+                if (!kernel.seat_together(back)) kernel.restore(*before);
+            }
         }
         if (seated) {
             by_rule[part] = 1;
@@ -257,6 +263,7 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
                     if (other != part && by_rule[other] && !kernel.parked(other) &&
                         (owner_rule(problem, other)->anchor == rule.anchor || (wide && tied(other))))
                         cluster.push_back(other);
+                const Snapshot before = kernel.snapshot();
                 std::map<std::size_t, Pose> held_at;
                 for (const std::size_t member : cluster) {
                     held_at.emplace(member, kernel.placement()[member]);
@@ -297,9 +304,10 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
                     }
                 }
                 if (arranged) break;
+                std::vector<Move> back;
                 for (const std::size_t member : listed)
-                    if (member != part && !kernel.seat(member, held_at.at(member)))
-                        throw LayoutError("layout: the constructor could not put " + problem.parts[member].reference + " back on its seat");
+                    if (member != part) back.push_back({member, held_at.at(member)});
+                if (!back.empty() && !kernel.seat_together(back)) kernel.restore(before);
             }
             if (arranged) {
                 ++report.searched;

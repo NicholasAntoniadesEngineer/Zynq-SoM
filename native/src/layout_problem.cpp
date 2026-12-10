@@ -7,6 +7,7 @@
 #include <map>
 #include <cmath>
 #include <algorithm>
+#include <tuple>
 
 namespace schgen::layout {
 
@@ -236,12 +237,46 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
         rule.limit = span;
         holds.push_back(std::move(rule));
     }
+    const auto local_ic_loop = [&](std::size_t part) -> std::optional<std::tuple<std::size_t, int, int>> {
+        const Part& item = problem.parts[part];
+        if (item.part_class != PartClass::capacitor && item.part_class != PartClass::resistor) return std::nullopt;
+        if (item.pad_nets.size() != 2) return std::nullopt;
+        const int net_a = item.pad_nets[0], net_b = item.pad_nets[1];
+        if (net_a == no_net || net_b == no_net || net_a == net_b) return std::nullopt;
+        const Net& first_net = problem.nets[static_cast<std::size_t>(net_a)];
+        const Net& second_net = problem.nets[static_cast<std::size_t>(net_b)];
+        if (first_net.category != Category::signal || second_net.category != Category::signal) return std::nullopt;
+        std::vector<std::size_t> shared_ics;
+        for (const Pin& pin_a : first_net.pins) {
+            const std::size_t ic = pin_a.part;
+            if (ic == part || problem.parts[ic].part_class != PartClass::integrated_circuit ||
+                problem.parts[ic].fanout_pins <= 2)
+                continue;
+            if (std::find(shared_ics.begin(), shared_ics.end(), ic) != shared_ics.end()) continue;
+            const bool on_b = std::any_of(second_net.pins.begin(), second_net.pins.end(),
+                                          [&](const Pin& pin_b) { return pin_b.part == ic; });
+            if (on_b) shared_ics.push_back(ic);
+        }
+        if (claimed[part] && std::find(shared_ics.begin(), shared_ics.end(), claimed[part]->owner) != shared_ics.end())
+            return std::make_tuple(claimed[part]->owner, net_a, net_b);
+        if (shared_ics.size() == 1) return std::make_tuple(shared_ics.front(), net_a, net_b);
+        return std::nullopt;
+    };
     for (std::size_t part = 0; part < count; ++part) {
         if (problem.parts[part].fixed || problem.parts[part].connector) continue;
         Ownership& entry = problem.ownership[part];
         if (on_path[part]) continue;
         if (claimed[part]) {
             entry = {Tie::authored, claimed[part]->owner};
+            if (const auto loop = local_ic_loop(part); loop && std::get<0>(*loop) == claimed[part]->owner) {
+                const auto [ic, net_a, net_b] = *loop;
+                const Nm loop_reach = policy.local_loop_reach > 0
+                                          ? std::min(claimed[part]->reach, policy.local_loop_reach)
+                                          : claimed[part]->reach;
+                own(part, ic, shared_names(ic, net_a), loop_reach, true, false, claimed[part]->first);
+                own(part, ic, shared_names(ic, net_b), loop_reach, true, false, false);
+                continue;
+            }
             own(part, claimed[part]->owner, claimed[part]->names, claimed[part]->reach, claimed[part]->same_face,
                 claimed[part]->or_under, claimed[part]->first);
             continue;
@@ -253,6 +288,16 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
         }
         if (released[part]) {
             entry.tie = Tie::released;
+            continue;
+        }
+        if (const auto loop = local_ic_loop(part)) {
+            const auto [ic, net_a, net_b] = *loop;
+            entry = {Tie::signal, ic};
+            const Nm loop_reach = policy.local_loop_reach > 0
+                                      ? std::min(policy.owner_reach, policy.local_loop_reach)
+                                      : policy.owner_reach;
+            own(part, ic, shared_names(ic, net_a), loop_reach, true, false, false);
+            own(part, ic, shared_names(ic, net_b), loop_reach, true, false, false);
             continue;
         }
         const auto signal = peers(part, Category::signal, false);

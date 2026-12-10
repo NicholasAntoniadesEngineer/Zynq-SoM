@@ -14,7 +14,11 @@ inline constexpr NamedConstant key_shift{"key_shift", 32.0, "bits", "standard",
     "bits given to each axis in a spatial-hash key"};
 inline constexpr NamedConstant inductor_emi_fringe{"inductor_emi_fringe", 1.5e6, "nm", "policy",
     "opposite-face courtyard clearance kept around a switching inductor for field-sensitive parts"};
-inline constexpr std::array kernel_registry{hash_cell, key_shift, inductor_emi_fringe};
+inline constexpr NamedConstant mlcc_flex_min_span{"mlcc_flex_min_span", 2.65e6, "nm", "physical",
+    "minimum capacitor body-and-land length identifying 0805 and larger brittle MLCC packages sensitive to board-flex cracking opposite mating connectors"};
+inline constexpr NamedConstant mlcc_flex_min_width{"mlcc_flex_min_width", 1.15e6, "nm", "physical",
+    "minimum capacitor body-and-land width paired with mlcc_flex_min_span so 0603 packages remain exempt while 0805 and larger packages are guarded"};
+inline constexpr std::array kernel_registry{hash_cell, key_shift, inductor_emi_fringe, mlcc_flex_min_span, mlcc_flex_min_width};
 }
 
 enum class Breach : std::uint8_t {

@@ -68,7 +68,31 @@ inline constexpr NamedConstant xtalk_coplanar_weight{"xtalk_coplanar_weight", 0.
     "fractional step-length cost penalty added when running parallel within 3W of a coplanar aggressor or victim track"};
 inline constexpr NamedConstant xtalk_broadside_weight{"xtalk_broadside_weight", 0.40, "ratio", "policy",
     "fractional step-length cost penalty added when running parallel directly over an unshielded adjacent signal layer aggressor or victim track; zero for orthogonal crossings"};
-inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, ride_length, pair_turn, pair_budget, pair_budget_floor, corridor_share, flat_limit, wide_pitch_floor, wide_pitch_cap, spot_pitch, gang_stub, pair_spurn_radius, congestion_cell, congestion_weight, congestion_via_weight, xtalk_coplanar_ratio, xtalk_broadside_ratio, xtalk_max_reach, xtalk_coplanar_weight, xtalk_broadside_weight};
+inline constexpr NamedConstant pad_mask_dam{"pad_mask_dam", 120000, "nm", "policy",
+    "minimum edge-to-edge solder-mask dam preferred between a non-contained via pad and an adjacent same-net SMD pad"};
+inline constexpr NamedConstant pad_dam_toll{"pad_dam_toll", 500000, "nm", "policy",
+    "equivalent track-length cost penalty added to a via whose pad lies closer than pad_mask_dam to a same-net SMD pad without being fully contained inside it"};
+inline constexpr NamedConstant direct_snap_limit{"direct_snap_limit", 150000, "nm", "policy",
+    "maximum distance at which snap_end_to_point may fall back to a short direct forward chord when no octilinear dogleg is clear"};
+inline constexpr NamedConstant pair_via_ratio{"pair_via_ratio", 2.5, "ratio", "policy",
+    "multiplier on via cost during coupled differential-pair spine search to discourage unnecessary layer hops"};
+inline constexpr NamedConstant pair_min_hop{"pair_min_hop", 5000000, "nm", "policy",
+    "minimum coupled differential-pair trace run between consecutive via pairs before an additional short-hop via penalty is waived"};
+inline constexpr NamedConstant spine_flat_limit{"spine_flat_limit", 4000000, "slots", "policy",
+    "maximum cell slots in the stamp-indexed flat differential-pair spine arena before falling back to sparse hash storage"};
+inline constexpr NamedConstant spine_table_min{"spine_table_min", 4096, "buckets", "policy",
+    "minimum power-of-two bucket count for the open-addressed state table in the flat differential-pair spine arena"};
+inline constexpr NamedConstant spine_table_scale{"spine_table_scale", 4, "ratio", "policy",
+    "initial state-table sizing multiplier applied to start-state count before rounding up to a power of two"};
+inline constexpr NamedConstant spine_load_percent{"spine_load_percent", 65, "percent", "policy",
+    "maximum load-factor percentage before the open-addressed differential-pair spine state table doubles in capacity"};
+inline constexpr NamedConstant spine_percent_base{"spine_percent_base", 100, "percent", "policy",
+    "percentage denominator used to evaluate open-addressed state-table load thresholds"};
+inline constexpr NamedConstant spine_hash_mix{"spine_hash_mix", 2654435761.0, "factor", "policy",
+    "odd multiplicative hash constant used to mix packed differential-pair spine state keys"};
+inline constexpr NamedConstant spine_hash_shift{"spine_hash_shift", 32, "bits", "policy",
+    "high-to-low bit fold shift applied when hashing packed differential-pair spine state keys"};
+inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, ride_length, pair_turn, pair_budget, pair_budget_floor, corridor_share, flat_limit, wide_pitch_floor, wide_pitch_cap, spot_pitch, gang_stub, pair_spurn_radius, congestion_cell, congestion_weight, congestion_via_weight, xtalk_coplanar_ratio, xtalk_broadside_ratio, xtalk_max_reach, xtalk_coplanar_weight, xtalk_broadside_weight, pad_mask_dam, pad_dam_toll, direct_snap_limit, pair_via_ratio, pair_min_hop, spine_flat_limit, spine_table_min, spine_table_scale, spine_load_percent, spine_percent_base, spine_hash_mix, spine_hash_shift};
 }
 
 struct Lane {

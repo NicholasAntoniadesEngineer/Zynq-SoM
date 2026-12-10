@@ -67,7 +67,9 @@ inline constexpr NamedConstant area_guard{"area_guard", 1e-6, "mm2", "policy",
     "slack demanded of a module-core overlap so the mechanical gate's floating-point area cannot disagree at the limit"};
 inline constexpr NamedConstant rear_height_limit{"rear_height_limit", 6.0, "mm", "policy",
     "maximum component height allowed on the bottom face so tall electrolytic capacitors and power inductors stay on the top face for standoff clearance and double-sided reflow retention"};
-inline constexpr std::array adapter_registry{module_clearance, module_stack_height, tall_module_clearance, fanout_floor, relief_reach, edge_reach, owner_reach, tap_reach, fast_tap_reach, fast_pull, power_pull, rail_spread,
+inline constexpr NamedConstant local_loop_reach{"local_loop_reach", 1.5, "mm", "policy",
+    "preferred same-face pad gap for a two-pin passive bridging two signal pins of the same IC such as bootstrap, charge-pump, or compensation loops"};
+inline constexpr std::array adapter_registry{module_clearance, module_stack_height, tall_module_clearance, fanout_floor, relief_reach, edge_reach, owner_reach, local_loop_reach, tap_reach, fast_tap_reach, fast_pull, power_pull, rail_spread,
                                              connector_overlap, band_share, overmold_gap, boot_gap,
                                              compare_guard, group_guard, hole_inset, mark_inset, area_guard, rear_height_limit,
                                              escape_tie, hold_slack, tether_slack, bypass_reach, reservoir_reach,

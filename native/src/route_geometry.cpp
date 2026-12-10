@@ -43,6 +43,16 @@ bool point_closer(Point p, Point a, Point b, Nm reach) {
     return off * off < limit * span;
 }
 
+bool point_within(Point p, Point a, Point b, Nm reach) {
+    if (reach < 0) return false;
+    const Wide limit = static_cast<Wide>(reach) * static_cast<Wide>(reach);
+    const Wide along = dot(a, p, b), span = dot(a, b, b);
+    if (span == 0 || along <= 0) return dot(p, a, a) <= limit;
+    if (along >= span) return dot(p, b, b) <= limit;
+    const Wide off = cross(a, b, p);
+    return off * off <= limit * span;
+}
+
 bool inside(const Shape& shape, Point p) {
     if (shape.count < 3) return false;
     int turn = 0;
@@ -140,6 +150,42 @@ bool closer(const Shape& first, const Shape& second, Nm reach) {
 bool apart(const Shape& first, const Shape& second, Nm need) { return !closer(first, second, need + first.radius + second.radius); }
 
 bool touching(const Shape& first, const Shape& second) { return closer(first, second, first.radius + second.radius + 1); }
+
+bool contains_disc(const Shape& outer, Point centre, Nm radius) {
+    if (outer.count == 0 || radius < 0) return false;
+    if (outer.count == 1) {
+        if (radius > outer.radius) return false;
+        const Wide rem = static_cast<Wide>(outer.radius - radius);
+        return dot(centre, outer.core[0], outer.core[0]) <= rem * rem;
+    }
+    if (outer.count == 2) {
+        if (radius > outer.radius) return false;
+        return point_within(centre, outer.core[0], outer.core[1], outer.radius - radius);
+    }
+    if (radius <= outer.radius) {
+        if (inside(outer, centre)) return true;
+        const Nm rem = outer.radius - radius;
+        for (std::size_t index = 0; index < outer.count; ++index) {
+            const auto [a, b] = edge(outer, index);
+            if (point_within(centre, a, b, rem)) return true;
+        }
+        return false;
+    }
+    if (!inside(outer, centre)) return false;
+    const Wide inset = static_cast<Wide>(radius - outer.radius);
+    const Wide inset_sq = inset * inset;
+    for (std::size_t index = 0; index < outer.count; ++index) {
+        const auto [a, b] = edge(outer, index);
+        const Wide span = dot(a, b, b);
+        if (span == 0) {
+            if (dot(centre, a, a) < inset_sq) return false;
+        } else {
+            const Wide off = cross(a, b, centre);
+            if (off * off < inset_sq * span) return false;
+        }
+    }
+    return true;
+}
 
 bool within(const Shape& shape, Box box, Nm margin) {
     const Box bound = shape.bound();

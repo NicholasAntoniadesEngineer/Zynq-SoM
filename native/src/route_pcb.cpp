@@ -411,13 +411,61 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                     }
                 }
                 if (core) {
-                    const std::string ko_owner = "inductor_core_keepout_" + reference;
-                    std::vector<int>& allowed = board.iso_allowed[ko_owner];
-                    if (first_pad.net != no_net) allowed.push_back(first_pad.net);
-                    if (second_pad.net != no_net) allowed.push_back(second_pad.net);
-                    std::sort(allowed.begin(), allowed.end());
-                    allowed.erase(std::unique(allowed.begin(), allowed.end()), allowed.end());
-                    board.fixed.push_back({ItemKind::keepout, no_net, first_pad.face, first_pad.face, rectangle(*core), 0, ko_owner, 0});
+                    std::optional<Box> fab_bound;
+                    const auto widen_fab_box = [&](Box box) {
+                        fab_bound = fab_bound ? layout::united(*fab_bound, box) : box;
+                    };
+                    const auto widen_fab = [&](double lx, double ly) {
+                        const Point pt = turned(lx, ly, frame.turn, frame);
+                        widen_fab_box(Box{pt.x, pt.y, pt.x, pt.y});
+                    };
+                    for (const char* kind : {"fp_line", "fp_rect", "fp_poly", "fp_circle", "fp_arc"})
+                        for (const Sexpr* graphic : children(*footprint, kind)) {
+                            const Sexpr* layer = child(*graphic, "layer");
+                            const std::string lname = layer ? text_at(*layer, 1) : std::string();
+                            if (lname != "F.Fab" && lname != "B.Fab") continue;
+                            const std::string tag = head(*graphic);
+                            if (tag == "fp_rect") {
+                                const Sexpr* s = child(*graphic, "start");
+                                const Sexpr* e = child(*graphic, "end");
+                                if (!s || !e) continue;
+                                const double sx = need(*s, 1, "fab rect"), sy = need(*s, 2, "fab rect");
+                                const double ex = need(*e, 1, "fab rect"), ey = need(*e, 2, "fab rect");
+                                widen_fab(sx, sy);
+                                widen_fab(ex, sy);
+                                widen_fab(ex, ey);
+                                widen_fab(sx, ey);
+                            } else if (tag == "fp_circle") {
+                                const Sexpr* c = child(*graphic, "center");
+                                const Sexpr* e = child(*graphic, "end");
+                                if (!c || !e) continue;
+                                const double cx = need(*c, 1, "fab circle"), cy = need(*c, 2, "fab circle");
+                                const double ex = need(*e, 1, "fab circle"), ey = need(*e, 2, "fab circle");
+                                const Point wc = turned(cx, cy, frame.turn, frame);
+                                const Nm rad = nm(std::hypot(ex - cx, ey - cy));
+                                widen_fab_box(Box{wc.x - rad, wc.y - rad, wc.x + rad, wc.y + rad});
+                            } else if (tag == "fp_poly") {
+                                if (const Sexpr* pts = child(*graphic, "pts"))
+                                    for (const Sexpr* xy : children(*pts, "xy"))
+                                        widen_fab(need(*xy, 1, "fab poly"), need(*xy, 2, "fab poly"));
+                            } else {
+                                for (const char* pt_key : {"start", "mid", "end"})
+                                    if (const Sexpr* pt = child(*graphic, pt_key))
+                                        widen_fab(need(*pt, 1, "fab graphic"), need(*pt, 2, "fab graphic"));
+                            }
+                        }
+                    const Box raw_body = fab_bound ? layout::united(*fab_bound, *core) : total;
+                    const Box body{std::max(raw_body.x0, board.outline.x0), std::max(raw_body.y0, board.outline.y0),
+                                   std::min(raw_body.x1, board.outline.x1), std::min(raw_body.y1, board.outline.y1)};
+                    if (body.x0 < body.x1 && body.y0 < body.y1) {
+                        const std::string ko_owner = "inductor_core_keepout_" + reference;
+                        std::vector<int>& allowed = board.iso_allowed[ko_owner];
+                        if (first_pad.net != no_net) allowed.push_back(first_pad.net);
+                        if (second_pad.net != no_net) allowed.push_back(second_pad.net);
+                        std::sort(allowed.begin(), allowed.end());
+                        allowed.erase(std::unique(allowed.begin(), allowed.end()), allowed.end());
+                        board.fixed.push_back({ItemKind::keepout, no_net, first_pad.face, first_pad.face, rectangle(body), 0, ko_owner, 0});
+                    }
                 }
             }
         }
