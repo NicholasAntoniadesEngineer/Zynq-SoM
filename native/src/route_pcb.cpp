@@ -2,8 +2,11 @@
 #include "schgen/route_power.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cctype>
 #include <cmath>
 #include <map>
+#include <set>
 
 namespace schgen::route {
 namespace {
@@ -11,6 +14,13 @@ namespace {
 const char* const copper_suffix = ".Cu";
 const char* const default_class = "Default";
 constexpr double half_turn = 180.0, nano = 1e6;
+constexpr NamedConstant inductor_keepout_min_span{"inductor_keepout_min_span", 3.0e6, "nm", "policy",
+    "minimum total pad-to-pad body span of a two-pad SMD power inductor to emit a same-face ferrite-core keepout"};
+constexpr NamedConstant inductor_keepout_min_gap{"inductor_keepout_min_gap", 0.5e6, "nm", "policy",
+    "minimum inner gap between the two SMD pads of a power inductor to emit a same-face core keepout"};
+constexpr NamedConstant fiducial_min_margin{"fiducial_min_margin", 0.5e6, "nm", "policy",
+    "minimum optical vision mask-opening margin enforced around unnetted circular fiducial pads"};
+[[maybe_unused]] constexpr std::array route_pcb_registry{inductor_keepout_min_span, inductor_keepout_min_gap, fiducial_min_margin};
 
 Nm nm(double millimetres) { return static_cast<Nm>(std::llround(millimetres * nano)); }
 
@@ -210,6 +220,25 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             if (text_at(*property, 1) == "Reference") reference = text_at(*property, 2);
         const Sexpr* own = child(*footprint, "clearance");
         const Nm part_clearance = own ? nm(need(*own, 1, "footprint clearance")) : 0;
+        const bool inductor_ref = reference.size() >= 2 && reference[0] == 'L' && std::isdigit(static_cast<unsigned char>(reference[1])) != 0;
+        const bool fiducial_ref = reference.rfind("FID", 0) == 0;
+        struct PadSpan {
+            Box bound;
+            int net = no_net;
+            std::size_t face = 0;
+            bool same_face = true;
+        };
+        std::map<std::string, PadSpan> smd_pads;
+        bool any_drilled = false;
+        const auto record_smd = [&](const std::string& pad_name, const Item& added) {
+            if (!inductor_ref || added.first != added.last) return;
+            const Box box = added.shape.bound();
+            const auto [it, fresh] = smd_pads.emplace(pad_name, PadSpan{box, added.net, added.first, true});
+            if (!fresh) {
+                it->second.bound = layout::united(it->second.bound, box);
+                if (it->second.face != added.first) it->second.same_face = false;
+            }
+        };
         for (const Sexpr* pad : children(*footprint, "pad")) {
             ++read.pads;
             const std::string name = text_at(*pad, 1), type = text_at(*pad, 2), form = text_at(*pad, 3);
@@ -226,6 +255,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             const Sexpr* local = child(*pad, "clearance");
             item.clearance = local ? nm(need(*local, 1, "pad clearance")) : part_clearance;
             const bool drilled = type == "thru_hole" || type == "np_thru_hole";
+            if (drilled) any_drilled = true;
             if (const Sexpr* drill = child(*pad, "drill")) {
                 const bool oval = text_at(*drill, 1) == "oval";
                 const double first = need(*drill, oval ? 2 : 1, "drill"), second = number_at(*drill, oval ? 3 : 2).value_or(first);
@@ -246,6 +276,13 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                 if (!front && !back) continue;
                 item.first = front ? 0 : rear;
                 item.last = back ? rear : 0;
+            }
+            const Sexpr* mask = child(*pad, "solder_mask_margin");
+            const Nm mask_margin = mask ? nm(need(*mask, 1, "solder mask margin")) : 0;
+            if (item.net == no_net && !drilled && form == "circle" && (fiducial_ref || mask_margin > 0)) {
+                const Nm optical_margin = std::max(mask_margin, static_cast<Nm>(fiducial_min_margin.value));
+                item.clearance = std::max(item.clearance, board.rules.classes.front().clearance) + optical_margin;
+                item.guard = std::max(item.guard, item.clearance);
             }
             if (type == "np_thru_hole") {
                 item.net = no_net;
@@ -330,6 +367,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                                                     turned(layout::to_mm(xs[xi + 1]), layout::to_mm(ry1), angle, home),
                                                     turned(layout::to_mm(xs[xi]), layout::to_mm(ry1), angle, home)};
                                 piece.shape.count = core_limit;
+                                record_smd(name, piece);
                                 board.fixed.push_back(std::move(piece));
                                 ++pieces;
                             }
@@ -344,7 +382,44 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                 if (form != "rect") read.approximated.push_back(item.owner + " (" + form + " pad taken as its size rectangle)");
                 item.shape = oriented(centre, wide / 2, tall / 2, angle, 0);
             }
+            record_smd(name, item);
             board.fixed.push_back(std::move(item));
+        }
+        if (inductor_ref && !any_drilled && smd_pads.size() == 2) {
+            const PadSpan& first_pad = smd_pads.begin()->second;
+            const PadSpan& second_pad = std::next(smd_pads.begin())->second;
+            if (first_pad.same_face && second_pad.same_face && first_pad.face == second_pad.face) {
+                const Box total = layout::united(first_pad.bound, second_pad.bound);
+                const Nm span = std::max(total.x1 - total.x0, total.y1 - total.y0);
+                const Nm gap_x = std::max(second_pad.bound.x0 - first_pad.bound.x1, first_pad.bound.x0 - second_pad.bound.x1);
+                const Nm gap_y = std::max(second_pad.bound.y0 - first_pad.bound.y1, first_pad.bound.y0 - second_pad.bound.y1);
+                const Nm inset = board.rules.classes.front().clearance / 2;
+                std::optional<Box> core;
+                if (span >= static_cast<Nm>(inductor_keepout_min_span.value)) {
+                    if (gap_x >= gap_y && gap_x > static_cast<Nm>(inductor_keepout_min_gap.value)) {
+                        const Nm x0 = std::min(first_pad.bound.x1, second_pad.bound.x1) + inset;
+                        const Nm x1 = std::max(first_pad.bound.x0, second_pad.bound.x0) - inset;
+                        const Nm y0 = std::min(first_pad.bound.y0, second_pad.bound.y0);
+                        const Nm y1 = std::max(first_pad.bound.y1, second_pad.bound.y1);
+                        if (x0 < x1 && y0 < y1) core = Box{x0, y0, x1, y1};
+                    } else if (gap_y > static_cast<Nm>(inductor_keepout_min_gap.value)) {
+                        const Nm x0 = std::min(first_pad.bound.x0, second_pad.bound.x0);
+                        const Nm x1 = std::max(first_pad.bound.x1, second_pad.bound.x1);
+                        const Nm y0 = std::min(first_pad.bound.y1, second_pad.bound.y1) + inset;
+                        const Nm y1 = std::max(first_pad.bound.y0, second_pad.bound.y0) - inset;
+                        if (x0 < x1 && y0 < y1) core = Box{x0, y0, x1, y1};
+                    }
+                }
+                if (core) {
+                    const std::string ko_owner = "inductor_core_keepout_" + reference;
+                    std::vector<int>& allowed = board.iso_allowed[ko_owner];
+                    if (first_pad.net != no_net) allowed.push_back(first_pad.net);
+                    if (second_pad.net != no_net) allowed.push_back(second_pad.net);
+                    std::sort(allowed.begin(), allowed.end());
+                    allowed.erase(std::unique(allowed.begin(), allowed.end()), allowed.end());
+                    board.fixed.push_back({ItemKind::keepout, no_net, first_pad.face, first_pad.face, rectangle(*core), 0, ko_owner, 0});
+                }
+            }
         }
     }
     for (const Sexpr* entry : children(pcb, "segment")) {
@@ -393,6 +468,10 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         }
         board.fixed.push_back(std::move(drilled_item));
     }
+    std::set<std::string> layer_prefixes;
+    for (const Layer& layer : board.rules.layers) layer_prefixes.insert(layer.name.substr(0, layer.name.find('.')));
+    const std::string iso_void_prefix = "ethernet_isolation_void_";
+    std::map<std::string, Box> iso_void_boxes;
     for (const Sexpr* zone : children(pcb, "zone")) {
         std::vector<std::size_t> on;
         for (const char* key : {"layer", "layers"})
@@ -412,8 +491,18 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         if (!hull) continue;
         if (const Sexpr* keepout = child(*zone, "keepout")) {
             const Sexpr* pour = child(*keepout, "copperpour");
-            if (pour && text_at(*pour, 1) == "not_allowed")
+            if (pour && text_at(*pour, 1) == "not_allowed") {
                 for (const std::size_t layer : on) board.rules.layers[layer].voids.push_back(*hull);
+                if (const Sexpr* name = child(*zone, "name")) {
+                    const std::string zname = text_at(*name, 1);
+                    if (zname.rfind(iso_void_prefix, 0) == 0) {
+                        std::string ref = zname.substr(iso_void_prefix.size());
+                        const std::size_t sep = ref.rfind('_');
+                        if (sep != std::string::npos && layer_prefixes.count(ref.substr(sep + 1)) != 0) ref = ref.substr(0, sep);
+                        if (!ref.empty()) iso_void_boxes.emplace(ref, *hull);
+                    }
+                }
+            }
             const Sexpr* tracks = child(*keepout, "tracks");
             if (!tracks || text_at(*tracks, 1) != "not_allowed") continue;
             const Sexpr* name = child(*zone, "name");
@@ -462,6 +551,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         if (tail == std::string::npos || tail <= iso_prefix.size()) continue;
         iso_boxes.emplace(item.owner.substr(iso_prefix.size(), tail - iso_prefix.size()), item.shape.bound());
     }
+    for (const auto& [ref, hull] : iso_void_boxes) iso_boxes.emplace(ref, hull);
     const std::vector<std::size_t> outer_sides = rear > 0 ? std::vector<std::size_t>{0, rear} : std::vector<std::size_t>{0};
     for (const auto& [ref, hull] : iso_boxes) {
         const std::string pad_prefix = ref + ".";

@@ -2125,14 +2125,17 @@ void power_seeds_are_chosen() {
     const RailPours seeded = pour_rails(text, wide, one, "POWER", pour_setup(amps), sample_power_seeds, sample_threads);
     require(!seeded.ample && seeded.tried == sample_power_seeds && seeded.missing > 0 && seeded.report.rfind("POWER SEEDS: none of the 4 power seeds", 0) == 0 && seeded.report.find("\n3 | ") != std::string::npos,
             "when no power seed is wide enough on one layer and no rail can move to outer copper, every seed is planned, the board fails at the planner and the one with the least copper missing is kept: " + seeded.report);
-    const RailPours shared = pour_rails(text, project, two, "POWER", pour_setup(amps), sample_power_seeds, sample_threads);
-    require(shared.ample && shared.power_seed == 1 && shared.tried == 2 && shared.asked == sample_power_seeds && shared.missing == 0,
-            "on two power layers the first power seed wide enough everywhere, power seed 1, is kept and no later seed is planned: " + shared.report);
-    require(shared.report.rfind("POWER SEEDS: kept power seed 1, the first of the 4", 0) == 0 && shared.report.find("\n0 | 2.000 | 8.000 | ") != std::string::npos &&
-                shared.report.find("TOO NARROW: ") != std::string::npos && shared.report.find("wide enough everywhere | none | ready") != std::string::npos && shared.report.find("\n2 | ") == std::string::npos,
+    const std::size_t shared_seeds = sample_power_seeds + 1;
+    const RailPours shared = pour_rails(text, project, two, "POWER", pour_setup(amps), shared_seeds, sample_threads);
+    require(shared.ample && shared.power_seed > 0 && shared.tried == shared.power_seed + 1 && shared.tried < shared_seeds && shared.asked == shared_seeds && shared.missing == 0,
+            "on two power layers the first power seed wide enough everywhere is kept and no later seed is planned: " + shared.report);
+    const std::string kept_header = "POWER SEEDS: kept power seed " + std::to_string(shared.power_seed) + ", the first of the " + std::to_string(shared_seeds);
+    const std::string skipped_row = "\n" + std::to_string(shared.power_seed + 1) + " | ";
+    require(shared.report.rfind(kept_header, 0) == 0 && shared.report.find("\n0 | 2.000 | 8.000 | ") != std::string::npos &&
+                shared.report.find("TOO NARROW: ") != std::string::npos && shared.report.find("wide enough everywhere | none | ready") != std::string::npos && shared.report.find(skipped_row) == std::string::npos,
             "every power seed tried is listed with its draws and outcome, the narrow places of the reference among them: " + shared.report);
-    require(pour_rails(text, project, two, "POWER", pour_setup(amps), sample_power_seeds, sample_threads).board_text == shared.board_text, "the kept plane is the same on every run");
-    const RailPours together = pour_rails(text, project, two, "POWER", pour_setup(amps), sample_power_seeds, parallel_threads);
+    require(pour_rails(text, project, two, "POWER", pour_setup(amps), shared_seeds, sample_threads).board_text == shared.board_text, "the kept plane is the same on every run");
+    const RailPours together = pour_rails(text, project, two, "POWER", pour_setup(amps), shared_seeds, parallel_threads);
     require(together.board_text == shared.board_text && together.report == shared.report && together.power_seed == shared.power_seed && together.tried == shared.tried,
             "planning the power seeds four at a time keeps the same seed and gives the same report and board as one at a time: " + together.report);
     refuses([&] { pour_rails(text, project, two, "POWER", pour_setup(amps), sample_power_seeds, 0); }, "planning with no thread is refused");

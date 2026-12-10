@@ -150,6 +150,19 @@ bool PlaneGrid::uniform(const Layer& layer, Box box) const {
     return true;
 }
 
+bool PlaneGrid::cell_uniform(const Layer& layer, Nm column, Nm row, std::int32_t& region_out) const {
+    if (column < 0 || row < 0 || column >= columns_ || row >= rows_) return false;
+    std::int32_t& known = cells_[static_cast<std::size_t>(row * columns_ + column)];
+    if (known == crossed) return false;
+    if (known == unseen) {
+        const Nm plane = static_cast<Nm>(constants::plane_cell.value);
+        const std::optional<std::size_t> found = exact(layer, {box_.x0 + column * plane + plane / 2, box_.y0 + row * plane + plane / 2});
+        known = found ? static_cast<std::int32_t>(*found) : bare;
+    }
+    region_out = known;
+    return true;
+}
+
 int Layer::net_at(Point at, const PlaneGrid* grid) const {
     if (kind != LayerKind::plane) return no_net;
     for (const Box& box : voids)

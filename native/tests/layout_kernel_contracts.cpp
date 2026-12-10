@@ -99,6 +99,14 @@ constexpr int walk_steps = 400;
 constexpr std::uint64_t walk_actions = 5;
 constexpr Nm walk_range = 4 * unit, walk_grid = unit / 20;
 constexpr Point diff_west{10 * unit, 14 * unit}, diff_east{30 * unit, 14 * unit}, diff_anchor{20 * unit, 26 * unit};
+constexpr Point cap_north_site{20 * unit, 17 * unit}, cap_far_site{40 * unit, 20 * unit};
+constexpr Point gnd_east_offset{2 * unit, 0};
+constexpr Point sw_anchor_site{30 * unit, 20 * unit}, sw_inductor_site{35 * unit, 20 * unit};
+constexpr Nm fall_board_width = 30 * unit, fall_board_height = 20 * unit;
+constexpr Point fall_anchor_site{26 * unit, 10 * unit}, fall_member_site{23 * unit, 10 * unit};
+constexpr int high_pull = 10;
+constexpr Point rehome_fixed_site{40 * unit, 20 * unit}, rehome_start_site{10 * unit, 10 * unit};
+constexpr Point escape_cap_far{35 * unit, 20 * unit};
 }
 
 void require(bool condition, const std::string& what) {
@@ -1735,12 +1743,304 @@ void inductor_emi_fringe_holds_opposite_face() {
     require(refused && refused->kind == Breach::under_inductor,
             "moving a field-sensitive part into the opposite-face EMI fringe is refused");
     scene.placement.back() = {fixture::starved_site, Turn::none, Face::top};
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::under_inductor),
+            "cross-group field-sensitive part on the same face within the EMI fringe breaches under_inductor");
+    scene.placement.back() = {fixture::exact_site, Turn::none, Face::top};
     require(!has(Kernel(scene.problem, scene.placement).violations(), Breach::under_inductor),
-            "the opposite-face EMI fringe does not reject a non-overlapping same-face part");
+            "cross-group field-sensitive part on the same face at the EMI fringe clearance is legal");
+    scene.placement.back() = {fixture::starved_site, Turn::none, Face::top};
+    scene.problem.parts.back().group = "power";
+    require(!has(Kernel(scene.problem, scene.placement).violations(), Breach::under_inductor),
+            "same-group field-sensitive part on the same face inside the EMI fringe is legal");
+    scene.problem.parts.back().group = "sense";
+    scene.problem.parts.front().fixed = scene.problem.parts.back().fixed = true;
+    require(!has(Kernel(scene.problem, scene.placement).violations(), Breach::under_inductor),
+            "two fixed parts on the same face do not breach under_inductor");
+    scene.problem.parts.front().fixed = scene.problem.parts.back().fixed = false;
     scene.placement.back() = {fixture::subject_site, Turn::none, Face::bottom};
     scene.problem.parts.back().field_sensitive = false;
     require(Kernel(scene.problem, scene.placement).violations().empty(),
             "a non-sensitive part under a switching inductor is legal");
+}
+
+void switch_and_ic_do_not_stack_opposite_faces() {
+    Scene scene;
+    const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    scene.add("SW1", "ctrl", smd, fixture::subject_site).part_class = schgen::PartClass::control_switch;
+    scene.add("U1", "logic", smd, fixture::subject_site, Face::bottom).part_class = schgen::PartClass::integrated_circuit;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+            "an IC directly opposite a control switch breaches overlap");
+    scene.placement.back().at = fixture::starved_site;
+    const Kernel apart(scene.problem, scene.placement);
+    require(apart.violations().empty(), "a non-overlapping opposite-face switch and IC are legal");
+    const auto stacked = apart.rejection(1, {fixture::subject_site, Turn::none, Face::bottom});
+    require(stacked && stacked->kind == Breach::overlap,
+            "moving an IC directly beneath a control switch is refused");
+    scene.placement.back().at = fixture::subject_site;
+    scene.problem.parts.front().fixed = scene.problem.parts.back().fixed = true;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "two fixed parts do not create an unfixable opposite-face switch/IC breach");
+    scene.problem.parts.front().fixed = scene.problem.parts.back().fixed = false;
+    scene.problem.parts.back().part_class = schgen::PartClass::capacitor;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "a passive capacitor beneath a control switch is legal");
+}
+
+void derive_ownership_matches_shared_member_pad() {
+    Scene scene;
+    const auto strip = scene.footprint("strip", strip_variant());
+    scene.add("U1", "power", strip, fixture::subject_site);
+    scene.add("C1", "power", strip, fixture::cap_far_site);
+    const auto vdd = scene.net("VDD", Category::power);
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(0, 0, vdd);
+    wire(0, 1, gnd);
+    wire(1, 0, vdd);
+    wire(1, 1, gnd);
+    Intent intent;
+    intent.claims.push_back({1, 0, {0}, fixture::tap_limit, "bypass"});
+    Problem owned = scene.problem;
+    derive_ownership(owned, scene.placement, {fixture::tap_limit, fixture::land_spill, fixture::tie_reach}, intent);
+    require(owned.constraints.soft_gaps.size() == 1, "authored bypass claim produces one soft gap");
+    const PadGap& rule = owned.constraints.soft_gaps.front();
+    require(rule.member_names == std::vector<std::size_t>{0},
+            "derive_ownership binds the cap's VDD pad slot rather than its GND pad");
+    const Pose facing_vdd{{fixture::subject_site.x - fixture::body_half - fixture::strip_reach - fixture::unit, fixture::subject_site.y},
+                          Turn::half, Face::top};
+    const Pose backwards{facing_vdd.at, Turn::none, Face::top};
+    require(squared_pad_gap(owned, rule, scene.placement[0], facing_vdd) <
+                squared_pad_gap(owned, rule, scene.placement[0], backwards),
+            "squared_pad_gap rewards pointing the actual VDD pad toward the VDD pin");
+    Scene unmatched;
+    const auto s2 = unmatched.footprint("strip", strip_variant());
+    unmatched.add("U1", "power", s2, fixture::subject_site);
+    unmatched.add("C1", "power", s2, fixture::cap_far_site);
+    Intent empty_net_intent;
+    empty_net_intent.claims.push_back({1, 0, {0}, fixture::tap_limit, "bypass"});
+    derive_ownership(unmatched.problem, unmatched.placement, {fixture::tap_limit, fixture::land_spill, fixture::tie_reach},
+                     empty_net_intent);
+    require(unmatched.problem.constraints.soft_gaps.front().member_names.empty(),
+            "member_names falls back to empty when no pad shares a net with anchor_names");
+}
+
+void attract_minimizes_return_loop_and_preserves_escape_lanes() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    const auto strip = scene.footprint("strip", strip_variant());
+    scene.add("U1", "power", strip, fixture::subject_site).fixed = true;
+    scene.add("C1", "power", strip, fixture::cap_far_site);
+    const auto vdd = scene.net("VDD", Category::power);
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(0, 0, vdd);
+    wire(0, 1, gnd);
+    wire(1, 0, vdd);
+    wire(1, 1, gnd);
+    PadGap soft{0, 1, {0}, fixture::tap_limit, Sense::at_most, "owner of C1", true, false, fixture::tap_limit, true};
+    soft.member_names = {0};
+    scene.problem.constraints.soft_gaps.push_back(soft);
+    Kernel kernel(scene.problem, scene.placement);
+    const AttractReport report = attract(kernel, fixture::construct_pitch, fixture::tap_limit);
+    require(report.met_after == 1 && kernel.violations().empty(), "attract seats the bypass capacitor legally within reach");
+    const Pose seated = kernel.placement()[1];
+    const Variant& u_var = scene.problem.footprints[strip].on(Face::top);
+    const Box u_gnd = placed(u_var.pads[1].box, scene.placement[0].at, scene.placement[0].turn);
+    const Box c_gnd = placed(u_var.pads[1].box, seated.at, seated.turn);
+    const Box c_gnd_flipped = placed(u_var.pads[1].box, seated.at, combined(seated.turn, Turn::half));
+    require(squared_gap(c_gnd, u_gnd) <= squared_gap(c_gnd_flipped, u_gnd),
+            "attract orients the bypass capacitor so its GND pad faces the owner's GND pad");
+
+    Scene fan;
+    fan.problem.rules.compare_guard = 1;
+    Variant ic_var;
+    ic_var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+    ic_var.body_box = ic_var.gate_box;
+    ic_var.court_boxes.push_back(ic_var.gate_box);
+    const Box vdd_box{-fixture::strip_pad, -fixture::chip_half - fixture::strip_pad, fixture::strip_pad,
+                      -fixture::chip_half + fixture::strip_pad};
+    ic_var.pads.push_back({"1", {0, -fixture::chip_half}, vdd_box, false, 0});
+    ic_var.pad_hull = vdd_box;
+    for (const Nm x : {-fixture::unit, fixture::unit}) {
+        const Box sig_box{x - fixture::strip_pad, fixture::chip_half - fixture::strip_pad, x + fixture::strip_pad,
+                          fixture::chip_half + fixture::strip_pad};
+        ic_var.pads.push_back({std::to_string(ic_var.pads.size() + 1), {x, fixture::chip_half}, sig_box, false, 0});
+        ic_var.pad_hull = united(*ic_var.pad_hull, sig_box);
+    }
+    index_names(ic_var);
+    const auto ic_fp = fan.footprint("ic", ic_var, false);
+    const auto small = fan.footprint("small", square_variant(fixture::pad_half, fixture::passive_pins, false), false);
+    Part& owner = fan.add("U1", "logic", ic_fp, fixture::subject_site);
+    owner.fixed = true;
+    owner.fanout_subject = true;
+    owner.fanout_need = fixture::subject_need;
+    fan.add("C1", "logic", small, fixture::escape_cap_far);
+    const auto rail = fan.net("VDD", Category::power);
+    const auto s_a = fan.net("SIG_A", Category::signal);
+    const auto s_b = fan.net("SIG_B", Category::signal);
+    fan.problem.parts[0].pad_nets = {static_cast<int>(rail), static_cast<int>(s_a), static_cast<int>(s_b)};
+    fan.problem.nets[rail].pins.push_back({0, 0});
+    fan.problem.nets[s_a].pins.push_back({0, 1});
+    fan.problem.nets[s_b].pins.push_back({0, 2});
+    fan.connect(rail, 1);
+    PadGap rule{0, 1, {0}, fixture::construct_reach, Sense::at_most, "owner of C1", true, false, fixture::construct_reach, true};
+    rule.member_names = {0};
+    fan.problem.constraints.soft_gaps.push_back(rule);
+    Kernel fan_kernel(fan.problem, fan.placement);
+    const AttractReport fan_report = attract(fan_kernel, fixture::construct_pitch, fixture::construct_reach);
+    require(fan_report.met_after == 1 && fan_kernel.violations().empty(),
+            "attract seats the cap legally beside a fanout subject");
+    require(fan_kernel.placement()[1].at.y < fixture::subject_site.y,
+            "attract places the cap on the VDD side without blocking the south signal escape lanes");
+}
+
+void turn_about_minimizes_bypass_return_gap_and_faces_inductor() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    Variant owner_var;
+    owner_var.gate_box = {-fixture::wide_half, -fixture::body_half, fixture::wide_half, fixture::body_half};
+    owner_var.body_box = owner_var.gate_box;
+    owner_var.court_boxes.push_back(owner_var.gate_box);
+    const Box p1{-fixture::strip_pad, -fixture::strip_pad, fixture::strip_pad, fixture::strip_pad};
+    const Box p2{fixture::gnd_east_offset.x - fixture::strip_pad, -fixture::strip_pad,
+                 fixture::gnd_east_offset.x + fixture::strip_pad, fixture::strip_pad};
+    owner_var.pads.push_back({"1", {0, 0}, p1, false, 0});
+    owner_var.pads.push_back({"2", fixture::gnd_east_offset, p2, false, 0});
+    owner_var.pad_hull = united(p1, p2);
+    index_names(owner_var);
+    const auto owner_fp = scene.footprint("owner", owner_var, false);
+    const auto cap_fp = scene.footprint("cap", strip_variant(), false);
+    scene.add("U1", "pwr", owner_fp, fixture::subject_site).fixed = true;
+    scene.add("C1", "pwr", cap_fp, fixture::cap_north_site);
+    scene.placement[1].turn = Turn::half;
+    const auto vdd = scene.net("VDD_POUR", Category::power);
+    scene.problem.nets[vdd].pull = 0;
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(0, 0, vdd);
+    wire(0, 1, gnd);
+    wire(1, 0, vdd);
+    wire(1, 1, gnd);
+    scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+    scene.problem.ownership[1] = {Tie::rail, 0};
+    const LaidProblem laid = lay_problem(scene.problem, scene.placement, LayFlags{});
+    require(laid.placement[1].turn == Turn::none,
+            "turn_about rotates a backwards bypass cap on a poured rail so its GND pad faces the owner's GND pad");
+    require(Kernel(laid.held, laid.placement).violations().empty(),
+            "rotating the bypass cap breaks no kernel rules");
+
+    Scene reg;
+    reg.problem.rules.compare_guard = 1;
+    const auto sw_fp = reg.footprint("sw", strip_variant(), false);
+    reg.add("U6", "buck", sw_fp, fixture::sw_anchor_site);
+    reg.placement[0].turn = Turn::none;
+    reg.add("L6", "buck", sw_fp, fixture::sw_inductor_site).fixed = true;
+    const auto sw = reg.net("SW", Category::power);
+    const auto vin = reg.net("VIN", Category::power);
+    reg.problem.nets[vin].pull = 0;
+    reg.problem.parts[0].pad_nets = {static_cast<int>(vin), static_cast<int>(sw)};
+    reg.problem.nets[vin].pins.push_back({0, 0});
+    reg.problem.nets[sw].pins.push_back({0, 1});
+    reg.problem.parts[1].pad_nets = {static_cast<int>(sw), no_net};
+    reg.problem.nets[sw].pins.push_back({1, 0});
+    PadGap sw_rule{0, 1, {1}, fixture::construct_reach, Sense::at_most, "sw_node", true, false, fixture::construct_reach, true};
+    sw_rule.member_names = {0};
+    reg.problem.constraints.soft_gaps.push_back(sw_rule);
+    reg.problem.ownership.assign(reg.problem.parts.size(), {Tie::none, std::nullopt});
+    const LaidProblem reg_laid = lay_problem(reg.problem, reg.placement, LayFlags{});
+    const Pose u6_pose = reg_laid.placement[0];
+    Pose u6_flipped = u6_pose;
+    u6_flipped.turn = combined(u6_pose.turn, Turn::half);
+    require(squared_pad_gap(reg.problem, sw_rule, u6_pose, reg_laid.placement[1]) <
+                squared_pad_gap(reg.problem, sw_rule, u6_flipped, reg_laid.placement[1]),
+            "turn_about orients the regulator so its SW pad strictly faces its inductor");
+}
+
+void fast_single_move_and_snapshot_preserve_verify() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    scene.add("A", "one", smd, fixture::first_site);
+    scene.add("B", "one", smd, fixture::subject_site);
+    scene.add("C", "two", smd, fixture::remote_site);
+    const auto sig = scene.net("SIG", Category::signal);
+    scene.connect(sig, 0);
+    scene.connect(sig, 1);
+    scene.problem.reserves.push_back({Box{0, 0, fixture::wide_half, fixture::wide_half}, {0, 1}, "field", true, true});
+    Kernel kernel(scene.problem, scene.placement);
+    kernel.set_checking(true);
+    require(!kernel.move(2, {fixture::subject_site, Turn::none, Face::top}),
+            "fast single-part move rejects an overlapping pose cleanly");
+    require(kernel.move(2, {fixture::cluster_first, Turn::none, Face::top}),
+            "fast single-part move commits a legal pose and passes Kernel::verify");
+    require(kernel.move_many({{2, {fixture::cluster_fourth, Turn::quarter, Face::bottom}}}),
+            "move_many of size 1 uses the fast path and passes Kernel::verify");
+    const Snapshot snap_initial = kernel.snapshot();
+    require(kernel.release(0), "releasing part A from its reserve succeeds");
+    const Snapshot snap_after_a = kernel.snapshot();
+    require(kernel.movable_alone(0) && !kernel.movable_alone(1), "part A is released while part B stays bound");
+    kernel.restore(snap_initial);
+    require(!kernel.movable_alone(0) && !kernel.movable_alone(1), "restoring initial snapshot rebinds part A");
+    require(kernel.release(1), "releasing part B advances field epoch past snap_after_a");
+    require(!kernel.movable_alone(0) && kernel.movable_alone(1), "part B is released while part A stays bound");
+    kernel.restore(snap_after_a);
+    require(kernel.movable_alone(0) && !kernel.movable_alone(1),
+            "restoring snap_after_a detects field-epoch divergence and restores exact reserve bindings");
+}
+
+void squeezer_fall_respects_wire_slack_and_rehome_rotates() {
+    Scene scene;
+    scene.problem.board.width = fixture::fall_board_width;
+    scene.problem.board.height = fixture::fall_board_height;
+    scene.problem.rules.compare_guard = 1;
+    const auto smd = scene.footprint("smd", square_variant(fixture::pad_half, 1, false), false);
+    scene.add("J1", "edge", smd, fixture::fall_anchor_site).fixed = true;
+    scene.add("U1", "edge", smd, fixture::fall_member_site);
+    const auto fast = scene.net("FAST", Category::signal);
+    scene.problem.nets[fast].pull = fixture::high_pull;
+    scene.connect(fast, 0);
+    scene.connect(fast, 1);
+    Kernel kernel(scene.problem, scene.placement);
+    const Nm before_pulled = kernel.pulled_length();
+    SqueezeOptions opts = default_squeeze();
+    opts.first_step = opts.last_step;
+    squeeze(kernel, opts);
+    require(kernel.pulled_length() <= before_pulled + static_cast<Nm>(constants::fall_wire_slack.value),
+            "Squeezer::fall does not pull a high-weight part inward past fall_wire_slack");
+
+    Scene home;
+    home.problem.rules.compare_guard = 1;
+    const auto strip = home.footprint("strip", strip_variant(), false);
+    home.add("U1", "net", strip, fixture::rehome_fixed_site).fixed = true;
+    home.add("R1", "net", strip, fixture::rehome_start_site);
+    const auto link = home.net("LINK", Category::signal);
+    home.problem.parts[0].pad_nets = {static_cast<int>(link), no_net};
+    home.problem.nets[link].pins.push_back({0, 0});
+    home.problem.parts[1].pad_nets = {static_cast<int>(link), no_net};
+    home.problem.nets[link].pins.push_back({1, 0});
+    Kernel home_kernel(home.problem, home.placement);
+    const Nm before_home = home_kernel.pulled_length();
+    require(rehome(home_kernel, {1}), "rehome succeeds for an unpinned strip part");
+    const Pose homed = home_kernel.placement()[1];
+    const Variant& var = home.problem.footprints[strip].top;
+    const Point u_pad = placed(var.pads[0].centre, home.placement[0].at, home.placement[0].turn);
+    const Point r_pad = placed(var.pads[0].centre, homed.at, homed.turn);
+    const Point r_pad_flipped = placed(var.pads[0].centre, homed.at, combined(homed.turn, Turn::half));
+    const auto manhattan = [](Point a, Point b) {
+        return (a.x > b.x ? a.x - b.x : b.x - a.x) + (a.y > b.y ? a.y - b.y : b.y - a.y);
+    };
+    require(home_kernel.pulled_length() <= before_home &&
+                manhattan(r_pad, u_pad) <= manhattan(r_pad_flipped, u_pad),
+            "rehome uses rotation-diverse airwire evaluation to point the connected pad toward its mate");
 }
 
 void thermal_hotspots_do_not_stack_opposite_faces() {
@@ -1824,6 +2124,12 @@ void turn_about_uncrosses_differential_pair() {
 int main() {
     try {
         inductor_emi_fringe_holds_opposite_face();
+        switch_and_ic_do_not_stack_opposite_faces();
+        derive_ownership_matches_shared_member_pad();
+        attract_minimizes_return_loop_and_preserves_escape_lanes();
+        turn_about_minimizes_bypass_return_gap_and_faces_inductor();
+        fast_single_move_and_snapshot_preserve_verify();
+        squeezer_fall_respects_wire_slack_and_rehome_rotates();
         thermal_hotspots_do_not_stack_opposite_faces();
         turn_about_uncrosses_differential_pair();
         test_points_stay_on_their_net();

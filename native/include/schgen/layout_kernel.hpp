@@ -43,6 +43,7 @@ struct Snapshot {
     std::vector<Box> reserves;
     std::vector<std::vector<std::size_t>> fields, freed;
     std::vector<char> absent = {};
+    std::uint64_t field_epoch = 0;
 };
 
 struct TapFigure {
@@ -70,7 +71,7 @@ public:
     const Placement& placement() const { return placement_; }
     const Board& board() const { return board_; }
     void set_board(const Board& board);
-    Snapshot snapshot() const { return {placement_, board_, reserve_boxes_, fields_, freed_, absent_}; }
+    Snapshot snapshot() const { return {placement_, board_, reserve_boxes_, fields_, freed_, absent_, field_version_}; }
     void park(std::size_t part);
     bool parked(std::size_t part) const { return absent_[part] != 0; }
     bool movable_alone(std::size_t part) const { return !problem_.parts[part].fixed && fields_[part].empty(); }
@@ -86,7 +87,10 @@ public:
     const std::vector<Box>& reserves() const { return reserve_boxes_; }
     bool outline_holds() const;
     bool force(const std::vector<Move>& moves);
-    bool move_many(const std::vector<Move>& moves) { return attempt(moves, nullptr, true); }
+    bool move_many(const std::vector<Move>& moves) {
+        return moves.size() == 1 ? move(moves.front().part, moves.front().pose) : attempt(moves, nullptr, true);
+    }
+    bool crowds_escape(std::size_t part, const Pose& pose) const;
     Probe probe(const std::vector<Move>& moves);
     std::optional<Violation> breach(std::size_t part) const { return breach_at(part, 0, nullptr); }
     std::vector<Violation> breaches(std::size_t part) const;
@@ -139,6 +143,10 @@ private:
         std::optional<Box> hull;
         double x = 0, y = 0, count = 0;
     };
+    struct GroupGapIds {
+        std::size_t first = 0, second = 0;
+        bool has_second = false;
+    };
     using Key = std::uint64_t;
 
     Shape shape_of(std::size_t part, const Pose& pose) const;
@@ -153,6 +161,7 @@ private:
     const std::vector<std::size_t>& routed_nets(std::size_t part) const;
     std::vector<Key> keys_of(Box box) const;
     std::vector<std::size_t> neighbours(Box box, std::size_t self, Nm extra = 0) const;
+    void neighbours_into(Box box, std::size_t self, std::vector<std::size_t>& found, Nm extra = 0) const;
     std::vector<std::size_t>* cell_bucket(Nm column, Nm row);
     const std::vector<std::size_t>* find_bucket(Nm column, Nm row) const;
     std::optional<Breach> self_breach(std::size_t part, const Shape& shape, const Pose& pose) const;
@@ -164,7 +173,7 @@ private:
     Nm land_clearance(int net) const;
     Nm spacing_needed(std::size_t first, std::size_t second) const;
     bool lands_clear(const Shape& first, Face first_face, const Shape& second, Face second_face) const;
-    bool group_dispersed(const std::string& group, std::size_t moved, const Shape* shape) const;
+    bool group_dispersed(std::size_t group_id, std::size_t moved, const Shape* shape) const;
     Nm named_gap(const Shape& anchor, const std::vector<std::size_t>& names, const Shape& member,
                  const std::vector<std::size_t>& member_names) const;
     bool pad_gap_met(const PadGap& rule, const Shape& anchor, const Shape& member, Nm guard) const;
@@ -172,10 +181,10 @@ private:
     bool tap_met(const Tap& rule, std::size_t moved, const Shape* shape, const Pose* pose) const;
     Nm tap_allowance(std::size_t mate, const Box& land, const Shape& tap, Face face) const;
     bool taps_member(std::size_t part, const Reserve& field) const;
-    bool group_gap_met(const GroupGap& rule, std::size_t moved, const Shape* shape, const Pose* pose, Nm guard) const;
-    GroupSummary summarise(const GroupGap& rule, bool second, std::size_t moved, const Shape* shape,
+    bool group_gap_met(std::size_t rule_index, std::size_t moved, const Shape* shape, const Pose* pose, Nm guard) const;
+    GroupSummary summarise(std::size_t rule_index, bool second, std::size_t moved, const Shape* shape,
                            const Pose* pose) const;
-    std::optional<double> group_distance(const GroupGap& rule, std::size_t moved, const Shape* shape,
+    std::optional<double> group_distance(std::size_t rule_index, std::size_t moved, const Shape* shape,
                                          const Pose* pose) const;
     bool edge_met(const Part& item, const Shape& shape, const Pose& pose) const;
     bool connectors_met(std::size_t part, const Shape& shape, const Pose& pose, std::size_t other, const Shape& other_shape,
@@ -195,6 +204,7 @@ private:
                          std::vector<std::size_t>& carried) const;
     bool attempt(const std::vector<Move>& moves, std::vector<std::size_t>* blockers, bool keep);
     void note_taps(const std::vector<Move>& moves);
+    void note_taps_part(std::size_t part);
     bool owns(std::size_t reserve, std::size_t part) const;
     Nm rules_reach() const;
     bool via_blocked(const Shape& owner_shape, const Shape& guest) const;
@@ -204,6 +214,7 @@ private:
     std::vector<Point> via_sites_at(std::size_t owner, const Pose& pose) const;
     void place(std::size_t part, const Pose& pose);
     void refresh_nets(const std::vector<Move>& moves);
+    void refresh_nets_part(std::size_t part);
     void rebuild();
     void insert(std::size_t part);
     void remove(std::size_t part);
@@ -220,8 +231,10 @@ private:
     std::vector<std::vector<std::size_t>> flat_cells_;
     Nm flat_col0_ = 0, flat_row0_ = 0, flat_cols_ = 0, flat_rows_ = 0;
     std::unordered_map<Key, Nm> spacing_limits_;
-    std::map<std::string, std::vector<std::size_t>> groups_, members_;
-    std::map<std::string, std::vector<std::size_t>> group_rules_;
+    std::vector<std::size_t> part_group_;
+    std::vector<std::vector<std::size_t>> group_cohesion_, group_members_, group_rules_;
+    std::vector<GroupGapIds> group_gap_ids_;
+    std::vector<std::optional<bool>> footprint_mirrors_;
     std::vector<std::vector<std::size_t>> pad_rules_, nearest_rules_, face_rules_, order_rules_, tap_rules_;
     std::vector<std::size_t> connectors_, via_owners_, plug_owners_, fanout_subjects_;
     std::vector<std::vector<std::size_t>> part_routed_nets_;
@@ -236,10 +249,11 @@ private:
     mutable std::vector<char> scratch_used_, scratch_moved_;
     mutable std::vector<std::pair<double, double>> scratch_middles_;
     mutable std::vector<double> scratch_reach_;
+    mutable std::vector<std::size_t> scratch_peers_, scratch_aux_peers_;
     mutable std::vector<std::uint32_t> seen_neighbour_;
     mutable std::uint32_t neighbour_epoch_ = 0;
     mutable Shape scratch_shape_;
-    std::uint64_t epoch_ = 1;
+    std::uint64_t epoch_ = 1, field_version_ = 1, next_field_version_ = 2;
     bool checking_ = false;
 };
 

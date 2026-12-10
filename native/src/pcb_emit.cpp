@@ -179,6 +179,7 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
             const auto body_corners = rect_corners_ccw(body);
             const std::string front = board_stackup().copper.front().name;
             const std::string back = board_stackup().copper.back().name;
+            bool emitted_iso = false;
             for (const CopperLayer& layer : board_stackup().copper) {
                 if (layer.role != CopperRole::signal) {
                     root.push_back(emit_iso_void_zone(
@@ -186,13 +187,24 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                         uid(layer.name == p.ground_layer ? "iso-void:" + i.ref : "iso-void:" + i.ref + ":" + layer.name),
                         "ethernet_isolation_void_" + i.ref + (layer.name == p.ground_layer ? "" : "_" + layer.name.substr(0, layer.name.find('.'))),
                         layer.name, p.zone_min_thickness));
+                    emitted_iso = true;
                 } else if (layer.name != front && layer.name != back) {
                     root.push_back(emit_iso_keepout_zone(
                         body_corners,
                         uid("iso-keepout:" + i.ref + ":" + layer.name),
                         "ethernet_isolation_keepout_" + i.ref + "_" + layer.name.substr(0, layer.name.find('.')),
                         layer.name, p.zone_min_thickness));
+                    emitted_iso = true;
                 }
+            }
+            if (!emitted_iso) {
+                const std::vector<std::string> outer_names = front == back ? std::vector<std::string>{front} : std::vector<std::string>{front, back};
+                for (const std::string& layer_name : outer_names)
+                    root.push_back(emit_iso_void_zone(
+                        corners,
+                        uid("iso-void:" + i.ref + ":" + layer_name),
+                        "ethernet_isolation_void_" + i.ref + "_" + layer_name.substr(0, layer_name.find('.')),
+                        layer_name, p.zone_min_thickness));
             }
         }
     auto thermal = thermal_nodes(m, p, uid, result, counts);

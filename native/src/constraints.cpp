@@ -1,8 +1,10 @@
 #include "schgen/constraints.hpp"
+#include "schgen/named_constant.hpp"
 #include "schgen/occupancy.hpp"
 #include "schgen/atomic_file.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iomanip>
 #include <limits>
@@ -14,6 +16,9 @@
 
 namespace schgen {
 namespace {
+constexpr NamedConstant fast_speed_floor_hz{"fast_speed_floor_hz", 10e6, "Hz", "policy",
+    "minimum port frequency treated as high-speed for continuous reference, return-via stitching, and crosstalk guarding"};
+[[maybe_unused]] constexpr std::array constraints_registry{fast_speed_floor_hz};
 const JsonNode& get(const JsonNode& n, const std::string& key, JsonKind kind) {
     const auto* p = object_field(n, key);
     if (!p || p->kind != kind) throw ProjectError("SI specification requires " + key + " with the correct type");
@@ -88,7 +93,8 @@ std::string port_net_class(const CircuitPortIr& p) {
     return "Default";
 }
 bool port_fast(const CircuitPortIr& p) {
-    return p.kind == "usb_hs_pair" || p.kind == "tmds_pair" || p.kind == "diff_pair" || p.kind == "sd_bus";
+    return p.kind == "usb_hs_pair" || p.kind == "tmds_pair" || p.kind == "diff_pair" || p.kind == "sd_bus" ||
+           (p.has_speed_hz && static_cast<double>(p.speed_hz) >= fast_speed_floor_hz.value);
 }
 bool needs_signal_specs(const std::vector<ProjectCircuit>& sheets) {
     for (const auto& sheet : sheets) for (const auto& net : sheet.circuit.nets)

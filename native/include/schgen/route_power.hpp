@@ -6,6 +6,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -73,6 +74,7 @@ struct PinDrop {
     Point from;
     Nm width = 0, needs = 0, has = 0;
     std::vector<Point> vias;
+    std::vector<Point> path = {};
 };
 
 struct PowerVariant {
@@ -104,6 +106,15 @@ struct PlanRules {
     bool pad_vias = false;
 };
 
+struct LayerSurvey {
+    Point origin{};
+    Nm cell = 0;
+    std::int64_t columns = 0, rows = 0;
+    Nm clearance = 0;
+    std::vector<char> shut;
+    std::vector<std::vector<int>> foreign;
+};
+
 struct PowerSite {
     Nm reach = 0;
     std::vector<const Item*> drilled;
@@ -111,9 +122,10 @@ struct PowerSite {
     std::vector<std::vector<std::pair<Point, Nm>>> landings;
     std::map<int, std::vector<Box>> surface_pads;
     std::vector<Item> held = {};
+    std::map<std::size_t, std::shared_ptr<const LayerSurvey>> surveys = {};
 };
 
-PowerSite power_site(const World& world, const std::vector<int>& nets, Nm cell, const PlanRules& rules);
+PowerSite power_site(const World& world, const std::vector<int>& nets, Nm cell, const PlanRules& rules, const std::vector<std::size_t>& layers = {});
 
 struct RailReport {
     int net = no_net;

@@ -31,8 +31,13 @@ inline constexpr NamedConstant exchange_rounds{"exchange_rounds", 4, "rounds", "
     "times a cluster with no rear seat takes the parts found in its way along, so that they change faces together"};
 inline constexpr NamedConstant low_profile_height{"low_profile_height", 2.5, "mm", "policy",
     "maximum component height for which double-sided reflow prefers bottom-face placement under its owner"};
+inline constexpr NamedConstant loop_gap_tolerance{"loop_gap_tolerance", 0.5e6, "nm", "policy",
+    "primary pad-gap tolerance within which bypass seats prefer a shorter ground return path"};
+inline constexpr NamedConstant escape_lane_penalty{"escape_lane_penalty", 1.0e6, "nm", "policy",
+    "effective distance penalty per neighboring signal escape lane blocked by a same-face owned part"};
 inline constexpr std::array sink_registry{sink_reach, ring_limit, aside_reach, evict_tries, small_pins, far_pitch, obstacle_rows,
-                                          order_tries, balance_samples, balance_reach, exchange_rounds, low_profile_height};
+                                          order_tries, balance_samples, balance_reach, exchange_rounds, low_profile_height,
+                                          loop_gap_tolerance, escape_lane_penalty};
 }
 
 struct AttractReport {

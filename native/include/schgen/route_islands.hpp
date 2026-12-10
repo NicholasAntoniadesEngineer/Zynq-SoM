@@ -3,6 +3,7 @@
 #include "schgen/route_board.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace schgen::route {
@@ -29,7 +30,8 @@ public:
     Nm least() const { return least_; }
     std::vector<std::size_t> under(const Item& item) const;
     Nm reach() const { return reach_; }
-    IslandPicture picture(std::size_t island) const;
+    const IslandPicture& picture(std::size_t island) const;
+    std::optional<Islands> carved_with(const Board& board, std::size_t layer, const std::vector<const Item*>& extra_drilled) const;
     Nm width_between(std::size_t island, const std::vector<const Item*>& from, const std::vector<const Item*>& to, Nm enough, std::vector<Point>* neck = nullptr, const Box* window = nullptr) const;
 
 private:
@@ -39,6 +41,7 @@ private:
     std::vector<int> nets_;
     std::vector<std::size_t> sizes_;
     std::vector<Box> extents_;
+    mutable std::vector<std::optional<IslandPicture>> pictures_;
 };
 
 }

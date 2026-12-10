@@ -178,11 +178,36 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
         }
         return names;
     };
+    const auto member_slots_for = [&](std::size_t member, std::size_t owner, const std::vector<std::size_t>& anchor_names) {
+        const Variant& owner_var = problem.footprints[problem.parts[owner].footprint].top;
+        const Variant& member_var = problem.footprints[problem.parts[member].footprint].top;
+        std::vector<int> anchor_nets;
+        for (std::size_t pad = 0; pad < owner_var.pads.size(); ++pad) {
+            const int net = problem.parts[owner].pad_nets[pad];
+            if (net == no_net) continue;
+            if (!anchor_names.empty()) {
+                const auto name = std::find(owner_var.names.begin(), owner_var.names.end(), owner_var.pads[pad].name);
+                const auto slot = static_cast<std::size_t>(name - owner_var.names.begin());
+                if (std::find(anchor_names.begin(), anchor_names.end(), slot) == anchor_names.end()) continue;
+            }
+            if (std::find(anchor_nets.begin(), anchor_nets.end(), net) == anchor_nets.end()) anchor_nets.push_back(net);
+        }
+        std::vector<std::size_t> slots;
+        for (std::size_t pad = 0; pad < member_var.pads.size(); ++pad) {
+            const int net = problem.parts[member].pad_nets[pad];
+            if (net == no_net || std::find(anchor_nets.begin(), anchor_nets.end(), net) == anchor_nets.end()) continue;
+            const auto name = std::find(member_var.names.begin(), member_var.names.end(), member_var.pads[pad].name);
+            const auto slot = static_cast<std::size_t>(name - member_var.names.begin());
+            if (std::find(slots.begin(), slots.end(), slot) == slots.end()) slots.push_back(slot);
+        }
+        return slots;
+    };
     std::vector<PadGap> holds;
     const auto own = [&](std::size_t part, std::size_t owner, std::vector<std::size_t> names, Nm reach,
                          bool same_face = false, bool or_under = false, bool first = false) {
         PadGap rule{owner, part, std::move(names), reach, Sense::at_most, "owner of " + problem.parts[part].reference,
                     true, false, reach, same_face, or_under, first};
+        rule.member_names = member_slots_for(part, owner, rule.anchor_names);
         problem.constraints.soft_gaps.push_back(rule);
         rule.source = "hold of " + problem.parts[part].reference;
         rule.derived = true;
@@ -241,6 +266,7 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
             for (const auto& [peer, net] : signal) {
                 PadGap rule{peer, part, shared_names(peer, net), policy.owner_reach, Sense::at_most,
                             "tether of " + problem.parts[part].reference, false, true, policy.owner_reach};
+                rule.member_names = shared_names(part, net);
                 rule.limit = std::max(policy.owner_reach, pad_gap_length(problem, rule, placement)) + policy.tether_slack;
                 holds.push_back(std::move(rule));
             }
@@ -254,8 +280,9 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
         std::size_t nearest = 0;
         Nm best = std::numeric_limits<Nm>::max();
         for (std::size_t index = 0; index < rail.size(); ++index) {
-            const PadGap probe{rail[index].first, part, shared_names(rail[index].first, rail[index].second),
-                               policy.owner_reach, Sense::at_most, {}, true, true, policy.owner_reach};
+            PadGap probe{rail[index].first, part, shared_names(rail[index].first, rail[index].second),
+                         policy.owner_reach, Sense::at_most, {}, true, true, policy.owner_reach};
+            probe.member_names = shared_names(part, rail[index].second);
             const Nm gap = pad_gap_length(problem, probe, placement);
             if (gap < best) {
                 best = gap;

@@ -1,8 +1,12 @@
 #include "schgen/run_config.hpp"
 #include "sheet_roles_fixture.hpp"
 #include "schgen/atomic_file.hpp"
+#include "schgen/board_pcb.hpp"
+#include "schgen/constraints.hpp"
 #include "schgen/pcb_emit.hpp"
 #include "schgen/label_seats.hpp"
+#include "schgen/route_bridge.hpp"
+#include "schgen/stackup.hpp"
 #include "connector_facts_fixture.hpp"
 #include "schgen/thermal_via_planning.hpp"
 #include "../src/pcb_emit_internal.hpp"
@@ -917,6 +921,340 @@ void silk_sanitizer_contracts() {
     require(h1_silk_circles == 1, "H1 clear mounting-hole silk circle remains on F.SilkS");
     std::cout << "Silkscreen sanitizer contracts PASS\n";
 }
+void inductor_and_fiducial_keepout_contracts() {
+    constexpr NamedConstant fid_x{"fid_x", 30.0, "mm", "test", "fiducial centre x"};
+    constexpr NamedConstant fid_y{"fid_y", 30.0, "mm", "test", "fiducial centre y"};
+    constexpr NamedConstant fid_intrude{"fid_intrude", 1.1, "mm", "test", "offset inside fiducial optical guard"};
+    constexpr NamedConstant fid_clear{"fid_clear", 2.2, "mm", "test", "offset outside fiducial optical guard"};
+    constexpr NamedConstant ind_x{"ind_x", 15.0, "mm", "test", "inductor centre x"};
+    constexpr NamedConstant ind_y{"ind_y", 15.0, "mm", "test", "inductor centre y"};
+    constexpr NamedConstant ind_span{"ind_span", 6.0, "mm", "test", "test track half-span across inductor core"};
+    [[maybe_unused]] constexpr std::array fixture_registry{fid_x, fid_y, fid_intrude, fid_clear, ind_x, ind_y, ind_span};
+    const std::string pcb_text = R"((kicad_pcb
+      (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))
+      (setup (stackup (layer "F.Cu" (thickness 0.035)) (layer "dielectric 1" (thickness 1.5)) (layer "B.Cu" (thickness 0.035))))
+      (net 0 "") (net 1 "SW") (net 2 "+5V") (net 3 "STM32_NRST")
+      (gr_rect (start 0 0) (end 50 50) (layer "Edge.Cuts"))
+      (footprint "L_PWR" (layer "B.Cu") (at 15 15 90)
+        (property "Reference" "L4001")
+        (pad "1" smd rect (at -3.3 0 90) (size 3.0 6.7) (layers "B.Cu" "B.Mask") (net 1 "SW"))
+        (pad "2" smd rect (at 3.3 0 90) (size 3.0 6.7) (layers "B.Cu" "B.Mask") (net 2 "+5V")))
+      (footprint "L_0603" (layer "F.Cu") (at 40 15 0)
+        (property "Reference" "L2")
+        (pad "1" smd rect (at -0.8 0) (size 0.8 0.9) (layers "F.Cu" "F.Mask") (net 1 "SW"))
+        (pad "2" smd rect (at 0.8 0) (size 0.8 0.9) (layers "F.Cu" "F.Mask") (net 2 "+5V")))
+      (footprint "Fiducial_1mm" (layer "F.Cu") (at 30 30)
+        (property "Reference" "FID4")
+        (pad "" smd circle (at 0 0) (size 1 1) (layers "F.Cu" "F.Mask") (solder_mask_margin 0.5) (clearance 0.6)))
+    ))";
+    const std::string pro_text = R"({
+      "board": {"design_settings": {"rules": {"min_copper_edge_clearance": 0.3, "min_hole_clearance": 0.2, "min_hole_to_hole": 0.4, "min_track_width": 0.1}}},
+      "net_settings": {"classes": [{"name": "Default", "track_width": 0.15, "clearance": 0.15, "via_diameter": 0.45, "via_drill": 0.3}]}
+    })";
+    const route::Board board = route::board_from_pcb(sexpr_loads(pcb_text), parse_json_text(pro_text));
+    const route::World world(board);
+    const auto has_ko = [&](const std::string &owner) {
+        return std::any_of(board.fixed.begin(), board.fixed.end(),
+                           [&](const route::Item &it) { return it.kind == route::ItemKind::keepout && it.owner == owner; });
+    };
+    require(has_ko("inductor_core_keepout_L4001"), "2-pad power inductor L4001 emits same-face ferrite core keepout");
+    require(!has_ko("inductor_core_keepout_L2"), "small 0603 inductor below min span emits no core keepout");
+    require(board.iso_allows("inductor_core_keepout_L4001", 0) && board.iso_allows("inductor_core_keepout_L4001", 1),
+            "inductor core keepout allows the inductor's own two nets");
+    require(!board.iso_allows("inductor_core_keepout_L4001", 2),
+            "inductor core keepout blocks foreign signal STM32_NRST");
+    const route::Point core_a{layout::to_nm(ind_x.value - ind_span.value), layout::to_nm(ind_y.value)};
+    const route::Point core_b{layout::to_nm(ind_x.value + ind_span.value), layout::to_nm(ind_y.value)};
+    require(world.conflict(route::track(board, 2, 1, core_a, core_b)).has_value(),
+            "foreign signal STM32_NRST on B.Cu is blocked under L4001 ferrite core");
+    require(!world.conflict(route::track(board, 2, 0, core_a, core_b)).has_value(),
+            "same-face inductor keepout on B.Cu does not block opposite face F.Cu");
+    const route::Point fid_bad_a{layout::to_nm(fid_x.value - ind_span.value), layout::to_nm(fid_y.value + fid_intrude.value)};
+    const route::Point fid_bad_b{layout::to_nm(fid_x.value + ind_span.value), layout::to_nm(fid_y.value + fid_intrude.value)};
+    require(world.conflict(route::track(board, 2, 0, fid_bad_a, fid_bad_b)).has_value(),
+            "trace intruding into fiducial optical vision mask margin is blocked");
+    require(world.conflict(route::via(board, 2, {layout::to_nm(fid_x.value + fid_intrude.value), layout::to_nm(fid_y.value)})).has_value(),
+            "via intruding into fiducial optical vision mask margin is blocked");
+    const route::Point fid_ok_a{layout::to_nm(fid_x.value - ind_span.value), layout::to_nm(fid_y.value + fid_clear.value)};
+    const route::Point fid_ok_b{layout::to_nm(fid_x.value + ind_span.value), layout::to_nm(fid_y.value + fid_clear.value)};
+    require(!world.conflict(route::track(board, 2, 0, fid_ok_a, fid_ok_b)).has_value(),
+            "trace outside fiducial optical vision clearance zone is allowed");
+    std::cout << "Inductor and fiducial keepout contracts PASS\n";
+}
+void stackup_2l_4l_isolation_contracts() {
+    constexpr NamedConstant board_span{"board_span", 60.0, "mm", "test", "square test board size"};
+    constexpr NamedConstant part_xy{"part_xy", 30.0, "mm", "test", "isolated part placement centre"};
+    constexpr NamedConstant copper_mm{"copper_mm", 0.035, "mm", "test", "standard 1 oz copper thickness"};
+    constexpr NamedConstant dielec_mm{"dielec_mm", 0.2, "mm", "test", "dielectric thickness"};
+    constexpr NamedConstant core_mm{"core_mm", 1.2, "mm", "test", "core thickness"};
+    constexpr NamedConstant er_val{"er_val", 4.2, "ratio", "test", "FR4 relative permittivity"};
+    constexpr NamedConstant thick_mm{"thick_mm", 1.6, "mm", "test", "overall board thickness"};
+    constexpr NamedConstant cross_half{"cross_half", 8.0, "mm", "test", "half-length of foreign track crossing barrier"};
+    [[maybe_unused]] constexpr std::array stack_registry{board_span, part_xy, copper_mm, dielec_mm, core_mm, er_val, thick_mm, cross_half};
+    const Stackup saved = board_stackup();
+    struct Restore {
+        Stackup prior;
+        ~Restore() { select_stackup(std::move(prior)); }
+    } restore{saved};
+    const auto part_facts = repository_part_facts();
+    const auto iso_entry = part_facts.isolation.begin();
+    require(iso_entry != part_facts.isolation.end(), "repository defines at least one isolation part fact");
+    PcbModel model;
+    model.origin_x = 0;
+    model.origin_y = 0;
+    model.board_w = board_span.value;
+    model.board_h = board_span.value;
+    model.net_numbers = {{"GND", 1}, {"MDI0_P", 2}, {"FOREIGN", 2 + 1}};
+    PcbFootprintInst magnetics;
+    magnetics.ref = "T10001";
+    magnetics.value = iso_entry->first;
+    magnetics.footprint = "Transformer:Iso";
+    magnetics.side = "top";
+    magnetics.x = part_xy.value;
+    magnetics.y = part_xy.value;
+    magnetics.mod = pcb_check_footprint("iso-test", R"((footprint "iso-test" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -4 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "ISO" (at 0 4 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -4 -3) (end 4 3) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+      (fp_rect (start -4.5 -3.5) (end 4.5 3.5) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (pad "1" smd rect (at -3 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))
+      (pad "2" smd rect (at 3 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    magnetics.pad_nets = {{"1", {2, "MDI0_P"}}, {"2", {2, "MDI0_P"}}};
+    model.insts.push_back(magnetics);
+    ProjectConfig cfg;
+    auto pol = pcb_emit_policy(cfg);
+    pol.board_stem = "Iso_2L_4L_Test";
+    pol.isolation = repository_part_facts().isolation;
+
+    Stackup two_l = saved;
+    two_l.thickness_mm = thick_mm.value;
+    two_l.copper = {{0, "F.Cu", CopperRole::signal, copper_mm.value, "F"},
+                    {1, "B.Cu", CopperRole::signal, copper_mm.value, "B"}};
+    two_l.dielectric = {{"dielectric 1", "core", "FR4", core_mm.value, er_val.value, 0}};
+
+    Stackup four_l = saved;
+    four_l.thickness_mm = thick_mm.value;
+    four_l.copper = {{0, "F.Cu", CopperRole::signal, copper_mm.value, "F"},
+                     {1, "In1.Cu", CopperRole::ground, copper_mm.value, "In1"},
+                     {2, "In2.Cu", CopperRole::power, copper_mm.value, "In2"},
+                     {2 + 1, "B.Cu", CopperRole::signal, copper_mm.value, "B"}};
+    four_l.dielectric = {{"dielectric 1", "prepreg", "FR4", dielec_mm.value, er_val.value, 0},
+                         {"dielectric 2", "core", "FR4", core_mm.value, er_val.value, 1},
+                         {"dielectric 3", "prepreg", "FR4", dielec_mm.value, er_val.value, 2}};
+
+    for (const auto &[label, stack] : std::vector<std::pair<std::string, Stackup>>{{"2L", two_l}, {"4L", four_l}}) {
+        select_stackup(stack);
+        const auto emitted = render_pcb(model, pol);
+        const std::string pro = render_pcb_project(model, "iso.kicad_pro", nullptr, pol);
+        const route::Board board = route::board_from_pcb(sexpr_loads(emitted.pcb), parse_json_text(pro));
+        const route::World world(board);
+        const auto has_ko = [&](const std::string &owner) {
+            return std::any_of(board.fixed.begin(), board.fixed.end(),
+                               [&](const route::Item &it) { return it.kind == route::ItemKind::keepout && it.owner == owner; });
+        };
+        require(has_ko("ethernet_isolation_outer_T10001_F.Cu") && has_ko("ethernet_isolation_outer_T10001_B.Cu"),
+                label + " stackup creates outer-layer isolation keepouts on F.Cu and B.Cu");
+        const int foreign_idx = 2;
+        const int own_idx = 1;
+        require(board.iso_allows("ethernet_isolation_outer_T10001_F.Cu", own_idx),
+                label + " outer isolation keepout allows isolated component's own net");
+        require(!board.iso_allows("ethernet_isolation_outer_T10001_F.Cu", foreign_idx),
+                label + " outer isolation keepout blocks foreign nets");
+        const route::Point pa{layout::to_nm(part_xy.value - cross_half.value), layout::to_nm(part_xy.value)};
+        const route::Point pb{layout::to_nm(part_xy.value + cross_half.value), layout::to_nm(part_xy.value)};
+        require(world.conflict(route::track(board, foreign_idx, 0, pa, pb)).has_value() &&
+                    world.conflict(route::track(board, foreign_idx, board.rules.layers.size() - 1, pa, pb)).has_value(),
+                label + " foreign copper crossing isolation barrier on F.Cu or B.Cu is blocked");
+    }
+    std::cout << "2L and 4L isolation barrier contracts PASS\n";
+}
+void descriptor_near_and_outside_som_contracts() {
+    constexpr NamedConstant board_w{"board_w", 80.0, "mm", "test", "descriptor test board width"};
+    constexpr NamedConstant board_h{"board_h", 80.0, "mm", "test", "descriptor test board height"};
+    constexpr NamedConstant som_x0{"som_x0", 20.0, "mm", "test", "SoM keepout left edge"};
+    constexpr NamedConstant som_y0{"som_y0", 20.0, "mm", "test", "SoM keepout top edge"};
+    constexpr NamedConstant som_x1{"som_x1", 60.0, "mm", "test", "SoM keepout right edge"};
+    constexpr NamedConstant som_y1{"som_y1", 60.0, "mm", "test", "SoM keepout bottom edge"};
+    constexpr NamedConstant sw_x{"sw_x", 15.0, "mm", "test", "switch centre x beside SoM"};
+    constexpr NamedConstant sw_y{"sw_y", 40.0, "mm", "test", "switch centre y beside SoM"};
+    constexpr NamedConstant hdr_x{"hdr_x", 65.0, "mm", "test", "header centre x beside SoM"};
+    constexpr NamedConstant hdr_y{"hdr_y", 40.0, "mm", "test", "header centre y beside SoM"};
+    [[maybe_unused]] constexpr std::array desc_registry{board_w, board_h, som_x0, som_y0, som_x1, som_y1, sw_x, sw_y, hdr_x, hdr_y};
+    ProjectConfig cfg;
+    cfg.header_desc = {{"J1", "JTAG: Zynq PS"}};
+    cfg.switch_desc = {{"SW1", "RST"}};
+    auto pol = pcb_emit_policy(cfg);
+    pol.board_stem = "Descriptor_Proximity_Test";
+    PcbModel model;
+    model.origin_x = 0;
+    model.origin_y = 0;
+    model.board_w = board_w.value;
+    model.board_h = board_h.value;
+    model.som_keepout = Box4{som_x0.value, som_y0.value, som_x1.value, som_y1.value};
+    model.som_core = model.som_keepout;
+
+    PcbFootprintInst sw;
+    sw.ref = "SW1";
+    sw.value = "SW_Push";
+    sw.footprint = "Button_Switch:SW";
+    sw.side = "top";
+    sw.x = sw_x.value;
+    sw.y = sw_y.value;
+    sw.mod = pcb_check_footprint("sw-near", R"((footprint "sw-near" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -2 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "SW" (at 0 2 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -2 -2) (end 2 2) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    model.insts.push_back(sw);
+
+    PcbFootprintInst hdr;
+    hdr.ref = "J1";
+    hdr.value = "Conn_01x04";
+    hdr.footprint = "Connector:PinHeader";
+    hdr.side = "top";
+    hdr.x = hdr_x.value;
+    hdr.y = hdr_y.value;
+    hdr.mod = sw.mod;
+    model.insts.push_back(hdr);
+
+    const auto rendered = render_pcb(model, pol);
+    std::size_t found_desc = 0;
+    for (const auto &node : std::get<SexprList>(rendered.document.v)) {
+        if (!pcb_emission::tag(node, "gr_text")) continue;
+        const auto &items = std::get<SexprList>(node.v);
+        if (items.size() <= 1 || !std::holds_alternative<std::string>(items[1].v)) continue;
+        const std::string &txt = std::get<std::string>(items[1].v);
+        if (txt == labels::module_title) continue;
+        const auto *at = pcb_emission::child(const_cast<Sexpr &>(node), "at");
+        require(at != nullptr, "descriptor gr_text has coordinates");
+        const auto &at_list = std::get<SexprList>(at->v);
+        const double tx = std::get<double>(at_list[1].v), ty = std::get<double>(at_list[2].v);
+        const Box4 tbox = text_box(txt, tx, ty, labels::constants::label_height.value, 0);
+        require(!rects_intersect_open(tbox, *model.som_keepout),
+                "functional silkscreen descriptor " + txt + " must not sit inside SoM mating keepout");
+        const double target_x = txt == "RST" ? sw_x.value : hdr_x.value;
+        const double target_y = txt == "RST" ? sw_y.value : hdr_y.value;
+        const double dist = std::hypot(tx - target_x, ty - target_y);
+        require(dist <= labels::constants::descriptor_max_reach.value + labels::constants::title_indent.value,
+                "functional silkscreen descriptor " + txt + " sits near its target part");
+        ++found_desc;
+    }
+    require(found_desc == 2, "both functional descriptors emitted cleanly outside SoM");
+    std::cout << "Functional silkscreen descriptor proximity contracts PASS\n";
+}
+void fast_speed_and_route_setup_contracts() {
+    constexpr NamedConstant i2c_hz{"i2c_hz", 400e3, "Hz", "test", "I2C fast mode frequency"};
+    constexpr NamedConstant slow_hz{"slow_hz", 9.99e6, "Hz", "test", "just below 10 MHz fast threshold"};
+    constexpr NamedConstant edge_hz{"edge_hz", 10e6, "Hz", "test", "exact 10 MHz fast threshold"};
+    constexpr NamedConstant spi_hz{"spi_hz", 50e6, "Hz", "test", "50 MHz high-speed SPI clock"};
+    constexpr NamedConstant sw_floor{"sw_floor", 1.5, "A", "test", "switching-node and surge-TVS minimum current floor"};
+    constexpr NamedConstant eps{"eps", 1e-9, "A", "test", "floating-point current equality tolerance"};
+    constexpr NamedConstant usb_z{"usb_z", 90.0, "ohm", "test", "USB differential impedance"};
+    constexpr NamedConstant usb_w{"usb_w", 0.15, "mm", "test", "USB differential trace width"};
+    [[maybe_unused]] constexpr std::array speed_registry{i2c_hz, slow_hz, edge_hz, spi_hz, sw_floor, eps, usb_z, usb_w};
+    CircuitPortIr port;
+    port.kind = "i2c";
+    port.has_speed_hz = true;
+    port.speed_hz = static_cast<std::int32_t>(i2c_hz.value);
+    require(!port_fast(port), "400 kHz I2C port is not marked fast");
+    port.kind = "single";
+    port.speed_hz = static_cast<std::int32_t>(slow_hz.value);
+    require(!port_fast(port), "9.99 MHz single-ended port is below fast speed floor");
+    port.speed_hz = static_cast<std::int32_t>(edge_hz.value);
+    require(port_fast(port), "10 MHz single-ended port is marked fast");
+    port.speed_hz = static_cast<std::int32_t>(spi_hz.value);
+    require(port_fast(port), "50 MHz single-ended port is marked fast");
+
+    BoardPcbStage stage;
+    CircuitSheetIr sheet;
+    sheet.name = "power_usb";
+    CircuitPartIr p_reg;
+    p_reg.ref = "U4001";
+    CircuitPartIr p_ind;
+    p_ind.ref = "L4001";
+    CircuitPartIr p_tvs;
+    p_tvs.ref = "D3001";
+    CircuitPartIr p_esd;
+    p_esd.ref = "U1";
+    CircuitPartIr p_conn;
+    p_conn.ref = "J1";
+    sheet.parts = {p_reg, p_ind, p_tvs, p_esd, p_conn};
+    CircuitNetIr n_dp{"USB_DP", "port", {{"U1", "6"}}};
+    CircuitNetIr n_dm{"USB_DM", "port", {{"U1", "4"}}};
+    CircuitNetIr n_dp_c{"USB_DP_CONN", "signal", {{"J1", "A6"}, {"U1", "1"}}};
+    CircuitNetIr n_dm_c{"USB_DM_CONN", "signal", {{"J1", "A7"}, {"U1", "3"}}};
+    CircuitNetIr n_gnd{"GND", "ground", {{"U1", "2"}, {"D3001", "2"}}};
+    CircuitNetIr n_vbus{"+VBUS_IN", "power", {{"D3001", "1"}}};
+    sheet.nets = {n_dp, n_dm, n_dp_c, n_dm_c, n_gnd, n_vbus};
+    CircuitPortIr usb_p;
+    usb_p.net = "USB_DP";
+    usb_p.kind = "usb_hs_pair";
+    usb_p.pair_with = "USB_DM";
+    usb_p.has_pair_with = true;
+    sheet.port_types = {usb_p};
+    CircuitServiceIr protect;
+    protect.part = "U1";
+    protect.role = "protect";
+    sheet.layout.serves = {protect};
+    stage.circuits = {{"power_usb", {}, sheet}};
+    stage.inputs.floorplan.project.route_seeds = 1;
+
+    PcbModel &m = stage.placement.model;
+    m.net_numbers = {{"GND", 1}, {"+5V_REG", 2}, {"+VBUS_IN", 2 + 1}, {"Net-(U4001-SW)", 2 + 2},
+                     {"USB_DP", 2 + 2 + 1}, {"USB_DM", 2 + 2 + 2},
+                     {"/power_usb/USB_DP_CONN", 2 + 2 + 2 + 1}, {"/power_usb/USB_DM_CONN", 2 + 2 + 2 + 2}};
+    m.netclass_of = {{"+5V_REG", "POWER"}, {"+VBUS_IN", "POWER"},
+                     {"USB_DP", "DP90_USB"}, {"USB_DM", "DP90_USB"},
+                     {"/power_usb/USB_DP_CONN", "DP90_USB"}, {"/power_usb/USB_DM_CONN", "DP90_USB"}};
+    m.classes["DP90_USB"] = DifferentialGeometry{static_cast<int>(usb_z.value), usb_w.value, usb_w.value, "test"};
+
+    PcbCheckInstance reg;
+    reg.ref = "U4001";
+    reg.sheet = "power_usb";
+    reg.part_class = PartClass::integrated_circuit;
+    reg.pad_nets = {{"10", {2 + 2, "Net-(U4001-SW)"}}};
+    PcbCheckInstance ind;
+    ind.ref = "L4001";
+    ind.sheet = "power_usb";
+    ind.part_class = PartClass::inductor;
+    ind.pad_nets = {{"1", {2 + 2, "Net-(U4001-SW)"}}, {"2", {2, "+5V_REG"}}};
+    PcbCheckInstance tvs;
+    tvs.ref = "D3001";
+    tvs.sheet = "power_usb";
+    tvs.part_class = PartClass::diode;
+    tvs.mod = pcb_check_footprint("smb-tvs", R"((footprint "smb-tvs" (layer "F.Cu")
+      (pad "1" smd roundrect (at -2.15 0) (size 2.5 2.3) (layers "F.Cu" "F.Mask" "F.Paste"))
+      (pad "2" smd roundrect (at 2.15 0) (size 2.5 2.3) (layers "F.Cu" "F.Mask" "F.Paste"))))");
+    tvs.pad_nets = {{"1", {2 + 1, "+VBUS_IN"}}, {"2", {1, "GND"}}};
+    PcbCheckInstance esd;
+    esd.ref = "U1";
+    esd.sheet = "power_usb";
+    esd.part_class = PartClass::integrated_circuit;
+    esd.pad_nets = {{"6", {2 + 2 + 1, "USB_DP"}}, {"4", {2 + 2 + 2, "USB_DM"}},
+                    {"1", {2 + 2 + 2 + 1, "/power_usb/USB_DP_CONN"}},
+                    {"3", {2 + 2 + 2 + 2, "/power_usb/USB_DM_CONN"}}, {"2", {1, "GND"}}};
+    PcbCheckInstance conn;
+    conn.ref = "J1";
+    conn.sheet = "power_usb";
+    conn.part_class = PartClass::connector;
+    conn.pad_nets = {{"A6", {2 + 2 + 2 + 1, "/power_usb/USB_DP_CONN"}},
+                     {"A7", {2 + 2 + 2 + 2, "/power_usb/USB_DM_CONN"}}};
+    m.insts = {reg, ind, tvs, esd, conn};
+
+    const route::RunSetup setup = route::read_setup(parse_json_text(board_route_setup(stage)));
+    require(std::abs(setup.pin_current.at("U4001.10") - sw_floor.value) < eps.value &&
+                std::abs(setup.pin_current.at("L4001.1") + sw_floor.value) < eps.value,
+            "buck switching node carries balanced 1.5 A minimum current floor");
+    require(setup.pin_current.at("D3001.2") >= sw_floor.value - eps.value,
+            "high-power SMB surge TVS GND pad carries >= 1.5 A multi-via surge floor");
+    const std::pair<std::string, std::string> conn_pair{"/power_usb/USB_DM_CONN", "/power_usb/USB_DP_CONN"};
+    require(std::find(setup.pairs.begin(), setup.pairs.end(), conn_pair) != setup.pairs.end(),
+            "series ESD continuation adds connector-side USB differential pair to setup.pairs");
+    require(std::find(setup.bound.begin(), setup.bound.end(), "/power_usb/USB_DP_CONN") != setup.bound.end() &&
+                std::find(setup.bound.begin(), setup.bound.end(), "/power_usb/USB_DM_CONN") != setup.bound.end(),
+            "series ESD continuation marks connector-side USB pair nets as bound");
+    std::cout << "Fast speed and route setup contracts PASS\n";
+}
 } // namespace
 int main(int argc, char **argv) {
     try {
@@ -938,6 +1276,10 @@ int main(int argc, char **argv) {
         interface_label_contracts();
         isolation_keepout_contracts(fixtures, run_file);
         silk_sanitizer_contracts();
+        inductor_and_fiducial_keepout_contracts();
+        stackup_2l_4l_isolation_contracts();
+        descriptor_near_and_outside_som_contracts();
+        fast_speed_and_route_setup_contracts();
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

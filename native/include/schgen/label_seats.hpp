@@ -49,11 +49,17 @@ inline constexpr NamedConstant silk_clip_epsilon{"silk_clip_epsilon", 1e-9, "rat
     "parametric tolerance for parallel segments and interval endpoints during silkscreen clipping"};
 inline constexpr NamedConstant descriptor_height{"descriptor_height", 1.1, "mm", "policy",
     "preferred character height for board-edge connector silkscreen descriptors"};
+inline constexpr NamedConstant descriptor_max_reach{"descriptor_max_reach", 8.0, "mm", "policy",
+    "maximum outward search distance from a connector or switch courtyard for its functional silkscreen descriptor"};
+inline constexpr NamedConstant descriptor_step{"descriptor_step", 0.5, "mm", "policy",
+    "radial and lateral search pitch when seating a functional silkscreen descriptor beside its part"};
+inline constexpr NamedConstant descriptor_gap{"descriptor_gap", 0.5, "mm", "policy",
+    "minimum clearance gap between a connector or switch courtyard and its functional silkscreen descriptor"};
 inline constexpr std::array label_registry{label_height, label_margin, label_guard, label_inset,
                                            label_step, label_reach, title_indent, title_rise, recorded_indent,
                                            recorded_rise, title_height, min_silk_segment, silk_clip_guard,
                                            silk_stroke_ratio, silk_default_stroke, silk_clip_epsilon,
-                                           descriptor_height};
+                                           descriptor_height, descriptor_max_reach, descriptor_step, descriptor_gap};
 }
 
 inline double constant_mm(const NamedConstant& constant) {

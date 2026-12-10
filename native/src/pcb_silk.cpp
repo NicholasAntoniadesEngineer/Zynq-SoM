@@ -655,6 +655,81 @@ Sexpr make_fp_line_from_rect(const Sexpr &rect, double lax, double lay, double l
 bool is_unchanged_intervals(const std::vector<Interval> &ivs, double eps) {
     return ivs.size() == 1 && ivs.front().t0 <= eps && ivs.front().t1 >= 1 - eps;
 }
+void add_module_mating_obstacles(const PcbModel &m, SilkBoxIndex &occupied, QuantizationCounts *counts) {
+    if (m.som_keepout)
+        occupied.add(*m.som_keepout, counts);
+    if (m.som_core)
+        occupied.add(*m.som_core, counts);
+    if (!m.som_keepout && !m.som_core && m.module_connectors.size() >= 2) {
+        Box4 hull{};
+        bool have = false;
+        for (const auto &i : m.insts) {
+            if (m.module_connectors.count(i.ref) == 0)
+                continue;
+            const Box4 b = courtyard(i);
+            if (!have) {
+                hull = b;
+                have = true;
+            } else {
+                hull.x0 = std::min(hull.x0, b.x0);
+                hull.y0 = std::min(hull.y0, b.y0);
+                hull.x1 = std::max(hull.x1, b.x1);
+                hull.y1 = std::max(hull.y1, b.y1);
+            }
+        }
+        if (have)
+            occupied.add(hull, counts);
+    }
+}
+std::optional<ClearLabel> seat_descriptor_near(const Box4 &b, const std::string &text, double size,
+                                               int preferred_dir, const SilkBoxIndex &occupied,
+                                               const Box4 &bounds, QuantizationCounts *counts) {
+    const double margin = labels::constants::label_margin.value;
+    const double step = labels::constants::descriptor_step.value;
+    const double start_gap = labels::constants::descriptor_gap.value;
+    const double max_reach = labels::constants::descriptor_max_reach.value;
+    const Box4 base = text_box(text, 0, 0, size, margin);
+    const double hw = base.x1, hh = base.y1;
+    const double mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2;
+    const double half_w = (b.x1 - b.x0) / 2, half_h = (b.y1 - b.y0) / 2;
+    std::array<int, layout::edge_count> dirs{0, 1, 2, 2 + 1};
+    if (preferred_dir == 1)
+        dirs = {1, 0, 2, 2 + 1};
+    else if (preferred_dir == 2)
+        dirs = {2, 2 + 1, 0, 1};
+    else if (preferred_dir == 2 + 1)
+        dirs = {2 + 1, 2, 0, 1};
+    for (double ring = start_gap; ring <= max_reach; ring += step) {
+        for (const int dir : dirs) {
+            const bool vertical = dir == 0 || dir == 1;
+            const double slide_max = std::min(max_reach, vertical ? std::max(hw, half_w) : std::max(hh, half_h));
+            for (double slide = 0; slide <= slide_max; slide += step) {
+                const std::size_t sign_count = slide == 0 ? std::size_t{1} : std::size_t{2};
+                for (std::size_t s = 0; s < sign_count; ++s) {
+                    const double shift = s == 0 ? slide : -slide;
+                    double x = mx, y = my;
+                    if (dir == 0) {
+                        x = mx + shift;
+                        y = b.y1 + ring + hh;
+                    } else if (dir == 1) {
+                        x = mx + shift;
+                        y = b.y0 - ring - hh;
+                    } else if (dir == 2) {
+                        x = b.x1 + ring + hw;
+                        y = my + shift;
+                    } else {
+                        x = b.x0 - ring - hw;
+                        y = my + shift;
+                    }
+                    const Box4 candidate = text_box(text, x, y, size, margin);
+                    if (rect_covers(bounds, candidate) && !occupied.hits(candidate, counts))
+                        return ClearLabel{x, y, candidate, ring};
+                }
+            }
+        }
+    }
+    return std::nullopt;
+}
 }
 std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const Uid &uid,
                                const Sexpr &doc, QuantizationCounts* counts,
@@ -685,8 +760,11 @@ std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const 
             occupied.add({c.x - rad, c.y - rad, c.x + rad, c.y + rad}, counts);
         }
     }
+    if (p.silk_to_floor)
+        add_module_mating_obstacles(m, occupied, counts);
     for (const auto &i : m.insts)
-        occupied.add(courtyard(i), counts);
+        if (!p.silk_to_floor || i.side == "top")
+            occupied.add(courtyard(i), counts);
     for (auto b : collect_emitted_text_boxes(doc, true, 1))
         occupied.add(b, counts);
     if (seats)
@@ -723,24 +801,32 @@ std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const 
         double mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, x = mx, y = my,
                size = std::max(labels::constants::descriptor_height.value, min_text_height);
         bool clear = false;
-        for (double gap : {1.8, 3.2, 4.6, 6., 7.6, 9.4}) {
-            if (direction == 0) {
-                x = mx;
-                y = b.y1 + gap;
-            } else if (direction == 1) {
-                x = mx;
-                y = b.y0 - gap;
-            } else if (direction == 2) {
-                x = b.x1 + gap;
-                y = my;
-            } else {
-                x = b.x0 - gap;
-                y = my;
-            }
-            Box4 candidate = text_box(desc, x, y, size, labels::constants::label_margin.value);
-            if ((!p.silk_to_floor || rect_covers(bounds, candidate)) && !occupied.hits(candidate, counts)) {
+        if (p.silk_to_floor) {
+            if (const auto seated = seat_descriptor_near(b, desc, size, direction, occupied, bounds, counts)) {
+                x = seated->x;
+                y = seated->y;
                 clear = true;
-                break;
+            }
+        } else {
+            for (double gap : {1.8, 3.2, 4.6, 6., 7.6, 9.4}) {
+                if (direction == 0) {
+                    x = mx;
+                    y = b.y1 + gap;
+                } else if (direction == 1) {
+                    x = mx;
+                    y = b.y0 - gap;
+                } else if (direction == 2) {
+                    x = b.x1 + gap;
+                    y = my;
+                } else {
+                    x = b.x0 - gap;
+                    y = my;
+                }
+                Box4 candidate = text_box(desc, x, y, size, labels::constants::label_margin.value);
+                if (!occupied.hits(candidate, counts)) {
+                    clear = true;
+                    break;
+                }
             }
         }
         if (!clear) {
@@ -764,17 +850,48 @@ std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const 
         auto b = courtyard(i);
         std::string text = *label;
         double size = std::max(label_size(text), min_text_height);
-        auto seat =
-            place_clear_label(b.x0, b.y0, b.x1, b.y1, text, size, occupied, nullptr, bounds, counts);
-        if (seat.extra > 8 && text.find(':') != text.npos) {
-            auto short_text = trim(text.substr(0, text.find(':')));
-            double ss = std::max(label_size(short_text), min_text_height);
-            auto short_seat = place_clear_label(b.x0, b.y0, b.x1, b.y1, short_text, ss, occupied,
-                                                nullptr, bounds, counts);
-            if (short_seat.extra < seat.extra) {
-                text = short_text;
-                size = ss;
-                seat = short_seat;
+        ClearLabel seat{};
+        if (p.silk_to_floor) {
+            auto seated = seat_descriptor_near(b, text, size, 0, occupied, bounds, counts);
+            if (text.find(':') != text.npos &&
+                (!seated || seated->extra > labels::constants::descriptor_max_reach.value / 2)) {
+                const auto short_text = trim(text.substr(0, text.find(':')));
+                const double ss = std::max(label_size(short_text), min_text_height);
+                const auto short_seated = seat_descriptor_near(b, short_text, ss, 0, occupied, bounds, counts);
+                if (short_seated && (!seated || short_seated->extra < seated->extra)) {
+                    text = short_text;
+                    size = ss;
+                    seated = short_seated;
+                }
+            }
+            if (seated) {
+                seat = *seated;
+            } else {
+                seat = place_clear_label(b.x0, b.y0, b.x1, b.y1, text, size, occupied, nullptr, bounds, counts);
+                if (seat.extra > labels::constants::descriptor_max_reach.value && text.find(':') != text.npos) {
+                    const auto short_text = trim(text.substr(0, text.find(':')));
+                    const double ss = std::max(label_size(short_text), min_text_height);
+                    const auto short_seat =
+                        place_clear_label(b.x0, b.y0, b.x1, b.y1, short_text, ss, occupied, nullptr, bounds, counts);
+                    if (short_seat.extra < seat.extra) {
+                        text = short_text;
+                        size = ss;
+                        seat = short_seat;
+                    }
+                }
+            }
+        } else {
+            seat = place_clear_label(b.x0, b.y0, b.x1, b.y1, text, size, occupied, nullptr, bounds, counts);
+            if (seat.extra > 8 && text.find(':') != text.npos) {
+                auto short_text = trim(text.substr(0, text.find(':')));
+                double ss = std::max(label_size(short_text), min_text_height);
+                auto short_seat = place_clear_label(b.x0, b.y0, b.x1, b.y1, short_text, ss, occupied,
+                                                    nullptr, bounds, counts);
+                if (short_seat.extra < seat.extra) {
+                    text = short_text;
+                    size = ss;
+                    seat = short_seat;
+                }
             }
         }
         occupied.add(seat.box, counts);

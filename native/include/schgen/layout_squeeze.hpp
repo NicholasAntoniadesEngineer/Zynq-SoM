@@ -37,9 +37,14 @@ inline constexpr NamedConstant pinned_rows{"pinned_rows", 4, "rows", "report",
     "most frequent reasons named for a cluster that stops an edge"};
 inline constexpr NamedConstant order_patience{"order_patience", 1, "orders", "policy",
     "edge orders tried in a row without a smaller board or shorter airwire before the search stops"};
+inline constexpr NamedConstant relocate_choices{"relocate_choices", 4, "seats", "policy",
+    "legal relocation seats compared by weighted airwire length before one is taken for a jammed part or bundle"};
+inline constexpr NamedConstant fall_wire_slack{"fall_wire_slack", 2.0e6, "nm", "policy",
+    "maximum weighted airwire increase permitted when a cluster falls inward before an edge step"};
 inline constexpr std::array squeeze_registry{search_pitch, part_reach, unit_reach, first_step, last_step,
                                              step_ratio, settle_rounds, wide_reach, wide_pitch, order_patience, eject_depth,
-                                             eject_width, eject_branch, eject_budget, pinned_rows};
+                                             eject_width, eject_branch, eject_budget, pinned_rows, relocate_choices,
+                                             fall_wire_slack};
 }
 
 enum class Side : std::uint8_t { north, south, west, east };
@@ -74,6 +79,7 @@ struct Attempt {
 struct SqueezeReport {
     Board before, after;
     Nm routed_before = 0, routed_after = 0;
+    Nm pulled_before = 0, pulled_after = 0;
     std::vector<Attempt> attempts;
     std::vector<double> tried;
     std::size_t fallen = 0;

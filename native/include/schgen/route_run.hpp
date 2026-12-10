@@ -76,7 +76,9 @@ inline constexpr NamedConstant congestion_cap{"congestion_cap", 10.0, "ratio", "
     "maximum accumulated spatial congestion value per cell in the 3D history map"};
 inline constexpr NamedConstant bound_return_existing{"bound_return_existing", 1500000, "nm", "policy",
     "radius within which an existing reference-plane via already serves as the return path for a single-ended bound signal via before stitching a new return via"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing};
+inline constexpr NamedConstant mask_dam_gap{"mask_dam_gap", 120000, "nm", "policy",
+    "minimum copper-to-copper solder mask dam gap kept between an SMD pad edge and its dogbone fanout via in lay_stubs and guard_straddled before falling back to tangent placement"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap};
 }
 
 struct RunSetup {

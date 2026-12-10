@@ -43,11 +43,19 @@ double distance_to(Point at, const Box& box) {
 
 }
 
-PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare) : world_(world), spare_(spare), seen_(world.board().fixed.size()) {
+PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare, const std::map<std::size_t, const Islands*>& prebuilt)
+    : world_(world), spare_(spare), seen_(world.board().fixed.size()) {
     const Board& board = world.board();
     std::vector<const Item*> drilled;
-    for (const Item& item : board.fixed)
-        if (drilled_item(item)) drilled.push_back(&item);
+    bool drilled_ready = false;
+    const auto all_drilled = [&]() -> const std::vector<const Item*>& {
+        if (!drilled_ready) {
+            for (const Item& item : board.fixed)
+                if (drilled_item(item)) drilled.push_back(&item);
+            drilled_ready = true;
+        }
+        return drilled;
+    };
     const std::vector<PourLoad> loads = loads_of(no_net, false);
     const Nm coarse = static_cast<Nm>(constants::current_cell.value);
     Nm widest = 0;
@@ -59,16 +67,15 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
         for (const PourLoad& load : loads)
             if (load.amps != 0 && !load.pads.empty() && board.references.count(load.net) == 0 && on.carries(load.net)) carried.push_back(&load);
         if (carried.empty()) continue;
-        const Islands& islands = islands_.emplace(layer, Islands(board, layer, drilled)).first->second;
+        const auto existing = prebuilt.find(layer);
+        const Islands* source_islands = existing != prebuilt.end() ? existing->second : nullptr;
+        if (!source_islands) source_islands = &islands_.emplace(layer, Islands(board, layer, all_drilled())).first->second;
+        island_refs_[layer] = source_islands;
+        const Islands& islands = *source_islands;
         const bool inner = layer > 0 && layer + 1 < board.rules.layers.size();
         const Nm reach = islands.reach(), least = islands.least();
         const std::size_t slack = cells_for(static_cast<Nm>(std::ceil(static_cast<double>(widest + 2 * reach) / constants::diagonal_share.value)), coarse) + 2;
-        std::map<std::size_t, IslandPicture> pictures;
-        const auto picture_of = [&](std::size_t island) -> const IslandPicture& {
-            auto found = pictures.find(island);
-            if (found == pictures.end()) found = pictures.emplace(island, islands.picture(island)).first;
-            return found->second;
-        };
+        const auto picture_of = [&](std::size_t island) -> const IslandPicture& { return islands.picture(island); };
         struct Side {
             const PourLoad* load = nullptr;
             std::vector<std::size_t> cells;
@@ -268,7 +275,7 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
     std::map<std::size_t, const PourLoad*> holding;
     for (const PourLoad& load : loads)
         for (const Item* pad : load.pads) holding[static_cast<std::size_t>(pad - &world_.item(0))] = &load;
-    const Islands& islands = islands_.at(pour.layer);
+    const Islands& islands = *island_refs_.at(pour.layer);
     const Nm coarse = static_cast<Nm>(constants::current_cell.value);
     const ViaKind& kind = board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(pour.net)].net_class].via];
     bool changed = false;
@@ -537,7 +544,7 @@ bool PourGuard::admits(const Item& drilled) {
             if (shared != tile.cuts.end()) {
                 kept = checked(hole, shared->second.kept);
             } else {
-                kept = keeps(pour, hole);
+                kept = keeps(pour, cells);
                 Box centres{key.x, key.y, key.x, key.y};
                 for (const std::size_t at : cells) {
                     const Point centre = pour.picture.centre(at);
@@ -591,6 +598,11 @@ bool PourGuard::holds(int net) {
 bool PourGuard::keeps(const Pour& pour, const Item& drilled) {
     std::vector<std::size_t> cells = pierced(pour.picture, drilled, pour.reach);
     cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());
+    std::sort(cells.begin(), cells.end());
+    return keeps(pour, cells);
+}
+
+bool PourGuard::keeps(const Pour& pour, const std::vector<std::size_t>& cells) {
     if (cells.empty()) return true;
     std::vector<std::pair<std::int32_t, std::size_t>> crossed;
     std::vector<std::pair<std::size_t, const Judge*>> mending;

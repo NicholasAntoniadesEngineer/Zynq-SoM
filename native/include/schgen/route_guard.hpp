@@ -38,7 +38,7 @@ struct PourShortfall {
 
 class PourGuard {
 public:
-    PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare);
+    PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare, const std::map<std::size_t, const Islands*>& prebuilt = {});
     bool admits(const Item& drilled);
     bool quiet(const Item& drilled);
     bool holds(int net);
@@ -145,6 +145,7 @@ private:
     Tile& tile_of(Pour& pour, const Site& key) const;
     void refresh(Pour& pour);
     void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed) const;
+    bool keeps(const Pour& pour, const std::vector<std::size_t>& cells);
     bool keeps(const Pour& pour, const Item& drilled);
     void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
     bool reroutes(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t wanted, std::size_t widths, bool& whole);
@@ -155,6 +156,7 @@ private:
     const World& world_;
     bool spare_ = false, verify_ = false;
     std::map<std::size_t, Islands> islands_;
+    std::map<std::size_t, const Islands*> island_refs_;
     std::vector<Pour> pours_;
     std::vector<std::string> lonely_;
     std::size_t seen_ = 0;

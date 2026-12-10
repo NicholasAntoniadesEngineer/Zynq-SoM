@@ -804,9 +804,12 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         for (const auto& entry : rail_pins(board, rail_class, off)) nets.push_back(entry.first);
         const bool stale = !cached_site || std::any_of(nets.begin(), nets.end(), [&](int net) { return cached_nets.count(net) == 0; });
         if (stale) {
+            std::map<std::size_t, std::shared_ptr<const LayerSurvey>> prev_surveys;
+            if (cached_site) prev_surveys = std::move(cached_site->surveys);
             for (const int net : nets) cached_nets.insert(net);
             const std::vector<int> all_nets(cached_nets.begin(), cached_nets.end());
-            cached_site.emplace(power_site(world, all_nets, cell, rules));
+            cached_site.emplace(power_site(world, all_nets, cell, rules, prev_surveys.empty() ? layers : std::vector<std::size_t>{}));
+            if (!prev_surveys.empty()) cached_site->surveys = std::move(prev_surveys);
         }
         const PowerSite& site = *cached_site;
         sweeps.emplace_back();

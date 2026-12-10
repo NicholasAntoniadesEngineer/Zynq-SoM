@@ -779,7 +779,7 @@ std::vector<Claim> heavy_paths(const Problem& problem, const Intent& intent, con
         links.push_back(std::move(link));
     }
     for (const Claim& claim : intent.claims) {
-        if (!member[claim.part] || member[claim.owner] || unmovable(claim.owner) || sensed.count({claim.owner, claim.part}) != 0) continue;
+        if (!member[claim.part] || member[claim.owner] || !next[claim.owner].empty() || unmovable(claim.owner) || sensed.count({claim.owner, claim.part}) != 0) continue;
         std::set<int> shared;
         const Variant& owner = problem.footprints[problem.parts[claim.owner].footprint].top;
         for (std::size_t pad = 0; pad < owner.pads.size(); ++pad)
@@ -922,6 +922,7 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         part.fixed = part.core_exempt || mezzanine;
         part.module = mezzanine;
         part.isolated = part_fact_for(model.isolation, instance.value, instance.footprint) != nullptr;
+        part.field_sensitive = part_class == PartClass::crystal;
         part.top_only = part.top_only || part.isolated || (face == Face::top && part.height && *part.height > to_nm(constants::rear_height_limit.value));
         if (corner_mark(part_class))
             part.corner = corner_rule(problem.board, {to_nm(instance.x), to_nm(instance.y)});
@@ -994,7 +995,6 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         part.field_source = part.field_source || loop_inductor[claim.part] != 0;
     }
     std::vector<char> bound(problem.parts.size(), 0);
-    for (std::size_t part = 0; part < problem.parts.size(); ++part) bound[part] = regulator[part] || loop_inductor[part];
     for (const PadGap& rule : problem.constraints.pad_gaps) bound[rule.anchor] = bound[rule.member] = 1;
     for (const NearestGap& rule : problem.constraints.nearest_gaps) {
         bound[rule.anchor] = 1;

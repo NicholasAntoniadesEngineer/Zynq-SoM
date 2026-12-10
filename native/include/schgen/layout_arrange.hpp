@@ -41,8 +41,12 @@ inline constexpr NamedConstant lay_gather{"lay_gather", 0.5, "ratio", "policy",
     "share of a cluster's wanted place given to the middle of the clusters of its own sheet already seated, the rest to the pins it connects to; a sheet must stay one block for its cohesion rules and its return currents"};
 inline constexpr NamedConstant lay_follow{"lay_follow", 16, "positions", "policy",
     "seats of a group tried in turn while the groups tied to it find no seat beside it; past this the group is taken to have no seat that suits them, since a search inside a search over every seat of the board does not end"};
+inline constexpr NamedConstant domain_repulsion_reach{"domain_repulsion_reach", 10e6, "nm", "policy",
+    "distance within which noisy switching clusters and field-sensitive clusters softly repel each other"};
+inline constexpr NamedConstant domain_repulsion_weight{"domain_repulsion_weight", 0.5, "ratio", "policy",
+    "penalty weight per unit of penetration inside domain_repulsion_reach between noisy and sensitive clusters"};
 inline constexpr std::array arrange_registry{arrange_pitch, arrange_gap, room_factor, rehome_pitch, rehome_tries, tighten_rounds, arrange_tries, arrange_choices, draw_rounds, draw_slack, draw_tries, lay_tries, lay_rounds, lay_gather, lay_follow,
-                                             arrange_finalists};
+                                             arrange_finalists, domain_repulsion_reach, domain_repulsion_weight};
 }
 
 struct ArrangePlan {
@@ -51,7 +55,8 @@ struct ArrangePlan {
     Nm widened = 0;
     std::vector<std::string> stuck;
     Box span;
-    Nm routed = 0;
+    Nm routed = 0, pulled = 0;
+    std::size_t crossings = 0;
     double squeezed = 0;
 };
 

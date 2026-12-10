@@ -11,6 +11,7 @@
 #include <map>
 #include <numeric>
 #include <optional>
+#include <tuple>
 
 namespace schgen::layout {
 namespace {
@@ -199,6 +200,117 @@ Box beyond(const Box& outline, const Box& body, Side side) {
     return {body.x1, outline.y0, outline.x1, outline.y1};
 }
 
+std::vector<Box> repulsion_rivals(const Kernel& kernel, const std::vector<std::size_t>& members, const std::string& sheet) {
+    const Problem& problem = kernel.problem();
+    bool noisy = false, sensitive = false;
+    for (const std::size_t part : members) {
+        noisy = noisy || problem.parts[part].field_source;
+        sensitive = sensitive || problem.parts[part].field_sensitive;
+    }
+    std::vector<Box> rivals;
+    if (!noisy && !sensitive) return rivals;
+    for (std::size_t part = 0; part < problem.parts.size(); ++part) {
+        if (kernel.parked(part) || problem.parts[part].group == sheet) continue;
+        if ((noisy && problem.parts[part].field_sensitive) || (sensitive && problem.parts[part].field_source))
+            rivals.push_back(gate_at(problem, part, kernel.placement()[part]));
+    }
+    return rivals;
+}
+
+double repulsion_cost(const Box& swept, const std::vector<Box>& rivals) {
+    if (rivals.empty()) return 0;
+    const double reach = constants::domain_repulsion_reach.value;
+    const double weight = constants::domain_repulsion_weight.value;
+    double penalty = 0;
+    for (const Box& rival : rivals) {
+        const double dist = std::sqrt(static_cast<double>(squared_gap(swept, rival)));
+        if (dist < reach) penalty += weight * (reach - dist);
+    }
+    return penalty;
+}
+
+std::size_t ratsnest_crossings(const Kernel& kernel) {
+    const Problem& problem = kernel.problem();
+    const auto orient = [](Point origin, Point a, Point b) -> int {
+        const __int128 cross = static_cast<__int128>(a.x - origin.x) * (b.y - origin.y) -
+                               static_cast<__int128>(a.y - origin.y) * (b.x - origin.x);
+        return cross > 0 ? 1 : cross < 0 ? -1 : 0;
+    };
+    const auto on_segment = [](Point a, Point b, Point p) {
+        return p.x >= std::min(a.x, b.x) && p.x <= std::max(a.x, b.x) &&
+               p.y >= std::min(a.y, b.y) && p.y <= std::max(a.y, b.y);
+    };
+    const auto segments_hit = [&](Point a, Point b, Point c, Point d) {
+        if (a == c || a == d || b == c || b == d) return false;
+        const int o1 = orient(a, b, c), o2 = orient(a, b, d);
+        const int o3 = orient(c, d, a), o4 = orient(c, d, b);
+        if (o1 != o2 && o3 != o4) return true;
+        return (o1 == 0 && on_segment(a, b, c)) || (o2 == 0 && on_segment(a, b, d)) ||
+               (o3 == 0 && on_segment(c, d, a)) || (o4 == 0 && on_segment(c, d, b));
+    };
+    struct Segment {
+        Point a, b;
+        Box box;
+        std::size_t net = 0;
+    };
+    std::vector<Segment> segments;
+    std::vector<Point> points;
+    std::vector<Nm> best;
+    std::vector<std::size_t> parent;
+    std::vector<char> used;
+    for (std::size_t net = 0; net < problem.nets.size(); ++net) {
+        if (problem.nets[net].category == Category::plane || problem.nets[net].pins.size() < 2) continue;
+        points.clear();
+        for (const Pin& pin : problem.nets[net].pins) {
+            if (kernel.parked(pin.part)) continue;
+            const Pose& at = kernel.placement()[pin.part];
+            const Variant& variant = problem.footprints[problem.parts[pin.part].footprint].on(at.face);
+            points.push_back(placed(variant.pads[pin.pad].centre, at.at, at.turn));
+        }
+        const std::size_t present = points.size();
+        if (present < 2) continue;
+        if (present == 2) {
+            if (points[0] != points[1])
+                segments.push_back({points[0], points[1], spanning(points[0], points[1]), net});
+            continue;
+        }
+        best.assign(present, std::numeric_limits<Nm>::max());
+        parent.assign(present, 0);
+        used.assign(present, 0);
+        best.front() = 0;
+        for (std::size_t step = 0; step < present; ++step) {
+            std::size_t pick = present;
+            for (std::size_t index = 0; index < present; ++index)
+                if (!used[index] && (pick == present || best[index] < best[pick])) pick = index;
+            if (pick == present) break;
+            used[pick] = 1;
+            if (step > 0 && points[parent[pick]] != points[pick])
+                segments.push_back({points[parent[pick]], points[pick], spanning(points[parent[pick]], points[pick]), net});
+            for (std::size_t index = 0; index < present; ++index) {
+                if (used[index]) continue;
+                const Nm dx = points[pick].x - points[index].x, dy = points[pick].y - points[index].y;
+                const Nm length = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+                if (length < best[index]) {
+                    best[index] = length;
+                    parent[index] = pick;
+                }
+            }
+        }
+    }
+    std::size_t crossings = 0;
+    for (std::size_t first = 0; first < segments.size(); ++first) {
+        const Segment& s1 = segments[first];
+        for (std::size_t second = first + 1; second < segments.size(); ++second) {
+            const Segment& s2 = segments[second];
+            if (s1.net == s2.net) continue;
+            if (s1.box.x1 < s2.box.x0 || s2.box.x1 < s1.box.x0 || s1.box.y1 < s2.box.y0 || s2.box.y1 < s1.box.y0)
+                continue;
+            if (segments_hit(s1.a, s1.b, s2.a, s2.b)) ++crossings;
+        }
+    }
+    return crossings;
+}
+
 template <typename Rank>
 bool seat_block(Kernel& kernel, const std::vector<Block>& blocks, const Box& within, const Rank& rank,
                 bool by_airwire, std::size_t tries, std::string* why,
@@ -207,9 +319,48 @@ bool seat_block(Kernel& kernel, const std::vector<Block>& blocks, const Box& wit
     std::vector<std::pair<std::size_t, Option>> options;
     for (std::size_t block = 0; block < blocks.size(); ++block)
         for (Option& option : options_of(kernel, blocks[block], pitch)) options.emplace_back(block, std::move(option));
-    std::vector<Seat> seats;
+    const auto seat_less = [](const Seat& a, const Seat& b) {
+        if (a.rank != b.rank) return a.rank < b.rank;
+        if (a.travel != b.travel) return a.travel < b.travel;
+        if (a.option != b.option) return a.option < b.option;
+        return a.by.x != b.by.x ? a.by.x < b.by.x : a.by.y < b.by.y;
+    };
+    const auto moves_at = [&](const Seat& seat) {
+        return moves_of(blocks[options[seat.option].first], options[seat.option].second, seat.by);
+    };
+    if (!by_airwire) {
+        std::vector<Seat> seats;
+        for (std::size_t choice = 0; choice < options.size(); ++choice) {
+            const Option& option = options[choice].second;
+            const Nm first_x = (within.x0 - option.swept.x0) / pitch, last_x = (within.x1 - option.swept.x1) / pitch;
+            const Nm first_y = (within.y0 - option.swept.y0) / pitch, last_y = (within.y1 - option.swept.y1) / pitch;
+            for (Nm column = first_x; column <= last_x; ++column)
+                for (Nm row = first_y; row <= last_y; ++row) {
+                    const Point by{column * pitch, row * pitch};
+                    const Box swept = shifted(option.swept, by);
+                    if (!inside(swept, within)) continue;
+                    const std::optional<double> value = rank(swept);
+                    if (!value) continue;
+                    if (body && std::any_of(option.top_boxes.begin(), option.top_boxes.end(),
+                                            [&](const Box& box) { return overlaps(shifted(box, by), *body); }))
+                        continue;
+                    seats.push_back({*value, magnitude(by.x) + magnitude(by.y), choice, by});
+                }
+        }
+        const std::size_t limit = std::min(seats.size(), tries);
+        if (limit < seats.size())
+            std::partial_sort(seats.begin(), seats.begin() + static_cast<std::ptrdiff_t>(limit), seats.end(), seat_less);
+        else
+            std::sort(seats.begin(), seats.end(), seat_less);
+        for (std::size_t index = 0; index < limit; ++index)
+            if (kernel.move_many(moves_at(seats[index]))) return true;
+        if (why) *why = seats.empty() ? "no room" : refusal(kernel, moves_at(seats.front()));
+        return false;
+    }
+    std::array<std::vector<Seat>, turn_count> by_turn;
     for (std::size_t choice = 0; choice < options.size(); ++choice) {
         const Option& option = options[choice].second;
+        auto& bucket = by_turn[choice % static_cast<std::size_t>(turn_count)];
         const Nm first_x = (within.x0 - option.swept.x0) / pitch, last_x = (within.x1 - option.swept.x1) / pitch;
         const Nm first_y = (within.y0 - option.swept.y0) / pitch, last_y = (within.y1 - option.swept.y1) / pitch;
         for (Nm column = first_x; column <= last_x; ++column)
@@ -222,36 +373,59 @@ bool seat_block(Kernel& kernel, const std::vector<Block>& blocks, const Box& wit
                 if (body && std::any_of(option.top_boxes.begin(), option.top_boxes.end(),
                                         [&](const Box& box) { return overlaps(shifted(box, by), *body); }))
                     continue;
-                seats.push_back({*value, magnitude(by.x) + magnitude(by.y), choice, by});
+                bucket.push_back({*value, magnitude(by.x) + magnitude(by.y), choice, by});
             }
     }
-    std::sort(seats.begin(), seats.end(), [](const Seat& a, const Seat& b) {
-        if (a.rank != b.rank) return a.rank < b.rank;
-        if (a.travel != b.travel) return a.travel < b.travel;
-        if (a.option != b.option) return a.option < b.option;
-        return a.by.x != b.by.x ? a.by.x < b.by.x : a.by.y < b.by.y;
-    });
-    const auto moves_at = [&](const Seat& seat) {
-        return moves_of(blocks[options[seat.option].first], options[seat.option].second, seat.by);
-    };
+    for (auto& bucket : by_turn) {
+        const std::size_t limit = std::min(bucket.size(), tries);
+        if (limit < bucket.size())
+            std::partial_sort(bucket.begin(), bucket.begin() + static_cast<std::ptrdiff_t>(limit), bucket.end(), seat_less);
+        else
+            std::sort(bucket.begin(), bucket.end(), seat_less);
+    }
     const Snapshot before = kernel.snapshot();
     std::optional<Seat> best;
-    Nm best_routed = 0;
-    std::size_t legal = 0;
-    const std::size_t wanted = by_airwire ? static_cast<std::size_t>(constants::arrange_choices.value) : 1;
-    const std::size_t limit = std::min(seats.size(), tries);
-    for (std::size_t index = 0; index < limit && legal < wanted; ++index) {
-        if (!kernel.move_many(moves_at(seats[index]))) continue;
+    Nm best_pulled = 0, best_routed = 0;
+    std::size_t legal = 0, tried = 0;
+    const std::size_t wanted = static_cast<std::size_t>(constants::arrange_choices.value);
+    const std::size_t per_turn = std::max<std::size_t>(1, tries / static_cast<std::size_t>(turn_count));
+    std::array<std::size_t, turn_count> cursor{};
+    const auto evaluate = [&](const Seat& seat) {
+        ++tried;
+        if (!kernel.move_many(moves_at(seat))) return false;
         ++legal;
-        if (!best || kernel.pulled_length() < best_routed) {
-            best = seats[index];
-            best_routed = kernel.pulled_length();
+        const Nm pulled = kernel.pulled_length(), routed = kernel.routed_length();
+        if (!best || std::tie(pulled, routed) < std::tie(best_pulled, best_routed)) {
+            best = seat;
+            best_pulled = pulled;
+            best_routed = routed;
         }
         kernel.restore(before);
+        return true;
+    };
+    for (std::size_t quarter = 0; quarter < static_cast<std::size_t>(turn_count) && tried < tries; ++quarter) {
+        const auto& bucket = by_turn[quarter];
+        const std::size_t cap = std::min(bucket.size(), per_turn);
+        while (cursor[quarter] < cap && tried < tries)
+            if (evaluate(bucket[cursor[quarter]++])) break;
+    }
+    while (legal < wanted && tried < tries) {
+        std::optional<std::size_t> pick;
+        for (std::size_t quarter = 0; quarter < static_cast<std::size_t>(turn_count); ++quarter) {
+            if (cursor[quarter] >= by_turn[quarter].size()) continue;
+            if (!pick || seat_less(by_turn[quarter][cursor[quarter]], by_turn[*pick][cursor[*pick]])) pick = quarter;
+        }
+        if (!pick) break;
+        evaluate(by_turn[*pick][cursor[*pick]++]);
     }
     if (best && kernel.move_many(moves_at(*best))) return true;
     kernel.restore(before);
-    if (why) *why = seats.empty() ? "no room" : refusal(kernel, moves_at(seats.front()));
+    if (why) {
+        std::optional<Seat> first_seat;
+        for (const auto& bucket : by_turn)
+            if (!bucket.empty() && (!first_seat || seat_less(bucket.front(), *first_seat))) first_seat = bucket.front();
+        *why = !first_seat ? "no room" : refusal(kernel, moves_at(*first_seat));
+    }
     return false;
 }
 
@@ -333,8 +507,8 @@ std::size_t tighten(Kernel& kernel, const std::vector<Cluster>& clusters) {
     std::size_t moved = 0;
     for (std::size_t round = 0; round < static_cast<std::size_t>(constants::tighten_rounds.value); ++round) {
         bool improved = false;
+        Box extent = held_extent(kernel);
         for (const Cluster& cluster : clusters) {
-            const Box extent = held_extent(kernel);
             const Box bound = hull_of(kernel, cluster.members);
             if (bound.x0 > extent.x0 && bound.x1 < extent.x1 && bound.y0 > extent.y0 && bound.y1 < extent.y1) continue;
             std::vector<char> own(problem.parts.size(), 0);
@@ -349,6 +523,7 @@ std::size_t tighten(Kernel& kernel, const std::vector<Cluster>& clusters) {
                 return area < current ? std::optional<double>(area) : std::nullopt;
             };
             if (!seat_block(kernel, {as_placed(kernel, cluster.members)}, extent, smaller, false, static_cast<std::size_t>(constants::arrange_tries.value), nullptr)) continue;
+            extent = held_extent(kernel);
             ++moved;
             improved = true;
         }
@@ -381,7 +556,7 @@ bool rehome(Kernel& kernel, const std::vector<std::size_t>& unit) {
     });
     if (held) return false;
     const auto nearest = [](const Box&) -> std::optional<double> { return 0.0; };
-    return seat_block(kernel, {as_placed(kernel, members)}, kernel.board().outline(), nearest, false,
+    return seat_block(kernel, {as_placed(kernel, members)}, kernel.board().outline(), nearest, true,
                       static_cast<std::size_t>(constants::rehome_tries.value), nullptr,
                       static_cast<Nm>(constants::rehome_pitch.value));
 }
@@ -482,20 +657,28 @@ LayReport lay_out(Kernel& kernel) {
     std::stable_sort(sheets.begin(), sheets.end(), [](const Sheet& a, const Sheet& b) { return a.pull != b.pull ? a.pull > b.pull : a.name < b.name; });
     for (const Cluster& cluster : clusters)
         for (const std::size_t part : cluster.members) kernel.park(part);
+    std::vector<std::vector<std::size_t>> cluster_nets(clusters.size());
+    for (std::size_t net_idx = 0; net_idx < problem.nets.size(); ++net_idx) {
+        const Net& net = problem.nets[net_idx];
+        if (net.category == Category::plane) continue;
+        std::vector<std::size_t> touched;
+        for (const Pin& pin : net.pins)
+            if (cluster_of[pin.part] >= 0) touched.push_back(static_cast<std::size_t>(cluster_of[pin.part]));
+        std::sort(touched.begin(), touched.end());
+        touched.erase(std::unique(touched.begin(), touched.end()), touched.end());
+        for (const std::size_t cluster_idx : touched) cluster_nets[cluster_idx].push_back(net_idx);
+    }
     struct Want {
         double x = 0, y = 0, pull = 0;
     };
     const auto want_of = [&](std::size_t index) {
         Want want;
-        for (const Net& net : problem.nets) {
-            if (net.category == Category::plane) continue;
-            bool touches = false;
+        for (const std::size_t net_idx : cluster_nets[index]) {
+            const Net& net = problem.nets[net_idx];
             std::size_t present = 0;
-            for (const Pin& pin : net.pins) {
-                if (cluster_of[pin.part] == static_cast<int>(index)) touches = true;
-                else if (!kernel.parked(pin.part)) ++present;
-            }
-            if (!touches || present == 0) continue;
+            for (const Pin& pin : net.pins)
+                if (cluster_of[pin.part] != static_cast<int>(index) && !kernel.parked(pin.part)) ++present;
+            if (present == 0) continue;
             for (const Pin& pin : net.pins) {
                 if (cluster_of[pin.part] == static_cast<int>(index) || kernel.parked(pin.part)) continue;
                 const Pose& pose = kernel.placement()[pin.part];
@@ -532,6 +715,7 @@ LayReport lay_out(Kernel& kernel) {
             std::size_t option = 0;
             Point by;
         };
+        const std::vector<Box> rivals = repulsion_rivals(kernel, block.members, clusters[index].sheet);
         std::vector<Try> tries;
         for (std::size_t choice = 0; choice < options.size(); ++choice) {
             const Option& option = options[choice];
@@ -551,20 +735,24 @@ LayReport lay_out(Kernel& kernel) {
                     const Point by{column * pitch, row * pitch};
                     const Box swept = shifted(option.swept, by);
                     if (!inside(swept, outline)) continue;
-                    if (tied && !anywhere &&
-                        std::hypot(static_cast<double>(swept.x0 + swept.x1) / 2 - want.x, static_cast<double>(swept.y0 + swept.y1) / 2 - want.y) > static_cast<double>(reach))
-                        continue;
+                    const double dist = std::hypot(static_cast<double>(swept.x0 + swept.x1) / 2 - want.x,
+                                                   static_cast<double>(swept.y0 + swept.y1) / 2 - want.y);
+                    if (tied && !anywhere && dist > static_cast<double>(reach)) continue;
                     if (body && std::any_of(option.top_boxes.begin(), option.top_boxes.end(), [&](const Box& box) { return overlaps(shifted(box, by), *body); }))
                         continue;
-                    tries.push_back({std::hypot(static_cast<double>(swept.x0 + swept.x1) / 2 - want.x, static_cast<double>(swept.y0 + swept.y1) / 2 - want.y), choice, by});
+                    tries.push_back({dist + repulsion_cost(swept, rivals), choice, by});
                 }
         }
-        std::sort(tries.begin(), tries.end(), [](const Try& a, const Try& b) {
+        const auto try_less = [](const Try& a, const Try& b) {
             if (a.away != b.away) return a.away < b.away;
             if (a.option != b.option) return a.option < b.option;
             return a.by.x != b.by.x ? a.by.x < b.by.x : a.by.y < b.by.y;
-        });
+        };
         const std::size_t limit = anywhere || tied ? tries.size() : std::min(tries.size(), static_cast<std::size_t>(constants::lay_tries.value));
+        if (limit < tries.size())
+            std::partial_sort(tries.begin(), tries.begin() + static_cast<std::ptrdiff_t>(limit), tries.end(), try_less);
+        else
+            std::sort(tries.begin(), tries.end(), try_less);
         std::size_t refused = 0;
         for (std::size_t attempt = 0; attempt < limit && refused < static_cast<std::size_t>(constants::lay_follow.value); ++attempt) {
             const std::vector<Move> moves = moves_of(block, options[tries[attempt].option], tries[attempt].by);
@@ -710,22 +898,37 @@ DrawReport draw_in(Kernel& kernel) {
     const Problem& problem = kernel.problem();
     const std::vector<Cluster> clusters = clusters_of(kernel, true);
     report.clusters = clusters.size();
+    std::vector<int> cluster_of(problem.parts.size(), -1);
+    for (std::size_t index = 0; index < clusters.size(); ++index)
+        for (const std::size_t part : clusters[index].members) cluster_of[part] = static_cast<int>(index);
+    std::vector<std::vector<std::size_t>> cluster_nets(clusters.size());
+    for (std::size_t net_idx = 0; net_idx < problem.nets.size(); ++net_idx) {
+        const Net& net = problem.nets[net_idx];
+        if (net.category == Category::plane) continue;
+        std::vector<std::size_t> touched;
+        for (const Pin& pin : net.pins)
+            if (cluster_of[pin.part] >= 0) touched.push_back(static_cast<std::size_t>(cluster_of[pin.part]));
+        std::sort(touched.begin(), touched.end());
+        touched.erase(std::unique(touched.begin(), touched.end()), touched.end());
+        for (const std::size_t cluster_idx : touched) cluster_nets[cluster_idx].push_back(net_idx);
+    }
+    std::map<std::string, std::vector<std::size_t>> sheet_members;
+    for (std::size_t part = 0; part < problem.parts.size(); ++part)
+        if (!rides_the_outline(problem.parts[part]) && !problem.parts[part].fixed && problem.parts[part].cohesion_member)
+            sheet_members[problem.parts[part].group].push_back(part);
     struct Want {
         double x = 0, y = 0, pull = 0;
     };
-    const auto want_of = [&](const std::vector<char>& inside) {
+    const auto want_of = [&](std::size_t index) {
         Want want;
-        for (const Net& net : problem.nets) {
-            if (net.category == Category::plane) continue;
-            bool touches = false;
+        for (const std::size_t net_idx : cluster_nets[index]) {
+            const Net& net = problem.nets[net_idx];
             std::size_t outside = 0;
+            for (const Pin& pin : net.pins)
+                if (cluster_of[pin.part] != static_cast<int>(index) && !kernel.parked(pin.part)) ++outside;
+            if (outside == 0) continue;
             for (const Pin& pin : net.pins) {
-                if (inside[pin.part]) touches = true;
-                else if (!kernel.parked(pin.part)) ++outside;
-            }
-            if (!touches || outside == 0) continue;
-            for (const Pin& pin : net.pins) {
-                if (inside[pin.part] || kernel.parked(pin.part)) continue;
+                if (cluster_of[pin.part] == static_cast<int>(index) || kernel.parked(pin.part)) continue;
                 const Pose& pose = kernel.placement()[pin.part];
                 const Point at = placed(problem.footprints[problem.parts[pin.part].footprint].on(pose.face).pads[pin.pad].centre, pose.at, pose.turn);
                 const double share = static_cast<double>(net.pull) / static_cast<double>(outside);
@@ -744,36 +947,31 @@ DrawReport draw_in(Kernel& kernel) {
         return std::hypot(static_cast<double>(box.x0 + box.x1) / 2 - want.x, static_cast<double>(box.y0 + box.y1) / 2 - want.y);
     };
     for (std::size_t round = 0; round < static_cast<std::size_t>(constants::draw_rounds.value); ++round) {
-        std::vector<std::pair<Want, const Cluster*>> order;
-        for (const Cluster& cluster : clusters) {
-            std::vector<char> inside(problem.parts.size(), 0);
-            for (const std::size_t part : cluster.members) inside[part] = 1;
-            const Want want = want_of(inside);
-            if (want.pull > 0) order.emplace_back(want, &cluster);
+        std::vector<std::pair<Want, std::size_t>> order;
+        for (std::size_t index = 0; index < clusters.size(); ++index) {
+            const Want want = want_of(index);
+            if (want.pull > 0) order.emplace_back(want, index);
         }
         std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first.pull > b.first.pull; });
         std::size_t moved = 0;
-        for (const auto& [stale, cluster] : order) {
-            std::vector<char> inside(problem.parts.size(), 0);
-            for (const std::size_t part : cluster->members) inside[part] = 1;
-            const Want want = want_of(inside);
-            const double now = away(hull_of(kernel, cluster->members), want);
+        for (const auto& [stale, index] : order) {
+            const Cluster* cluster = &clusters[index];
+            const Want want = want_of(index);
+            const std::vector<Box> rivals = repulsion_rivals(kernel, cluster->members, cluster->sheet);
+            const Box current_hull = hull_of(kernel, cluster->members);
+            const double now = away(current_hull, want) + repulsion_cost(current_hull, rivals);
             if (now < constants::draw_slack.value) continue;
             const Nm before = kernel.pulled_length();
             const Snapshot kept = kernel.snapshot();
-            std::vector<std::size_t> sheet;
-            for (std::size_t part = 0; part < problem.parts.size(); ++part)
-                if (problem.parts[part].group == cluster->sheet && !rides_the_outline(problem.parts[part]) && !problem.parts[part].fixed &&
-                    problem.parts[part].cohesion_member)
-                    sheet.push_back(part);
+            const auto found_sheet = sheet_members.find(cluster->sheet);
             const auto extent = [&] {
-                if (sheet.empty()) return 0.0;
-                const Box hull = hull_of(kernel, sheet);
+                if (found_sheet == sheet_members.end() || found_sheet->second.empty()) return 0.0;
+                const Box hull = hull_of(kernel, found_sheet->second);
                 return static_cast<double>(hull.x1 - hull.x0) * static_cast<double>(hull.y1 - hull.y0);
             };
             const double held = extent();
             const auto rank = [&](const Box& swept) -> std::optional<double> {
-                const double then = away(swept, want);
+                const double then = away(swept, want) + repulsion_cost(swept, rivals);
                 if (then >= now) return std::nullopt;
                 return then;
             };
@@ -804,12 +1002,20 @@ ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::
     const std::vector<Cluster> clusters = clusters_of(kernel, true);
     report.clusters = clusters.size();
     const Snapshot start = kernel.snapshot();
-    const auto squeezed = [&](const Snapshot& from) {
+    struct SqueezedScore {
+        double area = 0;
+        std::size_t crossings = 0;
+        Nm pulled = 0;
+    };
+    const auto squeezed = [&](const Snapshot& from) -> SqueezedScore {
         kernel.restore(from);
         const bool seated = !settle || settle();
-        if (!seated || kernel.parked_count() > 0) return std::numeric_limits<double>::infinity();
+        if (!seated || kernel.parked_count() > 0)
+            return {std::numeric_limits<double>::infinity(), std::numeric_limits<std::size_t>::max(),
+                    std::numeric_limits<Nm>::max()};
         const SqueezeReport result = squeeze(kernel, options);
-        return to_mm(result.after.width) * to_mm(result.after.height);
+        return {to_mm(result.after.width) * to_mm(result.after.height), ratsnest_crossings(kernel),
+                kernel.pulled_length()};
     };
     const Problem& problem = kernel.problem();
     std::vector<char> movable(problem.parts.size(), 0);
@@ -844,6 +1050,8 @@ ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::
         plan.tightened = tighten(kernel, clusters);
         plan.span = held_extent(kernel);
         plan.routed = kernel.routed_length();
+        plan.pulled = kernel.pulled_length();
+        plan.crossings = ratsnest_crossings(kernel);
         report.plans.push_back(std::move(plan));
         states.push_back(kernel.snapshot());
     }
@@ -860,18 +1068,21 @@ ArrangeReport arrange(Kernel& kernel, const SqueezeOptions& options, const std::
     std::vector<std::size_t> ranked(report.plans.size());
     for (std::size_t index = 0; index < ranked.size(); ++index) ranked[index] = index;
     std::stable_sort(ranked.begin(), ranked.end(), [&](std::size_t a, std::size_t b) {
-        return area_mm2(report.plans[a].span) < area_mm2(report.plans[b].span);
+        return std::make_tuple(area_mm2(report.plans[a].span), report.plans[a].crossings, report.plans[a].pulled) <
+               std::make_tuple(area_mm2(report.plans[b].span), report.plans[b].crossings, report.plans[b].pulled);
     });
-    report.unarranged = squeezed(start);
-    double best = report.unarranged;
+    const auto score_tuple = [](const SqueezedScore& s) { return std::make_tuple(s.area, s.crossings, s.pulled); };
+    SqueezedScore best = squeezed(start);
+    report.unarranged = best.area;
     Snapshot kept_state = start;
     const std::size_t skip = ranked.empty() ? 0 : options.plan_skip % ranked.size();
     const std::size_t finalists = std::min(ranked.size(), skip + static_cast<std::size_t>(constants::arrange_finalists.value));
     for (std::size_t place = skip; place < finalists; ++place) {
         ArrangePlan& plan = report.plans[ranked[place]];
-        plan.squeezed = squeezed(states[ranked[place]]);
-        if (plan.squeezed >= best) continue;
-        best = plan.squeezed;
+        const SqueezedScore score = squeezed(states[ranked[place]]);
+        plan.squeezed = score.area;
+        if (!(score_tuple(score) < score_tuple(best))) continue;
+        best = score;
         report.chosen = ranked[place] + 1;
         kept_state = states[ranked[place]];
     }

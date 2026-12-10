@@ -3,9 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <limits>
-#include <string>
 #include <cmath>
+#include <limits>
+#include <map>
+#include <string>
 
 namespace schgen::route {
 namespace {
@@ -26,15 +27,16 @@ struct CutGrid {
     std::size_t inner(std::size_t at) const { return static_cast<std::size_t>((static_cast<Nm>(at) / columns + 1) * span + static_cast<Nm>(at) % columns + 1); }
 };
 
-std::size_t node_of(std::size_t at, bool leaving) { return 2 * at + (leaving ? 1 : 0); }
+std::uint32_t node_of(std::uint32_t at, bool leaving) { return 2 * at + (leaving ? std::uint32_t{1} : std::uint32_t{0}); }
 
 struct FlowState {
-    std::vector<std::size_t> feeder;
+    std::vector<std::uint32_t> feeder;
     std::vector<char> used;
-    explicit FlowState(std::size_t padded) : feeder(padded, padded), used(padded, 0) {}
-    void carry(const CutGrid& grid, const std::vector<std::size_t>& path) {
+    explicit FlowState(std::size_t padded) : feeder(padded, static_cast<std::uint32_t>(padded)), used(padded, 0) {}
+    void carry(const CutGrid& grid, const std::vector<std::uint32_t>& path) {
+        const std::uint32_t sentinel = static_cast<std::uint32_t>(grid.padded);
         for (std::size_t index = path.size() - 1; index > 0; --index) {
-            const std::size_t step = path[index], before = path[index - 1], at = step / 2, behind = before / 2;
+            const std::uint32_t step = path[index], before = path[index - 1], at = step / 2, behind = before / 2;
             if (step % 2 == 0 && before % 2 == 1 && at != behind) {
                 if (!grid.ends[at]) feeder[at] = behind;
             } else if (step % 2 == 1 && before % 2 == 0 && at == behind) {
@@ -42,52 +44,55 @@ struct FlowState {
             } else if (step % 2 == 0 && before % 2 == 1 && at == behind) {
                 used[at] = 0;
             } else if (step % 2 == 1 && before % 2 == 0 && at != behind) {
-                if (feeder[behind] == at) feeder[behind] = grid.padded;
+                if (feeder[behind] == at) feeder[behind] = sentinel;
             }
         }
     }
-    template <typename Visit> void each_step(const CutGrid& grid, std::size_t here, const Visit& visit) const {
-        const std::size_t at = here / 2;
+    template <typename Visit> void each_step(const CutGrid& grid, std::uint32_t here, const Visit& visit) const {
+        const std::uint32_t at = here / 2;
+        const std::uint32_t sentinel = static_cast<std::uint32_t>(grid.padded);
         if (here % 2 == 1) {
-            const std::array<std::ptrdiff_t, 4> offsets{1, static_cast<std::ptrdiff_t>(grid.span), -1, -static_cast<std::ptrdiff_t>(grid.span)};
-            for (const std::ptrdiff_t offset : offsets) {
-                const std::size_t next = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + offset);
+            const std::array offsets{std::int32_t{1}, static_cast<std::int32_t>(grid.span), -std::int32_t{1}, -static_cast<std::int32_t>(grid.span)};
+            for (const std::int32_t offset : offsets) {
+                const std::uint32_t next = static_cast<std::uint32_t>(static_cast<std::int32_t>(at) + offset);
                 if (!grid.lit[next] || grid.starts[next] || feeder[next] == at) continue;
                 if (visit(node_of(next, false))) return;
             }
             if (used[at] && !grid.starts[at]) visit(node_of(at, false));
         } else {
             if (!used[at] && visit(node_of(at, true))) return;
-            if (feeder[at] != grid.padded) visit(node_of(feeder[at], true));
+            if (feeder[at] != sentinel) visit(node_of(feeder[at], true));
         }
     }
     void neck_of(const CutGrid& grid, std::size_t cells, const std::vector<char>& reached, std::vector<std::size_t>* neck) const {
         if (!neck) return;
         for (std::size_t at = 0; at < cells; ++at) {
-            const std::size_t spot = grid.inner(at);
+            const std::uint32_t spot = static_cast<std::uint32_t>(grid.inner(at));
             if (used[spot] && reached[node_of(spot, false)] && !reached[node_of(spot, true)]) neck->push_back(at);
         }
     }
 };
 
-bool sink_node(const CutGrid& grid, std::size_t here) { return here % 2 == 0 && grid.ends[here / 2]; }
+bool sink_node(const CutGrid& grid, std::uint32_t here) { return here % 2 == 0 && grid.ends[here / 2]; }
 
 std::size_t flow_by_paths(const CutGrid& grid, std::size_t cells, std::size_t wanted, std::vector<std::size_t>* neck) {
     FlowState state(grid.padded);
-    std::vector<std::size_t> came(2 * grid.padded, 0), line(2 * grid.padded, 0);
+    const std::uint32_t nodes = static_cast<std::uint32_t>(2 * grid.padded);
+    std::vector<std::uint32_t> came(nodes, 0), line(nodes, 0);
     for (std::size_t flow = 0;; ++flow) {
         if (flow >= wanted) return flow;
-        std::vector<char> seen(2 * grid.padded, 0);
-        std::size_t head = 0, tail = 0, reached = 2 * grid.padded;
-        for (std::size_t at = 0; at < grid.padded; ++at)
+        std::vector<char> seen(nodes, 0);
+        std::uint32_t head = 0, tail = 0, reached = nodes;
+        for (std::uint32_t at = 0; at < static_cast<std::uint32_t>(grid.padded); ++at)
             if (grid.starts[at]) {
-                seen[node_of(at, true)] = 1;
-                came[node_of(at, true)] = node_of(at, true);
-                line[tail++] = node_of(at, true);
+                const std::uint32_t root = node_of(at, true);
+                seen[root] = 1;
+                came[root] = root;
+                line[tail++] = root;
             }
-        while (head < tail && reached == 2 * grid.padded) {
-            const std::size_t here = line[head++];
-            state.each_step(grid, here, [&](std::size_t next) {
+        while (head < tail && reached == nodes) {
+            const std::uint32_t here = line[head++];
+            state.each_step(grid, here, [&](std::uint32_t next) {
                 if (seen[next]) return false;
                 seen[next] = 1;
                 came[next] = here;
@@ -97,12 +102,12 @@ std::size_t flow_by_paths(const CutGrid& grid, std::size_t cells, std::size_t wa
                 return true;
             });
         }
-        if (reached == 2 * grid.padded) {
+        if (reached == nodes) {
             state.neck_of(grid, cells, seen, neck);
             return flow;
         }
-        std::vector<std::size_t> path;
-        for (std::size_t step = reached;; step = came[step]) {
+        std::vector<std::uint32_t> path;
+        for (std::uint32_t step = reached;; step = came[step]) {
             path.push_back(step);
             if (came[step] == step) break;
         }
@@ -113,46 +118,59 @@ std::size_t flow_by_paths(const CutGrid& grid, std::size_t cells, std::size_t wa
 
 std::size_t flow_by_levels(const CutGrid& grid, std::size_t cells, std::size_t wanted, std::vector<std::size_t>* neck) {
     FlowState state(grid.padded);
-    const std::size_t nodes = 2 * grid.padded, unreached = std::numeric_limits<std::size_t>::max();
-    std::vector<std::size_t> level(nodes), line(nodes), arc(nodes), path;
+    const std::uint32_t nodes = static_cast<std::uint32_t>(2 * grid.padded), unreached = std::numeric_limits<std::uint32_t>::max();
+    std::vector<std::uint32_t> level(nodes, 0), level_stamp(nodes, 0), line(nodes, 0), arc(nodes, 0), path, start_spots;
+    for (std::uint32_t at = 0; at < static_cast<std::uint32_t>(grid.padded); ++at)
+        if (grid.starts[at]) start_spots.push_back(at);
+    std::uint32_t epoch = 0;
     std::size_t flow = 0;
     for (;;) {
         if (flow >= wanted) return flow;
-        std::fill(level.begin(), level.end(), unreached);
-        std::size_t head = 0, tail = 0, deepest = unreached;
-        for (std::size_t at = 0; at < grid.padded; ++at)
-            if (grid.starts[at]) {
-                level[node_of(at, true)] = 0;
-                line[tail++] = node_of(at, true);
-            }
+        if (++epoch == 0) {
+            std::fill(level_stamp.begin(), level_stamp.end(), 0);
+            epoch = 1;
+        }
+        std::uint32_t head = 0, tail = 0, deepest = unreached;
+        for (const std::uint32_t at : start_spots) {
+            const std::uint32_t root = node_of(at, true);
+            level_stamp[root] = epoch;
+            level[root] = 0;
+            arc[root] = 0;
+            line[tail++] = root;
+        }
         while (head < tail) {
-            const std::size_t here = line[head++];
+            const std::uint32_t here = line[head++];
             if (level[here] >= deepest) break;
-            state.each_step(grid, here, [&](std::size_t next) {
-                if (level[next] != unreached) return false;
+            state.each_step(grid, here, [&](std::uint32_t next) {
+                if (level_stamp[next] == epoch) return false;
+                level_stamp[next] = epoch;
                 level[next] = level[here] + 1;
+                arc[next] = 0;
                 line[tail++] = next;
                 if (sink_node(grid, next)) deepest = std::min(deepest, level[next]);
                 return false;
             });
         }
         if (deepest == unreached) {
-            std::vector<char> reached(nodes, 0);
-            for (std::size_t index = 0; index < nodes; ++index) reached[index] = level[index] != unreached ? 1 : 0;
-            state.neck_of(grid, cells, reached, neck);
+            if (neck) {
+                std::vector<char> reached(nodes, 0);
+                for (std::uint32_t index = 0; index < nodes; ++index) reached[index] = level_stamp[index] == epoch ? 1 : 0;
+                state.neck_of(grid, cells, reached, neck);
+            }
             return flow;
         }
-        std::fill(arc.begin(), arc.end(), 0);
-        for (std::size_t at = 0; at < grid.padded && flow < wanted; ++at) {
-            if (!grid.starts[at]) continue;
+        for (const std::uint32_t at : start_spots) {
+            if (flow >= wanted) break;
+            const std::uint32_t root = node_of(at, true);
             for (;;) {
-                path.assign(1, node_of(at, true));
+                if (level_stamp[root] != epoch) break;
+                path.assign(1, root);
                 while (!path.empty() && !sink_node(grid, path.back())) {
-                    const std::size_t here = path.back();
-                    std::size_t taken = unreached, index = 0;
-                    state.each_step(grid, here, [&](std::size_t next) {
+                    const std::uint32_t here = path.back();
+                    std::uint32_t taken = unreached, index = 0;
+                    state.each_step(grid, here, [&](std::uint32_t next) {
                         if (index++ < arc[here]) return false;
-                        if (level[next] != level[here] + 1 || level[next] > deepest || (level[next] == deepest && !sink_node(grid, next))) {
+                        if (level_stamp[next] != epoch || level[next] != level[here] + 1 || level[next] > deepest || (level[next] == deepest && !sink_node(grid, next))) {
                             ++arc[here];
                             return false;
                         }
@@ -160,7 +178,7 @@ std::size_t flow_by_levels(const CutGrid& grid, std::size_t cells, std::size_t w
                         return true;
                     });
                     if (taken == unreached) {
-                        level[here] = unreached;
+                        level_stamp[here] = 0;
                         path.pop_back();
                         if (!path.empty()) ++arc[path.back()];
                         continue;
@@ -202,22 +220,110 @@ Islands::Islands(const Board& board, std::size_t layer, const std::vector<const 
     const auto centre = [&](Nm column, Nm row) { return Point{box_.x0 + column * cell + cell / 2, box_.y0 + row * cell + cell / 2}; };
     const auto slot = [&](Nm column, Nm row) { return static_cast<std::size_t>(row * columns_ + column); };
     std::vector<std::int32_t> net(static_cast<std::size_t>(columns_ * rows_), no_net);
-    for (Nm row = 0; row < rows_; ++row)
-        for (Nm column = 0; column < columns_; ++column) net[slot(column, row)] = on.net_at(centre(column, row), &grid);
+    const Nm tile = static_cast<Nm>(constants::plane_cell.value);
+    const Nm tile_ratio = tile / cell;
+    const bool tiled = tile > 0 && tile % cell == 0 && tile_ratio > 0;
+    const Nm tile_columns = tiled ? (columns_ + tile_ratio - 1) / tile_ratio : 0;
+    const Nm tile_rows = tiled ? (rows_ + tile_ratio - 1) / tile_ratio : 0;
+    constexpr std::int32_t mixed = fresh;
+    std::vector<std::int32_t> tile_net;
+    if (tiled) {
+        tile_net.assign(static_cast<std::size_t>(tile_columns * tile_rows), mixed);
+        for (Nm tr = 0; tr < tile_rows; ++tr) {
+            const Nm fr0 = tr * tile_ratio, fr1 = std::min(rows_, fr0 + tile_ratio);
+            const Nm ty0 = box_.y0 + tr * tile, ty1 = ty0 + tile;
+            for (Nm tc = 0; tc < tile_columns; ++tc) {
+                const Nm fc0 = tc * tile_ratio, fc1 = std::min(columns_, fc0 + tile_ratio);
+                const Nm tx0 = box_.x0 + tc * tile, tx1 = tx0 + tile;
+                const bool void_hit = !on.voids.empty() && std::any_of(on.voids.begin(), on.voids.end(), [&](const Box& v) {
+                    return v.x0 <= tx1 && tx0 <= v.x1 && v.y0 <= ty1 && ty0 <= v.y1;
+                });
+                bool uniform_tile = false;
+                std::int32_t fill_net = no_net;
+                if (!void_hit) {
+                    if (on.regions.empty()) {
+                        uniform_tile = true;
+                        fill_net = on.plane_net;
+                    } else {
+                        std::int32_t region_out = bare;
+                        if (grid.cell_uniform(on, tc, tr, region_out)) {
+                            uniform_tile = true;
+                            fill_net = region_out >= 0 ? on.regions[static_cast<std::size_t>(region_out)].net : no_net;
+                        }
+                    }
+                }
+                if (uniform_tile) {
+                    tile_net[static_cast<std::size_t>(tr * tile_columns + tc)] = fill_net;
+                    if (fill_net != no_net) {
+                        for (Nm row = fr0; row < fr1; ++row)
+                            std::fill_n(net.begin() + static_cast<std::ptrdiff_t>(slot(fc0, row)), fc1 - fc0, fill_net);
+                    }
+                } else {
+                    for (Nm row = fr0; row < fr1; ++row)
+                        for (Nm column = fc0; column < fc1; ++column) net[slot(column, row)] = on.net_at(centre(column, row), &grid);
+                }
+            }
+        }
+    } else {
+        for (Nm row = 0; row < rows_; ++row)
+            for (Nm column = 0; column < columns_; ++column) net[slot(column, row)] = on.net_at(centre(column, row), &grid);
+    }
     label_.assign(net.size(), bare);
     const Nm shrink = least / 2 / cell;
-    for (Nm row = 0; row < rows_; ++row)
-        for (Nm column = 0; column < columns_; ++column) {
-            const std::int32_t here = net[slot(column, row)];
-            if (here == no_net) continue;
-            bool whole = true;
-            for (Nm by_row = -1; by_row <= 1 && whole; ++by_row)
-                for (Nm by_column = -1; by_column <= 1 && whole; ++by_column) {
-                    const Nm other_column = column + by_column * shrink, other_row = row + by_row * shrink;
-                    whole = other_column >= 0 && other_row >= 0 && other_column < columns_ && other_row < rows_ && net[slot(other_column, other_row)] == here;
+    if (tiled) {
+        const Nm tile_reach = (shrink + tile_ratio - 1) / tile_ratio;
+        for (Nm tr = 0; tr < tile_rows; ++tr) {
+            const Nm fr0 = tr * tile_ratio, fr1 = std::min(rows_, fr0 + tile_ratio);
+            const bool row_inside = fr0 >= shrink && fr1 - 1 + shrink < rows_;
+            for (Nm tc = 0; tc < tile_columns; ++tc) {
+                const std::int32_t tile_here = tile_net[static_cast<std::size_t>(tr * tile_columns + tc)];
+                if (tile_here == no_net) continue;
+                const Nm fc0 = tc * tile_ratio, fc1 = std::min(columns_, fc0 + tile_ratio);
+                bool fast = tile_here != mixed && row_inside && fc0 >= shrink && fc1 - 1 + shrink < columns_;
+                if (fast) {
+                    const Nm nr0 = tr - tile_reach, nr1 = tr + tile_reach;
+                    const Nm nc0 = tc - tile_reach, nc1 = tc + tile_reach;
+                    if (nr0 < 0 || nc0 < 0 || nr1 >= tile_rows || nc1 >= tile_columns) {
+                        fast = false;
+                    } else {
+                        for (Nm nr = nr0; nr <= nr1 && fast; ++nr)
+                            for (Nm nc = nc0; nc <= nc1 && fast; ++nc)
+                                fast = tile_net[static_cast<std::size_t>(nr * tile_columns + nc)] == tile_here;
+                    }
                 }
-            if (whole) label_[slot(column, row)] = fresh;
+                if (fast) {
+                    for (Nm row = fr0; row < fr1; ++row)
+                        std::fill_n(label_.begin() + static_cast<std::ptrdiff_t>(slot(fc0, row)), fc1 - fc0, fresh);
+                } else {
+                    for (Nm row = fr0; row < fr1; ++row)
+                        for (Nm column = fc0; column < fc1; ++column) {
+                            const std::int32_t here = net[slot(column, row)];
+                            if (here == no_net) continue;
+                            bool whole = true;
+                            for (Nm by_row = -1; by_row <= 1 && whole; ++by_row)
+                                for (Nm by_column = -1; by_column <= 1 && whole; ++by_column) {
+                                    const Nm other_column = column + by_column * shrink, other_row = row + by_row * shrink;
+                                    whole = other_column >= 0 && other_row >= 0 && other_column < columns_ && other_row < rows_ && net[slot(other_column, other_row)] == here;
+                                }
+                            if (whole) label_[slot(column, row)] = fresh;
+                        }
+                }
+            }
         }
+    } else {
+        for (Nm row = 0; row < rows_; ++row)
+            for (Nm column = 0; column < columns_; ++column) {
+                const std::int32_t here = net[slot(column, row)];
+                if (here == no_net) continue;
+                bool whole = true;
+                for (Nm by_row = -1; by_row <= 1 && whole; ++by_row)
+                    for (Nm by_column = -1; by_column <= 1 && whole; ++by_column) {
+                        const Nm other_column = column + by_column * shrink, other_row = row + by_row * shrink;
+                        whole = other_column >= 0 && other_row >= 0 && other_column < columns_ && other_row < rows_ && net[slot(other_column, other_row)] == here;
+                    }
+                if (whole) label_[slot(column, row)] = fresh;
+            }
+    }
     const auto each_cell = [&](const Item& item, Nm reach, const auto& visit) {
         const Box bound = item.shape.bound();
         const Nm first_column = std::max<Nm>(0, (bound.x0 - reach - box_.x0) / cell - 1), last_column = std::min(columns_ - 1, (bound.x1 + reach - box_.x0) / cell + 1);
@@ -268,6 +374,7 @@ Islands::Islands(const Board& board, std::size_t layer, const std::vector<const 
                 }
         }
     }
+    pictures_.resize(nets_.size());
 }
 
 std::vector<std::size_t> Islands::under(const Item& item) const {
@@ -287,7 +394,10 @@ std::vector<std::size_t> Islands::under(const Item& item) const {
     return found;
 }
 
-IslandPicture Islands::picture(std::size_t island) const {
+const IslandPicture& Islands::picture(std::size_t island) const {
+    if (pictures_.size() != nets_.size()) pictures_.resize(nets_.size());
+    std::optional<IslandPicture>& cached = pictures_.at(island);
+    if (cached) return *cached;
     const Nm coarse = static_cast<Nm>(constants::current_cell.value), ratio = std::max<Nm>(1, coarse / cell);
     const Box& extent = extents_.at(island);
     IslandPicture out;
@@ -296,16 +406,163 @@ IslandPicture Islands::picture(std::size_t island) const {
     out.columns = (extent.x1 - extent.x0 + ratio) / ratio;
     out.rows = (extent.y1 - extent.y0 + ratio) / ratio;
     out.copper.assign(static_cast<std::size_t>(out.columns * out.rows), 0);
+    const std::int32_t target = static_cast<std::int32_t>(island);
     for (Nm row = 0; row < out.rows; ++row)
         for (Nm column = 0; column < out.columns; ++column) {
             bool whole = true;
             for (Nm down = 0; down < ratio && whole; ++down)
                 for (Nm across = 0; across < ratio && whole; ++across) {
                     const Nm fine_column = extent.x0 + column * ratio + across, fine_row = extent.y0 + row * ratio + down;
-                    whole = fine_column < columns_ && fine_row < rows_ && label_[static_cast<std::size_t>(fine_row * columns_ + fine_column)] == static_cast<std::int32_t>(island);
+                    whole = fine_column < columns_ && fine_row < rows_ && label_[static_cast<std::size_t>(fine_row * columns_ + fine_column)] == target;
                 }
             out.copper[static_cast<std::size_t>(row * out.columns + column)] = whole ? 1 : 0;
         }
+    cached = std::move(out);
+    return *cached;
+}
+
+std::optional<Islands> Islands::carved_with(const Board& board, std::size_t layer, const std::vector<const Item*>& extra_drilled) const {
+    if (columns_ == 0 || extra_drilled.empty()) return std::nullopt;
+    const Layer& on = board.rules.layers.at(layer);
+    const auto centre = [&](Nm column, Nm row) { return Point{box_.x0 + column * cell + cell / 2, box_.y0 + row * cell + cell / 2}; };
+    const auto slot = [&](Nm column, Nm row) { return static_cast<std::size_t>(row * columns_ + column); };
+    const auto each_cell = [&](const Item& item, Nm span, const auto& visit) {
+        const Box bound = item.shape.bound();
+        const Nm first_column = std::max<Nm>(0, (bound.x0 - span - box_.x0) / cell - 1), last_column = std::min(columns_ - 1, (bound.x1 + span - box_.x0) / cell + 1);
+        const Nm first_row = std::max<Nm>(0, (bound.y0 - span - box_.y0) / cell - 1), last_row = std::min(rows_ - 1, (bound.y1 + span - box_.y0) / cell + 1);
+        for (Nm row = first_row; row <= last_row; ++row)
+            for (Nm column = first_column; column <= last_column; ++column) visit(column, row);
+    };
+    std::vector<std::size_t> carved_cells;
+    std::vector<std::pair<std::size_t, int>> restored_cells;
+    for (const Item* item : extra_drilled) {
+        if (item->first > layer || item->last < layer) continue;
+        each_cell(*item, reach_, [&](Nm column, Nm row) {
+            const std::size_t at = slot(column, row);
+            const std::int32_t owner = label_[at];
+            if (owner >= 0 && nets_[static_cast<std::size_t>(owner)] != item->net && !apart(disc(centre(column, row), 0), item->shape, reach_)) carved_cells.push_back(at);
+        });
+    }
+    if (!carved_cells.empty()) {
+        std::sort(carved_cells.begin(), carved_cells.end());
+        carved_cells.erase(std::unique(carved_cells.begin(), carved_cells.end()), carved_cells.end());
+        Box carved_box{box_.x1, box_.y1, box_.x0, box_.y0};
+        for (const std::size_t at : carved_cells) {
+            const Point pt = centre(static_cast<Nm>(at) % columns_, static_cast<Nm>(at) / columns_);
+            carved_box = layout::united(carved_box, Box{pt.x, pt.y, pt.x, pt.y});
+        }
+        std::vector<const Item*> protectors;
+        for (const Item& item : board.fixed) {
+            if (item.kind == ItemKind::keepout || item.net == no_net || (item.drill == 0 && item.first == item.last) || item.first > layer || item.last < layer) continue;
+            if (layout::overlaps(item.shape.bound(), carved_box)) protectors.push_back(&item);
+        }
+        for (const Item* item : extra_drilled) {
+            if (item->kind == ItemKind::keepout || item->net == no_net || item->first > layer || item->last < layer) continue;
+            if (layout::overlaps(item->shape.bound(), carved_box)) protectors.push_back(item);
+        }
+        if (!protectors.empty()) {
+            carved_cells.erase(std::remove_if(carved_cells.begin(), carved_cells.end(), [&](std::size_t at) {
+                const int cell_net = nets_[static_cast<std::size_t>(label_[at])];
+                const Shape pt = disc(centre(static_cast<Nm>(at) % columns_, static_cast<Nm>(at) / columns_), 0);
+                return std::any_of(protectors.begin(), protectors.end(), [&](const Item* item) { return item->net == cell_net && touching(pt, item->shape); });
+            }), carved_cells.end());
+        }
+    }
+    for (const Item* item : extra_drilled) {
+        if (item->first > layer || item->last < layer || item->net == no_net) continue;
+        each_cell(*item, 0, [&](Nm column, Nm row) {
+            const std::size_t at = slot(column, row);
+            if (label_[at] == bare && touching(disc(centre(column, row), 0), item->shape) && on.net_at(centre(column, row)) == item->net)
+                restored_cells.emplace_back(at, item->net);
+        });
+    }
+    if (carved_cells.empty() && restored_cells.empty()) return std::nullopt;
+    std::vector<char> affected(nets_.size(), 0);
+    for (const std::size_t at : carved_cells) affected[static_cast<std::size_t>(label_[at])] = 1;
+    for (const auto& [at, rnet] : restored_cells) {
+        const Nm column = static_cast<Nm>(at) % columns_, row = static_cast<Nm>(at) / columns_;
+        for (Nm by_row = -1; by_row <= 1; ++by_row)
+            for (Nm by_column = -1; by_column <= 1; ++by_column) {
+                const Nm oc = column + by_column, orow = row + by_row;
+                if (oc < 0 || orow < 0 || oc >= columns_ || orow >= rows_) continue;
+                const std::int32_t owner = label_[slot(oc, orow)];
+                if (owner >= 0 && nets_[static_cast<std::size_t>(owner)] == rnet) affected[static_cast<std::size_t>(owner)] = 1;
+            }
+    }
+    Islands out;
+    out.box_ = box_;
+    out.columns_ = columns_;
+    out.rows_ = rows_;
+    out.least_ = least_;
+    out.reach_ = reach_;
+    out.label_ = label_;
+    std::map<int, std::vector<std::size_t>> affected_by_net;
+    for (std::size_t id = 0; id < nets_.size(); ++id) {
+        if (!affected[id]) continue;
+        const Box& ext = extents_[id];
+        const std::int32_t target = static_cast<std::int32_t>(id);
+        std::vector<std::size_t>& bucket = affected_by_net[nets_[id]];
+        for (Nm row = ext.y0; row <= ext.y1; ++row)
+            for (Nm column = ext.x0; column <= ext.x1; ++column) {
+                const std::size_t at = slot(column, row);
+                if (out.label_[at] == target) {
+                    out.label_[at] = bare;
+                    bucket.push_back(at);
+                }
+            }
+    }
+    for (const auto& [at, rnet] : restored_cells) affected_by_net[rnet].push_back(at);
+    for (std::size_t old_id = 0; old_id < nets_.size(); ++old_id) {
+        if (affected[old_id]) continue;
+        const std::int32_t new_id = static_cast<std::int32_t>(out.nets_.size());
+        out.nets_.push_back(nets_[old_id]);
+        out.sizes_.push_back(sizes_[old_id]);
+        out.extents_.push_back(extents_[old_id]);
+        out.pictures_.push_back(old_id < pictures_.size() ? pictures_[old_id] : std::nullopt);
+        if (new_id != static_cast<std::int32_t>(old_id)) {
+            const Box& ext = extents_[old_id];
+            const std::int32_t target = static_cast<std::int32_t>(old_id);
+            for (Nm row = ext.y0; row <= ext.y1; ++row)
+                for (Nm column = ext.x0; column <= ext.x1; ++column) {
+                    const std::size_t at = slot(column, row);
+                    if (out.label_[at] == target) out.label_[at] = new_id;
+                }
+        }
+    }
+    std::vector<std::size_t> open;
+    for (auto& [target_net, seeds] : affected_by_net) {
+        for (const std::size_t at : seeds)
+            if (!std::binary_search(carved_cells.begin(), carved_cells.end(), at)) out.label_[at] = fresh;
+        for (const auto& [at, rnet] : restored_cells)
+            if (rnet == target_net) out.label_[at] = fresh;
+        for (const std::size_t start : seeds) {
+            if (out.label_[start] != fresh) continue;
+            const std::int32_t island = static_cast<std::int32_t>(out.nets_.size());
+            out.nets_.push_back(target_net);
+            out.sizes_.push_back(0);
+            out.extents_.push_back(Box{columns_, rows_, -1, -1});
+            out.pictures_.emplace_back();
+            out.label_[start] = island;
+            open.assign(1, start);
+            while (!open.empty()) {
+                const std::size_t at = open.back();
+                open.pop_back();
+                ++out.sizes_.back();
+                const Nm column = static_cast<Nm>(at) % columns_, row = static_cast<Nm>(at) / columns_;
+                Box& extent = out.extents_.back();
+                extent = Box{std::min(extent.x0, column), std::min(extent.y0, row), std::max(extent.x1, column), std::max(extent.y1, row)};
+                for (Nm by_row = -1; by_row <= 1; ++by_row)
+                    for (Nm by_column = -1; by_column <= 1; ++by_column) {
+                        const Nm other_column = column + by_column, other_row = row + by_row;
+                        if (other_column < 0 || other_row < 0 || other_column >= columns_ || other_row >= rows_) continue;
+                        const std::size_t next = slot(other_column, other_row);
+                        if (out.label_[next] != fresh) continue;
+                        out.label_[next] = island;
+                        open.push_back(next);
+                    }
+            }
+        }
+    }
     return out;
 }
 
@@ -359,7 +616,8 @@ std::vector<std::size_t> pierced(const IslandPicture& picture, const Item& hole,
 
 Nm Islands::width_between(std::size_t island, const std::vector<const Item*>& from, const std::vector<const Item*>& to, Nm enough, std::vector<Point>* neck, const Box* window) const {
     const Nm coarse = static_cast<Nm>(constants::current_cell.value), ratio = std::max<Nm>(1, coarse / cell);
-    Box extent = extents_.at(island);
+    const Box& base_extent = extents_.at(island);
+    Box extent = base_extent;
     if (window) {
         const Nm first_column = (window->x0 - box_.x0) / cell, first_row = (window->y0 - box_.y0) / cell;
         if (first_column > extent.x0) extent.x0 += (first_column - extent.x0) / ratio * ratio;
@@ -368,22 +626,17 @@ Nm Islands::width_between(std::size_t island, const std::vector<const Item*>& fr
         extent.y1 = std::min(extent.y1, (window->y1 - box_.y0) / cell);
         if (extent.x1 < extent.x0 || extent.y1 < extent.y0) return 0;
     }
+    const IslandPicture& pic = picture(island);
+    const Nm col_offset = (extent.x0 - base_extent.x0) / ratio, row_offset = (extent.y0 - base_extent.y0) / ratio;
     const Nm columns = (extent.x1 - extent.x0 + ratio) / ratio, rows = (extent.y1 - extent.y0 + ratio) / ratio;
     const std::size_t cells = static_cast<std::size_t>(columns * rows);
-    std::vector<char> copper(cells, 0), sources(cells, 0), sinks(cells, 0);
+    std::vector<char> sources(cells, 0), sinks(cells, 0);
     const auto centre = [&](Nm column, Nm row) {
         return Point{box_.x0 + (extent.x0 + column * ratio) * cell + ratio * cell / 2, box_.y0 + (extent.y0 + row * ratio) * cell + ratio * cell / 2};
     };
-    for (Nm row = 0; row < rows; ++row)
-        for (Nm column = 0; column < columns; ++column) {
-            bool whole = true;
-            for (Nm down = 0; down < ratio && whole; ++down)
-                for (Nm across = 0; across < ratio && whole; ++across) {
-                    const Nm fine_column = extent.x0 + column * ratio + across, fine_row = extent.y0 + row * ratio + down;
-                    whole = fine_column < columns_ && fine_row < rows_ && label_[static_cast<std::size_t>(fine_row * columns_ + fine_column)] == static_cast<std::int32_t>(island);
-                }
-            copper[static_cast<std::size_t>(row * columns + column)] = whole ? 1 : 0;
-        }
+    const auto is_copper = [&](Nm column, Nm row) {
+        return pic.copper[static_cast<std::size_t>((row_offset + row) * pic.columns + (col_offset + column))];
+    };
     const auto mark = [&](const std::vector<const Item*>& items, std::vector<char>& marked) {
         bool any = false;
         for (const Item* item : items) {
@@ -394,7 +647,7 @@ Nm Islands::width_between(std::size_t island, const std::vector<const Item*>& fr
             for (Nm row = first_row; row <= last_row; ++row)
                 for (Nm column = first_column; column <= last_column; ++column) {
                     const std::size_t at = static_cast<std::size_t>(row * columns + column);
-                    if (!copper[at] || apart(disc(centre(column, row), 0), item->shape, ratio * cell)) continue;
+                    if (!is_copper(column, row) || apart(disc(centre(column, row), 0), item->shape, ratio * cell)) continue;
                     marked[at] = 1;
                     any = true;
                 }
@@ -412,11 +665,16 @@ Nm Islands::width_between(std::size_t island, const std::vector<const Item*>& fr
     grid.lit.assign(grid.padded, 0);
     grid.starts.assign(grid.padded, 0);
     grid.ends.assign(grid.padded, 0);
-    for (std::size_t at = 0; at < cells; ++at) {
-        const std::size_t spot = grid.inner(at);
-        grid.lit[spot] = copper[at];
-        grid.starts[spot] = sources[at];
-        grid.ends[spot] = sinks[at];
+    for (Nm row = 0; row < rows; ++row) {
+        const std::size_t src_row = static_cast<std::size_t>((row_offset + row) * pic.columns + col_offset);
+        const std::size_t dst_row = static_cast<std::size_t>((row + 1) * grid.span + 1);
+        const std::size_t cell_row = static_cast<std::size_t>(row * columns);
+        for (Nm column = 0; column < columns; ++column) {
+            const std::size_t col = static_cast<std::size_t>(column);
+            grid.lit[dst_row + col] = pic.copper[src_row + col];
+            grid.starts[dst_row + col] = sources[cell_row + col];
+            grid.ends[dst_row + col] = sinks[cell_row + col];
+        }
     }
     std::vector<std::size_t> cut;
     const std::size_t flow = flow_by_levels(grid, cells, wanted, neck ? &cut : nullptr);

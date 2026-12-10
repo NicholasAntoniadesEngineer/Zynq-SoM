@@ -23,7 +23,9 @@ inline constexpr NamedConstant spine_retries{"spine_retries", 3, "tries", "polic
     "times route_pair may search for an alternate coupled spine endpoint when the breakout from the pads to the chosen spine end fails or exceeds the uncoupled detour limit, spurning each failed spine endpoint within pair_spurn_radius so the next attempt picks the open side of the pads"};
 inline constexpr NamedConstant pair_tap_span{"pair_tap_span", 2500000, "nm", "policy",
     "maximum span length for a secondary termination or ESD tap in a multi-terminal differential pair to drop directly onto the already-laid coupled trunk as a short matched breakout when no separate coupled spine fits"};
-inline constexpr std::array route_pair_registry{pair_reach, breakout_reach, pair_via_margin, pair_flat, spine_retries, pair_tap_span};
+inline constexpr NamedConstant pair_bump_cap{"pair_bump_cap", 2, "pair gaps", "policy",
+    "initial cap on differential-pair length-matching meander height in multiples of pair gap so clean low-profile meanders are tried before wider excursions up to pair_flat"};
+inline constexpr std::array route_pair_registry{pair_reach, breakout_reach, pair_via_margin, pair_flat, spine_retries, pair_tap_span, pair_bump_cap};
 }
 
 struct PairEnds {

@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <deque>
 #include <numeric>
+#include <tuple>
 
 namespace schgen::layout {
 namespace {
@@ -77,6 +78,7 @@ public:
         SqueezeReport report;
         report.before = kernel_.board();
         report.routed_before = kernel_.routed_length();
+        report.pulled_before = kernel_.pulled_length();
         if (!kernel_.violations().empty()) {
             Attempt repair;
             settled_.assign(bundles_.units.size(), 0);
@@ -112,6 +114,7 @@ public:
         }
         report.after = kernel_.board();
         report.routed_after = kernel_.routed_length();
+        report.pulled_after = kernel_.pulled_length();
         return report;
     }
 
@@ -145,8 +148,16 @@ public:
             return squared(at_a.x) + squared(at_a.y) > squared(at_b.x) + squared(at_b.y);
         });
         std::size_t moved = 0;
+        const auto unit_has = [&](std::size_t unit) {
+            for (const std::size_t part : bundles_.units[unit]) {
+                if (problem_.parts[part].fixed) continue;
+                for (const Violation& violation : kernel_.breaches(part))
+                    if (violation.kind == kind) return true;
+            }
+            return false;
+        };
         for (const std::size_t unit : order) {
-            if (!close()[unit]) continue;
+            if (!unit_has(unit)) continue;
             const Point from = centre(unit);
             const Point out{from.x > 0 ? 1 : from.x < 0 ? -1 : 0, from.y > 0 ? 1 : from.y < 0 ? -1 : 0};
             if (move_unit(unit, ring(options_.pitch, options_.unit_reach, out)) ||
@@ -225,12 +236,15 @@ private:
             const Nm far_b = b.centre < pivot ? pivot - b.centre : b.centre - pivot;
             return far_a < far_b;
         });
+        const Nm wire_slack = static_cast<Nm>(constants::fall_wire_slack.value);
         std::size_t moved = 0;
         for (const auto& faller : fallers) {
             const Nm reach = faller.centre < pivot ? pivot - faller.centre : faller.centre - pivot;
             const Nm step = faller.centre < pivot ? options_.pitch : -options_.pitch;
             Nm left = reach / options_.pitch, stride = 1;
             while (stride * 2 <= left) stride *= 2;
+            const Nm start_pulled = kernel_.pulled_length();
+            Snapshot before = kernel_.snapshot();
             while (stride > 0 && left > 0) {
                 if (stride > left) {
                     stride /= 2;
@@ -238,11 +252,15 @@ private:
                 }
                 const Nm by = step * stride;
                 if (kernel_.move_many(carried(faller.unit, along_x ? Point{by, 0} : Point{0, by}))) {
-                    moved += static_cast<std::size_t>(stride);
-                    left -= stride;
-                } else {
-                    stride /= 2;
+                    if (kernel_.pulled_length() <= start_pulled + wire_slack) {
+                        moved += static_cast<std::size_t>(stride);
+                        left -= stride;
+                        before = kernel_.snapshot();
+                        continue;
+                    }
+                    kernel_.restore(before);
                 }
+                stride /= 2;
             }
         }
         return moved;
@@ -366,20 +384,58 @@ private:
 
     bool move_part(std::size_t part, const std::vector<Point>& offsets) {
         if (kernel_.parked(part)) return false;
+        const std::size_t limit = static_cast<std::size_t>(constants::relocate_choices.value);
         const Pose from = kernel_.placement()[part];
+        const Snapshot before = kernel_.snapshot();
+        std::optional<Pose> best;
+        Nm best_pulled = 0;
+        std::size_t found = 0;
+        bool at_before = true;
         for (const Point by : offsets) {
             Pose pose = from;
             pose.at = shifted(from.at, by);
-            if (!kernel_.rejection(part, pose) && kernel_.move(part, pose)) return true;
+            if (!kernel_.move(part, pose)) continue;
+            at_before = false;
+            const Nm pulled = kernel_.pulled_length();
+            if (!best || pulled < best_pulled) {
+                best = pose;
+                best_pulled = pulled;
+            }
+            if (++found >= limit) break;
+            kernel_.restore(before);
+            at_before = true;
         }
-        return false;
+        if (!best) return false;
+        if (!at_before && kernel_.placement()[part] == *best) return true;
+        if (!at_before) kernel_.restore(before);
+        return kernel_.move(part, *best);
     }
 
     bool move_unit(std::size_t unit, const std::vector<Point>& offsets) {
         if (waiting(unit)) return false;
-        for (const Point by : offsets)
-            if (kernel_.move_many(carried(unit, by))) return true;
-        return false;
+        const std::size_t limit = static_cast<std::size_t>(constants::relocate_choices.value);
+        const Snapshot before = kernel_.snapshot();
+        std::optional<Point> best, current;
+        Nm best_pulled = 0;
+        std::size_t found = 0;
+        bool at_before = true;
+        for (const Point by : offsets) {
+            if (!kernel_.move_many(carried(unit, by))) continue;
+            at_before = false;
+            current = by;
+            const Nm pulled = kernel_.pulled_length();
+            if (!best || pulled < best_pulled) {
+                best = by;
+                best_pulled = pulled;
+            }
+            if (++found >= limit) break;
+            kernel_.restore(before);
+            at_before = true;
+        }
+        if (!best) return false;
+        if (!at_before && current == best) return true;
+        if (!at_before) kernel_.restore(before);
+        return kernel_.move_many(carried(unit, *best));
     }
 
     std::optional<std::vector<std::size_t>> push_unit(std::size_t unit, const std::vector<Point>& offsets) {
@@ -689,8 +745,9 @@ SqueezeReport squeeze_best(Kernel& kernel, const SqueezeOptions& options) {
             kernel.restore(start);
             SqueezeReport report = squeeze(kernel, variant);
             tried.push_back(area(report));
-            const bool better = !best || area(report) < area(*best) ||
-                                (area(report) == area(*best) && report.routed_after < best->routed_after);
+            const bool better = !best ||
+                                std::make_tuple(area(report), report.pulled_after, report.routed_after) <
+                                    std::make_tuple(area(*best), best->pulled_after, best->routed_after);
             idle = better ? 0 : idle + 1;
             if (!better) continue;
             best = std::move(report);

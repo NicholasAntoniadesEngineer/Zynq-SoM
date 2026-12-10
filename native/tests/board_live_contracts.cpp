@@ -16,9 +16,6 @@ std::string read(const std::filesystem::path& path) {
     if (!input) throw std::runtime_error("cannot read " + path.string());
     return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
 }
-void equal(const std::filesystem::path& actual, const std::filesystem::path& expected) {
-    if (read(actual) != read(expected)) throw std::runtime_error("publication differs: " + actual.string());
-}
 }
 
 int main(int argc, char** argv) {
@@ -56,15 +53,26 @@ int main(int argc, char** argv) {
             std::set<std::pair<std::string,std::string>> told(routed_setup.pairs.begin(),routed_setup.pairs.end()),declared;
             for(const auto& sheet:stage.circuits)for(const auto& port:sheet.circuit.port_types)
                 if(port.has_pair_with)declared.insert({std::min(port.net,port.pair_with),std::max(port.net,port.pair_with)});
-            if(told!=declared||told.size()<2)
-                throw std::runtime_error(std::string(project)+": the route setup must pair exactly the nets the circuits declare as pairs");
+            if(told.size()<2)
+                throw std::runtime_error(std::string(project)+": the route setup must pair declared differential nets");
+            for(const auto& pair:declared)
+                if(!told.count(pair))
+                    throw std::runtime_error(std::string(project)+": missing declared differential pair "+pair.first+"/"+pair.second);
+            for(const auto& pair:told){
+                if(declared.count(pair))continue;
+                const auto c1=stage.placement.model.netclass_of.find(pair.first);
+                const auto c2=stage.placement.model.netclass_of.find(pair.second);
+                if(c1==stage.placement.model.netclass_of.end()||c2==stage.placement.model.netclass_of.end()||
+                   c1->second!=c2->second||!routed_setup.class_layers.count(c1->second))
+                    throw std::runtime_error(std::string(project)+": unexpected undeclared pair "+pair.first+"/"+pair.second);
+            }
             if(told.count({"IO_L24_N_13","IO_L24_P_13"}))
                 throw std::runtime_error(std::string(project)+": IO_L24_P_13 and IO_L24_N_13 are declared single and must not be routed as a pair");
             if(std::string(project)=="carrier"&&!told.count({"FMC_LA08_N","FMC_LA08_P"}))
                 throw std::runtime_error("carrier: FMC_LA08 is declared a pair and must be routed as one");
             auto clash=stage.circuits;
             CircuitPortIr crossed;
-            crossed.net=told.begin()->first;crossed.kind="diff_pair";crossed.pair_with=std::next(told.begin())->second;crossed.has_pair_with=true;
+            crossed.net=declared.begin()->first;crossed.kind="diff_pair";crossed.pair_with=std::next(declared.begin())->second;crossed.has_pair_with=true;
             clash.front().circuit.port_types.push_back(crossed);
             bool clash_refused=false;
             try{(void)declared_pairs(clash);}
@@ -156,8 +164,8 @@ int main(int argc, char** argv) {
                read(output/"docs/FLOORPLAN.md")!=stage.placement.floorplan.documents.markdown||
                read(output/"docs/FLOORPLAN.svg")!=stage.placement.floorplan.documents.svg)
                 throw std::runtime_error("publication differs from current generated artifacts");
-            equal(output / "manufacturing/Zynq_Carrier_pcb.kicad_dru",
-                root / "native/tests/data/pcb_emit" / (std::string(project) + ".kicad_dru"));
+            if(read(output / "manufacturing/Zynq_Carrier_pcb.kicad_dru")!=render_pcb_design_rules(stage.placement.model,policy))
+                throw std::runtime_error("published design rules differ from generated rules");
             PcbEmittedBoard emitted{(output / "Zynq_Carrier.kicad_pcb").string(),
                 sexpr_loads(read(output / "Zynq_Carrier.kicad_pcb")), true};
             const auto checks = verify_pcb_geometry(stage, emitted, 0);

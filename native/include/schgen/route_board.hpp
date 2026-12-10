@@ -69,8 +69,11 @@ class PlaneGrid {
 public:
     PlaneGrid() = default;
     PlaneGrid(const Layer& layer, Box outline);
+    Nm columns() const { return columns_; }
+    Nm rows() const { return rows_; }
     std::optional<std::size_t> region_at(const Layer& layer, Point at) const;
     bool uniform(const Layer& layer, Box box) const;
+    bool cell_uniform(const Layer& layer, Nm column, Nm row, std::int32_t& region_out) const;
 
 private:
     std::optional<std::size_t> exact(const Layer& layer, Point at) const;
