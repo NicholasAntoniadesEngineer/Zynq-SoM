@@ -11,6 +11,11 @@ Context::Context(const PcbPlacementInput &input)
     pilot.insert(in.floorplan.project.pilot_prox_sheets.begin(),
                  in.floorplan.project.pilot_prox_sheets.end());
     l4_exempt = wired;
+    std::set<std::string> declared_power_rails;
+    for (const auto &rail : in.floorplan.power.rails)
+        declared_power_rails.insert(rail.first);
+    for (const auto &source : in.floorplan.power.sources)
+        declared_power_rails.insert(source.first);
     std::map<std::string, int> bands(in.floorplan.sheet_index.begin(),
                                      in.floorplan.sheet_index.end());
     for (std::size_t i = 0; i < in.floorplan.sheets.size(); ++i) {
@@ -45,15 +50,18 @@ Context::Context(const PcbPlacementInput &input)
         for (const auto &net : sheet.nets) {
             if (net.net_class == "port") {
                 auto pt = circuit_port_type(sheet, net.name);
-                if (pt.kind == "single")
+                if (pt.kind != "single") {
+                    auto klass = port_net_class(pt);
+                    if (!classes.count(klass)) {
+                        auto g = pt.has_impedance ? differential_geometry(pt.impedance) : nullptr;
+                        classes[klass] = g ? std::optional<DifferentialGeometry>(*g) : std::nullopt;
+                    }
+                    netclass_of[net.name] = klass;
                     continue;
-                auto klass = port_net_class(pt);
-                if (!classes.count(klass)) {
-                    auto g = pt.has_impedance ? differential_geometry(pt.impedance) : nullptr;
-                    classes[klass] = g ? std::optional<DifferentialGeometry>(*g) : std::nullopt;
                 }
-                netclass_of[net.name] = klass;
-            } else if (net.net_class == "power") {
+            }
+            if (net.net_class == "power" ||
+                (net.net_class != "ground" && declared_power_rails.count(net.name) != 0)) {
                 classes.emplace("POWER", std::nullopt);
                 netclass_of[net.name] = "POWER";
             }

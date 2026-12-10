@@ -133,12 +133,7 @@ std::string CircuitAuthor::auto_ref(const std::string& prefix) {
 std::string CircuitAuthor::classify(const std::string& name) {
     for(const auto* p:{"GND","GNDA","GNDD","GNDPWR","AGND","DGND","PGND","VSS","CHASSIS_GND"})
         if(authoring_values::starts(name,p)) return "ground";
-    const auto slash=name.rfind('/');
-    std::string base=slash==std::string::npos?name:name.substr(slash+1);
-    for(char& c:base) c=static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    const std::string vbus_suffix="_VBUS";
-    const bool is_vbus=base=="VBUS"||(base.size()>=vbus_suffix.size()&&base.compare(base.size()-vbus_suffix.size(),vbus_suffix.size(),vbus_suffix)==0);
-    if(authoring_values::starts(name,"+") || is_vbus || authoring_values::starts(name,"VDD") ||
+    if(authoring_values::starts(name,"+") || name=="VBUS" || authoring_values::starts(name,"VDD") ||
        authoring_values::starts(name,"VCC")) return "power";
     return "signal";
 }
