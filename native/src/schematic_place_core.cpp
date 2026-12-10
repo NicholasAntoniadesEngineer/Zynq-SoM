@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include <iomanip>
+#include <limits>
 #include <sstream>
 
 #if defined(__clang__)
@@ -35,6 +36,11 @@ void SchematicPlacement::plan(const std::string& net, const std::vector<RoutePoi
 
 namespace schematic_place {
 namespace {
+constexpr NamedConstant passive_pin_corridor_margin_mm{
+    "passive_pin_corridor_margin_mm", 0.254, "mm", "policy",
+    "wire corridor margin kept clear of already-placed multi-pin side pins when placing refined horizontal passive text"};
+[[maybe_unused]] constexpr std::array schematic_place_core_registry{
+    passive_pin_corridor_margin_mm};
 bool signal(const CircuitNetIr& n) { return n.net_class == "signal" || n.net_class == "port"; }
 std::string py_quote(const std::string& s) {
     const char quote = s.find('\'') != std::string::npos && s.find('"') == std::string::npos ? '"' : '\'';
@@ -310,26 +316,63 @@ void Engine::passive(const std::string& ref, double x, double y, int rotation, c
     const auto body = body_box_page(symbol, x, y, rotation, "body", ref);
     const int half_turn = static_cast<int>(HALF_TURN.value);
     const int quarter_turn = static_cast<int>(QUARTER_TURN.value);
-    const bool horizontal_passive = (rotation % half_turn + half_turn) % half_turn == quarter_turn;
+    const bool quarter_rotated = (rotation % half_turn + half_turn) % half_turn == quarter_turn;
+    bool horizontal_body = quarter_rotated;
+    if (symbol.pins.size() >= 2) {
+        double px0 = std::numeric_limits<double>::infinity(), py0 = px0;
+        double px1 = -px0, py1 = -px0;
+        for (const auto& sym_pin : symbol.pins) {
+            const auto tip = pin_page_position(sym_pin, x, y, rotation);
+            px0 = std::min(px0, tip.first); px1 = std::max(px1, tip.first);
+            py0 = std::min(py0, tip.second); py1 = std::max(py1, tip.second);
+        }
+        horizontal_body = px1 - px0 > py1 - py0;
+    }
     SchematicTextPosition rp{};
     SchematicTextPosition vp{};
-    if (sp.refine && horizontal_passive) {
+    bool above_below = sp.refine && horizontal_body;
+    if (above_below) {
+        const Box4 ref_above = centered_box(ref, x, body.y0 - U);
+        const Box4 val_below = centered_box(p.value, x, body.y1 + U);
+        above_below = _spot_free(ref_above) && _spot_free(val_below);
+        if (above_below) {
+            const double margin = passive_pin_corridor_margin_mm.value;
+            const auto blocks_pin = [&](const Box4& b, Point tip, const std::string& pin_side) {
+                if (pin_side == "left") return b.x0 <= tip.first && tip.second >= b.y0 - margin && tip.second <= b.y1 + margin;
+                if (pin_side == "right") return b.x1 >= tip.first && tip.second >= b.y0 - margin && tip.second <= b.y1 + margin;
+                if (pin_side == "top") return b.y0 <= tip.second && tip.first >= b.x0 - margin && tip.first <= b.x1 + margin;
+                return b.y1 >= tip.second && tip.first >= b.x0 - margin && tip.first <= b.x1 + margin;
+            };
+            for (const auto& placed : pl.parts) {
+                if (std::find(multi.begin(), multi.end(), placed.ref) == multi.end()) continue;
+                for (const auto& ppin : lib.get(placed.lib_id).pins) {
+                    if (ppin.hidden) continue;
+                    const auto tip = pin_page_position(ppin, placed.x, placed.y, placed.rotation);
+                    const auto pin_side = side_of_rotation(ppin.rotation + placed.rotation);
+                    if (blocks_pin(ref_above, tip, pin_side) || blocks_pin(val_below, tip, pin_side)) {
+                        above_below = false;
+                        break;
+                    }
+                }
+                if (!above_below) break;
+            }
+        }
+    }
+    if (above_below) {
         rp = {x, body.y0 - U, 0};
         vp = {x, body.y1 + U, 0};
     } else {
         const double rw = text_wh(ref).first, vw = text_wh(p.value).first;
         const double rx = side == "right" ? body.x1 + TEXT_GAP + rw / 2 : body.x0 - TEXT_GAP - rw / 2;
         const double vx = side == "right" ? body.x1 + TEXT_GAP + vw / 2 : body.x0 - TEXT_GAP - vw / 2;
-        const int ta = horizontal_passive ? quarter_turn : 0;
+        const int ta = !sp.refine && quarter_rotated ? quarter_turn : 0;
         rp = {rx, y - U, ta};
         vp = {vx, y + U, ta};
     }
     pl.parts.push_back({ref, p.lib_id, p.value, x, y, rotation, p.footprint, rp, vp});
     pl.boxes.push_back(body);
-    const bool ref_vertical = sp.refine && rp.rotation == quarter_turn;
-    const bool val_vertical = sp.refine && vp.rotation == quarter_turn;
-    pl.boxes.push_back(visual(centered_box(ref, rp.x, rp.y, ref_vertical), "reference", ref));
-    pl.boxes.push_back(visual(centered_box(p.value, vp.x, vp.y, val_vertical), "value", ref));
+    pl.boxes.push_back(visual(centered_box(ref, rp.x, rp.y), "reference", ref));
+    pl.boxes.push_back(visual(centered_box(p.value, vp.x, vp.y), "value", ref));
     _done.insert(ref);
 }
 void Engine::label(const std::string& name, double x, double y, int rotation, const std::string& shape) {

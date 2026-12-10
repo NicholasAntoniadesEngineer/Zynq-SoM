@@ -101,6 +101,7 @@ std::string squeeze_summary(const SqueezeReport& report);
 struct SearchChoice {
     std::array<Side, edge_count> order{Side::east, Side::south, Side::west, Side::north};
     std::size_t plan_skip = 0;
+    std::size_t workers = 0;
 };
 
 inline constexpr SearchConstant axis_plans{"axis_plans", 7, "search axis A7, the arrangement finalists a seed skips"};

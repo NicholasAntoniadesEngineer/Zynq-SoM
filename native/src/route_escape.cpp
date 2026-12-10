@@ -144,7 +144,7 @@ EscapeRoom escape_room(const EscapeRow& row) {
             room.step = std::max(room.step, (need + static_cast<Nm>(rise) - 1) / static_cast<Nm>(rise));
         }
     for (std::size_t at = 0; at < drilled.size(); ++at) room.paths[drilled[at]].level = at % room.levels;
-    const auto slant = [&](std::size_t index) { return capsule(Point{from[index], room.paths[index].turn}, Point{room.paths[index].offset, room.paths[index].bend}, lanes[index].width / 2); };
+    const auto slant = [&](std::size_t index) { return capsule(Point{from[index], room.paths[index].turn}, Point{room.paths[index].offset, room.paths[index].bend}, (lanes[index].width + 1) / 2); };
     for (const std::size_t index : drilled) {
         const Nm rise = static_cast<Nm>(room.paths[index].level) * room.step;
         for (std::size_t other = 0; other < count; ++other) {
@@ -186,7 +186,7 @@ EscapeRoom escape_room(const EscapeRow& row) {
         }
         points.push_back(Point{path.offset, path.end});
         for (std::size_t at = 0; at + 1 < points.size(); ++at)
-            if (points[at].x != points[at + 1].x || points[at].y != points[at + 1].y) pieces[index].push_back(Item{ItemKind::track, 0, 0, 0, capsule(points[at], points[at + 1], lanes[index].width / 2), 0, {}, 0});
+            if (points[at].x != points[at + 1].x || points[at].y != points[at + 1].y) pieces[index].push_back(Item{ItemKind::track, 0, 0, 0, capsule(points[at], points[at + 1], (lanes[index].width + 1) / 2), 0, {}, 0});
         if (lanes[index].drilled()) pieces[index].push_back(Item{ItemKind::via, 0, 0, 0, disc(points.back(), lanes[index].via_pad / 2), lanes[index].via_drill, {}, 0});
     }
     for (std::size_t one = 0; one < count && room.unfit.empty(); ++one)
@@ -467,7 +467,7 @@ Escape plan_escape(const Board& board, const std::string& rail_class) {
                     made.codes[index] = '!';
                     continue;
                 }
-                const Item link{ItemKind::track, pad.net, pad.first, pad.first, capsule(centre(pad), at, plan.width[index] / 2), 0, planned_escape, 0};
+                const Item link{ItemKind::track, pad.net, pad.first, pad.first, capsule(centre(pad), at, (std::max(plan.width[index], board.rules.least_track) + 1) / 2), 0, planned_escape, 0};
                 made.codes[index] = lay(pad.owner, {link, drilled}) ? 'I' : '!';
             }
             const std::vector<std::size_t>& chosen = plan.laned;
@@ -486,7 +486,7 @@ Escape plan_escape(const Board& board, const std::string& rail_class) {
                 std::vector<Item> items;
                 for (std::size_t at = 0; at + 1 < points.size(); ++at)
                     if (points[at].x != points[at + 1].x || points[at].y != points[at + 1].y)
-                        items.push_back(Item{ItemKind::track, pad.net, pad.first, pad.first, capsule(points[at], points[at + 1], shape.lanes[lane].width / 2), 0, planned_escape, 0});
+                        items.push_back(Item{ItemKind::track, pad.net, pad.first, pad.first, capsule(points[at], points[at + 1], (std::max(shape.lanes[lane].width, board.rules.least_track) + 1) / 2), 0, planned_escape, 0});
                 if (shape.lanes[lane].drilled()) {
                     Item drilled = via(board, pad.net, points.back());
                     drilled.owner = planned_escape;

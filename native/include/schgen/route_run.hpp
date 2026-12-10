@@ -118,7 +118,15 @@ inline constexpr NamedConstant sw_trunk_min_track{"sw_trunk_min_track", 1000000,
     "preferred minimum trunk track width between the switching-node power pins of a layer-restricted switch net, capped by the narrower pin pad span"};
 inline constexpr NamedConstant cycle_prune_limit{"cycle_prune_limit", 2000000, "nm", "policy",
     "maximum mutable edge length eligible for redundant-cycle deletion in heal_acute_bends when removing an acute bend"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes, min_split_gap, micro_seg_collapse, lean_detour_trigger, lean_saving_floor, bridge_arch_max, bridge_exit_clear, power_cap_bridge_reach, power_busbar_pitch_margin, pair_return_existing, bulk_rail_min_track, bulk_rail_min_vias, sw_trunk_min_track, cycle_prune_limit};
+inline constexpr NamedConstant signal_return_existing{"signal_return_existing", 2000000, "nm", "policy",
+    "radius within which an existing reference-plane via or through-hole pad spanning the same reference planes already serves as the return path for a general signal via that changes reference plane before stitching a new return via"};
+inline constexpr NamedConstant signal_return_reach{"signal_return_reach", 2000000, "nm", "policy",
+    "farthest ring searched, centre to centre, for a best-effort return via beside a general signal via that changes reference plane between two layers of the same reference net"};
+inline constexpr NamedConstant power_cap_cluster_span{"power_cap_cluster_span", 7000000, "nm", "policy",
+    "farthest centre-to-centre distance from the seed power pad that a daisy-chained same-face shunt passive may stand and still join the seed's local surface power cluster"};
+inline constexpr NamedConstant min_stub_floor{"min_stub_floor", 100000, "nm", "policy",
+    "least width an exit stub, guard stub or escape neck is narrowed to when clearing its neighbours, unless the net's own track is narrower or the board's least track is wider"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes, min_split_gap, micro_seg_collapse, lean_detour_trigger, lean_saving_floor, bridge_arch_max, bridge_exit_clear, power_cap_bridge_reach, power_busbar_pitch_margin, pair_return_existing, bulk_rail_min_track, bulk_rail_min_vias, sw_trunk_min_track, cycle_prune_limit, signal_return_existing, signal_return_reach, power_cap_cluster_span, min_stub_floor};
 }
 
 struct BusMatchRule {
@@ -184,7 +192,7 @@ struct RunReport {
     std::vector<NetOutcome> nets;
     std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, inward = 0, drilled_stubs = 0, tidied = 0;
     double tidy_saved = 0;
-    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, bound_returns = 0, unmatched_pairs = 0, held = 0, kept_opened = 0;
+    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, bound_returns = 0, signal_returns = 0, unmatched_pairs = 0, held = 0, kept_opened = 0;
     std::size_t kelvin_pairs = 0, kelvin_coupled = 0;
     std::vector<std::string> bare_changes;
     double coupled_length = 0, breakout_length = 0;

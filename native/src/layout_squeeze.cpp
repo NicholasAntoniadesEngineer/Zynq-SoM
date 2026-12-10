@@ -795,7 +795,8 @@ SqueezeReport squeeze_best(Kernel& kernel, const SqueezeOptions& options) {
         Snapshot state;
     };
     for (std::size_t cursor = 0; cursor < variants.size() && idle < patience;) {
-        const std::size_t batch = std::min(max_workers, variants.size() - cursor);
+        const std::size_t needed = best ? patience - idle : patience + 1;
+        const std::size_t batch = std::min({max_workers, variants.size() - cursor, needed});
         std::vector<TrialOutcome> outcomes;
         if (batch == 1) {
             kernel.restore(start);

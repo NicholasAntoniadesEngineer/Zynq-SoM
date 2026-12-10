@@ -175,6 +175,19 @@ constexpr Nm held_exit_reach = 6 * unit / 5, held_exit_via = 2 * unit / 5;
 constexpr Nm held_dot_gate = unit / 4, held_dot_pad = 3 * unit / 20;
 constexpr Nm held_passive_x = 172 * unit / 10;
 constexpr Nm tight_copper_clear = unit / 10, mask_dam = 3 * unit / 25;
+constexpr Nm emi_conn_near = 39 * unit / 10, emi_conn_clear = 4 * unit;
+constexpr Nm mh_near_offset = 7 * unit / 2, mh_clear_offset = 4 * unit;
+constexpr Nm mlcc_body_near = 9 * unit / 5, mlcc_body_clear = 2 * unit, mlcc_exempt_x = 13 * unit / 10;
+constexpr Nm mlcc_pad_outer = 11 * unit / 10, mlcc_body_inner = 4 * unit / 5, mlcc_pad_near_x = 19 * unit / 10;
+constexpr Nm tht_drill = 4 * unit / 5, tht_pad_half = 3 * unit / 5;
+constexpr Nm tht_near_x = 16 * unit / 10, tht_clear_x = 19 * unit / 10;
+constexpr Nm ep_ic_half = 3 * unit, ep_big_half = unit, ep_small_half = 9 * unit / 10;
+constexpr Nm ep_pin_offset = 25 * unit / 10, ep_pin_half = unit / 4, ep_clear_offset = 2 * unit;
+constexpr Nm tp_circle_r_stroke = 1025 * unit / 1000, mh_circle_r_stroke = 3475 * unit / 1000;
+constexpr double tp_corner_x_mm = 1.55, tp_corner_y_mm = 1.20, tp_site_mm = 20.0, mh_site_mm = 40.0;
+constexpr std::uint64_t guard_fuzz_seed = 20261211;
+constexpr int guard_fuzz_steps = 180;
+constexpr std::uint64_t guard_fuzz_span = 5;
 }
 
 void require(bool condition, const std::string& what) {
@@ -4043,8 +4056,420 @@ void held_together_passive_cannot_block_foreign_pin_exit() {
             "inward fanout via seat preserves at least 0.12 mm solder-mask dam standoff when copper clearance is tighter");
 }
 
+void inductor_connector_emi_fringe_holds_both_faces() {
+    Scene scene;
+    const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    Part& ind = scene.add("L1", "power", smd, fixture::subject_site);
+    ind.field_source = true;
+    Part& mod = scene.add("J1", "power", smd, {fixture::subject_site.x + fixture::emi_conn_near, fixture::subject_site.y}, Face::bottom);
+    mod.module = true;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::under_inductor),
+            "module connector within opposite-face inductor_connector_emi_fringe breaches under_inductor");
+    scene.placement[1].at.x = fixture::subject_site.x + fixture::emi_conn_clear;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "module connector at inductor_connector_emi_fringe on opposite face is legal");
+    scene.placement[1] = {{fixture::subject_site.x + fixture::emi_conn_near, fixture::subject_site.y}, Turn::none, Face::top};
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::under_inductor),
+            "module connector within same-face inductor_connector_emi_fringe breaches under_inductor even in same group");
+    scene.placement[1].at.x = fixture::subject_site.x + fixture::emi_conn_clear;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "module connector at same-face inductor_connector_emi_fringe is legal");
+    scene.problem.parts[1].module = false;
+    scene.problem.parts[1].connector = true;
+    scene.problem.parts[1].fanout_subject = true;
+    scene.placement[1] = {{fixture::subject_site.x + fixture::emi_conn_near, fixture::subject_site.y}, Turn::none, Face::bottom};
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::under_inductor),
+            "fanout_subject connector within inductor_connector_emi_fringe breaches under_inductor");
+    scene.problem.parts[0].fixed = scene.problem.parts[1].fixed = true;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "fixed-fixed inductor and connector pair is exempt from inductor_connector_emi_fringe");
+    scene.problem.parts[0].fixed = scene.problem.parts[1].fixed = false;
+    scene.problem.parts[1].fanout_subject = false;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "non-fanout plain connector is not guarded by inductor_connector_emi_fringe");
+    scene.problem.parts[1].connector = false;
+    scene.problem.parts[1].part_class = schgen::PartClass::capacitor;
+    scene.placement[1] = {fixture::subject_site, Turn::none, Face::bottom};
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "non-sensitive 2-pin passive directly under opposite-face field_source inductor stays legal");
+}
+
+void mounting_hole_standoff_holds_both_faces_and_exempts_fiducials() {
+    Scene scene;
+    const auto mh_fp = scene.footprint("mh", round_variant(fixture::round_radius), false);
+    const auto smd_fp = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    Part& mh = scene.add("H1", "mech", mh_fp, fixture::subject_site);
+    mh.part_class = schgen::PartClass::mounting_hole;
+    mh.fixed = true;
+    Part& smd = scene.add("R1", "sig", smd_fp, {fixture::subject_site.x + fixture::mh_near_offset, fixture::subject_site.y}, Face::top);
+    smd.part_class = schgen::PartClass::resistor;
+    const Kernel same_near(scene.problem, scene.placement);
+    require(has(same_near.violations(), Breach::overlap),
+            "same-face part inside mounting_hole_standoff breaches overlap");
+    const auto sym_breach = same_near.breach(1);
+    require(sym_breach && sym_breach->kind == Breach::overlap && sym_breach->other == 0,
+            "mounting_hole_standoff is detected symmetrically when querying the non-hole part");
+    scene.placement[1].face = Face::bottom;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+            "opposite-face part inside mounting_hole_standoff breaches overlap");
+    scene.placement[1].at.x = fixture::subject_site.x + fixture::mh_clear_offset;
+    const Kernel clear_opp(scene.problem, scene.placement);
+    require(clear_opp.violations().empty(), "opposite-face part at mounting_hole_standoff is legal");
+    const auto refused = clear_opp.rejection(1, {{fixture::subject_site.x + fixture::mh_near_offset, fixture::subject_site.y}, Turn::none, Face::bottom});
+    require(refused && refused->kind == Breach::overlap, "moving into mounting_hole_standoff is rejected");
+    scene.placement[1] = {{fixture::subject_site.x + fixture::mh_clear_offset, fixture::subject_site.y}, Turn::none, Face::top};
+    require(Kernel(scene.problem, scene.placement).violations().empty(), "same-face part at mounting_hole_standoff is legal");
+    scene.placement[1] = {{fixture::subject_site.x + fixture::mh_near_offset, fixture::subject_site.y}, Turn::none, Face::top};
+    scene.problem.parts[1].part_class = schgen::PartClass::fiducial;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "fiducial is exempt from mounting_hole_standoff");
+    scene.problem.parts[1].part_class = schgen::PartClass::resistor;
+    scene.problem.parts[1].fixed = true;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "fixed-fixed pair is exempt from mounting_hole_standoff");
+}
+
+void mlcc_edge_clearance_guards_smd_capacitor_pads_and_body() {
+    Scene scene;
+    scene.problem.rules.edge_clearance = fixture::copper_clearance;
+    const auto body_wide_fp = scene.footprint("mlcc_body", square_variant(fixture::body_half, fixture::passive_pins, false));
+    Variant pad_wide;
+    pad_wide.gate_box = {-fixture::mlcc_pad_outer, -fixture::body_half, fixture::mlcc_pad_outer, fixture::body_half};
+    pad_wide.body_box = {-fixture::mlcc_body_inner, -fixture::mlcc_body_inner, fixture::mlcc_body_inner, fixture::mlcc_body_inner};
+    pad_wide.court_boxes.push_back(pad_wide.gate_box);
+    const Box outer_pad{-fixture::mlcc_pad_outer, -fixture::pad_half, fixture::mlcc_pad_outer, fixture::pad_half};
+    pad_wide.pads.push_back({"1", {0, 0}, outer_pad, false, 0});
+    pad_wide.pad_hull = outer_pad;
+    index_names(pad_wide);
+    const auto tht_cap_fp = scene.footprint("tht_cap", square_variant(fixture::body_half, fixture::passive_pins, true));
+
+    Part& cap = scene.add("C1", "pwr", body_wide_fp, {fixture::mlcc_body_near, fixture::subject_site.y});
+    cap.part_class = schgen::PartClass::capacitor;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::off_board),
+            "SMD capacitor whose body is within mlcc_edge_clearance breaches off_board");
+    scene.placement[0].at.x = fixture::mlcc_body_clear;
+    Kernel ok(scene.problem, scene.placement);
+    require(ok.violations().empty(), "SMD capacitor at mlcc_edge_clearance is legal");
+    require(!ok.move(0, {{fixture::mlcc_body_near, fixture::subject_site.y}, Turn::none, Face::top}),
+            "fast_self_reject refuses moving SMD capacitor body inside mlcc_edge_clearance");
+
+    Scene pad_scene;
+    pad_scene.problem.rules.edge_clearance = fixture::copper_clearance;
+    const auto pw = pad_scene.footprint("mlcc_pad", pad_wide);
+    pad_scene.add("C2", "pwr", pw, {fixture::mlcc_pad_near_x, fixture::subject_site.y}).part_class = schgen::PartClass::capacitor;
+    require(has(Kernel(pad_scene.problem, pad_scene.placement).violations(), Breach::off_board),
+            "SMD capacitor whose pads are within mlcc_edge_clearance breaches off_board");
+
+    scene.placement[0].at.x = fixture::mlcc_exempt_x;
+    scene.problem.parts[0].part_class = schgen::PartClass::resistor;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "non-capacitor resistor is not constrained by mlcc_edge_clearance");
+    scene.problem.parts[0].part_class = schgen::PartClass::capacitor;
+    scene.problem.parts[0].fixed = true;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "fixed SMD capacitor is exempt from mlcc_edge_clearance");
+    scene.problem.parts[0].fixed = false;
+    scene.problem.parts[0].footprint = tht_cap_fp;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "THT capacitor with holes is exempt from mlcc_edge_clearance");
+    scene.problem.parts[0].footprint = body_wide_fp;
+    scene.problem.rules.edge_clearance = 0;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "mlcc_edge_clearance is inactive when problem edge_clearance is zero");
+}
+
+void tht_solder_clearance_guards_opposite_face_smd_regardless_of_net() {
+    Variant tht_var;
+    tht_var.gate_box = {-fixture::tht_pad_half, -fixture::tht_pad_half, fixture::tht_pad_half, fixture::tht_pad_half};
+    tht_var.body_box = tht_var.gate_box;
+    tht_var.court_boxes.push_back(tht_var.gate_box);
+    tht_var.pads.push_back({"1", {0, 0}, tht_var.gate_box, true, fixture::tht_pad_half, fixture::tht_drill});
+    tht_var.pad_hull = tht_var.gate_box;
+    index_names(tht_var);
+
+    Variant smd_var;
+    smd_var.gate_box = {-fixture::pad_half, -fixture::pad_half, fixture::pad_half, fixture::pad_half};
+    smd_var.body_box = smd_var.gate_box;
+    smd_var.court_boxes.push_back(smd_var.gate_box);
+    smd_var.pads.push_back({"1", {0, 0}, smd_var.gate_box, false, 0, 0});
+    smd_var.pad_hull = smd_var.gate_box;
+    index_names(smd_var);
+
+    Scene scene;
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto tht_fp = scene.footprint("tht", tht_var, false);
+    const auto smd_fp = scene.footprint("smd", smd_var);
+    Part& hdr = scene.add("J1", "io", tht_fp, fixture::subject_site, Face::top);
+    hdr.part_class = schgen::PartClass::header;
+    Part& cap = scene.add("C1", "io", smd_fp, {fixture::subject_site.x + fixture::tht_near_x, fixture::subject_site.y}, Face::bottom);
+    cap.part_class = schgen::PartClass::capacitor;
+    scene.connect(gnd, 0);
+    scene.connect(gnd, 1);
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+            "opposite-face SMD pad within tht_solder_clearance of THT pad breaches overlap even on same net");
+    scene.placement[1].at.x = fixture::subject_site.x + fixture::tht_clear_x;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "opposite-face SMD pad at tht_solder_clearance from THT pad is legal");
+    scene.placement[1].at.x = fixture::subject_site.x + fixture::tht_near_x;
+    scene.problem.parts[0].module = true;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "module part is exempt from tht_solder_clearance");
+    scene.problem.parts[0].module = false;
+    scene.problem.parts[0].fixed = scene.problem.parts[1].fixed = true;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "fixed-fixed pair is exempt from tht_solder_clearance");
+    scene.problem.parts[0].fixed = scene.problem.parts[1].fixed = false;
+    scene.problem.parts[0].part_class = schgen::PartClass::mounting_hole;
+    scene.problem.parts[1].part_class = schgen::PartClass::fiducial;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "mounting hole is exempt from tht_solder_clearance");
+    scene.problem.parts[0].part_class = schgen::PartClass::header;
+    scene.problem.parts[1].part_class = schgen::PartClass::capacitor;
+    scene.placement[1].face = Face::top;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "same-face THT and SMD pads on same net do not trigger opposite-face tht_solder_clearance");
+}
+
+void ep_vip_min_span_blocks_opposite_face_stacking() {
+    const auto make_ic = [](Nm ep_half) {
+        Variant ic;
+        ic.gate_box = {-fixture::ep_ic_half, -fixture::ep_ic_half, fixture::ep_ic_half, fixture::ep_ic_half};
+        ic.body_box = ic.gate_box;
+        ic.court_boxes.push_back(ic.gate_box);
+        const Box ep{-ep_half, -ep_half, ep_half, ep_half};
+        ic.pads.push_back({"EP", {0, 0}, ep, false, 0, 0});
+        const std::vector<Point> pins{{-fixture::ep_pin_offset, -fixture::body_half},
+                                      {-fixture::ep_pin_offset, fixture::body_half},
+                                      {fixture::ep_pin_offset, 0}};
+        for (std::size_t idx = 0; idx < pins.size(); ++idx) {
+            const Point at = pins[idx];
+            const Box pbox{at.x - fixture::ep_pin_half, at.y - fixture::ep_pin_half,
+                           at.x + fixture::ep_pin_half, at.y + fixture::ep_pin_half};
+            ic.pads.push_back({std::to_string(idx + 1), at, pbox, false, 0, 0});
+        }
+        ic.pad_hull = ic.gate_box;
+        index_names(ic);
+        return ic;
+    };
+    Scene scene;
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto sig = scene.net("SIG", Category::signal);
+    const auto big_ep_fp = scene.footprint("ic_big_ep", make_ic(fixture::ep_big_half), false);
+    const auto small_ep_fp = scene.footprint("ic_small_ep", make_ic(fixture::ep_small_half), false);
+    const auto dot_fp = scene.footprint("dot", square_variant(fixture::pad_half, 1, false));
+    Part& ic = scene.add("U1", "pwr", big_ep_fp, fixture::subject_site, Face::top);
+    ic.part_class = schgen::PartClass::integrated_circuit;
+    scene.connect(gnd, 0);
+    Part& passive = scene.add("R1", "sig", dot_fp, fixture::subject_site, Face::bottom);
+    passive.part_class = schgen::PartClass::resistor;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+            "opposite-face part overlapping plane-net exposed pad >= ep_vip_min_span breaches overlap");
+    scene.placement[1].at = {fixture::subject_site.x + fixture::ep_clear_offset, fixture::subject_site.y};
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "opposite-face part clear of exposed pad is legal");
+    scene.placement[1].at = fixture::subject_site;
+    scene.problem.parts[0].footprint = small_ep_fp;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "exposed pad narrower than ep_vip_min_span is not guarded");
+    scene.problem.parts[0].footprint = big_ep_fp;
+    scene.problem.parts[0].pad_nets[0] = static_cast<int>(sig);
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "non-plane large pad is not treated as a VIP exposed pad");
+    scene.problem.parts[0].pad_nets[0] = static_cast<int>(gnd);
+    scene.problem.parts[0].fixed = scene.problem.parts[1].fixed = true;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "fixed-fixed pair is exempt from ep_pads opposite-face stacking");
+}
+
+void test_point_bind_model_adds_square_court_boxes_and_circle_stroke() {
+    schgen::Stackup stackup;
+    const double cu_mm = to_mm(fixture::outer_copper);
+    stackup.copper = {
+        {0, "F.Cu", schgen::CopperRole::signal, cu_mm, "L1"},
+        {1, "In1.Cu", schgen::CopperRole::ground, cu_mm, "L2"},
+        {2, "In2.Cu", schgen::CopperRole::power, cu_mm, "L3"},
+        {2 + 1, "B.Cu", schgen::CopperRole::signal, cu_mm, "L4"},
+    };
+    schgen::select_stackup(std::move(stackup));
+    const std::string tp_sexpr =
+        "(footprint \"TestPoint_Pad_D1.0mm\" (layer \"F.Cu\") "
+        "(fp_circle (center 0 0) (end 1 0) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\")) "
+        "(pad \"1\" smd circle (at 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\")))";
+    const std::string mh_sexpr =
+        "(footprint \"MountingHole_3.2mm_M3_Pad\" (layer \"F.Cu\") "
+        "(fp_circle (center 0 0) (end 3.45 0) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\")) "
+        "(pad \"1\" thru_hole circle (at 0 0) (size 6.4 6.4) (drill 3.2) (layers \"*.Cu\" \"*.Mask\")))";
+    const std::string cap_sexpr =
+        "(footprint \"C_0402\" (layer \"F.Cu\") "
+        "(fp_rect (start -0.8 -0.45) (end 0.8 0.45) (layer \"F.CrtYd\") (width 0.05)) "
+        "(pad \"1\" smd rect (at -0.5 0) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"2\" smd rect (at 0.5 0) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")))";
+    const auto tp_mod = schgen::pcb_check_footprint("TestPoint.pretty/TestPoint_Pad_D1.0mm.kicad_mod", tp_sexpr);
+    const auto mh_mod = schgen::pcb_check_footprint("MountingHole.pretty/MountingHole_3.2mm_M3_Pad.kicad_mod", mh_sexpr);
+    const auto cap_mod = schgen::pcb_check_footprint("Capacitor_SMD.pretty/C_0402.kicad_mod", cap_sexpr);
+    schgen::PcbModel model;
+    model.board_w = to_mm(fixture::board_width);
+    model.board_h = to_mm(fixture::board_height);
+    const auto push_inst = [&](const std::string& ref, const std::string& fp_name, schgen::PartClass cls,
+                               double x, double y, const schgen::PcbCheckFootprintPtr& mod) {
+        schgen::PcbCheckInstance inst;
+        inst.ref = ref;
+        inst.value = ref;
+        inst.footprint = fp_name;
+        inst.sheet = "sig";
+        inst.side = "top";
+        inst.x = x;
+        inst.y = y;
+        inst.mod = mod;
+        inst.part_class = cls;
+        inst.height = schgen::PartHeight{1.0, "test"};
+        inst.pad_nets["1"] = {1, "SIG"};
+        model.insts.push_back(std::move(inst));
+    };
+    push_inst("TP1", "TestPoint_Pad_D1.0mm", schgen::PartClass::test_point, fixture::tp_site_mm, fixture::tp_site_mm, tp_mod);
+    push_inst("H1", "MountingHole_3.2mm_M3_Pad", schgen::PartClass::mounting_hole, fixture::mh_site_mm, fixture::mh_site_mm, mh_mod);
+    push_inst("C1", "C_0402", schgen::PartClass::capacitor,
+              fixture::tp_site_mm + fixture::tp_corner_x_mm, fixture::tp_site_mm + fixture::tp_corner_y_mm, cap_mod);
+    model.insts.back().pad_nets["2"] = {2, "GND"};
+    schgen::PcbEmitPolicy policy = schgen::default_pcb_emit_policy();
+    policy.board_stem = "tp_court_test";
+    AdapterOptions opts;
+    opts.density.board = 2;
+    opts.plane_net = "GND";
+    opts.edge_clearance = to_mm(fixture::copper_clearance);
+    const ModelBinding bound = bind_model(model, policy, nullptr, opts);
+    const Footprint& tp_fp = bound.problem.footprints[bound.problem.parts[0].footprint];
+    const Footprint& mh_fp = bound.problem.footprints[bound.problem.parts[1].footprint];
+    require(tp_fp.top.court_discs.size() == 1 && tp_fp.top.court_discs.front().radius == fixture::tp_circle_r_stroke,
+            "read_courtyard adds half stroke width to circular TestPoint courtyard disc");
+    require(!tp_fp.top.court_boxes.empty() && tp_fp.top.court_boxes.front() == tp_fp.top.gate_box &&
+            !tp_fp.bottom.court_boxes.empty() && tp_fp.bottom.court_boxes.front() == tp_fp.bottom.gate_box,
+            "bind_model adds square gate_box to court_boxes on both faces for TestPoint");
+    require(mh_fp.top.court_discs.size() == 1 && mh_fp.top.court_discs.front().radius == fixture::mh_circle_r_stroke &&
+            mh_fp.top.court_boxes.empty() && mh_fp.bottom.court_boxes.empty(),
+            "bind_model preserves circular court_discs without square court_boxes for MountingHole");
+    const Kernel kernel(bound.problem, bound.placement);
+    require(has(kernel.breaches(0), Breach::overlap),
+            "capacitor tucked into circular TestPoint square corner is rejected with Breach::overlap");
+}
+
+void part_reach_and_prefill_overlap_bit_exact_with_checking() {
+    Variant tht_var;
+    tht_var.gate_box = {-fixture::tht_pad_half, -fixture::tht_pad_half, fixture::tht_pad_half, fixture::tht_pad_half};
+    tht_var.body_box = tht_var.gate_box;
+    tht_var.court_boxes.push_back(tht_var.gate_box);
+    tht_var.pads.push_back({"1", {0, 0}, tht_var.gate_box, true, fixture::tht_pad_half, fixture::tht_drill});
+    tht_var.pad_hull = tht_var.gate_box;
+    index_names(tht_var);
+
+    Variant ep_ic;
+    ep_ic.gate_box = {-fixture::ep_ic_half, -fixture::ep_ic_half, fixture::ep_ic_half, fixture::ep_ic_half};
+    ep_ic.body_box = ep_ic.gate_box;
+    ep_ic.court_boxes.push_back(ep_ic.gate_box);
+    const Box ep{-fixture::ep_big_half, -fixture::ep_big_half, fixture::ep_big_half, fixture::ep_big_half};
+    ep_ic.pads.push_back({"EP", {0, 0}, ep, false, 0, 0});
+    ep_ic.pads.push_back({"1", {-fixture::ep_pin_offset, -fixture::body_half},
+                          {-fixture::ep_pin_offset - fixture::ep_pin_half, -fixture::body_half - fixture::ep_pin_half,
+                           -fixture::ep_pin_offset + fixture::ep_pin_half, -fixture::body_half + fixture::ep_pin_half}, false, 0, 0});
+    ep_ic.pads.push_back({"2", {-fixture::ep_pin_offset, fixture::body_half},
+                          {-fixture::ep_pin_offset - fixture::ep_pin_half, fixture::body_half - fixture::ep_pin_half,
+                           -fixture::ep_pin_offset + fixture::ep_pin_half, fixture::body_half + fixture::ep_pin_half}, false, 0, 0});
+    ep_ic.pad_hull = ep_ic.gate_box;
+    index_names(ep_ic);
+
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    scene.problem.rules.copper_clearance = fixture::copper_clearance;
+    scene.problem.rules.edge_clearance = fixture::copper_clearance;
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto dp = scene.net("USB_D_P", Category::signal);
+    const auto dn = scene.net("USB_D_N", Category::signal);
+    const auto mh_fp = scene.footprint("mh", round_variant(fixture::round_radius), false);
+    const auto smd_fp = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    const auto tht_fp = scene.footprint("tht", tht_var, false);
+    const auto ic_fp = scene.footprint("ic", ep_ic);
+
+    Part& mh = scene.add("H1", "mech", mh_fp, fixture::first_site);
+    mh.part_class = schgen::PartClass::mounting_hole;
+    mh.fixed = true;
+    Part& ind = scene.add("L1", "pwr", smd_fp, fixture::subject_site);
+    ind.field_source = true;
+    Part& conn = scene.add("J1", "io", ic_fp, fixture::cluster_first);
+    conn.connector = true;
+    conn.fanout_subject = true;
+    conn.fanout_need = fixture::subject_need;
+    Part& u1 = scene.add("U1", "pwr", ic_fp, fixture::west_part);
+    u1.part_class = schgen::PartClass::integrated_circuit;
+    scene.connect(gnd, 2 + 1);
+    scene.problem.parts[2].pad_nets[1] = static_cast<int>(dp);
+    scene.problem.parts[2].pad_nets[2] = static_cast<int>(dn);
+    scene.problem.parts[2 + 1].pad_nets[1] = static_cast<int>(dp);
+    scene.problem.parts[2 + 1].pad_nets[2] = static_cast<int>(dn);
+    scene.problem.nets[dp].pins.push_back({2, 1});
+    scene.problem.nets[dp].pins.push_back({2 + 1, 1});
+    scene.problem.nets[dn].pins.push_back({2, 2});
+    scene.problem.nets[dn].pins.push_back({2 + 1, 2});
+    Part& hdr = scene.add("J2", "io", tht_fp, fixture::sensor_site);
+    hdr.part_class = schgen::PartClass::header;
+    scene.connect(gnd, 2 + 2);
+    Part& cap = scene.add("C1", "pwr", smd_fp, fixture::rear_site);
+    cap.part_class = schgen::PartClass::capacitor;
+    scene.connect(gnd, 2 + 2 + 1);
+    Part& res = scene.add("R1", "sig", smd_fp, fixture::remote_site);
+    res.part_class = schgen::PartClass::resistor;
+    res.field_sensitive = true;
+
+    Kernel kernel(scene.problem, scene.placement);
+    kernel.set_checking(true);
+    Kernel copied(kernel);
+    copied.set_checking(true);
+    require(copied.violations().empty() && kernel.violations().empty(),
+            "shared StaticIndex kernel and copy both start clean");
+    const std::size_t n_parts = scene.problem.parts.size();
+    std::mt19937_64 rng(fixture::guard_fuzz_seed);
+    std::vector<Snapshot> snaps{kernel.snapshot()};
+    for (int step = 0; step < fixture::guard_fuzz_steps; ++step) {
+        const std::size_t part = 1 + static_cast<std::size_t>(rng() % (n_parts - 1));
+        const std::uint64_t op = rng() % fixture::fuzz_ops;
+        const std::size_t target = static_cast<std::size_t>(rng() % n_parts);
+        const Nm dx = (static_cast<Nm>(rng() % fixture::guard_fuzz_span) - 2) * fixture::body_half;
+        const Nm dy = (static_cast<Nm>(rng() % fixture::guard_fuzz_span) - 2) * fixture::body_half;
+        const Pose cand{shifted(kernel.placement()[target].at, {dx, dy}),
+                        static_cast<Turn>(rng() % static_cast<std::uint64_t>(turn_count)),
+                        (rng() % 2 == 0) ? Face::top : Face::bottom};
+        if (op == 0) {
+            if (!kernel.parked(part)) {
+                const bool rejected = kernel.rejection(part, cand).has_value();
+                const bool moved = kernel.move(part, cand);
+                require(moved == !rejected, "prefill same-face clash and part_reach move agree bit-exactly with rejection");
+            }
+        } else if (op == 1) {
+            if (kernel.parked(part)) {
+                const bool rejected = kernel.seat_rejection(part, cand).has_value();
+                const bool seated = kernel.seat(part, cand);
+                require(seated == !rejected, "prefill same-face clash and part_reach seat agree bit-exactly with seat_rejection");
+            }
+        } else if (op == 2) {
+            if (!kernel.parked(part)) kernel.park(part);
+        } else if (op == 2 + 1) {
+            snaps.push_back(kernel.snapshot());
+        } else if (!snaps.empty()) {
+            kernel.restore(snaps[static_cast<std::size_t>(rng() % snaps.size())]);
+        }
+    }
+    require(copied.placement() == scene.placement && copied.violations().empty(),
+            "copy constructed kernel with shared StaticIndex stays isolated and valid");
+}
+
 int main() {
     try {
+        inductor_connector_emi_fringe_holds_both_faces();
+        mounting_hole_standoff_holds_both_faces_and_exempts_fiducials();
+        mlcc_edge_clearance_guards_smd_capacitor_pads_and_body();
+        tht_solder_clearance_guards_opposite_face_smd_regardless_of_net();
+        ep_vip_min_span_blocks_opposite_face_stacking();
+        test_point_bind_model_adds_square_court_boxes_and_circle_stroke();
+        part_reach_and_prefill_overlap_bit_exact_with_checking();
         local_switched_rail_pulls_switch_to_connector();
         test_point_banned_opposite_hot_ic_and_inductor();
         held_together_passive_cannot_block_foreign_pin_exit();

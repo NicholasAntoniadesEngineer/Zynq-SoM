@@ -42,13 +42,27 @@ Shape mask_dam_shape(const Shape& shape) {
     return sharp;
 }
 
+bool wide_power_item(const Rules& rules, const std::vector<Net>& nets, const Item& item) {
+    if (item.net == no_net || rules.classes.empty() || static_cast<std::size_t>(item.net) >= nets.size()) return false;
+    const Net& n = nets[static_cast<std::size_t>(item.net)];
+    if (n.net_class >= rules.classes.size()) return false;
+    const NetClass& c = rules.classes[n.net_class];
+    return c.pair_width == 0 && (c.track > rules.classes.front().track || n.bulk);
+}
+
 }
 
 Nm Rules::clearance(std::size_t first, std::size_t second) const { return std::max(classes.at(first).clearance, classes.at(second).clearance); }
 
 Nm Rules::between(const Item& first, const Item& second, const std::vector<Net>& nets) const {
     const auto class_of = [&](const Item& item) { return item.net == no_net ? std::size_t{0} : nets[static_cast<std::size_t>(item.net)].net_class; };
-    return std::max({clearance(class_of(first), class_of(second)), first.clearance, second.clearance});
+    Nm gap = std::max({clearance(class_of(first), class_of(second)), first.clearance, second.clearance});
+    const bool via_pad = (first.kind == ItemKind::via && second.kind == ItemKind::pad) || (first.kind == ItemKind::pad && second.kind == ItemKind::via);
+    if (via_pad && first.net != second.net) {
+        const bool power = wide_power_item(*this, nets, first) || wide_power_item(*this, nets, second);
+        gap = std::max(gap, static_cast<Nm>(power ? constants::power_via_foreign_pad_dam.value : constants::via_foreign_pad_dam.value));
+    }
+    return gap;
 }
 
 namespace {
@@ -347,7 +361,7 @@ void Board::validate() const {
 
 Item track(const Board& board, int net, std::size_t layer, Point from, Point to) {
     const NetClass& entry = board.rules.classes.at(board.nets.at(static_cast<std::size_t>(net)).net_class);
-    const Nm half = entry.track / 2;
+    const Nm half = (std::max(entry.track, board.rules.least_track) + 1) / 2;
     return {ItemKind::track, net, layer, layer, capsule(from, to, half), 0, {}};
 }
 
@@ -384,8 +398,9 @@ World::World(const Board& board) : board_(board) {
     board.validate();
     for (const NetClass& entry : board.rules.classes) reach_ = std::max(reach_, entry.clearance);
     for (const Item& item : board.fixed) reach_ = std::max({reach_, item.clearance, item.guard});
-    reach_ = std::max({reach_, board.rules.hole_clearance, board.rules.hole_spacing});
-    base_reach_ = std::max({board.rules.hole_clearance, board.rules.hole_spacing, board.rules.classes.empty() ? Nm{0} : board.rules.classes.front().clearance});
+    const Nm foreign_dam = static_cast<Nm>(constants::power_via_foreign_pad_dam.value);
+    reach_ = std::max({reach_, board.rules.hole_clearance, board.rules.hole_spacing, foreign_dam});
+    base_reach_ = std::max({board.rules.hole_clearance, board.rules.hole_spacing, board.rules.classes.empty() ? Nm{0} : board.rules.classes.front().clearance, foreign_dam});
     grid_column_ = floor_cell(board.outline.x0 - reach_);
     grid_row_ = floor_cell(board.outline.y0 - reach_);
     grid_columns_ = floor_cell(board.outline.x1 + reach_) - grid_column_ + 1;
@@ -741,7 +756,10 @@ bool World::clear_of(const Item& candidate) const {
 
 bool World::has_pad_mask_dam(const Item& drilled, Nm dam, Nm vip_inset) const {
     if (drilled.kind != ItemKind::via || drilled.net == no_net || dam <= 0 || smd_layers_.empty()) return true;
-    const Box box = layout::grown(drilled.shape.bound(), dam + 1);
+    const Nm general_dam = static_cast<Nm>(constants::via_foreign_pad_dam.value);
+    const Nm power_dam = static_cast<Nm>(constants::power_via_foreign_pad_dam.value);
+    const Box box = layout::grown(drilled.shape.bound(), std::max({dam, general_dam, power_dam}) + 1);
+    const bool drilled_power = wide_power_item(board_.rules, board_.nets, drilled);
     const Nm low_column = std::clamp<Nm>(floor_cell(box.x0) - grid_column_, 0, grid_columns_ - 1);
     const Nm high_column = std::clamp<Nm>(floor_cell(box.x1) - grid_column_, 0, grid_columns_ - 1);
     const Nm low_row = std::clamp<Nm>(floor_cell(box.y0) - grid_row_, 0, grid_rows_ - 1);
@@ -755,7 +773,12 @@ bool World::has_pad_mask_dam(const Item& drilled, Nm dam, Nm vip_inset) const {
             for (Nm row = low_row; row <= high_row; ++row)
                 for (const std::size_t id : smd_pad_grid_[base + static_cast<std::size_t>(column * grid_rows_ + row)]) {
                     const Item& other = items_[id];
-                    if (other.net != drilled.net) continue;
+                    if (other.net != drilled.net) {
+                        if (other.net == no_net) continue;
+                        const Nm foreign_dam = (drilled_power || wide_power_item(board_.rules, board_.nets, other)) ? std::max(dam, power_dam) : std::max(dam, general_dam);
+                        if (!apart(drilled.shape, other.shape, foreign_dam)) return false;
+                        continue;
+                    }
                     const Shape dam_shape = mask_dam_shape(other.shape);
                     if (!within_reach(box, dam_shape.bound())) continue;
                     if (!apart(drilled.shape, dam_shape, dam) && !contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius + vip_inset)) return false;

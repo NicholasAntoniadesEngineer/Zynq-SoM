@@ -55,12 +55,16 @@ inline constexpr NamedConstant inductor_same_face_emi_reach{"inductor_same_face_
     "same-face courtyard distance around a switching inductor softly penalized for field-sensitive parts"};
 inline constexpr NamedConstant inductor_same_face_emi_penalty{"inductor_same_face_emi_penalty", 3.0e6, "nm", "policy",
     "soft distance penalty for seating a field-sensitive part within inductor_same_face_emi_reach of a same-face switching inductor"};
+inline constexpr NamedConstant evict_probe_scans{"evict_probe_scans", 64, "seats", "policy",
+    "most seats probed for movable blockers while one part looks for room; past this the blockers met are not ones that can be moved aside, and probing further only repeats the refusal"};
+inline constexpr NamedConstant opposite_active_penalty{"opposite_active_penalty", 2.0e6, "nm", "policy",
+    "soft distance penalty for seating a passive under the courtyard of an active, indicator, switch, header or hot part on the other face, which stacking makes hard to inspect, rework and cool"};
 inline constexpr std::array sink_registry{sink_reach, ring_limit, aside_reach, evict_tries, small_pins, far_pitch, obstacle_rows,
                                           order_tries, balance_samples, balance_reach, exchange_rounds, low_profile_height,
                                           loop_gap_tolerance, escape_lane_penalty, diff_corridor_depth, diff_corridor_margin,
                                           diff_corridor_penalty, clear_crowd_cap, sw_node_max_parts, sw_corridor_margin,
                                           sw_corridor_depth, sw_corridor_penalty, inductor_same_face_emi_reach,
-                                          inductor_same_face_emi_penalty};
+                                          inductor_same_face_emi_penalty, evict_probe_scans, opposite_active_penalty};
 }
 
 struct AttractReport {
@@ -86,6 +90,11 @@ std::size_t blocked_sw_corridors(const Problem& problem, std::size_t part, const
                                  const std::vector<SwCorridor>& corridors);
 std::size_t under_field_sources(const Kernel& kernel, std::size_t part, const Pose& pose);
 std::size_t same_face_emi_hits(const Kernel& kernel, std::size_t part, const Pose& pose);
+bool opposite_active_guest(const Part& part);
+bool opposite_active_host(const Part& part);
+std::array<std::vector<Box>, 2> opposite_active_boxes(const Kernel& kernel, std::size_t guest);
+std::size_t count_opposite_active(const std::array<std::vector<Box>, 2>& boxes, const Box& gate, Face face);
+std::size_t opposite_active_hits(const Kernel& kernel, std::size_t part, const Pose& pose);
 std::size_t local_loop_crosses(const Kernel& kernel, std::size_t part, const Pose& pose);
 bool pair_faced_under(const Problem& problem, const Board& board, std::size_t owner, const Pose& owner_pose,
                       std::size_t member, const Pose& member_pose, bool or_under);

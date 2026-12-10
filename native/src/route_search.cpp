@@ -86,6 +86,26 @@ constexpr std::uint8_t flag_drilled = static_cast<std::uint8_t>(std::uint8_t{1} 
 constexpr std::uint8_t val_free = 1, val_soft = 2, val_tight_dam = static_cast<std::uint8_t>(std::uint8_t{1} << 2);
 constexpr std::uint8_t gate_goal = 1, gate_start = 2, gate_end = static_cast<std::uint8_t>(std::uint8_t{1} << 2);
 
+Nm fab_track_floor(const Board& board, const NetClass& entry) {
+    return std::max(board.rules.least_track, std::min(entry.track, static_cast<Nm>(constants::min_track_floor.value)));
+}
+
+bool is_wide_power_net(const Board& board, const SearchSetup& setup, int net) {
+    if (!setup.sense.empty() || net == no_net || board.rules.classes.empty() || static_cast<std::size_t>(net) >= board.nets.size()) return false;
+    const Net& net_entry = board.nets[static_cast<std::size_t>(net)];
+    const NetClass& entry = board.rules.classes[net_entry.net_class];
+    const Nm signal_track = board.rules.classes.front().track;
+    return entry.pair_width == 0 && (entry.track > signal_track || net_entry.bulk || setup.min_track > signal_track);
+}
+
+Nm neck_floor_for(const Board& board, const SearchSetup& setup, int net, Nm pad_least) {
+    const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class];
+    const Nm fab = fab_track_floor(board, entry);
+    if (!is_wide_power_net(board, setup, net)) return fab;
+    const Nm power = std::min({static_cast<Nm>(constants::min_power_neck.value), entry.track, pad_least});
+    return std::max(fab, power);
+}
+
 struct FlatVisit {
     std::int64_t cost = 0;
     std::uint32_t parent = 0;
@@ -376,9 +396,10 @@ public:
     Search(const World& world, const SearchSetup& setup, int net, bool guarded) : world_(world), setup_(setup), net_(net), board_(world.board()) {
         const Net& net_entry = board_.nets[static_cast<std::size_t>(net)];
         const NetClass& entry = board_.rules.classes[net_entry.net_class];
-        const Nm base_track = !setup.sense.empty() && !board_.rules.classes.empty()
+        const Nm base_track = std::max(fab_track_floor(board_, entry), !setup.sense.empty() && !board_.rules.classes.empty()
                                   ? std::min(entry.track, board_.rules.classes.front().track)
-                                  : std::max({entry.track, net_entry.min_track, setup.min_track});
+                                  : std::max({entry.track, net_entry.min_track, setup.min_track}));
+        fab_half_ = (fab_track_floor(board_, entry) + 1) / 2;
         half_ = (base_track + 1) / 2;
         needs_.assign(board_.rules.layers.size(), 0);
         halves_.assign(board_.rules.layers.size(), half_);
@@ -442,12 +463,13 @@ public:
             return false;
         };
         const Nm least = std::min(bound.x1 - bound.x0, bound.y1 - bound.y0);
-        Nm narrow = board_.rules.least_track;
+        const Nm neck_floor = neck_floor_for(board_, setup_, net_, least);
+        Nm narrow = std::max(board_.rules.least_track, neck_floor);
         if (!setup_.narrowest && !board_.rules.classes.empty() && least >= board_.rules.classes.front().track)
             narrow = std::max(narrow, board_.rules.classes.front().track);
         if (!setup_.narrowest && fits(2 * halves_[pad.first])) return;
-        Nm wide = std::min(2 * halves_[pad.first], least);
-        narrow = std::min(narrow, wide);
+        Nm wide = std::max(std::min(2 * halves_[pad.first], least), neck_floor);
+        narrow = std::max(std::min(narrow, wide), neck_floor);
         if (setup_.narrowest) wide = narrow;
         if (wide >= 2 * halves_[pad.first] && fits(wide)) return;
         if (wide > narrow && !fits(wide)) {
@@ -460,11 +482,11 @@ public:
                 wide = narrow;
             }
         }
-        necks_.push_back({bound, std::max(wide, narrow) / 2, least, pad.first, pad.last});
+        necks_.push_back({bound, (std::max(wide, narrow) + 1) / 2, least, pad.first, pad.last});
     }
 
     Nm floor_at(std::size_t layer, Nm least) const {
-        Nm base = board_.rules.least_track;
+        Nm base = std::max(board_.rules.least_track, neck_floor_for(board_, setup_, net_, least));
         if (!setup_.narrowest && !board_.rules.classes.empty() && least >= board_.rules.classes.front().track)
             base = std::max(base, board_.rules.classes.front().track);
         const Nm req = std::max(needs_[layer], board_.nets[static_cast<std::size_t>(net_)].min_track);
@@ -591,7 +613,7 @@ public:
             const Nm dx = std::max<Nm>({bound.x0 - at.x, at.x - bound.x1, 0}), dy = std::max<Nm>({bound.y0 - at.y, at.y - bound.y1, 0});
             if (dx * dx + dy * dy <= narrow_reach_ * narrow_reach_) half = std::min(half, std::max(neck.half, floor_at(cell.layer, neck.least)));
         }
-        return half;
+        return std::max(half, fab_half_);
     }
 
     bool barred(const Cell& cell) const {
@@ -1162,7 +1184,7 @@ public:
                             continue;
                     }
                     const std::size_t leave = static_cast<std::size_t>(out);
-                    const int turn_steps = back ? 0 : std::abs(delta);
+                    const int turn_steps = back ? static_cast<int>(constants::pair_hairpin_turns.value) : std::abs(delta);
                     for (std::size_t layer = low; layer <= high; ++layer) {
                         if (layer == here.cell.layer || !board_.routable(net_, layer)) continue;
                         if (bound_) {
@@ -2354,7 +2376,7 @@ public:
                     if (here_drilled && (length_of(first_via, here.first_drill) < static_cast<double>(pair_apart_) || length_of(first_via, here.second_drill) < static_cast<double>(pair_apart_) ||
                                          length_of(second_via, here.first_drill) < static_cast<double>(pair_apart_) || length_of(second_via, here.second_drill) < static_cast<double>(pair_apart_)))
                         continue;
-                    const int turn_steps = back ? 0 : std::abs(delta);
+                    const int turn_steps = back ? static_cast<int>(constants::pair_hairpin_turns.value) : std::abs(delta);
                     const std::int64_t leg_out = run_steps * (out % 2 == 0 ? straight : diagonal);
                     const std::int64_t cost = here.cost + via_ + hop_penalty + leg_in + leg_out + turn_steps * turn_ + hub_dam;
                     const std::int64_t est = cost + greed_ * estimate_spine({lc, lr, here_cell.layer}) / greed_base;
@@ -2571,7 +2593,7 @@ public:
                 const std::int64_t lr = hr + run_steps * step_y[leave];
                 if (!in_bounds(lc, lr)) continue;
                 const bool back = delta == directions / 2;
-                const int turn_steps = back ? 0 : std::abs(delta);
+                const int turn_steps = back ? static_cast<int>(constants::pair_hairpin_turns.value) : std::abs(delta);
                 const std::int64_t leg_out = run_steps * (out % 2 == 0 ? straight : diagonal);
                 const Cell landing{lc, lr, here_cell.layer};
                 const std::int64_t f_lb = here.cost + via_ + hop_penalty + leg_in + leg_out + turn_steps * turn_ + greed_ * estimate_spine(landing) / greed_base;
@@ -2640,6 +2662,7 @@ private:
         std::size_t first = 0, last = 0;
     };
     std::vector<Neck> necks_;
+    Nm fab_half_ = 0;
     std::vector<Nm> needs_, halves_;
     std::vector<std::size_t> shunned_;
     Nm clearance_ = 0;
@@ -3094,7 +3117,8 @@ void widen_necked_path(const World& world, const SearchSetup& setup, int net, Pa
     const Board& board = world.board();
     const Net& net_entry = board.nets[static_cast<std::size_t>(net)];
     const NetClass& entry = board.rules.classes[net_entry.net_class];
-    const Nm base_track = std::max({entry.track, net_entry.min_track, setup.min_track});
+    const Nm base_track = std::max({entry.track, net_entry.min_track, setup.min_track, fab_track_floor(board, entry)});
+    const Nm min_half = (neck_floor_for(board, setup, net, std::numeric_limits<Nm>::max()) + 1) / 2;
     const auto full_half_on = [&](std::size_t layer) -> Nm {
         Nm needs_layer = 0;
         if (setup.amps > 0 && layer < board.rules.layers.size() && board.routable(net, layer))
@@ -3103,7 +3127,7 @@ void widen_necked_path(const World& world, const SearchSetup& setup, int net, Pa
     };
     bool has_necked = false;
     for (const Item& item : path.items)
-        if (item.kind == ItemKind::track && item.shape.count >= 2 && item.shape.radius < full_half_on(item.first)) {
+        if (item.kind == ItemKind::track && item.shape.count >= 2 && (item.shape.radius < full_half_on(item.first) || item.shape.radius < min_half)) {
             has_necked = true;
             break;
         }
@@ -3116,10 +3140,10 @@ void widen_necked_path(const World& world, const SearchSetup& setup, int net, Pa
             out.push_back(item);
             continue;
         }
-        const Nm full_half = full_half_on(item.first);
+        const Nm full_half = std::max(full_half_on(item.first), min_half);
         const Nm cur_rad = item.shape.radius;
         const Point a = item.shape.core[0], b = item.shape.core[1];
-        if (cur_rad >= full_half || a == b) {
+        if ((cur_rad >= full_half && cur_rad >= min_half) || a == b) {
             out.push_back(item);
             continue;
         }
@@ -3151,6 +3175,7 @@ void widen_necked_path(const World& world, const SearchSetup& setup, int net, Pa
             }
             if (!step_ok(pts[s], pts[s + 1], cur_rad)) continue;
             Nm lo = cur_rad, hi = full_half;
+            if (cur_rad < min_half && min_half < full_half && step_ok(pts[s], pts[s + 1], min_half)) lo = min_half;
             while (hi - lo > neck_step) {
                 const Nm mid = lo + (hi - lo) / 2;
                 if (step_ok(pts[s], pts[s + 1], mid)) lo = mid;

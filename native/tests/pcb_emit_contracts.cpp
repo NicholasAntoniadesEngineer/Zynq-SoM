@@ -2304,6 +2304,114 @@ void sw_cboot_and_bulk_rails_route_setup_contracts() {
             "keep_to_layers preserves unconstrained layers while applying net_min_track");
     std::cout << "SW/CBOOT and bulk_rails route setup contracts PASS\n";
 }
+void thermal_fiducial_and_inductor_keepout_contracts() {
+    constexpr NamedConstant board_span{"board_span", 200.0, "mm", "test", "synthetic board dimension"};
+    constexpr NamedConstant origin_xy{"origin_xy", 100.0, "mm", "test", "thermal subject centre coordinate"};
+    constexpr NamedConstant pour_half{"pour_half", 6.0, "mm", "test", "thermal pour half extent"};
+    constexpr NamedConstant fid_dx{"fid_dx", 0.415, "mm", "test", "fiducial x offset from blocked thermal site"};
+    constexpr NamedConstant fid_dy{"fid_dy", 1.82, "mm", "test", "fiducial y offset from blocked thermal site"};
+    constexpr NamedConstant fid_min_cc{"fid_min_cc", 1.9, "mm", "test", "minimum fiducial centre-to-via distance"};
+    constexpr NamedConstant ind_half{"ind_half", 4.0, "mm", "test", "inductor fab body keepout half extent"};
+    constexpr NamedConstant via_radius{"via_radius", 0.3, "mm", "test", "thermal via copper pad radius"};
+    constexpr NamedConstant geom_eps{"geom_eps", 1e-6, "mm", "test", "geometric comparison epsilon"};
+    [[maybe_unused]] constexpr std::array thermal_ko_test_registry{
+        board_span, origin_xy, pour_half, fid_dx, fid_dy, fid_min_cc, ind_half, via_radius, geom_eps};
+
+    auto base_model = [&]() {
+        PcbModel m;
+        m.origin_x = m.origin_y = 0.0;
+        m.board_w = m.board_h = board_span.value;
+        m.net_numbers = {{"GND", 1}, {"SW", 2}, {"VIN", 2 + 1}};
+        PcbCheckInstance subject;
+        subject.ref = "U1";
+        subject.value = "THERMAL_TEST";
+        subject.x = subject.y = origin_xy.value;
+        subject.mod = pcb_check_footprint("empty", "(footprint empty (layer F.Cu))");
+        m.insts.push_back(subject);
+        return m;
+    };
+
+    auto policy = default_pcb_emit_policy();
+    policy.thermal_credit_needs.clear();
+    const std::string thermal_part = "THERMAL_TEST_PART";
+    RegulatorFact thermal_regulator = repository_part_facts().regulators.begin()->second;
+    thermal_regulator.label = "THERMAL_TEST";
+    policy.regulators = {{thermal_part, thermal_regulator}};
+    ThermalCopperFact thermal_row;
+    thermal_row.field = {{{0.0, 0.0}}, 2, {-pour_half.value, -pour_half.value, pour_half.value, pour_half.value},
+                         {"F.Cu", "B.Cu"}, "synthetic test geometry"};
+    policy.thermal_copper = {{thermal_part, thermal_row}};
+
+    const auto extract_vias = [&](const PcbModel &m) {
+        PcbEmissionResult result;
+        auto nodes = pcb_emission::thermal_nodes(
+            m, policy, [](const std::string &) { return "00000000-0000-0000-0000-000000000001"; }, result, nullptr);
+        std::vector<std::pair<double, double>> pts;
+        for (Sexpr &v : nodes.vias) {
+            const auto *at = pcb_emission::child(v, "at");
+            require(at != nullptr, "emitted thermal via must have coordinates");
+            const auto &vals = std::get<SexprList>(at->v);
+            pts.emplace_back(std::get<double>(vals.at(1).v), std::get<double>(vals.at(2).v));
+        }
+        return pts;
+    };
+
+    {
+        PcbModel m = base_model();
+        PcbCheckInstance fid;
+        fid.ref = "M1";
+        fid.value = "Fiducial";
+        fid.part_class = PartClass::fiducial;
+        fid.x = origin_xy.value - fid_dx.value;
+        fid.y = origin_xy.value + fid_dy.value;
+        fid.mod = pcb_check_footprint(
+            "fid",
+            "(footprint \"Fiducial:Fiducial_1mm_Mask2mm\" (layer \"F.Cu\") "
+            "(pad \"\" smd circle (at 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") "
+            "(solder_mask_margin 0.5) (clearance 0.6)))");
+        m.insts.push_back(fid);
+        const auto vias = extract_vias(m);
+        require(vias.size() == 2, "fiducial clearance test must seat 2 lattice thermal vias");
+        for (const auto &[vx, vy] : vias) {
+            const double dist = std::hypot(vx - fid.x, vy - fid.y);
+            require(dist >= fid_min_cc.value - geom_eps.value,
+                    "thermal via lattice must clear fiducial pad radius + clearance + optical mask margin");
+        }
+    }
+
+    {
+        PcbModel m = base_model();
+        PcbCheckInstance ind;
+        ind.ref = "L1";
+        ind.value = "4.7uH";
+        ind.part_class = PartClass::inductor;
+        ind.x = origin_xy.value;
+        ind.y = origin_xy.value;
+        ind.mod = pcb_check_footprint(
+            "ind",
+            "(footprint \"Inductor_SMD:L_8x8\" (layer \"F.Cu\") "
+            "(fp_line (start -4 -4) (end 4 -4) (stroke (width 0.1)) (layer \"F.Fab\")) "
+            "(fp_line (start 4 -4) (end 4 4) (stroke (width 0.1)) (layer \"F.Fab\")) "
+            "(fp_line (start 4 4) (end -4 4) (stroke (width 0.1)) (layer \"F.Fab\")) "
+            "(fp_line (start -4 4) (end -4 -4) (stroke (width 0.1)) (layer \"F.Fab\")) "
+            "(pad \"1\" smd rect (at -3.3 0) (size 3.0 6.7) (layers \"F.Cu\" \"F.Mask\")) "
+            "(pad \"1\" smd rect (at -3.3 0) (size 1.0 1.0) (layers \"F.Paste\")) "
+            "(pad \"2\" smd rect (at 3.3 0) (size 3.0 6.7) (layers \"F.Cu\" \"F.Mask\")) "
+            "(pad \"2\" smd rect (at 3.3 0) (size 1.0 1.0) (layers \"F.Paste\")))");
+        ind.pad_nets = {{"1", {2, "SW"}}, {"2", {2 + 1, "VIN"}}};
+        m.insts.push_back(ind);
+        const auto vias = extract_vias(m);
+        require(vias.size() == 2, "inductor core keepout test must seat 2 lattice thermal vias outside core");
+        for (const auto &[vx, vy] : vias) {
+            const double dx = std::max(0.0, std::fabs(vx - ind.x) - ind_half.value);
+            const double dy = std::max(0.0, std::fabs(vy - ind.y) - ind_half.value);
+            require(std::hypot(dx, dy) >= via_radius.value - geom_eps.value,
+                    "thermal via lattice must stay outside 2-pad SMD inductor ferrite-core keepout box");
+        }
+    }
+
+    std::cout << "Thermal fiducial and inductor keepout contracts PASS\n";
+}
 }
 int main(int argc, char **argv) {
     try {
@@ -2339,6 +2447,7 @@ int main(int argc, char **argv) {
         post_route_silkscreen_refresh_clears_routed_vias_contracts();
         boot_legend_preserves_full_text_among_small_passives_and_wraps_three_lines_contracts();
         sw_cboot_and_bulk_rails_route_setup_contracts();
+        thermal_fiducial_and_inductor_keepout_contracts();
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

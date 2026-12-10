@@ -100,8 +100,13 @@ void read_courtyard(const PcbCheckFootprint& footprint, Variant& variant) {
         }
         const double x = number_at(*centre, first_field, "circle centre");
         const double y = number_at(*centre, second_field, "circle centre");
-        const double radius = std::hypot(number_at(*rim, first_field, "circle end") - x,
-                                         number_at(*rim, second_field, "circle end") - y);
+        double radius = std::hypot(number_at(*rim, first_field, "circle end") - x,
+                                   number_at(*rim, second_field, "circle end") - y);
+        const SexprList* width = nullptr;
+        if (const auto* stroke = child(*item, "stroke")) width = child(*stroke, "width");
+        if (!width) width = child(*item, "width");
+        if (width && width->size() > first_field && std::holds_alternative<double>((*width)[first_field].v))
+            radius += std::max(0.0, std::get<double>((*width)[first_field].v)) / 2.0;
         variant.court_discs.push_back({{nearest_nm(x), nearest_nm(y)}, ceil_nm(radius)});
     }
     if (other_shapes || variant.court_discs.empty()) variant.court_boxes.push_back(variant.gate_box);
@@ -912,11 +917,13 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
     }
 
     const auto twins = twins_by_name(model);
-    std::map<std::tuple<const PcbCheckFootprint*, Face, bool, bool>, std::size_t> footprint_index;
+    std::map<std::tuple<const PcbCheckFootprint*, Face, bool, bool, bool>, std::size_t> footprint_index;
     for (const auto& instance : model.insts) {
         const Face face = face_named(instance.side);
         const bool overridden = model_overridden(instance, policy);
-        const auto key = std::make_tuple(instance.mod.get(), face, instance.mirror, overridden);
+        const PartClass part_class = part_class_of(instance);
+        const bool is_tp = part_class == PartClass::test_point;
+        const auto key = std::make_tuple(instance.mod.get(), face, instance.mirror, overridden, is_tp);
         auto found = footprint_index.find(key);
         if (found == footprint_index.end()) {
             Footprint footprint;
@@ -926,8 +933,12 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
             if (!overridden)
                 documents[face_slot(opposite(face))] = opposite_document(instance, twins.at(instance.footprint));
             const auto& other_document = documents[face_slot(opposite(face))];
-            const Variant own = read_variant(*instance.mod);
-            const Variant other = other_document ? read_variant(*other_document) : own;
+            Variant own = read_variant(*instance.mod);
+            Variant other = other_document ? read_variant(*other_document) : own;
+            if (is_tp) {
+                if (own.court_boxes.empty()) own.court_boxes.push_back(own.gate_box);
+                if (other.court_boxes.empty()) other.court_boxes.push_back(other.gate_box);
+            }
             footprint.flippable = other_document != nullptr;
             footprint.top = face == Face::top ? own : other;
             footprint.bottom = face == Face::top ? other : own;
@@ -938,7 +949,6 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         }
         const Variant& variant = problem.footprints[found->second].on(face);
         const int pins = static_cast<int>(instance.pad_nets.size());
-        const PartClass part_class = part_class_of(instance);
         const bool mezzanine = part_class == PartClass::module_connector;
         const bool foreign = pcb_counts_as_crowder(instance.ref, instance.sheet, instance.module_connector, pins,
                                                    instance.footprint, foreign_group);

@@ -7,6 +7,8 @@
 #include "../src/schematic_place_internal.hpp"
 #include "schgen/board_schematic.hpp"
 #include "schgen/json.hpp"
+#include "schgen/pack.hpp"
+#include "schgen/schematic_place.hpp"
 #include "schgen/sexpr.hpp"
 #include "schgen/symbols.hpp"
 
@@ -18,6 +20,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -404,6 +407,153 @@ void contracts(const fs::path& dir,const std::optional<fs::path>& repo) {
         const auto vis = check_visual_geometry({eng.pl.boxes, {}, {}});
         require(vis.ok, "90-deg passive text boxes must pass visual gate with zero overlap: " + vis.summary());
     });
+    suite.run("refine_passive_text_follows_pin_axis_not_rotation",[&] {
+        const std::string sym_raw =
+            "(symbol \"Test:CELL\""
+            " (symbol \"CELL_0_1\" (rectangle (start -2.54 2.54) (end 2.54 -2.54)))"
+            " (symbol \"CELL_1_1\""
+            "  (pin passive line (at -5.08 0 0) (length 2.54) (name \"1\" (effects (font (size 1.27 1.27)))) (number \"1\" (effects (font (size 1.27 1.27)))))"
+            "  (pin passive line (at 5.08 0 180) (length 2.54) (name \"2\" (effects (font (size 1.27 1.27)))) (number \"2\" (effects (font (size 1.27 1.27)))))))";
+        SymbolLibrary base_lib(std::vector<fs::path>{});
+        auto lib = base_lib.with_definitions({parse_symbol("Test:CELL", sexpr_loads(sym_raw))});
+        const std::vector<int> rotations{0, 90, 180, 270};
+        CircuitSheetIr circuit;
+        circuit.name = "horizontal_pin_cell";
+        for (std::size_t k = 0; k < rotations.size(); ++k) {
+            CircuitPartIr cell;
+            cell.ref = "B" + std::to_string(k + 1);
+            cell.lib_id = "Test:CELL";
+            cell.value = "COIN_CELL_HOLDER_12MM";
+            cell.footprint = "CELL_SMD";
+            circuit.parts.push_back(cell);
+            circuit.nets.push_back({"CELL_" + std::to_string(k + 1), "port", {{cell.ref, "1"}}});
+        }
+        circuit.nets.push_back({"GND", "ground", {{"B1", "2"}, {"B2", "2"}, {"B3", "2"}, {"B4", "2"}}});
+        SchematicSpacing sp;
+        sp.refine = true;
+        schematic_place::Engine eng(circuit, lib, sp);
+        constexpr double pitch = 50.8;
+        constexpr double stem = 5.08;
+        for (std::size_t k = 0; k < rotations.size(); ++k) {
+            eng.passive(circuit.parts[k].ref, pitch * static_cast<double>(k + 1), pitch, rotations[k], k % 2 ? "left" : "right");
+        }
+        require(eng.pl.parts.size() == rotations.size(), "expected every cell placed");
+        const auto& symbol = lib.get("Test:CELL");
+        SheetGeometry geo{eng.pl.boxes, {}, {}};
+        std::size_t upright = 0;
+        for (const auto& part : eng.pl.parts) {
+            require(part.ref_pos.has_value() && part.val_pos.has_value(), "cell text positions missing");
+            require(part.ref_pos->rotation == 0 && part.val_pos->rotation == 0,
+                    part.ref + " refine text must stay horizontal at rotation " + std::to_string(part.rotation));
+            const auto body = schematic_place::body_box_page(symbol, part.x, part.y, part.rotation, "body", part.ref);
+            const auto a = pin_page_position(symbol.pins[0], part.x, part.y, part.rotation);
+            const auto b = pin_page_position(symbol.pins[1], part.x, part.y, part.rotation);
+            const bool vertical_pins = std::fabs(a.second - b.second) > std::fabs(a.first - b.first);
+            if (vertical_pins) {
+                ++upright;
+                const bool ref_beside = part.ref_pos->x > body.x1 || part.ref_pos->x < body.x0;
+                const bool val_beside = part.val_pos->x > body.x1 || part.val_pos->x < body.x0;
+                require(ref_beside && val_beside,
+                        part.ref + " has vertical pins at rotation " + std::to_string(part.rotation) +
+                        " so refine text must sit beside the body, not on its pin stems");
+            } else {
+                require(part.ref_pos->y < body.y0 && part.val_pos->y > body.y1,
+                        part.ref + " has horizontal pins so refine text must sit above and below the body");
+            }
+            const std::pair<double, double> tips[2] = {a, b};
+            for (std::size_t pin_index = 0; pin_index < 2; ++pin_index) {
+                const auto& tip = tips[pin_index];
+                const double ux = tip.first - part.x, uy = tip.second - part.y;
+                const double len = std::hypot(ux, uy);
+                require(len > 0.0, "cell pin tip must leave the symbol origin");
+                const std::string net = pin_index == 0 ? "CELL_" + part.ref : "GND";
+                geo.wires.push_back({tip.first, tip.second, tip.first + ux / len * stem, tip.second + uy / len * stem, net});
+            }
+        }
+        require(upright == 2, "rotations 90 and 270 must turn the horizontal-pin cell upright");
+        const auto vis = check_visual_geometry(geo);
+        require(vis.ok, "pin stems of a horizontal-pin two-terminal part must clear its refine text: " + vis.summary());
+    });
+    if (library) suite.run("refine_grafts_horizontal_pin_cell_off_connector_live_library",[&] {
+        CircuitSheetIr circuit;
+        circuit.name = "horizontal_pin_cell_graft";
+        const auto add_part = [&](const std::string& ref, const std::string& lib_id, const std::string& value) {
+            CircuitPartIr part;
+            part.ref = ref;
+            part.lib_id = lib_id;
+            part.value = value;
+            part.footprint = lib_id;
+            circuit.parts.push_back(std::move(part));
+        };
+        add_part("U1", "RV-3028-C7-32.768kHz-1ppm-TA-QC:RV-3028-C7-32.768kHz-1ppm-TA-QC", "RV-3028-C7-32.768kHz-1ppm-TA-QC");
+        add_part("R1", "Device:R", "10k");
+        add_part("C1", "Device:C", "100n");
+        add_part("B1", "KH-CR1220-2:KH-CR1220-2", "KH-CR1220-2");
+        add_part("J1", "Connector_Generic:Conn_01x03", "Header_1x03_2.54mm");
+        add_part("R2", "Device:R", "10k");
+        circuit.nets.push_back({"+3V3", "power", {{"U1", "7"}, {"R1", "1"}, {"C1", "1"}}});
+        circuit.nets.push_back({"GND", "ground", {{"U1", "5"}, {"U1", "8"}, {"C1", "2"}, {"B1", "2"}, {"R2", "2"}}});
+        circuit.nets.push_back({"I2C_SCL", "port", {{"U1", "3"}}});
+        circuit.nets.push_back({"I2C_SDA", "port", {{"U1", "4"}}});
+        circuit.nets.push_back({"INT_N", "signal", {{"U1", "2"}, {"R1", "2"}}});
+        circuit.nets.push_back({"CELL_PULLDOWN", "signal", {{"J1", "1"}, {"R2", "1"}}});
+        circuit.nets.push_back({"CELL_RAW", "signal", {{"B1", "1"}, {"J1", "3"}}});
+        circuit.nets.push_back({"CELL_BACKUP", "signal", {{"U1", "6"}, {"J1", "2"}}});
+        circuit.nc.push_back({"U1", "1"});
+        SchematicSpacing refined;
+        refined.refine = true;
+        const auto pages = place_schematic_pages(circuit, *library, refined);
+        std::set<std::string> placed;
+        for (const auto& page : pages.pages)
+            for (const auto& part : page.placement.parts) placed.insert(part.ref);
+        for (const auto& part : circuit.parts)
+            require(placed.count(part.ref) != 0, "refine placement must seat " + part.ref + " beside the nets it hangs from");
+    });
+    suite.run("refine_horizontal_passive_clears_adjacent_ic_pin_row",[&] {
+        const std::string ic_raw =
+            "(symbol \"Test:IC3\""
+            " (symbol \"IC3_0_1\" (rectangle (start -5.08 -5.08) (end 5.08 5.08)))"
+            " (symbol \"IC3_1_1\""
+            "  (pin input line (at -7.62 2.54 0) (length 2.54) (name \"A\" (effects (font (size 1.27 1.27)))) (number \"1\" (effects (font (size 1.27 1.27)))))"
+            "  (pin input line (at -7.62 0 0) (length 2.54) (name \"B\" (effects (font (size 1.27 1.27)))) (number \"2\" (effects (font (size 1.27 1.27)))))"
+            "  (pin power_in line (at 7.62 0 180) (length 2.54) (name \"GND\" (effects (font (size 1.27 1.27)))) (number \"3\" (effects (font (size 1.27 1.27)))))))";
+        const std::string res_raw =
+            "(symbol \"Device:R\""
+            " (symbol \"R_0_1\" (rectangle (start -1.016 -2.54) (end 1.016 2.54)))"
+            " (symbol \"R_1_1\""
+            "  (pin passive line (at 0 3.81 270) (length 1.27) (name \"~\" (effects (font (size 1.27 1.27)))) (number \"1\" (effects (font (size 1.27 1.27)))))"
+            "  (pin passive line (at 0 -3.81 90) (length 1.27) (name \"~\" (effects (font (size 1.27 1.27)))) (number \"2\" (effects (font (size 1.27 1.27)))))))";
+        SymbolLibrary base_lib(std::vector<fs::path>{});
+        auto lib = base_lib.with_definitions({
+            parse_symbol("Test:IC3", sexpr_loads(ic_raw)),
+            parse_symbol("Device:R", sexpr_loads(res_raw))});
+        CircuitSheetIr circuit;
+        circuit.name = "inline_passive_ic_corridor";
+        CircuitPartIr ic{"U1", "Test:IC3", "IC3", "IC3", {}, {}, {}};
+        CircuitPartIr r1{"R1", "Device:R", "10k", "R_0603", {}, {}, {}};
+        circuit.parts.push_back(std::move(ic));
+        circuit.parts.push_back(std::move(r1));
+        circuit.nets.push_back({"SIG_A", "port", {{"U1", "1"}}});
+        circuit.nets.push_back({"SIG_B", "signal", {{"U1", "2"}, {"R1", "1"}}});
+        circuit.nets.push_back({"SIG_B_OUT", "port", {{"R1", "2"}}});
+        circuit.nets.push_back({"GND", "ground", {{"U1", "3"}}});
+        SchematicSpacing sp;
+        sp.refine = true;
+        schematic_place::Engine eng(circuit, lib, sp);
+        eng._place_body("U1", 101.6, 50.8);
+        eng.passive("R1", 76.2, 50.8, 270, "right");
+        require(eng.pl.parts.size() == 2, "expected IC and inline horizontal passive placed");
+        const auto& rpart = eng.pl.parts.back();
+        require(rpart.ref_pos.has_value() && rpart.val_pos.has_value(), "inline passive text positions missing");
+        require(rpart.ref_pos->rotation == 0 && rpart.val_pos->rotation == 0,
+                "inline horizontal passive must emit readable horizontal text");
+        SheetGeometry geo{eng.pl.boxes, {}, {}};
+        geo.wires.push_back({93.98, 48.26, 63.5, 48.26, "SIG_A"});
+        geo.wires.push_back({93.98, 50.8, 80.01, 50.8, "SIG_B"});
+        geo.wires.push_back({72.39, 50.8, 63.5, 50.8, "SIG_B_OUT"});
+        const auto vis = check_visual_geometry(geo);
+        require(vis.ok, "horizontal passive beside an IC side-pin corridor must not block the adjacent pin row: " + vis.summary());
+    });
     suite.run("dijkstra_preraster_equivalence_and_nearest_comp",[&] {
         constexpr double g = 1.27;
         constexpr double clr = route_grid_constants::schematic_wire_clearance.value;
@@ -466,13 +616,13 @@ void contracts(const fs::path& dir,const std::optional<fs::path>& repo) {
     });
     suite.run("root_hierarchy_visual_gate",[&] {
         SymbolLibrary lib(std::vector<fs::path>{});
-        auto make_sheet = [](const std::string& name, int n_ports, std::int64_t band) {
+        auto make_sheet = [](const std::string& name, int n_ports, std::int64_t band, const std::string& prefix = "P") {
             SchematicDesign d;
             d.circuit.schema = "schgen.circuit/1";
             d.circuit.name = name;
             d.circuit.title = name;
             for (int k = 0; k < n_ports; ++k) {
-                const std::string pname = "P" + std::to_string(k);
+                const std::string pname = prefix + std::to_string(k);
                 d.circuit.nets.push_back({pname, "port", {}});
                 d.hlabels.push_back({pname, 0.0, 0.0, 0, "bidirectional"});
             }
@@ -481,17 +631,24 @@ void contracts(const fs::path& dir,const std::optional<fs::path>& repo) {
         const auto clean = make_board_hierarchy({make_sheet("alpha", 2, 1), make_sheet("beta", 2, 2)}, lib, "root_ok", "schematic");
         require(clean.root.sheets.size() == 2, "clean root hierarchy must succeed");
 
-        std::vector<BoardSheetDesign> colliding{
+        std::vector<BoardSheetDesign> long_filenames{
             make_sheet("very_long_sheet_name_causing_root_filename_overlap_regression_00", 0, 1),
             make_sheet("tall_filler", 80, 2),
-            make_sheet("col1_sheet", 20, 3)};
-        bool rejected = false;
-        try {
-            (void)make_board_hierarchy(colliding, lib, "root_bad", "schematic");
-        } catch (const BoardSchematicError& err) {
-            rejected = std::string(err.what()).find("root hierarchy visual gate failed") != std::string::npos;
+            make_sheet("col1_sheet", 20, 3, "LONG_NEXT_COLUMN_PORT_")};
+        const auto widened = make_board_hierarchy(long_filenames, lib, "root_widened", "schematic");
+        require(widened.root.sheets.size() == 3, "widened root hierarchy must include all sheets");
+        const auto& long_sym = widened.root.sheets[0];
+        const auto& next_col = widened.root.sheets[2];
+        const double file_right = long_sym.x + text_wh(long_sym.file, 1.27, default_engine_config.char_w, 1.6).first;
+        double min_next_label_x = std::numeric_limits<double>::infinity();
+        for (const auto& h : widened.root.hlabels) {
+            if (std::fabs(h.x - (next_col.x - 12.7)) > 1e-3) continue;
+            const Box4 lb = glabel_box(h.name, h.x, h.y, h.rotation, 1.27,
+                                       default_engine_config.char_w, 1.6, 2.0, 1.6, 0.254);
+            min_next_label_x = std::min(min_next_label_x, lb.x0);
         }
-        require(rejected, "make_board_hierarchy must reject overlapping root sheet filename and next-column labels");
+        require(std::isfinite(min_next_label_x) && min_next_label_x > file_right,
+                "next-column hierarchical labels must clear long sheet filename text");
     });
     std::cout<<suite.count<<" schematic routing contracts passed ("<<real<<" real carrier sheets, "
         <<successes<<" successful baselines, "<<failures<<" rejection baselines, "

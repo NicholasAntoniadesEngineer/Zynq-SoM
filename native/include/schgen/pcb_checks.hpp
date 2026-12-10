@@ -340,6 +340,10 @@ RailAmpacityResult analyze_rail_ampacity(const std::vector<ProjectCircuit>&, con
 namespace pcb_dfm_constants {
 inline constexpr NamedConstant mask_dam_mm{"dfm_mask_dam_mm", 0.1, "mm", "policy",
     "minimum solder mask dam width between a via outer copper rim and an adjacent same-net SMD pad edge"};
+inline constexpr NamedConstant foreign_mask_dam_mm{"dfm_foreign_mask_dam_mm", 0.12, "mm", "policy",
+    "minimum solder mask dam width between a via outer copper rim and an adjacent foreign-net pad edge for general signal nets"};
+inline constexpr NamedConstant power_foreign_mask_dam_mm{"dfm_power_foreign_mask_dam_mm", 0.15, "mm", "policy",
+    "minimum solder mask dam width between a via outer copper rim and an adjacent foreign-net pad edge when either net is a power rail"};
 inline constexpr NamedConstant vip_edge_inset_mm{"dfm_vip_edge_inset_mm", 0.05, "mm", "policy",
     "minimum inset of a via-in-pad outer copper rim inside its enclosing SMD pad edge for clean VIP classification"};
 inline constexpr NamedConstant acute_angle_deg{"dfm_acute_angle_deg", 90.0, "deg", "policy",
@@ -357,13 +361,16 @@ inline constexpr NamedConstant min_annular_ring_mm{"dfm_min_annular_ring_mm", 0.
 inline constexpr NamedConstant hole_to_hole_mm{"dfm_hole_to_hole_mm", 0.25, "mm", "policy",
     "minimum drill-edge to drill-edge spacing between distinct drilled holes"};
 inline constexpr std::array pcb_dfm_registry{
-    mask_dam_mm, vip_edge_inset_mm, acute_angle_deg, acute_angle_eps_deg,
+    mask_dam_mm, foreign_mask_dam_mm, power_foreign_mask_dam_mm,
+    vip_edge_inset_mm, acute_angle_deg, acute_angle_eps_deg,
     silk_clearance_mm, hs_return_via_max_mm, cap_gnd_via_max_mm,
     min_annular_ring_mm, hole_to_hole_mm};
 }
 
 struct PcbDfmPolicy {
     double mask_dam_mm = pcb_dfm_constants::mask_dam_mm.value;
+    double foreign_mask_dam_mm = pcb_dfm_constants::foreign_mask_dam_mm.value;
+    double power_foreign_mask_dam_mm = pcb_dfm_constants::power_foreign_mask_dam_mm.value;
     double vip_edge_inset_mm = pcb_dfm_constants::vip_edge_inset_mm.value;
     double acute_angle_deg = pcb_dfm_constants::acute_angle_deg.value;
     double acute_angle_eps_deg = pcb_dfm_constants::acute_angle_eps_deg.value;

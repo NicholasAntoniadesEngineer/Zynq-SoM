@@ -57,10 +57,43 @@ constexpr NamedConstant root_label_pad_len{
 constexpr NamedConstant root_label_inset_mm{
     "root_label_inset_mm", 0.254, "mm", "definition",
     "horizontal inset of hierarchical label body from its pin anchor on the root sheet"};
+constexpr NamedConstant root_paper_a3_w_mm{
+    "root_paper_a3_w_mm", 420.0, "mm", "definition",
+    "ISO A3 landscape width used for board hierarchy root sheets"};
+constexpr NamedConstant root_paper_a3_h_mm{
+    "root_paper_a3_h_mm", 297.0, "mm", "definition",
+    "ISO A3 landscape height used for board hierarchy root sheets"};
+constexpr NamedConstant root_paper_a2_w_mm{
+    "root_paper_a2_w_mm", 594.0, "mm", "definition",
+    "ISO A2 landscape width used for board hierarchy root sheets"};
+constexpr NamedConstant root_paper_a2_h_mm{
+    "root_paper_a2_h_mm", 420.0, "mm", "definition",
+    "ISO A2 landscape height used for board hierarchy root sheets"};
+constexpr NamedConstant root_paper_a1_w_mm{
+    "root_paper_a1_w_mm", 841.0, "mm", "definition",
+    "ISO A1 landscape width used for board hierarchy root sheets"};
+constexpr NamedConstant root_paper_a1_h_mm{
+    "root_paper_a1_h_mm", 594.0, "mm", "definition",
+    "ISO A1 landscape height used for board hierarchy root sheets"};
+constexpr NamedConstant root_margin_x_mm{
+    "root_margin_x_mm", 10.16, "mm", "policy",
+    "left and right page margin reserved on board hierarchy root sheets"};
+constexpr NamedConstant root_margin_bottom_mm{
+    "root_margin_bottom_mm", 25.4, "mm", "policy",
+    "bottom page margin reserved on board hierarchy root sheets"};
+constexpr NamedConstant root_min_label_width_mm{
+    "root_min_label_width_mm", 10.0, "mm", "policy",
+    "minimum label column width reserved on board hierarchy root sheets with zero-port columns"};
+constexpr NamedConstant root_port_rotation_deg{
+    "root_port_rotation_deg", 180, "degrees", "definition",
+    "rotation of left-edge hierarchical sheet pins and labels on the root sheet"};
 [[maybe_unused]] constexpr std::array board_schematic_registry{
     schematic_build_workers, root_text_size_mm, root_line_height,
     root_sheetname_gap_mm, root_sheetfile_gap_mm, root_label_pad_len,
-    root_label_inset_mm};
+    root_label_inset_mm, root_paper_a3_w_mm, root_paper_a3_h_mm,
+    root_paper_a2_w_mm, root_paper_a2_h_mm, root_paper_a1_w_mm,
+    root_paper_a1_h_mm, root_margin_x_mm, root_margin_bottom_mm,
+    root_min_label_width_mm, root_port_rotation_deg};
 bool starts(const std::string& s, const std::string& p) { return s.rfind(p, 0) == 0; }
 bool rail(const CircuitNetIr& n) { return n.net_class == "power" || n.net_class == "ground"; }
 std::string repr(const std::string& s) {
@@ -357,68 +390,94 @@ BoardHierarchy make_board_hierarchy(const std::vector<BoardSheetDesign>& inputs,
         out.sheets.push_back({e.name, std::move(d), e.uuid, inputs[index].page_of}); entries.push_back(std::move(e));
     }
     struct Paper { const char* name; double w, h; };
-    std::vector<std::pair<double, std::vector<std::size_t>>> geometry;
-    bool fits = false;
-    for (const auto page : {Paper{"A3",420,297}, Paper{"A2",594,420}, Paper{"A1",841,594}}) {
-        const double height = page.h - top - 25.4;
-        if (std::any_of(entries.begin(), entries.end(), [&](const auto& e) { return e.h > height; })) continue;
-        std::vector<std::vector<std::size_t>> cols; std::vector<std::size_t> col; double used_h = 0;
-        for (std::size_t i = 0; i < entries.size(); ++i) {
-            if (!col.empty() && used_h + entries[i].h > height) { cols.push_back(col); col.clear(); used_h = 0; }
-            col.push_back(i); used_h += entries[i].h + gap;
-        }
-        if (!col.empty()) cols.push_back(col);
-        double right = 10.16; geometry.clear();
-        for (const auto& c : cols) {
-            double label_width = 0, sheet_width = 0; bool any_port = false;
-            for (const auto i : c) { sheet_width = std::max(sheet_width, entries[i].w);
-                for (const auto& p : entries[i].ports) { label_width = std::max(label_width, width(p)); any_port = true; } }
-            if (!any_port) label_width = 10.0;
-            const double x = up(right + label_width + stub, counts);
-            geometry.emplace_back(x, c); right = x + sheet_width + gap;
-        }
-        if (right <= page.w - 10.16) { out.root.paper = page.name; fits = true; break; }
-    }
-    if (!fits) throw BoardSchematicError("board hierarchy exceeds A1 sheet capacity");
-    for (const auto& [x, col] : geometry) {
-        double y = top;
-        for (const auto i : col) {
-            const auto& e = entries[i]; SchematicSheetSymbol sym;
-            sym.name = e.name; sym.file = (subdir.empty() ? "" : subdir + "/") + e.name + ".kicad_sch";
-            sym.x = x; sym.y = y; sym.w = e.w; sym.h = e.h; sym.uuid = e.uuid; sym.page = std::to_string(i + 2);
-            for (std::size_t k = 0; k < e.ports.size(); ++k) {
-                const auto& name = e.ports[k]; const double py = y + pitch * (k + 1);
-                const auto shape = e.shapes.find(name);
-                sym.pins.push_back({name, x, py, 180, shape == e.shapes.end() ? "bidirectional" : shape->second});
-                out.root.wires.push_back({x, py, x - stub, py}); out.root.hlabels.push_back({name, x - stub, py, 180, "bidirectional"});
+    const std::array papers{
+        Paper{"A3", root_paper_a3_w_mm.value, root_paper_a3_h_mm.value},
+        Paper{"A2", root_paper_a2_w_mm.value, root_paper_a2_h_mm.value},
+        Paper{"A1", root_paper_a1_w_mm.value, root_paper_a1_h_mm.value}};
+    const auto sheet_file = [&](const std::string& name) {
+        return (subdir.empty() ? "" : subdir + "/") + name + ".kicad_sch";
+    };
+    const auto layout_root = [&](bool text_aware) -> VisualResult {
+        std::vector<std::pair<double, std::vector<std::size_t>>> geometry;
+        bool fits = false;
+        for (const auto& page : papers) {
+            const double height = page.h - top - root_margin_bottom_mm.value;
+            if (std::any_of(entries.begin(), entries.end(), [&](const auto& e) { return e.h > height; })) continue;
+            std::vector<std::vector<std::size_t>> cols; std::vector<std::size_t> col; double used_h = 0;
+            for (std::size_t i = 0; i < entries.size(); ++i) {
+                if (!col.empty() && used_h + entries[i].h > height) { cols.push_back(col); col.clear(); used_h = 0; }
+                col.push_back(i); used_h += entries[i].h + gap;
             }
-            out.root.sheets.push_back(std::move(sym)); y += e.h + gap;
+            if (!col.empty()) cols.push_back(col);
+            double right = root_margin_x_mm.value; geometry.clear();
+            const double label_pad = text_aware ? root_label_pad_len.value * root_text_size_mm.value : 0.0;
+            for (const auto& c : cols) {
+                double label_width = 0, sheet_width = 0; bool any_port = false;
+                for (const auto i : c) {
+                    sheet_width = std::max(sheet_width, entries[i].w);
+                    if (text_aware) {
+                        sheet_width = std::max({sheet_width, width(entries[i].name), width(sheet_file(entries[i].name))});
+                    }
+                    for (const auto& p : entries[i].ports) {
+                        label_width = std::max(label_width, width(p) + label_pad);
+                        any_port = true;
+                    }
+                }
+                if (!any_port) label_width = root_min_label_width_mm.value;
+                const double x = up(right + label_width + stub, counts);
+                geometry.emplace_back(x, c); right = x + sheet_width + gap;
+            }
+            if (right <= page.w - root_margin_x_mm.value) { out.root.paper = page.name; fits = true; break; }
         }
-    }
-    SheetGeometry root_geo;
-    for (const auto& sym : out.root.sheets) {
-        const std::string owner = "sheet:" + sym.name;
-        root_geo.boxes.push_back({sym.x, sym.y, sym.x + sym.w, sym.y + sym.h, "body", owner});
-        const auto [nw, nh] = text_wh(sym.name, root_text_size_mm.value, default_engine_config.char_w, root_line_height.value);
-        root_geo.boxes.push_back({sym.x, sym.y - root_sheetname_gap_mm.value - nh,
-                                  sym.x + nw, sym.y - root_sheetname_gap_mm.value, "reference", owner});
-        const auto [fw, fh] = text_wh(sym.file, root_text_size_mm.value, default_engine_config.char_w, root_line_height.value);
-        root_geo.boxes.push_back({sym.x, sym.y + sym.h + root_sheetfile_gap_mm.value,
-                                  sym.x + fw, sym.y + sym.h + root_sheetfile_gap_mm.value + fh, "value", owner});
-    }
-    for (std::size_t k = 0; k < out.root.hlabels.size(); ++k) {
-        const auto& h = out.root.hlabels[k];
-        const Box4 lb = glabel_box(h.name, h.x, h.y, h.rotation, root_text_size_mm.value,
-                                   default_engine_config.char_w, root_line_height.value,
-                                   root_label_pad_len.value, root_line_height.value,
-                                   root_label_inset_mm.value);
-        root_geo.boxes.push_back({lb.x0, lb.y0, lb.x1, lb.y1, "label", "label:" + h.name});
-        if (k < out.root.wires.size()) {
-            const auto& w = out.root.wires[k];
-            root_geo.wires.push_back({w.x0, w.y0, w.x1, w.y1, h.name});
+        if (!fits) throw BoardSchematicError("board hierarchy exceeds A1 sheet capacity");
+        out.root.sheets.clear();
+        out.root.wires.clear();
+        out.root.hlabels.clear();
+        const int port_rot = static_cast<int>(root_port_rotation_deg.value);
+        for (const auto& [x, col] : geometry) {
+            double y = top;
+            for (const auto i : col) {
+                const auto& e = entries[i]; SchematicSheetSymbol sym;
+                sym.name = e.name; sym.file = sheet_file(e.name);
+                sym.x = x; sym.y = y; sym.w = e.w; sym.h = e.h; sym.uuid = e.uuid; sym.page = std::to_string(i + 2);
+                for (std::size_t k = 0; k < e.ports.size(); ++k) {
+                    const auto& name = e.ports[k]; const double py = y + pitch * (k + 1);
+                    const auto shape = e.shapes.find(name);
+                    sym.pins.push_back({name, x, py, port_rot, shape == e.shapes.end() ? "bidirectional" : shape->second});
+                    out.root.wires.push_back({x, py, x - stub, py}); out.root.hlabels.push_back({name, x - stub, py, port_rot, "bidirectional"});
+                }
+                out.root.sheets.push_back(std::move(sym)); y += e.h + gap;
+            }
         }
+        SheetGeometry root_geo;
+        for (const auto& sym : out.root.sheets) {
+            const std::string owner = "sheet:" + sym.name;
+            root_geo.boxes.push_back({sym.x, sym.y, sym.x + sym.w, sym.y + sym.h, "body", owner});
+            const auto [nw, nh] = text_wh(sym.name, root_text_size_mm.value, default_engine_config.char_w, root_line_height.value);
+            root_geo.boxes.push_back({sym.x, sym.y - root_sheetname_gap_mm.value - nh,
+                                      sym.x + nw, sym.y - root_sheetname_gap_mm.value, "reference", owner});
+            const auto [fw, fh] = text_wh(sym.file, root_text_size_mm.value, default_engine_config.char_w, root_line_height.value);
+            root_geo.boxes.push_back({sym.x, sym.y + sym.h + root_sheetfile_gap_mm.value,
+                                      sym.x + fw, sym.y + sym.h + root_sheetfile_gap_mm.value + fh, "value", owner});
+        }
+        for (std::size_t k = 0; k < out.root.hlabels.size(); ++k) {
+            const auto& h = out.root.hlabels[k];
+            const Box4 lb = glabel_box(h.name, h.x, h.y, h.rotation, root_text_size_mm.value,
+                                       default_engine_config.char_w, root_line_height.value,
+                                       root_label_pad_len.value, root_line_height.value,
+                                       root_label_inset_mm.value);
+            root_geo.boxes.push_back({lb.x0, lb.y0, lb.x1, lb.y1, "label", "label:" + h.name});
+            if (k < out.root.wires.size()) {
+                const auto& w = out.root.wires[k];
+                root_geo.wires.push_back({w.x0, w.y0, w.x1, w.y1, h.name});
+            }
+        }
+        return check_visual_geometry(root_geo);
+    };
+    VisualResult root_vis = layout_root(false);
+    if (!root_vis.ok) {
+        root_vis = layout_root(true);
     }
-    const VisualResult root_vis = check_visual_geometry(root_geo);
     if (!root_vis.ok) {
         throw BoardSchematicError("root hierarchy visual gate failed:\n" + root_vis.summary());
     }

@@ -285,6 +285,8 @@ void pcb_stages(Context& c){
                 std::size_t done=0;
                 for(std::size_t take=first;done<screened.size();take=std::min(screened.size(),done+search.threads)){
                     if(out_of_time()){incomplete=true;break;}
+                    const std::size_t active_seeds=std::max<std::size_t>(1,std::min(search.threads,take-done));
+                    for(std::size_t k=done;k<take;++k)attempts[screened[k]].tuning.workers=std::max<std::size_t>(1,search.threads/active_seeds);
                     batch(std::vector<std::size_t>(screened.begin()+static_cast<std::ptrdiff_t>(done),screened.begin()+static_cast<std::ptrdiff_t>(take)),lay);
                     done=take;
                     for(std::size_t k=0;k<done;++k){const auto& a=attempts[screened[k]];

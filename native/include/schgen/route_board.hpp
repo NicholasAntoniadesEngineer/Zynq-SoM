@@ -31,7 +31,12 @@ inline constexpr NamedConstant current_cell{"current_cell", 100000, "nm", "polic
     "side of a cell of the picture used to measure how wide a pour is between the pins that carry its current; a cell counts as copper only when the whole of it is copper, so a width is never overstated, and understated by at most one cell at each edge"};
 inline constexpr NamedConstant xtalk_aggressor_amps{"xtalk_aggressor_amps", 0.5, "A", "policy",
     "minimum branch current on a non-plane net for its tracks to be indexed as crosstalk aggressors alongside bound high-speed and differential-pair nets"};
-inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell, island_cell, ring_points, current_cell, xtalk_aggressor_amps};
+inline constexpr NamedConstant via_foreign_pad_dam{"via_foreign_pad_dam", 120000, "nm", "policy",
+    "least solder-mask web kept between a via and a pad of another net, so the mask opening of the via never merges with the pad opening and solder cannot wick from the pad into the barrel"};
+inline constexpr NamedConstant power_via_foreign_pad_dam{"power_via_foreign_pad_dam", 150000, "nm", "policy",
+    "least solder-mask web kept between a via and a pad of another net when either carries a wide single-ended power class; the heavier copper and paste volume of those pads need the wider web"};
+inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell, island_cell, ring_points, current_cell, xtalk_aggressor_amps,
+    via_foreign_pad_dam, power_via_foreign_pad_dam};
 }
 
 inline constexpr int no_net = -1;

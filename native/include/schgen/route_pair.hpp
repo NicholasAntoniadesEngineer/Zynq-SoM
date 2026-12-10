@@ -29,7 +29,9 @@ inline constexpr NamedConstant kelvin_min_reach{"kelvin_min_reach", 1500000, "nm
     "minimum breakout reach passed to find_spine for short Kelvin current-sense shunt differential pairs"};
 inline constexpr NamedConstant kelvin_offset_trim_steps{"kelvin_offset_trim_steps", 4, "steps", "policy",
     "maximum endpoint trim steps tried on parallel companion-offset fallback polylines for Kelvin sense pairs"};
-inline constexpr std::array route_pair_registry{pair_reach, breakout_reach, pair_via_margin, pair_flat, spine_retries, pair_tap_span, pair_bump_cap, kelvin_min_reach, kelvin_offset_trim_steps};
+inline constexpr NamedConstant pair_target_skew{"pair_target_skew", 500000, "nm", "policy",
+    "target intra-pair length skew that even_out actively meanders toward whenever the net-class skew limit is wider, keeping high-speed differential pairs well inside margin"};
+inline constexpr std::array route_pair_registry{pair_reach, breakout_reach, pair_via_margin, pair_flat, spine_retries, pair_tap_span, pair_bump_cap, kelvin_min_reach, kelvin_offset_trim_steps, pair_target_skew};
 }
 
 struct PairEnds {

@@ -4,6 +4,8 @@
 #include "schgen/thermal_via_planning.hpp"
 #include "schgen/route_run.hpp"
 
+#include <cctype>
+
 namespace schgen::pcb_emission {
 bool interface_label_part(const PcbFootprintInst& i,const PcbEmitPolicy& p) {
     if(connector_fact(p.connectors,i.value)||lookup(p.header_descriptions,i.ref)||
@@ -37,44 +39,145 @@ Box4 body_box(const PcbFootprintInst &i) {
 namespace {
 constexpr NamedConstant fiducial_optical_margin_mm{"fiducial_optical_margin_mm", 0.5, "mm", "policy",
     "minimum optical vision mask-opening margin enforced around unnetted circular fiducial pads when placing thermal vias"};
-[[maybe_unused]] constexpr std::array pcb_embed_registry{fiducial_optical_margin_mm};
+constexpr NamedConstant inductor_keepout_min_span_mm{"inductor_keepout_min_span_mm", 3.0, "mm", "policy",
+    "minimum total pad-to-pad body span of a two-pad SMD power inductor to block thermal vias"};
+constexpr NamedConstant inductor_keepout_min_gap_mm{"inductor_keepout_min_gap_mm", 0.5, "mm", "policy",
+    "minimum inner gap between the two SMD pads of a power inductor to block thermal vias"};
+[[maybe_unused]] constexpr std::array pcb_embed_registry{
+    fiducial_optical_margin_mm, inductor_keepout_min_span_mm, inductor_keepout_min_gap_mm};
 
-std::vector<std::pair<bool, double>> scan_pad_optical_info(const Sexpr &doc) {
-    std::vector<std::pair<bool, double>> out;
+struct PadOpticalInfo {
+    bool is_circle = false;
+    bool drilled = false;
+    bool front_cu = false;
+    bool back_cu = false;
+    double mask_margin = 0.0;
+    double clearance = 0.0;
+};
+
+std::string sexpr_token(const Sexpr &n) {
+    if (const auto *s = std::get_if<std::string>(&n.v)) return *s;
+    if (const auto *sym = std::get_if<Sexpr::Sym>(&n.v)) return sym->name;
+    return {};
+}
+
+const SexprList *find_sub_list(const SexprList &lst, const char *name) {
+    for (const Sexpr &item : lst) {
+        const auto *sub = std::get_if<SexprList>(&item.v);
+        if (sub && !sub->empty() && std::holds_alternative<Sexpr::Sym>((*sub)[0].v) &&
+            std::get<Sexpr::Sym>((*sub)[0].v).name == name)
+            return sub;
+    }
+    return nullptr;
+}
+
+std::vector<PadOpticalInfo> scan_pad_optical_info(const Sexpr &doc) {
+    std::vector<PadOpticalInfo> out;
     if (!std::holds_alternative<SexprList>(doc.v)) return out;
-    const auto find_sub = [](const SexprList &lst, const char *name) -> const SexprList * {
-        for (const Sexpr &item : lst) {
-            const auto *sub = std::get_if<SexprList>(&item.v);
-            if (sub && !sub->empty() && std::holds_alternative<Sexpr::Sym>((*sub)[0].v) &&
-                std::get<Sexpr::Sym>((*sub)[0].v).name == name)
-                return sub;
-        }
-        return nullptr;
-    };
-    for (const Sexpr &entry : std::get<SexprList>(doc.v)) {
+    const auto &root = std::get<SexprList>(doc.v);
+    double part_clearance = 0.0;
+    if (const SexprList *own = find_sub_list(root, "clearance");
+        own && own->size() >= 2 && std::holds_alternative<double>((*own)[1].v))
+        part_clearance = std::max(0.0, std::get<double>((*own)[1].v));
+    for (const Sexpr &entry : root) {
         if (!tag(entry, "pad")) continue;
         const auto &lst = std::get<SexprList>(entry.v);
-        const SexprList *at = find_sub(lst, "at");
-        const SexprList *size = find_sub(lst, "size");
+        const SexprList *at = find_sub_list(lst, "at");
+        const SexprList *size = find_sub_list(lst, "size");
         if (!at || at->size() <= 2 || !std::holds_alternative<double>((*at)[1].v) ||
             !std::holds_alternative<double>((*at)[2].v) || !size || size->size() <= 2 ||
             !std::holds_alternative<double>((*size)[1].v) || !std::holds_alternative<double>((*size)[2].v))
             continue;
-        bool is_circle = false;
-        for (std::size_t idx = 1; idx < lst.size(); ++idx) {
-            if (std::holds_alternative<Sexpr::Sym>(lst[idx].v) &&
-                std::get<Sexpr::Sym>(lst[idx].v).name == "circle") {
-                is_circle = true;
-                break;
+        PadOpticalInfo info;
+        if (lst.size() > 2) {
+            const std::string ptype = sexpr_token(lst[2]);
+            info.drilled = ptype == "thru_hole" || ptype == "np_thru_hole";
+        }
+        if (lst.size() > 2 + 1) info.is_circle = sexpr_token(lst[2 + 1]) == "circle";
+        if (const SexprList *mask = find_sub_list(lst, "solder_mask_margin");
+            mask && mask->size() >= 2 && std::holds_alternative<double>((*mask)[1].v))
+            info.mask_margin = std::max(0.0, std::get<double>((*mask)[1].v));
+        if (const SexprList *clr = find_sub_list(lst, "clearance");
+            clr && clr->size() >= 2 && std::holds_alternative<double>((*clr)[1].v))
+            info.clearance = std::max(0.0, std::get<double>((*clr)[1].v));
+        else
+            info.clearance = part_clearance;
+        if (const SexprList *lays = find_sub_list(lst, "layers")) {
+            for (std::size_t idx = 1; idx < lays->size(); ++idx) {
+                const std::string lname = sexpr_token((*lays)[idx]);
+                if (lname == "F.Cu" || lname == "*.Cu") info.front_cu = true;
+                if (lname == "B.Cu" || lname == "*.Cu") info.back_cu = true;
             }
         }
-        double mask_margin = 0.0;
-        if (const SexprList *mask = find_sub(lst, "solder_mask_margin");
-            mask && mask->size() >= 2 && std::holds_alternative<double>((*mask)[1].v))
-            mask_margin = std::max(0.0, std::get<double>((*mask)[1].v));
-        out.emplace_back(is_circle, mask_margin);
+        out.push_back(info);
     }
     return out;
+}
+
+Box4 unite_box4(const Box4 &a, const Box4 &b) {
+    return {std::min(a.x0, b.x0), std::min(a.y0, b.y0), std::max(a.x1, b.x1), std::max(a.y1, b.y1)};
+}
+
+std::optional<Box4> scan_fab_body_box(const Sexpr &doc, double ix, double iy, double rot) {
+    if (!std::holds_alternative<SexprList>(doc.v)) return std::nullopt;
+    std::optional<Box4> bound;
+    const auto absorb = [&](const Box4 &box) {
+        bound = bound ? unite_box4(*bound, box) : box;
+    };
+    const auto absorb_local = [&](double lx, double ly) {
+        const auto [dx, dy] = turn_point(lx, ly, rot);
+        absorb({ix + dx, iy + dy, ix + dx, iy + dy});
+    };
+    const auto read_xy = [](const SexprList &lst, const char *key, double &x, double &y) {
+        const SexprList *pt = find_sub_list(lst, key);
+        if (!pt || pt->size() <= 2 || !std::holds_alternative<double>((*pt)[1].v) ||
+            !std::holds_alternative<double>((*pt)[2].v))
+            return false;
+        x = std::get<double>((*pt)[1].v);
+        y = std::get<double>((*pt)[2].v);
+        return true;
+    };
+    for (const Sexpr &entry : std::get<SexprList>(doc.v)) {
+        const auto *lst = std::get_if<SexprList>(&entry.v);
+        if (!lst || lst->empty()) continue;
+        const std::string kind = sexpr_token((*lst)[0]);
+        if (kind != "fp_line" && kind != "fp_rect" && kind != "fp_poly" &&
+            kind != "fp_circle" && kind != "fp_arc")
+            continue;
+        const SexprList *lay = find_sub_list(*lst, "layer");
+        if (!lay || lay->size() < 2) continue;
+        const std::string lname = sexpr_token((*lay)[1]);
+        if (lname != "F.Fab" && lname != "B.Fab") continue;
+        if (kind == "fp_rect") {
+            double sx = 0.0, sy = 0.0, ex = 0.0, ey = 0.0;
+            if (!read_xy(*lst, "start", sx, sy) || !read_xy(*lst, "end", ex, ey)) continue;
+            absorb_local(sx, sy);
+            absorb_local(ex, sy);
+            absorb_local(ex, ey);
+            absorb_local(sx, ey);
+        } else if (kind == "fp_circle") {
+            double cx = 0.0, cy = 0.0, ex = 0.0, ey = 0.0;
+            if (!read_xy(*lst, "center", cx, cy) || !read_xy(*lst, "end", ex, ey)) continue;
+            const auto [dx, dy] = turn_point(cx, cy, rot);
+            const double rad = std::hypot(ex - cx, ey - cy);
+            absorb({ix + dx - rad, iy + dy - rad, ix + dx + rad, iy + dy + rad});
+        } else if (kind == "fp_poly") {
+            if (const SexprList *pts = find_sub_list(*lst, "pts")) {
+                for (const Sexpr &pt : *pts) {
+                    if (!tag(pt, "xy")) continue;
+                    const auto &xy = std::get<SexprList>(pt.v);
+                    if (xy.size() > 2 && std::holds_alternative<double>(xy[1].v) &&
+                        std::holds_alternative<double>(xy[2].v))
+                        absorb_local(std::get<double>(xy[1].v), std::get<double>(xy[2].v));
+                }
+            }
+        } else {
+            double px = 0.0, py = 0.0;
+            for (const char *key : {"start", "mid", "end"})
+                if (read_xy(*lst, key, px, py)) absorb_local(px, py);
+        }
+    }
+    return bound;
 }
 
 const std::string silk_layer_suffix = ".SilkS";
@@ -230,11 +333,13 @@ std::vector<ViaObstacle> thermal_obstacles(const PcbCheckModel &m, const PcbEmit
     // Scan each immutable source once per render, never cache by a mutable path.
     using Pads = decltype(scan_mod_pads(Sexpr{}));
     std::map<const PcbCheckFootprint *, Pads> scans;
-    using Opticals = std::vector<std::pair<bool, double>>;
+    using Opticals = std::vector<PadOpticalInfo>;
     std::map<const PcbCheckFootprint *, Opticals> optical_scans;
-    // Through-vias must clear pads on both faces. Footprint origins do not
-    // bound pad extent: connectors and offset-origin footprints can reach far
-    // beyond them. Prepare actual world geometry once, shared by all subjects.
+    struct IndPadSpan {
+        Box4 bound{};
+        int face = 0;
+        bool same_face = true;
+    };
     std::vector<ViaObstacle> obstacles;
     for (const auto &other : m.insts) {
         if (!other.mod)
@@ -247,8 +352,13 @@ std::vector<ViaObstacle> thermal_obstacles(const PcbCheckModel &m, const PcbEmit
             opt_found = optical_scans.emplace(other.mod.get(), scan_pad_optical_info(other.mod->document)).first;
         const bool fiducial_inst = (other.part_class.has_value() && *other.part_class == PartClass::fiducial) ||
                                    starts(other.ref, "FID");
+        const bool inductor_inst = (other.part_class.has_value() && *other.part_class == PartClass::inductor) ||
+                                   (other.ref.size() >= 2 && other.ref[0] == 'L' &&
+                                    std::isdigit(static_cast<unsigned char>(other.ref[1])) != 0);
         const auto &mod_opt = opt_found->second;
         std::size_t pad_idx = 0;
+        bool any_drilled = false;
+        std::map<std::string, IndPadSpan> ind_smd_pads;
         std::vector<ViaObstacle> pads;
         for (const auto &[name, x, y, rot, w, h, drill] : found->second) {
             const std::size_t idx = pad_idx++;
@@ -256,18 +366,80 @@ std::vector<ViaObstacle> thermal_obstacles(const PcbCheckModel &m, const PcbEmit
             auto [hx, hy] = pad_half_extent(w, h, other.rotation + rot);
             auto net = other.pad_nets.find(name);
             const std::string net_name = net == other.pad_nets.end() ? "" : net->second.second;
-            const bool is_circle = idx < mod_opt.size() && mod_opt[idx].first;
-            const double mask_margin = idx < mod_opt.size() ? mod_opt[idx].second : 0.0;
-            if (net_name.empty() && drill <= 0.0 && (fiducial_inst || (is_circle && mask_margin > 0.0))) {
-                const double optical = std::max(mask_margin, fiducial_optical_margin_mm.value);
-                hx += optical;
-                hy += optical;
+            const PadOpticalInfo info = idx < mod_opt.size() ? mod_opt[idx] : PadOpticalInfo{};
+            const bool drilled = drill > 0.0 || info.drilled;
+            if (drilled) any_drilled = true;
+            if (inductor_inst && !drilled && (info.front_cu != info.back_cu)) {
+                const Box4 pbox{wx - hx, wy - hy, wx + hx, wy + hy};
+                const int face = info.front_cu ? 0 : 1;
+                const auto [it, fresh] = ind_smd_pads.emplace(name, IndPadSpan{pbox, face, true});
+                if (!fresh) {
+                    it->second.bound = unite_box4(it->second.bound, pbox);
+                    if (it->second.face != face) it->second.same_face = false;
+                }
+            }
+            if (net_name.empty() && !drilled && (fiducial_inst || (info.is_circle && info.mask_margin > 0.0))) {
+                const double optical = std::max(info.mask_margin, fiducial_optical_margin_mm.value);
+                const double route_clear =
+                    std::max(info.clearance, std::max(p.default_clearance, p.power_clearance)) + optical;
+                const double extra = std::max(optical, route_clear - p.thermal_via_clear);
+                hx += extra;
+                hy += extra;
+            } else if (net_name != thermal_ground_net() && info.clearance > p.thermal_via_clear) {
+                const double extra = info.clearance - p.thermal_via_clear;
+                hx += extra;
+                hy += extra;
             }
             pads.push_back({wx, wy, hx, hy, net_name, drill, other.ref + "." + name});
         }
         const std::vector<ViaObstacle> escapes = escape_obstacles(pads, p);
         obstacles.insert(obstacles.end(), pads.begin(), pads.end());
         obstacles.insert(obstacles.end(), escapes.begin(), escapes.end());
+        if (inductor_inst && !any_drilled && ind_smd_pads.size() == 2) {
+            const IndPadSpan &first_pad = ind_smd_pads.begin()->second;
+            const IndPadSpan &second_pad = std::next(ind_smd_pads.begin())->second;
+            if (first_pad.same_face && second_pad.same_face && first_pad.face == second_pad.face) {
+                const Box4 total = unite_box4(first_pad.bound, second_pad.bound);
+                const double span = std::max(total.x1 - total.x0, total.y1 - total.y0);
+                const double gap_x =
+                    std::max(second_pad.bound.x0 - first_pad.bound.x1, first_pad.bound.x0 - second_pad.bound.x1);
+                const double gap_y =
+                    std::max(second_pad.bound.y0 - first_pad.bound.y1, first_pad.bound.y0 - second_pad.bound.y1);
+                const double inset = p.default_clearance / 2.0;
+                std::optional<Box4> core;
+                if (span >= inductor_keepout_min_span_mm.value) {
+                    if (gap_x >= gap_y && gap_x >= inductor_keepout_min_gap_mm.value) {
+                        const double x0 = std::min(first_pad.bound.x1, second_pad.bound.x1) + inset;
+                        const double x1 = std::max(first_pad.bound.x0, second_pad.bound.x0) - inset;
+                        const double y0 = std::min(first_pad.bound.y0, second_pad.bound.y0);
+                        const double y1 = std::max(first_pad.bound.y1, second_pad.bound.y1);
+                        if (x0 < x1 && y0 < y1) core = Box4{x0, y0, x1, y1};
+                    } else if (gap_y >= inductor_keepout_min_gap_mm.value) {
+                        const double x0 = std::min(first_pad.bound.x0, second_pad.bound.x0);
+                        const double x1 = std::max(first_pad.bound.x1, second_pad.bound.x1);
+                        const double y0 = std::min(first_pad.bound.y1, second_pad.bound.y1) + inset;
+                        const double y1 = std::max(first_pad.bound.y0, second_pad.bound.y0) - inset;
+                        if (x0 < x1 && y0 < y1) core = Box4{x0, y0, x1, y1};
+                    }
+                }
+                if (core) {
+                    const std::optional<Box4> fab_bound =
+                        scan_fab_body_box(other.mod->document, other.x, other.y, other.rotation);
+                    Box4 body = fab_bound ? unite_box4(*fab_bound, *core) : total;
+                    if (m.board_w > 0.0 && m.board_h > 0.0) {
+                        body.x0 = std::max(body.x0, m.origin_x);
+                        body.y0 = std::max(body.y0, m.origin_y);
+                        body.x1 = std::min(body.x1, m.origin_x + m.board_w);
+                        body.y1 = std::min(body.y1, m.origin_y + m.board_h);
+                    }
+                    if (body.x0 < body.x1 && body.y0 < body.y1) {
+                        obstacles.push_back({(body.x0 + body.x1) / 2.0, (body.y0 + body.y1) / 2.0,
+                                             (body.x1 - body.x0) / 2.0, (body.y1 - body.y0) / 2.0,
+                                             "", 0.0, "inductor_core_keepout_" + other.ref});
+                    }
+                }
+            }
+        }
     }
     for (const auto &c : m.copper)
         if (c.kind == "via") {

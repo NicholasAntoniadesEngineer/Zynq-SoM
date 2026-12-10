@@ -285,10 +285,15 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
                     }))
             continue;
         if (attempt({"4", rule.source, subject, "widen every side one step at a time and reseat"}, [&] {
+            const std::vector<char> under = owned_under(problem, rule.anchor);
             for (std::size_t step = 0; step < static_cast<std::size_t>(constants::widen_steps.value); ++step) {
                 for (const Side side : {Side::north, Side::south, Side::west, Side::east})
-                    widen(kernel, settings, side, settings.first_step);
+                    if (!widen(kernel, settings, side, settings.first_step)) open_side(kernel, settings, side, settings.first_step);
                 if (seat_faced(kernel, rule, coarse, wide, true, aside)) return true;
+                const Snapshot before_rebuild = kernel.snapshot();
+                const ConstructReport rebuilt = construct_owned(kernel, settings.pitch, static_cast<Nm>(constants::construct_reach.value), false, &under);
+                if (rebuilt.unseated.empty() && faced()) return true;
+                kernel.restore(before_rebuild);
             }
             return false;
         }))
@@ -298,7 +303,7 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
             std::vector<std::size_t> relaxed;
             for (std::size_t ri = 0; ri < problem.constraints.pad_gaps.size(); ++ri) {
                 const PadGap& hold = problem.constraints.pad_gaps[ri];
-                if (!hold.derived || !hold.rigid || hold.path || hold.sense != Sense::at_most) continue;
+                if (!hold.derived || !hold.rigid || (hold.path && !rule.path) || hold.sense != Sense::at_most) continue;
                 if (hold.member == rule.member || hold.anchor == rule.member) relaxed.push_back(ri);
             }
             if (relaxed.empty()) return false;
@@ -310,7 +315,14 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
                 kernel.set_derived_hold(ri, std::max(kernel.pad_gap_limit(ri), board_span));
             const bool seated = seat_faced(kernel, rule, settings.pitch, near, false, aside) ||
                                 seat_faced(kernel, rule, settings.pitch, near, true, aside) ||
-                                seat_faced(kernel, rule, coarse, wide, true, aside);
+                                seat_faced(kernel, rule, coarse, wide, true, aside) || [&] {
+                                    const Snapshot before_rebuild = kernel.snapshot();
+                                    const std::vector<char> under = owned_under(problem, rule.anchor);
+                                    const ConstructReport rebuilt = construct_owned(kernel, settings.pitch, static_cast<Nm>(constants::construct_reach.value), false, &under);
+                                    if (rebuilt.unseated.empty() && faced()) return true;
+                                    kernel.restore(before_rebuild);
+                                    return false;
+                                }();
             if (!seated) return false;
             const Nm slack = hold_policy().hold_slack;
             for (const std::size_t ri : relaxed) {
@@ -332,12 +344,15 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
         if (!kernel.movable_alone(part) && !kernel.release(part)) return false;
         const Pose from = kernel.placement()[part];
         std::size_t tries = 0;
+        std::size_t probe_scans = 0;
+        const std::size_t probe_cap = static_cast<std::size_t>(constants::evict_probe_scans.value);
         for (const Point by : seat_ring(pitch, radius, {0, 0}))
             for (int quarter = 0; quarter < turn_count; ++quarter) {
                 const Pose pose{shifted(from.at, by), combined(from.turn, static_cast<Turn>(quarter)), target};
                 if (kernel.crowds_escape(part, pose)) continue;
                 if (kernel.move(part, pose)) return true;
-                if (evict && tries < static_cast<std::size_t>(constants::evict_tries.value)) {
+                if (evict && tries < static_cast<std::size_t>(constants::evict_tries.value) && probe_scans < probe_cap) {
+                    ++probe_scans;
                     const Probe probe = kernel.probe({{part, pose}});
                     if (probe.placeable && !probe.blockers.empty()) {
                         ++tries;
@@ -1713,6 +1728,7 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
     SqueezeOptions settings = default_squeeze();
     settings.order = choice.order;
     settings.plan_skip = choice.plan_skip;
+    settings.workers = choice.workers > 0 ? choice.workers : static_cast<std::size_t>(constants::squeeze_workers.value);
     Placement placement = handed;
     Board seated_board;
     {
@@ -1735,7 +1751,8 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
                 rule.limit = std::max(rule.limit, std::max(rule.reach, pad_gap_length(problem, rule, placement)) + slack);
     }
     for (PadGap& rule : problem.constraints.pad_gaps)
-        if (rule.path && rule.derived && rule.rigid)
+        if (rule.path && rule.derived && rule.rigid &&
+            pair_faced_under(problem, seated_board, rule.anchor, placement[rule.anchor], rule.member, placement[rule.member], rule.or_under))
             rule.limit = std::min(rule.limit, std::max(rule.reach, pad_gap_length(problem, rule, placement)) + hold_policy().hold_slack);
     const Problem dense = without_density(problem);
     Kernel attracted(dense, placement);
@@ -1901,14 +1918,17 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
                 }
             }
             const std::size_t evict_budget = static_cast<std::size_t>(constants::evict_tries.value);
+            const std::size_t probe_cap = static_cast<std::size_t>(constants::evict_probe_scans.value);
             for (const Face target_face : faces) {
                 for (const std::vector<Point>* ring : {&near_ring, &wide_ring}) {
                     std::size_t tries = 0;
+                    std::size_t probe_scans = 0;
                     for (const Point by : *ring) {
-                        if (tries >= evict_budget) break;
-                        for (int turn = 0; turn < turn_count && tries < evict_budget; ++turn) {
+                        if (tries >= evict_budget || probe_scans >= probe_cap) break;
+                        for (int turn = 0; turn < turn_count && tries < evict_budget && probe_scans < probe_cap; ++turn) {
                             const Pose pose{shifted(owner_pose.at, by), static_cast<Turn>(turn), target_face};
                             if (target_face == Face::bottom && kernel.crowds_escape(part, pose)) continue;
+                            ++probe_scans;
                             const Probe probe = kernel.probe({{part, pose}});
                             if (!probe.placeable || probe.blockers.empty()) continue;
                             const bool evictable = std::all_of(

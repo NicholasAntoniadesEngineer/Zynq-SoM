@@ -49,12 +49,14 @@ constexpr NamedConstant dfm_angle_decimals{"dfm_angle_decimals", 1, "digits", "d
     "decimal digits formatted for interior bend angles in DFM audit findings"};
 constexpr NamedConstant dfm_min_ring_search{"dfm_min_ring_search", 8, "cells", "policy",
     "maximum expanding spatial ring radius before falling back to full scan for nearest ground return"};
+constexpr NamedConstant dfm_default_roundrect_ratio{"dfm_default_roundrect_ratio", 0.25, "ratio", "standard",
+    "default KiCad corner radius ratio of a roundrect pad when roundrect_rratio is omitted"};
 [[maybe_unused]] constexpr std::array pcb_dfm_internal_registry{
     dfm_cell_mm, dfm_geom_eps_mm, dfm_anchor_tol_mm, dfm_rad_to_deg,
     dfm_deg_to_rad, dfm_default_text_size_mm, dfm_default_stroke_mm,
     dfm_text_stroke_ratio, dfm_multiline_pitch, dfm_utf8_cont_mask,
     dfm_utf8_cont_value, dfm_report_decimals, dfm_angle_decimals,
-    dfm_min_ring_search};
+    dfm_min_ring_search, dfm_default_roundrect_ratio};
 
 struct DfmCellHash {
     std::size_t operator()(const std::pair<layout::Nm, layout::Nm>& k) const noexcept {
@@ -186,6 +188,10 @@ bool is_power_net(const std::string& name) {
     if (name.front() == '+') return true;
     return name == "VBUS" || name == "VBAT" || name == "VIN" ||
            starts(name, "VCC") || starts(name, "VDD") || starts(name, "PWR");
+}
+
+bool is_power_class(const std::string& name) {
+    return is_power_net(name) || pcb_classify_net(name) == "POWER";
 }
 
 bool is_cap_footprint(const std::string& ref, const std::string& fp_name) {
@@ -365,10 +371,21 @@ struct ViaRec {
     std::set<std::string> layers;
 };
 
+enum class PadShape { rect, circle, oval, roundrect, custom, other };
+
+struct PadPoly {
+    std::vector<std::pair<double, double>> pts;
+    double half_width = 0.0;
+};
+
 struct PadRec {
     std::string ref;
     std::string pad_num;
     std::string pad_type;
+    PadShape shape = PadShape::rect;
+    double rratio = dfm_default_roundrect_ratio.value;
+    bool anchor_circle = false;
+    std::vector<PadPoly> polys;
     double x = 0.0;
     double y = 0.0;
     double rot = 0.0;
@@ -472,6 +489,141 @@ std::optional<Box4> zone_poly_bbox(const Sexpr& zone_node) {
         }
     }
     return bbox;
+}
+
+PadShape parse_pad_shape(const std::string& s) {
+    if (s == "rect") return PadShape::rect;
+    if (s == "circle") return PadShape::circle;
+    if (s == "oval") return PadShape::oval;
+    if (s == "roundrect") return PadShape::roundrect;
+    if (s == "custom") return PadShape::custom;
+    return PadShape::other;
+}
+
+double explicit_width(const Sexpr& node) {
+    if (const SexprList* st = child(node, "stroke")) {
+        for (const Sexpr& item : *st) {
+            if (!tag(item, "width")) continue;
+            const SexprList* w = list(item);
+            double val = 0.0;
+            if (w && w->size() > 1 && try_num((*w)[1], val) && val > 0.0) return val;
+        }
+    }
+    if (const SexprList* w = child(node, "width")) {
+        double val = 0.0;
+        if (w->size() > 1 && try_num((*w)[1], val) && val > 0.0) return val;
+    }
+    return 0.0;
+}
+
+void parse_pad_primitives(const Sexpr& pad_node, std::vector<PadPoly>& out) {
+    const SexprList* prims = child(pad_node, "primitives");
+    if (!prims) return;
+    for (const Sexpr& item : *prims) {
+        PadPoly poly;
+        poly.half_width = explicit_width(item) / 2.0;
+        if (tag(item, "gr_poly")) {
+            const SexprList* pts = child(item, "pts");
+            if (!pts) continue;
+            for (const Sexpr& pt : *pts) {
+                if (!tag(pt, "xy")) continue;
+                const SexprList* xy_l = list(pt);
+                double x = 0.0, y = 0.0;
+                if (xy_l && xy_l->size() > 2 && try_num((*xy_l)[1], x) && try_num((*xy_l)[2], y))
+                    poly.pts.emplace_back(x, y);
+            }
+        } else if (tag(item, "gr_rect")) {
+            double ax = 0.0, ay = 0.0, bx = 0.0, by = 0.0;
+            if (!read_xy(item, "start", ax, ay) || !read_xy(item, "end", bx, by)) continue;
+            poly.pts = {{ax, ay}, {bx, ay}, {bx, by}, {ax, by}};
+        } else if (tag(item, "gr_line")) {
+            double ax = 0.0, ay = 0.0, bx = 0.0, by = 0.0;
+            if (!read_xy(item, "start", ax, ay) || !read_xy(item, "end", bx, by)) continue;
+            poly.pts = {{ax, ay}, {bx, by}};
+        } else if (tag(item, "gr_circle")) {
+            double cx = 0.0, cy = 0.0, ex = 0.0, ey = 0.0;
+            if (!read_xy(item, "center", cx, cy) || !read_xy(item, "end", ex, ey)) continue;
+            poly.pts = {{cx, cy}};
+            poly.half_width += std::hypot(ex - cx, ey - cy);
+        } else {
+            continue;
+        }
+        if (!poly.pts.empty()) out.push_back(std::move(poly));
+    }
+}
+
+double rect_sdf(double lx, double ly, double hw, double hh) {
+    const double ox = std::fabs(lx) - hw;
+    const double oy = std::fabs(ly) - hh;
+    if (ox > 0.0 || oy > 0.0) return std::hypot(std::max(ox, 0.0), std::max(oy, 0.0));
+    return std::max(ox, oy);
+}
+
+double point_segment_dist(double px, double py, double ax, double ay, double bx, double by, double eps) {
+    const double dx = bx - ax;
+    const double dy = by - ay;
+    const double len2 = dx * dx + dy * dy;
+    if (len2 <= eps * eps) return std::hypot(px - ax, py - ay);
+    const double t = std::clamp(((px - ax) * dx + (py - ay) * dy) / len2, 0.0, 1.0);
+    return std::hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+bool point_in_poly(const std::vector<std::pair<double, double>>& pts, double x, double y) {
+    bool inside = false;
+    const std::size_t n = pts.size();
+    for (std::size_t i = 0, j = n - 1; i < n; j = i++) {
+        const double xi = pts[i].first;
+        const double yi = pts[i].second;
+        const double xj = pts[j].first;
+        const double yj = pts[j].second;
+        if ((yi > y) != (yj > y)) {
+            const double cross_x = xi + (y - yi) * (xj - xi) / (yj - yi);
+            if (x < cross_x) inside = !inside;
+        }
+    }
+    return inside;
+}
+
+double poly_sdf(const PadPoly& poly, double x, double y, double eps) {
+    const std::size_t n = poly.pts.size();
+    if (n == 0) return std::numeric_limits<double>::infinity();
+    double best = std::numeric_limits<double>::infinity();
+    if (n == 1) {
+        best = std::hypot(x - poly.pts[0].first, y - poly.pts[0].second);
+    } else {
+        for (std::size_t i = 0; i < n; ++i) {
+            const auto& a = poly.pts[i];
+            const auto& b = poly.pts[(i + 1) % n];
+            best = std::min(best, point_segment_dist(x, y, a.first, a.second, b.first, b.second, eps));
+        }
+    }
+    const bool inside = n > 2 && point_in_poly(poly.pts, x, y);
+    return (inside ? -best : best) - poly.half_width;
+}
+
+double roundrect_sdf(double lx, double ly, double hw, double hh, double cr) {
+    const double r = std::clamp(cr, 0.0, std::min(hw, hh));
+    return rect_sdf(lx, ly, hw - r, hh - r) - r;
+}
+
+double pad_sdf(const PadRec& p, double wx, double wy, double eps) {
+    const auto [lx, ly] = turn_point(wx - p.x, wy - p.y, -p.rot);
+    const double hw = p.sw / 2.0;
+    const double hh = p.sh / 2.0;
+    if (p.shape == PadShape::circle) return std::hypot(lx, ly) - hw;
+    if (p.shape == PadShape::oval) return roundrect_sdf(lx, ly, hw, hh, std::min(hw, hh));
+    if (p.shape == PadShape::roundrect) return roundrect_sdf(lx, ly, hw, hh, std::min(p.sw, p.sh) * p.rratio);
+    double s = (p.shape == PadShape::custom && p.anchor_circle)
+        ? std::hypot(lx, ly) - std::min(hw, hh)
+        : rect_sdf(lx, ly, hw, hh);
+    if (p.shape == PadShape::custom) {
+        for (const PadPoly& poly : p.polys) s = std::min(s, poly_sdf(poly, lx, ly, eps));
+    }
+    return s;
+}
+
+bool pad_anchors_point(const PadRec& p, double wx, double wy, double tol, double eps) {
+    return pad_sdf(p, wx, wy, eps) <= tol;
 }
 
 bool via_touches_layer(const ViaRec& v, const std::string& layer) {
@@ -757,6 +909,21 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
                 p.ref = ref;
                 p.pad_num = try_str((*pl)[1]);
                 p.pad_type = try_str((*pl)[2]);
+                if (pl->size() > 2 + 1) p.shape = parse_pad_shape(try_str((*pl)[2 + 1]));
+                if (const SexprList* rr = child(sub, "roundrect_rratio"); rr && rr->size() > 1) {
+                    double rv = 0.0;
+                    if (try_num((*rr)[1], rv)) p.rratio = std::clamp(rv, 0.0, 1.0 / 2.0);
+                }
+                if (p.shape == PadShape::custom) {
+                    parse_pad_primitives(sub, p.polys);
+                    if (const SexprList* opts = child(sub, "options")) {
+                        for (const Sexpr& opt : *opts) {
+                            if (!tag(opt, "anchor")) continue;
+                            const SexprList* al = list(opt);
+                            if (al && al->size() > 1 && try_str((*al)[1]) == "circle") p.anchor_circle = true;
+                        }
+                    }
+                }
                 double px = 0.0, py = 0.0, prot = 0.0;
                 if (!read_at(sub, px, py, prot) || !read_xy(sub, "size", p.sw, p.sh)) continue;
                 const auto [dx, dy] = turn_point(px, py, frot);
@@ -791,6 +958,15 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
                 }
                 const auto [hx, hy] = rotated_half_extent(std::max(p.sw, p.drill), std::max(p.sh, p.drill), p.rot);
                 p.aabb = {p.x - hx, p.y - hy, p.x + hx, p.y + hy};
+                for (const PadPoly& poly : p.polys) {
+                    for (const auto& [qx, qy] : poly.pts) {
+                        const auto [wx, wy] = turn_point(qx, qy, p.rot);
+                        p.aabb.x0 = std::min(p.aabb.x0, p.x + wx - poly.half_width);
+                        p.aabb.y0 = std::min(p.aabb.y0, p.y + wy - poly.half_width);
+                        p.aabb.x1 = std::max(p.aabb.x1, p.x + wx + poly.half_width);
+                        p.aabb.y1 = std::max(p.aabb.y1, p.y + wy + poly.half_width);
+                    }
+                }
                 p.mask_aabb = grow_box(p.aabb, p.mask_margin);
                 const std::size_t pidx = pads.size();
                 pads.push_back(std::move(p));
@@ -820,8 +996,6 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
     res.vias_checked = static_cast<int>(vias.size());
     res.pads_checked = static_cast<int>(pads.size());
 
-    DfmSpatialGrid smd_grid;
-    smd_grid.init();
     DfmSpatialGrid via_grid;
     via_grid.init();
     std::array<DfmSpatialGrid, 2> pad_side_grid;
@@ -830,7 +1004,6 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
 
     for (std::size_t i = 0; i < pads.size(); ++i) {
         const PadRec& p = pads[i];
-        if (p.is_smd) smd_grid.insert(i, p.aabb);
         if (p.on_front) pad_side_grid[0].insert(i, p.mask_aabb);
         if (p.on_back) pad_side_grid[1].insert(i, p.mask_aabb);
         if (p.drill > 0.0) holes.push_back({p.ref + "." + p.pad_num, p.x, p.y, p.drill});
@@ -843,21 +1016,56 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
     }
 
     std::vector<std::size_t> cand;
+    std::vector<std::size_t> side_cand;
+    std::vector<std::uint32_t> pad_seen(pads.size(), 0);
+    std::uint32_t via_gen = 0;
+    const double max_dam = std::max({policy.mask_dam_mm, policy.foreign_mask_dam_mm, policy.power_foreign_mask_dam_mm});
     for (const ViaRec& v : vias) {
         if (v.net_key == 0 || v.size <= 0.0) continue;
         const double vr = v.size / 2.0;
-        const double reach = vr + policy.mask_dam_mm + eps;
-        smd_grid.query({v.x - reach, v.y - reach, v.x + reach, v.y + reach}, cand);
+        const double reach = vr + max_dam + eps;
+        const Box4 query_b{v.x - reach, v.y - reach, v.x + reach, v.y + reach};
+        cand.clear();
+        ++via_gen;
+        if (via_gen == 0) {
+            std::fill(pad_seen.begin(), pad_seen.end(), 0);
+            via_gen = 1;
+        }
+        auto gather_side = [&](std::size_t side) {
+            pad_side_grid[side].query(query_b, side_cand);
+            for (const std::size_t pi : side_cand) {
+                if (pad_seen[pi] != via_gen) {
+                    pad_seen[pi] = via_gen;
+                    cand.push_back(pi);
+                }
+            }
+        };
+        if (v.on_front) gather_side(0);
+        if (v.on_back) gather_side(1);
+        const bool via_power = is_power_class(v.net_name);
         for (const std::size_t pi : cand) {
             const PadRec& p = pads[pi];
-            if (p.net_key != v.net_key) continue;
             if (!((v.on_front && p.on_front) || (v.on_back && p.on_back))) continue;
-            const auto [lx, ly] = turn_point(v.x - p.x, v.y - p.y, -p.rot);
-            const double ox = std::fabs(lx) - p.sw / 2.0;
-            const double oy = std::fabs(ly) - p.sh / 2.0;
-            if (ox > 0.0 || oy > 0.0) {
-                const double d_center = std::hypot(std::max(ox, 0.0), std::max(oy, 0.0));
-                const double rim_gap = d_center - vr;
+            if (p.net_key != v.net_key) {
+                if (p.net_key == 0) continue;
+                const double s = pad_sdf(p, v.x, v.y, eps);
+                const double foreign_gap = s - vr;
+                const double req_dam = (via_power || is_power_class(p.net_name))
+                    ? policy.power_foreign_mask_dam_mm
+                    : policy.foreign_mask_dam_mm;
+                if (foreign_gap < req_dam - eps) {
+                    ++res.mask_dam_sliver_count;
+                    res.errors.push_back("foreign mask dam sliver: via(" + v.net_name + ") @" + f(v.x, d_mm) + "," +
+                                         f(v.y, d_mm) + " gap=" + f(foreign_gap, d_mm) + "mm < " +
+                                         f(req_dam, d_mm) + "mm to " + p.ref + "." + p.pad_num +
+                                         "(" + p.net_name + ")");
+                }
+                continue;
+            }
+            if (!p.is_smd) continue;
+            const double s = pad_sdf(p, v.x, v.y, eps);
+            if (s > 0.0) {
+                const double rim_gap = s - vr;
                 if (rim_gap > eps && rim_gap < policy.mask_dam_mm - eps) {
                     ++res.mask_dam_sliver_count;
                     res.errors.push_back("mask dam sliver: via(" + v.net_name + ") @" + f(v.x, d_mm) + "," + f(v.y, d_mm) +
@@ -869,8 +1077,7 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
                                          " straddles " + p.ref + "." + p.pad_num);
                 }
             } else {
-                const double center_inset = std::min(-ox, -oy);
-                const double rim_inset = center_inset - vr;
+                const double rim_inset = -s - vr;
                 if (rim_inset >= policy.vip_edge_inset_mm - eps) {
                     ++res.clean_vip_count;
                 } else if (rim_inset >= -eps) {
@@ -967,9 +1174,7 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
                         for (const std::size_t pi : cand) {
                             const PadRec& p = pads[pi];
                             if (p.net_key != nk || !pad_touches_layer(p, layer)) continue;
-                            const auto [lx, ly] = turn_point(px - p.x, py - p.y, -p.rot);
-                            if (std::fabs(lx) <= p.sw / 2.0 + anchor_tol &&
-                                std::fabs(ly) <= p.sh / 2.0 + anchor_tol) {
+                            if (pad_anchors_point(p, px, py, anchor_tol, eps)) {
                                 anchored = true;
                                 break;
                             }
@@ -977,9 +1182,7 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
                     } else {
                         for (const PadRec& p : pads) {
                             if (!p.is_tht || p.net_key != nk) continue;
-                            const auto [lx, ly] = turn_point(px - p.x, py - p.y, -p.rot);
-                            if (std::fabs(lx) <= p.sw / 2.0 + anchor_tol &&
-                                std::fabs(ly) <= p.sh / 2.0 + anchor_tol) {
+                            if (pad_anchors_point(p, px, py, anchor_tol, eps)) {
                                 anchored = true;
                                 break;
                             }

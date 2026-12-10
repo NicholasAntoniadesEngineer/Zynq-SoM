@@ -1,5 +1,6 @@
 #include "schgen/layout_sink.hpp"
 #include "schgen/layout_squeeze.hpp"
+#include "schgen/layout_stage.hpp"
 
 #include <iostream>
 #include <string>
@@ -42,6 +43,8 @@ constexpr Point mark_site{24 * unit, 15 * unit};
 constexpr Point beside_site{24 * unit, 15 * unit};
 constexpr double pour_reach = 5.0;
 constexpr Point roof_site{7 * unit / 2, 79 * unit / 2}, shaft_site{7 * unit / 2, 15 * unit};
+constexpr std::size_t worker_count = 4;
+constexpr Nm tight_path_hold = unit / 2, path_reach = 4 * unit, low_height = unit;
 }
 
 void require(bool condition, const std::string& what) {
@@ -428,6 +431,107 @@ void balance_sinks_a_part_that_may_sit_under_its_top_bound_owner() {
             "without that allowance the guest stays on its owner's face");
 }
 
+void squeeze_best_workers_bit_exact_and_capped() {
+    Row first_row, parallel_row;
+    Kernel serial_kernel(first_row.scene.problem, first_row.scene.placement);
+    Kernel parallel_kernel(parallel_row.scene.problem, parallel_row.scene.placement);
+    SqueezeOptions serial_opts = default_squeeze();
+    serial_opts.workers = 1;
+    SqueezeOptions parallel_opts = default_squeeze();
+    parallel_opts.workers = fixture::worker_count;
+    const SqueezeReport serial_report = squeeze_best(serial_kernel, serial_opts);
+    const SqueezeReport parallel_report = squeeze_best(parallel_kernel, parallel_opts);
+    const std::size_t patience = static_cast<std::size_t>(constants::order_patience.value);
+    require(serial_report.after.outline() == parallel_report.after.outline(),
+            "squeeze_best workers=1 and workers=4 agree on final outline");
+    require(serial_kernel.placement() == parallel_kernel.placement(),
+            "squeeze_best workers=1 and workers=4 agree bit-exactly on placement");
+    require(serial_report.tried == parallel_report.tried,
+            "squeeze_best workers=1 and workers=4 evaluate the exact same order sequence");
+    require(parallel_report.tried.size() <= 2 * edge_count && parallel_report.tried.size() >= patience + 1,
+            "squeeze_best respects order_patience batch cap");
+}
+
+void search_choice_workers_propagates_cleanly() {
+    SearchChoice defaults;
+    require(defaults.workers == 0, "SearchChoice::workers defaults to 0");
+    Row serial_row, parallel_row;
+    SearchChoice one_worker = defaults;
+    one_worker.workers = 1;
+    SearchChoice four_workers = defaults;
+    four_workers.workers = fixture::worker_count;
+    const LaidProblem laid_one = lay_problem(serial_row.scene.problem, serial_row.scene.placement, LayFlags{}, one_worker);
+    const LaidProblem laid_four =
+        lay_problem(parallel_row.scene.problem, parallel_row.scene.placement, LayFlags{}, four_workers);
+    require(laid_one.board.outline() == laid_four.board.outline() && laid_one.placement == laid_four.placement,
+            "lay_problem with SearchChoice::workers=1 matches SearchChoice::workers=4");
+}
+
+void repair_start_recovers_opposite_face_path_hold() {
+    Scene scene(fixture::board_width, fixture::board_height);
+    const std::size_t reg = scene.add("U1", block(fixture::plug_half, fixture::plug_half), fixture::owner_site, true, false);
+    const std::size_t ind = scene.add("L1", block(fixture::cap_half, fixture::cap_half), fixture::owner_site, false, true);
+    scene.problem.parts[reg].part_class = schgen::PartClass::integrated_circuit;
+    scene.problem.parts[reg].top_only = true;
+    scene.problem.parts[ind].part_class = schgen::PartClass::inductor;
+    scene.placement[ind].face = Face::bottom;
+    PadGap soft{reg, ind, {0}, fixture::path_reach, Sense::at_most, "heavy-current path from U1 to L1", true, false,
+                fixture::path_reach, true, false, false, true, {0}};
+    scene.problem.constraints.soft_gaps.push_back(soft);
+    PadGap frozen_hold{reg, ind, {0}, fixture::tight_path_hold, Sense::at_most, "heavy-current path from U1 to L1",
+                       true, true, fixture::tight_path_hold, true, false, false, true, {0}};
+    scene.problem.constraints.pad_gaps.push_back(frozen_hold);
+    Kernel kernel(scene.problem, scene.placement);
+    require(kernel.violations().empty(), "opposite-face frozen path hold starts legal");
+    require(start_debt(kernel) > 0, "opposite-face heavy-current path starts in debt");
+    StageResult result;
+    repair_start(kernel, default_squeeze(), result, [](bool) {});
+    require(kernel.placement()[ind].face == Face::top,
+            "repair_start relaxes the frozen opposite-face path hold and moves L1 to U1's face");
+    require(start_debt(kernel) == 0 && kernel.violations().empty(),
+            "repair_start clears path debt with zero kernel violations");
+    kernel.verify();
+}
+
+void attract_prefers_same_face_for_non_module_and_bottom_under_module() {
+    {
+        Scene scene(fixture::board_width, fixture::board_height);
+        const std::size_t ic = scene.add("U1", block(fixture::plug_half, fixture::plug_half), fixture::owner_site, true, false);
+        const std::size_t cap = scene.add("C1", block(fixture::cap_half, fixture::cap_half), fixture::stray_site, false, true);
+        scene.problem.parts[ic].part_class = schgen::PartClass::integrated_circuit;
+        scene.problem.parts[cap].part_class = schgen::PartClass::capacitor;
+        scene.problem.parts[cap].height = fixture::low_height;
+        scene.problem.constraints.soft_gaps.push_back({ic, cap, {}, fixture::owner_limit, Sense::at_most, "bypass"});
+        Kernel kernel(scene.problem, scene.placement);
+        require(opposite_active_hits(kernel, cap, {fixture::owner_site, Turn::none, Face::bottom}) == 1,
+                "opposite_active_hits flags passive overlap opposite a non-module IC");
+        const AttractReport report = attract(kernel, fixture::seat_pitch, fixture::seat_reach);
+        require(report.met_after == 1 && kernel.violations().empty(), "attract seats bypass cap near non-module IC");
+        require(kernel.placement()[cap].face == Face::top,
+                "attract prefers same-face placement for a low-profile cap owned by a non-module IC");
+        require(opposite_active_hits(kernel, cap, kernel.placement()[cap]) == 0,
+                "same-face seated cap incurs zero opposite-active hits");
+    }
+    {
+        Scene scene(fixture::board_width, fixture::board_height);
+        const std::size_t mod =
+            scene.add("J1", block(fixture::plug_half, fixture::plug_half), fixture::owner_site, true, false);
+        const std::size_t cap = scene.add("C1", block(fixture::cap_half, fixture::cap_half), fixture::stray_site, false, true);
+        scene.problem.parts[mod].module = true;
+        scene.problem.parts[mod].part_class = schgen::PartClass::module_connector;
+        scene.problem.parts[cap].part_class = schgen::PartClass::capacitor;
+        scene.problem.parts[cap].height = fixture::low_height;
+        scene.problem.constraints.soft_gaps.push_back({mod, cap, {}, fixture::owner_limit, Sense::at_most, "bypass"});
+        Kernel kernel(scene.problem, scene.placement);
+        require(opposite_active_hits(kernel, cap, {fixture::owner_site, Turn::none, Face::bottom}) == 0,
+                "opposite_active_hits exempts module connectors");
+        const AttractReport report = attract(kernel, fixture::seat_pitch, fixture::seat_reach);
+        require(report.met_after == 1 && kernel.violations().empty(), "attract seats bypass cap under module connector");
+        require(kernel.placement()[cap].face == Face::bottom && kernel.placement()[cap].at == fixture::owner_site,
+                "attract prefers bottom-face placement directly under a module connector");
+    }
+}
+
 }
 
 int main() {
@@ -447,6 +551,10 @@ int main() {
         balance_exchanges_faces_with_a_stranger_underneath();
         balance_releases_a_face_bound_part_from_a_field();
         balance_sinks_a_part_that_may_sit_under_its_top_bound_owner();
+        squeeze_best_workers_bit_exact_and_capped();
+        search_choice_workers_propagates_cleanly();
+        repair_start_recovers_opposite_face_path_hold();
+        attract_prefers_same_face_for_non_module_and_bottom_under_module();
         std::cout << "layout squeeze contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

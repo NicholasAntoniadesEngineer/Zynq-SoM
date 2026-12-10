@@ -148,10 +148,11 @@ std::vector<Point> trim_polyline(const std::vector<Point>& pts, double trim_star
 void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, bool first_short_at_near,
               double prior_skew, std::optional<double> near_skew) {
     const double limit = static_cast<double>(most);
+    const double target = limit > 0.0 ? std::min(limit, constants::pair_target_skew.value) : 0.0;
     const double orig_gap = prior_skew + result.first_length - result.second_length;
-    const bool can_local = near_skew && result.runs.size() >= 2 && std::abs(*near_skew) > limit / 2.0;
+    const bool can_local = near_skew && result.runs.size() >= 2 && std::abs(*near_skew) > target / 2.0;
     const bool need_near = can_local && std::abs(*near_skew) > limit;
-    if (limit <= 0.0 || (std::abs(orig_gap) <= limit && !need_near)) return;
+    if (limit <= 0.0 || (std::abs(orig_gap) <= target && !need_near)) return;
     const double base_height = static_cast<double>(entry.pair_gap), flat = constants::pair_flat.value * static_cast<double>(entry.pair_width);
     const std::size_t max_mult = static_cast<std::size_t>(constants::pair_flat.value);
     const std::size_t soft_cap = std::min(max_mult, static_cast<std::size_t>(constants::pair_bump_cap.value));
@@ -280,13 +281,13 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
         restore();
         double gap = orig_gap;
         double near_rem = near_skew ? *near_skew : 0.0;
-        if (std::abs(gap) <= limit) return {std::abs(gap), near_skew ? std::max(std::abs(near_rem), std::abs(gap)) : std::abs(gap)};
+        if (std::abs(gap) <= target) return {std::abs(gap), near_skew ? std::max(std::abs(near_rem), std::abs(gap)) : std::abs(gap)};
         const bool lengthen_first = gap < 0.0;
         const bool from_near = lengthen_first == first_short_at_near;
-        for (std::size_t step = 0; step < result.runs.size() && std::abs(gap) > limit / 2.0; ++step) {
+        for (std::size_t step = 0; step < result.runs.size() && std::abs(gap) > target / 2.0; ++step) {
             const std::size_t run_index = from_near ? step : result.runs.size() - 1 - step;
             double added = 0.0;
-            if (bump_run(run_index, lengthen_first, from_near, cap, std::abs(gap) - limit / 2.0, added)) {
+            if (bump_run(run_index, lengthen_first, from_near, cap, std::abs(gap) - target / 2.0, added)) {
                 const double signed_added = lengthen_first ? added : -added;
                 gap += signed_added;
                 if (from_near && step == 0) near_rem += signed_added;
@@ -300,7 +301,7 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
         double near_rem = *near_skew;
         std::vector<char> used(result.runs.size(), 0);
         const std::size_t near_end = result.runs.size() - 1;
-        for (std::size_t step = 0; step < near_end && std::abs(near_rem) > limit / 2.0; ++step) {
+        for (std::size_t step = 0; step < near_end && std::abs(near_rem) > target / 2.0; ++step) {
             const bool near_first = near_rem < 0.0;
             double added = 0.0;
             if (bump_run(step, near_first, true, cap, std::abs(near_rem), added)) {
@@ -310,12 +311,12 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
                 gap += signed_added;
             }
         }
-        if (std::abs(gap) > limit / 2.0) {
+        if (std::abs(gap) > target / 2.0) {
             const bool far_first = gap < 0.0;
-            for (std::size_t step = result.runs.size(); step-- > 0 && std::abs(gap) > limit / 2.0;) {
+            for (std::size_t step = result.runs.size(); step-- > 0 && std::abs(gap) > target / 2.0;) {
                 if (used[step]) continue;
                 double added = 0.0;
-                if (bump_run(step, far_first, false, cap, std::abs(gap) - limit / 2.0, added)) {
+                if (bump_run(step, far_first, false, cap, std::abs(gap) - target / 2.0, added)) {
                     used[step] = 1;
                     gap += far_first ? added : -added;
                 }
@@ -341,9 +342,9 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
                 best_cap = cap;
                 best_local = true;
             }
-            if (best_score.abs_gap <= limit && best_score.peak_phase <= limit) return;
+            if (best_score.abs_gap <= target && best_score.peak_phase <= limit) return;
         }
-        if (std::abs(orig_gap) > limit) {
+        if (std::abs(orig_gap) > target) {
             const Score single_score = run_single(cap);
             last_cap = cap;
             last_local = false;
@@ -352,7 +353,7 @@ void even_out(World& world, const NetClass& entry, Nm most, PairResult& result, 
                 best_cap = cap;
                 best_local = false;
             }
-            if (best_score.abs_gap <= limit && (!can_local || best_score.peak_phase <= limit)) return;
+            if (best_score.abs_gap <= target && (!can_local || best_score.peak_phase <= limit)) return;
         }
     }
     if (best_cap == 0) {
@@ -404,7 +405,11 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         ends.near_second_tip ? *ends.near_second_tip : tip(ends.near_second),
         ends.far_first_tip ? *ends.far_first_tip : tip(ends.far_first),
         ends.far_second_tip ? *ends.far_second_tip : tip(ends.far_second)};
-    const auto gate_of = [&](const std::vector<std::size_t>& first_items, const std::vector<std::size_t>& second_items) {
+    const auto mid_of = [&](const std::vector<std::size_t>& a, const std::vector<std::size_t>& b) {
+        const Point pa = centre_of(world.item(a.front())), pb = centre_of(world.item(b.front()));
+        return Point{(pa.x + pb.x) / 2, (pa.y + pb.y) / 2};
+    };
+    const auto gate_of = [&](const std::vector<std::size_t>& first_items, const std::vector<std::size_t>& second_items, Point opposite_mid) {
         PairGate gate;
         const auto lane_of = [&](int net, const std::vector<std::size_t>& items) -> const Lane* {
             for (const Lane& lane : setup.lanes)
@@ -423,12 +428,15 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         const Point way{sign(one_out.x - one->mouth.x), sign(one_out.y - one->mouth.y)};
         if (way.x != sign(two_out.x - two->mouth.x) || way.y != sign(two_out.y - two->mouth.y) || (way.x != 0) == (way.y != 0)) return gate;
         const Point first_pad = centre_of(world.item(first_items.front())), second_pad = centre_of(world.item(second_items.front()));
+        const Point near_mid{(first_pad.x + second_pad.x) / 2, (first_pad.y + second_pad.y) / 2};
+        const __int128 toward = static_cast<__int128>(way.x) * (opposite_mid.x - near_mid.x) + static_cast<__int128>(way.y) * (opposite_mid.y - near_mid.y);
+        if (toward < 0) return gate;
         const Shape between = capsule(first_pad, second_pad, 0);
         for (const Item& item : board.fixed)
             if (item.kind == ItemKind::pad && item.net != first && item.net != second && item.first <= one->layer && one->layer <= item.last && touching(between, item.shape)) return gate;
         gate.held = true;
         const Point mouth{(one_out.x + two_out.x) / 2 + way.x * setup.pitch, (one_out.y + two_out.y) / 2 + way.y * setup.pitch};
-        const double spent = length_of({(first_pad.x + second_pad.x) / 2, (first_pad.y + second_pad.y) / 2}, mouth);
+        const double spent = length_of(near_mid, mouth);
         const Nm past = static_cast<Nm>(std::llround(std::clamp(constants::breakout_reach.value - spent, 0.0, constants::pair_reach.value)));
         gate.inner = {(one->mouth.x + two->mouth.x) / 2, (one->mouth.y + two->mouth.y) / 2};
         gate.outer = {mouth.x + way.x * past, mouth.y + way.y * past};
@@ -446,7 +454,8 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         gate.second_lane = stretched(two->box);
         return gate;
     };
-    PairGate near_gate = gate_of(ends.near_first, ends.near_second), far_gate = gate_of(ends.far_first, ends.far_second);
+    const Point near_mid = mid_of(ends.near_first, ends.near_second), far_mid = mid_of(ends.far_first, ends.far_second);
+    PairGate near_gate = gate_of(ends.near_first, ends.near_second, far_mid), far_gate = gate_of(ends.far_first, ends.far_second, near_mid);
     const Nm reach = static_cast<Nm>(constants::pair_reach.value);
     const ViaKind& drilled = board.rules.vias[entry.via];
     const Nm apart_by = std::max({drilled.pad + entry.clearance, drilled.drill + board.rules.hole_spacing, (drilled.drill + drilled.pad) / 2 + board.rules.hole_clearance}) +
@@ -619,7 +628,8 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 first_line.back() = {first_line.back().x - shift.x, first_line.back().y - shift.y};
                 second_line.back() = {second_line.back().x - shift.x, second_line.back().y - shift.y};
             }
-            const auto track = [&](int net, Point a, Point b) { return Item{ItemKind::track, net, leg.layer, leg.layer, capsule(a, b, entry.pair_width / 2), 0, {}, 0}; };
+            const Nm pair_half = (std::max(entry.pair_width, board.rules.least_track) + 1) / 2;
+            const auto track = [&](int net, Point a, Point b) { return Item{ItemKind::track, net, leg.layer, leg.layer, capsule(a, b, pair_half), 0, {}, 0}; };
             if (index == 0) {
                 first_start = first_line.front();
                 second_start = second_line.front();

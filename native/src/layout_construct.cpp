@@ -214,11 +214,14 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
         const Nm corridor_penalty = static_cast<Nm>(constants::diff_corridor_penalty.value);
         const Nm sw_penalty = static_cast<Nm>(constants::sw_corridor_penalty.value);
         const Nm emi_penalty = static_cast<Nm>(constants::inductor_same_face_emi_penalty.value);
+        const Nm active_penalty = static_cast<Nm>(constants::opposite_active_penalty.value);
+        const auto active_boxes = opposite_active_boxes(kernel, part);
         const auto corridor_cost = [&](const Pose& pose) -> Nm {
             Nm penalty = static_cast<Nm>(under_field_sources(kernel, part, pose)) * sw_penalty;
             if (item.field_sensitive && !item.field_source)
                 penalty += static_cast<Nm>(same_face_emi_hits(kernel, part, pose)) * emi_penalty;
             penalty += static_cast<Nm>(local_loop_crosses(kernel, part, pose)) * sw_penalty;
+            penalty += static_cast<Nm>(count_opposite_active(active_boxes, gate_at(problem, part, pose), pose.face)) * active_penalty;
             if (pose.face != owner.face) return penalty;
             if (!diff_corridors.empty())
                 penalty += static_cast<Nm>(blocked_sw_corridors(problem, part, pose, owner.face, diff_corridors)) * corridor_penalty;

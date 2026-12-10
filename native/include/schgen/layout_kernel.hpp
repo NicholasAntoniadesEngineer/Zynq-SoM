@@ -21,7 +21,18 @@ inline constexpr NamedConstant mlcc_flex_min_width{"mlcc_flex_min_width", 1.15e6
     "minimum capacitor body-and-land width paired with mlcc_flex_min_span so 0603 packages remain exempt while 0805 and larger packages are guarded"};
 inline constexpr NamedConstant diff_opposite_face_gap{"diff_opposite_face_gap", 2.5e6, "nm", "policy",
     "minimum opposite-face courtyard clearance between two multi-pin parts sharing a differential pair so coupled breakout and two-via layer transitions have horizontal room"};
-inline constexpr std::array kernel_registry{hash_cell, key_shift, inductor_emi_fringe, mlcc_flex_min_span, mlcc_flex_min_width, diff_opposite_face_gap};
+inline constexpr NamedConstant inductor_connector_emi_fringe{"inductor_connector_emi_fringe", 2.0e6, "nm", "policy",
+    "courtyard clearance kept on both faces between a switching inductor and a module or fanout-subject connector whose high-speed or mating contacts couple to its stray field"};
+inline constexpr NamedConstant mounting_hole_standoff{"mounting_hole_standoff", 1.0e6, "nm", "physical",
+    "fastener head, washer and standoff clearance kept on both faces beyond the pad rim of a mounting hole"};
+inline constexpr NamedConstant mlcc_edge_clearance{"mlcc_edge_clearance", 1.0e6, "nm", "physical",
+    "minimum board-edge clearance for the pads and body of a surface-mount capacitor so depanelization and routing stress do not crack the ceramic"};
+inline constexpr NamedConstant tht_solder_clearance{"tht_solder_clearance", 0.8e6, "nm", "physical",
+    "minimum copper clearance between a plated through-hole land and an opposite-face surface-mount pad so the wave or selective solder fillet cannot bridge onto it"};
+inline constexpr NamedConstant ep_vip_min_span{"ep_vip_min_span", 2.0e6, "nm", "physical",
+    "minimum span on both axes of a plane-net exposed pad of a multi-pin IC that carries a two-by-two via-in-pad array, so no opposite-face part may stack under it"};
+inline constexpr std::array kernel_registry{hash_cell, key_shift, inductor_emi_fringe, mlcc_flex_min_span, mlcc_flex_min_width, diff_opposite_face_gap,
+                                            inductor_connector_emi_fringe, mounting_hole_standoff, mlcc_edge_clearance, tht_solder_clearance, ep_vip_min_span};
 }
 
 enum class Breach : std::uint8_t {
@@ -164,7 +175,7 @@ private:
         std::array<bool, edge_count> escape{};
         std::vector<Land> lands;
         std::vector<Box> named;
-        std::vector<Box> courts, holes;
+        std::vector<Box> courts, holes, ep_pads;
         std::vector<Disc> discs;
         std::optional<Box> pads, plug;
         std::vector<Point> via_sites;
@@ -187,6 +198,21 @@ private:
         bool has_second = false;
     };
     using Key = std::uint64_t;
+    struct StaticIndex {
+        std::vector<std::array<std::vector<ExitPad>, 2>> exit_pads;
+        std::unordered_map<Key, Nm> spacing_limits;
+        std::vector<std::size_t> part_group;
+        std::vector<std::vector<std::size_t>> group_cohesion, group_members, group_rules;
+        std::vector<GroupGapIds> group_gap_ids;
+        std::vector<std::optional<bool>> footprint_mirrors;
+        std::vector<std::vector<std::size_t>> pad_rules, nearest_rules, face_rules, order_rules, tap_rules;
+        std::vector<std::size_t> connectors, via_owners, plug_owners, fanout_subjects, mounting_holes;
+        std::vector<char> has_diff_peer;
+        std::vector<std::vector<std::size_t>> diff_peers;
+        std::vector<std::vector<std::size_t>> part_routed_nets;
+        std::vector<Nm> part_reach;
+        Nm base_reach = 0;
+    };
 
     Shape shape_of(std::size_t part, const Pose& pose) const;
     const ProtoShape& proto_of(std::size_t part, Face face, Turn turn) const;
@@ -207,7 +233,8 @@ private:
     const std::vector<std::size_t>& routed_nets(std::size_t part) const;
     std::vector<Key> keys_of(Box box) const;
     std::vector<std::size_t> neighbours(Box box, std::size_t self, Nm extra = 0) const;
-    void neighbours_into(Box box, std::size_t self, std::vector<std::size_t>& found, Nm extra = 0, bool sorted = true) const;
+    void neighbours_into(Box box, std::size_t self, std::vector<std::size_t>& found, Nm reach, bool sorted = true) const;
+    bool same_face_courts_clash(std::size_t part, const ProtoShape& proto, const Pose& pose) const;
     std::vector<std::size_t>* cell_bucket(Nm column, Nm row);
     const std::vector<std::size_t>* find_bucket(Nm column, Nm row) const;
     std::vector<std::size_t>* obstacle_cell_bucket(Nm column, Nm row);
@@ -277,7 +304,7 @@ private:
     std::shared_ptr<const std::vector<Nm>> pad_limits_;
     std::vector<char> absent_, taps_met_before_;
     Placement placement_;
-    std::vector<std::array<std::vector<ExitPad>, 2>> exit_pads_;
+    std::shared_ptr<const StaticIndex> index_;
     mutable std::vector<std::array<std::array<ProtoShape, static_cast<std::size_t>(turn_count)>, 2>> proto_shapes_;
     std::vector<Shape> shapes_;
     std::unordered_map<Key, std::vector<std::size_t>> cells_;
@@ -291,16 +318,6 @@ private:
     std::vector<std::vector<std::size_t>> obstacle_flat_cells_;
     mutable std::vector<std::uint32_t> seen_obstacle_;
     mutable std::uint32_t obstacle_epoch_ = 0;
-    std::unordered_map<Key, Nm> spacing_limits_;
-    std::vector<std::size_t> part_group_;
-    std::vector<std::vector<std::size_t>> group_cohesion_, group_members_, group_rules_;
-    std::vector<GroupGapIds> group_gap_ids_;
-    std::vector<std::optional<bool>> footprint_mirrors_;
-    std::vector<std::vector<std::size_t>> pad_rules_, nearest_rules_, face_rules_, order_rules_, tap_rules_;
-    std::vector<std::size_t> connectors_, via_owners_, plug_owners_, fanout_subjects_;
-    std::vector<char> has_diff_peer_;
-    std::vector<std::vector<std::size_t>> diff_peers_;
-    std::vector<std::vector<std::size_t>> part_routed_nets_;
     mutable std::vector<Nm> net_lengths_;
     mutable std::vector<char> net_dirty_;
     mutable std::vector<std::size_t> dirty_net_list_;
