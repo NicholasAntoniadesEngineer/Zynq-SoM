@@ -7,6 +7,7 @@
 #include <map>
 #include <cmath>
 #include <algorithm>
+#include <cctype>
 #include <tuple>
 
 namespace schgen::layout {
@@ -108,6 +109,62 @@ std::vector<NetOrder> net_orders_of(const Problem& problem) {
     for (const PadGap& claim : problem.constraints.soft_gaps)
         if (auto order = net_order_of(problem, claim)) orders.push_back(std::move(*order));
     return orders;
+}
+
+std::vector<std::pair<std::size_t, std::size_t>> diff_pair_nets(const Problem& problem) {
+    const auto upper_of = [](const std::string& text) {
+        std::string out;
+        out.reserve(text.size());
+        for (const char ch : text)
+            out.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(ch))));
+        return out;
+    };
+    std::vector<std::string> uppers(problem.nets.size());
+    std::map<std::string, std::size_t> by_upper;
+    for (std::size_t net = 0; net < problem.nets.size(); ++net) {
+        if (problem.nets[net].category != Category::signal) continue;
+        uppers[net] = upper_of(problem.nets[net].name);
+        by_upper.emplace(uppers[net], net);
+    }
+    std::vector<char> paired(problem.nets.size(), 0);
+    std::vector<std::pair<std::size_t, std::size_t>> pairs;
+    const std::vector<std::pair<std::string, std::string>> suffixes{
+        {"_DP", "_DN"}, {"_DP", "_DM"}, {"_P", "_N"}, {"+", "-"}};
+    for (std::size_t net = 0; net < problem.nets.size(); ++net) {
+        if (problem.nets[net].category != Category::signal || paired[net]) continue;
+        const std::string& name = uppers[net];
+        for (const auto& [pos, neg] : suffixes) {
+            if (name.size() <= pos.size() || name.compare(name.size() - pos.size(), pos.size(), pos) != 0) continue;
+            const auto mate = by_upper.find(name.substr(0, name.size() - pos.size()) + neg);
+            if (mate != by_upper.end() && mate->second != net && !paired[mate->second]) {
+                paired[net] = paired[mate->second] = 1;
+                pairs.emplace_back(net, mate->second);
+                break;
+            }
+        }
+    }
+    const std::vector<std::pair<std::string, std::string>> infixes{
+        {"_DP_", "_DN_"}, {"_DP_", "_DM_"}, {"_P_", "_N_"}};
+    for (std::size_t net = 0; net < problem.nets.size(); ++net) {
+        if (problem.nets[net].category != Category::signal || paired[net]) continue;
+        const std::string& name = uppers[net];
+        bool matched = false;
+        for (const auto& [pos, neg] : infixes) {
+            for (std::size_t at = name.find(pos); at != std::string::npos; at = name.find(pos, at + 1)) {
+                if (at == 0 || at + pos.size() >= name.size()) continue;
+                const std::string target = name.substr(0, at) + neg + name.substr(at + pos.size());
+                const auto mate = by_upper.find(target);
+                if (mate != by_upper.end() && mate->second != net && !paired[mate->second]) {
+                    paired[net] = paired[mate->second] = 1;
+                    pairs.emplace_back(net, mate->second);
+                    matched = true;
+                    break;
+                }
+            }
+            if (matched) break;
+        }
+    }
+    return pairs;
 }
 
 Nm rival_bound(const Problem& problem, const NetOrder& rule, const Placement& placement) {
@@ -259,6 +316,8 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
         }
         if (claimed[part] && std::find(shared_ics.begin(), shared_ics.end(), claimed[part]->owner) != shared_ics.end())
             return std::make_tuple(claimed[part]->owner, net_a, net_b);
+        if (contracted[part] && std::find(shared_ics.begin(), shared_ics.end(), *contracted[part]) != shared_ics.end())
+            return std::make_tuple(*contracted[part], net_a, net_b);
         if (shared_ics.size() == 1) return std::make_tuple(shared_ics.front(), net_a, net_b);
         return std::nullopt;
     };
@@ -284,6 +343,15 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
         if (!small(part)) continue;
         if (contracted[part]) {
             entry = {Tie::contract, contracted[part]};
+            if (const auto loop = local_ic_loop(part); loop && std::get<0>(*loop) == *contracted[part]) {
+                const auto [ic, net_a, net_b] = *loop;
+                const Nm loop_reach = policy.local_loop_reach > 0
+                                          ? (policy.owner_reach > 0 ? std::min(policy.owner_reach, policy.local_loop_reach)
+                                                                    : policy.local_loop_reach)
+                                          : policy.owner_reach;
+                own(part, ic, shared_names(ic, net_a), loop_reach, true, false, false);
+                own(part, ic, shared_names(ic, net_b), loop_reach, true, false, false);
+            }
             continue;
         }
         if (released[part]) {

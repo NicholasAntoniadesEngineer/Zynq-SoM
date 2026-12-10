@@ -211,6 +211,14 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         }
     if (!outline) throw RouteError("route: the board file has no outline on Edge.Cuts");
     board.outline = *outline;
+    struct PendingInductorKo {
+        std::string ref;
+        std::size_t face = 0;
+        Box body{};
+        int net1 = no_net;
+        int net2 = no_net;
+    };
+    std::vector<PendingInductorKo> pending_inductor_kos;
     for (const Sexpr* footprint : children(pcb, "footprint")) {
         ++read.footprints;
         const Sexpr* at = child(*footprint, "at");
@@ -458,15 +466,8 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                     const Box raw_body = fab_bound ? layout::united(*fab_bound, *core) : total;
                     const Box body{std::max(raw_body.x0, board.outline.x0), std::max(raw_body.y0, board.outline.y0),
                                    std::min(raw_body.x1, board.outline.x1), std::min(raw_body.y1, board.outline.y1)};
-                    if (body.x0 < body.x1 && body.y0 < body.y1) {
-                        const std::string ko_owner = "inductor_core_keepout_" + reference;
-                        std::vector<int>& allowed = board.iso_allowed[ko_owner];
-                        if (first_pad.net != no_net) allowed.push_back(first_pad.net);
-                        if (second_pad.net != no_net) allowed.push_back(second_pad.net);
-                        std::sort(allowed.begin(), allowed.end());
-                        allowed.erase(std::unique(allowed.begin(), allowed.end()), allowed.end());
-                        board.fixed.push_back({ItemKind::keepout, no_net, first_pad.face, first_pad.face, rectangle(body), 0, ko_owner, 0});
-                    }
+                    if (body.x0 < body.x1 && body.y0 < body.y1)
+                        pending_inductor_kos.push_back({reference, first_pad.face, body, first_pad.net, second_pad.net});
                 }
             }
         }
@@ -590,6 +591,32 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             plane.kind = LayerKind::plane;
             if (plane.plane_net == no_net) plane.plane_net = net;
             plane.regions.push_back(std::move(region));
+        }
+    }
+    for (const PendingInductorKo& ko : pending_inductor_kos) {
+        const Shape rect = rectangle(ko.body);
+        const auto add_ko = [&](std::size_t layer, const std::string& owner, bool allow_touching_pads) {
+            std::vector<int>& allowed = board.iso_allowed[owner];
+            if (ko.net1 != no_net) allowed.push_back(ko.net1);
+            if (ko.net2 != no_net) allowed.push_back(ko.net2);
+            if (allow_touching_pads) {
+                for (const Item& item : board.fixed)
+                    if (item.kind == ItemKind::pad && item.net != no_net && item.first <= layer && layer <= item.last &&
+                        touching(item.shape, rect))
+                        allowed.push_back(item.net);
+            }
+            std::sort(allowed.begin(), allowed.end());
+            allowed.erase(std::unique(allowed.begin(), allowed.end()), allowed.end());
+            board.fixed.push_back({ItemKind::keepout, no_net, layer, layer, rect, 0, owner, 0});
+        };
+        add_ko(ko.face, "inductor_core_keepout_" + ko.ref, false);
+        for (std::size_t layer = 1; layer < rear; ++layer)
+            if (board.rules.layers[layer].kind == LayerKind::signal)
+                add_ko(layer, "inductor_core_keepout_" + ko.ref + "_" + board.rules.layers[layer].name, true);
+        if (rear > 0) {
+            const std::size_t opp = rear - ko.face;
+            if (opp != ko.face && board.rules.layers[opp].kind == LayerKind::signal)
+                add_ko(opp, "inductor_core_keepout_" + ko.ref + "_" + board.rules.layers[opp].name, true);
         }
     }
     const std::string iso_prefix = "ethernet_isolation_keepout_";

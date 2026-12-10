@@ -9,6 +9,7 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <set>
 #include <tuple>
 
@@ -92,6 +93,7 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
     std::set<int> multi_nets;
     std::map<int, std::vector<Box>> feed_boxes, draw_boxes;
     std::map<int, std::vector<const Item*>> stitch_vias;
+    std::set<std::pair<std::size_t, std::size_t>> stack_bridged_islands;
     if (shares.empty()) {
         for (const auto& [net, count] : net_layer_count)
             if (count >= 2) multi_nets.insert(net);
@@ -111,6 +113,83 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
                     if (std::any_of(under.begin(), under.end(), [&](std::size_t u) { return on_isl.net(u) == item->net; })) ++hit_layers;
                 }
                 if (hit_layers >= 2) stitch_vias[item->net].push_back(item);
+            }
+            for (const int net : multi_nets) {
+                std::vector<std::pair<std::size_t, std::size_t>> nodes;
+                std::map<std::pair<std::size_t, std::size_t>, std::size_t> node_of;
+                for (const std::size_t layer : active_layers) {
+                    const Islands& on_isl = *island_refs_.at(layer);
+                    for (std::size_t u = 0; u < on_isl.count(); ++u) {
+                        if (on_isl.net(u) != net) continue;
+                        node_of[{layer, u}] = nodes.size();
+                        nodes.push_back({layer, u});
+                    }
+                }
+                if (nodes.empty()) continue;
+                std::vector<std::size_t> uf(nodes.size());
+                std::iota(uf.begin(), uf.end(), std::size_t{0});
+                const auto uf_root = [&](std::size_t x) {
+                    while (uf[x] != x) {
+                        uf[x] = uf[uf[x]];
+                        x = uf[x];
+                    }
+                    return x;
+                };
+                for (const Item* item : all_drilled()) {
+                    if (item->net != net) continue;
+                    std::size_t first_node = nodes.size();
+                    for (const std::size_t layer : active_layers) {
+                        if (item->first > layer || layer > item->last) continue;
+                        const Islands& on_isl = *island_refs_.at(layer);
+                        for (const std::size_t u : on_isl.under(*item)) {
+                            const auto it = node_of.find({layer, u});
+                            if (it == node_of.end()) continue;
+                            if (first_node == nodes.size()) first_node = it->second;
+                            else uf[uf_root(first_node)] = uf_root(it->second);
+                        }
+                    }
+                }
+                std::vector<char> comp_feed(nodes.size(), 0), comp_draw(nodes.size(), 0);
+                for (const PourLoad& load : loads) {
+                    if (load.net != net || load.amps == 0) continue;
+                    bool touched_any = false;
+                    for (const Item* item : load.drills)
+                        for (const std::size_t layer : active_layers) {
+                            if (item->first > layer || layer > item->last) continue;
+                            const Islands& on_isl = *island_refs_.at(layer);
+                            for (const std::size_t u : on_isl.under(*item)) {
+                                const auto it = node_of.find({layer, u});
+                                if (it == node_of.end()) continue;
+                                const std::size_t r = uf_root(it->second);
+                                if (load.amps > 0) comp_feed[r] = 1;
+                                else comp_draw[r] = 1;
+                                touched_any = true;
+                            }
+                        }
+                    if (!touched_any && !load.pads.empty()) {
+                        const ViaKind& kind = board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class].via];
+                        const Nm landing = kind.pad + coarse;
+                        for (const Item* pad : load.pads) {
+                            Item probe = *pad;
+                            probe.net = net;
+                            probe.shape = rectangle(layout::grown(pad->shape.bound(), landing));
+                            for (const std::size_t layer : active_layers) {
+                                const Islands& on_isl = *island_refs_.at(layer);
+                                for (const std::size_t u : on_isl.under(probe)) {
+                                    const auto it = node_of.find({layer, u});
+                                    if (it == node_of.end()) continue;
+                                    const std::size_t r = uf_root(it->second);
+                                    if (load.amps > 0) comp_feed[r] = 1;
+                                    else comp_draw[r] = 1;
+                                }
+                            }
+                        }
+                    }
+                }
+                for (std::size_t idx = 0; idx < nodes.size(); ++idx) {
+                    const std::size_t r = uf_root(idx);
+                    if (comp_feed[r] && comp_draw[r]) stack_bridged_islands.insert(nodes[idx]);
+                }
             }
         }
     }
@@ -205,6 +284,7 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
             for (const Side& side : feeds) fed += std::abs(side.load->amps);
             for (const Side& side : draws) drawn += std::abs(side.load->amps);
             if (feeds.empty() || draws.empty()) {
+                if (stack_bridged_islands.count({layer, island}) != 0) continue;
                 const double alone = feeds.empty() ? drawn : fed;
                 if (width_for(alone, on.copper, inner) <= least) continue;
                 std::string pins;

@@ -25,8 +25,10 @@ inline constexpr NamedConstant label_inset{"label_inset", 0.25e6, "nm", "policy"
     "distance kept between a label's clear band and the board edge"};
 inline constexpr NamedConstant label_step{"label_step", 0.5e6, "nm", "policy",
     "pitch of the outward and sideways search for a seat"};
-inline constexpr NamedConstant label_reach{"label_reach", 3e6, "nm", "policy",
+inline constexpr NamedConstant label_reach{"label_reach", 1.5e6, "nm", "policy",
     "farthest a label may sit from its part's courtyard and still read as that part's"};
+inline constexpr NamedConstant label_centre_reach{"label_centre_reach", 2.5e6, "nm", "policy",
+    "maximum Euclidean distance from label centre to own courtyard"};
 inline constexpr NamedConstant title_indent{"title_indent", 4.0, "mm", "policy",
     "distance of the module title's left end from the module's left edge, inside the outline and past its corner mark"};
 inline constexpr NamedConstant title_rise{"title_rise", 1.2, "mm", "policy",
@@ -55,14 +57,14 @@ inline constexpr NamedConstant descriptor_step{"descriptor_step", 0.5, "mm", "po
     "radial and lateral search pitch when seating a functional silkscreen descriptor beside its part"};
 inline constexpr NamedConstant descriptor_gap{"descriptor_gap", 0.5, "mm", "policy",
     "minimum clearance gap between a connector or switch courtyard and its functional silkscreen descriptor"};
-inline constexpr NamedConstant part_body_guard{"part_body_guard", 0.20e6, "nm", "policy",
+inline constexpr NamedConstant part_body_guard{"part_body_guard", 0.50e6, "nm", "policy",
     "minimum clearance kept between a silkscreen label and any neighboring part body"};
 inline constexpr NamedConstant descriptor_short_reach{"descriptor_short_reach", 2.5, "mm", "policy",
     "distance beyond which a colon-qualified silkscreen descriptor attempts its shortened prefix"};
 inline constexpr NamedConstant descriptor_tight_reach{"descriptor_tight_reach", 5.0, "mm", "policy",
     "maximum distance from a connector or switch courtyard for a tightly anchored silkscreen descriptor"};
 inline constexpr std::array label_registry{label_height, label_margin, label_guard, label_inset,
-                                           label_step, label_reach, title_indent, title_rise, recorded_indent,
+                                           label_step, label_reach, label_centre_reach, title_indent, title_rise, recorded_indent,
                                            recorded_rise, title_height, min_silk_segment, silk_clip_guard,
                                            silk_stroke_ratio, silk_default_stroke, silk_clip_epsilon,
                                            descriptor_height, descriptor_max_reach, descriptor_step, descriptor_gap,

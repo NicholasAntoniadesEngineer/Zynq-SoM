@@ -705,25 +705,7 @@ std::size_t shut_count(const Kernel& kernel) {
 std::pair<std::size_t, Nm> turn_about(Kernel& kernel) {
     if (!kernel.violations().empty()) return {0, 0};
     const Problem& problem = kernel.problem();
-    std::map<std::string, std::size_t> signal_nets;
-    for (std::size_t net = 0; net < problem.nets.size(); ++net)
-        if (problem.nets[net].category == Category::signal) signal_nets.emplace(problem.nets[net].name, net);
-    const std::vector<std::pair<std::string, std::string>> suffixes{
-        {"_P", "_N"}, {"_p", "_n"}, {"_DP", "_DN"}, {"_DP", "_DM"}, {"_dp", "_dn"}, {"_dp", "_dm"}, {"+", "-"}};
-    std::vector<int> diff_mate(problem.nets.size(), no_net);
-    for (std::size_t net = 0; net < problem.nets.size(); ++net) {
-        if (problem.nets[net].category != Category::signal) continue;
-        const std::string& name = problem.nets[net].name;
-        for (const auto& [pos, neg] : suffixes) {
-            if (name.size() <= pos.size() || name.compare(name.size() - pos.size(), pos.size(), pos) != 0) continue;
-            const auto mate = signal_nets.find(name.substr(0, name.size() - pos.size()) + neg);
-            if (mate != signal_nets.end() && mate->second != net) {
-                diff_mate[net] = static_cast<int>(mate->second);
-                diff_mate[mate->second] = static_cast<int>(net);
-                break;
-            }
-        }
-    }
+    const std::vector<std::pair<std::size_t, std::size_t>> all_diff_pairs = diff_pair_nets(problem);
     const auto orient = [](Point origin, Point a, Point b) -> int {
         const __int128 cross = static_cast<__int128>(a.x - origin.x) * (b.y - origin.y) -
                                static_cast<__int128>(a.y - origin.y) * (b.x - origin.x);
@@ -741,59 +723,53 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel) {
         return (o1 == 0 && on_segment(a, b, c)) || (o2 == 0 && on_segment(a, b, d)) ||
                (o3 == 0 && on_segment(c, d, a)) || (o4 == 0 && on_segment(c, d, b));
     };
-    struct Segment {
-        Point a, b;
-        std::size_t net = 0;
+    const auto pad_centroid = [&](std::size_t part, std::size_t net) -> std::optional<Point> {
+        if (kernel.parked(part)) return std::nullopt;
+        const Pose& at = kernel.placement()[part];
+        const Variant& variant = problem.footprints[problem.parts[part].footprint].on(at.face);
+        const auto& pad_nets = problem.parts[part].pad_nets;
+        __int128 sx = 0, sy = 0;
+        std::size_t count = 0;
+        for (std::size_t pad = 0; pad < variant.pads.size(); ++pad) {
+            if (pad_nets[pad] != static_cast<int>(net)) continue;
+            const Point centre = placed(variant.pads[pad].centre, at.at, at.turn);
+            sx += centre.x;
+            sy += centre.y;
+            ++count;
+        }
+        if (count == 0) return std::nullopt;
+        return Point{static_cast<Nm>(sx / static_cast<__int128>(count)),
+                     static_cast<Nm>(sy / static_cast<__int128>(count))};
     };
-    const auto diff_crossings = [&](std::size_t part, const std::vector<std::size_t>& diff_nets) -> std::size_t {
-        if (diff_nets.size() < 2) return 0;
-        std::vector<Segment> segments;
-        for (const std::size_t net : diff_nets) {
-            std::vector<Point> points;
-            std::vector<std::size_t> owners;
-            for (const Pin& pin : problem.nets[net].pins) {
-                if (kernel.parked(pin.part)) continue;
-                const Pose& at = kernel.placement()[pin.part];
-                const Variant& variant = problem.footprints[problem.parts[pin.part].footprint].on(at.face);
-                points.push_back(placed(variant.pads[pin.pad].centre, at.at, at.turn));
-                owners.push_back(pin.part);
+    const auto diff_crossings = [&](std::size_t part,
+                                    const std::vector<std::pair<std::size_t, std::size_t>>& pairs)
+        -> std::pair<std::size_t, double> {
+        std::size_t cross = 0;
+        double diff_span = 0.0;
+        for (const auto& [net_p, net_n] : pairs) {
+            const auto c_part_p = pad_centroid(part, net_p);
+            const auto c_part_n = pad_centroid(part, net_n);
+            if (!c_part_p || !c_part_n) continue;
+            std::vector<std::size_t> remotes;
+            for (const Pin& pin : problem.nets[net_p].pins) {
+                if (pin.part == part || kernel.parked(pin.part)) continue;
+                if (std::find(remotes.begin(), remotes.end(), pin.part) != remotes.end()) continue;
+                const auto& rnets = problem.parts[pin.part].pad_nets;
+                if (std::find(rnets.begin(), rnets.end(), static_cast<int>(net_n)) != rnets.end())
+                    remotes.push_back(pin.part);
             }
-            const std::size_t present = points.size();
-            if (present < 2) continue;
-            if (present == 2) {
-                if ((owners[0] == part) != (owners[1] == part)) segments.push_back({points[0], points[1], net});
-                continue;
-            }
-            std::vector<std::optional<Nm>> best(present);
-            std::vector<std::size_t> parent(present, 0);
-            std::vector<char> used(present, 0);
-            best.front() = 0;
-            for (std::size_t step = 0; step < present; ++step) {
-                std::size_t pick = present;
-                for (std::size_t index = 0; index < present; ++index)
-                    if (!used[index] && best[index] && (pick == present || *best[index] < *best[pick])) pick = index;
-                if (pick == present) break;
-                used[pick] = 1;
-                if (step > 0 && (owners[parent[pick]] == part) != (owners[pick] == part))
-                    segments.push_back({points[parent[pick]], points[pick], net});
-                for (std::size_t index = 0; index < present; ++index) {
-                    if (used[index]) continue;
-                    const Nm dx = points[pick].x - points[index].x, dy = points[pick].y - points[index].y;
-                    const Nm length = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
-                    if (!best[index] || length < *best[index]) {
-                        best[index] = length;
-                        parent[index] = pick;
-                    }
-                }
+            for (const std::size_t remote : remotes) {
+                const auto c_rem_p = pad_centroid(remote, net_p);
+                const auto c_rem_n = pad_centroid(remote, net_n);
+                if (!c_rem_p || !c_rem_n) continue;
+                if (segments_hit(*c_part_p, *c_rem_p, *c_part_n, *c_rem_n)) ++cross;
+                diff_span += std::hypot(static_cast<double>(c_part_p->x - c_rem_p->x),
+                                        static_cast<double>(c_part_p->y - c_rem_p->y)) +
+                             std::hypot(static_cast<double>(c_part_n->x - c_rem_n->x),
+                                        static_cast<double>(c_part_n->y - c_rem_n->y));
             }
         }
-        std::size_t crossings = 0;
-        for (std::size_t first = 0; first < segments.size(); ++first)
-            for (std::size_t second = first + 1; second < segments.size(); ++second)
-                if (segments[first].net != segments[second].net &&
-                    segments_hit(segments[first].a, segments[first].b, segments[second].a, segments[second].b))
-                    ++crossings;
-        return crossings;
+        return {cross, diff_span};
     };
     std::vector<std::optional<std::size_t>> owner_of(problem.parts.size());
     for (std::size_t part = 0; part < problem.ownership.size() && part < owner_of.size(); ++part)
@@ -873,20 +849,77 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel) {
         }
         return total;
     };
+    const auto local_loop_score = [&](std::size_t part) -> std::pair<std::size_t, double> {
+        const Part& subject = problem.parts[part];
+        if (subject.part_class != PartClass::capacitor && subject.part_class != PartClass::resistor) return {0, 0.0};
+        if (subject.pad_nets.size() != 2) return {0, 0.0};
+        const int net0 = subject.pad_nets[0], net1 = subject.pad_nets[1];
+        if (net0 == no_net || net1 == no_net || net0 == net1) return {0, 0.0};
+        const Net& first_net = problem.nets[static_cast<std::size_t>(net0)];
+        const Net& second_net = problem.nets[static_cast<std::size_t>(net1)];
+        if (first_net.category != Category::signal || second_net.category != Category::signal) return {0, 0.0};
+        const Pose& pose = kernel.placement()[part];
+        const Variant& var = problem.footprints[subject.footprint].on(pose.face);
+        const Point p0 = placed(var.pads[0].centre, pose.at, pose.turn);
+        const Point p1 = placed(var.pads[1].centre, pose.at, pose.turn);
+        const auto nearest_ic_pad = [&](std::size_t ic, const Net& net, Point from_pt) -> std::optional<Point> {
+            if (kernel.parked(ic)) return std::nullopt;
+            const Pose& ic_pose = kernel.placement()[ic];
+            const Variant& ic_var = problem.footprints[problem.parts[ic].footprint].on(ic_pose.face);
+            std::optional<Point> best;
+            double best_d = std::numeric_limits<double>::infinity();
+            for (const Pin& pin : net.pins) {
+                if (pin.part != ic) continue;
+                const Point centre = placed(ic_var.pads[pin.pad].centre, ic_pose.at, ic_pose.turn);
+                const double dist = std::hypot(static_cast<double>(centre.x - from_pt.x),
+                                               static_cast<double>(centre.y - from_pt.y));
+                if (dist < best_d) {
+                    best_d = dist;
+                    best = centre;
+                }
+            }
+            return best;
+        };
+        std::vector<std::size_t> shared_ics;
+        for (const Pin& pin : first_net.pins) {
+            const std::size_t ic = pin.part;
+            if (ic == part || kernel.parked(ic) || problem.parts[ic].part_class != PartClass::integrated_circuit ||
+                problem.parts[ic].fanout_pins <= 2)
+                continue;
+            if (std::find(shared_ics.begin(), shared_ics.end(), ic) != shared_ics.end()) continue;
+            const bool on_second = std::any_of(second_net.pins.begin(), second_net.pins.end(),
+                                               [&](const Pin& pin_b) { return pin_b.part == ic; });
+            if (on_second) shared_ics.push_back(ic);
+        }
+        if (shared_ics.empty()) return {0, 0.0};
+        std::size_t chosen = shared_ics.front();
+        if (owner_of[part] && std::find(shared_ics.begin(), shared_ics.end(), *owner_of[part]) != shared_ics.end())
+            chosen = *owner_of[part];
+        const auto ic0 = nearest_ic_pad(chosen, first_net, p0);
+        const auto ic1 = nearest_ic_pad(chosen, second_net, p1);
+        if (!ic0 || !ic1) return {0, 0.0};
+        const double loop_euclid = std::hypot(static_cast<double>(p0.x - ic0->x), static_cast<double>(p0.y - ic0->y)) +
+                                   std::hypot(static_cast<double>(p1.x - ic1->x), static_cast<double>(p1.y - ic1->y));
+        const std::size_t loop_cross = segments_hit(p0, *ic0, p1, *ic1) ? 1 : 0;
+        return {loop_cross, loop_euclid};
+    };
     std::size_t turned = 0;
     const Nm start = kernel.routed_length();
     for (std::size_t part = 0; part < problem.parts.size(); ++part) {
         const Part& subject = problem.parts[part];
         if (subject.fixed || subject.edge || subject.pad_nets.size() < 2) continue;
         if (subject.pad_nets.size() == 2 && subject.pad_nets.front() == subject.pad_nets.back()) continue;
-        std::vector<std::size_t> diff_nets;
-        for (const int net : subject.pad_nets)
-            if (net != no_net && diff_mate[static_cast<std::size_t>(net)] != no_net)
-                diff_nets.push_back(static_cast<std::size_t>(net));
-        std::sort(diff_nets.begin(), diff_nets.end());
-        diff_nets.erase(std::unique(diff_nets.begin(), diff_nets.end()), diff_nets.end());
+        std::vector<std::pair<std::size_t, std::size_t>> part_diff_pairs;
+        for (const auto& [net_p, net_n] : all_diff_pairs) {
+            const bool has_p = std::find(subject.pad_nets.begin(), subject.pad_nets.end(), static_cast<int>(net_p)) !=
+                               subject.pad_nets.end();
+            const bool has_n = std::find(subject.pad_nets.begin(), subject.pad_nets.end(), static_cast<int>(net_n)) !=
+                               subject.pad_nets.end();
+            if (has_p && has_n) part_diff_pairs.emplace_back(net_p, net_n);
+        }
         const Pose base = kernel.placement()[part];
-        std::size_t best_cross = diff_crossings(part, diff_nets);
+        auto [best_cross, best_diff_span] = diff_crossings(part, part_diff_pairs);
+        auto [best_loop_cross, best_loop_euclid] = local_loop_score(part);
         Nm best_pulled = kernel.pulled_length(), best_routed = kernel.routed_length();
         Nm best_return = return_gap_of(part);
         std::optional<Pose> best_pose;
@@ -894,12 +927,16 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel) {
             Pose pose = base;
             pose.turn = combined(base.turn, static_cast<Turn>(quarter));
             if (!kernel.move(part, pose)) continue;
-            const std::size_t cross = diff_crossings(part, diff_nets);
+            const auto [cross, diff_span] = diff_crossings(part, part_diff_pairs);
+            const auto [loop_cross, loop_euclid] = local_loop_score(part);
             const Nm pulled = kernel.pulled_length(), routed = kernel.routed_length();
             const Nm return_gap = return_gap_of(part);
-            if (std::tie(cross, pulled, routed, return_gap) <
-                std::tie(best_cross, best_pulled, best_routed, best_return)) {
+            if (std::tie(cross, diff_span, loop_cross, loop_euclid, pulled, routed, return_gap) <
+                std::tie(best_cross, best_diff_span, best_loop_cross, best_loop_euclid, best_pulled, best_routed, best_return)) {
                 best_cross = cross;
+                best_diff_span = diff_span;
+                best_loop_cross = loop_cross;
+                best_loop_euclid = loop_euclid;
                 best_pulled = pulled;
                 best_routed = routed;
                 best_return = return_gap;

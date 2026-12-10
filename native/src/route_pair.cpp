@@ -70,6 +70,11 @@ bool folds_back_on(const World& world, Point from, Point to, std::size_t layer, 
     return false;
 }
 
+__int128 dot128(Point v, Point a, Point b) {
+    return (static_cast<__int128>(a.x) - v.x) * (static_cast<__int128>(b.x) - v.x) +
+           (static_cast<__int128>(a.y) - v.y) * (static_cast<__int128>(b.y) - v.y);
+}
+
 bool segment_folds_on_stubs(const World& world, Point a, Point b, std::size_t layer, const std::vector<std::size_t>& near_stubs, const std::vector<std::size_t>& far_stubs) {
     return folds_back_on(world, a, b, layer, near_stubs) || folds_back_on(world, b, a, layer, near_stubs) ||
            folds_back_on(world, a, b, layer, far_stubs) || folds_back_on(world, b, a, layer, far_stubs);
@@ -381,6 +386,11 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 blocked = " (track crosses a split in its reference plane)";
                 return false;
             }
+            if (item.kind == ItemKind::via && !world.has_pad_mask_dam(item, static_cast<Nm>(constants::pad_mask_dam.value))) {
+                blocked = " (via at " + std::to_string(layout::to_mm(item.shape.core[0].x)) + "," + std::to_string(layout::to_mm(item.shape.core[0].y)) +
+                          " leaves insufficient solder mask dam to an SMD pad)";
+                return false;
+            }
             if (item.kind == ItemKind::via && !world.pours_admit(item)) {
                 blocked = " (via at " + std::to_string(layout::to_mm(item.shape.core[0].x)) + "," + std::to_string(layout::to_mm(item.shape.core[0].y)) +
                           " would leave a pour narrower than its current needs)";
@@ -403,6 +413,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         Point first_start, second_start, first_end, second_end;
         Point first_start_next, second_start_next, first_end_prev, second_end_prev;
         std::optional<std::pair<Point, Point>> landing;
+        std::optional<Point> failed_hub;
         bool laid_spine = true;
         std::string spine_why;
         for (std::size_t index = 0; index < legs.size(); ++index) {
@@ -436,11 +447,20 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 if (segment_folds_on_stubs(world, landing->first, first_line.front(), leg.layer, ends.near_first, ends.far_first) ||
                     segment_folds_on_stubs(world, landing->second, second_line.front(), leg.layer, ends.near_second, ends.far_second)) {
                     laid_spine = false;
+                    failed_hub = leg.points.front();
                     spine_why = "the pair folds back acutely onto an existing stub where it leaves its vias";
+                    break;
+                }
+                if (dot128(first_line.front(), landing->first, first_line[1]) > 0 ||
+                    dot128(second_line.front(), landing->second, second_line[1]) > 0) {
+                    laid_spine = false;
+                    failed_hub = leg.points.front();
+                    spine_why = "the pair turns acutely where it leaves its vias";
                     break;
                 }
                 if (!lay(track(first, landing->first, first_line.front()), result.first_items) || !lay(track(second, landing->second, second_line.front()), result.second_items)) {
                     laid_spine = false;
+                    failed_hub = leg.points.front();
                     spine_why = "the pair does not clear its neighbours where it leaves its vias" + blocked;
                     break;
                 }
@@ -477,12 +497,21 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             if (segment_folds_on_stubs(world, first_line.back(), first_via, leg.layer, ends.near_first, ends.far_first) ||
                 segment_folds_on_stubs(world, second_line.back(), second_via, leg.layer, ends.near_second, ends.far_second)) {
                 laid_spine = false;
+                failed_hub = hub;
                 spine_why = "the pair folds back acutely onto an existing stub where it enters its vias";
+                break;
+            }
+            if (dot128(first_line.back(), first_via, first_line[first_line.size() - 2]) > 0 ||
+                dot128(second_line.back(), second_via, second_line[second_line.size() - 2]) > 0) {
+                laid_spine = false;
+                failed_hub = hub;
+                spine_why = "the pair turns acutely where it enters its vias";
                 break;
             }
             if (!lay(track(first, first_line.back(), first_via), result.first_items) || !lay(track(second, second_line.back(), second_via), result.second_items) ||
                 !lay(via(board, first, first_via), result.first_items) || !lay(via(board, second, second_via), result.second_items)) {
                 laid_spine = false;
+                failed_hub = hub;
                 spine_why = "no room for the pair's two vias side by side" + blocked;
                 break;
             }
@@ -493,7 +522,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             world.rollback(mark);
             last_why = spine_why;
             if (attempt + 1 < static_cast<std::size_t>(constants::spine_retries.value)) {
-                spine_setup.spurned.push_back(legs.size() > 1 ? legs.front().points.back() : opening.front());
+                spine_setup.spurned.push_back(failed_hub ? *failed_hub : (legs.size() > 1 ? legs.front().points.back() : opening.front()));
                 continue;
             }
             return fail(spine_why);

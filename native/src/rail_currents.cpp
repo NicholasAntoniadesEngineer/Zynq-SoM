@@ -3,6 +3,7 @@
 #include "schgen/board_schematic.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <iomanip>
 #include <set>
 #include <sstream>
@@ -16,6 +17,36 @@ std::vector<std::string> pads_on(const PcbCheckInstance& part, const std::string
     for (const auto& [pad, net] : part.pad_nets)
         if (net.second == rail) pads.push_back(pad);
     return pads;
+}
+
+double pad_copper_area(const PcbCheckInstance& part, const std::string& pad_name) {
+    if (!part.mod) return 0.0;
+    double best = 0.0;
+    for (const auto& [name, type, px, py, rot, width, height] : part.mod->pads) {
+        (void)type;
+        (void)px;
+        (void)py;
+        (void)rot;
+        if (name == pad_name) best = std::max(best, std::abs(width * height));
+    }
+    return best;
+}
+
+std::vector<double> pad_weights(const PcbCheckInstance& part, const std::vector<std::string>& pads) {
+    std::vector<double> weights(pads.size(), 0.0);
+    if (pads.empty()) return weights;
+    double total = 0.0;
+    for (std::size_t idx = 0; idx < pads.size(); ++idx) {
+        weights[idx] = pad_copper_area(part, pads[idx]);
+        total += weights[idx];
+    }
+    if (total > 0.0) {
+        for (double& w : weights) w /= total;
+    } else {
+        const double uniform = 1.0 / static_cast<double>(pads.size());
+        for (double& w : weights) w = uniform;
+    }
+    return weights;
 }
 
 bool shares_a_net(const PcbCheckInstance& first, const PcbCheckInstance& second, const std::string& other_than) {
@@ -55,7 +86,8 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
         const auto share = [&](const PcbCheckInstance& part, double amps, const std::string& role) {
             const std::vector<std::string> pads = pads_on(part, rail);
             if (pads.empty() || amps == 0) return false;
-            for (const std::string& pad : pads) out.pins[part.ref + "." + pad] += amps / static_cast<double>(pads.size());
+            const std::vector<double> weights = pad_weights(part, pads);
+            for (std::size_t idx = 0; idx < pads.size(); ++idx) out.pins[part.ref + "." + pads[idx]] += amps * weights[idx];
             balance[&part] += amps;
             taken.insert(&part);
             text << "    " << (amps > 0 ? "feeds " : "draws ") << std::abs(amps) << " A: " << part.ref << " (" << role << "), over " << pads.size() << " pads\n";
@@ -106,7 +138,8 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
                 if (!load) throw std::runtime_error("rail currents: the draw on " + rail + " stands at " + *draw.at + " of sheet " + draw.sheet + ", which the board does not place");
                 const std::vector<std::string> pads = pads_on(*load, rail);
                 if (pads.empty()) throw std::runtime_error("rail currents: the draw on " + rail + " stands at " + load->ref + ", which has no pad on " + rail);
-                for (const std::string& pad : pads) out.pins[load->ref + "." + pad] -= draw.amps / static_cast<double>(pads.size());
+                const std::vector<double> weights = pad_weights(*load, pads);
+                for (std::size_t idx = 0; idx < pads.size(); ++idx) out.pins[load->ref + "." + pads[idx]] -= draw.amps * weights[idx];
                 balance[load] -= draw.amps;
                 taken.insert(load);
                 text << "    draws " << draw.amps << " A: " << load->ref << ", the part the draw on sheet " << draw.sheet << " names, over " << pads.size() << " pads\n";
@@ -157,7 +190,8 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
         const auto owed = balance.find(&part);
         const std::vector<std::string> pads = pads_on(part, ground);
         if (owed == balance.end() || owed->second == 0 || pads.empty()) continue;
-        for (const std::string& pad : pads) out.pins[part.ref + "." + pad] += std::abs(owed->second) / static_cast<double>(pads.size());
+        const std::vector<double> weights = pad_weights(part, pads);
+        for (std::size_t idx = 0; idx < pads.size(); ++idx) out.pins[part.ref + "." + pads[idx]] += std::abs(owed->second) * weights[idx];
         text << "    returns " << std::abs(owed->second) << " A: " << part.ref << ", over " << pads.size() << " pads\n";
     }
     std::set<const PcbCheckInstance*> regulators;

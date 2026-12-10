@@ -490,7 +490,8 @@ bool World::clash(const Item& candidate, const Item& other) const {
         if (candidate.kind == other.kind) return false;
         const Item& ko = candidate.kind == ItemKind::keepout ? candidate : other;
         const Item& cu = candidate.kind == ItemKind::keepout ? other : candidate;
-        if (board_.iso_allows(ko.owner, cu.net)) return false;
+        const bool inductor_sense_block = cu.sense && ko.owner.rfind("inductor_core_keepout_", 0) == 0;
+        if (board_.iso_allows(ko.owner, cu.net) && !inductor_sense_block) return false;
         return touching(candidate.shape, other.shape);
     }
     if (!board_.rules.pad_vias && (in_own_pad(candidate, other) || in_own_pad(other, candidate))) return true;

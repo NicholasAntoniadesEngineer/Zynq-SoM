@@ -332,6 +332,7 @@ public:
         Nm narrow = board_.rules.least_track;
         if (!setup_.narrowest && !board_.rules.classes.empty() && least >= board_.rules.classes.front().track)
             narrow = std::max(narrow, board_.rules.classes.front().track);
+        if (!setup_.narrowest && fits(2 * halves_[pad.first])) return;
         Nm wide = std::min(2 * halves_[pad.first], least);
         narrow = std::min(narrow, wide);
         if (setup_.narrowest) wide = narrow;
@@ -652,6 +653,7 @@ public:
         const auto known = drilled_.find(key);
         if (known != drilled_.end()) return known->second;
         const Point at = point(hub);
+        const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
         std::array<Item, 2> probes;
         std::array<bool, 2> open{};
         for (std::size_t index = 0; index < probes.size(); ++index) {
@@ -659,7 +661,8 @@ public:
             const double by = static_cast<double>(side * which) * static_cast<double>(pair_apart_) / 2;
             probes[index] = via(board_, which > 0 ? net_ : partner_, beside(at, heading, by));
             const Item& probe = probes[index];
-            open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe);
+            open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe) &&
+                          (!setup_.strict_dam || world_.has_pad_mask_dam(probe, mask_dam));
         }
         bool clear = open[0] && open[1];
         for (std::size_t index = 0; index < probes.size(); ++index) {
@@ -795,6 +798,13 @@ public:
     }
 
 
+    bool gang_has_mask_dam(Point hub, Nm dam) const {
+        if (gang_.empty()) return world_.has_pad_mask_dam(via(board_, net_, hub), dam);
+        for (const Point& offset : gang_)
+            if (!world_.has_pad_mask_dam(via(board_, net_, {hub.x + offset.x, hub.y + offset.y}), dam)) return false;
+        return true;
+    }
+
     bool via_fits(const Cell& cell) {
         const Key key = cell_key({cell.column, cell.row, 0});
         const auto known = drill_.find(key);
@@ -806,17 +816,20 @@ public:
         if (free) {
             const std::vector<std::size_t> found = drill_conflicts(probe);
             const bool clashes = !found.empty() && !soft(found);
+            const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
+            const bool dam_ok = gang_has_mask_dam(point(cell), mask_dam);
             if (clashes) {
                 free = false;
                 for (const std::size_t id : found) blockers_.insert(id);
+            } else if (setup_.strict_dam && !dam_ok) {
+                free = false;
             } else if (!world_.pierces_safely(probe)) {
                 free = false;
             } else {
                 val = val_free;
                 for (const std::size_t id : found) blockers_.insert(id);
                 if (!found.empty()) soft_drill_[key] = found;
-                if (!world_.has_pad_mask_dam(probe, static_cast<Nm>(constants::pad_mask_dam.value)))
-                    val = static_cast<std::uint8_t>(val | val_tight_dam);
+                if (!dam_ok) val = static_cast<std::uint8_t>(val | val_tight_dam);
             }
         }
         drill_.emplace(key, val);
@@ -1359,9 +1372,13 @@ public:
             if (free) {
                 world_.conflicts_into(probe, arena.scratch, no_net);
                 const bool clashes = !arena.scratch.empty() && !soft(arena.scratch);
+                const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
+                const bool dam_ok = gang_has_mask_dam(point(cell), mask_dam);
                 if (clashes) {
                     free = false;
                     for (const std::size_t id : arena.scratch) blockers_.insert(id);
+                } else if (setup_.strict_dam && !dam_ok) {
+                    free = false;
                 } else if (!world_.pierces_safely(probe)) {
                     free = false;
                 } else {
@@ -1372,8 +1389,7 @@ public:
                     } else {
                         val = val_free;
                     }
-                    if (!world_.has_pad_mask_dam(probe, static_cast<Nm>(constants::pad_mask_dam.value)))
-                        val = static_cast<std::uint8_t>(val | val_tight_dam);
+                    if (!dam_ok) val = static_cast<std::uint8_t>(val | val_tight_dam);
                 }
             }
             arena.drill_gen[xy] = drill_s;
@@ -1960,9 +1976,13 @@ public:
             if (free) {
                 const std::vector<std::size_t> found = drill_conflicts(probe);
                 const bool clashes = !found.empty() && !soft(found);
+                const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
+                const bool dam_ok = gang_has_mask_dam(point(cell), mask_dam);
                 if (clashes) {
                     free = false;
                     for (const std::size_t id : found) blockers_.insert(id);
+                } else if (setup_.strict_dam && !dam_ok) {
+                    free = false;
                 } else if (!world_.pierces_safely(probe)) {
                     free = false;
                 } else {
@@ -1973,8 +1993,7 @@ public:
                     } else {
                         val = val_free;
                     }
-                    if (!world_.has_pad_mask_dam(probe, static_cast<Nm>(constants::pad_mask_dam.value)))
-                        val = static_cast<std::uint8_t>(val | val_tight_dam);
+                    if (!dam_ok) val = static_cast<std::uint8_t>(val | val_tight_dam);
                 }
             }
             arena.drill_gen[xy] = drill_s;
@@ -1994,6 +2013,7 @@ public:
                 return (arena.pdrill_ok[xy] & bit) != 0;
             }
             const Point at = point(hub);
+            const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
             std::array<Item, 2> probes;
             std::array<bool, 2> open{};
             for (std::size_t index = 0; index < probes.size(); ++index) {
@@ -2001,7 +2021,8 @@ public:
                 const double by = static_cast<double>(side * which) * static_cast<double>(pair_apart_) / 2;
                 probes[index] = via(board_, which > 0 ? net_ : partner_, beside(at, heading, by));
                 const Item& probe = probes[index];
-                open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe);
+                open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe) &&
+                              (!setup_.strict_dam || world_.has_pad_mask_dam(probe, mask_dam));
             }
             bool clear = open[0] && open[1];
             for (std::size_t index = 0; index < probes.size(); ++index) {
@@ -2777,6 +2798,12 @@ SearchResult checked(const World& world, const SearchSetup& setup, int net, cons
         fine.opened += exact.opened;
         exact = std::move(fine);
     }
+    if (!exact.path && !exact.exhausted && active.strict_dam) {
+        active.strict_dam = false;
+        SearchResult relaxed = search(world, active, net, sources, goals, false);
+        relaxed.opened += exact.opened;
+        exact = std::move(relaxed);
+    }
     if (!exact.path || (setup.soft_from != 0 && !exact.crossed.empty())) return exact;
     const bool sound = sound_path(world, active, *exact.path);
     if (sound) return exact;
@@ -2798,6 +2825,12 @@ SearchResult find_path_to(const World& world, const SearchSetup& setup, int net,
         SearchResult retry = search(world, active, net, sources, {}, false, &spot);
         retry.opened += exact.opened;
         exact = std::move(retry);
+    }
+    if (!exact.path && !exact.exhausted && active.strict_dam) {
+        active.strict_dam = false;
+        SearchResult relaxed = search(world, active, net, sources, {}, false, &spot);
+        relaxed.opened += exact.opened;
+        exact = std::move(relaxed);
     }
     if (!exact.path) return exact;
     const bool sound = sound_path(world, active, *exact.path);
@@ -2969,8 +3002,22 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
     const Item& pad = world.item(sources.front());
     const Box bound = pad.shape.bound();
     const Point centre{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
+    Point seed = centre;
+    double farthest_tip = 0;
+    for (std::size_t idx = 1; idx < sources.size(); ++idx) {
+        const Item& src = world.item(sources[idx]);
+        if (src.kind != ItemKind::track) continue;
+        for (std::size_t end = 0; end < src.shape.count; ++end) {
+            const Point tip = src.shape.core[end];
+            const double dist = length_of(tip, centre);
+            if (dist > farthest_tip) {
+                farthest_tip = dist;
+                seed = tip;
+            }
+        }
+    }
     const Nm pitch = setup.pitch, reach = static_cast<Nm>(constants::budget_span.value);
-    const Nm column = (centre.x - board.outline.x0 + pitch / 2) / pitch, row = (centre.y - board.outline.y0 + pitch / 2) / pitch;
+    const Nm column = (seed.x - board.outline.x0 + pitch / 2) / pitch, row = (seed.y - board.outline.y0 + pitch / 2) / pitch;
     SearchResult result;
     std::string refused;
     double refused_at = 0;
@@ -2989,7 +3036,15 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         return seen.size();
     };
     const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
-    const auto consider = [&](Point at, bool require_dam) -> std::optional<SearchResult> {
+    const std::size_t quad_count = static_cast<std::size_t>(constants::drop_quadrants.value);
+    const std::size_t quad_cap = static_cast<std::size_t>(constants::drop_quadrant_cap.value);
+    const auto quadrant_of = [&](Point at) -> std::size_t {
+        const Nm dx = at.x - centre.x, dy = at.y - centre.y;
+        if (std::abs(dx) >= std::abs(dy)) return dx >= 0 ? 0 : 1;
+        return dy >= 0 ? 2 : quad_count - 1;
+    };
+    const auto consider = [&](Point at, bool require_dam, bool force_narrow, bool defer_capped, std::size_t site_limit,
+                              std::vector<std::size_t>& quad_fails, std::vector<Point>& deferred) -> std::optional<SearchResult> {
         const Item probe = via(board, net, at);
         if (!within(probe.shape, board.outline, board.rules.edge_clearance)) return std::nullopt;
         bool lands = false;
@@ -3027,11 +3082,11 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
             refuse(at, "the pour guard, as a hole there would leave a pour narrower than its current needs");
             return std::nullopt;
         }
-        ++tried;
         if (std::any_of(sources.begin(), sources.end(), [&](std::size_t id) {
                 const Item& source = world.item(id);
                 return source.first <= probe.last && probe.first <= source.last && touching(probe.shape, source.shape);
             })) {
+            ++tried;
             SearchResult landed = result;
             landed.path = Path{{via(board, net, at)}, 0, 1, 0};
             landed.crossed.insert(landed.crossed.end(), via_crossed.begin(), via_crossed.end());
@@ -3044,7 +3099,14 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
             }
             return std::nullopt;
         }
+        const std::size_t q = quadrant_of(at);
+        if (defer_capped && quad_fails[q] >= quad_cap) {
+            if (deferred.size() < site_limit) deferred.push_back(at);
+            return std::nullopt;
+        }
+        ++tried;
         SearchSetup aimed = setup;
+        if (force_narrow) aimed.narrowest = true;
         const double away = length_of(at, centre);
         aimed.budget = std::max(static_cast<std::size_t>(constants::budget_floor.value), static_cast<std::size_t>(static_cast<double>(setup.budget) * away / constants::budget_span.value));
         SearchResult found = find_path_to(world, aimed, net, sources, at, pad.first);
@@ -3053,7 +3115,10 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         result.blockers.insert(result.blockers.end(), found.blockers.begin(), found.blockers.end());
         result.crossed.insert(result.crossed.end(), found.crossed.begin(), found.crossed.end());
         if (found.opened == 0) --tried;
-        if (!found.path) return std::nullopt;
+        if (!found.path) {
+            ++quad_fails[q];
+            return std::nullopt;
+        }
         snap_end_to_point(world, aimed, *found.path, false, at);
         found.path->items.push_back(via(board, net, at));
         ++found.path->vias;
@@ -3065,14 +3130,19 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
             best_soft = std::move(found);
             best_soft_nets = count;
         }
+        ++quad_fails[q];
         return std::nullopt;
     };
-    if (board.rules.pad_vias && contains_disc(pad.shape, centre, board.rules.vias[entry.via].pad / 2)) {
-        if (auto direct = consider(centre, false)) return *direct;
-    }
-    for (const bool require_dam : {true, false}) {
+    const auto run_pass = [&](bool require_dam, bool force_narrow) -> std::optional<SearchResult> {
+        const std::size_t site_limit = require_dam ? static_cast<std::size_t>(constants::drop_sites_max.value) : static_cast<std::size_t>(constants::drop_sites.value);
         tried = 0;
-        for (Nm ring = 0; ring * pitch <= reach && tried < static_cast<std::size_t>(constants::drop_sites.value); ++ring) {
+        std::vector<std::size_t> quad_fails(quad_count, 0);
+        std::vector<Point> deferred;
+        const auto all_quads_capped = [&]() {
+            return require_dam && deferred.size() >= site_limit &&
+                   std::all_of(quad_fails.begin(), quad_fails.end(), [&](std::size_t count) { return count >= quad_cap; });
+        };
+        for (Nm ring = 0; ring * pitch <= reach && tried < site_limit && !all_quads_capped(); ++ring) {
             std::vector<std::pair<Nm, Nm>> offsets;
             for (Nm across = -ring; across <= ring; ++across)
                 for (Nm down = -ring; down <= ring; ++down)
@@ -3082,14 +3152,30 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
                 return da != db ? da < db : a < b;
             });
             for (const auto& [across, down] : offsets) {
-                if (tried >= static_cast<std::size_t>(constants::drop_sites.value)) break;
+                if (tried >= site_limit || all_quads_capped()) break;
                 const Point at{board.outline.x0 + (column + across) * pitch, board.outline.y0 + (row + down) * pitch};
-                if (auto found = consider(at, require_dam)) return *found;
+                if (auto found = consider(at, require_dam, force_narrow, require_dam, site_limit, quad_fails, deferred)) return found;
             }
+        }
+        for (const Point at : deferred) {
+            if (tried >= site_limit) break;
+            if (auto found = consider(at, require_dam, force_narrow, false, site_limit, quad_fails, deferred)) return found;
         }
         if (best_soft) {
             best_soft->opened = result.opened;
             return *best_soft;
+        }
+        return std::nullopt;
+    };
+    if (board.rules.pad_vias && contains_disc(pad.shape, centre, board.rules.vias[entry.via].pad / 2)) {
+        std::vector<std::size_t> direct_fails(quad_count, 0);
+        std::vector<Point> direct_deferred;
+        if (auto direct = consider(centre, false, false, false, 1, direct_fails, direct_deferred)) return *direct;
+    }
+    for (const bool require_dam : {true, false}) {
+        if (auto found = run_pass(require_dam, false)) return *found;
+        if (require_dam && !result.exhausted && !setup.narrowest) {
+            if (auto found = run_pass(true, true)) return *found;
         }
     }
     result.note = tried > 0 ? "no way to any of the " + std::to_string(tried) + " nearest places for a via to its plane"

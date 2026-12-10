@@ -67,6 +67,18 @@ const char* overhang_text = R"((footprint "fixture:overhang" (layer "F.Cu")
   (pad "1" smd rect (at -0.8 0) (size 0.9 0.95) (layers "F.Cu" "F.Paste" "F.Mask"))
   (pad "2" smd rect (at 0.8 0) (size 0.9 0.95) (layers "F.Cu" "F.Paste" "F.Mask"))))";
 
+const char* big_ic_text = R"((footprint "fixture:big_ic" (layer "F.Cu")
+  (property "Reference" "REF**" (at 0 -11 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+  (property "Value" "big_ic" (at 0 11 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+  (fp_rect (start -10 -10) (end 10 10) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+  (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))";
+
+const char* mid_ic_text = R"((footprint "fixture:mid_ic" (layer "F.Cu")
+  (property "Reference" "REF**" (at 0 -6 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+  (property "Value" "mid_ic" (at 0 6 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+  (fp_rect (start -5 -5) (end 5 5) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+  (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))";
+
 void require(bool condition, const std::string& what) {
     if (!condition) throw std::runtime_error("label seat contract failed: " + what);
 }
@@ -318,6 +330,113 @@ void labels_respect_reach_neighbor_body_guard_and_nearest_owner() {
     }
 }
 
+void labels_respect_centre_reach_nearer_centre_and_opposite_body() {
+    constexpr NamedConstant big_board{"big_board", 80.0, "mm", "test", "square test board span"};
+    constexpr NamedConstant wall_x0{"wall_x0", 41.0, "mm", "test", "corridor via fence start x"};
+    constexpr NamedConstant wall_x1{"wall_x1", 56.0, "mm", "test", "corridor via fence end x"};
+    constexpr NamedConstant wall_top_y{"wall_top_y", 43.6, "mm", "test", "corridor upper via fence y"};
+    constexpr NamedConstant wall_bot_y{"wall_bot_y", 46.4, "mm", "test", "corridor lower via fence y"};
+    constexpr NamedConstant left_via_x{"left_via_x", 42.5, "mm", "test", "corridor left blocking via x"};
+    constexpr NamedConstant left_via_dy{"left_via_dy", 0.7, "mm", "test", "corridor left blocking via vertical offset"};
+    constexpr NamedConstant right_gate_x{"right_gate_x", 46.9, "mm", "test", "corridor right via forcing ring 1.0 mm"};
+    constexpr NamedConstant guard_via_y0{"guard_via_y0", 43.5, "mm", "test", "upper via row y"};
+    constexpr NamedConstant guard_via_y1{"guard_via_y1", 46.5, "mm", "test", "lower via row y"};
+    constexpr NamedConstant guard_via_dx{"guard_via_dx", 1.5, "mm", "test", "horizontal via row spacing"};
+    constexpr NamedConstant nb_centre_x{"nb_centre_x", 48.5, "mm", "test", "flanking neighbor x for centre-distance test"};
+    constexpr NamedConstant nb_top_y{"nb_top_y", 42.7, "mm", "test", "upper flanking neighbor y"};
+    constexpr NamedConstant nb_bot_y{"nb_bot_y", 47.3, "mm", "test", "lower flanking neighbor y"};
+    constexpr NamedConstant opp_x{"opp_x", 65.0, "mm", "test", "opposite-face IC centre x"};
+    constexpr NamedConstant opp_overhang_y{"opp_overhang_y", 42.0, "mm", "test", "overhang part y over opposite-face IC"};
+    constexpr NamedConstant opp_stacked_y{"opp_stacked_y", 50.0, "mm", "test", "stacked part y over opposite-face IC"};
+    constexpr NamedConstant mid_ic_y{"mid_ic_y", 40.0, "mm", "test", "offset opposite-face IC centre y"};
+    [[maybe_unused]] constexpr std::array centre_opp_registry{
+        big_board, wall_x0, wall_x1, wall_top_y, wall_bot_y, left_via_x, left_via_dy, right_gate_x,
+        guard_via_y0, guard_via_y1, guard_via_dx, nb_centre_x, nb_top_y, nb_bot_y, opp_x,
+        opp_overhang_y, opp_stacked_y, mid_ic_y};
+
+    const auto add_via = [](PcbModel& model, double x, double y) {
+        PcbCheckCopper via;
+        via.kind = "via";
+        via.x = x;
+        via.y = y;
+        via.size = expected::via_size;
+        via.drill = expected::via_drill;
+        model.copper.push_back(via);
+    };
+
+    const auto make_corridor = [&](const std::string& ref) {
+        PcbModel model = board(big_board.value, big_board.value);
+        add(model, ref, chip_text, "fixture:chip", expected::part_x, expected::part_y, 0, "top");
+        for (double x = wall_x0.value; x <= wall_x1.value; x += 1.0) {
+            add_via(model, x, wall_top_y.value);
+            add_via(model, x, wall_top_y.value - 1.0);
+            add_via(model, x, wall_top_y.value - 2.0);
+            add_via(model, x, wall_bot_y.value);
+            add_via(model, x, wall_bot_y.value + 1.0);
+            add_via(model, x, wall_bot_y.value + 2.0);
+        }
+        add_via(model, left_via_x.value, expected::part_y - left_via_dy.value);
+        add_via(model, left_via_x.value, expected::part_y);
+        add_via(model, left_via_x.value, expected::part_y + left_via_dy.value);
+        add_via(model, right_gate_x.value, expected::part_y);
+        return model;
+    };
+
+    const PcbModel long_model = make_corridor("J100000001");
+    const LabelSeating long_seating = seat_labels(long_model, fixture_policy());
+    require(long_seating.seats.front().seat == Seat::hidden &&
+                long_seating.seats.front().reason.find("nearer another part") != std::string::npos,
+            "a long label whose centre drifts past label_centre_reach is rejected even within label_reach");
+
+    const PcbModel short_model = make_corridor("J1");
+    const LabelSeating short_seating = seat_labels(short_model, fixture_policy());
+    const LabelSeat& short_seat = short_seating.seats.front();
+    require(short_seat.seat == Seat::apart, "a short label in the same corridor seats within label_centre_reach");
+    const Box short_centre{short_seat.centre.x, short_seat.centre.y, short_seat.centre.x, short_seat.centre.y};
+    require(layout::squared_gap(short_centre, court_of(short_model.insts.front(), expected::chip_court)) <=
+                layout::squared(static_cast<Nm>(constants::label_centre_reach.value)),
+            "seated label centre stays within label_centre_reach");
+
+    PcbModel centre_model = board(big_board.value, big_board.value);
+    add(centre_model, "J101", chip_text, "fixture:chip", expected::part_x, expected::part_y, 0, "top");
+    add(centre_model, "R2", chip_text, "fixture:chip", nb_centre_x.value, nb_top_y.value, 0, "top");
+    add(centre_model, "R3", chip_text, "fixture:chip", nb_centre_x.value, nb_bot_y.value, 0, "top");
+    for (const double dx : {-guard_via_dx.value, 0.0, guard_via_dx.value}) {
+        add_via(centre_model, expected::part_x + dx, guard_via_y0.value);
+        add_via(centre_model, expected::part_x + dx, guard_via_y1.value);
+    }
+    const LabelSeating centre_seating = seat_labels(centre_model, fixture_policy());
+    const Box j_court = court_of(centre_model.insts.front(), expected::chip_court);
+    require(centre_seating.seats.front().seat == Seat::beside && centre_seating.seats.front().centre.x < j_court.x0,
+            "J101 refuses ring-0 right seat whose centre is nearer to R2/R3 than to J101");
+    for (std::size_t i = 0; i < centre_seating.seats.size(); ++i) {
+        const LabelSeat& seat = centre_seating.seats[i];
+        if (seat.seat == Seat::hidden) continue;
+        const Box cbox{seat.centre.x, seat.centre.y, seat.centre.x, seat.centre.y};
+        const Nm own_c_sq = layout::squared_gap(cbox, court_of(centre_model.insts[i], expected::chip_court));
+        for (std::size_t j = 0; j < centre_model.insts.size(); ++j) {
+            if (j == i || centre_model.insts[j].side != centre_model.insts[i].side) continue;
+            require(layout::squared_gap(cbox, court_of(centre_model.insts[j], expected::chip_court)) >= own_c_sq,
+                    seat.reference + " centre is never strictly nearer to neighbor " + centre_model.insts[j].ref);
+        }
+    }
+
+    PcbModel opp_model = board(big_board.value, big_board.value);
+    add(opp_model, "U2", big_ic_text, "fixture:big_ic", opp_x.value, expected::part_y, 0, "bottom");
+    add(opp_model, "J2", overhang_text, "fixture:overhang", opp_x.value, opp_overhang_y.value, 0, "top");
+    add(opp_model, "J3", chip_text, "fixture:chip", opp_x.value, opp_stacked_y.value, 0, "top");
+    add(opp_model, "U1", mid_ic_text, "fixture:mid_ic", expected::part_x, mid_ic_y.value, 0, "bottom");
+    add(opp_model, "J4", chip_text, "fixture:chip", expected::part_x, expected::part_y, 0, "top");
+    const LabelSeating opp_seating = seat_labels(opp_model, fixture_policy());
+    require(opp_seating.seats[1].seat == Seat::hidden,
+            "J2 forced to ring > 0 cannot drift onto opposite-face IC body U2");
+    require(opp_seating.seats[2].seat == Seat::beside,
+            "J3 stacked directly over U2 still labels cleanly at ring 0");
+    require(opp_seating.seats[2 + 2].seat == Seat::beside &&
+                opp_seating.seats[2 + 2].centre.y > court_of(opp_model.insts[2 + 2], expected::chip_court).y1,
+            "J4 prefers ring-0 side clear of opposite-face IC U1 over the side overlapping U1");
+}
+
 }
 
 int main(int argc, char** argv) {
@@ -331,6 +450,7 @@ int main(int argc, char** argv) {
         crowded_labels_keep_apart_and_pass_the_gate();
         seats_are_repeatable();
         labels_respect_reach_neighbor_body_guard_and_nearest_owner();
+        labels_respect_centre_reach_nearer_centre_and_opposite_body();
         std::cout << "label seat contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

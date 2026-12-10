@@ -113,18 +113,28 @@ void apply_switching_and_surge_floors(const BoardPcbStage& stage, const PcbEmitP
                 for (const std::string& pad : coil_pads)
                     setup.pin_current[coil.ref + "." + pad] = -target / static_cast<double>(coil_pads.size());
             }
+            std::vector<std::string> out_pads;
+            for (const auto& [pad, net] : coil.pad_nets)
+                if (!net.second.empty() && net.second != sw_net && net.second != pcb_ground_plane_net && power_rails.count(net.second) != 0)
+                    out_pads.push_back(pad);
+            if (!out_pads.empty()) {
+                const double per_out = target / static_cast<double>(out_pads.size());
+                for (const std::string& out_pad : out_pads) {
+                    double& cur = setup.pin_current[coil.ref + "." + out_pad];
+                    if (std::abs(cur) < per_out) cur = per_out;
+                }
+            }
         }
     }
     for (const PcbCheckInstance& part : stage.placement.model.insts) {
         if (part_class_of(part) != PartClass::diode || !part.mod) continue;
         const std::vector<std::string> gnd_pads = instance_pads_on(part, pcb_ground_plane_net);
         if (gnd_pads.empty()) continue;
-        bool has_power = false;
+        std::vector<std::string> power_pads;
         for (const auto& [pad, net] : part.pad_nets) {
-            (void)pad;
-            if (power_rails.count(net.second) != 0) has_power = true;
+            if (power_rails.count(net.second) != 0) power_pads.push_back(pad);
         }
-        if (!has_power) continue;
+        if (power_pads.empty()) continue;
         double max_area = 0;
         for (const auto& [name, type, px, py, rot, width, height] : part.mod->pads) {
             (void)name;
@@ -138,6 +148,11 @@ void apply_switching_and_surge_floors(const BoardPcbStage& stage, const PcbEmitP
         for (const std::string& pad : gnd_pads) {
             double& cur = setup.pin_current[part.ref + "." + pad];
             if (std::abs(cur) < surge_tvs_min_current_a.value) cur = surge_tvs_min_current_a.value;
+        }
+        const double per_power = surge_tvs_min_current_a.value / static_cast<double>(power_pads.size());
+        for (const std::string& pad : power_pads) {
+            double& cur = setup.pin_current[part.ref + "." + pad];
+            if (std::abs(cur) < per_power) cur = -per_power;
         }
     }
 }

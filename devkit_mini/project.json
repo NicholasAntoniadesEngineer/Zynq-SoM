@@ -34,7 +34,7 @@
       "J1002": "SWD"
     },
     "switches": {
-      "SW1001": "BOOT: DFU BSEL BSEL",
+      "SW1001": "BOOT: DFU BSEL0 BSEL1",
       "SW1002": "RST"
     }
   },

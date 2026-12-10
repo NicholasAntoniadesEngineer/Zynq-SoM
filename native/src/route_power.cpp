@@ -175,13 +175,14 @@ std::vector<Point> outline_of(const Grid& grid, const std::vector<int>& part, in
     return outline;
 }
 
-bool lands(const World& world, const std::map<int, std::vector<Box>>& surface_pads, const PlanRules& rules, int net, Point at) {
+bool lands(const World& world, const std::map<int, std::vector<Box>>& surface_pads, const PlanRules& rules, int net, Point at, bool require_dam = true) {
     const auto own = surface_pads.find(net);
     if (!rules.pad_vias && own != surface_pads.end())
         for (const Box& box : own->second)
             if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return false;
     const Item probe = via(world.board(), net, at);
-    return within(probe.shape, world.board().outline, world.board().rules.edge_clearance) && world.conflicts(probe).empty();
+    return within(probe.shape, world.board().outline, world.board().rules.edge_clearance) && world.conflicts(probe).empty() &&
+           (!require_dam || world.has_pad_mask_dam(probe, static_cast<Nm>(constants::pad_mask_dam.value)));
 }
 
 LayerSurvey build_layer_survey(const World& world, std::size_t layer, Nm cell, Nm clearance) {
@@ -702,6 +703,11 @@ private:
 
     Nm landing_margin(int net) const { return via_kind(net).pad / 2 + board_.rules.classes[board_.nets[static_cast<std::size_t>(net)].net_class].clearance; }
 
+    std::int64_t pad_halo_for(int net) const {
+        const Nm margin = landing_margin(net) + grid_.cell / 2;
+        return std::max<std::int64_t>(least_, (margin + grid_.cell - 1) / grid_.cell);
+    }
+
     void gather() {
         if (site_.reach != static_cast<Nm>(constants::power_seek.value) * grid_.cell) throw RouteError("route: the landing places of the power site were found for another cell size than the plan's");
         for (std::size_t index = 0; index < site_.loads.size(); ++index) {
@@ -985,20 +991,48 @@ private:
             through_[at] = 0;
             carry_[at] = 0;
         }
-        if (!widened) return;
-        for (std::int64_t col = 0; col < cols; ++col) {
-            std::int64_t down = unowned;
-            for (std::int64_t row = 0; row < rows; ++row) {
-                const std::size_t cell = grid_.index(col, row);
-                down = std::max(down - 1, horiz_[cell]);
-                if (down >= 0) own(rail, cell);
+        if (widened) {
+            for (std::int64_t col = 0; col < cols; ++col) {
+                std::int64_t down = unowned;
+                for (std::int64_t row = 0; row < rows; ++row) {
+                    const std::size_t cell = grid_.index(col, row);
+                    down = std::max(down - 1, horiz_[cell]);
+                    if (down >= 0) own(rail, cell);
+                }
+                std::int64_t up = unowned;
+                for (std::int64_t row = rows - 1; row >= 0; --row) {
+                    const std::size_t cell = grid_.index(col, row);
+                    up = std::max(up - 1, horiz_[cell]);
+                    horiz_[cell] = unowned;
+                    if (up >= 0) own(rail, cell);
+                }
             }
-            std::int64_t up = unowned;
-            for (std::int64_t row = rows - 1; row >= 0; --row) {
-                const std::size_t cell = grid_.index(col, row);
-                up = std::max(up - 1, horiz_[cell]);
-                horiz_[cell] = unowned;
-                if (up >= 0) own(rail, cell);
+        }
+        if (rail.settled) {
+            const std::int64_t halo = pad_halo_for(rail.net);
+            for (const std::size_t at : rail.trail)
+                if (rail.wanted[at]) within(at, halo, [&](std::size_t c) { own(rail, c); });
+            if (!rules_.pad_vias) {
+                for (std::size_t i = 0; i < loads_.size(); ++i) {
+                    if (loads_[i].net != rail.net) continue;
+                    std::optional<std::size_t> best_sc;
+                    Nm best_dist = 0;
+                    for (const Spot& spot : landings_[i]) {
+                        if (spot.first.x < grid_.origin.x || spot.first.y < grid_.origin.y) continue;
+                        const std::int64_t col = (spot.first.x - grid_.origin.x) / grid_.cell;
+                        const std::int64_t row = (spot.first.y - grid_.origin.y) / grid_.cell;
+                        if (!grid_.inside(col, row)) continue;
+                        const std::size_t sc = grid_.index(col, row);
+                        if (!rail.open[sc] || barred(rail, sc) > 0) continue;
+                        if (best_sc && spot.second >= best_dist) continue;
+                        bool reaches_owned = false;
+                        within(sc, halo, [&](std::size_t c) { reaches_owned = reaches_owned || rail.owned[c] != 0; });
+                        if (!reaches_owned) continue;
+                        best_sc = sc;
+                        best_dist = spot.second;
+                    }
+                    if (best_sc) within(*best_sc, halo, [&](std::size_t c) { own(rail, c); });
+                }
             }
         }
     }
@@ -1566,7 +1600,7 @@ PowerSite power_site(const World& world, const std::vector<int>& nets, Nm cell, 
         }
         std::vector<Spot> spots;
         for (const auto& [key, distance] : nearest)
-            if (lands(world, site.surface_pads, rules, load.net, {key.first, key.second})) spots.emplace_back(Point{key.first, key.second}, distance);
+            if (lands(world, site.surface_pads, rules, load.net, {key.first, key.second}, false)) spots.emplace_back(Point{key.first, key.second}, distance);
         site.landings.push_back(std::move(spots));
     }
     if (rules.clearance >= 0) {
@@ -2099,7 +2133,7 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                     holds_any = true;
                     break;
                 }
-            if (holds_any && lands(final_world, surface_pads, rules, load.net, pt)) legal.emplace_back(pt, distance);
+            if (holds_any && lands(final_world, surface_pads, rules, load.net, pt, false)) legal.emplace_back(pt, distance);
         }
         if (!legal.empty()) {
             load_landed[idx] = 1;

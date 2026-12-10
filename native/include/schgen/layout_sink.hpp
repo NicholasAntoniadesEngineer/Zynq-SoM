@@ -35,9 +35,16 @@ inline constexpr NamedConstant loop_gap_tolerance{"loop_gap_tolerance", 0.5e6, "
     "primary pad-gap tolerance within which bypass seats prefer a shorter ground return path"};
 inline constexpr NamedConstant escape_lane_penalty{"escape_lane_penalty", 1.0e6, "nm", "policy",
     "effective distance penalty per neighboring signal escape lane blocked by a same-face owned part"};
+inline constexpr NamedConstant diff_corridor_depth{"diff_corridor_depth", 3.5e6, "nm", "policy",
+    "diff-pair exit corridor projection depth"};
+inline constexpr NamedConstant diff_corridor_margin{"diff_corridor_margin", 0.75e6, "nm", "policy",
+    "lateral clearance margin around diff-pair exit corridor"};
+inline constexpr NamedConstant diff_corridor_penalty{"diff_corridor_penalty", 4.0e6, "nm", "policy",
+    "soft penalty for seating a non-pair passive inside an owner diff-pair corridor"};
 inline constexpr std::array sink_registry{sink_reach, ring_limit, aside_reach, evict_tries, small_pins, far_pitch, obstacle_rows,
                                           order_tries, balance_samples, balance_reach, exchange_rounds, low_profile_height,
-                                          loop_gap_tolerance, escape_lane_penalty};
+                                          loop_gap_tolerance, escape_lane_penalty, diff_corridor_depth, diff_corridor_margin,
+                                          diff_corridor_penalty};
 }
 
 struct AttractReport {
@@ -49,6 +56,7 @@ struct OrderReport {
     std::size_t wanted = 0, met_before = 0, reseated = 0, moved_back = 0, met_after = 0;
 };
 
+std::vector<Box> diff_pair_corridors(const Problem& problem, std::size_t owner, Pose anchor, std::size_t part);
 std::vector<Point> seat_ring(Nm pitch, Nm reach, Point preferred);
 bool steps_aside(Kernel& kernel, std::size_t part, const std::vector<Point>& offsets);
 bool takes_seat(Kernel& kernel, std::size_t guest, const Pose& seat, const std::vector<Point>& aside);

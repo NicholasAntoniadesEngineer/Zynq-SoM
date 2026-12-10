@@ -766,7 +766,7 @@ std::optional<DescriptorSeat> seat_descriptor_near(const Box4 &b, const std::str
                                     conflict = true;
                                     break;
                                 }
-                                if (nb.major && box_gap_mm(candidate, nb.box) + eps < true_dist) {
+                                if (box_gap_mm(candidate, nb.box) + eps < true_dist) {
                                     conflict = true;
                                     break;
                                 }
@@ -1128,7 +1128,7 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
             font_dims_of(item, sz, th);
             Point2 wp = to_world(lx, ly, fx, fy, fp_rot);
             Box4 box = world_text_box(item, sexpr_text((*tl)[2]), wp.x, wp.y, lrot, sz, true);
-            if (is_fptext && non_clippable_violates(box, th / 2, *side, idx, false, board,
+            if (is_fptext && non_clippable_violates(box, th / 2, *side, idx, true, board,
                                                     silk_pad_gap, silk_edge_gap, silk_line_gap,
                                                     guard, eps, obstacles, committed_boxes,
                                                     committed_segs)) {

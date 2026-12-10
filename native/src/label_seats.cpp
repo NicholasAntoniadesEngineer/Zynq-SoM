@@ -207,36 +207,51 @@ Point seat_centre(const Box& court, const Box& extent, Side side, Nm ring, Nm sl
     return {court.x0 - ring - extent.x1, mid_y + slide};
 }
 
-std::optional<Block> blocker(const Occupancy& face, const Box& outline, const Subject& subject,
-                             const Box& label, std::size_t part) {
+std::optional<Block> blocker(const Occupancy& face, const Occupancy& other_face, const Box& outline,
+                             const Subject& subject, const Box& label, Point centre, std::size_t part,
+                             bool avoid_opposite_body) {
     if (!layout::inside(label, outline)) return Block::edge;
     if (const Claim* claim = face.first(label, [](const Claim&) { return true; })) return claim->block;
+    if (avoid_opposite_body && other_face.first(label, [&](const Claim& claim) {
+            return claim.block == Block::part && claim.owner != part;
+        }))
+        return Block::part;
     const Nm body_guard = static_cast<Nm>(constants::part_body_guard.value);
     if (face.first(layout::grown(label, body_guard), [&](const Claim& claim) {
             return claim.block == Block::part && claim.owner != part;
         }))
         return Block::part;
     const Nm reach = static_cast<Nm>(constants::label_reach.value);
+    const Nm centre_reach = static_cast<Nm>(constants::label_centre_reach.value);
     const Nm own_sq = layout::squared_gap(label, subject.court);
     const Nm own_dist = own_sq > 0 ? static_cast<Nm>(std::ceil(std::sqrt(static_cast<double>(own_sq)))) : Nm{0};
     if (own_dist > reach) return Block::nearer;
-    if (own_dist > 0 && face.first(layout::grown(label, own_dist), [&](const Claim& claim) {
+    const Box centre_box{centre.x, centre.y, centre.x, centre.y};
+    const Nm centre_sq = layout::squared_gap(centre_box, subject.court);
+    if (centre_sq > layout::squared(centre_reach)) return Block::nearer;
+    const Nm centre_dist = centre_sq > 0 ? static_cast<Nm>(std::ceil(std::sqrt(static_cast<double>(centre_sq)))) : Nm{0};
+    if (own_dist > 0 && face.first(layout::grown(label, own_dist + 1), [&](const Claim& claim) {
             return claim.block == Block::part && claim.owner != part &&
-                   layout::squared_gap(label, claim.box) < own_sq;
+                   layout::squared_gap(label, claim.box) <= own_sq;
+        }))
+        return Block::nearer;
+    if (centre_dist > 0 && face.first(layout::grown(centre_box, centre_dist + 1), [&](const Claim& claim) {
+            return claim.block == Block::part && claim.owner != part &&
+                   layout::squared_gap(centre_box, claim.box) < centre_sq;
         }))
         return Block::nearer;
     return std::nullopt;
 }
 
-bool seat_one(const Occupancy& face, const Box& outline, const Subject& subject, std::size_t part,
-              const PcbEmitPolicy& policy, LabelSeat& seat, Tally& tally) {
+bool seat_one(const Occupancy& face, const Occupancy& other_face, const Box& outline, const Subject& subject,
+              std::size_t part, const PcbEmitPolicy& policy, LabelSeat& seat, Tally& tally) {
     const Nm step = static_cast<Nm>(constants::label_step.value), reach = static_cast<Nm>(constants::label_reach.value);
     const double fab_floor = board_fabrication().profile.number(fabricator_key::silk_height);
     const double floor = policy.drc_floors ? std::max(policy.drc_floors->text_height, fab_floor) : fab_floor;
     const double preferred = std::max(constants::label_height.value, floor);
     std::vector<double> heights{preferred};
     if (floor < preferred && floor >= fab_floor) heights.push_back(floor);
-    for (Nm ring = 0; ring <= reach; ring += step)
+    const auto try_ring = [&](Nm ring, bool avoid_opposite_body) {
         for (const double height : heights)
             for (const bool upright : {false, true}) {
                 const Box extent = label_extent(seat.reference, height, upright);
@@ -251,7 +266,8 @@ bool seat_one(const Occupancy& face, const Box& outline, const Subject& subject,
                             const Point centre = seat_centre(subject.court, extent, side, ring, offset);
                             const Box label = layout::shifted(extent, centre);
                             ++tally.tried;
-                            if (const auto block = blocker(face, outline, subject, label, part)) {
+                            if (const auto block = blocker(face, other_face, outline, subject, label, centre, part,
+                                                           avoid_opposite_body)) {
                                 ++tally.blocked[static_cast<std::size_t>(*block)];
                                 continue;
                             }
@@ -264,6 +280,12 @@ bool seat_one(const Occupancy& face, const Box& outline, const Subject& subject,
                         }
                     }
             }
+        return false;
+    };
+    if (try_ring(0, true)) return true;
+    if (try_ring(0, false)) return true;
+    for (Nm ring = step; ring <= reach; ring += step)
+        if (try_ring(ring, true)) return true;
     return false;
 }
 
@@ -371,7 +393,8 @@ LabelSeating seat_labels(const PcbModel& model, const PcbEmitPolicy& policy) {
             seat.reason = "non-interface reference label hidden by policy";
         } else if (!subject.silk) {
             seat.reason = "its footprint draws no reference on the silk layer";
-        } else if (seat_one(on(faces, subject.face), outline, subject, part, policy, seat, tally)) {
+        } else if (seat_one(on(faces, subject.face), on(faces, layout::opposite(subject.face)), outline, subject, part,
+                            policy, seat, tally)) {
             seat.local = layout::turned(Point{seat.centre.x - subject.at.x, seat.centre.y - subject.at.y},
                                         inverse(subject.turn));
             if (layout::placed(seat.local, subject.at, subject.turn) != seat.centre)

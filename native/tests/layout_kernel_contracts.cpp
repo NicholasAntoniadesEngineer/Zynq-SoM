@@ -118,6 +118,7 @@ constexpr Point reseat_u3{35 * unit, 24 * unit}, reseat_tp{41 * unit / 2, 41 * u
 constexpr Point reseat_wall_n{22 * unit, 27 * unit}, reseat_wall_s{22 * unit, 18 * unit};
 constexpr Point reseat_wall_w{18 * unit, 45 * unit / 2}, reseat_wall_e{26 * unit, 45 * unit / 2};
 constexpr Nm reseat_u1_limit = 5 * unit, reseat_u2_limit = 6 * unit, reseat_u3_limit = 3 * unit;
+constexpr Nm cavity_clear_shift = 14 * unit / 10;
 }
 
 void require(bool condition, const std::string& what) {
@@ -2336,6 +2337,79 @@ void constructor_reseat_recovers_from_multipin_tap_rollback() {
             "construct_owned rolls back multi-part tap-coupled eviction and cluster search atomically without throwing");
 }
 
+void qfn_inward_cavity_rejects_opposite_face_foreign_pad() {
+    Scene scene;
+    scene.problem.rules.copper_clearance = fixture::escape_clearance;
+    scene.problem.rules.exit_width = fixture::escape_track;
+    scene.problem.rules.exit_via = fixture::escape_via;
+    scene.problem.rules.exit_drill = fixture::escape_drill;
+    scene.problem.rules.exit_reach = fixture::escape_via + fixture::escape_clearance;
+    scene.problem.rules.exit_crowd = fixture::escape_track + 2 * fixture::escape_clearance;
+    scene.problem.rules.exit_pins = static_cast<std::size_t>(2 * fixture::row_pins);
+    const auto chip_fp = scene.footprint("qfn", row_chip());
+    const auto dot_fp = scene.footprint("dot", square_variant(fixture::strip_pad, 1, false));
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto sig_a = scene.net("SIG_A", Category::signal);
+    const auto sig_b = scene.net("SIG_B", Category::signal);
+    const auto other = scene.net("OTHER", Category::signal);
+    scene.problem.rules.via_net = static_cast<int>(gnd);
+    scene.add("U6", "reg", chip_fp, fixture::chip_site);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(0, 0, sig_a);
+    wire(0, 1, gnd);
+    wire(0, 2, gnd);
+    wire(0, 3, sig_b);
+    const Point pin_centre{fixture::chip_site.x - fixture::chip_half,
+                           fixture::chip_site.y + fixture::row_start + fixture::row_pitch};
+    const Nm in_dist = fixture::row_reach + fixture::escape_via / 2 + fixture::escape_clearance;
+    const Point cavity_centre{pin_centre.x + in_dist, pin_centre.y};
+    const Point clear_centre{cavity_centre.x + fixture::cavity_clear_shift, pin_centre.y};
+    scene.add("R6", "reg", dot_fp, cavity_centre, Face::bottom);
+    scene.connect(other, 1);
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::exit),
+            "an opposite-face different-net passive pad inside a flanked QFN pin inward cavity breaches exit");
+    scene.problem.parts[1].pad_nets[0] = static_cast<int>(gnd);
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "an opposite-face same-net pad inside the flanked QFN pin inward cavity is legal");
+    scene.problem.parts[1].pad_nets[0] = static_cast<int>(other);
+    scene.placement[1].at = clear_centre;
+    const Kernel clear_kernel(scene.problem, scene.placement);
+    require(clear_kernel.violations().empty(),
+            "an opposite-face passive pad clear of the flanked QFN pin inward cavity is legal");
+    const auto refused = clear_kernel.rejection(1, {cavity_centre, Turn::none, Face::bottom});
+    require(refused && refused->kind == Breach::exit,
+            "moving an opposite-face foreign-net pad into the flanked QFN inward cavity is rejected");
+}
+
+void diff_pair_nets_matches_suffix_and_infix_pairs() {
+    Scene scene;
+    const auto usb_dp = scene.net("USB_DP", Category::signal);
+    const auto usb_dn = scene.net("USB_DN", Category::signal);
+    const auto uart_dp = scene.net("USB_UART_DP_CONN", Category::signal);
+    const auto uart_dm = scene.net("USB_UART_DM_CONN", Category::signal);
+    const auto eth_p = scene.net("eth_mdi0_p_conn", Category::signal);
+    const auto eth_n = scene.net("ETH_MDI0_N_CONN", Category::signal);
+    const auto can_p = scene.net("CAN+", Category::signal);
+    const auto can_n = scene.net("CAN-", Category::signal);
+    scene.net("CLK_SINGLE", Category::signal);
+    scene.net("VDD_P", Category::power);
+    scene.net("VDD_N", Category::power);
+    const auto pairs = diff_pair_nets(scene.problem);
+    const auto has_pair = [&](std::size_t a, std::size_t b) {
+        return std::any_of(pairs.begin(), pairs.end(), [&](const auto& item) {
+            return (item.first == a && item.second == b) || (item.first == b && item.second == a);
+        });
+    };
+    require(pairs.size() == 2 + 2, "diff_pair_nets finds all four suffix and infix signal pairs and ignores power/single nets");
+    require(has_pair(usb_dp, usb_dn), "diff_pair_nets matches _DP/_DN suffix pair");
+    require(has_pair(uart_dp, uart_dm), "diff_pair_nets matches _DP_/_DM_ infix pair");
+    require(has_pair(eth_p, eth_n), "diff_pair_nets matches case-insensitive _P_/_N_ infix pair");
+    require(has_pair(can_p, can_n), "diff_pair_nets matches +/- suffix pair");
+}
+
 int main() {
     try {
         inductor_emi_fringe_holds_opposite_face();
@@ -2350,6 +2424,8 @@ int main() {
         local_ic_loop_ownership_targets_both_pins();
         flex_crack_rejects_0805_opposite_connector_allows_0603();
         constructor_reseat_recovers_from_multipin_tap_rollback();
+        qfn_inward_cavity_rejects_opposite_face_foreign_pad();
+        diff_pair_nets_matches_suffix_and_infix_pairs();
         test_points_stay_on_their_net();
         test_points_keep_no_added_gap_from_their_net();
         heavy_current_paths_tie_series_parts_in_order();

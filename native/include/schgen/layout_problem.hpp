@@ -285,6 +285,7 @@ Nm squared_net_gap(const Problem& problem, std::size_t anchor, const Pose& ancho
                    const std::vector<std::size_t>& names, std::size_t member, const Pose& member_pose, int net);
 std::optional<NetOrder> net_order_of(const Problem& problem, const PadGap& claim);
 std::vector<NetOrder> net_orders_of(const Problem& problem);
+std::vector<std::pair<std::size_t, std::size_t>> diff_pair_nets(const Problem& problem);
 Nm rival_bound(const Problem& problem, const NetOrder& rule, const Placement& placement);
 bool net_order_met(const Problem& problem, const NetOrder& rule, const Placement& placement, std::size_t moved,
                    const Pose* pose, const std::vector<char>* absent = nullptr);

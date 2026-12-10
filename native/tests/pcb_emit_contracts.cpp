@@ -968,8 +968,12 @@ void inductor_and_fiducial_keepout_contracts() {
     const route::Point core_b{layout::to_nm(ind_x.value + ind_span.value), layout::to_nm(ind_y.value)};
     require(world.conflict(route::track(board, 2, 1, core_a, core_b)).has_value(),
             "foreign signal STM32_NRST on B.Cu is blocked under L4001 ferrite core");
-    require(!world.conflict(route::track(board, 2, 0, core_a, core_b)).has_value(),
-            "same-face inductor keepout on B.Cu does not block opposite face F.Cu");
+    require(world.conflict(route::track(board, 2, 0, core_a, core_b)).has_value(),
+            "inductor ferrite core keepout on B.Cu also blocks foreign signal STM32_NRST on opposite face F.Cu");
+    route::Item sense_track = route::track(board, 0, 0, core_a, core_b);
+    sense_track.sense = true;
+    require(world.conflict(sense_track).has_value(),
+            "inductor ferrite core keepout blocks Kelvin sense track even on inductor's own net");
     const route::Point fid_bad_a{layout::to_nm(fid_x.value - ind_span.value), layout::to_nm(fid_y.value + fid_intrude.value)};
     const route::Point fid_bad_b{layout::to_nm(fid_x.value + ind_span.value), layout::to_nm(fid_y.value + fid_intrude.value)};
     require(world.conflict(route::track(board, 2, 0, fid_bad_a, fid_bad_b)).has_value(),
@@ -1442,8 +1446,8 @@ void inductor_fab_body_keepout_contracts() {
     const route::Point pb{layout::to_nm(ind_x.value + track_half.value), layout::to_nm(perim_y.value)};
     require(world.conflict(route::track(board, 2, 0, pa, pb)).has_value(),
             "foreign track clipping outer perimeter of 8x8 inductor Fab body on F.Cu is blocked");
-    require(!world.conflict(route::track(board, 2, 1, pa, pb)).has_value(),
-            "same-face full-body inductor keepout on F.Cu leaves opposite face B.Cu unobstructed");
+    require(world.conflict(route::track(board, 2, 1, pa, pb)).has_value(),
+            "full-body inductor keepout on F.Cu also blocks foreign transit track on opposite face B.Cu");
     const route::Point own_a{layout::to_nm(pad_x.value), layout::to_nm(exit_y0.value)};
     const route::Point own_b{layout::to_nm(pad_x.value), layout::to_nm(exit_y1.value)};
     require(!world.conflict(route::track(board, 0, 0, own_a, own_b)).has_value(),
@@ -1634,7 +1638,68 @@ void bus_match_setup_and_verify_contracts() {
             "verify must leave CheckReport::bus_skews empty when BusMatchGroup is within tolerance");
     std::cout << "Bus match setup and verify contracts PASS\n";
 }
-} // namespace
+void fptext_overlap_demotion_contracts() {
+    constexpr NamedConstant board_span{"board_span", 40.0, "mm", "test", "square test board span"};
+    constexpr NamedConstant sw_xy{"sw_xy", 20.0, "mm", "test", "switch footprint centre coordinate"};
+    [[maybe_unused]] constexpr std::array fptext_registry{board_span, sw_xy};
+    ProjectConfig cfg;
+    auto pol = pcb_emit_policy(cfg);
+    pol.board_stem = "Fptext_Overlap_Test";
+    PcbModel model;
+    model.origin_x = 0;
+    model.origin_y = 0;
+    model.board_w = board_span.value;
+    model.board_h = board_span.value;
+    PcbFootprintInst sw;
+    sw.ref = "SW1";
+    sw.value = "SW_DIP";
+    sw.footprint = "Button_Switch:SW_DIP";
+    sw.side = "top";
+    sw.x = sw_xy.value;
+    sw.y = sw_xy.value;
+    sw.mod = pcb_check_footprint("sw-fptext", R"((footprint "sw-fptext" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -6 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "SW_DIP" (at 0 6 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -6 -5) (end 6 5) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_text user "ON" (at 0 0 0) (layer "F.SilkS") (effects (font (size 0.8 0.8) (thickness 0.15))))
+      (fp_text user "ON" (at 0 1.0 0) (layer "F.SilkS") (effects (font (size 0.8 0.8) (thickness 0.15))))
+      (fp_text user "1" (at 0 4.0 0) (layer "F.SilkS") (effects (font (size 0.8 0.8) (thickness 0.15))))
+      (pad "1" smd rect (at -5 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    model.insts.push_back(std::move(sw));
+
+    const auto rendered = render_pcb(model, pol);
+    std::size_t on_silk = 0, on_fab = 0, clear_silk = 0;
+    for (const auto &node : std::get<SexprList>(rendered.document.v)) {
+        if (!pcb_emission::tag(node, "footprint"))
+            continue;
+        for (const auto &item : std::get<SexprList>(node.v)) {
+            if (!pcb_emission::tag(item, "fp_text"))
+                continue;
+            const auto &tl = std::get<SexprList>(item.v);
+            if (tl.size() <= 2 || !std::holds_alternative<std::string>(tl[2].v))
+                continue;
+            const std::string &text = std::get<std::string>(tl[2].v);
+            const auto *ly = pcb_emission::child(const_cast<Sexpr &>(item), "layer");
+            if (!ly)
+                continue;
+            const auto &la = std::get<SexprList>(ly->v);
+            if (la.size() <= 1 || !std::holds_alternative<std::string>(la[1].v))
+                continue;
+            const std::string &layer = std::get<std::string>(la[1].v);
+            if (text == "ON" && layer == "F.SilkS")
+                ++on_silk;
+            else if (text == "ON" && layer == "F.Fab")
+                ++on_fab;
+            else if (text == "1" && layer == "F.SilkS")
+                ++clear_silk;
+        }
+    }
+    require(on_silk == 1 && on_fab == 1,
+            "colliding fp_text within silk_clearance is demoted to F.Fab while first remains on F.SilkS");
+    require(clear_silk == 1, "well-separated fp_text remains on F.SilkS");
+    std::cout << "fp_text silk_overlap demotion contracts PASS\n";
+}
+}
 int main(int argc, char **argv) {
     try {
         if (argc != 4)
@@ -1663,6 +1728,7 @@ int main(int argc, char **argv) {
         inductor_fab_body_keepout_contracts();
         descriptor_shortening_and_tight_anchor_contracts();
         bus_match_setup_and_verify_contracts();
+        fptext_overlap_demotion_contracts();
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

@@ -36,7 +36,9 @@ bool Kernel::same_shape(const Shape& a, const Shape& b) {
     const auto same_exits = [](const std::vector<Exit>& x, const std::vector<Exit>& y) {
         if (x.size() != y.size()) return false;
         for (std::size_t index = 0; index < x.size(); ++index)
-            if (x[index].box != y[index].box || x[index].net != y[index].net || !same_disc(x[index].seat, y[index].seat)) return false;
+            if (x[index].box != y[index].box || x[index].net != y[index].net ||
+                !same_disc(x[index].seat, y[index].seat) || x[index].inward != y[index].inward)
+                return false;
         return true;
     };
     const auto same_discs = [](const std::vector<Disc>& x, const std::vector<Disc>& y) {
@@ -756,6 +758,19 @@ void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const 
                                variant.pads[pad].drill});
         if (variant.pads[pad].through) shape.holes.push_back(box);
     }
+    shape.via_sites.clear();
+    const Part& item = problem_.parts[part];
+    if (!item.via_sites.empty() && (pose.face == item.via_face || footprint_mirrors_[item.footprint].has_value())) {
+        const bool flipped = pose.face != item.via_face;
+        const bool across_x = flipped && *footprint_mirrors_[item.footprint];
+        for (const Point& site : item.via_sites) {
+            const Point local = !flipped ? site : across_x ? Point{-site.x, site.y} : Point{site.x, -site.y};
+            shape.via_sites.push_back(placed(local, pose.at, pose.turn));
+        }
+        Box field{pose.at.x, pose.at.y, pose.at.x, pose.at.y};
+        for (const Point& at : shape.via_sites) field = united(field, Box{at.x, at.y, at.x, at.y});
+        shape.via_field = field;
+    }
     for (const ExitPad& exit : exit_pads_[problem_.parts[part].footprint][pose.face == Face::top ? 0 : 1]) {
         if (nets[exit.pad] == no_net ||
             std::all_of(exit.crowders.begin(), exit.crowders.end(), [&](std::size_t other) { return nets[other] == nets[exit.pad]; }))
@@ -771,7 +786,38 @@ void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const 
         const Disc seat{{centre.x + out.x * seated, centre.y + out.y * seated}, problem_.rules.exit_via / 2};
         shape.exits.push_back({Box{std::min(centre.x, end.x) - across_x, std::min(centre.y, end.y) - across_y, std::max(centre.x, end.x) + across_x,
                                    std::max(centre.y, end.y) + across_y},
-                               nets[exit.pad], seat});
+                               nets[exit.pad], seat, false});
+        if (exit.flanked && !exit.shut && problem_.rules.exit_via > 0) {
+            const Nm pad_half_along = (out.x != 0 ? land.width() : land.height()) / 2;
+            const Nm in_radius = problem_.rules.exit_via / 2;
+            const Nm in_dist = pad_half_along + in_radius + problem_.rules.copper_clearance;
+            const Point in_centre{centre.x - out.x * in_dist, centre.y - out.y * in_dist};
+            const Disc in_seat{in_centre, in_radius};
+            const Box in_box = seat_box(in_seat);
+            bool clear = layout::inside(in_box, shape.body);
+            for (std::size_t other_pad = 0; clear && other_pad < shape.lands.size(); ++other_pad) {
+                if (other_pad == exit.pad) continue;
+                const Land& other_land = shape.lands[other_pad];
+                clear = other_land.disc.radius > 0
+                            ? gap_at_least(in_seat, other_land.disc, problem_.rules.copper_clearance)
+                            : gap_at_least(other_land.box, in_seat, problem_.rules.copper_clearance);
+            }
+            if (clear && nets[exit.pad] != problem_.rules.via_net) {
+                const Nm site_clear = std::max(problem_.rules.copper_clearance, problem_.rules.via_pad);
+                const Nm hole_clear = problem_.rules.exit_drill > 0
+                                          ? problem_.rules.via_hole + (problem_.rules.exit_drill + 1) / 2
+                                          : Nm{0};
+                for (const Point& site : shape.via_sites) {
+                    const Box site_box{site.x, site.y, site.x, site.y};
+                    if (!gap_at_least(site_box, in_seat, site_clear) ||
+                        (hole_clear > 0 && !gap_at_least(site_box, Box{in_centre.x, in_centre.y, in_centre.x, in_centre.y}, hole_clear))) {
+                        clear = false;
+                        break;
+                    }
+                }
+            }
+            if (clear) shape.exits.push_back({in_box, nets[exit.pad], in_seat, true});
+        }
     }
     for (const auto& box : variant.name_boxes) shape.named.push_back(placed(box, pose.at, pose.turn));
     if (variant.pad_hull) {
@@ -783,19 +829,6 @@ void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const 
     if (const auto& plug = problem_.parts[part].plug) {
         const Point out = turned(plug->mouth_on(pose.face), pose.turn);
         shape.plug = path_ahead(shape.gate, static_cast<int>(out.x), static_cast<int>(out.y), plug->depth, plug->width);
-    }
-    shape.via_sites.clear();
-    const Part& item = problem_.parts[part];
-    if (!item.via_sites.empty() && (pose.face == item.via_face || footprint_mirrors_[item.footprint].has_value())) {
-        const bool flipped = pose.face != item.via_face;
-        const bool across_x = flipped && *footprint_mirrors_[item.footprint];
-        for (const Point& site : item.via_sites) {
-            const Point local = !flipped ? site : across_x ? Point{-site.x, site.y} : Point{site.x, -site.y};
-            shape.via_sites.push_back(placed(local, pose.at, pose.turn));
-        }
-        Box field{pose.at.x, pose.at.y, pose.at.x, pose.at.y};
-        for (const Point& at : shape.via_sites) field = united(field, Box{at.x, at.y, at.x, at.y});
-        shape.via_field = field;
     }
 }
 
@@ -947,7 +980,7 @@ bool Kernel::copper_clear(const Shape& shape, Face face) const {
         }
         for (const Exit& exit : shape.exits) {
             if (exit.net != no_net && exit.net == obstacle.net) continue;
-            if (faced && !(obstacle.disc ? gap_at_least(exit.box, *obstacle.disc, need) : gap_at_least(exit.box, obstacle.box, need))) return false;
+            if (!exit.inward && faced && !(obstacle.disc ? gap_at_least(exit.box, *obstacle.disc, need) : gap_at_least(exit.box, obstacle.box, need))) return false;
             if (!(obstacle.disc ? gap_at_least(exit.seat, *obstacle.disc, need) : gap_at_least(obstacle.box, exit.seat, need))) return false;
         }
     }
@@ -978,7 +1011,7 @@ bool Kernel::via_closes_exit(const std::vector<Point>& sites, const Shape& guest
         if (gap_at_least(point, guest.lane, rules_reach() + rules.exit_drill)) continue;
         for (const Exit& exit : guest.exits) {
             if (exit.net != no_net && exit.net == rules.via_net) continue;
-            if (!gap_at_least(point, exit.box, rules.via_pad)) return true;
+            if (!exit.inward && !gap_at_least(point, exit.box, rules.via_pad)) return true;
             if (!gap_at_least(point, exit.seat, rules.via_pad)) return true;
             if (rules.exit_drill > 0 && !gap_at_least(point, Box{exit.seat.centre.x, exit.seat.centre.y, exit.seat.centre.x, exit.seat.centre.y},
                                                       rules.via_hole + (rules.exit_drill + 1) / 2))
@@ -1051,12 +1084,20 @@ std::vector<Kernel::ExitPad> Kernel::exit_pads_of(const Variant& variant) const 
         const Nm sign = (wide > tall ? (box.x0 + box.x1) * count >= across : (box.y0 + box.y1) * count >= down) ? 1 : -1;
         const Point out = wide > tall ? Point{sign, 0} : Point{0, sign};
         Nm pitch = std::numeric_limits<Nm>::max();
+        bool has_pos_crowder = false, has_neg_crowder = false;
+        const Point perp{-out.y, out.x};
         for (const std::size_t other : crowders) {
             const Box near = variant.pads[other].copper();
             const Nm along = out.x != 0 ? std::abs((near.x0 + near.x1) - (box.x0 + box.x1)) / 2 : std::abs((near.y0 + near.y1) - (box.y0 + box.y1)) / 2;
             const Nm across_row = out.x != 0 ? std::abs((near.y0 + near.y1) - (box.y0 + box.y1)) / 2 : std::abs((near.x0 + near.x1) - (box.x0 + box.x1)) / 2;
             if (along * 2 < (out.x != 0 ? wide : tall) && across_row > 0) pitch = std::min(pitch, across_row);
+            const Nm dx = (near.x0 + near.x1) - (box.x0 + box.x1);
+            const Nm dy = (near.y0 + near.y1) - (box.y0 + box.y1);
+            const Nm offset = dx * perp.x + dy * perp.y;
+            if (offset > 0) has_pos_crowder = true;
+            if (offset < 0) has_neg_crowder = true;
         }
+        const bool flanked = has_pos_crowder && has_neg_crowder;
         const Box behind = out.x > 0   ? Box{box.x0 - rules.exit_reach, box.y0, box.x0, box.y1}
                            : out.x < 0 ? Box{box.x1, box.y0, box.x1 + rules.exit_reach, box.y1}
                            : out.y > 0 ? Box{box.x0, box.y0 - rules.exit_reach, box.x1, box.y0}
@@ -1064,7 +1105,7 @@ std::vector<Kernel::ExitPad> Kernel::exit_pads_of(const Variant& variant) const 
         bool shut = false;
         for (std::size_t other = 0; other < variant.pads.size() && !shut; ++other)
             shut = other != pad && overlaps(variant.pads[other].copper(), behind);
-        found.push_back({pad, out, std::move(crowders), shut, pitch == std::numeric_limits<Nm>::max() ? 0 : pitch});
+        found.push_back({pad, out, std::move(crowders), shut, pitch == std::numeric_limits<Nm>::max() ? 0 : pitch, flanked});
     }
     return found;
 }
@@ -1087,7 +1128,7 @@ bool Kernel::exits_clear(const Shape& subject, const Shape& other, bool same_fac
         for (const Land& land : other.lands) {
             if (land.net != no_net && land.net == exit.net) continue;
             const Nm need = std::max(land_clearance(exit.net), land_clearance(land.net));
-            if (tracks && (same_face || land.through) &&
+            if (!exit.inward && tracks && (same_face || land.through) &&
                 !(land.disc.radius > 0 ? gap_at_least(exit.box, land.disc, need) : gap_at_least(exit.box, land.box, need)))
                 return false;
             if (!(land.disc.radius > 0 ? gap_at_least(exit.seat, land.disc, need) : gap_at_least(land.box, exit.seat, need))) return false;

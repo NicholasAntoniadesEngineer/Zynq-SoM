@@ -122,6 +122,7 @@ private:
         Box box;
         int net = no_net;
         Disc seat;
+        bool inward = false;
     };
     struct ExitPad {
         std::size_t pad = 0;
@@ -129,6 +130,7 @@ private:
         std::vector<std::size_t> crowders;
         bool shut = false;
         Nm pitch = 0;
+        bool flanked = false;
     };
     struct Shape {
         Box gate, body, bound;

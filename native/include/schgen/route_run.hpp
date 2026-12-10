@@ -88,7 +88,11 @@ inline constexpr NamedConstant pair_short_hop_limit{"pair_short_hop_limit", 5000
     "minimum intermediate leg length below which a multi-via differential pair on a shared signal layer retries by yielding nearby non-pair exit stubs"};
 inline constexpr NamedConstant via_direct_snap_limit{"via_direct_snap_limit", 150000, "nm", "policy",
     "maximum endpoint-to-via-center offset allowed to close with a direct chord when no collinear or octilinear dogleg fits"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit};
+inline constexpr NamedConstant power_redundant_via_amps{"power_redundant_via_amps", 0.5, "A", "policy",
+    "minimum pin current on a plane net above which plane-drop routing attempts at least two parallel vias when space permits"};
+inline constexpr NamedConstant cleanup_passes{"cleanup_passes", 2, "passes", "policy",
+    "maximum convergence passes of via-center snapping, dangling pruning, T-junction splitting, and acute-bend healing"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes};
 }
 
 struct BusMatchRule {

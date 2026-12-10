@@ -831,7 +831,11 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         const Category category = category_of(model, policy, options, name);
         const double clearance = category == Category::power ? policy.power_clearance : policy.default_clearance;
         const bool poured = category == Category::power && power_layer && net_sheets[name].size() >= static_cast<std::size_t>(constants::rail_spread.value);
-        const int pull = options.intent.fast_nets.count(name) != 0 ? static_cast<int>(constants::fast_pull.value)
+        const auto net_class = model.netclass_of.find(name);
+        const auto class_geom = net_class != model.netclass_of.end() ? model.classes.find(net_class->second) : model.classes.end();
+        const bool fast = options.intent.fast_nets.count(name) != 0 ||
+                          (class_geom != model.classes.end() && class_geom->second.has_value());
+        const int pull = fast ? static_cast<int>(constants::fast_pull.value)
                          : poured ? 0 : category == Category::power ? static_cast<int>(constants::power_pull.value) : 1;
         problem.nets.push_back({name, category, to_nm(clearance), {}, pull});
     }
