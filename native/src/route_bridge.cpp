@@ -519,7 +519,10 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
                     out.why = std::to_string(net.links - net.joined) + " of " + std::to_string(net.links) + " connections open: " + net.failure;
                 }
         }
-        out.copper = world.routed();
+        for (const Item& item : world.routed()) {
+            if (item.sense) out.sense.push_back(item);
+            else out.copper.push_back(item);
+        }
     }
     return out;
 }
@@ -676,17 +679,47 @@ TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, cons
                 if (std::find(before.begin(), before.end(), row) == before.end()) return row;
             return std::string();
         };
+        std::set<int> laid_nets = rails;
+        laid_nets.insert(out.sensed.begin(), out.sensed.end());
+        const auto owner_net = [&](const std::string& row) -> int {
+            int best = no_net;
+            std::size_t best_len = 0;
+            for (const Item& fixed_item : board.fixed) {
+                if (fixed_item.kind != ItemKind::pad || fixed_item.owner.empty() || laid_nets.count(fixed_item.net) == 0) continue;
+                if (fixed_item.owner.size() > best_len && row.find(fixed_item.owner) != std::string::npos) {
+                    best = fixed_item.net;
+                    best_len = fixed_item.owner.size();
+                }
+            }
+            for (const int net : laid_nets) {
+                const std::string& nm = board.nets[static_cast<std::size_t>(net)].name;
+                if (nm.size() > best_len && row.find(nm) != std::string::npos) {
+                    best = net;
+                    best_len = nm.size();
+                }
+            }
+            return best;
+        };
         const std::vector<std::pair<const std::vector<std::string>*, const std::vector<std::string>*>> kinds{
             {&bare.shorts, &laid.shorts}, {&bare.clearances, &laid.clearances}, {&bare.holes, &laid.holes}, {&bare.edges, &laid.edges}, {&bare.keepouts, &laid.keepouts},
             {&bare.strays, &laid.strays}, {&bare.splits, &laid.splits}, {&bare.starved, &laid.starved}, {&bare.taps, &laid.taps}, {&bare.pours, &laid.pours}, {&bare.padded, &laid.padded}};
         for (const auto& [before, after] : kinds) {
-            const std::string row = fresh(*before, *after);
-            if (row.empty() || (after == &laid.padded && laid.capped)) continue;
-            std::set<int> laid_nets = rails;
-            laid_nets.insert(out.sensed.begin(), out.sensed.end());
-            out.refused = *laid_nets.begin();
-            for (const int net : laid_nets)
-                if (row.find(board.nets[static_cast<std::size_t>(net)].name) != std::string::npos) out.refused = net;
+            if (after == &laid.padded && laid.capped) continue;
+            std::string row;
+            if (after == &laid.taps) {
+                for (const std::string& entry : *after) {
+                    const bool ours = owner_net(entry) != no_net;
+                    if (ours || std::find(before->begin(), before->end(), entry) == before->end()) {
+                        row = entry;
+                        break;
+                    }
+                }
+            } else {
+                row = fresh(*before, *after);
+            }
+            if (row.empty()) continue;
+            const int blamed = owner_net(row);
+            out.refused = blamed != no_net ? blamed : *laid_nets.begin();
             out.why = "the route check finds in its copper: " + row;
             break;
         }
@@ -741,7 +774,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         const TrackLaying bare = off.empty() && setup.taps.empty() ? TrackLaying{} : laid_in_order(board_text, board, project, setup, off, leading);
         if (bare.refused == no_net) break;
         const std::string named_net = board.nets[static_cast<std::size_t>(bare.refused)].name;
-        if (tracked.count(bare.refused) != 0) {
+        if (tracked.count(bare.refused) != 0 && poured.count(bare.refused) == 0) {
             poured.emplace(bare.refused, "even on the board before any power plan: " + bare.why);
             continue;
         }
@@ -760,6 +793,8 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         out.report = text.str();
         return out;
     }
+    std::optional<PowerSite> cached_site;
+    std::set<int> cached_nets;
     for (;;) {
         std::map<int, TrackedRail> off;
         for (const auto& [net, rail] : tracked)
@@ -767,7 +802,13 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         for (const auto& [net, rail] : moved) off.emplace(net, rail.rail);
         std::vector<int> nets;
         for (const auto& entry : rail_pins(board, rail_class, off)) nets.push_back(entry.first);
-        const PowerSite site = power_site(world, nets, cell, rules);
+        const bool stale = !cached_site || std::any_of(nets.begin(), nets.end(), [&](int net) { return cached_nets.count(net) == 0; });
+        if (stale) {
+            for (const int net : nets) cached_nets.insert(net);
+            const std::vector<int> all_nets(cached_nets.begin(), cached_nets.end());
+            cached_site.emplace(power_site(world, all_nets, cell, rules));
+        }
+        const PowerSite& site = *cached_site;
         sweeps.emplace_back();
         Sweep& sweep = sweeps.back();
         sweep.off = off;

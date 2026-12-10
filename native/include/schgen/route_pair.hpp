@@ -19,7 +19,11 @@ inline constexpr NamedConstant pair_via_margin{"pair_via_margin", 2000, "nm", "p
     "distance added to the least spacing of a pair's two vias, so that rounding their places on a diagonal run to the nanometre cannot bring them inside the rule"};
 inline constexpr NamedConstant pair_flat{"pair_flat", 3, "track widths", "source",
     "length of the straight parts of a length-matching bump and between two bumps: 'the length of serpentine must be at least 3xW or 3xRPH, whichever is larger' (TI SNLA426 section 17, read 2026-11-28); on the stack-ups in use the track is wider than its height over the plane. The bump stands out by one pair gap, the smallest step that the text of neither TI note sizes"};
-inline constexpr std::array route_pair_registry{pair_reach, breakout_reach, pair_via_margin, pair_flat};
+inline constexpr NamedConstant spine_retries{"spine_retries", 3, "tries", "policy",
+    "times route_pair may search for an alternate coupled spine endpoint when the breakout from the pads to the chosen spine end fails or exceeds the uncoupled detour limit, spurning each failed spine endpoint within pair_spurn_radius so the next attempt picks the open side of the pads"};
+inline constexpr NamedConstant pair_tap_span{"pair_tap_span", 2500000, "nm", "policy",
+    "maximum span length for a secondary termination or ESD tap in a multi-terminal differential pair to drop directly onto the already-laid coupled trunk as a short matched breakout when no separate coupled spine fits"};
+inline constexpr std::array route_pair_registry{pair_reach, breakout_reach, pair_via_margin, pair_flat, spine_retries, pair_tap_span};
 }
 
 struct PairEnds {

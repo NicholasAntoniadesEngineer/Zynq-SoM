@@ -104,12 +104,22 @@ bool draws_reference(const Sexpr& document) {
         if (!property || !pcb_emission::tag(node, "property") || property->size() <= 2) continue;
         const auto* name = std::get_if<std::string>(&(*property)[1].v);
         if (!name || *name != "Reference") continue;
+        bool silk = false;
         for (const Sexpr& field : *property) {
-            const auto* layer = std::get_if<SexprList>(&field.v);
-            if (!layer || !pcb_emission::tag(field, "layer") || layer->size() <= 1) continue;
-            const auto* text = std::get_if<std::string>(&(*layer)[1].v);
-            return text && text->find("SilkS") != std::string::npos;
+            const auto* entry = std::get_if<SexprList>(&field.v);
+            if (!entry) continue;
+            if (pcb_emission::tag(field, "hide")) {
+                if (entry->size() <= 1) return false;
+                const auto* sym = std::get_if<Sexpr::Sym>(&(*entry)[1].v);
+                const auto* str = std::get_if<std::string>(&(*entry)[1].v);
+                if ((sym && sym->name == "yes") || (str && *str == "yes")) return false;
+                continue;
+            }
+            if (!pcb_emission::tag(field, "layer") || entry->size() <= 1) continue;
+            const auto* text = std::get_if<std::string>(&(*entry)[1].v);
+            silk = text && text->find("SilkS") != std::string::npos;
         }
+        return silk;
     }
     return false;
 }
@@ -203,12 +213,14 @@ std::optional<Block> blocker(const Occupancy& face, const Box& outline, const Bo
     return std::nullopt;
 }
 
-bool seat_one(const Occupancy& face, const Box& outline, const Subject& subject, std::size_t part, LabelSeat& seat,
-              Tally& tally) {
+bool seat_one(const Occupancy& face, const Box& outline, const Subject& subject, std::size_t part,
+              const PcbEmitPolicy& policy, LabelSeat& seat, Tally& tally) {
     const Nm step = static_cast<Nm>(constants::label_step.value), reach = static_cast<Nm>(constants::label_reach.value);
-    const double floor = board_fabrication().profile.number(fabricator_key::silk_height);
-    std::vector<double> heights{std::max(constants::label_height.value, floor)};
-    if (floor < heights.front()) heights.push_back(floor);
+    const double fab_floor = board_fabrication().profile.number(fabricator_key::silk_height);
+    const double floor = policy.drc_floors ? std::max(policy.drc_floors->text_height, fab_floor) : fab_floor;
+    const double preferred = std::max(constants::label_height.value, floor);
+    std::vector<double> heights{preferred};
+    if (floor < preferred && floor >= fab_floor) heights.push_back(floor);
     for (Nm ring = 0; ring <= reach; ring += step)
         for (const double height : heights)
             for (const bool upright : {false, true}) {
@@ -288,9 +300,11 @@ Box label_extent(const std::string& reference, double height, bool upright) {
 }
 
 LabelSeating seat_labels(const PcbModel& model, const PcbEmitPolicy& policy) {
+    const Nm pad_clearance = policy.drc_floors ? layout::ceil_nm(policy.drc_floors->silk_clearance) : Nm{0};
+    const Nm edge_inset = std::max(static_cast<Nm>(constants::label_inset.value), pad_clearance);
     const Box board = box_of({model.origin_x, model.origin_y, model.origin_x + model.board_w,
                               model.origin_y + model.board_h});
-    const Box outline = layout::grown(board, -static_cast<Nm>(constants::label_inset.value));
+    const Box outline = layout::grown(board, -edge_inset);
     std::array<Occupancy, face_count> faces;
     std::vector<Subject> subjects;
     std::map<std::string, std::size_t> known;
@@ -302,7 +316,7 @@ LabelSeating seat_labels(const PcbModel& model, const PcbEmitPolicy& policy) {
         const Subject& subject = subjects.back();
         on(faces, subject.face).add(subject.court, Block::part, part);
         for (std::size_t pad = 0; pad < subject.pads; ++pad) {
-            const Box box = pad_box(instance, subject, pad);
+            const Box box = layout::grown(pad_box(instance, subject, pad), pad_clearance);
             on(faces, subject.face).add(box, Block::pad, part);
             if (drilled(instance, pad)) on(faces, layout::opposite(subject.face)).add(box, Block::pad, part);
         }
@@ -310,7 +324,7 @@ LabelSeating seat_labels(const PcbModel& model, const PcbEmitPolicy& policy) {
     for (const PcbCheckCopper& copper : model.copper) {
         if (copper.kind != "via") continue;
         const Point centre{layout::nearest_nm(copper.x), layout::nearest_nm(copper.y)};
-        const Nm reach = layout::ceil_nm(copper.size / 2);
+        const Nm reach = layout::ceil_nm(copper.size / 2) + pad_clearance;
         for (Occupancy& face : faces)
             face.add({centre.x - reach, centre.y - reach, centre.x + reach, centre.y + reach}, Block::pad,
                      model.insts.size());
@@ -336,9 +350,13 @@ LabelSeating seat_labels(const PcbModel& model, const PcbEmitPolicy& policy) {
         seat.face = subject.face;
         FaceCount& count = seating.faces[static_cast<std::size_t>(subject.face)];
         Tally tally;
-        if (!subject.silk) {
+        if (!policy.labels) {
+            seat.reason = "labels are disabled by policy";
+        } else if (policy.interface_reference_labels_only && !subject.interface) {
+            seat.reason = "non-interface reference label hidden by policy";
+        } else if (!subject.silk) {
             seat.reason = "its footprint draws no reference on the silk layer";
-        } else if (seat_one(on(faces, subject.face), outline, subject, part, seat, tally)) {
+        } else if (seat_one(on(faces, subject.face), outline, subject, part, policy, seat, tally)) {
             seat.local = layout::turned(Point{seat.centre.x - subject.at.x, seat.centre.y - subject.at.y},
                                         inverse(subject.turn));
             if (layout::placed(seat.local, subject.at, subject.turn) != seat.centre)

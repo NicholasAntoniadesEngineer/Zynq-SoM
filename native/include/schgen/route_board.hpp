@@ -27,7 +27,9 @@ inline constexpr NamedConstant ring_points{"ring_points", 32, "points", "policy"
     "points asked around a new hole to see whether a pour lies on two sides of it with nothing joining them; at the widest ring a via draws they are under 0.2 mm apart, closer than the narrowest gap between two pours or the narrowest copper a pour keeps"};
 inline constexpr NamedConstant current_cell{"current_cell", 100000, "nm", "policy",
     "side of a cell of the picture used to measure how wide a pour is between the pins that carry its current; a cell counts as copper only when the whole of it is copper, so a width is never overstated, and understated by at most one cell at each edge"};
-inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell, island_cell, ring_points, current_cell};
+inline constexpr NamedConstant xtalk_aggressor_amps{"xtalk_aggressor_amps", 0.5, "A", "policy",
+    "minimum branch current on a non-plane net for its tracks to be indexed as crosstalk aggressors alongside bound high-speed and differential-pair nets"};
+inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell, island_cell, ring_points, current_cell, xtalk_aggressor_amps};
 }
 
 inline constexpr int no_net = -1;
@@ -161,6 +163,11 @@ struct Conflict {
     bool edge = false;
 };
 
+struct XtalkMask {
+    std::uint8_t coplanar = 0;
+    std::uint8_t broadside = 0;
+};
+
 class World {
 public:
     explicit World(const Board& board);
@@ -178,6 +185,8 @@ public:
     bool pours_admit(const Item& drilled) const;
     bool pour_holds(int net) const;
     bool lands_on_main_plane(std::size_t layer, const Item& drilled) const;
+    std::uint8_t xtalk_flags(int net) const;
+    XtalkMask xtalk_axes(std::size_t layer, Point at, int net, int partner, Nm coplanar_reach, Nm broadside_reach) const;
     void verify_guard() const;
     std::size_t changes() const { return changes_; }
     std::size_t add(const Item& item);
@@ -191,6 +200,7 @@ private:
     template <typename Visit> void each_bucket(std::size_t first, std::size_t last, Box box, const Visit& visit) const;
     template <typename Visit> void each_cell(const Item& item, const Visit& visit) const;
     template <typename Visit> void each_near(const Item& candidate, const Visit& visit) const;
+    Nm own_reach(const Item& item) const;
     bool clash(const Item& candidate, const Item& other) const;
     bool kept_apart(const Item& candidate, const Item& other) const;
     void index(std::size_t id, bool insert);
@@ -208,10 +218,14 @@ private:
     std::size_t fixed_ = 0;
     Nm grid_column_ = 0, grid_row_ = 0, grid_columns_ = 0, grid_rows_ = 0;
     std::vector<std::vector<std::size_t>> grid_;
+    std::vector<std::vector<std::size_t>> xtalk_grid_;
+    std::vector<std::uint8_t> xtalk_flags_;
+    std::vector<std::vector<std::size_t>> adj_signal_;
+    std::vector<std::size_t> wide_;
     std::vector<std::pair<std::size_t, bool>> journal_;
     std::size_t changes_ = 0;
     std::vector<PlaneGrid> planes_;
-    Nm reach_ = 0;
+    Nm reach_ = 0, base_reach_ = 0;
     mutable std::shared_ptr<PourGuard> guard_;
     mutable std::shared_ptr<MainIslands> main_islands_;
 };

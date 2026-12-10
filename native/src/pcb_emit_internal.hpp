@@ -165,6 +165,7 @@ ThermalNodes thermal_nodes(const PcbModel &, const PcbEmitPolicy &, const Uid &,
                            PcbEmissionResult &, QuantizationCounts*);
 std::vector<Sexpr> descriptors(const PcbModel &, const PcbEmitPolicy &, const Uid &, const Sexpr &,
                                QuantizationCounts* = nullptr, const labels::LabelSeating* = nullptr);
-void seat_references(const PcbModel &, Sexpr &, const labels::LabelSeating &);
+void seat_references(const PcbModel &, const PcbEmitPolicy &, Sexpr &, const labels::LabelSeating &);
+void sanitize_silk_graphics(const PcbModel &, const PcbEmitPolicy &, Sexpr &);
 int declutter(const PcbModel &, Sexpr &, QuantizationCounts* counts = nullptr);
 } // namespace schgen::pcb_emission

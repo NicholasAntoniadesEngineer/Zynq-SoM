@@ -37,8 +37,27 @@ inline constexpr NamedConstant recorded_rise{"recorded_rise", 1.2, "mm", "policy
     "baseline of the module title above the outline on those recorded boards"};
 inline constexpr NamedConstant title_height{"title_height", 1.4, "mm", "policy",
     "character height of the module title"};
+inline constexpr NamedConstant min_silk_segment{"min_silk_segment", 0.30e6, "nm", "policy",
+    "shortest silkscreen line fragment retained after clipping against pads, board edges, and sibling silk"};
+inline constexpr NamedConstant silk_clip_guard{"silk_clip_guard", 0.02e6, "nm", "policy",
+    "guard slack added around pads, holes, vias, and sibling silk during silkscreen clipping"};
+inline constexpr NamedConstant silk_stroke_ratio{"silk_stroke_ratio", 0.16, "ratio", "policy",
+    "ratio of silkscreen text stroke thickness to character height"};
+inline constexpr NamedConstant silk_default_stroke{"silk_default_stroke", 0.12, "mm", "policy",
+    "fallback silkscreen stroke width when a graphic primitive specifies none"};
+inline constexpr NamedConstant silk_clip_epsilon{"silk_clip_epsilon", 1e-9, "ratio", "policy",
+    "parametric tolerance for parallel segments and interval endpoints during silkscreen clipping"};
+inline constexpr NamedConstant descriptor_height{"descriptor_height", 1.1, "mm", "policy",
+    "preferred character height for board-edge connector silkscreen descriptors"};
 inline constexpr std::array label_registry{label_height, label_margin, label_guard, label_inset,
-                                           label_step, label_reach, title_indent, title_rise, recorded_indent, recorded_rise, title_height};
+                                           label_step, label_reach, title_indent, title_rise, recorded_indent,
+                                           recorded_rise, title_height, min_silk_segment, silk_clip_guard,
+                                           silk_stroke_ratio, silk_default_stroke, silk_clip_epsilon,
+                                           descriptor_height};
+}
+
+inline double constant_mm(const NamedConstant& constant) {
+    return constant.unit == "nm" ? constant.value / layout::constants::nano_scale.value : constant.value;
 }
 
 inline constexpr const char* module_title = "Zynq SoM";

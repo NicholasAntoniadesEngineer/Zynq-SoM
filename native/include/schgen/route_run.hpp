@@ -66,7 +66,17 @@ inline constexpr NamedConstant endgame_passes{"endgame_passes", 2, "rounds", "po
     "monotonic endgame polish rounds over remaining open nets using endgame_rip_most, stopping early when all connections join or a round makes no gain"};
 inline constexpr NamedConstant endgame_requeues{"endgame_requeues", 4, "requeues", "policy",
     "most times a displaced net may be re-queued within one strictly monotonic endgame transaction before being held firm"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues};
+inline constexpr NamedConstant congestion_bump{"congestion_bump", 1.0, "ratio", "policy",
+    "base history increment recorded in the 3D spatial congestion map whenever a track or via is ripped up during negotiation"};
+inline constexpr NamedConstant congestion_wall_bump{"congestion_wall_bump", 0.5, "ratio", "policy",
+    "history increment recorded in the 3D spatial congestion map on blocking copper when a rip-up exchange fails to land"};
+inline constexpr NamedConstant congestion_round_gain{"congestion_round_gain", 0.25, "ratio", "policy",
+    "per-round linear multiplier on spatial congestion history increments so later PathFinder rounds escape persistent hotspots"};
+inline constexpr NamedConstant congestion_cap{"congestion_cap", 10.0, "ratio", "policy",
+    "maximum accumulated spatial congestion value per cell in the 3D history map"};
+inline constexpr NamedConstant bound_return_existing{"bound_return_existing", 1500000, "nm", "policy",
+    "radius within which an existing reference-plane via already serves as the return path for a single-ended bound signal via before stitching a new return via"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing};
 }
 
 struct RunSetup {
@@ -119,7 +129,7 @@ struct RunReport {
     std::vector<NetOutcome> nets;
     std::size_t links = 0, joined = 0, vias = 0, passes = 0, opened = 0, ripped = 0, first_joined = 0, stubs = 0, inward = 0, drilled_stubs = 0, tidied = 0;
     double tidy_saved = 0;
-    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, unmatched_pairs = 0, held = 0, kept_opened = 0;
+    std::size_t pairs = 0, coupled_pairs = 0, pair_rounds = 1, guarded = 0, returns = 0, bound_returns = 0, unmatched_pairs = 0, held = 0, kept_opened = 0;
     std::vector<std::string> bare_changes;
     double coupled_length = 0, breakout_length = 0;
     std::vector<std::string> loose_pairs;

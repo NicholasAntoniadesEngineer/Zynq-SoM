@@ -98,6 +98,7 @@ constexpr std::uint64_t walk_seed = 20261111;
 constexpr int walk_steps = 400;
 constexpr std::uint64_t walk_actions = 5;
 constexpr Nm walk_range = 4 * unit, walk_grid = unit / 20;
+constexpr Point diff_west{10 * unit, 14 * unit}, diff_east{30 * unit, 14 * unit}, diff_anchor{20 * unit, 26 * unit};
 }
 
 void require(bool condition, const std::string& what) {
@@ -1717,8 +1718,114 @@ void pin_escapes_keep_room_for_a_via() {
     require(has(kinds(under.scene), Breach::exit), "sharing a copper field with the pin's part does not let a pad stand under its via seat");
 }
 
+void inductor_emi_fringe_holds_opposite_face() {
+    Scene scene;
+    const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    scene.add("L1", "power", smd, fixture::subject_site).field_source = true;
+    scene.add("R1", "sense", smd, fixture::subject_site, Face::bottom).field_sensitive = true;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::under_inductor),
+            "a field-sensitive part directly beneath a switching inductor breaches under_inductor");
+    scene.placement.back().at = fixture::starved_site;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::under_inductor),
+            "a field-sensitive part on the opposite face within the stray-field EMI fringe breaches under_inductor");
+    scene.placement.back().at = fixture::exact_site;
+    const Kernel clear(scene.problem, scene.placement);
+    require(clear.violations().empty(), "a field-sensitive part at the stray-field EMI fringe clearance is legal");
+    const auto refused = clear.rejection(1, {fixture::starved_site, Turn::none, Face::bottom});
+    require(refused && refused->kind == Breach::under_inductor,
+            "moving a field-sensitive part into the opposite-face EMI fringe is refused");
+    scene.placement.back() = {fixture::starved_site, Turn::none, Face::top};
+    require(!has(Kernel(scene.problem, scene.placement).violations(), Breach::under_inductor),
+            "the opposite-face EMI fringe does not reject a non-overlapping same-face part");
+    scene.placement.back() = {fixture::subject_site, Turn::none, Face::bottom};
+    scene.problem.parts.back().field_sensitive = false;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "a non-sensitive part under a switching inductor is legal");
+}
+
+void thermal_hotspots_do_not_stack_opposite_faces() {
+    Scene scene;
+    const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    scene.add("U1", "one", smd, fixture::subject_site).thermal_hot = true;
+    scene.add("U2", "two", smd, fixture::subject_site, Face::bottom).thermal_hot = true;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+            "two heat-dissipating parts stacked on opposite faces breach overlap");
+    scene.placement.back().at = fixture::starved_site;
+    const Kernel apart(scene.problem, scene.placement);
+    require(apart.violations().empty(), "non-overlapping opposite-face thermal hotspots are legal");
+    const auto stacked = apart.rejection(1, {fixture::subject_site, Turn::none, Face::bottom});
+    require(stacked && stacked->kind == Breach::overlap,
+            "moving a thermal hotspot under another thermal hotspot is refused");
+    scene.placement.back().at = fixture::subject_site;
+    scene.problem.parts.front().fixed = scene.problem.parts.back().fixed = true;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "two fixed parts do not create an unfixable opposite-face thermal breach");
+    scene.problem.parts.front().fixed = scene.problem.parts.back().fixed = false;
+    scene.problem.parts.back().thermal_hot = false;
+    scene.problem.parts.back().field_sensitive = true;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+            "a foreign-group field-sensitive part under a thermal hotspot breaches overlap");
+    scene.problem.parts.back().group = "one";
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "a same-group field-sensitive part under its own regulator is not rejected by thermal separation");
+    scene.problem.parts.back().group = "two";
+    scene.problem.parts.back().field_sensitive = false;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "an ordinary passive under a thermal hotspot is legal");
+}
+
+Variant diff_pair_variant() {
+    Variant variant;
+    variant.gate_box = {-fixture::body_half, -fixture::body_half, fixture::body_half, fixture::body_half};
+    variant.body_box = variant.gate_box;
+    variant.court_boxes.push_back(variant.gate_box);
+    for (const Nm y : {-fixture::pad_half, fixture::pad_half}) {
+        const Box box{-fixture::strip_pad, y - fixture::strip_pad, fixture::strip_pad, y + fixture::strip_pad};
+        variant.pads.push_back({std::to_string(variant.pads.size() + 1), {0, y}, box, false, 0});
+        variant.pad_hull = variant.pad_hull ? united(*variant.pad_hull, box) : box;
+    }
+    index_names(variant);
+    return variant;
+}
+
+void turn_about_uncrosses_differential_pair() {
+    const auto check_pair = [](const std::string& pos_name, const std::string& neg_name) {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        const auto pair_fp = scene.footprint("pair", diff_pair_variant(), false);
+        scene.add("J1", "link", pair_fp, fixture::diff_west).fixed = true;
+        scene.add("U1", "link", pair_fp, fixture::diff_east).fixed = true;
+        scene.add("W1", "anchor", pair_fp, fixture::diff_anchor).fixed = true;
+        scene.add("D1", "link", pair_fp, fixture::subject_site);
+        const auto pos = scene.net(pos_name, Category::signal);
+        const auto neg = scene.net(neg_name, Category::signal);
+        const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+            scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({part, pad});
+        };
+        wire(0, 0, pos);
+        wire(0, 1, neg);
+        wire(1, 0, pos);
+        wire(1, 1, neg);
+        wire(scene.problem.parts.size() - 1, 0, neg);
+        wire(scene.problem.parts.size() - 1, 1, pos);
+        scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+        const LaidProblem laid = lay_problem(scene.problem, scene.placement, LayFlags{});
+        const std::size_t moved = scene.problem.parts.size() - 1;
+        require(laid.result.turned >= 1 && laid.placement[moved].turn == Turn::half,
+                "turn_about rotates a swapped differential-pair part to uncross " + pos_name + "/" + neg_name);
+        require(Kernel(laid.held, laid.placement).violations().empty(),
+                "uncrossing a differential pair preserves all kernel rules");
+    };
+    check_pair("USB_D_P", "USB_D_N");
+    check_pair("CAN+", "CAN-");
+}
+
 int main() {
     try {
+        inductor_emi_fringe_holds_opposite_face();
+        thermal_hotspots_do_not_stack_opposite_faces();
+        turn_about_uncrosses_differential_pair();
         test_points_stay_on_their_net();
         test_points_keep_no_added_gap_from_their_net();
         heavy_current_paths_tie_series_parts_in_order();

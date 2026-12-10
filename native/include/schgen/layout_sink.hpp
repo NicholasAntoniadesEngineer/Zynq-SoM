@@ -29,8 +29,10 @@ inline constexpr NamedConstant balance_reach{"balance_reach", 12e6, "nm", "polic
     "farthest from its mirrored place that a cluster is seated on the rear when that place is taken; the squeeze closes the board over it afterwards"};
 inline constexpr NamedConstant exchange_rounds{"exchange_rounds", 4, "rounds", "policy",
     "times a cluster with no rear seat takes the parts found in its way along, so that they change faces together"};
+inline constexpr NamedConstant low_profile_height{"low_profile_height", 2.5, "mm", "policy",
+    "maximum component height for which double-sided reflow prefers bottom-face placement under its owner"};
 inline constexpr std::array sink_registry{sink_reach, ring_limit, aside_reach, evict_tries, small_pins, far_pitch, obstacle_rows,
-                                          order_tries, balance_samples, balance_reach, exchange_rounds};
+                                          order_tries, balance_samples, balance_reach, exchange_rounds, low_profile_height};
 }
 
 struct AttractReport {

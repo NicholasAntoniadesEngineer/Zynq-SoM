@@ -2,6 +2,7 @@
 #include "sheet_roles_fixture.hpp"
 #include "schgen/atomic_file.hpp"
 #include "schgen/pcb_emit.hpp"
+#include "schgen/label_seats.hpp"
 #include "connector_facts_fixture.hpp"
 #include "schgen/thermal_via_planning.hpp"
 #include "../src/pcb_emit_internal.hpp"
@@ -731,6 +732,191 @@ void isolation_keepout_contracts(const fs::path &fixtures, const fs::path &run_f
     require(keepouts.size() == 8 && voids.size() == 8, "10L carrier emits 8 inner-layer isolation keepouts and 8 plane voids");
     std::cout << "Isolation keepout contracts PASS\n";
 }
+void silk_sanitizer_contracts() {
+    ProjectConfig cfg;
+    auto pol = pcb_emit_policy(cfg);
+    pol.board_stem = "Silk_Sanitizer_Test";
+    require(pol.silk_to_floor && pol.drc_floors.has_value() && pol.interface_reference_labels_only,
+            "production emit policy enables silk sanitization, floors, and interface-only references");
+    const double span = layout::constants::quarter_degrees.value;
+    const double mid = span / 2;
+    const double pos_a = labels::constants::title_indent.value * (2 + 2);
+    const double pos_b = mid + labels::constants::title_indent.value;
+    const double pos_c = span - pos_a;
+    PcbModel model;
+    model.origin_x = 0;
+    model.origin_y = 0;
+    model.board_w = span;
+    model.board_h = span;
+
+    PcbFootprintInst r1;
+    r1.ref = "R1";
+    r1.value = "10k";
+    r1.footprint = "Resistor_SMD:R_0603";
+    r1.side = "top";
+    r1.x = pos_a;
+    r1.y = pos_a;
+    r1.mod = pcb_check_footprint("r1-silk", R"((footprint "r1-silk" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -2 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "10k" (at 0 2 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -2.5 -2.5) (end 2.5 2.5) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_line (start -2 0) (end 2 0) (stroke (width 0.15) (type solid)) (layer "F.SilkS"))
+      (fp_line (start 0.5 0) (end 0.7 0) (stroke (width 0.15) (type solid)) (layer "F.SilkS"))
+      (fp_rect (start -2 -0.2) (end 2 0.2) (stroke (width 0.15) (type solid)) (fill none) (layer "F.SilkS"))
+      (fp_circle (center 0 0) (end 0.2 0) (stroke (width 0.15) (type solid)) (fill none) (layer "F.SilkS"))
+      (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    model.insts.push_back(r1);
+
+    PcbFootprintInst j1;
+    j1.ref = "J1";
+    j1.value = "HDR";
+    j1.footprint = "Connector:PinHeader";
+    j1.side = "top";
+    j1.x = 1;
+    j1.y = mid;
+    j1.mod = pcb_check_footprint("j1-edge", R"((footprint "j1-edge" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -2 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "HDR" (at 0 2 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -1 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_line (start -2 0) (end 0 0) (stroke (width 0.15) (type solid)) (layer "F.SilkS"))
+      (pad "1" smd rect (at 1 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    model.insts.push_back(j1);
+
+    PcbFootprintInst j2;
+    j2.ref = "J2";
+    j2.value = "HDR";
+    j2.footprint = "Connector:PinHeader";
+    j2.side = "top";
+    j2.x = pos_b;
+    j2.y = pos_b;
+    j2.mod = pcb_check_footprint("j2-cross", R"((footprint "j2-cross" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -3 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "HDR" (at 0 3 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_line (start -2 0) (end 2 0) (stroke (width 0.15) (type solid)) (layer "F.SilkS"))
+      (pad "1" smd rect (at 0 2) (size 0.5 0.5) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    model.insts.push_back(j2);
+
+    PcbFootprintInst j3;
+    j3.ref = "J3";
+    j3.value = "HDR";
+    j3.footprint = "Connector:PinHeader";
+    j3.side = "top";
+    j3.x = pos_b;
+    j3.y = pos_b;
+    j3.mod = pcb_check_footprint("j3-cross", R"((footprint "j3-cross" (layer "F.Cu")
+      (property "Reference" "REF**" (at 3 0 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "HDR" (at 0 3 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -1 -2) (end 1 2) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_line (start 0 -2) (end 0 2) (stroke (width 0.15) (type solid)) (layer "F.SilkS"))
+      (pad "1" smd rect (at 2 0) (size 0.5 0.5) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    model.insts.push_back(j3);
+
+    PcbFootprintInst h1;
+    h1.ref = "H1";
+    h1.value = "M2";
+    h1.footprint = "MountingHole:Hole";
+    h1.side = "top";
+    h1.x = pos_c;
+    h1.y = pos_c;
+    h1.mod = pcb_check_footprint("h1-ring", R"((footprint "h1-ring" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -3 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "M2" (at 0 3 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -2.5 -2.5) (end 2.5 2.5) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_circle (center 0 0) (end 2 0) (stroke (width 0.15) (type solid)) (fill none) (layer "F.SilkS"))
+      (pad "" np_thru_hole circle (at 0 0) (size 2 2) (drill 2) (layers "*.Cu" "*.Mask"))))");
+    model.insts.push_back(h1);
+
+    const auto seats = labels::seat_labels(model, pol);
+    require(seats.seats[0].seat == labels::Seat::hidden, "non-interface reference R1 stays hidden in seat_labels");
+    require(seats.seats[1].seat != labels::Seat::hidden, "interface reference J1 is seated");
+    const auto rendered = render_pcb(model, pol, nullptr, &seats);
+    const auto shown_refs = collect_refdes_props(rendered.document, labels::constants::label_height.value);
+    require(std::none_of(shown_refs.begin(), shown_refs.end(), [](const RefdesProp &rp) { return rp.ref == "R1"; }),
+            "seat_references does not clobber hide yes on non-interface part R1");
+    require(std::any_of(shown_refs.begin(), shown_refs.end(), [](const RefdesProp &rp) { return rp.ref == "J1"; }),
+            "interface part J1 remains visible");
+
+    const double silk_edge_gap = std::max(pol.drc_floors->silk_clearance,
+                                          labels::constant_mm(labels::constants::label_inset));
+    const double pad_gap = pol.drc_floors->silk_clearance;
+    std::set<std::string> uuids;
+    std::size_t r1_silk_lines = 0, r1_silk_rects = 0, r1_fab_circles = 0;
+    std::size_t j1_silk_lines = 0, j3_silk_lines = 0, h1_silk_circles = 0;
+    for (const auto &node : std::get<SexprList>(rendered.document.v)) {
+        if (!pcb_emission::tag(node, "footprint"))
+            continue;
+        std::string ref;
+        double fx = 0, fy = 0;
+        for (const auto &item : std::get<SexprList>(node.v)) {
+            if (pcb_emission::tag(item, "at")) {
+                const auto &at = std::get<SexprList>(item.v);
+                fx = std::get<double>(at[1].v);
+                fy = std::get<double>(at[2].v);
+            }
+            if (pcb_emission::tag(item, "property")) {
+                const auto &pl = std::get<SexprList>(item.v);
+                if (pl.size() > 2 && std::get<std::string>(pl[1].v) == "Reference")
+                    ref = std::get<std::string>(pl[2].v);
+            }
+        }
+        for (const auto &item : std::get<SexprList>(node.v)) {
+            const auto *u = pcb_emission::child(const_cast<Sexpr &>(item), "uuid");
+            if (u) {
+                const auto &ul = std::get<SexprList>(u->v);
+                if (ul.size() > 1 && std::holds_alternative<std::string>(ul[1].v))
+                    require(uuids.insert(std::get<std::string>(ul[1].v)).second,
+                            "clipped silkscreen primitives retain globally unique UUIDs");
+            }
+            const auto *ly = pcb_emission::child(const_cast<Sexpr &>(item), "layer");
+            if (!ly)
+                continue;
+            const auto &la = std::get<SexprList>(ly->v);
+            if (la.size() <= 1 || !std::holds_alternative<std::string>(la[1].v))
+                continue;
+            const std::string &layer = std::get<std::string>(la[1].v);
+            if (ref == "R1" && pcb_emission::tag(item, "fp_line") && layer == "F.SilkS") {
+                ++r1_silk_lines;
+                const auto *s = pcb_emission::child(const_cast<Sexpr &>(item), "start");
+                const auto *e = pcb_emission::child(const_cast<Sexpr &>(item), "end");
+                const auto &sa = std::get<SexprList>(s->v);
+                const auto &ea = std::get<SexprList>(e->v);
+                const double ax = std::get<double>(sa[1].v), ay = std::get<double>(sa[2].v);
+                const double bx = std::get<double>(ea[1].v), by = std::get<double>(ea[2].v);
+                require(std::hypot(bx - ax, by - ay) >= labels::constant_mm(labels::constants::min_silk_segment),
+                        "surviving silk fragments meet min_silk_segment");
+                const double pad_half = double{1} / 2 + pad_gap;
+                const Box4 pad_grown{-pad_half, -pad_half, pad_half, pad_half};
+                require(seg_box_dist(ax, ay, bx, by, pad_grown) > 0,
+                        "clipped silk line clears R1 pad by at least silk_clearance");
+            }
+            if (ref == "R1" && pcb_emission::tag(item, "fp_rect") && layer == "F.SilkS")
+                ++r1_silk_rects;
+            if (ref == "R1" && pcb_emission::tag(item, "fp_circle") && layer == "F.Fab")
+                ++r1_fab_circles;
+            if (ref == "J1" && pcb_emission::tag(item, "fp_line") && layer == "F.SilkS") {
+                ++j1_silk_lines;
+                const auto *s = pcb_emission::child(const_cast<Sexpr &>(item), "start");
+                const auto *e = pcb_emission::child(const_cast<Sexpr &>(item), "end");
+                const double ax = fx + std::get<double>(std::get<SexprList>(s->v)[1].v);
+                const double bx = fx + std::get<double>(std::get<SexprList>(e->v)[1].v);
+                require(std::min(ax, bx) >= silk_edge_gap,
+                        "clipped silk line stays inside silk_edge_gap from Edge.Cuts");
+                (void)fy;
+            }
+            if (ref == "J3" && pcb_emission::tag(item, "fp_line") && layer == "F.SilkS")
+                ++j3_silk_lines;
+            if (ref == "H1" && pcb_emission::tag(item, "fp_circle") && layer == "F.SilkS")
+                ++h1_silk_circles;
+        }
+    }
+    require(r1_silk_rects == 0 && r1_silk_lines > 2, "R1 fp_rect decomposed and pad-crossing lines split");
+    require(r1_fab_circles == 1, "R1 pad-overlapping fp_circle demoted from F.SilkS to F.Fab");
+    require(j1_silk_lines == 1, "J1 edge-crossing fp_line clipped cleanly inside board");
+    require(j3_silk_lines == 2, "J3 silk line split around J2 sibling silk line");
+    require(h1_silk_circles == 1, "H1 clear mounting-hole silk circle remains on F.SilkS");
+    std::cout << "Silkscreen sanitizer contracts PASS\n";
+}
 } // namespace
 int main(int argc, char **argv) {
     try {
@@ -751,6 +937,7 @@ int main(int argc, char **argv) {
         thermal_selection_contracts();
         interface_label_contracts();
         isolation_keepout_contracts(fixtures, run_file);
+        silk_sanitizer_contracts();
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

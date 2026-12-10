@@ -41,26 +41,29 @@ std::vector<double> GlobalGuide::to_go(const std::vector<std::uint32_t>& way, co
             open.push({0.0, goal});
         }
     const double off = constants::stray_ratio.value, slant = std::sqrt(2.0);
-    const auto weight = [&](std::uint32_t node) { return std::binary_search(way.begin(), way.end(), node) ? 1.0 : off; };
+    std::vector<double> cell_weight(count, off);
+    for (const std::uint32_t node : way)
+        if (node < count) cell_weight[node] = 1.0;
     while (!open.empty()) {
         const auto [cost, at] = open.top();
         open.pop();
         if (cost > field[at]) continue;
         const std::size_t column = at % columns, row = (at / columns) % rows, slot = at / cells;
-        const double here = weight(at);
+        const double here = cell_weight[at];
         for (int down = -1; down <= 1; ++down)
             for (int across = -1; across <= 1; ++across) {
                 const std::int64_t beside = static_cast<std::int64_t>(column) + across, below = static_cast<std::int64_t>(row) + down;
                 if ((down == 0 && across == 0) || beside < 0 || below < 0 || beside >= static_cast<std::int64_t>(columns) || below >= static_cast<std::int64_t>(rows)) continue;
                 const std::uint32_t next = static_cast<std::uint32_t>((slot * rows + static_cast<std::size_t>(below)) * columns + static_cast<std::size_t>(beside));
-                const double step = cost + (down != 0 && across != 0 ? slant : 1.0) * (here + weight(next)) / 2;
+                const double step = cost + (down != 0 && across != 0 ? slant : 1.0) * (here + cell_weight[next]) / 2;
                 if (step < field[next]) {
                     field[next] = step;
                     open.push({step, next});
                 }
             }
+        if (!usable[slot]) continue;
         for (std::size_t other = 0; other < usable.size(); ++other) {
-            if (other == slot || !usable[other] || !usable[slot]) continue;
+            if (other == slot || !usable[other]) continue;
             const std::uint32_t next = static_cast<std::uint32_t>((other * rows + row) * columns + column);
             if (cost + via_cells < field[next]) {
                 field[next] = cost + via_cells;
@@ -95,6 +98,7 @@ namespace {
 struct Tree {
     std::vector<std::uint32_t> nodes, edges, exits, half_edges, half_exits, vias;
     std::size_t missed = 0;
+    std::uint32_t weight_half = 2, via_weight = 1;
 };
 
 struct Open {
@@ -124,6 +128,7 @@ public:
         via_tracks_ = static_cast<double>(kind.pad + base.clearance) / static_cast<double>(pitch_);
         via_cost_ = static_cast<double>(via_length) / static_cast<double>(cell_);
         capacity_.assign(2 * count_, 0);
+        split_.assign(2 * count_, 0);
         demand_.assign(2 * count_, 0);
         exits_.assign(2 * count_, 0);
         home_.assign(count_, 0);
@@ -167,11 +172,13 @@ public:
         for (Tree& tree : trees) lift(tree);
         trees = std::move(best);
         for (const Tree& tree : trees) {
-            for (const std::uint32_t edge : tree.edges) demand_[edge] += 2;
-            for (const std::uint32_t edge : tree.exits) exits_[edge] += 2;
-            for (const std::uint32_t edge : tree.half_edges) ++demand_[edge];
-            for (const std::uint32_t edge : tree.half_exits) ++exits_[edge];
-            for (const std::uint32_t cell : tree.vias) ++via_demand_[cell];
+            const std::uint32_t full = tree.weight_half;
+            const std::uint32_t half_w = (tree.weight_half + 1) / 2;
+            for (const std::uint32_t edge : tree.edges) demand_[edge] += full;
+            for (const std::uint32_t edge : tree.exits) exits_[edge] += full;
+            for (const std::uint32_t edge : tree.half_edges) demand_[edge] += half_w;
+            for (const std::uint32_t edge : tree.half_exits) exits_[edge] += half_w;
+            for (const std::uint32_t cell : tree.vias) via_demand_[cell] += tree.via_weight;
         }
         plan.report.kept = best_round + 1;
         plan.guide.box = board_.outline;
@@ -211,17 +218,48 @@ private:
     void measure(const ViaKind& kind, const NetClass& base) {
         const std::size_t tracks = static_cast<std::size_t>(constants::global_tracks.value);
         const Box& outline = board_.outline;
-        for (std::size_t slot = 0; slot < layer_of_.size(); ++slot)
+        for (std::size_t slot = 0; slot < layer_of_.size(); ++slot) {
+            const std::size_t layer = layer_of_[slot];
+            const std::optional<std::size_t> ref = board_.reference_of(layer);
+            const bool check_split = ref && (!board_.rules.layers[*ref].regions.empty() || !board_.rules.layers[*ref].voids.empty());
+            const std::size_t probes = static_cast<std::size_t>(constants::global_split_probes.value);
+            const auto classify = [&](Point from, Point to) -> std::uint8_t {
+                int first = 0;
+                bool has_pos = false;
+                bool hit_void = false;
+                for (std::size_t step = 0; step <= probes; ++step) {
+                    const Point at{from.x + (to.x - from.x) * static_cast<Nm>(step) / static_cast<Nm>(probes),
+                                   from.y + (to.y - from.y) * static_cast<Nm>(step) / static_cast<Nm>(probes)};
+                    const int g = board_.ground_under(layer, at);
+                    if (g < 0) return 1;
+                    if (g == 0) {
+                        hit_void = true;
+                        continue;
+                    }
+                    if (!has_pos) {
+                        first = g;
+                        has_pos = true;
+                    } else if (g != first) {
+                        return 1;
+                    }
+                }
+                return hit_void ? 2 : 0;
+            };
             for (std::size_t row = 0; row < rows_; ++row)
                 for (std::size_t column = 0; column < columns_; ++column) {
                     const std::uint32_t at = node(slot, row, column);
                     const Nm left = outline.x0 + static_cast<Nm>(column) * cell_, top = outline.y0 + static_cast<Nm>(row) * cell_;
                     for (std::size_t lane = 0; lane < tracks; ++lane) {
                         const Nm along = pitch_ / 2 + static_cast<Nm>(lane) * pitch_;
-                        if (column + 1 < columns_ && open(layer_of_[slot], {left + cell_ / 2, top + along}, {left + cell_ + cell_ / 2, top + along})) ++capacity_[2 * at];
-                        if (row + 1 < rows_ && open(layer_of_[slot], {left + along, top + cell_ / 2}, {left + along, top + cell_ + cell_ / 2})) ++capacity_[2 * at + 1];
+                        if (column + 1 < columns_ && open(layer, {left + cell_ / 2, top + along}, {left + cell_ + cell_ / 2, top + along})) ++capacity_[2 * at];
+                        if (row + 1 < rows_ && open(layer, {left + along, top + cell_ / 2}, {left + along, top + cell_ + cell_ / 2})) ++capacity_[2 * at + 1];
+                    }
+                    if (check_split) {
+                        if (column + 1 < columns_) split_[2 * at] = classify({left + cell_ / 2, top + cell_ / 2}, {left + cell_ + cell_ / 2, top + cell_ / 2});
+                        if (row + 1 < rows_) split_[2 * at + 1] = classify({left + cell_ / 2, top + cell_ / 2}, {left + cell_ / 2, top + cell_ + cell_ / 2});
                     }
                 }
+        }
         const Nm step = kind.pad + base.clearance;
         for (std::size_t row = 0; row < rows_; ++row)
             for (std::size_t column = 0; column < columns_; ++column) {
@@ -257,14 +295,35 @@ private:
         return static_cast<double>(demand_[edge] + exits_[edge]) / 2 + via_tracks_ * static_cast<double>(via_demand_[cell_of(from)] + via_demand_[cell_of(to)]) / 2;
     }
 
-    double step(std::uint32_t edge) const {
-        if (own_edge_[edge] == stamp_) return 1;
-        return (1 + history_[edge]) * (1 + pressure_ * std::max(0.0, load(edge) + 1 - static_cast<double>(capacity_[edge])));
+    Point edge_mid(std::uint32_t edge) const {
+        const std::uint32_t from = edge / 2;
+        const Nm x = board_.outline.x0 + static_cast<Nm>(column_of(from)) * cell_ + (edge % 2 == 0 ? cell_ : cell_ / 2);
+        const Nm y = board_.outline.y0 + static_cast<Nm>(row_of(from)) * cell_ + (edge % 2 == 0 ? cell_ / 2 : cell_);
+        return {x, y};
     }
 
-    double drill(std::uint32_t cell) const {
+    double step(std::uint32_t edge, double add_tracks, bool bound, int net) const {
+        double base = 1;
+        if (own_edge_[edge] != stamp_) base = (1 + history_[edge]) * (1 + pressure_ * std::max(0.0, load(edge) + add_tracks - static_cast<double>(capacity_[edge])));
+        if (bound && split_[edge] != 0) {
+            const std::size_t layer = layer_of_[slot_at(edge / 2)];
+            if (split_[edge] == 1 || !board_.gap_holds(layer, edge_mid(edge), net)) base += constants::global_split_penalty.value;
+        }
+        return base;
+    }
+
+    double drill(std::uint32_t cell, double add_vias) const {
         if (own_via_[cell] == stamp_) return via_cost_;
-        return via_cost_ * (1 + via_history_[cell]) * (1 + pressure_ * std::max(0.0, static_cast<double>(via_demand_[cell]) + 1 - static_cast<double>(sites_[cell].size())));
+        return via_cost_ * (1 + via_history_[cell]) * (1 + pressure_ * std::max(0.0, static_cast<double>(via_demand_[cell]) + add_vias - static_cast<double>(sites_[cell].size())));
+    }
+
+    std::uint32_t weight_half_of(const GlobalNet& net) const {
+        if (net.width <= 0 && net.clearance <= 0) return 2;
+        const Nm width = net.width > 0 ? net.width : 2 * half_;
+        const Nm gap = net.clearance > 0 ? net.clearance : pitch_ - 2 * half_;
+        const std::int64_t cap = static_cast<std::int64_t>(constants::global_tracks.value) * 2;
+        const std::int64_t raw = static_cast<std::int64_t>(std::llround(2.0 * static_cast<double>(width + gap) / static_cast<double>(std::max<Nm>(1, pitch_))));
+        return static_cast<std::uint32_t>(std::clamp<std::int64_t>(raw, 2, cap));
     }
 
     bool strained(const Tree& tree) const {
@@ -277,11 +336,13 @@ private:
     }
 
     void lift(Tree& tree) {
-        for (const std::uint32_t edge : tree.edges) demand_[edge] -= 2;
-        for (const std::uint32_t edge : tree.exits) exits_[edge] -= 2;
-        for (const std::uint32_t edge : tree.half_edges) --demand_[edge];
-        for (const std::uint32_t edge : tree.half_exits) --exits_[edge];
-        for (const std::uint32_t cell : tree.vias) --via_demand_[cell];
+        const std::uint32_t full = tree.weight_half;
+        const std::uint32_t half_w = (tree.weight_half + 1) / 2;
+        for (const std::uint32_t edge : tree.edges) demand_[edge] -= full;
+        for (const std::uint32_t edge : tree.exits) exits_[edge] -= full;
+        for (const std::uint32_t edge : tree.half_edges) demand_[edge] -= half_w;
+        for (const std::uint32_t edge : tree.half_exits) exits_[edge] -= half_w;
+        for (const std::uint32_t cell : tree.vias) via_demand_[cell] -= tree.via_weight;
         tree = {};
     }
 
@@ -290,7 +351,8 @@ private:
         own_edge_[edge] = stamp_;
         const std::uint32_t from = edge / 2, to = from + static_cast<std::uint32_t>(edge % 2 == 0 ? 1 : columns_);
         const bool exit = home_[from] == stamp_ || home_[to] == stamp_;
-        (exit ? exits_ : demand_)[edge] += whole ? 2 : 1;
+        const std::uint32_t amount = whole ? tree.weight_half : (tree.weight_half + 1) / 2;
+        (exit ? exits_ : demand_)[edge] += amount;
         (exit ? (whole ? tree.exits : tree.half_exits) : (whole ? tree.edges : tree.half_edges)).push_back(edge);
     }
 
@@ -302,16 +364,16 @@ private:
         return {2 * upper, 2 * lower, 2 * upper + 1, 2 * (upper + 1) + 1};
     }
 
-    double slanted(std::uint32_t from, std::uint32_t to) const {
+    double slanted(std::uint32_t from, std::uint32_t to, double add_tracks, bool bound, int net) const {
         double sum = 0;
-        for (const std::uint32_t edge : corner(from, to)) sum += step(edge);
+        for (const std::uint32_t edge : corner(from, to)) sum += step(edge, add_tracks, bound, net);
         return std::sqrt(2.0) * sum / 4;
     }
 
     void take_via(Tree& tree, std::uint32_t cell) {
         if (own_via_[cell] == stamp_) return;
         own_via_[cell] = stamp_;
-        ++via_demand_[cell];
+        via_demand_[cell] += tree.via_weight;
         tree.vias.push_back(cell);
     }
 
@@ -349,6 +411,8 @@ private:
         for (const std::uint32_t source : sources) relax(source, source, 0);
         std::vector<char> usable(layer_of_.size(), 0);
         for (std::size_t slot = 0; slot < layer_of_.size(); ++slot) usable[slot] = board_.routable(net.net, layer_of_[slot]) ? 1 : 0;
+        const double add_tracks = static_cast<double>(tree.weight_half) / 2.0;
+        const double add_vias = static_cast<double>(tree.via_weight);
         std::uint32_t end = sink;
         bool found = false;
         while (!open.empty()) {
@@ -362,22 +426,22 @@ private:
                 break;
             }
             const std::uint32_t cell = cell_of(at);
-            if (drop && (*over)[cell] > 0) relax(sink, at, cost_[at] + drill(cell));
+            if (drop && (*over)[cell] > 0) relax(sink, at, cost_[at] + drill(cell, add_vias));
             const std::size_t column = column_of(at), row = row_of(at);
-            if (column + 1 < columns_) relax(at + 1, at, cost_[at] + step(2 * at));
-            if (column > 0) relax(at - 1, at, cost_[at] + step(2 * (at - 1)));
-            if (row + 1 < rows_) relax(at + static_cast<std::uint32_t>(columns_), at, cost_[at] + step(2 * at + 1));
-            if (row > 0) relax(at - static_cast<std::uint32_t>(columns_), at, cost_[at] + step(2 * (at - static_cast<std::uint32_t>(columns_)) + 1));
+            if (column + 1 < columns_) relax(at + 1, at, cost_[at] + step(2 * at, add_tracks, net.bound, net.net));
+            if (column > 0) relax(at - 1, at, cost_[at] + step(2 * (at - 1), add_tracks, net.bound, net.net));
+            if (row + 1 < rows_) relax(at + static_cast<std::uint32_t>(columns_), at, cost_[at] + step(2 * at + 1, add_tracks, net.bound, net.net));
+            if (row > 0) relax(at - static_cast<std::uint32_t>(columns_), at, cost_[at] + step(2 * (at - static_cast<std::uint32_t>(columns_)) + 1, add_tracks, net.bound, net.net));
             for (const int down : {-1, 1})
                 for (const int across : {-1, 1}) {
                     const std::int64_t beside = static_cast<std::int64_t>(column) + across, below = static_cast<std::int64_t>(row) + down;
                     if (beside < 0 || below < 0 || beside >= static_cast<std::int64_t>(columns_) || below >= static_cast<std::int64_t>(rows_)) continue;
                     const std::uint32_t next = node(slot_at(at), static_cast<std::size_t>(below), static_cast<std::size_t>(beside));
-                    relax(next, at, cost_[at] + slanted(at, next));
+                    relax(next, at, cost_[at] + slanted(at, next, add_tracks, net.bound, net.net));
                 }
             if (drop) continue;
             for (std::size_t slot = 0; slot < layer_of_.size(); ++slot)
-                if (slot != slot_at(at) && usable[slot]) relax(node(slot, row, column), at, cost_[at] + drill(cell));
+                if (slot != slot_at(at) && usable[slot]) relax(node(slot, row, column), at, cost_[at] + drill(cell, add_vias));
         }
         if (!found) return false;
         std::uint32_t at = end;
@@ -403,6 +467,8 @@ private:
 
     void lay(const GlobalNet& net, Tree& tree) {
         ++stamp_;
+        tree.weight_half = weight_half_of(net);
+        tree.via_weight = static_cast<std::uint32_t>(std::max<std::size_t>(1, net.via_count));
         for (const GlobalPin& pin : net.pins)
             for (const std::uint32_t at : nodes_of(net, pin)) home_[at] = stamp_;
         if (net.plane) {
@@ -506,8 +572,8 @@ private:
     std::vector<std::int32_t> slot_of_;
     std::vector<std::size_t> layer_of_;
     double via_tracks_ = 0, via_cost_ = 0, pressure_ = 0;
-    std::vector<std::uint8_t> capacity_;
-    std::vector<std::uint16_t> demand_, exits_, via_demand_;
+    std::vector<std::uint8_t> capacity_, split_;
+    std::vector<std::uint32_t> demand_, exits_, via_demand_;
     std::vector<double> history_, via_history_, cost_;
     std::vector<std::vector<Point>> sites_;
     std::unordered_map<int, std::vector<std::uint16_t>> over_;

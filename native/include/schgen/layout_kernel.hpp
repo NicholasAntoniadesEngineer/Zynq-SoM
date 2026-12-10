@@ -12,7 +12,9 @@ inline constexpr NamedConstant hash_cell{"hash_cell", 4e6, "nm", "policy",
     "edge length of one spatial-hash cell"};
 inline constexpr NamedConstant key_shift{"key_shift", 32.0, "bits", "standard",
     "bits given to each axis in a spatial-hash key"};
-inline constexpr std::array kernel_registry{hash_cell, key_shift};
+inline constexpr NamedConstant inductor_emi_fringe{"inductor_emi_fringe", 1.5e6, "nm", "policy",
+    "opposite-face courtyard clearance kept around a switching inductor for field-sensitive parts"};
+inline constexpr std::array kernel_registry{hash_cell, key_shift, inductor_emi_fringe};
 }
 
 enum class Breach : std::uint8_t {
@@ -130,6 +132,8 @@ private:
         std::vector<Box> courts, holes;
         std::vector<Disc> discs;
         std::optional<Box> pads, plug;
+        std::vector<Point> via_sites;
+        Box via_field{};
     };
     struct GroupSummary {
         std::optional<Box> hull;
@@ -146,9 +150,11 @@ private:
     bool held_together(std::size_t first, std::size_t second) const;
     bool fixed_together(std::size_t first, std::size_t second) const;
     Nm net_length(std::size_t net, std::size_t moved, const Pose* pose) const;
-    std::vector<std::size_t> routed_nets(std::size_t part) const;
+    const std::vector<std::size_t>& routed_nets(std::size_t part) const;
     std::vector<Key> keys_of(Box box) const;
-    std::vector<std::size_t> neighbours(Box box, std::size_t self) const;
+    std::vector<std::size_t> neighbours(Box box, std::size_t self, Nm extra = 0) const;
+    std::vector<std::size_t>* cell_bucket(Nm column, Nm row);
+    const std::vector<std::size_t>* find_bucket(Nm column, Nm row) const;
     std::optional<Breach> self_breach(std::size_t part, const Shape& shape, const Pose& pose) const;
     std::optional<Breach> pair_breach(std::size_t first, const Shape& first_shape, Face first_face,
                                       std::size_t second, const Shape& second_shape, Face second_face,
@@ -191,7 +197,7 @@ private:
     void note_taps(const std::vector<Move>& moves);
     bool owns(std::size_t reserve, std::size_t part) const;
     Nm rules_reach() const;
-    bool via_blocked(std::size_t owner, const Pose& pose, const Shape& guest) const;
+    bool via_blocked(const Shape& owner_shape, const Shape& guest) const;
     bool via_closes_exit(const std::vector<Point>& sites, const Shape& guest) const;
     std::vector<Move> waiting_moves(const std::vector<Move>& moves, std::vector<Move>& on_board) const;
     void carry_waiting(const std::vector<Move>& waiting);
@@ -211,11 +217,14 @@ private:
     std::vector<std::array<std::vector<ExitPad>, 2>> exit_pads_;
     std::vector<Shape> shapes_;
     std::unordered_map<Key, std::vector<std::size_t>> cells_;
+    std::vector<std::vector<std::size_t>> flat_cells_;
+    Nm flat_col0_ = 0, flat_row0_ = 0, flat_cols_ = 0, flat_rows_ = 0;
     std::unordered_map<Key, Nm> spacing_limits_;
     std::map<std::string, std::vector<std::size_t>> groups_, members_;
     std::map<std::string, std::vector<std::size_t>> group_rules_;
     std::vector<std::vector<std::size_t>> pad_rules_, nearest_rules_, face_rules_, order_rules_, tap_rules_;
-    std::vector<std::size_t> connectors_, via_owners_, plug_owners_;
+    std::vector<std::size_t> connectors_, via_owners_, plug_owners_, fanout_subjects_;
+    std::vector<std::vector<std::size_t>> part_routed_nets_;
     std::vector<Nm> net_lengths_;
     Nm routed_ = 0, pulled_ = 0, reach_ = 0;
     std::vector<std::uint64_t> tap_epochs_;
@@ -227,6 +236,8 @@ private:
     mutable std::vector<char> scratch_used_, scratch_moved_;
     mutable std::vector<std::pair<double, double>> scratch_middles_;
     mutable std::vector<double> scratch_reach_;
+    mutable std::vector<std::uint32_t> seen_neighbour_;
+    mutable std::uint32_t neighbour_epoch_ = 0;
     mutable Shape scratch_shape_;
     std::uint64_t epoch_ = 1;
     bool checking_ = false;

@@ -704,20 +704,129 @@ std::size_t shut_count(const Kernel& kernel) {
 }
 
 std::pair<std::size_t, Nm> turn_about(Kernel& kernel) {
+    if (!kernel.violations().empty()) return {0, 0};
     const Problem& problem = kernel.problem();
+    std::map<std::string, std::size_t> signal_nets;
+    for (std::size_t net = 0; net < problem.nets.size(); ++net)
+        if (problem.nets[net].category == Category::signal) signal_nets.emplace(problem.nets[net].name, net);
+    const std::vector<std::pair<std::string, std::string>> suffixes{
+        {"_P", "_N"}, {"_p", "_n"}, {"_DP", "_DN"}, {"_DP", "_DM"}, {"_dp", "_dn"}, {"_dp", "_dm"}, {"+", "-"}};
+    std::vector<int> diff_mate(problem.nets.size(), no_net);
+    for (std::size_t net = 0; net < problem.nets.size(); ++net) {
+        if (problem.nets[net].category != Category::signal) continue;
+        const std::string& name = problem.nets[net].name;
+        for (const auto& [pos, neg] : suffixes) {
+            if (name.size() <= pos.size() || name.compare(name.size() - pos.size(), pos.size(), pos) != 0) continue;
+            const auto mate = signal_nets.find(name.substr(0, name.size() - pos.size()) + neg);
+            if (mate != signal_nets.end() && mate->second != net) {
+                diff_mate[net] = static_cast<int>(mate->second);
+                diff_mate[mate->second] = static_cast<int>(net);
+                break;
+            }
+        }
+    }
+    const auto orient = [](Point origin, Point a, Point b) -> int {
+        const __int128 cross = static_cast<__int128>(a.x - origin.x) * (b.y - origin.y) -
+                               static_cast<__int128>(a.y - origin.y) * (b.x - origin.x);
+        return cross > 0 ? 1 : cross < 0 ? -1 : 0;
+    };
+    const auto on_segment = [](Point a, Point b, Point p) {
+        return p.x >= std::min(a.x, b.x) && p.x <= std::max(a.x, b.x) &&
+               p.y >= std::min(a.y, b.y) && p.y <= std::max(a.y, b.y);
+    };
+    const auto segments_hit = [&](Point a, Point b, Point c, Point d) {
+        if (a == c || a == d || b == c || b == d) return false;
+        const int o1 = orient(a, b, c), o2 = orient(a, b, d);
+        const int o3 = orient(c, d, a), o4 = orient(c, d, b);
+        if (o1 != o2 && o3 != o4) return true;
+        return (o1 == 0 && on_segment(a, b, c)) || (o2 == 0 && on_segment(a, b, d)) ||
+               (o3 == 0 && on_segment(c, d, a)) || (o4 == 0 && on_segment(c, d, b));
+    };
+    struct Segment {
+        Point a, b;
+        std::size_t net = 0;
+    };
+    const auto diff_crossings = [&](std::size_t part, const std::vector<std::size_t>& diff_nets) -> std::size_t {
+        if (diff_nets.size() < 2) return 0;
+        std::vector<Segment> segments;
+        for (const std::size_t net : diff_nets) {
+            std::vector<Point> points;
+            std::vector<std::size_t> owners;
+            for (const Pin& pin : problem.nets[net].pins) {
+                if (kernel.parked(pin.part)) continue;
+                const Pose& at = kernel.placement()[pin.part];
+                const Variant& variant = problem.footprints[problem.parts[pin.part].footprint].on(at.face);
+                points.push_back(placed(variant.pads[pin.pad].centre, at.at, at.turn));
+                owners.push_back(pin.part);
+            }
+            const std::size_t present = points.size();
+            if (present < 2) continue;
+            if (present == 2) {
+                if ((owners[0] == part) != (owners[1] == part)) segments.push_back({points[0], points[1], net});
+                continue;
+            }
+            std::vector<std::optional<Nm>> best(present);
+            std::vector<std::size_t> parent(present, 0);
+            std::vector<char> used(present, 0);
+            best.front() = 0;
+            for (std::size_t step = 0; step < present; ++step) {
+                std::size_t pick = present;
+                for (std::size_t index = 0; index < present; ++index)
+                    if (!used[index] && best[index] && (pick == present || *best[index] < *best[pick])) pick = index;
+                if (pick == present) break;
+                used[pick] = 1;
+                if (step > 0 && (owners[parent[pick]] == part) != (owners[pick] == part))
+                    segments.push_back({points[parent[pick]], points[pick], net});
+                for (std::size_t index = 0; index < present; ++index) {
+                    if (used[index]) continue;
+                    const Nm dx = points[pick].x - points[index].x, dy = points[pick].y - points[index].y;
+                    const Nm length = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+                    if (!best[index] || length < *best[index]) {
+                        best[index] = length;
+                        parent[index] = pick;
+                    }
+                }
+            }
+        }
+        std::size_t crossings = 0;
+        for (std::size_t first = 0; first < segments.size(); ++first)
+            for (std::size_t second = first + 1; second < segments.size(); ++second)
+                if (segments[first].net != segments[second].net &&
+                    segments_hit(segments[first].a, segments[first].b, segments[second].a, segments[second].b))
+                    ++crossings;
+        return crossings;
+    };
     std::size_t turned = 0;
     const Nm start = kernel.routed_length();
     for (std::size_t part = 0; part < problem.parts.size(); ++part) {
         const Part& subject = problem.parts[part];
-        if (subject.fixed || subject.pad_nets.size() != 2 || subject.pad_nets.front() == subject.pad_nets.back()) continue;
-        Pose pose = kernel.placement()[part];
-        pose.turn = combined(pose.turn, Turn::half);
-        if (kernel.rejection(part, pose)) continue;
-        const Nm before = kernel.routed_length();
-        const Snapshot was = kernel.snapshot();
-        if (!kernel.move(part, pose)) continue;
-        if (kernel.routed_length() < before && kernel.violations().empty()) ++turned;
-        else kernel.restore(was);
+        if (subject.fixed || subject.edge || subject.pad_nets.size() < 2) continue;
+        if (subject.pad_nets.size() == 2 && subject.pad_nets.front() == subject.pad_nets.back()) continue;
+        std::vector<std::size_t> diff_nets;
+        for (const int net : subject.pad_nets)
+            if (net != no_net && diff_mate[static_cast<std::size_t>(net)] != no_net)
+                diff_nets.push_back(static_cast<std::size_t>(net));
+        std::sort(diff_nets.begin(), diff_nets.end());
+        diff_nets.erase(std::unique(diff_nets.begin(), diff_nets.end()), diff_nets.end());
+        const Pose base = kernel.placement()[part];
+        std::size_t best_cross = diff_crossings(part, diff_nets);
+        Nm best_pulled = kernel.pulled_length(), best_routed = kernel.routed_length();
+        std::optional<Pose> best_pose;
+        for (int quarter = 1; quarter < turn_count; ++quarter) {
+            Pose pose = base;
+            pose.turn = combined(base.turn, static_cast<Turn>(quarter));
+            if (!kernel.move(part, pose)) continue;
+            const std::size_t cross = diff_crossings(part, diff_nets);
+            const Nm pulled = kernel.pulled_length(), routed = kernel.routed_length();
+            if (std::tie(cross, pulled, routed) < std::tie(best_cross, best_pulled, best_routed)) {
+                best_cross = cross;
+                best_pulled = pulled;
+                best_routed = routed;
+                best_pose = pose;
+            }
+            kernel.move(part, base);
+        }
+        if (best_pose && kernel.move(part, *best_pose)) ++turned;
     }
     return {turned, start - kernel.routed_length()};
 }
@@ -1328,11 +1437,32 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
     kernel.set_board(attracted.board());
     open_spacing(kernel, settings, result.spread);
     const Bundles clusters = bundle(held);
+    bool parked_for_core = false;
     for (const Violation& crowding : kernel.violations()) {
         if (crowding.kind != Breach::module_core) continue;
         if (!kernel.breach(crowding.part)) continue;
         const std::vector<std::size_t>& unit = clusters.units[clusters.unit_of[crowding.part]];
-        bool homed = rehome(kernel, unit);
+        std::set<int> unit_nets;
+        for (const std::size_t member : unit)
+            for (const int net : held.parts[member].pad_nets)
+                if (net != no_net) unit_nets.insert(net);
+        const auto field_bound = [&](std::size_t part) {
+            return std::any_of(held.reserves.begin(), held.reserves.end(), [&](const Reserve& reserve) {
+                return std::find(reserve.members.begin(), reserve.members.end(), part) != reserve.members.end();
+            });
+        };
+        for (const Tap& tap : held.constraints.taps)
+            if (unit_nets.count(tap.net) != 0 && !kernel.parked(tap.part) && !held.parts[tap.part].fixed && !field_bound(tap.part)) {
+                kernel.park(tap.part);
+                parked_for_core = true;
+            }
+        bool homed = false;
+        if (unit.size() == 1 && !held.parts[crowding.part].top_only && held.footprints[held.parts[crowding.part].footprint].flippable) {
+            Pose flipped = kernel.placement()[crowding.part];
+            flipped.face = Face::bottom;
+            homed = kernel.move(crowding.part, flipped) && !kernel.breach(crowding.part);
+        }
+        if (!homed) homed = rehome(kernel, unit);
         for (std::size_t round = 0; !homed && round < static_cast<std::size_t>(constants::spread_rounds.value); ++round) {
             const Box hull = hull_at(held, kernel.placement(), unit);
             const Nm room = std::max(hull.width(), hull.height()) + result.spread.widest;
@@ -1355,6 +1485,7 @@ LaidProblem lay_problem(const Problem& stated, const Placement& handed, const La
                               " is taller than the module's underside and no place clears the module by the tall-part margin");
         ++result.cleared;
     }
+    if (parked_for_core) seat_taps(kernel, settings);
     const auto area = [](const SqueezeReport& report) {
         return to_mm(report.after.width) * to_mm(report.after.height);
     };

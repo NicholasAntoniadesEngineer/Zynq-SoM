@@ -10,6 +10,59 @@
 #include <unordered_set>
 
 namespace schgen::route {
+
+CongestionMap::CongestionMap(const Board& board, Nm pitch) : box(board.outline), cell(std::max<Nm>(1, pitch)), layers(board.rules.layers.size()) {
+    columns = std::max<std::size_t>(1, static_cast<std::size_t>((box.x1 - box.x0 + cell - 1) / cell));
+    rows = std::max<std::size_t>(1, static_cast<std::size_t>((box.y1 - box.y0 + cell - 1) / cell));
+    track.assign(layers * rows * columns, 0);
+    via.assign(rows * columns, 0);
+}
+
+float CongestionMap::track_at(std::size_t layer, Point at) const {
+    if (columns == 0 || rows == 0 || layer >= layers) return 0;
+    const std::size_t gx = static_cast<std::size_t>(std::clamp<Nm>((at.x - box.x0) / cell, 0, static_cast<Nm>(columns) - 1));
+    const std::size_t gy = static_cast<std::size_t>(std::clamp<Nm>((at.y - box.y0) / cell, 0, static_cast<Nm>(rows) - 1));
+    return track[(layer * rows + gy) * columns + gx];
+}
+
+float CongestionMap::via_at(Point at) const {
+    if (columns == 0 || rows == 0) return 0;
+    const std::size_t gx = static_cast<std::size_t>(std::clamp<Nm>((at.x - box.x0) / cell, 0, static_cast<Nm>(columns) - 1));
+    const std::size_t gy = static_cast<std::size_t>(std::clamp<Nm>((at.y - box.y0) / cell, 0, static_cast<Nm>(rows) - 1));
+    return via[gy * columns + gx];
+}
+
+void CongestionMap::bump_item(const Item& item, float delta, float cap) {
+    if (columns == 0 || rows == 0 || delta <= 0) return;
+    const auto cell_xy = [&](Point at) -> std::pair<std::size_t, std::size_t> {
+        return {static_cast<std::size_t>(std::clamp<Nm>((at.x - box.x0) / cell, 0, static_cast<Nm>(columns) - 1)),
+                static_cast<std::size_t>(std::clamp<Nm>((at.y - box.y0) / cell, 0, static_cast<Nm>(rows) - 1))};
+    };
+    if (item.kind == ItemKind::via) {
+        const auto [gx, gy] = cell_xy(item.shape.core[0]);
+        float& v = via[gy * columns + gx];
+        v = std::min(cap, v + delta);
+        for (std::size_t layer = item.first; layer <= item.last && layer < layers; ++layer) {
+            float& t = track[(layer * rows + gy) * columns + gx];
+            t = std::min(cap, t + delta);
+        }
+        return;
+    }
+    if (item.kind != ItemKind::track || item.first >= layers || item.shape.count == 0) return;
+    const Point a = item.shape.core[0], b = item.shape.count > 1 ? item.shape.core[1] : a;
+    const std::int64_t steps = std::max<std::int64_t>(1, static_cast<std::int64_t>(length_of(a, b) / static_cast<double>(std::max<Nm>(1, cell / 2))) + 1);
+    std::size_t prev_gx = columns, prev_gy = rows;
+    for (std::int64_t step = 0; step <= steps; ++step) {
+        const Point at{a.x + (b.x - a.x) * step / steps, a.y + (b.y - a.y) * step / steps};
+        const auto [gx, gy] = cell_xy(at);
+        if (gx == prev_gx && gy == prev_gy) continue;
+        prev_gx = gx;
+        prev_gy = gy;
+        float& t = track[(item.first * rows + gy) * columns + gx];
+        t = std::min(cap, t + delta);
+    }
+}
+
 namespace {
 
 constexpr int directions = 8, undirected = 8;
@@ -51,12 +104,13 @@ struct FlatPending {
 };
 
 struct FlatArena {
-    std::uint32_t visit_stamp = 0, legal_stamp = 0, drill_stamp = 0, goal_stamp = 0, est_stamp = 0, under_stamp = 0;
+    std::uint32_t visit_stamp = 0, legal_stamp = 0, drill_stamp = 0, goal_stamp = 0, est_stamp = 0, under_stamp = 0, xtalk_stamp = 0;
     std::vector<FlatVisit> visits;
-    std::vector<std::uint32_t> legal_gen, drill_gen, goal_gen, est_gen, under_gen;
+    std::vector<std::uint32_t> legal_gen, drill_gen, goal_gen, est_gen, under_gen, xtalk_gen;
     std::vector<std::uint8_t> legal_val, drill_val;
     std::vector<std::int64_t> est_val;
     std::vector<std::int32_t> under_val;
+    std::vector<XtalkMask> xtalk_val;
     std::vector<FlatOpen> heap;
     std::vector<FlatPending> pending;
     std::vector<std::size_t> scratch, scratch2;
@@ -191,6 +245,11 @@ public:
         way_ = setup.guide == nullptr ? nullptr : setup.guide->way_of(net);
         turn_ = setup.turn * straight / setup.pitch;
         via_ = setup.via * straight / setup.pitch;
+        xtalk_active_ = setup.crosstalk && (world_.xtalk_flags(net) != 0 || !setup.sense.empty());
+        const Nm width_now = 2 * half_;
+        const Nm reach_cap = static_cast<Nm>(constants::xtalk_max_reach.value);
+        xtalk_coplanar_ = std::min(reach_cap, half_ + static_cast<Nm>(std::llround(static_cast<double>(width_now) * constants::xtalk_coplanar_ratio.value)));
+        xtalk_broadside_ = std::min(reach_cap, half_ + static_cast<Nm>(std::llround(static_cast<double>(width_now) * constants::xtalk_broadside_ratio.value)));
     }
 
     void neck_at(const Item& pad) {
@@ -326,6 +385,9 @@ public:
         pair_apart_ = shape.via_apart;
         pair_sag_ = setup_.pitch * setup_.pitch / (2 * std::max<Nm>(shape.track_half, 1)) + 1;
         pair_keep_ = via(board_, net_, Point{0, 0}).shape.radius + shape.track_half + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance + pair_sag_;
+        const Nm reach_cap = static_cast<Nm>(constants::xtalk_max_reach.value);
+        xtalk_coplanar_ = std::min(reach_cap, spine_half_ + static_cast<Nm>(std::llround(static_cast<double>(2 * shape.track_half) * constants::xtalk_coplanar_ratio.value)));
+        xtalk_broadside_ = std::min(reach_cap, spine_half_ + static_cast<Nm>(std::llround(static_cast<double>(2 * shape.track_half) * constants::xtalk_broadside_ratio.value)));
         index_lanes();
     }
 
@@ -497,6 +559,19 @@ public:
                length_of(beside(at, heading, -reach), from.first_drill) >= static_cast<double>(pair_keep_);
     }
 
+    bool bound_segment_clear(Point from, Point to, std::size_t layer) const {
+        if (!bound_) return true;
+        const std::int64_t steps = std::max<std::int64_t>(1, static_cast<std::int64_t>(length_of(from, to) / static_cast<double>(setup_.pitch)) + 1);
+        int before = board_.ground_under(layer, from);
+        for (std::int64_t step = 1; step <= steps; ++step) {
+            const Point at{from.x + (to.x - from.x) * step / steps, from.y + (to.y - from.y) * step / steps};
+            const int here = board_.ground_under(layer, at);
+            if (before > 0 && here == 0 ? !board_.gap_holds(layer, at, net_) : before > 0 ? here != before : before < 0 && here < 0) return false;
+            before = here;
+        }
+        return true;
+    }
+
     bool pair_drills(const Cell& hub, int heading, int side) {
         const Key key = posed_key({hub.column, hub.row, 0}, heading, side);
         const auto known = drilled_.find(key);
@@ -554,6 +629,35 @@ public:
     std::int64_t stray(const Cell& cell, std::int64_t length) const {
         if (way_ == nullptr || setup_.guide->on(*way_, point(cell), cell.layer)) return 0;
         return length * (static_cast<std::int64_t>(constants::stray_ratio.value) - 1);
+    }
+
+    std::int64_t hist_step(const Cell& cell, std::int64_t length) const {
+        if (setup_.history == nullptr) return 0;
+        const float h = setup_.history->track_at(cell.layer, point(cell));
+        return h <= 0 ? 0 : static_cast<std::int64_t>(std::llround(static_cast<double>(length) * static_cast<double>(h) * constants::congestion_weight.value));
+    }
+
+    std::int64_t hist_via(const Cell& cell) const {
+        if (setup_.history == nullptr) return 0;
+        const float h = setup_.history->via_at(point(cell));
+        return h <= 0 ? 0 : static_cast<std::int64_t>(std::llround(static_cast<double>(via_) * static_cast<double>(h) * constants::congestion_via_weight.value));
+    }
+
+    static std::int64_t xtalk_cost(XtalkMask mask, int heading, std::int64_t length) {
+        if (mask.coplanar == 0 && mask.broadside == 0) return 0;
+        const std::uint8_t bit = static_cast<std::uint8_t>(std::uint8_t{1} << (heading % (directions / 2)));
+        std::int64_t cost = 0;
+        if ((mask.coplanar & bit) != 0) cost += static_cast<std::int64_t>(std::llround(static_cast<double>(length) * constants::xtalk_coplanar_weight.value));
+        if ((mask.broadside & bit) != 0) cost += static_cast<std::int64_t>(std::llround(static_cast<double>(length) * constants::xtalk_broadside_weight.value));
+        return cost;
+    }
+
+    std::int64_t xtalk_step(const Cell& cell, int heading, std::int64_t length) {
+        if (!xtalk_active_) return 0;
+        const Key key = cell_key(cell);
+        auto found = xtalk_.find(key);
+        if (found == xtalk_.end()) found = xtalk_.emplace(key, world_.xtalk_axes(cell.layer, point(cell), net_, partner_, xtalk_coplanar_, xtalk_broadside_)).first;
+        return xtalk_cost(found->second, heading, length);
     }
 
 
@@ -665,8 +769,8 @@ public:
                 if (!via_fits(via.here.cell)) continue;
                 std::uint32_t order = 0;
                 children(via, [&](const Cell& cell) {
-                    if (!goal(cell) && !open_cell(cell)) return;
-                    const std::int64_t cost = via.here.cost + via_ + crossing(via.here.cell, cell) + drilling(cell);
+                    if ((!goal(cell) || !setup_.sense.empty()) && !open_cell(cell)) return;
+                    const std::int64_t cost = via.here.cost + via_ + crossing(via.here.cell, cell) + drilling(cell) + hist_via(via.here.cell);
                     const Key key = state_key(cell, via.here.side, turned_at(cell, undirected));
                     const auto found = visits_.find(key);
                     if (found != visits_.end() && (found->second.closed || found->second.cost < cost || (found->second.cost == cost && found->second.written < via.serial))) return;
@@ -730,7 +834,7 @@ public:
                 if (here.start && heading != start_heading_ && gated_starts_.count(cell_key(here.cell)) != 0) continue;
                 const Cell cell{here.cell.column + step_x[heading], here.cell.row + step_y[heading], here.cell.layer};
                 if ((oriented_ || !goal(cell)) && barred(cell)) continue;
-                if (!goal(cell) && !open_cell(cell)) continue;
+                if ((!goal(cell) || !setup_.sense.empty()) && !open_cell(cell)) continue;
                 if (bound_ && parts(here.cell, cell)) continue;
                 if (oriented_) {
                     const int side = here.side != 0 ? here.side : facing(heading, near_axis_);
@@ -739,7 +843,8 @@ public:
                     if (here.heading == undirected && !pair_clear(here.cell, heading, side)) continue;
                     if (bend > 0 && !corner_clear(here.cell, here.heading, heading, side)) continue;
                 }
-                relax(cell, heading, here.cost + (heading % 2 == 0 ? straight : diagonal) + bend * turn_ + crossing(here.cell, cell) + stray(cell, heading % 2 == 0 ? straight : diagonal));
+                const std::int64_t step_len = heading % 2 == 0 ? straight : diagonal;
+                relax(cell, heading, here.cost + step_len + bend * turn_ + crossing(here.cell, cell) + stray(cell, step_len) + hist_step(cell, step_len) + xtalk_step(cell, heading, step_len));
             }
             if (spine_half_ > 0) {
                 if (spine_via_ == 0 || here.start || here.heading == undirected || here.cell.layer < low || here.cell.layer > high) continue;
@@ -751,28 +856,52 @@ public:
                 };
                 bool clear = true;
                 for (std::int64_t step = 1; clear && step <= run; ++step) clear = passable({here.cell.column + step * step_x[way], here.cell.row + step * step_y[way], here.cell.layer});
-                if (!clear || !via_fits(hub) || !pair_drills(hub, here.heading, here.side)) continue;
-                for (std::size_t layer = low; layer <= high; ++layer) {
-                    if (layer == here.cell.layer || !board_.routable(net_, layer)) continue;
-                    for (const bool back : {false, true}) {
-                        if (back && !oriented_) continue;
-                        const int out = back ? (here.heading + directions / 2) % directions : here.heading;
-                        const int side = back ? -here.side : here.side;
-                        const std::size_t leave = static_cast<std::size_t>(out);
+                if (!clear || !via_fits(hub)) continue;
+                for (const int delta : {0, 1, -1, 2, -2, directions / 2}) {
+                    if (delta != 0 && !oriented_) continue;
+                    const int out = (here.heading + delta + directions) % directions;
+                    const bool back = delta == directions / 2;
+                    const int side = back ? -here.side : here.side;
+                    const int via_h = (delta == 2 || delta == -2) ? (here.heading + delta / 2 + directions) % directions : here.heading;
+                    if (!pair_drills(hub, via_h, here.side)) continue;
+                    const double apart = static_cast<double>(here.side) * static_cast<double>(pair_apart_) / 2;
+                    const Point first_via = beside(point(hub), via_h, apart), second_via = beside(point(hub), via_h, -apart);
+                    if (here.drilled && (length_of(first_via, here.first_drill) < static_cast<double>(pair_apart_) || length_of(first_via, here.second_drill) < static_cast<double>(pair_apart_) ||
+                                         length_of(second_via, here.first_drill) < static_cast<double>(pair_apart_) || length_of(second_via, here.second_drill) < static_cast<double>(pair_apart_)))
+                        continue;
+                    if (bound_) {
+                        const double off = static_cast<double>(here.side) * static_cast<double>(pair_offset_);
+                        if (!bound_segment_clear(beside(point(hub), here.heading, off), first_via, here.cell.layer) ||
+                            !bound_segment_clear(beside(point(hub), here.heading, -off), second_via, here.cell.layer))
+                            continue;
+                    }
+                    const std::size_t leave = static_cast<std::size_t>(out);
+                    const int turn_steps = back ? 0 : std::abs(delta);
+                    for (std::size_t layer = low; layer <= high; ++layer) {
+                        if (layer == here.cell.layer || !board_.routable(net_, layer)) continue;
+                        if (bound_) {
+                            const double out_off = static_cast<double>(side) * static_cast<double>(pair_offset_);
+                            if (!bound_segment_clear(first_via, beside(point(hub), out, out_off), layer) ||
+                                !bound_segment_clear(second_via, beside(point(hub), out, -out_off), layer))
+                                continue;
+                        }
                         bool passes = true;
+                        Cell prev{hub.column, hub.row, layer};
                         for (std::int64_t step = 0; passes && step <= run; ++step) {
                             const Cell cell{hub.column + step * step_x[leave], hub.row + step * step_y[leave], layer};
-                            passes = open_cell(cell) && !barred(cell) && (!oriented_ || pair_clear(cell, out, side));
+                            passes = open_cell(cell) && !barred(cell) && (!oriented_ || pair_clear(cell, out, side)) && (step == 0 || !(bound_ && parts(prev, cell)));
+                            prev = cell;
                         }
                         if (!passes) continue;
                         const Cell landing{hub.column + run * step_x[leave], hub.row + run * step_y[leave], layer};
                         const Key key = state_key(landing, side, turned_at(landing, out));
                         const auto known = visits_.find(key);
-                        const std::int64_t cost = here.cost + via_ + 2 * run * (here.heading % 2 == 0 ? straight : diagonal);
+                        const std::int64_t leg_in = run * (here.heading % 2 == 0 ? straight : diagonal);
+                        const std::int64_t leg_out = run * (out % 2 == 0 ? straight : diagonal);
+                        const std::int64_t cost = here.cost + via_ + leg_in + leg_out + turn_steps * turn_;
                         if (known != visits_.end() && (known->second.closed || known->second.cost <= cost)) continue;
-                        const double apart = static_cast<double>(here.side) * static_cast<double>(pair_apart_) / 2;
-                        visits_[key] = {cost, next.key, landing, out, false, false, side, hub, true, back ? run : here.straight_steps + 2 * run, true,
-                                        beside(point(hub), here.heading, apart), beside(point(hub), here.heading, -apart), serial};
+                        visits_[key] = {cost, next.key, landing, out, false, false, side, hub, true, delta == 0 ? here.straight_steps + 2 * run : run, true,
+                                        first_via, second_via, serial};
                         open.push({cost + greed_ * estimate(landing) / greed_base, serial++, key});
                     }
                 }
@@ -791,8 +920,8 @@ public:
             for (std::size_t layer = low; layer <= high; ++layer) {
                 if (layer == here.cell.layer || !board_.routable(net_, layer)) continue;
                 const Cell cell{here.cell.column, here.cell.row, layer};
-                if (!goal(cell) && !open_cell(cell)) continue;
-                relax(cell, undirected, here.cost + via_ + crossing(here.cell, cell) + drilling(cell));
+                if ((!goal(cell) || !setup_.sense.empty()) && !open_cell(cell)) continue;
+                relax(cell, undirected, here.cost + via_ + crossing(here.cell, cell) + drilling(cell) + hist_via(here.cell));
             }
         }
         settle_pending();
@@ -942,10 +1071,12 @@ public:
         const std::uint32_t goal_s = bump_gen(arena.goal_stamp, arena.goal_gen, total_slots);
         const std::uint32_t est_s = bump_gen(arena.est_stamp, arena.est_gen, xy_size);
         const std::uint32_t under_s = bound_ ? bump_gen(arena.under_stamp, arena.under_gen, total_slots) : 0;
+        const std::uint32_t xtalk_s = xtalk_active_ ? bump_gen(arena.xtalk_stamp, arena.xtalk_gen, total_slots) : 0;
         if (arena.legal_val.size() < total_slots) arena.legal_val.resize(total_slots, 0);
         if (arena.drill_val.size() < xy_size) arena.drill_val.resize(xy_size, 0);
         if (arena.est_val.size() < xy_size) arena.est_val.resize(xy_size, 0);
         if (bound_ && arena.under_val.size() < total_slots) arena.under_val.resize(total_slots, 0);
+        if (xtalk_active_ && arena.xtalk_val.size() < total_slots) arena.xtalk_val.resize(total_slots, {});
         std::unordered_map<std::uint32_t, std::vector<std::size_t>> soft_flat, soft_drill_flat;
         const auto in_bounds = [&](std::int64_t column, std::int64_t row) { return column >= min_col && column <= max_col && row >= min_row && row <= max_row; };
         const auto xy_of = [&](std::int64_t column, std::int64_t row) -> std::uint32_t {
@@ -959,10 +1090,6 @@ public:
             const std::size_t xy = static_cast<std::size_t>(slot) % xy_size;
             return Cell{min_col + static_cast<std::int64_t>(xy % cols), min_row + static_cast<std::int64_t>(xy / cols), slot_to_layer[ls]};
         };
-        for (const Cell& cell : goal_cells) {
-            if (cell.layer >= layer_to_slot.size() || layer_to_slot[cell.layer] < 0 || !in_bounds(cell.column, cell.row)) continue;
-            arena.goal_gen[slot_of(cell.layer, xy_of(cell.column, cell.row))] = goal_s;
-        }
         const bool has_way = setup_.guide != nullptr && way_ != nullptr && !way_->empty();
         std::size_t guide_cells = 0;
         if (has_way) {
@@ -1008,6 +1135,14 @@ public:
             if (!node || (*node < guide_cells && arena.way_mask[*node] != 0)) return 0;
             return length * (static_cast<std::int64_t>(constants::stray_ratio.value) - 1);
         };
+        const auto xtalk_flat = [&](std::uint32_t slot, const Cell& cell, int heading, std::int64_t length) -> std::int64_t {
+            if (!xtalk_active_) return 0;
+            if (arena.xtalk_gen[slot] != xtalk_s) {
+                arena.xtalk_gen[slot] = xtalk_s;
+                arena.xtalk_val[slot] = world_.xtalk_axes(cell.layer, point(cell), net_, partner_, xtalk_coplanar_, xtalk_broadside_);
+            }
+            return xtalk_cost(arena.xtalk_val[slot], heading, length);
+        };
         const auto under_flat = [&](std::uint32_t slot, const Cell& cell) -> int {
             if (arena.under_gen[slot] == under_s) return arena.under_val[slot];
             const int ground = board_.ground_under(cell.layer, point(cell));
@@ -1050,6 +1185,16 @@ public:
             arena.legal_val[slot] = val;
             return (val & val_free) != 0;
         };
+        std::vector<Cell> open_goals;
+        for (const Cell& cell : goal_cells) {
+            if (cell.layer >= layer_to_slot.size() || layer_to_slot[cell.layer] < 0 || !in_bounds(cell.column, cell.row)) continue;
+            const std::uint32_t s = slot_of(cell.layer, xy_of(cell.column, cell.row));
+            if (open_flat(s, cell)) open_goals.push_back(cell);
+        }
+        for (const Cell& cell : (!open_goals.empty() || !setup_.sense.empty()) ? open_goals : goal_cells) {
+            if (cell.layer >= layer_to_slot.size() || layer_to_slot[cell.layer] < 0 || !in_bounds(cell.column, cell.row)) continue;
+            arena.goal_gen[slot_of(cell.layer, xy_of(cell.column, cell.row))] = goal_s;
+        }
         const auto crossing_flat = [&](std::uint32_t from_slot, std::uint32_t to_slot) -> std::int64_t {
             if (arena.legal_gen[to_slot] != legal_s || (arena.legal_val[to_slot] & val_soft) == 0) return 0;
             const auto found = soft_flat.find(to_slot);
@@ -1276,7 +1421,7 @@ public:
                     const std::uint32_t cs = slot_of(layer, xy);
                     const bool is_goal = arena.goal_gen[cs] == goal_s;
                     if (!is_goal && (!in_corridor(child) || !open_flat(cs, child))) continue;
-                    const std::int64_t cost = pvia.cost + via_ + crossing_flat(pvia.slot, cs) + drilling_flat(xy);
+                    const std::int64_t cost = pvia.cost + via_ + crossing_flat(pvia.slot, cs) + drilling_flat(xy) + hist_via(vcell);
                     FlatVisit& dst = arena.visits[cs];
                     if (dst.stamp == visit_s && ((dst.flags & flag_closed) != 0 || dst.cost < cost || (dst.cost == cost && dst.written < pvia.serial))) continue;
                     dst = {cost, pvia.slot, visit_s, pvia.serial, static_cast<std::uint8_t>(undirected), 0};
@@ -1333,7 +1478,7 @@ public:
                 }
                 if (bound_ && parts_flat(next.slot, here_cell, ns, cell)) continue;
                 const std::int64_t step_len = heading % 2 == 0 ? straight : diagonal;
-                const std::int64_t cost = here_cost + step_len + bend * turn_ + crossing_flat(next.slot, ns) + stray_flat(cell, step_len);
+                const std::int64_t cost = here_cost + step_len + bend * turn_ + crossing_flat(next.slot, ns) + stray_flat(cell, step_len) + hist_step(cell, step_len) + xtalk_flat(ns, cell, heading, step_len);
                 FlatVisit& dst = arena.visits[ns];
                 if (dst.stamp == visit_s && ((dst.flags & flag_closed) != 0 || dst.cost <= cost)) continue;
                 dst = {cost, next.slot, visit_s, serial, static_cast<std::uint8_t>(heading), 0};
@@ -1356,7 +1501,7 @@ public:
                 const std::uint32_t cs = slot_of(layer, xy);
                 const bool is_goal = arena.goal_gen[cs] == goal_s;
                 if (!is_goal && (!in_corridor(cell) || !open_flat(cs, cell))) continue;
-                const std::int64_t cost = here_cost + via_ + crossing_flat(next.slot, cs) + drilling_flat(xy);
+                const std::int64_t cost = here_cost + via_ + crossing_flat(next.slot, cs) + drilling_flat(xy) + hist_via(here_cell);
                 FlatVisit& dst = arena.visits[cs];
                 if (dst.stamp == visit_s && ((dst.flags & flag_closed) != 0 || dst.cost <= cost)) continue;
                 dst = {cost, next.slot, visit_s, serial, static_cast<std::uint8_t>(undirected), 0};
@@ -1427,7 +1572,9 @@ private:
     std::unordered_set<Key> noted_;
     std::unordered_map<Key, std::vector<std::size_t>> lanes_, soft_, soft_drill_;
     std::unordered_map<Key, int> under_;
-    bool bound_ = false;
+    std::unordered_map<Key, XtalkMask> xtalk_;
+    bool bound_ = false, xtalk_active_ = false;
+    Nm xtalk_coplanar_ = 0, xtalk_broadside_ = 0;
     std::vector<std::size_t> crossed_;
     std::unordered_map<Key, Visit> visits_;
     std::unordered_set<std::size_t> blockers_;
@@ -1642,61 +1789,72 @@ int heading_of(Point from, Point to) {
 
 SearchResult find_spine(const World& world, const SearchSetup& setup, int net, const PairShape& shape, const std::vector<std::size_t>& layers,
                         const std::vector<std::size_t>& far_layers, const PairTips& tips, const PairGate& near_gate, const PairGate& far_gate, Nm reach) {
-    SearchSetup wide = setup;
-    wide.budget = static_cast<std::size_t>(constants::pair_budget.value);
-    Search engine(world, wide, net, true);
-    engine.as_spine(shape);
     const Point from{(tips.near_first.x + tips.near_second.x) / 2, (tips.near_first.y + tips.near_second.y) / 2};
     const Point to{(tips.far_first.x + tips.far_second.x) / 2, (tips.far_first.y + tips.far_second.y) / 2};
+    SearchSetup wide = setup;
+    const double scaled = static_cast<double>(constants::pair_budget_floor.value) * length_of(from, to) / constants::lane_length.value;
+    wide.budget = std::clamp(static_cast<std::size_t>(std::llround(scaled)), static_cast<std::size_t>(constants::pair_budget_floor.value),
+                             static_cast<std::size_t>(constants::pair_budget.value));
+    Search engine(world, wide, net, true);
+    engine.as_spine(shape);
     engine.orient({tips.near_first.x - tips.near_second.x, tips.near_first.y - tips.near_second.y}, {tips.far_first.x - tips.far_second.x, tips.far_first.y - tips.far_second.y});
     engine.toll_ends(from, to);
-    const auto spread = [&](const PairGate& gate) {
-        return gate.held ? std::max(reach, static_cast<Nm>(std::llround(length_of(gate.inner, gate.outer)))) : reach;
+    const Nm near_reach = std::min(reach * 2 + reach / 2, std::max(reach, static_cast<Nm>(std::llround(length_of(tips.near_first, tips.near_second) / 2)) + reach / 2));
+    const Nm far_reach = std::min(reach * 2 + reach / 2, std::max(reach, static_cast<Nm>(std::llround(length_of(tips.far_first, tips.far_second) / 2)) + reach / 2));
+    const auto spread = [&](const PairGate& gate, Nm end_reach) {
+        return gate.held ? std::max(end_reach, static_cast<Nm>(std::llround(length_of(gate.inner, gate.outer)))) : end_reach;
     };
-    const Nm far_spread = spread(far_gate);
+    const Nm far_spread = spread(far_gate, far_reach);
     engine.swing_within(2 * far_spread);
     const Box span{std::min(from.x, to.x), std::min(from.y, to.y), std::max(from.x, to.x), std::max(from.y, to.y)};
-    const auto near = [&](Point centre, Point first_tip, Point second_tip, const std::vector<std::size_t>& on_layers, const PairGate& gate, std::unordered_set<Key>& gated) {
+    const double spurn_rad = static_cast<double>(std::min(reach, static_cast<Nm>(constants::pair_spurn_radius.value)));
+    const auto near = [&](Point centre, Point first_tip, Point second_tip, const std::vector<std::size_t>& on_layers, const PairGate& gate, Nm end_reach, std::unordered_set<Key>& gated) {
         std::vector<Cell> cells;
         const Box& outline = engine.outline();
         const double run = gate.held ? length_of(gate.inner, gate.outer) : 0;
-        Box scan{centre.x - reach, centre.y - reach, centre.x + reach, centre.y + reach};
+        Box scan{centre.x - end_reach, centre.y - end_reach, centre.x + end_reach, centre.y + end_reach};
         if (gate.held)
             scan = {std::min(gate.first_lane.x0, gate.second_lane.x0), std::min(gate.first_lane.y0, gate.second_lane.y0), std::max(gate.first_lane.x1, gate.second_lane.x1),
                     std::max(gate.first_lane.y1, gate.second_lane.y1)};
-        for (const std::size_t on : on_layers)
-            for (Nm x = scan.x0; x <= scan.x1 + setup.pitch; x += setup.pitch)
-                for (Nm y = scan.y0; y <= scan.y1 + setup.pitch; y += setup.pitch) {
-                    const Cell cell{(x - outline.x0) / setup.pitch, (y - outline.y0) / setup.pitch, on};
-                    const Point at = engine.point(cell);
-                    bool inside = length_of(at, centre) <= static_cast<double>(reach), lined = false;
-                    if (gate.held) {
-                        const double along = (static_cast<double>(at.x - gate.inner.x) * static_cast<double>(gate.outer.x - gate.inner.x) +
-                                              static_cast<double>(at.y - gate.inner.y) * static_cast<double>(gate.outer.y - gate.inner.y)) / run;
-                        const auto held_in = [&](Point track) {
-                            for (const Box& box : {gate.first_lane, gate.second_lane})
-                                if (track.x >= box.x0 && track.x <= box.x1 && track.y >= box.y0 && track.y <= box.y1) return true;
-                            return false;
-                        };
-                        const double out_x = static_cast<double>(gate.outer.x - gate.inner.x) / run, out_y = static_cast<double>(gate.outer.y - gate.inner.y) / run;
-                        const Point aside{static_cast<Nm>(std::llround(-out_y * static_cast<double>(shape.offset))), static_cast<Nm>(std::llround(out_x * static_cast<double>(shape.offset)))};
-                        lined = along >= 0 && along <= run && held_in({at.x + aside.x, at.y + aside.y}) && held_in({at.x - aside.x, at.y - aside.y});
-                        inside = lined;
+        const auto collect = [&](bool require_sight) {
+            for (const std::size_t on : on_layers)
+                for (Nm x = scan.x0; x <= scan.x1 + setup.pitch; x += setup.pitch)
+                    for (Nm y = scan.y0; y <= scan.y1 + setup.pitch; y += setup.pitch) {
+                        const Cell cell{(x - outline.x0) / setup.pitch, (y - outline.y0) / setup.pitch, on};
+                        const Point at = engine.point(cell);
+                        bool inside = length_of(at, centre) <= static_cast<double>(end_reach), lined = false;
+                        if (gate.held) {
+                            const double along = (static_cast<double>(at.x - gate.inner.x) * static_cast<double>(gate.outer.x - gate.inner.x) +
+                                                  static_cast<double>(at.y - gate.inner.y) * static_cast<double>(gate.outer.y - gate.inner.y)) / run;
+                            const auto held_in = [&](Point track) {
+                                for (const Box& box : {gate.first_lane, gate.second_lane})
+                                    if (track.x >= box.x0 && track.x <= box.x1 && track.y >= box.y0 && track.y <= box.y1) return true;
+                                return false;
+                            };
+                            const double out_x = static_cast<double>(gate.outer.x - gate.inner.x) / run, out_y = static_cast<double>(gate.outer.y - gate.inner.y) / run;
+                            const Point aside{static_cast<Nm>(std::llround(-out_y * static_cast<double>(shape.offset))), static_cast<Nm>(std::llround(out_x * static_cast<double>(shape.offset)))};
+                            lined = along >= 0 && along <= run && held_in({at.x + aside.x, at.y + aside.y}) && held_in({at.x - aside.x, at.y - aside.y});
+                            inside = lined;
+                        }
+                        const bool spurned = std::any_of(setup.spurned.begin(), setup.spurned.end(), [&](Point spot) { return length_of(at, spot) <= spurn_rad; });
+                        if (inside && !spurned && !engine.barred(cell) && engine.open_cell(cell) &&
+                            (!require_sight || (engine.in_sight(net, first_tip, at, on) && engine.in_sight(shape.partner, second_tip, at, on)))) {
+                            cells.push_back(cell);
+                            if (lined) gated.insert(cell_key(cell));
+                        }
                     }
-                    if (inside && !engine.barred(cell) && engine.open_cell(cell) && engine.in_sight(net, first_tip, at, on) && engine.in_sight(shape.partner, second_tip, at, on)) {
-                        cells.push_back(cell);
-                        if (lined) gated.insert(cell_key(cell));
-                    }
-                }
+        };
+        collect(true);
+        if (cells.empty()) collect(false);
         return cells;
     };
-    Nm margin = setup.margin + std::max(spread(near_gate), far_spread);
+    Nm margin = setup.margin + std::max(spread(near_gate, near_reach), far_spread);
     for (;;) {
         const Box window = grown_within(span, margin, engine.outline());
         engine.set_window(window);
         std::unordered_set<Key> gated_starts, gated_ends;
-        const std::vector<Cell> starts = near(from, tips.near_first, tips.near_second, layers, near_gate, gated_starts);
-        const std::vector<Cell> ends = near(to, tips.far_first, tips.far_second, far_layers, far_gate, gated_ends);
+        const std::vector<Cell> starts = near(from, tips.near_first, tips.near_second, layers, near_gate, near_reach, gated_starts);
+        const std::vector<Cell> ends = near(to, tips.far_first, tips.far_second, far_layers, far_gate, far_reach, gated_ends);
         engine.gate_headings(near_gate.held ? heading_of(near_gate.inner, near_gate.outer) : undirected, far_gate.held ? heading_of(far_gate.outer, far_gate.inner) : undirected,
                              std::move(gated_starts), std::move(gated_ends));
         if (starts.empty() || ends.empty()) {

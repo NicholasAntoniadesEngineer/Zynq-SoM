@@ -36,6 +36,8 @@ inline constexpr NamedConstant pair_turn{"pair_turn", 8, "ratio", "policy",
     "factor on the cost of a turn when the path is a pair's coupled run; two turns close together cannot be drawn as two parallel tracks, so a pair takes few and well separated turns"};
 inline constexpr NamedConstant pair_budget{"pair_budget", 600000, "points", "policy",
     "lattice points one search for a pair's coupled run may open; 600k posed states spans long 10-layer carrier runs without stalling on blocked pairs"};
+inline constexpr NamedConstant pair_budget_floor{"pair_budget_floor", 120000, "points", "policy",
+    "minimum posed-state lattice budget for short coupled differential-pair spans before linear scaling with span length up to pair_budget"};
 inline constexpr NamedConstant corridor_share{"corridor_share", 4, "ratio", "policy",
     "divisor on search budget for the initial strict global-corridor search pass before falling back to full-window search"};
 inline constexpr NamedConstant flat_limit{"flat_limit", 12000000, "slots", "policy",
@@ -48,7 +50,25 @@ inline constexpr NamedConstant spot_pitch{"spot_pitch", 50000, "nm", "policy",
     "fine fallback lattice pitch used by find_path_to when landing a short breakout or plane-drop stub onto an off-grid point whose clearance envelope is narrower than a coarse lattice step"};
 inline constexpr NamedConstant gang_stub{"gang_stub", 1000, "nm", "policy",
     "half-length of a gang-via bridge segment so emitted KiCad segments are never degenerate zero-length segments"};
-inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, ride_length, pair_turn, pair_budget, corridor_share, flat_limit, wide_pitch_floor, wide_pitch_cap, spot_pitch, gang_stub};
+inline constexpr NamedConstant pair_spurn_radius{"pair_spurn_radius", 600000, "nm", "policy",
+    "radius around a failed coupled differential-pair spine endpoint excluded on retry so retries step to an adjacent clear exit rather than wiping out the whole pad reach"};
+inline constexpr NamedConstant congestion_cell{"congestion_cell", 1000000, "nm", "policy",
+    "grid cell size of the 3D spatial PathFinder congestion history map"};
+inline constexpr NamedConstant congestion_weight{"congestion_weight", 0.5, "ratio", "policy",
+    "multiplier on accumulated track-cell congestion history added to lattice step cost so rerouted tracks detour around contested bottlenecks"};
+inline constexpr NamedConstant congestion_via_weight{"congestion_via_weight", 0.35, "ratio", "policy",
+    "multiplier on accumulated via-cell congestion history added to layer-change cost"};
+inline constexpr NamedConstant xtalk_coplanar_ratio{"xtalk_coplanar_ratio", 3.0, "widths", "source",
+    "edge-to-edge 3W coplanar crosstalk guard multiple for parallel high-speed, sensitive, and high-current tracks"};
+inline constexpr NamedConstant xtalk_broadside_ratio{"xtalk_broadside_ratio", 2.0, "widths", "policy",
+    "lateral overlap fringe multiple for parallel broadside coupling on unshielded adjacent signal layers"};
+inline constexpr NamedConstant xtalk_max_reach{"xtalk_max_reach", 1000000, "nm", "policy",
+    "cap on crosstalk spatial query radius so wide power rails do not bloat per-step neighbour scans"};
+inline constexpr NamedConstant xtalk_coplanar_weight{"xtalk_coplanar_weight", 0.25, "ratio", "policy",
+    "fractional step-length cost penalty added when running parallel within 3W of a coplanar aggressor or victim track"};
+inline constexpr NamedConstant xtalk_broadside_weight{"xtalk_broadside_weight", 0.40, "ratio", "policy",
+    "fractional step-length cost penalty added when running parallel directly over an unshielded adjacent signal layer aggressor or victim track; zero for orthogonal crossings"};
+inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, ride_length, pair_turn, pair_budget, pair_budget_floor, corridor_share, flat_limit, wide_pitch_floor, wide_pitch_cap, spot_pitch, gang_stub, pair_spurn_radius, congestion_cell, congestion_weight, congestion_via_weight, xtalk_coplanar_ratio, xtalk_broadside_ratio, xtalk_max_reach, xtalk_coplanar_weight, xtalk_broadside_weight};
 }
 
 struct Lane {
@@ -57,6 +77,18 @@ struct Lane {
     int net = no_net;
     std::size_t stub = 0;
     Point mouth;
+};
+
+struct CongestionMap {
+    Box box{};
+    Nm cell = 0;
+    std::size_t columns = 0, rows = 0, layers = 0;
+    std::vector<float> track, via;
+    CongestionMap() = default;
+    CongestionMap(const Board& board, Nm pitch);
+    float track_at(std::size_t layer, Point at) const;
+    float via_at(Point at) const;
+    void bump_item(const Item& item, float delta, float cap);
 };
 
 struct SearchSetup {
@@ -68,7 +100,7 @@ struct SearchSetup {
     Nm neck = static_cast<Nm>(constants::neck_reach.value);
     bool narrowest = false;
     double amps = 0;
-    bool off_plane = false, surface = false;
+    bool off_plane = false, surface = false, crosstalk = true;
     std::vector<std::size_t> shun = {};
     std::vector<Point> spurned = {};
     std::vector<std::size_t> firm = {};
@@ -76,6 +108,7 @@ struct SearchSetup {
     std::vector<Lane> lanes;
     std::size_t soft_from = 0;
     const std::vector<double>* tolls = nullptr;
+    const CongestionMap* history = nullptr;
     double greed = constants::search_greed.value;
     const GlobalGuide* guide = nullptr;
 };

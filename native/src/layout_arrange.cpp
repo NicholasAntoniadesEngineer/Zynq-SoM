@@ -148,7 +148,10 @@ std::vector<Option> options_of(const Kernel& kernel, const Block& block, Nm pitc
                             block.base[index].face};
             const Box box = gate_at(problem, part, pose);
             swept = swept ? united(*swept, box) : box;
-            if (pose.face == Face::top && !problem.parts[part].core_exempt) option.top_boxes.push_back(box);
+            if (pose.face == Face::top && !problem.parts[part].core_exempt) {
+                const bool tall = problem.parts[part].height && *problem.parts[part].height > problem.rules.module_clearance;
+                option.top_boxes.push_back(tall && problem.rules.tall_module_clearance > 0 ? grown(box, problem.rules.tall_module_clearance) : box);
+            }
             option.poses.push_back(pose);
         }
         option.swept = *swept;
@@ -532,8 +535,17 @@ LayReport lay_out(Kernel& kernel) {
         std::vector<Try> tries;
         for (std::size_t choice = 0; choice < options.size(); ++choice) {
             const Option& option = options[choice];
-            const Nm first_x = (outline.x0 - option.swept.x0) / pitch, last_x = (outline.x1 - option.swept.x1) / pitch;
-            const Nm first_y = (outline.y0 - option.swept.y0) / pitch, last_y = (outline.y1 - option.swept.y1) / pitch;
+            Nm first_x = (outline.x0 - option.swept.x0) / pitch, last_x = (outline.x1 - option.swept.x1) / pitch;
+            Nm first_y = (outline.y0 - option.swept.y0) / pitch, last_y = (outline.y1 - option.swept.y1) / pitch;
+            if (tied && !anywhere) {
+                const double mid_x = static_cast<double>(option.swept.x0 + option.swept.x1) / 2;
+                const double mid_y = static_cast<double>(option.swept.y0 + option.swept.y1) / 2;
+                const double span = static_cast<double>(reach);
+                first_x = std::max(first_x, static_cast<Nm>(std::floor((want.x - span - mid_x) / static_cast<double>(pitch))) - 1);
+                last_x = std::min(last_x, static_cast<Nm>(std::ceil((want.x + span - mid_x) / static_cast<double>(pitch))) + 1);
+                first_y = std::max(first_y, static_cast<Nm>(std::floor((want.y - span - mid_y) / static_cast<double>(pitch))) - 1);
+                last_y = std::min(last_y, static_cast<Nm>(std::ceil((want.y + span - mid_y) / static_cast<double>(pitch))) + 1);
+            }
             for (Nm column = first_x; column <= last_x; ++column)
                 for (Nm row = first_y; row <= last_y; ++row) {
                     const Point by{column * pitch, row * pitch};

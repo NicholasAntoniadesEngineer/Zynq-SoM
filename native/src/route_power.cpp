@@ -66,6 +66,7 @@ struct Rail {
     int net = no_net;
     std::vector<Seat> seats;
     std::vector<char> open, roomy, broad, wanted, centre, owned, claimed, sensed;
+    std::vector<std::int64_t> clearance;
     std::int64_t trunk = 1;
     std::vector<double> draw;
     std::vector<std::int64_t> girth;
@@ -257,9 +258,7 @@ private:
             }
     }
 
-    bool clear_of(const Item& item, const std::vector<PinDrop>& chosen) const {
-        std::vector<Item> near = drop_items(board_, chosen);
-        near.insert(near.end(), site_.held.begin(), site_.held.end());
+    bool clear_of(const Item& item, const std::vector<Item>& near) const {
         for (const Item& other : near) {
             if (other.last < item.first || item.last < other.first) continue;
             if (other.net != item.net && !apart(item.shape, other.shape, board_.rules.between(item, other, board_.nets))) return false;
@@ -315,6 +314,8 @@ private:
                 cells.emplace_back(away, at);
             }
         std::stable_sort(cells.begin(), cells.end(), [](const auto& one, const auto& other) { return one.first < other.first; });
+        std::vector<Item> near = drop_items(board_, chosen);
+        near.insert(near.end(), site_.held.begin(), site_.held.end());
         const std::size_t steps = static_cast<std::size_t>((widest - closest) / grid_.cell);
         const auto line_at = [&](Point start, double across, double down, double length, Nm pitch) -> std::optional<PinDrop> {
             Nm step_x = static_cast<Nm>(std::llround(static_cast<double>(pitch) * across / length)), step_y = static_cast<Nm>(std::llround(static_cast<double>(pitch) * down / length));
@@ -325,7 +326,7 @@ private:
             std::vector<Point> vias;
             for (std::size_t step = 0; step < count; ++step) {
                 const Point spot{start.x + static_cast<Nm>(step) * step_x, start.y + static_cast<Nm>(step) * step_y};
-                if (!fits(load.net, spot) || !on.holds(load.net, spot, margin, &grid) || !clear_of(via(board_, load.net, spot), chosen)) return std::nullopt;
+                if (!fits(load.net, spot) || !on.holds(load.net, spot, margin, &grid) || !clear_of(via(board_, load.net, spot), near)) return std::nullopt;
                 vias.push_back(spot);
             }
             Point anchor = from;
@@ -340,7 +341,7 @@ private:
                 const std::array<Point, 4> corners{{{box.x0, box.y0}, {box.x1, box.y0}, {box.x1, box.y1}, {box.x0, box.y1}}};
                 if (std::none_of(corners.begin(), corners.end(), [&](Point corner) { return apart(feeder.shape, disc(corner, 0), sense_gap); })) return std::nullopt;
             }
-            if (!schgen::route::within(feeder.shape, board_.outline, board_.rules.edge_clearance) || !world_.conflicts(feeder).empty() || !clear_of(feeder, chosen)) return std::nullopt;
+            if (!schgen::route::within(feeder.shape, board_.outline, board_.rules.edge_clearance) || !world_.conflicts(feeder).empty() || !clear_of(feeder, near)) return std::nullopt;
             std::vector<const Item*> sources;
             Box hull{start.x, start.y, start.x, start.y};
             for (const Point spot : vias) {
@@ -468,30 +469,39 @@ private:
     }
 
     void widen(Rail& rail) {
-        const std::size_t columns = static_cast<std::size_t>(grid_.columns), rows = static_cast<std::size_t>(grid_.rows), stride = columns + 1;
-        std::vector<std::uint32_t> sum((rows + 1) * stride, 0);
-        for (std::size_t row = 0; row < rows; ++row)
-            for (std::size_t column = 0; column < columns; ++column)
-                sum[(row + 1) * stride + column + 1] = sum[row * stride + column + 1] + sum[(row + 1) * stride + column] - sum[row * stride + column] + static_cast<std::uint32_t>(rail.open[row * columns + column] ? 1 : 0);
-        const auto fills = [&](std::int64_t radius, std::vector<char>& out, const std::vector<char>* filter) {
-            out.assign(cells_, 0);
-            const std::uint32_t whole = static_cast<std::uint32_t>((2 * radius + 1) * (2 * radius + 1));
-            if (grid_.columns <= 2 * radius || grid_.rows <= 2 * radius) return;
-            for (std::int64_t row = radius; row + radius < grid_.rows; ++row) {
-                const std::size_t y0 = static_cast<std::size_t>(row - radius), y1 = static_cast<std::size_t>(row + radius + 1);
-                for (std::int64_t column = radius; column + radius < grid_.columns; ++column) {
-                    const std::size_t at = grid_.index(column, row);
-                    if (filter && !(*filter)[at]) continue;
-                    const std::size_t x0 = static_cast<std::size_t>(column - radius), x1 = static_cast<std::size_t>(column + radius + 1);
-                    const std::uint32_t free = sum[y1 * stride + x1] - sum[y0 * stride + x1] - sum[y1 * stride + x0] + sum[y0 * stride + x0];
-                    out[at] = free == whole ? 1 : 0;
+        const std::int64_t cols = grid_.columns, rows = grid_.rows;
+        const std::int64_t inf = cols + rows + 1;
+        rail.clearance.assign(cells_, inf);
+        for (std::int64_t row = 0; row < rows; ++row)
+            for (std::int64_t col = 0; col < cols; ++col) {
+                const std::size_t at = grid_.index(col, row);
+                if (!rail.open[at]) {
+                    rail.clearance[at] = 0;
+                    continue;
                 }
+                std::int64_t best = std::min({col + 1, cols - col, row + 1, rows - row});
+                if (col > 0) best = std::min(best, rail.clearance[grid_.index(col - 1, row)] + 1);
+                if (row > 0) best = std::min(best, rail.clearance[grid_.index(col, row - 1)] + 1);
+                if (col > 0 && row > 0) best = std::min(best, rail.clearance[grid_.index(col - 1, row - 1)] + 1);
+                if (col + 1 < cols && row > 0) best = std::min(best, rail.clearance[grid_.index(col + 1, row - 1)] + 1);
+                rail.clearance[at] = best;
             }
-        };
-        fills(least_, rail.roomy, nullptr);
-        rail.broad = rail.roomy;
-        if (rail.trunk == least_) return;
-        fills(rail.trunk, rail.broad, &rail.roomy);
+        for (std::int64_t row = rows - 1; row >= 0; --row)
+            for (std::int64_t col = cols - 1; col >= 0; --col) {
+                const std::size_t at = grid_.index(col, row);
+                std::int64_t best = rail.clearance[at];
+                if (col + 1 < cols) best = std::min(best, rail.clearance[grid_.index(col + 1, row)] + 1);
+                if (row + 1 < rows) best = std::min(best, rail.clearance[grid_.index(col, row + 1)] + 1);
+                if (col + 1 < cols && row + 1 < rows) best = std::min(best, rail.clearance[grid_.index(col + 1, row + 1)] + 1);
+                if (col > 0 && row + 1 < rows) best = std::min(best, rail.clearance[grid_.index(col - 1, row + 1)] + 1);
+                rail.clearance[at] = best;
+            }
+        rail.roomy.assign(cells_, 0);
+        rail.broad.assign(cells_, 0);
+        for (std::size_t at = 0; at < cells_; ++at) {
+            if (rail.clearance[at] > least_) rail.roomy[at] = 1;
+            if (rail.clearance[at] > rail.trunk) rail.broad[at] = 1;
+        }
     }
 
     bool inner() const { return layer_ > 0 && layer_ + 1 < board_.rules.layers.size(); }
@@ -751,16 +761,41 @@ private:
             through[rail.parent[*at]] += through[*at];
             carry[rail.parent[*at]] = std::max(carry[rail.parent[*at]], std::abs(through[*at]));
         }
+        const std::int64_t cols = grid_.columns, rows = grid_.rows;
+        std::vector<std::int64_t> horiz(cells_, -1);
+        bool widened = false;
         for (const std::size_t at : rail.trail) {
             rail.girth[at] = rail.wanted[at] && carry[at] == 0 ? 0 : girth_for(carry[at]);
             rail.heaviest = std::max(rail.heaviest, carry[at]);
-            if (rail.girth[at] <= least_) continue;
-            bool room = true;
-            within(at, rail.girth[at], [&](std::size_t beside) {
-                room = room && rail.open[beside];
-                own(rail, beside);
-            });
-            if (!room) tight_.push_back(at);
+            const std::int64_t g = rail.girth[at];
+            if (g <= least_) continue;
+            widened = true;
+            const std::int64_t cx = grid_.column_of(at), cy = grid_.row_of(at);
+            const std::int64_t x0 = std::max<std::int64_t>(0, cx - g), x1 = std::min<std::int64_t>(cols - 1, cx + g);
+            for (std::int64_t x = x0; x <= x1; ++x) {
+                const std::size_t cell = grid_.index(x, cy);
+                if (g > horiz[cell]) horiz[cell] = g;
+            }
+            if (rail.clearance[at] <= g) {
+                bool room = true;
+                within(at, g, [&](std::size_t beside) { room = room && rail.open[beside]; });
+                if (!room) tight_.push_back(at);
+            }
+        }
+        if (!widened) return;
+        for (std::int64_t col = 0; col < cols; ++col) {
+            std::int64_t down = -1;
+            for (std::int64_t row = 0; row < rows; ++row) {
+                const std::size_t cell = grid_.index(col, row);
+                down = std::max(down - 1, horiz[cell]);
+                if (down >= 0) own(rail, cell);
+            }
+            std::int64_t up = -1;
+            for (std::int64_t row = rows - 1; row >= 0; --row) {
+                const std::size_t cell = grid_.index(col, row);
+                up = std::max(up - 1, horiz[cell]);
+                if (up >= 0) own(rail, cell);
+            }
         }
     }
 

@@ -922,7 +922,7 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         part.fixed = part.core_exempt || mezzanine;
         part.module = mezzanine;
         part.isolated = part_fact_for(model.isolation, instance.value, instance.footprint) != nullptr;
-        part.top_only = part.top_only || part.isolated;
+        part.top_only = part.top_only || part.isolated || (face == Face::top && part.height && *part.height > to_nm(constants::rear_height_limit.value));
         if (corner_mark(part_class))
             part.corner = corner_rule(problem.board, {to_nm(instance.x), to_nm(instance.y)});
         const std::size_t part_index = problem.parts.size();
@@ -1004,6 +1004,18 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
                                {options.pin_amps, options.sense_taps, ceil_nm(policy.power_track), to_nm(board_stackup().copper.front().thickness_mm),
                                 hold_policy().owner_reach, to_nm(constants::sense_reach.value)},
                                bound);
+    for (std::size_t index = 0; index < problem.parts.size(); ++index) {
+        Part& part = problem.parts[index];
+        if (part.fixed) continue;
+        part.thermal_hot = !part.via_sites.empty() || regulator[index] != 0 ||
+                           thermal_copper_spec(policy, part.value).has_value() ||
+                           part_fact(policy.regulators, part.value) != nullptr;
+    }
+    for (const Claim& link : intent.paths)
+        for (const std::size_t index : {link.part, link.owner}) {
+            Part& part = problem.parts[index];
+            if (!part.fixed && part.part_class == PartClass::transistor) part.thermal_hot = true;
+        }
     derive_ownership(problem, binding.placement, hold_policy(), intent);
     apply_density(problem, options.density);
     validate(problem, binding.placement);

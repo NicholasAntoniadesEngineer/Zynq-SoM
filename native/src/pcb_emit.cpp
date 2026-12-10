@@ -219,7 +219,7 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
     for (const auto &i : m.insts)
         root.push_back(embed(i, p, uid));
     if (seats) {
-        seat_references(m, doc, *seats);
+        seat_references(m, p, doc, *seats);
     } else if (m.som_keepout) {
         auto b = *m.som_keepout;
         auto hidden = hide_undersom_bottom_refs(std::move(doc), b.x0, b.y0, b.x1, b.y1);
@@ -245,6 +245,8 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
         else
             throw PcbEmissionError("unknown escape copper kind '" + c.kind + "'");
     }
+    if (p.silk_to_floor)
+        sanitize_silk_graphics(m, p, doc);
     result.pcb = sexpr_dumps(doc) + "\n";
     return result;
 }

@@ -29,7 +29,11 @@ inline constexpr NamedConstant stray_ratio{"stray_ratio", 3, "ratio", "policy",
     "times its length a step of the detailed search costs outside the cells its net was planned through: a track leaves its planned way only when staying costs it three times the detour, so the room the plan kept for other nets' pins is not taken by the first net laid"};
 inline constexpr NamedConstant crowded_listed{"crowded_listed", 12, "cells", "policy",
     "overused cells the global report names, the worst first; enough to show where a board is crowded without listing every cell"};
-inline constexpr std::array route_global_registry{global_tracks, global_rounds, global_pressure, global_growth, global_memory, global_via_ratio, global_patience, stray_ratio, crowded_listed};
+inline constexpr NamedConstant global_split_probes{"global_split_probes", 4, "points", "policy",
+    "sample points checked along each global grid edge for reference-plane continuity on impedance-controlled bound nets"};
+inline constexpr NamedConstant global_split_penalty{"global_split_penalty", 50, "cells", "policy",
+    "cost added when a bound net crosses a reference-plane split or unowned void in the global plan, steering high-speed signals onto continuous-plane layers"};
+inline constexpr std::array route_global_registry{global_tracks, global_rounds, global_pressure, global_growth, global_memory, global_via_ratio, global_patience, stray_ratio, crowded_listed, global_split_probes, global_split_penalty};
 }
 
 struct GlobalPin {
@@ -41,6 +45,9 @@ struct GlobalNet {
     int net = no_net;
     bool plane = false;
     std::vector<GlobalPin> pins;
+    Nm width = 0, clearance = 0;
+    std::size_t via_count = 1;
+    bool bound = false;
 };
 
 class GlobalGuide {

@@ -432,6 +432,181 @@ void pour_holds_and_no_duplicate_vias() {
     require(fault_summary(clean).empty(), "multi-via power plane route must pass route-check cleanly: " + fault_summary(clean));
 }
 
+void multi_terminal_diff_pair_and_dangling_pruner() {
+    using namespace fixture;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, 2, {{{2, {{unit, unit}, {board_w - unit, unit}, {board_w - unit, board_h - unit}, {unit, board_h - unit}}, 0, clearance, least_track, 0}}}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {{"Default", track_width, clearance, 0, pair_width, pair_gap}};
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 2}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"HDMI_P", 0}, {"HDMI_N", 0}, {"GND", 0}};
+    board.pairs.insert({0, 1});
+    board.pair_skew[{0, 1}] = pair_skew;
+    const Nm pitch_pair = pair_width + pair_gap + unit;
+    board.fixed.push_back(rect_pad(0, {power_x0, branch_mid_y}, pad_half, pad_half, "J1.1", 0));
+    board.fixed.push_back(rect_pad(1, {power_x0, branch_mid_y + pitch_pair}, pad_half, pad_half, "J1.2", 0));
+    board.fixed.push_back(rect_pad(0, {wall_x, branch_mid_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(1, {wall_x, branch_mid_y + pitch_pair}, pad_half, pad_half, "U1.2", 0));
+    board.fixed.push_back(rect_pad(0, {power_x1, branch_mid_y}, pad_half, pad_half, "J2.1", 0));
+    board.fixed.push_back(rect_pad(1, {power_x1, branch_mid_y + pitch_pair}, pad_half, pad_half, "J2.2", 0));
+    board.validate();
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.pairs == 1, "3-terminal diff pair must be recognized as a differential pair");
+    require(run.coupled_pairs == 1, "3-terminal daisy-chain diff pair must couple across all spans");
+    require(run.joined == run.links, "3-terminal diff pair must join every terminal");
+    const CheckReport clean = verify(board, world.routed());
+    require(fault_summary(clean).empty(), "3-terminal coupled diff pair must pass route-check cleanly: " + fault_summary(clean));
+    Board prune_board = board;
+    prune_board.pairs.clear();
+    prune_board.pair_skew.clear();
+    prune_board.fixed.clear();
+    prune_board.nets = {{"SIG", 0}, {"GND", 0}};
+    prune_board.fixed.push_back(rect_pad(0, {power_x0, branch_mid_y}, pad_half, pad_half, "U1.1", 0));
+    prune_board.fixed.push_back(rect_pad(0, {power_x1, branch_mid_y}, pad_half, pad_half, "U2.1", 0));
+    prune_board.validate();
+    World prune_world(prune_board);
+    prune_world.add(track(prune_board, 0, 0, {power_x0, branch_mid_y}, {power_x1, branch_mid_y}));
+    prune_world.add(track(prune_board, 0, 0, {power_x0, branch_mid_y}, {power_x0, branch_mid_y + unit}));
+    prune_world.add(via(prune_board, 0, {power_x0, branch_mid_y + unit}));
+    RunSetup resume_setup;
+    resume_setup.search.pitch = search_pitch;
+    resume_setup.resume = true;
+    const RunReport pruned_run = route_all(prune_world, resume_setup);
+    require(pruned_run.joined == pruned_run.links, "pruning dangling copper must keep main connection intact");
+    const std::vector<Item> kept = prune_world.routed();
+    require(kept.size() == 1 && kept.front().kind == ItemKind::track, "pruner must remove both the dead-end via and its feeder stub track");
+    const CheckReport prune_clean = verify(prune_board, kept);
+    require(fault_summary(prune_clean).empty(), "pruned board must pass route-check cleanly: " + fault_summary(prune_clean));
+}
+
+void spatial_congestion_and_weighted_global_plan() {
+    using namespace fixture;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, 1, {
+            {1, {{0, 0}, {wall_x - unit, 0}, {wall_x - unit, board_h}, {0, board_h}}, 0, clearance, track_width, 0},
+            {1, {{wall_x + unit, 0}, {board_w, 0}, {board_w, board_h}, {wall_x + unit, board_h}}, 0, clearance, track_width, 0},
+        }, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::plane, 1, {{1, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0, pair_width, pair_gap},
+        {"Power", 2 * unit, power_clear, 0},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 1 + 2}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"HS_SIG", 0, true}, {"GND", 0}, {"WIDE_PWR", 1}};
+    board.references = {1};
+    board.fixed.push_back(rect_pad(0, {power_x0, branch_mid_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(0, {power_x1, branch_mid_y}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(2, {power_x0, branch_y0}, pad_half, pad_half, "U3.1", 0));
+    board.fixed.push_back(rect_pad(2, {power_x1, branch_y0}, pad_half, pad_half, "U4.1", 0));
+    board.validate();
+    World world(board);
+    CongestionMap cmap(board, static_cast<Nm>(constants::congestion_cell.value));
+    const Item seg = track(board, 0, 0, {power_x0, branch_mid_y}, {power_x1, branch_mid_y});
+    cmap.bump_item(seg, static_cast<float>(constants::congestion_bump.value), static_cast<float>(constants::congestion_cap.value));
+    require(cmap.track_at(0, {wall_x, branch_mid_y}) > 0, "CongestionMap must record track history along bumped segment");
+    require(cmap.track_at(0, {wall_x, branch_y0}) == 0, "CongestionMap must remain zero away from bumped segment");
+    const Item drill = via(board, 0, {wall_x, branch_mid_y});
+    cmap.bump_item(drill, static_cast<float>(constants::congestion_cap.value), static_cast<float>(constants::congestion_cap.value));
+    require(cmap.via_at({wall_x, branch_mid_y}) == static_cast<float>(constants::congestion_cap.value), "CongestionMap must clamp via history at cap");
+    const std::vector<GlobalNet> gnets{
+        {0, false, {{{power_x0, branch_mid_y}, 0, 0}, {{power_x1, branch_mid_y}, 0, 0}}, track_width, clearance, 1, true},
+        {2, false, {{{power_x0, branch_y0}, 0, 0}, {{power_x1, branch_y0}, 0, 0}}, 2 * unit, power_clear, 2, false},
+    };
+    const GlobalPlan gp = plan_global(world, gnets, static_cast<Nm>(constants::via_length.value));
+    const std::vector<std::uint32_t>* hs_way = gp.guide.way_of(0);
+    require(hs_way != nullptr && !hs_way->empty(), "global plan must produce a guide for bound net");
+    const std::optional<std::uint32_t> split_node = gp.guide.node_of({wall_x, branch_mid_y}, 0);
+    const std::optional<std::uint32_t> solid_node = gp.guide.node_of({wall_x, branch_mid_y}, 1 + 2);
+    require(split_node && solid_node, "mid-board nodes must resolve on both outer signal layers");
+    require(!std::binary_search(hs_way->begin(), hs_way->end(), *split_node) && std::binary_search(hs_way->begin(), hs_way->end(), *solid_node),
+            "bound net global plan must detour onto continuous-plane layer instead of crossing split");
+    require(gp.guide.way_of(2) != nullptr && !gp.guide.way_of(2)->empty(), "weighted wide GlobalNet must plan cleanly");
+}
+
+void bound_return_via_and_crosstalk() {
+    using namespace fixture;
+    const int sig = 0, gnd = 1, victim = 2;
+    const std::size_t rear = 1 + 2;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {{"Default", track_width, clearance, 0, pair_width, pair_gap}};
+    board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"CLK_BOUND", 0, true}, {"GND", 0}, {"VICTIM_BOUND", 0, true}};
+    board.references = {gnd};
+    board.fixed.push_back(rect_pad(sig, {power_x0, branch_mid_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(sig, {power_x1, branch_mid_y}, pad_half, pad_half, "U2.1", rear));
+    board.fixed.push_back(rect_pad(gnd, {power_x0, branch_y0}, pad_half, pad_half, "U3.1", 0));
+    board.validate();
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.complete() && run.bound_returns >= 1, "single-ended bound signal crossing between two GND planes must receive a stitched return via");
+    const CheckReport check = verify(board, world.routed());
+    require(fault_summary(check).empty(), "board with stitched bound return via must pass route-check cleanly: " + fault_summary(check));
+    Board xtalk_board;
+    xtalk_board.outline = {0, 0, board_w, board_h};
+    xtalk_board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    xtalk_board.rules.classes = {{"Default", track_width, clearance, 0, pair_width, pair_gap}};
+    xtalk_board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+    xtalk_board.rules.edge_clearance = edge_clear;
+    xtalk_board.rules.hole_clearance = hole_clear;
+    xtalk_board.rules.hole_spacing = hole_space;
+    xtalk_board.rules.least_track = least_track;
+    xtalk_board.rules.pad_vias = true;
+    xtalk_board.nets = {{"AGG", 0, true}, {"GND", 0}, {"VIC", 0, true}};
+    xtalk_board.references = {gnd};
+    xtalk_board.validate();
+    World xw(xtalk_board);
+    xw.add(track(xtalk_board, sig, 0, {power_x0, branch_mid_y}, {power_x1, branch_mid_y}));
+    const Nm coplanar_r = static_cast<Nm>(constants::xtalk_max_reach.value);
+    const XtalkMask coplanar_hit = xw.xtalk_axes(0, {wall_x, branch_mid_y + 2 * track_width}, victim, no_net, coplanar_r, coplanar_r);
+    const XtalkMask broadside_hit = xw.xtalk_axes(1, {wall_x, branch_mid_y}, victim, no_net, coplanar_r, coplanar_r);
+    const XtalkMask shielded_miss = xw.xtalk_axes(rear, {wall_x, branch_mid_y}, victim, no_net, coplanar_r, coplanar_r);
+    require((coplanar_hit.coplanar & std::uint8_t{1}) != 0, "parallel coplanar victim within 3W must see horizontal aggressor bit");
+    require((coplanar_hit.coplanar & static_cast<std::uint8_t>(std::uint8_t{1} << 2)) == 0, "orthogonal coplanar crossing must carry zero penalty bit");
+    require((broadside_hit.broadside & std::uint8_t{1}) != 0, "unshielded adjacent signal layer must see horizontal broadside aggressor bit");
+    require(shielded_miss.broadside == 0, "signal layer separated by a plane must see zero broadside crosstalk");
+}
+
 }
 
 int main() {
@@ -444,6 +619,9 @@ int main() {
         multihop_ripup_cascade();
         outer_isolation_keepout_and_taller_meander();
         pour_holds_and_no_duplicate_vias();
+        multi_terminal_diff_pair_and_dangling_pruner();
+        spatial_congestion_and_weighted_global_plan();
+        bound_return_via_and_crosstalk();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

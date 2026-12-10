@@ -234,6 +234,7 @@ BalanceReport balance_faces(Kernel& kernel, Nm pitch, Nm reach, BalanceScope sco
     struct Candidate {
         std::size_t lead = 0;
         double area = 0;
+        double score = 0;
     };
     std::vector<Candidate> candidates;
     for (std::size_t lead = 0; lead < count; ++lead) {
@@ -251,10 +252,14 @@ BalanceReport balance_faces(Kernel& kernel, Nm pitch, Nm reach, BalanceScope sco
             continue;
         }
         const double gain = gain_of(members);
-        if (gain > 0) candidates.push_back({lead, gain});
+        if (gain > 0) {
+            double tallest = 0;
+            for (const std::size_t part : members) tallest = std::max(tallest, to_mm(problem.parts[part].height.value_or(0)));
+            candidates.push_back({lead, gain, gain / (1.0 + tallest)});
+        }
     }
     std::stable_sort(candidates.begin(), candidates.end(),
-                     [](const Candidate& a, const Candidate& b) { return a.area > b.area; });
+                     [](const Candidate& a, const Candidate& b) { return a.score != b.score ? a.score > b.score : a.area > b.area; });
     report.sets = candidates.size();
     const std::vector<Point> near = seat_ring(pitch, reach, {0, 0});
     const std::vector<Point> far = seat_ring(static_cast<Nm>(constants::far_pitch.value),
@@ -1111,10 +1116,11 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
                         if (gap < before || !faced(rule, anchor, from)) seats.push_back({pose, gap});
                     }
                 }
+            const bool low_profile = problem.parts[part].height.value_or(0) <= to_nm(constants::low_profile_height.value);
             std::stable_sort(seats.begin(), seats.end(), [&](const Seat& a, const Seat& b) {
                 const bool near_a = a.gap <= within, near_b = b.gap <= within;
                 if (near_a != near_b) return near_a;
-                if (near_a && a.pose.face != b.pose.face) return a.pose.face == Face::bottom;
+                if (near_a && low_profile && a.pose.face != b.pose.face) return a.pose.face == Face::bottom;
                 return a.gap < b.gap;
             });
             return seats;

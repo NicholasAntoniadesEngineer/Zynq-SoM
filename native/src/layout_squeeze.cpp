@@ -53,7 +53,15 @@ std::vector<Point> ring(Nm pitch, Nm reach, Point in) {
 class Squeezer {
 public:
     Squeezer(Kernel& kernel, const SqueezeOptions& options)
-        : kernel_(kernel), problem_(kernel.problem()), options_(options), bundles_(bundle(problem_)) {}
+        : kernel_(kernel), problem_(kernel.problem()), options_(options), bundles_(bundle(problem_)) {
+        const std::array<Point, edge_count + 1> dirs{Point{0, 0}, inward(Side::north), inward(Side::south), inward(Side::west), inward(Side::east)};
+        for (std::size_t index = 0; index < dirs.size(); ++index) {
+            rings_[index].near = ring(options_.pitch, options_.part_reach, dirs[index]);
+            rings_[index].far = ring(options_.pitch, options_.unit_reach, dirs[index]);
+            rings_[index].wide = ring(static_cast<Nm>(constants::wide_pitch.value),
+                                      static_cast<Nm>(constants::wide_reach.value), dirs[index]);
+        }
+    }
 
     SqueezeReport run() {
         if (options_.pitch <= 0 || options_.last_step <= 0 || options_.first_step < options_.last_step ||
@@ -476,11 +484,10 @@ private:
     }
 
     bool settle(Attempt& attempt) {
-        const Point in = attempt.scaled ? Point{0, 0} : inward(attempt.side);
-        const std::vector<Point> near = ring(options_.pitch, options_.part_reach, in);
-        const std::vector<Point> far = ring(options_.pitch, options_.unit_reach, in);
-        const std::vector<Point> wide = ring(static_cast<Nm>(constants::wide_pitch.value),
-                                             static_cast<Nm>(constants::wide_reach.value), in);
+        const std::size_t slot = attempt.scaled ? std::size_t{0} : static_cast<std::size_t>(attempt.side) + 1;
+        const std::vector<Point>& near = rings_[slot].near;
+        const std::vector<Point>& far = rings_[slot].far;
+        const std::vector<Point>& wide = rings_[slot].wide;
         const auto frees = [&](std::size_t part, const Violation& breach) {
             const std::size_t partner = breach.part == part ? breach.other : breach.part;
             for (const std::size_t mover : {part, partner}) {
@@ -567,10 +574,14 @@ private:
         return left.empty();
     }
 
+    struct RingSet {
+        std::vector<Point> near, far, wide;
+    };
     Kernel& kernel_;
     const Problem& problem_;
     SqueezeOptions options_;
     Bundles bundles_;
+    std::array<RingSet, edge_count + 1> rings_;
     std::vector<char> settled_;
 };
 

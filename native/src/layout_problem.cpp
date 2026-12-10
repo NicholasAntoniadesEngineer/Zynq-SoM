@@ -42,18 +42,19 @@ const char* tie_name(Tie tie) {
 }
 
 Nm squared_pad_gap(const Problem& problem, const PadGap& rule, const Pose& anchor, const Pose& member) {
-    const auto boxes = [&](std::size_t part, const Pose& pose, const std::vector<std::size_t>& names) {
-        const Variant& variant = problem.footprints[problem.parts[part].footprint].on(pose.face);
-        std::vector<Box> out;
-        if (names.empty())
-            for (const auto& box : variant.name_boxes) out.push_back(placed(box, pose.at, pose.turn));
-        else
-            for (const std::size_t name : names) out.push_back(placed(variant.name_boxes[name], pose.at, pose.turn));
-        return out;
-    };
+    const Variant& first_var = problem.footprints[problem.parts[rule.anchor].footprint].on(anchor.face);
+    const Variant& second_var = problem.footprints[problem.parts[rule.member].footprint].on(member.face);
+    const std::size_t first_count = rule.anchor_names.empty() ? first_var.name_boxes.size() : rule.anchor_names.size();
+    const std::size_t second_count = rule.member_names.empty() ? second_var.name_boxes.size() : rule.member_names.size();
     Nm best = std::numeric_limits<Nm>::max();
-    for (const auto& first : boxes(rule.anchor, anchor, rule.anchor_names))
-        for (const auto& second : boxes(rule.member, member, rule.member_names)) best = std::min(best, squared_gap(first, second));
+    for (std::size_t a = 0; a < first_count; ++a) {
+        const std::size_t ai = rule.anchor_names.empty() ? a : rule.anchor_names[a];
+        const Box first = placed(first_var.name_boxes[ai], anchor.at, anchor.turn);
+        for (std::size_t b = 0; b < second_count; ++b) {
+            const std::size_t bi = rule.member_names.empty() ? b : rule.member_names[b];
+            best = std::min(best, squared_gap(first, placed(second_var.name_boxes[bi], member.at, member.turn)));
+        }
+    }
     return best;
 }
 
