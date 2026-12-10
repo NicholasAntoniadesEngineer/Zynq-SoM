@@ -604,10 +604,12 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
     enum class TouchMode : std::uint8_t { none, thru_hole_only, thru_hole_or_centered };
     for (const PendingBodyKo& ko : pending_body_kos) {
         const Shape rect = rectangle(ko.body);
-        const auto add_ko = [&](std::size_t layer, const std::string& owner, TouchMode touch_mode) {
+        const auto add_ko = [&](std::size_t layer, const std::string& owner, TouchMode touch_mode, bool allow_own_nets) {
             std::vector<int>& allowed = board.iso_allowed[owner];
-            if (ko.net1 != no_net) allowed.push_back(ko.net1);
-            if (ko.net2 != no_net) allowed.push_back(ko.net2);
+            if (allow_own_nets) {
+                if (ko.net1 != no_net) allowed.push_back(ko.net1);
+                if (ko.net2 != no_net) allowed.push_back(ko.net2);
+            }
             if (touch_mode != TouchMode::none) {
                 for (const Item& item : board.fixed) {
                     if (item.kind != ItemKind::pad || item.net == no_net || item.first > layer || layer > item.last || !touching(item.shape, rect)) continue;
@@ -626,17 +628,35 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             board.fixed.push_back({ItemKind::keepout, no_net, layer, layer, rect, 0, owner, 0});
         };
         if (ko.is_diode) {
-            add_ko(ko.face, "diode_body_keepout_" + ko.ref, TouchMode::none);
+            add_ko(ko.face, "diode_body_keepout_" + ko.ref, TouchMode::none, true);
             continue;
         }
-        add_ko(ko.face, "inductor_core_keepout_" + ko.ref, TouchMode::none);
+        add_ko(ko.face, "inductor_core_keepout_" + ko.ref, TouchMode::none, true);
         for (std::size_t layer = 1; layer < rear; ++layer)
             if (board.rules.layers[layer].kind == LayerKind::signal)
-                add_ko(layer, "inductor_core_keepout_" + ko.ref + "_" + board.rules.layers[layer].name, TouchMode::thru_hole_only);
+                add_ko(layer, "inductor_core_keepout_" + ko.ref + "_" + board.rules.layers[layer].name, TouchMode::thru_hole_only, false);
         if (rear > 0) {
             const std::size_t opp = rear - ko.face;
-            if (opp != ko.face && board.rules.layers[opp].kind == LayerKind::signal)
-                add_ko(opp, "inductor_core_keepout_" + ko.ref + "_" + board.rules.layers[opp].name, TouchMode::thru_hole_or_centered);
+            if (opp != ko.face && board.rules.layers[opp].kind == LayerKind::signal) {
+                bool opp_has_smd = false;
+                for (const Item& item : board.fixed) {
+                    if (item.kind != ItemKind::pad || item.net == no_net || item.drill > 0 ||
+                        item.first > opp || opp > item.last || !touching(item.shape, rect))
+                        continue;
+                    const Box pbox = item.shape.bound();
+                    const Point pcentre{(pbox.x0 + pbox.x1) / 2, (pbox.y0 + pbox.y1) / 2};
+                    if (pcentre.x > ko.body.x0 && pcentre.x < ko.body.x1 &&
+                        pcentre.y > ko.body.y0 && pcentre.y < ko.body.y1) {
+                        opp_has_smd = true;
+                        break;
+                    }
+                }
+                if (opp_has_smd) {
+                    add_ko(opp, "inductor_core_keepout_" + ko.ref + "_" + board.rules.layers[opp].name, TouchMode::thru_hole_or_centered, false);
+                } else {
+                    add_ko(opp, "inductor_opp_keepout_" + ko.ref + "_" + board.rules.layers[opp].name, TouchMode::thru_hole_only, false);
+                }
+            }
         }
     }
     const std::string iso_prefix = "ethernet_isolation_keepout_";

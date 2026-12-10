@@ -2040,6 +2040,270 @@ void post_route_silkscreen_refresh_clears_routed_vias_contracts() {
     require(rect_covers(*model.som_core, title_box), "nudged board title stays inside module outline");
     std::cout << "Post-route silkscreen via-avoidance refresh contracts PASS\n";
 }
+void boot_legend_preserves_full_text_among_small_passives_and_wraps_three_lines_contracts() {
+    constexpr NamedConstant board_span{"board_span", 80.0, "mm", "test", "square test board span"};
+    constexpr NamedConstant sw1_x{"sw1_x", 20.0, "mm", "test", "passive-surrounded boot switch centre x"};
+    constexpr NamedConstant sw1_y{"sw1_y", 20.0, "mm", "test", "passive-surrounded boot switch centre y"};
+    constexpr NamedConstant r_dx{"r_dx", 1.5, "mm", "test", "0603 pull-up horizontal offset beside SW1"};
+    constexpr NamedConstant r_dy{"r_dy", 3.0, "mm", "test", "0603 pull-up vertical offset from SW1 centre"};
+    constexpr NamedConstant r_side_dx{"r_side_dx", 3.3, "mm", "test", "side 0603 pull-up horizontal offset from SW1 centre"};
+    constexpr NamedConstant sw2_x{"sw2_x", 55.0, "mm", "test", "three-line pocket boot switch centre x"};
+    constexpr NamedConstant sw2_y{"sw2_y", 20.0, "mm", "test", "three-line pocket boot switch centre y"};
+    constexpr NamedConstant p3_side_dx{"p3_side_dx", 8.5, "mm", "test", "flanking IC horizontal offset creating 11 mm pocket for three-line wrap"};
+    constexpr NamedConstant p3_low_dy{"p3_low_dy", 6.0, "mm", "test", "lower flanking IC vertical offset"};
+    constexpr NamedConstant p3_top_dy{"p3_top_dy", 5.0, "mm", "test", "upper blocking IC vertical offset"};
+    constexpr NamedConstant p3_top_dx{"p3_top_dx", 5.0, "mm", "test", "upper flanking IC horizontal offset"};
+    constexpr NamedConstant sw3_x{"sw3_x", 20.0, "mm", "test", "tight major-IC boxed switch centre x"};
+    constexpr NamedConstant sw3_y{"sw3_y", 55.0, "mm", "test", "tight major-IC boxed switch centre y"};
+    constexpr NamedConstant tight_dx{"tight_dx", 6.0, "mm", "test", "tight major-IC horizontal offset forcing truncation"};
+    constexpr NamedConstant tight_dy{"tight_dy", 5.0, "mm", "test", "tight major-IC vertical offset forcing truncation"};
+    constexpr NamedConstant match_span{"match_span", 12.0, "mm", "test", "radius attributing emitted gr_text to its test switch"};
+    [[maybe_unused]] constexpr std::array boot_registry{
+        board_span, sw1_x, sw1_y, r_dx, r_dy, r_side_dx, sw2_x, sw2_y,
+        p3_side_dx, p3_low_dy, p3_top_dy, p3_top_dx, sw3_x, sw3_y, tight_dx, tight_dy, match_span};
+
+    ProjectConfig cfg;
+    cfg.switch_desc = {
+        {"SW1", "BOOT: DFU BSEL0 BSEL1"},
+        {"SW2", "BOOT: DFU BSEL0 BSEL1"},
+        {"SW3", "BOOT: DFU BSEL0 BSEL1"},
+    };
+    auto pol = pcb_emit_policy(cfg);
+    pol.board_stem = "Boot_Legend_Small_Passive_And_Three_Line_Test";
+    PcbModel model;
+    model.origin_x = 0;
+    model.origin_y = 0;
+    model.board_w = board_span.value;
+    model.board_h = board_span.value;
+    const auto sw_fp = pcb_check_footprint("sw-boot-legend", R"((footprint "sw-boot-legend" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -2 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "SW" (at 0 2 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -2 -2) (end 2 2) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_rect (start -2 -2) (end 2 2) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+      (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    const auto r0603_fp = pcb_check_footprint("r-0603-pullup", R"((footprint "r-0603-pullup" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -0.8 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "10k" (at 0 0.8 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -0.8 -0.5) (end 0.8 0.5) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_rect (start -0.8 -0.5) (end 0.8 0.5) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+      (pad "1" smd rect (at -0.5 0) (size 0.5 0.6) (layers "F.Cu" "F.Paste" "F.Mask"))
+      (pad "2" smd rect (at 0.5 0) (size 0.5 0.6) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    const auto ic_fp = pcb_check_footprint("ic-boot-wall", R"((footprint "ic-boot-wall" (layer "F.Cu")
+      (property "Reference" "REF**" (at 0 -3 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+      (property "Value" "IC" (at 0 3 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+      (fp_rect (start -3 -3) (end 3 3) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+      (fp_rect (start -3 -3) (end 3 3) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+      (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))");
+    const auto add_part = [&](const std::string &ref, PartClass kind, double x, double y, const PcbCheckFootprintPtr &fp) {
+        PcbFootprintInst inst;
+        inst.ref = ref;
+        inst.value = ref;
+        inst.footprint = "Test:" + ref;
+        inst.side = "top";
+        inst.part_class = kind;
+        inst.x = x;
+        inst.y = y;
+        inst.mod = fp;
+        model.insts.push_back(std::move(inst));
+    };
+
+    add_part("SW1", PartClass::control_switch, sw1_x.value, sw1_y.value, sw_fp);
+    add_part("R1", PartClass::resistor, sw1_x.value - r_dx.value, sw1_y.value + r_dy.value, r0603_fp);
+    add_part("R2", PartClass::resistor, sw1_x.value + r_dx.value, sw1_y.value + r_dy.value, r0603_fp);
+    add_part("R3", PartClass::resistor, sw1_x.value, sw1_y.value - r_dy.value, r0603_fp);
+    add_part("R4", PartClass::resistor, sw1_x.value - r_side_dx.value, sw1_y.value, r0603_fp);
+    add_part("R5", PartClass::resistor, sw1_x.value + r_side_dx.value, sw1_y.value, r0603_fp);
+
+    add_part("SW2", PartClass::control_switch, sw2_x.value, sw2_y.value, sw_fp);
+    add_part("U21", PartClass::integrated_circuit, sw2_x.value - p3_side_dx.value, sw2_y.value, ic_fp);
+    add_part("U22", PartClass::integrated_circuit, sw2_x.value - p3_side_dx.value, sw2_y.value + p3_low_dy.value, ic_fp);
+    add_part("U23", PartClass::integrated_circuit, sw2_x.value + p3_side_dx.value, sw2_y.value, ic_fp);
+    add_part("U24", PartClass::integrated_circuit, sw2_x.value + p3_side_dx.value, sw2_y.value + p3_low_dy.value, ic_fp);
+    add_part("U25", PartClass::integrated_circuit, sw2_x.value - p3_top_dx.value, sw2_y.value - p3_top_dy.value, ic_fp);
+    add_part("U26", PartClass::integrated_circuit, sw2_x.value, sw2_y.value - p3_top_dy.value, ic_fp);
+    add_part("U27", PartClass::integrated_circuit, sw2_x.value + p3_top_dx.value, sw2_y.value - p3_top_dy.value, ic_fp);
+
+    add_part("SW3", PartClass::control_switch, sw3_x.value, sw3_y.value, sw_fp);
+    add_part("U31", PartClass::integrated_circuit, sw3_x.value - tight_dx.value, sw3_y.value, ic_fp);
+    add_part("U32", PartClass::integrated_circuit, sw3_x.value + tight_dx.value, sw3_y.value, ic_fp);
+    add_part("U33", PartClass::integrated_circuit, sw3_x.value, sw3_y.value - tight_dy.value, ic_fp);
+    add_part("U34", PartClass::integrated_circuit, sw3_x.value - tight_dx.value, sw3_y.value + tight_dy.value, ic_fp);
+    add_part("U35", PartClass::integrated_circuit, sw3_x.value + tight_dx.value, sw3_y.value + tight_dy.value, ic_fp);
+
+    const auto rendered = render_pcb(model, pol);
+    std::string sw1_txt, sw2_txt, sw3_txt;
+    for (const auto &node : std::get<SexprList>(rendered.document.v)) {
+        if (!pcb_emission::tag(node, "gr_text"))
+            continue;
+        const auto &items = std::get<SexprList>(node.v);
+        if (items.size() <= 1 || !std::holds_alternative<std::string>(items[1].v))
+            continue;
+        const auto *at = pcb_emission::child(const_cast<Sexpr &>(node), "at");
+        if (!at)
+            continue;
+        const auto &al = std::get<SexprList>(at->v);
+        const double tx = std::get<double>(al[1].v);
+        const double ty = std::get<double>(al[2].v);
+        const std::string &txt = std::get<std::string>(items[1].v);
+        if (std::hypot(tx - sw1_x.value, ty - sw1_y.value) < match_span.value)
+            sw1_txt = txt;
+        else if (std::hypot(tx - sw2_x.value, ty - sw2_y.value) < match_span.value)
+            sw2_txt = txt;
+        else if (std::hypot(tx - sw3_x.value, ty - sw3_y.value) < match_span.value)
+            sw3_txt = txt;
+    }
+    require(!sw1_txt.empty() && sw1_txt != "BOOT" &&
+                sw1_txt.find("DFU") != std::string::npos &&
+                sw1_txt.find("BSEL0") != std::string::npos &&
+                sw1_txt.find("BSEL1") != std::string::npos,
+            "SW1 surrounded by 0603 pull-ups preserves full BOOT: DFU BSEL0 BSEL1 legend instead of truncating");
+    require(sw2_txt == "BOOT: DFU\nBSEL0\nBSEL1",
+            "SW2 flanked by major ICs into narrow pocket wraps cleanly into compact three-line legend");
+    require(sw3_txt == "BOOT",
+            "SW3 tightly boxed by major ICs still truncates cleanly to BOOT when 1-, 2-, and 3-line all fail");
+    std::cout << "BOOT legend small-passive and three-line wrap contracts PASS\n";
+}
+void sw_cboot_and_bulk_rails_route_setup_contracts() {
+    constexpr NamedConstant expected_min_w{"expected_min_w", 250000.0, "nm", "test", "expected SW and BOOT minimum track width"};
+    constexpr NamedConstant inlet_amps{"inlet_amps", 3.0, "A", "test", "inlet source current rating"};
+    constexpr NamedConstant mod_amps{"mod_amps", 2.0, "A", "test", "module source current rating"};
+    constexpr NamedConstant small_amps{"small_amps", 0.2, "A", "test", "low-current rail below bulk threshold"};
+    constexpr NamedConstant steady_amps{"steady_amps", 0.8, "A", "test", "steady-state rail current above bulk threshold"};
+    constexpr NamedConstant mini_span{"mini_span", 20.0, "mm", "test", "mini test board span"};
+    constexpr NamedConstant cu_oz{"cu_oz", 0.035, "mm", "test", "1 oz copper thickness"};
+    constexpr NamedConstant prepreg{"prepreg", 0.1, "mm", "test", "dielectric layer spacing"};
+    constexpr NamedConstant track_w{"track_w", 0.15, "mm", "test", "default track width and clearance"};
+    constexpr NamedConstant via_pad{"via_pad", 0.45, "mm", "test", "through via pad diameter"};
+    constexpr NamedConstant via_drill{"via_drill", 0.3, "mm", "test", "through via drill diameter"};
+    [[maybe_unused]] constexpr std::array sw_setup_registry{
+        expected_min_w, inlet_amps, mod_amps, small_amps, steady_amps,
+        mini_span, cu_oz, prepreg, track_w, via_pad, via_drill};
+
+    BoardPcbStage stage;
+    CircuitSheetIr sheet;
+    sheet.name = "power";
+    CircuitPartIr p_u1, p_l1, p_cboot, p_u2, p_l2, p_load;
+    p_u1.ref = "U4001";
+    p_u1.lib_id = "Regulator_Switching:TPS54302";
+    p_l1.ref = "L4001";
+    p_l1.lib_id = "Device:L";
+    p_cboot.ref = "C4001";
+    p_cboot.lib_id = "Device:C";
+    p_u2.ref = "U4002";
+    p_u2.lib_id = "Regulator_Switching:TPS54302";
+    p_l2.ref = "L4002";
+    p_l2.lib_id = "Device:L";
+    p_load.ref = "U5001";
+    p_load.lib_id = "74xGxx:74LVC1G08";
+    sheet.parts = {p_u1, p_l1, p_cboot, p_u2, p_l2, p_load};
+    sheet.nets = {
+        {"GND", "ground", {{"U4001", "2"}, {"U5001", "2"}}},
+        {"+VIN", "power", {{"U4001", "1"}}},
+        {"+5V_BULK", "power", {{"L4001", "2"}}},
+        {"+3V3", "power", {{"L4002", "2"}, {"U5001", "1"}}},
+        {"+1V8_AUX", "power", {{"U5001", "3"}}},
+    };
+    stage.circuits = {{"power", {}, sheet}};
+    stage.inputs.floorplan.project.route_seeds = 1;
+    stage.inputs.floorplan.power = default_power_policy();
+    stage.inputs.floorplan.power.inlet = PowerInlet{"+VIN", "+5V_BULK"};
+    stage.inputs.floorplan.power.sources = {
+        {"+VEXT_SRC", PowerSource{steady_amps.value, inlet_amps.value, "ext", std::nullopt}},
+        {"+VMOD_SRC", PowerSource{steady_amps.value, mod_amps.value, "mod", std::nullopt}},
+        {"+1V8_AUX", PowerSource{steady_amps.value, small_amps.value, "aux", std::nullopt}},
+    };
+    stage.inputs.floorplan.power.module_rails = {"+VMOD_SRC"};
+
+    PcbModel &m = stage.placement.model;
+    m.net_numbers = {
+        {"GND", 1}, {"+VIN", 2}, {"+5V_BULK", 2 + 1}, {"+VEXT_SRC", 2 + 2},
+        {"+VMOD_SRC", 2 + 2 + 1}, {"+3V3", 2 + 2 + 2}, {"+1V8_AUX", 2 + 2 + 2 + 1},
+        {"Net-(U4001-SW)", 2 + 2 + 2 + 2}, {"Net-(U4001-BOOT)", 2 + 2 + 2 + 2 + 1},
+        {"Net-(U4002-SW)", 2 + 2 + 2 + 2 + 2},
+    };
+    m.netclass_of = {
+        {"+VIN", "POWER"}, {"+5V_BULK", "POWER"}, {"+VEXT_SRC", "POWER"},
+        {"+VMOD_SRC", "POWER"}, {"+3V3", "POWER"}, {"+1V8_AUX", "POWER"},
+    };
+    PcbCheckInstance u1, l1, cboot, u2, l2, tp_sw;
+    u1.ref = "U4001";
+    u1.sheet = "power";
+    u1.side = "bottom";
+    u1.part_class = PartClass::integrated_circuit;
+    u1.pad_nets = {{"1", {2, "+VIN"}}, {"2", {1, "GND"}}, {"3", {2 + 2 + 2 + 2, "Net-(U4001-SW)"}},
+                   {"4", {2 + 2 + 2 + 2 + 1, "Net-(U4001-BOOT)"}}};
+    l1.ref = "L4001";
+    l1.sheet = "power";
+    l1.side = "bottom";
+    l1.part_class = PartClass::inductor;
+    l1.pad_nets = {{"1", {2 + 2 + 2 + 2, "Net-(U4001-SW)"}}, {"2", {2 + 1, "+5V_BULK"}}};
+    cboot.ref = "C4001";
+    cboot.sheet = "power";
+    cboot.side = "bottom";
+    cboot.part_class = PartClass::capacitor;
+    cboot.pad_nets = {{"1", {2 + 2 + 2 + 2, "Net-(U4001-SW)"}}, {"2", {2 + 2 + 2 + 2 + 1, "Net-(U4001-BOOT)"}}};
+    tp_sw.ref = "TP4001";
+    tp_sw.sheet = "power";
+    tp_sw.side = "top";
+    tp_sw.part_class = PartClass::test_point;
+    tp_sw.pad_nets = {{"1", {2 + 2 + 2 + 2, "Net-(U4001-SW)"}}};
+    u2.ref = "U4002";
+    u2.sheet = "power";
+    u2.side = "top";
+    u2.part_class = PartClass::integrated_circuit;
+    u2.pad_nets = {{"1", {2 + 2 + 2 + 2 + 2, "Net-(U4002-SW)"}}};
+    l2.ref = "L4002";
+    l2.sheet = "power";
+    l2.side = "bottom";
+    l2.part_class = PartClass::inductor;
+    l2.pad_nets = {{"1", {2 + 2 + 2 + 2 + 2, "Net-(U4002-SW)"}}, {"2", {2 + 2 + 2, "+3V3"}}};
+    m.insts = {u1, l1, cboot, tp_sw, u2, l2};
+
+    const std::string encoded = board_route_setup(stage);
+    const route::RunSetup setup = route::read_setup(parse_json_text(encoded));
+    const std::string front_name = board_stackup().copper.front().name;
+    const std::string back_name = board_stackup().copper.back().name;
+    require(setup.net_layers.at("Net-(U4001-SW)") == std::vector<std::string>{back_name},
+            "same-face buck SW node restricts to its single outer copper face ignoring opposite-face test points");
+    require(setup.net_layers.at("Net-(U4001-BOOT)") == std::vector<std::string>{back_name},
+            "bootstrap capacitor net restricts to its single outer copper face");
+    require(setup.net_layers.at("Net-(U4002-SW)") == std::vector<std::string>{front_name, back_name},
+            "split-face buck SW node restricts to both outer faces with zero inner layers");
+    const route::Nm min_w = static_cast<route::Nm>(expected_min_w.value);
+    require(setup.net_min_track.at("Net-(U4001-SW)") == min_w &&
+                setup.net_min_track.at("Net-(U4001-BOOT)") == min_w &&
+                setup.net_min_track.at("Net-(U4002-SW)") == min_w,
+            "SW and BOOT nets carry 0.25 mm minimum track width through setup JSON round-trip");
+    require(setup.bulk_rails.count("+VIN") == 1 && setup.bulk_rails.count("+5V_BULK") == 1 &&
+                setup.bulk_rails.count("+VEXT_SRC") == 1,
+            "bulk_rails marks inlet rail, inlet bulk, and non-module sources >= 1 A");
+    require(setup.bulk_rails.count("GND") == 0 && setup.bulk_rails.count("+VMOD_SRC") == 0 &&
+                setup.bulk_rails.count("+1V8_AUX") == 0,
+            "bulk_rails excludes GND, module rails, and low-current auxiliary rails");
+
+    route::Board board;
+    board.outline = {0, 0, layout::to_nm(mini_span.value), layout::to_nm(mini_span.value)};
+    board.rules.layers = {
+        {front_name, route::LayerKind::signal, route::no_net, {}, {}, layout::to_nm(cu_oz.value), layout::to_nm(prepreg.value)},
+        {"In1.Cu", route::LayerKind::signal, route::no_net, {}, {}, layout::to_nm(cu_oz.value), layout::to_nm(prepreg.value)},
+        {back_name, route::LayerKind::signal, route::no_net, {}, {}, layout::to_nm(cu_oz.value), 0},
+    };
+    board.rules.classes = {{"Default", layout::to_nm(track_w.value), layout::to_nm(track_w.value), 0}};
+    board.rules.vias = {{"through", layout::to_nm(via_pad.value), layout::to_nm(via_drill.value), 0, 2}};
+    board.nets = {{"GND", 0}, {"+VIN", 0}, {"Net-(U4001-SW)", 0}, {"Net-(U4001-BOOT)", 0}};
+    route::RunSetup sub;
+    sub.net_layers["Net-(U4001-SW)"] = {back_name};
+    sub.net_min_track["Net-(U4001-SW)"] = min_w;
+    sub.net_min_track["Net-(U4001-BOOT)"] = min_w;
+    sub.bulk_rails.insert("+VIN");
+    route::keep_to_layers(board, sub);
+    require(board.nets[1].bulk && !board.nets[0].bulk, "keep_to_layers applies setup.bulk_rails to Board::nets");
+    require(board.nets[2].layers == std::vector<char>{0, 0, 1} && board.nets[2].min_track == min_w,
+            "keep_to_layers applies setup.net_layers and setup.net_min_track to Board::nets");
+    require(board.nets[2 + 1].min_track == min_w && board.nets[2 + 1].layers.empty(),
+            "keep_to_layers preserves unconstrained layers while applying net_min_track");
+    std::cout << "SW/CBOOT and bulk_rails route setup contracts PASS\n";
+}
 }
 int main(int argc, char **argv) {
     try {
@@ -2073,6 +2337,8 @@ int main(int argc, char **argv) {
         edge_adjacent_wide_descriptor_slides_inward_intact_contracts();
         balanced_two_line_descriptor_avoids_truncation_contracts();
         post_route_silkscreen_refresh_clears_routed_vias_contracts();
+        boot_legend_preserves_full_text_among_small_passives_and_wraps_three_lines_contracts();
+        sw_cboot_and_bulk_rails_route_setup_contracts();
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

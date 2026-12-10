@@ -883,8 +883,11 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
                 if (one.kind != other.kind && touching(one.shape, other.shape)) {
                     const Item& ko = one.kind == ItemKind::keepout ? one : other;
                     const Item& cu = one.kind == ItemKind::keepout ? other : one;
-                    const bool inductor_sense_block = (cu.sense || cu.owner == planned_sense) && ko.owner.rfind("inductor_core_keepout_", 0) == 0;
-                    if (!board.iso_allows(ko.owner, cu.net) || inductor_sense_block)
+                    const bool inductor_sense_block = (cu.sense || cu.owner == planned_sense) &&
+                                                      (ko.owner.rfind("inductor_core_keepout_", 0) == 0 || ko.owner.rfind("inductor_opp_keepout_", 0) == 0);
+                    const bool inductor_opp_ref_via = cu.kind == ItemKind::via && cu.net != no_net && board.references.count(cu.net) != 0 &&
+                                                      ko.owner.rfind("inductor_opp_keepout_", 0) == 0;
+                    if (!((board.iso_allows(ko.owner, cu.net) && !inductor_sense_block) || inductor_opp_ref_via))
                         report.keepouts.push_back(where(cu) + " lies in the keep-out " + ko.owner);
                 }
                 continue;

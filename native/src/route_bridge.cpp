@@ -1275,7 +1275,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
 RunSetup read_setup(const JsonNode& root) {
     const JsonNode* schema = object_field(root, "schema");
     if (!schema || schema->string_value != setup_schema) throw RouteError(std::string("route setup: schema must be ") + setup_schema);
-    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "route_seeds", "pairs_only", "via_in_pad", "reference_nets", "class_layers", "pin_current_a", "pair_skew_mm", "pairs", "continuous_reference", "taps", "bus_match"}, "route setup");
+    reject_unknown_keys(root, {"schema", "pitch_mm", "passes", "search_budget", "route_seeds", "pairs_only", "via_in_pad", "reference_nets", "class_layers", "net_layers", "net_min_track_mm", "bulk_rails", "pin_current_a", "pair_skew_mm", "pairs", "continuous_reference", "taps", "bus_match"}, "route setup");
     const auto number = [&](const char* key) {
         const JsonNode* found = object_field(root, key);
         if (!found || found->kind != JsonKind::Number || found->number_value <= 0) throw RouteError(std::string("route setup: '") + key + "' must be a positive number");
@@ -1375,6 +1375,37 @@ RunSetup read_setup(const JsonNode& root) {
             setup.bus_match.push_back(std::move(rule));
         }
     }
+    if (const JsonNode* kept_nets = object_field(root, "net_layers")) {
+        if (kept_nets->kind != JsonKind::Object)
+            throw RouteError("route setup: 'net_layers' must be an object naming, for each net kept to certain layers, those layers");
+        for (const auto& [name, layers] : kept_nets->object_value) {
+            if (layers.kind != JsonKind::Array || layers.array_value.empty())
+                throw RouteError("route setup: net_layers '" + name + "' must list at least one layer");
+            for (const JsonNode& layer : layers.array_value) {
+                if (layer.kind != JsonKind::String)
+                    throw RouteError("route setup: net_layers '" + name + "' must list layer names");
+                setup.net_layers[name].push_back(layer.string_value);
+            }
+        }
+    }
+    if (const JsonNode* min_tracks = object_field(root, "net_min_track_mm")) {
+        if (min_tracks->kind != JsonKind::Object)
+            throw RouteError("route setup: 'net_min_track_mm' must be an object giving, for each net, its minimum track width in millimetres");
+        for (const auto& [name, value] : min_tracks->object_value) {
+            if (value.kind != JsonKind::Number || value.number_value <= 0)
+                throw RouteError("route setup: net_min_track_mm '" + name + "' must be a positive width in millimetres");
+            setup.net_min_track[name] = layout::to_nm(value.number_value);
+        }
+    }
+    if (const JsonNode* bulk = object_field(root, "bulk_rails")) {
+        if (bulk->kind != JsonKind::Array)
+            throw RouteError("route setup: 'bulk_rails' must list bulk power rail net names");
+        for (const JsonNode& name : bulk->array_value) {
+            if (name.kind != JsonKind::String || name.string_value.empty())
+                throw RouteError("route setup: 'bulk_rails' must list non-empty net names");
+            setup.bulk_rails.insert(name.string_value);
+        }
+    }
     return setup;
 }
 
@@ -1438,6 +1469,35 @@ std::string setup_text(const RunSetup& setup) {
             out << "]}";
         }
         out << "\n ]";
+    }
+    if (!setup.net_layers.empty()) {
+        out << ",\n \"net_layers\": {";
+        first = true;
+        for (const auto& kept : setup.net_layers) {
+            out << (first ? "\n  " : ",\n  ") << quoted(kept.first) << ": [";
+            for (std::size_t index = 0; index < kept.second.size(); ++index) out << (index ? ", " : "") << quoted(kept.second[index]);
+            out << "]";
+            first = false;
+        }
+        out << "\n }";
+    }
+    if (!setup.net_min_track.empty()) {
+        out << ",\n \"net_min_track_mm\": {";
+        first = true;
+        for (const auto& entry : setup.net_min_track) {
+            out << (first ? "\n  " : ",\n  ") << quoted(entry.first) << ": " << layout::to_mm(entry.second);
+            first = false;
+        }
+        out << "\n }";
+    }
+    if (!setup.bulk_rails.empty()) {
+        out << ",\n \"bulk_rails\": [";
+        first = true;
+        for (const std::string& name : setup.bulk_rails) {
+            out << (first ? "" : ", ") << quoted(name);
+            first = false;
+        }
+        out << "]";
     }
     out << "\n}\n";
     return out.str();
@@ -1532,6 +1592,33 @@ void keep_to_layers(Board& board, const RunSetup& setup) {
             if (found->kind != LayerKind::signal) throw RouteError("route setup: class_layers of " + name + " names " + layer + ", which carries a plane and no tracks");
             entry->layers[static_cast<std::size_t>(found - board.rules.layers.begin())] = 1;
         }
+    }
+    for (const auto& kept : setup.net_layers) {
+        const std::string& name = kept.first;
+        const std::vector<std::string>& layers = kept.second;
+        const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == name; });
+        if (net == board.nets.end()) throw RouteError("route setup: net_layers names the net " + name + ", which the board does not have");
+        if (layers.empty()) throw RouteError("route setup: net_layers of " + name + " must list at least one layer");
+        net->layers.assign(board.rules.layers.size(), 0);
+        for (const std::string& layer : layers) {
+            const auto found = std::find_if(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& candidate) { return candidate.name == layer; });
+            if (found == board.rules.layers.end()) throw RouteError("route setup: net_layers of " + name + " names the layer " + layer + ", which the board does not have");
+            if (found->kind != LayerKind::signal) throw RouteError("route setup: net_layers of " + name + " names " + layer + ", which carries a plane and no tracks");
+            net->layers[static_cast<std::size_t>(found - board.rules.layers.begin())] = 1;
+        }
+    }
+    for (const auto& entry : setup.net_min_track) {
+        const std::string& name = entry.first;
+        const Nm width = entry.second;
+        if (width <= 0) throw RouteError("route setup: net_min_track of " + name + " must be a positive width");
+        const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == name; });
+        if (net == board.nets.end()) throw RouteError("route setup: net_min_track names the net " + name + ", which the board does not have");
+        net->min_track = std::max(net->min_track, width);
+    }
+    for (const std::string& name : setup.bulk_rails) {
+        const auto net = std::find_if(board.nets.begin(), board.nets.end(), [&](const Net& candidate) { return candidate.name == name; });
+        if (net == board.nets.end()) throw RouteError("route setup: bulk_rails names the net " + name + ", which the board does not have");
+        net->bulk = true;
     }
 }
 

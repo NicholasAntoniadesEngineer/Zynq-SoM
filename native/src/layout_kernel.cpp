@@ -9,6 +9,10 @@
 namespace schgen::layout {
 namespace {
 
+constexpr NamedConstant pad_mask_dam_nm{"pad_mask_dam_nm", 120000, "nm", "policy",
+    "minimum solder-mask dam standoff preserved between a flanked SMD pad and its inward fanout via seat"};
+[[maybe_unused]] constexpr std::array layout_kernel_local_registry{pad_mask_dam_nm};
+
 Nm cell_of(Nm coordinate) {
     const Nm cell = static_cast<Nm>(constants::hash_cell.value);
     const Nm quotient = coordinate / cell;
@@ -121,6 +125,11 @@ bool flex_sensitive_mlcc(const Part& part, const Box& body) {
     const Nm wide = body.width(), tall = body.height();
     return std::max(wide, tall) >= static_cast<Nm>(constants::mlcc_flex_min_span.value) &&
            std::min(wide, tall) >= static_cast<Nm>(constants::mlcc_flex_min_width.value);
+}
+
+bool test_point_opposite_forbidden(const Part& other) {
+    return (other.part_class == PartClass::capacitor && other.fanout_pins == 2) ||
+           other.thermal_hot || other.field_source;
 }
 
 }
@@ -1151,7 +1160,8 @@ void Kernel::fill_shape_exact(std::size_t part, const Pose& pose, Shape& shape) 
         if (exit.flanked && !exit.shut && problem_.rules.exit_via > 0) {
             const Nm pad_half_along = (out.x != 0 ? land.width() : land.height()) / 2;
             const Nm in_radius = problem_.rules.exit_via / 2;
-            const Nm in_dist = pad_half_along + in_radius + problem_.rules.copper_clearance;
+            const Nm in_dist = pad_half_along + in_radius +
+                               std::max(problem_.rules.copper_clearance, static_cast<Nm>(pad_mask_dam_nm.value));
             const Point in_centre{centre.x - out.x * in_dist, centre.y - out.y * in_dist};
             const Disc in_seat{in_centre, in_radius};
             const Box in_box = seat_box(in_seat);
@@ -1789,10 +1799,8 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
             courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
             return Breach::overlap;
         if (!(above.fixed && below.fixed) &&
-            ((above.part_class == PartClass::test_point && below.part_class == PartClass::capacitor &&
-              below.fanout_pins == 2) ||
-             (below.part_class == PartClass::test_point && above.part_class == PartClass::capacitor &&
-              above.fanout_pins == 2)) &&
+            ((above.part_class == PartClass::test_point && test_point_opposite_forbidden(below)) ||
+             (below.part_class == PartClass::test_point && test_point_opposite_forbidden(above))) &&
             court_bounds_overlap(first_shape, second_shape) &&
             courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
             return Breach::overlap;
@@ -1805,7 +1813,7 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
             return Breach::overlap;
         if (!lands_clear(first_shape, first_face, second_shape, second_face)) return Breach::copper;
         if (!fixed_together(first, second)) {
-            const bool tracks = !held_together(first, second);
+            const bool tracks = !fixed_together(first, second);
             if (!exits_clear(first_shape, second_shape, false, tracks) || !exits_clear(second_shape, first_shape, false, tracks)) return Breach::exit;
         }
         return std::nullopt;
@@ -1815,7 +1823,7 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
         return Breach::overlap;
     if (!lands_clear(first_shape, first_face, second_shape, second_face)) return Breach::copper;
     if (!fixed_together(first, second)) {
-        const bool tracks = !held_together(first, second);
+        const bool tracks = !fixed_together(first, second);
         if (!exits_clear(first_shape, second_shape, true, tracks) || !exits_clear(second_shape, first_shape, true, tracks)) return Breach::exit;
     }
     const Nm spacing = spacing_needed(first, second);

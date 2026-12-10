@@ -47,7 +47,7 @@ std::vector<Nm> settled(const std::vector<Nm>& wanted) {
 
 EscapeInward escape_inward(Nm via_pad, Nm via_drill, Nm clearance, Nm hole_gap) {
     EscapeInward out;
-    out.reach = clearance + via_pad / 2;
+    out.reach = std::max(clearance, static_cast<Nm>(constants::pad_mask_dam.value)) + via_pad / 2;
     out.spacing = std::max(via_pad + clearance, via_drill + hole_gap);
     out.between = 2 * out.reach + out.spacing;
     return out;
@@ -116,9 +116,10 @@ EscapeRoom escape_room(const EscapeRow& row) {
         }
     }
     Nm field = 0;
+    const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
     for (std::size_t index = 0; index < count; ++index) {
         field = std::max(field, room.paths[index].bend);
-        if (lanes[index].drilled()) field = std::max(field, std::max(row.clearance, lanes[index].clearance) + lanes[index].via_pad / 2);
+        if (lanes[index].drilled()) field = std::max(field, std::max({row.clearance, lanes[index].clearance, mask_dam}) + lanes[index].via_pad / 2);
     }
     std::vector<std::size_t> drilled;
     for (std::size_t index = 0; index < count; ++index)
@@ -212,11 +213,12 @@ EscapePlan escape_plan(Nm pitch, Nm pad_width, Nm least_track, Nm hole_gap, cons
     plan.reach.assign(pins.size(), 0);
     plan.width.assign(pins.size(), 0);
     std::size_t last = pins.size();
+    const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
     for (std::size_t index = 0; index < pins.size(); ++index) {
         const EscapePin& pin = pins[index];
         const Nm clear = std::max(plan.row.clearance, pin.clearance);
         plan.width[index] = std::max(least_track, std::min({pin.track, pad_width, 2 * (pitch - pad_width / 2 - clear)}));
-        plan.reach[index] = clear + pin.via_pad / 2;
+        plan.reach[index] = std::max(clear, mask_dam) + pin.via_pad / 2;
         if (pin.need != EscapeNeed::plane) continue;
         if (last != pins.size()) {
             const EscapePin& before = pins[last];
@@ -428,11 +430,14 @@ Escape plan_escape(const Board& board, const std::string& rail_class) {
                 out.rows.push_back(std::move(made));
                 continue;
             }
+            const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
+            const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
             const auto lay = [&](const std::string& pin, const std::vector<Item>& items) {
                 std::string blocker;
                 for (const Item& item : items) {
                     if (!within(item.shape, board.outline, board.rules.edge_clearance)) blocker = "the board edge";
                     else if (const std::optional<Conflict> met = world.conflict(item)) blocker = named(*met, laid_by);
+                    else if (item.kind == ItemKind::via && !world.has_pad_mask_dam(item, mask_dam, vip_inset)) blocker = "a same-net pad mask dam";
                     else if (item.kind == ItemKind::via && !world.pierces_safely(item)) blocker = "a pour the via would split";
                     if (!blocker.empty()) break;
                 }
@@ -548,13 +553,15 @@ Escape plan_escape(const Board& board, const std::string& rail_class) {
                 if (ground_net == no_net) ground_net = *board.references.begin();
                 const NetClass& entry = class_of(ground_net);
                 const ViaKind& kind = board.rules.vias.at(entry.via);
+                const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
+                const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
                 std::vector<std::pair<double, Point>> slots;
                 for (const Planned* row : {&planned, facing}) {
                     if (!row) continue;
                     Nm row_clearance = 0;
                     for (const std::size_t id : row->row->pads) row_clearance = std::max(row_clearance, class_of(board.fixed[id].net).clearance);
                     for (std::size_t slot = 0; slot < row->row->pads.size(); ++slot) {
-                        const Point site = row->frame.inside(offset(*row, slot), std::max(row_clearance, entry.clearance) + kind.pad / 2);
+                        const Point site = row->frame.inside(offset(*row, slot), std::max({row_clearance, entry.clearance, mask_dam}) + kind.pad / 2);
                         const double distance = length_of(site, contact);
                         if (distance <= static_cast<double>(reach)) slots.emplace_back(distance, site);
                     }
@@ -569,7 +576,9 @@ Escape plan_escape(const Board& board, const std::string& rail_class) {
                         const Layer& on = board.rules.layers[layer];
                         if (on.kind == LayerKind::plane && on.carries(ground_net) && on.holds(ground_net, site, drilled.shape.radius + entry.clearance)) lands = true;
                     }
-                    if (!lands || !within(drilled.shape, board.outline, board.rules.edge_clearance) || world.conflict(drilled) || !world.pierces_safely(drilled)) continue;
+                    if (!lands || !within(drilled.shape, board.outline, board.rules.edge_clearance) || world.conflict(drilled) ||
+                        !world.has_pad_mask_dam(drilled, mask_dam, vip_inset) || !world.pierces_safely(drilled))
+                        continue;
                     laid_by[world.add(drilled)] = pad.owner;
                     out.copper.push_back(drilled);
                     grounds.emplace_back(site, ground_net);

@@ -19,8 +19,28 @@ namespace {
 
 inline constexpr std::array<Side, edge_count> sides{Side::north, Side::south, Side::west, Side::east};
 inline constexpr std::array<double, 3> block_shapes{0.7, 1.0, 1.5};
+constexpr NamedConstant sheet_anchor_pull{"sheet_anchor_pull", 0.5, "ratio", "policy",
+    "gentle pull weight anchoring an interior cluster toward edge-mounted connectors of its own sheet"};
+[[maybe_unused]] constexpr std::array layout_arrange_local_registry{sheet_anchor_pull};
 
 bool rides_the_outline(const Part& part) { return part.edge.has_value() || part.corner.has_value(); }
+
+bool pulls_net(const Problem& problem, std::size_t net_idx) {
+    const Net& net = problem.nets[net_idx];
+    if (net.pull <= 0) return false;
+    if (net.category == Category::plane && static_cast<int>(net_idx) == problem.rules.via_net) return false;
+    return true;
+}
+
+std::map<std::string, std::vector<std::size_t>> sheet_anchors_of(const Kernel& kernel) {
+    const Problem& problem = kernel.problem();
+    std::map<std::string, std::vector<std::size_t>> anchors;
+    for (std::size_t part = 0; part < problem.parts.size(); ++part)
+        if (!kernel.parked(part) && rides_the_outline(problem.parts[part]) &&
+            (problem.parts[part].connector || problem.parts[part].edge.has_value()))
+            anchors[problem.parts[part].group].push_back(part);
+    return anchors;
+}
 
 Nm magnitude(Nm value) { return value < 0 ? -value : value; }
 
@@ -469,11 +489,8 @@ ArrangePlan evacuate(Kernel& kernel, const std::vector<Cluster>& clusters, const
     const auto shut = [&](const Box& box) {
         return std::any_of(closed.begin(), closed.end(), [&](const Box& zone) { return overlaps(box, zone); });
     };
-    const auto near_module = [&](const Box& swept) -> std::optional<double> {
-        if (shut(swept)) return std::nullopt;
-        const Nm dx = magnitude((swept.x0 + swept.x1) / 2 - centre.x), dy = magnitude((swept.y0 + swept.y1) / 2 - centre.y);
-        return to_mm(std::max(dx, dy));
-    };
+    const Problem& problem = kernel.problem();
+    const auto sheet_anchors = sheet_anchors_of(kernel);
     std::vector<std::string> order;
     std::map<std::string, std::vector<const Cluster*>> sheets;
     for (const Cluster& cluster : clusters) {
@@ -486,6 +503,29 @@ ArrangePlan evacuate(Kernel& kernel, const std::vector<Cluster>& clusters, const
             return shut(hull_of(kernel, cluster->members));
         });
         if (!displaced) continue;
+        std::optional<Point> sheet_anchor;
+        const auto found_anchors = sheet_anchors.find(sheet);
+        if (found_anchors != sheet_anchors.end() && !found_anchors->second.empty()) {
+            double ax = 0, ay = 0;
+            for (const std::size_t anchor : found_anchors->second) {
+                const Box box = gate_at(problem, anchor, kernel.placement()[anchor]);
+                ax += static_cast<double>(box.x0 + box.x1) / 2;
+                ay += static_cast<double>(box.y0 + box.y1) / 2;
+            }
+            const double count = static_cast<double>(found_anchors->second.size());
+            sheet_anchor = Point{static_cast<Nm>(std::llround(ax / count)), static_cast<Nm>(std::llround(ay / count))};
+        }
+        const auto near_module = [&](const Box& swept) -> std::optional<double> {
+            if (shut(swept)) return std::nullopt;
+            const Nm sx = (swept.x0 + swept.x1) / 2, sy = (swept.y0 + swept.y1) / 2;
+            const Nm dx = magnitude(sx - centre.x), dy = magnitude(sy - centre.y);
+            double cost = to_mm(std::max(dx, dy));
+            if (sheet_anchor)
+                cost += sheet_anchor_pull.value *
+                        to_mm(static_cast<Nm>(std::hypot(static_cast<double>(sx - sheet_anchor->x),
+                                                         static_cast<double>(sy - sheet_anchor->y))));
+            return cost;
+        };
         std::string why;
         if (seat_block(kernel, repacked(kernel, members), outline, near_module, true, static_cast<std::size_t>(constants::arrange_tries.value), &why)) {
             plan.moved += members.size();
@@ -647,8 +687,9 @@ LayReport lay_out(Kernel& kernel) {
         if (found.second) sheets.push_back({clusters[index].sheet, {}, 0});
         sheets[found.first->second].clusters.push_back(index);
     }
-    for (const Net& net : problem.nets) {
-        if (net.category == Category::plane) continue;
+    for (std::size_t net_idx = 0; net_idx < problem.nets.size(); ++net_idx) {
+        if (!pulls_net(problem, net_idx)) continue;
+        const Net& net = problem.nets[net_idx];
         const bool anchored = std::any_of(net.pins.begin(), net.pins.end(), [&](const Pin& pin) { return cluster_of[pin.part] < 0; });
         if (!anchored) continue;
         std::vector<std::size_t> touched;
@@ -659,12 +700,13 @@ LayReport lay_out(Kernel& kernel) {
         for (const std::size_t sheet : touched) sheets[sheet].pull += net.pull;
     }
     std::stable_sort(sheets.begin(), sheets.end(), [](const Sheet& a, const Sheet& b) { return a.pull != b.pull ? a.pull > b.pull : a.name < b.name; });
+    const auto sheet_anchors = sheet_anchors_of(kernel);
     for (const Cluster& cluster : clusters)
         for (const std::size_t part : cluster.members) kernel.park(part);
     std::vector<std::vector<std::size_t>> cluster_nets(clusters.size());
     for (std::size_t net_idx = 0; net_idx < problem.nets.size(); ++net_idx) {
+        if (!pulls_net(problem, net_idx)) continue;
         const Net& net = problem.nets[net_idx];
-        if (net.category == Category::plane) continue;
         std::vector<std::size_t> touched;
         for (const Pin& pin : net.pins)
             if (cluster_of[pin.part] >= 0) touched.push_back(static_cast<std::size_t>(cluster_of[pin.part]));
@@ -691,6 +733,22 @@ LayReport lay_out(Kernel& kernel) {
                 want.x += share * static_cast<double>(at.x);
                 want.y += share * static_cast<double>(at.y);
                 want.pull += share;
+            }
+        }
+        const auto found_anchors = sheet_anchors.find(clusters[index].sheet);
+        if (found_anchors != sheet_anchors.end()) {
+            std::size_t present_anchors = 0;
+            for (const std::size_t anchor : found_anchors->second)
+                if (!kernel.parked(anchor)) ++present_anchors;
+            if (present_anchors > 0) {
+                const double share = sheet_anchor_pull.value / static_cast<double>(present_anchors);
+                for (const std::size_t anchor : found_anchors->second) {
+                    if (kernel.parked(anchor)) continue;
+                    const Box box = gate_at(problem, anchor, kernel.placement()[anchor]);
+                    want.x += share * static_cast<double>(box.x0 + box.x1) / 2;
+                    want.y += share * static_cast<double>(box.y0 + box.y1) / 2;
+                    want.pull += share;
+                }
             }
         }
         if (want.pull > 0) {
@@ -907,8 +965,8 @@ DrawReport draw_in(Kernel& kernel) {
         for (const std::size_t part : clusters[index].members) cluster_of[part] = static_cast<int>(index);
     std::vector<std::vector<std::size_t>> cluster_nets(clusters.size());
     for (std::size_t net_idx = 0; net_idx < problem.nets.size(); ++net_idx) {
+        if (!pulls_net(problem, net_idx)) continue;
         const Net& net = problem.nets[net_idx];
-        if (net.category == Category::plane) continue;
         std::vector<std::size_t> touched;
         for (const Pin& pin : net.pins)
             if (cluster_of[pin.part] >= 0) touched.push_back(static_cast<std::size_t>(cluster_of[pin.part]));
@@ -916,6 +974,7 @@ DrawReport draw_in(Kernel& kernel) {
         touched.erase(std::unique(touched.begin(), touched.end()), touched.end());
         for (const std::size_t cluster_idx : touched) cluster_nets[cluster_idx].push_back(net_idx);
     }
+    const auto sheet_anchors = sheet_anchors_of(kernel);
     std::map<std::string, std::vector<std::size_t>> sheet_members;
     for (std::size_t part = 0; part < problem.parts.size(); ++part)
         if (!rides_the_outline(problem.parts[part]) && !problem.parts[part].fixed && problem.parts[part].cohesion_member)
@@ -939,6 +998,22 @@ DrawReport draw_in(Kernel& kernel) {
                 want.x += share * static_cast<double>(at.x);
                 want.y += share * static_cast<double>(at.y);
                 want.pull += share;
+            }
+        }
+        const auto found_anchors = sheet_anchors.find(clusters[index].sheet);
+        if (found_anchors != sheet_anchors.end()) {
+            std::size_t present_anchors = 0;
+            for (const std::size_t anchor : found_anchors->second)
+                if (!kernel.parked(anchor)) ++present_anchors;
+            if (present_anchors > 0) {
+                const double share = sheet_anchor_pull.value / static_cast<double>(present_anchors);
+                for (const std::size_t anchor : found_anchors->second) {
+                    if (kernel.parked(anchor)) continue;
+                    const Box box = gate_at(problem, anchor, kernel.placement()[anchor]);
+                    want.x += share * static_cast<double>(box.x0 + box.x1) / 2;
+                    want.y += share * static_cast<double>(box.y0 + box.y1) / 2;
+                    want.pull += share;
+                }
             }
         }
         if (want.pull > 0) {

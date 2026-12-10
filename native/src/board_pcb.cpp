@@ -43,11 +43,18 @@ constexpr NamedConstant high_freq_bus_hz{"high_freq_bus_hz", 100e6, "Hz", "polic
     "clock frequency threshold at or above which single-ended clocked buses use tighter length matching tolerance"};
 constexpr NamedConstant high_freq_bus_tol_nm{"high_freq_bus_tol_nm", 1270000, "nm", "policy",
     "inter-signal length matching tolerance for single-ended clocked buses at or above 100 MHz (50 mil)"};
+constexpr NamedConstant inlet_source_min_amps{"inlet_source_min_amps", 1.0, "A", "policy",
+    "minimum source rating in amperes marking a non-module power source rail as a bulk power rail"};
+constexpr NamedConstant sw_cboot_min_width_nm{"sw_cboot_min_width_nm", 250000, "nm", "policy",
+    "minimum track width for buck switching nodes and bootstrap capacitor nets to prevent high-di/dt hairlines"};
+constexpr NamedConstant bulk_rail_amps_floor{"bulk_rail_amps_floor", 0.5, "A", "policy",
+    "minimum steady-state power rail current in amperes marking a power rail as a bulk rail"};
 [[maybe_unused]] constexpr std::array board_pcb_registry{sw_min_current_a, surge_tvs_min_current_a,
                                                          surge_tvs_min_pad_area_mm2, esd_series_max_pins,
                                                          series_pair_max_hops, two_pin_passive_pads,
                                                          sd_bus_match_tol_nm, high_freq_bus_hz,
-                                                         high_freq_bus_tol_nm};
+                                                         high_freq_bus_tol_nm, inlet_source_min_amps,
+                                                         sw_cboot_min_width_nm, bulk_rail_amps_floor};
 
 std::vector<std::string> instance_pads_on(const PcbCheckInstance& part, const std::string& net_name) {
     std::vector<std::string> pads;
@@ -74,6 +81,50 @@ void apply_switching_and_surge_floors(const BoardPcbStage& stage, const PcbEmitP
     for (const auto& rail : stage.inputs.floorplan.power.rails) power_rails.insert(rail.first);
     for (const auto& source : stage.inputs.floorplan.power.sources) power_rails.insert(source.first);
     power_rails.erase(pcb_ground_plane_net);
+    const bool has_copper = !board_stackup().copper.empty();
+    const std::string front_layer = has_copper ? board_stackup().copper.front().name : std::string();
+    const std::string back_layer = has_copper ? board_stackup().copper.back().name : std::string();
+    const auto collect_outer_faces = [&](const std::string& net_name) {
+        std::vector<std::string> layers;
+        if (!has_copper) return layers;
+        bool has_front = false;
+        bool has_back = false;
+        for (const PcbCheckInstance& part : stage.placement.model.insts) {
+            if (part_class_of(part) == PartClass::test_point) continue;
+            const std::vector<std::string> pads = instance_pads_on(part, net_name);
+            if (pads.empty()) continue;
+            bool saw_pad_side = false;
+            if (part.mod) {
+                for (const std::string& pad_name : pads) {
+                    for (const auto& [pname, ptype, px, py, rot, pw, ph] : part.mod->pads) {
+                        (void)px;
+                        (void)py;
+                        (void)rot;
+                        (void)pw;
+                        (void)ph;
+                        if (pname != pad_name) continue;
+                        saw_pad_side = true;
+                        if (ptype == "thru_hole") {
+                            has_front = true;
+                            has_back = true;
+                        } else if (part.side == "bottom") {
+                            has_back = true;
+                        } else {
+                            has_front = true;
+                        }
+                    }
+                }
+            }
+            if (!saw_pad_side) {
+                if (part.side == "bottom") has_back = true;
+                else has_front = true;
+            }
+        }
+        if (has_front) layers.push_back(front_layer);
+        if (has_back && back_layer != front_layer) layers.push_back(back_layer);
+        return layers;
+    };
+    const route::Nm sw_min_width = static_cast<route::Nm>(sw_cboot_min_width_nm.value);
     for (const PcbCheckInstance& coil : stage.placement.model.insts) {
         if (part_class_of(coil) != PartClass::inductor) continue;
         bool touches_rail = false;
@@ -124,6 +175,29 @@ void apply_switching_and_surge_floors(const BoardPcbStage& stage, const PcbEmitP
                     double& cur = setup.pin_current[coil.ref + "." + out_pad];
                     if (std::abs(cur) < per_out) cur = per_out;
                 }
+            }
+            if (stage.placement.model.net_numbers.count(sw_net) != 0) {
+                const std::vector<std::string> sw_faces = collect_outer_faces(sw_net);
+                if (!sw_faces.empty()) setup.net_layers[sw_net] = sw_faces;
+                setup.net_min_track[sw_net] = std::max(setup.net_min_track[sw_net], sw_min_width);
+            }
+            for (const PcbCheckInstance& cap : stage.placement.model.insts) {
+                if (part_class_of(cap) != PartClass::capacitor ||
+                    cap.pad_nets.size() != static_cast<std::size_t>(two_pin_passive_pads.value))
+                    continue;
+                const auto first = cap.pad_nets.begin();
+                const auto second = std::next(first);
+                const std::string& n0 = first->second.second;
+                const std::string& n1 = second->second.second;
+                std::string boot_net;
+                if (n0 == sw_net && n1 != sw_net) boot_net = n1;
+                else if (n1 == sw_net && n0 != sw_net) boot_net = n0;
+                if (boot_net.empty() || boot_net == pcb_ground_plane_net || power_rails.count(boot_net) != 0) continue;
+                if (instance_pads_on(ic, boot_net).empty()) continue;
+                if (stage.placement.model.net_numbers.count(boot_net) == 0) continue;
+                const std::vector<std::string> boot_faces = collect_outer_faces(boot_net);
+                if (!boot_faces.empty()) setup.net_layers[boot_net] = boot_faces;
+                setup.net_min_track[boot_net] = std::max(setup.net_min_track[boot_net], sw_min_width);
             }
         }
     }
@@ -527,6 +601,44 @@ route::RunSetup route_setup_of(const BoardPcbStage& stage) {
     setup.pin_current = currents.pins;
     setup.taps = currents.taps;
     setup.references = {pcb_ground_plane_net};
+    {
+        const PowerPolicy& power = stage.inputs.floorplan.power;
+        std::set<std::string> power_rails;
+        for (const auto& [net, klass] : stage.placement.model.netclass_of)
+            if (klass == policy.power_class) power_rails.insert(net);
+        for (const auto& [net, number] : stage.placement.model.net_numbers) {
+            (void)number;
+            if (!net.empty() && net.front() == '+') power_rails.insert(net);
+        }
+        for (const auto& rail : power.rails) power_rails.insert(rail.first);
+        for (const auto& source : power.sources) power_rails.insert(source.first);
+        power_rails.erase(pcb_ground_plane_net);
+        const std::set<std::string> module_rails(power.module_rails.begin(), power.module_rails.end());
+        const auto mark_bulk = [&](const std::string& rail) {
+            if (!rail.empty() && rail != pcb_ground_plane_net && stage.placement.model.net_numbers.count(rail) != 0)
+                setup.bulk_rails.insert(rail);
+        };
+        if (power.inlet) {
+            mark_bulk(power.inlet->rail);
+            mark_bulk(power.inlet->bulk);
+        }
+        for (const auto& [rail, source] : power.sources)
+            if (module_rails.count(rail) == 0 && source.amps >= inlet_source_min_amps.value)
+                mark_bulk(rail);
+        std::map<std::string, std::pair<double, double>> rail_flow;
+        for (const PcbCheckInstance& inst : stage.placement.model.insts) {
+            for (const auto& [pad, net] : inst.pad_nets) {
+                if (net.second.empty() || power_rails.count(net.second) == 0) continue;
+                const auto found = currents.pins.find(inst.ref + "." + pad);
+                if (found == currents.pins.end()) continue;
+                if (found->second > 0) rail_flow[net.second].first += found->second;
+                else rail_flow[net.second].second += std::abs(found->second);
+            }
+        }
+        for (const auto& [rail, flow] : rail_flow)
+            if (std::max(flow.first, flow.second) >= bulk_rail_amps_floor.value)
+                mark_bulk(rail);
+    }
     apply_switching_and_surge_floors(stage, policy, setup);
     const std::vector<CircuitSheetIr> fallback_sheets =
         stage.inputs.floorplan.sheets.empty() ? sheets_from_circuits(stage.circuits) : std::vector<CircuitSheetIr>{};

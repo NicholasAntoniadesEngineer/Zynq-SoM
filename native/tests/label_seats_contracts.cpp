@@ -79,6 +79,20 @@ const char* mid_ic_text = R"((footprint "fixture:mid_ic" (layer "F.Cu")
   (fp_rect (start -5 -5) (end 5 5) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
   (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))";
 
+const char* mating_conn_text = R"((footprint "fixture:mating_conn" (layer "F.Cu")
+  (property "Reference" "REF**" (at 0 -4.5 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+  (property "Value" "mating_conn" (at 0 4.5 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+  (fp_rect (start -4.5 -3.5) (end 4.5 11.5) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+  (fp_rect (start -4.5 -3.5) (end 4.5 3.5) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+  (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))";
+
+const char* overhang_conn_text = R"((footprint "fixture:overhang_conn" (layer "F.Cu")
+  (property "Reference" "REF**" (at 0 -2.5 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+  (property "Value" "overhang_conn" (at 0 2.5 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+  (fp_rect (start -2.0 -1.5) (end 2.0 3.8) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+  (fp_rect (start -2.0 -1.5) (end 2.0 1.5) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+  (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Paste" "F.Mask"))))";
+
 void require(bool condition, const std::string& what) {
     if (!condition) throw std::runtime_error("label seat contract failed: " + what);
 }
@@ -538,6 +552,101 @@ void tiered_fallback_recovers_flanked_long_refdes_and_prioritizes_major_parts() 
         require(!layout::overlaps(ind_seat.box, cap_seat.box), "L4001 and C1 labels never overlap");
 }
 
+void oversized_mating_courtyard_caps_body_reach_and_voronoi() {
+    constexpr NamedConstant big_board{"big_board", 80.0, "mm", "test", "square test board span"};
+    constexpr NamedConstant sw_far_y{"sw_far_y", 59.5, "mm", "test", "neighboring switch y beside connector mating zone"};
+    constexpr NamedConstant fence_x0{"fence_x0", 38.0, "mm", "test", "mating connector left via fence x"};
+    constexpr NamedConstant fence_x1{"fence_x1", 52.0, "mm", "test", "mating connector right via fence x"};
+    constexpr NamedConstant fence_top_y{"fence_top_y", 40.5, "mm", "test", "mating connector upper via fence y"};
+    constexpr NamedConstant fence_bot_y{"fence_bot_y", 56.0, "mm", "test", "mating connector lower side via fence y"};
+    constexpr NamedConstant sw_near_y{"sw_near_y", 51.85, "mm", "test", "neighboring switch y just past moderate courtyard overhang"};
+    constexpr NamedConstant top_blk_x0{"top_blk_x0", 43.0, "mm", "test", "upper blocking via range start x"};
+    constexpr NamedConstant top_blk_x1{"top_blk_x1", 47.0, "mm", "test", "upper blocking via range end x"};
+    constexpr NamedConstant top_blk_y{"top_blk_y", 42.7, "mm", "test", "upper blocking via y above overhang connector"};
+    constexpr NamedConstant conn_body_half_w{"conn_body_half_w", 4.5, "mm", "test", "mating connector Fab body half width"};
+    constexpr NamedConstant conn_body_half_h{"conn_body_half_h", 3.5, "mm", "test", "mating connector Fab body half height"};
+    constexpr NamedConstant ov_body_half_w{"ov_body_half_w", 2.0, "mm", "test", "overhang connector Fab body half width"};
+    constexpr NamedConstant ov_body_half_h{"ov_body_half_h", 1.5, "mm", "test", "overhang connector Fab body half height"};
+    [[maybe_unused]] constexpr std::array mating_registry{
+        big_board, sw_far_y, fence_x0, fence_x1, fence_top_y, fence_bot_y, sw_near_y,
+        top_blk_x0, top_blk_x1, top_blk_y, conn_body_half_w, conn_body_half_h,
+        ov_body_half_w, ov_body_half_h};
+
+    const auto add_via = [](PcbModel& model, double x, double y) {
+        PcbCheckCopper via;
+        via.kind = "via";
+        via.x = x;
+        via.y = y;
+        via.size = expected::via_size;
+        via.drill = expected::via_drill;
+        model.copper.push_back(via);
+    };
+
+    const Nm max_body_sq = layout::squared(static_cast<Nm>(constants::label_max_body_reach.value));
+
+    PcbModel blocked_model = board(big_board.value, big_board.value);
+    add(blocked_model, "J12001", mating_conn_text, "fixture:mating_conn", expected::part_x, expected::part_y, 0, "top");
+    blocked_model.insts.back().part_class = PartClass::connector;
+    add(blocked_model, "SW1001", chip_text, "fixture:chip", expected::part_x, sw_far_y.value, 0, "top");
+    blocked_model.insts.back().part_class = PartClass::control_switch;
+    for (double x = fence_x0.value; x <= fence_x1.value; x += 1.0) {
+        add_via(blocked_model, x, fence_top_y.value);
+        add_via(blocked_model, x, fence_top_y.value - 1.0);
+        add_via(blocked_model, x, fence_top_y.value - 2.0);
+    }
+    for (double y = fence_top_y.value; y <= fence_bot_y.value; y += 1.0) {
+        add_via(blocked_model, fence_x0.value, y);
+        add_via(blocked_model, fence_x0.value + 1.0, y);
+        add_via(blocked_model, fence_x0.value + 2.0, y);
+        add_via(blocked_model, fence_x1.value, y);
+        add_via(blocked_model, fence_x1.value - 1.0, y);
+        add_via(blocked_model, fence_x1.value - 2.0, y);
+    }
+    const LabelSeating blocked_seating = seat_labels(blocked_model, fixture_policy());
+    require(blocked_seating.seats[0].seat == Seat::hidden,
+            "oversized mating courtyard refuses to push J12001 past label_max_body_reach onto SW1001");
+    require(blocked_seating.seats[1].seat != Seat::hidden,
+            "neighboring switch SW1001 still seats cleanly");
+
+    PcbModel open_model = board(big_board.value, big_board.value);
+    add(open_model, "J12001", mating_conn_text, "fixture:mating_conn", expected::part_x, expected::part_y, 0, "top");
+    open_model.insts.back().part_class = PartClass::connector;
+    add(open_model, "SW1001", chip_text, "fixture:chip", expected::part_x, sw_far_y.value, 0, "top");
+    open_model.insts.back().part_class = PartClass::control_switch;
+    const LabelSeating open_seating = seat_labels(open_model, fixture_policy());
+    const LabelSeat& j_open = open_seating.seats[0];
+    require(j_open.seat != Seat::hidden, "J12001 seats beside its own physical body when clear");
+    const Box j_body{layout::to_nm(expected::part_x - conn_body_half_w.value),
+                     layout::to_nm(expected::part_y - conn_body_half_h.value),
+                     layout::to_nm(expected::part_x + conn_body_half_w.value),
+                     layout::to_nm(expected::part_y + conn_body_half_h.value)};
+    const Box j_centre{j_open.centre.x, j_open.centre.y, j_open.centre.x, j_open.centre.y};
+    require(layout::squared_gap(j_centre, j_body) <= max_body_sq && j_open.centre.y < j_body.y0,
+            "J12001 stays within label_max_body_reach on its body side rather than mating end");
+
+    PcbModel voronoi_model = board(big_board.value, big_board.value);
+    add(voronoi_model, "J12002", overhang_conn_text, "fixture:overhang_conn", expected::part_x, expected::part_y, 0, "top");
+    voronoi_model.insts.back().part_class = PartClass::connector;
+    add(voronoi_model, "SW1002", chip_text, "fixture:chip", expected::part_x, sw_near_y.value, 0, "top");
+    voronoi_model.insts.back().part_class = PartClass::control_switch;
+    for (double x = top_blk_x0.value; x <= top_blk_x1.value; x += 1.0) {
+        add_via(voronoi_model, x, top_blk_y.value);
+        add_via(voronoi_model, x, top_blk_y.value - 1.0);
+    }
+    const LabelSeating voronoi_seating = seat_labels(voronoi_model, fixture_policy());
+    const LabelSeat& j_vor = voronoi_seating.seats[0];
+    require(j_vor.seat != Seat::hidden, "J12002 seats on a non-ambiguous side");
+    const Box ov_body{layout::to_nm(expected::part_x - ov_body_half_w.value),
+                      layout::to_nm(expected::part_y - ov_body_half_h.value),
+                      layout::to_nm(expected::part_x + ov_body_half_w.value),
+                      layout::to_nm(expected::part_y + ov_body_half_h.value)};
+    const Box sw_body = court_of(voronoi_model.insts[1], expected::chip_court);
+    require(layout::squared_gap(j_vor.box, ov_body) < layout::squared_gap(j_vor.box, sw_body),
+            "Voronoi check rejects ring-0 courtyard overhang closer to SW1002 than to J12002 own body");
+    require(j_vor.centre.x > ov_body.x1 || j_vor.centre.x < ov_body.x0,
+            "J12002 relocates to a side beside its own body instead of hovering over SW1002");
+}
+
 }
 
 int main(int argc, char** argv) {
@@ -553,6 +662,7 @@ int main(int argc, char** argv) {
         labels_respect_reach_neighbor_body_guard_and_nearest_owner();
         labels_respect_centre_reach_nearer_centre_and_opposite_body();
         tiered_fallback_recovers_flanked_long_refdes_and_prioritizes_major_parts();
+        oversized_mating_courtyard_caps_body_reach_and_voronoi();
         std::cout << "label seat contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

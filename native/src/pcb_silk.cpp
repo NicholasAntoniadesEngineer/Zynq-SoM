@@ -138,6 +138,42 @@ std::optional<std::string> wrap_two_lines(const std::string &text) {
         return std::nullopt;
     return left + "\n" + right;
 }
+std::optional<std::string> wrap_three_lines(const std::string &text) {
+    if (text.find('\n') != std::string::npos)
+        return std::nullopt;
+    std::vector<std::size_t> spaces;
+    for (std::size_t k = 1; k + 1 < text.size(); ++k)
+        if (text[k] == ' ')
+            spaces.push_back(k);
+    if (spaces.size() < 2)
+        return std::nullopt;
+    std::optional<std::string> best;
+    std::size_t best_max = text.size() + 1;
+    std::size_t best_spread = text.size() + 1;
+    std::size_t best_first = 0;
+    for (std::size_t i = 0; i < spaces.size(); ++i) {
+        for (std::size_t j = i + 1; j < spaces.size(); ++j) {
+            const std::string l1 = trim(text.substr(0, spaces[i]));
+            const std::string l2 = trim(text.substr(spaces[i] + 1, spaces[j] - spaces[i] - 1));
+            const std::string l3 = trim(text.substr(spaces[j] + 1));
+            if (l1.empty() || l2.empty() || l3.empty())
+                continue;
+            const std::size_t max_len = std::max({l1.size(), l2.size(), l3.size()});
+            const std::size_t min_len = std::min({l1.size(), l2.size(), l3.size()});
+            const std::size_t spread = max_len - min_len;
+            const bool better = !best || max_len < best_max ||
+                                (max_len == best_max && spread < best_spread) ||
+                                (max_len == best_max && spread == best_spread && l1.size() > best_first);
+            if (better) {
+                best = l1 + "\n" + l2 + "\n" + l3;
+                best_max = max_len;
+                best_spread = spread;
+                best_first = l1.size();
+            }
+        }
+    }
+    return best;
+}
 enum class SilkSide { front, back };
 struct Point2 {
     double x = 0;
@@ -938,7 +974,7 @@ std::optional<DescriptorSeat> seat_descriptor_near(
                                     conflict = true;
                                     break;
                                 }
-                                if (box_gap_mm(candidate, nb.box) + eps < true_dist) {
+                                if (nb.major && box_gap_mm(candidate, nb.box) + eps < true_dist) {
                                     conflict = true;
                                     break;
                                 }
@@ -1006,6 +1042,24 @@ std::optional<DescriptorSeat> seat_descriptor_with_fallbacks(
                  wrapped_seated->true_dist < seated->true_dist)) {
                 text = *wrapped;
                 seated = wrapped_seated;
+            }
+        }
+    }
+    if (!seated || seated->true_dist > short_reach) {
+        if (const auto wrapped3 = wrap_three_lines(orig_text)) {
+            const double wrap3_size = pref_size_for(*wrapped3);
+            auto wrapped3_seated = seat_descriptor_near(b, *wrapped3, wrap3_size, min_text_height,
+                                                        preferred_dir, occupied, bounds, part_bodies,
+                                                        self_ref, counts, strict_guard);
+            if (!wrapped3_seated)
+                wrapped3_seated = seat_descriptor_near(b, *wrapped3, wrap3_size, min_text_height,
+                                                       preferred_dir, occupied, bounds, part_bodies,
+                                                       self_ref, counts, tight_guard);
+            if (wrapped3_seated &&
+                (!seated || wrapped3_seated->true_dist <= short_reach ||
+                 wrapped3_seated->true_dist < seated->true_dist)) {
+                text = *wrapped3;
+                seated = wrapped3_seated;
             }
         }
     }

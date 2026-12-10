@@ -22,6 +22,26 @@ Box reach_box(const Item& item, Nm margin) {
 
 bool within_reach(const Box& first, const Box& second) { return first.x0 <= second.x1 && second.x0 <= first.x1 && first.y0 <= second.y1 && second.y0 <= first.y1; }
 
+Shape mask_dam_shape(const Shape& shape) {
+    if (shape.count != core_limit || shape.radius <= 0) return shape;
+    const Point c0 = shape.core[0], c1 = shape.core[1], c2 = shape.core[2], c3 = shape.core[core_limit - 1];
+    const double ux = static_cast<double>(c1.x - c0.x), uy = static_cast<double>(c1.y - c0.y);
+    const double vx = static_cast<double>(c3.x - c0.x), vy = static_cast<double>(c3.y - c0.y);
+    const double lu = std::hypot(ux, uy), lv = std::hypot(vx, vy);
+    if (lu <= 0.0 || lv <= 0.0) return shape;
+    const double rad = static_cast<double>(shape.radius);
+    const double dux = ux / lu * rad, duy = uy / lu * rad;
+    const double dvx = vx / lv * rad, dvy = vy / lv * rad;
+    Shape sharp;
+    sharp.core[0] = {c0.x + static_cast<Nm>(std::llround(-dux - dvx)), c0.y + static_cast<Nm>(std::llround(-duy - dvy))};
+    sharp.core[1] = {c1.x + static_cast<Nm>(std::llround(dux - dvx)), c1.y + static_cast<Nm>(std::llround(duy - dvy))};
+    sharp.core[2] = {c2.x + static_cast<Nm>(std::llround(dux + dvx)), c2.y + static_cast<Nm>(std::llround(duy + dvy))};
+    sharp.core[core_limit - 1] = {c3.x + static_cast<Nm>(std::llround(-dux + dvx)), c3.y + static_cast<Nm>(std::llround(-duy + dvy))};
+    sharp.count = core_limit;
+    sharp.radius = 0;
+    return sharp;
+}
+
 }
 
 Nm Rules::clearance(std::size_t first, std::size_t second) const { return std::max(classes.at(first).clearance, classes.at(second).clearance); }
@@ -280,15 +300,20 @@ bool Board::iso_allows(const std::string& owner, int net) const {
 
 bool Board::routable(int net, std::size_t layer) const {
     if (rules.layers[layer].kind != LayerKind::signal) return false;
-    const std::vector<char>& allowed = rules.classes[nets[static_cast<std::size_t>(net)].net_class].layers;
+    const Net& entry = nets[static_cast<std::size_t>(net)];
+    if (!entry.layers.empty() && entry.layers[layer] == 0) return false;
+    const std::vector<char>& allowed = rules.classes[entry.net_class].layers;
     return allowed.empty() || allowed[layer] != 0;
 }
 
 void Board::validate() const {
     rules.validate();
     if (outline.x1 <= outline.x0 || outline.y1 <= outline.y0) throw RouteError("route: the board outline is empty");
-    for (const Net& net : nets)
+    for (const Net& net : nets) {
         if (net.net_class >= rules.classes.size()) throw RouteError("route: net " + net.name + " names a class that is not stated");
+        if (!net.layers.empty() && net.layers.size() != rules.layers.size())
+            throw RouteError("route: net " + net.name + " must say for every copper layer whether its tracks may lie there, or say nothing");
+    }
     for (const Item& item : fixed) {
         if (item.first > item.last || item.last >= rules.layers.size()) throw RouteError("route: " + item.owner + " lies outside the layer stack");
         if (item.net != no_net && static_cast<std::size_t>(item.net) >= nets.size()) throw RouteError("route: " + item.owner + " names a net that is not stated");
@@ -557,7 +582,9 @@ bool World::clash(const Item& candidate, const Item& other) const {
         const Item& ko = candidate.kind == ItemKind::keepout ? candidate : other;
         const Item& cu = candidate.kind == ItemKind::keepout ? other : candidate;
         const bool inductor_sense_block = cu.sense && ko.owner.rfind("inductor_core_keepout_", 0) == 0;
-        if (board_.iso_allows(ko.owner, cu.net) && !inductor_sense_block) return false;
+        const bool inductor_opp_ref_via = cu.kind == ItemKind::via && cu.net != no_net && board_.references.count(cu.net) != 0 &&
+                                          ko.owner.rfind("inductor_opp_keepout_", 0) == 0;
+        if ((board_.iso_allows(ko.owner, cu.net) && !inductor_sense_block) || inductor_opp_ref_via) return false;
         return touching(candidate.shape, other.shape);
     }
     if (candidate.kind == ItemKind::via || other.kind == ItemKind::via) {
@@ -728,8 +755,10 @@ bool World::has_pad_mask_dam(const Item& drilled, Nm dam, Nm vip_inset) const {
             for (Nm row = low_row; row <= high_row; ++row)
                 for (const std::size_t id : smd_pad_grid_[base + static_cast<std::size_t>(column * grid_rows_ + row)]) {
                     const Item& other = items_[id];
-                    if (other.net != drilled.net || !within_reach(box, other.shape.bound())) continue;
-                    if (!apart(drilled.shape, other.shape, dam) && !contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius + vip_inset)) return false;
+                    if (other.net != drilled.net) continue;
+                    const Shape dam_shape = mask_dam_shape(other.shape);
+                    if (!within_reach(box, dam_shape.bound())) continue;
+                    if (!apart(drilled.shape, dam_shape, dam) && !contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius + vip_inset)) return false;
                 }
     }
     return true;

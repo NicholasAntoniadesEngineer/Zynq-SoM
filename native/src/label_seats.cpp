@@ -79,7 +79,7 @@ struct Subject {
     Face face = Face::top;
     Point at;
     Turn turn = Turn::none;
-    Box court, body;
+    Box court, body, own_body;
     bool silk = false, interface = false;
     Priority priority = Priority::passive_part;
     std::size_t pads = 0;
@@ -174,9 +174,10 @@ Subject subject_of(const PcbCheckInstance& instance, const PcbEmitPolicy& policy
     subject.at = {layout::to_nm(instance.x), layout::to_nm(instance.y)};
     subject.turn = layout::turn_of(instance.rotation);
     subject.court = layout::placed(box_of(*instance.mod->bbox), subject.at, subject.turn);
-    subject.body = instance.mod->body
-                       ? layout::united(subject.court, layout::placed(box_of(*instance.mod->body), subject.at, subject.turn))
-                       : subject.court;
+    subject.own_body = instance.mod->body
+                           ? layout::placed(box_of(*instance.mod->body), subject.at, subject.turn)
+                           : subject.court;
+    subject.body = layout::united(subject.court, subject.own_body);
     subject.silk = draws_reference(instance.mod->document);
     subject.interface = pcb_emission::interface_label_part(instance, policy);
     subject.priority = priority_of(instance, subject.interface);
@@ -250,15 +251,22 @@ std::optional<Block> blocker(const Occupancy& face, const Occupancy& other_face,
     const Box centre_box{centre.x, centre.y, centre.x, centre.y};
     const Nm centre_sq = layout::squared_gap(centre_box, subject.court);
     if (centre_sq > layout::squared(centre_reach)) return Block::nearer;
-    const Nm centre_dist = centre_sq > 0 ? static_cast<Nm>(std::ceil(std::sqrt(static_cast<double>(centre_sq)))) : Nm{0};
-    if (own_dist > 0 && face.first(layout::grown(label, own_dist + 1), [&](const Claim& claim) {
+    const Nm max_body_reach = static_cast<Nm>(constants::label_max_body_reach.value);
+    const Nm centre_body_sq = layout::squared_gap(centre_box, subject.own_body);
+    if (centre_body_sq > layout::squared(max_body_reach)) return Block::nearer;
+    const Nm own_body_sq = layout::squared_gap(label, subject.own_body);
+    const Nm ref_sq = std::max(own_sq, own_body_sq);
+    const Nm ref_dist = ref_sq > 0 ? static_cast<Nm>(std::ceil(std::sqrt(static_cast<double>(ref_sq)))) : Nm{0};
+    if (face.first(layout::grown(label, ref_dist + 1), [&](const Claim& claim) {
             return claim.block == Block::part && claim.owner != part &&
-                   layout::squared_gap(label, claim.box) <= own_sq;
+                   layout::squared_gap(label, claim.box) <= ref_sq;
         }))
         return Block::nearer;
-    if (centre_dist > 0 && face.first(layout::grown(centre_box, centre_dist + 1), [&](const Claim& claim) {
+    const Nm ref_centre_sq = std::max(centre_sq, centre_body_sq);
+    const Nm ref_centre_dist = ref_centre_sq > 0 ? static_cast<Nm>(std::ceil(std::sqrt(static_cast<double>(ref_centre_sq)))) : Nm{0};
+    if (face.first(layout::grown(centre_box, ref_centre_dist + 1), [&](const Claim& claim) {
             return claim.block == Block::part && claim.owner != part &&
-                   layout::squared_gap(centre_box, claim.box) < centre_sq;
+                   layout::squared_gap(centre_box, claim.box) < ref_centre_sq;
         }))
         return Block::nearer;
     return std::nullopt;

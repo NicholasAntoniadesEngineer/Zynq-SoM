@@ -37,6 +37,11 @@ namespace {
 
 inline constexpr std::size_t first_field = 1, second_field = 2, form_field = 3, turn_field = 3;
 const char* const foreign_group = "\x01layout-foreign-group";
+constexpr NamedConstant local_rail_max_parts{"local_rail_max_parts", 6, "parts", "policy",
+    "maximum connected parts on a non-ground power net treated as a local switched or point-of-load rail that retains placement pull"};
+constexpr NamedConstant local_rail_max_sheets{"local_rail_max_sheets", 2, "sheets", "policy",
+    "maximum sheets on a non-ground power net treated as a local switched or point-of-load rail that retains placement pull"};
+[[maybe_unused]] constexpr std::array layout_adapter_local_registry{local_rail_max_parts, local_rail_max_sheets};
 
 const SexprList* as_list(const Sexpr& node) { return std::get_if<SexprList>(&node.v); }
 
@@ -844,21 +849,35 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         for (const auto& [pad, net] : instance.pad_nets)
             if (!net.second.empty()) net_index.emplace(net.second, 0);
     std::map<std::string, std::set<std::string>> net_sheets;
-    for (const auto& instance : model.insts)
+    std::map<std::string, std::set<std::size_t>> net_parts;
+    for (std::size_t part_idx = 0; part_idx < model.insts.size(); ++part_idx) {
+        const auto& instance = model.insts[part_idx];
         for (const auto& [pad, net] : instance.pad_nets)
-            if (!net.second.empty()) net_sheets[net.second].insert(instance.sheet);
+            if (!net.second.empty()) {
+                net_sheets[net.second].insert(instance.sheet);
+                net_parts[net.second].insert(part_idx);
+            }
+    }
     const bool power_layer = std::any_of(board_stackup().copper.begin(), board_stackup().copper.end(), [](const CopperLayer& layer) { return layer.role == CopperRole::power; });
     for (auto& [name, index] : net_index) {
         index = problem.nets.size();
         const Category category = category_of(model, policy, options, name);
         const double clearance = category == Category::power ? policy.power_clearance : policy.default_clearance;
-        const bool poured = category == Category::power && power_layer && net_sheets[name].size() >= static_cast<std::size_t>(constants::rail_spread.value);
+        const bool is_ground = name == options.plane_net;
+        const bool local_rail = !is_ground && (category == Category::power || category == Category::plane) &&
+                                net_parts[name].size() <= static_cast<std::size_t>(local_rail_max_parts.value) &&
+                                net_sheets[name].size() <= static_cast<std::size_t>(local_rail_max_sheets.value);
+        const bool poured = !local_rail && category == Category::power && power_layer &&
+                            net_sheets[name].size() >= static_cast<std::size_t>(constants::rail_spread.value);
         const auto net_class = model.netclass_of.find(name);
         const auto class_geom = net_class != model.netclass_of.end() ? model.classes.find(net_class->second) : model.classes.end();
         const bool fast = options.intent.fast_nets.count(name) != 0 ||
                           (class_geom != model.classes.end() && class_geom->second.has_value());
-        const int pull = fast ? static_cast<int>(constants::fast_pull.value)
-                         : poured ? 0 : category == Category::power ? static_cast<int>(constants::power_pull.value) : 1;
+        const int pull = is_ground ? 0
+                         : fast ? static_cast<int>(constants::fast_pull.value)
+                         : local_rail ? (category == Category::power ? static_cast<int>(constants::power_pull.value) : 1)
+                         : poured ? 0
+                         : category == Category::power ? static_cast<int>(constants::power_pull.value) : 1;
         problem.nets.push_back({name, category, to_nm(clearance), {}, pull});
     }
 

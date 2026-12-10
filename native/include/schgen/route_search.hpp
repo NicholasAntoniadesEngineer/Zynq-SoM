@@ -150,6 +150,7 @@ struct SearchSetup {
     double greed = constants::search_greed.value;
     const GlobalGuide* guide = nullptr;
     bool strict_dam = true;
+    Nm min_track = 0;
 };
 
 struct Path {

@@ -374,8 +374,11 @@ struct Pending {
 class Search {
 public:
     Search(const World& world, const SearchSetup& setup, int net, bool guarded) : world_(world), setup_(setup), net_(net), board_(world.board()) {
-        const NetClass& entry = board_.rules.classes[board_.nets[static_cast<std::size_t>(net)].net_class];
-        const Nm base_track = !setup.sense.empty() && !board_.rules.classes.empty() ? std::min(entry.track, board_.rules.classes.front().track) : entry.track;
+        const Net& net_entry = board_.nets[static_cast<std::size_t>(net)];
+        const NetClass& entry = board_.rules.classes[net_entry.net_class];
+        const Nm base_track = !setup.sense.empty() && !board_.rules.classes.empty()
+                                  ? std::min(entry.track, board_.rules.classes.front().track)
+                                  : std::max({entry.track, net_entry.min_track, setup.min_track});
         half_ = (base_track + 1) / 2;
         needs_.assign(board_.rules.layers.size(), 0);
         halves_.assign(board_.rules.layers.size(), half_);
@@ -388,7 +391,11 @@ public:
         narrow_reach_ = std::max<Nm>(0, setup.neck - static_cast<Nm>(std::ceil(static_cast<double>(setup.pitch) * std::sqrt(2.0))));
         const ViaKind& kind = board_.rules.vias[entry.via];
         gang_via_half_ = kind.pad / 2;
-        const std::size_t gang = setup.amps > 0 ? vias_for(setup.amps, kind.drill) : 1;
+        std::size_t gang = setup.amps > 0 ? vias_for(setup.amps, kind.drill) : 1;
+        if (net_entry.bulk && setup.sense.empty() && !setup.narrowest &&
+            (setup.amps >= constants::power_redundant_via_amps.value || setup.min_track >= static_cast<Nm>(constants::bulk_rail_min_track.value))) {
+            gang = std::max(gang, static_cast<std::size_t>(constants::bulk_rail_min_vias.value));
+        }
         if (gang > 1) {
             const std::size_t columns = static_cast<std::size_t>(std::ceil(std::sqrt(static_cast<double>(gang)))), rows = (gang + columns - 1) / columns;
             const double pitch = static_cast<double>(kind.drill + board_.rules.hole_spacing);
@@ -460,7 +467,8 @@ public:
         Nm base = board_.rules.least_track;
         if (!setup_.narrowest && !board_.rules.classes.empty() && least >= board_.rules.classes.front().track)
             base = std::max(base, board_.rules.classes.front().track);
-        return (std::max(base, std::min(needs_[layer], least)) + 1) / 2;
+        const Nm req = std::max(needs_[layer], board_.nets[static_cast<std::size_t>(net_)].min_track);
+        return (std::max(base, std::min(req, least)) + 1) / 2;
     }
 
     bool shunned(const Item& probe) const {
@@ -768,7 +776,7 @@ public:
         if (known != drilled_.end()) return known->second;
         const Point at = point(hub);
         const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
-        const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
+        const Nm vip_inset = setup_.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : 0;
         std::array<Item, 2> probes;
         std::array<bool, 2> open{};
         for (std::size_t index = 0; index < probes.size(); ++index) {
@@ -777,7 +785,7 @@ public:
             probes[index] = via(board_, which > 0 ? net_ : partner_, beside(at, heading, by));
             const Item& probe = probes[index];
             open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe) &&
-                          (!setup_.strict_dam || world_.has_pad_mask_dam(probe, mask_dam, vip_inset));
+                          world_.has_pad_mask_dam(probe, mask_dam, vip_inset);
         }
         bool clear = open[0] && open[1];
         for (std::size_t index = 0; index < probes.size(); ++index) {
@@ -945,7 +953,7 @@ public:
             if (clashes) {
                 free = false;
                 for (const std::size_t id : found) blockers_.insert(id);
-            } else if (setup_.strict_dam && !dam_ok) {
+            } else if (!dam_ok) {
                 free = false;
             } else if (!world_.pierces_safely(probe)) {
                 free = false;
@@ -953,7 +961,6 @@ public:
                 val = val_free;
                 for (const std::size_t id : found) blockers_.insert(id);
                 if (!found.empty()) soft_drill_[key] = found;
-                if (!dam_ok) val = static_cast<std::uint8_t>(val | val_tight_dam);
             }
         }
         drill_.emplace(key, val);
@@ -1510,7 +1517,7 @@ public:
                 if (clashes) {
                     free = false;
                     for (const std::size_t id : arena.scratch) blockers_.insert(id);
-                } else if (setup_.strict_dam && !dam_ok) {
+                } else if (!dam_ok) {
                     free = false;
                 } else if (!world_.pierces_safely(probe)) {
                     free = false;
@@ -1522,7 +1529,6 @@ public:
                     } else {
                         val = val_free;
                     }
-                    if (!dam_ok) val = static_cast<std::uint8_t>(val | val_tight_dam);
                 }
             }
             arena.drill_gen[xy] = drill_s;
@@ -2117,7 +2123,7 @@ public:
                 if (clashes) {
                     free = false;
                     for (const std::size_t id : found) blockers_.insert(id);
-                } else if (setup_.strict_dam && !dam_ok) {
+                } else if (!dam_ok) {
                     free = false;
                 } else if (!world_.pierces_safely(probe)) {
                     free = false;
@@ -2129,7 +2135,6 @@ public:
                     } else {
                         val = val_free;
                     }
-                    if (!dam_ok) val = static_cast<std::uint8_t>(val | val_tight_dam);
                 }
             }
             arena.drill_gen[xy] = drill_s;
@@ -2144,10 +2149,10 @@ public:
             std::uint8_t& cached = arena.via_point_cache[key];
             if (cached != 0) return cached == 2;
             const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
-            const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
+            const Nm vip_inset = setup_.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : 0;
             const Item probe = via(board_, which > 0 ? net_ : partner_, pt);
             const bool ok = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe) &&
-                            (!setup_.strict_dam || world_.has_pad_mask_dam(probe, mask_dam, vip_inset)) && world_.pierces_safely(probe);
+                            world_.has_pad_mask_dam(probe, mask_dam, vip_inset) && world_.pierces_safely(probe);
             cached = ok ? 2 : 1;
             return ok;
         };
@@ -2786,13 +2791,14 @@ bool sound_path(const World& world, const SearchSetup& setup, const Path& path) 
 SearchSetup pitched_setup(const World& world, const SearchSetup& setup, int net) {
     if (!setup.sense.empty() || setup.narrowest) return setup;
     const Board& board = world.board();
-    const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class];
-    Nm width = entry.track;
+    const Net& net_entry = board.nets[static_cast<std::size_t>(net)];
+    const NetClass& entry = board.rules.classes[net_entry.net_class];
+    Nm width = std::max({entry.track, net_entry.min_track, setup.min_track});
     if (setup.amps > 0) {
         Nm least = 0;
         for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
             if (!board.routable(net, layer)) continue;
-            const Nm needed = std::max(entry.track, width_for(setup.amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size()));
+            const Nm needed = std::max(width, width_for(setup.amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size()));
             least = least == 0 ? needed : std::min(least, needed);
         }
         if (least > width) width = least;
@@ -3086,12 +3092,14 @@ void snap_path_end(const World& world, const SearchSetup& setup, int net, Path& 
 void widen_necked_path(const World& world, const SearchSetup& setup, int net, Path& path) {
     if (!setup.sense.empty() || path.items.empty()) return;
     const Board& board = world.board();
-    const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class];
+    const Net& net_entry = board.nets[static_cast<std::size_t>(net)];
+    const NetClass& entry = board.rules.classes[net_entry.net_class];
+    const Nm base_track = std::max({entry.track, net_entry.min_track, setup.min_track});
     const auto full_half_on = [&](std::size_t layer) -> Nm {
         Nm needs_layer = 0;
         if (setup.amps > 0 && layer < board.rules.layers.size() && board.routable(net, layer))
             needs_layer = width_for(setup.amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size());
-        return (std::max(entry.track, needs_layer) + 1) / 2;
+        return (std::max(base_track, needs_layer) + 1) / 2;
     };
     bool has_necked = false;
     for (const Item& item : path.items)
@@ -3354,8 +3362,11 @@ SearchResult find_path(const World& world, const SearchSetup& setup, int net, co
     if (!found.path) return found;
     if (found.path->items.size() > 1 && setup.sense.empty()) {
         const Board& board = world.board();
-        const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(net)].net_class];
-        if (!(setup.amps > 0 && vias_for(setup.amps, board.rules.vias[entry.via].drill) > 1)) {
+        const Net& net_entry = board.nets[static_cast<std::size_t>(net)];
+        const NetClass& entry = board.rules.classes[net_entry.net_class];
+        const bool bulk_gang = net_entry.bulk && !setup.narrowest &&
+                               (setup.amps >= constants::power_redundant_via_amps.value || setup.min_track >= static_cast<Nm>(constants::bulk_rail_min_track.value));
+        if (!(bulk_gang || (setup.amps > 0 && vias_for(setup.amps, board.rules.vias[entry.via].drill) > 1))) {
             const auto via_hits = [&](const Item& item, const std::vector<std::size_t>& set) {
                 if (item.kind != ItemKind::via) return false;
                 const Shape center = disc(item.shape.core[0], 0);
@@ -3596,8 +3607,7 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
     const Box pad_box = pad.shape.bound();
     const Nm ep_min = static_cast<Nm>(ep_vip_min_span.value);
     const Nm ep_sep = std::max({vk.pad + entry.clearance, vk.drill + board.rules.hole_spacing, (vk.drill + vk.pad) / 2 + board.rules.hole_clearance}) + 1;
-    std::vector<std::pair<bool, Nm>> tiers{{true, vip_inset_nm}, {true, 0}};
-    if (!setup.strict_dam) tiers.emplace_back(false, 0);
+    const std::array<std::pair<bool, Nm>, 2> tiers{{{true, vip_inset_nm}, {true, 0}}};
     for (const auto& [require_dam, vip_inset] : tiers) {
         if (board.rules.pad_vias && require_dam && vip_inset > 0 && pad.first == pad.last && board.references.count(net) != 0 &&
             pad_box.x1 - pad_box.x0 >= ep_min && pad_box.y1 - pad_box.y0 >= ep_min) {

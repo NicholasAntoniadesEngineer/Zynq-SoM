@@ -166,6 +166,15 @@ constexpr Point par_fixed{20 * unit, 15 * unit};
 constexpr Point par_p1{10 * unit, 8 * unit}, par_p2{30 * unit, 8 * unit};
 constexpr Point par_p3{10 * unit, 22 * unit}, par_p4{30 * unit, 22 * unit};
 constexpr Point par_p5{14 * unit, 15 * unit}, par_p6{26 * unit, 15 * unit};
+constexpr Nm local_board_w = 50 * unit, local_board_h = 40 * unit;
+constexpr Box local_module{18 * unit, 15 * unit, 32 * unit, 25 * unit};
+constexpr Nm local_edge_seat = 6 * unit / 5;
+constexpr Point local_conn_site{local_board_w - local_edge_seat, 20 * unit};
+constexpr Point local_switch_west{10 * unit, 20 * unit};
+constexpr Nm held_exit_reach = 6 * unit / 5, held_exit_via = 2 * unit / 5;
+constexpr Nm held_dot_gate = unit / 4, held_dot_pad = 3 * unit / 20;
+constexpr Nm held_passive_x = 172 * unit / 10;
+constexpr Nm tight_copper_clear = unit / 10, mask_dam = 3 * unit / 25;
 }
 
 void require(bool condition, const std::string& what) {
@@ -3774,8 +3783,271 @@ void parallel_squeeze_determinism() {
             "parallel squeeze_best leaves zero violations");
 }
 
+void local_switched_rail_pulls_switch_to_connector() {
+    {
+        schgen::Stackup stackup;
+        const double cu_mm = to_mm(fixture::outer_copper);
+        stackup.copper = {
+            {0, "F.Cu", schgen::CopperRole::signal, cu_mm, "L1"},
+            {1, "In1.Cu", schgen::CopperRole::ground, cu_mm, "L2"},
+            {2, "In2.Cu", schgen::CopperRole::power, cu_mm, "L3"},
+            {2 + 1, "B.Cu", schgen::CopperRole::signal, cu_mm, "L4"},
+        };
+        schgen::select_stackup(std::move(stackup));
+        const std::string two_pad_fp =
+            "(footprint \"R_0603\" (layer \"F.Cu\") "
+            "(fp_rect (start -1.0 -0.5) (end 1.0 0.5) (layer \"F.CrtYd\") (width 0.05)) "
+            "(pad \"1\" smd rect (at -0.75 0) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")) "
+            "(pad \"2\" smd rect (at 0.75 0) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")))";
+        const auto fp_ptr = schgen::pcb_check_footprint("lib.pretty/R_0603.kicad_mod", two_pad_fp);
+        schgen::PcbModel model;
+        model.board_w = to_mm(fixture::board_width);
+        model.board_h = to_mm(fixture::board_height);
+        schgen::PcbEmitPolicy policy = schgen::default_pcb_emit_policy();
+        policy.board_stem = "local_rail_test";
+        model.netclass_of["+5V_FAN"] = policy.power_class;
+        model.netclass_of["+5V"] = policy.power_class;
+        const auto add_inst = [&](const std::string& ref, const std::string& sheet, schgen::PartClass cls,
+                                  double x, double y, const std::string& n1, const std::string& n2) {
+            schgen::PcbCheckInstance inst;
+            inst.ref = ref;
+            inst.value = ref;
+            inst.footprint = "R_0603";
+            inst.sheet = sheet;
+            inst.side = "top";
+            inst.x = x;
+            inst.y = y;
+            inst.mod = fp_ptr;
+            inst.part_class = cls;
+            inst.height = schgen::PartHeight{1.0, "test"};
+            if (!n1.empty()) inst.pad_nets["1"] = {1, n1};
+            if (!n2.empty()) inst.pad_nets["2"] = {2, n2};
+            model.insts.push_back(std::move(inst));
+        };
+        const double step_mm = to_mm(fixture::construct_reach);
+        add_inst("U1", "fan", schgen::PartClass::integrated_circuit, step_mm * 2, step_mm * 2, "+5V", "+5V_FAN");
+        add_inst("J1", "fan", schgen::PartClass::connector, step_mm * 2 + step_mm, step_mm * 2, "+5V_FAN", "GND");
+        add_inst("C1", "fan", schgen::PartClass::capacitor, step_mm * 2 + step_mm * 2, step_mm * 2, "+5V_FAN", "GND");
+        add_inst("C2", "pwr", schgen::PartClass::capacitor, step_mm * 2, step_mm * 2 + step_mm, "+5V", "GND");
+        add_inst("C3", "aux", schgen::PartClass::capacitor, step_mm * 2 + step_mm, step_mm * 2 + step_mm, "+5V", "GND");
+        AdapterOptions opts;
+        opts.density.board = 2;
+        opts.plane_net = "GND";
+        opts.edge_clearance = to_mm(fixture::copper_clearance);
+        const ModelBinding bound = bind_model(model, policy, nullptr, opts);
+        const auto pull_of = [&](const std::string& name) {
+            for (const Net& net : bound.problem.nets)
+                if (net.name == name) return net.pull;
+            throw std::runtime_error("missing net " + name);
+        };
+        require(pull_of("+5V_FAN") > 0, "local switched power rail gets positive net.pull in bind_model");
+        require(pull_of("GND") == 0, "ground plane net keeps zero pull in bind_model");
+        require(pull_of("+5V") == 0, "wide multi-sheet distributed power rail keeps zero pull in bind_model");
+    }
+    {
+        Scene scene;
+        scene.problem.board.width = fixture::local_board_w;
+        scene.problem.board.height = fixture::local_board_h;
+        scene.problem.board.module_core = fixture::local_module;
+        scene.problem.board.module_body = fixture::local_module;
+        scene.problem.rules.compare_guard = 1;
+        const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+        Part& conn = scene.add("J1", "fan", smd, fixture::local_conn_site);
+        conn.connector = true;
+        conn.edge = EdgeRule{{1, 0}, {1, 0}, fixture::edge_reach, fixture::local_edge_seat};
+        scene.add("U1", "fan", smd, fixture::local_switch_west);
+        const auto local_rail = scene.net("+5V_FAN", Category::power);
+        scene.problem.nets[local_rail].pull = static_cast<int>(constants::power_pull.value);
+        scene.connect(local_rail, 0);
+        scene.connect(local_rail, 1);
+        Kernel kernel(scene.problem, scene.placement);
+        require(kernel.violations().empty(), "arrange scene starts legal");
+        const Nm before_gap = std::abs(kernel.placement()[1].at.x - kernel.placement()[0].at.x);
+        SqueezeOptions opts = default_squeeze();
+        opts.first_step = fixture::unit;
+        opts.last_step = fixture::unit / 2;
+        opts.workers = 1;
+        (void)arrange(kernel, opts);
+        const Nm after_gap = std::abs(kernel.placement()[1].at.x - kernel.placement()[0].at.x);
+        require(kernel.violations().empty(), "arrange with local switched power rail leaves zero violations");
+        require(kernel.placement()[1].at.x > fixture::local_module.x1 && after_gap < before_gap,
+                "arrange pulls the load-switch cluster across to the east side beside its sheet connector");
+    }
+    {
+        Scene scene;
+        scene.problem.board.width = fixture::local_board_w;
+        scene.problem.board.height = fixture::local_board_h;
+        scene.problem.rules.compare_guard = 1;
+        const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+        Part& conn = scene.add("J1", "fan", smd, fixture::local_conn_site);
+        conn.connector = true;
+        conn.edge = EdgeRule{{1, 0}, {1, 0}, fixture::edge_reach, fixture::local_edge_seat};
+        scene.add("U1", "fan", smd, fixture::local_switch_west);
+        const auto local_rail = scene.net("+5V_FAN", Category::power);
+        scene.problem.nets[local_rail].pull = 1;
+        scene.connect(local_rail, 0);
+        scene.connect(local_rail, 1);
+        Kernel kernel(scene.problem, scene.placement);
+        const Nm before_gap = std::abs(kernel.placement()[1].at.x - kernel.placement()[0].at.x);
+        const DrawReport drawn = draw_in(kernel);
+        const Nm after_gap = std::abs(kernel.placement()[1].at.x - kernel.placement()[0].at.x);
+        require(drawn.moved > 0 && after_gap < before_gap && kernel.violations().empty(),
+                "draw_in pulls load-switch cluster directly toward its sheet edge connector");
+    }
+}
+
+void test_point_banned_opposite_hot_ic_and_inductor() {
+    const auto smd_fp = [](Scene& scene) {
+        return scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    };
+    const auto tp_fp_of = [](Scene& scene) {
+        return scene.footprint("tp", square_variant(fixture::pad_half, 1, false));
+    };
+    {
+        Scene scene;
+        const auto ic_fp = scene.footprint("ic", square_variant(fixture::chip_half, fixture::row_pins, false));
+        const auto tp_fp = tp_fp_of(scene);
+        Part& ic = scene.add("U1", "buck", ic_fp, fixture::subject_site);
+        ic.part_class = schgen::PartClass::integrated_circuit;
+        ic.thermal_hot = true;
+        Part& tp = scene.add("TP1", "buck", tp_fp, fixture::subject_site, Face::bottom);
+        tp.part_class = schgen::PartClass::test_point;
+        tp.field_sensitive = false;
+        require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+                "same-sheet test point overlapping opposite-face thermal_hot IC triggers Breach::overlap");
+        scene.placement.back().at = fixture::remote_site;
+        const Kernel apart(scene.problem, scene.placement);
+        require(apart.violations().empty(), "test point clear of opposite-face thermal_hot IC is legal");
+        const auto refused = apart.rejection(1, {fixture::subject_site, Turn::none, Face::bottom});
+        require(refused && refused->kind == Breach::overlap,
+                "moving a test point under an opposite-face thermal_hot IC is rejected with Breach::overlap");
+    }
+    {
+        Scene scene;
+        const auto ind_fp = smd_fp(scene);
+        const auto tp_fp = tp_fp_of(scene);
+        Part& ind = scene.add("L1", "buck", ind_fp, fixture::subject_site);
+        ind.part_class = schgen::PartClass::inductor;
+        ind.field_source = true;
+        Part& tp = scene.add("TP1", "buck", tp_fp, fixture::subject_site, Face::bottom);
+        tp.part_class = schgen::PartClass::test_point;
+        tp.field_sensitive = false;
+        require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+                "same-sheet test point overlapping opposite-face field_source inductor triggers Breach::overlap");
+        scene.placement.back().at = fixture::remote_site;
+        const Kernel apart(scene.problem, scene.placement);
+        require(apart.violations().empty(), "test point clear of opposite-face field_source inductor is legal");
+        const auto refused = apart.rejection(1, {fixture::subject_site, Turn::none, Face::bottom});
+        require(refused && refused->kind == Breach::overlap,
+                "moving a test point under an opposite-face field_source inductor is rejected with Breach::overlap");
+    }
+    {
+        Scene scene;
+        const auto ind_fp = smd_fp(scene);
+        const auto cap_fp = smd_fp(scene);
+        Part& ind = scene.add("L1", "buck", ind_fp, fixture::subject_site);
+        ind.part_class = schgen::PartClass::inductor;
+        ind.field_source = true;
+        Part& cap = scene.add("C1", "buck", cap_fp, fixture::subject_site, Face::bottom);
+        cap.part_class = schgen::PartClass::capacitor;
+        cap.field_sensitive = false;
+        require(Kernel(scene.problem, scene.placement).violations().empty(),
+                "non-sensitive 2-pin capacitor under an opposite-face field_source inductor remains legal");
+    }
+}
+
+void held_together_passive_cannot_block_foreign_pin_exit() {
+    Variant tiny;
+    tiny.gate_box = {-fixture::held_dot_gate, -fixture::held_dot_gate, fixture::held_dot_gate, fixture::held_dot_gate};
+    tiny.body_box = tiny.gate_box;
+    tiny.court_boxes.push_back(tiny.gate_box);
+    tiny.pads.push_back({"1", {0, 0}, {-fixture::held_dot_pad, -fixture::held_dot_pad, fixture::held_dot_pad, fixture::held_dot_pad}, false, 0});
+    tiny.pad_hull = tiny.pads.front().box;
+    index_names(tiny);
+
+    Scene scene;
+    scene.problem.rules.copper_clearance = fixture::escape_clearance;
+    scene.problem.rules.exit_width = fixture::escape_track;
+    scene.problem.rules.exit_via = fixture::held_exit_via;
+    scene.problem.rules.exit_reach = fixture::held_exit_reach;
+    scene.problem.rules.exit_crowd = fixture::escape_track + 2 * fixture::escape_clearance;
+    scene.problem.rules.exit_pins = static_cast<std::size_t>(2 * fixture::row_pins);
+    const auto chip_fp = scene.footprint("qfn", row_chip());
+    const auto dot_fp = scene.footprint("tiny", tiny);
+    const auto net_a = scene.net("NET_A", Category::signal);
+    const auto net_b = scene.net("NET_B", Category::signal);
+    const auto net_c = scene.net("NET_C", Category::signal);
+    const auto net_d = scene.net("NET_D", Category::signal);
+    scene.add("U1", "reg", chip_fp, fixture::chip_site);
+    const Point own_pin_site{fixture::held_passive_x, fixture::chip_site.y + fixture::row_start + fixture::row_pitch};
+    const Point foreign_pin_site{fixture::held_passive_x, fixture::chip_site.y + fixture::row_start + 2 * fixture::row_pitch};
+    scene.add("R1", "reg", dot_fp, own_pin_site);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(0, 0, net_c);
+    wire(0, 1, net_a);
+    wire(0, 2, net_b);
+    wire(0, 2 + 1, net_d);
+    wire(1, 0, net_a);
+    scene.problem.reserves.push_back(
+        {grown(Box{fixture::chip_site.x, fixture::chip_site.y, fixture::chip_site.x, fixture::chip_site.y},
+               fixture::wall_long),
+         {0, 1}, "shared field", true, true});
+    Kernel legal_kernel(scene.problem, scene.placement);
+    require(legal_kernel.violations().empty(),
+            "held_together passive on same net is permitted directly ahead of its own IC pin");
+    scene.placement[1].at = foreign_pin_site;
+    const Kernel blocked_kernel(scene.problem, scene.placement);
+    const auto found = blocked_kernel.breach(1);
+    require(found && found->kind == Breach::exit && found->other == 0,
+            "held_together passive blocking a foreign-net pin straight exit breaches Breach::exit");
+    require(has(blocked_kernel.violations(), Breach::exit),
+            "held_together passive blocking a foreign-net pin straight exit is reported in violations");
+    require(legal_kernel.release(1), "releasing passive from shared field succeeds");
+    const auto refused = legal_kernel.rejection(1, {foreign_pin_site, Turn::none, Face::top});
+    require(refused && refused->kind == Breach::exit,
+            "moving released passive into a foreign-net pin straight exit is rejected with Breach::exit");
+
+    Scene dam_scene;
+    dam_scene.problem.rules.copper_clearance = fixture::tight_copper_clear;
+    dam_scene.problem.rules.exit_width = fixture::escape_track;
+    dam_scene.problem.rules.exit_via = fixture::escape_via;
+    dam_scene.problem.rules.exit_drill = fixture::escape_drill;
+    dam_scene.problem.rules.exit_reach = fixture::escape_via + fixture::tight_copper_clear;
+    dam_scene.problem.rules.exit_crowd = fixture::escape_track + 2 * fixture::tight_copper_clear;
+    dam_scene.problem.rules.exit_pins = static_cast<std::size_t>(2 * fixture::row_pins);
+    const auto dam_chip_fp = dam_scene.footprint("qfn", row_chip());
+    const auto dam_dot_fp = dam_scene.footprint("tiny", tiny);
+    const auto gnd = dam_scene.net("GND", Category::plane);
+    const auto sa = dam_scene.net("SIG_A", Category::signal);
+    const auto sb = dam_scene.net("SIG_B", Category::signal);
+    const auto other = dam_scene.net("OTHER", Category::signal);
+    dam_scene.problem.rules.via_net = static_cast<int>(gnd);
+    dam_scene.add("U2", "reg", dam_chip_fp, fixture::chip_site);
+    const auto wire_dam = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        dam_scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        dam_scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire_dam(0, 0, sa);
+    wire_dam(0, 1, gnd);
+    wire_dam(0, 2, gnd);
+    wire_dam(0, 2 + 1, sb);
+    const Point pin_centre{fixture::chip_site.x - fixture::chip_half,
+                           fixture::chip_site.y + fixture::row_start + fixture::row_pitch};
+    const Nm dam_in_dist = fixture::row_reach + fixture::escape_via / 2 + fixture::mask_dam;
+    dam_scene.add("R2", "reg", dam_dot_fp, {pin_centre.x + dam_in_dist, pin_centre.y}, Face::bottom);
+    wire_dam(1, 0, other);
+    require(has(Kernel(dam_scene.problem, dam_scene.placement).violations(), Breach::exit),
+            "inward fanout via seat preserves at least 0.12 mm solder-mask dam standoff when copper clearance is tighter");
+}
+
 int main() {
     try {
+        local_switched_rail_pulls_switch_to_connector();
+        test_point_banned_opposite_hot_ic_and_inductor();
+        held_together_passive_cannot_block_foreign_pin_exit();
         evict_tries_skips_ic_overlap();
         hot_loop_input_cap_beats_bias_resistor();
         divider_and_gate_drive_sibling_park_reseat();

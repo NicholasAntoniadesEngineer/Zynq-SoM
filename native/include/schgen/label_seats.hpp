@@ -31,6 +31,8 @@ inline constexpr NamedConstant label_centre_reach{"label_centre_reach", 2.5e6, "
     "maximum Euclidean distance from label centre to own courtyard"};
 inline constexpr NamedConstant label_centre_reach_fallback{"label_centre_reach_fallback", 3.5e6, "nm", "policy",
     "fallback maximum Euclidean distance from label centre to own courtyard in tiered seating so 5 to 7 character refdes can seat tightly beside their part"};
+inline constexpr NamedConstant label_max_body_reach{"label_max_body_reach", 3500000, "nm", "policy",
+    "maximum Euclidean distance from label centre to its part's actual body so oversized mating courtyards cannot push a label onto a neighbouring component"};
 inline constexpr NamedConstant title_indent{"title_indent", 4.0, "mm", "policy",
     "distance of the module title's left end from the module's left edge, inside the outline and past its corner mark"};
 inline constexpr NamedConstant title_rise{"title_rise", 1.2, "mm", "policy",
@@ -69,7 +71,8 @@ inline constexpr NamedConstant descriptor_tight_reach{"descriptor_tight_reach", 
     "maximum distance from a connector or switch courtyard for a tightly anchored silkscreen descriptor"};
 inline constexpr std::array label_registry{label_height, label_margin, label_guard, label_inset,
                                            label_step, label_reach, label_centre_reach,
-                                           label_centre_reach_fallback, title_indent, title_rise, recorded_indent,
+                                           label_centre_reach_fallback, label_max_body_reach, title_indent,
+                                           title_rise, recorded_indent,
                                            recorded_rise, title_height, min_silk_segment, silk_clip_guard,
                                            silk_stroke_ratio, silk_default_stroke, silk_clip_epsilon,
                                            descriptor_height, descriptor_max_reach, descriptor_step, descriptor_gap,

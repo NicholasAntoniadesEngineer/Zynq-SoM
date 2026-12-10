@@ -5,11 +5,13 @@
 #include "schgen/pack_precision.hpp"
 #include "schgen/pack_grid_precision.hpp"
 #include "schgen/board_decision_policy.hpp"
+#include "schgen/named_constant.hpp"
 
 #include "schgen/quantize.hpp"
 #include "schgen/turn.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstddef>
@@ -1108,13 +1110,18 @@ namespace {
 // Search the free-space arrangement only after the fast sampled search fails.
 // At each obstacle Y event, merge forbidden X intervals and choose the closest
 // point in a remaining gap. Unlike rings, this covers narrow unsampled gaps.
+constexpr NamedConstant refdes_max_reach_mm{"refdes_max_reach_mm", 5.0, "mm", "policy",
+    "maximum outward distance from a part courtyard searched by sweep_clear_refdes so declutter never teleports a reference label across the board"};
+[[maybe_unused]] constexpr std::array pack_refdes_registry{refdes_max_reach_mm};
+
 std::optional<ClearLabel> sweep_clear_refdes(const Box4& court, const std::string& ref,
     double size, const SilkBoxIndex& occupied, const SilkBoxIndex& placed,
     const Box4& bounds, double pad, QuantizationCounts* counts) {
     const auto shape=text_box(ref,0,0,size,.15);
     const double hx=(shape.x1-shape.x0)/2+pad, hy=(shape.y1-shape.y0)/2+pad;
-    const double xmin=bounds.x0+hx, xmax=bounds.x1-hx;
-    const double ymin=bounds.y0+hy, ymax=bounds.y1-hy;
+    const double max_reach=refdes_max_reach_mm.value;
+    const double xmin=std::max(bounds.x0+hx,court.x0-max_reach), xmax=std::min(bounds.x1-hx,court.x1+max_reach);
+    const double ymin=std::max(bounds.y0+hy,court.y0-max_reach), ymax=std::min(bounds.y1-hy,court.y1+max_reach);
     if(xmin>xmax || ymin>ymax) return std::nullopt;
     const double cx=(court.x0+court.x1)/2, cy=(court.y0+court.y1)/2;
     std::vector<Box4> obstacles=occupied.boxes();
@@ -1144,6 +1151,9 @@ std::optional<ClearLabel> sweep_clear_refdes(const Box4& court, const std::strin
         if(left<=xmax) xs.push_back(std::clamp(cx,left,xmax));
         std::stable_sort(xs.begin(),xs.end(),[&](double a,double b){return std::abs(a-cx)<std::abs(b-cx);});
         for(double x:xs) {
+            const double gap_x=std::max({court.x0-x,x-court.x1,0.0});
+            const double gap_y=std::max({court.y0-y,y-court.y1,0.0});
+            if(std::hypot(gap_x,gap_y)>max_reach) continue;
             const auto box=text_box(ref,x,y,size,.15);
             const Box4 padded{box.x0-pad,box.y0-pad,box.x1+pad,box.y1+pad};
             if(!occupied.hits(padded,counts) && !placed.hits(padded,counts))

@@ -106,6 +106,9 @@ struct Net {
     std::string name;
     std::size_t net_class = 0;
     bool bound = false;
+    std::vector<char> layers = {};
+    Nm min_track = 0;
+    bool bulk = false;
 };
 
 struct Item;
