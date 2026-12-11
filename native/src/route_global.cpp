@@ -31,43 +31,220 @@ bool GlobalGuide::on(const std::vector<std::uint32_t>& way, Point at, std::size_
 }
 
 std::vector<double> GlobalGuide::to_go(const std::vector<std::uint32_t>& way, const std::vector<std::uint32_t>& goals, const std::vector<char>& usable, double via_cells) const {
-    const std::size_t cells = columns * rows, count = cells * usable.size();
+    const std::size_t cells = columns * rows, layers = usable.size(), count = cells * layers;
     std::vector<double> field(count, std::numeric_limits<double>::infinity());
-    using Open = std::pair<double, std::uint32_t>;
-    std::priority_queue<Open, std::vector<Open>, std::greater<Open>> open;
-    for (const std::uint32_t goal : goals)
-        if (goal < count && field[goal] > 0) {
-            field[goal] = 0;
-            open.push({0.0, goal});
+    if (count == 0) return field;
+    struct HeapItem {
+        double cost = 0.0;
+        std::uint32_t node = 0;
+    };
+    struct GuideScratch {
+        std::vector<HeapItem> heap;
+        std::vector<double> cell_weight;
+        double weight_base = 0.0;
+        std::vector<std::uint32_t> via_stamp;
+        std::uint32_t epoch = 0;
+        std::vector<std::size_t> usable_offsets;
+        std::vector<char> active_slots;
+    };
+    thread_local GuideScratch scratch;
+    constexpr std::size_t arity = static_cast<std::size_t>(constants::guide_heap_arity.value);
+    const auto heap_push = [&](HeapItem entry) {
+        std::size_t i = scratch.heap.size();
+        scratch.heap.push_back(entry);
+        while (i > 0) {
+            const std::size_t p = (i - 1) / arity;
+            if (!(entry.cost < scratch.heap[p].cost)) break;
+            scratch.heap[i] = scratch.heap[p];
+            i = p;
         }
+        scratch.heap[i] = entry;
+    };
+    const auto heap_pop = [&]() -> HeapItem {
+        const HeapItem top = scratch.heap.front();
+        const HeapItem last = scratch.heap.back();
+        scratch.heap.pop_back();
+        const std::size_t n = scratch.heap.size();
+        if (n > 0) {
+            std::size_t i = 0;
+            for (;;) {
+                const std::size_t first = i * arity + 1;
+                if (first >= n) break;
+                std::size_t best = first;
+                const std::size_t end = std::min(n, first + arity);
+                for (std::size_t c = first + 1; c < end; ++c)
+                    if (scratch.heap[c].cost < scratch.heap[best].cost) best = c;
+                if (!(scratch.heap[best].cost < last.cost)) break;
+                scratch.heap[i] = scratch.heap[best];
+                i = best;
+            }
+            scratch.heap[i] = last;
+        }
+        return top;
+    };
+    scratch.heap.clear();
+    scratch.active_slots.assign(layers, 0);
+    std::size_t min_c = columns, max_c = 0, min_r = rows, max_r = 0;
+    bool any_goal = false;
+    for (const std::uint32_t goal : goals)
+        if (goal < count && field[goal] > 0.0) {
+            field[goal] = 0.0;
+            heap_push({0.0, goal});
+            any_goal = true;
+            const std::size_t slot = goal / cells;
+            const std::size_t xy = goal - slot * cells;
+            const std::size_t row = xy / columns, col = xy - row * columns;
+            scratch.active_slots[slot] = 1;
+            min_c = std::min(min_c, col);
+            max_c = std::max(max_c, col);
+            min_r = std::min(min_r, row);
+            max_r = std::max(max_r, row);
+        }
+    if (!any_goal) return field;
+    scratch.usable_offsets.clear();
+    bool goal_on_usable = false;
+    for (std::size_t slot = 0; slot < layers; ++slot)
+        if (usable[slot]) {
+            scratch.usable_offsets.push_back(slot * cells);
+            if (scratch.active_slots[slot]) goal_on_usable = true;
+        }
+    if (goal_on_usable)
+        for (std::size_t slot = 0; slot < layers; ++slot)
+            if (usable[slot]) scratch.active_slots[slot] = 1;
     const double off = constants::stray_ratio.value, slant = std::sqrt(2.0);
-    std::vector<double> cell_weight(count, off);
+    if (scratch.cell_weight.size() < count || scratch.weight_base != off) {
+        scratch.cell_weight.assign(count, off);
+        scratch.weight_base = off;
+    }
     for (const std::uint32_t node : way)
-        if (node < count) cell_weight[node] = 1.0;
-    while (!open.empty()) {
-        const auto [cost, at] = open.top();
-        open.pop();
-        if (cost > field[at]) continue;
-        const std::size_t column = at % columns, row = (at / columns) % rows, slot = at / cells;
-        const double here = cell_weight[at];
-        for (int down = -1; down <= 1; ++down)
-            for (int across = -1; across <= 1; ++across) {
-                const std::int64_t beside = static_cast<std::int64_t>(column) + across, below = static_cast<std::int64_t>(row) + down;
-                if ((down == 0 && across == 0) || beside < 0 || below < 0 || beside >= static_cast<std::int64_t>(columns) || below >= static_cast<std::int64_t>(rows)) continue;
-                const std::uint32_t next = static_cast<std::uint32_t>((slot * rows + static_cast<std::size_t>(below)) * columns + static_cast<std::size_t>(beside));
-                const double step = cost + (down != 0 && across != 0 ? slant : 1.0) * (here + cell_weight[next]) / 2;
-                if (step < field[next]) {
-                    field[next] = step;
-                    open.push({step, next});
+        if (node < count) {
+            scratch.cell_weight[node] = 1.0;
+            const std::size_t slot = node / cells;
+            const std::size_t xy = node - slot * cells;
+            const std::size_t row = xy / columns, col = xy - row * columns;
+            min_c = std::min(min_c, col);
+            max_c = std::max(max_c, col);
+            min_r = std::min(min_r, row);
+            max_r = std::max(max_r, row);
+        }
+    const std::size_t c0 = min_c > 0 ? min_c - 1 : 0, c1 = std::min(columns - 1, max_c + 1);
+    const std::size_t r0 = min_r > 0 ? min_r - 1 : 0, r1 = std::min(rows - 1, max_r + 1);
+    if (scratch.via_stamp.size() < cells) {
+        scratch.via_stamp.assign(cells, 0);
+        scratch.epoch = 0;
+    }
+    if (++scratch.epoch == 0) {
+        std::fill(scratch.via_stamp.begin(), scratch.via_stamp.end(), 0);
+        scratch.epoch = 1;
+    }
+    const std::uint32_t epoch = scratch.epoch;
+    double* const f = field.data();
+    const double* const w = scratch.cell_weight.data();
+    const std::uint32_t stride = static_cast<std::uint32_t>(columns);
+    while (!scratch.heap.empty()) {
+        const HeapItem cur = heap_pop();
+        const double cost = cur.cost;
+        const std::uint32_t at = cur.node;
+        if (cost > f[at]) continue;
+        const std::size_t slot = at / cells;
+        const std::size_t xy = at - slot * cells;
+        const std::size_t row = xy / columns, column = xy - row * columns;
+        const double here = w[at];
+        const bool has_l = column > c0, has_r = column < c1, has_u = row > r0, has_d = row < r1;
+        const auto relax_card = [&](std::uint32_t next) {
+            const double step = cost + (here + w[next]) / 2.0;
+            if (step < f[next]) {
+                f[next] = step;
+                heap_push({step, next});
+            }
+        };
+        const auto relax_diag = [&](std::uint32_t next) {
+            const double step = cost + slant * (here + w[next]) / 2.0;
+            if (step < f[next]) {
+                f[next] = step;
+                heap_push({step, next});
+            }
+        };
+        if (has_u) {
+            const std::uint32_t up = at - stride;
+            if (has_l) relax_diag(up - 1);
+            relax_card(up);
+            if (has_r) relax_diag(up + 1);
+        }
+        if (has_l) relax_card(at - 1);
+        if (has_r) relax_card(at + 1);
+        if (has_d) {
+            const std::uint32_t dn = at + stride;
+            if (has_l) relax_diag(dn - 1);
+            relax_card(dn);
+            if (has_r) relax_diag(dn + 1);
+        }
+        if (!usable[slot] || scratch.via_stamp[xy] == epoch) continue;
+        scratch.via_stamp[xy] = epoch;
+        const double via_step = cost + via_cells;
+        for (const std::size_t base_off : scratch.usable_offsets) {
+            const std::uint32_t next = static_cast<std::uint32_t>(base_off + xy);
+            if (via_step < f[next]) {
+                f[next] = via_step;
+                heap_push({via_step, next});
+            }
+        }
+    }
+    for (const std::uint32_t node : way)
+        if (node < count) scratch.cell_weight[node] = off;
+    if (c0 > 0 || c1 + 1 < columns || r0 > 0 || r1 + 1 < rows) {
+        const double card_step = off, diag_step = slant * off;
+        for (std::size_t slot = 0; slot < layers; ++slot) {
+            if (!scratch.active_slots[slot]) continue;
+            double* const plane = f + slot * cells;
+            const auto relax_above = [&](std::size_t row, std::size_t col) {
+                double best = plane[row * columns + col];
+                const std::size_t prev = (row - 1) * columns;
+                best = std::min(best, plane[prev + col] + card_step);
+                if (col > 0) best = std::min(best, plane[prev + col - 1] + diag_step);
+                if (col + 1 < columns) best = std::min(best, plane[prev + col + 1] + diag_step);
+                plane[row * columns + col] = best;
+            };
+            const auto relax_below = [&](std::size_t row, std::size_t col) {
+                double best = plane[row * columns + col];
+                const std::size_t nxt = (row + 1) * columns;
+                best = std::min(best, plane[nxt + col] + card_step);
+                if (col > 0) best = std::min(best, plane[nxt + col - 1] + diag_step);
+                if (col + 1 < columns) best = std::min(best, plane[nxt + col + 1] + diag_step);
+                plane[row * columns + col] = best;
+            };
+            for (std::size_t row = r0; row < rows; ++row) {
+                const std::size_t base_row = row * columns;
+                if (row <= r1) {
+                    if (row > 0) {
+                        for (std::size_t col = 0; col < c0; ++col) relax_above(row, col);
+                        for (std::size_t col = c1 + 1; col < columns; ++col) relax_above(row, col);
+                    }
+                    for (std::size_t col = c0; col > 0; --col) plane[base_row + col - 1] = std::min(plane[base_row + col - 1], plane[base_row + col] + card_step);
+                    for (std::size_t col = c1 + 1; col < columns; ++col) plane[base_row + col] = std::min(plane[base_row + col], plane[base_row + col - 1] + card_step);
+                } else {
+                    if (row > 0)
+                        for (std::size_t col = 0; col < columns; ++col) relax_above(row, col);
+                    for (std::size_t col = 1; col < columns; ++col) plane[base_row + col] = std::min(plane[base_row + col], plane[base_row + col - 1] + card_step);
+                    for (std::size_t col = columns - 1; col > 0; --col) plane[base_row + col - 1] = std::min(plane[base_row + col - 1], plane[base_row + col] + card_step);
                 }
             }
-        if (!usable[slot]) continue;
-        for (std::size_t other = 0; other < usable.size(); ++other) {
-            if (other == slot || !usable[other]) continue;
-            const std::uint32_t next = static_cast<std::uint32_t>((other * rows + row) * columns + column);
-            if (cost + via_cells < field[next]) {
-                field[next] = cost + via_cells;
-                open.push({cost + via_cells, next});
+            for (std::size_t r_step = r1 + 1; r_step-- > 0;) {
+                const std::size_t row = r_step;
+                const std::size_t base_row = row * columns;
+                if (row >= r0) {
+                    if (row + 1 < rows) {
+                        for (std::size_t col = 0; col < c0; ++col) relax_below(row, col);
+                        for (std::size_t col = c1 + 1; col < columns; ++col) relax_below(row, col);
+                    }
+                    for (std::size_t col = c0; col > 0; --col) plane[base_row + col - 1] = std::min(plane[base_row + col - 1], plane[base_row + col] + card_step);
+                    for (std::size_t col = c1 + 1; col < columns; ++col) plane[base_row + col] = std::min(plane[base_row + col], plane[base_row + col - 1] + card_step);
+                } else {
+                    if (row + 1 < rows)
+                        for (std::size_t col = 0; col < columns; ++col) relax_below(row, col);
+                    for (std::size_t col = 1; col < columns; ++col) plane[base_row + col] = std::min(plane[base_row + col], plane[base_row + col - 1] + card_step);
+                    for (std::size_t col = columns - 1; col > 0; --col) plane[base_row + col - 1] = std::min(plane[base_row + col - 1], plane[base_row + col] + card_step);
+                }
             }
         }
     }

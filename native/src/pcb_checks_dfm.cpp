@@ -51,12 +51,14 @@ constexpr NamedConstant dfm_min_ring_search{"dfm_min_ring_search", 8, "cells", "
     "maximum expanding spatial ring radius before falling back to full scan for nearest ground return"};
 constexpr NamedConstant dfm_default_roundrect_ratio{"dfm_default_roundrect_ratio", 0.25, "ratio", "standard",
     "default KiCad corner radius ratio of a roundrect pad when roundrect_rratio is omitted"};
+constexpr NamedConstant dfm_tjunc_tol_mm{"dfm_tjunc_tol_mm", 0.005, "mm", "policy",
+    "maximum centerline-to-segment distance for a valid mid-segment copper T-junction"};
 [[maybe_unused]] constexpr std::array pcb_dfm_internal_registry{
     dfm_cell_mm, dfm_geom_eps_mm, dfm_anchor_tol_mm, dfm_rad_to_deg,
     dfm_deg_to_rad, dfm_default_text_size_mm, dfm_default_stroke_mm,
     dfm_text_stroke_ratio, dfm_multiline_pitch, dfm_utf8_cont_mask,
     dfm_utf8_cont_value, dfm_report_decimals, dfm_angle_decimals,
-    dfm_min_ring_search, dfm_default_roundrect_ratio};
+    dfm_min_ring_search, dfm_default_roundrect_ratio, dfm_tjunc_tol_mm};
 
 struct DfmCellHash {
     std::size_t operator()(const std::pair<layout::Nm, layout::Nm>& k) const noexcept {
@@ -1151,7 +1153,15 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
         segs.push_back({x0, y0, x1, y1, nk, layer});
     }
 
+    DfmSpatialGrid seg_grid;
+    seg_grid.init();
+    for (std::size_t i = 0; i < segs.size(); ++i) {
+        const SegRec& s = segs[i];
+        seg_grid.insert(i, {std::min(s.x0, s.x1), std::min(s.y0, s.y1), std::max(s.x0, s.x1), std::max(s.y0, s.y1)});
+    }
+
     const double anchor_tol = dfm_anchor_tol_mm.value;
+    const double tjunc_tol = dfm_tjunc_tol_mm.value;
     const double acute_limit = policy.acute_angle_deg - policy.acute_angle_eps_deg;
     for (const auto& [ln, graph] : adj) {
         const std::string& layer = ln.first;
@@ -1221,6 +1231,28 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
                 if (!anchored) {
                     for (const ZoneRec& z : zones) {
                         if (z.net_key == nk && z.layer == layer && contains(grow_box(z.bbox, anchor_tol), px, py)) {
+                            anchored = true;
+                            break;
+                        }
+                    }
+                }
+                if (!anchored) {
+                    seg_grid.query({px - tjunc_tol, py - tjunc_tol, px + tjunc_tol, py + tjunc_tol}, cand);
+                    for (const std::size_t si : cand) {
+                        const SegRec& s = segs[si];
+                        if (s.net_key != nk || s.layer != layer) continue;
+                        const layout::Point sp0{layout::nearest_nm(s.x0), layout::nearest_nm(s.y0)};
+                        const layout::Point sp1{layout::nearest_nm(s.x1), layout::nearest_nm(s.y1)};
+                        if (sp0 == pt || sp1 == pt) continue;
+                        const double dx = s.x1 - s.x0;
+                        const double dy = s.y1 - s.y0;
+                        const double len = std::hypot(dx, dy);
+                        if (len <= 2.0 * tjunc_tol + eps) continue;
+                        const double t = ((px - s.x0) * dx + (py - s.y0) * dy) / (len * len);
+                        const double t_margin = tjunc_tol / len;
+                        if (t <= t_margin || t >= 1.0 - t_margin) continue;
+                        const double dist = std::hypot(px - (s.x0 + t * dx), py - (s.y0 + t * dy));
+                        if (dist <= tjunc_tol + eps) {
                             anchored = true;
                             break;
                         }
@@ -1334,12 +1366,6 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
         for (std::size_t idx = 1; idx + 1 < cu_layers.size(); ++idx) {
             inner_gnd_plane[idx] = has_gnd[idx] && !has_non_gnd[idx];
         }
-    }
-    DfmSpatialGrid seg_grid;
-    seg_grid.init();
-    for (std::size_t i = 0; i < segs.size(); ++i) {
-        const SegRec& s = segs[i];
-        seg_grid.insert(i, {std::min(s.x0, s.x1), std::min(s.y0, s.y1), std::max(s.x0, s.x1), std::max(s.y0, s.y1)});
     }
     const auto shares_reference_plane = [&](const ViaRec& v) {
         if (cu_layers.size() <= 2) return false;

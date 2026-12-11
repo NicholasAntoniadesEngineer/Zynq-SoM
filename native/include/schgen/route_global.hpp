@@ -33,7 +33,9 @@ inline constexpr NamedConstant global_split_probes{"global_split_probes", 4, "po
     "sample points checked along each global grid edge for reference-plane continuity on impedance-controlled bound nets"};
 inline constexpr NamedConstant global_split_penalty{"global_split_penalty", 50, "cells", "policy",
     "cost added when a bound net crosses a reference-plane split or unowned void in the global plan, steering high-speed signals onto continuous-plane layers"};
-inline constexpr std::array route_global_registry{global_tracks, global_rounds, global_pressure, global_growth, global_memory, global_via_ratio, global_patience, stray_ratio, crowded_listed, global_split_probes, global_split_penalty};
+inline constexpr NamedConstant guide_heap_arity{"guide_heap_arity", 4, "branches", "policy",
+    "branching factor of the flat d-ary min-heap used in GlobalGuide::to_go"};
+inline constexpr std::array route_global_registry{global_tracks, global_rounds, global_pressure, global_growth, global_memory, global_via_ratio, global_patience, stray_ratio, crowded_listed, global_split_probes, global_split_penalty, guide_heap_arity};
 }
 
 struct GlobalPin {

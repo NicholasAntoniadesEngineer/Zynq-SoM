@@ -8,6 +8,10 @@
 namespace schgen::route {
 namespace {
 
+constexpr NamedConstant pair_breakout_hairpin_cos{"pair_breakout_hairpin_cos", 0.8660254037844386, "ratio", "policy",
+    "cosine threshold for 30 degree cross-layer via foldback rejection inside uncoupled pair breakouts"};
+[[maybe_unused]] constexpr std::array route_pair_local_registry{pair_breakout_hairpin_cos};
+
 bool crosses_split(const Board& board, const Item& item) {
     if (item.kind != ItemKind::track || item.shape.count < 2 || item.net == no_net || !board.nets[static_cast<std::size_t>(item.net)].bound) return false;
     const Point from = item.shape.core[0], to = item.shape.core[1];
@@ -499,17 +503,17 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         if (way.x != sign(two_out.x - two->mouth.x) || way.y != sign(two_out.y - two->mouth.y) || (way.x != 0) == (way.y != 0)) return gate;
         const Point first_pad = centre_of(world.item(first_items.front())), second_pad = centre_of(world.item(second_items.front()));
         const Point near_mid{(first_pad.x + second_pad.x) / 2, (first_pad.y + second_pad.y) / 2};
+        const Point mouth{(one_out.x + two_out.x) / 2 + way.x * setup.pitch, (one_out.y + two_out.y) / 2 + way.y * setup.pitch};
+        const double spent = length_of(near_mid, mouth);
+        const Nm past = static_cast<Nm>(std::llround(std::clamp(constants::breakout_reach.value - spent, 0.0, constants::pair_reach.value)));
+        gate.inner = {(one->mouth.x + two->mouth.x) / 2, (one->mouth.y + two->mouth.y) / 2};
+        gate.outer = {mouth.x + way.x * past, mouth.y + way.y * past};
         const __int128 toward = static_cast<__int128>(way.x) * (opposite_mid.x - near_mid.x) + static_cast<__int128>(way.y) * (opposite_mid.y - near_mid.y);
         if (toward < 0) return gate;
         const Shape between = capsule(first_pad, second_pad, 0);
         for (const Item& item : board.fixed)
             if (item.kind == ItemKind::pad && item.net != first && item.net != second && item.first <= one->layer && one->layer <= item.last && touching(between, item.shape)) return gate;
         gate.held = true;
-        const Point mouth{(one_out.x + two_out.x) / 2 + way.x * setup.pitch, (one_out.y + two_out.y) / 2 + way.y * setup.pitch};
-        const double spent = length_of(near_mid, mouth);
-        const Nm past = static_cast<Nm>(std::llround(std::clamp(constants::breakout_reach.value - spent, 0.0, constants::pair_reach.value)));
-        gate.inner = {(one->mouth.x + two->mouth.x) / 2, (one->mouth.y + two->mouth.y) / 2};
-        gate.outer = {mouth.x + way.x * past, mouth.y + way.y * past};
         const auto stretched = [&](Box box) {
             if (way.x != 0) {
                 box.x0 = std::min(box.x0, gate.outer.x);
@@ -580,12 +584,13 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         }
         struct Leg {
             std::size_t layer = 0;
+            bool flipped = false;
             std::vector<Point> points;
         };
         std::vector<Leg> legs;
         for (const Item& item : spine.path->items) {
             if (item.kind == ItemKind::via) {
-                legs.push_back({});
+                legs.push_back({0, item.guard != 0, {}});
                 continue;
             }
             if (legs.empty() || legs.back().points.empty()) {
@@ -620,10 +625,12 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         std::vector<double> signs(legs.size(), 0);
         signs[0] = side_of(unit(opening[0], opening[1]), tips.near_first, tips.near_second) > 0 ? 1 : -1;
         for (std::size_t index = 1; index < legs.size(); ++index) {
-            signs[index] = signs[index - 1];
-            const std::vector<Point>& before = legs[index - 1].points;
-            const Spot in = unit(before[before.size() - 2], before.back()), out = unit(legs[index].points[0], legs[index].points[1]);
-            if (in.x * out.x + in.y * out.y < -1.0 / 2) signs[index] = -signs[index];
+            signs[index] = legs[index].flipped ? -signs[index - 1] : signs[index - 1];
+            if (!legs[index].flipped) {
+                const std::vector<Point>& before = legs[index - 1].points;
+                const Spot in = unit(before[before.size() - 2], before.back()), out = unit(legs[index].points[0], legs[index].points[1]);
+                if (in.x * out.x + in.y * out.y < -1.0 / 2) signs[index] = -signs[index];
+            }
         }
         const double start_side = side_of(unit(opening[0], opening[1]), tips.near_first, tips.near_second);
         const double end_side = side_of(unit(closing[closing.size() - 2], closing.back()), tips.far_first, tips.far_second);
@@ -715,7 +722,8 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 const Spot next_dir = unit(legs[index + 1].points[0], legs[index + 1].points[1]);
                 double nx = -back_dir.y, ny = back_dir.x;
                 if (std::abs(back_dir.x * next_dir.x + back_dir.y * next_dir.y) < 1.0 / 2 / 2) {
-                    const double bx = -back_dir.y - next_dir.y, by = back_dir.x + next_dir.x;
+                    const double flip_sign = signs[index + 1] != signs[index] ? 1.0 : -1.0;
+                    const double bx = -back_dir.y + flip_sign * next_dir.y, by = back_dir.x - flip_sign * next_dir.x;
                     const double blen = std::hypot(bx, by);
                     if (blen > 0) {
                         nx = bx / blen;
@@ -801,7 +809,8 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             const Spot next_heading = unit(legs[index + 1].points[0], legs[index + 1].points[1]);
             double nx = -heading.y, ny = heading.x;
             if (std::abs(heading.x * next_heading.x + heading.y * next_heading.y) < 1.0 / 2 / 2) {
-                const double bx = -heading.y - next_heading.y, by = heading.x + next_heading.x;
+                const double flip_sign = signs[index + 1] != signs[index] ? 1.0 : -1.0;
+                const double bx = -heading.y + flip_sign * next_heading.y, by = heading.x - flip_sign * next_heading.x;
                 const double blen = std::hypot(bx, by);
                 if (blen > 0) {
                     nx = bx / blen;
@@ -864,9 +873,79 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         own.guide = nullptr;
         own.lanes.erase(std::remove_if(own.lanes.begin(), own.lanes.end(), [&](const Lane& lane) { return lane.net == first || lane.net == second; }), own.lanes.end());
         const auto join = [&](int net, const std::vector<std::size_t>& pads, Point anchor, Point trunk_next, std::size_t on, std::vector<std::size_t>& items) {
-            const SearchResult found = find_path_to(world, own, net, pads, anchor, on);
-            total_opened += found.opened;
-            result.opened = total_opened;
+            const auto has_cross_layer_hairpin = [&](const Path& path) {
+                const double cos_lim = pair_breakout_hairpin_cos.value;
+                for (std::size_t idx = 0; idx < path.items.size(); ++idx) {
+                    if (path.items[idx].kind != ItemKind::via) continue;
+                    const Point vc = path.items[idx].shape.core[0];
+                    bool has_in = false, has_out = false;
+                    Point in_from{}, out_to{};
+                    std::size_t in_layer = on, out_layer = on;
+                    for (std::size_t p = idx; p > 0; --p) {
+                        const Item& prev = path.items[p - 1];
+                        if (prev.kind == ItemKind::via) break;
+                        if (prev.kind == ItemKind::track && prev.shape.count >= 2 && prev.shape.core[0] != prev.shape.core[1]) {
+                            in_from = prev.shape.core[1] == vc ? prev.shape.core[0] : prev.shape.core[1];
+                            in_layer = prev.first;
+                            has_in = in_from != vc;
+                            break;
+                        }
+                    }
+                    if (!has_in && idx == 0) {
+                        for (const std::size_t pid : pads) {
+                            const Item& stub = world.item(pid);
+                            if (stub.kind != ItemKind::track || stub.shape.count < 2 || stub.shape.core[0] == stub.shape.core[1]) continue;
+                            if (stub.shape.core[0] == vc || stub.shape.core[1] == vc) {
+                                in_from = stub.shape.core[1] == vc ? stub.shape.core[0] : stub.shape.core[1];
+                                in_layer = stub.first;
+                                has_in = in_from != vc;
+                                break;
+                            }
+                        }
+                    }
+                    for (std::size_t n = idx + 1; n < path.items.size(); ++n) {
+                        const Item& nxt = path.items[n];
+                        if (nxt.kind == ItemKind::via) break;
+                        if (nxt.kind == ItemKind::track && nxt.shape.count >= 2 && nxt.shape.core[0] != nxt.shape.core[1]) {
+                            out_to = nxt.shape.core[0] == vc ? nxt.shape.core[1] : nxt.shape.core[0];
+                            out_layer = nxt.first;
+                            has_out = out_to != vc;
+                            break;
+                        }
+                    }
+                    if (!has_out && vc == anchor && trunk_next != anchor) {
+                        out_to = trunk_next;
+                        out_layer = on;
+                        has_out = true;
+                    }
+                    if (!has_in || !has_out || in_layer == out_layer) continue;
+                    const double la = length_of(in_from, vc), lb = length_of(vc, out_to);
+                    if (la <= 0.0 || lb <= 0.0) continue;
+                    const double fold_cos = (static_cast<double>(in_from.x - vc.x) * static_cast<double>(out_to.x - vc.x) +
+                                             static_cast<double>(in_from.y - vc.y) * static_cast<double>(out_to.y - vc.y)) /
+                                            (la * lb);
+                    if (fold_cos > cos_lim) return true;
+                }
+                return false;
+            };
+            const bool touches_on = std::any_of(pads.begin(), pads.end(), [&](std::size_t id) {
+                const Item& p = world.item(id);
+                return p.first <= on && on <= p.last;
+            });
+            SearchResult found;
+            if (touches_on && !own.surface) {
+                SearchSetup planar = own;
+                planar.surface = true;
+                found = find_path_to(world, planar, net, pads, anchor, on);
+                total_opened += found.opened;
+                result.opened = total_opened;
+                if (!found.path || found.path->length > breakout_cap) found = {};
+            }
+            if (!found.path) {
+                found = find_path_to(world, own, net, pads, anchor, on);
+                total_opened += found.opened;
+                result.opened = total_opened;
+            }
             if (!found.path)
                 stuck = world.item(pads.front()).owner + (found.exhausted ? " (search budget spent)" : " (walled in)") + " to " + std::to_string(layout::to_mm(anchor.x)) + "," +
                         std::to_string(layout::to_mm(anchor.y)) + " on " + board.rules.layers[on].name;
@@ -874,6 +953,10 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             if (found.path->length > breakout_cap) {
                 if (found.path->length <= 2.0 * constants::breakout_reach.value) tight_exceeded = true;
                 stuck = world.item(pads.front()).owner + " (uncoupled breakout detour exceeds limit)";
+                return false;
+            }
+            if (has_cross_layer_hairpin(*found.path)) {
+                stuck = world.item(pads.front()).owner + " (breakout folds back across a via)";
                 return false;
             }
             for (auto it = found.path->items.begin(); it != found.path->items.end(); ++it) {

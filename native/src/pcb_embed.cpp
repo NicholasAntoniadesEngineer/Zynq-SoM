@@ -1,5 +1,6 @@
 #include "pcb_emit_internal.hpp"
 #include "schgen/embed_fp.hpp"
+#include "schgen/layout_geometry.hpp"
 #include "schgen/named_constant.hpp"
 #include "schgen/thermal_via_planning.hpp"
 #include "schgen/route_run.hpp"
@@ -43,8 +44,11 @@ constexpr NamedConstant inductor_keepout_min_span_mm{"inductor_keepout_min_span_
     "minimum total pad-to-pad body span of a two-pad SMD power inductor to block thermal vias"};
 constexpr NamedConstant inductor_keepout_min_gap_mm{"inductor_keepout_min_gap_mm", 0.5, "mm", "policy",
     "minimum inner gap between the two SMD pads of a power inductor to block thermal vias"};
+constexpr NamedConstant thermal_site_dedup_tol_mm{"thermal_site_dedup_tol_mm", 1e-3, "mm", "policy",
+    "coordinate deduplication and alignment tolerance for structured secondary preferred thermal via sites"};
 [[maybe_unused]] constexpr std::array pcb_embed_registry{
-    fiducial_optical_margin_mm, inductor_keepout_min_span_mm, inductor_keepout_min_gap_mm};
+    fiducial_optical_margin_mm, inductor_keepout_min_span_mm, inductor_keepout_min_gap_mm,
+    thermal_site_dedup_tol_mm};
 
 struct PadOpticalInfo {
     bool is_circle = false;
@@ -460,6 +464,155 @@ bool has_thermal_subjects(const PcbCheckModel& m, const PcbEmitPolicy& p) {
         return thermal_field_for(p.thermal_copper, p.regulators, i.value) != nullptr;
     });
 }
+Points secondary_preferred_via_sites(const PcbFootprintInst &inst, const Points &primary,
+                                     const Box4 &pour, const ViaSiteSpec &rule) {
+    const double tol = thermal_site_dedup_tol_mm.value;
+    const double vr = rule.via_size / 2.0;
+    const double x_lo = pour.x0 + vr;
+    const double x_hi = pour.x1 - vr;
+    const double y_lo = pour.y0 + vr;
+    const double y_hi = pour.y1 - vr;
+    Points out;
+    if (x_lo > x_hi + tol || y_lo > y_hi + tol) return out;
+    layout::Nm bucket_nm = layout::nearest_nm(tol);
+    if (bucket_nm <= 0) bucket_nm = 1;
+    auto key_of = [&](double x, double y) -> std::pair<layout::Nm, layout::Nm> {
+        const layout::Nm nx = layout::nearest_nm(x);
+        const layout::Nm ny = layout::nearest_nm(y);
+        const layout::Nm half = bucket_nm / 2;
+        const layout::Nm kx = nx >= 0 ? (nx + half) / bucket_nm : -((-nx + half) / bucket_nm);
+        const layout::Nm ky = ny >= 0 ? (ny + half) / bucket_nm : -((-ny + half) / bucket_nm);
+        return {kx, ky};
+    };
+    std::set<std::pair<layout::Nm, layout::Nm>> seen;
+    for (const auto &[px, py] : primary) seen.insert(key_of(px, py));
+    std::optional<Box4> non_gnd_hull;
+    std::optional<Box4> all_pads_hull;
+    std::vector<Box4> gnd_ep_boxes;
+    if (inst.mod) {
+        for (const auto &[pname, px, py, prot, pw, ph, pdrill] : scan_mod_pads(inst.mod->document)) {
+            const auto [hx, hy] = pad_half_extent(pw, ph, prot);
+            const Box4 pbox{px - hx, py - hy, px + hx, py + hy};
+            all_pads_hull = all_pads_hull ? unite_box4(*all_pads_hull, pbox) : pbox;
+            const auto net_it = inst.pad_nets.find(pname);
+            const bool is_gnd = net_it != inst.pad_nets.end() && net_it->second.second == thermal_ground_net();
+            if (is_gnd) {
+                if (pdrill <= 0.0 && hx >= vr - tol && hy >= vr - tol) gnd_ep_boxes.push_back(pbox);
+            } else {
+                non_gnd_hull = non_gnd_hull ? unite_box4(*non_gnd_hull, pbox) : pbox;
+            }
+        }
+    }
+    auto in_gnd_ep = [&](double lx, double ly) {
+        for (const Box4 &ep : gnd_ep_boxes) {
+            if (lx >= ep.x0 + vr - tol && lx <= ep.x1 - vr + tol &&
+                ly >= ep.y0 + vr - tol && ly <= ep.y1 - vr + tol)
+                return true;
+        }
+        return false;
+    };
+    auto eligible = [&](double lx, double ly) {
+        if (lx < x_lo - tol || lx > x_hi + tol || ly < y_lo - tol || ly > y_hi + tol) return false;
+        if (in_gnd_ep(lx, ly)) return true;
+        if (non_gnd_hull && lx > non_gnd_hull->x0 + tol && lx < non_gnd_hull->x1 - tol &&
+            ly > non_gnd_hull->y0 + tol && ly < non_gnd_hull->y1 - tol)
+            return false;
+        return true;
+    };
+    auto try_push = [&](double raw_x, double raw_y, Points &dst) {
+        const double lx = std::clamp(raw_x, std::min(x_lo, x_hi), std::max(x_lo, x_hi));
+        const double ly = std::clamp(raw_y, std::min(y_lo, y_hi), std::max(y_lo, y_hi));
+        if (!eligible(raw_x, raw_y)) return;
+        if (seen.insert(key_of(lx, ly)).second) dst.emplace_back(lx, ly);
+    };
+    Points seeds = primary;
+    const double min_span = 2.0 * rule.via_spacing - tol;
+    const double max_span = 2.0 * rule.via_spacing + rule.via_size + tol;
+    for (std::size_t a = 0; a < primary.size(); ++a) {
+        for (std::size_t b = a + 1; b < primary.size(); ++b) {
+            const double ax = primary[a].first;
+            const double ay = primary[a].second;
+            const double bx = primary[b].first;
+            const double by = primary[b].second;
+            if (std::fabs(ax - bx) <= tol || std::fabs(ay - by) <= tol) {
+                const double dist = std::hypot(ax - bx, ay - by);
+                if (dist >= min_span && dist <= max_span) {
+                    const double mx = (ax + bx) / 2.0;
+                    const double my = (ay + by) / 2.0;
+                    const std::size_t prev = out.size();
+                    try_push(mx, my, out);
+                    if (out.size() > prev) seeds.push_back(out.back());
+                }
+            }
+        }
+    }
+    for (const auto &[sx, sy] : seeds) try_push(-sx, sy, out);
+    for (const auto &[sx, sy] : seeds) try_push(-sx, -sy, out);
+    for (const auto &[sx, sy] : seeds) try_push(sx, -sy, out);
+    for (const auto &[sx, sy] : seeds) try_push(-sy, sx, out);
+    for (const auto &[sx, sy] : seeds) try_push(sy, -sx, out);
+    for (const auto &[sx, sy] : seeds) try_push(sy, sx, out);
+    for (const auto &[sx, sy] : seeds) try_push(-sy, -sx, out);
+    const double step = std::max(rule.via_spacing, vr);
+    if (step > tol) {
+        for (const Box4 &ep : gnd_ep_boxes) {
+            const double cx = (ep.x0 + ep.x1) / 2.0;
+            const double cy = (ep.y0 + ep.y1) / 2.0;
+            const double rx = std::max(0.0, (ep.x1 - ep.x0) / 2.0 - vr);
+            const double ry = std::max(0.0, (ep.y1 - ep.y0) / 2.0 - vr);
+            Points ep_pts;
+            for (double dx = 0.0; dx <= rx + tol; dx += step) {
+                for (double dy = 0.0; dy <= ry + tol; dy += step) {
+                    ep_pts.emplace_back(cx + dx, cy + dy);
+                    if (dy > tol) ep_pts.emplace_back(cx + dx, cy - dy);
+                    if (dx > tol) ep_pts.emplace_back(cx - dx, cy + dy);
+                    if (dx > tol && dy > tol) ep_pts.emplace_back(cx - dx, cy - dy);
+                }
+            }
+            std::stable_sort(ep_pts.begin(), ep_pts.end(), [&](const auto &u, const auto &v) {
+                return std::hypot(u.first - cx, u.second - cy) < std::hypot(v.first - cx, v.second - cy);
+            });
+            for (const auto &[ex, ey] : ep_pts) try_push(ex, ey, out);
+        }
+        auto axis_coords = [&](double lo, double hi) {
+            std::vector<double> vals;
+            if (lo <= tol && hi >= -tol) vals.push_back(std::clamp(0.0, lo, hi));
+            const double span = std::max(std::fabs(lo), std::fabs(hi));
+            for (double d = step; d <= span + tol; d += step) {
+                if (d >= lo - tol && d <= hi + tol) vals.push_back(std::clamp(d, lo, hi));
+                if (-d >= lo - tol && -d <= hi + tol) vals.push_back(std::clamp(-d, lo, hi));
+            }
+            vals.push_back(lo);
+            vals.push_back(hi);
+            return vals;
+        };
+        const std::vector<double> xs = axis_coords(x_lo, x_hi);
+        const std::vector<double> ys = axis_coords(y_lo, y_hi);
+        const Box4 ref_box = all_pads_hull.value_or(Box4{0.0, 0.0, 0.0, 0.0});
+        struct RingCand {
+            double box_d = 0.0;
+            double orig_d = 0.0;
+            double abs_y = 0.0;
+            double abs_x = 0.0;
+            double x = 0.0;
+            double y = 0.0;
+        };
+        std::vector<RingCand> ring;
+        for (const double lx : xs) {
+            for (const double ly : ys) {
+                if (!eligible(lx, ly)) continue;
+                ring.push_back({point_box_dist(lx, ly, ref_box), std::hypot(lx, ly),
+                                std::fabs(ly), std::fabs(lx), lx, ly});
+            }
+        }
+        std::stable_sort(ring.begin(), ring.end(), [](const RingCand &a, const RingCand &b) {
+            return std::tie(a.box_d, a.orig_d, a.abs_y, a.abs_x, a.x, a.y) <
+                   std::tie(b.box_d, b.orig_d, b.abs_y, b.abs_x, b.x, b.y);
+        });
+        for (const RingCand &rc : ring) try_push(rc.x, rc.y, out);
+    }
+    return out;
+}
 ThermalNodes thermal_nodes(const PcbModel &m, const PcbEmitPolicy &p, const Uid &uid,
                            PcbEmissionResult &result, QuantizationCounts* counts) {
     ThermalNodes out;
@@ -468,6 +621,16 @@ ThermalNodes thermal_nodes(const PcbModel &m, const PcbEmitPolicy &p, const Uid 
         return out;
     const auto obstacles = thermal_obstacles(m, p, counts);
     const auto rule = thermal_rule(m, p);
+    std::set<std::string> subject_obstacle_labels;
+    for (const auto &other : m.insts) {
+        if (!other.mod || thermal_field_for(p.thermal_copper, p.regulators, other.value) == nullptr) continue;
+        for (const auto &pad : scan_mod_pads(other.mod->document)) {
+            const std::string lbl = other.ref + "." + std::get<0>(pad);
+            subject_obstacle_labels.insert(lbl);
+            subject_obstacle_labels.insert("escape of " + lbl);
+            subject_obstacle_labels.insert("escape via seat of " + lbl);
+        }
+    }
     std::vector<Points> polygons;
     std::vector<std::string> layers;
     Points placed;
@@ -503,7 +666,21 @@ ThermalNodes thermal_nodes(const PcbModel &m, const PcbEmitPolicy &p, const Uid 
             layers.push_back(l);
         }
         auto selection = select_via_sites(i.x, i.y, i.rotation, spec.via_sites, spec.pour,
-            spec.max_vias, p.thermal_lattice_pitch, true, rule, obstacles, placed, counts);
+            spec.max_vias, p.thermal_lattice_pitch, false, rule, obstacles, placed, counts);
+        if (selection.chosen.size() < spec.max_vias) {
+            const bool external_blocked = std::any_of(
+                selection.rejected.begin(), selection.rejected.end(), [&](const auto &rej) {
+                    return rej.preferred && rej.blocker.kind == "obs" &&
+                           subject_obstacle_labels.count(rej.blocker.label) == 0;
+                });
+            Points candidate_sites = spec.via_sites;
+            if (external_blocked) {
+                const Points ring = secondary_preferred_via_sites(i, spec.via_sites, spec.pour, rule);
+                candidate_sites.insert(candidate_sites.end(), ring.begin(), ring.end());
+            }
+            selection = select_via_sites(i.x, i.y, i.rotation, candidate_sites, spec.pour,
+                spec.max_vias, p.thermal_lattice_pitch, true, rule, obstacles, placed, counts);
+        }
         const auto& chosen = selection.chosen;
         const auto n_lattice = selection.lattice_chosen;
         result.fallback_events.insert(result.fallback_events.end(), n_lattice, "thermal_via_lattice");

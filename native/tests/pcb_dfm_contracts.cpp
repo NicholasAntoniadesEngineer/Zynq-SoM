@@ -365,6 +365,41 @@ void dfm_reference_plane_aware_return_via() {
                 format_pcb_dfm_report(mixed_res));
 }
 
+void dfm_mid_segment_tjunction_vs_dangling_stub() {
+    const std::string valid_tjunc_body =
+        " (footprint \"Test:Bus\" (at 10 10)\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 1 \"GND\"))\n"
+        "  (pad \"2\" smd rect (at 0 4 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 1 \"GND\"))\n"
+        "  (pad \"3\" smd rect (at 8 2 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 1 \"GND\")))\n"
+        " (segment (start 10 10) (end 10 14) (width 0.2) (layer \"F.Cu\") (net 1))\n"
+        " (segment (start 18 12) (end 10 12) (width 0.3) (layer \"F.Cu\") (net 1))\n"
+        " (footprint \"Test:Diag\" (at 30 30)\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_CLK\"))\n"
+        "  (pad \"2\" smd rect (at 4 4 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_CLK\"))\n"
+        "  (pad \"3\" smd rect (at 4 -0.32 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_CLK\")))\n"
+        " (segment (start 30 30) (end 34 34) (width 0.2) (layer \"F.Cu\") (net 2))\n"
+        " (segment (start 34 29.68) (end 31.842 31.838) (width 0.2) (layer \"F.Cu\") (net 2))\n";
+    const auto clean_res = check_pcb_dfm(sexpr_loads(wrap_board(valid_tjunc_body)));
+    require(clean_res.ok && clean_res.micro_stub_count == 0,
+            "same-net same-layer mid-segment T-junctions within 0.005 mm must pass with 0 micro-stubs: " +
+                format_pcb_dfm_report(clean_res));
+
+    const std::string dangling_body =
+        " (footprint \"Test:Bus\" (at 10 10)\n"
+        "  (pad \"1\" smd rect (at 0 0 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 1 \"GND\"))\n"
+        "  (pad \"2\" smd rect (at 0 4 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 1 \"GND\"))\n"
+        "  (pad \"3\" smd rect (at 8 2 0) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net 1 \"GND\"))\n"
+        "  (pad \"4\" smd rect (at 8 0 0) (size 1 1) (layers \"B.Cu\" \"B.Mask\") (net 1 \"GND\")))\n"
+        " (segment (start 10 10) (end 10 14) (width 0.2) (layer \"F.Cu\") (net 1))\n"
+        " (segment (start 18 12) (end 10.2 12) (width 0.3) (layer \"F.Cu\") (net 1))\n"
+        " (segment (start 18 10) (end 10 11) (width 0.2) (layer \"B.Cu\") (net 1))\n"
+        " (segment (start 40 40) (end 42 40) (width 0.2) (layer \"F.Cu\") (net 2))\n";
+    const auto bad_res = check_pcb_dfm(sexpr_loads(wrap_board(dangling_body)));
+    require(!bad_res.ok && bad_res.micro_stub_count == 2 + 2,
+            "short-stop stub, wrong-layer T-overlap, and open-air stub must still fail as dangling micro-stubs: " +
+                format_pcb_dfm_report(bad_res));
+}
+
 }
 
 int main() {
@@ -378,6 +413,7 @@ int main() {
         dfm_roundrect_and_oval_sdf();
         dfm_foreign_dam_tiers_and_tht();
         dfm_reference_plane_aware_return_via();
+        dfm_mid_segment_tjunction_vs_dangling_stub();
         std::cout << checks << " PCB microscopic DFM contracts PASS\n";
         return 0;
     } catch (const std::exception& e) {

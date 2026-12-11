@@ -2473,6 +2473,128 @@ void sexpr_multiline_escape_roundtrip_contracts() {
             "tricky escape sequence S-expr round-trip must be idempotent");
     std::cout << "S-expr multiline escape round-trip contracts PASS\n";
 }
+void thermal_secondary_preferred_ring_contracts() {
+    constexpr NamedConstant board_span{"board_span", 200.0, "mm", "test", "synthetic board dimension"};
+    constexpr NamedConstant origin_xy{"origin_xy", 100.0, "mm", "test", "thermal subject centre coordinate"};
+    constexpr NamedConstant pour_half_x{"pour_half_x", 3.8, "mm", "test", "thermal pour x half extent"};
+    constexpr NamedConstant pour_half_y{"pour_half_y", 4.8, "mm", "test", "thermal pour y half extent"};
+    constexpr NamedConstant row_inner_x{"row_inner_x", 1.9, "mm", "test", "inner preferred thermal via x offset"};
+    constexpr NamedConstant row_outer_x{"row_outer_x", 2.8, "mm", "test", "outer preferred thermal via x offset"};
+    constexpr NamedConstant wing_inner_y{"wing_inner_y", 2.5, "mm", "test", "inner preferred thermal via y offset"};
+    constexpr NamedConstant wing_outer_y{"wing_outer_y", 4.3, "mm", "test", "outer preferred thermal via y offset"};
+    constexpr NamedConstant target_vias{"target_vias", 8.0, "count", "test", "requested thermal via count"};
+    constexpr NamedConstant ind_dx{"ind_dx", 6.2, "mm", "test", "inductor centre x offset blocking primary +x sites"};
+    constexpr NamedConstant ind_half{"ind_half", 4.0, "mm", "test", "inductor fab body keepout half extent"};
+    constexpr NamedConstant cavity_half{"cavity_half", 1.4, "mm", "test", "non-GND package pin cavity half extent"};
+    constexpr NamedConstant geom_eps{"geom_eps", 1e-6, "mm", "test", "geometric comparison epsilon"};
+    [[maybe_unused]] constexpr std::array secondary_ring_test_registry{
+        board_span, origin_xy, pour_half_x, pour_half_y, row_inner_x, row_outer_x,
+        wing_inner_y, wing_outer_y, target_vias, ind_dx, ind_half, cavity_half, geom_eps};
+
+    PcbModel m;
+    m.origin_x = m.origin_y = 0.0;
+    m.board_w = m.board_h = board_span.value;
+    m.net_numbers = {{"GND", 1}, {"SW", 2}, {"VIN", 2 + 1}};
+
+    PcbCheckInstance subject;
+    subject.ref = "U1";
+    subject.value = "THERMAL_TEST";
+    subject.x = subject.y = origin_xy.value;
+    subject.mod = pcb_check_footprint(
+        "qfn-no-ep",
+        "(footprint \"Test:QFN_NoEP\" (layer \"F.Cu\") "
+        "(pad \"1\" smd rect (at -1.4 -1.2) (size 0.6 0.3) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"2\" smd rect (at -1.4 1.2) (size 0.6 0.3) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"3\" smd rect (at 1.4 -1.2) (size 0.6 0.3) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"4\" smd rect (at 1.4 1.2) (size 0.6 0.3) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"5\" smd rect (at -1.4 0.0) (size 0.6 0.4) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"6\" smd rect (at 1.4 0.0) (size 0.6 0.4) (layers \"F.Cu\" \"F.Mask\")))");
+    subject.pad_nets = {{"1", {2 + 1, "VIN"}}, {"2", {2 + 1, "VIN"}},
+                        {"3", {2, "SW"}},      {"4", {2, "SW"}},
+                        {"5", {1, "GND"}},     {"6", {2, "SW"}}};
+    m.insts.push_back(subject);
+
+    auto pol = default_pcb_emit_policy();
+    pol.thermal_credit_needs.clear();
+    const std::string thermal_part = "THERMAL_TEST_PART";
+    RegulatorFact reg = repository_part_facts().regulators.begin()->second;
+    reg.label = "THERMAL_TEST";
+    pol.regulators = {{thermal_part, reg}};
+    const std::size_t req_vias = static_cast<std::size_t>(layout::nearest_nm(target_vias.value) / layout::nearest_nm(1.0));
+    ThermalCopperFact row;
+    row.field = {
+        {{row_inner_x.value, -wing_inner_y.value}, {row_inner_x.value, wing_inner_y.value},
+         {row_outer_x.value, -wing_inner_y.value}, {row_outer_x.value, wing_inner_y.value},
+         {row_inner_x.value, -wing_outer_y.value}, {row_inner_x.value, wing_outer_y.value},
+         {row_outer_x.value, -wing_outer_y.value}, {row_outer_x.value, wing_outer_y.value}},
+        static_cast<int>(req_vias),
+        {-pour_half_x.value, -pour_half_y.value, pour_half_x.value, pour_half_y.value},
+        {"F.Cu", "B.Cu"},
+        "synthetic 8-via regulator geometry"};
+    pol.thermal_copper = {{thermal_part, row}};
+
+    auto collect = [&](const PcbModel &board, PcbEmissionResult &res) {
+        auto nodes = pcb_emission::thermal_nodes(
+            board, pol, [](const std::string &) { return "00000000-0000-0000-0000-000000000001"; }, res, nullptr);
+        std::vector<std::pair<double, double>> pts;
+        for (Sexpr &v : nodes.vias) {
+            const auto *at = pcb_emission::child(v, "at");
+            require(at != nullptr, "emitted thermal via must have coordinates");
+            const auto &vals = std::get<SexprList>(at->v);
+            pts.emplace_back(std::get<double>(vals.at(1).v), std::get<double>(vals.at(2).v));
+        }
+        return pts;
+    };
+
+    {
+        PcbEmissionResult clear_res;
+        const auto clear_vias = collect(m, clear_res);
+        require(clear_vias.size() == req_vias && clear_res.fallback_events.empty(),
+                "unobstructed 8-via thermal IC seats all 8 primary preferred sites with 0 lattice events");
+    }
+
+    PcbCheckInstance ind;
+    ind.ref = "L1";
+    ind.value = "4.7uH";
+    ind.part_class = PartClass::inductor;
+    ind.x = origin_xy.value + ind_dx.value;
+    ind.y = origin_xy.value;
+    ind.mod = pcb_check_footprint(
+        "ind-side",
+        "(footprint \"Inductor_SMD:L_8x8\" (layer \"F.Cu\") "
+        "(fp_line (start -4 -4) (end 4 -4) (stroke (width 0.1)) (layer \"F.Fab\")) "
+        "(fp_line (start 4 -4) (end 4 4) (stroke (width 0.1)) (layer \"F.Fab\")) "
+        "(fp_line (start 4 4) (end -4 4) (stroke (width 0.1)) (layer \"F.Fab\")) "
+        "(fp_line (start -4 4) (end -4 -4) (stroke (width 0.1)) (layer \"F.Fab\")) "
+        "(pad \"1\" smd rect (at -3.3 0) (size 3.0 6.7) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"2\" smd rect (at 3.3 0) (size 3.0 6.7) (layers \"F.Cu\" \"F.Mask\")))");
+    ind.pad_nets = {{"1", {2, "SW"}}, {"2", {2 + 1, "VIN"}}};
+    m.insts.push_back(ind);
+
+    PcbEmissionResult blocked_res;
+    const auto vias = collect(m, blocked_res);
+    require(vias.size() == req_vias,
+            "8-via thermal IC next to inductor_core_keepout must seat all 8/8 thermal vias");
+    require(blocked_res.fallback_events.empty() && blocked_res.diagnostics.empty(),
+            "secondary preferred-site ring must seat 8/8 vias with 0 thermal_via_lattice fallback fires");
+    const double min_ko_gap = pol.thermal_via_size / 2.0 + pol.thermal_via_clear - geom_eps.value;
+    for (std::size_t a = 0; a < vias.size(); ++a) {
+        const auto &[vx, vy] = vias[a];
+        const double dx = std::max(0.0, std::fabs(vx - ind.x) - ind_half.value);
+        const double dy = std::max(0.0, std::fabs(vy - ind.y) - ind_half.value);
+        require(std::hypot(dx, dy) >= min_ko_gap,
+                "secondary preferred thermal via must clear inductor_core_keepout by thermal_via_clear");
+        const bool under_cavity = std::fabs(vx - subject.x) < cavity_half.value &&
+                                  std::fabs(vy - subject.y) < cavity_half.value;
+        require(!under_cavity,
+                "secondary preferred thermal via ring must not stuff vias under non-EP IC package cavity");
+        for (std::size_t b = a + 1; b < vias.size(); ++b) {
+            require(std::hypot(vx - vias[b].first, vy - vias[b].second) >= pol.thermal_via_spacing - geom_eps.value,
+                    "secondary preferred thermal vias must respect thermal_via_spacing");
+        }
+    }
+    std::cout << "Thermal secondary preferred-site ring contracts PASS\n";
+}
 }
 int main(int argc, char **argv) {
     try {
@@ -2510,6 +2632,7 @@ int main(int argc, char **argv) {
         sw_cboot_and_bulk_rails_route_setup_contracts();
         thermal_fiducial_and_inductor_keepout_contracts();
         sexpr_multiline_escape_roundtrip_contracts();
+        thermal_secondary_preferred_ring_contracts();
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {
