@@ -4461,9 +4461,148 @@ void part_reach_and_prefill_overlap_bit_exact_with_checking() {
             "copy constructed kernel with shared StaticIndex stays isolated and valid");
 }
 
+void ic_under_field_source_rejects_opposite_face_passives_legal() {
+    Scene scene;
+    const auto smd = scene.footprint("smd", square_variant(fixture::body_half, fixture::passive_pins, false));
+    Part& inductor = scene.add("L1", "buck", smd, fixture::subject_site);
+    inductor.part_class = schgen::PartClass::inductor;
+    inductor.field_source = true;
+    Part& ic = scene.add("U1", "logic", smd, fixture::subject_site, Face::bottom);
+    ic.part_class = schgen::PartClass::integrated_circuit;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::under_inductor),
+            "opposite-face integrated_circuit overlapping field_source breaches under_inductor");
+    scene.placement.back().at = fixture::starved_site;
+    const Kernel clear(scene.problem, scene.placement);
+    require(!has(clear.violations(), Breach::under_inductor),
+            "opposite-face integrated_circuit clear of field_source courtyard does not breach under_inductor");
+    const auto refused = clear.rejection(1, {fixture::subject_site, Turn::none, Face::bottom});
+    require(refused && refused->kind == Breach::under_inductor,
+            "moving an integrated_circuit opposite a field_source is refused with under_inductor");
+    scene.placement.back().at = fixture::subject_site;
+    scene.problem.parts.front().fixed = scene.problem.parts.back().fixed = true;
+    require(!has(Kernel(scene.problem, scene.placement).violations(), Breach::under_inductor),
+            "fixed integrated_circuit and fixed field_source are exempt from opposite-face under_inductor");
+    scene.problem.parts.front().fixed = scene.problem.parts.back().fixed = false;
+    scene.problem.parts.back().part_class = schgen::PartClass::capacitor;
+    scene.problem.parts.back().field_sensitive = false;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "non-sensitive passive under field_source remains legal");
+}
+
+void heavy_path_keeps_fuse_and_orients_buck_inductor_sw() {
+    {
+        Scene scene;
+        const auto small = scene.footprint("small", square_variant(fixture::pad_half, 1, false));
+        const auto pinned = scene.footprint("pinned", square_variant(fixture::pad_half, 1, true));
+        Part& j_in = scene.add("J1", "esc", pinned, fixture::west_end);
+        j_in.connector = true;
+        j_in.part_class = schgen::PartClass::connector;
+        Part& fuse = scene.add("F1", "esc", small, fixture::east_part);
+        fuse.part_class = schgen::PartClass::fuse;
+        Part& fet = scene.add("Q1", "esc", small, fixture::west_part);
+        fet.part_class = schgen::PartClass::transistor;
+        Part& j_out = scene.add("J2", "esc", pinned, fixture::east_end);
+        j_out.connector = true;
+        j_out.part_class = schgen::PartClass::connector;
+        const auto add_link = [&](std::size_t anchor, std::size_t member, Nm track) {
+            PadGap rule{anchor, member, {0}, fixture::tap_limit, Sense::at_most, "heavy path", true, false, fixture::tap_limit};
+            rule.path = true;
+            rule.same_face = !face_neutral(scene.problem, anchor) && !face_neutral(scene.problem, member);
+            rule.member_names = {0};
+            rule.track = track;
+            scene.problem.constraints.soft_gaps.push_back(rule);
+        };
+        add_link(0, 1, fixture::wide_track);
+        add_link(1, 2, fixture::wide_track);
+        add_link(3, 2, fixture::wide_track);
+        Kernel kernel(scene.problem, scene.placement);
+        const PathSeating seating = seat_path_units(kernel, default_squeeze());
+        require(std::find(seating.cut.begin(), seating.cut.end(), std::pair<std::size_t, std::size_t>{0, 1}) == seating.cut.end(),
+                "equal-track edge-to-edge cut skips the protected >=4A connector-to-fuse link: " + seating.report);
+        require(pad_gap_length(scene.problem, scene.problem.constraints.soft_gaps[0], kernel.placement()) <= fixture::tap_limit,
+                "fuse remains seated tightly beside its heavy-current input connector");
+    }
+    Scene buck;
+    const auto make_ic_fp = [&] {
+        Variant var;
+        var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+        var.body_box = var.gate_box;
+        var.court_boxes.push_back(var.gate_box);
+        const Box sw_box{fixture::chip_half - fixture::strip_pad, -fixture::strip_pad,
+                         fixture::chip_half + fixture::strip_pad, fixture::strip_pad};
+        const Box gnd_box{-fixture::chip_half - fixture::strip_pad, -fixture::strip_pad,
+                          -fixture::chip_half + fixture::strip_pad, fixture::strip_pad};
+        var.pads.push_back({"SW", {fixture::chip_half, 0}, sw_box, false, 0});
+        var.pads.push_back({"GND", {-fixture::chip_half, 0}, gnd_box, false, 0});
+        var.pad_hull = united(sw_box, gnd_box);
+        index_names(var);
+        return buck.footprint("ic", var, false);
+    };
+    const auto make_ind_fp = [&] {
+        Variant var;
+        var.gate_box = {-fixture::chip_half, -fixture::body_half, fixture::chip_half, fixture::body_half};
+        var.body_box = var.gate_box;
+        var.court_boxes.push_back(var.gate_box);
+        const Box left_box{-fixture::chip_half, -fixture::strip_pad, -fixture::unit, fixture::strip_pad};
+        const Box right_box{fixture::unit, -fixture::strip_pad, fixture::chip_half, fixture::strip_pad};
+        var.pads.push_back({"1", {-fixture::unit, 0}, left_box, false, 0});
+        var.pads.push_back({"2", {fixture::unit, 0}, right_box, false, 0});
+        var.pad_hull = united(left_box, right_box);
+        index_names(var);
+        return buck.footprint("ind", var, false);
+    };
+    Part& ic = buck.add("U1", "buck", make_ic_fp(), fixture::subject_site);
+    ic.part_class = schgen::PartClass::integrated_circuit;
+    ic.fixed = true;
+    Part& ind = buck.add("L1", "buck", make_ind_fp(), fixture::sw_inductor_site);
+    ind.part_class = schgen::PartClass::inductor;
+    ind.field_source = true;
+    buck.placement.back().turn = Turn::half;
+    const std::size_t sw = buck.net("SW", Category::power);
+    const std::size_t vout = buck.net("VOUT", Category::power);
+    const std::size_t gnd = buck.net("GND", Category::plane);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        buck.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        buck.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(0, 0, sw);
+    wire(0, 1, gnd);
+    wire(1, 0, sw);
+    wire(1, 1, vout);
+    PadGap sw_rule{0, 1, {0}, fixture::tap_limit, Sense::at_most, "buck SW", true, false, fixture::tap_limit};
+    sw_rule.path = true;
+    sw_rule.same_face = true;
+    sw_rule.track = fixture::wide_track;
+    buck.problem.constraints.soft_gaps.push_back(sw_rule);
+    Kernel kernel(buck.problem, buck.placement);
+    const PathSeating seating = seat_path_units(kernel, default_squeeze());
+    require(seating.cut.empty(), "buck SW link is not cut: " + seating.report);
+    const Pose ic_pose = kernel.placement()[0];
+    const Pose ind_pose = kernel.placement()[1];
+    const auto pad_center = [&](std::size_t part, const Pose& pose, std::size_t pad) {
+        const Variant& var = buck.problem.footprints[buck.problem.parts[part].footprint].on(pose.face);
+        const Box box = placed(var.pads[pad].box, pose.at, pose.turn);
+        return Point{(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2};
+    };
+    const auto sq_apart = [](Point a, Point b) {
+        const double dx = static_cast<double>(a.x - b.x);
+        const double dy = static_cast<double>(a.y - b.y);
+        return dx * dx + dy * dy;
+    };
+    const Point sw_pad = pad_center(1, ind_pose, 0);
+    const Point out_pad = pad_center(1, ind_pose, 1);
+    const Point ic_sw = pad_center(0, ic_pose, 0);
+    require(sq_apart(sw_pad, ic_sw) < sq_apart(out_pad, ic_sw),
+            "seat_path_units orients 2-pad inductor SW pad closer to buck IC SW pad than opposite pad");
+    require(sq_apart(sw_pad, ic_pose.at) < sq_apart(out_pad, ic_pose.at),
+            "seat_path_units orients 2-pad inductor SW pad toward buck IC body rather than 180 degrees backwards");
+}
+
 int main() {
     try {
         inductor_connector_emi_fringe_holds_both_faces();
+        ic_under_field_source_rejects_opposite_face_passives_legal();
+        heavy_path_keeps_fuse_and_orients_buck_inductor_sw();
         mounting_hole_standoff_holds_both_faces_and_exempts_fiducials();
         mlcc_edge_clearance_guards_smd_capacitor_pads_and_body();
         tht_solder_clearance_guards_opposite_face_smd_regardless_of_net();

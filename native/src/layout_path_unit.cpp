@@ -60,9 +60,10 @@ Side nearest_side(const Board& board, const Box& box) {
 }
 
 struct Score {
-    double sensed = 0, excess = 0, total = 0, spread = 0;
+    double sensed = 0, excess = 0, total = 0, orient = 0, orient_body = 0, spread = 0;
     bool operator<(const Score& other) const {
-        return std::tie(sensed, excess, total, spread) < std::tie(other.sensed, other.excess, other.total, other.spread);
+        return std::tie(sensed, excess, total, orient, orient_body, spread) <
+               std::tie(other.sensed, other.excess, other.total, other.orient, other.orient_body, other.spread);
     }
 };
 
@@ -74,6 +75,71 @@ constexpr NamedConstant unit_search_nodes{"unit_search_nodes", 200000, "seats", 
     "most candidate seats tested in the sensing-cluster exact search once a feasible solution is known"};
 constexpr NamedConstant unit_search_max_nodes{"unit_search_max_nodes", 500000, "seats", "policy",
     "maximum candidate seats tested in the sensing-cluster exact search before declaring no feasible arrangement"};
+constexpr NamedConstant heavy_path_track_min{"heavy_path_track_min", 2.0e6, "nm", "policy",
+    "minimum outer-layer track width corresponding to 4.0 A on 1 oz copper for protecting heavy-current connector-to-fuse and connector-to-shunt path links"};
+[[maybe_unused]] constexpr std::array path_unit_local_registry{
+    unit_search_breadth, unit_search_initial_breadth, unit_search_nodes, unit_search_max_nodes, heavy_path_track_min};
+
+std::optional<std::size_t> inductor_sw_slot(const Problem& problem, const PadGap& rule, std::size_t inductor,
+                                            std::size_t ic, Face face) {
+    const Part& ind_part = problem.parts[inductor];
+    const Part& ic_part = problem.parts[ic];
+    if (ind_part.part_class != PartClass::inductor || ic_part.part_class != PartClass::integrated_circuit ||
+        face_neutral(problem, inductor))
+        return std::nullopt;
+    const Variant& ind_var = problem.footprints[ind_part.footprint].on(face);
+    if (ind_var.name_boxes.size() != 2) return std::nullopt;
+    const std::vector<std::size_t>& ind_names = names_of(rule, inductor);
+    if (ind_names.size() == 1) return ind_names.front();
+    std::array<bool, 2> shares{};
+    for (std::size_t pad = 0; pad < ind_var.pads.size(); ++pad) {
+        const int net = ind_part.pad_nets[pad];
+        if (net == no_net || problem.nets[static_cast<std::size_t>(net)].category == Category::plane) continue;
+        if (std::find(ic_part.pad_nets.begin(), ic_part.pad_nets.end(), net) == ic_part.pad_nets.end()) continue;
+        const auto found = std::find(ind_var.names.begin(), ind_var.names.end(), ind_var.pads[pad].name);
+        if (found != ind_var.names.end()) {
+            const auto slot = static_cast<std::size_t>(found - ind_var.names.begin());
+            if (slot < 2) shares[slot] = true;
+        }
+    }
+    if (shares[0] != shares[1]) return shares[0] ? std::size_t{0} : std::size_t{1};
+    return std::nullopt;
+}
+
+struct PathWork {
+    std::vector<std::size_t> group;
+    std::vector<const PadGap*> rules;
+    bool allow_exile = true;
+    bool allow_fallback = true;
+};
+
+std::vector<PathWork> components_of_rules(std::size_t count, const std::vector<const PadGap*>& selected,
+                                          bool allow_exile, bool allow_fallback) {
+    std::vector<std::size_t> parent(count);
+    for (std::size_t i = 0; i < count; ++i) parent[i] = i;
+    const auto find = [&](std::size_t p) {
+        while (parent[p] != p) p = parent[p] = parent[parent[p]];
+        return p;
+    };
+    std::vector<char> used(count, 0);
+    for (const PadGap* rule : selected) {
+        used[rule->anchor] = used[rule->member] = 1;
+        const std::size_t a = find(rule->anchor), b = find(rule->member);
+        parent[std::max(a, b)] = std::min(a, b);
+    }
+    std::map<std::size_t, PathWork> by_root;
+    for (std::size_t p = 0; p < count; ++p)
+        if (used[p]) {
+            PathWork& entry = by_root[find(p)];
+            entry.group.push_back(p);
+            entry.allow_exile = allow_exile;
+            entry.allow_fallback = allow_fallback;
+        }
+    for (const PadGap* rule : selected) by_root[find(rule->anchor)].rules.push_back(rule);
+    std::vector<PathWork> out;
+    for (auto& [root, item] : by_root) out.push_back(std::move(item));
+    return out;
+}
 
 std::vector<Box> placed_name_boxes(const Problem& problem, std::size_t part, const Pose& pose,
                                    const std::vector<std::size_t>& names) {
@@ -115,6 +181,26 @@ bool pose_less(const Pose& a, const Pose& b) {
 
 }
 
+bool protected_heavy_link(const Problem& problem, const PadGap& rule) {
+    if (!rule.path) return false;
+    const Part& first = problem.parts[rule.anchor];
+    const Part& second = problem.parts[rule.member];
+    const auto is_connector = [](const Part& part) {
+        return part.connector || part.part_class == PartClass::connector || part.part_class == PartClass::header;
+    };
+    const auto is_fuse_or_shunt = [](const Part& part) {
+        return part.part_class == PartClass::fuse || part.part_class == PartClass::resistor;
+    };
+    const auto is_ic = [](const Part& part) { return part.part_class == PartClass::integrated_circuit; };
+    const auto is_inductor = [](const Part& part) {
+        return part.part_class == PartClass::inductor || part.field_source;
+    };
+    if (rule.track >= static_cast<Nm>(heavy_path_track_min.value) &&
+        ((is_connector(first) && is_fuse_or_shunt(second)) || (is_connector(second) && is_fuse_or_shunt(first))))
+        return true;
+    return (is_ic(first) && is_inductor(second)) || (is_ic(second) && is_inductor(first));
+}
+
 PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
     PathSeating seating;
     const Problem& problem = kernel.problem();
@@ -148,13 +234,28 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
             "track-weighted links; the parts each part owns seated by rule beside it; parts of the board in the way step aside. A path held at "
             "connectors on different edges is cut at the link whose current needs the narrowest track between them; a part its own subsystem's "
             "spread holds elsewhere leaves the unit with the links that join it\n";
+    Problem trial_problem = problem;
+    trial_problem.rules.dispersion_limit = std::numeric_limits<double>::infinity();
+    Kernel trial_kernel(trial_problem, kernel.placement());
+    Kernel* cursor = &kernel;
+    std::deque<PathWork> work;
     for (const std::vector<std::size_t>& group : groups) {
-        const Face face = path_face(problem, kernel.placement(), group);
         std::vector<char> in_group(count, 0);
         for (const std::size_t part : group) in_group[part] = 1;
         std::vector<const PadGap*> own_rules;
         for (const PadGap* rule : rules)
             if (in_group[rule->member]) own_rules.push_back(rule);
+        work.push_back({group, std::move(own_rules), true, true});
+    }
+    while (!work.empty()) {
+        cursor = &kernel;
+        const PathWork item = std::move(work.front());
+        work.pop_front();
+        const std::vector<std::size_t>& group = item.group;
+        const Face face = path_face(problem, kernel.placement(), group);
+        std::vector<char> in_group(count, 0);
+        for (const std::size_t part : group) in_group[part] = 1;
+        const std::vector<const PadGap*>& own_rules = item.rules;
         Nm floor = std::numeric_limits<Nm>::max();
         for (const PadGap* rule : own_rules)
             if (rule->track > 0) floor = std::min(floor, rule->track);
@@ -212,9 +313,12 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                     std::optional<std::size_t> narrowest;
                     for (std::size_t at = ends[second]; via[at];) {
                         const std::size_t index = *via[at];
-                        if (!narrowest || own_rules[index]->track < own_rules[*narrowest]->track) narrowest = index;
+                        if (!protected_heavy_link(problem, *own_rules[index]) &&
+                            (!narrowest || own_rules[index]->track < own_rules[*narrowest]->track))
+                            narrowest = index;
                         at = other_end(*own_rules[index], at);
                     }
+                    if (!narrowest) continue;
                     cut_rule[*narrowest] = 1;
                     cutting = true;
                     cuts += "    cut " + problem.parts[own_rules[*narrowest]->anchor].reference + " -> " + problem.parts[own_rules[*narrowest]->member].reference +
@@ -263,12 +367,30 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                 if (!active(index) || (rule->anchor != part && rule->member != part)) continue;
                 const std::size_t peer = other_end(*rule, part);
                 if (seated[peer]) {
-                    const Pose& anchor = rule->anchor == part ? pose : kernel.placement()[rule->anchor];
-                    const Pose& held = rule->member == part ? pose : kernel.placement()[rule->member];
+                    const Pose& anchor = rule->anchor == part ? pose : cursor->placement()[rule->anchor];
+                    const Pose& held = rule->member == part ? pose : cursor->placement()[rule->member];
                     const double gap = std::sqrt(static_cast<double>(squared_pad_gap(problem, *rule, anchor, held)));
                     if (senses(rule)) sum.sensed += std::max(0.0, gap - static_cast<double>(rule->reach));
                     else sum.excess += weight(rule) * std::max(0.0, gap - static_cast<double>(rule->reach));
                     sum.total += weight(rule) * gap;
+                    const Pose& peer_pose = cursor->placement()[peer];
+                    const std::optional<std::size_t> sw_slot = inductor_sw_slot(problem, *rule, part, peer, pose.face);
+                    const std::optional<std::size_t> peer_sw = inductor_sw_slot(problem, *rule, peer, part, peer_pose.face);
+                    if (sw_slot) {
+                        const Point sw_mid = middle(pads_at(problem, part, pose, {*sw_slot}));
+                        const Point other_mid = middle(pads_at(problem, part, pose, {1 - *sw_slot}));
+                        const Point peer_pads_mid = middle(pads_at(problem, peer, peer_pose, names_of(*rule, peer)));
+                        const Point peer_body_mid = middle(gate_at(problem, peer, peer_pose));
+                        sum.orient += weight(rule) * apart(sw_mid, peer_pads_mid);
+                        sum.orient_body += weight(rule) * (apart(sw_mid, peer_body_mid) - apart(other_mid, peer_body_mid));
+                    } else if (peer_sw) {
+                        const Point sw_mid = middle(pads_at(problem, peer, peer_pose, {*peer_sw}));
+                        const Point other_mid = middle(pads_at(problem, peer, peer_pose, {1 - *peer_sw}));
+                        const Point part_pads_mid = middle(pads_at(problem, part, pose, names_of(*rule, part)));
+                        const Point part_body_mid = middle(gate_at(problem, part, pose));
+                        sum.orient += weight(rule) * apart(sw_mid, part_pads_mid);
+                        sum.orient_body += weight(rule) * (apart(sw_mid, part_body_mid) - apart(other_mid, part_body_mid));
+                    }
                     continue;
                 }
                 const Point mine = middle(pads_at(problem, part, pose, names_of(*rule, part)));
@@ -278,24 +400,24 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                     if (beyond == index || !active(beyond) || (next->anchor != peer && next->member != peer)) continue;
                     const std::size_t far = other_end(*next, peer);
                     if (!seated[far] || far == part) continue;
-                    nearest = std::min(nearest, apart(mine, middle(pads_at(problem, far, kernel.placement()[far], names_of(*next, far)))));
+                    nearest = std::min(nearest, apart(mine, middle(pads_at(problem, far, cursor->placement()[far], names_of(*next, far)))));
                 }
                 if (nearest < std::numeric_limits<double>::max()) sum.total += weight(rule) * nearest;
             }
             std::optional<Box> hull = gate_at(problem, part, pose);
             for (const std::size_t other : group)
-                if (seated[other] && member[other]) hull = united(*hull, gate_at(problem, other, kernel.placement()[other]));
+                if (seated[other] && member[other]) hull = united(*hull, gate_at(problem, other, cursor->placement()[other]));
             sum.spread = static_cast<double>(hull->width()) * static_cast<double>(hull->height());
             return sum;
         };
         const auto refused = [&](std::size_t part, const Pose& pose) {
             for (const NetOrder& rule : orders) {
-                if (!in_group[rule.anchor] || kernel.parked(rule.lead) || std::find(rule.rivals.begin(), rule.rivals.end(), part) == rule.rivals.end()) continue;
-                if (net_order_met(problem, rule, kernel.placement(), part, &pose, nullptr)) continue;
+                if (!in_group[rule.anchor] || cursor->parked(rule.lead) || std::find(rule.rivals.begin(), rule.rivals.end(), part) == rule.rivals.end()) continue;
+                if (net_order_met(problem, rule, cursor->placement(), part, &pose, nullptr)) continue;
                 ++refusals["protection order of " + problem.parts[rule.lead].reference];
                 return true;
             }
-            const std::optional<Violation> found = kernel.seat_rejection(part, pose);
+            const std::optional<Violation> found = cursor->seat_rejection(part, pose);
             if (!found) return false;
             ++refusals[std::string(breach_name(found->kind)) +
                        (found->other < count && found->other != part ? " " + problem.parts[found->other].reference : std::string())];
@@ -308,7 +430,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
         };
         const auto beside = [&](std::size_t part, const PadGap& rule, std::vector<Choice>& found) {
             const std::size_t peer = other_end(rule, part);
-            const Box pins = pads_at(problem, peer, kernel.placement()[peer], names_of(rule, peer));
+            const Box pins = pads_at(problem, peer, cursor->placement()[peer], names_of(rule, peer));
             for (int turn = 0; turn < turn_count; ++turn) {
                 const Box local = pads_at(problem, part, Pose{{0, 0}, static_cast<Turn>(turn), face}, names_of(rule, part));
                 const Box body = placed(problem.footprints[problem.parts[part].footprint].on(face).gate_box, Point{0, 0}, static_cast<Turn>(turn));
@@ -343,7 +465,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                 if (!active(index) || (rule->anchor != part && rule->member != part)) continue;
                 const std::size_t peer = other_end(*rule, part);
                 if (!seated[peer]) continue;
-                const Point at = middle(pads_at(problem, peer, kernel.placement()[peer], names_of(*rule, peer)));
+                const Point at = middle(pads_at(problem, peer, cursor->placement()[peer], names_of(*rule, peer)));
                 x += weight(rule) * static_cast<double>(at.x);
                 y += weight(rule) * static_cast<double>(at.y);
                 sum += weight(rule);
@@ -406,14 +528,14 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
             Score best_joint;
             const std::size_t tried = std::min(found.size(), static_cast<std::size_t>(constants::unit_lookahead.value));
             for (std::size_t index = 0; index < tried; ++index) {
-                if (!kernel.seat(part, found[index].pose)) continue;
+                if (!cursor->seat(part, found[index].pose)) continue;
                 seated[part] = 1;
                 Score joint = found[index].score;
                 bool placeable = true;
                 std::vector<std::size_t> trial;
                 for (const std::size_t each : partners) {
                     const std::vector<Choice> seats = collect(each);
-                    if (seats.empty() || !kernel.seat(each, seats.front().pose)) {
+                    if (seats.empty() || !cursor->seat(each, seats.front().pose)) {
                         placeable = false;
                         break;
                     }
@@ -432,10 +554,10 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                     joint.total += seats.front().score.total;
                 }
                 for (const std::size_t each : trial) {
-                    kernel.park(each);
+                    cursor->park(each);
                     seated[each] = 0;
                 }
-                kernel.park(part);
+                cursor->park(part);
                 seated[part] = 0;
                 if (placeable && (!best || joint < best_joint)) {
                     best = found[index];
@@ -465,7 +587,8 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
             return named;
         };
         const auto compose = [&]() -> bool {
-            kernel.restore(before);
+            trial_kernel.restore(before);
+            cursor = &trial_kernel;
             failed.clear();
             order_text.clear();
             sensed_with.clear();
@@ -481,13 +604,13 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                 unit[part] = unit[part] || kept_own[part];
             }
             for (std::size_t part = 0; part < count; ++part)
-                if (unit[part] && member[part] && !kernel.parked(part)) {
-                    if (!kernel.movable_alone(part) && !kernel.release(part)) {
+                if (unit[part] && member[part] && !cursor->parked(part)) {
+                    if (!cursor->movable_alone(part) && !cursor->release(part)) {
                         const bool owns_pour = std::any_of(problem.reserves.begin(), problem.reserves.end(),
                                                            [&](const Reserve& reserve) {
                                                                return reserve.pour && reserve.pour->owner == part;
                                                            });
-                        if (owns_pour && (face_neutral(problem, part) || kernel.placement()[part].face == face)) {
+                        if (owns_pour && (face_neutral(problem, part) || cursor->placement()[part].face == face)) {
                             seated[part] = 1;
                             unit[part] = 0;
                             continue;
@@ -495,23 +618,23 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                         failed = problem.parts[part].reference + " cannot be lifted from its reserved field";
                         return false;
                     }
-                    kernel.park(part);
+                    cursor->park(part);
                 }
-            park_owned(kernel, kept_own);
+            park_owned(*cursor, kept_own);
             std::vector<char> carried_net(problem.nets.size(), 0);
             for (std::size_t part = 0; part < count; ++part)
                 if (unit[part] && member[part])
                     for (const int net : problem.parts[part].pad_nets)
                         if (net != no_net) carried_net[static_cast<std::size_t>(net)] = 1;
             for (const Tap& tap : problem.constraints.taps) {
-                if (!carried_net[static_cast<std::size_t>(tap.net)] || kernel.parked(tap.part)) continue;
-                if (!kernel.movable_alone(tap.part) && !kernel.release(tap.part)) continue;
-                kernel.park(tap.part);
+                if (!carried_net[static_cast<std::size_t>(tap.net)] || cursor->parked(tap.part)) continue;
+                if (!cursor->movable_alone(tap.part) && !cursor->release(tap.part)) continue;
+                cursor->park(tap.part);
             }
             for (std::size_t part = 0; part < count; ++part)
-                if (!unit[part] && !kernel.parked(part) && !stays(problem.parts[part]) && kernel.movable_alone(part) && !protecting[part]) kernel.park(part);
+                if (!unit[part] && !cursor->parked(part) && !stays(problem.parts[part]) && cursor->movable_alone(part) && !protecting[part]) cursor->park(part);
             for (const NetOrder& rule : orders) {
-                if (!in_group[rule.anchor] || member[rule.anchor] || kernel.parked(rule.lead) || unit[rule.lead]) continue;
+                if (!in_group[rule.anchor] || member[rule.anchor] || cursor->parked(rule.lead) || unit[rule.lead]) continue;
                 if (std::none_of(rule.rivals.begin(), rule.rivals.end(), [&](std::size_t rival) { return unit[rival] != 0; })) continue;
                 PadGap pin{rule.anchor, rule.lead, rule.anchor_names, 0, Sense::at_most, rule.source, true, false, 0};
                 const Variant& variant = problem.footprints[problem.parts[rule.lead].footprint].top;
@@ -520,23 +643,23 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                         const auto name = static_cast<std::size_t>(std::find(variant.names.begin(), variant.names.end(), variant.pads[pad].name) - variant.names.begin());
                         if (std::find(pin.member_names.begin(), pin.member_names.end(), name) == pin.member_names.end()) pin.member_names.push_back(name);
                     }
-                if (!kernel.movable_alone(rule.lead) && !kernel.release(rule.lead)) {
+                if (!cursor->movable_alone(rule.lead) && !cursor->release(rule.lead)) {
                     failed = "the protection part " + problem.parts[rule.lead].reference + " cannot be lifted to be seated first on its net";
                     return false;
                 }
-                kernel.park(rule.lead);
+                cursor->park(rule.lead);
                 std::vector<Choice> found;
                 beside(rule.lead, pin, found);
                 std::optional<Pose> nearest;
                 Nm closest = std::numeric_limits<Nm>::max();
                 for (const Choice& seat : found) {
-                    const Nm gap = squared_pad_gap(problem, pin, kernel.placement()[rule.anchor], seat.pose);
+                    const Nm gap = squared_pad_gap(problem, pin, cursor->placement()[rule.anchor], seat.pose);
                     if (gap < closest) {
                         closest = gap;
                         nearest = seat.pose;
                     }
                 }
-                if (!nearest || !kernel.seat(rule.lead, *nearest)) {
+                if (!nearest || !cursor->seat(rule.lead, *nearest)) {
                     failed = "the protection part " + problem.parts[rule.lead].reference + " found no seat first on its net at " + problem.parts[rule.anchor].reference;
                     return false;
                 }
@@ -608,8 +731,8 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                     }
                     std::vector<Pose> lead_from;
                     for (const std::size_t lead : leads) {
-                        lead_from.push_back(kernel.placement()[lead]);
-                        kernel.park(lead);
+                        lead_from.push_back(cursor->placement()[lead]);
+                        cursor->park(lead);
                     }
                     std::vector<std::size_t> levels = leads;
                     levels.insert(levels.end(), order.begin(), order.end());
@@ -629,7 +752,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                         throw LayoutError("layout: " + problem.parts[lead].reference + " leads no protection order");
                     };
                     for (const std::size_t lead : leads) seated[lead] = 0;
-                    const Box board_outline = kernel.board().outline();
+                    const Box board_outline = cursor->board().outline();
                     const Box board_pad_limit = grown(board_outline, -problem.rules.edge_clearance);
                     const Box board_gate_limit = grown(board_outline, -problem.rules.edge_setback);
                     struct LevelRule {
@@ -714,7 +837,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                                 lr.local_boxes[static_cast<std::size_t>(t)] = turned_name_boxes(var, turn, part_names);
                             }
                             if (static_peer) {
-                                const Pose& peer_pose = kernel.placement()[peer];
+                                const Pose& peer_pose = cursor->placement()[peer];
                                 const std::vector<std::size_t>& peer_names = names_of(*rule, peer);
                                 lr.static_peer_boxes = placed_name_boxes(problem, peer, peer_pose, peer_names);
                                 lr.static_peer_centre = middle(pads_at(problem, peer, peer_pose, peer_names));
@@ -775,7 +898,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                             seats.reserve(found.size());
                             for (const Choice& seat : found)
                                 seats.emplace_back(
-                                    static_cast<double>(squared_pad_gap(problem, pin, kernel.placement()[pin.anchor], seat.pose)),
+                                    static_cast<double>(squared_pad_gap(problem, pin, cursor->placement()[pin.anchor], seat.pose)),
                                     seat.pose);
                             std::stable_sort(seats.begin(), seats.end(),
                                              [](const auto& a, const auto& b) { return a.first < b.first; });
@@ -784,13 +907,13 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                                 if (taken >= lead_breadth || tried >= (best ? node_limit_best : node_limit_max)) break;
                                 if (best && sum >= best->first) break;
                                 ++tried;
-                                if (refused(part, pose) || !kernel.seat(part, pose)) continue;
+                                if (refused(part, pose) || !cursor->seat(part, pose)) continue;
                                 ++taken;
                                 seated[part] = 1;
                                 poses.push_back(pose);
                                 search(level + 1, sum);
                                 poses.pop_back();
-                                kernel.park(part);
+                                cursor->park(part);
                                 seated[part] = 0;
                             }
                             return;
@@ -803,13 +926,13 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                                 const double next = sum + added;
                                 if (best && next >= best->first) break;
                                 ++tried;
-                                if (refused(part, pose) || !kernel.seat(part, pose)) continue;
+                                if (refused(part, pose) || !cursor->seat(part, pose)) continue;
                                 ++taken;
                                 seated[part] = 1;
                                 poses.push_back(pose);
                                 search(level + 1, next);
                                 poses.pop_back();
-                                kernel.park(part);
+                                cursor->park(part);
                                 seated[part] = 0;
                             }
                             return;
@@ -819,7 +942,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                         for (std::size_t ri = 0; ri < prep.rules.size(); ++ri) {
                             const LevelRule& lr = prep.rules[ri];
                             if (lr.static_peer) continue;
-                            const Pose& peer_pose = kernel.placement()[lr.peer];
+                            const Pose& peer_pose = cursor->placement()[lr.peer];
                             const std::vector<std::size_t>& peer_names = names_of(*lr.rule, lr.peer);
                             peer_boxes[ri] = placed_name_boxes(problem, lr.peer, peer_pose, peer_names);
                             const Point peer_centre = middle(pads_at(problem, lr.peer, peer_pose, peer_names));
@@ -851,11 +974,11 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                                 }
                                 if (!sense_ok) continue;
                                 ++tried;
-                                if (refused(part, pose) || !kernel.seat(part, pose)) continue;
+                                if (refused(part, pose) || !cursor->seat(part, pose)) continue;
                                 poses.push_back(pose);
                                 best = std::make_pair(sum, poses);
                                 poses.pop_back();
-                                kernel.park(part);
+                                cursor->park(part);
                                 return;
                             }
                             return;
@@ -884,13 +1007,13 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                             const double next = sum + added;
                             if (best && next >= best->first) break;
                             ++tried;
-                            if (refused(part, pose) || !kernel.seat(part, pose)) continue;
+                            if (refused(part, pose) || !cursor->seat(part, pose)) continue;
                             ++taken;
                             seated[part] = 1;
                             poses.push_back(pose);
                             search(level + 1, next);
                             poses.pop_back();
-                            kernel.park(part);
+                            cursor->park(part);
                             seated[part] = 0;
                         }
                     };
@@ -900,7 +1023,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started_at).count();
                     if (!best) {
                         for (std::size_t index = 0; index < leads.size(); ++index) {
-                            if (!kernel.seat(leads[index], lead_from[index]))
+                            if (!cursor->seat(leads[index], lead_from[index]))
                                 throw LayoutError("layout: " + problem.parts[leads[index]].reference + " cannot return to the seat it was taken from");
                             seated[leads[index]] = 1;
                         }
@@ -916,7 +1039,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                         order_text += note.str();
                     }
                     for (std::size_t index = 0; index < levels.size(); ++index) {
-                        if (!kernel.seat(levels[index], best->second[index]))
+                        if (!cursor->seat(levels[index], best->second[index]))
                             throw LayoutError("layout: " + problem.parts[levels[index]].reference + " lost the seat its sensing cluster was composed at");
                         seated[levels[index]] = 1;
                         order_text += (order_text.empty() ? "" : ", ") + problem.parts[levels[index]].reference;
@@ -958,7 +1081,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                     if (!part) break;
                     choice = first_seat(*part);
                 }
-                if (!choice || !kernel.seat(*part, choice->pose)) {
+                if (!choice || !cursor->seat(*part, choice->pose)) {
                     failed = problem.parts[*part].reference + " has no legal seat on the " + (face == Face::top ? "top" : "rear") + " face within " +
                              std::to_string(static_cast<int>(to_mm(farthest))) + " mm of the part it links to; refused most often by" + ranked();
                     return false;
@@ -979,25 +1102,35 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                         if (member[sensor] && seated[sensor] && unit[sensor] && std::find(moving.begin(), moving.end(), sensor) == moving.end())
                             moving.push_back(sensor);
                     }
+                    const bool reorient_inductor =
+                        problem.parts[part].part_class == PartClass::inductor && !face_neutral(problem, part) &&
+                        std::any_of(own_rules.begin(), own_rules.end(), [&](const PadGap* rule) {
+                            if (rule->anchor != part && rule->member != part) return false;
+                            const std::size_t peer = other_end(*rule, part);
+                            return inductor_sw_slot(problem, *rule, part, peer, face).has_value();
+                        });
                     const auto excess = [&] {
-                        std::pair<double, double> sum{0, 0};
+                        std::tuple<double, double, double, double, double> sum{0, 0, 0, 0, 0};
                         for (const std::size_t each : moving) {
-                            const Score now = score(each, kernel.placement()[each]);
-                            sum.first += now.sensed;
-                            sum.second += now.excess;
+                            const Score now = score(each, cursor->placement()[each]);
+                            std::get<0>(sum) += now.sensed;
+                            std::get<1>(sum) += now.excess;
+                            std::get<2>(sum) += now.total;
+                            std::get<3>(sum) += now.orient;
+                            std::get<4>(sum) += now.orient_body;
                         }
                         return sum;
                     };
-                    const std::pair<double, double> was = excess();
-                    if (was.first == 0 && was.second == 0) continue;
+                    const auto was = excess();
+                    if (std::get<0>(was) == 0 && std::get<1>(was) == 0 && !reorient_inductor) continue;
                     std::vector<Pose> from;
                     for (const std::size_t each : moving) {
-                        from.push_back(kernel.placement()[each]);
-                        kernel.park(each);
+                        from.push_back(cursor->placement()[each]);
+                        cursor->park(each);
                         seated[each] = 0;
                     }
                     const auto put = [&](std::size_t each, const Pose& pose) {
-                        if (!kernel.seat(each, pose)) return false;
+                        if (!cursor->seat(each, pose)) return false;
                         seated[each] = 1;
                         return true;
                     };
@@ -1007,11 +1140,19 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                         const std::vector<Choice> found = collect(moving[index]);
                         whole = !found.empty() && put(moving[index], found.front().pose);
                     }
-                    const bool better = whole && excess() < was;
+                    const auto now = excess();
+                    const bool less_excess = std::tie(std::get<0>(now), std::get<1>(now)) <
+                                             std::tie(std::get<0>(was), std::get<1>(was));
+                    const bool same_excess = std::tie(std::get<0>(now), std::get<1>(now)) ==
+                                             std::tie(std::get<0>(was), std::get<1>(was));
+                    const bool better_inductor = reorient_inductor && same_excess &&
+                                                 std::tie(std::get<2>(now), std::get<3>(now), std::get<4>(now)) <
+                                                     std::tie(std::get<2>(was), std::get<3>(was), std::get<4>(was));
+                    const bool better = whole && (less_excess || better_inductor);
                     if (!better) {
                         for (const std::size_t each : moving)
                             if (seated[each]) {
-                                kernel.park(each);
+                                cursor->park(each);
                                 seated[each] = 0;
                             }
                         for (std::size_t index = 0; index < moving.size(); ++index)
@@ -1028,7 +1169,7 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                     for (std::size_t other = 0; other < count; ++other)
                         if (kept_own[other] && holder[other] == part) kept_own[other] = unit[other] = 0;
                 }
-            const ConstructReport rebuilt = construct_owned(kernel, pitch, static_cast<Nm>(constants::construct_reach.value), false, &kept_own);
+            const ConstructReport rebuilt = construct_owned(*cursor, pitch, static_cast<Nm>(constants::construct_reach.value), false, &kept_own);
             if (!rebuilt.unseated.empty()) {
                 failed = "the parts its parts own found no seat by rule beside them:";
                 for (const std::string& left : rebuilt.unseated) failed += " " + left;
@@ -1037,7 +1178,8 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
             }
             std::vector<Move> composed;
             for (std::size_t part = 0; part < count; ++part)
-                if (unit[part] && !kernel.parked(part)) composed.push_back({part, kernel.placement()[part]});
+                if (unit[part] && !cursor->parked(part)) composed.push_back({part, cursor->placement()[part]});
+            cursor = &kernel;
             kernel.restore(before);
             for (const Move& move : composed)
                 if (!kernel.movable_alone(move.part)) kernel.release(move.part);
@@ -1530,12 +1672,27 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                 }
             }
             std::string blocked;
+            std::size_t blocking_count = 0;
             const std::vector<Violation> final_breaches = unit_breaches();
             for (const Violation& violation : final_breaches) {
                 if (violation.kind == Breach::dispersion) {
-                    dispersed.insert(problem.parts[violation.part].group);
+                    const std::string& group_name = problem.parts[violation.part].group;
+                    dispersed.insert(group_name);
+                    if (item.allow_exile && group_name != lead && !exiled.count(group_name)) {
+                        const bool has_exilable = std::any_of(own_rules.begin(), own_rules.end(), [&](const PadGap* rule) {
+                            const bool touches = (member[rule->anchor] && problem.parts[rule->anchor].group == group_name) ||
+                                                 (member[rule->member] && problem.parts[rule->member].group == group_name);
+                            return touches && !protected_heavy_link(problem, *rule);
+                        });
+                        if (has_exilable) {
+                            ++blocking_count;
+                            blocked += (blocked.empty() ? " " : ", ") + std::string(breach_name(violation.kind)) +
+                                       " at " + problem.parts[violation.part].reference;
+                        }
+                    }
                     continue;
                 }
+                ++blocking_count;
                 const std::size_t mover = unit[violation.part] ? violation.other : violation.part;
                 if (mover >= count || unit[mover]) {
                     blocked += (blocked.empty() ? " " : ", ") + std::string(breach_name(violation.kind)) + " at " +
@@ -1545,9 +1702,8 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                                breach_name(violation.kind) + ")";
                 }
             }
-            const std::size_t left = final_breaches.size();
-            if (left > 0) {
-                failed = std::to_string(left) + " breaches at the composed unit that no part could step aside from:" + blocked;
+            if (blocking_count > 0) {
+                failed = std::to_string(blocking_count) + " breaches at the composed unit that no part could step aside from:" + blocked;
                 return false;
             }
             return true;
@@ -1558,30 +1714,48 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
                 placed_unit = true;
                 break;
             }
+            if (!item.allow_exile) break;
             const std::string lead = lead_group();
             bool widened = false;
-            for (const std::string& subsystem : dispersed)
-                if (subsystem != lead && exiled.insert(subsystem).second) widened = true;
+            for (const std::string& subsystem : dispersed) {
+                if (subsystem == lead) continue;
+                const bool has_exilable = std::any_of(own_rules.begin(), own_rules.end(), [&](const PadGap* rule) {
+                    const bool touches = (member[rule->anchor] && problem.parts[rule->anchor].group == subsystem) ||
+                                         (member[rule->member] && problem.parts[rule->member].group == subsystem);
+                    return touches && !protected_heavy_link(problem, *rule);
+                });
+                if (has_exilable && exiled.insert(subsystem).second) widened = true;
+            }
             if (!widened) break;
         }
         std::ostringstream links;
         links << std::fixed << std::setprecision(1);
+        std::vector<const PadGap*> deferred_rules;
         for (std::size_t index = 0; index < own_rules.size(); ++index) {
             const PadGap* rule = own_rules[index];
             const std::string pair = problem.parts[rule->anchor].reference + " -> " + problem.parts[rule->member].reference;
             if (!active(index)) {
+                if (cut_rule[index]) {
+                    if (placed_unit) seating.cut.emplace_back(rule->anchor, rule->member);
+                    continue;
+                }
+                const bool ex_a = member[rule->anchor] && exiled.count(problem.parts[rule->anchor].group);
+                const bool ex_m = member[rule->member] && exiled.count(problem.parts[rule->member].group);
+                if (placed_unit && ((ex_a && ex_m) || protected_heavy_link(problem, *rule))) {
+                    deferred_rules.push_back(rule);
+                    continue;
+                }
                 if (placed_unit) seating.cut.emplace_back(rule->anchor, rule->member);
-                if (cut_rule[index]) continue;
-                const std::size_t away = member[rule->member] && exiled.count(problem.parts[rule->member].group) ? rule->member : rule->anchor;
+                const std::size_t away = ex_m ? rule->member : rule->anchor;
                 cuts += "    cut " + pair + ": " + problem.parts[away].reference + " is held to its own subsystem (" + problem.parts[away].group +
                         ") by the spread allowed to a subsystem, so it stays where that subsystem placed it\n";
                 continue;
             }
-            if (kernel.parked(rule->anchor) || kernel.parked(rule->member)) {
+            if (cursor->parked(rule->anchor) || cursor->parked(rule->member)) {
                 links << "    " << pair << ": not seated\n";
                 continue;
             }
-            const double gap = std::sqrt(static_cast<double>(squared_pad_gap(problem, *rule, kernel.placement()[rule->anchor], kernel.placement()[rule->member])));
+            const double gap = std::sqrt(static_cast<double>(squared_pad_gap(problem, *rule, cursor->placement()[rule->anchor], cursor->placement()[rule->member])));
             links << "    " << pair << ": " << to_mm(static_cast<Nm>(gap)) << " mm pad to pad"
                   << (gap > static_cast<double>(rule->reach) ? " (over its reach of " : " (reach ") << to_mm(rule->reach) << " mm)";
             const auto gave = rule->track > 0 && sensed_with.count(rule->member) && sensed_with.count(rule->anchor) ? sensed_with.find(rule->member) : sensed_with.end();
@@ -1591,8 +1765,48 @@ PathSeating seat_path_units(Kernel& kernel, const SqueezeOptions& settings) {
             else if (gap > static_cast<double>(rule->reach) && refused_at.count(rule->member)) links << "; seats nearer refused most often by" << refused_at[rule->member];
             links << "\n";
         }
+        if (placed_unit && !deferred_rules.empty()) {
+            for (PathWork& sub : components_of_rules(count, deferred_rules, false, true)) {
+                const bool has_protected = std::any_of(sub.rules.begin(), sub.rules.end(), [&](const PadGap* rule) {
+                    return protected_heavy_link(problem, *rule);
+                });
+                if (has_protected && sub.rules.size() < own_rules.size()) {
+                    work.push_back(std::move(sub));
+                    continue;
+                }
+                for (const PadGap* rule : sub.rules) {
+                    seating.cut.emplace_back(rule->anchor, rule->member);
+                    const std::string pair = problem.parts[rule->anchor].reference + " -> " + problem.parts[rule->member].reference;
+                    const std::size_t away = (member[rule->member] && exiled.count(problem.parts[rule->member].group)) ? rule->member : rule->anchor;
+                    cuts += "    cut " + pair + ": " + problem.parts[away].reference + " is held to its own subsystem (" + problem.parts[away].group +
+                            ") by the spread allowed to a subsystem, so it stays where that subsystem placed it\n";
+                }
+            }
+        }
         if (!placed_unit) {
+            if (item.allow_fallback) {
+                std::vector<const PadGap*> protected_rules;
+                for (std::size_t index = 0; index < own_rules.size(); ++index)
+                    if (!cut_rule[index] && protected_heavy_link(problem, *own_rules[index]))
+                        protected_rules.push_back(own_rules[index]);
+                if (!protected_rules.empty() && protected_rules.size() < own_rules.size()) {
+                    for (std::size_t index = 0; index < own_rules.size(); ++index)
+                        if (!protected_heavy_link(problem, *own_rules[index])) {
+                            const PadGap* rule = own_rules[index];
+                            seating.cut.emplace_back(rule->anchor, rule->member);
+                            cuts += "    cut " + problem.parts[rule->anchor].reference + " -> " + problem.parts[rule->member].reference +
+                                    ": isolating protected heavy-current link after path composition failed\n";
+                        }
+                    for (PathWork& sub : components_of_rules(count, protected_rules, false, false))
+                        work.push_back(std::move(sub));
+                    cursor = &kernel;
+                    kernel.restore(before);
+                    text << cuts;
+                    continue;
+                }
+            }
             const std::string composed = links.str();
+            cursor = &kernel;
             kernel.restore(before);
             text << "  LEFT path through " << name << " where it was handed over: " << failed << "\n" << cuts << "  as composed when it was given up:\n" << composed;
             continue;

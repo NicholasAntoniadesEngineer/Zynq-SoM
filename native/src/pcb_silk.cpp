@@ -344,11 +344,131 @@ bool is_filled_prim(const Sexpr &n) {
     const std::string mode = sexpr_text((*a)[1]);
     return !mode.empty() && mode != "none" && mode != "no";
 }
-std::array<std::vector<Box4>, labels::face_count> collect_pad_obstacles(const Sexpr &doc) {
-    std::array<std::vector<Box4>, labels::face_count> obstacles;
+double raw_prim_half_width(const Sexpr &n) {
+    double w = 0;
+    if (const Sexpr *stroke = child_const(n, "stroke")) {
+        if (const Sexpr *wn = child_const(*stroke, "width")) {
+            const auto *a = std::get_if<SexprList>(&wn->v);
+            if (a && a->size() > 1)
+                sexpr_num((*a)[1], w);
+        }
+    } else if (const Sexpr *wn = child_const(n, "width")) {
+        const auto *a = std::get_if<SexprList>(&wn->v);
+        if (a && a->size() > 1)
+            sexpr_num((*a)[1], w);
+    }
+    return w > 0 ? w / 2 : 0.0;
+}
+Point2 to_world(double lx, double ly, double fx, double fy, double fp_rot) {
+    auto [dx, dy] = turn_point(lx, ly, fp_rot);
+    return {fx + dx, fy + dy};
+}
+Point2 to_local(double wx, double wy, double fx, double fy, double fp_rot) {
+    auto [lx, ly] = turn_point(wx - fx, wy - fy, -fp_rot);
+    return {lx, ly};
+}
+void expand_box(Box4 &box, bool &have, double x, double y) {
+    if (!have) {
+        box = {x, y, x, y};
+        have = true;
+    } else {
+        box.x0 = std::min(box.x0, x);
+        box.y0 = std::min(box.y0, y);
+        box.x1 = std::max(box.x1, x);
+        box.y1 = std::max(box.y1, y);
+    }
+}
+std::optional<Box4> prim_world_box(const Sexpr &item, double fx, double fy, double fp_rot, double eps) {
+    Box4 box;
+    bool have = false;
+    if (tag(item, "fp_circle") || tag(item, "gr_circle")) {
+        double cx = 0, cy = 0, ex = 0, ey = 0;
+        if (!point_of(item, "center", cx, cy) || !point_of(item, "end", ex, ey))
+            return std::nullopt;
+        Point2 wc = to_world(cx, cy, fx, fy, fp_rot);
+        double rad = std::hypot(ex - cx, ey - cy);
+        return Box4{wc.x - rad, wc.y - rad, wc.x + rad, wc.y + rad};
+    }
+    if (tag(item, "fp_arc") || tag(item, "gr_arc")) {
+        double sx = 0, sy = 0, mx = 0, my = 0, ex = 0, ey = 0;
+        if (!point_of(item, "start", sx, sy) || !point_of(item, "end", ex, ey))
+            return std::nullopt;
+        Point2 ws = to_world(sx, sy, fx, fy, fp_rot);
+        Point2 we = to_world(ex, ey, fx, fy, fp_rot);
+        expand_box(box, have, ws.x, ws.y);
+        expand_box(box, have, we.x, we.y);
+        if (point_of(item, "mid", mx, my)) {
+            Point2 wm = to_world(mx, my, fx, fy, fp_rot);
+            expand_box(box, have, wm.x, wm.y);
+            double ax = wm.x - ws.x, ay = wm.y - ws.y;
+            double bx = we.x - ws.x, by = we.y - ws.y;
+            double cross = ax * by - ay * bx;
+            if (std::fabs(cross) > eps) {
+                double aa = ax * ax + ay * ay;
+                double bb = bx * bx + by * by;
+                double cx = ws.x + (aa * by - bb * ay) / (2 * cross);
+                double cy = ws.y + (ax * bb - bx * aa) / (2 * cross);
+                double rad = std::hypot(cx - ws.x, cy - ws.y);
+                double chord_x = we.x - ws.x, chord_y = we.y - ws.y;
+                double mid_side = chord_x * (wm.y - ws.y) - chord_y * (wm.x - ws.x);
+                std::array<Point2, layout::edge_count> cardinals{{{cx + rad, cy}, {cx - rad, cy},
+                                                                  {cx, cy + rad}, {cx, cy - rad}}};
+                for (const Point2 &pt : cardinals) {
+                    double side = chord_x * (pt.y - ws.y) - chord_y * (pt.x - ws.x);
+                    if (side * mid_side >= 0)
+                        expand_box(box, have, pt.x, pt.y);
+                }
+            }
+        }
+        return box;
+    }
+    if (tag(item, "fp_rect") || tag(item, "gr_rect")) {
+        double sx = 0, sy = 0, ex = 0, ey = 0;
+        if (!point_of(item, "start", sx, sy) || !point_of(item, "end", ex, ey))
+            return std::nullopt;
+        std::array<Point2, layout::edge_count> corners{{{sx, sy}, {ex, sy}, {ex, ey}, {sx, ey}}};
+        for (const Point2 &c : corners) {
+            Point2 w = to_world(c.x, c.y, fx, fy, fp_rot);
+            expand_box(box, have, w.x, w.y);
+        }
+        return box;
+    }
+    if (tag(item, "fp_line") || tag(item, "gr_line")) {
+        double sx = 0, sy = 0, ex = 0, ey = 0;
+        if (!point_of(item, "start", sx, sy) || !point_of(item, "end", ex, ey))
+            return std::nullopt;
+        Point2 ws = to_world(sx, sy, fx, fy, fp_rot);
+        Point2 we = to_world(ex, ey, fx, fy, fp_rot);
+        expand_box(box, have, ws.x, ws.y);
+        expand_box(box, have, we.x, we.y);
+        return box;
+    }
+    if (const Sexpr *pts = child_const(item, "pts")) {
+        if (const auto *pa = std::get_if<SexprList>(&pts->v)) {
+            for (const Sexpr &pt : *pa) {
+                if (!tag(pt, "xy"))
+                    continue;
+                const auto *xy = std::get_if<SexprList>(&pt.v);
+                double x = 0, y = 0;
+                if (xy && xy->size() > 2 && sexpr_num((*xy)[1], x) && sexpr_num((*xy)[2], y)) {
+                    Point2 w = to_world(x, y, fx, fy, fp_rot);
+                    expand_box(box, have, w.x, w.y);
+                }
+            }
+        }
+    }
+    return have ? std::optional<Box4>(box) : std::nullopt;
+}
+struct PadObstacle {
+    Box4 box;
+    bool is_npth = false;
+};
+std::array<std::vector<PadObstacle>, labels::face_count> collect_pad_obstacles(const Sexpr &doc) {
+    std::array<std::vector<PadObstacle>, labels::face_count> obstacles;
     const auto *root = std::get_if<SexprList>(&doc.v);
     if (!root)
         return obstacles;
+    const double eps = labels::constants::silk_clip_epsilon.value;
     for (const Sexpr &item : *root) {
         if (tag(item, "via")) {
             double vx = 0, vy = 0, vrot = 0, dia = 0, drill = 0;
@@ -367,12 +487,12 @@ std::array<std::vector<Box4>, labels::face_count> collect_pad_obstacles(const Se
             double rad = std::max(dia, drill) / 2;
             if (rad > 0) {
                 Box4 box{vx - rad, vy - rad, vx + rad, vy + rad};
-                obstacles[0].push_back(box);
-                obstacles[1].push_back(box);
+                obstacles[0].push_back({box, false});
+                obstacles[1].push_back({box, false});
             }
             continue;
         }
-        if (!tag(item, "footprint"))
+        if (!tag(item, "footprint") && !tag(item, "module"))
             continue;
         double fx = 0, fy = 0, fp_rot = 0;
         if (!at_of(item, fx, fy, fp_rot))
@@ -415,13 +535,26 @@ std::array<std::vector<Box4>, labels::face_count> collect_pad_obstacles(const Se
             auto [dx, dy] = turn_point(px, py, fp_rot);
             double wx = fx + dx, wy = fy + dy;
             auto [hx, hy] = pad_half_extent(sw, sh, pad_rot);
+            Box4 box{wx - hx, wy - hy, wx + hx, wy + hy};
+            if (const Sexpr *prims = child_const(child_node, "primitives")) {
+                if (const auto *pl = std::get_if<SexprList>(&prims->v)) {
+                    for (const Sexpr &prim : *pl) {
+                        const auto pbox = prim_world_box(prim, wx, wy, pad_rot, eps);
+                        if (!pbox)
+                            continue;
+                        const Box4 grown_prim = grow_rect(*pbox, raw_prim_half_width(prim));
+                        box.x0 = std::min(box.x0, grown_prim.x0);
+                        box.y0 = std::min(box.y0, grown_prim.y0);
+                        box.x1 = std::max(box.x1, grown_prim.x1);
+                        box.y1 = std::max(box.y1, grown_prim.y1);
+                    }
+                }
+            }
             if (const Sexpr *sm = child_const(child_node, "solder_mask_margin")) {
                 const auto *sa = std::get_if<SexprList>(&sm->v);
                 double margin = 0;
-                if (sa && sa->size() > 1 && sexpr_num((*sa)[1], margin) && margin > 0) {
-                    hx += margin;
-                    hy += margin;
-                }
+                if (sa && sa->size() > 1 && sexpr_num((*sa)[1], margin) && margin > 0)
+                    box = grow_rect(box, margin);
             }
             bool on_front = pad_type == "thru_hole" || pad_type == "np_thru_hole";
             bool on_back = on_front;
@@ -436,11 +569,11 @@ std::array<std::vector<Box4>, labels::face_count> collect_pad_obstacles(const Se
                     }
                 }
             }
-            Box4 box{wx - hx, wy - hy, wx + hx, wy + hy};
+            const bool is_npth = pad_type == "np_thru_hole";
             if (on_front)
-                obstacles[0].push_back(box);
+                obstacles[0].push_back({box, is_npth});
             if (on_back)
-                obstacles[1].push_back(box);
+                obstacles[1].push_back({box, is_npth});
         }
     }
     return obstacles;
@@ -473,96 +606,6 @@ Box4 world_text_box(const Sexpr &node, const std::string &txt, double wx, double
     Box4 local{ox - hw, oy - hh, ox + hw, oy + hh};
     Box4 turned = turn_box(local, rot);
     return {wx + turned.x0, wy + turned.y0, wx + turned.x1, wy + turned.y1};
-}
-Point2 to_world(double lx, double ly, double fx, double fy, double fp_rot) {
-    auto [dx, dy] = turn_point(lx, ly, fp_rot);
-    return {fx + dx, fy + dy};
-}
-Point2 to_local(double wx, double wy, double fx, double fy, double fp_rot) {
-    auto [lx, ly] = turn_point(wx - fx, wy - fy, -fp_rot);
-    return {lx, ly};
-}
-void expand_box(Box4 &box, bool &have, double x, double y) {
-    if (!have) {
-        box = {x, y, x, y};
-        have = true;
-    } else {
-        box.x0 = std::min(box.x0, x);
-        box.y0 = std::min(box.y0, y);
-        box.x1 = std::max(box.x1, x);
-        box.y1 = std::max(box.y1, y);
-    }
-}
-std::optional<Box4> prim_world_box(const Sexpr &item, double fx, double fy, double fp_rot, double eps) {
-    Box4 box;
-    bool have = false;
-    if (tag(item, "fp_circle")) {
-        double cx = 0, cy = 0, ex = 0, ey = 0;
-        if (!point_of(item, "center", cx, cy) || !point_of(item, "end", ex, ey))
-            return std::nullopt;
-        Point2 wc = to_world(cx, cy, fx, fy, fp_rot);
-        double rad = std::hypot(ex - cx, ey - cy);
-        return Box4{wc.x - rad, wc.y - rad, wc.x + rad, wc.y + rad};
-    }
-    if (tag(item, "fp_arc")) {
-        double sx = 0, sy = 0, mx = 0, my = 0, ex = 0, ey = 0;
-        if (!point_of(item, "start", sx, sy) || !point_of(item, "end", ex, ey))
-            return std::nullopt;
-        Point2 ws = to_world(sx, sy, fx, fy, fp_rot);
-        Point2 we = to_world(ex, ey, fx, fy, fp_rot);
-        expand_box(box, have, ws.x, ws.y);
-        expand_box(box, have, we.x, we.y);
-        if (point_of(item, "mid", mx, my)) {
-            Point2 wm = to_world(mx, my, fx, fy, fp_rot);
-            expand_box(box, have, wm.x, wm.y);
-            double ax = wm.x - ws.x, ay = wm.y - ws.y;
-            double bx = we.x - ws.x, by = we.y - ws.y;
-            double cross = ax * by - ay * bx;
-            if (std::fabs(cross) > eps) {
-                double aa = ax * ax + ay * ay;
-                double bb = bx * bx + by * by;
-                double cx = ws.x + (aa * by - bb * ay) / (2 * cross);
-                double cy = ws.y + (ax * bb - bx * aa) / (2 * cross);
-                double rad = std::hypot(cx - ws.x, cy - ws.y);
-                double chord_x = we.x - ws.x, chord_y = we.y - ws.y;
-                double mid_side = chord_x * (wm.y - ws.y) - chord_y * (wm.x - ws.x);
-                std::array<Point2, layout::edge_count> cardinals{{{cx + rad, cy}, {cx - rad, cy},
-                                                                  {cx, cy + rad}, {cx, cy - rad}}};
-                for (const Point2 &pt : cardinals) {
-                    double side = chord_x * (pt.y - ws.y) - chord_y * (pt.x - ws.x);
-                    if (side * mid_side >= 0)
-                        expand_box(box, have, pt.x, pt.y);
-                }
-            }
-        }
-        return box;
-    }
-    if (tag(item, "fp_rect")) {
-        double sx = 0, sy = 0, ex = 0, ey = 0;
-        if (!point_of(item, "start", sx, sy) || !point_of(item, "end", ex, ey))
-            return std::nullopt;
-        std::array<Point2, layout::edge_count> corners{{{sx, sy}, {ex, sy}, {ex, ey}, {sx, ey}}};
-        for (const Point2 &c : corners) {
-            Point2 w = to_world(c.x, c.y, fx, fy, fp_rot);
-            expand_box(box, have, w.x, w.y);
-        }
-        return box;
-    }
-    if (const Sexpr *pts = child_const(item, "pts")) {
-        if (const auto *pa = std::get_if<SexprList>(&pts->v)) {
-            for (const Sexpr &pt : *pa) {
-                if (!tag(pt, "xy"))
-                    continue;
-                const auto *xy = std::get_if<SexprList>(&pt.v);
-                double x = 0, y = 0;
-                if (xy && xy->size() > 2 && sexpr_num((*xy)[1], x) && sexpr_num((*xy)[2], y)) {
-                    Point2 w = to_world(x, y, fx, fy, fp_rot);
-                    expand_box(box, have, w.x, w.y);
-                }
-            }
-        }
-    }
-    return have ? std::optional<Box4>(box) : std::nullopt;
 }
 bool clip_against_box(double ax, double ay, double dx, double dy, const Box4 &box, double eps,
                       double &t0, double &t1) {
@@ -704,13 +747,13 @@ struct SanitizeIndex {
     std::array<SanitizeGrid, labels::face_count> segs;
     std::vector<std::size_t> scratch;
 
-    void init(const std::array<std::vector<Box4>, labels::face_count> &obstacles) {
+    void init(const std::array<std::vector<PadObstacle>, labels::face_count> &obstacles) {
         for (std::size_t s = 0; s < labels::face_count; ++s) {
             obs[s].init();
             boxes[s].init();
             segs[s].init();
             for (std::size_t i = 0; i < obstacles[s].size(); ++i)
-                obs[s].insert(i, obstacles[s][i]);
+                obs[s].insert(i, obstacles[s][i].box);
         }
     }
     void add_box(std::size_t sidx, std::size_t idx, const CommittedBox &cb) {
@@ -726,7 +769,7 @@ std::vector<Interval> clip_world_segment(double ax, double ay, double bx, double
                                          SilkSide side, std::size_t owner, const Box4 &board,
                                          double silk_pad_gap, double silk_edge_gap, double silk_line_gap,
                                          double guard, double min_seg_len, double eps,
-                                         const std::array<std::vector<Box4>, labels::face_count> &obstacles,
+                                         const std::array<std::vector<PadObstacle>, labels::face_count> &obstacles,
                                          const std::array<std::vector<CommittedBox>, labels::face_count> &committed_boxes,
                                          const std::array<std::vector<CommittedSeg>, labels::face_count> &committed_segs,
                                          SanitizeIndex &spatial) {
@@ -748,7 +791,7 @@ std::vector<Interval> clip_world_segment(double ax, double ay, double bx, double
     double pad_margin = silk_pad_gap + half_stroke + guard;
     spatial.obs[sidx].query(grow_rect(seg_aabb, pad_margin), spatial.scratch);
     for (const std::size_t oi : spatial.scratch) {
-        const Box4 &obs = obstacles[sidx][oi];
+        const Box4 &obs = obstacles[sidx][oi].box;
         Box4 grown = grow_rect(obs, pad_margin);
         if (seg_aabb.x1 < grown.x0 || seg_aabb.x0 > grown.x1 ||
             seg_aabb.y1 < grown.y0 || seg_aabb.y0 > grown.y1)
@@ -805,7 +848,7 @@ bool circle_ring_hits_box(double wcx, double wcy, double rad, const Box4 &b, dou
 bool non_clippable_violates(const Box4 &prim_box, double half_stroke, SilkSide side, std::size_t owner,
                             bool check_committed, const Box4 &board, double silk_pad_gap,
                             double silk_edge_gap, double silk_line_gap, double guard, double eps,
-                            const std::array<std::vector<Box4>, labels::face_count> &obstacles,
+                            const std::array<std::vector<PadObstacle>, labels::face_count> &obstacles,
                             const std::array<std::vector<CommittedBox>, labels::face_count> &committed_boxes,
                             const std::array<std::vector<CommittedSeg>, labels::face_count> &committed_segs,
                             SanitizeIndex &spatial, bool ring_circle = false) {
@@ -821,9 +864,10 @@ bool non_clippable_violates(const Box4 &prim_box, double half_stroke, SilkSide s
     double ring_rad = (prim_box.x1 - prim_box.x0) / 2;
     spatial.obs[sidx].query(grow_rect(prim_box, pad_margin), spatial.scratch);
     for (const std::size_t oi : spatial.scratch) {
-        const Box4 &obs = obstacles[sidx][oi];
-        if (ring_circle ? circle_ring_hits_box(ring_cx, ring_cy, ring_rad, obs, pad_margin)
-                        : rects_intersect_open(prim_box, grow_rect(obs, pad_margin)))
+        const PadObstacle &obs = obstacles[sidx][oi];
+        if ((ring_circle && obs.is_npth)
+                ? circle_ring_hits_box(ring_cx, ring_cy, ring_rad, obs.box, pad_margin)
+                : rects_intersect_open(prim_box, grow_rect(obs.box, pad_margin)))
             return true;
     }
     if (!check_committed)
@@ -836,8 +880,7 @@ bool non_clippable_violates(const Box4 &prim_box, double half_stroke, SilkSide s
         if (!cb.is_text && cb.owner == owner)
             continue;
         double box_margin = line_base + cb.half_w;
-        if (ring_circle ? circle_ring_hits_box(ring_cx, ring_cy, ring_rad, cb.box, box_margin)
-                        : rects_intersect_open(prim_box, grow_rect(cb.box, box_margin)))
+        if (rects_intersect_open(prim_box, grow_rect(cb.box, box_margin)))
             return true;
     }
     spatial.segs[sidx].query(line_query, spatial.scratch);
@@ -859,9 +902,9 @@ void set_line_endpoints(Sexpr &line, double ax, double ay, double bx, double by)
     if (Sexpr *end = child(line, "end"))
         *end = node("end", {num(bx), num(by)});
 }
-Sexpr make_fp_line_from_rect(const Sexpr &rect, double lax, double lay, double lbx, double lby,
-                             const std::string &id) {
-    SexprList out{sym("fp_line"), node("start", {num(lax), num(lay)}), node("end", {num(lbx), num(lby)})};
+Sexpr make_line_from_rect(const std::string &line_tag, const Sexpr &rect, double lax, double lay,
+                          double lbx, double lby, const std::string &id) {
+    SexprList out{sym(line_tag), node("start", {num(lax), num(lay)}), node("end", {num(lbx), num(lby)})};
     if (const Sexpr *stroke = child_const(rect, "stroke"))
         out.push_back(*stroke);
     else if (const Sexpr *width = child_const(rect, "width"))
@@ -1093,7 +1136,7 @@ void collect_fp_property_boxes(
     SanitizeIndex &spatial) {
     for (std::size_t idx = 0; idx < root.size(); ++idx) {
         const Sexpr &node_item = root[idx];
-        if (!tag(node_item, "footprint"))
+        if (!tag(node_item, "footprint") && !tag(node_item, "module"))
             continue;
         double fx = 0, fy = 0, fp_rot = 0;
         if (!at_of(node_item, fx, fy, fp_rot))
@@ -1156,7 +1199,7 @@ void apply_gr_text_seat(Sexpr &node_item, const GrTextSeat &seat) {
 }
 void seat_gr_texts_clear_of_obstacles(
     const PcbModel &m, const PcbEmitPolicy &p, Sexpr &doc, const std::string &title_uuid_in,
-    const std::array<std::vector<Box4>, labels::face_count> &obstacles,
+    const std::array<std::vector<PadObstacle>, labels::face_count> &obstacles,
     std::array<std::vector<CommittedBox>, labels::face_count> &committed_boxes,
     SanitizeIndex &spatial, std::size_t board_owner) {
     auto *root_ptr = std::get_if<SexprList>(&doc.v);
@@ -1221,7 +1264,7 @@ void seat_gr_texts_clear_of_obstacles(
             const double pad_margin = silk_pad_gap + half_th + clip_guard;
             spatial.obs[sidx].query(grow_rect(cand, pad_margin), spatial.scratch);
             for (const std::size_t oi : spatial.scratch) {
-                if (rects_intersect_open(cand, grow_rect(obstacles[sidx][oi], pad_margin)))
+                if (rects_intersect_open(cand, grow_rect(obstacles[sidx][oi].box, pad_margin)))
                     return true;
             }
             return false;
@@ -1489,8 +1532,8 @@ std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const 
         min_text_height = floors.text_height;
         min_text_stroke = floors.text_thickness;
         auto pad_obstacles = collect_pad_obstacles(doc);
-        for (const Box4 &obs : pad_obstacles[0])
-            occupied.add(grow_rect(obs, silk_pad_gap + clip_guard), counts);
+        for (const PadObstacle &obs : pad_obstacles[0])
+            occupied.add(grow_rect(obs.box, silk_pad_gap + clip_guard), counts);
         for (const PcbCheckCopper &c : m.copper) {
             if (c.kind != "via")
                 continue;
@@ -1754,7 +1797,7 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
     seat_gr_texts_clear_of_obstacles(m, p, doc, "", obstacles, committed_boxes, spatial, board_owner);
     for (std::size_t idx = 0; idx < root.size(); ++idx) {
         Sexpr &node_item = root[idx];
-        if (!tag(node_item, "footprint"))
+        if (!tag(node_item, "footprint") && !tag(node_item, "module"))
             continue;
         double fx = 0, fy = 0, fp_rot = 0;
         if (!at_of(node_item, fx, fy, fp_rot))
@@ -1789,7 +1832,7 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
         const std::string u = uuid_of(n);
         if (!u.empty())
             used_uuids.insert(u);
-        if (tag(n, "footprint")) {
+        if (tag(n, "footprint") || tag(n, "module")) {
             if (const auto *fl = std::get_if<SexprList>(&n.v)) {
                 for (const Sexpr &c : *fl) {
                     const std::string cu = uuid_of(c);
@@ -1808,42 +1851,145 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
                 return candidate;
         }
     };
+    auto sanitize_line_prim = [&](Sexpr &item, SilkSide side, std::size_t owner, double fx, double fy,
+                                  double fp_rot, bool local_coords, SexprList &dst) {
+        double sx = 0, sy = 0, ex = 0, ey = 0;
+        if (!point_of(item, "start", sx, sy) || !point_of(item, "end", ex, ey)) {
+            dst.push_back(std::move(item));
+            return;
+        }
+        Point2 wa = local_coords ? to_world(sx, sy, fx, fy, fp_rot) : Point2{sx, sy};
+        Point2 wb = local_coords ? to_world(ex, ey, fx, fy, fp_rot) : Point2{ex, ey};
+        double half_w = stroke_width_of(item, floors.text_thickness) / 2;
+        auto ivs = clip_world_segment(wa.x, wa.y, wb.x, wb.y, half_w, side, owner, board,
+                                      silk_pad_gap, silk_edge_gap, silk_line_gap, guard,
+                                      min_seg_len, eps, obstacles, committed_boxes, committed_segs,
+                                      spatial);
+        if (is_unchanged_intervals(ivs, eps)) {
+            push_seg(side, {wa.x, wa.y, wb.x, wb.y, half_w, owner});
+            dst.push_back(std::move(item));
+            return;
+        }
+        for (std::size_t k = 0; k < ivs.size(); ++k) {
+            double wax = wa.x + ivs[k].t0 * (wb.x - wa.x);
+            double way = wa.y + ivs[k].t0 * (wb.y - wa.y);
+            double wbx = wa.x + ivs[k].t1 * (wb.x - wa.x);
+            double wby = wa.y + ivs[k].t1 * (wb.y - wa.y);
+            Point2 la = local_coords ? to_local(wax, way, fx, fy, fp_rot) : Point2{wax, way};
+            Point2 lb = local_coords ? to_local(wbx, wby, fx, fy, fp_rot) : Point2{wbx, wby};
+            Sexpr frag = item;
+            set_line_endpoints(frag, la.x, la.y, lb.x, lb.y);
+            if (k > 0)
+                restamp_uuid(frag, next_clip_uuid());
+            push_seg(side, {wax, way, wbx, wby, half_w, owner});
+            dst.push_back(std::move(frag));
+        }
+    };
+    auto sanitize_nonclip_prim = [&](Sexpr &item, SilkSide side, std::size_t owner, double fx,
+                                     double fy, double fp_rot, SexprList &dst) {
+        double half_w = stroke_width_of(item, floors.text_thickness) / 2;
+        const bool ring_circle = (tag(item, "fp_circle") || tag(item, "gr_circle")) && !is_filled_prim(item);
+        auto box = prim_world_box(item, fx, fy, fp_rot, eps);
+        if (box && non_clippable_violates(*box, half_w, side, owner, true, board,
+                                          silk_pad_gap, silk_edge_gap, silk_line_gap,
+                                          guard, eps, obstacles, committed_boxes,
+                                          committed_segs, spatial, ring_circle)) {
+            demote_silk_layer(item, side);
+        } else if (box) {
+            push_box(side, {*box, half_w, owner, false});
+        }
+        dst.push_back(std::move(item));
+    };
+    auto sanitize_rect_prim = [&](Sexpr &item, SilkSide side, std::size_t owner, double fx, double fy,
+                                  double fp_rot, bool local_coords, const char *line_tag, SexprList &dst) {
+        double sx = 0, sy = 0, ex = 0, ey = 0;
+        if (!point_of(item, "start", sx, sy) || !point_of(item, "end", ex, ey)) {
+            dst.push_back(std::move(item));
+            return;
+        }
+        if (is_filled_prim(item)) {
+            sanitize_nonclip_prim(item, side, owner, fx, fy, fp_rot, dst);
+            return;
+        }
+        double half_w = stroke_width_of(item, floors.text_thickness) / 2;
+        std::array<Point2, layout::edge_count> wc =
+            local_coords
+                ? std::array<Point2, layout::edge_count>{{to_world(sx, sy, fx, fy, fp_rot),
+                                                          to_world(ex, sy, fx, fy, fp_rot),
+                                                          to_world(ex, ey, fx, fy, fp_rot),
+                                                          to_world(sx, ey, fx, fy, fp_rot)}}
+                : std::array<Point2, layout::edge_count>{{{sx, sy}, {ex, sy}, {ex, ey}, {sx, ey}}};
+        std::array<std::vector<Interval>, layout::edge_count> edge_ivs;
+        bool all_unchanged = true;
+        for (std::size_t e = 0; e < layout::edge_count; ++e) {
+            const Point2 &a = wc[e];
+            const Point2 &b = wc[(e + 1) % layout::edge_count];
+            edge_ivs[e] = clip_world_segment(a.x, a.y, b.x, b.y, half_w, side, owner, board,
+                                             silk_pad_gap, silk_edge_gap, silk_line_gap, guard,
+                                             min_seg_len, eps, obstacles, committed_boxes,
+                                             committed_segs, spatial);
+            if (!is_unchanged_intervals(edge_ivs[e], eps))
+                all_unchanged = false;
+        }
+        if (all_unchanged) {
+            for (std::size_t e = 0; e < layout::edge_count; ++e) {
+                const Point2 &a = wc[e];
+                const Point2 &b = wc[(e + 1) % layout::edge_count];
+                push_seg(side, {a.x, a.y, b.x, b.y, half_w, owner});
+            }
+            dst.push_back(std::move(item));
+            return;
+        }
+        for (std::size_t e = 0; e < layout::edge_count; ++e) {
+            const Point2 &a = wc[e];
+            const Point2 &b = wc[(e + 1) % layout::edge_count];
+            for (const Interval &iv : edge_ivs[e]) {
+                double wax = a.x + iv.t0 * (b.x - a.x);
+                double way = a.y + iv.t0 * (b.y - a.y);
+                double wbx = a.x + iv.t1 * (b.x - a.x);
+                double wby = a.y + iv.t1 * (b.y - a.y);
+                Point2 la = local_coords ? to_local(wax, way, fx, fy, fp_rot) : Point2{wax, way};
+                Point2 lb = local_coords ? to_local(wbx, wby, fx, fy, fp_rot) : Point2{wbx, wby};
+                push_seg(side, {wax, way, wbx, wby, half_w, owner});
+                dst.push_back(make_line_from_rect(line_tag, item, la.x, la.y, lb.x, lb.y,
+                                                  next_clip_uuid()));
+            }
+        }
+    };
     SexprList rebuilt_root;
     rebuilt_root.reserve(root.size());
     for (std::size_t idx = 0; idx < root.size(); ++idx) {
         Sexpr &node_item = root[idx];
         if (tag(node_item, "gr_line")) {
             const auto side = silk_side_of(node_item);
-            double ax = 0, ay = 0, bx = 0, by = 0;
-            if (!side || !point_of(node_item, "start", ax, ay) || !point_of(node_item, "end", bx, by)) {
+            if (!side) {
                 rebuilt_root.push_back(std::move(node_item));
                 continue;
             }
-            double half_w = stroke_width_of(node_item, floors.text_thickness) / 2;
-            auto ivs = clip_world_segment(ax, ay, bx, by, half_w, *side, board_owner, board,
-                                          silk_pad_gap, silk_edge_gap, silk_line_gap, guard,
-                                          min_seg_len, eps, obstacles, committed_boxes, committed_segs,
-                                          spatial);
-            if (is_unchanged_intervals(ivs, eps)) {
-                push_seg(*side, {ax, ay, bx, by, half_w, board_owner});
-                rebuilt_root.push_back(std::move(node_item));
-                continue;
-            }
-            for (std::size_t k = 0; k < ivs.size(); ++k) {
-                double wax = ax + ivs[k].t0 * (bx - ax);
-                double way = ay + ivs[k].t0 * (by - ay);
-                double wbx = ax + ivs[k].t1 * (bx - ax);
-                double wby = ay + ivs[k].t1 * (by - ay);
-                Sexpr frag = node_item;
-                set_line_endpoints(frag, wax, way, wbx, wby);
-                if (k > 0)
-                    restamp_uuid(frag, next_clip_uuid());
-                push_seg(*side, {wax, way, wbx, wby, half_w, board_owner});
-                rebuilt_root.push_back(std::move(frag));
-            }
+            sanitize_line_prim(node_item, *side, board_owner, 0.0, 0.0, 0.0, false, rebuilt_root);
             continue;
         }
-        if (!tag(node_item, "footprint")) {
+        if (tag(node_item, "gr_rect")) {
+            const auto side = silk_side_of(node_item);
+            if (!side) {
+                rebuilt_root.push_back(std::move(node_item));
+                continue;
+            }
+            sanitize_rect_prim(node_item, *side, board_owner, 0.0, 0.0, 0.0, false, "gr_line",
+                               rebuilt_root);
+            continue;
+        }
+        if (tag(node_item, "gr_arc") || tag(node_item, "gr_circle") || tag(node_item, "gr_poly") ||
+            tag(node_item, "gr_curve")) {
+            const auto side = silk_side_of(node_item);
+            if (!side) {
+                rebuilt_root.push_back(std::move(node_item));
+                continue;
+            }
+            sanitize_nonclip_prim(node_item, *side, board_owner, 0.0, 0.0, 0.0, rebuilt_root);
+            continue;
+        }
+        if (!tag(node_item, "footprint") && !tag(node_item, "module")) {
             rebuilt_root.push_back(std::move(node_item));
             continue;
         }
@@ -1862,115 +2008,16 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
                 continue;
             }
             if (tag(item, "fp_line")) {
-                double sx = 0, sy = 0, ex = 0, ey = 0;
-                if (!point_of(item, "start", sx, sy) || !point_of(item, "end", ex, ey)) {
-                    rebuilt_fp.push_back(std::move(item));
-                    continue;
-                }
-                Point2 wa = to_world(sx, sy, fx, fy, fp_rot);
-                Point2 wb = to_world(ex, ey, fx, fy, fp_rot);
-                double half_w = stroke_width_of(item, floors.text_thickness) / 2;
-                auto ivs = clip_world_segment(wa.x, wa.y, wb.x, wb.y, half_w, *side, idx, board,
-                                              silk_pad_gap, silk_edge_gap, silk_line_gap, guard,
-                                              min_seg_len, eps, obstacles, committed_boxes, committed_segs,
-                                              spatial);
-                if (is_unchanged_intervals(ivs, eps)) {
-                    push_seg(*side, {wa.x, wa.y, wb.x, wb.y, half_w, idx});
-                    rebuilt_fp.push_back(std::move(item));
-                    continue;
-                }
-                for (std::size_t k = 0; k < ivs.size(); ++k) {
-                    double wax = wa.x + ivs[k].t0 * (wb.x - wa.x);
-                    double way = wa.y + ivs[k].t0 * (wb.y - wa.y);
-                    double wbx = wa.x + ivs[k].t1 * (wb.x - wa.x);
-                    double wby = wa.y + ivs[k].t1 * (wb.y - wa.y);
-                    Point2 la = to_local(wax, way, fx, fy, fp_rot);
-                    Point2 lb = to_local(wbx, wby, fx, fy, fp_rot);
-                    Sexpr frag = item;
-                    set_line_endpoints(frag, la.x, la.y, lb.x, lb.y);
-                    if (k > 0)
-                        restamp_uuid(frag, next_clip_uuid());
-                    push_seg(*side, {wax, way, wbx, wby, half_w, idx});
-                    rebuilt_fp.push_back(std::move(frag));
-                }
+                sanitize_line_prim(item, *side, idx, fx, fy, fp_rot, true, rebuilt_fp);
                 continue;
             }
             if (tag(item, "fp_rect")) {
-                double sx = 0, sy = 0, ex = 0, ey = 0;
-                if (!point_of(item, "start", sx, sy) || !point_of(item, "end", ex, ey)) {
-                    rebuilt_fp.push_back(std::move(item));
-                    continue;
-                }
-                double half_w = stroke_width_of(item, floors.text_thickness) / 2;
-                if (is_filled_prim(item)) {
-                    auto box = prim_world_box(item, fx, fy, fp_rot, eps);
-                    if (box && non_clippable_violates(*box, half_w, *side, idx, true, board,
-                                                      silk_pad_gap, silk_edge_gap, silk_line_gap,
-                                                      guard, eps, obstacles, committed_boxes,
-                                                      committed_segs, spatial)) {
-                        demote_silk_layer(item, *side);
-                    } else if (box) {
-                        push_box(*side, {*box, half_w, idx, false});
-                    }
-                    rebuilt_fp.push_back(std::move(item));
-                    continue;
-                }
-                std::array<Point2, layout::edge_count> wc{{to_world(sx, sy, fx, fy, fp_rot),
-                                                           to_world(ex, sy, fx, fy, fp_rot),
-                                                           to_world(ex, ey, fx, fy, fp_rot),
-                                                           to_world(sx, ey, fx, fy, fp_rot)}};
-                std::array<std::vector<Interval>, layout::edge_count> edge_ivs;
-                bool all_unchanged = true;
-                for (std::size_t e = 0; e < layout::edge_count; ++e) {
-                    const Point2 &a = wc[e];
-                    const Point2 &b = wc[(e + 1) % layout::edge_count];
-                    edge_ivs[e] = clip_world_segment(a.x, a.y, b.x, b.y, half_w, *side, idx, board,
-                                                     silk_pad_gap, silk_edge_gap, silk_line_gap, guard,
-                                                     min_seg_len, eps, obstacles, committed_boxes,
-                                                     committed_segs, spatial);
-                    if (!is_unchanged_intervals(edge_ivs[e], eps))
-                        all_unchanged = false;
-                }
-                if (all_unchanged) {
-                    for (std::size_t e = 0; e < layout::edge_count; ++e) {
-                        const Point2 &a = wc[e];
-                        const Point2 &b = wc[(e + 1) % layout::edge_count];
-                        push_seg(*side, {a.x, a.y, b.x, b.y, half_w, idx});
-                    }
-                    rebuilt_fp.push_back(std::move(item));
-                    continue;
-                }
-                for (std::size_t e = 0; e < layout::edge_count; ++e) {
-                    const Point2 &a = wc[e];
-                    const Point2 &b = wc[(e + 1) % layout::edge_count];
-                    for (const Interval &iv : edge_ivs[e]) {
-                        double wax = a.x + iv.t0 * (b.x - a.x);
-                        double way = a.y + iv.t0 * (b.y - a.y);
-                        double wbx = a.x + iv.t1 * (b.x - a.x);
-                        double wby = a.y + iv.t1 * (b.y - a.y);
-                        Point2 la = to_local(wax, way, fx, fy, fp_rot);
-                        Point2 lb = to_local(wbx, wby, fx, fy, fp_rot);
-                        push_seg(*side, {wax, way, wbx, wby, half_w, idx});
-                        rebuilt_fp.push_back(make_fp_line_from_rect(item, la.x, la.y, lb.x, lb.y,
-                                                                    next_clip_uuid()));
-                    }
-                }
+                sanitize_rect_prim(item, *side, idx, fx, fy, fp_rot, true, "fp_line", rebuilt_fp);
                 continue;
             }
             if (tag(item, "fp_arc") || tag(item, "fp_circle") || tag(item, "fp_poly") ||
                 tag(item, "fp_curve")) {
-                double half_w = stroke_width_of(item, floors.text_thickness) / 2;
-                const bool ring_circle = tag(item, "fp_circle") && !is_filled_prim(item);
-                auto box = prim_world_box(item, fx, fy, fp_rot, eps);
-                if (box && non_clippable_violates(*box, half_w, *side, idx, true, board,
-                                                  silk_pad_gap, silk_edge_gap, silk_line_gap,
-                                                  guard, eps, obstacles, committed_boxes,
-                                                  committed_segs, spatial, ring_circle)) {
-                    demote_silk_layer(item, *side);
-                } else if (box) {
-                    push_box(*side, {*box, half_w, idx, false});
-                }
-                rebuilt_fp.push_back(std::move(item));
+                sanitize_nonclip_prim(item, *side, idx, fx, fy, fp_rot, rebuilt_fp);
                 continue;
             }
             rebuilt_fp.push_back(std::move(item));
@@ -2102,7 +2149,7 @@ int declutter(const PcbModel &m, Sexpr &doc, QuantizationCounts* counts) {
         top.add(b, counts);
     auto &root = std::get<SexprList>(doc.v);
     for (const auto &n : root)
-        if (tag(n, "footprint")) {
+        if (tag(n, "footprint") || tag(n, "module")) {
             auto [a, b] = collect_fp_silk_gfx(n);
             for (auto r : a)
                 top.add(r, counts);

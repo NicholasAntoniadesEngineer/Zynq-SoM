@@ -686,6 +686,115 @@ void repair_start_flips_owner_tree_for_split_path() {
     kernel.verify();
 }
 
+void protected_heavy_links_survive_exile_and_lay_problem_tight() {
+    Scene scene(fixture::square_side, fixture::board_height);
+    const auto pad_block = [&](Nm half_x, Nm half_y) {
+        Variant var;
+        var.gate_box = {-half_x, -half_y, half_x, half_y};
+        var.body_box = var.gate_box;
+        var.court_boxes.push_back(var.gate_box);
+        const Box sw_box{-half_x, -fixture::pad_half, -half_x / 2, fixture::pad_half};
+        const Box out_box{half_x / 2, -fixture::pad_half, half_x, fixture::pad_half};
+        var.pads.push_back({"1", {-half_x / 2, 0}, sw_box, false, 0});
+        var.pads.push_back({"2", {half_x / 2, 0}, out_box, false, 0});
+        var.pad_hull = united(sw_box, out_box);
+        index_names(var);
+        return var;
+    };
+    const Nm conn_x = fixture::pad_half + fixture::pad_half;
+    const std::size_t conn = scene.add("J1", block(fixture::cap_half, fixture::cap_half), {conn_x, fixture::owner_site.y}, true, false);
+    scene.problem.parts[conn].connector = true;
+    scene.problem.parts[conn].part_class = schgen::PartClass::connector;
+    scene.problem.parts[conn].edge = EdgeRule{{-1, 0}, {-1, 0}, 0, fixture::cap_half};
+    const std::size_t fuse = scene.add("F1", pad_block(fixture::cap_half, fixture::cap_half), fixture::shy_site, false, true);
+    scene.problem.parts[fuse].part_class = schgen::PartClass::fuse;
+    const std::size_t diode = scene.add("D1", block(fixture::cap_half, fixture::cap_half), {fixture::wall_east_site.x, fixture::wall_north_site.y + fixture::unit}, false, true);
+    scene.problem.parts[diode].group = "sub";
+    const std::size_t buck = scene.add("U1", pad_block(fixture::plug_half, fixture::plug_half), fixture::wall_east_site, false, true);
+    scene.problem.parts[buck].group = "sub";
+    scene.problem.parts[buck].part_class = schgen::PartClass::integrated_circuit;
+    const std::size_t ind = scene.add("L1", pad_block(fixture::plug_half, fixture::cap_half), {fixture::cap_site.x - fixture::unit, fixture::wall_east_site.y}, false, true);
+    scene.problem.parts[ind].group = "sub";
+    scene.problem.parts[ind].part_class = schgen::PartClass::inductor;
+    scene.problem.parts[ind].field_source = true;
+    scene.placement[ind].turn = Turn::half;
+    for (const Point at : {Point{fixture::cap_site.x - fixture::plug_half, fixture::wall_north_site.y + fixture::unit},
+                           Point{fixture::cap_site.x + fixture::unit, fixture::wall_north_site.y + fixture::unit}}) {
+        const std::size_t bystander = scene.add("R", block(fixture::cap_half, fixture::cap_half), at, false, true);
+        scene.problem.parts[bystander].group = "sub";
+        scene.problem.parts[bystander].part_class = schgen::PartClass::resistor;
+    }
+    scene.problem.rules.dispersion_limit = fixture::pour_reach;
+    scene.problem.rules.dispersion_floor = fixture::owner_pins;
+    scene.problem.reserves.push_back(
+        {Box{fixture::wall_east_site.x - fixture::plug_half, fixture::wall_east_site.y - fixture::plug_half,
+             fixture::wall_east_site.x + fixture::plug_half, fixture::wall_east_site.y + fixture::plug_half},
+         {buck},
+         "buck pour",
+         true,
+         true,
+         PourRule{buck, {-1.0, -1.0, 1.0, 1.0}, 0.0, false}});
+    const std::size_t vin = scene.problem.nets.size();
+    scene.problem.nets.push_back({"VIN", Category::power, fixture::copper_clearance, {}});
+    const std::size_t node = scene.problem.nets.size();
+    scene.problem.nets.push_back({"VBUS", Category::power, fixture::copper_clearance, {}});
+    const std::size_t sw = scene.problem.nets.size();
+    scene.problem.nets.push_back({"SW", Category::power, fixture::copper_clearance, {}});
+    const std::size_t vout = scene.problem.nets.size();
+    scene.problem.nets.push_back({"VOUT", Category::power, fixture::copper_clearance, {}});
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(conn, 0, vin);
+    wire(fuse, 0, vin);
+    wire(fuse, 1, node);
+    wire(diode, 0, node);
+    wire(buck, 0, node);
+    wire(buck, 1, sw);
+    wire(ind, 0, sw);
+    wire(ind, 1, vout);
+    const Nm heavy_track = 2 * fixture::unit;
+    const auto add_path = [&](std::size_t anchor, std::size_t member, const std::vector<std::size_t>& anchor_names, Nm track) {
+        PadGap soft{anchor, member, anchor_names, fixture::path_reach, Sense::at_most, "path", true, false, fixture::path_reach, false, false, false, true, {0}};
+        soft.track = track;
+        soft.same_face = !face_neutral(scene.problem, anchor) && !face_neutral(scene.problem, member);
+        PadGap hard{anchor, member, anchor_names, fixture::strip_reach + fixture::wall_reach, Sense::at_most, "path", true, true, fixture::path_reach, false, false, false, true, {0}};
+        hard.track = track;
+        scene.problem.constraints.soft_gaps.push_back(soft);
+        scene.problem.constraints.pad_gaps.push_back(hard);
+    };
+    add_path(conn, fuse, {0}, heavy_track);
+    add_path(fuse, diode, {1}, fixture::cap_half);
+    add_path(diode, buck, {0}, fixture::cap_half);
+    add_path(buck, ind, {1}, heavy_track);
+    scene.problem.constraints.soft_gaps.back().member_names = {};
+    scene.problem.constraints.pad_gaps.back().member_names = {};
+    const LaidProblem laid = lay_problem(scene.problem, scene.placement, LayFlags{});
+    require(pad_gap_length(laid.held, laid.held.constraints.soft_gaps.front(), laid.placement) <= fixture::path_reach,
+            "lay_problem holds the >=4A connector-to-fuse link tight beside its connector");
+    bool kept_buck_link = false;
+    for (const PadGap& rule : laid.held.constraints.soft_gaps) {
+        if (!rule.path || rule.anchor != buck || rule.member != ind) continue;
+        kept_buck_link = true;
+        require(pad_gap_length(laid.held, rule, laid.placement) <= fixture::path_reach,
+                "lay_problem preserves and holds the buck IC-to-inductor SW link even when subsystem is exiled");
+    }
+    require(kept_buck_link, "buck IC-to-inductor SW link was not cut across subsystem exile");
+    const auto pad_mid = [&](std::size_t part, std::size_t pad) {
+        const Pose& pose = laid.placement[part];
+        const Box box = placed(laid.held.footprints[laid.held.parts[part].footprint].on(pose.face).pads[pad].box, pose.at, pose.turn);
+        return Point{(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2};
+    };
+    const auto sq_dist = [](Point a, Point b) {
+        const double dx = static_cast<double>(a.x - b.x);
+        const double dy = static_cast<double>(a.y - b.y);
+        return dx * dx + dy * dy;
+    };
+    require(sq_dist(pad_mid(ind, 0), pad_mid(buck, 1)) < sq_dist(pad_mid(ind, 1), pad_mid(buck, 1)),
+            "laid inductor SW pad faces buck IC SW pad rather than opposite pad");
+}
+
 }
 
 int main() {
@@ -713,6 +822,7 @@ int main() {
         layout_json_preserves_thermal_hot();
         construct_owned_topk_seats_optimal_cluster();
         repair_start_flips_owner_tree_for_split_path();
+        protected_heavy_links_survive_exile_and_lay_problem_tight();
         std::cout << "layout squeeze contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

@@ -356,6 +356,15 @@ std::vector<RepairRow> repair_inherited(Kernel& kernel, const SqueezeOptions& se
             const Nm slack = hold_policy().hold_slack;
             for (const std::size_t ri : relaxed) {
                 const PadGap& hold = problem.constraints.pad_gaps[ri];
+                if (!protected_heavy_link(problem, hold)) continue;
+                const bool same_pair = (hold.anchor == rule.anchor && hold.member == rule.member) ||
+                                       (hold.anchor == rule.member && hold.member == rule.anchor);
+                const Nm cap = std::max(same_pair ? std::max(hold.reach, rule.reach) : hold.reach,
+                                        hold.limit >= board_span ? Nm{0} : hold.limit);
+                if (pad_gap_length(problem, hold, kernel.placement()) > cap + slack) return false;
+            }
+            for (const std::size_t ri : relaxed) {
+                const PadGap& hold = problem.constraints.pad_gaps[ri];
                 const Nm tightened = std::max(
                     hold.limit,
                     std::max(hold.reach, pad_gap_length(problem, hold, kernel.placement())) + slack);

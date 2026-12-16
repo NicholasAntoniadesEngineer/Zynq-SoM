@@ -24,7 +24,169 @@ constexpr NamedConstant diode_ko_min_gap{"diode_ko_min_gap", 0.5e6, "nm", "polic
     "minimum inner gap between the two SMD pads of a diode to emit a same-face under-body keepout"};
 constexpr NamedConstant fiducial_min_margin{"fiducial_min_margin", 0.5e6, "nm", "policy",
     "minimum optical vision mask-opening margin enforced around unnetted circular fiducial pads"};
-[[maybe_unused]] constexpr std::array route_pcb_registry{inductor_keepout_min_span, inductor_keepout_min_gap, diode_ko_min_span, diode_ko_min_gap, fiducial_min_margin};
+constexpr NamedConstant mounting_hole_min_drill{"mounting_hole_min_drill", 2.5e6, "nm", "policy",
+    "minimum drilled hole diameter on a single-pad NPTH or PTH mounting footprint to emit an outer-layer screw-head and washer copper keepout"};
+constexpr NamedConstant mounting_washer_margin{"mounting_washer_margin", 2.0e6, "nm", "policy",
+    "radial copper keepout margin added outside half the mounting drill diameter for screw-head and washer clearance"};
+constexpr NamedConstant custom_pad_sliver_tol{"custom_pad_sliver_tol", 5000, "nm", "policy",
+    "minimum residual width or height outside an inscribed custom gr_poly pad rectangle before emitting a foreign-net clearance keepout"};
+[[maybe_unused]] constexpr std::array route_pcb_registry{
+    inductor_keepout_min_span, inductor_keepout_min_gap, diode_ko_min_span, diode_ko_min_gap,
+    fiducial_min_margin, mounting_hole_min_drill, mounting_washer_margin, custom_pad_sliver_tol};
+
+struct SlabInterval {
+    Nm x0 = 0;
+    Nm x1 = 0;
+};
+
+struct Slab {
+    Nm y0 = 0;
+    Nm y1 = 0;
+    std::vector<SlabInterval> inner;
+};
+
+struct PolyFit {
+    std::vector<Slab> slabs;
+    std::vector<Box> outer_slabs;
+};
+
+PolyFit analyze_gr_poly(const std::vector<Point>& raw_ring) {
+    PolyFit out;
+    std::vector<Point> ring;
+    ring.reserve(raw_ring.size());
+    for (const Point pt : raw_ring) {
+        if (ring.empty() || !(ring.back() == pt)) ring.push_back(pt);
+    }
+    if (ring.size() > 1 && ring.back() == ring.front()) ring.pop_back();
+    if (ring.size() <= 2) return out;
+    std::vector<Nm> ys;
+    ys.reserve(ring.size());
+    for (const Point pt : ring) ys.push_back(pt.y);
+    std::sort(ys.begin(), ys.end());
+    ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
+    struct Crossing {
+        double x_mid = 0.0;
+        Nm x_lo = 0;
+        Nm x_hi = 0;
+    };
+    for (std::size_t yi = 0; yi + 1 < ys.size(); ++yi) {
+        const Nm ry0 = ys[yi];
+        const Nm ry1 = ys[yi + 1];
+        if (ry1 <= ry0) continue;
+        const double y_mid = (static_cast<double>(ry0) + static_cast<double>(ry1)) / 2.0;
+        std::vector<Crossing> crossings;
+        for (std::size_t idx = 0; idx < ring.size(); ++idx) {
+            const Point a = ring[idx];
+            const Point b = ring[(idx + 1) % ring.size()];
+            if (std::min(a.y, b.y) > ry0 || std::max(a.y, b.y) < ry1 || a.y == b.y) continue;
+            if (a.x == b.x) {
+                crossings.push_back({static_cast<double>(a.x), a.x, a.x});
+            } else {
+                const double dy = static_cast<double>(b.y - a.y);
+                const double dx = static_cast<double>(b.x - a.x);
+                const double xm = static_cast<double>(a.x) + dx * (y_mid - static_cast<double>(a.y)) / dy;
+                const double x0_d = static_cast<double>(a.x) + dx * (static_cast<double>(ry0 - a.y) / dy);
+                const double x1_d = static_cast<double>(a.x) + dx * (static_cast<double>(ry1 - a.y) / dy);
+                const Nm x_lo = static_cast<Nm>(std::floor(std::min(x0_d, x1_d)));
+                const Nm x_hi = static_cast<Nm>(std::ceil(std::max(x0_d, x1_d)));
+                crossings.push_back({xm, x_lo, x_hi});
+            }
+        }
+        std::sort(crossings.begin(), crossings.end(),
+                  [](const Crossing& first, const Crossing& second) { return first.x_mid < second.x_mid; });
+        Slab slab{ry0, ry1, {}};
+        for (std::size_t k = 0; k + 1 < crossings.size(); k += 2) {
+            const Nm ix0 = crossings[k].x_hi;
+            const Nm ix1 = crossings[k + 1].x_lo;
+            if (ix0 < ix1) slab.inner.push_back({ix0, ix1});
+            const Nm ox0 = crossings[k].x_lo;
+            const Nm ox1 = crossings[k + 1].x_hi;
+            if (ox0 < ox1) out.outer_slabs.push_back({ox0, ry0, ox1, ry1});
+        }
+        if (!slab.inner.empty()) out.slabs.push_back(std::move(slab));
+    }
+    return out;
+}
+
+std::optional<Box> max_inscribed_box(const std::vector<Slab>& slabs, Nm vip_need) {
+    std::optional<Box> best;
+    bool best_fits_vip = false;
+    __int128 best_area = 0;
+    Nm best_min_dim = 0;
+    bool best_has_anchor = false;
+    __int128 best_anchor_d2 = 0;
+    for (std::size_t start = 0; start < slabs.size(); ++start) {
+        std::vector<SlabInterval> active = slabs[start].inner;
+        for (std::size_t end = start; end < slabs.size(); ++end) {
+            if (end > start) {
+                if (slabs[end].y0 != slabs[end - 1].y1) break;
+                std::vector<SlabInterval> next;
+                for (const SlabInterval& a : active) {
+                    for (const SlabInterval& b : slabs[end].inner) {
+                        const Nm ix0 = std::max(a.x0, b.x0);
+                        const Nm ix1 = std::min(a.x1, b.x1);
+                        if (ix0 < ix1) next.push_back({ix0, ix1});
+                    }
+                }
+                active.swap(next);
+            }
+            if (active.empty()) break;
+            const Nm y0 = slabs[start].y0;
+            const Nm y1 = slabs[end].y1;
+            const Nm h = y1 - y0;
+            if (h <= 0) continue;
+            for (const SlabInterval& iv : active) {
+                const Nm w = iv.x1 - iv.x0;
+                if (w <= 0) continue;
+                const __int128 area = static_cast<__int128>(w) * static_cast<__int128>(h);
+                const Nm min_dim = std::min(w, h);
+                const bool fits_vip = min_dim >= vip_need;
+                const bool has_anchor = iv.x0 <= 0 && 0 <= iv.x1 && y0 <= 0 && 0 <= y1;
+                const Nm dx = 0 < iv.x0 ? iv.x0 : (0 > iv.x1 ? -iv.x1 : 0);
+                const Nm dy = 0 < y0 ? y0 : (0 > y1 ? -y1 : 0);
+                const __int128 d2 = static_cast<__int128>(dx) * dx + static_cast<__int128>(dy) * dy;
+                bool better = !best.has_value();
+                if (!better && fits_vip != best_fits_vip) better = fits_vip;
+                if (!better && fits_vip == best_fits_vip && area != best_area) better = area > best_area;
+                if (!better && fits_vip == best_fits_vip && area == best_area && min_dim != best_min_dim)
+                    better = min_dim > best_min_dim;
+                if (!better && fits_vip == best_fits_vip && area == best_area && min_dim == best_min_dim &&
+                    has_anchor != best_has_anchor)
+                    better = has_anchor;
+                if (!better && fits_vip == best_fits_vip && area == best_area && min_dim == best_min_dim &&
+                    has_anchor == best_has_anchor && d2 < best_anchor_d2)
+                    better = true;
+                if (better) {
+                    best = Box{iv.x0, y0, iv.x1, y1};
+                    best_fits_vip = fits_vip;
+                    best_area = area;
+                    best_min_dim = min_dim;
+                    best_has_anchor = has_anchor;
+                    best_anchor_d2 = d2;
+                }
+            }
+        }
+    }
+    return best;
+}
+
+void append_box_diff(const Box& outer, const Box& cut, Nm sliver_tol, std::vector<Box>& out) {
+    if (outer.x1 <= cut.x0 || outer.x0 >= cut.x1 || outer.y1 <= cut.y0 || outer.y0 >= cut.y1) {
+        if (outer.x1 - outer.x0 >= sliver_tol && outer.y1 - outer.y0 >= sliver_tol) out.push_back(outer);
+        return;
+    }
+    const auto push_if = [&](Nm x0, Nm y0, Nm x1, Nm y1) {
+        if (x1 - x0 >= sliver_tol && y1 - y0 >= sliver_tol) out.push_back({x0, y0, x1, y1});
+    };
+    push_if(outer.x0, outer.y0, std::min(outer.x1, cut.x0), outer.y1);
+    push_if(std::max(outer.x0, cut.x1), outer.y0, outer.x1, outer.y1);
+    const Nm mx0 = std::max(outer.x0, cut.x0);
+    const Nm mx1 = std::min(outer.x1, cut.x1);
+    if (mx0 < mx1) {
+        push_if(mx0, outer.y0, mx1, std::min(outer.y1, cut.y0));
+        push_if(mx0, std::max(outer.y0, cut.y1), mx1, outer.y1);
+    }
+}
 
 Nm nm(double millimetres) { return static_cast<Nm>(std::llround(millimetres * nano)); }
 
@@ -193,6 +355,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
     board.rules.hole_spacing = length(rules, "min_hole_to_hole", "rules");
     board.rules.least_track = length(rules, "min_track_width", "rules");
     const std::size_t rear = board.rules.layers.size() - 1;
+    const std::vector<std::size_t> outer_sides = rear > 0 ? std::vector<std::size_t>{0, rear} : std::vector<std::size_t>{0};
     const auto net_index = [&](const Sexpr& node) {
         const Sexpr* net = child(node, "net");
         if (!net) return no_net;
@@ -245,6 +408,14 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         };
         std::map<std::string, PadSpan> smd_pads;
         bool any_drilled = false;
+        std::size_t pad_count = 0;
+        struct PendingMountHole {
+            Point centre{};
+            Nm pad_r = 0;
+            Nm drill = 0;
+            int net = no_net;
+        };
+        std::optional<PendingMountHole> mount_hole;
         const auto record_smd = [&](const std::string& pad_name, const Item& added) {
             if ((!inductor_ref && !diode_ref) || added.first != added.last) return;
             const Box box = added.shape.bound();
@@ -256,6 +427,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         };
         for (const Sexpr* pad : children(*footprint, "pad")) {
             ++read.pads;
+            ++pad_count;
             const std::string name = text_at(*pad, 1), type = text_at(*pad, 2), form = text_at(*pad, 3);
             const Sexpr* where = child(*pad, "at");
             const Sexpr* size = child(*pad, "size");
@@ -314,8 +486,9 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             } else if (form == "custom") {
                 double x0 = -wide / 2, y0 = -tall / 2, x1 = wide / 2, y1 = tall / 2;
                 std::size_t corners = 0;
-                bool only_rectilinear_polys = true;
+                bool has_non_poly = false;
                 std::vector<std::vector<Point>> polys;
+                std::vector<Box> extra_boxes;
                 if (const Sexpr* primitives = child(*pad, "primitives")) {
                     for (const Sexpr& primitive : *list_of(*primitives)) {
                         const std::string tag = head(primitive);
@@ -337,68 +510,120 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                                     take(px, py);
                                     ring.push_back({nm(px), nm(py)});
                                 }
-                            if (ring.size() < core_limit) {
-                                only_rectilinear_polys = false;
+                            if (ring.size() <= 2) {
+                                has_non_poly = true;
                             } else {
-                                for (std::size_t idx = 0; idx < ring.size(); ++idx) {
-                                    const Point a = ring[idx], b = ring[(idx + 1) % ring.size()];
-                                    if (a.x != b.x && a.y != b.y) only_rectilinear_polys = false;
-                                }
                                 polys.push_back(std::move(ring));
                             }
                         } else {
-                            only_rectilinear_polys = false;
+                            has_non_poly = true;
+                            double px0 = 0.0, py0 = 0.0, px1 = 0.0, py1 = 0.0;
+                            bool have_p = false;
+                            const auto take_extra = [&](double x, double y) {
+                                take(x, y);
+                                if (!have_p) {
+                                    px0 = x - half;
+                                    py0 = y - half;
+                                    px1 = x + half;
+                                    py1 = y + half;
+                                    have_p = true;
+                                } else {
+                                    px0 = std::min(px0, x - half);
+                                    py0 = std::min(py0, y - half);
+                                    px1 = std::max(px1, x + half);
+                                    py1 = std::max(py1, y + half);
+                                }
+                            };
                             if (const Sexpr* points = child(primitive, "pts"))
-                                for (const Sexpr* at : children(*points, "xy")) take(need(*at, 1, "pad outline"), need(*at, 2, "pad outline"));
+                                for (const Sexpr* at : children(*points, "xy")) take_extra(need(*at, 1, "pad outline"), need(*at, 2, "pad outline"));
                             for (const char* point : {"start", "end", "center", "mid"})
-                                if (const Sexpr* at = child(primitive, point)) take(need(*at, 1, "pad outline"), need(*at, 2, "pad outline"));
+                                if (const Sexpr* at = child(primitive, point)) take_extra(need(*at, 1, "pad outline"), need(*at, 2, "pad outline"));
+                            if (have_p) extra_boxes.push_back({nm(px0), nm(py0), nm(px1), nm(py1)});
                         }
                     }
                 } else {
-                    only_rectilinear_polys = false;
+                    has_non_poly = true;
                 }
                 const Frame home{layout::to_mm(centre.x), layout::to_mm(centre.y), 0};
-                if (only_rectilinear_polys && !polys.empty()) {
-                    std::size_t pieces = 0;
+                std::optional<Box> best_poly_box;
+                std::vector<Box> poly_outer_slabs;
+                if (!polys.empty()) {
+                    const Nm vip_need = board.rules.vias.empty() ? Nm{0} : board.rules.vias.front().pad;
                     for (const std::vector<Point>& ring : polys) {
-                        std::vector<Nm> ys;
-                        ys.reserve(ring.size());
-                        for (const Point p : ring) ys.push_back(p.y);
-                        std::sort(ys.begin(), ys.end());
-                        ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
-                        for (std::size_t yi = 0; yi + 1 < ys.size(); ++yi) {
-                            const Nm ry0 = ys[yi], ry1 = ys[yi + 1];
-                            std::vector<Nm> xs;
-                            for (std::size_t idx = 0; idx < ring.size(); ++idx) {
-                                const Point a = ring[idx], b = ring[(idx + 1) % ring.size()];
-                                if (a.x == b.x && std::min(a.y, b.y) <= ry0 && std::max(a.y, b.y) >= ry1) xs.push_back(a.x);
-                            }
-                            std::sort(xs.begin(), xs.end());
-                            for (std::size_t xi = 0; xi + 1 < xs.size(); xi += 2) {
-                                if (xs[xi + 1] <= xs[xi]) continue;
-                                Item piece = item;
-                                piece.shape.core = {turned(layout::to_mm(xs[xi]), layout::to_mm(ry0), angle, home),
-                                                    turned(layout::to_mm(xs[xi + 1]), layout::to_mm(ry0), angle, home),
-                                                    turned(layout::to_mm(xs[xi + 1]), layout::to_mm(ry1), angle, home),
-                                                    turned(layout::to_mm(xs[xi]), layout::to_mm(ry1), angle, home)};
-                                piece.shape.count = core_limit;
-                                record_smd(name, piece);
-                                board.fixed.push_back(std::move(piece));
-                                ++pieces;
-                            }
+                        const PolyFit fit = analyze_gr_poly(ring);
+                        poly_outer_slabs.insert(poly_outer_slabs.end(), fit.outer_slabs.begin(), fit.outer_slabs.end());
+                        const std::optional<Box> cand = max_inscribed_box(fit.slabs, vip_need);
+                        if (!cand) continue;
+                        if (!best_poly_box) {
+                            best_poly_box = cand;
+                        } else {
+                            const __int128 cur_a = static_cast<__int128>(best_poly_box->x1 - best_poly_box->x0) *
+                                                   static_cast<__int128>(best_poly_box->y1 - best_poly_box->y0);
+                            const __int128 new_a = static_cast<__int128>(cand->x1 - cand->x0) *
+                                                   static_cast<__int128>(cand->y1 - cand->y0);
+                            if (new_a > cur_a) best_poly_box = cand;
                         }
                     }
-                    if (pieces > 0) continue;
                 }
-                item.shape.core = {turned(x0, y0, angle, home), turned(x1, y0, angle, home), turned(x1, y1, angle, home), turned(x0, y1, angle, home)};
-                item.shape.count = core_limit;
-                read.approximated.push_back(item.owner + " (custom pad taken as the rectangle around its " + std::to_string(corners) + " outline points)");
+                if (best_poly_box) {
+                    item.shape.core = {turned(layout::to_mm(best_poly_box->x0), layout::to_mm(best_poly_box->y0), angle, home),
+                                       turned(layout::to_mm(best_poly_box->x1), layout::to_mm(best_poly_box->y0), angle, home),
+                                       turned(layout::to_mm(best_poly_box->x1), layout::to_mm(best_poly_box->y1), angle, home),
+                                       turned(layout::to_mm(best_poly_box->x0), layout::to_mm(best_poly_box->y1), angle, home)};
+                    item.shape.count = core_limit;
+                    const Nm sliver_tol = static_cast<Nm>(custom_pad_sliver_tol.value);
+                    std::vector<Box> guard_boxes;
+                    for (const Box& slab : poly_outer_slabs) append_box_diff(slab, *best_poly_box, sliver_tol, guard_boxes);
+                    for (const Box& extra : extra_boxes) append_box_diff(extra, *best_poly_box, sliver_tol, guard_boxes);
+                    if (!guard_boxes.empty()) {
+                        const Nm pad_class_clear =
+                            item.net == no_net ? board.rules.classes.front().clearance
+                                               : board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].clearance;
+                        const Nm ko_margin = std::max({item.clearance, pad_class_clear,
+                                                       static_cast<Nm>(constants::power_via_foreign_pad_dam.value)});
+                        std::size_t guard_seq = 0;
+                        for (const Box& gbox : guard_boxes) {
+                            const Box grown = layout::grown(gbox, ko_margin);
+                            Shape ko_shape;
+                            ko_shape.core = {turned(layout::to_mm(grown.x0), layout::to_mm(grown.y0), angle, home),
+                                             turned(layout::to_mm(grown.x1), layout::to_mm(grown.y0), angle, home),
+                                             turned(layout::to_mm(grown.x1), layout::to_mm(grown.y1), angle, home),
+                                             turned(layout::to_mm(grown.x0), layout::to_mm(grown.y1), angle, home)};
+                            ko_shape.count = core_limit;
+                            const std::string ko_owner = "custom_pad_guard_" + item.owner + "_" + std::to_string(guard_seq++);
+                            if (item.net != no_net) board.iso_allowed[ko_owner] = {item.net};
+                            board.fixed.push_back({ItemKind::keepout, no_net, item.first, item.last, ko_shape, 0, ko_owner, 0});
+                        }
+                    }
+                    if (has_non_poly)
+                        read.approximated.push_back(item.owner + " (custom pad inscribed rectangle with non-polygon primitives guarded)");
+                } else {
+                    item.shape.core = {turned(x0, y0, angle, home), turned(x1, y0, angle, home), turned(x1, y1, angle, home), turned(x0, y1, angle, home)};
+                    item.shape.count = core_limit;
+                    read.approximated.push_back(item.owner + " (custom pad taken as the rectangle around its " + std::to_string(corners) + " outline points)");
+                }
             } else {
                 if (form != "rect") read.approximated.push_back(item.owner + " (" + form + " pad taken as its size rectangle)");
                 item.shape = oriented(centre, wide / 2, tall / 2, angle, 0);
             }
+            if (drilled && item.drill >= static_cast<Nm>(mounting_hole_min_drill.value)) {
+                const Box pad_box = item.shape.bound();
+                const Nm pad_r = std::max((pad_box.x1 - pad_box.x0) / 2, (pad_box.y1 - pad_box.y0) / 2);
+                mount_hole = PendingMountHole{centre, pad_r, item.drill, item.net};
+            }
             record_smd(name, item);
             board.fixed.push_back(std::move(item));
+        }
+        if (pad_count == 1 && mount_hole) {
+            const Nm keepout_r = std::max(mount_hole->pad_r,
+                                          mount_hole->drill / 2 + static_cast<Nm>(mounting_washer_margin.value));
+            const Shape washer = disc(mount_hole->centre, keepout_r);
+            for (const std::size_t side : outer_sides) {
+                const std::string owner = "mounting_hole_keepout_" + reference + "_" +
+                                          std::to_string(read.footprints) + "_" + board.rules.layers[side].name;
+                if (mount_hole->net != no_net) board.iso_allowed[owner] = {mount_hole->net};
+                board.fixed.push_back({ItemKind::keepout, no_net, side, side, washer, 0, owner, 0});
+            }
         }
         if ((inductor_ref || diode_ref) && !any_drilled && smd_pads.size() == 2) {
             const PadSpan& first_pad = smd_pads.begin()->second;
@@ -668,7 +893,6 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         iso_boxes.emplace(item.owner.substr(iso_prefix.size(), tail - iso_prefix.size()), item.shape.bound());
     }
     for (const auto& [ref, hull] : iso_void_boxes) iso_boxes.emplace(ref, hull);
-    const std::vector<std::size_t> outer_sides = rear > 0 ? std::vector<std::size_t>{0, rear} : std::vector<std::size_t>{0};
     for (const auto& [ref, hull] : iso_boxes) {
         const std::string pad_prefix = ref + ".";
         const Shape rect = rectangle(hull);

@@ -799,7 +799,10 @@ PourGuard& World::guard() const {
 
 bool World::guard_quiet(const Item& drilled) const { return guard().quiet(drilled); }
 
-bool World::pours_admit(const Item& drilled) const { return guard().admits(drilled); }
+bool World::pours_admit(const Item& drilled) const {
+    if (drilled.kind == ItemKind::via && !via_connects_plane(drilled)) return false;
+    return guard().admits(drilled);
+}
 
 bool World::pour_holds(int net) const { return guard().holds(net); }
 
@@ -815,6 +818,7 @@ bool World::pierces_safely(const Item& drilled) const {
         }
         return out;
     }();
+    if (drilled.kind == ItemKind::via && !via_connects_plane(drilled)) return false;
     if (!guard().admits(drilled)) return false;
     const Point at = drilled.shape.core[0];
     for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
@@ -911,6 +915,130 @@ bool World::lands_on_main_plane(std::size_t layer, const Item& drilled) const {
     if (found == main_islands_->largest[layer].end()) return false;
     const std::vector<std::size_t> hit = main_islands_->layers[layer].under(drilled);
     return std::find(hit.begin(), hit.end(), found->second) != hit.end();
+}
+
+bool World::via_connects_plane(const Item& drilled) const {
+    if (drilled.kind != ItemKind::via || drilled.net == no_net) return true;
+    const Point at = drilled.shape.core[0];
+    std::vector<std::size_t> own_planes;
+    for (std::size_t layer = drilled.first; layer <= drilled.last && layer < board_.rules.layers.size(); ++layer) {
+        const Layer& on = board_.rules.layers[layer];
+        if (on.kind == LayerKind::plane && on.net_at(at, &planes_[layer]) == drilled.net) own_planes.push_back(layer);
+    }
+    if (own_planes.empty()) return true;
+    std::vector<char> signal_layers(board_.rules.layers.size(), 0);
+    std::size_t signal_touched = 0;
+    each_meeting(drilled, [&](std::size_t id) {
+        const Item& other = items_[id];
+        if (other.net != drilled.net || (other.kind == ItemKind::via && other.shape.core[0] == at)) return true;
+        for (std::size_t layer = std::max(drilled.first, other.first); layer <= std::min(drilled.last, other.last); ++layer) {
+            if (board_.rules.layers[layer].kind != LayerKind::signal || signal_layers[layer] != 0) continue;
+            signal_layers[layer] = 1;
+            if (++signal_touched >= 2) return false;
+        }
+        return true;
+    });
+    if (signal_touched >= 2) return true;
+    const Nm step_cell = static_cast<Nm>(constants::island_cell.value);
+    const Nm win_r = static_cast<Nm>(constants::pinch_window_reach.value);
+    const Nm half = (win_r + step_cell - 1) / step_cell;
+    const Nm side = 2 * half + 1;
+    const Nm x0 = at.x - half * step_cell;
+    const Nm y0 = at.y - half * step_cell;
+    const Box window{x0, y0, x0 + (side - 1) * step_cell, y0 + (side - 1) * step_cell};
+    const std::array<std::pair<Nm, Nm>, 2 + 2> dirs{{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}};
+    for (const std::size_t layer : own_planes) {
+        const Layer& on = board_.rules.layers[layer];
+        Nm gap = 0, least = 0;
+        if (on.regions.empty()) {
+            least = board_.rules.least_track;
+            for (const NetClass& entry : board_.rules.classes) gap = std::max(gap, entry.clearance);
+        } else {
+            for (const Region& region : on.regions) {
+                gap = std::max(gap, region.clearance);
+                least = std::max(least, region.least);
+            }
+        }
+        const Nm reach = gap + least / 2;
+        const Nm hole_pad = reach + step_cell;
+        const Box scan_box{window.x0 - hole_pad, window.y0 - hole_pad, window.x1 + hole_pad, window.y1 + hole_pad};
+        std::vector<const Item*> foreign_holes;
+        std::optional<Box> holes_box;
+        const auto scan_hole = [&](std::size_t id) {
+            const Item& item = items_[id];
+            if (!live_[id] || item.kind == ItemKind::keepout || item.net == drilled.net || (item.drill == 0 && item.first == item.last)) return;
+            if (item.first > layer || layer > item.last) return;
+            const Box hbox = layout::grown(item.shape.bound(), hole_pad);
+            if (!within_reach(window, hbox)) return;
+            if (std::find(foreign_holes.begin(), foreign_holes.end(), &item) != foreign_holes.end()) return;
+            foreign_holes.push_back(&item);
+            holes_box = holes_box ? layout::united(*holes_box, hbox) : hbox;
+        };
+        each_bucket(layer, layer, scan_box, [&](std::size_t slot) {
+            for (const std::size_t id : grid_[slot]) scan_hole(id);
+        });
+        if (wide_count_ > 0) {
+            each_wide_bucket(layer, layer, scan_box, [&](std::size_t slot) {
+                for (const std::size_t id : wide_grid_[slot]) scan_hole(id);
+            });
+        }
+        if (foreign_holes.size() < 2) continue;
+        if (!lands_on_main_plane(layer, drilled)) return false;
+        const auto cell_pt = [&](Nm c, Nm r) { return Point{x0 + c * step_cell, y0 + r * step_cell}; };
+        const auto in_board = [&](Point pt) {
+            return pt.x >= board_.outline.x0 && pt.x <= board_.outline.x1 && pt.y >= board_.outline.y0 && pt.y <= board_.outline.y1;
+        };
+        const auto is_open = [&](Nm c, Nm r) {
+            const Point pt = cell_pt(c, r);
+            if (!in_board(pt) || on.net_at(pt, &planes_[layer]) != drilled.net) return false;
+            for (const Item* hole : foreign_holes)
+                if (!apart(disc(pt, 0), hole->shape, reach)) return false;
+            return true;
+        };
+        const auto is_escape = [&](Nm c, Nm r) {
+            if ((c == 0 && x0 >= board_.outline.x0) || (c == side - 1 && window.x1 <= board_.outline.x1) ||
+                (r == 0 && y0 >= board_.outline.y0) || (r == side - 1 && window.y1 <= board_.outline.y1))
+                return true;
+            if (holes_box) {
+                const Point pt = cell_pt(c, r);
+                if (pt.x < holes_box->x0 || pt.x > holes_box->x1 || pt.y < holes_box->y0 || pt.y > holes_box->y1) return true;
+            }
+            return false;
+        };
+        std::vector<std::uint8_t> vis(static_cast<std::size_t>(side * side), 0);
+        struct Node {
+            Nm dist;
+            Nm c;
+            Nm r;
+            bool operator<(const Node& rhs) const { return dist < rhs.dist; }
+        };
+        std::vector<Node> heap;
+        vis[static_cast<std::size_t>(half * side + half)] = 1;
+        heap.push_back({0, half, half});
+        bool escaped = false;
+        while (!heap.empty()) {
+            std::pop_heap(heap.begin(), heap.end());
+            const Node cur = heap.back();
+            heap.pop_back();
+            if (is_escape(cur.c, cur.r)) {
+                escaped = true;
+                break;
+            }
+            for (const auto& [dc, dr] : dirs) {
+                const Nm nc = cur.c + dc, nr = cur.r + dr;
+                if (nc < 0 || nr < 0 || nc >= side || nr >= side) continue;
+                const std::size_t idx = static_cast<std::size_t>(nr * side + nc);
+                if (vis[idx]) continue;
+                vis[idx] = 1;
+                if (!is_open(nc, nr)) continue;
+                const Nm dist = std::max(std::abs(nc - half), std::abs(nr - half));
+                heap.push_back({dist, nc, nr});
+                std::push_heap(heap.begin(), heap.end());
+            }
+        }
+        if (!escaped) return false;
+    }
+    return true;
 }
 
 std::uint8_t World::xtalk_flags(int net) const {

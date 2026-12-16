@@ -793,6 +793,73 @@ void gr_text_board_and_zone_labels_avoid_routed_vias() {
     require(saw_title_on_front, "module title stays legible on F.SilkS after escaping local via fence");
 }
 
+void footprint_silk_graphics_clip_own_pads_and_vias() {
+    constexpr NamedConstant board_w{"board_w", 40.0, "mm", "test", "board width for footprint silk clipping test"};
+    constexpr NamedConstant board_h{"board_h", 40.0, "mm", "test", "board height for footprint silk clipping test"};
+    constexpr NamedConstant part_x{"part_x", 45.0, "mm", "test", "part centre x coordinate"};
+    constexpr NamedConstant part_y{"part_y", 45.0, "mm", "test", "part centre y coordinate"};
+    constexpr NamedConstant circle_y{"circle_y", 2.5, "mm", "test", "local y offset of footprint silk pin circle"};
+    constexpr NamedConstant via_dia{"via_dia", 0.5, "mm", "test", "routed via diameter hitting footprint silk circle"};
+    constexpr NamedConstant via_drill{"via_drill", 0.3, "mm", "test", "routed via drill diameter"};
+    [[maybe_unused]] constexpr std::array fp_silk_registry{
+        board_w, board_h, part_x, part_y, circle_y, via_dia, via_drill};
+
+    const char* silk_post_text = R"((footprint "fixture:silk_post" (layer "F.Cu")
+  (property "Reference" "REF**" (at 0 -2.5 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+  (property "Value" "silk_post" (at 0 4.0 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+  (fp_rect (start -3.5 -2.0) (end 3.5 3.5) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+  (fp_line (start -3.0 0.0) (end 3.0 0.0) (stroke (width 0.12) (type solid)) (layer "F.SilkS"))
+  (fp_circle (center 0.0 2.5) (end 0.4 2.5) (stroke (width 0.12) (type solid)) (fill none) (layer "F.SilkS"))
+  (pad "1" thru_hole rect (at 0 0) (size 2.0 2.0) (drill 1.0) (layers "*.Cu" "*.Mask"))))";
+
+    ProjectConfig cfg;
+    auto pol = pcb_emit_policy(cfg);
+    pol.board_stem = "Footprint_Silk_Clip_Test";
+    PcbModel model = board(board_w.value, board_h.value);
+    add(model, "J1", silk_post_text, "fixture:silk_post", part_x.value, part_y.value, 0, "top");
+
+    const LabelSeating seats = seat_labels(model, pol);
+    const PcbEmissionResult rendered = render_pcb(model, pol, nullptr, &seats);
+    Sexpr routed_doc = rendered.document;
+    PcbDfmPolicy dfm_pol;
+    if (pol.drc_floors) dfm_pol.silk_clearance_mm = pol.drc_floors->silk_clearance;
+
+    const PcbDfmAuditResult rendered_dfm = check_pcb_dfm(routed_doc, dfm_pol);
+    require(rendered_dfm.silk_over_pad_count == 0,
+            "footprint fp_line crossing its own PTH pad is clipped during PCB render");
+
+    auto& root = std::get<SexprList>(routed_doc.v);
+    root.push_back(emit_via(part_x.value, part_y.value + circle_y.value, via_dia.value, via_drill.value,
+                            0, "routed-fp-silk-via-0", false));
+    const PcbDfmAuditResult before_dfm = check_pcb_dfm(routed_doc, dfm_pol);
+    require(before_dfm.silk_over_via_count >= 1,
+            "injected routed via collides with footprint fp_circle before silk refresh");
+
+    const std::string refreshed_text =
+        pcb_emission::refresh_routed_silkscreen(model, pol, sexpr_dumps(routed_doc) + "\n");
+    const Sexpr refreshed_doc = sexpr_loads(refreshed_text);
+    const PcbDfmAuditResult after_dfm = check_pcb_dfm(refreshed_doc, dfm_pol);
+    require(after_dfm.silk_over_pad_count == 0 && after_dfm.silk_over_via_count == 0,
+            "post-route silkscreen refresh keeps footprint silk clear of own pads and routed vias");
+
+    std::size_t surviving_fp_lines = 0;
+    for (const Sexpr& node : std::get<SexprList>(refreshed_doc.v)) {
+        if (!pcb_emission::tag(node, "footprint")) continue;
+        for (const Sexpr& child_node : std::get<SexprList>(node.v)) {
+            if (!pcb_emission::tag(child_node, "fp_line")) continue;
+            const auto* ly = pcb_emission::child(const_cast<Sexpr&>(child_node), "layer");
+            if (!ly) continue;
+            const auto& ll = std::get<SexprList>(ly->v);
+            if (ll.size() > 1 && std::holds_alternative<std::string>(ll[1].v) &&
+                std::get<std::string>(ll[1].v) == "F.SilkS") {
+                ++surviving_fp_lines;
+            }
+        }
+    }
+    require(surviving_fp_lines >= 2,
+            "clipped footprint fp_line retains both visible outer fragments outside the PTH pad");
+}
+
 }
 
 int main(int argc, char** argv) {
@@ -810,6 +877,7 @@ int main(int argc, char** argv) {
         tiered_fallback_recovers_flanked_long_refdes_and_prioritizes_major_parts();
         oversized_mating_courtyard_caps_body_reach_and_voronoi();
         gr_text_board_and_zone_labels_avoid_routed_vias();
+        footprint_silk_graphics_clip_own_pads_and_vias();
         std::cout << "label seat contracts ok\n";
         return 0;
     } catch (const std::exception& error) {

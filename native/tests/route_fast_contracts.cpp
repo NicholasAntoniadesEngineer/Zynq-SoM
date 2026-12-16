@@ -3735,6 +3735,234 @@ void post_tidy_bcu_in2cu_off_ray_return_via_stitching() {
     }
 }
 
+void late_round_caged_net_ripup_first_recovery() {
+    using namespace fixture;
+    const int caged = 0, blocker = 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"TOP_ONLY", track_width, clearance, 0, 0, 0, {1, 0}},
+        {"WIDE_SIG", 2 * track_width, clearance, 0, 0, 0, {1, 1}},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 1}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"CAGED_SIG", 0}, {"BLOCKER_SIG", 1}};
+
+    const Point caged_p1{6 * unit, 8 * unit};
+    const Point caged_p2{14 * unit, 8 * unit};
+    const Point blk_p1{8 * unit, 4 * unit};
+    const Point blk_p2{8 * unit, 12 * unit};
+    board.fixed.push_back(rect_pad(caged, caged_p1, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(caged, caged_p2, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(blocker, blk_p1, pad_half, pad_half, "U3.1", 0));
+    board.fixed.push_back(rect_pad(blocker, blk_p2, pad_half, pad_half, "U4.1", 0));
+    board.fixed.push_back({ItemKind::keepout, no_net, 0, 0, rectangle({4500000, 6200000, 8500000, 7200000}), 0, "cage_top"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 0, 0, rectangle({4500000, 8800000, 8500000, 9800000}), 0, "cage_bot"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 0, 0, rectangle({4500000, 7200000, 5200000, 8800000}), 0, "cage_back"});
+    board.validate();
+
+    World world(board);
+    const Nm wr = track_width;
+    world.add({ItemKind::track, blocker, 0, 0, capsule(blk_p1, blk_p2, wr), 0, {}, 0});
+
+    RunSetup setup;
+    setup.resume = true;
+    setup.passes = 2;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "late-round caged net recovery must route both caged and blocker nets: " + run.summary(board));
+    require(run.ripped >= 1, "late-round caged net recovery must rip and reroute the wider resumed blocker net");
+    const CheckReport check = verify(board, world.routed());
+    require(check.ok(), "late-round caged net recovery must pass verify: " + fault_summary(check));
+}
+
+void dead_end_failed_pair_stub_pruning() {
+    using namespace fixture;
+    const int gnd = 0, pwr = 1, dp = 2, dn = 3;
+    Board board = make_six_layer_board(gnd, pwr);
+    board.nets = {{"GND", 1}, {"PWR", 1}, {"USB_DP", 2}, {"USB_DN", 2}};
+    board.pairs.insert({dp, dn});
+    board.pair_skew["USB_DP"] = pair_skew;
+    board.pair_skew["USB_DN"] = pair_skew;
+    board.fixed.push_back(rect_pad(gnd, {2 * unit, 2 * unit}, pad_half, pad_half, "J0.1", 0));
+    board.fixed.push_back(rect_pad(pwr, {2 * unit, 14 * unit}, pad_half, pad_half, "J0.2", 0));
+    const Nm row_y = 5 * unit;
+    for (std::size_t idx = 0; idx < df40_pins; ++idx) {
+        const Nm px = 8 * unit + static_cast<Nm>(idx) * df40_pitch;
+        const int net = idx == 2 ? dp : (idx == 3 ? dn : (idx == 5 ? dp : (idx == 6 ? dn : no_net)));
+        board.fixed.push_back(rect_pad(net, {px, row_y}, df40_pad_w / 2, df40_pad_h / 2, "J1." + std::to_string(idx + 1), 0));
+    }
+    board.fixed.push_back(rect_pad(dp, {10 * unit, 12 * unit}, pad_half, pad_half, "U1.1", bot_layer));
+    board.fixed.push_back(rect_pad(dn, {11 * unit, 12 * unit}, pad_half, pad_half, "U1.2", bot_layer));
+    board.fixed.push_back({ItemKind::keepout, no_net, 0, 0, rectangle({0, 7500000, 9750000, 8500000}), 0, "wall_f_left"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 0, 0, rectangle({10250000, 7500000, board_w, 8500000}), 0, "wall_f_right"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 2, 2, rectangle({0, 7500000, board_w, 8500000}), 0, "wall_in2"});
+    board.fixed.push_back({ItemKind::keepout, no_net, bot_layer, bot_layer, rectangle({0, 7500000, 13750000, 8500000}), 0, "wall_b_left"});
+    board.fixed.push_back({ItemKind::keepout, no_net, bot_layer, bot_layer, rectangle({14250000, 7500000, board_w, 8500000}), 0, "wall_b_right"});
+    board.validate();
+
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "failed-pair fallback must route completely single-ended: " + run.summary(board));
+    require(run.coupled_pairs == 0, "narrow single-track slot must force coupled pair fallback: " + run.summary(board));
+    const std::vector<Item> routed = world.routed();
+    const CheckReport check = verify(board, routed);
+    require(check.ok(), "failed-pair fallback must pass verify with zero dangling copper: " + fault_summary(check));
+
+    for (const int net : {dp, dn}) {
+        std::map<std::tuple<std::size_t, Nm, Nm>, std::size_t> deg;
+        for (const Item& it : routed) {
+            if (it.net != net || it.kind != ItemKind::track || it.shape.count < 2) continue;
+            ++deg[{it.first, it.shape.core[0].x, it.shape.core[0].y}];
+            ++deg[{it.first, it.shape.core[1].x, it.shape.core[1].y}];
+        }
+        for (const auto& [key, cnt] : deg) {
+            if (cnt != 1) continue;
+            const std::size_t layer = std::get<0>(key);
+            const Point pt{std::get<1>(key), std::get<2>(key)};
+            const bool anchored = std::any_of(board.fixed.begin(), board.fixed.end(), [&](const Item& f) {
+                return f.net == net && f.kind == ItemKind::pad && f.first <= layer && layer <= f.last && touching(disc(pt, 0), f.shape);
+            }) || std::any_of(routed.begin(), routed.end(), [&](const Item& r) {
+                return r.net == net && r.kind == ItemKind::via && r.first <= layer && layer <= r.last && pt == r.shape.core[0];
+            });
+            require(anchored, "failed-pair fallback must leave zero unanchored degree-1 dead-end stubs");
+        }
+    }
+}
+
+void fallback_high_speed_return_via_stitching() {
+    using namespace fixture;
+    const int gnd = 0, pwr = 1, dp = 2, dn = 3;
+    Board board = make_six_layer_board(gnd, pwr);
+    board.rules.layers[0].below = 99400;
+    board.rules.layers[1].below = 550000;
+    board.rules.layers[2].below = 108800;
+    board.rules.layers[3].below = 550000;
+    board.rules.layers[4].below = 99400;
+    board.nets = {{"GND", 1}, {"PWR", 1}, {"HS_DP", 2}, {"HS_DN", 2}};
+    board.pairs.insert({dp, dn});
+    board.pair_skew["HS_DP"] = pair_skew;
+    board.pair_skew["HS_DN"] = pair_skew;
+    board.fixed.push_back(rect_pad(gnd, {2 * unit, 2 * unit}, pad_half, pad_half, "J0.1", 0));
+    board.fixed.push_back(rect_pad(pwr, {2 * unit, 14 * unit}, pad_half, pad_half, "J0.2", 0));
+    const Point dp_f{7 * unit, 7 * unit};
+    const Point dp_b{13 * unit, 7 * unit};
+    const Point dn_f{7 * unit, 12 * unit};
+    const Point dn_b{13 * unit, 12 * unit};
+    const Point dp_v{10 * unit, 7 * unit};
+    const Point dn_v{10 * unit, 12 * unit};
+    board.fixed.push_back(rect_pad(dp, dp_f, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(dp, dp_b, pad_half, pad_half, "U2.1", bot_layer));
+    board.fixed.push_back(rect_pad(dn, dn_f, pad_half, pad_half, "U1.2", 0));
+    board.fixed.push_back(rect_pad(dn, dn_b, pad_half, pad_half, "U2.2", bot_layer));
+    const Nm fine_x = dp_v.x + 750000;
+    const Nm fine_dp_y = dp_v.y - 750000;
+    const Nm fine_dn_y = dn_v.y - 750000;
+    const Nm via_win = via_pad / 2 + 10000;
+    const Nm x_lo = 4400000, x_hi = 15600000;
+    board.fixed.push_back({ItemKind::keepout, no_net, 0, 0, rectangle({11200000, 0, board_w, board_h}), 0, "force_f_via"});
+    board.fixed.push_back({ItemKind::keepout, no_net, bot_layer, bot_layer, rectangle({x_lo, 0, 9500000, board_h}), 0, "force_b_via"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 2, 2, rectangle({x_lo, 0, dp_v.x - via_win, board_h}), 0, "mask_w"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 2, 2, rectangle({dp_v.x + via_win, 0, fine_x - via_win, board_h}), 0, "mask_mid_x"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 2, 2, rectangle({fine_x + via_win, 0, x_hi, board_h}), 0, "mask_e"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 2, 2, rectangle({dp_v.x - via_win, 0, dp_v.x + via_win, dp_v.y - via_win}), 0, "mask_v_s"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 2, 2, rectangle({dp_v.x - via_win, dp_v.y + via_win, dp_v.x + via_win, dn_v.y - via_win}), 0, "mask_v_m"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 2, 2, rectangle({dp_v.x - via_win, dn_v.y + via_win, dp_v.x + via_win, board_h}), 0, "mask_v_n"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 2, 2, rectangle({fine_x - via_win, 0, fine_x + via_win, fine_dp_y - via_win}), 0, "mask_f_s"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 2, 2, rectangle({fine_x - via_win, fine_dp_y + via_win, fine_x + via_win, fine_dn_y - via_win}), 0, "mask_f_m"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 2, 2, rectangle({fine_x - via_win, fine_dn_y + via_win, fine_x + via_win, board_h}), 0, "mask_f_n"});
+    board.validate();
+
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "fallback high-speed return-via board must complete cleanly: " + run.summary(board));
+    require(run.coupled_pairs == 0, "narrow single-via In2.Cu window must force single-ended diff-pair fallback: " + run.summary(board));
+    require(run.signal_returns >= 1, "stitch_signal_returns must stitch high-speed fallback vias when coarse bound return grid misses: " + run.summary(board));
+    const std::vector<Item> routed = world.routed();
+    const CheckReport check = verify(board, routed);
+    require(check.ok(), "fallback high-speed return-via board must pass verify: " + fault_summary(check));
+    std::vector<Point> dp_vias, gnd_vias;
+    for (const Item& it : routed) {
+        if (it.kind != ItemKind::via) continue;
+        if (it.net == dp) dp_vias.push_back(it.shape.core[0]);
+        else if (it.net == gnd) gnd_vias.push_back(it.shape.core[0]);
+    }
+    require(!dp_vias.empty(), "fallback single-ended DP net must place a transition via");
+    for (const Point& dv : dp_vias) {
+        bool dp_has_ret = false;
+        for (const Point& gv : gnd_vias)
+            if (length_of(gv, dv) <= constants::signal_return_reach.value + 1.0) dp_has_ret = true;
+        require(dp_has_ret, "fallback high-speed transition via must receive a GND return via within signal_return_reach");
+    }
+}
+
+void post_snap_acute_bend_healing() {
+    using namespace fixture;
+    const int gnd = 0, pwr = 1, sig = 2;
+    Board board = make_six_layer_board(gnd, pwr);
+    board.nets = {{"GND", 1}, {"PWR", 1}, {"SIG_FOLD", 0}};
+    const Point p_left{6000000, 8000000};
+    const Point tip_a{8000000, 8000000};
+    const Point tip_b{8000200, 8000000};
+    const Point bend{7000000, 9000000};
+    const Point corner{10000000, 9000000};
+    const Point p_right{10000000, 8000000};
+    board.fixed.push_back(rect_pad(sig, p_left, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(sig, p_right, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(gnd, {2 * unit, 2 * unit}, pad_half, pad_half, "J0.1", 0));
+    board.fixed.push_back(rect_pad(pwr, {2 * unit, 14 * unit}, pad_half, pad_half, "J0.2", 0));
+    board.validate();
+
+    World world(board);
+    const Nm sr = (track_width + 1) / 2;
+    world.add({ItemKind::track, sig, 0, 0, capsule(p_left, tip_a, sr), 0, {}, 0});
+    world.add({ItemKind::track, sig, 0, 0, capsule(tip_b, bend, sr), 0, {}, 0});
+    world.add({ItemKind::track, sig, 0, 0, capsule(bend, corner, sr), 0, {}, 0});
+    world.add({ItemKind::track, sig, 0, 0, capsule(corner, p_right, sr), 0, {}, 0});
+
+    RunSetup setup;
+    setup.resume = true;
+    setup.tidy = false;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "post-snap 0.2um split 45-degree foldback board must remain connected: " + run.summary(board));
+    const std::vector<Item> routed = world.routed();
+    const CheckReport check = verify(board, routed);
+    require(check.ok(), "post-snap 0.2um split 45-degree foldback board must pass verify: " + fault_summary(check));
+
+    std::map<std::pair<Nm, Nm>, std::vector<Point>> adj;
+    for (const Item& it : routed) {
+        if (it.kind != ItemKind::track || it.net != sig || it.first != 0 || it.shape.count < 2) continue;
+        const Point a = it.shape.core[0], b = it.shape.core[1];
+        if (a == b) continue;
+        adj[{a.x, a.y}].push_back(b);
+        adj[{b.x, b.y}].push_back(a);
+    }
+    for (const auto& [vk, nbrs] : adj) {
+        const Point v{vk.first, vk.second};
+        if (nbrs.size() == 1)
+            require(v == p_left || v == p_right, "post-snap healing must leave zero dangling degree-1 track endpoints");
+        for (std::size_t i = 0; i < nbrs.size(); ++i)
+            for (std::size_t j = i + 1; j < nbrs.size(); ++j) {
+                const __int128 dot = static_cast<__int128>(nbrs[i].x - v.x) * static_cast<__int128>(nbrs[j].x - v.x) +
+                                     static_cast<__int128>(nbrs[i].y - v.y) * static_cast<__int128>(nbrs[j].y - v.y);
+                require(dot <= 0, "post-snap healing must eliminate the merged 45-degree acute foldback");
+            }
+    }
+}
+
 }
 
 int main() {
@@ -3791,6 +4019,10 @@ int main() {
         pair_gate_and_interleaved_usb_zero_180_via_hairpin();
         large_pad_vip_150um_edge_inset_margin();
         post_tidy_bcu_in2cu_off_ray_return_via_stitching();
+        late_round_caged_net_ripup_first_recovery();
+        dead_end_failed_pair_stub_pruning();
+        fallback_high_speed_return_via_stitching();
+        post_snap_acute_bend_healing();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

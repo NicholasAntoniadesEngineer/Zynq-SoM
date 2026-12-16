@@ -10,7 +10,9 @@ namespace {
 
 constexpr NamedConstant pair_breakout_hairpin_cos{"pair_breakout_hairpin_cos", 0.8660254037844386, "ratio", "policy",
     "cosine threshold for 30 degree cross-layer via foldback rejection inside uncoupled pair breakouts"};
-[[maybe_unused]] constexpr std::array route_pair_local_registry{pair_breakout_hairpin_cos};
+constexpr NamedConstant pair_breakout_detour_headroom{"pair_breakout_detour_headroom", 1.5, "ratio", "policy",
+    "breakout detour multiplier applied on one extra retry when standard uncoupled breakout detour caps reject a dense differential-pair span before single-ended fallback"};
+[[maybe_unused]] constexpr std::array route_pair_local_registry{pair_breakout_hairpin_cos, pair_breakout_detour_headroom};
 
 bool crosses_split(const Board& board, const Item& item) {
     if (item.kind != ItemKind::track || item.shape.count < 2 || item.net == no_net || !board.nets[static_cast<std::size_t>(item.net)].bound) return false;
@@ -546,24 +548,33 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     SearchSetup spine_setup = setup;
     std::vector<Point> hard_spurned = setup.spurned;
     std::vector<Point> soft_spurned;
+    std::vector<Point> detour_spurned;
+    bool saw_detour_exceeded = false;
     std::string last_why;
     std::size_t total_opened = 0;
     const std::size_t max_tries = static_cast<std::size_t>(constants::spine_retries.value);
-    for (std::size_t attempt = 0; attempt < max_tries; ++attempt) {
+    const double max_detour_cap = 2.0 * constants::breakout_reach.value * pair_breakout_detour_headroom.value;
+    for (std::size_t attempt = 0; attempt < max_tries + (saw_detour_exceeded ? std::size_t{1} : std::size_t{0}); ++attempt) {
+        const bool extra_detour_try = attempt >= max_tries;
         const bool final_try = attempt + 1 == max_tries;
-        const double breakout_cap = final_try ? 2.0 * constants::breakout_reach.value : constants::breakout_reach.value;
+        const double breakout_cap = extra_detour_try ? max_detour_cap : (final_try ? 2.0 * constants::breakout_reach.value : constants::breakout_reach.value);
         spine_setup.spurned = hard_spurned;
-        if (!final_try) spine_setup.spurned.insert(spine_setup.spurned.end(), soft_spurned.begin(), soft_spurned.end());
+        if (!extra_detour_try) {
+            if (!final_try) spine_setup.spurned.insert(spine_setup.spurned.end(), soft_spurned.begin(), soft_spurned.end());
+            spine_setup.spurned.insert(spine_setup.spurned.end(), detour_spurned.begin(), detour_spurned.end());
+        } else {
+            spine_setup.guide = nullptr;
+        }
         result = {};
         const SearchResult spine = find_spine(world, spine_setup, first, shape, near_layers, far_layers, tips, near_gate, far_gate, reach);
         total_opened += spine.opened;
         result.opened = total_opened;
         if (!spine.path || spine.path->items.empty()) {
-            if (spine_setup.guide != nullptr && !final_try) {
+            if (spine_setup.guide != nullptr && !final_try && !extra_detour_try) {
                 spine_setup.guide = nullptr;
                 continue;
             }
-            if (!spine.exhausted && (near_gate.held || far_gate.held) && !final_try) {
+            if (!spine.exhausted && (near_gate.held || far_gate.held) && !final_try && !extra_detour_try) {
                 if (near_gate.held && spine.note.find("first") != std::string::npos) near_gate.held = false;
                 else if (far_gate.held && spine.note.find("far") != std::string::npos) far_gate.held = false;
                 else {
@@ -572,11 +583,12 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 }
                 continue;
             }
-            if (!soft_spurned.empty() && !final_try) {
+            if (!soft_spurned.empty() && !final_try && !extra_detour_try) {
                 soft_spurned.clear();
                 attempt = max_tries - 2;
                 continue;
             }
+            if (saw_detour_exceeded && !extra_detour_try) continue;
             result.why = last_why.empty()
                              ? (spine.exhausted ? "search budget spent on the coupled run" : "no room for the coupled run" + (spine.note.empty() ? std::string() : " (" + spine.note + ")"))
                              : last_why;
@@ -858,7 +870,11 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         if (!laid_spine) {
             world.rollback(mark);
             last_why = spine_why;
-            if (!final_try) {
+            if (!final_try && !extra_detour_try) {
+                hard_spurned.push_back(failed_hub ? *failed_hub : (legs.size() > 1 ? legs.front().points.back() : opening.front()));
+                continue;
+            }
+            if (saw_detour_exceeded && !extra_detour_try) {
                 hard_spurned.push_back(failed_hub ? *failed_hub : (legs.size() > 1 ? legs.front().points.back() : opening.front()));
                 continue;
             }
@@ -868,6 +884,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         result.second_trunk = result.second_items;
         std::string stuck;
         bool tight_exceeded = false;
+        bool headroom_exceeded = false;
         std::vector<double> joined;
         SearchSetup own = setup;
         own.guide = nullptr;
@@ -933,25 +950,32 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 return p.first <= on && on <= p.last;
             });
             SearchResult found;
+            double planar_detour_len = 0.0;
             if (touches_on && !own.surface) {
                 SearchSetup planar = own;
                 planar.surface = true;
                 found = find_path_to(world, planar, net, pads, anchor, on);
                 total_opened += found.opened;
                 result.opened = total_opened;
-                if (!found.path || found.path->length > breakout_cap) found = {};
+                if (!found.path || found.path->length > breakout_cap) {
+                    if (found.path) planar_detour_len = found.path->length;
+                    found = {};
+                }
             }
             if (!found.path) {
                 found = find_path_to(world, own, net, pads, anchor, on);
                 total_opened += found.opened;
                 result.opened = total_opened;
             }
-            if (!found.path)
+            if (!found.path) {
+                if (planar_detour_len > 2.0 * constants::breakout_reach.value && planar_detour_len <= max_detour_cap) headroom_exceeded = true;
                 stuck = world.item(pads.front()).owner + (found.exhausted ? " (search budget spent)" : " (walled in)") + " to " + std::to_string(layout::to_mm(anchor.x)) + "," +
                         std::to_string(layout::to_mm(anchor.y)) + " on " + board.rules.layers[on].name;
-            if (!found.path) return false;
+                return false;
+            }
             if (found.path->length > breakout_cap) {
                 if (found.path->length <= 2.0 * constants::breakout_reach.value) tight_exceeded = true;
+                else if (found.path->length <= max_detour_cap) headroom_exceeded = true;
                 stuck = world.item(pads.front()).owner + " (uncoupled breakout detour exceeds limit)";
                 return false;
             }
@@ -1000,10 +1024,12 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         };
         const std::size_t layer = legs.front().layer, far_layer = legs.back().layer;
         const auto join_end = [&](const std::vector<std::size_t>& first_pads, Point first_anchor, Point first_trunk_next,
-                                  const std::vector<std::size_t>& second_pads, Point second_anchor, Point second_trunk_next, std::size_t on, bool& out_tight) {
+                                  const std::vector<std::size_t>& second_pads, Point second_anchor, Point second_trunk_next, std::size_t on,
+                                  bool& out_tight, bool& out_headroom) {
             struct Trial {
                 bool ok = false;
                 bool tight_exceeded = false;
+                bool headroom_exceeded = false;
                 double first_len = 0, second_len = 0;
                 std::vector<Item> first_copper, second_copper;
                 std::string why;
@@ -1016,6 +1042,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 const std::size_t prev_joined = joined.size();
                 stuck.clear();
                 tight_exceeded = false;
+                headroom_exceeded = false;
                 bool ok = false;
                 if (!swap) {
                     ok = join(first, first_pads, first_anchor, first_trunk_next, on, result.first_items) &&
@@ -1034,6 +1061,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 }
                 trial.ok = ok;
                 trial.tight_exceeded = tight_exceeded;
+                trial.headroom_exceeded = headroom_exceeded;
                 trial.why = stuck;
                 if (ok) {
                     for (std::size_t i = prev_first; i < result.first_items.size(); ++i) trial.first_copper.push_back(world.item(result.first_items[i]));
@@ -1056,9 +1084,11 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             if (!pick) {
                 stuck = direct.why;
                 out_tight = direct.tight_exceeded || swapped.tight_exceeded;
+                out_headroom = direct.headroom_exceeded || swapped.headroom_exceeded;
                 return false;
             }
             out_tight = false;
+            out_headroom = false;
             for (const Item& item : pick->first_copper) result.first_items.push_back(world.add(item));
             for (const Item& item : pick->second_copper) result.second_items.push_back(world.add(item));
             result.loose_length += pick->first_len + pick->second_len;
@@ -1066,19 +1096,25 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             joined.push_back(pick->second_len);
             return true;
         };
-        bool end_tight = false;
-        if (!join_end(ends.near_first, first_start, first_start_next, ends.near_second, second_start, second_start_next, layer, end_tight)) {
+        bool end_tight = false, end_headroom = false;
+        if (!join_end(ends.near_first, first_start, first_start_next, ends.near_second, second_start, second_start_next, layer, end_tight, end_headroom)) {
             world.rollback(mark);
             last_why = "no way from " + stuck + ", its end of the coupled run";
             if (end_tight) soft_spurned.push_back(opening.front());
-            else hard_spurned.push_back(opening.front());
+            else if (end_headroom && !extra_detour_try) {
+                saw_detour_exceeded = true;
+                detour_spurned.push_back(opening.front());
+            } else hard_spurned.push_back(opening.front());
             continue;
         }
-        if (!join_end(ends.far_first, first_end, first_end_prev, ends.far_second, second_end, second_end_prev, far_layer, end_tight)) {
+        if (!join_end(ends.far_first, first_end, first_end_prev, ends.far_second, second_end, second_end_prev, far_layer, end_tight, end_headroom)) {
             world.rollback(mark);
             last_why = "no way from " + stuck + ", its end of the coupled run";
             if (end_tight) soft_spurned.push_back(closing.back());
-            else hard_spurned.push_back(closing.back());
+            else if (end_headroom && !extra_detour_try) {
+                saw_detour_exceeded = true;
+                detour_spurned.push_back(closing.back());
+            } else hard_spurned.push_back(closing.back());
             continue;
         }
         const auto group_length = [&](const std::vector<std::size_t>& group) {

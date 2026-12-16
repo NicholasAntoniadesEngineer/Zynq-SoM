@@ -345,4 +345,6 @@ private:
     bool checking_ = false;
 };
 
+bool protected_heavy_link(const Problem& problem, const PadGap& rule);
+
 }

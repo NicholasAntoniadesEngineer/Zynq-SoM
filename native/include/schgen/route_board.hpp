@@ -35,8 +35,10 @@ inline constexpr NamedConstant via_foreign_pad_dam{"via_foreign_pad_dam", 120000
     "least solder-mask web kept between a via and a pad of another net, so the mask opening of the via never merges with the pad opening and solder cannot wick from the pad into the barrel"};
 inline constexpr NamedConstant power_via_foreign_pad_dam{"power_via_foreign_pad_dam", 150000, "nm", "policy",
     "least solder-mask web kept between a via and a pad of another net when either carries a wide single-ended power class; the heavier copper and paste volume of those pads need the wider web"};
+inline constexpr NamedConstant pinch_window_reach{"pinch_window_reach", 3.5e6, "nm", "policy",
+    "local search radius around a plane-stitch via when testing whether surrounding foreign drilled anti-pads pinch off an escape path across the plane pour"};
 inline constexpr std::array route_board_registry{layer_limit, index_cell, plane_cell, island_cell, ring_points, current_cell, xtalk_aggressor_amps,
-    via_foreign_pad_dam, power_via_foreign_pad_dam};
+    via_foreign_pad_dam, power_via_foreign_pad_dam, pinch_window_reach};
 }
 
 inline constexpr int no_net = -1;
@@ -214,6 +216,7 @@ public:
     bool pours_admit(const Item& drilled) const;
     bool pour_holds(int net) const;
     bool lands_on_main_plane(std::size_t layer, const Item& drilled) const;
+    bool via_connects_plane(const Item& drilled) const;
     std::uint8_t xtalk_flags(int net) const;
     XtalkMask xtalk_axes(std::size_t layer, Point at, int net, int partner, Nm coplanar_reach, Nm broadside_reach) const;
     void verify_guard() const;

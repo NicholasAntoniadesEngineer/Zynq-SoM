@@ -1901,6 +1901,12 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
                           static_cast<Nm>(constants::inductor_connector_emi_fringe.value)))
             return Breach::under_inductor;
         if (!(above.fixed && below.fixed) &&
+            ((above.field_source && below.part_class == PartClass::integrated_circuit) ||
+             (below.field_source && above.part_class == PartClass::integrated_circuit)) &&
+            court_bounds_overlap(first_shape, second_shape) &&
+            courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
+            return Breach::under_inductor;
+        if (!(above.fixed && below.fixed) &&
             ((above.thermal_hot && below.thermal_hot) ||
              (index_->part_group[first] != index_->part_group[second] &&
               ((above.thermal_hot && below.field_sensitive) || (below.thermal_hot && above.field_sensitive)))) &&
