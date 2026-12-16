@@ -3501,7 +3501,8 @@ std::size_t snap_via_centers(World& world, std::vector<State>& states, const std
             }
             return false;
         };
-        for (std::size_t idx = 0; idx < audit.owned.size(); ++idx) {
+        const std::size_t owned_limit = audit.owned.size();
+        for (std::size_t idx = 0; idx < owned_limit; ++idx) {
             const std::size_t id = audit.owned[idx];
             if (id == invalid || !world.present(id) || audit.coupled_ids.count(id) != 0) continue;
             const Item item = world.item(id);
@@ -3798,13 +3799,32 @@ std::size_t snap_via_centers(World& world, std::vector<State>& states, const std
                     continue;
                 }
                 bool already_linked = false;
+                std::vector<Point> end_neighbors;
                 for (const std::size_t tid : near_ids) {
                     if (tid == id) continue;
                     const Item& t = world.item(tid);
                     if (t.kind != ItemKind::track || t.net != audit.net || t.first != item.first || !NetAudit::compatible(item, t) || t.shape.count < 2) continue;
-                    if ((t.shape.core[0] == end_pt && t.shape.core[1] == vc) || (t.shape.core[1] == end_pt && t.shape.core[0] == vc)) {
+                    const Point t0 = t.shape.core[0], t1 = t.shape.core[1];
+                    if ((t0 == end_pt && t1 == vc) || (t1 == end_pt && t0 == vc)) {
                         already_linked = true;
                         break;
+                    }
+                    if (t0 == end_pt) end_neighbors.push_back(t1);
+                    else if (t1 == end_pt) end_neighbors.push_back(t0);
+                }
+                if (!already_linked && !end_neighbors.empty()) {
+                    const Item vc_probe{ItemKind::track, audit.net, item.first, item.first, disc(vc, 0), 0, item.owner, 0, item.sense, 0};
+                    for (const std::size_t tid : world.meeting(vc_probe)) {
+                        if (tid == id) continue;
+                        const Item& t = world.item(tid);
+                        if (t.kind != ItemKind::track || t.net != audit.net || t.first != item.first || !NetAudit::compatible(item, t) || t.shape.count < 2) continue;
+                        const Point t0 = t.shape.core[0], t1 = t.shape.core[1];
+                        if (t0 != vc && t1 != vc) continue;
+                        const Point other_v = t0 == vc ? t1 : t0;
+                        if (std::find(end_neighbors.begin(), end_neighbors.end(), other_v) != end_neighbors.end()) {
+                            already_linked = true;
+                            break;
+                        }
                     }
                 }
                 if (already_linked) continue;
@@ -4344,7 +4364,8 @@ std::size_t snap_butt_joints(World& world, std::vector<State>& states, const std
         std::vector<std::size_t> extra_items;
         bool state_changed = false;
         std::map<std::size_t, std::size_t> owned_pos;
-        for (std::size_t idx = 0; idx < audit.owned.size(); ++idx) {
+        const std::size_t owned_limit = audit.owned.size();
+        for (std::size_t idx = 0; idx < owned_limit; ++idx) {
             const std::size_t id = audit.owned[idx];
             if (id != invalid && world.present(id)) owned_pos[id] = idx;
         }
@@ -5729,7 +5750,8 @@ std::size_t final_dedup_and_merge(World& world, std::vector<State>& states, cons
         }
         std::map<SegKey, std::vector<std::size_t>> owned_groups;
         std::map<std::size_t, std::size_t> owned_slot;
-        for (std::size_t idx = 0; idx < audit.owned.size(); ++idx) {
+        const std::size_t owned_limit = audit.owned.size();
+        for (std::size_t idx = 0; idx < owned_limit; ++idx) {
             const std::size_t id = audit.owned[idx];
             if (id == invalid || !world.present(id)) continue;
             owned_slot[id] = idx;
