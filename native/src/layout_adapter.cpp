@@ -41,7 +41,9 @@ constexpr NamedConstant local_rail_max_parts{"local_rail_max_parts", 6, "parts",
     "maximum connected parts on a non-ground power net treated as a local switched or point-of-load rail that retains placement pull"};
 constexpr NamedConstant local_rail_max_sheets{"local_rail_max_sheets", 2, "sheets", "policy",
     "maximum sheets on a non-ground power net treated as a local switched or point-of-load rail that retains placement pull"};
-[[maybe_unused]] constexpr std::array layout_adapter_local_registry{local_rail_max_parts, local_rail_max_sheets};
+constexpr NamedConstant via_claim_guard_mm{"via_claim_guard_mm", 1e-4, "mm", "policy",
+    "guard margin added to PcbEmitPolicy clearances when claiming preferred thermal via fields so exact-boundary via sites match Problem::rules with compare_guard"};
+[[maybe_unused]] constexpr std::array layout_adapter_local_registry{local_rail_max_parts, local_rail_max_sheets, via_claim_guard_mm};
 
 const SexprList* as_list(const Sexpr& node) { return std::get_if<SexprList>(&node.v); }
 
@@ -449,7 +451,13 @@ void reserve_thermal_fields(const PcbModel& model, const PcbEmitPolicy& policy, 
 }
 
 void claim_via_fields(const PcbModel& model, const PcbEmitPolicy& policy, const Placement& placement, Problem& problem) {
-    const auto fields = plan_preferred_thermal_vias(model, policy, nullptr);
+    PcbEmitPolicy guarded = policy;
+    const double eps_mm = to_mm(problem.rules.compare_guard) + via_claim_guard_mm.value;
+    guarded.thermal_via_clear += eps_mm;
+    guarded.hole_samenet_pad += eps_mm;
+    guarded.thermal_via_h2h += eps_mm;
+    guarded.thermal_via_edge += eps_mm;
+    const auto fields = plan_preferred_thermal_vias(model, guarded, nullptr);
     if (fields.empty()) return;
     const Nm guard = problem.rules.compare_guard;
     problem.rules.via_pad = ceil_nm(policy.thermal_via_size / 2 + policy.thermal_via_clear) + guard;

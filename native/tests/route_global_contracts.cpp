@@ -1,4 +1,6 @@
 #include "schgen/route_board.hpp"
+#include "schgen/route_branch.hpp"
+#include "schgen/route_check.hpp"
 #include "schgen/route_global.hpp"
 #include "schgen/route_power.hpp"
 #include "schgen/route_search.hpp"
@@ -190,6 +192,100 @@ void micro_pinch_bridges_moat_to_spacious_donor() {
             "micro-pinched rail pushes into spacious donor 3 rather than stopping at closer tight neighbor 1; pushes=[" + push_text + "] base=" + baseline.summary(board));
 }
 
+void rectangular_pth_drill_center_clearance() {
+    using namespace fixture;
+    Board board = board_of(2, false);
+    const Point pth_center{10 * unit, 10 * unit};
+    const Nm pth_half = unit;
+    const Nm pth_drill = unit;
+    board.fixed.push_back({ItemKind::pad, 0, 0, 1, rectangle({pth_center.x - pth_half, pth_center.y - pth_half, pth_center.x + pth_half, pth_center.y + pth_half}), pth_drill, "J19.1"});
+    const Item safe_track{ItemKind::track, 1, 0, 0, capsule({8 * unit, 87 * unit / 10}, {12 * unit, 87 * unit / 10}, track_width / 2), 0, {}};
+    const World safe_world(board);
+    require(!safe_world.conflict(safe_track).has_value(),
+            "track clearing rectangular PTH center drill by > hole_clearance passes World::conflict even near pad corner core[0]");
+    const CheckReport safe_report = verify(board, {safe_track});
+    require(safe_report.holes.empty() && safe_report.clearances.empty() && safe_report.shorts.empty(),
+            "track clearing rectangular PTH center drill passes verify without false hole fault");
+
+    board.rules.hole_clearance = 8 * unit / 10;
+    const World tight_world(board);
+    require(tight_world.conflict(safe_track).has_value(),
+            "track violating rectangular PTH center drill hole_clearance fails World::conflict");
+    const CheckReport tight_report = verify(board, {safe_track});
+    require(tight_report.holes.size() == 1,
+            "track violating rectangular PTH center drill hole_clearance fails verify with 1 hole fault");
+}
+
+void branch_amps_peels_pad_grazing_ears() {
+    const double sw_amps = 1.854;
+    const std::vector<BranchNode> ear_nodes{
+        {sw_amps, 0.0, false, false},
+        {0.0, 0.0, false, true},
+        {0.0, sw_amps, false, false},
+        {0.0, 0.0, false, true},
+        {0.0, 0.0, false, true},
+        {0.0, 0.0, false, false},
+    };
+    const std::vector<std::vector<std::size_t>> ear_touch{
+        {1, 3, 4},
+        {0, 2, 3},
+        {1},
+        {0, 1, 4},
+        {0, 3, 5},
+        {4},
+    };
+    const std::vector<double> ear_amps = branch_amps(ear_nodes, ear_touch, BranchCluster::finished);
+    require(ear_amps[1] == sw_amps, "main switching trunk carries full current");
+    require(ear_amps[3] == 0.0 && ear_amps[4] == 0.0, "two-segment 0 A pad-grazing bootstrap ear is peeled to 0 A");
+    require(ear_amps[5] == 0.0, "bootstrap pad carries 0 A");
+
+    const double ring_amps = 2.0;
+    const std::vector<BranchNode> ring_nodes{
+        {ring_amps, 0.0, false, false},
+        {0.0, 0.0, false, true},
+        {0.0, 0.0, false, true},
+        {0.0, ring_amps, false, false},
+    };
+    const std::vector<std::vector<std::size_t>> ring_touch{
+        {1, 2},
+        {0, 3},
+        {0, 3},
+        {1, 2},
+    };
+    const std::vector<double> real_ring = branch_amps(ring_nodes, ring_touch, BranchCluster::finished);
+    require(real_ring[1] == ring_amps && real_ring[2] == ring_amps, "real parallel copper ring still carries through current");
+}
+
+void split_plane_neck_rejects_severing_foreign_via() {
+    using namespace fixture;
+    Board board = board_of(3, true);
+    const int rail = 0, sig = 1;
+    const Nm neck_least = unit / 4;
+    const Nm neck_clear = unit / 5;
+    const Nm reg_via_pad = 65 * unit / 100;
+    const Nm reg_via_drill = 3 * unit / 10;
+    board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+    Layer& plane = board.rules.layers[plane_layer];
+    plane = Layer{"plane", LayerKind::plane, rail};
+    plane.copper = 17500;
+    plane.regions = {
+        Region{rail,
+               {{2 * unit, 2 * unit}, {15 * unit, 2 * unit}, {15 * unit, 14 * unit}, {25 * unit, 14 * unit},
+                {25 * unit, 2 * unit}, {38 * unit, 2 * unit}, {38 * unit, 28 * unit}, {25 * unit, 28 * unit},
+                {25 * unit, 14 * unit + 8 * unit / 10}, {15 * unit, 14 * unit + 8 * unit / 10}, {15 * unit, 28 * unit}, {2 * unit, 28 * unit}},
+               1, neck_clear, neck_least}
+    };
+    board.fixed = {pad(rail, {5 * unit, 15 * unit}, "U1.1"), pad(rail, {35 * unit, 15 * unit}, "U2.1")};
+    board.validate();
+    const World world(board);
+    const Item neck_via = via(board, sig, {20 * unit, 14 * unit + 4 * unit / 10});
+    require(!world.pours_admit(neck_via) && !world.pierces_safely(neck_via),
+            "foreign via severing a single-region split-plane neck is rejected by both pours_admit and pierces_safely");
+    const Item safe_far_via = via(board, sig, {20 * unit, 10 * unit});
+    require(world.pours_admit(safe_far_via),
+            "foreign via well outside the split-plane neck is admitted");
+}
+
 }
 
 int main() {
@@ -198,6 +294,9 @@ int main() {
         plane_pins_take_a_via_site();
         search_follows_the_planned_way();
         micro_pinch_bridges_moat_to_spacious_donor();
+        rectangular_pth_drill_center_clearance();
+        branch_amps_peels_pad_grazing_ears();
+        split_plane_neck_rejects_severing_foreign_via();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

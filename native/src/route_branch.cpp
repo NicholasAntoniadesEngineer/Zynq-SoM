@@ -139,32 +139,63 @@ std::vector<double> branch_amps(const std::vector<BranchNode>& nodes, const std:
     }
     for (const Block& block : blocks) {
         if (block.members.size() < static_cast<std::size_t>(constants::ring_items.value)) continue;
+        const std::size_t n = block.members.size();
+        std::vector<Side> ext(n);
+        std::size_t top_slot = n;
         Side others{};
         double sum_port = 0;
-        for (const std::size_t member : block.members) {
-            if (member == block.top) continue;
-            Side ext = own[member];
+        for (std::size_t i = 0; i < n; ++i) {
+            const std::size_t member = block.members[i];
+            if (member == block.top) {
+                top_slot = i;
+                continue;
+            }
+            Side s = own[member];
             for (const std::size_t child : children[member])
                 if (apart[child]) {
-                    ext.fed += below[child].fed;
-                    ext.drawn += below[child].drawn;
+                    s.fed += below[child].fed;
+                    s.drawn += below[child].drawn;
                 }
-            others.fed += ext.fed;
-            others.drawn += ext.drawn;
-            sum_port += exchange(ext);
+            ext[i] = s;
+            others.fed += s.fed;
+            others.drawn += s.drawn;
+            sum_port += exchange(s);
         }
-        sum_port += exchange({total.fed - others.fed, total.drawn - others.drawn});
+        const Side top_ext{total.fed - others.fed, total.drawn - others.drawn};
+        if (top_slot < n) ext[top_slot] = top_ext;
+        sum_port += exchange(top_ext);
         const double through = std::min(whole, sum_port / constants::block_port_sides.value);
-        for (const std::size_t member : block.members) {
-            if (!nodes[member].wire || value[member] >= through) continue;
+        std::vector<char> peeled(n, 0);
+        const auto is_shunted = [&](std::size_t member) {
             std::vector<std::size_t> inside;
-            for (const std::size_t other : near[member])
-                if (std::binary_search(block.members.begin(), block.members.end(), other)) inside.push_back(other);
-            bool shunted = true;
-            for (std::size_t one = 0; shunted && one < inside.size(); ++one)
-                for (std::size_t other = one + 1; shunted && other < inside.size(); ++other)
-                    shunted = std::binary_search(near[inside[one]].begin(), near[inside[one]].end(), inside[other]);
-            if (!shunted) value[member] = through;
+            for (const std::size_t other : near[member]) {
+                const auto it = std::lower_bound(block.members.begin(), block.members.end(), other);
+                if (it == block.members.end() || *it != other) continue;
+                const std::size_t j = static_cast<std::size_t>(it - block.members.begin());
+                if (!peeled[j]) inside.push_back(other);
+            }
+            for (std::size_t one = 0; one < inside.size(); ++one)
+                for (std::size_t other = one + 1; other < inside.size(); ++other)
+                    if (!std::binary_search(near[inside[one]].begin(), near[inside[one]].end(), inside[other])) return false;
+            return true;
+        };
+        bool changed = true;
+        while (changed) {
+            changed = false;
+            for (std::size_t i = 0; i < n; ++i) {
+                if (peeled[i]) continue;
+                const std::size_t member = block.members[i];
+                if (!nodes[member].wire || ext[i].fed != 0.0 || ext[i].drawn != 0.0) continue;
+                if (is_shunted(member)) {
+                    peeled[i] = 1;
+                    changed = true;
+                }
+            }
+        }
+        for (std::size_t i = 0; i < n; ++i) {
+            const std::size_t member = block.members[i];
+            if (!nodes[member].wire || peeled[i] || value[member] >= through) continue;
+            if (!is_shunted(member)) value[member] = through;
         }
     }
     return value;

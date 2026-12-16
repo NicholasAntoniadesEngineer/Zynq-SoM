@@ -194,7 +194,7 @@ EscapeRoom escape_room(const EscapeRow& row) {
             for (const Item& first : pieces[one])
                 for (const Item& second : pieces[two]) {
                     const bool holes = first.kind == ItemKind::via && second.kind == ItemKind::via &&
-                                       !route::apart(disc(first.shape.core[0], first.drill / 2), disc(second.shape.core[0], second.drill / 2), row.hole_gap);
+                                       !route::apart(disc(drill_center(first), first.drill / 2), disc(drill_center(second), second.drill / 2), row.hole_gap);
                     if (holes || !route::apart(first.shape, second.shape, apart(one, two)))
                         room.unfit = "the lanes at " + std::to_string(layout::to_mm(lanes[one].along)) + " and " + std::to_string(layout::to_mm(lanes[two].along)) + " mm along the row come too close";
                 }

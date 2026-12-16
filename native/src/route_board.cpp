@@ -16,7 +16,7 @@ Nm floor_cell(Nm value) { return value >= 0 ? value / cell : -((-value + cell - 
 
 Box reach_box(const Item& item, Nm margin) {
     Box box = item.shape.bound();
-    if (item.drill > 0) box = layout::united(box, disc(item.shape.core[0], item.drill / 2).bound());
+    if (item.drill > 0) box = layout::united(box, disc(drill_center(item), item.drill / 2).bound());
     return layout::grown(box, margin);
 }
 
@@ -374,7 +374,7 @@ Item via(const Board& board, int net, Point at) {
 
 bool in_own_pad(const Item& drilled, const Item& pad) {
     return drilled.kind == ItemKind::via && pad.kind == ItemKind::pad && pad.first == pad.last && drilled.net != no_net && pad.net == drilled.net && drilled.first <= pad.first &&
-           pad.first <= drilled.last && touching(disc(drilled.shape.core[0], drilled.drill / 2), pad.shape);
+           pad.first <= drilled.last && touching(disc(drill_center(drilled), drilled.drill / 2), pad.shape);
 }
 
 bool straddles_own_pad(const Item& drilled, const Item& pad) {
@@ -607,16 +607,16 @@ bool World::clash(const Item& candidate, const Item& other) const {
         if (straddles_own_pad(candidate, other) || straddles_own_pad(other, candidate)) return true;
     }
     const bool same = candidate.net != no_net && candidate.net == other.net && !kept_apart(candidate, other);
-    if (candidate.drill > 0 && other.drill > 0 && !(same && candidate.shape.core[0] == other.shape.core[0])) {
-        const Shape first = disc(candidate.shape.core[0], candidate.drill / 2), second = disc(other.shape.core[0], other.drill / 2);
+    if (candidate.drill > 0 && other.drill > 0 && !(same && drill_center(candidate) == drill_center(other))) {
+        const Shape first = disc(drill_center(candidate), candidate.drill / 2), second = disc(drill_center(other), other.drill / 2);
         if (!apart(first, second, board_.rules.hole_spacing)) return true;
     }
     if (same) return false;
     if (candidate.drill > 0 && other.guard > 0 && !apart(candidate.shape, other.shape, other.guard)) return true;
     if (other.drill > 0 && candidate.guard > 0 && !apart(candidate.shape, other.shape, candidate.guard)) return true;
     if (!apart(candidate.shape, other.shape, board_.rules.between(candidate, other, board_.nets))) return true;
-    if (candidate.drill > 0 && !apart(disc(candidate.shape.core[0], candidate.drill / 2), other.shape, board_.rules.hole_clearance)) return true;
-    return other.drill > 0 && !apart(disc(other.shape.core[0], other.drill / 2), candidate.shape, board_.rules.hole_clearance);
+    if (candidate.drill > 0 && !apart(disc(drill_center(candidate), candidate.drill / 2), other.shape, board_.rules.hole_clearance)) return true;
+    return other.drill > 0 && !apart(disc(drill_center(other), other.drill / 2), candidate.shape, board_.rules.hole_clearance);
 }
 
 template <typename Visit> void World::each_near(const Item& candidate, const Visit& visit) const {
@@ -801,7 +801,8 @@ bool World::guard_quiet(const Item& drilled) const { return guard().quiet(drille
 
 bool World::pours_admit(const Item& drilled) const {
     if (drilled.kind == ItemKind::via && !via_connects_plane(drilled)) return false;
-    return guard().admits(drilled);
+    if (!guard().admits(drilled)) return false;
+    return split_pours_admit(drilled);
 }
 
 bool World::pour_holds(int net) const { return guard().holds(net); }
@@ -809,6 +810,11 @@ bool World::pour_holds(int net) const { return guard().holds(net); }
 void World::verify_guard() const { guard().verify_caches(true); }
 
 bool World::pierces_safely(const Item& drilled) const {
+    return pours_admit(drilled);
+}
+
+bool World::split_pours_admit(const Item& drilled) const {
+    if (drilled.kind == ItemKind::keepout || (drilled.drill == 0 && drilled.first == drilled.last)) return true;
     static const std::vector<std::pair<double, double>> ring = [] {
         const std::size_t count = static_cast<std::size_t>(constants::ring_points.value);
         std::vector<std::pair<double, double>> out;
@@ -818,60 +824,82 @@ bool World::pierces_safely(const Item& drilled) const {
         }
         return out;
     }();
-    if (drilled.kind == ItemKind::via && !via_connects_plane(drilled)) return false;
-    if (!guard().admits(drilled)) return false;
-    const Point at = drilled.shape.core[0];
+    const Point at = drill_center(drilled);
+    const Box dbox = drilled.shape.bound();
+    const Nm dr = drilled.shape.count == 1
+                      ? drilled.shape.radius
+                      : static_cast<Nm>(std::ceil(std::hypot(static_cast<double>(dbox.x1 - dbox.x0), static_cast<double>(dbox.y1 - dbox.y0)) / 2.0));
+    const auto in_outline = [&](Point p) {
+        return p.x >= board_.outline.x0 && p.x <= board_.outline.x1 && p.y >= board_.outline.y0 && p.y <= board_.outline.y1;
+    };
     for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
         const Layer& on = board_.rules.layers[layer];
         if (on.kind != LayerKind::plane || on.regions.empty()) continue;
-        if (on.regions.size() < 2) continue;
         Nm gap = 0, least = 0;
         for (const Region& region : on.regions) {
             gap = std::max(gap, region.clearance);
             least = std::max(least, region.least);
         }
-        const Nm far = drilled.shape.radius + gap + least + 2 * static_cast<Nm>(constants::island_cell.value);
+        const Nm reach = gap + least / 2;
+        const Nm margin = least / 2;
+        const Nm far = dr + reach + static_cast<Nm>(constants::island_cell.value);
         const PlaneGrid* grid = &planes_[layer];
-        const auto pour = [&](Point point) -> std::optional<std::size_t> {
-            for (const Box& box : on.voids)
-                if (point.x >= box.x0 && point.x <= box.x1 && point.y >= box.y0 && point.y <= box.y1) return std::nullopt;
-            return on.pour_at(point, grid);
-        };
         std::vector<const Item*> holes;
-        const Box hole_box{at.x - far - gap, at.y - far - gap, at.x + far + gap, at.y + far + gap};
+        const Box hole_box{at.x - far - reach, at.y - far - reach, at.x + far + reach, at.y + far + reach};
+        const auto scan_hole = [&](std::size_t id) {
+            const Item& item = items_[id];
+            if (!live_[id] || item.kind == ItemKind::keepout || (item.drill == 0 && item.first == item.last)) return;
+            if ((item.net == drilled.net && drill_center(item) == at) || apart(disc(at, far), item.shape, reach)) return;
+            if (std::find(holes.begin(), holes.end(), &item) == holes.end()) holes.push_back(&item);
+        };
         each_bucket(layer, layer, hole_box, [&](std::size_t slot) {
-            for (const std::size_t id : grid_[slot]) {
-                const Item& item = items_[id];
-                if (!live_[id] || item.kind == ItemKind::keepout || (item.drill == 0 && item.first == item.last)) continue;
-                if ((item.net == drilled.net && item.shape.core[0] == at) || apart(disc(at, far), item.shape, gap)) continue;
-                if (std::find(holes.begin(), holes.end(), &item) == holes.end()) holes.push_back(&item);
-            }
+            for (const std::size_t id : grid_[slot]) scan_hole(id);
         });
         if (wide_count_ > 0) {
             each_wide_bucket(layer, layer, hole_box, [&](std::size_t slot) {
-                for (const std::size_t id : wide_grid_[slot]) {
-                    const Item& item = items_[id];
-                    if (!live_[id] || item.kind == ItemKind::keepout || (item.drill == 0 && item.first == item.last)) continue;
-                    if ((item.net == drilled.net && item.shape.core[0] == at) || apart(disc(at, far), item.shape, gap)) continue;
-                    if (std::find(holes.begin(), holes.end(), &item) == holes.end()) holes.push_back(&item);
-                }
+                for (const std::size_t id : wide_grid_[slot]) scan_hole(id);
             });
         }
-        const Box around{at.x - far, at.y - far, at.x + far, at.y + far};
+        const Box around{at.x - far - margin, at.y - far - margin, at.x + far + margin, at.y + far + margin};
         if (holes.empty() && grid->uniform(on, around) &&
             std::none_of(on.voids.begin(), on.voids.end(), [&](const Box& box) { return box.x0 <= around.x1 && around.x0 <= box.x1 && box.y0 <= around.y1 && around.y0 <= box.y1; }))
             continue;
         std::vector<std::int32_t> held(ring.size(), no_net);
         for (std::size_t index = 0; index < ring.size(); ++index) {
-            const Point point{at.x + static_cast<Nm>(std::llround(static_cast<double>(far) * ring[index].first)), at.y + static_cast<Nm>(std::llround(static_cast<double>(far) * ring[index].second))};
-            const std::optional<std::size_t> region = pour(point);
-            if (!region || on.regions[*region].net == drilled.net) continue;
-            held[index] = static_cast<std::int32_t>(*region);
-            for (const Item* hole : holes)
-                if (hole->net != on.regions[*region].net && !apart(disc(point, 0), hole->shape, gap)) {
-                    held[index] = no_net;
+            const Point point{at.x + static_cast<Nm>(std::llround(static_cast<double>(far) * ring[index].first)),
+                              at.y + static_cast<Nm>(std::llround(static_cast<double>(far) * ring[index].second))};
+            if (!in_outline(point)) continue;
+            bool in_void = false;
+            for (const Box& box : on.voids)
+                if (point.x >= box.x0 && point.x <= box.x1 && point.y >= box.y0 && point.y <= box.y1) {
+                    in_void = true;
                     break;
                 }
+            if (in_void) continue;
+            const std::optional<std::size_t> region = on.pour_at(point, grid);
+            if (!region) continue;
+            const Region& reg = on.regions[*region];
+            if (reg.net == drilled.net) continue;
+            const Nm rmargin = reg.least / 2;
+            const Nm rreach = reg.clearance + rmargin;
+            bool solid = true;
+            if (rmargin > 0) {
+                for (const Point by : {Point{rmargin, 0}, Point{-rmargin, 0}, Point{0, rmargin}, Point{0, -rmargin},
+                                       Point{rmargin, rmargin}, Point{-rmargin, rmargin}, Point{rmargin, -rmargin}, Point{-rmargin, -rmargin}}) {
+                    const Point near{point.x + by.x, point.y + by.y};
+                    if (!in_outline(near) || on.net_at(near, grid) != reg.net) {
+                        solid = false;
+                        break;
+                    }
+                }
+            }
+            if (!solid) continue;
+            for (const Item* hole : holes)
+                if (hole->net != reg.net && !apart(disc(point, 0), hole->shape, rreach)) {
+                    solid = false;
+                    break;
+                }
+            if (solid) held[index] = static_cast<std::int32_t>(*region);
         }
         std::vector<char> arcs(on.regions.size(), 0);
         for (std::size_t index = 0; index < held.size(); ++index) {

@@ -1,6 +1,9 @@
+#include "schgen/board_pcb.hpp"
 #include "schgen/board_power.hpp"
 #include "schgen/board_schematic.hpp"
 #include "schgen/rail_currents.hpp"
+#include "schgen/route_bridge.hpp"
+#include "schgen/run_config.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -372,6 +375,81 @@ void derivation() {
     require(behind != through.rails.end() && behind->second.basis.find("fused:F1 (fuse)") != std::string::npos,
             "the rail behind a fuse names the fuse as its pass-through: " + (behind == through.rails.end() ? std::string("none") : behind->second.basis));
 }
+
+void boost_inductor_negative_input_current_preserved(const fs::path& root) {
+    apply_run_config(root / run_config_file, "carrier");
+    const double boost_in_draw = 0.225;
+    const double boost_in_volts = 5.0;
+    const double boost_in_supply = 3.0;
+    const double sw_floor = 1.5;
+    const double tol = 1e-9;
+
+    CircuitSheetIr inlet;
+    inlet.name = "inlet";
+    inlet.parts = {part("J1", "Connector:Conn_01x02", "Conn")};
+    inlet.nets = {net("+5V_BOOST_IN", "power", {{"J1", "1"}}), net("GND", "ground", {{"J1", "2"}})};
+
+    CircuitSheetIr boost;
+    boost.name = "boost";
+    boost.parts = {part("L1", "Device:L", "10uH"), part("U1", "Device:R_Small", "BOOST_IC")};
+    boost.parts[1].lib_id = "Regulator_Switching:TPS61040";
+    boost.nets = {net("+5V_BOOST_IN", "power", {{"L1", "1"}}),
+                  net("SW_BOOST", "signal", {{"L1", "2"}, {"U1", "1"}}),
+                  net("GND", "ground", {{"U1", "2"}})};
+    boost.loads = {{"+5V_BOOST_IN", boost_in_draw, "boost input draw", std::nullopt}};
+
+    BoardPcbStage stage;
+    stage.circuits = {{"inlet", {}, inlet}, {"boost", {}, boost}};
+    const ModuleDefinition module;
+    stage.inputs.floorplan.power = explicit_power_policy(
+        power_of(R"({"sources": [{"rail": "+5V_BOOST_IN", "volts": 5.0, "amps": 3.0, "basis": "boost input"}], "rails": [], "inlet": null})"),
+        module);
+    (void)boost_in_volts;
+    (void)boost_in_supply;
+    stage.inputs.floorplan.sheet_index = {{"inlet", 1}, {"boost", 2}};
+    stage.inputs.floorplan.project.route_seeds = 1;
+
+    const std::string j_ref = board_renamed_ref("J1", 1, "inlet");
+    const std::string l_ref = board_renamed_ref("L1", 2, "boost");
+    const std::string u_ref = board_renamed_ref("U1", 2, "boost");
+
+    PcbModel& m = stage.placement.model;
+    m.net_numbers = {{"GND", 1}, {"+5V_BOOST_IN", 2}, {"SW_BOOST", 3}};
+    m.netclass_of = {{"+5V_BOOST_IN", "POWER"}, {"SW_BOOST", "Default"}};
+
+    PcbCheckInstance p_j;
+    p_j.ref = j_ref;
+    p_j.sheet = "inlet";
+    p_j.part_class = PartClass::connector;
+    p_j.pad_nets = {{"1", {2, "+5V_BOOST_IN"}}, {"2", {1, "GND"}}};
+
+    PcbCheckInstance p_l;
+    p_l.ref = l_ref;
+    p_l.sheet = "boost";
+    p_l.part_class = PartClass::inductor;
+    p_l.pad_nets = {{"1", {2, "+5V_BOOST_IN"}}, {"2", {3, "SW_BOOST"}}};
+
+    PcbCheckInstance p_u;
+    p_u.ref = u_ref;
+    p_u.sheet = "boost";
+    p_u.part_class = PartClass::integrated_circuit;
+    p_u.pad_nets = {{"1", {3, "SW_BOOST"}}, {"2", {1, "GND"}}};
+
+    m.insts = {p_j, p_l, p_u};
+
+    const route::RunSetup setup = route::read_setup(parse_json_text(board_route_setup(stage), "boost route setup"));
+    const auto pin_val = [&](const std::string& key) {
+        const auto found = setup.pin_current.find(key);
+        require(found != setup.pin_current.end(), "missing pin_current for " + key);
+        return found->second;
+    };
+    require(std::abs(pin_val(l_ref + ".1") + boost_in_draw) < tol,
+            "boost inductor input out_pad retains negative draw current without flipping to positive");
+    require(std::abs(pin_val(l_ref + ".2") - sw_floor) < tol,
+            "boost inductor SW pin feeds positive switching current into IC");
+    require(std::abs(pin_val(u_ref + ".1") + sw_floor) < tol,
+            "boost IC SW pin draws negative switching current from inductor");
+}
 }
 
 int main(int argc, char** argv) {
@@ -384,6 +462,7 @@ int main(int argc, char** argv) {
         chain_direction();
         draw_at_part();
         minimum_volts();
+        boost_inductor_negative_input_current_preserved(root);
         std::cout << checks << " board power contracts passed\n";
         return 0;
     } catch (const std::exception& e) {

@@ -4239,6 +4239,254 @@ void micro_weld_and_pad_graze_cleanup() {
     }
 }
 
+void multispan_pair_preserves_middle_stubs_and_verifies_connectivity() {
+    using namespace fixture;
+    const int gnd = 0, dp = 1, dn = 2, aux = 3;
+    const std::size_t rear = four_layers - 1;
+    {
+        Board board;
+        board.outline = {0, 0, wide_board_w, board_h};
+        board.rules.layers = {
+            {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+            {"In1.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {wide_board_w, 0}, {wide_board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+            {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {wide_board_w, 0}, {wide_board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+            {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+        };
+        board.rules.classes = {
+            {"Default", track_width, clearance, 0},
+            {"POWER", power_width, power_clear, 0},
+            {"DIFF", pair_width, clearance, 0, pair_width, pair_gap},
+        };
+        board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+        board.rules.edge_clearance = edge_clear;
+        board.rules.hole_clearance = hole_clear;
+        board.rules.hole_spacing = hole_space;
+        board.rules.least_track = least_track;
+        board.rules.pad_vias = true;
+        board.references = {gnd};
+        board.nets = {{"GND", 1}, {"HDMI_P", 2}, {"HDMI_N", 2}, {"AUX", 0}};
+        board.pairs.insert({dp, dn});
+        board.fixed.push_back(rect_pad(dp, {pair_x0, ic_row_y + 2 * unit}, pad_half, pad_half, "J1.1", 0));
+        board.fixed.push_back(rect_pad(dn, {pair_x0 + ic_pitch, ic_row_y + 2 * unit}, pad_half, pad_half, "J1.2", 0));
+        for (std::size_t p = 0; p < df40_pins; ++p) {
+            const Nm px = skew_mid_x - 2 * ic_pitch + static_cast<Nm>(p) * ic_pitch;
+            const int pnet = p == 2 ? dp : (p == 3 ? dn : gnd);
+            board.fixed.push_back(rect_pad(pnet, {px, ic_row_y}, ic_pad_w / 2, ic_pad_h / 2, "U1." + std::to_string(p + 1), 0));
+            board.fixed.push_back(rect_pad(gnd, {px, ic_row_y - 2 * unit}, ic_pad_w / 2, ic_pad_h / 2, "U1." + std::to_string(df40_pins + p + 1), 0));
+        }
+        board.fixed.push_back(rect_pad(dp, {skew_far_x, ic_row_y + 2 * unit}, pad_half, pad_half, "J2.1", 0));
+        board.fixed.push_back(rect_pad(dn, {skew_far_x + ic_pitch, ic_row_y + 2 * unit}, pad_half, pad_half, "J2.2", 0));
+        board.fixed.push_back(rect_pad(aux, {skew_mid_x + 4 * unit, ic_row_y + 5 * unit}, pad_half, pad_half, "U2.1", 0));
+        board.fixed.push_back(rect_pad(aux, {skew_mid_x + 6 * unit, ic_row_y + 5 * unit}, pad_half, pad_half, "U2.2", 0));
+        board.fixed.push_back({ItemKind::keepout, no_net, 0, 0,
+                               rectangle({skew_mid_x + 2 * unit, ic_row_y + unit, skew_mid_x + 4 * unit, ic_row_y + 4 * unit}), 0, "f_block"});
+        board.validate();
+        World world(board);
+        RunSetup setup;
+        setup.search.pitch = search_pitch;
+        const RunReport run = route_all(world, setup);
+        require(run.complete() && run.coupled_pairs == 1,
+                "2-span pair across dense middle IC must preserve middle stubs and complete: " + run.summary(board));
+        const CheckReport check = verify(board, world.routed());
+        require(check.ok(), "2-span pair across dense middle IC must pass verify cleanly: " + fault_summary(check));
+    }
+    {
+        Board board;
+        board.outline = {0, 0, wide_board_w, board_h};
+        board.rules.layers = {
+            {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+            {"In1.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {wide_board_w, 0}, {wide_board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+            {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {wide_board_w, 0}, {wide_board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+            {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+        };
+        board.rules.classes = {
+            {"Default", track_width, clearance, 0},
+            {"POWER", power_width, power_clear, 0},
+            {"DIFF", pair_width, clearance, 0, pair_width, pair_gap},
+        };
+        board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+        board.rules.edge_clearance = edge_clear;
+        board.rules.hole_clearance = hole_clear;
+        board.rules.hole_spacing = hole_space;
+        board.rules.least_track = least_track;
+        board.rules.pad_vias = true;
+        board.references = {gnd};
+        board.nets = {{"GND", 1}, {"HDMI_P", 2}, {"HDMI_N", 2}};
+        board.pairs.insert({dp, dn});
+        board.fixed.push_back(rect_pad(gnd, {2 * unit, 2 * unit}, pad_half, pad_half, "J0.1", 0));
+        board.fixed.push_back(rect_pad(dp, {pair_x0, bridge_y1}, pad_half, pad_half, "J1.1", 0));
+        board.fixed.push_back(rect_pad(dn, {pair_x0, bridge_y2}, pad_half, pad_half, "J1.2", 0));
+        board.fixed.push_back(rect_pad(dp, {skew_mid_x, bridge_y1}, pad_half, pad_half, "U1.1", 0));
+        board.fixed.push_back(rect_pad(dn, {skew_mid_x, bridge_y2}, pad_half, pad_half, "U1.2", 0));
+        board.fixed.push_back(rect_pad(dp, {skew_far_x, bridge_y1}, pad_half, pad_half, "J2.1", 0));
+        board.fixed.push_back(rect_pad(dn, {skew_far_x, bridge_y2}, pad_half, pad_half, "J2.2", 0));
+        const Nm ring_in = pad_half + clearance + least_track;
+        const Nm ring_out = ring_in + unit;
+        board.fixed.push_back({ItemKind::keepout, no_net, 0, rear,
+                               rectangle({skew_far_x - ring_out, bridge_y1 - ring_out, skew_far_x - ring_in, bridge_y2 + ring_out}), 0, "seal_l"});
+        board.fixed.push_back({ItemKind::keepout, no_net, 0, rear,
+                               rectangle({skew_far_x + ring_in, bridge_y1 - ring_out, skew_far_x + ring_out, bridge_y2 + ring_out}), 0, "seal_r"});
+        board.fixed.push_back({ItemKind::keepout, no_net, 0, rear,
+                               rectangle({skew_far_x - ring_out, bridge_y1 - ring_out, skew_far_x + ring_out, bridge_y1 - ring_in}), 0, "seal_t"});
+        board.fixed.push_back({ItemKind::keepout, no_net, 0, rear,
+                               rectangle({skew_far_x - ring_out, bridge_y2 + ring_in, skew_far_x + ring_out, bridge_y2 + ring_out}), 0, "seal_b"});
+        board.validate();
+        World world(board);
+        RunSetup setup;
+        setup.search.pitch = search_pitch;
+        setup.passes = 0;
+        const RunReport run = route_all(world, setup);
+        require(run.coupled_pairs == 0 && !run.complete(),
+                "incomplete 2-span pair with sealed far terminals must not be marked coupled or complete");
+    }
+}
+
+void locked_switching_net_and_multivia_drop_priority() {
+    using namespace fixture;
+    const int gnd = 0, pwr = 1, sw = 2, sig = 3;
+    const Nm sw_min = 25 * unit / 100;
+    Board board = make_six_layer_board(gnd, pwr);
+    board.nets = {
+        {"GND", 1},
+        {"VIN", 1},
+        {"BUCK_SW", 0, false, {1, 0, 0, 0, 0, 0}, sw_min, false},
+        {"LOCAL_SIG", 0},
+    };
+    board.fixed.push_back(rect_pad(sw, {4 * unit, 6 * unit}, 6 * unit / 10, 6 * unit / 10, "U1.1", 0));
+    board.fixed.push_back(rect_pad(sw, {10 * unit, 6 * unit}, 6 * unit / 10, 6 * unit / 10, "L1.1", 0));
+    board.fixed.push_back(rect_pad(gnd, {6 * unit, 6 * unit - unit}, pad_half, pad_half, "C1.1", 0));
+    board.fixed.push_back(rect_pad(gnd, {6 * unit, 6 * unit + unit}, pad_half, pad_half, "C2.1", 0));
+    board.fixed.push_back(rect_pad(gnd, {8 * unit, 6 * unit - unit}, pad_half, pad_half, "C3.1", 0));
+    board.fixed.push_back(rect_pad(gnd, {8 * unit, 6 * unit + unit}, pad_half, pad_half, "C4.1", 0));
+    const Point rs_c{16 * unit, 10 * unit};
+    const Nm rs_half = 12 * unit / 10;
+    board.fixed.push_back(rect_pad(pwr, rs_c, rs_half, rs_half, "RS1.2", 0));
+    board.fixed.push_back(rect_pad(pwr, {21 * unit, 13 * unit}, rs_half, rs_half, "J2.1", 0));
+    board.fixed.push_back(rect_pad(sig, {14 * unit, 8 * unit}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(sig, {18 * unit, 12 * unit}, pad_half, pad_half, "U3.1", 0));
+    board.pin_current["U1.1"] = 1.5;
+    board.pin_current["L1.1"] = -1.5;
+    board.pin_current["RS1.2"] = 1.275;
+    board.pin_current["J2.1"] = -1.275;
+    board.validate();
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    setup.passes = 0;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "first pass must route switching net, multi-via plane drop, GND, and local signal: " + run.summary(board));
+    const std::vector<Item> routed = world.routed();
+    const CheckReport check = verify(board, routed);
+    require(check.ok(), "priority-ordered board must pass verify cleanly: " + fault_summary(check));
+    std::size_t sw_vias = 0, rs_vias = 0;
+    const Item rs_pad = rect_pad(pwr, rs_c, rs_half, rs_half, "RS1.2", 0);
+    for (const Item& it : routed) {
+        if (it.net == sw && it.kind == ItemKind::via) ++sw_vias;
+        if (it.net == pwr && it.kind == ItemKind::via && touching(disc(it.shape.core[0], 0), rs_pad.shape)) ++rs_vias;
+    }
+    require(sw_vias == 0, "F.Cu-locked switching net must claim its F.Cu corridor with 0 vias");
+    require(rs_vias >= 2, "multi-via high-current plane pad must claim >= 2 VIP vias before local/general signals");
+}
+
+void coupled_pair_dead_tail_trimmed_and_vip_min_inset() {
+    using namespace fixture;
+    const int gnd = 0, dp = 1, dn = 2;
+    const std::size_t rear = four_layers - 1;
+    {
+        Board board;
+        board.outline = {0, 0, wide_board_w, board_h};
+        board.rules.layers = {
+            {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+            {"In1.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {wide_board_w, 0}, {wide_board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+            {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {wide_board_w, 0}, {wide_board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+            {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+        };
+        board.rules.classes = {
+            {"Default", track_width, clearance, 0},
+            {"POWER", power_width, power_clear, 0},
+            {"DIFF", pair_width, clearance, 0, pair_width, pair_gap},
+        };
+        board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+        board.rules.edge_clearance = edge_clear;
+        board.rules.hole_clearance = hole_clear;
+        board.rules.hole_spacing = hole_space;
+        board.rules.least_track = least_track;
+        board.rules.pad_vias = true;
+        board.references = {gnd};
+        board.nets = {{"GND", 1}, {"RX_P", 2}, {"RX_N", 2}};
+        board.pairs.insert({dp, dn});
+        const Point start_p{pair_x0, bridge_y1};
+        const Point start_n{pair_x0, bridge_y2};
+        const Point target_p{12 * unit, bridge_y1};
+        const Point target_n{12 * unit, bridge_y2};
+        const Point tail_p{15 * unit, bridge_y1};
+        board.fixed.push_back(rect_pad(gnd, {2 * unit, 2 * unit}, pad_half, pad_half, "J0.1", 0));
+        board.fixed.push_back(rect_pad(dp, start_p, pad_half, pad_half, "J1.1", 0));
+        board.fixed.push_back(rect_pad(dn, start_n, pad_half, pad_half, "J1.2", 0));
+        board.fixed.push_back(rect_pad(dp, target_p, pad_half, pad_half, "R1.1", 0));
+        board.fixed.push_back(rect_pad(dn, target_n, pad_half, pad_half, "R1.2", 0));
+        board.validate();
+        World world(board);
+        const Nm pr = (pair_width + 1) / 2;
+        world.add({ItemKind::track, dp, 0, 0, capsule(start_p, tail_p, pr), 0, {}, 0});
+        world.add({ItemKind::track, dn, 0, 0, capsule(start_n, target_n, pr), 0, {}, 0});
+        RunSetup setup;
+        setup.resume = true;
+        setup.tidy = false;
+        setup.search.pitch = search_pitch;
+        const RunReport run = route_all(world, setup);
+        require(run.complete(), "coupled-pair dead tail trim board must complete: " + run.summary(board));
+        const std::vector<Item> routed = world.routed();
+        const CheckReport check = verify(board, routed);
+        require(check.ok(), "coupled-pair dead tail trim board must pass verify cleanly: " + fault_summary(check));
+        for (const Item& it : routed) {
+            if (it.net != dp || it.kind != ItemKind::track || it.shape.count < 2) continue;
+            const Nm max_x = std::max(it.shape.core[0].x, it.shape.core[1].x);
+            require(max_x <= target_p.x + pad_half,
+                    "coupled-pair trunk dead tail past target pad must be trimmed by prune_dangling");
+        }
+    }
+    {
+        Board board;
+        board.outline = {0, 0, board_w, board_h};
+        board.rules.layers = {
+            {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+            {"In1.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+            {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+            {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+        };
+        board.rules.classes = {{"Default", track_width, clearance, 0}};
+        board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+        board.rules.edge_clearance = edge_clear;
+        board.rules.hole_clearance = hole_clear;
+        board.rules.hole_spacing = hole_space;
+        board.rules.least_track = least_track;
+        board.rules.pad_vias = true;
+        board.references = {gnd};
+        board.nets = {{"GND", 0}};
+        const Point off_grid_c{10 * unit + 35000, 8 * unit + 35000};
+        const Nm half_pad = 3 * unit / 10;
+        const Item c_pad = rect_pad(gnd, off_grid_c, half_pad, half_pad, "C1.2", 0);
+        board.fixed.push_back(c_pad);
+        board.validate();
+        World world(board);
+        RunSetup setup;
+        setup.search.pitch = search_pitch;
+        const RunReport run = route_all(world, setup);
+        require(run.complete(), "off-grid 0.60 mm pad VIP board must complete: " + run.summary(board));
+        const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
+        bool saw_via = false;
+        for (const Item& it : world.routed()) {
+            if (it.kind != ItemKind::via || it.net != gnd) continue;
+            saw_via = true;
+            if (touching(disc(it.shape.core[0], 0), c_pad.shape))
+                require(contains_disc(c_pad.shape, it.shape.core[0], it.shape.radius + vip_inset),
+                        "VIP via inside same-net SMD pad must keep >= 0.050 mm edge inset");
+        }
+        require(saw_via, "off-grid pad must place a plane-drop via");
+    }
+}
+
 }
 
 int main() {
@@ -4303,6 +4551,9 @@ int main() {
         low_current_bulk_tap_neckdown();
         three_adjacent_same_net_ic_pins_bridge_all_gaps();
         micro_weld_and_pad_graze_cleanup();
+        multispan_pair_preserves_middle_stubs_and_verifies_connectivity();
+        locked_switching_net_and_multivia_drop_priority();
+        coupled_pair_dead_tail_trimmed_and_vip_min_inset();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

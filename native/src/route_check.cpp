@@ -875,8 +875,8 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
                     parent[root(parent, a.index)] = root(parent, b.index);
                 continue;
             }
-            if (one.drill > 0 && other.drill > 0 && !(one.net == other.net && one.shape.core[0] == other.shape.core[0]) &&
-                !apart(disc(one.shape.core[0], one.drill / 2), disc(other.shape.core[0], other.drill / 2), board.rules.hole_spacing))
+            if (one.drill > 0 && other.drill > 0 && !(one.net == other.net && drill_center(one) == drill_center(other)) &&
+                !apart(disc(drill_center(one), one.drill / 2), disc(drill_center(other), other.drill / 2), board.rules.hole_spacing))
                 report.holes.push_back(where(one) + " and " + where(other) + " have holes nearer than the hole spacing");
             if (!shares_layer(one, other)) continue;
             if (one.kind == ItemKind::keepout || other.kind == ItemKind::keepout) {
@@ -900,8 +900,8 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             if (touching(one.shape, other.shape)) report.shorts.push_back(pair + " touch");
             else if (!apart(one.shape, other.shape, board.rules.between(one, other, board.nets)))
                 report.clearances.push_back(pair + " are nearer than their clearance");
-            else if ((one.drill > 0 && !apart(disc(one.shape.core[0], one.drill / 2), other.shape, board.rules.hole_clearance)) ||
-                     (other.drill > 0 && !apart(disc(other.shape.core[0], other.drill / 2), one.shape, board.rules.hole_clearance)))
+            else if ((one.drill > 0 && !apart(disc(drill_center(one), one.drill / 2), other.shape, board.rules.hole_clearance)) ||
+                     (other.drill > 0 && !apart(disc(drill_center(other), other.drill / 2), one.shape, board.rules.hole_clearance)))
                 report.holes.push_back(pair + " have a hole nearer copper than the hole clearance");
         }
     }

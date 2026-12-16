@@ -149,6 +149,15 @@ void apply_switching_and_surge_floors(const BoardPcbStage& stage, const PcbEmitP
             const std::vector<std::string> reg_pads = instance_pads_on(ic, sw_net);
             const std::vector<std::string> coil_pads = instance_pads_on(coil, sw_net);
             if (reg_pads.empty() || coil_pads.empty()) continue;
+            std::vector<std::string> out_pads;
+            bool is_boost = false;
+            for (const auto& [pad, net] : coil.pad_nets) {
+                if (!net.second.empty() && net.second != sw_net && net.second != pcb_ground_plane_net && power_rails.count(net.second) != 0) {
+                    out_pads.push_back(pad);
+                    const auto found = setup.pin_current.find(coil.ref + "." + pad);
+                    if (found != setup.pin_current.end() && found->second < 0.0) is_boost = true;
+                }
+            }
             double fed = 0, drawn = 0;
             for (const std::string& pad : reg_pads) {
                 const auto found = setup.pin_current.find(ic.ref + "." + pad);
@@ -161,19 +170,15 @@ void apply_switching_and_surge_floors(const BoardPcbStage& stage, const PcbEmitP
             const double target = std::max({fed, drawn, sw_min_current_a.value});
             if (fed < target || drawn < target) {
                 for (const std::string& pad : reg_pads)
-                    setup.pin_current[ic.ref + "." + pad] = target / static_cast<double>(reg_pads.size());
+                    setup.pin_current[ic.ref + "." + pad] = (is_boost ? -target : target) / static_cast<double>(reg_pads.size());
                 for (const std::string& pad : coil_pads)
-                    setup.pin_current[coil.ref + "." + pad] = -target / static_cast<double>(coil_pads.size());
+                    setup.pin_current[coil.ref + "." + pad] = (is_boost ? target : -target) / static_cast<double>(coil_pads.size());
             }
-            std::vector<std::string> out_pads;
-            for (const auto& [pad, net] : coil.pad_nets)
-                if (!net.second.empty() && net.second != sw_net && net.second != pcb_ground_plane_net && power_rails.count(net.second) != 0)
-                    out_pads.push_back(pad);
             if (!out_pads.empty()) {
                 const double per_out = target / static_cast<double>(out_pads.size());
                 for (const std::string& out_pad : out_pads) {
                     double& cur = setup.pin_current[coil.ref + "." + out_pad];
-                    if (std::abs(cur) < per_out) cur = per_out;
+                    if (cur >= 0.0 && cur < per_out) cur = per_out;
                 }
             }
             if (stage.placement.model.net_numbers.count(sw_net) != 0) {

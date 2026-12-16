@@ -173,6 +173,11 @@ struct Board {
 };
 
 Item track(const Board& board, int net, std::size_t layer, Point from, Point to);
+inline Point drill_center(const Item& item) {
+    if (item.shape.count == 1) return item.shape.core[0];
+    const Box bound = item.shape.bound();
+    return {(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
+}
 bool in_own_pad(const Item& drilled, const Item& pad);
 bool straddles_own_pad(const Item& drilled, const Item& pad);
 Item via(const Board& board, int net, Point at);
@@ -235,6 +240,7 @@ private:
     template <typename Visit> void each_near(const Item& candidate, const Visit& visit) const;
     Nm own_reach(const Item& item) const;
     bool clash(const Item& candidate, const Item& other) const;
+    bool split_pours_admit(const Item& drilled) const;
     bool kept_apart(const Item& candidate, const Item& other) const;
     void index(std::size_t id, bool insert);
     PourGuard& guard() const;
