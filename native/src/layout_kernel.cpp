@@ -53,7 +53,7 @@ bool Kernel::same_shape(const Shape& a, const Shape& b) {
         return true;
     };
     return a.gate == b.gate && a.body == b.body && a.bound == b.bound && a.court_bound == b.court_bound && same_exits(a.exits, b.exits) && a.lane == b.lane && a.escape == b.escape &&
-           same_lands(a.lands, b.lands) && a.named == b.named && a.courts == b.courts && a.holes == b.holes && a.ep_pads == b.ep_pads && same_discs(a.discs, b.discs) &&
+           same_lands(a.lands, b.lands) && a.named == b.named && a.courts == b.courts && a.holes == b.holes && a.ep_pads == b.ep_pads && a.hot_power_pads == b.hot_power_pads && same_discs(a.discs, b.discs) &&
            a.pads == b.pads && a.plug == b.plug && a.via_sites == b.via_sites && (a.via_sites.empty() || a.via_field == b.via_field);
 }
 
@@ -1130,6 +1130,7 @@ void Kernel::fill_shape_exact(std::size_t part, const Pose& pose, Shape& shape) 
     shape.courts.clear();
     shape.holes.clear();
     shape.ep_pads.clear();
+    shape.hot_power_pads.clear();
     shape.discs.clear();
     shape.pads.reset();
     shape.plug.reset();
@@ -1173,6 +1174,12 @@ void Kernel::fill_shape_exact(std::size_t part, const Pose& pose, Shape& shape) 
                 problem_.nets[static_cast<std::size_t>(land.net)].category == Category::plane &&
                 land.box.width() >= span && land.box.height() >= span)
                 shape.ep_pads.push_back(land.box);
+    }
+    if (!problem_.parts[part].fixed && problem_.parts[part].thermal_hot) {
+        const Nm span = static_cast<Nm>(constants::hot_power_pad_min_span.value);
+        for (const Land& land : shape.lands)
+            if (!land.through && land.box.width() >= span && land.box.height() >= span)
+                shape.hot_power_pads.push_back(land.box);
     }
     shape.via_sites.clear();
     shape.via_field = {};
@@ -1278,6 +1285,9 @@ void Kernel::fill_shape(std::size_t part, const Pose& pose, Shape& shape) const 
     for (std::size_t index = 0; index < base.holes.size(); ++index) shape.holes[index] = shifted(base.holes[index], at);
     shape.ep_pads.resize(base.ep_pads.size());
     for (std::size_t index = 0; index < base.ep_pads.size(); ++index) shape.ep_pads[index] = shifted(base.ep_pads[index], at);
+    shape.hot_power_pads.resize(base.hot_power_pads.size());
+    for (std::size_t index = 0; index < base.hot_power_pads.size(); ++index)
+        shape.hot_power_pads[index] = shifted(base.hot_power_pads[index], at);
     shape.via_sites.resize(base.via_sites.size());
     for (std::size_t index = 0; index < base.via_sites.size(); ++index)
         shape.via_sites[index] = shifted(base.via_sites[index], at);
@@ -1938,6 +1948,12 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
         if (!(above.fixed && below.fixed) &&
             ((!first_shape.ep_pads.empty() && courts_overlap(first_shape.ep_pads, {}, second_shape.courts, second_shape.discs)) ||
              (!second_shape.ep_pads.empty() && courts_overlap(second_shape.ep_pads, {}, first_shape.courts, first_shape.discs))))
+            return Breach::overlap;
+        if (!(above.fixed && below.fixed) &&
+            ((below.part_class == PartClass::capacitor && !first_shape.hot_power_pads.empty() &&
+              courts_overlap(first_shape.hot_power_pads, {}, second_shape.courts, second_shape.discs)) ||
+             (above.part_class == PartClass::capacitor && !second_shape.hot_power_pads.empty() &&
+              courts_overlap(second_shape.hot_power_pads, {}, first_shape.courts, first_shape.discs))))
             return Breach::overlap;
         if (courts_overlap(first_shape.holes, {}, second_shape.courts, second_shape.discs) ||
             courts_overlap(second_shape.holes, {}, first_shape.courts, first_shape.discs))

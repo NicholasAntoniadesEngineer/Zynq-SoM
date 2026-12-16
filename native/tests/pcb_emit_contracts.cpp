@@ -2595,6 +2595,88 @@ void thermal_secondary_preferred_ring_contracts() {
     }
     std::cout << "Thermal secondary preferred-site ring contracts PASS\n";
 }
+void thermal_ic_perimeter_exit_corridor_contracts() {
+    constexpr NamedConstant board_span{"board_span", 200.0, "mm", "test", "synthetic board dimension"};
+    constexpr NamedConstant origin_xy{"origin_xy", 100.0, "mm", "test", "regulator centre coordinate"};
+    constexpr NamedConstant sw_exit_via_x{"sw_exit_via_x", 2.3, "mm", "test", "thermal via candidate directly ahead of SW perimeter pad exit"};
+    constexpr NamedConstant clear_via_x{"clear_via_x", -2.3, "mm", "test", "thermal via candidate ahead of GND perimeter pad"};
+    constexpr NamedConstant side_via_y{"side_via_y", 2.8, "mm", "test", "thermal via candidate clear of all perimeter exits"};
+    constexpr NamedConstant pour_half{"pour_half", 4.0, "mm", "test", "thermal pour half extent"};
+    constexpr NamedConstant peer_dx{"peer_dx", 8.0, "mm", "test", "peer footprint x offset on SW net"};
+    constexpr NamedConstant geom_eps{"geom_eps", 1e-6, "mm", "test", "coordinate match tolerance"};
+    [[maybe_unused]] constexpr std::array exit_corridor_test_registry{
+        board_span, origin_xy, sw_exit_via_x, clear_via_x, side_via_y, pour_half, peer_dx, geom_eps};
+
+    PcbModel m;
+    m.origin_x = m.origin_y = 0.0;
+    m.board_w = m.board_h = board_span.value;
+    m.net_numbers = {{"GND", 1}, {"SW", 2}, {"VIN", 2 + 1}};
+
+    PcbCheckInstance reg_ic;
+    reg_ic.ref = "U1";
+    reg_ic.value = "THERMAL_TEST";
+    reg_ic.x = reg_ic.y = origin_xy.value;
+    reg_ic.mod = pcb_check_footprint(
+        "vqfn-wide-sw",
+        "(footprint \"Test:VQFN_WideSW\" (layer \"F.Cu\") "
+        "(pad \"1\" smd rect (at -1.3 -1.2) (size 0.6 0.4) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"2\" smd rect (at -1.3 0.0) (size 0.6 0.6) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"3\" smd rect (at -1.3 1.2) (size 0.6 0.4) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"4\" smd rect (at 1.3 -1.2) (size 0.6 0.4) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"5\" smd rect (at 1.3 0.0) (size 0.6 0.6) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"6\" smd rect (at 1.3 1.2) (size 0.6 0.4) (layers \"F.Cu\" \"F.Mask\")))");
+    reg_ic.pad_nets = {{"1", {2 + 1, "VIN"}}, {"2", {1, "GND"}}, {"3", {2 + 1, "VIN"}},
+                       {"4", {2, "SW"}},      {"5", {2, "SW"}},  {"6", {2, "SW"}}};
+    m.insts.push_back(reg_ic);
+
+    PcbCheckInstance peer;
+    peer.ref = "R1";
+    peer.value = "0R";
+    peer.x = origin_xy.value + peer_dx.value;
+    peer.y = origin_xy.value;
+    peer.mod = pcb_check_footprint(
+        "peer-res",
+        "(footprint \"Resistor_SMD:R_0603\" (layer \"F.Cu\") "
+        "(pad \"1\" smd rect (at -0.8 0.0) (size 0.8 0.8) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"2\" smd rect (at 0.8 0.0) (size 0.8 0.8) (layers \"F.Cu\" \"F.Mask\")))");
+    peer.pad_nets = {{"1", {2, "SW"}}, {"2", {2 + 1, "VIN"}}};
+    m.insts.push_back(peer);
+
+    auto pol = default_pcb_emit_policy();
+    pol.thermal_credit_needs.clear();
+    const std::string thermal_part = "THERMAL_TEST_PART";
+    RegulatorFact reg = repository_part_facts().regulators.begin()->second;
+    reg.label = "THERMAL_TEST";
+    pol.regulators = {{thermal_part, reg}};
+    ThermalCopperFact row;
+    row.field = {
+        {{sw_exit_via_x.value, 0.0}, {clear_via_x.value, 0.0}, {0.0, side_via_y.value}},
+        2,
+        {-pour_half.value, -pour_half.value, pour_half.value, pour_half.value},
+        {"F.Cu", "B.Cu"},
+        "synthetic perimeter exit corridor test"};
+    pol.thermal_copper = {{thermal_part, row}};
+
+    const auto planned = plan_preferred_thermal_vias(m, pol);
+    require(planned.size() == 1 && planned.front().sites.chosen.size() == 2,
+            "expected GND-side and clear preferred thermal vias to be seated");
+    for (const auto &[vx, vy] : planned.front().sites.chosen) {
+        const bool in_sw_corridor = std::fabs(vx - (origin_xy.value + sw_exit_via_x.value)) < geom_eps.value &&
+                                    std::fabs(vy - origin_xy.value) < geom_eps.value;
+        require(!in_sw_corridor,
+                "GND thermal via must not cage wide non-crowded SW perimeter pad exit");
+    }
+    require(planned.front().sites.rejected.size() == 1 &&
+                planned.front().sites.rejected.front().blocker.label == "escape of U1.5",
+            "expected SW exit corridor obstacle escape of U1.5 to reject caging GND thermal via");
+
+    PcbModel solo = m;
+    solo.insts.pop_back();
+    const auto solo_planned = plan_preferred_thermal_vias(solo, pol);
+    require(solo_planned.size() == 1 && solo_planned.front().sites.rejected.empty(),
+            "single-part synthetic board without external peer on SW must not emit exit-ray blocker");
+    std::cout << "Thermal IC perimeter exit corridor contracts PASS\n";
+}
 }
 int main(int argc, char **argv) {
     try {
@@ -2633,6 +2715,7 @@ int main(int argc, char **argv) {
         thermal_fiducial_and_inductor_keepout_contracts();
         sexpr_multiline_escape_roundtrip_contracts();
         thermal_secondary_preferred_ring_contracts();
+        thermal_ic_perimeter_exit_corridor_contracts();
         std::cout << "PCB emission: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

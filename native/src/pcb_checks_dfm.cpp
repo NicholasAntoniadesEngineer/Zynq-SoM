@@ -641,6 +641,116 @@ bool pad_anchors_point(const PadRec& p, double wx, double wy, double tol, double
     return pad_sdf(p, wx, wy, eps) <= tol;
 }
 
+double segment_to_aabb_dist(double ax, double ay, double bx, double by, double hw, double hh, double eps) {
+    if (hw <= 0.0 && hh <= 0.0) return point_segment_dist(0.0, 0.0, ax, ay, bx, by, eps);
+    if (segment_hits_box(ax, ay, bx, by, {-hw, -hh, hw, hh}, eps)) return 0.0;
+    double best = std::min(rect_sdf(ax, ay, hw, hh), rect_sdf(bx, by, hw, hh));
+    const std::array<std::pair<double, double>, layout::edge_count> corners{{
+        {-hw, -hh}, {hw, -hh}, {hw, hh}, {-hw, hh}}};
+    for (const auto& [cx, cy] : corners) {
+        best = std::min(best, point_segment_dist(cx, cy, ax, ay, bx, by, eps));
+    }
+    return best;
+}
+
+bool segment_hits_rect_local(double ax, double ay, double bx, double by, double hw, double hh, double r, double eps) {
+    if (r <= eps) return false;
+    return segment_to_aabb_dist(ax, ay, bx, by, std::max(0.0, hw), std::max(0.0, hh), eps) < r - eps;
+}
+
+double segment_to_segment_dist(double ax, double ay, double bx, double by,
+                               double cx, double cy, double dx, double dy, double eps) {
+    const auto cross = [](double px, double py, double qx, double qy, double rx, double ry) {
+        return (qx - px) * (ry - py) - (qy - py) * (rx - px);
+    };
+    const double o1 = cross(ax, ay, bx, by, cx, cy);
+    const double o2 = cross(ax, ay, bx, by, dx, dy);
+    const double o3 = cross(cx, cy, dx, dy, ax, ay);
+    const double o4 = cross(cx, cy, dx, dy, bx, by);
+    if (o1 * o2 < 0.0 && o3 * o4 < 0.0) return 0.0;
+    return std::min({point_segment_dist(ax, ay, cx, cy, dx, dy, eps),
+                     point_segment_dist(bx, by, cx, cy, dx, dy, eps),
+                     point_segment_dist(cx, cy, ax, ay, bx, by, eps),
+                     point_segment_dist(dx, dy, ax, ay, bx, by, eps)});
+}
+
+bool segment_hits_poly_local(const PadPoly& poly, double ax, double ay, double bx, double by, double expand, double eps) {
+    const std::size_t n = poly.pts.size();
+    if (n == 0) return false;
+    const double reach = poly.half_width + expand;
+    if (reach <= eps) return false;
+    if (n == 1) {
+        return point_segment_dist(poly.pts[0].first, poly.pts[0].second, ax, ay, bx, by, eps) < reach - eps;
+    }
+    if (n > 2 && (point_in_poly(poly.pts, ax, ay) || point_in_poly(poly.pts, bx, by))) {
+        return true;
+    }
+    double best = std::numeric_limits<double>::infinity();
+    const std::size_t edges = n == 2 ? 1 : n;
+    for (std::size_t i = 0; i < edges; ++i) {
+        const auto& u = poly.pts[i];
+        const auto& v = poly.pts[(i + 1) % n];
+        best = std::min(best, segment_to_segment_dist(ax, ay, bx, by, u.first, u.second, v.first, v.second, eps));
+    }
+    return best < reach - eps;
+}
+
+bool segment_hits_pad_exact(const PadRec& p, double ax, double ay, double bx, double by, double expand, double eps) {
+    const auto [lax, lay] = turn_point(ax - p.x, ay - p.y, -p.rot);
+    const auto [lbx, lby] = turn_point(bx - p.x, by - p.y, -p.rot);
+    const double hw = p.sw / 2.0;
+    const double hh = p.sh / 2.0;
+    if (p.shape == PadShape::circle) {
+        return segment_hits_rect_local(lax, lay, lbx, lby, 0.0, 0.0, hw + expand, eps);
+    }
+    if (p.shape == PadShape::oval) {
+        const double cr = std::min(hw, hh);
+        return segment_hits_rect_local(lax, lay, lbx, lby, hw - cr, hh - cr, cr + expand, eps);
+    }
+    if (p.shape == PadShape::roundrect) {
+        const double cr = std::clamp(std::min(p.sw, p.sh) * p.rratio, 0.0, std::min(hw, hh));
+        return segment_hits_rect_local(lax, lay, lbx, lby, hw - cr, hh - cr, cr + expand, eps);
+    }
+    if (p.shape == PadShape::custom) {
+        const bool anchor_hit = p.anchor_circle
+            ? segment_hits_rect_local(lax, lay, lbx, lby, 0.0, 0.0, std::min(hw, hh) + expand, eps)
+            : segment_hits_rect_local(lax, lay, lbx, lby, hw, hh, expand, eps);
+        if (anchor_hit) return true;
+        for (const PadPoly& poly : p.polys) {
+            if (segment_hits_poly_local(poly, lax, lay, lbx, lby, expand, eps)) return true;
+        }
+        return false;
+    }
+    return segment_hits_rect_local(lax, lay, lbx, lby, hw, hh, expand, eps);
+}
+
+bool box_hits_pad_exact(const PadRec& p, const Box4& box, double expand, double eps) {
+    if (box.x0 < p.x && p.x < box.x1 && box.y0 < p.y && p.y < box.y1 && pad_sdf(p, p.x, p.y, eps) < expand - eps) {
+        return true;
+    }
+    const std::array<std::pair<double, double>, layout::edge_count> corners{{
+        {box.x0, box.y0}, {box.x1, box.y0}, {box.x1, box.y1}, {box.x0, box.y1}}};
+    for (const auto& [cx, cy] : corners) {
+        if (pad_sdf(p, cx, cy, eps) < expand - eps) return true;
+    }
+    for (std::size_t e = 0; e < corners.size(); ++e) {
+        const auto& a = corners[e];
+        const auto& b = corners[(e + 1) % corners.size()];
+        if (segment_hits_pad_exact(p, a.first, a.second, b.first, b.second, expand, eps)) return true;
+    }
+    if (p.shape == PadShape::custom) {
+        for (const PadPoly& poly : p.polys) {
+            for (const auto& [qx, qy] : poly.pts) {
+                const auto [wx, wy] = turn_point(qx, qy, p.rot);
+                if (box.x0 < p.x + wx && p.x + wx < box.x1 && box.y0 < p.y + wy && p.y + wy < box.y1) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 bool via_touches_layer(const ViaRec& v, const std::string& layer) {
     if (v.spans_multiple) return true;
     return v.layers.count(layer) != 0;
@@ -1300,9 +1410,14 @@ PcbDfmAuditResult check_pcb_dfm(const Sexpr& routed_pcb, const PcbDfmPolicy& pol
         for (const std::size_t pi : cand) {
             const PadRec& p = pads[pi];
             const Box4 pbox = grow_box(p.mask_aabb, margin);
-            const bool hit = sp.is_seg
+            const bool broad_hit = sp.is_seg
                 ? segment_hits_box(sp.ax, sp.ay, sp.bx, sp.by, pbox, eps)
                 : rects_open_overlap(sp.box, pbox);
+            if (!broad_hit) continue;
+            const double expand = margin + p.mask_margin;
+            const bool hit = sp.is_seg
+                ? segment_hits_pad_exact(p, sp.ax, sp.ay, sp.bx, sp.by, expand, eps)
+                : box_hits_pad_exact(p, sp.box, expand, eps);
             if (hit) {
                 ++res.silk_over_pad_count;
                 res.errors.push_back("silk over pad: " + sp.label + " hits " + p.ref + "." + p.pad_num);

@@ -917,7 +917,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             if (plane.kind != LayerKind::plane) continue;
             const std::optional<std::size_t> home = plane.region_at(centre);
             if (home && plane.regions[*home].net == item.net && plane.regions[*home].relief > 0)
-                item.guard = std::max(item.guard, plane.regions[*home].relief + plane.regions[*home].clearance);
+                item.guard = std::max(item.guard, plane.regions[*home].relief + plane.regions[*home].clearance + plane.regions[*home].least);
         }
     }
     board.validate();

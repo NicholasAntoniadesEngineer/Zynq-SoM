@@ -31,8 +31,11 @@ inline constexpr NamedConstant tht_solder_clearance{"tht_solder_clearance", 0.8e
     "minimum copper clearance between a plated through-hole land and an opposite-face surface-mount pad so the wave or selective solder fillet cannot bridge onto it"};
 inline constexpr NamedConstant ep_vip_min_span{"ep_vip_min_span", 2.0e6, "nm", "physical",
     "minimum span on both axes of a plane-net exposed pad of a multi-pin IC that carries a two-by-two via-in-pad array, so no opposite-face part may stack under it"};
+inline constexpr NamedConstant hot_power_pad_min_span{"hot_power_pad_min_span", 4.0e6, "nm", "physical",
+    "minimum span on both axes of a surface-mount pad on a thermal_hot part that blocks opposite-face decoupling capacitors so local ground vias can still land"};
 inline constexpr std::array kernel_registry{hash_cell, key_shift, inductor_emi_fringe, mlcc_flex_min_span, mlcc_flex_min_width, diff_opposite_face_gap,
-                                            inductor_connector_emi_fringe, mounting_hole_standoff, mlcc_edge_clearance, tht_solder_clearance, ep_vip_min_span};
+                                            inductor_connector_emi_fringe, mounting_hole_standoff, mlcc_edge_clearance, tht_solder_clearance, ep_vip_min_span,
+                                            hot_power_pad_min_span};
 }
 
 enum class Breach : std::uint8_t {
@@ -175,7 +178,7 @@ private:
         std::array<bool, edge_count> escape{};
         std::vector<Land> lands;
         std::vector<Box> named;
-        std::vector<Box> courts, holes, ep_pads;
+        std::vector<Box> courts, holes, ep_pads, hot_power_pads;
         std::vector<Disc> discs;
         std::optional<Box> pads, plug;
         std::vector<Point> via_sites;

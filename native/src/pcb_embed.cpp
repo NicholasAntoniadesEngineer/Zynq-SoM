@@ -46,15 +46,23 @@ constexpr NamedConstant inductor_keepout_min_gap_mm{"inductor_keepout_min_gap_mm
     "minimum inner gap between the two SMD pads of a power inductor to block thermal vias"};
 constexpr NamedConstant thermal_site_dedup_tol_mm{"thermal_site_dedup_tol_mm", 1e-3, "mm", "policy",
     "coordinate deduplication and alignment tolerance for structured secondary preferred thermal via sites"};
+constexpr NamedConstant thermal_ic_exit_min_pins{"thermal_ic_exit_min_pins", 6, "pads", "policy",
+    "minimum SMD pad count of a multi-pin IC whose non-ground perimeter pads reserve outward escape corridors against thermal vias"};
+constexpr NamedConstant thermal_ic_exit_ray_mm{"thermal_ic_exit_ray_mm", 1.5, "mm", "policy",
+    "outward escape corridor length reserved beyond the outer face of a non-ground IC perimeter pad"};
+constexpr NamedConstant thermal_ic_exit_peer_sep_mm{"thermal_ic_exit_peer_sep_mm", 2.0, "mm", "policy",
+    "minimum center-to-center distance to a same-net peer footprint required to treat a non-ground IC perimeter pad as externally routed"};
 [[maybe_unused]] constexpr std::array pcb_embed_registry{
     fiducial_optical_margin_mm, inductor_keepout_min_span_mm, inductor_keepout_min_gap_mm,
-    thermal_site_dedup_tol_mm};
+    thermal_site_dedup_tol_mm, thermal_ic_exit_min_pins, thermal_ic_exit_ray_mm,
+    thermal_ic_exit_peer_sep_mm};
 
 struct PadOpticalInfo {
     bool is_circle = false;
     bool drilled = false;
     bool front_cu = false;
     bool back_cu = false;
+    bool has_layers = false;
     double mask_margin = 0.0;
     double clearance = 0.0;
 };
@@ -107,6 +115,7 @@ std::vector<PadOpticalInfo> scan_pad_optical_info(const Sexpr &doc) {
         else
             info.clearance = part_clearance;
         if (const SexprList *lays = find_sub_list(lst, "layers")) {
+            info.has_layers = true;
             for (std::size_t idx = 1; idx < lays->size(); ++idx) {
                 const std::string lname = sexpr_token((*lays)[idx]);
                 if (lname == "F.Cu" || lname == "*.Cu") info.front_cu = true;
@@ -294,38 +303,63 @@ Sexpr embed(const PcbFootprintInst &i, const PcbEmitPolicy &p, const Uid &uid) {
     return out;
 }
 
-std::vector<ViaObstacle> escape_obstacles(const std::vector<ViaObstacle> &pads, const PcbEmitPolicy &p) {
+std::vector<ViaObstacle> escape_obstacles(const std::vector<ViaObstacle> &pads, const PcbEmitPolicy &p,
+                                          const std::set<std::string> &routed_nets) {
     std::vector<ViaObstacle> out;
     std::vector<const ViaObstacle *> flat;
+    std::set<std::string> flat_labels;
     double middle_x = 0, middle_y = 0;
     for (const auto &pad : pads) {
         middle_x += pad.cx;
         middle_y += pad.cy;
-        if (pad.drill <= 0) flat.push_back(&pad);
+        if (pad.drill <= 0) {
+            flat.push_back(&pad);
+            flat_labels.insert(pad.label);
+        }
     }
-    if (static_cast<double>(flat.size()) < route::constants::dense_pins.value) return out;
+    const double pin_count = static_cast<double>(flat_labels.size());
+    if (pin_count < thermal_ic_exit_min_pins.value) return out;
+    const bool dense_ic = pin_count >= route::constants::dense_pins.value;
     middle_x /= static_cast<double>(pads.size());
     middle_y /= static_cast<double>(pads.size());
     const double crowd = p.default_track + 2 * p.default_clearance;
     const double reach = p.signal_via_size + p.default_clearance;
     const double half = p.default_track / 2;
+    const double ray = thermal_ic_exit_ray_mm.value;
+    const double max_lateral = std::max(half, p.power_track / 2.0);
     const auto gap = [](const ViaObstacle &a, const ViaObstacle &b) {
         return std::hypot(std::max(0.0, std::fabs(a.cx - b.cx) - a.hx - b.hx), std::max(0.0, std::fabs(a.cy - b.cy) - a.hy - b.hy));
     };
     for (const ViaObstacle *pad : flat) {
-        if (pad->nname.empty() || pad->nname == thermal_ground_net() || pad->hx == pad->hy) continue;
-        if (std::none_of(flat.begin(), flat.end(), [&](const ViaObstacle *other) {
+        if (pad->nname.empty() || pad->nname == thermal_ground_net()) continue;
+        const bool crowded = dense_ic && pad->hx != pad->hy &&
+            std::any_of(flat.begin(), flat.end(), [&](const ViaObstacle *other) {
                 return other != pad && other->nname != pad->nname && gap(*pad, *other) < crowd;
-            }))
-            continue;
-        const bool along_x = pad->hx > pad->hy;
-        const double sign = (along_x ? pad->cx >= middle_x : pad->cy >= middle_y) ? 1.0 : -1.0;
-        const double seat = (along_x ? pad->hx : pad->hy) + reach;
-        const double run = (seat + half) / 2;
-        const double sx = along_x ? pad->cx + sign * seat : pad->cx, sy = along_x ? pad->cy : pad->cy + sign * seat;
-        out.push_back({along_x ? pad->cx + sign * run : pad->cx, along_x ? pad->cy : pad->cy + sign * run, along_x ? run : half, along_x ? half : run,
-                       pad->nname, 0.0, "escape of " + pad->label});
-        out.push_back({sx, sy, p.signal_via_size / 2, p.signal_via_size / 2, pad->nname, p.signal_via_drill, "escape via seat of " + pad->label});
+            });
+        if (crowded) {
+            const bool along_x = pad->hx > pad->hy;
+            const double sign = (along_x ? pad->cx >= middle_x : pad->cy >= middle_y) ? 1.0 : -1.0;
+            const double seat = (along_x ? pad->hx : pad->hy) + reach;
+            const double run = (seat + half) / 2;
+            const double sx = along_x ? pad->cx + sign * seat : pad->cx, sy = along_x ? pad->cy : pad->cy + sign * seat;
+            out.push_back({along_x ? pad->cx + sign * run : pad->cx, along_x ? pad->cy : pad->cy + sign * run, along_x ? run : half, along_x ? half : run,
+                           pad->nname, 0.0, "escape of " + pad->label});
+            out.push_back({sx, sy, p.signal_via_size / 2, p.signal_via_size / 2, pad->nname, p.signal_via_drill, "escape via seat of " + pad->label});
+        }
+        const double off_x = std::fabs(pad->cx - middle_x);
+        const double off_y = std::fabs(pad->cy - middle_y);
+        if (routed_nets.count(pad->nname) != 0 && std::max(off_x, off_y) > std::min(pad->hx, pad->hy)) {
+            const bool along_x = crowded ? (pad->hx > pad->hy) : (off_x != off_y ? off_x > off_y : pad->hx >= pad->hy);
+            const double sign = (along_x ? pad->cx >= middle_x : pad->cy >= middle_y) ? 1.0 : -1.0;
+            const double pad_along_half = along_x ? pad->hx : pad->hy;
+            const double pad_perp_half = along_x ? pad->hy : pad->hx;
+            const double lateral = std::min(std::max(half, pad_perp_half), max_lateral);
+            const double ray_half = ray / 2.0;
+            const double ray_center = (along_x ? pad->cx : pad->cy) + sign * (pad_along_half + ray_half);
+            out.push_back({along_x ? ray_center : pad->cx, along_x ? pad->cy : ray_center,
+                           along_x ? ray_half : lateral, along_x ? lateral : ray_half,
+                           pad->nname, 0.0, "escape of " + pad->label});
+        }
     }
     return out;
 }
@@ -344,8 +378,19 @@ std::vector<ViaObstacle> thermal_obstacles(const PcbCheckModel &m, const PcbEmit
         int face = 0;
         bool same_face = true;
     };
+    std::map<std::string, std::vector<std::size_t>> net_insts;
+    for (std::size_t inst_idx = 0; inst_idx < m.insts.size(); ++inst_idx) {
+        std::set<std::string> seen_nets;
+        for (const auto &[pad_name, net_pair] : m.insts[inst_idx].pad_nets) {
+            const std::string &nname = net_pair.second;
+            if (!nname.empty() && nname != thermal_ground_net() && seen_nets.insert(nname).second) {
+                net_insts[nname].push_back(inst_idx);
+            }
+        }
+    }
     std::vector<ViaObstacle> obstacles;
-    for (const auto &other : m.insts) {
+    for (std::size_t inst_idx = 0; inst_idx < m.insts.size(); ++inst_idx) {
+        const auto &other = m.insts[inst_idx];
         if (!other.mod)
             throw PcbEmissionError(other.ref + ": unresolved thermal via obstacle");
         auto found = scans.find(other.mod.get());
@@ -364,6 +409,7 @@ std::vector<ViaObstacle> thermal_obstacles(const PcbCheckModel &m, const PcbEmit
         bool any_drilled = false;
         std::map<std::string, IndPadSpan> ind_smd_pads;
         std::vector<ViaObstacle> pads;
+        std::vector<ViaObstacle> copper_pads;
         for (const auto &[name, x, y, rot, w, h, drill] : found->second) {
             const std::size_t idx = pad_idx++;
             auto [wx, wy] = world_turned_point(other.x, other.y, x, y, other.rotation, 4);
@@ -395,8 +441,26 @@ std::vector<ViaObstacle> thermal_obstacles(const PcbCheckModel &m, const PcbEmit
                 hy += extra;
             }
             pads.push_back({wx, wy, hx, hy, net_name, drill, other.ref + "." + name});
+            if (drilled || info.front_cu || info.back_cu || !info.has_layers) {
+                copper_pads.push_back(pads.back());
+            }
         }
-        const std::vector<ViaObstacle> escapes = escape_obstacles(pads, p);
+        std::set<std::string> routed_nets;
+        for (const auto &[pad_name, net_pair] : other.pad_nets) {
+            const std::string &nname = net_pair.second;
+            if (nname.empty() || nname == thermal_ground_net() || routed_nets.count(nname) != 0) continue;
+            const auto peers_it = net_insts.find(nname);
+            if (peers_it == net_insts.end()) continue;
+            for (const std::size_t peer_idx : peers_it->second) {
+                if (peer_idx == inst_idx) continue;
+                const auto &peer = m.insts[peer_idx];
+                if (std::hypot(peer.x - other.x, peer.y - other.y) > thermal_ic_exit_peer_sep_mm.value) {
+                    routed_nets.insert(nname);
+                    break;
+                }
+            }
+        }
+        const std::vector<ViaObstacle> escapes = escape_obstacles(copper_pads, p, routed_nets);
         obstacles.insert(obstacles.end(), pads.begin(), pads.end());
         obstacles.insert(obstacles.end(), escapes.begin(), escapes.end());
         if (inductor_inst && !any_drilled && ind_smd_pads.size() == 2) {

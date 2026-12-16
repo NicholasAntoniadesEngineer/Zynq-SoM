@@ -1856,10 +1856,15 @@ private:
             return sum;
         };
         std::vector<int> pinned_seat(cells_, unowned);
+        std::vector<int> pinned_nonzero_seat(cells_, unowned);
         for (std::size_t index = 0; index < rails_.size(); ++index)
             for (const Seat& seat : rails_[index].seats)
-                if (seat.seated) pinned_seat[seat.cell] = static_cast<int>(index);
-        const auto borrow_step = [&](std::vector<int>& trial, int tight, const std::vector<int>& donors, const std::vector<char>* mask) {
+                if (seat.seated) {
+                    pinned_seat[seat.cell] = static_cast<int>(index);
+                    if (std::abs(seat.amps) > 0.0) pinned_nonzero_seat[seat.cell] = static_cast<int>(index);
+                }
+        const auto borrow_step = [&](std::vector<int>& trial, int tight, const std::vector<int>& donors, const std::vector<char>* mask,
+                                     const std::vector<int>& pinned, bool claim_free = false) {
             const auto is_donor = [&](int who) { return std::find(donors.begin(), donors.end(), who) != donors.end(); };
             std::vector<std::size_t> gained;
             for (std::size_t at = 0; at < cells_; ++at) {
@@ -1871,10 +1876,10 @@ private:
                     if (who == tight) mine = true;
                     else if (is_donor(who)) {
                         theirs = true;
-                        if (pinned_seat[near] == who) hits_seat = true;
+                        if (pinned[near] == who) hits_seat = true;
                     } else if (who != unowned) third = true;
                 });
-                if (mine && theirs && !third && !hits_seat) gained.push_back(at);
+                if (mine && !third && !hits_seat && (theirs || (claim_free && !theirs))) gained.push_back(at);
             }
             if (gained.empty()) return false;
             for (const std::size_t at : gained) trial[at] = tight;
@@ -1908,26 +1913,21 @@ private:
                 }
             if (round >= relief_rounds && (tight == unowned || worst >= shy_limit)) break;
             if (tight != unowned) {
-                std::vector<std::size_t> focus = necks[static_cast<std::size_t>(tight)];
+                const std::size_t tight_idx = static_cast<std::size_t>(tight);
+                std::vector<std::size_t> focus = necks[tight_idx];
                 if (focus.empty()) {
-                    const Point weak = plan.rails[static_cast<std::size_t>(tight)].weakest;
+                    const Point weak = plan.rails[tight_idx].weakest;
                     const std::int64_t wc = (weak.x - grid_.origin.x) / grid_.cell, wr = (weak.y - grid_.origin.y) / grid_.cell;
                     if (grid_.inside(wc, wr)) focus.push_back(grid_.index(wc, wr));
                 }
                 std::vector<int> beside;
                 for (const std::size_t at : focus)
-                    within(at, 2, [&](std::size_t near) {
+                    within(at, probe_cells, [&](std::size_t near) {
                         if (owner[near] != unowned && owner[near] != tight && std::find(beside.begin(), beside.end(), owner[near]) == beside.end()) beside.push_back(owner[near]);
                     });
-                if (beside.empty())
-                    for (const std::size_t at : focus)
-                        within(at, probe_cells, [&](std::size_t near) {
-                            if (owner[near] != unowned && owner[near] != tight && std::find(beside.begin(), beside.end(), owner[near]) == beside.end()) beside.push_back(owner[near]);
-                        });
-                std::vector<int> local_beside = beside;
                 if (beside.empty()) {
                     for (std::size_t at = 0; at < cells_; ++at) {
-                        if (owner[at] != unowned || !bare(rails_[static_cast<std::size_t>(tight)], at)) continue;
+                        if (owner[at] != unowned || !bare(rails_[tight_idx], at)) continue;
                         bool mine = false;
                         around(at, [&](std::size_t near) { mine = mine || owner[near] == tight; });
                         if (!mine) continue;
@@ -1936,6 +1936,18 @@ private:
                         });
                     }
                 }
+                const std::int64_t needed_cells = (plan.rails[tight_idx].needed + grid_.cell - 1) / grid_.cell;
+                const std::int64_t local_radius = std::max<std::int64_t>(2 * probe_cells, needed_cells);
+                std::vector<int> local_beside;
+                std::vector<char> seen_local(rails_.size(), 0);
+                for (const std::size_t at : focus)
+                    within(at, local_radius, [&](std::size_t near) {
+                        const int who = owner[near];
+                        if (who != unowned && who != tight && !seen_local[static_cast<std::size_t>(who)]) {
+                            seen_local[static_cast<std::size_t>(who)] = 1;
+                            local_beside.push_back(who);
+                        }
+                    });
                 const auto by_donor_rank = [&](int a, int b) {
                     if (rails_[static_cast<std::size_t>(a)].trunk != rails_[static_cast<std::size_t>(b)].trunk)
                         return rails_[static_cast<std::size_t>(a)].trunk < rails_[static_cast<std::size_t>(b)].trunk;
@@ -1944,82 +1956,103 @@ private:
                 std::stable_sort(beside.begin(), beside.end(), by_donor_rank);
                 std::stable_sort(local_beside.begin(), local_beside.end(), by_donor_rank);
                 if (worst >= shy_limit && local_beside.size() > 2) local_beside.resize(2);
-                const std::size_t eff_local_depth = worst < shy_limit ? local_depth + shy_extra : local_depth;
+                const std::size_t eff_local_depth = worst < shy_limit ? local_depth + shy_extra + 1 : local_depth;
                 int into = unowned;
                 PowerPlan best;
                 std::vector<int> best_owner;
                 std::vector<std::vector<std::size_t>> best_necks;
                 JudgeCache best_cache;
+                const std::size_t base_seated = seated(plan);
                 for (const int other : beside) {
                     if (spent()) break;
                     std::vector<int> trial = owner;
-                    if (!borrow_step(trial, tight, {other}, nullptr)) continue;
+                    if (!borrow_step(trial, tight, {other}, nullptr, pinned_seat)) continue;
                     std::vector<std::vector<std::size_t>> trial_necks;
                     JudgeCache trial_cache;
                     bool screened = false;
-                    PowerPlan judged = settle(trial, trial_necks, seated(plan), false, &screened, &plan, &necks, &cache, &trial_cache);
+                    PowerPlan judged = settle(trial, trial_necks, base_seated, false, &screened, &plan, &necks, &cache, &trial_cache);
                     if (screened) continue;
-                    if (!relief_spared(judged, tight) || seated(judged) < seated(plan) || lacking(judged) >= lacking(into == unowned ? plan : best)) continue;
+                    if (!relief_spared(judged, tight) || seated(judged) < base_seated || lacking(judged) >= lacking(into == unowned ? plan : best)) continue;
                     into = other;
                     best = std::move(judged);
                     best_owner = std::move(trial);
                     best_necks = std::move(trial_necks);
                     best_cache = std::move(trial_cache);
-                    if (best.rails[static_cast<std::size_t>(tight)].needed == 0) break;
+                    if (best.rails[tight_idx].needed == 0) break;
                 }
                 const Nm pinch_limit = 2 * probe_cells * grid_.cell;
-                if (into == unowned && !focus.empty() && !local_beside.empty() && eff_local_depth > 0 && plan.rails[static_cast<std::size_t>(tight)].corridor > 0 && worst <= pinch_limit) {
-                    const std::int64_t needed_cells = (plan.rails[static_cast<std::size_t>(tight)].needed + grid_.cell - 1) / grid_.cell;
-                    const std::int64_t local_radius = std::max<std::int64_t>(2 * probe_cells, needed_cells);
+                if (into == unowned && !focus.empty() && !local_beside.empty() && eff_local_depth > 0 && plan.rails[tight_idx].corridor > 0 && worst <= pinch_limit) {
                     std::vector<char> local_mask(cells_, 0);
                     for (const std::size_t at : focus) within(at, local_radius, [&](std::size_t near) { local_mask[near] = 1; });
-                    for (const int other : local_beside) {
-                        if (spent()) break;
-                        std::vector<int> trial = owner;
-                        for (std::size_t step = 0; step < eff_local_depth; ++step) {
-                            if (spent()) break;
-                            if (!borrow_step(trial, tight, {other}, &local_mask)) break;
-                            std::vector<std::vector<std::size_t>> trial_necks;
-                            JudgeCache trial_cache;
-                            bool screened = false;
-                            PowerPlan judged = settle(trial, trial_necks, seated(plan), false, &screened, &plan, &necks, &cache, &trial_cache);
-                            if (screened) break;
-                            if (!relief_spared(judged, tight) || seated(judged) < seated(plan)) break;
-                            if (lacking(judged) < lacking(into == unowned ? plan : best)) {
-                                into = other;
-                                best = std::move(judged);
-                                best_owner = trial;
-                                best_necks = std::move(trial_necks);
-                                best_cache = std::move(trial_cache);
-                                if (best.rails[static_cast<std::size_t>(tight)].needed == 0) break;
+                    const Nm tight_before = plan.rails[tight_idx].needed - plan.rails[tight_idx].corridor;
+                    std::size_t nonzero_seated = 0;
+                    for (std::size_t index = 0; index < rails_.size(); ++index)
+                        for (const Seat& seat : rails_[index].seats)
+                            if (!seat.senses && seat.seated && cache.settled_owner[seat.cell] == static_cast<int>(index) && std::abs(seat.amps) > 0.0)
+                                ++nonzero_seated;
+                    const auto only_zero_donor_unseated = [&](const PowerPlan& judged, const JudgeCache& trial_cache) {
+                        if (judged.rails[tight_idx].joined < plan.rails[tight_idx].joined) return false;
+                        if (trial_cache.settled_owner.size() != cells_ || cache.settled_owner.size() != cells_) return false;
+                        for (std::size_t index = 0; index < rails_.size(); ++index) {
+                            if (plan.rails[index].joined > 0 && judged.rails[index].joined == 0) return false;
+                            const int self = static_cast<int>(index);
+                            for (const Seat& seat : rails_[index].seats) {
+                                if (seat.senses || !seat.seated) continue;
+                                if (cache.settled_owner[seat.cell] == self && trial_cache.settled_owner[seat.cell] != self) {
+                                    if (self == tight || std::abs(seat.amps) > 0.0) return false;
+                                }
                             }
                         }
-                        if (into != unowned && best.rails[static_cast<std::size_t>(tight)].needed == 0) break;
-                    }
-                    if (into == unowned && local_beside.size() >= 2) {
+                        return true;
+                    };
+                    const auto try_local_donors = [&](const std::vector<int>& donors, const std::vector<int>& pinned, bool allow_zero_unseat, int label_donor, bool* broke_spared = nullptr) {
                         std::vector<int> trial = owner;
                         for (std::size_t step = 0; step < eff_local_depth; ++step) {
                             if (spent()) break;
-                            if (!borrow_step(trial, tight, local_beside, &local_mask)) break;
+                            if (!borrow_step(trial, tight, donors, &local_mask, pinned, true)) break;
                             std::vector<std::vector<std::size_t>> trial_necks;
                             JudgeCache trial_cache;
                             bool screened = false;
-                            PowerPlan judged = settle(trial, trial_necks, seated(plan), false, &screened, &plan, &necks, &cache, &trial_cache);
+                            const std::size_t floor_count = allow_zero_unseat ? nonzero_seated : base_seated;
+                            PowerPlan judged = settle(trial, trial_necks, floor_count, false, &screened, &plan, &necks, &cache, &trial_cache);
                             if (screened) break;
-                            if (!relief_spared(judged, tight) || seated(judged) < seated(plan)) break;
-                            if (lacking(judged) < lacking(into == unowned ? plan : best)) {
-                                into = local_beside.front();
+                            if (!relief_spared(judged, tight)) {
+                                if (step == 0 && broke_spared != nullptr) *broke_spared = true;
+                                break;
+                            }
+                            if (allow_zero_unseat ? !only_zero_donor_unseated(judged, trial_cache) : seated(judged) < base_seated) break;
+                            const Nm tight_after = judged.rails[tight_idx].needed - judged.rails[tight_idx].corridor;
+                            if (tight_after < tight_before && lacking(judged) < lacking(into == unowned ? plan : best)) {
+                                into = label_donor;
                                 best = std::move(judged);
                                 best_owner = trial;
                                 best_necks = std::move(trial_necks);
                                 best_cache = std::move(trial_cache);
-                                if (best.rails[static_cast<std::size_t>(tight)].needed == 0) break;
+                                if (best.rails[tight_idx].needed == 0) break;
                             }
+                        }
+                    };
+                    std::vector<int> multi_donors;
+                    for (const int other : local_beside) {
+                        if (spent()) break;
+                        bool broke_spared = false;
+                        try_local_donors({other}, pinned_seat, false, other, &broke_spared);
+                        if (!broke_spared) multi_donors.push_back(other);
+                        if (into != unowned && best.rails[tight_idx].needed == 0) break;
+                    }
+                    if (into == unowned && multi_donors.size() >= 2) {
+                        try_local_donors(multi_donors, pinned_seat, false, multi_donors.front());
+                    }
+                    if (into == unowned && worst < shy_limit) {
+                        for (const int other : local_beside) {
+                            if (spent()) break;
+                            try_local_donors({other}, pinned_nonzero_seat, true, other);
+                            if (into != unowned && best.rails[tight_idx].needed == 0) break;
                         }
                     }
                 }
                 if (into == unowned) break;
-                pushes.emplace_back(rails_[static_cast<std::size_t>(tight)].net, rails_[static_cast<std::size_t>(into)].net);
+                pushes.emplace_back(rails_[tight_idx].net, rails_[static_cast<std::size_t>(into)].net);
                 owner = std::move(best_owner);
                 plan = std::move(best);
                 necks = std::move(best_necks);

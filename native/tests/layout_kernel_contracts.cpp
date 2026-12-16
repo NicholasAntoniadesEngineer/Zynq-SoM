@@ -4281,6 +4281,60 @@ void ep_vip_min_span_blocks_opposite_face_stacking() {
             "fixed-fixed pair is exempt from ep_pads opposite-face stacking");
 }
 
+void hot_power_pad_blocks_opposite_face_capacitor() {
+    constexpr Nm hot_pad_half = 2 * fixture::unit;
+    constexpr Nm small_pad_half = 19 * fixture::unit / 10;
+    constexpr Nm clear_shift = 4 * fixture::unit;
+    const auto make_mosfet = [](Nm pad_half_x, Nm pad_half_y) {
+        Variant fet;
+        fet.gate_box = {-clear_shift, -clear_shift, clear_shift, clear_shift};
+        fet.body_box = fet.gate_box;
+        fet.court_boxes.push_back(fet.gate_box);
+        const Box drain{-pad_half_x, -pad_half_y, pad_half_x, pad_half_y};
+        fet.pads.push_back({"D", {0, 0}, drain, false, 0, 0});
+        fet.pad_hull = drain;
+        index_names(fet);
+        return fet;
+    };
+    Scene scene;
+    const auto pwr = scene.net("PWR_IN", Category::power);
+    const auto big_fet = scene.footprint("fet_big_drain", make_mosfet(hot_pad_half, hot_pad_half), false);
+    const auto narrow_fet = scene.footprint("fet_narrow_drain", make_mosfet(small_pad_half, hot_pad_half), false);
+    const auto cap_fp = scene.footprint("cap_dot", square_variant(fixture::pad_half, 1, false));
+    Part& fet = scene.add("Q1", "mosfet", big_fet, fixture::subject_site, Face::top);
+    fet.part_class = schgen::PartClass::transistor;
+    fet.thermal_hot = true;
+    scene.connect(pwr, 0);
+    Part& cap = scene.add("C1", "cap", cap_fp, fixture::subject_site, Face::bottom);
+    cap.part_class = schgen::PartClass::capacitor;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+            "opposite-face capacitor overlapping thermal_hot SMD pad >= 4mm x 4mm breaches overlap");
+
+    scene.placement[1].at = {fixture::subject_site.x + clear_shift, fixture::subject_site.y};
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "opposite-face capacitor clear of thermal_hot >= 4mm x 4mm pad is legal");
+
+    scene.placement[1].at = fixture::subject_site;
+    scene.problem.parts[1].part_class = schgen::PartClass::resistor;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "opposite-face resistor under thermal_hot >= 4mm x 4mm pad is not blocked by hot_power_pads");
+
+    scene.problem.parts[1].part_class = schgen::PartClass::capacitor;
+    scene.problem.parts[0].thermal_hot = false;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "non-thermal_hot part with >= 4mm x 4mm pad does not block opposite-face capacitor");
+
+    scene.problem.parts[0].thermal_hot = true;
+    scene.problem.parts[0].footprint = narrow_fet;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "thermal_hot SMD pad narrower than hot_power_pad_min_span is not guarded");
+
+    scene.problem.parts[0].footprint = big_fet;
+    scene.problem.parts[0].fixed = scene.problem.parts[1].fixed = true;
+    require(Kernel(scene.problem, scene.placement).violations().empty(),
+            "fixed-fixed pair is exempt from hot_power_pads opposite-face stacking");
+}
+
 void test_point_bind_model_adds_square_court_boxes_and_circle_stroke() {
     schgen::Stackup stackup;
     const double cu_mm = to_mm(fixture::outer_copper);
@@ -4607,6 +4661,7 @@ int main() {
         mlcc_edge_clearance_guards_smd_capacitor_pads_and_body();
         tht_solder_clearance_guards_opposite_face_smd_regardless_of_net();
         ep_vip_min_span_blocks_opposite_face_stacking();
+        hot_power_pad_blocks_opposite_face_capacitor();
         test_point_bind_model_adds_square_court_boxes_and_circle_stroke();
         part_reach_and_prefill_overlap_bit_exact_with_checking();
         local_switched_rail_pulls_switch_to_connector();

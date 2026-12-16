@@ -1,5 +1,6 @@
 #include "schgen/route_board.hpp"
 #include "schgen/route_global.hpp"
+#include "schgen/route_power.hpp"
 #include "schgen/route_search.hpp"
 
 #include <algorithm>
@@ -131,6 +132,64 @@ void search_follows_the_planned_way() {
     require(guided.path->length > plain.path->length, "the planned way is the longer one here, and is still taken");
 }
 
+void micro_pinch_bridges_moat_to_spacious_donor() {
+    using namespace fixture;
+    Board board = board_of(3, false);
+    const Nm copper = 7 * unit / 200;
+    const Nm wide_drill = 3 * unit / 10;
+    const Nm power_cell = static_cast<Nm>(constants::power_cell.value);
+    for (Layer& layer : board.rules.layers) layer.copper = copper;
+    board.rules.vias.front().drill = wide_drill;
+    const Nm lower_wall_y1 = 5 * unit, upper_wall_y0 = 24 * unit;
+    board.fixed.push_back({ItemKind::keepout, no_net, plane_layer, plane_layer, rectangle({outline.x0, outline.y0, outline.x1, lower_wall_y1}), 0, "lower wall"});
+    board.fixed.push_back({ItemKind::keepout, no_net, plane_layer, plane_layer, rectangle({outline.x0, upper_wall_y0, outline.x1, outline.y1}), 0, "upper wall"});
+    const Nm pocket_x0 = 17 * unit + unit / 2, pocket_x1 = 22 * unit + unit / 2, pocket_wall = unit / 2;
+    const Nm shelf_y1 = 9 * unit + unit / 4, pocket_y1 = 11 * unit + 3 * unit / 4;
+    board.fixed.push_back({ItemKind::keepout, no_net, plane_layer, plane_layer, rectangle({pocket_x0, outline.y0, pocket_x1, shelf_y1}), 0, "neighbor shelf"});
+    board.fixed.push_back({ItemKind::keepout, no_net, plane_layer, plane_layer, rectangle({pocket_x0, outline.y0, pocket_x0 + pocket_wall, pocket_y1}), 0, "pocket left"});
+    board.fixed.push_back({ItemKind::keepout, no_net, plane_layer, plane_layer, rectangle({pocket_x1 - pocket_wall, outline.y0, pocket_x1, pocket_y1}), 0, "pocket right"});
+    const Nm arch_bar_x0 = 6 * unit, arch_bar_x1 = 34 * unit, arch_bar_y0 = 20 * unit + unit / 2, arch_bar_y1 = 21 * unit;
+    board.fixed.push_back({ItemKind::keepout, no_net, plane_layer, plane_layer, rectangle({arch_bar_x0, arch_bar_y0, arch_bar_x1, arch_bar_y1}), 0, "arch bar"});
+    const Nm neighbor_left_x = 19 * unit, neighbor_right_x = 21 * unit;
+    const Nm neighbor_y = 10 * unit + unit / 2;
+    const Nm tight_y = 13 * unit;
+    const Nm bridge_y = 14 * unit + unit / 2;
+    const Nm bridge_top_y = 22 * unit + unit / 2;
+    const Nm bridge_outer_left_x = 2 * unit, bridge_outer_right_x = 38 * unit;
+    const Nm bridge_top_left_x = 3 * unit, bridge_top_right_x = 37 * unit;
+    const Nm spacious_y = 16 * unit + 3 * unit / 4;
+    const Nm spacious_left_x = 7 * unit, spacious_right_x = 33 * unit;
+    board.fixed.push_back(pad(0, {left_x, tight_y}, "T.1"));
+    board.fixed.push_back(pad(0, {right_x, tight_y}, "T.2"));
+    board.fixed.push_back(pad(1, {neighbor_left_x, neighbor_y}, "N.1"));
+    board.fixed.push_back(pad(1, {neighbor_right_x, neighbor_y}, "N.2"));
+    board.fixed.push_back(pad(2, {bridge_outer_left_x, bridge_y}, "B.1"));
+    board.fixed.push_back(pad(2, {bridge_outer_right_x, bridge_y}, "B.2"));
+    board.fixed.push_back(pad(2, {bridge_top_left_x, bridge_top_y}, "B.3"));
+    board.fixed.push_back(pad(2, {bridge_top_right_x, bridge_top_y}, "B.4"));
+    board.fixed.push_back(pad(3, {spacious_left_x, spacious_y}, "S.1"));
+    board.fixed.push_back(pad(3, {spacious_right_x, spacious_y}, "S.2"));
+    const double tight_amps = 2.15;
+    const double neighbor_amps = 2.25;
+    const double spacious_amps = 2.30;
+    board.pin_current = {{"T.1", tight_amps}, {"T.2", -tight_amps}, {"N.1", neighbor_amps}, {"N.2", -neighbor_amps}, {"S.1", spacious_amps}, {"S.2", -spacious_amps}};
+    board.validate();
+    const World world(board);
+    const PlanRules rules{clearance, track_width, false};
+    PowerVariant no_relief = power_variant(0);
+    no_relief.relief = false;
+    const PowerPlan baseline = plan_power(world, plane_layer, {0, 1, 2, 3}, power_cell, no_relief, rules);
+    const PowerPlan plan = plan_power(world, plane_layer, {0, 1, 2, 3}, power_cell, power_variant(0), rules);
+    std::string push_text;
+    for (const auto& p : plan.pushes) push_text += "(" + std::to_string(p.first) + "->" + std::to_string(p.second) + ") ";
+    require(!baseline.ample() && baseline.rails.size() == 4 && baseline.rails[0].needed > baseline.rails[0].corridor,
+            "without relief the rail is pinched: " + baseline.summary(board));
+    require(plan.ample(), "micro-pinched rail bridges moat across local_radius to spacious donor: " + plan.summary(board));
+    require(baseline.rails[2].joined == 4, "bridge rail 2 sits cleanly between tight rail 0 and spacious rail 3: " + baseline.summary(board));
+    require(std::any_of(plan.pushes.begin(), plan.pushes.end(), [](const auto& p) { return p.first == 0 && p.second == 3; }),
+            "micro-pinched rail pushes into spacious donor 3 rather than stopping at closer tight neighbor 1; pushes=[" + push_text + "] base=" + baseline.summary(board));
+}
+
 }
 
 int main() {
@@ -138,6 +197,7 @@ int main() {
         crowded_nets_spread();
         plane_pins_take_a_via_site();
         search_follows_the_planned_way();
+        micro_pinch_bridges_moat_to_spacious_donor();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

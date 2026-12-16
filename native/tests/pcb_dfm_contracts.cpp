@@ -400,6 +400,36 @@ void dfm_mid_segment_tjunction_vs_dangling_stub() {
                 format_pcb_dfm_report(bad_res));
 }
 
+void dfm_rotated_oval_silk_over_pad() {
+    const std::string clear_body =
+        " (footprint \"Test:RotOval\" (at 30 30 45)\n"
+        "  (pad \"1\" smd oval (at 0 0 45) (size 3.0 1.4) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_CLK\")))\n"
+        " (gr_line (start 31.0 30.85) (end 31.3 30.85) (stroke (width 0.15)) (layer \"F.SilkS\"))\n"
+        " (gr_line (start 30.85 30.85) (end 30.85 31.2) (stroke (width 0.15)) (layer \"F.SilkS\"))\n";
+    const auto clear_res = check_pcb_dfm(sexpr_loads(wrap_board(clear_body)));
+    require(clear_res.ok && clear_res.silk_over_pad_count == 0,
+            "silk in rotated oval AABB corner but clear of oval + margin must pass: " +
+                format_pcb_dfm_report(clear_res));
+
+    const std::string hit_body =
+        " (footprint \"Test:RotOval\" (at 30 30 45)\n"
+        "  (pad \"1\" smd oval (at 0 0 45) (size 3.0 1.4) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_CLK\")))\n"
+        " (gr_line (start 30.6 30.6) (end 30.6 31.0) (stroke (width 0.15)) (layer \"F.SilkS\"))\n";
+    const auto hit_res = check_pcb_dfm(sexpr_loads(wrap_board(hit_body)));
+    require(!hit_res.ok && hit_res.silk_over_pad_count == 1,
+            "silk encroaching inside rotated oval + margin must fail silk_over_pad: " +
+                format_pcb_dfm_report(hit_res));
+
+    const std::string box_hit_body =
+        " (footprint \"Test:RotOval\" (at 30 30 45)\n"
+        "  (pad \"1\" smd oval (at 0 0 45) (size 3.0 1.4) (layers \"F.Cu\" \"F.Mask\") (net 2 \"SIG_CLK\")))\n"
+        " (gr_rect (start 30.55 30.55) (end 30.75 30.75) (stroke (width 0.15)) (fill solid) (layer \"F.SilkS\"))\n";
+    const auto box_hit_res = check_pcb_dfm(sexpr_loads(wrap_board(box_hit_body)));
+    require(!box_hit_res.ok && box_hit_res.silk_over_pad_count == 1,
+            "filled silk box encroaching inside rotated oval + margin must fail silk_over_pad: " +
+                format_pcb_dfm_report(box_hit_res));
+}
+
 }
 
 int main() {
@@ -414,6 +444,7 @@ int main() {
         dfm_foreign_dam_tiers_and_tht();
         dfm_reference_plane_aware_return_via();
         dfm_mid_segment_tjunction_vs_dangling_stub();
+        dfm_rotated_oval_silk_over_pad();
         std::cout << checks << " PCB microscopic DFM contracts PASS\n";
         return 0;
     } catch (const std::exception& e) {

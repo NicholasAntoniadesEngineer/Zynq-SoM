@@ -3963,6 +3963,282 @@ void post_snap_acute_bend_healing() {
     }
 }
 
+void senses_alone_retry_and_guard_lanes() {
+    using namespace fixture;
+    const int gnd = 0, pwr = 1, sense_a = 2, sense_b = 3, sig0 = 4, sig1 = 5;
+    Board board = make_six_layer_board(gnd, pwr);
+    board.nets = {{"GND", 1}, {"PWR", 1}, {"SENSE_A", 0}, {"SENSE_B", 0}, {"SIG0", 0}, {"SIG1", 0}};
+    const Nm pitch = 500000;
+    const Nm pad_w = 240000;
+    const Nm pad_h = 700000;
+    const Nm base_x = 6 * unit;
+    const Nm top_y = 9 * unit;
+    const Nm bot_y = 12 * unit;
+    for (std::size_t i = 0; i < 8; ++i) {
+        const int top_net = i == 2 ? sense_a : (i == 3 ? sense_b : (i % 2 == 0 ? sig0 : sig1));
+        board.fixed.push_back(rect_pad(top_net, {base_x + static_cast<Nm>(i) * pitch, top_y}, pad_w / 2, pad_h / 2, "U1." + std::to_string(i + 1), 0));
+        board.fixed.push_back(rect_pad(i % 2 == 0 ? gnd : sig1, {base_x + static_cast<Nm>(i) * pitch, bot_y}, pad_w / 2, pad_h / 2, "U1." + std::to_string(i + 9), 0));
+    }
+    const Point r1_pos{8000000, 6200000};
+    const Point r2_pos{8000000, 4200000};
+    board.fixed.push_back(rect_pad(sense_a, r1_pos, sense_pad_half, sense_pad_half, "R1.1", 0));
+    board.fixed.push_back(rect_pad(sense_b, r2_pos, sense_pad_half, sense_pad_half, "R2.1", 0));
+    board.fixed.push_back(rect_pad(gnd, {2 * unit, 2 * unit}, pad_half, pad_half, "J0.1", 0));
+    board.fixed.push_back(rect_pad(pwr, {2 * unit, 14 * unit}, pad_half, pad_half, "J0.2", 0));
+    board.fixed.push_back(rect_pad(sig0, {18 * unit, 14 * unit}, pad_half, pad_half, "J0.3", 0));
+    board.fixed.push_back(rect_pad(sig1, {20 * unit, 14 * unit}, pad_half, pad_half, "J0.4", 0));
+    for (std::size_t layer = 1; layer < board.rules.layers.size(); ++layer) {
+        if (board.rules.layers[layer].kind == LayerKind::signal)
+            board.fixed.push_back(Item{ItemKind::keepout, no_net, layer, layer, rectangle({4500000, 3500000, 12000000, 10000000}), 0, {}, 0});
+    }
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 0, 0, rectangle({4500000, 7200000, 7200000, 7600000}), 0, {}, 0});
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 0, 0, rectangle({7700000, 7200000, 12000000, 7600000}), 0, {}, 0});
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 0, 0, rectangle({4500000, 4800000, 7700000, 5600000}), 0, {}, 0});
+    board.taps = {{"U1.3", "R1.1"}, {"U1.4", "R2.1"}};
+    board.validate();
+
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    setup.senses_alone = true;
+    setup.only = {"SENSE_A", "SENSE_B"};
+    const RunReport run = route_all(world, setup);
+    require(run.nets.size() == 2, "senses_alone with two sensing nets must report both nets");
+    for (const NetOutcome& net_out : run.nets)
+        require(net_out.failure.empty(), "senses_alone retry must route both sensing nets cleanly: " + net_out.failure);
+    std::vector<Item> sense_items;
+    for (const std::size_t id : run.sensed) sense_items.push_back(world.item(id));
+    const CheckReport sense_chk = verify(board, sense_items);
+    require(sense_chk.taps.empty(), "senses_alone must satisfy all Kelvin sense taps: " + sense_chk.summary());
+    const Box sig2_guard{base_x + 4 * pitch - 100000, top_y - pad_h / 2 - 600000, base_x + 4 * pitch + 100000, top_y - pad_h / 2 - 150000};
+    for (const Item& it : sense_items) {
+        if (it.kind == ItemKind::track && it.first == 0)
+            require(!touching(it.shape, rectangle(sig2_guard)), "senses_alone must preserve guard lanes for non-sensing crowded pins");
+    }
+}
+
+void low_current_bulk_tap_neckdown() {
+    using namespace fixture;
+    const int gnd = 0, pwr = 1;
+    Board board = make_six_layer_board(gnd, pwr);
+    board.rules.layers[pwr_layer].kind = LayerKind::signal;
+    board.rules.layers[pwr_layer].plane_net = no_net;
+    board.nets = {{"GND", 1}, {"+5V", 1}};
+    board.nets[static_cast<std::size_t>(pwr)].bulk = true;
+    board.rules.classes[1].clearance = 90000;
+    const Nm sot_pitch = 950000;
+    const Nm sot_pad_w = 600000;
+    const Nm sot_pad_h = 700000;
+    const Nm sot_x = 11 * unit;
+    const Nm sot_y = 8 * unit;
+    for (int col = -1; col <= 1; ++col) {
+        const std::size_t pin_top = static_cast<std::size_t>(5 - col);
+        const std::size_t pin_bot = static_cast<std::size_t>(col + 2);
+        const int top_net = col == 0 ? pwr : gnd;
+        board.fixed.push_back(rect_pad(top_net, {sot_x + static_cast<Nm>(col) * sot_pitch, sot_y}, sot_pad_w / 2, sot_pad_h / 2, "D1." + std::to_string(pin_top), 0));
+        board.fixed.push_back(rect_pad(gnd, {sot_x + static_cast<Nm>(col) * sot_pitch, sot_y + 2400000}, sot_pad_w / 2, sot_pad_h / 2, "D1." + std::to_string(pin_bot), 0));
+    }
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 0, 0, rectangle({sot_x - 1600000, sot_y - 1200000, sot_x + 1600000, sot_y - 450000}), 0, {}, 0});
+    board.fixed.push_back(rect_pad(gnd, {sot_x - 425000, sot_y + 1100000}, 250000, 350000, "G1.1", 0));
+    board.fixed.push_back(rect_pad(gnd, {sot_x + 425000, sot_y + 1100000}, 250000, 350000, "G1.2", 0));
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 1, board.rules.layers.size() - 1, rectangle({sot_x - 1600000, sot_y - 1200000, sot_x + 1600000, sot_y + 1600000}), 0, {}, 0});
+    board.fixed.push_back(rect_pad(pwr, {4 * unit, 14 * unit}, heavy_pad_half / 2, heavy_pad_half / 2, "U1.1", 0));
+    board.fixed.push_back(rect_pad(pwr, {18 * unit, 14 * unit}, heavy_pad_half / 2, heavy_pad_half / 2, "U2.1", 0));
+    board.fixed.push_back(rect_pad(gnd, {2 * unit, 2 * unit}, pad_half, pad_half, "J0.1", 0));
+    board.pin_current = {{"U1.1", 2.0}, {"U2.1", -1.9911}, {"D1.5", -0.0089}};
+    board.validate();
+
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = 50000;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "low-current <50mA bulk-rail single-pin SOT-23 tap must complete: " + run.summary(board));
+    const std::vector<Item> routed = world.routed();
+    const CheckReport check = verify(board, routed);
+    require(check.ok(), "low-current <50mA bulk-rail tap board must pass verify: " + fault_summary(check));
+    bool saw_necked_tap = false;
+    const Box sot_zone{sot_x - 450000, sot_y - 450000, sot_x + 450000, sot_y + 1600000};
+    for (const Item& it : routed) {
+        if (it.kind == ItemKind::track && it.net == pwr && touching(it.shape, rectangle(sot_zone)) && 2 * it.shape.radius < power_width)
+            saw_necked_tap = true;
+    }
+    require(saw_necked_tap, "low-current <50mA single-pin bulk-rail tap must neck down below POWER width through 0.35mm pad gap");
+}
+
+void three_adjacent_same_net_ic_pins_bridge_all_gaps() {
+    using namespace fixture;
+    const int gnd = 0, pwr = 1, vin_pd = 2, aux = 3;
+    Board board = make_six_layer_board(gnd, pwr);
+    board.nets = {{"GND", 1}, {"PWR", 1}, {"+VIN_PD", 0}, {"AUX", 0}};
+    const Nm min_sw = 250000;
+    board.nets[static_cast<std::size_t>(vin_pd)].min_track = min_sw;
+    const Nm pitch = 500000;
+    const Nm pad_w = 240000;
+    const Nm pad_h1 = 700000;
+    const Nm pad_h2 = 660000;
+    const Nm base_x = 6 * unit;
+    const Nm top_y = 6520000;
+    const Nm bot_y = 10520000;
+    for (std::size_t i = 0; i < 6; ++i) {
+        const int n = (i >= 2 && i <= 4) ? vin_pd : (i % 2 == 0 ? gnd : aux);
+        const Nm ph = i == 3 ? pad_h2 : pad_h1;
+        board.fixed.push_back(rect_pad(n, {base_x + static_cast<Nm>(i) * pitch, top_y}, pad_w / 2, ph / 2, "U1." + std::to_string(i + 1), 0));
+        board.fixed.push_back(rect_pad(i % 2 == 0 ? gnd : aux, {base_x + static_cast<Nm>(i) * pitch, bot_y}, pad_w / 2, pad_h1 / 2, "U1." + std::to_string(i + 7), 0));
+    }
+    board.fixed.push_back(rect_pad(vin_pd, {15 * unit, 4 * unit}, pad_half, pad_half, "C1.1", 0));
+    board.fixed.push_back(rect_pad(pwr, {2 * unit, 14 * unit}, pad_half, pad_half, "J0.1", 0));
+    board.validate();
+
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "3-pin adjacent same-net IC run board must complete: " + run.summary(board));
+    const std::vector<Item> routed = world.routed();
+    const CheckReport check = verify(board, routed);
+    require(check.ok(), "3-pin adjacent same-net IC run board must pass verify: " + fault_summary(check));
+    std::map<std::pair<Nm, Nm>, std::vector<Point>> adj;
+    for (const Item& it : routed) {
+        if (it.kind != ItemKind::track || it.net != vin_pd || it.shape.count < 2) continue;
+        require(2 * it.shape.radius >= min_sw, "all +VIN_PD tracks and bridges must satisfy net.min_track");
+        const Point a = it.shape.core[0], b = it.shape.core[1];
+        if (a == b) continue;
+        adj[{a.x, a.y}].push_back(b);
+        adj[{b.x, b.y}].push_back(a);
+    }
+    for (const auto& [vk, nbrs] : adj) {
+        const Point v{vk.first, vk.second};
+        for (std::size_t i = 0; i < nbrs.size(); ++i)
+            for (std::size_t j = i + 1; j < nbrs.size(); ++j) {
+                const __int128 dot = static_cast<__int128>(nbrs[i].x - v.x) * static_cast<__int128>(nbrs[j].x - v.x) +
+                                     static_cast<__int128>(nbrs[i].y - v.y) * static_cast<__int128>(nbrs[j].y - v.y);
+                require(dot <= 0, "3-pin adjacent same-net IC run must bridge orthogonally with zero acute bends");
+            }
+    }
+    const Point pin2{base_x + 2 * pitch, top_y};
+    const Point pin3{base_x + 3 * pitch, top_y};
+    const Point pin4{base_x + 4 * pitch, top_y};
+    const auto stub_tip_of = [&](Point pin) -> std::optional<Point> {
+        Point cur = pin;
+        Point prev = pin;
+        for (std::size_t hops = 0; hops < 4; ++hops) {
+            std::optional<Point> next_pt;
+            for (const Item& it : routed) {
+                if (it.kind != ItemKind::track || it.net != vin_pd || it.first != 0 || it.shape.count < 2) continue;
+                const Point a = it.shape.core[0], b = it.shape.core[1];
+                if (a != cur && b != cur) continue;
+                const Point other = a == cur ? b : a;
+                if (other == prev || other.x != pin.x || other.y >= cur.y) continue;
+                next_pt = other;
+                break;
+            }
+            if (!next_pt) break;
+            prev = cur;
+            cur = *next_pt;
+        }
+        return cur == pin ? std::nullopt : std::optional<Point>{cur};
+    };
+    const std::optional<Point> tip2 = stub_tip_of(pin2);
+    const std::optional<Point> tip3 = stub_tip_of(pin3);
+    const std::optional<Point> tip4 = stub_tip_of(pin4);
+    require(tip2 && tip3 && tip4 && tip2->y == tip3->y && tip3->y == tip4->y, "all 3 adjacent same-net IC pins must share an aligned exit tip line");
+    const auto bridged_between = [&](Point a, Point b) {
+        const Point mid{(a.x + b.x) / 2, (a.y + b.y) / 2};
+        for (const Item& it : routed) {
+            if (it.kind == ItemKind::track && it.net == vin_pd && it.first == 0 && it.shape.count >= 2 &&
+                it.shape.core[0].y == a.y && it.shape.core[1].y == a.y &&
+                touching(disc(mid, 0), capsule(it.shape.core[0], it.shape.core[1], 0)))
+                return true;
+        }
+        return false;
+    };
+    require(bridged_between(*tip2, *tip3) && bridged_between(*tip3, *tip4), "3 consecutive adjacent same-net IC pins must bridge both gaps");
+}
+
+void micro_weld_and_pad_graze_cleanup() {
+    using namespace fixture;
+    const int gnd = 0, pwr = 1, sig = 2;
+    {
+        Board board = make_six_layer_board(gnd, pwr);
+        board.nets = {{"GND", 1}, {"PWR", 1}, {"SIG_WELD", 0}};
+        const Point p_left{5000000, 8000000};
+        const Point deg2_v{8000000, 8000000};
+        const Point p_right{11000000, 8000000};
+        const Point p_branch{8000000, 11000000};
+        const Point near_deg2{8000000, 8020000};
+        board.fixed.push_back(rect_pad(sig, p_left, pad_half, pad_half, "U1.1", 0));
+        board.fixed.push_back(rect_pad(sig, p_right, pad_half, pad_half, "U2.1", 0));
+        board.fixed.push_back(rect_pad(sig, p_branch, pad_half, pad_half, "U3.1", 0));
+        board.fixed.push_back(rect_pad(gnd, {2 * unit, 2 * unit}, pad_half, pad_half, "J0.1", 0));
+        board.fixed.push_back(rect_pad(pwr, {2 * unit, 14 * unit}, pad_half, pad_half, "J0.2", 0));
+        board.validate();
+
+        World world(board);
+        const Nm sr = (track_width + 1) / 2;
+        world.add({ItemKind::track, sig, 0, 0, capsule(p_left, deg2_v, sr), 0, {}, 0});
+        world.add({ItemKind::track, sig, 0, 0, capsule(deg2_v, p_right, sr), 0, {}, 0});
+        world.add({ItemKind::track, sig, 0, 0, capsule(p_branch, near_deg2, sr), 0, {}, 0});
+
+        RunSetup setup;
+        setup.resume = true;
+        setup.tidy = false;
+        setup.search.pitch = search_pitch;
+        const RunReport run = route_all(world, setup);
+        require(run.complete(), "20um degree-1-to-degree-2 weld board must complete: " + run.summary(board));
+        const std::vector<Item> routed = world.routed();
+        const CheckReport check = verify(board, routed);
+        require(check.ok(), "20um degree-1-to-degree-2 weld board must pass verify: " + fault_summary(check));
+        std::map<std::pair<Nm, Nm>, std::vector<Point>> adj;
+        for (const Item& it : routed) {
+            if (it.kind != ItemKind::track || it.net != sig || it.first != 0 || it.shape.count < 2) continue;
+            const Point a = it.shape.core[0], b = it.shape.core[1];
+            if (a == b) continue;
+            adj[{a.x, a.y}].push_back(b);
+            adj[{b.x, b.y}].push_back(a);
+        }
+        for (const auto& [vk, nbrs] : adj) {
+            const Point v{vk.first, vk.second};
+            if (nbrs.size() == 1)
+                require(v == p_left || v == p_right || v == p_branch, "20um vertex weld must leave zero dangling degree-1 track endpoints");
+        }
+    }
+    {
+        Board board = make_six_layer_board(gnd, pwr);
+        board.nets = {{"GND", 1}, {"PWR", 1}, {"SIG_GRAZE", 0}};
+        const Point p_left{5000000, 8000000};
+        const Point pad_c{10000000, 8000000};
+        const Item u2_pad = rect_pad(sig, pad_c, 250000, 300000, "U2.1", 0);
+        const Point graze_end{9685000, 8000000};
+        board.fixed.push_back(rect_pad(sig, p_left, pad_half, pad_half, "U1.1", 0));
+        board.fixed.push_back(u2_pad);
+        board.fixed.push_back(rect_pad(gnd, {2 * unit, 2 * unit}, pad_half, pad_half, "J0.1", 0));
+        board.fixed.push_back(rect_pad(pwr, {2 * unit, 14 * unit}, pad_half, pad_half, "J0.2", 0));
+        board.validate();
+
+        World world(board);
+        world.add({ItemKind::track, sig, 0, 0, capsule(p_left, graze_end, 100000), 0, {}, 0});
+
+        RunSetup setup;
+        setup.resume = true;
+        setup.tidy = false;
+        setup.search.pitch = search_pitch;
+        const RunReport run = route_all(world, setup);
+        require(run.complete(), "65um pad-graze snap board must complete: " + run.summary(board));
+        const std::vector<Item> routed = world.routed();
+        const CheckReport check = verify(board, routed);
+        require(check.ok(), "65um pad-graze snap board must pass verify: " + fault_summary(check));
+        bool anchored_inside = false;
+        for (const Item& it : routed) {
+            if (it.kind != ItemKind::track || it.net != sig || it.first != 0 || it.shape.count < 2) continue;
+            for (const Point ep : {it.shape.core[0], it.shape.core[1]}) {
+                if (touching(disc(ep, 0), u2_pad.shape)) anchored_inside = true;
+                if (ep != p_left) require(touching(disc(ep, 0), u2_pad.shape), "pad-graze endpoint must snap inside pad interior");
+            }
+        }
+        require(anchored_inside, "65um pad-graze termination must anchor cleanly inside pad interior");
+    }
+}
+
 }
 
 int main() {
@@ -4023,6 +4299,10 @@ int main() {
         dead_end_failed_pair_stub_pruning();
         fallback_high_speed_return_via_stitching();
         post_snap_acute_bend_healing();
+        senses_alone_retry_and_guard_lanes();
+        low_current_bulk_tap_neckdown();
+        three_adjacent_same_net_ic_pins_bridge_all_gaps();
+        micro_weld_and_pad_graze_cleanup();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;
