@@ -3018,7 +3018,7 @@ Stubs lay_stubs(World& world, std::vector<State>& states, std::vector<Lane>& lan
                             const Item drilled = via(board, state.job.net, site);
                             const bool fouls = !within(drilled.shape, board.outline, board.rules.edge_clearance) || world.conflict(drilled).has_value() ||
                                                !world.pierces_safely(drilled) || !world.has_pad_mask_dam(drilled, dam, vip_inset) ||
-                                               !via_vip_inset_ok(world, drilled) || (state.job.plane && !world.pours_admit(drilled));
+                                               !via_vip_inset_ok(world, drilled) || !world.pours_admit(drilled);
                             if (fouls) continue;
                             bool site_lands = false;
                             for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {

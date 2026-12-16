@@ -832,14 +832,20 @@ bool World::split_pours_admit(const Item& drilled) const {
     const auto in_outline = [&](Point p) {
         return p.x >= board_.outline.x0 && p.x <= board_.outline.x1 && p.y >= board_.outline.y0 && p.y <= board_.outline.y1;
     };
+    const PourGuard& pg = guard();
     for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
         const Layer& on = board_.rules.layers[layer];
         if (on.kind != LayerKind::plane || on.regions.empty()) continue;
+        if (on.regions.size() == 1 && board_.references.count(on.regions[0].net) != 0) continue;
+        bool has_unguarded = false;
         Nm gap = 0, least = 0;
         for (const Region& region : on.regions) {
+            if (region.net == drilled.net || board_.references.count(region.net) != 0 || pg.guards(layer, region.net)) continue;
+            has_unguarded = true;
             gap = std::max(gap, region.clearance);
             least = std::max(least, region.least);
         }
+        if (!has_unguarded) continue;
         const Nm reach = gap + least / 2;
         const Nm margin = least / 2;
         const Nm far = dr + reach + static_cast<Nm>(constants::island_cell.value);
@@ -879,7 +885,7 @@ bool World::split_pours_admit(const Item& drilled) const {
             const std::optional<std::size_t> region = on.pour_at(point, grid);
             if (!region) continue;
             const Region& reg = on.regions[*region];
-            if (reg.net == drilled.net) continue;
+            if (reg.net == drilled.net || board_.references.count(reg.net) != 0 || pg.guards(layer, reg.net)) continue;
             const Nm rmargin = reg.least / 2;
             const Nm rreach = reg.clearance + rmargin;
             bool solid = true;

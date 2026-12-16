@@ -45,6 +45,11 @@ public:
     bool admits(const Item& drilled);
     bool quiet(const Item& drilled);
     bool holds(int net);
+    bool guards(std::size_t layer, int net) const {
+        for (const Pour& pour : pours_)
+            if (pour.layer == layer && pour.net == net) return true;
+        return false;
+    }
     void verify_caches(bool verify) { verify_ = verify; }
     std::size_t pours() const { return pours_.size(); }
     const std::vector<std::string>& lonely() const { return lonely_; }
