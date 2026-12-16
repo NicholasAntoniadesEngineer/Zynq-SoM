@@ -1,7 +1,9 @@
+#include "schgen/route_ampacity.hpp"
 #include "schgen/route_board.hpp"
 #include "schgen/route_branch.hpp"
 #include "schgen/route_check.hpp"
 #include "schgen/route_global.hpp"
+#include "schgen/route_guard.hpp"
 #include "schgen/route_power.hpp"
 #include "schgen/route_search.hpp"
 
@@ -321,6 +323,112 @@ void non_bound_signal_prefers_solid_plane_in_global_plan() {
             "non-bound signal global plan must detour onto solid-reference B.Cu instead of crossing split under F.Cu");
 }
 
+void pour_guard_protects_multipin_part_draw_beside_larger_sink() {
+    using namespace fixture;
+    Board board = board_of(3, true);
+    const int rail = 0, sig = 1;
+    const Nm inner_cu = 17500, least = unit / 4;
+    const Nm reg_via_pad = 65 * unit / 100, reg_via_drill = 3 * unit / 10;
+    const double pin_amps = 0.11, tvs_amps = 1.5, feed_amps = 2.05;
+    const Nm pin_need = width_for(pin_amps, inner_cu, true);
+    const Nm part_need = width_for(5 * pin_amps, inner_cu, true);
+    require(pin_need <= least && part_need > least, "single 0.11 A pin is below least while 5 x 0.11 A aggregate exceeds least");
+    const Nm part_corridor = part_need + unit / 2;
+    const Nm mid_y = 15 * unit;
+    board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+    Layer& plane = board.rules.layers[plane_layer];
+    plane = Layer{"plane", LayerKind::plane, rail};
+    plane.copper = inner_cu;
+    plane.regions = {
+        Region{rail,
+               {{2 * unit, 8 * unit}, {18 * unit, 8 * unit}, {18 * unit, mid_y - part_corridor / 2},
+                {38 * unit, mid_y - part_corridor / 2}, {38 * unit, mid_y + part_corridor / 2},
+                {18 * unit, mid_y + part_corridor / 2}, {18 * unit, 22 * unit}, {2 * unit, 22 * unit}},
+               1, clearance, least}
+    };
+    board.fixed = {
+        pad(rail, {5 * unit, mid_y}, "F.1"),
+        pad(rail, {12 * unit, mid_y}, "D3001.1"),
+        pad(rail, {30 * unit, mid_y}, "U3001.1"),
+        pad(rail, {31 * unit, mid_y}, "U3001.2"),
+        pad(rail, {32 * unit, mid_y}, "U3001.3"),
+        pad(rail, {33 * unit, mid_y}, "U3001.6"),
+        pad(rail, {34 * unit, mid_y}, "U3001.7"),
+    };
+    board.pin_current = {
+        {"F.1", feed_amps},
+        {"D3001.1", -tvs_amps},
+        {"U3001.1", -pin_amps},
+        {"U3001.2", -pin_amps},
+        {"U3001.3", -pin_amps},
+        {"U3001.6", -pin_amps},
+        {"U3001.7", -pin_amps},
+    };
+    board.validate();
+    const World world(board);
+    PourGuard pg(world, {plane_layer}, true);
+    pg.verify_caches(true);
+    const Item choking_via = via(board, sig, {24 * unit, mid_y});
+    require(!pg.admits(choking_via) && !world.pours_admit(choking_via),
+            "5 x 0.11 A multi-pin IC draw beside a closer 1.5 A sink rejects a foreign via narrowing its corridor below width_for(0.55 A)");
+    const Item safe_via = via(board, sig, {24 * unit, 20 * unit});
+    require(pg.admits(safe_via) && world.pours_admit(safe_via),
+            "foreign via outside the multi-pin IC corridor is admitted");
+}
+
+void pour_guard_protects_low_current_pour_connectivity() {
+    using namespace fixture;
+    Board board = board_of(3, true);
+    const int rail = 0, sig = 1;
+    const Nm inner_cu = 17500, least = unit / 4;
+    const double tiny_amps = 0.006;
+    require(width_for(tiny_amps, inner_cu, true) <= least, "0.006 A width sits below least");
+    const Nm y0 = 14 * unit, y1 = 15 * unit + 2 * unit / 10, mid_y = (y0 + y1) / 2;
+    Layer& plane = board.rules.layers[plane_layer];
+    plane = Layer{"plane", LayerKind::plane, rail};
+    plane.copper = inner_cu;
+    plane.regions = {
+        Region{rail, {{2 * unit, y0}, {38 * unit, y0}, {38 * unit, y1}, {2 * unit, y1}}, 1, clearance, least}
+    };
+    board.fixed = {pad(rail, {5 * unit, mid_y}, "F.1"), pad(rail, {35 * unit, mid_y}, "D.1")};
+    board.pin_current = {{"F.1", tiny_amps}, {"D.1", -tiny_amps}};
+    board.validate();
+    World world(board);
+    PourGuard pg(world, {plane_layer}, true);
+    pg.verify_caches(true);
+    require(pg.guards(plane_layer, rail), "low-current non-reference pour stays registered in PourGuard");
+    const Item first_via = via(board, sig, {20 * unit, y0 + 3 * unit / 10});
+    require(pg.admits(first_via) && world.pours_admit(first_via), "first foreign via leaving open strip is admitted");
+    const std::size_t mark = world.mark();
+    world.add(first_via);
+    const Item second_via = via(board, sig, {20 * unit, y1 + unit / 20});
+    require(!pg.admits(second_via) && !world.pours_admit(second_via),
+            "second foreign via outside pour edge and eclipsed by first via is rejected when it severs low-current pour");
+    world.rollback(mark);
+    require(pg.admits(second_via) && world.pours_admit(second_via),
+            "after ripping up first via, cache invalidation restores admission of second via");
+
+    Board cap_board = board;
+    cap_board.fixed = {
+        pad(rail, {5 * unit, mid_y}, "F.1"),
+        pad(rail, {12 * unit, mid_y}, "D.1"),
+        pad(rail, {35 * unit, mid_y}, "C1.1"),
+    };
+    cap_board.validate();
+    World cap_world(cap_board);
+    PourGuard cap_pg(cap_world, {plane_layer}, true);
+    cap_pg.verify_caches(true);
+    const Item pinch_a = via(cap_board, sig, {25 * unit, y0 + 3 * unit / 10});
+    const Item pinch_b = via(cap_board, sig, {25 * unit, y1 + unit / 20});
+    cap_world.add(pinch_a);
+    require(cap_pg.admits(pinch_b), "before 0 A cap via lands, severing the empty tail beyond D.1 is admitted");
+    const std::size_t cap_mark = cap_world.mark();
+    cap_world.add(via(cap_board, rail, {35 * unit, mid_y}));
+    require(!cap_pg.admits(pinch_b), "once 0 A cap via lands in pour island, severing it from feeder is rejected");
+    cap_world.rollback(cap_mark);
+    require(cap_pg.admits(pinch_b), "after ripping up 0 A cap via, severing empty tail is admitted again");
+}
+
 }
 
 int main() {
@@ -333,6 +441,8 @@ int main() {
         branch_amps_peels_pad_grazing_ears();
         split_plane_neck_rejects_severing_foreign_via();
         non_bound_signal_prefers_solid_plane_in_global_plan();
+        pour_guard_protects_multipin_part_draw_beside_larger_sink();
+        pour_guard_protects_low_current_pour_connectivity();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

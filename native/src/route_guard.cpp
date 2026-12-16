@@ -28,6 +28,9 @@ constexpr std::uint8_t cell_used = static_cast<std::uint8_t>(cell_open << 1u);
 constexpr std::uint8_t cell_lim_start = static_cast<std::uint8_t>(cell_used << 1u);
 constexpr std::uint8_t cell_lim_end = static_cast<std::uint8_t>(cell_lim_start << 1u);
 constexpr std::uint8_t cell_sink = static_cast<std::uint8_t>(cell_lim_end << 1u);
+constexpr std::uint8_t role_feed = 1u;
+constexpr std::uint8_t role_draw = 2u;
+constexpr std::uint8_t role_anchor = static_cast<std::uint8_t>(std::uint8_t{1} << 2u);
 constexpr std::size_t touch_mask_overflow = static_cast<std::size_t>(std::numeric_limits<std::uint64_t>::digits - 1);
 constexpr std::uint64_t touch_overflow_bit = std::uint64_t{1} << touch_mask_overflow;
 
@@ -360,7 +363,7 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
             pour.sides.assign(picture.copper.size(), 0);
             pour.pin_role.assign(picture.copper.size(), 0);
             for (const Pin& pin : pour.pins) {
-                const std::uint8_t bit = pin.amps > 0 ? std::uint8_t{1} : (pin.amps < 0 ? std::uint8_t{2} : std::uint8_t{0});
+                const std::uint8_t bit = pin.amps > 0 ? role_feed : (pin.amps < 0 ? role_draw : std::uint8_t{0});
                 if (bit == 0) continue;
                 for (const std::size_t at : pin.cells) pour.pin_role[at] |= bit;
             }
@@ -401,7 +404,30 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
                 judge({feed}, draw_pins, std::min(std::abs(pour.pins[feed].amps), drawn), CutKind::feed, pour.pins[feed].pads.empty() ? std::size_t{0} : pour.pins[feed].pads.front());
             for (const std::size_t draw : draw_pins)
                 judge(feed_pins, {draw}, std::min(std::abs(pour.pins[draw].amps), fed), CutKind::draw, pour.pins[draw].pads.empty() ? std::size_t{0} : pour.pins[draw].pads.front());
-            if (pour.judges.empty()) continue;
+            const auto add_part_judges = [&](const std::vector<std::size_t>& side_pins, CutKind kind, bool is_feed) {
+                std::map<std::string, std::vector<std::size_t>> by_part;
+                for (const std::size_t idx : side_pins) {
+                    if (pour.pins[idx].pads.empty()) continue;
+                    const std::string& owner = world_.item(pour.pins[idx].pads.front()).owner;
+                    const std::size_t dot = owner.find('.');
+                    if (dot == std::string::npos || dot == 0) continue;
+                    by_part[owner.substr(0, dot)].push_back(idx);
+                }
+                for (const auto& [part, group] : by_part) {
+                    if (group.size() < 2) continue;
+                    double part_amps = 0.0;
+                    std::size_t min_pad_id = std::numeric_limits<std::size_t>::max();
+                    for (const std::size_t idx : group) {
+                        part_amps += std::abs(pour.pins[idx].amps);
+                        for (const std::size_t pad_id : pour.pins[idx].pads) min_pad_id = std::min(min_pad_id, pad_id);
+                    }
+                    if (min_pad_id == std::numeric_limits<std::size_t>::max()) min_pad_id = 0;
+                    if (is_feed) judge(group, draw_pins, std::min(part_amps, drawn), kind, min_pad_id);
+                    else judge(feed_pins, group, std::min(part_amps, fed), kind, min_pad_id);
+                }
+            };
+            add_part_judges(feed_pins, CutKind::part_feed, true);
+            add_part_judges(draw_pins, CutKind::part_draw, false);
             for (std::size_t one = 0; one < pour.judges.size(); ++one)
                 for (std::size_t earlier = 0; earlier < one && !pour.judges[one].twin; ++earlier) {
                     const Judge& first = pour.judges[earlier];
@@ -645,8 +671,9 @@ void PourGuard::share(const Pour& pour, Judge& judge) const {
     rooms(judge.to, judge.sink_room);
 }
 
-bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& pin_changed) const {
+bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& pin_changed, bool& anchors_changed) const {
     pin_changed.assign(pour.pins.size(), 0);
+    anchors_changed = false;
     const Board& board = world_.board();
     const std::vector<PourLoad> loads = loads_of(pour.net, true);
     std::map<std::size_t, const PourLoad*> holding;
@@ -655,15 +682,19 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
     const Islands& islands = *island_refs_.at(pour.layer);
     const Nm coarse = static_cast<Nm>(constants::current_cell.value);
     const ViaKind& kind = board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(pour.net)].net_class].via];
+    std::unordered_set<const Item*> pin_drills;
     bool changed = false;
     for (std::size_t pin_idx = 0; pin_idx < pour.pins.size(); ++pin_idx) {
         Pin& pin = pour.pins[pin_idx];
         if (pin.settled) continue;
         std::vector<std::size_t> landed;
         std::size_t count = 0;
+        double target_amps = std::abs(pin.amps);
         const auto found = holding.find(pin.pads.front());
-        if (found != holding.end())
+        if (found != holding.end()) {
+            target_amps = std::max(target_amps, std::abs(found->second->amps));
             for (const Item* item : found->second->drills) {
+                pin_drills.insert(item);
                 if (item->first > pour.layer || pour.layer > item->last) continue;
                 const std::vector<std::size_t> under = islands.under(*item);
                 if (std::find(under.begin(), under.end(), pour.island) == under.end()) continue;
@@ -671,7 +702,8 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
                 const std::vector<std::size_t> cells = marked(pour.picture, item->shape, coarse);
                 landed.insert(landed.end(), cells.begin(), cells.end());
             }
-        const bool whole = count >= vias_for(std::abs(pin.amps), kind.drill);
+        }
+        const bool whole = count >= vias_for(target_amps, kind.drill);
         if (!whole) landed.insert(landed.end(), pin.band.begin(), pin.band.end());
         std::sort(landed.begin(), landed.end());
         landed.erase(std::unique(landed.begin(), landed.end()), landed.end());
@@ -683,13 +715,38 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
         pin_changed[pin_idx] = 1;
         changed = true;
     }
+    std::vector<std::vector<std::size_t>> new_anchors;
+    for (const Join& join : pour.joins) {
+        if (!join.applied) continue;
+        const Item& item = world_.item(join.id);
+        if (!drilled_item(item) || item.first > pour.layer || pour.layer > item.last) continue;
+        if (pin_drills.count(&item) != 0) continue;
+        const std::vector<std::size_t> under = islands.under(item);
+        if (std::find(under.begin(), under.end(), pour.island) == under.end()) continue;
+        std::vector<std::size_t> cells = marked(pour.picture, item.shape, coarse);
+        if (cells.empty()) continue;
+        std::sort(cells.begin(), cells.end());
+        cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
+        new_anchors.push_back(std::move(cells));
+    }
+    if (new_anchors != pour.anchors) {
+        for (const std::vector<std::size_t>& anchor : pour.anchors)
+            for (const std::size_t at : anchor) moved[at] = 1;
+        for (const std::vector<std::size_t>& anchor : new_anchors)
+            for (const std::size_t at : anchor) moved[at] = 1;
+        pour.anchors = std::move(new_anchors);
+        anchors_changed = true;
+        changed = true;
+    }
     if (changed) {
         pour.pin_role.assign(pour.picture.copper.size(), 0);
         for (const Pin& pin : pour.pins) {
-            const std::uint8_t bit = pin.amps > 0 ? std::uint8_t{1} : (pin.amps < 0 ? std::uint8_t{2} : std::uint8_t{0});
+            const std::uint8_t bit = pin.amps > 0 ? role_feed : (pin.amps < 0 ? role_draw : std::uint8_t{0});
             if (bit == 0) continue;
             for (const std::size_t at : pin.cells) pour.pin_role[at] |= bit;
         }
+        for (const std::vector<std::size_t>& anchor : pour.anchors)
+            for (const std::size_t at : anchor) pour.pin_role[at] |= role_anchor;
     }
     return changed;
 }
@@ -735,7 +792,8 @@ void PourGuard::refresh(Pour& pour) {
         joined = true;
     }
     std::vector<char> pin_changed;
-    const bool landed = joined && reland(pour, moved, pin_changed);
+    bool anchors_changed = false;
+    const bool landed = joined && reland(pour, moved, pin_changed, anchors_changed);
     for (Hole& hole : pour.holes) {
         const bool live = world_.present(hole.id);
         if (live == hole.applied) continue;
@@ -841,7 +899,7 @@ void PourGuard::refresh(Pour& pour) {
                 }
             }
         }
-        forget(pour, before, moved, changed);
+        forget(pour, before, moved, changed, pour.judges.empty() || anchors_changed);
     }
     if (joined && pour.parallel) {
         std::set<std::size_t> affected_groups;
@@ -856,7 +914,15 @@ void PourGuard::refresh(Pour& pour) {
     }
 }
 
-void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed) const {
+void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed, bool full_reset) const {
+    if (full_reset) {
+        for (Tile& tile : pour.tiles) {
+            tile.verdicts.clear();
+            tile.block_safe.clear();
+            tile.cuts.clear();
+        }
+        return;
+    }
     for (const Flow& old : before)
         if (old.flow != pour.judges[old.index].flow) {
             for (Tile& tile : pour.tiles) {
@@ -1206,19 +1272,26 @@ bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size
         work.holed[at] = cut_tag;
         if (pour.pin_role[at] != 0) hits_pin = true;
     }
+    const auto has_open_outside_cut = [&](const std::vector<std::size_t>& target) -> bool {
+        bool had_open = false, stays_open = false;
+        for (const std::size_t at : target) {
+            if (!picture.copper[at] || pour.blocked[at] > 0) continue;
+            had_open = true;
+            if (work.holed[at] != cut_tag) {
+                stays_open = true;
+                break;
+            }
+        }
+        return !had_open || stays_open;
+    };
     if (hits_pin) {
         for (const Pin& pin : pour.pins) {
             if (pin.amps == 0 || pin.cells.empty()) continue;
-            bool had_open = false, stays_open = false;
-            for (const std::size_t at : pin.cells) {
-                if (!picture.copper[at] || pour.blocked[at] > 0) continue;
-                had_open = true;
-                if (work.holed[at] != cut_tag) {
-                    stays_open = true;
-                    break;
-                }
-            }
-            if (had_open && !stays_open) return false;
+            if (!has_open_outside_cut(pin.cells)) return false;
+        }
+        for (const std::vector<std::size_t>& anchor : pour.anchors) {
+            if (anchor.empty()) continue;
+            if (!has_open_outside_cut(anchor)) return false;
         }
     }
     const std::uint32_t rim_tag = reserve_stamps(1);
@@ -1332,8 +1405,8 @@ bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size
         }
     }
     if (distinct == 1 || !any_exhausted_pin) return true;
-    const auto pin_in_surviving = [&](const Pin& pin) {
-        for (const std::size_t at : pin.cells) {
+    const auto cells_in_surviving = [&](const std::vector<std::size_t>& target) {
+        for (const std::size_t at : target) {
             if (!picture.copper[at] || pour.blocked[at] > 0) continue;
             const std::uint32_t tag = work.holed[at];
             if (tag == cut_cur) continue;
@@ -1341,13 +1414,30 @@ bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size
         }
         return false;
     };
+    const auto cells_in_comp = [&](const std::vector<std::size_t>& target, std::uint32_t comp) {
+        for (const std::size_t at : target) {
+            if (!picture.copper[at] || pour.blocked[at] > 0) continue;
+            const std::uint32_t tag = work.holed[at];
+            if (tag >= base_tag && find_root(tag - base_tag) == comp) return true;
+        }
+        return false;
+    };
     bool surviving_holds_all = (alive == 1);
     if (surviving_holds_all) {
         for (const Pin& pin : pour.pins) {
             if (pin.amps == 0 || pin.cells.empty()) continue;
-            if (!pin_in_surviving(pin)) {
+            if (!cells_in_surviving(pin.cells)) {
                 surviving_holds_all = false;
                 break;
+            }
+        }
+        if (surviving_holds_all) {
+            for (const std::vector<std::size_t>& anchor : pour.anchors) {
+                if (anchor.empty()) continue;
+                if (!cells_in_surviving(anchor)) {
+                    surviving_holds_all = false;
+                    break;
+                }
             }
         }
         if (surviving_holds_all) return true;
@@ -1357,18 +1447,18 @@ bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size
         bool holds_all = true;
         for (const Pin& pin : pour.pins) {
             if (pin.amps == 0 || pin.cells.empty()) continue;
-            bool in_comp = false;
-            for (const std::size_t at : pin.cells) {
-                if (!picture.copper[at] || pour.blocked[at] > 0) continue;
-                const std::uint32_t tag = work.holed[at];
-                if (tag >= base_tag && find_root(tag - base_tag) == c) {
-                    in_comp = true;
-                    break;
-                }
-            }
-            if (!in_comp) {
+            if (!cells_in_comp(pin.cells, c)) {
                 holds_all = false;
                 break;
+            }
+        }
+        if (holds_all) {
+            for (const std::vector<std::size_t>& anchor : pour.anchors) {
+                if (anchor.empty()) continue;
+                if (!cells_in_comp(anchor, c)) {
+                    holds_all = false;
+                    break;
+                }
             }
         }
         if (holds_all) return true;

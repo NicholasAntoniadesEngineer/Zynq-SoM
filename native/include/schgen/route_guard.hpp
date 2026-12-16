@@ -56,7 +56,7 @@ public:
     std::vector<PourShortfall> shortfalls(Nm spare) const;
 
 private:
-    enum class CutKind : std::uint8_t { total, feed, draw };
+    enum class CutKind : std::uint8_t { total, feed, draw, part_feed, part_draw };
     struct ParallelLeg {
         std::size_t pour = 0, judge = 0;
         Nm full_need = 0;
@@ -148,6 +148,7 @@ private:
         std::vector<Judge> judges;
         std::vector<Hole> holes;
         std::vector<Pin> pins;
+        std::vector<std::vector<std::size_t>> anchors;
         std::vector<Join> joins;
         std::vector<Tile> tiles;
         Nm tile_columns = 0, tile_rows = 0;
@@ -195,14 +196,14 @@ private:
 
     void discover();
     std::vector<PourLoad> loads_of(int net, bool routed) const;
-    bool reland(Pour& pour, std::vector<char>& moved, std::vector<char>& pin_changed) const;
+    bool reland(Pour& pour, std::vector<char>& moved, std::vector<char>& pin_changed, bool& anchors_changed) const;
     void place(const Pour& pour, Judge& judge) const;
     void share(const Pour& pour, Judge& judge) const;
     bool touches(const Pour& pour, const Item& drilled) const;
     bool settle(Pour& pour);
     Tile& tile_of(Pour& pour, const Site& key) const;
     void refresh(Pour& pour);
-    void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed) const;
+    void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed, bool full_reset) const;
     bool keeps(const Pour& pour, const std::vector<std::size_t>& cells);
     bool keeps(const Pour& pour, const Item& drilled);
     bool keeps_zero_reroute(const Pour& pour, const std::vector<std::size_t>& cells);
