@@ -1083,6 +1083,8 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
             } else if (role.loop_capacitor && bridges_power_plane) {
                 if (claim.role == "bypass") claim.hot_tier = LoopTier::input_cap;
                 else if (claim.role == "reservoir") claim.hot_tier = LoopTier::output_cap;
+            } else if (role.loop_capacitor && claim.role == "bypass") {
+                claim.hot_tier = LoopTier::local_bypass;
             }
         } else if (loop_inductor[claim.owner] != 0 && part.part_class == PartClass::capacitor && role.loop_capacitor) {
             claim.hot_tier = LoopTier::output_cap;

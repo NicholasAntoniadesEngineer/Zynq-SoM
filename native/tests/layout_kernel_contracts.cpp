@@ -4753,11 +4753,12 @@ void buck_loop_tier_classification_and_cboot_sw_pull() {
     require(primary_tier("C_BOOT") == LoopTier::boot_cap, "bootstrap cap gets LoopTier::boot_cap");
     require(primary_tier("C_BULK") == LoopTier::output_cap,
             "bulk power reservoir cap gets LoopTier::output_cap below boot_cap");
-    require(primary_tier("C_BIAS") == LoopTier::standard,
-            "signal-pin bypass cap gets LoopTier::standard below boot_cap");
-    require(LoopTier::input_cap > LoopTier::boot_cap && LoopTier::boot_cap > LoopTier::output_cap &&
+    require(primary_tier("C_BIAS") == LoopTier::local_bypass,
+            "signal-pin bypass cap gets LoopTier::local_bypass above output_cap");
+    require(LoopTier::sw_inductor > LoopTier::boot_cap && LoopTier::boot_cap > LoopTier::input_cap &&
+                LoopTier::input_cap > LoopTier::local_bypass && LoopTier::local_bypass > LoopTier::output_cap &&
                 LoopTier::output_cap > LoopTier::standard,
-            "LoopTier ordering puts boot_cap strictly above bulk reservoir and signal-pin bypass");
+            "LoopTier ordering puts boot_cap above input_cap and local_bypass above bulk reservoir");
     const std::size_t cboot = part_id("C_BOOT");
     const std::size_t u1 = part_id("U1");
     const std::size_t l1 = part_id("L1");
@@ -4862,11 +4863,12 @@ void boot_cap_multipin_attract_evicts_lower_tier_not_input_cap() {
                     "boot_cap evicts lower-tier bulk cap when multi-pin Euclidean distance strictly improves even without seat.within");
         } else {
             require(kernel.placement()[2].at == prime_slot,
-                    "boot_cap never evicts higher-tier input_cap");
+                    "boot_cap never evicts higher-tier sw_inductor");
         }
     };
     run_eviction_case(LoopTier::output_cap, true);
-    run_eviction_case(LoopTier::input_cap, false);
+    run_eviction_case(LoopTier::input_cap, true);
+    run_eviction_case(LoopTier::sw_inductor, false);
 }
 
 void construct_owned_rotates_movable_regulator_ic_for_sw_inductor() {

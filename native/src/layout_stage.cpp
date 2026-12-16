@@ -1220,7 +1220,7 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel, Nm pitch) {
         if (problem.parts[part].part_class != PartClass::capacitor) return false;
         for (const PadGap* rule : member_rules[part])
             if (rule->hot_tier == LoopTier::input_cap || rule->hot_tier == LoopTier::boot_cap ||
-                rule->hot_tier == LoopTier::output_cap)
+                rule->hot_tier == LoopTier::local_bypass || rule->hot_tier == LoopTier::output_cap)
                 return true;
         if (owner_of[part]) {
             const Part& own_part = problem.parts[*owner_of[part]];

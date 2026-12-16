@@ -122,7 +122,7 @@ enum class Sense : std::uint8_t { at_most, at_least };
 
 enum class GroupMeasure : std::uint8_t { hull_gap, centre_distance };
 
-enum class LoopTier : std::uint8_t { standard, output_cap, boot_cap, input_cap, sw_inductor };
+enum class LoopTier : std::uint8_t { standard, output_cap, local_bypass, input_cap, boot_cap, sw_inductor };
 
 struct PadGap {
     std::size_t anchor = 0, member = 0;
