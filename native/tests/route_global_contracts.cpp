@@ -286,6 +286,41 @@ void split_plane_neck_rejects_severing_foreign_via() {
             "foreign via well outside the split-plane neck is admitted");
 }
 
+void non_bound_signal_prefers_solid_plane_in_global_plan() {
+    using namespace fixture;
+    Board board = board_of(4, false);
+    const Nm outer_cu = 35000, inner_cu = 17500, core = 100000, bulk_gap = 500000;
+    const int sig = 0, rail_a = 1, rail_b = 2, gnd = 3;
+    board.nets = {{"SIG", 0, false}, {"RAIL_A", 0, false}, {"RAIL_B", 0, false}, {"GND", 0, false}};
+    board.references = {gnd};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, core},
+        {"In1.Cu", LayerKind::plane, rail_a,
+         {
+             {rail_a, {{unit, unit}, {wall_x - unit, unit}, {wall_x - unit, 29 * unit}, {unit, 29 * unit}}, 0, clearance, track_width, 0},
+             {rail_b, {{wall_x + unit, unit}, {39 * unit, unit}, {39 * unit, 29 * unit}, {wall_x + unit, 29 * unit}}, 0, clearance, track_width, 0},
+         },
+         {}, inner_cu, bulk_gap},
+        {"In2.Cu", LayerKind::plane, gnd,
+         {{gnd, {{0, 0}, {40 * unit, 0}, {40 * unit, 30 * unit}, {0, 30 * unit}}, 0, clearance, track_width, 0}},
+         {}, inner_cu, core},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, 0},
+    };
+    board.fixed = {pad(sig, {left_x, first_y}, "U1.1", 0, 0), pad(sig, {right_x, first_y}, "U2.1", 0, 0)};
+    board.validate();
+    require(board.reference_of(0) == std::optional<std::size_t>{1} && board.reference_of(3) == std::optional<std::size_t>{2},
+            "F.Cu must reference split In1.Cu and B.Cu must reference solid In2.Cu");
+    const World world(board);
+    const GlobalPlan gp = plan_global(world, {{sig, false, {{{left_x, first_y}, 0, 0}, {{right_x, first_y}, 0, 0}}, track_width, clearance, 1, false}}, via_length);
+    const std::vector<std::uint32_t>* way = gp.guide.way_of(sig);
+    require(way != nullptr && !way->empty(), "global plan must produce a guide for non-bound signal");
+    const std::optional<std::uint32_t> split_node = gp.guide.node_of({wall_x, first_y}, 0);
+    const std::optional<std::uint32_t> solid_node = gp.guide.node_of({wall_x, first_y}, 3);
+    require(split_node && solid_node, "mid-board nodes must resolve on F.Cu and B.Cu");
+    require(!std::binary_search(way->begin(), way->end(), *split_node) && std::binary_search(way->begin(), way->end(), *solid_node),
+            "non-bound signal global plan must detour onto solid-reference B.Cu instead of crossing split under F.Cu");
+}
+
 }
 
 int main() {
@@ -297,6 +332,7 @@ int main() {
         rectangular_pth_drill_center_clearance();
         branch_amps_peels_pad_grazing_ears();
         split_plane_neck_rejects_severing_foreign_via();
+        non_bound_signal_prefers_solid_plane_in_global_plan();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

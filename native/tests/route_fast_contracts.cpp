@@ -4487,6 +4487,173 @@ void coupled_pair_dead_tail_trimmed_and_vip_min_inset() {
     }
 }
 
+void hot_loop_wide_inductor_pad_bridges_adjacent_shunt_cap() {
+    using namespace fixture;
+    const int gnd = 0, vout = 1, sw = 2;
+    Board board = make_six_layer_board(gnd, vout);
+    board.nets = {{"GND", 1}, {"+3V3", 1}, {"SW", 1}};
+    board.rules.layers[pwr_layer].regions = {
+        Region{vout, {{guard_inset, guard_inset}, {board_w - guard_inset, guard_inset}, {board_w - guard_inset, board_h - guard_inset}, {guard_inset, board_h - guard_inset}}, 1, power_clear, power_width}
+    };
+    const Nm ind_half_w = 38 * unit / 10;
+    const Nm ind_half_h = 15 * unit / 10;
+    const Nm ind_x = 8 * unit;
+    const Nm cap_x = 13 * unit;
+    board.fixed.push_back(rect_pad(sw, {2 * unit, power_y}, pad_half, ind_half_h, "L1.1", 0));
+    board.fixed.push_back(rect_pad(vout, {ind_x, power_y}, ind_half_w, ind_half_h, "L1.2", 0));
+    board.fixed.push_back(rect_pad(vout, {cap_x, power_y}, cap_pad_half, cap_pad_half, "C1.1", 0));
+    board.fixed.push_back(rect_pad(gnd, {cap_x, power_y + 2 * unit}, cap_pad_half, cap_pad_half, "C1.2", 0));
+    board.fixed.push_back(rect_pad(vout, {20 * unit, power_y}, pwr_pad_half, pwr_pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(sw, {2 * unit, power_y + 3 * unit}, pad_half, pad_half, "U3.1", 0));
+    board.pin_current["L1.2"] = kelvin_amps;
+    board.pin_current["U2.1"] = -kelvin_amps;
+    board.validate();
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "wide inductor hot-loop board must complete: " + run.summary(board));
+    const std::vector<Item> routed = world.routed();
+    const CheckReport check = verify(board, routed);
+    require(check.ok(), "wide inductor hot-loop board must pass verify: " + fault_summary(check));
+    std::vector<Item> surface{board.fixed[1], board.fixed[2]};
+    bool cap_has_plane_via = false;
+    for (const Item& it : routed) {
+        if (it.net != vout) continue;
+        if (it.kind == ItemKind::track && it.first == 0) surface.push_back(it);
+        if (it.kind == ItemKind::via && touching(it.shape, board.fixed[2].shape)) cap_has_plane_via = true;
+    }
+    std::vector<char> vis(surface.size(), 0);
+    std::vector<std::size_t> q{0};
+    vis[0] = 1;
+    for (std::size_t qi = 0; qi < q.size(); ++qi)
+        for (std::size_t j = 0; j < surface.size(); ++j)
+            if (!vis[j] && touching(surface[q[qi]].shape, surface[j].shape)) {
+                vis[j] = 1;
+                q.push_back(j);
+            }
+    require(vis[1] != 0, "wide 7.6 mm inductor pad L1.2 (center-to-center 5 mm > 4 mm, edge gap 0.9 mm < 4 mm) must bridge on F.Cu to shunt cap C1.1");
+    require(cap_has_plane_via, "hot-loop bridge must preserve existing plane-drop via on shunt cap C1.1");
+}
+
+void bulk_rail_055a_preserves_multivia_on_narrowest_retry() {
+    using namespace fixture;
+    const int gnd = 0, v_bulk = 1;
+    const std::size_t rear = four_layers - 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", 2 * track_width, clearance, 0},
+        {"POWER", power_width, power_clear, 0},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.references = {gnd};
+    board.nets = {{"GND", 1}, {"+5V_BULK", 1}};
+    board.nets[static_cast<std::size_t>(v_bulk)].bulk = true;
+    const Nm small_half = 15 * unit / 100;
+    const Nm slot_half = 24 * unit / 100;
+    const Nm src_x = 4 * unit;
+    board.fixed.push_back(rect_pad(gnd, {2 * unit, 2 * unit}, pad_half, pad_half, "J0.1", 0));
+    board.fixed.push_back(rect_pad(v_bulk, {src_x, branch_mid_y}, small_half, small_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(v_bulk, {18 * unit, branch_mid_y}, pwr_pad_half, pwr_pad_half, "U2.1", rear));
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 0, 0, rectangle({src_x - unit, branch_mid_y - 2 * unit, src_x + 2 * unit, branch_mid_y - slot_half}), 0, {}, 0});
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 0, 0, rectangle({src_x - unit, branch_mid_y + slot_half, src_x + 2 * unit, branch_mid_y + 2 * unit}), 0, {}, 0});
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 0, 0, rectangle({src_x - unit, branch_mid_y - 2 * unit, src_x - small_half - power_clear, branch_mid_y + 2 * unit}), 0, {}, 0});
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 1, rear, rectangle({src_x - unit, branch_mid_y - 2 * unit, src_x + 2 * unit, branch_mid_y + 2 * unit}), 0, {}, 0});
+    const double bulk_055a = 0.55;
+    board.pin_current = {{"U1.1", bulk_055a}, {"U2.1", -bulk_055a}};
+    board.validate();
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = 50000;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "0.55 A bulk rail through narrowest exit channel must complete: " + run.summary(board));
+    const std::vector<Item> routed = world.routed();
+    const CheckReport check = verify(board, routed);
+    require(check.ok(), "0.55 A bulk rail narrowest retry must pass verify cleanly: " + fault_summary(check));
+    std::size_t via_count = 0;
+    for (const Item& it : routed)
+        if (it.net == v_bulk && it.kind == ItemKind::via) ++via_count;
+    require(via_count >= static_cast<std::size_t>(constants::bulk_rail_min_vias.value),
+            "0.55 A bulk rail must preserve >= bulk_rail_min_vias (2) transition vias during narrowest retry");
+}
+
+void non_bound_signal_soft_split_toll_and_fenced_crossing() {
+    using namespace fixture;
+    const int sig = 0, rail_a = 1, rail_b = 2, gnd = 3;
+    const std::size_t rear = four_layers - 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, rail_a,
+         {
+             {rail_a, {{unit, unit}, {wall_x - unit, unit}, {wall_x - unit, board_h - unit}, {unit, board_h - unit}}, 0, clearance, track_width, 0},
+             {rail_b, {{wall_x + unit, unit}, {board_w - unit, unit}, {board_w - unit, board_h - unit}, {wall_x + unit, board_h - unit}}, 0, clearance, track_width, 0},
+         },
+         {}, inner_copper, 5 * core_gap},
+        {"In2.Cu", LayerKind::plane, gnd,
+         {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}},
+         {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {{"Default", track_width, clearance, 0}};
+    board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.references = {gnd};
+    board.nets = {{"SIG_FREE", 0, false}, {"RAIL_A", 0, false}, {"RAIL_B", 0, false}, {"GND", 0, false}};
+    board.fixed.push_back(rect_pad(sig, {power_x0, branch_mid_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(sig, {power_x1, branch_mid_y}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(gnd, {2 * unit, 2 * unit}, pad_half, pad_half, "J0.1", 0));
+    board.validate();
+    require(board.reference_of(0) == std::optional<std::size_t>{1} && board.reference_of(rear) == std::optional<std::size_t>{2},
+            "F.Cu must reference split In1.Cu and B.Cu must reference solid In2.Cu");
+    {
+        World world(board);
+        SearchSetup ss;
+        ss.pitch = search_pitch;
+        const SearchResult res = find_path(world, ss, sig, {0}, {1});
+        require(res.path.has_value(), "non-bound signal must find path over solid B.Cu");
+        bool crossed_on_fcu = false;
+        bool ran_on_bcu = false;
+        for (const Item& it : res.path->items) {
+            if (it.kind != ItemKind::track || it.shape.count < 2) continue;
+            const Nm x0 = std::min(it.shape.core[0].x, it.shape.core[1].x);
+            const Nm x1 = std::max(it.shape.core[0].x, it.shape.core[1].x);
+            if (it.first == 0 && x0 <= wall_x && x1 >= wall_x) crossed_on_fcu = true;
+            if (it.first == rear && x0 <= wall_x && x1 >= wall_x) ran_on_bcu = true;
+        }
+        require(!crossed_on_fcu && ran_on_bcu, "non-bound signal must prefer solid-reference B.Cu over crossing split on F.Cu");
+    }
+    {
+        Board fenced = board;
+        fenced.fixed.push_back(Item{ItemKind::keepout, no_net, rear, rear, rectangle({wall_x - unit, 0, wall_x + unit, board_h}), 0, {}, 0});
+        fenced.validate();
+        World world(fenced);
+        SearchSetup ss;
+        ss.pitch = search_pitch;
+        const SearchResult res = find_path(world, ss, sig, {0}, {1});
+        require(res.path.has_value(), "non-bound signal must still legally cross split on F.Cu when B.Cu is fenced off");
+        const CheckReport check = verify(fenced, res.path->items);
+        require(check.ok(), "fenced non-bound signal crossing split must pass verify cleanly: " + fault_summary(check));
+    }
+}
+
 }
 
 int main() {
@@ -4554,6 +4721,9 @@ int main() {
         multispan_pair_preserves_middle_stubs_and_verifies_connectivity();
         locked_switching_net_and_multivia_drop_priority();
         coupled_pair_dead_tail_trimmed_and_vip_min_inset();
+        hot_loop_wide_inductor_pad_bridges_adjacent_shunt_cap();
+        bulk_rail_055a_preserves_multivia_on_narrowest_retry();
+        non_bound_signal_soft_split_toll_and_fenced_crossing();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

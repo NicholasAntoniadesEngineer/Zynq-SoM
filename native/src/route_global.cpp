@@ -482,9 +482,10 @@ private:
     double step(std::uint32_t edge, double add_tracks, bool bound, int net) const {
         double base = 1;
         if (own_edge_[edge] != stamp_) base = (1 + history_[edge]) * (1 + pressure_ * std::max(0.0, load(edge) + add_tracks - static_cast<double>(capacity_[edge])));
-        if (bound && split_[edge] != 0) {
+        if (split_[edge] != 0) {
             const std::size_t layer = layer_of_[slot_at(edge / 2)];
-            if (split_[edge] == 1 || !board_.gap_holds(layer, edge_mid(edge), net)) base += constants::global_split_penalty.value;
+            if (split_[edge] == 1 || !board_.gap_holds(layer, edge_mid(edge), net))
+                base += bound ? constants::global_split_penalty.value : constants::global_soft_split_penalty.value;
         }
         return base;
     }

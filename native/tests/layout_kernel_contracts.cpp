@@ -4652,8 +4652,285 @@ void heavy_path_keeps_fuse_and_orients_buck_inductor_sw() {
             "seat_path_units orients 2-pad inductor SW pad toward buck IC body rather than 180 degrees backwards");
 }
 
+void buck_loop_tier_classification_and_cboot_sw_pull() {
+    schgen::Stackup stackup;
+    const double cu_mm = to_mm(fixture::outer_copper);
+    stackup.copper = {
+        {0, "F.Cu", schgen::CopperRole::signal, cu_mm, "L1"},
+        {1, "In1.Cu", schgen::CopperRole::ground, cu_mm, "L2"},
+        {2, "In2.Cu", schgen::CopperRole::power, cu_mm, "L3"},
+        {3, "B.Cu", schgen::CopperRole::signal, cu_mm, "L4"},
+    };
+    schgen::select_stackup(std::move(stackup));
+    const std::string ic_sexpr =
+        "(footprint \"REG_6\" (layer \"F.Cu\") "
+        "(fp_rect (start -2.0 -2.0) (end 2.0 2.0) (layer \"F.CrtYd\") (width 0.05)) "
+        "(pad \"1\" smd rect (at -1.5 -1.0) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"2\" smd rect (at -1.5 1.0) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"3\" smd rect (at 1.5 -1.0) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"4\" smd rect (at 1.5 1.0) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"5\" smd rect (at 0.0 -1.5) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"6\" smd rect (at 0.0 1.5) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")))";
+    const std::string two_pad_sexpr =
+        "(footprint \"TWO_PAD\" (layer \"F.Cu\") "
+        "(fp_rect (start -1.0 -0.5) (end 1.0 0.5) (layer \"F.CrtYd\") (width 0.05)) "
+        "(pad \"1\" smd rect (at -0.75 0) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")) "
+        "(pad \"2\" smd rect (at 0.75 0) (size 0.5 0.5) (layers \"F.Cu\" \"F.Mask\")))";
+    const auto ic_fp = schgen::pcb_check_footprint("lib.pretty/REG_6.kicad_mod", ic_sexpr);
+    const auto pass_fp = schgen::pcb_check_footprint("lib.pretty/TWO_PAD.kicad_mod", two_pad_sexpr);
+    schgen::PcbModel model;
+    model.board_w = to_mm(fixture::board_width);
+    model.board_h = to_mm(fixture::board_height);
+    schgen::PcbEmitPolicy policy = schgen::default_pcb_emit_policy();
+    policy.board_stem = "buck_tier_test";
+    model.netclass_of["VIN"] = policy.power_class;
+    model.netclass_of["VOUT"] = policy.power_class;
+    const auto add_two = [&](const std::string& ref, schgen::PartClass cls, double x, double y,
+                             const std::string& n1, const std::string& n2) {
+        schgen::PcbCheckInstance inst;
+        inst.ref = ref;
+        inst.value = ref;
+        inst.footprint = "TWO_PAD";
+        inst.sheet = "buck";
+        inst.side = "top";
+        inst.x = x;
+        inst.y = y;
+        inst.mod = pass_fp;
+        inst.part_class = cls;
+        inst.height = schgen::PartHeight{1.0, "test"};
+        inst.pad_nets["1"] = {1, n1};
+        inst.pad_nets["2"] = {2, n2};
+        model.insts.push_back(std::move(inst));
+    };
+    {
+        schgen::PcbCheckInstance ic;
+        ic.ref = "U1";
+        ic.value = "REG_IC";
+        ic.footprint = "REG_6";
+        ic.sheet = "buck";
+        ic.side = "top";
+        ic.x = 30.0;
+        ic.y = 30.0;
+        ic.mod = ic_fp;
+        ic.part_class = schgen::PartClass::integrated_circuit;
+        ic.height = schgen::PartHeight{1.0, "test"};
+        ic.pad_nets["1"] = {1, "VIN"};
+        ic.pad_nets["2"] = {2, "GND"};
+        ic.pad_nets["3"] = {3, "SW"};
+        ic.pad_nets["4"] = {4, "CBOOT"};
+        ic.pad_nets["5"] = {5, "VCC"};
+        ic.pad_nets["6"] = {6, "FB"};
+        model.insts.push_back(std::move(ic));
+    }
+    add_two("L1", schgen::PartClass::inductor, 38.0, 30.0, "SW", "VOUT");
+    add_two("C_IN", schgen::PartClass::capacitor, 24.0, 30.0, "VIN", "GND");
+    add_two("C_BULK", schgen::PartClass::capacitor, 20.0, 30.0, "VIN", "GND");
+    add_two("C_BIAS", schgen::PartClass::capacitor, 30.0, 22.0, "VCC", "GND");
+    add_two("C_BOOT", schgen::PartClass::capacitor, 38.0, 35.0, "CBOOT", "SW");
+    AdapterOptions opts;
+    opts.density.board = 2;
+    opts.plane_net = "GND";
+    opts.edge_clearance = to_mm(fixture::copper_clearance);
+    opts.intent.services.push_back({"L1", "switching", "U1", "3", "", "buck", false});
+    opts.intent.services.push_back({"C_IN", "bypass", "U1", "1", "", "buck", false});
+    opts.intent.services.push_back({"C_BULK", "reservoir", "U1", "1", "", "buck", false});
+    opts.intent.services.push_back({"C_BIAS", "bypass", "U1", "5", "", "buck", false});
+    opts.intent.services.push_back({"C_BOOT", "switching", "U1", "4", "", "buck", false});
+    const ModelBinding bound = bind_model(model, policy, nullptr, opts);
+    const auto part_id = [&](const std::string& ref) {
+        for (std::size_t i = 0; i < bound.problem.parts.size(); ++i)
+            if (bound.problem.parts[i].reference == ref) return i;
+        throw std::runtime_error("missing part " + ref);
+    };
+    const auto primary_tier = [&](const std::string& ref) {
+        const std::size_t idx = part_id(ref);
+        for (const PadGap& r : bound.problem.constraints.soft_gaps)
+            if (r.member == idx && r.anchor == part_id("U1")) return r.hot_tier;
+        throw std::runtime_error("missing owner rule for " + ref);
+    };
+    require(primary_tier("L1") == LoopTier::sw_inductor, "switching inductor gets LoopTier::sw_inductor");
+    require(primary_tier("C_IN") == LoopTier::input_cap, "HF power bypass cap gets LoopTier::input_cap");
+    require(primary_tier("C_BOOT") == LoopTier::boot_cap, "bootstrap cap gets LoopTier::boot_cap");
+    require(primary_tier("C_BULK") == LoopTier::output_cap,
+            "bulk power reservoir cap gets LoopTier::output_cap below boot_cap");
+    require(primary_tier("C_BIAS") == LoopTier::standard,
+            "signal-pin bypass cap gets LoopTier::standard below boot_cap");
+    require(LoopTier::input_cap > LoopTier::boot_cap && LoopTier::boot_cap > LoopTier::output_cap &&
+                LoopTier::output_cap > LoopTier::standard,
+            "LoopTier ordering puts boot_cap strictly above bulk reservoir and signal-pin bypass");
+    const std::size_t cboot = part_id("C_BOOT");
+    const std::size_t u1 = part_id("U1");
+    const std::size_t l1 = part_id("L1");
+    bool has_boot_pin = false, has_sw_pin = false, has_ind_tie = false;
+    for (const PadGap& r : bound.problem.constraints.soft_gaps) {
+        if (r.member != cboot) continue;
+        if (r.anchor == u1 && r.anchor_names == std::vector<std::size_t>{3}) {
+            has_boot_pin = r.limit == to_nm(constants::local_loop_reach.value);
+        } else if (r.anchor == u1 && r.anchor_names == std::vector<std::size_t>{2}) {
+            has_sw_pin = r.limit == to_nm(constants::switching_reach.value);
+        } else if (r.anchor == l1) {
+            has_ind_tie = r.limit == to_nm(constants::switching_reach.value);
+        }
+    }
+    require(has_boot_pin && has_sw_pin && has_ind_tie,
+            "C_BOOT keeps local_loop_reach on U1.CBOOT, expands U1.SW to switching_reach, and soft-ties to L1.SW");
+}
+
+void boot_cap_multipin_attract_evicts_lower_tier_not_input_cap() {
+    const auto run_eviction_case = [&](LoopTier blocker_tier, bool expect_evicted) {
+        Scene scene;
+        scene.problem.rules.compare_guard = 1;
+        Variant ic_var;
+        ic_var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+        ic_var.body_box = ic_var.gate_box;
+        ic_var.court_boxes.push_back(ic_var.gate_box);
+        const auto add_pin = [&](const char* name, Point at) {
+            const Box box{at.x - fixture::strip_pad, at.y - fixture::strip_pad, at.x + fixture::strip_pad,
+                          at.y + fixture::strip_pad};
+            ic_var.pads.push_back({name, at, box, false, 0});
+            ic_var.pad_hull = ic_var.pad_hull ? united(*ic_var.pad_hull, box) : box;
+        };
+        add_pin("BOOT", {fixture::chip_half, -fixture::unit});
+        add_pin("SW", {fixture::chip_half, fixture::unit});
+        add_pin("VIN", {-fixture::chip_half, 0});
+        index_names(ic_var);
+        const auto ic_fp = scene.footprint("reg", ic_var, false);
+        const auto cap_fp = scene.footprint("cap", box_cap_variant(fixture::unit, fixture::pad_half), false);
+        const auto ind_fp = scene.footprint("ind", box_cap_variant(fixture::chip_half, fixture::body_half), false);
+        const auto wall_h = scene.footprint("wall_h", box_cap_variant(fixture::chip_half, fixture::body_half), false);
+        Part& ic = scene.add("U1", "buck", ic_fp, fixture::subject_site);
+        ic.part_class = schgen::PartClass::integrated_circuit;
+        ic.fixed = true;
+        Part& ind = scene.add("L1", "buck", ind_fp, {29 * fixture::unit, 21 * fixture::unit});
+        ind.part_class = schgen::PartClass::inductor;
+        ind.field_source = true;
+        ind.fixed = true;
+        const Point prime_slot{47 * fixture::unit / 2, 19 * fixture::unit};
+        Part& blocker = scene.add("C_BLK", "buck", cap_fp, prime_slot);
+        blocker.part_class = schgen::PartClass::capacitor;
+        Part& cboot = scene.add("C_BOOT", "buck", cap_fp, {40 * fixture::unit, 14 * fixture::unit});
+        cboot.part_class = schgen::PartClass::capacitor;
+        scene.add("WN", "wall", wall_h, {24 * fixture::unit, 33 * fixture::unit / 2}).fixed = true;
+        scene.add("WS", "wall", wall_h, {24 * fixture::unit, 47 * fixture::unit / 2}).fixed = true;
+        const auto boot = scene.net("CBOOT", Category::signal);
+        const auto sw = scene.net("SW", Category::signal);
+        const auto vin = scene.net("VIN", Category::power);
+        const auto gnd = scene.net("GND", Category::plane);
+        const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+            scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+            scene.problem.nets[net].pins.push_back({part, pad});
+        };
+        wire(0, 0, boot);
+        wire(0, 1, sw);
+        wire(0, 2, vin);
+        wire(1, 0, sw);
+        wire(1, 1, vin);
+        wire(2, 0, vin);
+        wire(2, 1, gnd);
+        wire(3, 0, boot);
+        wire(3, 1, sw);
+        scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+        scene.problem.ownership[2] = {Tie::authored, 0};
+        scene.problem.ownership[3] = {Tie::authored, 0};
+        PadGap blk_rule{0, 2, {2}, fixture::sense_limit, Sense::at_most, "blocker", true, false,
+                        fixture::sense_limit, true, false, false};
+        blk_rule.member_names = {0};
+        blk_rule.hot_tier = blocker_tier;
+        PadGap boot_pin{0, 3, {0}, fixture::local_loop_limit, Sense::at_most, "boot", true, false,
+                        fixture::local_loop_limit, true, false, false};
+        boot_pin.member_names = {0};
+        boot_pin.hot_tier = LoopTier::boot_cap;
+        PadGap sw_pin{0, 3, {1}, fixture::tap_limit, Sense::at_most, "sw", true, false,
+                      fixture::tap_limit, true, false, false};
+        sw_pin.member_names = {1};
+        sw_pin.hot_tier = LoopTier::boot_cap;
+        PadGap ind_tie{1, 3, {0}, fixture::local_loop_limit, Sense::at_most, "ind sw", true, false,
+                       fixture::local_loop_limit, true, false, false};
+        ind_tie.member_names = {1};
+        scene.problem.constraints.soft_gaps.push_back(blk_rule);
+        scene.problem.constraints.soft_gaps.push_back(boot_pin);
+        scene.problem.constraints.soft_gaps.push_back(sw_pin);
+        scene.problem.constraints.soft_gaps.push_back(ind_tie);
+        Kernel kernel(scene.problem, scene.placement);
+        require(kernel.violations().empty(), "boot_cap eviction fixture starts legal");
+        const Nm before_gap = pad_gap_length(scene.problem, boot_pin, kernel.placement());
+        attract(kernel, fixture::construct_pitch, fixture::tap_limit);
+        const Nm after_gap = pad_gap_length(scene.problem, boot_pin, kernel.placement());
+        require(kernel.violations().empty(), "attract leaves zero violations after boot_cap eviction");
+        if (expect_evicted) {
+            require(kernel.placement()[2].at != prime_slot && after_gap < before_gap && after_gap <= fixture::local_loop_limit,
+                    "boot_cap evicts lower-tier bulk cap when multi-pin Euclidean distance strictly improves even without seat.within");
+        } else {
+            require(kernel.placement()[2].at == prime_slot,
+                    "boot_cap never evicts higher-tier input_cap");
+        }
+    };
+    run_eviction_case(LoopTier::output_cap, true);
+    run_eviction_case(LoopTier::input_cap, false);
+}
+
+void construct_owned_rotates_movable_regulator_ic_for_sw_inductor() {
+    Scene scene;
+    scene.problem.board.width = fixture::fall_board_width;
+    scene.problem.board.height = fixture::fall_board_height;
+    scene.problem.rules.compare_guard = 1;
+    Variant ic_var;
+    ic_var.gate_box = {-fixture::chip_half, -fixture::chip_half, fixture::chip_half, fixture::chip_half};
+    ic_var.body_box = ic_var.gate_box;
+    ic_var.court_boxes.push_back(ic_var.gate_box);
+    const Box sw_box{fixture::chip_half - fixture::strip_pad, -fixture::strip_pad,
+                     fixture::chip_half + fixture::strip_pad, fixture::strip_pad};
+    const Box gnd_box{-fixture::chip_half - fixture::strip_pad, -fixture::strip_pad,
+                      -fixture::chip_half + fixture::strip_pad, fixture::strip_pad};
+    ic_var.pads.push_back({"SW", {fixture::chip_half, 0}, sw_box, false, 0});
+    ic_var.pads.push_back({"GND", {-fixture::chip_half, 0}, gnd_box, false, 0});
+    ic_var.pad_hull = united(sw_box, gnd_box);
+    index_names(ic_var);
+    const auto ic_fp = scene.footprint("reg", ic_var, false);
+    const auto ind_fp = scene.footprint("ind", box_cap_variant(fixture::chip_half, fixture::body_half), false);
+    const auto wall_h = scene.footprint("wall_h", box_cap_variant(fixture::chip_half, fixture::body_half), false);
+    Part& ic = scene.add("U1", "buck", ic_fp, {27 * fixture::unit, 10 * fixture::unit});
+    ic.part_class = schgen::PartClass::integrated_circuit;
+    ic.fixed = false;
+    Part& ind = scene.add("L1", "buck", ind_fp, {15 * fixture::unit, 10 * fixture::unit});
+    ind.part_class = schgen::PartClass::inductor;
+    ind.field_source = true;
+    scene.add("WN", "wall", wall_h, {27 * fixture::unit, 6 * fixture::unit}).fixed = true;
+    scene.add("WS", "wall", wall_h, {27 * fixture::unit, 14 * fixture::unit}).fixed = true;
+    const auto sw = scene.net("SW", Category::signal);
+    const auto vout = scene.net("VOUT", Category::power);
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(0, 0, sw);
+    wire(0, 1, gnd);
+    wire(1, 0, sw);
+    wire(1, 1, vout);
+    scene.problem.ownership.assign(scene.problem.parts.size(), {Tie::none, std::nullopt});
+    scene.problem.ownership[1] = {Tie::authored, 0};
+    PadGap sw_rule{0, 1, {0}, fixture::tap_limit, Sense::at_most, "sw inductor", true, false,
+                   fixture::tap_limit, true, false, false};
+    sw_rule.member_names = {0};
+    sw_rule.hot_tier = LoopTier::sw_inductor;
+    scene.problem.constraints.soft_gaps.push_back(sw_rule);
+    Kernel kernel(scene.problem, scene.placement);
+    require(kernel.violations().empty(), "movable regulator IC fixture starts legal");
+    const ConstructReport report = construct_owned(kernel, fixture::construct_pitch, fixture::construct_reach, false);
+    require(report.unseated.empty() && kernel.violations().empty(),
+            "construct_owned rotates movable regulator IC in place so sw_inductor seats legally");
+    require(kernel.placement()[0].turn != Turn::none,
+            "movable regulator IC rotated away from edge-facing SW turn");
+    require(pad_gap_length(scene.problem, sw_rule, kernel.placement()) <= sw_rule.reach,
+            "sw_inductor lands legally within rule.reach after IC rotation");
+}
+
 int main() {
     try {
+        buck_loop_tier_classification_and_cboot_sw_pull();
+        boot_cap_multipin_attract_evicts_lower_tier_not_input_cap();
+        construct_owned_rotates_movable_regulator_ic_for_sw_inductor();
         inductor_connector_emi_fringe_holds_both_faces();
         ic_under_field_source_rejects_opposite_face_passives_legal();
         heavy_path_keeps_fuse_and_orients_buck_inductor_sw();

@@ -441,11 +441,10 @@ public:
         narrow_reach_ = std::max<Nm>(0, setup.neck - static_cast<Nm>(std::ceil(static_cast<double>(setup.pitch) * std::sqrt(2.0))));
         const ViaKind& kind = board_.rules.vias[entry.via];
         gang_via_half_ = kind.pad / 2;
-        std::size_t gang = setup.amps > 0 ? vias_for(setup.amps, kind.drill) : 1;
-        if (net_entry.bulk && setup.sense.empty() && !setup.narrowest &&
-            (setup.amps >= constants::power_redundant_via_amps.value || setup.min_track >= static_cast<Nm>(constants::bulk_rail_min_track.value))) {
-            gang = std::max(gang, static_cast<std::size_t>(constants::bulk_rail_min_vias.value));
-        }
+        const bool bulk_gang = !setup.allow_single_bulk_via && net_entry.bulk && setup.sense.empty() &&
+                               (setup.amps >= constants::power_redundant_via_amps.value || setup.min_track >= static_cast<Nm>(constants::bulk_rail_min_track.value));
+        const std::size_t gang = std::max(setup.amps > 0 ? vias_for(setup.amps, kind.drill) : std::size_t{1},
+                                          bulk_gang ? static_cast<std::size_t>(constants::bulk_rail_min_vias.value) : std::size_t{1});
         if (gang > 1) {
             const std::size_t columns = static_cast<std::size_t>(std::ceil(std::sqrt(static_cast<double>(gang)))), rows = (gang + columns - 1) / columns;
             const double pitch = static_cast<double>(kind.drill + board_.rules.hole_spacing);
@@ -464,6 +463,16 @@ public:
         bound_ = board_.nets[static_cast<std::size_t>(net)].bound;
         net_on_plane_ = std::any_of(board_.rules.layers.begin(), board_.rules.layers.end(),
                                     [&](const Layer& layer) { return layer.kind == LayerKind::plane && layer.carries(net_); });
+        layer_has_split_.assign(board_.rules.layers.size(), 0);
+        bool any_routable_layer_has_split = false;
+        for (std::size_t layer = 0; layer < board_.rules.layers.size(); ++layer) {
+            const std::optional<std::size_t> ref = board_.reference_of(layer);
+            if (ref && (!board_.rules.layers[*ref].regions.empty() || !board_.rules.layers[*ref].voids.empty())) {
+                layer_has_split_[layer] = 1;
+                if (board_.routable(net_, layer)) any_routable_layer_has_split = true;
+            }
+        }
+        soft_split_active_ = !bound_ && !net_on_plane_ && setup_.sense.empty() && any_routable_layer_has_split;
         const Nm reach = half_ + entry.clearance;
         sag_ = guarded ? setup.pitch * setup.pitch / (4 * std::max<Nm>(reach, 1)) + 1 : 0;
         greed_ = static_cast<std::int64_t>(setup.greed * static_cast<double>(greed_base));
@@ -475,6 +484,7 @@ public:
         via_ = setup.via * straight / setup.pitch;
         single_via_rev_ = static_cast<std::int64_t>(std::llround(single_via_reversal_penalty.value)) * straight / setup.pitch;
         pad_dam_toll_ = static_cast<Nm>(constants::pad_dam_toll.value) * straight / setup.pitch;
+        soft_split_cost_ = static_cast<Nm>(constants::soft_split_toll.value) * straight / setup.pitch;
         xtalk_active_ = setup.crosstalk && (world_.xtalk_flags(net) != 0 || !setup.sense.empty());
         const Nm width_now = 2 * half_;
         const Nm reach_cap = static_cast<Nm>(constants::xtalk_max_reach.value);
@@ -1205,7 +1215,8 @@ public:
                 const Cell cell{here.cell.column + step_x[heading], here.cell.row + step_y[heading], here.cell.layer};
                 if ((oriented_ || !goal(cell)) && barred(cell)) continue;
                 if ((!goal(cell) || !setup_.sense.empty()) && !open_cell(cell)) continue;
-                if (bound_ && parts(here.cell, cell)) continue;
+                const bool split_step = (bound_ || (soft_split_active_ && layer_has_split_[here.cell.layer] != 0)) && parts(here.cell, cell);
+                if (bound_ && split_step) continue;
                 if (oriented_) {
                     const int side = here.side != 0 ? here.side : facing(heading, near_axis_);
                     if (side == 0 || !pair_clear(cell, heading, side)) continue;
@@ -1214,7 +1225,7 @@ public:
                     if (bend > 0 && !corner_clear(here.cell, here.heading, heading, side)) continue;
                 }
                 const std::int64_t step_len = heading % 2 == 0 ? straight : diagonal;
-                relax(cell, heading, here.cost + step_len + bend * turn_ + via_rev_cost + crossing(here.cell, cell) + stray(cell, step_len) + hist_step(cell, step_len) + xtalk_step(cell, heading, step_len),
+                relax(cell, heading, here.cost + step_len + bend * turn_ + via_rev_cost + crossing(here.cell, cell) + stray(cell, step_len) + hist_step(cell, step_len) + xtalk_step(cell, heading, step_len) + (split_step ? soft_split_cost_ : std::int64_t{0}),
                       here.drilled ? here.since_via + step_len : 0);
             }
             if (spine_half_ > 0) {
@@ -1444,12 +1455,12 @@ public:
         const std::uint32_t drill_s = bump_gen(arena.drill_stamp, arena.drill_gen, xy_size);
         const std::uint32_t goal_s = bump_gen(arena.goal_stamp, arena.goal_gen, total_slots);
         const std::uint32_t est_s = bump_gen(arena.est_stamp, arena.est_gen, xy_size);
-        const std::uint32_t under_s = bound_ ? bump_gen(arena.under_stamp, arena.under_gen, total_slots) : 0;
+        const std::uint32_t under_s = (bound_ || soft_split_active_) ? bump_gen(arena.under_stamp, arena.under_gen, total_slots) : 0;
         const std::uint32_t xtalk_s = xtalk_active_ ? bump_gen(arena.xtalk_stamp, arena.xtalk_gen, total_slots) : 0;
         if (arena.legal_val.size() < total_slots) arena.legal_val.resize(total_slots, 0);
         if (arena.drill_val.size() < xy_size) arena.drill_val.resize(xy_size, 0);
         if (arena.est_val.size() < xy_size) arena.est_val.resize(xy_size, 0);
-        if (bound_ && arena.under_val.size() < total_slots) arena.under_val.resize(total_slots, 0);
+        if ((bound_ || soft_split_active_) && arena.under_val.size() < total_slots) arena.under_val.resize(total_slots, 0);
         if (xtalk_active_ && arena.xtalk_val.size() < total_slots) arena.xtalk_val.resize(total_slots, {});
         std::unordered_map<std::uint32_t, std::vector<std::size_t>> soft_flat, soft_drill_flat;
         const auto in_bounds = [&](std::int64_t column, std::int64_t row) { return column >= min_col && column <= max_col && row >= min_row && row <= max_row; };
@@ -1862,9 +1873,10 @@ public:
                     if (has_lanes && barred(cell)) continue;
                     if (!open_flat(ns, cell)) continue;
                 }
-                if (bound_ && parts_flat(next.slot, here_cell, ns, cell)) continue;
+                const bool split_step = (bound_ || (soft_split_active_ && layer_has_split_[here_cell.layer] != 0)) && parts_flat(next.slot, here_cell, ns, cell);
+                if (bound_ && split_step) continue;
                 const std::int64_t step_len = heading % 2 == 0 ? straight : diagonal;
-                const std::int64_t cost = here_cost + step_len + bend * turn_ + via_rev_cost + crossing_flat(next.slot, ns) + stray_flat(cell, step_len) + hist_step(cell, step_len) + xtalk_flat(ns, cell, heading, step_len);
+                const std::int64_t cost = here_cost + step_len + bend * turn_ + via_rev_cost + crossing_flat(next.slot, ns) + stray_flat(cell, step_len) + hist_step(cell, step_len) + xtalk_flat(ns, cell, heading, step_len) + (split_step ? soft_split_cost_ : std::int64_t{0});
                 FlatVisit& dst = arena.visits[ns];
                 if (dst.stamp == visit_s && ((dst.flags & flag_closed) != 0 || dst.cost <= cost)) continue;
                 dst = {cost, next.slot, visit_s, serial, static_cast<std::uint8_t>(heading), 0};
@@ -2763,7 +2775,7 @@ private:
     std::vector<Nm> needs_, halves_;
     std::vector<std::size_t> shunned_;
     Nm clearance_ = 0;
-    std::int64_t turn_ = 0, via_ = 0, via_reversal_ = 0, single_via_rev_ = 0, greed_ = 0, cross_ = 0, ride_ = 0, pad_dam_toll_ = 0, min_hop_cost_ = 0;
+    std::int64_t turn_ = 0, via_ = 0, via_reversal_ = 0, single_via_rev_ = 0, greed_ = 0, cross_ = 0, ride_ = 0, pad_dam_toll_ = 0, min_hop_cost_ = 0, soft_split_cost_ = 0;
     struct PierceKey {
         std::size_t first = 0, last = 0;
         Nm radius = 0, drill = 0, x = 0, y = 0;
@@ -2805,7 +2817,8 @@ private:
     std::unordered_map<Key, std::vector<std::size_t>> lanes_, soft_, soft_drill_;
     std::unordered_map<Key, int> under_;
     std::unordered_map<Key, XtalkMask> xtalk_;
-    bool bound_ = false, xtalk_active_ = false;
+    std::vector<char> layer_has_split_;
+    bool bound_ = false, soft_split_active_ = false, xtalk_active_ = false;
     Nm xtalk_coplanar_ = 0, xtalk_broadside_ = 0;
     std::vector<std::size_t> crossed_;
     std::unordered_map<Key, Visit> visits_;
@@ -3526,7 +3539,7 @@ SearchResult find_path(const World& world, const SearchSetup& setup, int net, co
         const Board& board = world.board();
         const Net& net_entry = board.nets[static_cast<std::size_t>(net)];
         const NetClass& entry = board.rules.classes[net_entry.net_class];
-        const bool bulk_gang = net_entry.bulk && !setup.narrowest &&
+        const bool bulk_gang = !setup.allow_single_bulk_via && net_entry.bulk &&
                                (setup.amps >= constants::power_redundant_via_amps.value || setup.min_track >= static_cast<Nm>(constants::bulk_rail_min_track.value));
         if (!(bulk_gang || (setup.amps > 0 && vias_for(setup.amps, board.rules.vias[entry.via].drill) > 1))) {
             const auto via_hits = [&](const Item& item, const std::vector<std::size_t>& set) {

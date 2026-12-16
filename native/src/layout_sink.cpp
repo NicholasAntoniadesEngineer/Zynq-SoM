@@ -2387,13 +2387,15 @@ AttractReport attract(Kernel& kernel, Nm pitch, Nm reach) {
         std::size_t tries = 0;
         std::size_t probe_scans = 0;
         const bool may_evict = !all_met_start || start_soft_hits > 0 || center_diff;
+        const bool is_boot_loop = rule.hot_tier == LoopTier::boot_cap && !sibs.empty();
         for (const Seat& seat : seats_on(ring->second, true)) {
             if (kernel.crowds_escape(part, seat.pose)) continue;
+            const bool evict_seat = seat.within || (is_boot_loop && seat.sum_euclid + diff_eps < start.sum_euclid);
             if (!served[part].empty()) {
                 seated = kernel.move_many(train(part, seat.pose)) || kernel.move(part, seat.pose);
             } else if (kernel.move(part, seat.pose)) {
                 seated = true;
-            } else if (may_evict && seat.within && tries < static_cast<std::size_t>(constants::evict_tries.value) &&
+            } else if (may_evict && evict_seat && tries < static_cast<std::size_t>(constants::evict_tries.value) &&
                        probe_scans < probe_cap) {
                 ++probe_scans;
                 const auto probe = evictable_probe(kernel, part, seat.pose, settled, true, &rule);

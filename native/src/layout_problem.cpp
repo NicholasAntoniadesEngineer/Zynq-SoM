@@ -652,6 +652,37 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
         gate_drive_of[part] = node_id;
         gate_drive_nodes.push_back({ic, fet, ic_net, fet_net, {part}});
     }
+    const auto field_source_on = [&](int net, std::size_t part) -> std::optional<std::size_t> {
+        if (net == no_net || problem.parts[part].part_class != PartClass::capacitor) return std::nullopt;
+        std::optional<std::size_t> found;
+        const std::string& group = problem.parts[part].group;
+        for (const Pin& pin : problem.nets[static_cast<std::size_t>(net)].pins) {
+            if (pin.part == part) continue;
+            const Part& candidate = problem.parts[pin.part];
+            if (!candidate.field_source || candidate.group != group) continue;
+            if (!found) found = pin.part;
+            else if (*found != pin.part) return std::nullopt;
+        }
+        return found;
+    };
+    const auto emit_local_ic_loop = [&](std::size_t part, std::size_t ic, int net_a, int net_b, Nm loop_reach,
+                                        bool match_face, bool first, LoopTier hot_tier) {
+        const auto src_a = field_source_on(net_a, part);
+        const auto src_b = field_source_on(net_b, part);
+        if (src_a.has_value() != src_b.has_value()) {
+            const int boot_net = src_a ? net_b : net_a;
+            const int sw_net = src_a ? net_a : net_b;
+            const std::size_t ind = src_a ? *src_a : *src_b;
+            const Nm sw_reach = claimed[part] ? std::max(loop_reach, claimed[part]->reach)
+                                              : std::max(loop_reach, policy.owner_reach);
+            own(part, ic, shared_names(ic, boot_net), loop_reach, match_face, false, first, hot_tier);
+            own(part, ic, shared_names(ic, sw_net), sw_reach, match_face, false, false, hot_tier);
+            soft_tie(part, ind, shared_names(ind, sw_net), sw_reach, can_match_face(part, ind));
+            return;
+        }
+        own(part, ic, shared_names(ic, net_a), loop_reach, match_face, false, first, hot_tier);
+        own(part, ic, shared_names(ic, net_b), loop_reach, match_face, false, false, hot_tier);
+    };
     for (std::size_t part = 0; part < count; ++part) {
         if (problem.parts[part].fixed || problem.parts[part].connector) continue;
         Ownership& entry = problem.ownership[part];
@@ -664,9 +695,8 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
                                           ? std::min(claimed[part]->reach, policy.local_loop_reach)
                                           : claimed[part]->reach;
                 const bool match_face = claimed[part]->same_face || can_match_face(part, ic);
-                own(part, ic, shared_names(ic, net_a), loop_reach, match_face, false, claimed[part]->first,
-                    claimed[part]->hot_tier);
-                own(part, ic, shared_names(ic, net_b), loop_reach, match_face, false, false, claimed[part]->hot_tier);
+                emit_local_ic_loop(part, ic, net_a, net_b, loop_reach, match_face, claimed[part]->first,
+                                   claimed[part]->hot_tier);
                 continue;
             }
             if (const auto load = crystal_load_cap(part)) {
@@ -740,8 +770,7 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
             if (const auto loop = local_ic_loop(part); loop && std::get<0>(*loop) == *contracted[part]) {
                 const auto [ic, net_a, net_b] = *loop;
                 const bool match_face = can_match_face(part, ic);
-                own(part, ic, shared_names(ic, net_a), default_loop_reach, match_face, false, false);
-                own(part, ic, shared_names(ic, net_b), default_loop_reach, match_face, false, false);
+                emit_local_ic_loop(part, ic, net_a, net_b, default_loop_reach, match_face, false, LoopTier::standard);
             } else if (divider_of[part] && divider_nodes[*divider_of[part]].ic == *contracted[part]) {
                 const DividerNode& div = divider_nodes[*divider_of[part]];
                 own(part, div.ic, shared_names(div.ic, div.net), default_loop_reach, can_match_face(part, div.ic),
@@ -757,8 +786,7 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
             const auto [ic, net_a, net_b] = *loop;
             entry = {Tie::signal, ic};
             const bool match_face = can_match_face(part, ic);
-            own(part, ic, shared_names(ic, net_a), default_loop_reach, match_face, false, false);
-            own(part, ic, shared_names(ic, net_b), default_loop_reach, match_face, false, false);
+            emit_local_ic_loop(part, ic, net_a, net_b, default_loop_reach, match_face, false, LoopTier::standard);
             continue;
         }
         if (const auto load = crystal_load_cap(part)) {

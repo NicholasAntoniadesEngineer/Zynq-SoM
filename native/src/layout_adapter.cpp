@@ -1060,19 +1060,30 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         if (loop_inductor[claim.part] != 0) {
             claim.hot_tier = LoopTier::sw_inductor;
         } else if (regulator[claim.owner] != 0 && part.part_class == PartClass::capacitor) {
-            const bool is_boot =
+            const bool two_nets =
                 part.pad_nets.size() == 2 && part.pad_nets[0] != no_net && part.pad_nets[1] != no_net &&
-                part.pad_nets[0] != part.pad_nets[1] &&
-                problem.nets[static_cast<std::size_t>(part.pad_nets[0])].category == Category::signal &&
-                problem.nets[static_cast<std::size_t>(part.pad_nets[1])].category == Category::signal &&
+                part.pad_nets[0] != part.pad_nets[1];
+            const Category cat0 =
+                two_nets ? problem.nets[static_cast<std::size_t>(part.pad_nets[0])].category : Category::signal;
+            const Category cat1 =
+                two_nets ? problem.nets[static_cast<std::size_t>(part.pad_nets[1])].category : Category::signal;
+            const bool is_boot =
+                two_nets && cat0 == Category::signal && cat1 == Category::signal &&
                 std::any_of(problem.nets[static_cast<std::size_t>(part.pad_nets[0])].pins.begin(),
                             problem.nets[static_cast<std::size_t>(part.pad_nets[0])].pins.end(),
                             [&](const Pin& pin) { return pin.part == claim.owner; }) &&
                 std::any_of(problem.nets[static_cast<std::size_t>(part.pad_nets[1])].pins.begin(),
                             problem.nets[static_cast<std::size_t>(part.pad_nets[1])].pins.end(),
                             [&](const Pin& pin) { return pin.part == claim.owner; });
-            if (is_boot || role.marks_regulator) claim.hot_tier = LoopTier::boot_cap;
-            else if (role.loop_capacitor) claim.hot_tier = LoopTier::input_cap;
+            const bool bridges_power_plane =
+                two_nets && ((cat0 == Category::power && cat1 == Category::plane) ||
+                             (cat0 == Category::plane && cat1 == Category::power));
+            if (is_boot || role.marks_regulator) {
+                claim.hot_tier = LoopTier::boot_cap;
+            } else if (role.loop_capacitor && bridges_power_plane) {
+                if (claim.role == "bypass") claim.hot_tier = LoopTier::input_cap;
+                else if (claim.role == "reservoir") claim.hot_tier = LoopTier::output_cap;
+            }
         } else if (loop_inductor[claim.owner] != 0 && part.part_class == PartClass::capacitor && role.loop_capacitor) {
             claim.hot_tier = LoopTier::output_cap;
         }

@@ -679,12 +679,68 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
         }
         return candidates;
     };
+    const auto orient_ic_for_inductor = [&](std::size_t part, const PadGap& rule) {
+        if (effective_tier(part, &rule) != LoopTier::sw_inductor) return;
+        const std::size_t ic = rule.anchor;
+        const Part& ic_item = problem.parts[ic];
+        if (kernel.parked(ic) || ic_item.fixed || ic_item.connector || ic_item.module ||
+            ic_item.corner || ic_item.edge)
+            return;
+        for (const std::size_t child : order)
+            if (!kernel.parked(child) && owner_rules_map[child].front()->anchor == ic) return;
+        const Nm limit_sq = squared(rule.reach);
+        const auto best_legal_seat = [&]() -> std::pair<bool, Nm> {
+            const std::vector<Candidate> cands = seats_of(part, 0, false);
+            Nm best_sq = std::numeric_limits<Nm>::max();
+            bool within = false;
+            const Pose& anchor_pose = kernel.placement()[ic];
+            for (const Candidate& cand : cands) {
+                if (cand.pose.face == Face::bottom &&
+                    crowds_escape(problem, kernel.placement(), part, cand.pose))
+                    continue;
+                if (kernel.seat_rejection(part, cand.pose)) continue;
+                const Nm sq = squared_pad_gap(problem, rule, anchor_pose, cand.pose);
+                if (sq <= limit_sq) within = true;
+                if (sq < best_sq) best_sq = sq;
+                if (within && sq == 0) break;
+            }
+            return {within, best_sq};
+        };
+        const auto [orig_within, orig_best_sq] = best_legal_seat();
+        if (orig_within) return;
+        const Snapshot orig_snap = kernel.snapshot();
+        const Pose orig_ic = kernel.placement()[ic];
+        std::optional<Turn> best_turn;
+        bool best_within = false;
+        Nm best_sq = orig_best_sq;
+        for (int offset = 1; offset < turn_count; ++offset) {
+            kernel.restore(orig_snap);
+            const Turn candidate_turn =
+                static_cast<Turn>((static_cast<int>(orig_ic.turn) + offset) % turn_count);
+            const Pose rotated{orig_ic.at, candidate_turn, orig_ic.face};
+            if (!kernel.move(ic, rotated)) continue;
+            const auto [cand_within, cand_sq] = best_legal_seat();
+            if (cand_within) {
+                if (!best_within || cand_sq < best_sq) {
+                    best_within = true;
+                    best_sq = cand_sq;
+                    best_turn = candidate_turn;
+                }
+            } else if (!best_within && cand_sq < best_sq) {
+                best_sq = cand_sq;
+                best_turn = candidate_turn;
+            }
+        }
+        kernel.restore(orig_snap);
+        if (best_turn) kernel.move(ic, Pose{orig_ic.at, *best_turn, orig_ic.face});
+    };
     const auto drain = [&](bool firm, bool deep) {
     while (!queue.empty()) {
         const std::size_t part = queue.front();
         queue.pop_front();
         const PadGap& rule = *owner_rules_map[part].front();
         const Part& item = problem.parts[part];
+        if (firm) orient_ic_for_inductor(part, rule);
         std::vector<Candidate> candidates = seats_of(part, 0, false);
         const std::size_t initial_sorted = std::min(candidates.size(), top_k_cap);
         bool all_sorted = initial_sorted == candidates.size();

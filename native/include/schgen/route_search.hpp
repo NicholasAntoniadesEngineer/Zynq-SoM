@@ -112,7 +112,9 @@ inline constexpr NamedConstant min_power_neck{"min_power_neck", 150000, "nm", "p
     "narrowest neck a wide single-ended power net may take into a pad, capped by its own class track and the pad's smaller side, so a rail never pinches to signal width at a crowded pin"};
 inline constexpr NamedConstant pair_hairpin_turns{"pair_hairpin_turns", 6, "steps", "policy",
     "turn steps charged when a pair leaves a via hub heading back the way it came; a 180 degree hairpin costs more than any single bend so the search prefers to carry on through"};
-inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, ride_length, pair_turn, pair_budget, pair_budget_floor, corridor_share, flat_limit, wide_pitch_floor, wide_pitch_cap, spot_pitch, gang_stub, pair_spurn_radius, congestion_cell, congestion_weight, congestion_via_weight, xtalk_coplanar_ratio, xtalk_broadside_ratio, xtalk_max_reach, xtalk_coplanar_weight, xtalk_broadside_weight, pad_mask_dam, pad_dam_toll, direct_snap_limit, pair_via_ratio, pair_min_hop, spine_flat_limit, spine_table_min, spine_table_scale, spine_load_percent, spine_percent_base, spine_hash_mix, spine_hash_shift, drop_sites_max, drop_quadrant_cap, drop_quadrants, vip_edge_inset, track_snap_gap, ref_plane_mismatch_toll, heap_arity, min_track_floor, min_power_neck, pair_hairpin_turns};
+inline constexpr NamedConstant soft_split_toll{"soft_split_toll", 12000000, "nm", "policy",
+    "equivalent length toll for a non-bound signal crossing a split in its nearest reference plane"};
+inline constexpr std::array route_search_registry{lattice_pitch, turn_length, via_length, search_margin, search_growth, search_budget, search_greed, neck_reach, lane_length, cross_length, ride_length, pair_turn, pair_budget, pair_budget_floor, corridor_share, flat_limit, wide_pitch_floor, wide_pitch_cap, spot_pitch, gang_stub, pair_spurn_radius, congestion_cell, congestion_weight, congestion_via_weight, xtalk_coplanar_ratio, xtalk_broadside_ratio, xtalk_max_reach, xtalk_coplanar_weight, xtalk_broadside_weight, pad_mask_dam, pad_dam_toll, direct_snap_limit, pair_via_ratio, pair_min_hop, spine_flat_limit, spine_table_min, spine_table_scale, spine_load_percent, spine_percent_base, spine_hash_mix, spine_hash_shift, drop_sites_max, drop_quadrant_cap, drop_quadrants, vip_edge_inset, track_snap_gap, ref_plane_mismatch_toll, heap_arity, min_track_floor, min_power_neck, pair_hairpin_turns, soft_split_toll};
 }
 
 struct Lane {
@@ -157,6 +159,7 @@ struct SearchSetup {
     const GlobalGuide* guide = nullptr;
     bool strict_dam = true;
     Nm min_track = 0;
+    bool allow_single_bulk_via = false;
 };
 
 struct Path {
