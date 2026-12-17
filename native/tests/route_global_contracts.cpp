@@ -1007,6 +1007,78 @@ void pour_guard_admits_group_caches_fast_paths_soundly() {
     require(par_tight_pg.admits_group(par_tight_gang) == par_first, "rolling back blocking vias restores parallel gang verdict");
 }
 
+void pour_guard_digest_cuts_and_monotonicity_contracts() {
+    using namespace fixture;
+    const Nm inner_cu = 17500, least = unit / 4;
+    const Nm big_via_pad = 85 * unit / 100, big_via_drill = 40 * unit / 100;
+    const double rail_amps = 2.0;
+    const Nm need = width_for(rail_amps, inner_cu, true);
+    const Nm mid_y = 15 * unit;
+    const int rail = 0, sig = 1;
+    const Nm corridor = need + 24 * unit / 10;
+
+    Board board = board_of(3, true);
+    board.rules.vias.front() = {"through", big_via_pad, big_via_drill, 0, 2};
+    Layer& plane = board.rules.layers[plane_layer];
+    plane = Layer{"plane", LayerKind::plane, rail};
+    plane.copper = inner_cu;
+    plane.regions = {
+        Region{rail, {{2 * unit, mid_y - corridor / 2}, {38 * unit, mid_y - corridor / 2}, {38 * unit, mid_y + corridor / 2}, {2 * unit, mid_y + corridor / 2}},
+               1, clearance, least}
+    };
+    board.fixed = {pad(rail, {5 * unit, mid_y}, "F.1"), pad(rail, {35 * unit, mid_y}, "D.1")};
+    board.pin_current = {{"F.1", rail_amps}, {"D.1", -rail_amps}};
+    board.validate();
+
+    const Item first_via = via(board, sig, {20 * unit - 8 * unit / 10, mid_y + 9 * unit / 10});
+    const Item second_via = via(board, sig, {20 * unit + 8 * unit / 10, mid_y + 9 * unit / 10});
+    const std::vector<Item> big_pair{first_via, second_via};
+
+    const Islands islands(board, plane_layer, {});
+    const std::vector<std::size_t> c1 = pierced(islands.picture(0), first_via, islands.reach());
+    const std::vector<std::size_t> c2 = pierced(islands.picture(0), second_via, islands.reach());
+    std::vector<std::size_t> combined = c1;
+    combined.insert(combined.end(), c2.begin(), c2.end());
+    std::sort(combined.begin(), combined.end());
+    combined.erase(std::unique(combined.begin(), combined.end()), combined.end());
+    require(combined.size() > 128, "2-via pair pierces >128 cells so it exercises digest_cuts beyond old 128-cell cap");
+
+    World world(board);
+    PourGuard pg(world, {plane_layer}, true);
+    pg.verify_caches(true);
+
+    const bool first_verdict = pg.admits_group(big_pair);
+    require(first_verdict, "2-via pair on open side of corridor is admitted");
+    require(pg.admits_group(big_pair) == first_verdict, "repeated >128-cell admits_group probe hits digest_cuts identically");
+
+    const std::size_t mark = world.mark();
+    world.add(via(board, sig, {20 * unit, mid_y - 7 * unit / 10}));
+    require(!pg.admits_group(big_pair), "adding blocking via invalidates >128-cell digest_cuts entry");
+    world.rollback(mark);
+    require(pg.admits_group(big_pair) == first_verdict, "rolling back blocking via restores >128-cell digest_cuts verdict");
+
+    World mono_world(board);
+    mono_world.add(via(board, sig, {20 * unit, mid_y + 9 * unit / 10}));
+    const Item bad_via = via(board, sig, {20 * unit, mid_y - 6 * unit / 10});
+    const Item safe_via = via(board, sig, {26 * unit, mid_y + corridor / 2 - big_via_pad / 2});
+
+    PourGuard mono_pg(mono_world, {plane_layer}, true);
+    mono_pg.verify_caches(true);
+    require(!mono_pg.admits(bad_via), "single choking via alone is rejected by PourGuard");
+    require(mono_pg.admits(safe_via), "distant edge via alone is admitted by PourGuard");
+    const std::vector<Item> mixed_pair{bad_via, safe_via};
+    require(!mono_pg.admits_group(mixed_pair), "monotonicity fast-reject rejects group containing rejected foreign via");
+    require(!mono_pg.admits_group(mixed_pair), "repeat group probe hits cached digest_cuts false and matches keeps() under verify_caches");
+
+    PourGuard cold_pg(mono_world, {plane_layer}, true);
+    cold_pg.verify_caches(true);
+    require(!cold_pg.admits_group(mixed_pair), "cold PourGuard rejects group via admits_pour_single monotonicity check");
+    require(!cold_pg.admits_group(mixed_pair), "repeat cold PourGuard probe hits digest_cuts and matches keeps() under verify_caches");
+
+    const Item own_net_via = via(board, rail, {20 * unit, mid_y});
+    require(cold_pg.admits_group({own_net_via, safe_via}), "same-net via in group does not trigger foreign-hole rejection");
+}
+
 void board_gap_holds_void_cache_contracts() {
     using namespace fixture;
     constexpr Nm void_min = 10 * unit;
@@ -1492,6 +1564,7 @@ int main() {
         star_branch_fallback_and_capable_goals();
         pour_guard_forget_invalidates_far_reroute_and_tight_pours();
         pour_guard_admits_group_caches_fast_paths_soundly();
+        pour_guard_digest_cuts_and_monotonicity_contracts();
         board_gap_holds_void_cache_contracts();
         flat_find_path_to_single_layer_and_exhausted_guard();
         wide_power_rail_keeps_coarse_pitch_under_narrowest();

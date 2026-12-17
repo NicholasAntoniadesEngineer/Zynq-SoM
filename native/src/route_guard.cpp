@@ -951,7 +951,7 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
         for (Tile& tile : pour.tiles) {
             tile.verdicts.clear();
             tile.block_safe.clear();
-            tile.cuts.clear();
+            tile.digest_cuts.clear();
             tile.centres = {};
             tile.radius = 0;
         }
@@ -986,7 +986,7 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
         if (clear_mode) {
             for (Tile& tile : pour.tiles) {
                 tile.verdicts.clear();
-                tile.cuts.clear();
+                tile.digest_cuts.clear();
                 Box kept_centres{};
                 Nm kept_radius = 0;
                 bool has_kept = false;
@@ -1037,7 +1037,7 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
             return false;
         };
         for (Tile& tile : pour.tiles) {
-            if ((tile.verdicts.empty() && tile.block_safe.empty() && tile.cuts.empty()) || !touched_fast(tile.centres, tile.radius)) continue;
+            if ((tile.verdicts.empty() && tile.block_safe.empty() && tile.digest_cuts.empty()) || !touched_fast(tile.centres, tile.radius)) continue;
             for (auto entry = tile.verdicts.begin(); entry != tile.verdicts.end();) {
                 const Site& key = entry->first;
                 entry = touched_fast({key.x, key.y, key.x, key.y}, key.radius) ? tile.verdicts.erase(entry) : std::next(entry);
@@ -1046,7 +1046,8 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
                 const Site& key = entry->first;
                 entry = touched_fast({key.x, key.y, key.x, key.y}, key.radius) ? tile.block_safe.erase(entry) : std::next(entry);
             }
-            for (auto entry = tile.cuts.begin(); entry != tile.cuts.end();) entry = touched_fast(entry->second.centres, 0) ? tile.cuts.erase(entry) : std::next(entry);
+            for (auto entry = tile.digest_cuts.begin(); entry != tile.digest_cuts.end();)
+                entry = touched_fast(entry->second.centres, 0) ? tile.digest_cuts.erase(entry) : std::next(entry);
         }
         return;
     }
@@ -1081,7 +1082,7 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
     if (clear_mode) {
         for (Tile& tile : pour.tiles) {
             tile.verdicts.clear();
-            tile.cuts.clear();
+            tile.digest_cuts.clear();
             Box kept_centres{};
             Nm kept_radius = 0;
             bool has_kept = false;
@@ -1122,7 +1123,7 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
         return sum_box(low_column, high_column, low_row, high_row);
     };
     for (Tile& tile : pour.tiles) {
-        if ((tile.verdicts.empty() && tile.block_safe.empty() && tile.cuts.empty()) || !touched(tile.centres, tile.radius)) continue;
+        if ((tile.verdicts.empty() && tile.block_safe.empty() && tile.digest_cuts.empty()) || !touched(tile.centres, tile.radius)) continue;
         for (auto entry = tile.verdicts.begin(); entry != tile.verdicts.end();) {
             const Site& key = entry->first;
             entry = touched({key.x, key.y, key.x, key.y}, key.radius) ? tile.verdicts.erase(entry) : std::next(entry);
@@ -1131,7 +1132,8 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
             const Site& key = entry->first;
             entry = touched({key.x, key.y, key.x, key.y}, key.radius) ? tile.block_safe.erase(entry) : std::next(entry);
         }
-        for (auto entry = tile.cuts.begin(); entry != tile.cuts.end();) entry = touched(entry->second.centres, 0) ? tile.cuts.erase(entry) : std::next(entry);
+        for (auto entry = tile.digest_cuts.begin(); entry != tile.digest_cuts.end();)
+            entry = touched(entry->second.centres, 0) ? tile.digest_cuts.erase(entry) : std::next(entry);
     }
 }
 
@@ -1263,7 +1265,7 @@ bool PourGuard::admits_group(const std::vector<Item>& holes) const {
             block_cells.erase(std::remove_if(block_cells.begin(), block_cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), block_cells.end());
             bool local_only = false;
             safe = keeps_zero_reroute(pour, block_cells, &local_only);
-            const bool was_empty = block_tile.verdicts.empty() && block_tile.block_safe.empty() && block_tile.cuts.empty();
+            const bool was_empty = block_tile.verdicts.empty() && block_tile.block_safe.empty() && block_tile.digest_cuts.empty();
             block_tile.centres = was_empty ? Box{block_key.x, block_key.y, block_key.x, block_key.y}
                                            : layout::united(block_tile.centres, Box{block_key.x, block_key.y, block_key.x, block_key.y});
             block_tile.radius = was_empty ? block_key.radius : std::max(block_tile.radius, block_key.radius);
@@ -1282,27 +1284,25 @@ bool PourGuard::admits_group(const std::vector<Item>& holes) const {
         if (group_cells_scratch_.empty()) continue;
         const Site group_key{c.x, c.y, env_r};
         Tile& tile = tile_of(pour, group_key);
-        const auto cut_found = tile.cuts.find(group_cells_scratch_);
+        const CutDigest digest = digest_of(group_cells_scratch_);
+        const auto cut_found = tile.digest_cuts.find(digest);
         bool kept = false;
-        if (cut_found != tile.cuts.end()) {
+        if (cut_found != tile.digest_cuts.end()) {
             kept = cut_found->second.kept;
             if (verify_ && keeps(pour, group_cells_scratch_) != kept)
                 throw RouteError("route: the pour guard's cached group cut verdict at " + std::to_string(layout::to_mm(c.x)) + "," +
                                  std::to_string(layout::to_mm(c.y)) + " differs from the verdict judged again");
         } else {
-            kept = keeps(pour, group_cells_scratch_);
-            if (group_cells_scratch_.size() <= static_cast<std::size_t>(constants::tile_cut_cells_cap.value) &&
-                tile.cuts.size() < static_cast<std::size_t>(constants::tile_cuts_cap.value)) {
-                Box centres{c.x, c.y, c.x, c.y};
-                for (const std::size_t at : group_cells_scratch_) {
-                    const Point centre = pour.picture.centre(at);
-                    centres = layout::united(centres, Box{centre.x, centre.y, centre.x, centre.y});
+            bool single_rejected = false;
+            for (const Item& hole : holes) {
+                if (!drilled_item(hole) || hole.net == pour.net || !touches(pour, hole)) continue;
+                if (!admits_pour_single(pour, hole)) {
+                    single_rejected = true;
+                    break;
                 }
-                const bool was_empty = tile.verdicts.empty() && tile.block_safe.empty() && tile.cuts.empty();
-                tile.centres = was_empty ? centres : layout::united(tile.centres, centres);
-                tile.radius = was_empty ? env_r : std::max(tile.radius, env_r);
-                tile.cuts.emplace(group_cells_scratch_, Cut{centres, kept});
             }
+            kept = !single_rejected && keeps(pour, group_cells_scratch_);
+            cache_digest_cut(tile, pour, digest, group_cells_scratch_, c, env_r, kept);
         }
         if (!kept) return false;
     }
@@ -1359,6 +1359,93 @@ bool PourGuard::admits_group(const std::vector<Item>& holes) const {
     return kept;
 }
 
+PourGuard::CutDigest PourGuard::digest_of(const std::vector<std::size_t>& cells) {
+    std::uint64_t h1 = splitmix_gamma.value;
+    std::uint64_t h2 = splitmix_second.value;
+    for (const std::size_t at : cells) {
+        const std::uint64_t v = static_cast<std::uint64_t>(at);
+        h1 = splitmix(h1 ^ v);
+        h2 = splitmix(h2 + (v ^ splitmix_first.value));
+    }
+    return {h1, h2, static_cast<std::uint32_t>(cells.size())};
+}
+
+void PourGuard::cache_digest_cut(Tile& tile, const Pour& pour, const CutDigest& digest, const std::vector<std::size_t>& cells, Point origin, Nm radius, bool kept) const {
+    if (tile.digest_cuts.size() >= static_cast<std::size_t>(constants::tile_digest_cuts_cap.value)) return;
+    Box centres{origin.x, origin.y, origin.x, origin.y};
+    for (const std::size_t at : cells) {
+        const Point centre = pour.picture.centre(at);
+        centres = layout::united(centres, Box{centre.x, centre.y, centre.x, centre.y});
+    }
+    const bool was_empty = tile.verdicts.empty() && tile.block_safe.empty() && tile.digest_cuts.empty();
+    tile.centres = was_empty ? centres : layout::united(tile.centres, centres);
+    tile.radius = was_empty ? radius : std::max(tile.radius, radius);
+    tile.digest_cuts.emplace(digest, DigestCut{centres, kept});
+}
+
+bool PourGuard::admits_pour_single(Pour& pour, const Item& drilled) const {
+    refresh(pour);
+    const auto checked = [&](const Item& hole, bool kept) {
+        if (verify_ && keeps(pour, hole) != kept)
+            throw RouteError("route: the pour guard's cached verdict for a hole at " + std::to_string(layout::to_mm(hole.shape.core[0].x)) + "," +
+                             std::to_string(layout::to_mm(hole.shape.core[0].y)) + " differs from the verdict judged again");
+        return kept;
+    };
+    const auto judged = [&](const Item& hole) {
+        const Site key{hole.shape.core[0].x, hole.shape.core[0].y, hole.shape.radius};
+        Tile& tile = tile_of(pour, key);
+        const auto found = tile.verdicts.find(key);
+        if (found != tile.verdicts.end()) return checked(hole, found->second);
+        std::vector<std::size_t> cells = pierced(pour.picture, hole, pour.reach);
+        cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());
+        const CutDigest digest = digest_of(cells);
+        const auto shared = tile.digest_cuts.find(digest);
+        bool kept = false;
+        const Box tile_box{key.x, key.y, key.x, key.y};
+        if (shared != tile.digest_cuts.end()) {
+            kept = checked(hole, shared->second.kept);
+        } else {
+            kept = keeps(pour, cells);
+            cache_digest_cut(tile, pour, digest, cells, {key.x, key.y}, key.radius, kept);
+        }
+        const bool was_empty = tile.verdicts.empty() && tile.block_safe.empty() && tile.digest_cuts.empty();
+        tile.centres = was_empty ? tile_box : layout::united(tile.centres, tile_box);
+        tile.radius = was_empty ? key.radius : std::max(tile.radius, key.radius);
+        tile.verdicts.emplace(key, kept);
+        return kept;
+    };
+    if (drilled.shape.count == 1) {
+        const Site key{drilled.shape.core[0].x, drilled.shape.core[0].y, drilled.shape.radius};
+        const Tile& tile = tile_of(pour, key);
+        const auto found = tile.verdicts.find(key);
+        if (found != tile.verdicts.end()) return checked(drilled, found->second);
+        const Nm side = static_cast<Nm>(constants::verdict_block.value) * pour.picture.step;
+        Item block = drilled;
+        block.shape.core[0] = {pour.picture.origin.x + floor_of(key.x - pour.picture.origin.x, side) * side + side / 2,
+                               pour.picture.origin.y + floor_of(key.y - pour.picture.origin.y, side) * side + side / 2};
+        block.shape.radius += static_cast<Nm>(std::ceil(static_cast<double>(side) * constants::diagonal_share.value));
+        const Site block_key{block.shape.core[0].x, block.shape.core[0].y, block.shape.radius};
+        Tile& block_tile = tile_of(pour, block_key);
+        const auto block_found = block_tile.block_safe.find(block_key);
+        bool safe = false;
+        if (block_found != block_tile.block_safe.end()) {
+            safe = block_found->second.safe;
+        } else {
+            std::vector<std::size_t> block_cells = pierced(pour.picture, block, pour.reach);
+            block_cells.erase(std::remove_if(block_cells.begin(), block_cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), block_cells.end());
+            bool local_only = false;
+            safe = keeps_zero_reroute(pour, block_cells, &local_only);
+            const bool was_empty = block_tile.verdicts.empty() && block_tile.block_safe.empty() && block_tile.digest_cuts.empty();
+            block_tile.centres = was_empty ? Box{block_key.x, block_key.y, block_key.x, block_key.y}
+                                           : layout::united(block_tile.centres, Box{block_key.x, block_key.y, block_key.x, block_key.y});
+            block_tile.radius = was_empty ? block_key.radius : std::max(block_tile.radius, block_key.radius);
+            block_tile.block_safe.emplace(block_key, BlockVerdict{safe, local_only});
+        }
+        if (safe) return checked(drilled, true);
+    }
+    return judged(drilled);
+}
+
 bool PourGuard::admits_single(const Item& drilled) const {
     if (!drilled_item(drilled)) return true;
     discover();
@@ -1375,78 +1462,7 @@ bool PourGuard::admits_single(const Item& drilled) const {
                 if (judge.group.has_value()) touched_groups.push_back(*judge.group);
             continue;
         }
-        refresh(pour);
-        const auto checked = [&](const Item& hole, bool kept) {
-            if (verify_ && keeps(pour, hole) != kept)
-                throw RouteError("route: the pour guard's cached verdict for a hole at " + std::to_string(layout::to_mm(hole.shape.core[0].x)) + "," +
-                                 std::to_string(layout::to_mm(hole.shape.core[0].y)) + " differs from the verdict judged again");
-            return kept;
-        };
-        const auto judged = [&](const Item& hole) {
-            const Site key{hole.shape.core[0].x, hole.shape.core[0].y, hole.shape.radius};
-            Tile& tile = tile_of(pour, key);
-            const auto found = tile.verdicts.find(key);
-            if (found != tile.verdicts.end()) return checked(hole, found->second);
-            std::vector<std::size_t> cells = pierced(pour.picture, hole, pour.reach);
-            cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());
-            const auto shared = tile.cuts.find(cells);
-            bool kept = false;
-            const bool was_empty = tile.verdicts.empty() && tile.block_safe.empty() && tile.cuts.empty();
-            Box tile_box{key.x, key.y, key.x, key.y};
-            if (shared != tile.cuts.end()) {
-                kept = checked(hole, shared->second.kept);
-            } else {
-                kept = keeps(pour, cells);
-                if (cells.size() <= static_cast<std::size_t>(constants::tile_cut_cells_cap.value) &&
-                    tile.cuts.size() < static_cast<std::size_t>(constants::tile_cuts_cap.value)) {
-                    Box centres = tile_box;
-                    for (const std::size_t at : cells) {
-                        const Point centre = pour.picture.centre(at);
-                        centres = layout::united(centres, Box{centre.x, centre.y, centre.x, centre.y});
-                    }
-                    tile_box = layout::united(tile_box, centres);
-                    tile.cuts.emplace(cells, Cut{centres, kept});
-                }
-            }
-            tile.centres = was_empty ? tile_box : layout::united(tile.centres, tile_box);
-            tile.radius = was_empty ? key.radius : std::max(tile.radius, key.radius);
-            tile.verdicts.emplace(key, kept);
-            return kept;
-        };
-        if (drilled.shape.count == 1) {
-            const Site key{drilled.shape.core[0].x, drilled.shape.core[0].y, drilled.shape.radius};
-            const Tile& tile = tile_of(pour, key);
-            const auto found = tile.verdicts.find(key);
-            if (found != tile.verdicts.end()) {
-                if (!checked(drilled, found->second)) return false;
-                continue;
-            }
-            const Nm side = static_cast<Nm>(constants::verdict_block.value) * pour.picture.step;
-            Item block = drilled;
-            block.shape.core[0] = {pour.picture.origin.x + floor_of(key.x - pour.picture.origin.x, side) * side + side / 2, pour.picture.origin.y + floor_of(key.y - pour.picture.origin.y, side) * side + side / 2};
-            block.shape.radius += static_cast<Nm>(std::ceil(static_cast<double>(side) * constants::diagonal_share.value));
-            const Site block_key{block.shape.core[0].x, block.shape.core[0].y, block.shape.radius};
-            Tile& block_tile = tile_of(pour, block_key);
-            const auto block_found = block_tile.block_safe.find(block_key);
-            bool safe = false;
-            if (block_found != block_tile.block_safe.end()) {
-                safe = block_found->second.safe;
-            } else {
-                std::vector<std::size_t> block_cells = pierced(pour.picture, block, pour.reach);
-                block_cells.erase(std::remove_if(block_cells.begin(), block_cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), block_cells.end());
-                bool local_only = false;
-                safe = keeps_zero_reroute(pour, block_cells, &local_only);
-                const bool was_empty = block_tile.verdicts.empty() && block_tile.block_safe.empty() && block_tile.cuts.empty();
-                block_tile.centres = was_empty ? Box{block_key.x, block_key.y, block_key.x, block_key.y} : layout::united(block_tile.centres, Box{block_key.x, block_key.y, block_key.x, block_key.y});
-                block_tile.radius = was_empty ? block_key.radius : std::max(block_tile.radius, block_key.radius);
-                block_tile.block_safe.emplace(block_key, BlockVerdict{safe, local_only});
-            }
-            if (safe) {
-                checked(drilled, true);
-                continue;
-            }
-        }
-        if (!judged(drilled)) return false;
+        if (!admits_pour_single(pour, drilled)) return false;
     }
     if (touched_pours.empty()) return true;
     std::sort(touched_groups.begin(), touched_groups.end());

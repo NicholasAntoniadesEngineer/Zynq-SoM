@@ -26,7 +26,9 @@ constexpr NamedConstant pair_via_flip_extra_turns{"pair_via_flip_extra_turns", 2
     "additional octilinear turn units charged when a coupled pair flips lane chirality across a 90 degree transition via"};
 constexpr NamedConstant bulk_loaded_min_track{"bulk_loaded_min_track", 300000, "nm", "policy",
     "minimum non-neck trunk width for a bulk power rail carrying at least feed_anchor_amps even under narrowest retry"};
-[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track};
+constexpr NamedConstant pair_pierce_cache_cap{"pair_pierce_cache_cap", 16384, "entries", "policy",
+    "maximum differential-pair via-group pierce verdicts retained in the thread-local spine arena"};
+[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track, pair_pierce_cache_cap};
 }
 
 CongestionMap::CongestionMap(const Board& board, Nm pitch) : box(board.outline), cell(std::max<Nm>(1, pitch)), layers(board.rules.layers.size()) {
@@ -241,6 +243,42 @@ struct SpineViaPointHash {
     }
 };
 
+struct ViaSig {
+    Nm x = 0, y = 0, radius = 0, drill = 0;
+    std::size_t first = 0, last = 0;
+    int plane_net = no_net;
+    bool operator<(const ViaSig& other) const {
+        return std::tie(x, y, radius, drill, first, last, plane_net) <
+               std::tie(other.x, other.y, other.radius, other.drill, other.first, other.last, other.plane_net);
+    }
+    bool operator==(const ViaSig& other) const {
+        return x == other.x && y == other.y && radius == other.radius && drill == other.drill &&
+               first == other.first && last == other.last && plane_net == other.plane_net;
+    }
+};
+
+struct PairPierceKey {
+    ViaSig a;
+    ViaSig b;
+    bool operator==(const PairPierceKey& other) const { return a == other.a && b == other.b; }
+};
+
+struct PairPierceHash {
+    std::size_t operator()(const PairPierceKey& key) const {
+        const std::uint64_t mix = static_cast<std::uint64_t>(constants::spine_hash_mix.value);
+        const unsigned shift = static_cast<unsigned>(constants::spine_hash_shift.value);
+        const auto hash_sig = [&](const ViaSig& sig) -> std::uint64_t {
+            std::uint64_t h = static_cast<std::uint64_t>(sig.x) * mix ^ (static_cast<std::uint64_t>(sig.y) * (mix + 2u));
+            h ^= static_cast<std::uint64_t>(sig.radius) ^ (static_cast<std::uint64_t>(sig.drill) * (mix + 1u));
+            h ^= (static_cast<std::uint64_t>(sig.first) * mix) ^ (static_cast<std::uint64_t>(sig.last) << (shift / 2u));
+            h ^= static_cast<std::uint64_t>(sig.plane_net) * mix;
+            return h ^ (h >> shift);
+        };
+        const std::uint64_t h = hash_sig(key.a) ^ (hash_sig(key.b) * mix + 1u);
+        return static_cast<std::size_t>(h ^ (h >> shift));
+    }
+};
+
 struct FlatSpineArena {
     std::uint32_t table_stamp = 0, legal_stamp = 0, paired_stamp = 0, corner_stamp = 0, drill_stamp = 0, pdrill_stamp = 0, gate_stamp = 0, under_stamp = 0, xtalk_stamp = 0;
     std::vector<SpineBucket> buckets;
@@ -248,6 +286,14 @@ struct FlatSpineArena {
     std::vector<SpineOpen> heap;
     std::vector<SpinePending> pending;
     std::unordered_map<SpineViaPointKey, std::uint8_t, SpineViaPointHash> via_point_cache;
+    const World* pair_pierce_world = nullptr;
+    const Board* pair_pierce_board = nullptr;
+    const PlaneGrid* pair_pierce_plane = nullptr;
+    std::size_t pair_pierce_changes = 0;
+    std::size_t pair_pierce_items = 0;
+    int pair_pierce_net = no_net;
+    int pair_pierce_partner = no_net;
+    std::unordered_map<PairPierceKey, bool, PairPierceHash> pair_pierce_cache;
     std::vector<std::uint32_t> legal_gen, paired_gen, corner_gen, drill_gen, pdrill_gen, gate_gen, under_gen, xtalk_gen;
     std::vector<std::uint8_t> legal_val, drill_val, gate_val;
     std::vector<std::uint16_t> paired_known, paired_ok, pdrill_known, pdrill_ok;
@@ -3126,43 +3172,20 @@ private:
         pierce_cache_.emplace(key, ok);
         return ok;
     }
-    struct ViaSig {
-        Nm x = 0, y = 0, radius = 0, drill = 0;
-        std::size_t first = 0, last = 0;
-        int plane_net = no_net;
-        bool operator<(const ViaSig& other) const {
-            return std::tie(x, y, radius, drill, first, last, plane_net) <
-                   std::tie(other.x, other.y, other.radius, other.drill, other.first, other.last, other.plane_net);
-        }
-        bool operator==(const ViaSig& other) const {
-            return x == other.x && y == other.y && radius == other.radius && drill == other.drill &&
-                   first == other.first && last == other.last && plane_net == other.plane_net;
-        }
-    };
-    struct PairPierceKey {
-        ViaSig a;
-        ViaSig b;
-        bool operator==(const PairPierceKey& other) const { return a == other.a && b == other.b; }
-    };
-    struct PairPierceHash {
-        std::size_t operator()(const PairPierceKey& key) const {
-            const std::uint64_t mix = static_cast<std::uint64_t>(constants::spine_hash_mix.value);
-            const unsigned shift = static_cast<unsigned>(constants::spine_hash_shift.value);
-            const auto hash_sig = [&](const ViaSig& sig) -> std::uint64_t {
-                std::uint64_t h = static_cast<std::uint64_t>(sig.x) * mix ^ (static_cast<std::uint64_t>(sig.y) * (mix + 2u));
-                h ^= static_cast<std::uint64_t>(sig.radius) ^ (static_cast<std::uint64_t>(sig.drill) * (mix + 1u));
-                h ^= (static_cast<std::uint64_t>(sig.first) * mix) ^ (static_cast<std::uint64_t>(sig.last) << (shift / 2u));
-                h ^= static_cast<std::uint64_t>(sig.plane_net) * mix;
-                return h ^ (h >> shift);
-            };
-            const std::uint64_t h = hash_sig(key.a) ^ (hash_sig(key.b) * mix + 1u);
-            return static_cast<std::size_t>(h ^ (h >> shift));
-        }
-    };
     bool pair_pierces_safely_cached(const Item& first_via, const Item& second_via) const {
-        if (pair_pierce_changes_ != world_.changes()) {
-            pair_pierce_cache_.clear();
-            pair_pierce_changes_ = world_.changes();
+        FlatSpineArena& arena = spine_arena;
+        const PlaneGrid* plane0 = board_.rules.layers.empty() ? nullptr : world_.plane(0);
+        if (arena.pair_pierce_world != &world_ || arena.pair_pierce_board != &board_ || arena.pair_pierce_plane != plane0 ||
+            arena.pair_pierce_changes != world_.changes() || arena.pair_pierce_items != world_.size() ||
+            arena.pair_pierce_net != net_ || arena.pair_pierce_partner != partner_) {
+            arena.pair_pierce_cache.clear();
+            arena.pair_pierce_world = &world_;
+            arena.pair_pierce_board = &board_;
+            arena.pair_pierce_plane = plane0;
+            arena.pair_pierce_changes = world_.changes();
+            arena.pair_pierce_items = world_.size();
+            arena.pair_pierce_net = net_;
+            arena.pair_pierce_partner = partner_;
         }
         const auto sig_of = [&](const Item& v) {
             return ViaSig{v.shape.core[0].x, v.shape.core[0].y, v.shape.radius, v.drill, v.first, v.last, plane_carried(v.net) ? v.net : no_net};
@@ -3171,16 +3194,15 @@ private:
         ViaSig b = sig_of(second_via);
         if (b < a) std::swap(a, b);
         const PairPierceKey key{a, b};
-        const auto found = pair_pierce_cache_.find(key);
-        if (found != pair_pierce_cache_.end()) return found->second;
+        const auto found = arena.pair_pierce_cache.find(key);
+        if (found != arena.pair_pierce_cache.end()) return found->second;
         const bool ok = world_.pours_admit_group({first_via, second_via});
-        pair_pierce_cache_.emplace(key, ok);
+        if (arena.pair_pierce_cache.size() < static_cast<std::size_t>(pair_pierce_cache_cap.value))
+            arena.pair_pierce_cache.emplace(key, ok);
         return ok;
     }
     bool net_on_plane_ = false, partner_on_plane_ = false;
     mutable std::unordered_map<PierceKey, bool, PierceHash> pierce_cache_;
-    mutable std::unordered_map<PairPierceKey, bool, PairPierceHash> pair_pierce_cache_;
-    mutable std::size_t pair_pierce_changes_ = 0;
     Box window_;
     std::unordered_map<Key, bool> legal_;
     std::unordered_map<Key, std::uint8_t> drill_;

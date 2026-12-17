@@ -3,6 +3,7 @@
 #include "schgen/route_board.hpp"
 #include "schgen/route_check.hpp"
 #include "schgen/route_islands.hpp"
+#include "schgen/seed_draw.hpp"
 
 #include <array>
 #include <cstdint>
@@ -29,11 +30,9 @@ inline constexpr NamedConstant verdict_block{"verdict_block", 2, "cells", "polic
     "side, in cells of a pour's current picture, of the square of via sites the guard first answers for together: it judges one hole at the square's middle, wider by the square's half diagonal, which holds every hole of that size centred in the square. If the pour keeps its current with that hole it keeps it with each smaller one inside, so the sites share the answer; if not, each site is judged alone. Two cells is four steps of the search lattice, so sixteen sites share one answer where the copper has room"};
 inline constexpr NamedConstant parallel_ratio_eps{"parallel_ratio_eps", 1e-9, "ratio", "policy",
     "floating-point tolerance when PourGuard checks combined parallel power-plane capacity sum_L (flow_L * step / full_need_L) >= 1.0"};
-inline constexpr NamedConstant tile_cuts_cap{"tile_cuts_cap", 64, "entries", "policy",
-    "maximum cut-signature entries cached per pour guard tile"};
-inline constexpr NamedConstant tile_cut_cells_cap{"tile_cut_cells_cap", 128, "cells", "policy",
-    "maximum blocked cell count eligible for tile cut-signature caching"};
-inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps, tile_cuts_cap, tile_cut_cells_cap};
+inline constexpr NamedConstant tile_digest_cuts_cap{"tile_digest_cuts_cap", 2048, "entries", "policy",
+    "maximum compact 128-bit cut-digest verdicts cached per pour guard tile"};
+inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps, tile_digest_cuts_cap};
 }
 
 struct PourShortfall {
@@ -159,7 +158,17 @@ private:
     struct SiteHash {
         std::size_t operator()(const Site& key) const { return std::hash<std::string_view>{}(std::string_view(reinterpret_cast<const char*>(&key), sizeof(key))); }
     };
-    struct Cut {
+    struct CutDigest {
+        std::uint64_t h1 = 0, h2 = 0;
+        std::uint32_t count = 0;
+        bool operator==(const CutDigest& other) const { return h1 == other.h1 && h2 == other.h2 && count == other.count; }
+    };
+    struct CutDigestHash {
+        std::size_t operator()(const CutDigest& key) const {
+            return static_cast<std::size_t>(key.h1 ^ (key.h2 * splitmix_first.value) ^ static_cast<std::uint64_t>(key.count));
+        }
+    };
+    struct DigestCut {
         Box centres{};
         bool kept = false;
     };
@@ -170,7 +179,7 @@ private:
     struct Tile {
         std::unordered_map<Site, bool, SiteHash> verdicts;
         std::unordered_map<Site, BlockVerdict, SiteHash> block_safe;
-        std::map<std::vector<std::size_t>, Cut> cuts;
+        std::unordered_map<CutDigest, DigestCut, CutDigestHash> digest_cuts;
         Box centres{};
         Nm radius = 0;
     };
@@ -243,6 +252,9 @@ private:
     Tile& tile_of(Pour& pour, const Site& key) const;
     void refresh(Pour& pour) const;
     void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed, bool full_reset) const;
+    static CutDigest digest_of(const std::vector<std::size_t>& cells);
+    void cache_digest_cut(Tile& tile, const Pour& pour, const CutDigest& digest, const std::vector<std::size_t>& cells, Point origin, Nm radius, bool kept) const;
+    bool admits_pour_single(Pour& pour, const Item& drilled) const;
     bool admits_single(const Item& drilled) const;
     std::vector<std::size_t> pierced_unblocked(const Pour& pour, const Item& hole) const;
     void fill_pierced_unblocked_group(const Pour& pour, const std::vector<Item>& holes, std::vector<std::size_t>& cells) const;
