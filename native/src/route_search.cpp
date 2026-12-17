@@ -508,7 +508,12 @@ public:
             return false;
         };
         const Nm least = std::min(bound.x1 - bound.x0, bound.y1 - bound.y0);
-        const Nm neck_floor = neck_floor_for(board_, setup_, net_, least);
+        Nm neck_floor = neck_floor_for(board_, setup_, net_, least);
+        if (is_wide_power_net(board_, setup_, net_) && setup_.amps >= constants::feed_anchor_amps.value) {
+            const NetClass& entry = board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class];
+            const Nm min_trunk = std::min(entry.track, static_cast<Nm>(bulk_loaded_min_track.value));
+            neck_floor = std::max(neck_floor, std::min(least, min_trunk));
+        }
         Nm narrow = std::max(board_.rules.least_track, neck_floor);
         if (!setup_.narrowest && !board_.rules.classes.empty() && least >= board_.rules.classes.front().track)
             narrow = std::max(narrow, board_.rules.classes.front().track);
@@ -661,14 +666,18 @@ public:
         if (spine_half_ > 0) return spine_half_;
         const Point at = point(cell);
         Nm half = halves_[cell.layer];
-        const Nm loaded_half = (loaded_trunk_floor(cell.layer) + 1) / 2;
+        const Nm loaded_floor = loaded_trunk_floor(cell.layer);
+        const Nm loaded_half = (loaded_floor + 1) / 2;
         for (const Neck& neck : necks_) {
             if (cell.layer < neck.first || cell.layer > neck.last) continue;
             const Box& bound = neck.bound;
             const Nm dx = std::max<Nm>({bound.x0 - at.x, at.x - bound.x1, 0}), dy = std::max<Nm>({bound.y0 - at.y, at.y - bound.y1, 0});
             if (dx * dx + dy * dy <= narrow_reach_ * narrow_reach_) {
                 Nm nh = std::max(neck.half, floor_at(cell.layer, neck.least));
-                if (loaded_half > 0 && (dx > setup_.pitch || dy > setup_.pitch)) nh = std::max(nh, loaded_half);
+                if (loaded_half > 0) {
+                    if (dx > setup_.pitch || dy > setup_.pitch) nh = std::max(nh, loaded_half);
+                    else nh = std::max(nh, (std::min(neck.least, loaded_floor) + 1) / 2);
+                }
                 half = std::min(half, nh);
             }
         }

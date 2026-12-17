@@ -732,15 +732,18 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
     const Board board = loaded_board(planned, project, setup);
     std::set<int> rails;
     for (const auto& entry : off) rails.insert(entry.first);
+    std::set<int> after;
+    for (const int net : rails)
+        if (first.count(net) == 0) after.insert(net);
     std::set<int> sensing;
     for (const Item& item : board.fixed)
         if (item.kind == ItemKind::pad && item.net != no_net && board.taps.count(item.owner) != 0) sensing.insert(item.net);
-    if (!sensing.empty()) {
-        World world(board);
-        const RunReport run = route_all(world, laying_setup(board, setup, sensing, true));
+    const auto lay_senses = [&](const Board& target_board, TrackLaying& dst) {
+        World world(target_board);
+        const RunReport run = route_all(world, laying_setup(target_board, setup, sensing, true));
         std::map<int, std::size_t> taps;
-        for (const Item& item : board.fixed)
-            if (item.kind == ItemKind::pad && board.taps.count(item.owner) != 0) ++taps[item.net];
+        for (const Item& item : target_board.fixed)
+            if (item.kind == ItemKind::pad && target_board.taps.count(item.owner) != 0) ++taps[item.net];
         std::map<int, NetOutcome> laid;
         for (const std::size_t id : run.sensed) {
             const Item& item = world.item(id);
@@ -757,37 +760,53 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
             net.length = laid[net.net].length;
             net.vias = laid[net.net].vias;
             if (rails.count(net.net) == 0) {
-                out.nets.push_back(net);
-                out.sensed.insert(net.net);
+                dst.nets.push_back(net);
+                dst.sensed.insert(net.net);
             }
-            if (out.refused == no_net && !net.failure.empty()) {
-                out.refused = net.net;
-                out.why = "a sense track cannot be laid: " + net.failure;
-                out.sensed.insert(net.net);
+            if (dst.refused == no_net && !net.failure.empty()) {
+                dst.refused = net.net;
+                dst.why = "a sense track cannot be laid: " + net.failure;
+                dst.sensed.insert(net.net);
             }
         }
-        for (const std::size_t id : run.sensed) out.sense.push_back(world.item(id));
-    }
-    if (out.refused == no_net && !rails.empty()) {
-        const Board sensed = out.sense.empty() ? board : loaded_board(copper_into(planned, board, out.sense, sensed_family), project, setup);
-        World world(sensed);
-        std::set<int> after;
-        for (const int net : rails)
-            if (first.count(net) == 0) after.insert(net);
+        for (const std::size_t id : run.sensed) dst.sense.push_back(world.item(id));
+    };
+    const auto lay_rails = [&](const Board& target_board, bool defer_senses, TrackLaying& dst) {
+        World world(target_board);
         for (const std::set<int>& group : {first, after}) {
             if (group.empty()) continue;
-            const RunReport run = route_all(world, laying_setup(sensed, setup, group, false));
-            out.nets.insert(out.nets.end(), run.nets.begin(), run.nets.end());
+            RunSetup rs = laying_setup(target_board, setup, group, false);
+            rs.defer_senses = defer_senses;
+            const RunReport run = route_all(world, rs);
+            dst.nets.insert(dst.nets.end(), run.nets.begin(), run.nets.end());
             for (const NetOutcome& net : run.nets)
-                if (out.refused == no_net && net.joined < net.links) {
-                    out.refused = net.net;
-                    out.why = std::to_string(net.links - net.joined) + " of " + std::to_string(net.links) + " connections open: " + net.failure;
+                if (dst.refused == no_net && net.joined < net.links) {
+                    dst.refused = net.net;
+                    dst.why = std::to_string(net.links - net.joined) + " of " + std::to_string(net.links) + " connections open: " + net.failure;
                 }
         }
         for (const Item& item : world.routed()) {
-            if (item.sense) out.sense.push_back(item);
-            else out.copper.push_back(item);
+            if (item.sense) {
+                if (!defer_senses) dst.sense.push_back(item);
+            } else {
+                dst.copper.push_back(item);
+            }
         }
+    };
+    if (!sensing.empty()) lay_senses(board, out);
+    if (out.refused == no_net && !rails.empty()) {
+        const Board sensed = out.sense.empty() ? board : loaded_board(copper_into(planned, board, out.sense, sensed_family), project, setup);
+        lay_rails(sensed, false, out);
+    }
+    if (out.refused != no_net && rails.count(out.refused) != 0 && !sensing.empty() && !rails.empty()) {
+        TrackLaying retry;
+        lay_rails(board, true, retry);
+        if (retry.refused == no_net) {
+            const std::string rails_text = retry.copper.empty() ? planned : copper_into(planned, board, retry.copper, planned_family);
+            const Board with_rails = loaded_board(rails_text, project, setup);
+            lay_senses(with_rails, retry);
+        }
+        if (retry.refused == no_net) return retry;
     }
     return out;
 }
