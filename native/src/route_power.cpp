@@ -2401,18 +2401,14 @@ private:
         std::vector<char> landed(loads_.size(), 0);
         std::vector<char> anchor_orphan(loads_.size(), 0);
         std::vector<double> magnitude(loads_.size(), 0);
-        std::map<int, std::size_t> feed_loads, draw_loads, pos_feed_loads;
+        std::map<int, std::size_t> feed_loads, draw_loads;
         std::map<int, double> total_feed_amps, total_draw_amps;
         std::map<int, bool> direct_feed, direct_draw;
         const double anchor_floor = constants::feed_anchor_amps.value;
         const Nm anchor_reach = static_cast<Nm>(constants::feed_drop_reach.value);
         for (const PourLoad& load : loads_) {
             if (!is_eval_net(load.net)) continue;
-            if (load.amps > 0.0) ++pos_feed_loads[load.net];
-        }
-        for (const PourLoad& load : loads_) {
-            if (!is_eval_net(load.net)) continue;
-            if (load.amps >= anchor_floor || (load.amps > 0.0 && pos_feed_loads[load.net] == 1)) {
+            if (load.amps >= anchor_floor) {
                 ++feed_loads[load.net];
                 total_feed_amps[load.net] += load.amps;
             } else if (-load.amps >= anchor_floor) {
@@ -2443,14 +2439,12 @@ private:
                 continue;
             }
             PourLoad load = loads_[index];
-            const bool load_primary_feed = load.amps >= anchor_floor || (load.amps > 0.0 && pos_feed_loads[load.net] == 1);
-            const bool load_anchored = load_primary_feed || -load.amps >= anchor_floor;
             magnitude[index] = std::abs(load.amps);
             const bool planted = std::any_of(load.drills.begin(), load.drills.end(), [&](const Item* item) {
                 return item->first <= layer_ && layer_ <= item->last && on.net_at(centre_of(*item), &grid) == load.net;
             });
             landed[index] = planted;
-            if (planted && load_primary_feed) direct_feed[load.net] = true;
+            if (planted && load.amps >= anchor_floor) direct_feed[load.net] = true;
             if (planted && -load.amps >= anchor_floor) direct_draw[load.net] = true;
             if (!planted && !site_.dropped_pins.empty()) {
                 std::set<std::string> seen_pins;
@@ -2474,7 +2468,7 @@ private:
                         load.drills.push_back(&made.back());
                     }
                     landed[index] = 1;
-                    if (load_primary_feed) direct_feed[load.net] = true;
+                    if (load.amps >= anchor_floor) direct_feed[load.net] = true;
                     if (-load.amps >= anchor_floor) direct_draw[load.net] = true;
                     loads.push_back(std::move(load));
                     continue;
@@ -2488,9 +2482,9 @@ private:
                 const bool near = !legal.empty();
                 const bool needs_wide = load.amps != 0 && needs_of(load.net, std::abs(load.amps)) > rules_.least;
                 const bool heavy = needs_wide && vias_for(std::abs(load.amps), via_kind(load.net).drill) > 1;
-                const bool sole_anchor = needs_wide && load_anchored &&
+                const bool sole_anchor = needs_wide && std::abs(load.amps) >= anchor_floor &&
                                          ((load.amps > 0 && feed_loads[load.net] == 1) || (load.amps < 0 && draw_loads[load.net] == 1));
-                if (near && load_primary_feed) direct_feed[load.net] = true;
+                if (near && load.amps >= anchor_floor) direct_feed[load.net] = true;
                 if (near && -load.amps >= anchor_floor) direct_draw[load.net] = true;
                 if (!near && heavy) {
                     called_drop[index] = 1;
@@ -2500,14 +2494,14 @@ private:
                         planted_at(load, *drop);
                         chosen.push_back(std::move(*drop));
                         landed[index] = 1;
-                        if (load_primary_feed) direct_feed[load.net] = true;
+                        if (load.amps >= anchor_floor) direct_feed[load.net] = true;
                         if (-load.amps >= anchor_floor) direct_draw[load.net] = true;
                         loads.push_back(std::move(load));
                         continue;
                     }
                 }
                 if (!near && !heavy) {
-                    const Nm cap = needs_wide && load_anchored ? anchor_reach : Nm{0};
+                    const Nm cap = needs_wide && std::abs(load.amps) >= anchor_floor ? anchor_reach : Nm{0};
                     legal = far_spots(load, static_cast<int>(rail_of_.at(load.net)), owner, on, grid, cap);
                 }
                 if (!near && (heavy || (sole_anchor && legal.empty()))) {
@@ -2519,7 +2513,7 @@ private:
                     for (const Item* pad : load.pads) finding.neck.push_back(centre_of(*pad));
                     std::string pins;
                     for (const std::string& pin : load.pins) pins += (pins.empty() ? "" : ", ") + pin;
-                    const Nm tried_reach = load_anchored
+                    const Nm tried_reach = std::abs(load.amps) >= anchor_floor
                                                ? std::max({site_.reach, needs_of(load.net, finding.amps), anchor_reach})
                                                : std::max(site_.reach, needs_of(load.net, finding.amps));
                     finding.text = base.name + ": " + pins + " carry " + std::to_string(finding.amps) + " A, which needs " + std::to_string(vias_for(finding.amps, via_kind(load.net).drill)) +
@@ -2529,7 +2523,7 @@ private:
                 }
                 if (!legal.empty()) {
                     landed[index] = 1;
-                    if (load_primary_feed) direct_feed[load.net] = true;
+                    if (load.amps >= anchor_floor) direct_feed[load.net] = true;
                     if (-load.amps >= anchor_floor) direct_draw[load.net] = true;
                     Nm nearest = legal.front().second;
                     for (const Spot& spot : legal) nearest = std::min(nearest, spot.second);
@@ -2556,7 +2550,7 @@ private:
             finding.measured = false;
             finding.amps = fed_amps;
             for (const PourLoad& load : loads_)
-                if (load.net == net && (load.amps >= anchor_floor || (load.amps > 0.0 && pos_feed_loads[net] == 1)))
+                if (load.net == net && load.amps >= anchor_floor)
                     for (const Item* pad : load.pads) finding.neck.push_back(centre_of(*pad));
             finding.text = base.name + ": " + board_.nets[static_cast<std::size_t>(net)].name + " has " + std::to_string(fed_amps) +
                            " A of feed current with no feed pin over its pour or joined by a planned drop, so its copper was not measured";
@@ -2830,16 +2824,13 @@ private:
         std::vector<char> landed(loads_.size(), 0);
         std::vector<char> anchor_orphan(loads_.size(), 0);
         std::vector<double> magnitude(loads_.size(), 0);
-        std::map<int, std::size_t> feed_loads, draw_loads, pos_feed_loads;
+        std::map<int, std::size_t> feed_loads, draw_loads;
         std::map<int, double> total_feed_amps, total_draw_amps;
         std::map<int, bool> direct_feed, direct_draw;
         const double anchor_floor = constants::feed_anchor_amps.value;
         const Nm anchor_reach = static_cast<Nm>(constants::feed_drop_reach.value);
         for (const PourLoad& load : loads_) {
-            if (load.amps > 0.0) ++pos_feed_loads[load.net];
-        }
-        for (const PourLoad& load : loads_) {
-            if (load.amps >= anchor_floor || (load.amps > 0.0 && pos_feed_loads[load.net] == 1)) {
+            if (load.amps >= anchor_floor) {
                 ++feed_loads[load.net];
                 total_feed_amps[load.net] += load.amps;
             } else if (-load.amps >= anchor_floor) {
@@ -2857,14 +2848,12 @@ private:
         };
         for (std::size_t index = 0; index < loads_.size(); ++index) {
             PourLoad load = loads_[index];
-            const bool load_primary_feed = load.amps >= anchor_floor || (load.amps > 0.0 && pos_feed_loads[load.net] == 1);
-            const bool load_anchored = load_primary_feed || -load.amps >= anchor_floor;
             magnitude[index] = std::abs(load.amps);
             const bool planted = std::any_of(load.drills.begin(), load.drills.end(), [&](const Item* item) {
                 return item->first <= layer_ && layer_ <= item->last && on.net_at(centre_of(*item), &grid) == load.net;
             });
             landed[index] = planted;
-            if (planted && load_primary_feed) direct_feed[load.net] = true;
+            if (planted && load.amps >= anchor_floor) direct_feed[load.net] = true;
             if (planted && -load.amps >= anchor_floor) direct_draw[load.net] = true;
             if (!planted && !site_.dropped_pins.empty()) {
                 std::set<std::string> seen_pins;
@@ -2888,7 +2877,7 @@ private:
                         load.drills.push_back(&made.back());
                     }
                     landed[index] = 1;
-                    if (load_primary_feed) direct_feed[load.net] = true;
+                    if (load.amps >= anchor_floor) direct_feed[load.net] = true;
                     if (-load.amps >= anchor_floor) direct_draw[load.net] = true;
                     loads.push_back(std::move(load));
                     continue;
@@ -2902,9 +2891,9 @@ private:
                 const bool near = !legal.empty();
                 const bool needs_wide = load.amps != 0 && needs_of(load.net, std::abs(load.amps)) > rules_.least;
                 const bool heavy = needs_wide && vias_for(std::abs(load.amps), via_kind(load.net).drill) > 1;
-                const bool sole_anchor = needs_wide && load_anchored &&
+                const bool sole_anchor = needs_wide && std::abs(load.amps) >= anchor_floor &&
                                          ((load.amps > 0 && feed_loads[load.net] == 1) || (load.amps < 0 && draw_loads[load.net] == 1));
-                if (near && load_primary_feed) direct_feed[load.net] = true;
+                if (near && load.amps >= anchor_floor) direct_feed[load.net] = true;
                 if (near && -load.amps >= anchor_floor) direct_draw[load.net] = true;
                 if (!near && heavy) {
                     if (cache_out != nullptr) cache_out->called_drop[index] = 1;
@@ -2913,14 +2902,14 @@ private:
                         planted_at(load, *drop);
                         chosen.push_back(std::move(*drop));
                         landed[index] = 1;
-                        if (load_primary_feed) direct_feed[load.net] = true;
+                        if (load.amps >= anchor_floor) direct_feed[load.net] = true;
                         if (-load.amps >= anchor_floor) direct_draw[load.net] = true;
                         loads.push_back(std::move(load));
                         continue;
                     }
                 }
                 if (!near && !heavy) {
-                    const Nm cap = needs_wide && load_anchored ? anchor_reach : Nm{0};
+                    const Nm cap = needs_wide && std::abs(load.amps) >= anchor_floor ? anchor_reach : Nm{0};
                     legal = far_spots(load, static_cast<int>(rail_of_.at(load.net)), owner, on, grid, cap);
                 }
                 if (!near && (heavy || (sole_anchor && legal.empty()))) {
@@ -2932,7 +2921,7 @@ private:
                     for (const Item* pad : load.pads) finding.neck.push_back(centre_of(*pad));
                     std::string pins;
                     for (const std::string& pin : load.pins) pins += (pins.empty() ? "" : ", ") + pin;
-                    const Nm tried_reach = load_anchored
+                    const Nm tried_reach = std::abs(load.amps) >= anchor_floor
                                                ? std::max({site_.reach, needs_of(load.net, finding.amps), anchor_reach})
                                                : std::max(site_.reach, needs_of(load.net, finding.amps));
                     finding.text = base.name + ": " + pins + " carry " + std::to_string(finding.amps) + " A, which needs " + std::to_string(vias_for(finding.amps, via_kind(load.net).drill)) +
@@ -2942,7 +2931,7 @@ private:
                 }
                 if (!legal.empty()) {
                     landed[index] = 1;
-                    if (load_primary_feed) direct_feed[load.net] = true;
+                    if (load.amps >= anchor_floor) direct_feed[load.net] = true;
                     if (-load.amps >= anchor_floor) direct_draw[load.net] = true;
                     Nm nearest = legal.front().second;
                     for (const Spot& spot : legal) nearest = std::min(nearest, spot.second);
@@ -2969,7 +2958,7 @@ private:
             finding.measured = false;
             finding.amps = fed_amps;
             for (const PourLoad& load : loads_)
-                if (load.net == net && (load.amps >= anchor_floor || (load.amps > 0.0 && pos_feed_loads[net] == 1)))
+                if (load.net == net && load.amps >= anchor_floor)
                     for (const Item* pad : load.pads) finding.neck.push_back(centre_of(*pad));
             finding.text = base.name + ": " + board_.nets[static_cast<std::size_t>(net)].name + " has " + std::to_string(fed_amps) +
                            " A of feed current with no feed pin over its pour or joined by a planned drop, so its copper was not measured";
