@@ -343,6 +343,7 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
         return a < b;
     });
     const auto all_diff_pairs = diff_pair_nets(problem);
+    const auto diff_couples = diff_pair_passive_couples(problem);
     const Placement original = kernel.placement();
     for (const std::size_t part : order) {
         if (kernel.parked(part)) continue;
@@ -380,6 +381,7 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
     const Nm under_margin = 2 * to_nm(rules::constants::judging_resolution.value) + problem.rules.compare_guard;
     const Nm emi_reach = static_cast<Nm>(constants::inductor_same_face_emi_reach.value);
     const Nm corridor_penalty = static_cast<Nm>(constants::diff_corridor_penalty.value);
+    const Nm shield_penalty = static_cast<Nm>(constants::connector_shield_penalty.value);
     const Nm sw_penalty = static_cast<Nm>(constants::sw_corridor_penalty.value);
     const Nm emi_penalty = static_cast<Nm>(constants::inductor_same_face_emi_penalty.value);
     const Nm active_penalty = static_cast<Nm>(constants::opposite_active_penalty.value);
@@ -461,6 +463,8 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
             led ? diff_pair_corridors(kernel, rule.anchor, owner, part, all_diff_pairs) : std::vector<SwCorridor>{};
         const std::vector<SwCorridor> sw_corridors =
             led ? sw_node_corridors(kernel, rule.anchor, owner, part) : std::vector<SwCorridor>{};
+        const DiffPassiveCrossRef diff_cross_ref = diff_passive_cross_ref(kernel, part, diff_couples);
+        const ConnectorShieldRef shield_ref = led ? connector_shield_ref(problem, rule.anchor, owner, part) : ConnectorShieldRef{};
         const auto active_boxes = opposite_active_boxes(kernel, part);
         std::array<std::vector<Box>, 2> source_boxes;
         for (const std::size_t src : field_source_parts) {
@@ -572,7 +576,9 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
             }
             return true;
         };
-        const auto corridor_cost_fast = [&](const Box& gate, Face face, const PartLocal& loc, Point at) -> Nm {
+        const auto corridor_cost_fast = [&](const Box& gate, const Pose& pose, const PartLocal& loc) -> Nm {
+            const Face face = pose.face;
+            const Point at = pose.at;
             Nm penalty = 0;
             if (check_under) {
                 const auto& opp = source_boxes[face == Face::top ? 1 : 0];
@@ -590,6 +596,10 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
             }
             if (loc.has_loop) penalty += static_cast<Nm>(local_loop_crosses_fast(loop_ref, loc, at)) * sw_penalty;
             penalty += static_cast<Nm>(count_opposite_active(active_boxes, gate, face)) * active_penalty;
+            if (diff_cross_ref.active())
+                penalty += static_cast<Nm>(diff_passive_crosses(problem, diff_cross_ref, part, pose)) * corridor_penalty;
+            if (shield_ref.active())
+                penalty += static_cast<Nm>(connector_shield_hits(problem, shield_ref, part, pose)) * shield_penalty;
             if (face != owner.face) return penalty;
             if (!diff_corridors.empty()) penalty += static_cast<Nm>(count_corridors_box(gate, diff_corridors)) * corridor_penalty;
             if (!sw_corridors.empty()) penalty += static_cast<Nm>(count_corridors_box(gate, sw_corridors)) * sw_penalty;
@@ -647,7 +657,7 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
                         const Pose pose{at, static_cast<Turn>(turn), face};
                         if (pose == orig_pose) saw_original = true;
                         candidates.push_back(
-                            {pose, gap + spread_cost + corridor_cost_fast(gate, face, loc, at), rank, seq++});
+                            {pose, gap + spread_cost + corridor_cost_fast(gate, pose, loc), rank, seq++});
                     }
             }
         if (!active_rules.empty() && !saw_original) {
@@ -660,7 +670,7 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
                     orig_gap +=
                         squared_to_length(fast_squared_gap(active_anchor_boxes[ri], orig_loc.active_boxes[ri], orig_pose.at));
                 candidates.push_back(
-                    {orig_pose, orig_gap + corridor_cost_fast(orig_gate, orig_pose.face, orig_loc, orig_pose.at),
+                    {orig_pose, orig_gap + corridor_cost_fast(orig_gate, orig_pose, orig_loc),
                      ring.size(), seq++});
             }
         }
@@ -866,6 +876,12 @@ ConstructReport construct_owned(Kernel& kernel, Nm pitch, Nm reach, bool arrange
                     if (opposite_active_guest(problem.parts[member]))
                         for (const std::size_t host : cluster_hosts)
                             if (host != member) key.push_back(pose_key_of(host));
+                    for (const DiffPassiveCouple& couple : diff_couples) {
+                        if (couple.first == member && in_cluster[couple.second])
+                            key.push_back(pose_key_of(couple.second));
+                        else if (couple.second == member && in_cluster[couple.first])
+                            key.push_back(pose_key_of(couple.first));
+                    }
                     const auto cache_key = std::make_pair(member, std::move(key));
                     auto it = seat_cache.find(cache_key);
                     if (it == seat_cache.end())

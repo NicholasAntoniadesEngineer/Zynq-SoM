@@ -167,6 +167,91 @@ std::vector<std::pair<std::size_t, std::size_t>> diff_pair_nets(const Problem& p
     return pairs;
 }
 
+std::vector<DiffPassiveCouple> diff_pair_passive_couples(const Problem& problem) {
+    const auto pairs = diff_pair_nets(problem);
+    std::map<std::size_t, std::size_t> mate_of;
+    for (const auto& [net_p, net_n] : pairs) {
+        mate_of[net_p] = net_n;
+        mate_of[net_n] = net_p;
+    }
+    struct Cand {
+        std::size_t part = 0;
+        std::size_t pad = 0;
+        std::size_t other_net = 0;
+    };
+    struct Bucket {
+        std::vector<Cand> p_cands, n_cands;
+    };
+    std::vector<DiffPassiveCouple> couples;
+    std::vector<std::pair<std::size_t, std::size_t>> seen_couples;
+    for (const auto& [net_p, net_n] : pairs) {
+        std::map<std::tuple<PartClass, std::string, std::size_t>, Bucket> grouped;
+        const auto collect = [&](std::size_t sig_net, std::size_t mate_net, bool is_p) {
+            std::vector<char> seen_part(problem.parts.size(), 0);
+            for (const Pin& pin : problem.nets[sig_net].pins) {
+                const std::size_t p = pin.part;
+                if (seen_part[p]) continue;
+                seen_part[p] = 1;
+                const Part& item = problem.parts[p];
+                if (item.fixed || item.pad_nets.size() != 2) continue;
+                if (item.part_class != PartClass::resistor && item.part_class != PartClass::capacitor &&
+                    item.part_class != PartClass::inductor)
+                    continue;
+                const int n0 = item.pad_nets[0], n1 = item.pad_nets[1];
+                std::size_t pad = 0;
+                int other = no_net;
+                if (n0 == static_cast<int>(sig_net) && n1 != no_net && n1 != static_cast<int>(sig_net) &&
+                    n1 != static_cast<int>(mate_net)) {
+                    pad = 0;
+                    other = n1;
+                } else if (n1 == static_cast<int>(sig_net) && n0 != no_net && n0 != static_cast<int>(sig_net) &&
+                           n0 != static_cast<int>(mate_net)) {
+                    pad = 1;
+                    other = n0;
+                } else {
+                    continue;
+                }
+                const std::size_t other_net = static_cast<std::size_t>(other);
+                const auto mate_it = mate_of.find(other_net);
+                const std::size_t other_key = mate_it == mate_of.end() ? other_net : std::min(other_net, mate_it->second);
+                Bucket& bucket = grouped[{*item.part_class, item.group, other_key}];
+                (is_p ? bucket.p_cands : bucket.n_cands).push_back({p, pad, other_net});
+            }
+        };
+        collect(net_p, net_n, true);
+        collect(net_n, net_p, false);
+        for (const auto& [key, bucket] : grouped) {
+            if (bucket.p_cands.size() != 1 || bucket.n_cands.size() != 1) continue;
+            const Cand& cp = bucket.p_cands.front();
+            const Cand& cn = bucket.n_cands.front();
+            if (cp.part == cn.part) continue;
+            const auto mate_it = mate_of.find(cp.other_net);
+            const bool same_other = cp.other_net == cn.other_net;
+            const bool mated_other = mate_it != mate_of.end() && mate_it->second == cn.other_net;
+            if (!same_other && !mated_other) continue;
+            const bool p_first = cp.part < cn.part;
+            const std::size_t first = p_first ? cp.part : cn.part;
+            const std::size_t second = p_first ? cn.part : cp.part;
+            const std::pair<std::size_t, std::size_t> id{first, second};
+            if (std::find(seen_couples.begin(), seen_couples.end(), id) != seen_couples.end()) continue;
+            seen_couples.push_back(id);
+            DiffPassiveCouple couple;
+            couple.first = first;
+            couple.second = second;
+            couple.first_pad = p_first ? cp.pad : cn.pad;
+            couple.second_pad = p_first ? cn.pad : cp.pad;
+            couple.first_net = p_first ? net_p : net_n;
+            couple.second_net = p_first ? net_n : net_p;
+            if (cp.other_net != cn.other_net) {
+                couple.other_nets =
+                    p_first ? std::make_pair(cp.other_net, cn.other_net) : std::make_pair(cn.other_net, cp.other_net);
+            }
+            couples.push_back(std::move(couple));
+        }
+    }
+    return couples;
+}
+
 Nm rival_bound(const Problem& problem, const NetOrder& rule, const Placement& placement) {
     Nm bound = std::numeric_limits<Nm>::max();
     for (const std::size_t rival : rule.rivals)
@@ -890,6 +975,42 @@ void derive_ownership(Problem& problem, const Placement& placement, const HoldPo
                 soft_tie(member, gate.fet, shared_names(gate.fet, gate.fet_net), gate_reach,
                          can_match_face(member, gate.fet));
         }
+    }
+    const auto pad_name_slot = [&](std::size_t part, std::size_t pad) -> std::optional<std::size_t> {
+        const Variant& var = problem.footprints[problem.parts[part].footprint].top;
+        if (pad >= var.pads.size()) return std::nullopt;
+        const auto name = std::find(var.names.begin(), var.names.end(), var.pads[pad].name);
+        if (name == var.names.end()) return std::nullopt;
+        return static_cast<std::size_t>(name - var.names.begin());
+    };
+    for (const DiffPassiveCouple& couple : diff_pair_passive_couples(problem)) {
+        if (on_path[couple.first] || on_path[couple.second] || released[couple.first] || released[couple.second] ||
+            divider_of[couple.first] || divider_of[couple.second] || gate_drive_of[couple.first] ||
+            gate_drive_of[couple.second])
+            continue;
+        const Ownership& own_first = problem.ownership[couple.first];
+        const Ownership& own_second = problem.ownership[couple.second];
+        const bool same_owner = own_first.owner.has_value() && own_first.owner == own_second.owner;
+        const bool both_bridge = own_first.tie == Tie::bridge && own_second.tie == Tie::bridge;
+        if (!same_owner && !both_bridge) continue;
+        if (has_soft_tie(couple.second, couple.first) || has_soft_tie(couple.first, couple.second)) continue;
+        const auto lead_slot = pad_name_slot(couple.first, couple.first_pad);
+        const auto foll_slot = pad_name_slot(couple.second, couple.second_pad);
+        if (!lead_slot || !foll_slot) continue;
+        Nm pair_reach = static_cast<Nm>(constants::diff_pair_passive_reach.value);
+        if (claimed[couple.first] && claimed[couple.first]->reach > 0)
+            pair_reach = std::min(pair_reach, claimed[couple.first]->reach);
+        if (claimed[couple.second] && claimed[couple.second]->reach > 0)
+            pair_reach = std::min(pair_reach, claimed[couple.second]->reach);
+        const bool match_face = own_first.owner.has_value()
+                                    ? can_match_face(couple.second, couple.first)
+                                    : (placement[couple.first].face == placement[couple.second].face &&
+                                       can_match_face(couple.second, couple.first));
+        PadGap rule{couple.first, couple.second, {*lead_slot}, pair_reach, Sense::at_most,
+                    "diff pair of " + problem.parts[couple.second].reference, true, false, pair_reach, match_face,
+                    false, false};
+        rule.member_names = {*foll_slot};
+        problem.constraints.soft_gaps.push_back(std::move(rule));
     }
     gaps.insert(gaps.end(), holds.begin(), holds.end());
 }

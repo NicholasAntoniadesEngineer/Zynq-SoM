@@ -1249,6 +1249,8 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel, Nm pitch) {
             }
             const bool hot_cap = is_hot_loop_cap(part);
             const Pose base = kernel.placement()[part];
+            const std::size_t base_shield = connector_shield_sightline_hits(kernel, part, base);
+            std::size_t best_shield = base_shield;
             const DiffScore base_ds = diff_crossings(part, part_diff_pairs);
             DiffScore best_ds = base_ds;
             const auto base_loop = local_loop_score(part);
@@ -1260,15 +1262,19 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel, Nm pitch) {
             Nm best_return = base_return;
             std::optional<Pose> best_pose;
             const auto consider_pose = [&](const Pose& candidate, bool is_nudged) {
+                const std::size_t cand_shield = connector_shield_sightline_hits(kernel, part, candidate);
                 const DiffScore ds = diff_crossings(part, part_diff_pairs);
                 const auto [loop_cross, loop_euclid] = local_loop_score(part);
                 const Nm pulled = kernel.pulled_length(), routed = kernel.routed_length();
                 const Nm return_gap = return_gap_of(part);
                 if (is_nudged) {
+                    const bool shield_better = cand_shield < base_shield;
                     const bool diff_better =
+                        cand_shield <= base_shield &&
                         std::tie(ds.all_reversed, ds.hard_cross, ds.flow_reversals) <
                         std::tie(base_ds.all_reversed, base_ds.hard_cross, base_ds.flow_reversals);
                     const bool diff_ok =
+                        cand_shield <= base_shield &&
                         std::tie(ds.all_reversed, ds.hard_cross, ds.flow_reversals) <=
                         std::tie(base_ds.all_reversed, base_ds.hard_cross, base_ds.flow_reversals);
                     const bool loop_better =
@@ -1277,12 +1283,14 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel, Nm pitch) {
                     const bool cap_better =
                         hot_cap && diff_ok && loop_cross <= base_loop.first &&
                         std::tie(pulled, return_gap) < std::tie(base_pulled, base_return);
-                    if (!diff_better && !loop_better && !cap_better) return;
+                    if (!shield_better && !diff_better && !loop_better && !cap_better) return;
                 }
-                if (std::tie(ds.all_reversed, ds.hard_cross, ds.flow_reversals, ds.diff_span, loop_cross, loop_euclid,
-                             pulled, routed, return_gap) <
-                    std::tie(best_ds.all_reversed, best_ds.hard_cross, best_ds.flow_reversals, best_ds.diff_span,
-                             best_loop_cross, best_loop_euclid, best_pulled, best_routed, best_return)) {
+                if (std::tie(cand_shield, ds.all_reversed, ds.hard_cross, ds.flow_reversals, ds.diff_span, loop_cross,
+                             loop_euclid, pulled, routed, return_gap) <
+                    std::tie(best_shield, best_ds.all_reversed, best_ds.hard_cross, best_ds.flow_reversals,
+                             best_ds.diff_span, best_loop_cross, best_loop_euclid, best_pulled, best_routed,
+                             best_return)) {
+                    best_shield = cand_shield;
                     best_ds = ds;
                     best_loop_cross = loop_cross;
                     best_loop_euclid = loop_euclid;
@@ -1298,7 +1306,7 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel, Nm pitch) {
                 if (kernel.move(part, pose)) {
                     consider_pose(pose, false);
                     if (!kernel.move(part, base)) kernel.force({{part, base}});
-                } else if (!part_diff_pairs.empty() || base_loop.first > 0 || hot_cap) {
+                } else if (!part_diff_pairs.empty() || base_loop.first > 0 || hot_cap || base_shield > 0) {
                     for (const Point by : nudge_offsets) {
                         if (by.x == 0 && by.y == 0) continue;
                         Pose nudged = pose;
@@ -1316,6 +1324,65 @@ std::pair<std::size_t, Nm> turn_about(Kernel& kernel, Nm pitch) {
             }
         }
         if (round_turned == 0) break;
+    }
+    const std::vector<DiffPassiveCouple> diff_couples = diff_pair_passive_couples(problem);
+    for (const DiffPassiveCouple& couple : diff_couples) {
+        const std::size_t a = couple.first;
+        const std::size_t b = couple.second;
+        const Part& part_a = problem.parts[a];
+        const Part& part_b = problem.parts[b];
+        if (kernel.parked(a) || kernel.parked(b) || part_a.fixed || part_b.fixed ||
+            part_a.edge || part_b.edge || part_a.corner || part_b.corner)
+            continue;
+        if (part_a.footprint != part_b.footprint) continue;
+        const Pose pose_a = kernel.placement()[a];
+        const Pose pose_b = kernel.placement()[b];
+        if (pose_a.face != pose_b.face) continue;
+        const std::vector<DiffPassiveCouple> single_couple{couple};
+        const DiffPassiveCrossRef base_ref = diff_passive_cross_ref(kernel, a, single_couple);
+        if (!base_ref.active()) continue;
+        const Variant& var_b = problem.footprints[part_b.footprint].on(pose_b.face);
+        const auto partner_pt_for = [&](std::size_t self_pad, const Pose& pb) -> std::optional<Point> {
+            if (self_pad == couple.first_pad && couple.second_pad < var_b.pads.size())
+                return placed(var_b.pads[couple.second_pad].centre, pb.at, pb.turn);
+            if (!couple.other_nets) return std::nullopt;
+            __int128 sx = 0, sy = 0;
+            std::size_t cnt = 0;
+            for (std::size_t p = 0; p < var_b.pads.size() && p < part_b.pad_nets.size(); ++p) {
+                if (part_b.pad_nets[p] != static_cast<int>(couple.other_nets->second)) continue;
+                const Point pt = placed(var_b.pads[p].centre, pb.at, pb.turn);
+                sx += pt.x;
+                sy += pt.y;
+                ++cnt;
+            }
+            if (cnt == 0) return std::nullopt;
+            return Point{static_cast<Nm>(sx / static_cast<__int128>(cnt)),
+                         static_cast<Nm>(sy / static_cast<__int128>(cnt))};
+        };
+        const auto count_crosses = [&](const Pose& pa, const Pose& pb) -> std::size_t {
+            DiffPassiveCrossRef ref = base_ref;
+            for (auto& side : ref.sides) {
+                const auto pt = partner_pt_for(side.self_pad, pb);
+                if (!pt) return 0;
+                side.partner_pt = *pt;
+            }
+            return diff_passive_crosses(problem, ref, a, pa);
+        };
+        const std::size_t cross_before = count_crosses(pose_a, pose_b);
+        if (cross_before == 0) continue;
+        Pose cand_a = pose_b;
+        Pose cand_b = pose_a;
+        if (couple.first_pad != couple.second_pad) {
+            cand_a.turn = combined(cand_a.turn, Turn::half);
+            cand_b.turn = combined(cand_b.turn, Turn::half);
+        }
+        if (count_crosses(cand_a, cand_b) >= cross_before) continue;
+        const Snapshot before = kernel.snapshot();
+        if (!kernel.move_many({{a, cand_a}, {b, cand_b}})) {
+            kernel.restore(before);
+            continue;
+        }
+        turned += 2;
     }
     return {turned, start - kernel.routed_length()};
 }

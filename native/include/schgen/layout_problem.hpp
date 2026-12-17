@@ -13,7 +13,9 @@ namespace schgen::layout {
 namespace constants {
 inline constexpr NamedConstant divider_max_degree{"divider_max_degree", 5, "parts", "policy",
     "maximum non-test-point parts on a single-IC-pin high-impedance passive divider node clustered tightly on the IC face"};
-inline constexpr std::array problem_registry{divider_max_degree};
+inline constexpr NamedConstant diff_pair_passive_reach{"diff_pair_passive_reach", 2.0e6, "nm", "policy",
+    "maximum pad gap between paired 2-pin passives on opposite legs of a differential pair"};
+inline constexpr std::array problem_registry{divider_max_degree, diff_pair_passive_reach};
 }
 
 inline constexpr int no_net = -1;
@@ -296,6 +298,13 @@ Nm squared_net_gap(const Problem& problem, std::size_t anchor, const Pose& ancho
 std::optional<NetOrder> net_order_of(const Problem& problem, const PadGap& claim);
 std::vector<NetOrder> net_orders_of(const Problem& problem);
 std::vector<std::pair<std::size_t, std::size_t>> diff_pair_nets(const Problem& problem);
+struct DiffPassiveCouple {
+    std::size_t first = 0, second = 0;
+    std::size_t first_pad = 0, second_pad = 0;
+    std::size_t first_net = 0, second_net = 0;
+    std::optional<std::pair<std::size_t, std::size_t>> other_nets;
+};
+std::vector<DiffPassiveCouple> diff_pair_passive_couples(const Problem& problem);
 Nm rival_bound(const Problem& problem, const NetOrder& rule, const Placement& placement);
 bool net_order_met(const Problem& problem, const NetOrder& rule, const Placement& placement, std::size_t moved,
                    const Pose* pose, const std::vector<char>* absent = nullptr);
