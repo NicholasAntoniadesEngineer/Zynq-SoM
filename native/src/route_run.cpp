@@ -71,7 +71,9 @@ constexpr NamedConstant surface_bridge_detour_ratio{"surface_bridge_detour_ratio
     "maximum routed-to-Euclidean detour multiplier allowed for an outer-layer surface power bridge"};
 constexpr NamedConstant surface_bridge_detour_slack{"surface_bridge_detour_slack", 3000000, "nm", "policy",
     "additive length slack allowed on short outer-layer surface power bridges before rejecting detours"};
-[[maybe_unused]] constexpr std::array route_run_local_registry{small_pad_gang_span, small_pad_escape_reach, small_pad_escape_sites, caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, low_current_tap_amps, micro_weld_tol, pad_graze_snap_tol, pad_interior_inset, vip_min_inset, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, hot_loop_bridge_min_track, surface_bridge_max_len, surface_bridge_detour_ratio, surface_bridge_detour_slack};
+constexpr NamedConstant t_junction_max_cos{"t_junction_max_cos", 0.07, "ratio", "policy",
+    "maximum cosine magnitude allowed at a track T-junction or endpoint kiss weld, accepting angles down to eighty-six degrees while preventing acute acid-trap corners"};
+[[maybe_unused]] constexpr std::array route_run_local_registry{small_pad_gang_span, small_pad_escape_reach, small_pad_escape_sites, caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, low_current_tap_amps, micro_weld_tol, pad_graze_snap_tol, pad_interior_inset, vip_min_inset, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, hot_loop_bridge_min_track, surface_bridge_max_len, surface_bridge_detour_ratio, surface_bridge_detour_slack, t_junction_max_cos};
 
 
 struct Terminal {
@@ -1870,8 +1872,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                             surface_bridge_detour_ratio.value * length_of(job.terminals[u].centre, job.terminals[v].centre) +
                                 static_cast<double>(surface_bridge_detour_slack.value));
                         if (direct_ok || (surface_ok && u_len <= bridge_cap)) {
-                            std::vector<std::size_t> check_ids{*smd_pad[v], *smd_pad[u]};
-                            check_ids.insert(check_ids.end(), u_ids.begin(), u_ids.end());
+                            const std::vector<std::size_t> check_ids = copper_from(world, job.net, {*smd_pad[v]});
                             if (connected_on_layer(u, v, face_a) && world.pour_holds(job.net) &&
                                 load_of(world, check_ids, BranchCluster::finished).sound) {
                                 linked = true;
@@ -2383,19 +2384,64 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 }
                 return false;
             };
+            const Board& outer_board = world.board();
+            const auto& layers = outer_board.rules.layers;
+            const NetClass& net_cls = outer_board.rules.classes[net_entry.net_class];
+            bool prefer_outer = false;
+            if (net_entry.bulk && whole > 0.0 && !loaded.surface && loaded.sense.empty() && !layers.empty() &&
+                layers.front().copper > 0) {
+                const Nm outer_need = std::max(net_cls.track, width_for(whole, layers.front().copper, false));
+                for (std::size_t l = 1; l + 1 < layers.size(); ++l) {
+                    if (outer_board.routable(job.net, l) && layers[l].copper > 0 &&
+                        width_for(whole, layers[l].copper, true) > outer_need) {
+                        prefer_outer = true;
+                        break;
+                    }
+                }
+            }
             SearchSetup through = loaded;
             through.soft_from = fixed;
-            goals_now = goals_for(loaded.amps);
-            SearchResult found = seek(setup.negotiate ? through : loaded);
-            const bool shut = walled;
-            const std::vector<std::size_t> wall = found.blockers;
-            bool laid = settle(setup.negotiate ? through : loaded, found);
-            if (!laid && setup.negotiate && found.path) {
-                goals_now = goals_for(loaded.amps);
-                SearchResult clear = seek(loaded);
-                if (settle(loaded, clear)) {
-                    found = std::move(clear);
+            SearchResult found;
+            bool shut = false;
+            std::vector<std::size_t> wall;
+            bool laid = false;
+            if (prefer_outer) {
+                SearchSetup surf = setup.negotiate ? through : loaded;
+                surf.surface = true;
+                goals_now = goals_for(surf.amps);
+                SearchResult surf_res = seek(surf);
+                if (foreign(surf_res).empty() && settle(surf, surf_res)) {
+                    found = std::move(surf_res);
                     laid = true;
+                }
+                if (!laid && setup.negotiate && surf_res.path && !foreign(surf_res).empty()) {
+                    SearchSetup surf_clear = loaded;
+                    surf_clear.surface = true;
+                    goals_now = goals_for(surf_clear.amps);
+                    SearchResult surf_clear_res = seek(surf_clear);
+                    if (foreign(surf_clear_res).empty() && settle(surf_clear, surf_clear_res)) {
+                        found = std::move(surf_clear_res);
+                        laid = true;
+                    }
+                }
+                if (!laid) {
+                    through.amps = std::max(through.amps, whole);
+                    loaded.amps = std::max(loaded.amps, whole);
+                }
+            }
+            if (!laid) {
+                goals_now = goals_for(loaded.amps);
+                found = seek(setup.negotiate ? through : loaded);
+                shut = walled;
+                wall = found.blockers;
+                laid = settle(setup.negotiate ? through : loaded, found);
+                if (!laid && setup.negotiate && found.path) {
+                    goals_now = goals_for(loaded.amps);
+                    SearchResult clear = seek(loaded);
+                    if (settle(loaded, clear)) {
+                        found = std::move(clear);
+                        laid = true;
+                    }
                 }
             }
             if (!laid) {
@@ -4994,6 +5040,7 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
                         bool is_vertex = false;
                         Point q0{};
                         Point q1{};
+                        Nm other_r = 0;
                     };
                     std::vector<KissCand> kiss_cands;
                     const Item kiss_probe{ItemKind::track, audit.net, item.first, item.first, disc(end_pt, r + weld_tol), 0, item.owner, 0, item.sense, 0};
@@ -5008,44 +5055,93 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
                         const double max_d = static_cast<double>(r + o.shape.radius) + static_cast<double>(weld_tol);
                         if (dp <= 0.0 || dp > max_d) continue;
                         const double d0 = length_of(proj, q0), d1 = length_of(proj, q1);
-                        if (d0 <= static_cast<double>(weld_tol)) kiss_cands.push_back({q0, length_of(end_pt, q0), true, q0, q1});
-                        else if (d1 <= static_cast<double>(weld_tol)) kiss_cands.push_back({q1, length_of(end_pt, q1), true, q0, q1});
-                        else kiss_cands.push_back({proj, dp, false, q0, q1});
+                        if (d0 <= static_cast<double>(weld_tol)) kiss_cands.push_back({q0, length_of(end_pt, q0), true, q0, q1, o.shape.radius});
+                        else if (d1 <= static_cast<double>(weld_tol)) kiss_cands.push_back({q1, length_of(end_pt, q1), true, q0, q1, o.shape.radius});
+                        else kiss_cands.push_back({proj, dp, false, q0, q1, o.shape.radius});
                     }
                     std::sort(kiss_cands.begin(), kiss_cands.end(), [](const KissCand& a, const KissCand& b) {
                         if (a.is_vertex != b.is_vertex) return a.is_vertex;
                         return a.dist < b.dist;
                     });
+                    const auto kiss_angle_ok = [&](Point vertex, Point a, Point b) {
+                        if (vertex == a || vertex == b) return true;
+                        const __int128 d128 = dot128(vertex, a, vertex, b);
+                        if (d128 <= 0) return true;
+                        return static_cast<double>(d128) <= t_junction_max_cos.value * length_of(vertex, a) * length_of(vertex, b);
+                    };
+                    const auto no_acute_kiss_vertex = [&](Point vertex, Point next_pt, std::size_t layer, const Item& ref_item, std::size_t ig) {
+                        if (vertex == next_pt) return true;
+                        const Item probe{ItemKind::track, audit.net, layer, layer, disc(vertex, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
+                        for (const std::size_t oid : world.meeting(probe)) {
+                            if (oid == ig || !world.present(oid)) continue;
+                            const Item& o = world.item(oid);
+                            if (o.kind != ItemKind::track || o.net != audit.net || o.first != layer || !NetAudit::compatible(ref_item, o) || o.shape.count < 2) continue;
+                            const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
+                            if (q0 == q1) continue;
+                            if (q0 == vertex || q1 == vertex) {
+                                const Point q_other = q0 == vertex ? q1 : q0;
+                                if (!kiss_angle_ok(vertex, next_pt, q_other)) return false;
+                            }
+                        }
+                        return true;
+                    };
                     for (const KissCand& kc : kiss_cands) {
-                        if (kc.target == end_pt) continue;
-                        if (dot128(other_pt, end_pt, end_pt, kc.target) >= 0 &&
-                            no_acute_vertex(kc.target, end_pt, item.first, item, id) &&
-                            commit_patch(id, idx, item, false, {{end_pt, kc.target}}, true)) {
-                            fixed_end = true;
-                            break;
+                        if (kc.target != end_pt) {
+                            if (dot128(other_pt, end_pt, end_pt, kc.target) >= 0 &&
+                                no_acute_kiss_vertex(kc.target, end_pt, item.first, item, id) &&
+                                (kc.is_vertex || (kiss_angle_ok(kc.target, end_pt, kc.q0) &&
+                                                  kiss_angle_ok(kc.target, end_pt, kc.q1))) &&
+                                commit_patch(id, idx, item, false, {{end_pt, kc.target}}, true)) {
+                                fixed_end = true;
+                                break;
+                            }
+                            if (other_pt != kc.target && (!is_coupled || cross128(other_pt, end_pt, kc.target) == 0) &&
+                                no_acute_kiss_vertex(other_pt, kc.target, item.first, item, id) &&
+                                no_acute_kiss_vertex(kc.target, other_pt, item.first, item, id) &&
+                                (kc.is_vertex || (kiss_angle_ok(kc.target, other_pt, kc.q0) &&
+                                                  kiss_angle_ok(kc.target, other_pt, kc.q1))) &&
+                                commit_patch(id, idx, item, true, {{other_pt, kc.target}}, true)) {
+                                fixed_end = true;
+                                break;
+                            }
+                            if (!is_coupled && dot128(other_pt, end_pt, end_pt, kc.target) < 0) {
+                                if (const std::optional<Point> proj_seg = project_strict_inside(other_pt, end_pt, kc.target)) {
+                                    if (dot128(other_pt, *proj_seg, *proj_seg, kc.target) >= 0 &&
+                                        no_acute_kiss_vertex(other_pt, *proj_seg, item.first, item, id) &&
+                                        no_acute_kiss_vertex(kc.target, *proj_seg, item.first, item, id) &&
+                                        (kc.is_vertex || (kiss_angle_ok(kc.target, *proj_seg, kc.q0) &&
+                                                          kiss_angle_ok(kc.target, *proj_seg, kc.q1))) &&
+                                        commit_patch(id, idx, item, true, {{other_pt, *proj_seg}, {*proj_seg, kc.target}}, true)) {
+                                        fixed_end = true;
+                                        break;
+                                    }
+                                }
+                            }
                         }
-                        if (other_pt != kc.target && (!is_coupled || cross128(other_pt, end_pt, kc.target) == 0) &&
-                            no_acute_vertex(other_pt, kc.target, item.first, item, id) &&
-                            no_acute_vertex(kc.target, other_pt, item.first, item, id) &&
-                            (kc.is_vertex || (dot128(other_pt, kc.target, kc.target, kc.q0) <= 0 &&
-                                              dot128(other_pt, kc.target, kc.target, kc.q1) <= 0)) &&
-                            commit_patch(id, idx, item, true, {{other_pt, kc.target}}, true)) {
-                            fixed_end = true;
-                            break;
-                        }
-                        if (!is_coupled && dot128(other_pt, end_pt, end_pt, kc.target) < 0) {
-                            if (const std::optional<Point> proj_seg = project_strict_inside(other_pt, end_pt, kc.target)) {
-                                if (dot128(other_pt, *proj_seg, *proj_seg, kc.target) >= 0 &&
-                                    no_acute_vertex(other_pt, *proj_seg, item.first, item, id) &&
-                                    no_acute_vertex(kc.target, *proj_seg, item.first, item, id) &&
-                                    (kc.is_vertex || (dot128(*proj_seg, kc.target, kc.target, kc.q0) <= 0 &&
-                                                      dot128(*proj_seg, kc.target, kc.target, kc.q1) <= 0)) &&
-                                    commit_patch(id, idx, item, true, {{other_pt, *proj_seg}, {*proj_seg, kc.target}}, true)) {
+                        const double ep_reach = 2.0 * static_cast<double>(r + kc.other_r);
+                        for (const Point ep : {kc.q0, kc.q1}) {
+                            if (ep == end_pt || ep == kc.target || length_of(end_pt, ep) > ep_reach) continue;
+                            const auto try_ep_segs = [&](const std::vector<std::pair<Point, Point>>& segs) {
+                                if (segs.empty()) return false;
+                                if (dot128(other_pt, end_pt, end_pt, segs.front().second) < 0) return false;
+                                if (!no_acute_kiss_vertex(segs.back().second, segs.back().first, item.first, item, id)) return false;
+                                return commit_patch(id, idx, item, false, segs, true);
+                            };
+                            for (const std::vector<Point>& pts : octilinear_paths(end_pt, ep)) {
+                                if (pts.size() < 2) continue;
+                                std::vector<std::pair<Point, Point>> segs;
+                                for (std::size_t k = 0; k + 1 < pts.size(); ++k) segs.emplace_back(pts[k], pts[k + 1]);
+                                if (try_ep_segs(segs)) {
                                     fixed_end = true;
                                     break;
                                 }
                             }
+                            if (!fixed_end && !is_octilinear(end_pt, ep) && try_ep_segs({{end_pt, ep}})) {
+                                fixed_end = true;
+                            }
+                            if (fixed_end) break;
                         }
+                        if (fixed_end) break;
                     }
                     if (fixed_end && !world.present(id)) break;
                 }
