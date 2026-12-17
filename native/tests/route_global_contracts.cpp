@@ -827,6 +827,184 @@ void star_branch_fallback_and_capable_goals() {
     require(!touched_cap, "5.0 A branch routes to 6.8 A feed without poisoning by 0 A cap pad");
 }
 
+void pour_guard_forget_invalidates_far_reroute_and_tight_pours() {
+    using namespace fixture;
+    const Nm inner_cu = 17500, least = unit / 4;
+    const Nm reg_via_pad = 65 * unit / 100, reg_via_drill = 3 * unit / 10;
+    const double rail_amps = 1.6;
+    const Nm need = width_for(rail_amps, inner_cu, true);
+    const int rail = 0, sig = 1;
+
+    const Nm neck_y0 = 10 * unit;
+    const Nm neck_y1 = neck_y0 + need + 6 * unit / 10;
+    const Nm chamber_y0 = 10 * unit;
+    const Nm chamber_y1 = chamber_y0 + need + 16 * unit / 10;
+
+    Board board = board_of(3, true);
+    board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+    Layer& plane = board.rules.layers[plane_layer];
+    plane = Layer{"plane", LayerKind::plane, rail};
+    plane.copper = inner_cu;
+    plane.regions = {
+        Region{rail,
+               {{2 * unit, neck_y0}, {14 * unit, neck_y0}, {14 * unit, chamber_y0}, {26 * unit, chamber_y0},
+                {26 * unit, neck_y0}, {38 * unit, neck_y0}, {38 * unit, neck_y1}, {26 * unit, neck_y1},
+                {26 * unit, chamber_y1}, {14 * unit, chamber_y1}, {14 * unit, neck_y1}, {2 * unit, neck_y1}},
+               1, clearance, least}
+    };
+    board.fixed = {pad(rail, {5 * unit, (neck_y0 + neck_y1) / 2}, "F.1"), pad(rail, {35 * unit, (neck_y0 + neck_y1) / 2}, "D.1")};
+    board.pin_current = {{"F.1", rail_amps}, {"D.1", -rail_amps}};
+    board.validate();
+
+    World world(board);
+    PourGuard pg(world, {plane_layer}, true);
+
+    const Item via_a = via(board, sig, {20 * unit, chamber_y0 + 10 * unit / 10});
+    const Item via_b = via(board, sig, {20 * unit, chamber_y1 - 6 * unit / 10});
+    require(pg.admits(via_a), "via_a is initially admitted via progressive reroute around the upper chamber");
+    require(pg.admits(via_a), "repeated via_a probe hits cached true verdict");
+    const std::size_t mark = world.mark();
+    world.add(via_b);
+    require(!pg.admits(via_a),
+            "drilling via_b ~3 hole-widths away invalidates cached via_a verdict once far bypass is blocked");
+    require(pg.admits(via_a) == PourGuard(world, {plane_layer}, true).admits(via_a),
+            "cached via_a verdict after via_b matches fresh PourGuard");
+    world.rollback(mark);
+    require(pg.admits(via_a), "rolling back via_b restores admission of via_a");
+
+    Board tight_board = board_of(3, true);
+    tight_board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+    Layer& tight_plane = tight_board.rules.layers[plane_layer];
+    tight_plane = Layer{"plane", LayerKind::plane, rail};
+    tight_plane.copper = inner_cu;
+    const Nm tight_y0 = 12 * unit;
+    const Nm tight_y1 = tight_y0 + need + 40 * unit / 100;
+    tight_plane.regions = {
+        Region{rail, {{2 * unit, tight_y0}, {38 * unit, tight_y0}, {38 * unit, tight_y1}, {2 * unit, tight_y1}}, 1, clearance, least}
+    };
+    tight_board.fixed = {pad(rail, {5 * unit, (tight_y0 + tight_y1) / 2}, "F.1"), pad(rail, {35 * unit, (tight_y0 + tight_y1) / 2}, "D.1")};
+    tight_board.pin_current = {{"F.1", rail_amps}, {"D.1", -rail_amps}};
+    tight_board.validate();
+
+    World tight_world(tight_board);
+    PourGuard tight_pg(tight_world, {plane_layer}, true);
+    tight_pg.verify_caches(true);
+    const Item tight_edge_via = via(tight_board, sig, {20 * unit, tight_y0 - 40 * unit / 100});
+    const Item tight_far_via = via(tight_board, sig, {20 * unit, tight_y1 + 20 * unit / 100});
+    require(tight_pg.admits(tight_edge_via), "tight pour admits edge grazing via before opposite edge is drilled");
+    const std::size_t tight_mark = tight_world.mark();
+    tight_world.add(tight_far_via);
+    require(!tight_pg.admits(tight_edge_via),
+            "tight pour with 0 spare flow invalidates cached edge verdict after opposite-side via changes pour");
+    tight_world.rollback(tight_mark);
+    require(tight_pg.admits(tight_edge_via), "tight pour restores edge grazing via after rollback");
+}
+
+void pour_guard_admits_group_caches_fast_paths_soundly() {
+    using namespace fixture;
+    const Nm inner_cu = 17500, least = unit / 4;
+    const Nm reg_via_pad = 65 * unit / 100, reg_via_drill = 3 * unit / 10;
+    const double rail_amps = 2.0;
+    const Nm need = width_for(rail_amps, inner_cu, true);
+    const Nm mid_y = 15 * unit;
+    const Nm half_pitch = 45 * unit / 100;
+    const int rail = 0, sig = 1;
+
+    const auto make_gang = [&](const Board& board) {
+        return std::vector<Item>{
+            via(board, sig, {20 * unit - half_pitch, mid_y - half_pitch}),
+            via(board, sig, {20 * unit + half_pitch, mid_y - half_pitch}),
+            via(board, sig, {20 * unit - half_pitch, mid_y + half_pitch}),
+            via(board, sig, {20 * unit + half_pitch, mid_y + half_pitch}),
+        };
+    };
+
+    const auto make_single_plane_board = [&](Nm corridor) {
+        Board board = board_of(3, true);
+        board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+        Layer& plane = board.rules.layers[plane_layer];
+        plane = Layer{"plane", LayerKind::plane, rail};
+        plane.copper = inner_cu;
+        plane.regions = {
+            Region{rail, {{2 * unit, mid_y - corridor / 2}, {38 * unit, mid_y - corridor / 2}, {38 * unit, mid_y + corridor / 2}, {2 * unit, mid_y + corridor / 2}},
+                   1, clearance, least}
+        };
+        board.fixed = {pad(rail, {5 * unit, mid_y}, "F.1"), pad(rail, {35 * unit, mid_y}, "D.1")};
+        board.pin_current = {{"F.1", rail_amps}, {"D.1", -rail_amps}};
+        board.validate();
+        return board;
+    };
+
+    const Board wide_board = make_single_plane_board(need + 38 * unit / 10);
+    World wide_world(wide_board);
+    PourGuard wide_pg(wide_world, {plane_layer}, true);
+    wide_pg.verify_caches(true);
+    const std::vector<Item> wide_gang = make_gang(wide_board);
+    require(wide_pg.admits_group(wide_gang), "wide pour admits 2x2 gang on first probe");
+    require(wide_pg.admits_group(wide_gang), "wide pour admits 2x2 gang on cached block-safe hit");
+    const std::size_t wide_mark = wide_world.mark();
+    wide_world.add(via(wide_board, sig, {20 * unit, mid_y + 18 * unit / 10}));
+    wide_world.add(via(wide_board, sig, {20 * unit, mid_y - 18 * unit / 10}));
+    require(!wide_pg.admits_group(wide_gang), "wide pour rejects 2x2 gang after blocking vias invalidate block-safe cache");
+    wide_world.rollback(wide_mark);
+    require(wide_pg.admits_group(wide_gang), "wide pour restores 2x2 gang admission after rollback");
+
+    const Board cut_board = make_single_plane_board(need + 24 * unit / 10);
+    World cut_world(cut_board);
+    PourGuard cut_pg(cut_world, {plane_layer}, true);
+    cut_pg.verify_caches(true);
+    const std::vector<Item> cut_gang = make_gang(cut_board);
+    const bool first_cut = cut_pg.admits_group(cut_gang);
+    require(cut_pg.admits_group(cut_gang) == first_cut, "repeated admits_group probe hits tile.cuts cache identically");
+    const std::size_t cut_mark = cut_world.mark();
+    cut_world.add(via(cut_board, sig, {20 * unit, mid_y + 14 * unit / 10}));
+    require(!cut_pg.admits_group(cut_gang), "adding nearby blocking via invalidates tile.cuts cache");
+    cut_world.rollback(cut_mark);
+    require(cut_pg.admits_group(cut_gang) == first_cut, "rolling back blocking via restores original tile.cuts verdict");
+
+    const auto make_parallel_board = [&](Nm corridor) {
+        Board board = board_of(4, false);
+        board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 3};
+        for (std::size_t l : {std::size_t{1}, std::size_t{2}}) {
+            board.rules.layers[l] = Layer{"plane" + std::to_string(l), LayerKind::plane, rail};
+            board.rules.layers[l].copper = inner_cu;
+            board.rules.layers[l].regions = {
+                Region{rail, {{2 * unit, mid_y - corridor / 2}, {38 * unit, mid_y - corridor / 2}, {38 * unit, mid_y + corridor / 2}, {2 * unit, mid_y + corridor / 2}},
+                       1, clearance, least}
+            };
+        }
+        board.fixed = {
+            pad(rail, {5 * unit, mid_y}, "F.1"),
+            pad(rail, {35 * unit, mid_y}, "D.1"),
+        };
+        board.pin_current = {{"F.1", rail_amps}, {"D.1", -rail_amps}};
+        board.validate();
+        return board;
+    };
+
+    const Board par_wide = make_parallel_board(need + 30 * unit / 10);
+    World par_wide_world(par_wide);
+    PourGuard par_wide_pg(par_wide_world, {1, 2}, true);
+    par_wide_pg.verify_caches(true);
+    const std::vector<Item> par_wide_gang = make_gang(par_wide);
+    require(par_wide_pg.admits_group(par_wide_gang), "parallel wide pour admits 2x2 gang on first probe");
+    require(par_wide_pg.admits_group(par_wide_gang), "parallel wide pour admits 2x2 gang on parallel_block_safe_ hit");
+
+    const Board par_tight = make_parallel_board(need / 2 + 12 * unit / 10);
+    World par_tight_world(par_tight);
+    PourGuard par_tight_pg(par_tight_world, {1, 2}, true);
+    par_tight_pg.verify_caches(true);
+    const std::vector<Item> par_tight_gang = make_gang(par_tight);
+    const bool par_first = par_tight_pg.admits_group(par_tight_gang);
+    require(par_tight_pg.admits_group(par_tight_gang) == par_first, "repeated parallel admits_group probe hits parallel_group_verdicts_ identically");
+    const std::size_t par_mark = par_tight_world.mark();
+    par_tight_world.add(via(par_tight, sig, {20 * unit, mid_y + 10 * unit / 10}));
+    par_tight_world.add(via(par_tight, sig, {20 * unit, mid_y - 10 * unit / 10}));
+    require(!par_tight_pg.admits_group(par_tight_gang), "parallel pours reject 2x2 gang after blocking vias invalidate parallel caches");
+    par_tight_world.rollback(par_mark);
+    require(par_tight_pg.admits_group(par_tight_gang) == par_first, "rolling back blocking vias restores parallel gang verdict");
+}
+
 }
 
 int main() {
@@ -848,6 +1026,8 @@ int main() {
         widen_necked_path_preserves_narrow_tap_pad();
         rectangular_gang_rotated_orientation();
         star_branch_fallback_and_capable_goals();
+        pour_guard_forget_invalidates_far_reroute_and_tight_pours();
+        pour_guard_admits_group_caches_fast_paths_soundly();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

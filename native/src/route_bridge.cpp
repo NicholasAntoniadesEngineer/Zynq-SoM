@@ -1252,6 +1252,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
             std::string fault;
         };
         const std::size_t inner_workers = std::max<std::size_t>(1, threads / std::min<std::size_t>(threads, std::max<std::size_t>(1, power_seeds)));
+        const std::size_t ready_workers = std::max<std::size_t>(inner_workers, std::min<std::size_t>(threads, std::size_t{2}));
         const auto run_seed = [&](std::uint64_t seed) {
             SeedRun run;
             run.variant = power_variant(seed);
@@ -1281,7 +1282,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                 return run;
             }
             const auto judged_at = std::chrono::steady_clock::now();
-            run.ready = route_ready(run.planned, project, setup, threads);
+            run.ready = route_ready(run.planned, project, setup, ready_workers);
             run.judging = std::chrono::duration<double>(std::chrono::steady_clock::now() - judged_at).count();
             run.trial.held = run.ready->ready();
             if (!run.ready->ready() &&
@@ -1328,7 +1329,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                     if (!own_fault(bare_check, retry_planned, project, setup).empty()) break;
                     if (any_shut_still_blocked(retry_planned, project, setup, cur_ready.shut)) break;
                     const auto retry_judged_at = std::chrono::steady_clock::now();
-                    const Readiness retry_ready = route_ready(retry_planned, project, setup, threads);
+                    const Readiness retry_ready = route_ready(retry_planned, project, setup, ready_workers);
                     run.judging += std::chrono::duration<double>(std::chrono::steady_clock::now() - retry_judged_at).count();
                     cur_ready = retry_ready;
                     if (retry_ready.ready() || retry_ready.findings() < run.ready->findings()) {
@@ -2094,8 +2095,7 @@ RoutedBoard route_board(const std::string& board_text, const JsonNode& project, 
         again.tidy_resumed = true;
         again.order = best.order;
         RoutedBoard tidied = route_once(best.board_text, project, again);
-        if (!tidied.complete) throw RouteError("route: the kept order " + std::to_string(best.order) + " was complete but no longer is once tidied");
-        best = std::move(tidied);
+        if (tidied.complete) best = std::move(tidied);
     }
     best.report = "ROUTE ORDERS: the board was routed in " + std::to_string(setup.orders) +
                   " orders of its nets at the same time, and the first order left it open or faulty; kept order " + std::to_string(best.order) +

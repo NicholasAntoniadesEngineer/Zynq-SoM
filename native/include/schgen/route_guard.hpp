@@ -118,6 +118,34 @@ private:
             return std::hash<std::string_view>{}(std::string_view(reinterpret_cast<const char*>(&key), sizeof(key)));
         }
     };
+    struct ParallelHoleKey {
+        std::array<Point, core_limit> core{};
+        Nm radius = 0;
+        std::int64_t count = 0, first = 0, last = 0, net = no_net;
+        bool operator==(const ParallelHoleKey& other) const {
+            return count == other.count && radius == other.radius && first == other.first && last == other.last && net == other.net && core == other.core;
+        }
+        bool operator<(const ParallelHoleKey& other) const {
+            if (net != other.net) return net < other.net;
+            if (first != other.first) return first < other.first;
+            if (last != other.last) return last < other.last;
+            if (radius != other.radius) return radius < other.radius;
+            if (count != other.count) return count < other.count;
+            for (std::size_t i = 0; i < core_limit; ++i) {
+                if (core[i].x != other.core[i].x) return core[i].x < other.core[i].x;
+                if (core[i].y != other.core[i].y) return core[i].y < other.core[i].y;
+            }
+            return false;
+        }
+    };
+    struct ParallelGroupKey {
+        std::vector<ParallelHoleKey> holes;
+        std::size_t hash = 0;
+        bool operator==(const ParallelGroupKey& other) const { return hash == other.hash && holes == other.holes; }
+    };
+    struct ParallelGroupHash {
+        std::size_t operator()(const ParallelGroupKey& key) const { return key.hash; }
+    };
     struct Site {
         Nm x = 0, y = 0, radius = 0;
         bool operator==(const Site& other) const { return x == other.x && y == other.y && radius == other.radius; }
@@ -207,6 +235,7 @@ private:
     void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed, bool full_reset) const;
     bool admits_single(const Item& drilled) const;
     std::vector<std::size_t> pierced_unblocked(const Pour& pour, const Item& hole) const;
+    void fill_pierced_unblocked_group(const Pour& pour, const std::vector<Item>& holes, std::vector<std::size_t>& cells) const;
     std::vector<std::size_t> pierced_unblocked_group(const Pour& pour, const std::vector<Item>& holes) const;
     bool keeps(const Pour& pour, const std::vector<std::size_t>& cells) const;
     bool keeps(const Pour& pour, const Item& drilled) const;
@@ -239,6 +268,9 @@ private:
     mutable std::uint64_t parallel_epoch_ = 0;
     std::unordered_set<int> parallel_nets_;
     mutable std::unordered_map<ParallelSiteKey, bool, ParallelSiteHash> parallel_verdicts_, parallel_block_safe_;
+    mutable std::unordered_map<ParallelGroupKey, bool, ParallelGroupHash> parallel_group_verdicts_;
+    mutable std::vector<std::size_t> group_cells_scratch_;
+    mutable ParallelGroupKey parallel_group_key_scratch_;
     mutable Scratch scratch_;
 };
 

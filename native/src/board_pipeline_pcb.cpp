@@ -157,9 +157,20 @@ const Context::RoutedTrial& route_judged(Context& c,const BoardPcbStage& stage,c
     const bool fresh=known==c.routed_trials.end();
     if(fresh){
         publish_text(folder/"route_setup.json",board_route_setup(stage));
-        RoutedBoardFiles routed=route_board_files(stage,board,project);
-        c.routed_trials.push_back({std::move(board),std::move(project),std::move(routed),0,0});
-        known=std::prev(c.routed_trials.end());
+        try{
+            RoutedBoardFiles routed=route_board_files(stage,board,project);
+            c.routed_trials.push_back({std::move(board),std::move(project),std::move(routed),0,0,false});
+            known=std::prev(c.routed_trials.end());
+        }catch(const std::bad_alloc&){
+            throw;
+        }catch(const std::exception& error){
+            c.routed_trials.push_back({std::move(board),std::move(project),RoutedBoardFiles{{},error.what(),{},{},false,false,{}},0,0,true});
+            throw;
+        }
+    }
+    if(known->judged&&!known->routed.ready&&known->routed.setup_text.empty()){
+        publish_text(folder/"route_setup.json",board_route_setup(stage));
+        throw ProjectError(known->routed.report);
     }
     if(known->routed.ready)publish_text(path,known->routed.board_text);
     publish_text(folder/"route_setup.json",known->routed.setup_text);publish_text(folder/board_file_name(stem,BoardFileKind::Project),known->project);
@@ -176,11 +187,11 @@ std::string routed_cells(const Context::RoutedTrial& judged){
 }
 struct RouteJob{const BoardPcbStage* stage;fs::path from;};
 void route_ahead(Context& c,const std::vector<RouteJob>& jobs){
-    struct Pending{const BoardPcbStage* stage;std::string board,project;std::optional<RoutedBoardFiles> routed;};
+    struct Pending{const BoardPcbStage* stage;std::string board,project;std::optional<RoutedBoardFiles> routed;bool failed=false;std::string error;};
     std::vector<Pending> pending;
     for(const auto& job:jobs){
         const auto& stem=job.stage->inputs.floorplan.project.file_stem;
-        Pending next{job.stage,read(job.from/board_file_name(stem,BoardFileKind::Pcb)),read(job.from/board_file_name(stem,BoardFileKind::Project)),std::nullopt};
+        Pending next{job.stage,read(job.from/board_file_name(stem,BoardFileKind::Pcb)),read(job.from/board_file_name(stem,BoardFileKind::Project)),std::nullopt,false,{}};
         const auto same=[&](const auto& known){return known.board==next.board&&known.project==next.project;};
         if(std::any_of(c.routed_trials.begin(),c.routed_trials.end(),same)||std::any_of(pending.begin(),pending.end(),same))continue;
         pending.push_back(std::move(next));
@@ -188,10 +199,15 @@ void route_ahead(Context& c,const std::vector<RouteJob>& jobs){
     for(std::size_t at=0;at<pending.size();at+=c.route_threads){
         std::vector<std::future<void>> running;
         for(std::size_t k=at;k<pending.size()&&k<at+c.route_threads;++k)running.push_back(std::async(std::launch::async,[&pending,k]{
-            try{pending[k].routed=route_board_files(*pending[k].stage,pending[k].board,pending[k].project);}catch(const std::exception&){}}));
+            try{pending[k].routed=route_board_files(*pending[k].stage,pending[k].board,pending[k].project);}
+            catch(const std::bad_alloc&){throw;}
+            catch(const std::exception& error){pending[k].failed=true;pending[k].error=error.what();}}));
         for(auto& run:running)run.get();
     }
-    for(auto& done:pending)if(done.routed)c.routed_trials.push_back({std::move(done.board),std::move(done.project),std::move(*done.routed),0,0,false});
+    for(auto& done:pending){
+        if(done.routed)c.routed_trials.push_back({std::move(done.board),std::move(done.project),std::move(*done.routed),0,0,false});
+        else if(done.failed)c.routed_trials.push_back({std::move(done.board),std::move(done.project),RoutedBoardFiles{{},std::move(done.error),{},{},false,false,{}},0,0,true});
+    }
 }
 void pcb_stages(Context& c){
     const auto pcb_path=c.out/board_file_name(c.paths.file_stem,BoardFileKind::Pcb);

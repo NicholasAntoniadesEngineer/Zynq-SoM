@@ -1033,10 +1033,10 @@ public:
 
     bool exact_gang() const { return spine_via_ == 0 && !gang_.empty(); }
 
-    std::vector<Item> gang_vias_at(Point hub, bool alt = false) const {
+    const std::vector<Item>& gang_vias_at(Point hub, bool alt = false) const {
+        std::vector<Item>& vias = alt ? gang_vias_scratch_alt_ : gang_vias_scratch_;
         const std::vector<Point>& offsets = alt ? gang_alt_ : gang_;
-        std::vector<Item> vias;
-        vias.reserve(offsets.size());
+        vias.clear();
         for (const Point& offset : offsets) vias.push_back(own(via(board_, net_, {hub.x + offset.x, hub.y + offset.y})));
         return vias;
     }
@@ -1067,20 +1067,6 @@ public:
     }
 
     bool can_defer_via(const Cell& cell) const {
-        if (exact_gang()) {
-            for (const bool alt : {false, true}) {
-                if (alt && gang_alt_.empty()) break;
-                const std::vector<Item> vias = gang_vias_at(point(cell), alt);
-                bool ok = true;
-                for (const Item& v : vias)
-                    if (!within(v.shape, board_.outline, board_.rules.edge_clearance) || !world_.guard_quiet(v)) {
-                        ok = false;
-                        break;
-                    }
-                if (ok) return true;
-            }
-            return false;
-        }
         const Item probe = drill_probe(cell);
         return within(probe.shape, board_.outline, board_.rules.edge_clearance) && world_.guard_quiet(probe);
     }
@@ -1122,7 +1108,7 @@ public:
 
     std::uint8_t evaluate_gang_orient(Point hub, bool alt, std::vector<std::size_t>& found) {
         const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
-        const std::vector<Item> vias = gang_vias_at(hub, alt);
+        const std::vector<Item>& vias = gang_vias_at(hub, alt);
         for (const Item& v : vias)
             if (!within(v.shape, board_.outline, board_.rules.edge_clearance)) return 0;
         if (!gang_room(hub, vias)) return 0;
@@ -1155,23 +1141,24 @@ public:
         return static_cast<std::uint8_t>(val_free | (found.empty() ? 0 : val_soft) | dam_bit);
     }
 
-    bool note_via_probe(const Cell& cell, std::vector<std::size_t>& found, bool& clashes, std::vector<Item>& vias, Item& probe, bool& alt) const {
+    bool note_via_probe(const Cell& cell, std::vector<std::size_t>& found, bool& clashes, const std::vector<Item>*& vias, Item& probe, bool& alt) const {
         const Point hub = point(cell);
         alt = false;
         if (exact_gang()) {
-            vias = gang_vias_at(hub, false);
-            const bool primary_room = gang_room(hub, vias);
+            const std::vector<Item>& primary_vias = gang_vias_at(hub, false);
+            vias = &primary_vias;
+            const bool primary_room = gang_room(hub, primary_vias);
             if (primary_room) {
-                clashes = collect_gang_conflicts(vias, found);
+                clashes = collect_gang_conflicts(primary_vias, found);
                 if (!clashes) return true;
             }
             if (!gang_alt_.empty()) {
-                std::vector<Item> alt_vias = gang_vias_at(hub, true);
+                const std::vector<Item>& alt_vias = gang_vias_at(hub, true);
                 if (gang_room(hub, alt_vias)) {
                     std::vector<std::size_t> alt_found;
                     const bool alt_clashes = collect_gang_conflicts(alt_vias, alt_found);
                     if (!primary_room || !alt_clashes) {
-                        vias = std::move(alt_vias);
+                        vias = &alt_vias;
                         found = std::move(alt_found);
                         clashes = alt_clashes;
                         alt = true;
@@ -1485,7 +1472,7 @@ public:
         }
         std::vector<std::size_t> found;
         bool clashes = false;
-        std::vector<Item> vias;
+        const std::vector<Item>* vias = nullptr;
         Item probe;
         bool alt = false;
         if (!note_via_probe(cell, found, clashes, vias, probe, alt)) return;
@@ -1496,7 +1483,7 @@ public:
                 for (const std::size_t id : track_conflicts(child)) named.push_back(id);
             });
         if (std::all_of(named.begin(), named.end(), [&](std::size_t id) { return blockers_.count(id) != 0; })) return;
-        if (exact_gang() ? !gang_pierces_safely_cached(point(cell), vias, alt) : !pierces_safely_cached(probe)) return;
+        if (exact_gang() ? !gang_pierces_safely_cached(point(cell), *vias, alt) : !pierces_safely_cached(probe)) return;
         for (const std::size_t id : found) blockers_.insert(id);
         if (!clashes) children([&](const Cell& child) { open_cell(child); });
     }
@@ -1922,7 +1909,7 @@ public:
             }
             std::vector<std::size_t> found;
             bool clashes = false;
-            std::vector<Item> vias;
+            const std::vector<Item>* vias = nullptr;
             Item probe;
             bool alt = false;
             if (!note_via_probe(cell, found, clashes, vias, probe, alt)) return;
@@ -1941,7 +1928,7 @@ public:
                     arena.scratch2.insert(arena.scratch2.end(), arena.scratch.begin(), arena.scratch.end());
                 }
             if (std::all_of(arena.scratch2.begin(), arena.scratch2.end(), [&](std::size_t id) { return blockers_.count(id) != 0; })) return;
-            if (exact_gang() ? !gang_pierces_safely_cached(point(cell), vias, alt) : !pierces_safely_cached(probe)) return;
+            if (exact_gang() ? !gang_pierces_safely_cached(point(cell), *vias, alt) : !pierces_safely_cached(probe)) return;
             for (const std::size_t id : found) blockers_.insert(id);
             if (!clashes)
                 for (std::size_t layer = low; layer <= high; ++layer) {
@@ -2908,6 +2895,7 @@ private:
     const std::vector<std::uint32_t>* way_ = nullptr;
     Nm half_ = 0, sag_ = 0, spine_half_ = 0, spine_via_ = 0, spine_drill_ = 0, spine_run_ = 0, gang_reach_ = 0, gang_drill_ = 0, gang_via_half_ = 0, narrow_reach_ = 0;
     std::vector<Point> gang_, gang_alt_;
+    mutable std::vector<Item> gang_vias_scratch_, gang_vias_scratch_alt_;
     std::int64_t least_run_ = 0;
     Nm pair_offset_ = 0, pair_half_ = 0, pair_apart_ = 0, pair_sag_ = 0, pair_keep_ = 0, swing_ = 0;
     std::unordered_map<Key, bool> paired_, drilled_, cornered_;

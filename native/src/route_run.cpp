@@ -2832,12 +2832,15 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 const bool bulk_gang = !loaded.allow_single_bulk_via && net_entry.bulk && loaded.sense.empty() &&
                                        (loaded.amps >= constants::power_redundant_via_amps.value ||
                                         loaded.min_track >= static_cast<Nm>(constants::bulk_rail_min_track.value));
+                const auto gang_need_for = [&](const SearchSetup& s) {
+                    const bool s_bulk_gang = !s.allow_single_bulk_via && net_entry.bulk && s.sense.empty() &&
+                                             (s.amps >= constants::power_redundant_via_amps.value ||
+                                              s.min_track >= static_cast<Nm>(constants::bulk_rail_min_track.value));
+                    return std::max(s.amps > 0.0 ? vias_for(s.amps, vk.drill) : std::size_t{1},
+                                    s_bulk_gang ? static_cast<std::size_t>(constants::bulk_rail_min_vias.value) : std::size_t{1});
+                };
                 const auto try_small_pad_escape = [&](const SearchSetup& esc_loaded) {
-                    const bool esc_bulk_gang = !esc_loaded.allow_single_bulk_via && net_entry.bulk && esc_loaded.sense.empty() &&
-                                               (esc_loaded.amps >= constants::power_redundant_via_amps.value ||
-                                                esc_loaded.min_track >= static_cast<Nm>(constants::bulk_rail_min_track.value));
-                    const std::size_t gang_need = std::max(esc_loaded.amps > 0.0 ? vias_for(esc_loaded.amps, vk.drill) : std::size_t{1},
-                                                           esc_bulk_gang ? static_cast<std::size_t>(constants::bulk_rail_min_vias.value) : std::size_t{1});
+                    const std::size_t gang_need = gang_need_for(esc_loaded);
                     if (gang_need < 2) return;
                     const Nm small_lim = static_cast<Nm>(small_pad_gang_span.value);
                     const auto find_small_outer_pad = [&](const std::vector<std::size_t>& group_ids, std::size_t& out_face, Point& out_pt) {
@@ -2914,7 +2917,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                 double score = 0;
                                 Point hub{};
                             };
-                            const auto try_ring = [&](Nm min_r, Nm max_r, Nm step_nm, bool exclusive_min) {
+                            const auto try_ring = [&](Nm min_r, Nm max_r, Nm step_nm, bool exclusive_min, std::size_t site_cap) {
                                 std::vector<BundleCand> cands;
                                 const std::int64_t span_n = max_r / std::max<Nm>(1, step_nm);
                                 for (std::int64_t gy = -span_n; gy <= span_n; ++gy)
@@ -2932,8 +2935,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                             const Point vp{hub.x + off.x, hub.y + off.y};
                                             const Item v_it = via(b, job.net, vp);
                                             if (!within(v_it.shape, b.outline, b.rules.edge_clearance) || world.conflict(v_it) ||
-                                                !world.pierces_safely(v_it) || !world.has_pad_mask_dam(v_it, dam, vip_in) ||
-                                                !via_vip_inset_ok(world, v_it)) {
+                                                !world.has_pad_mask_dam(v_it, dam, vip_in) || !via_vip_inset_ok(world, v_it)) {
                                                 ok = false;
                                                 break;
                                             }
@@ -2952,9 +2954,8 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                     }
                                 std::sort(cands.begin(), cands.end(), [](const BundleCand& a, const BundleCand& b_c) { return a.score < b_c.score; });
                                 std::vector<Point> picked_hubs;
-                                const std::size_t max_sites = static_cast<std::size_t>(small_pad_escape_sites.value);
                                 for (const BundleCand& bc : cands) {
-                                    if (picked_hubs.size() >= max_sites) break;
+                                    if (picked_hubs.size() >= site_cap) break;
                                     if (std::any_of(picked_hubs.begin(), picked_hubs.end(), [&](Point h) { return length_of(h, bc.hub) < 2.0 * static_cast<double>(vk.pad); }))
                                         continue;
                                     picked_hubs.push_back(bc.hub);
@@ -3012,7 +3013,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                         opened += r.opened;
                                         return r;
                                     }, leg2, false, leg2_ids, [&](const SearchResult& laid_res) { return foreign(laid_res).empty(); }, false, nullptr, load_floor);
-                                    if (!leg2_ok) {
+                                    if (!leg2_ok && !leg2.spurned && (!leg2.path || !foreign(leg2).empty())) {
                                         leg2_ids.clear();
                                         SearchSetup far_multi = esc_loaded;
                                         far_multi.narrowest = true;
@@ -3022,7 +3023,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                             return r;
                                         }, leg2, false, leg2_ids, [&](const SearchResult& laid_res) { return foreign(laid_res).empty(); }, false, nullptr, load_floor);
                                     }
-                                    if (!leg2_ok) {
+                                    if (!leg2_ok && !leg2.spurned && (!leg2.path || !foreign(leg2).empty())) {
                                         world.rollback(esc_mark);
                                         continue;
                                     }
@@ -3048,8 +3049,9 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                 }
                                 return false;
                             };
-                            if (!try_ring(vk.pad, max_esc, scan_step, false)) {
-                                try_ring(max_esc, 2 * max_esc, 2 * scan_step, true);
+                            const std::size_t max_sites = static_cast<std::size_t>(small_pad_escape_sites.value);
+                            if (!try_ring(vk.pad, max_esc, scan_step, false, max_sites)) {
+                                try_ring(max_esc, 2 * max_esc, 2 * scan_step, true, std::max<std::size_t>(1, max_sites / 2));
                             }
                         }
                     }
@@ -3061,7 +3063,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     esc_loaded.min_track = (net_entry.bulk && pick_carried >= constants::power_redundant_via_amps.value)
                                                ? std::max(net_entry.min_track, static_cast<Nm>(constants::bulk_rail_min_track.value))
                                                : net_entry.min_track;
-                    try_small_pad_escape(esc_loaded);
+                    if (gang_need_for(esc_loaded) < gang_need_for(loaded)) try_small_pad_escape(esc_loaded);
                 }
                 if (!laid && bulk_gang) {
                     through.narrowest = true;
@@ -11882,21 +11884,64 @@ RunReport route_all(World& world, const RunSetup& stated) {
              std::to_string(report.meander_waves) + " meander waves");
         stage("bus match", joined_now());
     }
-    run_cleanup(true);
-    for (const auto& [one_idx, two_idx] : couples) {
-        if (!states[one_idx].coupled || !states[two_idx].coupled) continue;
-        const auto gather_ids = [&](const State& st) {
-            std::vector<std::size_t> all = st.items;
-            for (const std::vector<std::size_t>& stub : st.stubs) all.insert(all.end(), stub.begin(), stub.end());
-            return all;
-        };
-        stitch_pair_returns(world, gather_ids(states[one_idx]), gather_ids(states[two_idx]),
-                            board.nets[static_cast<std::size_t>(states[one_idx].job.net)].name, report, nullptr, true);
+    const bool complete_now = joined_now() == links_now();
+    if (complete_now) {
+        const std::size_t clean_mark = world.mark();
+        const std::vector<State> clean_states = states;
+        const std::pair<std::size_t, std::size_t> clean_faults = faults_at_start();
+        run_cleanup(true);
+        const std::pair<std::size_t, std::size_t> after_clean = faults_now();
+        if (after_clean.first > clean_faults.first || after_clean.second > clean_faults.second) {
+            world.rollback(clean_mark);
+            states = clean_states;
+            known_faults = clean_faults;
+            tell("final cleanup rolled back: faults " + std::to_string(after_clean.second) + " against " + std::to_string(clean_faults.second));
+        } else {
+            known_faults = after_clean;
+        }
+    } else {
+        run_cleanup(true);
     }
+    const auto guarded_stitch = [&](const char* label, std::size_t& counter, auto&& fn) {
+        const std::size_t mark = world.mark();
+        const std::size_t before_world = world.size();
+        const std::size_t saved_count = counter;
+        const std::size_t saved_bare = report.bare_changes.size();
+        const std::pair<std::size_t, std::size_t> pre_faults = complete_now ? faults_at_start() : std::pair<std::size_t, std::size_t>{};
+        fn();
+        if (complete_now && (world.size() > before_world || counter > saved_count)) {
+            const std::pair<std::size_t, std::size_t> after = faults_now();
+            if (after.first > pre_faults.first || after.second > pre_faults.second) {
+                world.rollback(mark);
+                counter = saved_count;
+                report.bare_changes.resize(saved_bare);
+                known_faults = pre_faults;
+                tell(std::string(label) + " rolled back: faults " + std::to_string(after.second) + " against " + std::to_string(pre_faults.second));
+            } else {
+                known_faults = after;
+            }
+        }
+    };
+    guarded_stitch("pair return stitching", report.returns, [&] {
+        for (const auto& [one_idx, two_idx] : couples) {
+            if (!states[one_idx].coupled || !states[two_idx].coupled) continue;
+            const auto gather_ids = [&](const State& st) {
+                std::vector<std::size_t> all = st.items;
+                for (const std::vector<std::size_t>& stub : st.stubs) all.insert(all.end(), stub.begin(), stub.end());
+                return all;
+            };
+            stitch_pair_returns(world, gather_ids(states[one_idx]), gather_ids(states[two_idx]),
+                                board.nets[static_cast<std::size_t>(states[one_idx].job.net)].name, report, nullptr, true);
+        }
+    });
     if (stated.only.empty()) {
-        stitch_bound_returns(world, states, report);
+        guarded_stitch("bound return stitching", report.bound_returns, [&] {
+            stitch_bound_returns(world, states, report);
+        });
         if (report.bound_returns > 0) tell("stitched " + std::to_string(report.bound_returns) + " return vias for single-ended bound signal transitions");
-        stitch_signal_returns(world, states, report);
+        guarded_stitch("signal return stitching", report.signal_returns, [&] {
+            stitch_signal_returns(world, states, report);
+        });
         if (report.signal_returns > 0) tell("stitched " + std::to_string(report.signal_returns) + " return vias for general signal transitions");
     }
     for (State& state : states) {
