@@ -30,9 +30,11 @@ inline constexpr NamedConstant verdict_block{"verdict_block", 2, "cells", "polic
     "side, in cells of a pour's current picture, of the square of via sites the guard first answers for together: it judges one hole at the square's middle, wider by the square's half diagonal, which holds every hole of that size centred in the square. If the pour keeps its current with that hole it keeps it with each smaller one inside, so the sites share the answer; if not, each site is judged alone. Two cells is four steps of the search lattice, so sixteen sites share one answer where the copper has room"};
 inline constexpr NamedConstant parallel_ratio_eps{"parallel_ratio_eps", 1e-9, "ratio", "policy",
     "floating-point tolerance when PourGuard checks combined parallel power-plane capacity sum_L (flow_L * step / full_need_L) >= 1.0"};
-inline constexpr NamedConstant tile_digest_cuts_cap{"tile_digest_cuts_cap", 2048, "entries", "policy",
+inline constexpr NamedConstant tile_digest_cuts_cap{"tile_digest_cuts_cap", 8192, "entries", "policy",
     "maximum compact 128-bit cut-digest verdicts cached per pour guard tile"};
-inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps, tile_digest_cuts_cap};
+inline constexpr NamedConstant parallel_digest_cuts_cap{"parallel_digest_cuts_cap", 32768, "entries", "policy",
+    "maximum combined cut-digest verdicts cached across parallel power pours"};
+inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps, tile_digest_cuts_cap, parallel_digest_cuts_cap};
 }
 
 struct PourShortfall {
@@ -225,8 +227,8 @@ private:
         std::uint32_t stamp = 0;
         std::vector<std::size_t> free_source, free_sink, chain, chain_back, cut_cells, lim_starts, lim_ends;
         std::vector<std::pair<std::int32_t, std::size_t>> crossing;
-        std::vector<std::size_t> touched_pours, touched_groups, block_pours, block_groups;
-        std::vector<std::vector<std::size_t>> pour_cells;
+        std::vector<std::size_t> touched_pours, touched_groups, block_pours, block_groups, group_touched_pours, group_touched_groups;
+        std::vector<std::vector<std::size_t>> pour_cells, group_pour_cells;
         std::vector<std::uint64_t> pour_touch_mask;
         std::vector<std::uint32_t> pour_cell_stamp;
         std::uint32_t pour_cell_epoch = 0;
@@ -268,6 +270,8 @@ private:
     template <typename CellsFn>
     bool keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour) const;
     bool keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups) const;
+    template <typename CellsFn>
+    bool parallel_zero_reroute_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour) const;
     bool parallel_zero_reroute_safe(const Item& block) const;
     void compute_via_caps(ParallelGroup& group, bool routed) const;
     void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
@@ -293,6 +297,7 @@ private:
     std::unordered_set<int> parallel_nets_;
     mutable std::unordered_map<ParallelSiteKey, bool, ParallelSiteHash> parallel_verdicts_, parallel_block_safe_;
     mutable std::unordered_map<ParallelGroupKey, bool, ParallelGroupHash> parallel_group_verdicts_;
+    mutable std::unordered_map<CutDigest, bool, CutDigestHash> parallel_digest_cuts_;
     mutable std::vector<std::size_t> group_cells_scratch_;
     mutable ParallelGroupKey parallel_group_key_scratch_;
     mutable Scratch scratch_;

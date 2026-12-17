@@ -919,15 +919,23 @@ private:
                                      ? search_.budget
                                      : std::max(static_cast<std::size_t>(constants::budget_floor.value), static_cast<std::size_t>(static_cast<double>(search_.budget) * nearest / constants::budget_span.value));
         const std::size_t ceiling = wide ? std::max(most, search_.budget) : most;
+        bool drop_done = false;
+        bool drop_exhausted = false;
+        std::size_t last_drop_budget = 0;
         for (std::size_t budget = static_cast<std::size_t>(constants::probe_budget.value);; budget *= static_cast<std::size_t>(constants::probe_growth.value)) {
             search.budget = std::min(budget, ceiling);
-            bool exhausted = false;
             if (drop) {
-                SearchResult dropped = find_plane_drop(world, search, state.job.net, items);
-                opened += dropped.opened;
-                if (dropped.path) return dropped;
-                exhausted = dropped.exhausted;
+                const std::size_t drop_budget = std::max(search.budget, static_cast<std::size_t>(constants::budget_floor.value));
+                if (!drop_done && drop_budget > last_drop_budget) {
+                    SearchResult dropped = find_plane_drop(world, search, state.job.net, items);
+                    opened += dropped.opened;
+                    last_drop_budget = drop_budget;
+                    drop_exhausted = dropped.exhausted;
+                    if (dropped.path) return dropped;
+                    if (!dropped.exhausted) drop_done = true;
+                }
             }
+            const bool exhausted = drop_exhausted;
             SearchResult found;
             if (!keep.goals.empty()) {
                 found = find_path(world, search, state.job.net, items, keep.goals);

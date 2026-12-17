@@ -26,9 +26,11 @@ constexpr NamedConstant pair_via_flip_extra_turns{"pair_via_flip_extra_turns", 2
     "additional octilinear turn units charged when a coupled pair flips lane chirality across a 90 degree transition via"};
 constexpr NamedConstant bulk_loaded_min_track{"bulk_loaded_min_track", 300000, "nm", "policy",
     "minimum non-neck trunk width for a bulk power rail carrying at least feed_anchor_amps even under narrowest retry"};
-constexpr NamedConstant pair_pierce_cache_cap{"pair_pierce_cache_cap", 16384, "entries", "policy",
+constexpr NamedConstant pair_pierce_cache_cap{"pair_pierce_cache_cap", 131072, "entries", "policy",
     "maximum differential-pair via-group pierce verdicts retained in the thread-local spine arena"};
-[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track, pair_pierce_cache_cap};
+constexpr NamedConstant pierce_cache_cap{"pierce_cache_cap", 65536, "entries", "policy",
+    "maximum single and gang via pierce verdicts retained in the thread-local flat arena"};
+[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track, pair_pierce_cache_cap, pierce_cache_cap};
 }
 
 CongestionMap::CongestionMap(const Board& board, Nm pitch) : box(board.outline), cell(std::max<Nm>(1, pitch)), layers(board.rules.layers.size()) {
@@ -172,6 +174,32 @@ struct FlatPending {
     bool done = false;
 };
 
+struct PierceKey {
+    std::size_t first = 0, last = 0, count = 1;
+    Nm radius = 0, drill = 0, x = 0, y = 0;
+    int plane_net = no_net;
+    std::uint8_t orient = 0;
+    bool operator==(const PierceKey& other) const {
+        return first == other.first && last == other.last && count == other.count && radius == other.radius && drill == other.drill && x == other.x && y == other.y &&
+               plane_net == other.plane_net && orient == other.orient;
+    }
+};
+
+struct PierceHash {
+    std::size_t operator()(const PierceKey& key) const {
+        const std::uint64_t mix = static_cast<std::uint64_t>(constants::spine_hash_mix.value);
+        const unsigned shift = static_cast<unsigned>(constants::spine_hash_shift.value);
+        std::uint64_t h = static_cast<std::uint64_t>(key.x) * mix ^ (static_cast<std::uint64_t>(key.y) * (mix + 2u));
+        h ^= (static_cast<std::uint64_t>(key.first) * mix) ^ (static_cast<std::uint64_t>(key.last) << (shift / 2u));
+        h ^= static_cast<std::uint64_t>(key.count) * (mix + 1u);
+        h ^= static_cast<std::uint64_t>(key.radius) ^ (static_cast<std::uint64_t>(key.drill) * mix);
+        h ^= static_cast<std::uint64_t>(key.plane_net) * mix;
+        h ^= static_cast<std::uint64_t>(key.orient) * (mix + 2u);
+        h ^= h >> shift;
+        return static_cast<std::size_t>(h);
+    }
+};
+
 struct FlatArena {
     std::uint32_t visit_stamp = 0, legal_stamp = 0, drill_stamp = 0, goal_stamp = 0, est_stamp = 0, under_stamp = 0, xtalk_stamp = 0, settle_stamp = 0;
     std::vector<FlatVisit> visits;
@@ -184,6 +212,13 @@ struct FlatArena {
     std::vector<FlatPending> pending;
     std::vector<std::size_t> scratch, scratch2;
     std::vector<char> way_mask, corridor_mask;
+    const World* pierce_world = nullptr;
+    const Board* pierce_board = nullptr;
+    const PlaneGrid* pierce_plane = nullptr;
+    std::size_t pierce_changes = 0;
+    std::size_t pierce_items = 0;
+    int pierce_net = no_net;
+    std::unordered_map<PierceKey, bool, PierceHash> pierce_cache;
 };
 
 thread_local FlatArena flat_arena;
@@ -302,6 +337,8 @@ struct FlatSpineArena {
     std::vector<XtalkMask> xtalk_val;
     std::vector<std::size_t> scratch;
     std::vector<char> way_mask;
+    std::vector<std::uint8_t> dest_hub_open;
+    std::vector<std::int64_t> dest_ref_toll;
 };
 
 thread_local FlatSpineArena spine_arena;
@@ -2610,10 +2647,16 @@ public:
             const double apart_first = static_cast<double>(side) * static_cast<double>(pair_apart_) / 2;
             const Point first_pt = beside(at, heading, apart_first);
             const Point second_pt = beside(at, heading, -apart_first);
-            const bool clear = via_point_ok(first_pt, 1) && via_point_ok(second_pt, -1) &&
-                               pair_pierces_safely_cached(via(board_, net_, first_pt), via(board_, partner_, second_pt));
+            const bool points_ok = via_point_ok(first_pt, 1) && via_point_ok(second_pt, -1);
+            const bool pierce_ok = points_ok && pair_pierces_safely_cached(via(board_, net_, first_pt), via(board_, partner_, second_pt));
+            const bool clear = points_ok && pierce_ok;
             arena.pdrill_known[xy] = static_cast<std::uint16_t>(arena.pdrill_known[xy] | bit);
             if (clear) arena.pdrill_ok[xy] = static_cast<std::uint16_t>(arena.pdrill_ok[xy] | bit);
+            if (points_ok && !pierce_ok && !net_on_plane_ && !partner_on_plane_) {
+                const int opp_heading = (heading + directions / 2) % directions;
+                const std::uint16_t opp_bit = static_cast<std::uint16_t>(std::uint16_t{1} << (static_cast<unsigned>(opp_heading) * 2u + (-side > 0 ? 1u : 0u)));
+                arena.pdrill_known[xy] = static_cast<std::uint16_t>(arena.pdrill_known[xy] | opp_bit);
+            }
             return clear;
         };
         const auto clear_of_drills_spine = [&](const Cell& cell, int heading, int side, const SpineNode& from) -> bool {
@@ -2784,6 +2827,23 @@ public:
                 const std::int64_t hub_dam = dam_toll_spine(hub_xy);
                 const std::int64_t leg_in = run_steps * (here_heading % 2 == 0 ? straight : diagonal);
                 const Point hub_pt = point(hub);
+                const std::size_t layer_span = high - low + 1;
+                if (arena.dest_hub_open.size() < layer_span) {
+                    arena.dest_hub_open.resize(layer_span, 0);
+                    arena.dest_ref_toll.resize(layer_span, 0);
+                }
+                for (std::size_t layer = low; layer <= high; ++layer) {
+                    const std::size_t li = layer - low;
+                    if (layer == here_cell.layer || layer_to_slot[layer] < 0) {
+                        arena.dest_hub_open[li] = 0;
+                        continue;
+                    }
+                    const Cell hub_on{hub.column, hub.row, layer};
+                    const std::uint32_t hub_on_slot = slot_of(layer, hub_xy);
+                    const bool hub_open = open_spine(hub_on_slot, hub_on) && (!has_lanes || !barred(hub_on));
+                    arena.dest_hub_open[li] = hub_open ? 1 : 0;
+                    if (hub_open) arena.dest_ref_toll[li] = ref_mismatch_toll(here_cell.layer, layer, hub_pt);
+                }
                 const double apart_d = static_cast<double>(here_side) * static_cast<double>(pair_apart_) / 2;
                 std::uint32_t order = 0;
                 std::array<std::int8_t, directions> pdrill_local;
@@ -2823,8 +2883,9 @@ public:
                     const std::uint32_t land_xy = xy_of(lc, lr);
                     const std::uint8_t jump_flags = static_cast<std::uint8_t>(flag_jumped | flag_drilled | (vt.flip ? flag_flipped : 0));
                     for (std::size_t layer = low; layer <= high; ++layer) {
-                        if (layer == here_cell.layer || layer_to_slot[layer] < 0) continue;
-                        const std::int64_t ref_toll = ref_mismatch_toll(here_cell.layer, layer, hub_pt);
+                        const std::size_t li = layer - low;
+                        if (arena.dest_hub_open[li] == 0) continue;
+                        const std::int64_t ref_toll = arena.dest_ref_toll[li];
                         const std::int64_t layer_cost = cost + ref_toll;
                         const std::int64_t layer_est = est + ref_toll;
                         if (best && layer_est >= best_cost) continue;
@@ -2843,10 +2904,11 @@ public:
                                 !bound_segment_clear(second_via, beside(hub_pt, out, -out_off), layer))
                                 continue;
                         }
-                        bool passes = true;
                         Cell prev{hub.column, hub.row, layer};
                         std::uint32_t prev_slot = slot_of(layer, hub_xy);
-                        for (std::int64_t step = 0; passes && step <= run_steps; ++step) {
+                        if (oriented_ && !pair_clear_spine(prev_slot, prev, out, side)) continue;
+                        bool passes = true;
+                        for (std::int64_t step = 1; passes && step <= run_steps; ++step) {
                             const std::int64_t sc = hub.column + step * step_x[leave];
                             const std::int64_t sr = hub.row + step * step_y[leave];
                             if (!in_bounds(sc, sr)) {
@@ -2856,7 +2918,7 @@ public:
                             const Cell cell{sc, sr, layer};
                             const std::uint32_t sslot = slot_of(layer, xy_of(sc, sr));
                             passes = open_spine(sslot, cell) && (!has_lanes || !barred(cell)) && (!oriented_ || pair_clear_spine(sslot, cell, out, side)) &&
-                                     (step == 0 || !(bound_ && parts_spine(prev_slot, prev, sslot, cell)));
+                                     !(bound_ && parts_spine(prev_slot, prev, sslot, cell));
                             prev = cell;
                             prev_slot = sslot;
                         }
@@ -3121,71 +3183,67 @@ private:
     std::vector<std::size_t> shunned_;
     Nm clearance_ = 0;
     std::int64_t turn_ = 0, via_ = 0, via_reversal_ = 0, single_via_rev_ = 0, greed_ = 0, cross_ = 0, ride_ = 0, pad_dam_toll_ = 0, min_hop_cost_ = 0, soft_split_cost_ = 0;
-    struct PierceKey {
-        std::size_t first = 0, last = 0, count = 1;
-        Nm radius = 0, drill = 0, x = 0, y = 0;
-        int plane_net = no_net;
-        std::uint8_t orient = 0;
-        bool operator==(const PierceKey& other) const {
-            return first == other.first && last == other.last && count == other.count && radius == other.radius && drill == other.drill && x == other.x && y == other.y &&
-                   plane_net == other.plane_net && orient == other.orient;
-        }
-    };
-    struct PierceHash {
-        std::size_t operator()(const PierceKey& key) const {
-            const std::uint64_t mix = static_cast<std::uint64_t>(constants::spine_hash_mix.value);
-            const unsigned shift = static_cast<unsigned>(constants::spine_hash_shift.value);
-            std::uint64_t h = static_cast<std::uint64_t>(key.x) * mix ^ (static_cast<std::uint64_t>(key.y) * (mix + 2u));
-            h ^= (static_cast<std::uint64_t>(key.first) * mix) ^ (static_cast<std::uint64_t>(key.last) << (shift / 2u));
-            h ^= static_cast<std::uint64_t>(key.count) * (mix + 1u);
-            h ^= static_cast<std::uint64_t>(key.radius) ^ (static_cast<std::uint64_t>(key.drill) * mix);
-            h ^= static_cast<std::uint64_t>(key.plane_net) * mix;
-            h ^= static_cast<std::uint64_t>(key.orient) * (mix + 2u);
-            h ^= h >> shift;
-            return static_cast<std::size_t>(h);
-        }
-    };
     bool plane_carried(int net) const {
         return (net == net_ && net_on_plane_) || (net == partner_ && partner_on_plane_) ||
                (net != net_ && net != partner_ && net != no_net &&
                 std::any_of(board_.rules.layers.begin(), board_.rules.layers.end(),
                             [&](const Layer& layer) { return layer.kind == LayerKind::plane && layer.carries(net); }));
     }
+    std::unordered_map<PierceKey, bool, PierceHash>& ensure_pierce_cache() const {
+        FlatArena& arena = flat_arena;
+        const PlaneGrid* plane0 = board_.rules.layers.empty() ? nullptr : world_.plane(0);
+        const int effective_net = net_on_plane_ ? net_ : no_net;
+        if (arena.pierce_world != &world_ || arena.pierce_board != &board_ || arena.pierce_plane != plane0 ||
+            arena.pierce_changes != world_.changes() || arena.pierce_items != world_.size() || arena.pierce_net != effective_net) {
+            arena.pierce_cache.clear();
+            arena.pierce_world = &world_;
+            arena.pierce_board = &board_;
+            arena.pierce_plane = plane0;
+            arena.pierce_changes = world_.changes();
+            arena.pierce_items = world_.size();
+            arena.pierce_net = effective_net;
+        }
+        return arena.pierce_cache;
+    }
     bool pierces_safely_cached(const Item& probe) const {
+        auto& cache = ensure_pierce_cache();
         const PierceKey key{probe.first, probe.last, 1, probe.shape.radius, probe.drill, probe.shape.core[0].x, probe.shape.core[0].y,
                             plane_carried(probe.net) ? probe.net : no_net, 0};
-        const auto found = pierce_cache_.find(key);
-        if (found != pierce_cache_.end()) return found->second;
+        const auto found = cache.find(key);
+        if (found != cache.end()) return found->second;
         const bool ok = world_.pierces_safely(probe);
-        pierce_cache_.emplace(key, ok);
+        if (cache.size() < static_cast<std::size_t>(pierce_cache_cap.value)) cache.emplace(key, ok);
         return ok;
     }
     bool gang_pierces_safely_cached(Point hub, const std::vector<Item>& vias, bool alt = false) const {
         if (vias.empty()) return true;
         if (vias.size() == 1) return pierces_safely_cached(vias.front());
+        auto& cache = ensure_pierce_cache();
         const Item& sample = vias.front();
         const PierceKey key{sample.first, sample.last, vias.size(), sample.shape.radius, sample.drill, hub.x, hub.y,
                             plane_carried(sample.net) ? sample.net : no_net, static_cast<std::uint8_t>(alt ? 1 : 0)};
-        const auto found = pierce_cache_.find(key);
-        if (found != pierce_cache_.end()) return found->second;
+        const auto found = cache.find(key);
+        if (found != cache.end()) return found->second;
         const bool ok = world_.pours_admit_group(vias);
-        pierce_cache_.emplace(key, ok);
+        if (cache.size() < static_cast<std::size_t>(pierce_cache_cap.value)) cache.emplace(key, ok);
         return ok;
     }
     bool pair_pierces_safely_cached(const Item& first_via, const Item& second_via) const {
         FlatSpineArena& arena = spine_arena;
         const PlaneGrid* plane0 = board_.rules.layers.empty() ? nullptr : world_.plane(0);
+        const int effective_net = net_on_plane_ ? net_ : no_net;
+        const int effective_partner = partner_on_plane_ ? partner_ : no_net;
         if (arena.pair_pierce_world != &world_ || arena.pair_pierce_board != &board_ || arena.pair_pierce_plane != plane0 ||
             arena.pair_pierce_changes != world_.changes() || arena.pair_pierce_items != world_.size() ||
-            arena.pair_pierce_net != net_ || arena.pair_pierce_partner != partner_) {
+            arena.pair_pierce_net != effective_net || arena.pair_pierce_partner != effective_partner) {
             arena.pair_pierce_cache.clear();
             arena.pair_pierce_world = &world_;
             arena.pair_pierce_board = &board_;
             arena.pair_pierce_plane = plane0;
             arena.pair_pierce_changes = world_.changes();
             arena.pair_pierce_items = world_.size();
-            arena.pair_pierce_net = net_;
-            arena.pair_pierce_partner = partner_;
+            arena.pair_pierce_net = effective_net;
+            arena.pair_pierce_partner = effective_partner;
         }
         const auto sig_of = [&](const Item& v) {
             return ViaSig{v.shape.core[0].x, v.shape.core[0].y, v.shape.radius, v.drill, v.first, v.last, plane_carried(v.net) ? v.net : no_net};
@@ -3202,7 +3260,6 @@ private:
         return ok;
     }
     bool net_on_plane_ = false, partner_on_plane_ = false;
-    mutable std::unordered_map<PierceKey, bool, PierceHash> pierce_cache_;
     Box window_;
     std::unordered_map<Key, bool> legal_;
     std::unordered_map<Key, std::uint8_t> drill_;

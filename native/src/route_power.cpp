@@ -38,7 +38,11 @@ constexpr NamedConstant relief_shy_pinch_limit{"relief_shy_pinch_limit", 500000,
     "pour width shortfall threshold below which local pinch relief allows relief_shy_extra_depth additional cell-borrowing steps from spacious neighbours"};
 constexpr NamedConstant relief_shy_extra_depth{"relief_shy_extra_depth", 1, "cells", "policy",
     "additional local cell-borrowing depth and relief round headroom allowed when a pour is shy by less than relief_shy_pinch_limit"};
-[[maybe_unused]] constexpr std::array route_power_local_registry{vip_inset_max_bloat, feed_routed_drop_trials, feed_routed_drop_budget, relief_shy_pinch_limit, relief_shy_extra_depth};
+constexpr NamedConstant stitch_sort_batch{"stitch_sort_batch", 64, "sites", "policy",
+    "initial partial sort batch size when choosing split-rail stitching via candidates closest to an anchor or corridor target"};
+constexpr NamedConstant stitch_load_sort_mult{"stitch_load_sort_mult", 8, "sites", "policy",
+    "multiplier on wanted per-load stitch count for the initial partial sort batch size"};
+[[maybe_unused]] constexpr std::array route_power_local_registry{vip_inset_max_bloat, feed_routed_drop_trials, feed_routed_drop_budget, relief_shy_pinch_limit, relief_shy_extra_depth, stitch_sort_batch, stitch_load_sort_mult};
 
 struct Grid {
     Point origin;
@@ -3438,7 +3442,7 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                         const Point spot{start.x + static_cast<Nm>(step) * step_x, start.y + static_cast<Nm>(step) * step_y};
                         Item v = via(probe, net, spot);
                         v.owner = planned_drop;
-                        if (!within(v.shape, probe.outline, probe.rules.edge_clearance) || !probe_world.conflicts(v).empty() || !probe_world.has_pad_mask_dam(v, mask_dam, vip_inset)) return std::nullopt;
+                        if (!within(v.shape, probe.outline, probe.rules.edge_clearance) || !probe_world.clear_of(v) || !probe_world.has_pad_mask_dam(v, mask_dam, vip_inset)) return std::nullopt;
                         if (!on_primary.holds(net, spot, margin, &primary_grid) || primary_islands.under(v).empty() || !foreign_guard.admits(v)) return std::nullopt;
                         const auto& existing = used_drills[net];
                         if (std::any_of(existing.begin(), existing.end(), [&](Point prev) { return spacing(spot, prev) < closest; })) return std::nullopt;
@@ -3656,7 +3660,19 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                             holds_all = false;
                             break;
                         }
-                    if (holds_all) overlap_spots.push_back(pt);
+                    if (!holds_all) continue;
+                    Item v = via(probe, net, pt);
+                    v.owner = planned_stitch;
+                    if (!within(v.shape, probe.outline, probe.rules.edge_clearance)) continue;
+                    if (!probe_world.clear_of(v)) continue;
+                    if (!probe_world.has_pad_mask_dam(v, mask_dam, Nm{0})) continue;
+                    bool islands_ok = true;
+                    for (const std::size_t layer : layers_of_net)
+                        if (islands.at(layer).under(v).empty()) {
+                            islands_ok = false;
+                            break;
+                        }
+                    if (islands_ok) overlap_spots.push_back(pt);
                 }
             if (overlap_spots.empty()) continue;
             const Nm vip_inset_nm = static_cast<Nm>(constants::vip_edge_inset.value);
@@ -3667,19 +3683,17 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                 if (std::any_of(placed_stitches.begin(), placed_stitches.end(), [&](Point prev) { return spacing(spot, prev) < min_stitch_gap; })) return false;
                 Item v = via(probe, net, spot);
                 v.owner = planned_stitch;
-                if (!within(v.shape, probe.outline, probe.rules.edge_clearance)) return false;
-                if (!probe_world.conflicts(v).empty()) return false;
-                if (!probe_world.has_pad_mask_dam(v, mask_dam, vip_inset)) return false;
-                for (const std::size_t layer : layers_of_net) {
-                    if (!probe.rules.layers[layer].holds(net, spot, margin, &grids.at(layer))) return false;
-                    if (islands.at(layer).under(v).empty()) return false;
-                }
+                if (!probe_world.clear_of(v)) return false;
+                if (vip_inset > 0 && !probe_world.has_pad_mask_dam(v, mask_dam, vip_inset)) return false;
                 if (!foreign_guard.admits(v)) return false;
                 probe_world.add(v);
                 out.stitches.push_back(std::move(v));
                 placed_stitches.push_back(spot);
                 used_drills[net].push_back(spot);
                 return true;
+            };
+            const auto stitch_spot_less = [](const std::pair<Nm, Point>& a, const std::pair<Nm, Point>& b) {
+                return a.first != b.first ? a.first < b.first : a.second.y != b.second.y ? a.second.y < b.second.y : a.second.x < b.second.x;
             };
             std::vector<const PourLoad*> net_loads;
             for (const PourLoad& load : base_loads)
@@ -3707,17 +3721,21 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                 std::vector<std::pair<Nm, Point>> ordered;
                 ordered.reserve(overlap_spots.size());
                 for (const Point pt : overlap_spots) ordered.emplace_back(apart_from(pt, *anchor_box), pt);
-                std::stable_sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) {
-                    return a.first != b.first ? a.first < b.first : a.second.y != b.second.y ? a.second.y < b.second.y : a.second.x < b.second.x;
-                });
+                const std::size_t first_batch = std::min(ordered.size(), std::max(want * static_cast<std::size_t>(stitch_load_sort_mult.value), static_cast<std::size_t>(stitch_sort_batch.value)));
+                std::partial_sort(ordered.begin(), ordered.begin() + static_cast<std::ptrdiff_t>(first_batch), ordered.end(), stitch_spot_less);
+                std::size_t sorted_count = first_batch;
                 std::size_t placed = 0;
                 for (const Nm vip_inset : {vip_inset_nm, Nm{0}}) {
                     if (placed >= want) break;
                     for (const Nm min_gap : {preferred_pitch, closest}) {
                         if (placed >= want) break;
-                        for (const auto& [dist, pt] : ordered) {
+                        for (std::size_t idx = 0; idx < ordered.size(); ++idx) {
                             if (placed >= want) break;
-                            if (try_stitch(pt, min_gap, vip_inset)) ++placed;
+                            if (idx == sorted_count) {
+                                std::sort(ordered.begin() + static_cast<std::ptrdiff_t>(sorted_count), ordered.end(), stitch_spot_less);
+                                sorted_count = ordered.size();
+                            }
+                            if (try_stitch(ordered[idx].second, min_gap, vip_inset)) ++placed;
                         }
                     }
                 }
@@ -3739,16 +3757,20 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                     std::vector<std::pair<Nm, Point>> ordered;
                     ordered.reserve(overlap_spots.size());
                     for (const Point pt : overlap_spots) ordered.emplace_back(spacing(pt, ideal), pt);
-                    std::stable_sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) {
-                        return a.first != b.first ? a.first < b.first : a.second.y != b.second.y ? a.second.y < b.second.y : a.second.x < b.second.x;
-                    });
+                    const std::size_t first_batch = std::min(ordered.size(), static_cast<std::size_t>(stitch_sort_batch.value));
+                    std::partial_sort(ordered.begin(), ordered.begin() + static_cast<std::ptrdiff_t>(first_batch), ordered.end(), stitch_spot_less);
+                    std::size_t sorted_count = first_batch;
                     bool done = false;
                     for (const Nm vip_inset : {vip_inset_nm, Nm{0}}) {
                         if (done) break;
                         for (const Nm min_gap : {preferred_pitch, closest}) {
                             if (done) break;
-                            for (const auto& [dist, pt] : ordered) {
-                                if (try_stitch(pt, min_gap, vip_inset)) {
+                            for (std::size_t idx = 0; idx < ordered.size(); ++idx) {
+                                if (idx == sorted_count) {
+                                    std::sort(ordered.begin() + static_cast<std::ptrdiff_t>(sorted_count), ordered.end(), stitch_spot_less);
+                                    sorted_count = ordered.size();
+                                }
+                                if (try_stitch(ordered[idx].second, min_gap, vip_inset)) {
                                     done = true;
                                     break;
                                 }
