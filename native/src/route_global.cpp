@@ -5,9 +5,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <iomanip>
 #include <limits>
-#include <queue>
 #include <sstream>
 
 namespace schgen::route {
@@ -272,6 +272,10 @@ bool GlobalGuide::holds(int net, Point at, std::size_t layer) const {
 
 namespace {
 
+constexpr NamedConstant slanted_edge_count{"slanted_edge_count", 4, "count", "geometry",
+    "number of orthogonal cell edges averaged for a diagonal global grid step"};
+[[maybe_unused]] constexpr std::array route_global_local_registry{slanted_edge_count};
+
 struct Tree {
     std::vector<std::uint32_t> nodes, edges, exits, half_edges, half_exits, vias;
     std::size_t missed = 0;
@@ -316,7 +320,10 @@ public:
         cost_.assign(count_ + 1, 0);
         parent_.assign(count_ + 1, 0);
         seen_.assign(count_ + 1, 0);
+        closed_.assign(count_ + 1, 0);
         goal_.assign(count_, 0);
+        in_tree_.assign(count_, 0);
+        usable_.assign(layer_of_.size(), 0);
         own_edge_.assign(2 * count_, 0);
         own_via_.assign(cells_, 0);
         measure(kind, base);
@@ -407,7 +414,7 @@ private:
                 for (std::size_t step = 0; step <= probes; ++step) {
                     const Point at{from.x + (to.x - from.x) * static_cast<Nm>(step) / static_cast<Nm>(probes),
                                    from.y + (to.y - from.y) * static_cast<Nm>(step) / static_cast<Nm>(probes)};
-                    const int g = board_.ground_under(layer, at);
+                    const int g = world_.ground_under(layer, at);
                     if (g < 0) return 1;
                     if (g == 0) {
                         hit_void = true;
@@ -542,10 +549,10 @@ private:
         return {2 * upper, 2 * lower, 2 * upper + 1, 2 * (upper + 1) + 1};
     }
 
-    double slanted(std::uint32_t from, std::uint32_t to, double add_tracks, bool bound, int net) const {
-        double sum = 0;
-        for (const std::uint32_t edge : corner(from, to)) sum += step(edge, add_tracks, bound, net);
-        return std::sqrt(2.0) * sum / 4;
+    void add_tree_node(Tree& tree, std::uint32_t at) {
+        if (in_tree_[at] == stamp_) return;
+        in_tree_[at] = stamp_;
+        tree.nodes.push_back(at);
     }
 
     void take_via(Tree& tree, std::uint32_t cell) {
@@ -577,49 +584,78 @@ private:
             const double across = static_cast<double>(column > goal_column ? column - goal_column : goal_column - column), down = static_cast<double>(row > goal_row ? row - goal_row : goal_row - row);
             return std::max(across, down) + (std::sqrt(2.0) - 1) * std::min(across, down);
         };
-        std::priority_queue<Open, std::vector<Open>, std::greater<Open>> open;
+        open_heap_.clear();
         std::uint32_t serial = 0;
         const auto relax = [&](std::uint32_t at, std::uint32_t from, double cost) {
             if (seen_[at] == mark_ && cost_[at] <= cost) return;
             seen_[at] = mark_;
             cost_[at] = cost;
             parent_[at] = from;
-            open.push({cost + (at == sink ? 0.0 : ahead(at)), serial++, at});
+            open_heap_.push_back({cost + (at == sink ? 0.0 : ahead(at)), serial++, at});
+            std::push_heap(open_heap_.begin(), open_heap_.end(), std::greater<Open>{});
         };
         for (const std::uint32_t source : sources) relax(source, source, 0);
-        std::vector<char> usable(layer_of_.size(), 0);
-        for (std::size_t slot = 0; slot < layer_of_.size(); ++slot) usable[slot] = board_.routable(net.net, layer_of_[slot]) ? 1 : 0;
+        for (std::size_t slot = 0; slot < layer_of_.size(); ++slot) usable_[slot] = board_.routable(net.net, layer_of_[slot]) ? 1 : 0;
         const double add_tracks = static_cast<double>(tree.weight_half) / 2.0;
         const double add_vias = static_cast<double>(tree.via_weight);
         std::uint32_t end = sink;
         bool found = false;
-        while (!open.empty()) {
-            const Open next = open.top();
-            open.pop();
+        while (!open_heap_.empty()) {
+            std::pop_heap(open_heap_.begin(), open_heap_.end(), std::greater<Open>{});
+            const Open next = open_heap_.back();
+            open_heap_.pop_back();
             const std::uint32_t at = next.node;
-            if (next.estimate > cost_[at] + (at == sink ? 0.0 : ahead(at))) continue;
+            if (closed_[at] == mark_) continue;
+            closed_[at] = mark_;
             if (at == sink || (!drop && goal_[at] == mark_)) {
                 end = at;
                 found = true;
                 break;
             }
             const std::uint32_t cell = cell_of(at);
-            if (drop && (*over)[cell] > 0) relax(sink, at, cost_[at] + drill(cell, add_vias));
+            const double base_cost = cost_[at];
+            if (drop && (*over)[cell] > 0) relax(sink, at, base_cost + drill(cell, add_vias));
             const std::size_t column = column_of(at), row = row_of(at);
-            if (column + 1 < columns_) relax(at + 1, at, cost_[at] + step(2 * at, add_tracks, net.bound, net.net));
-            if (column > 0) relax(at - 1, at, cost_[at] + step(2 * (at - 1), add_tracks, net.bound, net.net));
-            if (row + 1 < rows_) relax(at + static_cast<std::uint32_t>(columns_), at, cost_[at] + step(2 * at + 1, add_tracks, net.bound, net.net));
-            if (row > 0) relax(at - static_cast<std::uint32_t>(columns_), at, cost_[at] + step(2 * (at - static_cast<std::uint32_t>(columns_)) + 1, add_tracks, net.bound, net.net));
+            const std::size_t slot = slot_at(at);
+            const std::uint32_t col_stride = static_cast<std::uint32_t>(columns_);
+            double cost_r = 0.0, cost_l = 0.0, cost_d = 0.0, cost_u = 0.0;
+            if (column + 1 < columns_) {
+                cost_r = step(2 * at, add_tracks, net.bound, net.net);
+                relax(at + 1, at, base_cost + cost_r);
+            }
+            if (column > 0) {
+                cost_l = step(2 * (at - 1), add_tracks, net.bound, net.net);
+                relax(at - 1, at, base_cost + cost_l);
+            }
+            if (row + 1 < rows_) {
+                cost_d = step(2 * at + 1, add_tracks, net.bound, net.net);
+                relax(at + col_stride, at, base_cost + cost_d);
+            }
+            if (row > 0) {
+                cost_u = step(2 * (at - col_stride) + 1, add_tracks, net.bound, net.net);
+                relax(at - col_stride, at, base_cost + cost_u);
+            }
             for (const int down : {-1, 1})
                 for (const int across : {-1, 1}) {
                     const std::int64_t beside = static_cast<std::int64_t>(column) + across, below = static_cast<std::int64_t>(row) + down;
                     if (beside < 0 || below < 0 || beside >= static_cast<std::int64_t>(columns_) || below >= static_cast<std::int64_t>(rows_)) continue;
-                    const std::uint32_t next = node(slot_at(at), static_cast<std::size_t>(below), static_cast<std::size_t>(beside));
-                    relax(next, at, cost_[at] + slanted(at, next, add_tracks, net.bound, net.net));
+                    const std::uint32_t target = node(slot, static_cast<std::size_t>(below), static_cast<std::size_t>(beside));
+                    const std::uint32_t left = static_cast<std::uint32_t>(across > 0 ? column : column - 1);
+                    const std::uint32_t top = static_cast<std::uint32_t>(down > 0 ? row : row - 1);
+                    const std::uint32_t upper = node(slot, top, left);
+                    const std::uint32_t lower = upper + col_stride;
+                    const double horiz_cardinal = across > 0 ? cost_r : cost_l;
+                    const double vert_cardinal = down > 0 ? cost_d : cost_u;
+                    const double e0 = down > 0 ? horiz_cardinal : step(2 * upper, add_tracks, net.bound, net.net);
+                    const double e1 = down > 0 ? step(2 * lower, add_tracks, net.bound, net.net) : horiz_cardinal;
+                    const double e2 = across > 0 ? vert_cardinal : step(2 * upper + 1, add_tracks, net.bound, net.net);
+                    const double e3 = across > 0 ? step(2 * (upper + 1) + 1, add_tracks, net.bound, net.net) : vert_cardinal;
+                    const double diag = std::sqrt(2.0) * (e0 + e1 + e2 + e3) / static_cast<double>(slanted_edge_count.value);
+                    relax(target, at, base_cost + diag);
                 }
             if (drop) continue;
-            for (std::size_t slot = 0; slot < layer_of_.size(); ++slot)
-                if (slot != slot_at(at) && usable[slot]) relax(node(slot, row, column), at, cost_[at] + drill(cell, add_vias));
+            for (std::size_t target_slot = 0; target_slot < layer_of_.size(); ++target_slot)
+                if (target_slot != slot && usable_[target_slot]) relax(node(target_slot, row, column), at, base_cost + drill(cell, add_vias));
         }
         if (!found) return false;
         std::uint32_t at = end;
@@ -628,7 +664,7 @@ private:
             take_via(tree, cell_of(at));
         }
         while (true) {
-            tree.nodes.push_back(at);
+            add_tree_node(tree, at);
             const std::uint32_t from = parent_[at];
             if (from == at) break;
             if (slot_at(from) != slot_at(at)) take_via(tree, cell_of(at));
@@ -661,7 +697,7 @@ private:
         std::vector<char> joined(net.pins.size(), 0);
         std::vector<Point> reached{net.pins.front().at};
         joined.front() = 1;
-        tree.nodes = nodes_of(net, net.pins.front());
+        for (const std::uint32_t at : nodes_of(net, net.pins.front())) add_tree_node(tree, at);
         for (std::size_t link = 1; link < net.pins.size(); ++link) {
             std::size_t pick = net.pins.size();
             double nearest = 0;
@@ -681,10 +717,10 @@ private:
             const std::vector<std::uint32_t> sources = tree.nodes;
             if (goals.empty() || sources.empty() || !search(net, tree, sources, goals, false)) {
                 ++tree.missed;
-                tree.nodes.insert(tree.nodes.end(), goals.begin(), goals.end());
+                for (const std::uint32_t at : goals) add_tree_node(tree, at);
                 continue;
             }
-            tree.nodes.insert(tree.nodes.end(), goals.begin(), goals.end());
+            for (const std::uint32_t at : goals) add_tree_node(tree, at);
         }
     }
 
@@ -755,7 +791,9 @@ private:
     std::vector<double> history_, via_history_, cost_;
     std::vector<std::vector<Point>> sites_;
     std::unordered_map<int, std::vector<std::uint16_t>> over_;
-    std::vector<std::uint32_t> parent_, seen_, goal_, own_edge_, own_via_, home_;
+    std::vector<Open> open_heap_;
+    std::vector<std::uint32_t> parent_, seen_, closed_, goal_, in_tree_, own_edge_, own_via_, home_;
+    std::vector<char> usable_;
     std::uint32_t mark_ = 0, stamp_ = 0;
 };
 

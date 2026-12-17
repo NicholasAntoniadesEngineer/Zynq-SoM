@@ -1136,13 +1136,19 @@ void wide_power_rail_keeps_coarse_pitch_under_narrowest() {
     const SearchResult sig_res = find_path(world, sig_narrow, 0, {0}, {1});
     require(sig_res.path.has_value(), "signal narrowest search finds detour path");
 
-    SearchSetup pwr_narrow;
+    SearchSetup pwr_coarse;
+    pwr_coarse.narrowest = false;
+    pwr_coarse.surface = true;
+    pwr_coarse.amps = 3.0;
+    const SearchResult coarse_res = find_path(world, pwr_coarse, 0, {0}, {1});
+    require(coarse_res.path.has_value(), "wide power rail under narrowest == false finds detour path");
+    require(coarse_res.opened * 3 < sig_res.opened, "wide power rail under narrowest == false uses coarse pitch and opens far fewer nodes than 0.10 mm signal search");
+
+    SearchSetup pwr_narrow = pwr_coarse;
     pwr_narrow.narrowest = true;
-    pwr_narrow.surface = true;
-    pwr_narrow.amps = 3.0;
     const SearchResult pwr_res = find_path(world, pwr_narrow, 0, {0}, {1});
-    require(pwr_res.path.has_value(), "wide power rail under narrowest == true finds detour path");
-    require(pwr_res.opened * 3 < sig_res.opened, "wide power rail under narrowest == true preserves coarse pitch and opens far fewer nodes than 0.10 mm signal search");
+    require(pwr_res.path.has_value(), "wide power rail under narrowest == true finds detour path at setup.pitch");
+    require(coarse_res.opened * 3 < pwr_res.opened, "wide power rail under narrowest == true uses fine setup.pitch directly instead of coarse pitch");
 }
 
 void sparse_spine_lazy_via_deferral_routes_across_wall() {
@@ -1263,7 +1269,7 @@ void checked_narrowest_falls_back_when_coarse_exhausts() {
     SearchSetup base;
     base.surface = true;
     base.amps = 2.0;
-    base.budget = 35;
+    base.budget = 100;
 
     const SearchResult normal = find_path(world, base, 0, {0}, {1});
     require(!normal.path && normal.exhausted, "coarse wide power search exhausts small budget before reaching wall edge when narrowest is false");
@@ -1271,7 +1277,8 @@ void checked_narrowest_falls_back_when_coarse_exhausts() {
     SearchSetup narrow = base;
     narrow.narrowest = true;
     const SearchResult fallback = find_path(world, narrow, 0, {0}, {1});
-    require(fallback.path.has_value(), "narrowest wide power search falls back to fine setup.pitch even when coarse exhausts small budget");
+    require(fallback.path.has_value(), "narrowest wide power search succeeds at setup.pitch where coarse narrowest == false exhausts small budget");
+    require(fallback.opened <= narrow.budget, "narrowest wide power search routes directly at setup.pitch within budget");
 }
 
 }

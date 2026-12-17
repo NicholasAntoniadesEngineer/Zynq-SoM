@@ -3316,7 +3316,7 @@ std::uint64_t board_flat_slots(const World& world, int net, Nm pitch, bool singl
 }
 
 SearchSetup pitched_setup(const World& world, const SearchSetup& setup, int net) {
-    if (!setup.sense.empty()) return setup;
+    if (!setup.sense.empty() || setup.narrowest) return setup;
     const Nm width = effective_track_width(world, setup, net);
     if (width < static_cast<Nm>(constants::wide_pitch_floor.value)) return setup;
     SearchSetup coarse = setup;
@@ -3748,32 +3748,18 @@ void widen_necked_path(const World& world, const SearchSetup& setup, int net, Pa
 }
 
 SearchResult checked(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals) {
-    const auto try_at = [&](const SearchSetup& s) -> SearchResult {
-        SearchResult exact = search(world, s, net, sources, goals, false);
-        if (!exact.path || (s.soft_from != 0 && !exact.crossed.empty())) return exact;
-        if (sound_path(world, s, *exact.path)) return exact;
-        SearchResult guarded = search(world, s, net, sources, goals, true);
-        guarded.opened += exact.opened;
-        return guarded;
-    };
-    const Nm min_w = effective_track_width(world, setup, net);
-    const Nm wide_floor = static_cast<Nm>(constants::wide_pitch_floor.value);
-    const bool wide_power_rail = setup.amps >= constants::feed_anchor_amps.value && setup.sense.empty() && min_w >= wide_floor;
     SearchSetup active = pitched_setup(world, setup, net);
-    SearchResult exact = try_at(active);
-    const bool coarse_failed_retry = !exact.path && (!exact.exhausted || setup.narrowest);
-    const bool soft_crossing_retry = !wide_power_rail && setup.soft_from != 0 && !exact.crossed.empty() && !exact.exhausted;
-    if ((coarse_failed_retry || soft_crossing_retry) && active.pitch > setup.pitch) {
+    SearchResult exact = search(world, active, net, sources, goals, false);
+    if (!exact.path && !exact.exhausted && active.pitch > setup.pitch) {
         active.pitch = setup.pitch;
-        SearchResult fine = try_at(active);
+        SearchResult fine = search(world, active, net, sources, goals, false);
         fine.opened += exact.opened;
-        if (!exact.path || (fine.path && fine.crossed.size() < exact.crossed.size())) {
-            exact = std::move(fine);
-        } else {
-            exact.opened = fine.opened;
-        }
+        exact = std::move(fine);
     }
     const Nm finest = static_cast<Nm>(constants::spot_pitch.value);
+    const Nm min_w = effective_track_width(world, setup, net);
+    const Nm wide_floor = static_cast<Nm>(constants::wide_pitch_floor.value);
+    const bool wide_power_rail = setup.amps > 0 && setup.sense.empty() && min_w >= wide_floor;
     const bool allow_spot = !wide_power_rail && (setup.narrowest || !setup.sense.empty() || min_w < wide_floor);
     if (allow_spot && !exact.path && !exact.exhausted && active.pitch > finest) {
         SearchSetup fine_setup = active;
@@ -3784,12 +3770,18 @@ SearchResult checked(const World& world, const SearchSetup& setup, int net, cons
             fine_setup.budget = std::min(fine_setup.budget, static_cast<std::size_t>(constants::probe_budget.value));
             fine_setup.margin_rounds = 1;
         }
-        SearchResult fine = try_at(fine_setup);
+        SearchResult fine = search(world, fine_setup, net, sources, goals, false);
         fine.opened += exact.opened;
         if (capped && !fine.path) fine.exhausted = false;
         exact = std::move(fine);
+        if (exact.path) active = fine_setup;
     }
-    return exact;
+    if (!exact.path || (setup.soft_from != 0 && !exact.crossed.empty())) return exact;
+    const bool sound = sound_path(world, active, *exact.path);
+    if (sound) return exact;
+    SearchResult guarded = search(world, active, net, sources, goals, true);
+    guarded.opened += exact.opened;
+    return guarded;
 }
 
 }

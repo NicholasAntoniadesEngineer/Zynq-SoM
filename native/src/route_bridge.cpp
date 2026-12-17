@@ -1275,9 +1275,11 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     std::set<int> bare_checked;
     for (const auto& [net, rail] : tracked)
         if (poured.count(net) == 0) bare_checked.insert(net);
-    const auto log_line = [](const std::string& msg) {
+    std::mutex log_mutex;
+    const auto log_line = [&](const std::string& msg) {
         std::ostringstream out_line;
         out_line << msg << "\n";
+        std::lock_guard<std::mutex> lock(log_mutex);
         std::cerr << out_line.str() << std::flush;
     };
     std::optional<PowerSite> cached_site;
@@ -1374,8 +1376,8 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
             std::string fault;
         };
         const std::size_t inner_workers = std::max<std::size_t>(1, threads / std::min<std::size_t>(threads, std::max<std::size_t>(1, power_seeds)));
-        const std::size_t ready_workers = std::max<std::size_t>(inner_workers, std::min<std::size_t>(threads, std::size_t{2}));
-        const auto run_seed = [&](std::uint64_t seed) {
+        const std::size_t ready_workers = std::max<std::size_t>(1, threads);
+        const auto plan_seed = [&](std::uint64_t seed) {
             SeedRun run;
             run.variant = power_variant(seed);
             const World own(board);
@@ -1398,7 +1400,30 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                      << " mm, ample=" << (run.trial.ample ? 1 : 0) << ", " << run.planning << "s)";
                 log_line(line.str());
             }
-            if (!run.trial.ample || !run.fault.empty()) return run;
+            return run;
+        };
+        std::vector<SeedRun> runs(power_seeds);
+        const std::size_t stage1_workers = std::min<std::size_t>(threads, power_seeds);
+        if (stage1_workers <= 1) {
+            for (std::size_t seed = 0; seed < power_seeds; ++seed) runs[seed] = plan_seed(seed);
+        } else {
+            std::atomic<std::size_t> next_seed{0};
+            std::vector<std::future<void>> workers;
+            workers.reserve(stage1_workers);
+            for (std::size_t w = 0; w < stage1_workers; ++w) {
+                workers.push_back(std::async(std::launch::async, [&] {
+                    for (;;) {
+                        const std::size_t seed = next_seed.fetch_add(1);
+                        if (seed >= power_seeds) break;
+                        runs[seed] = plan_seed(seed);
+                    }
+                }));
+            }
+            for (std::future<void>& worker : workers) worker.get();
+        }
+        const auto judge_seed = [&](SeedRun& run) {
+            if (!run.trial.ample || !run.fault.empty()) return;
+            const std::uint64_t seed = run.trial.seed;
             const std::string base_planned = run.planned;
             {
                 std::ostringstream line;
@@ -1416,13 +1441,13 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                      << " (" << run.tracks.seconds << "s)";
                 log_line(line.str());
             }
-            if (!run.trial.held) return run;
+            if (!run.trial.held) return;
             if (!run.tracks.copper.empty()) run.planned = copper_into(run.planned, board, run.tracks.copper, planned_family);
             if (!run.tracks.sense.empty()) run.planned = copper_into(run.planned, board, run.tracks.sense, sensed_family);
             run.fault = own_fault(bare_check, run.planned, project, setup);
             if (!run.fault.empty()) {
                 run.trial.held = false;
-                return run;
+                return;
             }
             {
                 std::ostringstream line;
@@ -1513,17 +1538,10 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                     if (run.ready->ready()) break;
                 }
             }
-            return run;
         };
-        std::map<std::uint64_t, SeedRun> runs;
         sweep.choice = choose_power_seed(power_seeds, [&](std::uint64_t seed) {
-            if (runs.count(seed) == 0) {
-                std::vector<std::future<SeedRun>> running;
-                const std::uint64_t until = std::min<std::uint64_t>(power_seeds, seed + threads);
-                for (std::uint64_t next = seed; next < until; ++next) running.push_back(std::async(std::launch::async, run_seed, next));
-                for (std::uint64_t next = seed; next < until; ++next) runs.emplace(next, running[static_cast<std::size_t>(next - seed)].get());
-            }
-            SeedRun& run = runs.at(seed);
+            SeedRun& run = runs[static_cast<std::size_t>(seed)];
+            judge_seed(run);
             sweep.variants.push_back(run.variant);
             sweep.laid.push_back(std::move(run.laid));
             sweep.planned.push_back(std::move(run.planned));

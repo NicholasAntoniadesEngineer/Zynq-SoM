@@ -9897,10 +9897,11 @@ RunReport route_all(World& world, const RunSetup& stated) {
         bool all_coupled = false;
     };
     std::vector<char> solo_failed(couples.size(), 0);
+    std::set<std::pair<std::size_t, std::size_t>> solo_span_failed;
     const std::size_t spec_budget = std::max<std::size_t>(
         static_cast<std::size_t>(constants::budget_floor.value),
         static_cast<std::size_t>(constants::search_budget.value) / static_cast<std::size_t>(constants::pair_retry_budget_div.value));
-    const auto lay_pairs = [&](const std::vector<std::size_t>& order) {
+    const auto lay_pairs = [&](const std::vector<std::size_t>& order, bool first_round) {
         std::vector<CoupleMade> made(couples.size());
         for (std::size_t order_index = 0; order_index < order.size(); ++order_index) {
             const std::size_t couple = order[order_index];
@@ -9968,9 +9969,10 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     pe.count_near_copper = (slot == 0);
                     return pe;
                 };
+                const bool span_solo_failed = solo_failed[couple] != 0 || solo_span_failed.count({couple, slot}) != 0;
                 SearchSetup pair_setup = setup.search;
                 if (pair_global) pair_setup.guide = &pair_global->guide;
-                if (solo_failed[couple] != 0) pair_setup.budget = std::min(pair_setup.budget, spec_budget);
+                if (span_solo_failed) pair_setup.budget = std::min(pair_setup.budget, spec_budget);
                 keeper.lay(world, [&]() -> std::vector<std::size_t> {
                     entry.spans[slot] = route_pair(world, pair_setup, one.job.net, two.job.net, make_pair_ends(tip_combos.front()));
                     report.opened += entry.spans[slot].opened;
@@ -10072,7 +10074,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         if (alt_res.coupled) entry.spans[slot] = std::move(alt_res);
                     }
                 }
-                if (solo_failed[couple] == 0) {
+                if (!span_solo_failed) {
                     struct YieldStub {
                         std::size_t state_idx = 0, term_idx = 0;
                         double dist = 0;
@@ -10205,7 +10207,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     bool non_pair_yield_exhausted = false;
                     bool own_yield_exhausted = false;
                     const bool avoid_vias = orig.coupled && orig.vias >= 2;
-                    if ((shared_layer && avoid_vias) || !orig.coupled) {
+                    if ((first_round && shared_layer && avoid_vias) || !orig.coupled) {
                         std::vector<Point> hop_vias;
                         if (avoid_vias) {
                             for (const std::vector<std::size_t>* group : {&orig.first_items, &orig.second_items})
@@ -10252,7 +10254,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                             }
                         }
                     }
-                    if (!entry.spans[slot].coupled || (shared_layer && entry.spans[slot].vias >= 2)) {
+                    if (!orig.coupled && (!entry.spans[slot].coupled || (shared_layer && entry.spans[slot].vias >= 2))) {
                         const auto own_lifted = collect_own_stubs();
                         if (!own_lifted.empty()) {
                             const PairResult prev_best = entry.spans[slot];
@@ -10303,7 +10305,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                             }
                         }
                     }
-                    if ((!entry.spans[slot].coupled || (shared_layer && entry.spans[slot].vias >= 2)) &&
+                    if ((!entry.spans[slot].coupled || (first_round && shared_layer && entry.spans[slot].vias >= 2)) &&
                         !(non_pair_yield_exhausted && own_yield_exhausted)) {
                         const std::vector<YieldStub> comb_non_pair = collect_non_pair_yields({});
                         const auto comb_own = collect_own_stubs();
@@ -10383,7 +10385,11 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 }
             }
             entry.all_coupled = !spans.empty() && entry.coupled_spans == spans.size();
-            if (order_index == 0 && !spans.empty() && entry.coupled_spans == 0) solo_failed[couple] = 1;
+            if (order_index == 0) {
+                if (!spans.empty() && entry.coupled_spans == 0) solo_failed[couple] = 1;
+                for (std::size_t slot = 0; slot < spans.size(); ++slot)
+                    if (!entry.spans[slot].coupled) solo_span_failed.insert({couple, slot});
+            }
         }
         return made;
     };
@@ -10416,7 +10422,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
         setup.search.lanes = saved_lanes;
     };
     std::vector<std::size_t> best_order = order;
-    std::vector<CoupleMade> made = lay_pairs(order);
+    std::vector<CoupleMade> made = lay_pairs(order, true);
     std::size_t best = coupled_in(made);
     std::vector<std::vector<std::size_t>> tried{order};
     for (std::size_t round = 1; round < static_cast<std::size_t>(constants::pair_rounds.value) && coupled_in(made) < laying; ++round) {
@@ -10424,7 +10430,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
         if (std::find(tried.begin(), tried.end(), order) != tried.end()) break;
         tried.push_back(order);
         restore_before_pairs();
-        made = lay_pairs(order);
+        made = lay_pairs(order, false);
         ++report.pair_rounds;
         if (coupled_in(made) > best) {
             best = coupled_in(made);
@@ -10433,7 +10439,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
     }
     if (coupled_in(made) < best) {
         restore_before_pairs();
-        made = lay_pairs(best_order);
+        made = lay_pairs(best_order, false);
     }
     for (const std::size_t couple : best_order) {
         State& one = states[couples[couple].first];
