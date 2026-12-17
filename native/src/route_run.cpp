@@ -10066,22 +10066,32 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 keeper.lay(world, [&]() -> std::vector<std::size_t> {
                     entry.spans[slot] = route_pair(world, pair_setup, one.job.net, two.job.net, make_pair_ends(tip_combos.front()));
                     report.opened += entry.spans[slot].opened;
-                    if (!entry.spans[slot].coupled && spans.size() > 1 && entry.coupled_spans > 0 && span_dist <= constants::pair_tap_span.value) {
-                        const bool far_is_new = trunk_first_terms.count(span.far_first) == 0 && trunk_second_terms.count(span.far_second) == 0;
-                        const bool near_is_new = trunk_first_terms.count(span.near_first) == 0 && trunk_second_terms.count(span.near_second) == 0;
-                        if (far_is_new != near_is_new) {
-                            const std::size_t tap_first_t = far_is_new ? span.far_first : span.near_first;
-                            const std::size_t tap_second_t = far_is_new ? span.far_second : span.near_second;
-                            const std::size_t anchor_first_t = far_is_new ? span.near_first : span.far_first;
-                            const std::size_t anchor_second_t = far_is_new ? span.near_second : span.far_second;
-                            std::vector<std::size_t> goal_first = end_items(one, anchor_first_t, true, couple);
-                            goal_first.insert(goal_first.end(), trunk_first.begin(), trunk_first.end());
-                            std::vector<std::size_t> goal_second = end_items(two, anchor_second_t, false, couple);
-                            goal_second.insert(goal_second.end(), trunk_second.begin(), trunk_second.end());
-                            SearchSetup tap_setup = setup.search;
-                            tap_setup.lanes.erase(std::remove_if(tap_setup.lanes.begin(), tap_setup.lanes.end(),
-                                                                 [&](const Lane& lane) { return lane.net == one.job.net || lane.net == two.job.net; }),
-                                                  tap_setup.lanes.end());
+                    std::vector<std::size_t> laid = entry.spans[slot].first_items;
+                    laid.insert(laid.end(), entry.spans[slot].second_items.begin(), entry.spans[slot].second_items.end());
+                    return laid;
+                });
+                if (!entry.spans[slot].coupled && spans.size() > 1 && entry.coupled_spans > 0 && span_dist <= constants::pair_tap_span.value) {
+                    const bool far_is_new = trunk_first_terms.count(span.far_first) == 0 && trunk_second_terms.count(span.far_second) == 0;
+                    const bool near_is_new = trunk_first_terms.count(span.near_first) == 0 && trunk_second_terms.count(span.near_second) == 0;
+                    if (far_is_new != near_is_new) {
+                        const std::size_t tap_first_t = far_is_new ? span.far_first : span.near_first;
+                        const std::size_t tap_second_t = far_is_new ? span.far_second : span.near_second;
+                        const std::size_t anchor_first_t = far_is_new ? span.near_first : span.far_first;
+                        const std::size_t anchor_second_t = far_is_new ? span.near_second : span.far_second;
+                        std::vector<std::size_t> goal_first = end_items(one, anchor_first_t, true, couple);
+                        goal_first.insert(goal_first.end(), trunk_first.begin(), trunk_first.end());
+                        std::vector<std::size_t> goal_second = end_items(two, anchor_second_t, false, couple);
+                        goal_second.insert(goal_second.end(), trunk_second.begin(), trunk_second.end());
+                        SearchSetup tap_setup = setup.search;
+                        tap_setup.budget = std::min(tap_setup.budget, spec_budget);
+                        tap_setup.margin = std::min(tap_setup.margin, static_cast<Nm>(constants::breakout_reach.value));
+                        tap_setup.margin_rounds = 1;
+                        tap_setup.lanes.erase(std::remove_if(tap_setup.lanes.begin(), tap_setup.lanes.end(),
+                                                             [&](const Lane& lane) { return lane.net == one.job.net || lane.net == two.job.net; }),
+                                              tap_setup.lanes.end());
+                        PairResult tap_res;
+                        keeper.lay(world, [&]() -> std::vector<std::size_t> {
+                            tap_res = {};
                             const auto try_tap = [&](bool swap) -> PairResult {
                                 PairResult res;
                                 const std::size_t tap_mark = world.mark();
@@ -10141,14 +10151,15 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                 chosen.second_items.clear();
                                 for (const Item& item : f_src) chosen.first_items.push_back(world.add(item));
                                 for (const Item& item : s_src) chosen.second_items.push_back(world.add(item));
-                                entry.spans[slot] = std::move(chosen);
+                                tap_res = std::move(chosen);
                             }
-                        }
+                            std::vector<std::size_t> laid = tap_res.first_items;
+                            laid.insert(laid.end(), tap_res.second_items.begin(), tap_res.second_items.end());
+                            return laid;
+                        });
+                        if (tap_res.coupled) entry.spans[slot] = std::move(tap_res);
                     }
-                    std::vector<std::size_t> laid = entry.spans[slot].first_items;
-                    laid.insert(laid.end(), entry.spans[slot].second_items.begin(), entry.spans[slot].second_items.end());
-                    return laid;
-                });
+                }
                 if (!entry.spans[slot].coupled && tip_combos.size() > 1) {
                     SearchSetup alt_setup = pair_setup;
                     alt_setup.budget = std::min(alt_setup.budget, spec_budget);

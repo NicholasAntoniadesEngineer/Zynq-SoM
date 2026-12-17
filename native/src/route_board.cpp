@@ -97,6 +97,8 @@ void exterior_of_box(const Shape& shape, const Box& box, std::vector<Shape>& out
     }
 }
 
+bool item_affects_holes(const Item& item) { return item.kind != ItemKind::track || item.drill > 0 || item.first != item.last; }
+
 }
 
 Nm Rules::clearance(std::size_t first, std::size_t second) const { return std::max(classes.at(first).clearance, classes.at(second).clearance); }
@@ -1379,6 +1381,7 @@ std::size_t World::add(const Item& item) {
     index(items_.size() - 1, true);
     journal_.emplace_back(items_.size() - 1, true);
     ++changes_;
+    if (item_affects_holes(item)) ++hole_changes_;
     return items_.size() - 1;
 }
 
@@ -1389,6 +1392,7 @@ void World::remove(std::size_t id) {
     live_[id] = 0;
     journal_.emplace_back(id, false);
     ++changes_;
+    if (item_affects_holes(items_[id])) ++hole_changes_;
 }
 
 void World::rollback(std::size_t mark) {
@@ -1396,6 +1400,7 @@ void World::rollback(std::size_t mark) {
         const auto [id, added] = journal_.back();
         journal_.pop_back();
         ++changes_;
+        if (item_affects_holes(items_[id])) ++hole_changes_;
         if (added) {
             index(id, false);
             live_[id] = 0;

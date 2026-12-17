@@ -971,35 +971,15 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 }
                 return false;
             };
-            const bool touches_on = std::any_of(pads.begin(), pads.end(), [&](std::size_t id) {
-                const Item& p = world.item(id);
-                return p.first <= on && on <= p.last;
-            });
             const double away = length_of(centre_of(world.item(pads.front())), anchor);
             const std::size_t scaled_budget = std::max(static_cast<std::size_t>(pair_breakout_budget_floor.value),
                                                        static_cast<std::size_t>(std::llround(static_cast<double>(own.budget) * away / pair_breakout_budget_span.value)));
             SearchSetup leg_setup = own;
             leg_setup.budget = std::min(own.budget, scaled_budget);
-            SearchResult found;
-            double planar_detour_len = 0.0;
-            if (touches_on && !leg_setup.surface) {
-                SearchSetup planar = leg_setup;
-                planar.surface = true;
-                found = find_path_to(world, planar, net, pads, anchor, on);
-                total_opened += found.opened;
-                result.opened = total_opened;
-                if (!found.path || found.path->length > breakout_cap) {
-                    if (found.path) planar_detour_len = found.path->length;
-                    found = {};
-                }
-            }
+            SearchResult found = find_path_to(world, leg_setup, net, pads, anchor, on);
+            total_opened += found.opened;
+            result.opened = total_opened;
             if (!found.path) {
-                found = find_path_to(world, leg_setup, net, pads, anchor, on);
-                total_opened += found.opened;
-                result.opened = total_opened;
-            }
-            if (!found.path) {
-                if (planar_detour_len > 2.0 * constants::breakout_reach.value && planar_detour_len <= max_detour_cap) headroom_exceeded = true;
                 stuck = world.item(pads.front()).owner + (found.exhausted ? " (search budget spent)" : " (walled in)") + " to " + std::to_string(layout::to_mm(anchor.x)) + "," +
                         std::to_string(layout::to_mm(anchor.y)) + " on " + board.rules.layers[on].name;
                 return false;

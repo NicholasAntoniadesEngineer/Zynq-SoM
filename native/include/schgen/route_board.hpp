@@ -288,6 +288,7 @@ public:
     XtalkMask xtalk_axes(std::size_t layer, Point at, int net, int partner, Nm coplanar_reach, Nm broadside_reach) const;
     void verify_guard() const;
     std::size_t changes() const { return changes_; }
+    std::size_t hole_changes() const { return hole_changes_; }
     std::size_t add(const Item& item);
     void remove(std::size_t id);
     const PlaneGrid* plane(std::size_t layer) const { return &planes_[layer]; }
@@ -333,6 +334,7 @@ private:
     std::unordered_map<std::string, std::vector<std::size_t>> tap_pads_;
     std::vector<std::pair<std::size_t, bool>> journal_;
     std::size_t changes_ = 0;
+    std::size_t hole_changes_ = 0;
     std::vector<PlaneGrid> planes_;
     Nm reach_ = 0, base_reach_ = 0;
     struct UnguardedBox {
