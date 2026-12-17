@@ -2,6 +2,7 @@
 
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_check.hpp"
+#include "schgen/route_power.hpp"
 #include "schgen/route_run.hpp"
 
 #include <algorithm>
@@ -22,7 +23,9 @@ constexpr NamedConstant single_via_reversal_penalty{"single_via_reversal_penalty
     "equivalent track-length penalty added when a single-ended track exits a transition via in the exact 180 degree opposite direction to its entry heading, avoiding broadside cross-layer via hairpins"};
 constexpr NamedConstant pair_via_flip_extra_turns{"pair_via_flip_extra_turns", 2, "count", "policy",
     "additional octilinear turn units charged when a coupled pair flips lane chirality across a 90 degree transition via"};
-[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns};
+constexpr NamedConstant bulk_loaded_min_track{"bulk_loaded_min_track", 300000, "nm", "policy",
+    "minimum non-neck trunk width for a bulk power rail carrying at least feed_anchor_amps even under narrowest retry"};
+[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track};
 }
 
 CongestionMap::CongestionMap(const Board& board, Nm pitch) : box(board.outline), cell(std::max<Nm>(1, pitch)), layers(board.rules.layers.size()) {
@@ -435,7 +438,7 @@ public:
         for (std::size_t layer = 0; layer < board_.rules.layers.size(); ++layer) {
             if (setup.amps <= 0 || !setup.sense.empty() || !board_.routable(net, layer)) continue;
             needs_[layer] = width_for(setup.amps, board_.rules.layers[layer].copper, layer > 0 && layer + 1 < board_.rules.layers.size());
-            halves_[layer] = (std::max(base_track, needs_[layer]) + 1) / 2;
+            halves_[layer] = (std::max({base_track, needs_[layer], loaded_trunk_floor(layer)}) + 1) / 2;
         }
         clearance_ = entry.clearance;
         narrow_reach_ = std::max<Nm>(0, setup.neck - static_cast<Nm>(std::ceil(static_cast<double>(setup.pitch) * std::sqrt(2.0))));
@@ -527,11 +530,17 @@ public:
         necks_.push_back({bound, (std::max(wide, narrow) + 1) / 2, least, pad.first, pad.last});
     }
 
+    Nm loaded_trunk_floor(std::size_t layer) const {
+        if (!is_wide_power_net(board_, setup_, net_) || setup_.amps < constants::feed_anchor_amps.value) return 0;
+        const NetClass& entry = board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class];
+        return std::min(entry.track, std::max(needs_[layer], static_cast<Nm>(bulk_loaded_min_track.value)));
+    }
+
     Nm floor_at(std::size_t layer, Nm least) const {
         Nm base = std::max(board_.rules.least_track, neck_floor_for(board_, setup_, net_, least));
         if (!setup_.narrowest && !board_.rules.classes.empty() && least >= board_.rules.classes.front().track)
             base = std::max(base, board_.rules.classes.front().track);
-        const Nm req = std::max(needs_[layer], board_.nets[static_cast<std::size_t>(net_)].min_track);
+        const Nm req = std::max({needs_[layer], board_.nets[static_cast<std::size_t>(net_)].min_track, loaded_trunk_floor(layer)});
         return (std::max(base, std::min(req, least)) + 1) / 2;
     }
 
@@ -652,11 +661,16 @@ public:
         if (spine_half_ > 0) return spine_half_;
         const Point at = point(cell);
         Nm half = halves_[cell.layer];
+        const Nm loaded_half = (loaded_trunk_floor(cell.layer) + 1) / 2;
         for (const Neck& neck : necks_) {
             if (cell.layer < neck.first || cell.layer > neck.last) continue;
             const Box& bound = neck.bound;
             const Nm dx = std::max<Nm>({bound.x0 - at.x, at.x - bound.x1, 0}), dy = std::max<Nm>({bound.y0 - at.y, at.y - bound.y1, 0});
-            if (dx * dx + dy * dy <= narrow_reach_ * narrow_reach_) half = std::min(half, std::max(neck.half, floor_at(cell.layer, neck.least)));
+            if (dx * dx + dy * dy <= narrow_reach_ * narrow_reach_) {
+                Nm nh = std::max(neck.half, floor_at(cell.layer, neck.least));
+                if (loaded_half > 0 && (dx > setup_.pitch || dy > setup_.pitch)) nh = std::max(nh, loaded_half);
+                half = std::min(half, nh);
+            }
         }
         return std::max(half, fab_half_);
     }

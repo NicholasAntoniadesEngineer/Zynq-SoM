@@ -73,7 +73,9 @@ constexpr NamedConstant surface_bridge_detour_slack{"surface_bridge_detour_slack
     "additive length slack allowed on short outer-layer surface power bridges before rejecting detours"};
 constexpr NamedConstant t_junction_max_cos{"t_junction_max_cos", 0.07, "ratio", "policy",
     "maximum cosine magnitude allowed at a track T-junction or endpoint kiss weld, accepting angles down to eighty-six degrees while preventing acute acid-trap corners"};
-[[maybe_unused]] constexpr std::array route_run_local_registry{small_pad_gang_span, small_pad_escape_reach, small_pad_escape_sites, caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, low_current_tap_amps, micro_weld_tol, pad_graze_snap_tol, pad_interior_inset, vip_min_inset, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, hot_loop_bridge_min_track, surface_bridge_max_len, surface_bridge_detour_ratio, surface_bridge_detour_slack, t_junction_max_cos};
+constexpr NamedConstant acute_hairpin_min_cos{"acute_hairpin_min_cos", 0.0872, "ratio", "policy",
+    "cosine of 85 degrees for acute copper hairpin straightening"};
+[[maybe_unused]] constexpr std::array route_run_local_registry{small_pad_gang_span, small_pad_escape_reach, small_pad_escape_sites, caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, low_current_tap_amps, micro_weld_tol, pad_graze_snap_tol, pad_interior_inset, vip_min_inset, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, hot_loop_bridge_min_track, surface_bridge_max_len, surface_bridge_detour_ratio, surface_bridge_detour_slack, t_junction_max_cos, acute_hairpin_min_cos};
 
 
 struct Terminal {
@@ -1262,28 +1264,40 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             };
             return try_link(false) || (!base_s.narrowest && try_link(true));
         };
-        const auto try_direct_link = [&](std::size_t u, std::size_t v, std::size_t face, const SearchSetup& base_s,
-                                         std::vector<std::size_t>& out_ids, double& out_len, bool clamp_v = false, Nm min_width_floor = 0) {
-            Point pt_u = job.terminals[u].centre;
-            Point pt_v = job.terminals[v].centre;
+        const auto try_direct_link_items = [&](const std::vector<std::size_t>& u_items, const std::vector<std::size_t>& v_items,
+                                               std::size_t face, const SearchSetup& base_s, std::vector<std::size_t>& out_ids,
+                                               double& out_len, bool clamp_v = false, Nm min_width_floor = 0) {
+            Point pt_u{};
+            Point pt_v{};
             const Item* best_up = nullptr;
             const Item* best_vp = nullptr;
             double best_pair = std::numeric_limits<double>::max();
+            double best_v_area = 0.0;
+            double best_u_area = 0.0;
             double best_dist = std::numeric_limits<double>::max();
             bool found_pair = false;
-            for (const std::size_t uid : job.terminals[u].items) {
+            for (const std::size_t uid : u_items) {
                 const Item& up = world.item(uid);
                 if (up.first > face || face > up.last) continue;
                 const Point cu = centre_of(up);
                 const Box bu = up.shape.bound();
-                for (const std::size_t vid : job.terminals[v].items) {
+                const double area_u = static_cast<double>(bu.x1 - bu.x0) * static_cast<double>(bu.y1 - bu.y0);
+                for (const std::size_t vid : v_items) {
                     const Item& vp = world.item(vid);
                     if (vp.first > face || face > vp.last) continue;
                     const Point cv = centre_of(vp);
+                    const Box bv = vp.shape.bound();
+                    const double area_v = static_cast<double>(bv.x1 - bv.x0) * static_cast<double>(bv.y1 - bv.y0);
                     const double d = length_of(cu, cv);
-                    const double g = clamp_v ? box_gap(bu, vp.shape.bound()) : d;
-                    if (!found_pair || g < best_pair || (g == best_pair && d < best_dist)) {
+                    const double g = clamp_v ? box_gap(bu, bv) : d;
+                    const bool better = !found_pair || g < best_pair ||
+                                        (g == best_pair && (area_v > best_v_area ||
+                                                            (area_v == best_v_area && (area_u > best_u_area ||
+                                                                                       (area_u == best_u_area && d < best_dist)))));
+                    if (better) {
                         best_pair = g;
+                        best_v_area = area_v;
+                        best_u_area = area_u;
                         best_dist = d;
                         pt_u = cu;
                         pt_v = cv;
@@ -1294,9 +1308,9 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 }
             }
             if (!found_pair || (!clamp_v && pt_u == pt_v)) return false;
-            const auto pad_min_dim = [&](std::size_t t, const Item* fallback) -> Nm {
+            const auto pad_min_dim = [&](const std::vector<std::size_t>& items, const Item* fallback) -> Nm {
                 Nm best = 0;
-                for (const std::size_t id : job.terminals[t].items) {
+                for (const std::size_t id : items) {
                     const Item& it = world.item(id);
                     if (it.kind != ItemKind::pad || it.first > face || face > it.last) continue;
                     const Box b = it.shape.bound();
@@ -1309,8 +1323,8 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 }
                 return best;
             };
-            const Nm u_pad_w = pad_min_dim(u, best_up);
-            const Nm v_pad_w = pad_min_dim(v, best_vp);
+            const Nm u_pad_w = pad_min_dim(u_items, best_up);
+            const Nm v_pad_w = pad_min_dim(v_items, best_vp);
             const Nm min_pad_w = (u_pad_w > 0 && v_pad_w > 0) ? std::min(u_pad_w, v_pad_w) : std::max(u_pad_w, v_pad_w);
             const bool inner = face > 0 && face + 1 < board.rules.layers.size();
             const Nm carry_w = base_s.amps > 0 ? width_for(base_s.amps, board.rules.layers[face].copper, inner) : Nm{0};
@@ -1394,6 +1408,10 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 }
             }
             return false;
+        };
+        const auto try_direct_link = [&](std::size_t u, std::size_t v, std::size_t face, const SearchSetup& base_s,
+                                         std::vector<std::size_t>& out_ids, double& out_len, bool clamp_v = false, Nm min_width_floor = 0) {
+            return try_direct_link_items(job.terminals[u].items, job.terminals[v].items, face, base_s, out_ids, out_len, clamp_v, min_width_floor);
         };
         const auto bridge_local_power_clusters = [&]() {
             if (setup.drops_alone || senses_only || board.references.count(job.net) != 0) return;
@@ -1708,6 +1726,9 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 if (dot == std::string::npos || dot == 0) continue;
                 comp_pads[item.owner.substr(0, dot)].push_back(&item);
             }
+            const auto box_area = [](const Box& b) -> double {
+                return static_cast<double>(b.x1 - b.x0) * static_cast<double>(b.y1 - b.y0);
+            };
             const auto is_outer_signal_smd = [&](const Item& pad) {
                 return pad.kind == ItemKind::pad && pad.first == pad.last &&
                        (pad.first == 0 || pad.first + 1 == board.rules.layers.size()) &&
@@ -1715,15 +1736,46 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                        board.routable(job.net, pad.first);
             };
             const auto outer_smd_pad_id = [&](std::size_t t) -> std::optional<std::size_t> {
+                std::optional<std::size_t> best_id;
+                double best_area = 0.0;
                 for (const std::size_t id : job.terminals[t].items) {
                     const Item& pad = board.fixed[id];
-                    if (is_outer_signal_smd(pad) && !pad.owner.empty()) return id;
+                    if (!is_outer_signal_smd(pad) || pad.owner.empty()) continue;
+                    const double area = box_area(pad.shape.bound());
+                    if (!best_id || area > best_area) {
+                        best_id = id;
+                        best_area = area;
+                    }
                 }
-                return std::nullopt;
+                return best_id;
+            };
+            const auto is_hot_seed_pad = [&](const Item& pad) -> bool {
+                const std::size_t dot = pad.owner.find('.');
+                if (dot == std::string::npos || dot == 0) return false;
+                const auto pit = comp_pads.find(pad.owner.substr(0, dot));
+                if (pit == comp_pads.end()) return false;
+                if (pit->second.size() == 2) {
+                    std::size_t own_count = 0, other_count = 0;
+                    bool all_smd = true;
+                    for (const Item* other : pit->second) {
+                        if (other->first != other->last) all_smd = false;
+                        if (other->net == job.net) ++own_count;
+                        else if (board.references.count(other->net) == 0) ++other_count;
+                    }
+                    return all_smd && own_count == 1 && other_count == 1;
+                }
+                return pit->second.size() > 2;
             };
             std::vector<std::optional<std::size_t>> smd_pad(job.terminals.size());
             std::vector<char> is_shunt_cap(job.terminals.size(), 0);
-            std::vector<char> is_hot_seed(job.terminals.size(), 0);
+            struct HotSeed {
+                std::size_t pad_id = 0;
+                Point centre{};
+                std::vector<std::size_t> direct_items;
+                std::vector<std::size_t> surface_items;
+                double amps = 0.0;
+            };
+            std::vector<HotSeed> hot_seeds;
             for (std::size_t t = 0; t < job.terminals.size(); ++t) {
                 if (!state.taps.empty() && !state.taps[t].empty()) continue;
                 const bool t_done = state.done[t] != 0 || reaches_own_plane(world, job.net, job.terminals[t].items);
@@ -1744,20 +1796,57 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                         else if (board.references.count(other->net) != 0) ++ref_count;
                         else ++other_count;
                     }
-                    if (all_smd && own_count == 1 && ref_count == 1 && job.terminals[t].items.size() == 1) is_shunt_cap[t] = 1;
-                    else if (all_smd && own_count == 1 && other_count == 1) is_hot_seed[t] = 1;
+                    if (all_smd && own_count == 1 && ref_count == 1 && job.terminals[t].items.size() == 1) {
+                        is_shunt_cap[t] = 1;
+                    } else if (all_smd && own_count == 1 && other_count == 1) {
+                        hot_seeds.push_back({*smd_pad[t], job.terminals[t].centre, job.terminals[t].items, with_stubs(t), part_amps_of(t)});
+                    }
                 } else if (pit->second.size() > 2) {
-                    is_hot_seed[t] = 1;
+                    hot_seeds.push_back({*smd_pad[t], job.terminals[t].centre, job.terminals[t].items, with_stubs(t), part_amps_of(t)});
                 }
             }
-            if (std::none_of(is_shunt_cap.begin(), is_shunt_cap.end(), [](char c) { return c != 0; }) ||
-                std::none_of(is_hot_seed.begin(), is_hot_seed.end(), [](char c) { return c != 0; })) {
+            if (!job.planted.empty()) {
+                std::map<std::string, double> all_part_amps = part_total_amps;
+                std::vector<std::string> planted_owners;
+                std::map<std::string, std::size_t> planted_best_pad;
+                std::map<std::string, double> planted_best_area;
+                for (const std::size_t id : job.planted) {
+                    const Item& pad = board.fixed[id];
+                    if (pad.kind != ItemKind::pad || pad.owner.empty()) continue;
+                    const BranchNode bn = branch_node(board, pad, pads_named(board, pad));
+                    const double cur = bn.fed + bn.drawn;
+                    if (cur > 0.0) {
+                        const std::string ref = part_prefix(pad.owner);
+                        if (!ref.empty()) all_part_amps[ref] += cur;
+                    }
+                    if (!is_outer_signal_smd(pad) || board.taps.count(pad.owner) != 0) continue;
+                    const double area = box_area(pad.shape.bound());
+                    const auto [it, inserted] = planted_best_pad.emplace(pad.owner, id);
+                    if (inserted) {
+                        planted_owners.push_back(pad.owner);
+                        planted_best_area[pad.owner] = area;
+                    } else if (area > planted_best_area[pad.owner]) {
+                        it->second = id;
+                        planted_best_area[pad.owner] = area;
+                    }
+                }
+                for (const std::string& owner : planted_owners) {
+                    const std::size_t seed_pad_id = planted_best_pad[owner];
+                    const Item& pad = board.fixed[seed_pad_id];
+                    if (!is_hot_seed_pad(pad)) continue;
+                    double pin_cur = 0.0;
+                    if (const auto pit = board.pin_current.find(pad.owner); pit != board.pin_current.end() && board.taps.count(pad.owner) == 0)
+                        pin_cur = std::abs(pit->second);
+                    const std::string ref = part_prefix(pad.owner);
+                    const auto p_it = all_part_amps.find(ref);
+                    const double seed_amps = p_it == all_part_amps.end() ? pin_cur : std::max(pin_cur, p_it->second);
+                    hot_seeds.push_back({seed_pad_id, centre_of(pad), {seed_pad_id}, {seed_pad_id}, seed_amps});
+                }
+            }
+            if (std::none_of(is_shunt_cap.begin(), is_shunt_cap.end(), [](char c) { return c != 0; }) || hot_seeds.empty()) {
                 return;
             }
-            const auto connected_on_layer = [&](std::size_t u, std::size_t v, std::size_t face) -> bool {
-                if (!smd_pad[u] || !smd_pad[v]) return false;
-                const std::size_t src_id = *smd_pad[u];
-                const std::size_t dst_id = *smd_pad[v];
+            const auto connected_pads_on_layer = [&](std::size_t src_id, std::size_t dst_id, std::size_t face) -> bool {
                 if (src_id == dst_id) return true;
                 std::vector<std::size_t> bfs{src_id};
                 std::set<std::size_t> seen{src_id};
@@ -1780,13 +1869,19 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             const double reach = constants::power_cap_bridge_reach.value;
             const double cluster_span = constants::power_cap_cluster_span.value;
             const Nm hot_floor = std::min(entry.track, static_cast<Nm>(hot_loop_bridge_min_track.value));
-            for (std::size_t a = 0; a < job.terminals.size(); ++a) {
-                if (!is_hot_seed[a] || !smd_pad[a] || !world.present(*smd_pad[a])) continue;
-                const Item& pad_a = board.fixed[*smd_pad[a]];
+            struct JoinedAnchor {
+                std::size_t pad_id = 0;
+                Point centre{};
+                std::vector<std::size_t> direct_items;
+                std::vector<std::size_t> surface_items;
+            };
+            for (const HotSeed& seed : hot_seeds) {
+                if (!world.present(seed.pad_id)) continue;
+                const Item& pad_a = board.fixed[seed.pad_id];
                 const std::size_t face_a = pad_a.first;
                 const Box box_a = pad_a.shape.bound();
-                std::vector<std::size_t> members{a};
-                std::set<std::size_t> in_cluster{a};
+                std::vector<std::size_t> member_pads{seed.pad_id};
+                std::set<std::size_t> in_cluster;
                 std::vector<std::size_t> pool;
                 bool grew = true;
                 while (grew) {
@@ -1798,8 +1893,8 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                         const Box box_b = pad_b.shape.bound();
                         if (box_gap(box_a, box_b) > cluster_span) continue;
                         bool near_member = false;
-                        for (const std::size_t m : members) {
-                            const Box box_m = board.fixed[*smd_pad[m]].shape.bound();
+                        for (const std::size_t m_pad_id : member_pads) {
+                            const Box box_m = board.fixed[m_pad_id].shape.bound();
                             if (box_gap(box_m, box_b) <= reach) {
                                 near_member = true;
                                 break;
@@ -1807,33 +1902,33 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                         }
                         if (!near_member) continue;
                         in_cluster.insert(b);
-                        members.push_back(b);
+                        member_pads.push_back(*smd_pad[b]);
                         pool.push_back(b);
                         grew = true;
                     }
                 }
                 if (pool.empty()) continue;
-                std::vector<std::size_t> joined_terms{a};
+                std::vector<JoinedAnchor> joined_anchors{{seed.pad_id, seed.centre, seed.direct_items, seed.surface_items}};
                 for (std::size_t idx = pool.size(); idx > 0; --idx) {
-                    if (connected_on_layer(pool[idx - 1], a, face_a)) {
-                        joined_terms.push_back(pool[idx - 1]);
+                    const std::size_t t = pool[idx - 1];
+                    if (connected_pads_on_layer(*smd_pad[t], seed.pad_id, face_a)) {
+                        joined_anchors.push_back({*smd_pad[t], job.terminals[t].centre, job.terminals[t].items, with_stubs(t)});
                         pool.erase(pool.begin() + static_cast<std::ptrdiff_t>(idx - 1));
                     }
                 }
-                const double seed_amps = part_amps_of(a);
                 while (!pool.empty()) {
                     std::size_t best_idx = pool.size();
-                    std::size_t best_v = a;
+                    std::size_t best_j = 0;
                     double best_g = std::numeric_limits<double>::max();
                     for (std::size_t idx = 0; idx < pool.size(); ++idx) {
                         const std::size_t u = pool[idx];
                         const Box box_u = board.fixed[*smd_pad[u]].shape.bound();
-                        for (const std::size_t v : joined_terms) {
-                            const double g = box_gap(box_u, board.fixed[*smd_pad[v]].shape.bound());
+                        for (std::size_t j = 0; j < joined_anchors.size(); ++j) {
+                            const double g = box_gap(box_u, board.fixed[joined_anchors[j].pad_id].shape.bound());
                             if (g < best_g) {
                                 best_g = g;
                                 best_idx = idx;
-                                best_v = v;
+                                best_j = j;
                             }
                         }
                     }
@@ -1841,39 +1936,42 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     const std::size_t u = pool[best_idx];
                     pool.erase(pool.begin() + static_cast<std::ptrdiff_t>(best_idx));
                     const Box box_u = board.fixed[*smd_pad[u]].shape.bound();
-                    std::vector<std::size_t> targets = joined_terms;
+                    std::vector<std::size_t> targets(joined_anchors.size());
+                    std::iota(targets.begin(), targets.end(), std::size_t{0});
                     std::stable_sort(targets.begin(), targets.end(), [&](std::size_t lhs, std::size_t rhs) {
-                        const double gl = box_gap(box_u, board.fixed[*smd_pad[lhs]].shape.bound());
-                        const double gr = box_gap(box_u, board.fixed[*smd_pad[rhs]].shape.bound());
+                        const double gl = box_gap(box_u, board.fixed[joined_anchors[lhs].pad_id].shape.bound());
+                        const double gr = box_gap(box_u, board.fixed[joined_anchors[rhs].pad_id].shape.bound());
                         if (gl != gr) return gl < gr;
-                        return length_of(job.terminals[u].centre, job.terminals[lhs].centre) <
-                               length_of(job.terminals[u].centre, job.terminals[rhs].centre);
+                        return length_of(job.terminals[u].centre, joined_anchors[lhs].centre) <
+                               length_of(job.terminals[u].centre, joined_anchors[rhs].centre);
                     });
                     SearchSetup link_s = setup.search;
                     const double amps_u = state.amps.empty() ? 0.0 : state.amps[u];
-                    link_s.amps = std::max(amps_u, seed_amps);
+                    link_s.amps = std::max(amps_u, seed.amps);
                     link_s.min_track = std::max(link_s.min_track, hot_floor);
-                    if (bulk_needs_heavy(a)) link_s.min_track = std::max(link_s.min_track, bulk_min_w);
+                    if (is_bulk && seed.amps >= constants::power_redundant_via_amps.value)
+                        link_s.min_track = std::max(link_s.min_track, bulk_min_w);
                     const std::size_t u_mark = world.mark();
                     std::vector<std::size_t> u_ids;
                     double u_len = 0.0;
                     bool linked = false;
-                    for (const std::size_t v : targets) {
-                        if (v != best_v && box_gap(box_u, board.fixed[*smd_pad[v]].shape.bound()) > reach) break;
-                        if (connected_on_layer(u, v, face_a)) {
+                    for (const std::size_t j : targets) {
+                        const JoinedAnchor& target = joined_anchors[j];
+                        if (j != best_j && box_gap(box_u, board.fixed[target.pad_id].shape.bound()) > reach) break;
+                        if (connected_pads_on_layer(*smd_pad[u], target.pad_id, face_a)) {
                             linked = true;
                             break;
                         }
-                        const bool clamp_v = (v == a);
-                        const bool direct_ok = try_direct_link(u, v, face_a, link_s, u_ids, u_len, clamp_v, hot_floor);
-                        const bool surface_ok = !direct_ok && route_surface_link(with_stubs(u), with_stubs(v), link_s, u_ids, u_len);
+                        const bool clamp_v = (target.pad_id == seed.pad_id);
+                        const bool direct_ok = try_direct_link_items(job.terminals[u].items, target.direct_items, face_a, link_s, u_ids, u_len, clamp_v, hot_floor);
+                        const bool surface_ok = !direct_ok && route_surface_link(with_stubs(u), target.surface_items, link_s, u_ids, u_len);
                         const double bridge_cap = std::min(
                             static_cast<double>(surface_bridge_max_len.value),
-                            surface_bridge_detour_ratio.value * length_of(job.terminals[u].centre, job.terminals[v].centre) +
+                            surface_bridge_detour_ratio.value * length_of(job.terminals[u].centre, target.centre) +
                                 static_cast<double>(surface_bridge_detour_slack.value));
                         if (direct_ok || (surface_ok && u_len <= bridge_cap)) {
-                            const std::vector<std::size_t> check_ids = copper_from(world, job.net, {*smd_pad[v]});
-                            if (connected_on_layer(u, v, face_a) && world.pour_holds(job.net) &&
+                            const std::vector<std::size_t> check_ids = copper_from(world, job.net, {target.pad_id});
+                            if (connected_pads_on_layer(*smd_pad[u], target.pad_id, face_a) && world.pour_holds(job.net) &&
                                 load_of(world, check_ids, BranchCluster::finished).sound) {
                                 linked = true;
                                 break;
@@ -1886,7 +1984,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                         world.rollback(u_mark);
                         continue;
                     }
-                    joined_terms.push_back(u);
+                    joined_anchors.push_back({*smd_pad[u], job.terminals[u].centre, job.terminals[u].items, with_stubs(u)});
                     if (!u_ids.empty()) {
                         state.outcome.length += u_len;
                         state.items.insert(state.items.end(), u_ids.begin(), u_ids.end());
@@ -5145,6 +5243,81 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
                     }
                     if (fixed_end && !world.present(id)) break;
                 }
+            }
+        }
+        for (bool again = true; again;) {
+            again = false;
+            std::map<std::pair<std::size_t, std::pair<Nm, Nm>>, std::vector<std::pair<std::size_t, std::size_t>>> vertex_tracks;
+            for (std::size_t slot = 0; slot < audit.owned.size(); ++slot) {
+                const std::size_t id = audit.owned[slot];
+                if (id == invalid || !world.present(id) || audit.coupled_ids.count(id) != 0) continue;
+                const Item& it = world.item(id);
+                if (it.kind != ItemKind::track || it.sense || it.shape.count < 2) continue;
+                const Point p0 = it.shape.core[0], p1 = it.shape.core[1];
+                if (p0 == p1) continue;
+                vertex_tracks[{it.first, {p0.x, p0.y}}].emplace_back(id, slot);
+                vertex_tracks[{it.first, {p1.x, p1.y}}].emplace_back(id, slot);
+            }
+            for (const auto& [vkey, list] : vertex_tracks) {
+                if (list.size() != 2) continue;
+                const std::size_t layer = vkey.first;
+                const Point V{vkey.second.first, vkey.second.second};
+                const std::size_t id1 = list[0].first, slot1 = list[0].second;
+                const std::size_t id2 = list[1].first, slot2 = list[1].second;
+                if (id1 == id2 || !world.present(id1) || !world.present(id2)) continue;
+                const Item v_probe{ItemKind::track, audit.net, layer, layer, disc(V, 0), 0, {}, 0, false, 0};
+                bool clean_vertex = true;
+                for (const std::size_t qid : world.meeting(v_probe)) {
+                    if (qid == id1 || qid == id2 || !world.present(qid)) continue;
+                    const Item& q = world.item(qid);
+                    if (q.net != audit.net || q.kind == ItemKind::keepout || q.first > layer || layer > q.last) continue;
+                    if ((q.kind == ItemKind::pad || q.kind == ItemKind::via) && touching(disc(V, 0), q.shape)) {
+                        clean_vertex = false;
+                        break;
+                    }
+                    if (q.kind == ItemKind::track && touching(disc(V, 0), q.shape)) {
+                        clean_vertex = false;
+                        break;
+                    }
+                }
+                if (!clean_vertex) continue;
+                const Item seg1 = world.item(id1);
+                const Item seg2 = world.item(id2);
+                const Point A = seg1.shape.core[0] == V ? seg1.shape.core[1] : seg1.shape.core[0];
+                const Point B = seg2.shape.core[0] == V ? seg2.shape.core[1] : seg2.shape.core[0];
+                if (A == V || B == V || A == B) continue;
+                const __int128 d128 = dot128(V, A, V, B);
+                if (d128 <= 0) continue;
+                const double len_a = length_of(V, A);
+                const double len_b = length_of(V, B);
+                if (len_a <= 0.0 || len_b <= 0.0) continue;
+                if (static_cast<double>(d128) <= acute_hairpin_min_cos.value * len_a * len_b) continue;
+                const std::size_t mark = world.mark();
+                Item seg_ab = seg1;
+                seg_ab.shape = capsule(A, B, std::min(seg1.shape.radius, seg2.shape.radius));
+                world.remove(id1);
+                world.remove(id2);
+                if (within(seg_ab.shape, board.outline, board.rules.edge_clearance) &&
+                    !world.conflict(seg_ab) &&
+                    !track_crosses_split(board, seg_ab) &&
+                    no_acute_vertex(A, B, layer, seg_ab, invalid) &&
+                    no_acute_vertex(B, A, layer, seg_ab, invalid)) {
+                    const std::size_t nid = world.add(seg_ab);
+                    if (world.pour_holds(audit.net) && audit.net_sound_for({id1, id2, nid})) {
+                        audit.inherit_terms(id1, {nid});
+                        audit.inherit_terms(id2, {nid});
+                        replaced[id1] = {nid};
+                        replaced[id2] = {nid};
+                        audit.owned[slot1] = invalid;
+                        audit.owned[slot2] = invalid;
+                        audit.owned.push_back(nid);
+                        ++net_fixed;
+                        state_changed = true;
+                        again = true;
+                        continue;
+                    }
+                }
+                world.rollback(mark);
             }
         }
         if (state_changed) {
