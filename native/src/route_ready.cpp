@@ -5,13 +5,17 @@
 #include "schgen/sexpr.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
+#include <exception>
 #include <iomanip>
 #include <limits>
 #include <map>
+#include <memory>
 #include <set>
 #include <sstream>
+#include <thread>
 
 namespace schgen::route {
 namespace {
@@ -109,6 +113,14 @@ Probe probe_terminal(const World& world, const SearchSetup& stated, const JoinJo
     return probe;
 }
 
+void replay_world_items(const World& source, World& target) {
+    const std::size_t fixed_count = source.board().fixed.size();
+    for (std::size_t id = fixed_count; id < source.size(); ++id) {
+        const std::size_t added = target.add(source.item(id));
+        if (!source.present(id)) target.remove(added);
+    }
+}
+
 }
 
 std::vector<SplitPair> split_pairs(const World& world) {
@@ -166,33 +178,124 @@ std::vector<std::string> blockers_of(const World& world, const std::vector<std::
     return names;
 }
 
-Ways ways_out(const World& world, const World& planned, const SearchSetup& setup, const std::vector<int>& joined, const std::vector<Lane>& lanes, const std::vector<TerminalState>& reached) {
+Ways ways_out(const World& world, const World& planned, const SearchSetup& setup, const std::vector<int>& joined, const std::vector<Lane>& lanes, const std::vector<TerminalState>& reached, std::size_t threads) {
     const Board& board = world.board();
     const std::set<int> done(joined.begin(), joined.end());
     const std::vector<Lane> open;
+    const std::vector<JoinJob> jobs = join_jobs(world);
+    struct Task {
+        std::size_t job_index = 0;
+        std::size_t terminal = 0;
+        std::vector<std::size_t> stub;
+    };
+    std::vector<Task> tasks;
     Ways ways;
-    for (const JoinJob& job : join_jobs(world)) {
+    for (std::size_t job_index = 0; job_index < jobs.size(); ++job_index) {
+        const JoinJob& job = jobs[job_index];
         if (done.count(job.net) != 0) continue;
         for (std::size_t terminal = 0; terminal < job.terminals.size(); ++terminal) {
             ++ways.searched;
             const auto state = std::find_if(reached.begin(), reached.end(), [&](const TerminalState& known) { return known.net == job.net && known.pad == job.terminals[terminal].front(); });
             if (state != reached.end() && state->done) continue;
-            const std::vector<std::size_t> stub = state == reached.end() ? std::vector<std::size_t>{} : state->stub;
-            const Probe kept = probe_terminal(world, setup, job, terminal, lanes, stub);
-            if (kept.way == Way::open) continue;
-            const Probe laid = lanes.empty() ? kept : probe_terminal(world, setup, job, terminal, open, stub);
-            const std::string& owner = board.fixed[job.terminals[terminal].front()].owner;
-            if (laid.way == Way::open) {
-                if (kept.way == Way::shut) ways.laned.push_back({owner, net_name(board, job.net), false, kept.apart, blockers_of(world, kept.blockers)});
-                continue;
-            }
-            if (laid.way == Way::unsettled) {
-                ways.unsettled.push_back(owner + " on " + net_name(board, job.net));
-                continue;
-            }
-            ways.shut.push_back({owner, net_name(board, job.net), probe_terminal(planned, setup, job, terminal, open).way == Way::shut, laid.apart, blockers_of(world, laid.blockers)});
+            tasks.push_back({job_index, terminal, state == reached.end() ? std::vector<std::size_t>{} : state->stub});
         }
     }
+    enum class OutcomeKind : std::uint8_t { open, laned, unsettled, shut };
+    struct TaskOutcome {
+        OutcomeKind kind = OutcomeKind::open;
+        bool planned_shut = false;
+        bool apart = false;
+        std::vector<std::size_t> blockers;
+        std::exception_ptr error;
+    };
+    const auto evaluate_task = [&](const World& cur_world, const auto& get_planned, const Task& task) {
+        TaskOutcome out;
+        const JoinJob& job = jobs[task.job_index];
+        const Probe kept = probe_terminal(cur_world, setup, job, task.terminal, lanes, task.stub);
+        if (kept.way == Way::open) return out;
+        const Probe laid = lanes.empty() ? kept : probe_terminal(cur_world, setup, job, task.terminal, open, task.stub);
+        if (laid.way == Way::open) {
+            if (kept.way == Way::shut) {
+                out.kind = OutcomeKind::laned;
+                out.apart = kept.apart;
+                out.blockers = kept.blockers;
+            }
+            return out;
+        }
+        if (laid.way == Way::unsettled) {
+            out.kind = OutcomeKind::unsettled;
+            return out;
+        }
+        out.kind = OutcomeKind::shut;
+        out.planned_shut = probe_terminal(get_planned(), setup, job, task.terminal, open).way == Way::shut;
+        out.apart = laid.apart;
+        out.blockers = laid.blockers;
+        return out;
+    };
+    const auto record_outcome = [&](const Task& task, const TaskOutcome& outcome) {
+        if (outcome.error) std::rethrow_exception(outcome.error);
+        if (outcome.kind == OutcomeKind::open) return;
+        const JoinJob& job = jobs[task.job_index];
+        const std::string& owner = board.fixed[job.terminals[task.terminal].front()].owner;
+        if (outcome.kind == OutcomeKind::laned) {
+            ways.laned.push_back({owner, net_name(board, job.net), false, outcome.apart, blockers_of(world, outcome.blockers)});
+            return;
+        }
+        if (outcome.kind == OutcomeKind::unsettled) {
+            ways.unsettled.push_back(owner + " on " + net_name(board, job.net));
+            return;
+        }
+        ways.shut.push_back({owner, net_name(board, job.net), outcome.planned_shut, outcome.apart, blockers_of(world, outcome.blockers)});
+    };
+    if (threads <= 1 || tasks.size() <= 1) {
+        const auto get_planned = [&]() -> const World& { return planned; };
+        for (const Task& task : tasks) record_outcome(task, evaluate_task(world, get_planned, task));
+        return ways;
+    }
+    const std::size_t worker_count = std::min(threads, tasks.size());
+    std::vector<TaskOutcome> outcomes(tasks.size());
+    std::vector<std::exception_ptr> worker_errors(worker_count);
+    std::atomic<std::size_t> next_task{0};
+    std::vector<std::thread> workers;
+    workers.reserve(worker_count);
+    try {
+        for (std::size_t worker_id = 0; worker_id < worker_count; ++worker_id) {
+            workers.emplace_back([&, worker_id]() {
+                try {
+                    World worker_world(board);
+                    replay_world_items(world, worker_world);
+                    std::unique_ptr<World> worker_planned;
+                    const auto get_planned = [&]() -> const World& {
+                        if (!worker_planned) {
+                            worker_planned = std::make_unique<World>(planned.board());
+                            replay_world_items(planned, *worker_planned);
+                        }
+                        return *worker_planned;
+                    };
+                    for (;;) {
+                        const std::size_t idx = next_task.fetch_add(1, std::memory_order_relaxed);
+                        if (idx >= tasks.size()) break;
+                        try {
+                            outcomes[idx] = evaluate_task(worker_world, get_planned, tasks[idx]);
+                        } catch (...) {
+                            outcomes[idx].error = std::current_exception();
+                        }
+                    }
+                } catch (...) {
+                    worker_errors[worker_id] = std::current_exception();
+                }
+            });
+        }
+    } catch (...) {
+        next_task.store(tasks.size(), std::memory_order_relaxed);
+        for (std::thread& worker : workers)
+            if (worker.joinable()) worker.join();
+        throw;
+    }
+    for (std::thread& worker : workers) worker.join();
+    for (const std::exception_ptr& err : worker_errors)
+        if (err) std::rethrow_exception(err);
+    for (std::size_t idx = 0; idx < tasks.size(); ++idx) record_outcome(tasks[idx], outcomes[idx]);
     return ways;
 }
 
@@ -297,7 +400,7 @@ HeavyCheck heavy_check(const std::string& board_text, const JsonNode& project, c
     return check;
 }
 
-Readiness route_ready(const Board& board, const RunSetup& setup) {
+Readiness route_ready(const Board& board, const RunSetup& setup, std::size_t threads) {
     const World planned(board);
     Readiness ready;
     ready.split = split_pairs(planned);
@@ -313,7 +416,7 @@ Readiness route_ready(const Board& board, const RunSetup& setup) {
     ready.overuse = run.global_overuse;
     ready.crowded = run.crowded_cells;
     const auto searched = std::chrono::steady_clock::now();
-    Ways ways = ways_out(world, planned, setup.search, run.coupled_nets, run.lanes, run.terminals);
+    Ways ways = ways_out(world, planned, setup.search, run.coupled_nets, run.lanes, run.terminals, threads);
     ready.shut = std::move(ways.shut);
     ready.laned = std::move(ways.laned);
     ready.unsettled = std::move(ways.unsettled);
@@ -356,12 +459,12 @@ Readiness route_ready(const Board& board, const RunSetup& setup) {
     return ready;
 }
 
-Readiness route_ready(const std::string& board_text, const JsonNode& project, const RunSetup& setup) {
+Readiness route_ready(const std::string& board_text, const JsonNode& project, const RunSetup& setup, std::size_t threads) {
     Board board = board_from_pcb(sexpr_loads(board_text), project);
     keep_to_layers(board, setup);
     state_currents(board, setup.pin_current);
     state_references(board, setup.references);
-    return route_ready(board, setup);
+    return route_ready(board, setup, threads);
 }
 
 }

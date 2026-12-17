@@ -72,11 +72,11 @@ struct Ways {
     std::size_t searched = 0;
 };
 
-Ways ways_out(const World& world, const World& planned, const SearchSetup& setup, const std::vector<int>& joined, const std::vector<Lane>& lanes, const std::vector<TerminalState>& reached);
+Ways ways_out(const World& world, const World& planned, const SearchSetup& setup, const std::vector<int>& joined, const std::vector<Lane>& lanes, const std::vector<TerminalState>& reached, std::size_t threads = 1);
 std::vector<HeavyNet> heavy_nets(const World& world);
 HeavyCheck heavy_check(const World& world);
 HeavyCheck heavy_check(const std::string& board_text, const JsonNode& project, const RunSetup& setup);
-Readiness route_ready(const Board& board, const RunSetup& setup);
-Readiness route_ready(const std::string& board_text, const JsonNode& project, const RunSetup& setup);
+Readiness route_ready(const Board& board, const RunSetup& setup, std::size_t threads = 1);
+Readiness route_ready(const std::string& board_text, const JsonNode& project, const RunSetup& setup, std::size_t threads = 1);
 
 }

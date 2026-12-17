@@ -1144,6 +1144,16 @@ std::vector<Item> shut_corridor_witness(const Board& base_board, const World& ba
     return {};
 }
 
+bool any_shut_still_blocked(const std::string& board_text, const JsonNode& project, const RunSetup& setup, const std::vector<ShutPad>& shut) {
+    if (shut.empty()) return false;
+    const Board retry_board = loaded_board(board_text, project, setup);
+    const World retry_world(retry_board);
+    for (const ShutPad& pad : shut) {
+        if (shut_corridor_witness(retry_board, retry_world, setup, pad).empty()) return true;
+    }
+    return false;
+}
+
 }
 
 RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const RunSetup& setup, std::size_t power_seeds, std::size_t threads) {
@@ -1271,7 +1281,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                 return run;
             }
             const auto judged_at = std::chrono::steady_clock::now();
-            run.ready = route_ready(run.planned, project, setup);
+            run.ready = route_ready(run.planned, project, setup, threads);
             run.judging = std::chrono::duration<double>(std::chrono::steady_clock::now() - judged_at).count();
             run.trial.held = run.ready->ready();
             if (!run.ready->ready() &&
@@ -1316,8 +1326,9 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                     if (retry.refused != no_net) break;
                     std::string retry_planned = with_laid(base_planned, board, retry);
                     if (!own_fault(bare_check, retry_planned, project, setup).empty()) break;
+                    if (any_shut_still_blocked(retry_planned, project, setup, cur_ready.shut)) break;
                     const auto retry_judged_at = std::chrono::steady_clock::now();
-                    const Readiness retry_ready = route_ready(retry_planned, project, setup);
+                    const Readiness retry_ready = route_ready(retry_planned, project, setup, threads);
                     run.judging += std::chrono::duration<double>(std::chrono::steady_clock::now() - retry_judged_at).count();
                     cur_ready = retry_ready;
                     if (retry_ready.ready() || retry_ready.findings() < run.ready->findings()) {
