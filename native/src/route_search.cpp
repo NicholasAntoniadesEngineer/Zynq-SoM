@@ -170,9 +170,9 @@ struct FlatPending {
 };
 
 struct FlatArena {
-    std::uint32_t visit_stamp = 0, legal_stamp = 0, drill_stamp = 0, goal_stamp = 0, est_stamp = 0, under_stamp = 0, xtalk_stamp = 0;
+    std::uint32_t visit_stamp = 0, legal_stamp = 0, drill_stamp = 0, goal_stamp = 0, est_stamp = 0, under_stamp = 0, xtalk_stamp = 0, settle_stamp = 0;
     std::vector<FlatVisit> visits;
-    std::vector<std::uint32_t> legal_gen, drill_gen, goal_gen, est_gen, under_gen, xtalk_gen;
+    std::vector<std::uint32_t> legal_gen, drill_gen, goal_gen, est_gen, under_gen, xtalk_gen, settle_gen;
     std::vector<std::uint8_t> legal_val, drill_val;
     std::vector<std::int64_t> est_val;
     std::vector<std::int32_t> under_val;
@@ -572,9 +572,20 @@ public:
 
     void index_lanes() {
         lanes_.clear();
+        const std::size_t layer_count = board_.rules.layers.size();
+        lane_has_layer_.assign(layer_count, 0);
+        lane_bounds_.assign(layer_count, Box{});
         for (std::size_t index = 0; index < setup_.lanes.size(); ++index) {
             const Lane& lane = setup_.lanes[index];
             if (lane.net == net_ || (partner_ != no_net && lane.net == partner_) || left(lane)) continue;
+            if (lane.layer < layer_count) {
+                if (!lane_has_layer_[lane.layer]) {
+                    lane_has_layer_[lane.layer] = 1;
+                    lane_bounds_[lane.layer] = lane.box;
+                } else {
+                    lane_bounds_[lane.layer] = layout::united(lane_bounds_[lane.layer], lane.box);
+                }
+            }
             const Nm extra = spine_half_ == 0 && halves_[lane.layer] > board_.rules.least_track / 2 ? halves_[lane.layer] - board_.rules.least_track / 2 : 0;
             const Box box = layout::grown(lane.box, extra);
             for (Nm column = box.x0 / lane_cell; column <= box.x1 / lane_cell; ++column)
@@ -605,7 +616,10 @@ public:
     bool in_lane(const Item& drilled) const {
         if (lanes_.empty()) return false;
         const Box bound = drilled.shape.bound();
-        for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer)
+        for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
+            if (layer >= lane_has_layer_.size() || !lane_has_layer_[layer]) continue;
+            const Box& lb = lane_bounds_[layer];
+            if (bound.x1 < lb.x0 || bound.x0 > lb.x1 || bound.y1 < lb.y0 || bound.y0 > lb.y1) continue;
             for (Nm column = bound.x0 / lane_cell; column <= bound.x1 / lane_cell; ++column)
                 for (Nm row = bound.y0 / lane_cell; row <= bound.y1 / lane_cell; ++row) {
                     const auto bucket = lanes_.find(cell_key({column, row, layer}));
@@ -613,6 +627,7 @@ public:
                     for (const std::size_t index : bucket->second)
                         if (touching(drilled.shape, rectangle(setup_.lanes[index].box))) return true;
                 }
+        }
         return false;
     }
 
@@ -704,7 +719,9 @@ public:
     }
 
     bool barred_at(Point at, std::size_t layer, Nm extra = 0) const {
-        if (lanes_.empty()) return false;
+        if (lanes_.empty() || layer >= lane_has_layer_.size() || !lane_has_layer_[layer]) return false;
+        const Box& lb = lane_bounds_[layer];
+        if (at.x + extra < lb.x0 || at.x - extra > lb.x1 || at.y + extra < lb.y0 || at.y - extra > lb.y1) return false;
         const auto bucket = lanes_.find(cell_key({at.x / lane_cell, at.y / lane_cell, layer}));
         if (bucket == lanes_.end()) return false;
         for (const std::size_t index : bucket->second) {
@@ -1231,8 +1248,16 @@ public:
             }
         };
         const auto settle_pending = [&]() {
-            for (const Pending& via : pending)
-                if (!via.done) note_via(via.here.cell, [&](const auto& each) { children(via, [&](const Cell& cell) { if (!goal(cell)) each(cell); }); });
+            if (!setup_.need_blockers) return;
+            std::unordered_set<Key> settled_xy;
+            const std::size_t cap = static_cast<std::size_t>(constants::pending_settle_cap.value);
+            for (const Pending& via : pending) {
+                if (via.done) continue;
+                const Key xy = cell_key({via.here.cell.column, via.here.cell.row, 0});
+                if (!settled_xy.insert(xy).second) continue;
+                note_via(via.here.cell, [&](const auto& each) { children(via, [&](const Cell& cell) { if (!goal(cell)) each(cell); }); });
+                if (settled_xy.size() >= cap) break;
+            }
         };
         while (!open.empty()) {
             const Open next = open.top();
@@ -1938,12 +1963,18 @@ public:
                 }
         };
         const auto settle_pending_flat = [&]() {
-            if (strict_corridor) return;
+            if (strict_corridor || !setup_.need_blockers) return;
+            const std::uint32_t settle_s = bump_gen(arena.settle_stamp, arena.settle_gen, xy_size);
+            const std::size_t cap = static_cast<std::size_t>(constants::pending_settle_cap.value);
+            std::size_t probed = 0;
             for (const FlatPending& pvia : arena.pending) {
                 if (pvia.done) continue;
-                const Cell cell = decode(pvia.slot);
                 const std::uint32_t xy = static_cast<std::uint32_t>(static_cast<std::size_t>(pvia.slot) % xy_size);
+                if (arena.settle_gen[xy] == settle_s) continue;
+                arena.settle_gen[xy] = settle_s;
+                const Cell cell = decode(pvia.slot);
                 note_via_flat(xy, cell, cell.layer);
+                if (++probed >= cap) break;
             }
         };
         std::size_t local_opened = 0;
@@ -2869,6 +2900,9 @@ public:
         paired_.clear();
         drilled_.clear();
         cornered_.clear();
+        under_.clear();
+        xtalk_.clear();
+        noted_.clear();
     }
 
     SearchResult result(std::optional<Path> path) const {
@@ -2974,6 +3008,8 @@ private:
     std::unordered_map<Key, std::uint8_t> drill_;
     std::unordered_set<Key> noted_;
     std::unordered_map<Key, std::vector<std::size_t>> lanes_, soft_, soft_drill_;
+    std::vector<char> lane_has_layer_;
+    std::vector<Box> lane_bounds_;
     std::unordered_map<Key, int> under_;
     std::unordered_map<Key, XtalkMask> xtalk_;
     std::vector<char> layer_has_split_;
@@ -3071,7 +3107,9 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
         if (auto found = engine.run_flat(starts, goal_cells, targets, field, true, corr_budget)) return engine.result(std::move(found));
     }
     Nm margin = setup.margin;
+    std::size_t rounds = 0;
     for (;;) {
+        ++rounds;
         const Box window = grown_within(span, margin, engine.outline());
         engine.set_window(window);
         if (spot) {
@@ -3098,6 +3136,7 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
             if (auto found = engine.run(starts, goal, estimate)) return engine.result(std::move(found));
         }
         if (engine.exhausted() || covers(window, engine.outline())) return engine.result(std::nullopt);
+        if (setup.margin_rounds > 0 && rounds >= setup.margin_rounds) return engine.result(std::nullopt);
         margin *= static_cast<Nm>(constants::search_growth.value);
     }
 }
@@ -3114,13 +3153,12 @@ bool sound_path(const World& world, const SearchSetup& setup, const Path& path) 
     });
 }
 
-SearchSetup pitched_setup(const World& world, const SearchSetup& setup, int net) {
-    if (!setup.sense.empty() || setup.narrowest) return setup;
+Nm effective_track_width(const World& world, const SearchSetup& setup, int net) {
     const Board& board = world.board();
     const Net& net_entry = board.nets[static_cast<std::size_t>(net)];
     const NetClass& entry = board.rules.classes[net_entry.net_class];
     Nm width = std::max({entry.track, net_entry.min_track, setup.min_track});
-    if (setup.amps > 0) {
+    if (setup.amps > 0 && setup.sense.empty()) {
         Nm least = 0;
         for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
             if (!board.routable(net, layer)) continue;
@@ -3129,6 +3167,28 @@ SearchSetup pitched_setup(const World& world, const SearchSetup& setup, int net)
         }
         if (least > width) width = least;
     }
+    return width;
+}
+
+std::uint64_t board_flat_slots(const World& world, int net, Nm pitch) {
+    const Board& board = world.board();
+    std::uint64_t routable_layers = 0;
+    for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer)
+        if (board.routable(net, layer)) ++routable_layers;
+    if (routable_layers == 0) return 0;
+    const std::int64_t min_col = floor_div(0, pitch) - 1;
+    const std::int64_t max_col = floor_div(board.outline.x1 - board.outline.x0, pitch) + 1;
+    const std::int64_t min_row = floor_div(0, pitch) - 1;
+    const std::int64_t max_row = floor_div(board.outline.y1 - board.outline.y0, pitch) + 1;
+    if (max_col < min_col || max_row < min_row) return 0;
+    const std::uint64_t cols = static_cast<std::uint64_t>(max_col - min_col + 1);
+    const std::uint64_t rows = static_cast<std::uint64_t>(max_row - min_row + 1);
+    return cols * rows * routable_layers;
+}
+
+SearchSetup pitched_setup(const World& world, const SearchSetup& setup, int net) {
+    if (!setup.sense.empty() || setup.narrowest) return setup;
+    const Nm width = effective_track_width(world, setup, net);
     if (width < static_cast<Nm>(constants::wide_pitch_floor.value)) return setup;
     SearchSetup coarse = setup;
     coarse.pitch = std::max(setup.pitch, std::min<Nm>(width / 2, static_cast<Nm>(constants::wide_pitch_cap.value)));
@@ -3568,11 +3628,24 @@ SearchResult checked(const World& world, const SearchSetup& setup, int net, cons
         exact = std::move(fine);
     }
     const Nm finest = static_cast<Nm>(constants::spot_pitch.value);
-    if (!exact.path && !exact.exhausted && active.pitch > finest) {
-        active.pitch = finest;
-        SearchResult fine = search(world, active, net, sources, goals, false);
+    const Nm min_w = effective_track_width(world, setup, net);
+    const Nm wide_floor = static_cast<Nm>(constants::wide_pitch_floor.value);
+    const bool wide_power_rail = setup.amps > 0 && setup.sense.empty() && min_w >= wide_floor;
+    const bool allow_spot = !wide_power_rail && (setup.narrowest || !setup.sense.empty() || min_w < wide_floor);
+    if (allow_spot && !exact.path && !exact.exhausted && active.pitch > finest) {
+        SearchSetup fine_setup = active;
+        fine_setup.pitch = finest;
+        const bool capped = board_flat_slots(world, net, finest) > static_cast<std::uint64_t>(constants::flat_limit.value);
+        if (capped) {
+            fine_setup.margin = std::min(fine_setup.margin, static_cast<Nm>(constants::search_margin.value));
+            fine_setup.budget = std::min(fine_setup.budget, static_cast<std::size_t>(constants::probe_budget.value));
+            fine_setup.margin_rounds = 1;
+        }
+        SearchResult fine = search(world, fine_setup, net, sources, goals, false);
         fine.opened += exact.opened;
+        if (capped && !fine.path) fine.exhausted = false;
         exact = std::move(fine);
+        if (exact.path) active = fine_setup;
     }
     if (!exact.path || (setup.soft_from != 0 && !exact.crossed.empty())) return exact;
     const bool sound = sound_path(world, active, *exact.path);

@@ -146,7 +146,13 @@ inline constexpr NamedConstant large_pad_vip_inset{"large_pad_vip_inset", 150000
     "preferred minimum copper-to-pad-edge inset required when dropping a via-in-pad inside a large pad spanning at least large_pad_vip_span on both axes before falling back to vip_edge_inset"};
 inline constexpr NamedConstant large_pad_vip_detour_cap{"large_pad_vip_detour_cap", 2500000, "nm", "policy",
     "maximum off-pad feeder track length accepted during the large_pad_vip_inset plane-drop tier before falling back to vip_edge_inset inside the large pad"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, gang_spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes, min_split_gap, micro_seg_collapse, lean_detour_trigger, lean_saving_floor, bridge_arch_max, bridge_exit_clear, power_cap_bridge_reach, power_busbar_pitch_margin, pair_return_existing, bulk_rail_min_track, bulk_rail_min_vias, sw_trunk_min_track, cycle_prune_limit, signal_return_existing, signal_return_reach, power_cap_cluster_span, min_stub_floor, pair_alt_tip_cap, pair_comb_tip_cap, pair_retry_budget_div, deg1_stub_snap_limit, sub_micron_seg_limit, sub_micron_acute_cos, large_pad_vip_span, large_pad_vip_inset, large_pad_vip_detour_cap};
+inline constexpr NamedConstant escape_leg_budget{"escape_leg_budget", 120000, "points", "policy",
+    "maximum search points per leg during small-pad multi-via escape"};
+inline constexpr NamedConstant escape_max_total_hubs{"escape_max_total_hubs", 12, "count", "policy",
+    "maximum total candidate gang hubs tried across all target layers per pin during small-pad escape"};
+inline constexpr NamedConstant amps_cache_scale{"amps_cache_scale", 1000.0, "ratio", "definition",
+    "milliamp scaling factor for memoizing ampacity-capable goal sets"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, gang_spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes, min_split_gap, micro_seg_collapse, lean_detour_trigger, lean_saving_floor, bridge_arch_max, bridge_exit_clear, power_cap_bridge_reach, power_busbar_pitch_margin, pair_return_existing, bulk_rail_min_track, bulk_rail_min_vias, sw_trunk_min_track, cycle_prune_limit, signal_return_existing, signal_return_reach, power_cap_cluster_span, min_stub_floor, pair_alt_tip_cap, pair_comb_tip_cap, pair_retry_budget_div, deg1_stub_snap_limit, sub_micron_seg_limit, sub_micron_acute_cos, large_pad_vip_span, large_pad_vip_inset, large_pad_vip_detour_cap, escape_leg_budget, escape_max_total_hubs, amps_cache_scale};
 }
 
 struct BusMatchRule {
@@ -162,7 +168,7 @@ struct RunSetup {
     SearchSetup search;
     std::size_t passes = static_cast<std::size_t>(constants::route_passes.value);
     std::size_t orders = 1, order = 0;
-    bool pairs_only = false, senses_alone = false, defer_senses = false, drops_alone = false, stop_orders = true, pad_vias = true, negotiate = false, resume = false, tidy = true, tidy_resumed = false;
+    bool pairs_only = false, senses_alone = false, defer_senses = false, drops_alone = false, stop_orders = true, pad_vias = true, negotiate = false, resume = false, tidy = true, tidy_resumed = false, fail_fast_only = false;
     std::map<std::string, std::vector<std::string>> class_layers = {};
     std::map<std::string, std::vector<std::string>> net_layers = {};
     std::map<std::string, Nm> net_min_track = {};

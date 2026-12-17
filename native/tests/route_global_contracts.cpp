@@ -1005,6 +1005,52 @@ void pour_guard_admits_group_caches_fast_paths_soundly() {
     require(par_tight_pg.admits_group(par_tight_gang) == par_first, "rolling back blocking vias restores parallel gang verdict");
 }
 
+void board_gap_holds_void_cache_contracts() {
+    using namespace fixture;
+    constexpr Nm void_min = 10 * unit;
+    constexpr Nm void_max = 16 * unit;
+    constexpr Nm inside_x = 12 * unit;
+    constexpr Nm inside_y = 12 * unit;
+    constexpr Nm outside_x = 6 * unit;
+    constexpr Nm outside_boundary_x = 16 * unit + 1;
+    constexpr Nm probe_x = 14 * unit;
+    constexpr Nm probe_y = 14 * unit;
+    constexpr Nm copy_probe_x = 11 * unit;
+    constexpr Nm copy_probe_y = 11 * unit;
+    constexpr Nm added_x = 13 * unit;
+    constexpr Nm added_y = 13 * unit;
+    constexpr Nm outside_probe = 5 * unit;
+    constexpr Nm outside_copy_probe = 8 * unit;
+    constexpr int match_net = 0;
+    constexpr int foreign_net = 1;
+    constexpr int boundary_net = 2;
+
+    Board board = board_of(3, true);
+    board.rules.layers[plane_layer].voids = {{void_min, void_min, void_max, void_max}};
+    board.fixed = {
+        pad(match_net, {inside_x, inside_y}, "P.0"),
+        pad(foreign_net, {outside_x, inside_y}, "P.1"),
+        pad(boundary_net, {outside_boundary_x, inside_y}, "P.2"),
+        {ItemKind::track, foreign_net, 0, 0, capsule({inside_x, inside_y}, {probe_x, probe_y}, pad_half), 0, "T.1"},
+    };
+
+    require(board.gap_holds(0, {probe_x, probe_y}, match_net), "pad inside void holds gap for matching net before validate");
+    require(!board.gap_holds(0, {probe_x, probe_y}, foreign_net), "non-pad track and outside pad do not hold gap for foreign net");
+    require(!board.gap_holds(0, {probe_x, probe_y}, boundary_net), "pad centred just outside void box does not hold gap");
+    require(!board.gap_holds(0, {outside_probe, outside_probe}, match_net), "query outside void box returns false");
+
+    board.validate();
+    const Board copied = board;
+    require(copied.gap_holds(0, {copy_probe_x, copy_probe_y}, match_net), "copied validated board preserves warm void cache hit");
+    require(!copied.gap_holds(0, {copy_probe_x, copy_probe_y}, foreign_net), "copied validated board rejects foreign net inside void");
+    require(!copied.gap_holds(0, {outside_copy_probe, outside_copy_probe}, match_net), "copied validated board rejects point outside void");
+
+    board.fixed.push_back(pad(foreign_net, {added_x, added_y}, "P.3"));
+    require(board.gap_holds(0, {probe_x, probe_y}, foreign_net), "appending fixed pad inside void invalidates cache and holds gap");
+    board.validate();
+    require(board.gap_holds(0, {probe_x, probe_y}, foreign_net), "re-validating board refreshes warm void cache");
+}
+
 }
 
 int main() {
@@ -1028,6 +1074,7 @@ int main() {
         star_branch_fallback_and_capable_goals();
         pour_guard_forget_invalidates_far_reroute_and_tight_pours();
         pour_guard_admits_group_caches_fast_paths_soundly();
+        board_gap_holds_void_cache_contracts();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

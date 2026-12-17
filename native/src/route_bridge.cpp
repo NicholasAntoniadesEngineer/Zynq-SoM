@@ -775,6 +775,8 @@ RunSetup laying_setup(const Board& board, const RunSetup& setup, const std::set<
     only.resume = false;
     only.pairs_only = false;
     only.senses_alone = senses;
+    only.tidy = false;
+    only.fail_fast_only = true;
     only.progress = {};
     for (const int net : nets) only.only.insert(board.nets[static_cast<std::size_t>(net)].name);
     return only;
@@ -851,7 +853,7 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
         const Board sensed = out.sense.empty() ? board : loaded_board(copper_into(planned, board, out.sense, sensed_family), project, setup);
         lay_rails(sensed, false, out);
     }
-    if (out.refused != no_net && rails.count(out.refused) != 0 && !sensing.empty() && !rails.empty()) {
+    if (out.refused != no_net && rails.count(out.refused) != 0 && !sensing.empty() && !rails.empty() && !out.sense.empty()) {
         TrackLaying retry;
         lay_rails(board, true, retry);
         if (retry.refused == no_net) {
@@ -1219,6 +1221,14 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         out.report = text.str();
         return out;
     }
+    std::set<int> bare_checked;
+    for (const auto& [net, rail] : tracked)
+        if (poured.count(net) == 0) bare_checked.insert(net);
+    const auto log_line = [](const std::string& msg) {
+        std::ostringstream out_line;
+        out_line << msg << "\n";
+        std::cerr << out_line.str() << std::flush;
+    };
     std::optional<PowerSite> cached_site;
     std::set<int> cached_nets;
     for (;;) {
@@ -1226,6 +1236,40 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         for (const auto& [net, rail] : tracked)
             if (poured.count(net) == 0) off.emplace(net, rail);
         for (const auto& [net, rail] : moved) off.emplace(net, rail.rail);
+        const std::size_t sweep_index = sweeps.size();
+        {
+            std::ostringstream line;
+            line << "[pour_rails] sweep " << sweep_index << ": off=" << off.size()
+                 << " moved=" << moved.size() << " poured=" << poured.size();
+            log_line(line.str());
+        }
+        const bool has_unchecked = std::any_of(off.begin(), off.end(), [&](const auto& entry) {
+            return bare_checked.count(entry.first) == 0;
+        });
+        if (sweep_index > 0 && has_unchecked) {
+            const auto pre_bare_at = std::chrono::steady_clock::now();
+            std::set<int> leading;
+            const TrackLaying pre_bare = laid_in_order(board_text, board, project, setup, off, leading);
+            const double pre_bare_dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - pre_bare_at).count();
+            {
+                std::ostringstream line;
+                line << std::fixed << std::setprecision(1)
+                     << "[pour_rails] sweep " << sweep_index << " bare pre-check: "
+                     << (pre_bare.refused == no_net ? std::string("OK") : "REFUSED " + board.nets[static_cast<std::size_t>(pre_bare.refused)].name)
+                     << " (" << pre_bare_dt << "s)";
+                log_line(line.str());
+            }
+            if (pre_bare.refused != no_net &&
+                (tracked.count(pre_bare.refused) != 0 || moved.count(pre_bare.refused) != 0) &&
+                poured.count(pre_bare.refused) == 0) {
+                moved.erase(pre_bare.refused);
+                poured.emplace(pre_bare.refused, "even on the board before any power plan: " + pre_bare.why);
+                continue;
+            }
+            if (pre_bare.refused == no_net) {
+                for (const auto& [net, rail] : off) bare_checked.insert(net);
+            }
+        }
         std::vector<int> nets;
         for (const auto& entry : rail_pins(board, rail_class, off)) nets.push_back(entry.first);
         const bool stale = !cached_site || std::any_of(nets.begin(), nets.end(), [&](int net) { return cached_nets.count(net) == 0; });
@@ -1268,11 +1312,32 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
             run.planned = planned_text(board_text, board, run.laid);
             run.fault = own_fault(bare_check, run.planned, project, setup);
             if (!run.fault.empty()) run.trial.held = false;
+            {
+                std::ostringstream line;
+                line << std::fixed << std::setprecision(1)
+                     << "[pour_rails] sweep " << sweep_index << " seed " << seed
+                     << ": lay_power done (missing=" << layout::to_mm(run.trial.missing)
+                     << " mm, ample=" << (run.trial.ample ? 1 : 0) << ", " << run.planning << "s)";
+                log_line(line.str());
+            }
             if (!run.trial.ample || !run.fault.empty()) return run;
             const std::string base_planned = run.planned;
+            {
+                std::ostringstream line;
+                line << "[pour_rails] sweep " << sweep_index << " seed " << seed << ": lay_tracks start";
+                log_line(line.str());
+            }
             run.tracks = lay_tracks(run.planned, project, setup, off);
             run.tracks.tried = true;
             run.trial.held = run.tracks.refused == no_net;
+            {
+                std::ostringstream line;
+                line << std::fixed << std::setprecision(1)
+                     << "[pour_rails] sweep " << sweep_index << " seed " << seed << ": lay_tracks "
+                     << (run.tracks.refused == no_net ? std::string("OK") : "REFUSED " + board.nets[static_cast<std::size_t>(run.tracks.refused)].name)
+                     << " (" << run.tracks.seconds << "s)";
+                log_line(line.str());
+            }
             if (!run.trial.held) return run;
             if (!run.tracks.copper.empty()) run.planned = copper_into(run.planned, board, run.tracks.copper, planned_family);
             if (!run.tracks.sense.empty()) run.planned = copper_into(run.planned, board, run.tracks.sense, sensed_family);
@@ -1281,10 +1346,23 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                 run.trial.held = false;
                 return run;
             }
+            {
+                std::ostringstream line;
+                line << "[pour_rails] sweep " << sweep_index << " seed " << seed << ": route_ready round 0 start";
+                log_line(line.str());
+            }
             const auto judged_at = std::chrono::steady_clock::now();
             run.ready = route_ready(run.planned, project, setup, ready_workers);
             run.judging = std::chrono::duration<double>(std::chrono::steady_clock::now() - judged_at).count();
             run.trial.held = run.ready->ready();
+            {
+                std::ostringstream line;
+                line << std::fixed << std::setprecision(1)
+                     << "[pour_rails] sweep " << sweep_index << " seed " << seed << ": route_ready round 0 "
+                     << (run.ready->ready() ? std::string("PASS") : "FAIL(" + std::to_string(run.ready->findings()) + ")")
+                     << " (" << run.judging << "s)";
+                log_line(line.str());
+            }
             if (!run.ready->ready() &&
                 std::none_of(run.ready->split.begin(), run.ready->split.end(), [](const SplitPair& pair) { return pair.hard(); }) &&
                 !run.ready->shut.empty() &&
@@ -1328,9 +1406,25 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                     std::string retry_planned = with_laid(base_planned, board, retry);
                     if (!own_fault(bare_check, retry_planned, project, setup).empty()) break;
                     if (any_shut_still_blocked(retry_planned, project, setup, cur_ready.shut)) break;
+                    {
+                        std::ostringstream line;
+                        line << "[pour_rails] sweep " << sweep_index << " seed " << seed
+                             << ": route_ready round " << (round + 1) << " start";
+                        log_line(line.str());
+                    }
                     const auto retry_judged_at = std::chrono::steady_clock::now();
                     const Readiness retry_ready = route_ready(retry_planned, project, setup, ready_workers);
-                    run.judging += std::chrono::duration<double>(std::chrono::steady_clock::now() - retry_judged_at).count();
+                    const double retry_ready_dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - retry_judged_at).count();
+                    run.judging += retry_ready_dt;
+                    {
+                        std::ostringstream line;
+                        line << std::fixed << std::setprecision(1)
+                             << "[pour_rails] sweep " << sweep_index << " seed " << seed
+                             << ": route_ready round " << (round + 1) << " "
+                             << (retry_ready.ready() ? std::string("PASS") : "FAIL(" + std::to_string(retry_ready.findings()) + ")")
+                             << " (" << retry_ready_dt << "s)";
+                        log_line(line.str());
+                    }
                     cur_ready = retry_ready;
                     if (retry_ready.ready() || retry_ready.findings() < run.ready->findings()) {
                         run.tracks = std::move(retry);

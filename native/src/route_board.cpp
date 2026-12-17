@@ -338,17 +338,54 @@ int Board::ground_under(std::size_t layer, Point at) const {
     return region ? static_cast<int>(*region) + 1 : -1;
 }
 
+void Board::ensure_void_cache() const {
+    void_nets_.assign(rules.layers.size(), {});
+    bool any_voids = false;
+    for (std::size_t layer = 0; layer < rules.layers.size(); ++layer) {
+        const std::vector<Box>& voids = rules.layers[layer].voids;
+        if (voids.empty()) continue;
+        void_nets_[layer].resize(voids.size());
+        any_voids = true;
+    }
+    if (any_voids) {
+        for (const Item& item : fixed) {
+            if (item.kind != ItemKind::pad) continue;
+            const Box bound = item.shape.bound();
+            const Point centre{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
+            for (std::size_t layer = 0; layer < rules.layers.size(); ++layer) {
+                const std::vector<Box>& voids = rules.layers[layer].voids;
+                for (std::size_t v = 0; v < voids.size(); ++v) {
+                    const Box& box = voids[v];
+                    if (centre.x >= box.x0 && centre.x <= box.x1 && centre.y >= box.y0 && centre.y <= box.y1)
+                        void_nets_[layer][v].push_back(item.net);
+                }
+            }
+        }
+        for (std::size_t layer = 0; layer < rules.layers.size(); ++layer) {
+            for (std::vector<int>& vn : void_nets_[layer]) {
+                std::sort(vn.begin(), vn.end());
+                vn.erase(std::unique(vn.begin(), vn.end()), vn.end());
+            }
+        }
+    }
+    void_cache_fixed_ = fixed.size();
+    void_cache_ready_ = true;
+}
+
 bool Board::gap_holds(std::size_t layer, Point at, int net) const {
     const std::optional<std::size_t> plane = reference_of(layer);
     if (!plane) return false;
-    for (const Box& box : rules.layers[*plane].voids) {
+    const std::vector<Box>& voids = rules.layers[*plane].voids;
+    if (voids.empty()) return false;
+    if (!void_cache_ready_ || void_cache_fixed_ != fixed.size() ||
+        void_nets_.size() != rules.layers.size() || void_nets_[*plane].size() != voids.size()) {
+        ensure_void_cache();
+    }
+    for (std::size_t v = 0; v < voids.size(); ++v) {
+        const Box& box = voids[v];
         if (at.x < box.x0 || at.x > box.x1 || at.y < box.y0 || at.y > box.y1) continue;
-        for (const Item& item : fixed) {
-            if (item.kind != ItemKind::pad || item.net != net) continue;
-            const Box bound = item.shape.bound();
-            const Point centre{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
-            if (centre.x >= box.x0 && centre.x <= box.x1 && centre.y >= box.y0 && centre.y <= box.y1) return true;
-        }
+        const std::vector<int>& vn = void_nets_[*plane][v];
+        if (std::binary_search(vn.begin(), vn.end(), net)) return true;
     }
     return false;
 }
@@ -404,6 +441,7 @@ void Board::validate() const {
             }
         }
     }
+    ensure_void_cache();
 }
 
 Item track(const Board& board, int net, std::size_t layer, Point from, Point to) {

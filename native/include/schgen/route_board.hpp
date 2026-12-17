@@ -170,6 +170,12 @@ struct Board {
     bool gap_holds(std::size_t layer, Point at, int net) const;
     void validate() const;
     bool routable(int net, std::size_t layer) const;
+
+private:
+    void ensure_void_cache() const;
+    mutable std::size_t void_cache_fixed_ = 0;
+    mutable bool void_cache_ready_ = false;
+    mutable std::vector<std::vector<std::vector<int>>> void_nets_;
 };
 
 Item track(const Board& board, int net, std::size_t layer, Point from, Point to);
