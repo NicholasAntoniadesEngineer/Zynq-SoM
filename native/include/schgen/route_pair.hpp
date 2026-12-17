@@ -21,7 +21,7 @@ inline constexpr NamedConstant pair_flat{"pair_flat", 3, "track widths", "source
     "length of the straight parts of a length-matching bump and between two bumps: 'the length of serpentine must be at least 3xW or 3xRPH, whichever is larger' (TI SNLA426 section 17, read 2026-11-28); on the stack-ups in use the track is wider than its height over the plane. The bump stands out by one pair gap, the smallest step that the text of neither TI note sizes"};
 inline constexpr NamedConstant spine_retries{"spine_retries", 3, "tries", "policy",
     "times route_pair may search for an alternate coupled spine endpoint when the breakout from the pads to the chosen spine end fails or exceeds the uncoupled detour limit, spurning each failed spine endpoint within pair_spurn_radius so the next attempt picks the open side of the pads"};
-inline constexpr NamedConstant pair_tap_span{"pair_tap_span", 2500000, "nm", "policy",
+inline constexpr NamedConstant pair_tap_span{"pair_tap_span", 6350000, "nm", "policy",
     "maximum span length for a secondary termination or ESD tap in a multi-terminal differential pair to drop directly onto the already-laid coupled trunk as a short matched breakout when no separate coupled spine fits"};
 inline constexpr NamedConstant pair_bump_cap{"pair_bump_cap", 2, "pair gaps", "policy",
     "initial cap on differential-pair length-matching meander height in multiples of pair gap so clean low-profile meanders are tried before wider excursions up to pair_flat"};

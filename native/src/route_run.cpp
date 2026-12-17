@@ -83,7 +83,9 @@ constexpr NamedConstant outer_surface_probe_budget{"outer_surface_probe_budget",
     "bounded lattice probe budget for preferring outer copper on track-routed bulk rails before falling back to multi-layer routing"};
 constexpr NamedConstant via_cluster_span_mult{"via_cluster_span_mult", 4, "ratio", "policy",
     "pad-plus-hole-spacing multiplier defining the spatial clustering radius for multi-via gang PourGuard admission in commit"};
-[[maybe_unused]] constexpr std::array route_run_local_registry{small_pad_gang_span, small_pad_escape_reach, small_pad_escape_sites, caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, low_current_tap_amps, micro_weld_tol, pad_graze_snap_tol, pad_interior_inset, vip_min_inset, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, hot_loop_bridge_min_track, surface_bridge_max_len, surface_bridge_detour_ratio, surface_bridge_detour_slack, t_junction_max_cos, acute_hairpin_min_cos, hairpin_vertex_tol, outer_surface_probe_budget, via_cluster_span_mult};
+constexpr NamedConstant small_pad_linear_gang_max{"small_pad_linear_gang_max", 4, "vias", "policy",
+    "maximum gang via count for which small-pad escape also tries linear 1xN and Nx1 via-bundle shapes alongside compact grid shapes"};
+[[maybe_unused]] constexpr std::array route_run_local_registry{small_pad_gang_span, small_pad_escape_reach, small_pad_escape_sites, caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, low_current_tap_amps, micro_weld_tol, pad_graze_snap_tol, pad_interior_inset, vip_min_inset, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, hot_loop_bridge_min_track, surface_bridge_max_len, surface_bridge_detour_ratio, surface_bridge_detour_slack, t_junction_max_cos, acute_hairpin_min_cos, hairpin_vertex_tol, outer_surface_probe_budget, via_cluster_span_mult, small_pad_linear_gang_max};
 
 
 struct Terminal {
@@ -285,14 +287,23 @@ std::vector<PairSpan> pair_spans(const Board& board, const Job& one, const Job& 
         if (a.same_part != b.same_part) return a.same_part;
         return a.apart < b.apart;
     });
-    std::vector<char> used_one(one_active.size(), 0), used_two(two_active.size(), 0);
-    std::vector<std::pair<std::size_t, std::size_t>> matched;
-    const double max_apart = 2 * constants::breakout_reach.value;
-    for (const Match& cand : candidates) {
-        if (used_one[cand.first] || used_two[cand.second]) continue;
-        if (!cand.same_part && cand.apart > max_apart) continue;
-        used_one[cand.first] = used_two[cand.second] = 1;
-        matched.emplace_back(cand.first, cand.second);
+    const auto match_with_cap = [&](double max_apart) {
+        std::vector<char> used_one(one_active.size(), 0), used_two(two_active.size(), 0);
+        std::vector<std::pair<std::size_t, std::size_t>> out;
+        for (const Match& cand : candidates) {
+            if (used_one[cand.first] || used_two[cand.second]) continue;
+            if (!cand.same_part && cand.apart > max_apart) continue;
+            used_one[cand.first] = used_two[cand.second] = 1;
+            out.emplace_back(cand.first, cand.second);
+        }
+        return out;
+    };
+    const double strict_apart = (one_active.size() > 2 && two_active.size() > 2)
+                                    ? 2.0 * constants::pair_reach.value
+                                    : 2.0 * constants::breakout_reach.value;
+    std::vector<std::pair<std::size_t, std::size_t>> matched = match_with_cap(strict_apart);
+    if (matched.size() < 2 && strict_apart < 2.0 * constants::breakout_reach.value) {
+        matched = match_with_cap(2.0 * constants::breakout_reach.value);
     }
     if (matched.size() < 2) return {};
     std::vector<Point> mids;
@@ -339,6 +350,46 @@ std::vector<PairSpan> pair_spans(const Board& board, const Job& one, const Job& 
 std::size_t pads_named(const Board& board, const Item& pad) {
     if (pad.kind != ItemKind::pad) return 0;
     return static_cast<std::size_t>(std::count_if(board.fixed.begin(), board.fixed.end(), [&](const Item& item) { return item.kind == ItemKind::pad && item.owner == pad.owner; }));
+}
+
+struct NetBalance {
+    double fed = 0.0;
+    double drawn = 0.0;
+    double max_feed = 0.0;
+    double whole = 0.0;
+    bool balanced = true;
+    double load_floor = 0.0;
+};
+
+NetBalance balance_of(const Board& board, const Job& job, std::vector<double>* fed_of = nullptr,
+                      std::vector<double>* drawn_of = nullptr, std::vector<double>* carried = nullptr) {
+    if (fed_of) fed_of->assign(job.terminals.size(), 0.0);
+    if (drawn_of) drawn_of->assign(job.terminals.size(), 0.0);
+    if (carried) carried->assign(job.terminals.size(), 0.0);
+    NetBalance out;
+    for (std::size_t index = 0; index < job.terminals.size(); ++index) {
+        double into = 0.0, away = 0.0;
+        for (const std::size_t id : job.terminals[index].items) {
+            const BranchNode node = branch_node(board, board.fixed[id], pads_named(board, board.fixed[id]));
+            into += node.fed;
+            away += node.drawn;
+        }
+        if (fed_of) (*fed_of)[index] = into;
+        if (drawn_of) (*drawn_of)[index] = away;
+        if (carried) (*carried)[index] = std::max(into, away);
+        out.fed += into;
+        out.drawn += away;
+        out.max_feed = std::max(out.max_feed, into);
+    }
+    const double ratio = out.drawn > 0.0 ? out.fed / out.drawn : 0.0;
+    const double copies = std::round(ratio);
+    const bool ored = out.drawn > 0.0 && copies >= constants::ored_sources_min.value &&
+                      std::abs(ratio - copies) <= constants::balance_slack.value * copies &&
+                      out.max_feed <= out.drawn * (1.0 + constants::balance_slack.value);
+    out.whole = ored ? out.drawn : std::max(out.fed, out.drawn);
+    out.balanced = ored || std::abs(out.fed - out.drawn) <= constants::balance_slack.value * out.whole;
+    out.load_floor = (!out.balanced && out.whole > 0.0) ? out.whole : 0.0;
+    return out;
 }
 
 struct Load {
@@ -2179,32 +2230,15 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
         std::vector<char> joined(job.terminals.size(), 0);
         const std::vector<std::vector<std::size_t>>& stubbed = state.stubs;
         if (state.sensed.size() != job.terminals.size()) state.sensed.assign(job.terminals.size(), {});
-        std::vector<double> fed_of(job.terminals.size(), 0);
-        std::vector<double> drawn_of(job.terminals.size(), 0);
-        std::vector<double> carried(job.terminals.size(), 0);
-        double fed = 0, drawn = 0, max_feed = 0;
-        for (std::size_t index = 0; index < job.terminals.size(); ++index) {
-            double into = 0, out = 0;
-            for (const std::size_t id : job.terminals[index].items) {
-                const BranchNode node = branch_node(world.board(), world.board().fixed[id], pads_named(world.board(), world.board().fixed[id]));
-                into += node.fed;
-                out += node.drawn;
-            }
-            fed_of[index] = into;
-            drawn_of[index] = out;
-            carried[index] = std::max(into, out);
-            fed += into;
-            drawn += out;
-            max_feed = std::max(max_feed, into);
-        }
-        const double ratio = drawn > 0 ? fed / drawn : 0;
-        const double copies = std::round(ratio);
-        const bool ored = drawn > 0 && copies >= constants::ored_sources_min.value &&
-                          std::abs(ratio - copies) <= constants::balance_slack.value * copies &&
-                          max_feed <= drawn * (1 + constants::balance_slack.value);
-        const double whole = ored ? drawn : std::max(fed, drawn);
-        const bool balanced = ored || std::abs(fed - drawn) <= constants::balance_slack.value * whole;
-        const double load_floor = (!balanced && whole > 0.0) ? whole : 0.0;
+        std::vector<double> fed_of;
+        std::vector<double> drawn_of;
+        std::vector<double> carried;
+        const NetBalance bal = balance_of(world.board(), job, &fed_of, &drawn_of, &carried);
+        const double fed = bal.fed;
+        const double drawn = bal.drawn;
+        const double whole = bal.whole;
+        const bool balanced = bal.balanced;
+        const double load_floor = bal.load_floor;
         std::size_t taken = 0, root = job.terminals.size();
         std::vector<std::size_t> sense_order;
         for (std::size_t index = 0; index < job.terminals.size(); ++index) {
@@ -2893,6 +2927,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             if (!laid) {
                 through.narrowest = true;
                 through.allow_single_bulk_via = false;
+                through.min_track = std::min(through.min_track, setup.search.min_track);
                 goals_now = goals_for(through.amps);
                 SearchResult slim = seek(through);
                 const bool spent = found.exhausted;
@@ -2931,18 +2966,19 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     return std::max(s.amps > 0.0 ? vias_for(s.amps, vk.drill) : std::size_t{1},
                                     s_bulk_gang ? static_cast<std::size_t>(constants::bulk_rail_min_vias.value) : std::size_t{1});
                 };
-                const auto try_small_pad_escape = [&](const SearchSetup& esc_loaded) {
+                const auto try_small_pad_escape = [&](SearchSetup esc_loaded) {
                     const std::size_t gang_need = gang_need_for(esc_loaded);
                     if (gang_need < 2) return;
+                    esc_loaded.min_track = std::min(esc_loaded.min_track, setup.search.min_track);
                     const Nm small_lim = static_cast<Nm>(small_pad_gang_span.value);
-                    const auto find_small_outer_pad = [&](const std::vector<std::size_t>& group_ids, std::size_t& out_face, Point& out_pt) {
+                    const auto find_outer_pad = [&](const std::vector<std::size_t>& group_ids, bool require_small, std::size_t& out_face, Point& out_pt) {
                         for (const std::size_t gid : group_ids) {
                             if (!world.present(gid)) continue;
                             const Item& it = world.item(gid);
                             if (it.kind != ItemKind::pad || it.first != it.last) continue;
                             if (it.first != 0 && it.first + 1 != b.rules.layers.size()) continue;
                             const Box pb = it.shape.bound();
-                            if (std::min(pb.x1 - pb.x0, pb.y1 - pb.y0) < small_lim) {
+                            if (!require_small || std::min(pb.x1 - pb.x0, pb.y1 - pb.y0) < small_lim) {
                                 out_face = it.first;
                                 out_pt = centre_of(it);
                                 return true;
@@ -2953,9 +2989,32 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     const std::vector<std::size_t> capable_tree = goals_for(esc_loaded.amps);
                     std::size_t ends_face = 0, tree_face = 0;
                     Point ends_pt{}, tree_pt{};
-                    const bool small_ends = find_small_outer_pad(ends, ends_face, ends_pt);
-                    const bool small_tree = find_small_outer_pad(capable_tree, tree_face, tree_pt);
+                    const bool small_ends = find_outer_pad(ends, true, ends_face, ends_pt);
+                    const bool small_tree = find_outer_pad(capable_tree, true, tree_face, tree_pt);
+                    const auto layer_mask_of = [&](const std::vector<std::size_t>& ids) {
+                        std::vector<char> has(b.rules.layers.size(), 0);
+                        for (const std::size_t id : ids) {
+                            if (!world.present(id)) continue;
+                            const Item& it = world.item(id);
+                            if (it.kind == ItemKind::keepout || it.sense) continue;
+                            for (std::size_t l = it.first; l <= it.last && l < has.size(); ++l)
+                                if (b.rules.layers[l].kind == LayerKind::signal && b.routable(job.net, l)) has[l] = 1;
+                        }
+                        return has;
+                    };
+                    const std::vector<char> ends_layers = layer_mask_of(ends);
+                    const std::vector<char> tree_layers = layer_mask_of(capable_tree);
+                    bool shares_copper_layer = false;
+                    for (std::size_t l = 0; l < b.rules.layers.size(); ++l) {
+                        if (ends_layers[l] && tree_layers[l]) {
+                            shares_copper_layer = true;
+                            break;
+                        }
+                    }
+                    const bool cross_layer_gang = !shares_copper_layer;
                     if (small_ends || small_tree) {
+                        const bool prev_walled = walled;
+                        const bool prev_fenced = fenced;
                         SearchSetup planar = esc_loaded;
                         planar.surface = true;
                         planar.narrowest = true;
@@ -2964,213 +3023,254 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                         if (settle(planar, p_res)) {
                             found = std::move(p_res);
                             laid = true;
+                        } else {
+                            walled = prev_walled;
+                            fenced = prev_fenced;
                         }
                     }
-                    if (!laid && (small_ends || small_tree) && b.rules.layers.size() >= 2) {
-                        const bool escape_ends = small_ends;
-                        const std::size_t pad_face = escape_ends ? ends_face : tree_face;
-                        const Point pad_pt = escape_ends ? ends_pt : tree_pt;
-                        const std::vector<std::size_t>& small_side = escape_ends ? ends : capable_tree;
-                        const std::vector<std::size_t>& far_side = escape_ends ? capable_tree : ends;
-                        Point far_pt = job.terminals[pick].centre;
-                        for (const std::size_t fid : far_side)
-                            if (world.present(fid)) {
-                                far_pt = centre_of(world.item(fid));
-                                break;
-                            }
-                        std::vector<std::size_t> target_layers;
-                        const std::size_t opp_outer = pad_face == 0 ? b.rules.layers.size() - 1 : std::size_t{0};
-                        if (opp_outer != pad_face && b.routable(job.net, opp_outer)) target_layers.push_back(opp_outer);
-                        for (std::size_t l = 0; l < b.rules.layers.size(); ++l)
-                            if (l != pad_face && l != opp_outer && b.rules.layers[l].kind == LayerKind::signal && b.routable(job.net, l))
-                                target_layers.push_back(l);
-                        std::size_t total_hubs_tried = 0;
-                        const std::size_t max_total_hubs = static_cast<std::size_t>(constants::escape_max_total_hubs.value);
-                        for (const std::size_t dst_layer : target_layers) {
-                            if (laid || total_hubs_tried >= max_total_hubs) break;
-                            std::size_t exhausted_hubs_on_layer = 0;
+                    const bool outer_ends = small_ends || (cross_layer_gang && find_outer_pad(ends, false, ends_face, ends_pt));
+                    const bool outer_tree = small_tree || (cross_layer_gang && find_outer_pad(capable_tree, false, tree_face, tree_pt));
+                    if (!laid && (outer_ends || outer_tree) && b.rules.layers.size() >= 2) {
+                        std::vector<bool> sides;
+                        if (outer_ends && outer_tree) {
+                            sides = {true, false};
+                        } else if (outer_ends) {
+                            sides = {true};
+                        } else {
+                            sides = {false};
+                        }
+                        for (const bool escape_ends : sides) {
+                            if (laid) break;
+                            const std::size_t pad_face = escape_ends ? ends_face : tree_face;
+                            const Point pad_pt = escape_ends ? ends_pt : tree_pt;
+                            const std::vector<std::size_t>& small_side = escape_ends ? ends : capable_tree;
+                            const std::vector<std::size_t>& far_side = escape_ends ? capable_tree : ends;
+                            Point far_pt = job.terminals[pick].centre;
+                            for (const std::size_t fid : far_side)
+                                if (world.present(fid)) {
+                                    far_pt = centre_of(world.item(fid));
+                                    break;
+                                }
+                            std::vector<std::size_t> target_layers;
+                            const std::size_t opp_outer = pad_face == 0 ? b.rules.layers.size() - 1 : std::size_t{0};
+                            if (opp_outer != pad_face && b.routable(job.net, opp_outer)) target_layers.push_back(opp_outer);
+                            for (std::size_t l = 0; l < b.rules.layers.size(); ++l)
+                                if (l != pad_face && l != opp_outer && b.rules.layers[l].kind == LayerKind::signal && b.routable(job.net, l))
+                                    target_layers.push_back(l);
                             const std::size_t cols = static_cast<std::size_t>(std::ceil(std::sqrt(static_cast<double>(gang_need))));
                             const std::size_t rows = (gang_need + cols - 1) / cols;
-                            const double v_pitch = static_cast<double>(vk.drill + b.rules.hole_spacing);
-                            std::vector<Point> offsets;
-                            for (std::size_t vi = 0; vi < gang_need; ++vi) {
-                                const double ax = (static_cast<double>(vi % cols) - static_cast<double>(cols - 1) / 2.0) * v_pitch;
-                                const double ay = (static_cast<double>(vi / cols) - static_cast<double>(rows - 1) / 2.0) * v_pitch;
-                                offsets.push_back({static_cast<Nm>(std::llround(ax)), static_cast<Nm>(std::llround(ay))});
-                            }
-                            const Nm w_pad = std::max({nc.track, net_entry.min_track, esc_loaded.min_track,
-                                                       b.rules.layers[pad_face].copper > 0 ? width_for(esc_loaded.amps, b.rules.layers[pad_face].copper, false) : Nm{0}});
-                            const Nm w_dst = std::max({nc.track, net_entry.min_track, esc_loaded.min_track,
-                                                       b.rules.layers[dst_layer].copper > 0 ? width_for(esc_loaded.amps, b.rules.layers[dst_layer].copper, dst_layer > 0 && dst_layer + 1 < b.rules.layers.size()) : Nm{0}});
-                            const Nm r_pad = std::max((w_pad + 1) / 2, vk.pad / 2);
-                            const Nm r_dst = std::max((w_dst + 1) / 2, vk.pad / 2);
-                            const Nm dam = static_cast<Nm>(constants::pad_mask_dam.value);
-                            const Nm vip_in = esc_loaded.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : Nm{0};
-                            const Nm scan_step = std::max(setup.search.pitch * 2, vk.pad);
-                            const Nm max_esc = static_cast<Nm>(small_pad_escape_reach.value);
-                            struct BundleCand {
-                                double score = 0;
-                                Point hub{};
+                            std::vector<std::pair<std::size_t, std::size_t>> shapes;
+                            const auto add_shape = [&](std::size_t c, std::size_t r) {
+                                for (const auto& s : shapes)
+                                    if (s.first == c && s.second == r) return;
+                                shapes.emplace_back(c, r);
                             };
-                            const auto try_ring = [&](Nm min_r, Nm max_r, Nm step_nm, bool exclusive_min, std::size_t site_cap) {
-                                std::vector<BundleCand> cands;
-                                const std::int64_t span_n = max_r / std::max<Nm>(1, step_nm);
-                                for (std::int64_t gy = -span_n; gy <= span_n; ++gy)
-                                    for (std::int64_t gx = -span_n; gx <= span_n; ++gx) {
-                                        if (gx == 0 && gy == 0) continue;
-                                        const Point hub{pad_pt.x + static_cast<Nm>(gx) * step_nm, pad_pt.y + static_cast<Nm>(gy) * step_nm};
-                                        const double d_pad = length_of(pad_pt, hub);
-                                        if ((exclusive_min ? d_pad <= static_cast<double>(min_r) : d_pad < static_cast<double>(min_r)) ||
-                                            d_pad > static_cast<double>(max_r))
-                                            continue;
-                                        bool ok = true;
-                                        std::vector<Item> gang_vias;
-                                        gang_vias.reserve(offsets.size());
-                                        for (const Point& off : offsets) {
-                                            const Point vp{hub.x + off.x, hub.y + off.y};
-                                            const Item v_it = via(b, job.net, vp);
-                                            if (!within(v_it.shape, b.outline, b.rules.edge_clearance) || world.conflict(v_it) ||
-                                                !world.has_pad_mask_dam(v_it, dam, vip_in) || !via_vip_inset_ok(world, v_it)) {
-                                                ok = false;
-                                                break;
-                                            }
-                                            gang_vias.push_back(v_it);
-                                            if (vp != hub) {
-                                                const Item sp1{ItemKind::track, job.net, pad_face, pad_face, capsule(hub, vp, r_pad), 0, {}, 0};
-                                                const Item sp2{ItemKind::track, job.net, dst_layer, dst_layer, capsule(hub, vp, r_dst), 0, {}, 0};
-                                                if (!within(sp1.shape, b.outline, b.rules.edge_clearance) || world.conflict(sp1) || track_crosses_split(b, sp1) ||
-                                                    !within(sp2.shape, b.outline, b.rules.edge_clearance) || world.conflict(sp2) || track_crosses_split(b, sp2)) {
+                            if (gang_need < static_cast<std::size_t>(small_pad_linear_gang_max.value)) {
+                                add_shape(gang_need, 1);
+                                add_shape(1, gang_need);
+                                add_shape(cols, rows);
+                            } else {
+                                add_shape(cols, rows);
+                                add_shape(rows, cols);
+                                if (gang_need <= static_cast<std::size_t>(small_pad_linear_gang_max.value)) {
+                                    add_shape(gang_need, 1);
+                                    add_shape(1, gang_need);
+                                }
+                            }
+                            const double v_pitch = static_cast<double>(vk.drill + b.rules.hole_spacing);
+                            std::size_t total_hubs_tried = 0;
+                            const std::size_t max_total_hubs = static_cast<std::size_t>(constants::escape_max_total_hubs.value);
+                            for (const std::size_t dst_layer : target_layers) {
+                                if (laid || total_hubs_tried >= max_total_hubs) break;
+                                std::size_t exhausted_hubs_on_layer = 0;
+                                const Nm w_pad = std::max({nc.track, net_entry.min_track, esc_loaded.min_track,
+                                                           b.rules.layers[pad_face].copper > 0 ? width_for(esc_loaded.amps, b.rules.layers[pad_face].copper, false) : Nm{0}});
+                                const Nm w_dst = std::max({nc.track, net_entry.min_track, esc_loaded.min_track,
+                                                           b.rules.layers[dst_layer].copper > 0 ? width_for(esc_loaded.amps, b.rules.layers[dst_layer].copper, dst_layer > 0 && dst_layer + 1 < b.rules.layers.size()) : Nm{0}});
+                                const Nm r_pad = std::max((w_pad + 1) / 2, vk.pad / 2);
+                                const Nm r_dst = std::max((w_dst + 1) / 2, vk.pad / 2);
+                                const Nm dam = static_cast<Nm>(constants::pad_mask_dam.value);
+                                const Nm vip_in = esc_loaded.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : Nm{0};
+                                const Nm scan_step = std::max(setup.search.pitch * 2, vk.pad);
+                                const Nm max_esc = static_cast<Nm>(small_pad_escape_reach.value);
+                                struct BundleCand {
+                                    double score = 0;
+                                    Point hub{};
+                                };
+                                const auto try_ring = [&](Nm min_r, Nm max_r, Nm step_nm, bool exclusive_min, std::size_t site_cap,
+                                                          const std::vector<Point>& offsets) {
+                                    std::vector<BundleCand> cands;
+                                    const std::int64_t span_n = max_r / std::max<Nm>(1, step_nm);
+                                    for (std::int64_t gy = -span_n; gy <= span_n; ++gy)
+                                        for (std::int64_t gx = -span_n; gx <= span_n; ++gx) {
+                                            if (gx == 0 && gy == 0) continue;
+                                            const Point hub{pad_pt.x + static_cast<Nm>(gx) * step_nm, pad_pt.y + static_cast<Nm>(gy) * step_nm};
+                                            const double d_pad = length_of(pad_pt, hub);
+                                            if ((exclusive_min ? d_pad <= static_cast<double>(min_r) : d_pad < static_cast<double>(min_r)) ||
+                                                d_pad > static_cast<double>(max_r))
+                                                continue;
+                                            bool ok = true;
+                                            std::vector<Item> gang_vias;
+                                            gang_vias.reserve(offsets.size());
+                                            for (const Point& off : offsets) {
+                                                const Point vp{hub.x + off.x, hub.y + off.y};
+                                                const Item v_it = via(b, job.net, vp);
+                                                if (!within(v_it.shape, b.outline, b.rules.edge_clearance) || world.conflict(v_it) ||
+                                                    !world.has_pad_mask_dam(v_it, dam, vip_in) || !via_vip_inset_ok(world, v_it)) {
                                                     ok = false;
                                                     break;
                                                 }
+                                                gang_vias.push_back(v_it);
+                                                if (vp != hub) {
+                                                    const Item sp1{ItemKind::track, job.net, pad_face, pad_face, capsule(hub, vp, r_pad), 0, {}, 0};
+                                                    const Item sp2{ItemKind::track, job.net, dst_layer, dst_layer, capsule(hub, vp, r_dst), 0, {}, 0};
+                                                    if (!within(sp1.shape, b.outline, b.rules.edge_clearance) || world.conflict(sp1) || track_crosses_split(b, sp1) ||
+                                                        !within(sp2.shape, b.outline, b.rules.edge_clearance) || world.conflict(sp2) || track_crosses_split(b, sp2)) {
+                                                        ok = false;
+                                                        break;
+                                                    }
+                                                }
                                             }
+                                            if (ok && world.pours_admit_group(gang_vias)) cands.push_back({d_pad + length_of(hub, far_pt) / 2.0, hub});
                                         }
-                                        if (ok && world.pours_admit_group(gang_vias)) cands.push_back({d_pad + length_of(hub, far_pt) / 2.0, hub});
+                                    std::sort(cands.begin(), cands.end(), [](const BundleCand& a, const BundleCand& b_c) { return a.score < b_c.score; });
+                                    std::vector<Point> picked_hubs;
+                                    for (const BundleCand& bc : cands) {
+                                        if (picked_hubs.size() >= site_cap) break;
+                                        if (std::any_of(picked_hubs.begin(), picked_hubs.end(), [&](Point h) { return length_of(h, bc.hub) < 2.0 * static_cast<double>(vk.pad); }))
+                                            continue;
+                                        picked_hubs.push_back(bc.hub);
                                     }
-                                std::sort(cands.begin(), cands.end(), [](const BundleCand& a, const BundleCand& b_c) { return a.score < b_c.score; });
-                                std::vector<Point> picked_hubs;
-                                for (const BundleCand& bc : cands) {
-                                    if (picked_hubs.size() >= site_cap) break;
-                                    if (std::any_of(picked_hubs.begin(), picked_hubs.end(), [&](Point h) { return length_of(h, bc.hub) < 2.0 * static_cast<double>(vk.pad); }))
-                                        continue;
-                                    picked_hubs.push_back(bc.hub);
-                                }
-                                for (const Point hub : picked_hubs) {
-                                    if (total_hubs_tried >= max_total_hubs || exhausted_hubs_on_layer >= 2) break;
-                                    ++total_hubs_tried;
-                                    const std::size_t esc_mark = world.mark();
-                                    std::vector<std::size_t> bundle_ids;
-                                    double bundle_len = 0.0;
-                                    Nm bundle_least = 0;
-                                    bool bundle_ok = true;
-                                    std::vector<Item> bundle_vias;
-                                    bundle_vias.reserve(offsets.size());
-                                    for (const Point& off : offsets) {
-                                        const Point vp{hub.x + off.x, hub.y + off.y};
-                                        if (vp != hub) {
-                                            const Item sp1{ItemKind::track, job.net, pad_face, pad_face, capsule(hub, vp, r_pad), 0, {}, 0};
-                                            const Item sp2{ItemKind::track, job.net, dst_layer, dst_layer, capsule(hub, vp, r_dst), 0, {}, 0};
-                                            if (world.conflict(sp1) || world.conflict(sp2)) {
+                                    for (const Point hub : picked_hubs) {
+                                        if (total_hubs_tried >= max_total_hubs || exhausted_hubs_on_layer >= 2) break;
+                                        ++total_hubs_tried;
+                                        const std::size_t esc_mark = world.mark();
+                                        std::vector<std::size_t> bundle_ids;
+                                        double bundle_len = 0.0;
+                                        Nm bundle_least = 0;
+                                        bool bundle_ok = true;
+                                        std::vector<Item> bundle_vias;
+                                        bundle_vias.reserve(offsets.size());
+                                        for (const Point& off : offsets) {
+                                            const Point vp{hub.x + off.x, hub.y + off.y};
+                                            if (vp != hub) {
+                                                const Item sp1{ItemKind::track, job.net, pad_face, pad_face, capsule(hub, vp, r_pad), 0, {}, 0};
+                                                const Item sp2{ItemKind::track, job.net, dst_layer, dst_layer, capsule(hub, vp, r_dst), 0, {}, 0};
+                                                if (world.conflict(sp1) || world.conflict(sp2)) {
+                                                    bundle_ok = false;
+                                                    break;
+                                                }
+                                                bundle_ids.push_back(world.add(sp1));
+                                                bundle_ids.push_back(world.add(sp2));
+                                                bundle_len += 2.0 * length_of(hub, vp);
+                                                const Nm lw = 2 * std::min(r_pad, r_dst);
+                                                bundle_least = bundle_least == 0 ? lw : std::min(bundle_least, lw);
+                                            }
+                                            const Item v_it = via(b, job.net, vp);
+                                            if (world.conflict(v_it) || !world.via_connects_plane(v_it)) {
                                                 bundle_ok = false;
                                                 break;
                                             }
-                                            bundle_ids.push_back(world.add(sp1));
-                                            bundle_ids.push_back(world.add(sp2));
-                                            bundle_len += 2.0 * length_of(hub, vp);
-                                            const Nm lw = 2 * std::min(r_pad, r_dst);
-                                            bundle_least = bundle_least == 0 ? lw : std::min(bundle_least, lw);
+                                            bundle_vias.push_back(v_it);
                                         }
-                                        const Item v_it = via(b, job.net, vp);
-                                        if (world.conflict(v_it) || !world.via_connects_plane(v_it)) {
-                                            bundle_ok = false;
-                                            break;
-                                        }
-                                        bundle_vias.push_back(v_it);
-                                    }
-                                    if (bundle_ok && !world.pours_admit_group(bundle_vias)) bundle_ok = false;
-                                    if (bundle_ok) {
-                                        for (const Item& v_it : bundle_vias) {
-                                            if (world.conflict(v_it)) {
-                                                bundle_ok = false;
-                                                break;
+                                        if (bundle_ok && !world.pours_admit_group(bundle_vias)) bundle_ok = false;
+                                        if (bundle_ok) {
+                                            for (const Item& v_it : bundle_vias) {
+                                                if (world.conflict(v_it)) {
+                                                    bundle_ok = false;
+                                                    break;
+                                                }
+                                                bundle_ids.push_back(world.add(v_it));
                                             }
-                                            bundle_ids.push_back(world.add(v_it));
                                         }
-                                    }
-                                    if (!bundle_ok) {
-                                        world.rollback(esc_mark);
-                                        continue;
-                                    }
-                                    SearchSetup esc_s = esc_loaded;
-                                    esc_s.surface = true;
-                                    esc_s.narrowest = true;
-                                    esc_s.need_blockers = false;
-                                    esc_s.budget = std::min(esc_s.budget, static_cast<std::size_t>(constants::probe_budget.value));
-                                    esc_s.margin = std::min(esc_s.margin, 2 * max_esc);
-                                    SearchResult leg1 = find_path(world, esc_s, job.net, small_side, bundle_ids);
-                                    opened += leg1.opened;
-                                    std::vector<std::size_t> leg1_ids;
-                                    Refusal ref1;
-                                    if (!leg1.path || !foreign(leg1).empty() || !commit(world, *leg1.path, leg1_ids, ref1)) {
-                                        world.rollback(esc_mark);
-                                        continue;
-                                    }
-                                    SearchSetup far_planar = esc_loaded;
-                                    far_planar.surface = true;
-                                    far_planar.narrowest = true;
-                                    far_planar.need_blockers = false;
-                                    far_planar.budget = std::min(far_planar.budget, static_cast<std::size_t>(constants::escape_leg_budget.value));
-                                    SearchResult leg2;
-                                    std::vector<std::size_t> leg2_ids;
-                                    bool leg2_ok = lay_jointly(world, far_planar, [&](const SearchSetup& wanted) {
-                                        SearchResult r = find_path(world, wanted, job.net, bundle_ids, far_side);
-                                        opened += r.opened;
-                                        return r;
-                                    }, leg2, false, leg2_ids, [&](const SearchResult& laid_res) { return foreign(laid_res).empty(); }, false, nullptr, load_floor, std::size_t{2});
-                                    if (!leg2_ok && !leg2.spurned && (!leg2.path || !foreign(leg2).empty())) {
-                                        leg2_ids.clear();
-                                        SearchSetup far_multi = esc_loaded;
-                                        far_multi.narrowest = true;
-                                        far_multi.need_blockers = false;
-                                        far_multi.budget = std::min(far_multi.budget, static_cast<std::size_t>(constants::escape_leg_budget.value));
-                                        leg2_ok = lay_jointly(world, far_multi, [&](const SearchSetup& wanted) {
+                                        if (!bundle_ok) {
+                                            world.rollback(esc_mark);
+                                            continue;
+                                        }
+                                        SearchSetup esc_s = esc_loaded;
+                                        esc_s.surface = true;
+                                        esc_s.narrowest = true;
+                                        esc_s.need_blockers = false;
+                                        esc_s.budget = std::min(esc_s.budget, static_cast<std::size_t>(constants::probe_budget.value));
+                                        esc_s.margin = std::min(esc_s.margin, 2 * max_esc);
+                                        SearchResult leg1 = find_path(world, esc_s, job.net, small_side, bundle_ids);
+                                        opened += leg1.opened;
+                                        std::vector<std::size_t> leg1_ids;
+                                        Refusal ref1;
+                                        if (!leg1.path || !foreign(leg1).empty() || !commit(world, *leg1.path, leg1_ids, ref1)) {
+                                            world.rollback(esc_mark);
+                                            continue;
+                                        }
+                                        SearchSetup far_planar = esc_loaded;
+                                        far_planar.surface = true;
+                                        far_planar.narrowest = true;
+                                        far_planar.need_blockers = false;
+                                        far_planar.budget = std::min(far_planar.budget, static_cast<std::size_t>(constants::escape_leg_budget.value));
+                                        SearchResult leg2;
+                                        std::vector<std::size_t> leg2_ids;
+                                        bool leg2_ok = lay_jointly(world, far_planar, [&](const SearchSetup& wanted) {
                                             SearchResult r = find_path(world, wanted, job.net, bundle_ids, far_side);
                                             opened += r.opened;
                                             return r;
                                         }, leg2, false, leg2_ids, [&](const SearchResult& laid_res) { return foreign(laid_res).empty(); }, false, nullptr, load_floor, std::size_t{2});
+                                        if (!leg2_ok && !leg2.spurned && (!leg2.path || !foreign(leg2).empty())) {
+                                            leg2_ids.clear();
+                                            SearchSetup far_multi = esc_loaded;
+                                            far_multi.narrowest = true;
+                                            far_multi.need_blockers = false;
+                                            far_multi.budget = std::min(far_multi.budget, static_cast<std::size_t>(constants::escape_leg_budget.value));
+                                            leg2_ok = lay_jointly(world, far_multi, [&](const SearchSetup& wanted) {
+                                                SearchResult r = find_path(world, wanted, job.net, bundle_ids, far_side);
+                                                opened += r.opened;
+                                                return r;
+                                            }, leg2, false, leg2_ids, [&](const SearchResult& laid_res) { return foreign(laid_res).empty(); }, false, nullptr, load_floor, std::size_t{2});
+                                        }
+                                        if (!leg2_ok || !leg2.path || !foreign(leg2).empty()) {
+                                            const bool leg2_exhausted = leg2.exhausted;
+                                            world.rollback(esc_mark);
+                                            if (leg2_exhausted && ++exhausted_hubs_on_layer >= 2) break;
+                                            continue;
+                                        }
+                                        std::vector<std::size_t> all_esc = bundle_ids;
+                                        all_esc.insert(all_esc.end(), leg1_ids.begin(), leg1_ids.end());
+                                        all_esc.insert(all_esc.end(), leg2_ids.begin(), leg2_ids.end());
+                                        if (!load_of(world, all_esc, BranchCluster::growing, load_floor).sound) {
+                                            world.rollback(esc_mark);
+                                            continue;
+                                        }
+                                        Path merged_path;
+                                        merged_path.length = bundle_len + leg1.path->length + leg2.path->length;
+                                        merged_path.vias = gang_need + leg1.path->vias + leg2.path->vias;
+                                        Nm lw = bundle_least;
+                                        for (const Nm cand_w : {leg1.path->least_width, leg2.path->least_width})
+                                            if (cand_w > 0) lw = lw == 0 ? cand_w : std::min(lw, cand_w);
+                                        merged_path.least_width = lw;
+                                        for (const std::size_t eid : all_esc) merged_path.items.push_back(world.item(eid));
+                                        found.path = std::move(merged_path);
+                                        added = std::move(all_esc);
+                                        laid = true;
+                                        return true;
                                     }
-                                    if (!leg2_ok || !leg2.path || !foreign(leg2).empty()) {
-                                        const bool leg2_exhausted = leg2.exhausted;
-                                        world.rollback(esc_mark);
-                                        if (leg2_exhausted && ++exhausted_hubs_on_layer >= 2) break;
-                                        continue;
+                                    return false;
+                                };
+                                const std::size_t max_sites = static_cast<std::size_t>(small_pad_escape_sites.value);
+                                for (const bool outer_ring : {false, true}) {
+                                    if (laid || total_hubs_tried >= max_total_hubs || exhausted_hubs_on_layer >= 2) break;
+                                    const Nm ring_min = outer_ring ? max_esc : vk.pad;
+                                    const Nm ring_max = outer_ring ? 2 * max_esc : max_esc;
+                                    const Nm ring_step = outer_ring ? 2 * scan_step : scan_step;
+                                    const std::size_t ring_cap = outer_ring ? std::max<std::size_t>(1, max_sites / 2) : max_sites;
+                                    for (const auto& [scols, srows] : shapes) {
+                                        if (laid || total_hubs_tried >= max_total_hubs || exhausted_hubs_on_layer >= 2) break;
+                                        std::vector<Point> offsets;
+                                        for (std::size_t vi = 0; vi < gang_need; ++vi) {
+                                            const double ax = (static_cast<double>(vi % scols) - static_cast<double>(scols - 1) / 2.0) * v_pitch;
+                                            const double ay = (static_cast<double>(vi / scols) - static_cast<double>(srows - 1) / 2.0) * v_pitch;
+                                            offsets.push_back({static_cast<Nm>(std::llround(ax)), static_cast<Nm>(std::llround(ay))});
+                                        }
+                                        try_ring(ring_min, ring_max, ring_step, outer_ring, ring_cap, offsets);
                                     }
-                                    std::vector<std::size_t> all_esc = bundle_ids;
-                                    all_esc.insert(all_esc.end(), leg1_ids.begin(), leg1_ids.end());
-                                    all_esc.insert(all_esc.end(), leg2_ids.begin(), leg2_ids.end());
-                                    if (!load_of(world, all_esc, BranchCluster::growing, load_floor).sound) {
-                                        world.rollback(esc_mark);
-                                        continue;
-                                    }
-                                    Path merged_path;
-                                    merged_path.length = bundle_len + leg1.path->length + leg2.path->length;
-                                    merged_path.vias = gang_need + leg1.path->vias + leg2.path->vias;
-                                    Nm lw = bundle_least;
-                                    for (const Nm cand_w : {leg1.path->least_width, leg2.path->least_width})
-                                        if (cand_w > 0) lw = lw == 0 ? cand_w : std::min(lw, cand_w);
-                                    merged_path.least_width = lw;
-                                    for (const std::size_t eid : all_esc) merged_path.items.push_back(world.item(eid));
-                                    found.path = std::move(merged_path);
-                                    added = std::move(all_esc);
-                                    laid = true;
-                                    return true;
                                 }
-                                return false;
-                            };
-                            const std::size_t max_sites = static_cast<std::size_t>(small_pad_escape_sites.value);
-                            if (!try_ring(vk.pad, max_esc, scan_step, false, max_sites) && !laid &&
-                                total_hubs_tried < max_total_hubs && exhausted_hubs_on_layer < 2) {
-                                try_ring(max_esc, 2 * max_esc, 2 * scan_step, true, std::max<std::size_t>(1, max_sites / 2));
                             }
                         }
                     }
@@ -10515,6 +10615,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
             laying += couple_spans[couple].size();
         }
     const std::size_t before_pairs = world.mark();
+    const std::size_t before_items = world.size();
+    std::vector<char> pre_present(before_items, 0);
+    for (std::size_t id = 0; id < before_items; ++id) pre_present[id] = world.present(id) ? 1 : 0;
     const std::vector<State> saved_pair_states = states;
     const std::vector<Lane> saved_lanes = setup.search.lanes;
     const auto restore_before_pairs = [&]() {
@@ -10530,29 +10633,94 @@ RunReport route_all(World& world, const RunSetup& stated) {
         states = saved_pair_states;
         setup.search.lanes = saved_lanes;
     };
+    struct BestPairSnapshot {
+        std::vector<std::size_t> removed_pre;
+        std::vector<std::pair<std::size_t, Item>> added_live;
+        std::vector<CoupleMade> made;
+        std::vector<State> states;
+        std::vector<Lane> lanes;
+        std::size_t round = 0;
+    };
+    const auto capture_snapshot = [&](std::size_t round_idx, const std::vector<CoupleMade>& cur_made) {
+        BestPairSnapshot snap;
+        for (std::size_t id = 0; id < before_items; ++id) {
+            if (pre_present[id] != 0 && !world.present(id)) snap.removed_pre.push_back(id);
+        }
+        for (std::size_t id = before_items; id < world.size(); ++id) {
+            if (world.present(id)) snap.added_live.emplace_back(id, world.item(id));
+        }
+        snap.made = cur_made;
+        snap.states = states;
+        snap.lanes = setup.search.lanes;
+        snap.round = round_idx;
+        return snap;
+    };
     std::vector<std::size_t> best_order = order;
     tell("pair_round 0 start (" + std::to_string(order.size()) + " pairs)");
     std::vector<CoupleMade> made = lay_pairs(order, true);
     std::size_t best = coupled_in(made);
+    std::size_t best_round = 0;
+    std::size_t last_round = 0;
+    std::optional<BestPairSnapshot> best_snap;
     tell("pair_round 0 done (" + std::to_string(best) + "/" + std::to_string(laying) + " spans)");
     std::vector<std::vector<std::size_t>> tried{order};
     for (std::size_t round = 1; round < static_cast<std::size_t>(constants::pair_rounds.value) && coupled_in(made) < laying; ++round) {
         std::stable_partition(order.begin(), order.end(), [&](std::size_t couple) { return !made[couple].all_coupled; });
         if (std::find(tried.begin(), tried.end(), order) != tried.end()) break;
         tried.push_back(order);
+        if (!best_snap) best_snap = capture_snapshot(0, made);
         restore_before_pairs();
         tell("pair_round " + std::to_string(round) + " start");
         made = lay_pairs(order, false);
+        last_round = round;
         ++report.pair_rounds;
-        tell("pair_round " + std::to_string(round) + " done (" + std::to_string(coupled_in(made)) + "/" + std::to_string(laying) + " spans)");
-        if (coupled_in(made) > best) {
-            best = coupled_in(made);
+        const std::size_t cur_coupled = coupled_in(made);
+        tell("pair_round " + std::to_string(round) + " done (" + std::to_string(cur_coupled) + "/" + std::to_string(laying) + " spans)");
+        if (cur_coupled > best) {
+            best = cur_coupled;
             best_order = order;
+            best_round = round;
+            if (best < laying) best_snap = capture_snapshot(round, made);
         }
     }
-    if (coupled_in(made) < best) {
+    if (last_round != best_round && best_snap) {
         restore_before_pairs();
-        made = lay_pairs(best_order, false);
+        for (const std::size_t id : best_snap->removed_pre) {
+            if (world.present(id)) world.remove(id);
+        }
+        std::unordered_map<std::size_t, std::size_t> id_map;
+        id_map.reserve(best_snap->added_live.size());
+        for (const auto& [old_id, item] : best_snap->added_live) id_map[old_id] = world.add(item);
+        const auto remap_id = [&](std::size_t& id) {
+            const auto it = id_map.find(id);
+            if (it != id_map.end()) id = it->second;
+        };
+        const auto remap_vec = [&](std::vector<std::size_t>& vec) {
+            for (std::size_t& id : vec) remap_id(id);
+        };
+        for (CoupleMade& cm : best_snap->made) {
+            for (PairResult& pr : cm.spans) {
+                remap_vec(pr.first_items);
+                remap_vec(pr.second_items);
+                remap_vec(pr.first_trunk);
+                remap_vec(pr.second_trunk);
+                for (auto& r : pr.runs) {
+                    remap_id(r[0]);
+                    remap_id(r[1]);
+                }
+            }
+        }
+        made = std::move(best_snap->made);
+        states = std::move(best_snap->states);
+        setup.search.lanes = std::move(best_snap->lanes);
+        for (std::size_t s = 0; s < states.size(); ++s) {
+            const bool changed = states[s].stubs != saved_pair_states[s].stubs ||
+                                 states[s].drops != saved_pair_states[s].drops ||
+                                 states[s].done != saved_pair_states[s].done;
+            if (changed) {
+                for (std::size_t t = 0; t < states[s].job.terminals.size(); ++t) keeper.invalidate(s, t);
+            }
+        }
     }
     for (const std::size_t couple : best_order) {
         State& one = states[couples[couple].first];
@@ -11428,7 +11596,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     std::vector<std::size_t> added;
                     Refusal refusal;
                     if (commit(world, *way, added, refusal)) {
-                        if (open.job.plane && leaning && !load_of(world, added).sound) {
+                        const double way_floor = open.job.plane ? 0.0 : balance_of(board, open.job).load_floor;
+                        const bool check_load = (open.job.plane && leaning) || !open.job.plane;
+                        if (check_load && !load_of(world, added, BranchCluster::growing, way_floor).sound) {
                             world.rollback(way_mark);
                         } else {
                             open.items.insert(open.items.end(), added.begin(), added.end());

@@ -1,8 +1,10 @@
 #include "schgen/rail_currents.hpp"
 
 #include "schgen/board_schematic.hpp"
+#include "schgen/named_constant.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iomanip>
 #include <set>
@@ -11,6 +13,10 @@
 
 namespace schgen {
 namespace {
+
+constexpr NamedConstant kcl_round_drift_limit{"kcl_round_drift_limit", 1e-4, "A", "policy",
+    "maximum 4-decimal rail-rounding quantization drift reconciled back to exact KCL feeder balance"};
+[[maybe_unused]] constexpr std::array rail_currents_local_registry{kcl_round_drift_limit};
 
 std::vector<std::string> pads_on(const PcbCheckInstance& part, const std::string& rail) {
     std::vector<std::string> pads;
@@ -83,11 +89,30 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
         const double total = entry.second;
         std::set<const PcbCheckInstance*> taken;
         std::vector<std::string> unplaced;
+        struct FeedEntry {
+            const PcbCheckInstance* part = nullptr;
+            std::string pin;
+            double share = 0.0;
+        };
+        std::vector<FeedEntry> feed_entries;
+        double rail_fed = 0.0;
+        double rail_drawn = 0.0;
         const auto share = [&](const PcbCheckInstance& part, double amps, const std::string& role) {
             const std::vector<std::string> pads = pads_on(part, rail);
             if (pads.empty() || amps == 0) return false;
             const std::vector<double> weights = pad_weights(part, pads);
-            for (std::size_t idx = 0; idx < pads.size(); ++idx) out.pins[part.ref + "." + pads[idx]] += amps * weights[idx];
+            if (amps > 0.0) {
+                rail_fed += amps;
+                for (std::size_t idx = 0; idx < pads.size(); ++idx) {
+                    const double pad_share = amps * weights[idx];
+                    const std::string pin_name = part.ref + "." + pads[idx];
+                    out.pins[pin_name] += pad_share;
+                    feed_entries.push_back({&part, pin_name, pad_share});
+                }
+            } else {
+                rail_drawn += -amps;
+                for (std::size_t idx = 0; idx < pads.size(); ++idx) out.pins[part.ref + "." + pads[idx]] += amps * weights[idx];
+            }
             balance[&part] += amps;
             taken.insert(&part);
             text << "    " << (amps > 0 ? "feeds " : "draws ") << std::abs(amps) << " A: " << part.ref << " (" << role << "), over " << pads.size() << " pads\n";
@@ -103,8 +128,10 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
                 for (const PcbCheckInstance& candidate : parts)
                     if (candidate.sheet == regulator.sheet && part_class_of(candidate) == PartClass::inductor && !pads_on(candidate, rail).empty() && shares_a_net(candidate, *part, rail))
                         coil = &candidate;
+                const std::size_t feed_before = feed_entries.size();
                 fed = share(coil ? *coil : *part, regulator.i_out, coil ? "inductor of a regulator" : "regulator output") || fed;
                 if (coil && !pads_on(*coil, rail).empty()) {
+                    for (std::size_t fi = feed_before; fi < feed_entries.size(); ++fi) feed_entries[fi].part = part;
                     balance[coil] -= regulator.i_out;
                     balance[part] += regulator.i_out;
                     std::set<std::string> sw_nets;
@@ -141,6 +168,7 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
                 const std::vector<double> weights = pad_weights(*load, pads);
                 for (std::size_t idx = 0; idx < pads.size(); ++idx) out.pins[load->ref + "." + pads[idx]] -= draw.amps * weights[idx];
                 balance[load] -= draw.amps;
+                rail_drawn += draw.amps;
                 taken.insert(load);
                 text << "    draws " << draw.amps << " A: " << load->ref << ", the part the draw on sheet " << draw.sheet << " names, over " << pads.size() << " pads\n";
             }
@@ -162,10 +190,12 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
                     unplaced.push_back(draw.sheet);
                     continue;
                 }
+                const double per_pad = draw.amps / static_cast<double>(pads);
                 for (const PcbCheckInstance* load : loads)
                     for (const std::string& pad : pads_on(*load, rail)) {
-                        out.pins[load->ref + "." + pad] -= draw.amps / static_cast<double>(pads);
-                        balance[load] -= draw.amps / static_cast<double>(pads);
+                        out.pins[load->ref + "." + pad] -= per_pad;
+                        balance[load] -= per_pad;
+                        rail_drawn += per_pad;
                     }
                 text << "    draws " << draw.amps << " A: sheet " << draw.sheet << ", shared equally by " << pads << " pads of " << loads.size() << " parts\n";
             }
@@ -184,6 +214,22 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
             else text << "    no pin is known to feed this rail (" << inlets.size() << " connectors on it); its copper is sized from the pins that draw\n";
         }
         for (const std::string& sheet : unplaced) text << "    the draw declared on sheet " << sheet << " has no pin to stand at\n";
+        if (unplaced.empty() && rail_fed > 0.0 && rail_drawn > 0.0) {
+            const double copies = std::max(1.0, std::round(rail_fed / rail_drawn));
+            const double target_feed = copies * rail_drawn;
+            const double drift = std::abs(rail_fed - target_feed);
+            if (drift > 0.0 && drift <= kcl_round_drift_limit.value * copies) {
+                const double scale = target_feed / rail_fed;
+                for (const FeedEntry& fe : feed_entries) {
+                    const double old_val = fe.share;
+                    const double new_val = old_val * scale;
+                    const double delta = new_val - old_val;
+                    out.pins[fe.pin] += delta;
+                    balance[fe.part] += delta;
+                }
+                text << "    reconciled feeder quantization drift: " << rail_fed << " A -> " << target_feed << " A\n";
+            }
+        }
     }
     text << "  " << ground << ", the return of every part: what a part draws from its rails, less what it feeds, comes back through its pads on " << ground << "\n";
     for (const PcbCheckInstance& part : parts) {
