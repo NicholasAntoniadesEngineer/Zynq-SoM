@@ -43,6 +43,7 @@ class PourGuard {
 public:
     PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare = true, const std::map<std::size_t, const Islands*>& prebuilt = {}, const std::map<int, double>& shares = {});
     bool admits(const Item& drilled);
+    bool admits_group(const std::vector<Item>& holes) const;
     bool quiet(const Item& drilled);
     bool holds(int net);
     bool guards(std::size_t layer, int net) const {
@@ -194,46 +195,51 @@ private:
         std::uint32_t loc_epoch = 0;
     };
 
-    void discover();
+    void discover() const;
     std::vector<PourLoad> loads_of(int net, bool routed) const;
     bool reland(Pour& pour, std::vector<char>& moved, std::vector<char>& pin_changed, bool& anchors_changed) const;
     void place(const Pour& pour, Judge& judge) const;
     void share(const Pour& pour, Judge& judge) const;
     bool touches(const Pour& pour, const Item& drilled) const;
-    bool settle(Pour& pour);
+    bool settle(Pour& pour) const;
     Tile& tile_of(Pour& pour, const Site& key) const;
-    void refresh(Pour& pour);
+    void refresh(Pour& pour) const;
     void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed, bool full_reset) const;
-    bool keeps(const Pour& pour, const std::vector<std::size_t>& cells);
-    bool keeps(const Pour& pour, const Item& drilled);
-    bool keeps_zero_reroute(const Pour& pour, const std::vector<std::size_t>& cells);
-    bool keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells);
-    bool keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups);
-    bool parallel_zero_reroute_safe(const Item& block);
-    void compute_via_caps(ParallelGroup& group, bool routed);
+    bool admits_single(const Item& drilled) const;
+    std::vector<std::size_t> pierced_unblocked(const Pour& pour, const Item& hole) const;
+    std::vector<std::size_t> pierced_unblocked_group(const Pour& pour, const std::vector<Item>& holes) const;
+    bool keeps(const Pour& pour, const std::vector<std::size_t>& cells) const;
+    bool keeps(const Pour& pour, const Item& drilled) const;
+    bool keeps_zero_reroute(const Pour& pour, const std::vector<std::size_t>& cells) const;
+    bool keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells) const;
+    template <typename CellsFn>
+    bool keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour) const;
+    bool keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups) const;
+    bool parallel_zero_reroute_safe(const Item& block) const;
+    void compute_via_caps(ParallelGroup& group, bool routed) const;
     void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
-    std::size_t count_crossing(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells);
-    std::size_t reroute_count(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, std::size_t widths, bool& whole);
-    std::size_t reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted);
+    std::size_t count_crossing(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells) const;
+    std::size_t reroute_count(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, std::size_t widths, bool& whole) const;
+    std::size_t reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted) const;
     void cut(const Pour& pour, Judge& judge) const;
     void label(Judge& judge) const;
-    void augment(const Pour& pour, Judge& judge, std::size_t goal);
+    void augment(const Pour& pour, Judge& judge, std::size_t goal) const;
 
     const World& world_;
     bool spare_ = false, verify_ = false;
     std::map<std::size_t, Islands> islands_;
     std::map<std::size_t, const Islands*> island_refs_;
-    std::vector<Pour> pours_;
-    std::vector<ParallelGroup> groups_;
+    mutable std::vector<Pour> pours_;
+    mutable std::vector<ParallelGroup> groups_;
     std::vector<std::string> lonely_;
-    std::size_t seen_ = 0;
-    std::vector<std::uint32_t> level_, stamps_, line_, dfs_path_;
-    std::vector<std::uint8_t> arc_;
-    std::uint32_t stamp_ = 0;
-    std::uint64_t parallel_epoch_ = 0;
+    mutable std::size_t seen_ = 0;
+    mutable std::vector<std::uint32_t> level_, stamps_, line_, dfs_path_;
+    mutable std::vector<std::uint8_t> arc_;
+    mutable std::uint32_t stamp_ = 0;
+    mutable std::uint64_t parallel_epoch_ = 0;
     std::unordered_set<int> parallel_nets_;
-    std::unordered_map<ParallelSiteKey, bool, ParallelSiteHash> parallel_verdicts_, parallel_block_safe_;
-    Scratch scratch_;
+    mutable std::unordered_map<ParallelSiteKey, bool, ParallelSiteHash> parallel_verdicts_, parallel_block_safe_;
+    mutable Scratch scratch_;
 };
 
 }

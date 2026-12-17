@@ -429,6 +429,200 @@ void pour_guard_protects_low_current_pour_connectivity() {
     require(cap_pg.admits(pinch_b), "after ripping up 0 A cap via, severing empty tail is admitted again");
 }
 
+void pour_guard_admits_group_evaluates_joint_multi_via_gang() {
+    using namespace fixture;
+    const Nm inner_cu = 17500, least = unit / 4;
+    const Nm reg_via_pad = 65 * unit / 100, reg_via_drill = 3 * unit / 10;
+    const double rail_amps = 2.0;
+    const Nm need = width_for(rail_amps, inner_cu, true);
+    const Nm mid_y = 15 * unit;
+    const Nm half_pitch = 45 * unit / 100;
+    const int rail = 0, sig = 1;
+
+    const auto make_board = [&](Nm corridor) {
+        Board board = board_of(3, true);
+        board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+        Layer& plane = board.rules.layers[plane_layer];
+        plane = Layer{"plane", LayerKind::plane, rail};
+        plane.copper = inner_cu;
+        plane.regions = {
+            Region{rail, {{2 * unit, mid_y - corridor / 2}, {38 * unit, mid_y - corridor / 2}, {38 * unit, mid_y + corridor / 2}, {2 * unit, mid_y + corridor / 2}},
+                   1, clearance, least}
+        };
+        board.fixed = {pad(rail, {5 * unit, mid_y}, "F.1"), pad(rail, {35 * unit, mid_y}, "D.1")};
+        board.pin_current = {{"F.1", rail_amps}, {"D.1", -rail_amps}};
+        board.validate();
+        return board;
+    };
+
+    const auto make_gang = [&](const Board& board) {
+        return std::vector<Item>{
+            via(board, sig, {20 * unit - half_pitch, mid_y - half_pitch}),
+            via(board, sig, {20 * unit + half_pitch, mid_y - half_pitch}),
+            via(board, sig, {20 * unit - half_pitch, mid_y + half_pitch}),
+            via(board, sig, {20 * unit + half_pitch, mid_y + half_pitch}),
+        };
+    };
+
+    const Board wide_board = make_board(need + 28 * unit / 10);
+    const World wide_world(wide_board);
+    PourGuard wide_pg(wide_world, {plane_layer}, true);
+    wide_pg.verify_caches(true);
+    const PourGuard& wide_cpg = wide_pg;
+    const std::vector<Item> wide_gang = make_gang(wide_board);
+    require(wide_cpg.admits_group({}) && wide_world.pours_admit_group({}),
+            "empty hole group is admitted by PourGuard and World");
+    require(wide_cpg.admits_group(wide_gang) && wide_world.pours_admit_group(wide_gang),
+            "2x2 via gang is admitted when pour has margin for all 4 vias");
+
+    const Board tight_board = make_board(need + 16 * unit / 10);
+    const World tight_world(tight_board);
+    PourGuard tight_pg(tight_world, {plane_layer}, true);
+    tight_pg.verify_caches(true);
+    const PourGuard& tight_cpg = tight_pg;
+    const std::vector<Item> tight_gang = make_gang(tight_board);
+    for (const Item& single : tight_gang) {
+        const bool pg_one = tight_pg.admits(single);
+        const bool world_one = tight_world.pours_admit(single);
+        require(pg_one && world_one, "each via of the 2x2 gang passes individually in the tight corridor");
+        require(tight_cpg.admits_group({single}) == pg_one && tight_world.pours_admit_group({single}) == world_one,
+                "single-item group admission matches single-item admission");
+    }
+    require(!tight_cpg.admits_group(tight_gang) && !tight_world.pours_admit_group(tight_gang),
+            "2x2 via gang is rejected jointly when 4 vias narrow the pour below required width");
+}
+
+void exact_gang_search_and_vip_inset() {
+    using namespace fixture;
+    const Nm reg_via_pad = 65 * unit / 100, reg_via_drill = 3 * unit / 10;
+    const Nm hole_space_2x2 = 45 * unit / 100;
+    const Nm inner_cu = 17500, outer_cu = 70000, least = unit / 4;
+    const double gang_amps = 2.8;
+    const Nm rail_need = width_for(gang_amps, inner_cu, true);
+    const Nm mid_y = 15 * unit;
+    const int rail = 0, sig = 1, other = 2;
+
+    Board board = board_of(3, true);
+    board.rules.layers[0].copper = outer_cu;
+    board.rules.layers[2].copper = outer_cu;
+    board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+    board.rules.hole_spacing = hole_space_2x2;
+    Layer& plane = board.rules.layers[plane_layer];
+    plane = Layer{"plane", LayerKind::plane, rail};
+    plane.copper = inner_cu;
+    plane.regions = {
+        Region{rail, {{2 * unit, mid_y - (rail_need + 3 * unit) / 2}, {38 * unit, mid_y - (rail_need + 3 * unit) / 2},
+                      {38 * unit, mid_y + (rail_need + 3 * unit) / 2}, {2 * unit, mid_y + (rail_need + 3 * unit) / 2}},
+               1, clearance, least}
+    };
+    board.nets = {{"rail", 0}, {"sig", 0}, {"other", 0}};
+    board.fixed = {
+        pad(rail, {5 * unit, mid_y}, "P.1"),
+        pad(rail, {35 * unit, mid_y}, "P.2"),
+        pad(sig, {15 * unit, mid_y}, "S.1", 0, 0),
+        pad(sig, {25 * unit, mid_y}, "S.2", 2, 2),
+    };
+    board.pin_current = {{"P.1", gang_amps}, {"P.2", -gang_amps}};
+    const Nm obs_half = 15 * unit / 100;
+    const auto add_smd_obs = [&](Point at, std::size_t layer, const std::string& name) {
+        board.fixed.push_back({ItemKind::pad, other, layer, layer,
+                               rectangle({at.x - obs_half, at.y - obs_half, at.x + obs_half, at.y + obs_half}), 0, name});
+    };
+    add_smd_obs({20 * unit + 90 * unit / 100, mid_y}, 0, "OBS.R");
+    add_smd_obs({20 * unit - 90 * unit / 100, mid_y}, 0, "OBS.L");
+    for (Nm y = 2 * unit; y <= 28 * unit; y += unit / 2) {
+        if (std::abs(y - mid_y) > 2 * unit / 5) {
+            add_smd_obs({22 * unit, y}, 0, "F0." + std::to_string(y));
+            add_smd_obs({18 * unit, y}, 2, "F2." + std::to_string(y));
+        }
+    }
+    add_smd_obs({22 * unit, mid_y}, 0, "B0");
+    add_smd_obs({18 * unit, mid_y}, 2, "B2");
+    board.validate();
+
+    const World world(board);
+    SearchSetup setup;
+    setup.amps = gang_amps;
+    setup.pitch = unit / 4;
+    const SearchResult hit = find_path(world, setup, sig, {2}, {3});
+    require(hit.path.has_value(), "exact 2x2 gang succeeds when foreign obstacles lie inside the circumscribing disc but clear all 4 vias");
+    std::size_t via_count = 0;
+    for (const Item& item : hit.path->items)
+        if (item.kind == ItemKind::via) ++via_count;
+    require(via_count == 4, "2x2 gang path emits 4 vias");
+
+    SearchSetup spurned_setup = setup;
+    spurned_setup.spurned.push_back({20 * unit, mid_y});
+    const SearchResult spurned = find_path(world, spurned_setup, sig, {2}, {3});
+    if (spurned.path) {
+        for (const Item& item : spurned.path->items) {
+            if (item.kind != ItemKind::via) continue;
+            const double dist = length_of(item.shape.core[0], {20 * unit, mid_y});
+            require(dist > static_cast<double>(reg_via_pad), "spurned gang hub moves vias away from spurned spot");
+        }
+    }
+
+    Board vip_board = board_of(3, false);
+    vip_board.rules.pad_vias = true;
+    const Nm vip_via_pad = 45 * unit / 100;
+    vip_board.rules.vias.front() = {"through", vip_via_pad, 2 * unit / 10, 0, 2};
+    const Nm tight_pad_half = 266000;
+    vip_board.fixed = {
+        {ItemKind::pad, sig, 0, 0, rectangle({10 * unit - tight_pad_half, mid_y - tight_pad_half, 10 * unit + tight_pad_half, mid_y + tight_pad_half}), 0, "U1.1"},
+        pad(sig, {10 * unit, mid_y}, "U2.1", 2, 2),
+    };
+    vip_board.validate();
+    const World vip_world(vip_board);
+    SearchSetup vip_setup;
+    vip_setup.strict_dam = false;
+    vip_setup.pitch = unit / 4;
+    const SearchResult vip_res = find_path(vip_world, vip_setup, sig, {0}, {1});
+    require(vip_res.path.has_value(), "strict_dam=false still finds a clean path by stepping off tight VIP pad");
+    for (const Item& item : vip_res.path->items) {
+        if (item.kind == ItemKind::via) {
+            require(item.shape.core[0] != Point{10 * unit, mid_y},
+                    "strict_dam=false must not propose via-in-pad violating vip_edge_inset");
+        }
+    }
+}
+
+void tap_pad_exterior_clipping() {
+    using namespace fixture;
+    Board board = board_of(2, false);
+    const Nm bulk_track = 6 * unit / 10;
+    board.rules.classes.push_back({"power", bulk_track, clearance, 0});
+    board.nets[0].net_class = 1;
+    const Point tap_center{15 * unit, 15 * unit};
+    const Nm tap_half = unit / 2;
+    board.fixed = {
+        pad(0, {5 * unit, 15 * unit}, "U1.5"),
+        {ItemKind::pad, 0, 0, 0, rectangle({tap_center.x - tap_half, tap_center.y - tap_half, tap_center.x + tap_half, tap_center.y + tap_half}), 0, "RS1.1"},
+    };
+    board.taps["U1.5"] = "RS1.1";
+    board.validate();
+
+    World world(board);
+    const Nm bulk_half = bulk_track / 2;
+    const Nm sense_half = track_width / 2;
+    const Item bulk_right{ItemKind::track, 0, 0, 0, capsule(tap_center, {25 * unit, 15 * unit}, bulk_half), 0, {}, 0, false};
+    world.add(bulk_right);
+
+    const Item sense_left{ItemKind::track, 0, 0, 0, capsule(tap_center, {5 * unit, 15 * unit}, sense_half), 0, "U1.5", 0, true};
+    require(!world.first_conflict_ignoring(sense_left),
+            "same-net bulk and sense tracks meeting at shared tap pad center and exiting opposite edges are allowed");
+
+    const Item sense_same_edge{ItemKind::track, 0, 0, 0, capsule(tap_center, {25 * unit, 15 * unit + unit / 10}, sense_half), 0, "U1.5", 0, true};
+    require(world.first_conflict_ignoring(sense_same_edge),
+            "same-net bulk and sense tracks exiting the same edge of the tap pad are still rejected");
+
+    World via_world(board);
+    const Item bulk_via{ItemKind::via, 0, 0, 1, disc(tap_center, via_pad / 2), via_drill, {}, 0, false};
+    via_world.add(bulk_via);
+    const Item sense_via{ItemKind::via, 0, 0, 1, disc({tap_center.x + unit / 10, tap_center.y}, via_pad / 2), via_drill, "U1.5", 0, true};
+    require(via_world.first_conflict_ignoring(sense_via),
+            "two same-net vias inside tap pad violating hole_spacing are still rejected");
+}
+
 }
 
 int main() {
@@ -443,6 +637,9 @@ int main() {
         non_bound_signal_prefers_solid_plane_in_global_plan();
         pour_guard_protects_multipin_part_draw_beside_larger_sink();
         pour_guard_protects_low_current_pour_connectivity();
+        pour_guard_admits_group_evaluates_joint_multi_via_gang();
+        exact_gang_search_and_vip_inset();
+        tap_pad_exterior_clipping();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

@@ -50,6 +50,53 @@ bool wide_power_item(const Rules& rules, const std::vector<Net>& nets, const Ite
     return c.pair_width == 0 && (c.track > rules.classes.front().track || n.bulk);
 }
 
+void exterior_of_box(const Shape& shape, const Box& box, std::vector<Shape>& out) {
+    if (shape.count == 0) return;
+    if (shape.count == 1) {
+        const Point c = shape.core[0];
+        if (c.x >= box.x0 && c.x <= box.x1 && c.y >= box.y0 && c.y <= box.y1) return;
+        out.push_back(shape);
+        return;
+    }
+    if (shape.count > 2) {
+        out.push_back(shape);
+        return;
+    }
+    const Point p0 = shape.core[0];
+    const Point p1 = shape.core[1];
+    const double dx = static_cast<double>(p1.x - p0.x);
+    const double dy = static_cast<double>(p1.y - p0.y);
+    double t0 = 0.0;
+    double t1 = 1.0;
+    const auto clip = [&](double p, double q) {
+        if (p == 0.0) return q >= 0.0;
+        const double r = q / p;
+        if (p < 0.0) {
+            if (r > t1) return false;
+            if (r > t0) t0 = r;
+        } else {
+            if (r < t0) return false;
+            if (r < t1) t1 = r;
+        }
+        return true;
+    };
+    if (!clip(-dx, static_cast<double>(p0.x - box.x0)) ||
+        !clip(dx, static_cast<double>(box.x1 - p0.x)) ||
+        !clip(-dy, static_cast<double>(p0.y - box.y0)) ||
+        !clip(dy, static_cast<double>(box.y1 - p0.y))) {
+        out.push_back(shape);
+        return;
+    }
+    if (t0 > 0.0) {
+        const Point q0{p0.x + static_cast<Nm>(std::llround(t0 * dx)), p0.y + static_cast<Nm>(std::llround(t0 * dy))};
+        out.push_back(capsule(p0, q0, shape.radius));
+    }
+    if (t1 < 1.0) {
+        const Point q1{p0.x + static_cast<Nm>(std::llround(t1 * dx)), p0.y + static_cast<Nm>(std::llround(t1 * dy))};
+        out.push_back(capsule(q1, p1, shape.radius));
+    }
+}
+
 }
 
 Nm Rules::clearance(std::size_t first, std::size_t second) const { return std::max(classes.at(first).clearance, classes.at(second).clearance); }
@@ -477,6 +524,20 @@ World::World(const Board& board) : board_(board) {
     }
     fixed_ = items_.size();
     journal_.clear();
+    if (!board.taps.empty()) {
+        std::unordered_map<std::string, std::vector<std::size_t>> tap_targets;
+        for (const auto& [sense_owner, tap_owner] : board.taps) tap_targets[tap_owner];
+        for (std::size_t id = 0; id < fixed_; ++id) {
+            const Item& item = items_[id];
+            if (item.kind != ItemKind::pad) continue;
+            const auto found = tap_targets.find(item.owner);
+            if (found != tap_targets.end()) found->second.push_back(id);
+        }
+        for (const auto& [sense_owner, tap_owner] : board.taps) {
+            const auto found = tap_targets.find(tap_owner);
+            if (found != tap_targets.end() && !found->second.empty()) tap_pads_[sense_owner] = found->second;
+        }
+    }
     std::vector<char> has_smd(board.rules.layers.size(), 0);
     for (std::size_t id = 0; id < fixed_; ++id) {
         const Item& item = items_[id];
@@ -612,6 +673,43 @@ bool World::clash(const Item& candidate, const Item& other) const {
         if (!apart(first, second, board_.rules.hole_spacing)) return true;
     }
     if (same) return false;
+    if (candidate.net != no_net && candidate.net == other.net && candidate.sense != other.sense) {
+        const Item& sensing = candidate.sense ? candidate : other;
+        const Item& met = candidate.sense ? other : candidate;
+        if (sensing.kind != ItemKind::pad && met.kind != ItemKind::pad) {
+            const auto it = tap_pads_.find(sensing.owner);
+            if (it != tap_pads_.end()) {
+                for (const std::size_t tid : it->second) {
+                    const Item& tap = items_[tid];
+                    if (tap.net != sensing.net) continue;
+                    if (tap.first > sensing.last || sensing.first > tap.last || tap.first > met.last || met.first > tap.last) continue;
+                    if (!touching(sensing.shape, tap.shape) || !touching(met.shape, tap.shape)) continue;
+                    const Box box = tap.shape.bound();
+                    std::vector<Shape> ext_a, ext_b;
+                    exterior_of_box(candidate.shape, box, ext_a);
+                    exterior_of_box(other.shape, box, ext_b);
+                    if (ext_a.empty() || ext_b.empty()) return false;
+                    const Nm gap = board_.rules.between(candidate, other, board_.nets);
+                    for (const Shape& sa : ext_a)
+                        for (const Shape& sb : ext_b)
+                            if (!apart(sa, sb, gap)) return true;
+                    const auto drill_clashes_exterior = [&](const Item& drilled, const Item& against, const std::vector<Shape>& ext) {
+                        if (drilled.drill <= 0) return false;
+                        const Point c = drill_center(drilled);
+                        if (c.x >= box.x0 && c.x <= box.x1 && c.y >= box.y0 && c.y <= box.y1) return false;
+                        const Shape hole = disc(c, drilled.drill / 2);
+                        for (const Shape& s : ext) {
+                            if (against.guard > 0 && !apart(drilled.shape, s, against.guard)) return true;
+                            if (!apart(hole, s, board_.rules.hole_clearance)) return true;
+                        }
+                        return false;
+                    };
+                    if (drill_clashes_exterior(candidate, other, ext_b) || drill_clashes_exterior(other, candidate, ext_a)) return true;
+                    return false;
+                }
+            }
+        }
+    }
     if (candidate.drill > 0 && other.guard > 0 && !apart(candidate.shape, other.shape, other.guard)) return true;
     if (other.drill > 0 && candidate.guard > 0 && !apart(candidate.shape, other.shape, candidate.guard)) return true;
     if (!apart(candidate.shape, other.shape, board_.rules.between(candidate, other, board_.nets))) return true;
@@ -803,6 +901,16 @@ bool World::pours_admit(const Item& drilled) const {
     if (drilled.kind == ItemKind::via && !via_connects_plane(drilled)) return false;
     if (!guard().admits(drilled)) return false;
     return split_pours_admit(drilled);
+}
+
+bool World::pours_admit_group(const std::vector<Item>& holes) const {
+    if (holes.empty()) return true;
+    for (const Item& hole : holes)
+        if (hole.kind == ItemKind::via && !via_connects_plane(hole)) return false;
+    if (!guard().admits_group(holes)) return false;
+    for (const Item& hole : holes)
+        if (!split_pours_admit(hole)) return false;
+    return true;
 }
 
 bool World::pour_holds(int net) const { return guard().holds(net); }

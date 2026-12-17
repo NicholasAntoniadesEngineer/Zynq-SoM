@@ -483,7 +483,7 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
     }
 }
 
-void PourGuard::compute_via_caps(ParallelGroup& group, bool routed) {
+void PourGuard::compute_via_caps(ParallelGroup& group, bool routed) const {
     const std::size_t last = routed ? world_.size() : world_.board().fixed.size();
     const std::vector<PourLoad> loads = loads_of(group.net, routed);
     std::map<const Item*, double> via_load_amps;
@@ -751,7 +751,7 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
     return changed;
 }
 
-void PourGuard::discover() {
+void PourGuard::discover() const {
     for (; seen_ < world_.size(); ++seen_) {
         const Item& item = world_.item(seen_);
         for (Pour& pour : pours_)
@@ -769,7 +769,7 @@ bool PourGuard::touches(const Pour& pour, const Item& drilled) const {
     return drilled.first <= pour.layer && pour.layer <= drilled.last && drilled.net != pour.net && layout::overlaps(layout::grown(drilled.shape.bound(), pour.reach), pour.bound);
 }
 
-bool PourGuard::settle(Pour& pour) {
+bool PourGuard::settle(Pour& pour) const {
     if (pour.settled == world_.changes()) return true;
     for (const Hole& hole : pour.holes)
         if (world_.present(hole.id) != hole.applied) return false;
@@ -779,7 +779,7 @@ bool PourGuard::settle(Pour& pour) {
     return true;
 }
 
-void PourGuard::refresh(Pour& pour) {
+void PourGuard::refresh(Pour& pour) const {
     if (settle(pour)) return;
     pour.settled = world_.changes();
     bool cutting = false, freeing = false, joined = false;
@@ -1024,7 +1024,69 @@ PourGuard::Tile& PourGuard::tile_of(Pour& pour, const Site& key) const {
     return pour.tiles[static_cast<std::size_t>(row * pour.tile_columns + column)];
 }
 
-bool PourGuard::admits(const Item& drilled) {
+std::vector<std::size_t> PourGuard::pierced_unblocked(const Pour& pour, const Item& hole) const {
+    std::vector<std::size_t> cells = pierced(pour.picture, hole, pour.reach);
+    cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());
+    return cells;
+}
+
+std::vector<std::size_t> PourGuard::pierced_unblocked_group(const Pour& pour, const std::vector<Item>& holes) const {
+    std::vector<std::size_t> cells;
+    for (const Item& hole : holes) {
+        if (!drilled_item(hole) || !touches(pour, hole)) continue;
+        const std::vector<std::size_t> part = pierced(pour.picture, hole, pour.reach);
+        for (const std::size_t at : part)
+            if (pour.blocked[at] == 0) cells.push_back(at);
+    }
+    std::sort(cells.begin(), cells.end());
+    cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
+    return cells;
+}
+
+bool PourGuard::admits(const Item& drilled) { return admits_single(drilled); }
+
+bool PourGuard::admits_group(const std::vector<Item>& holes) const {
+    if (holes.empty()) return true;
+    if (holes.size() == 1) return admits_single(holes.front());
+    bool any_drilled = false;
+    for (const Item& hole : holes)
+        if (drilled_item(hole)) {
+            any_drilled = true;
+            break;
+        }
+    if (!any_drilled) return true;
+    discover();
+    std::vector<std::size_t>& touched_pours = scratch_.touched_pours;
+    std::vector<std::size_t>& touched_groups = scratch_.touched_groups;
+    touched_pours.clear();
+    touched_groups.clear();
+    for (std::size_t pour_idx = 0; pour_idx < pours_.size(); ++pour_idx) {
+        Pour& pour = pours_[pour_idx];
+        bool pour_touched = false;
+        for (const Item& hole : holes) {
+            if (drilled_item(hole) && touches(pour, hole)) {
+                pour_touched = true;
+                break;
+            }
+        }
+        if (!pour_touched) continue;
+        if (pour.parallel) {
+            touched_pours.push_back(pour_idx);
+            for (const Judge& judge : pour.judges)
+                if (judge.group.has_value()) touched_groups.push_back(*judge.group);
+            continue;
+        }
+        refresh(pour);
+        const std::vector<std::size_t> union_cells = pierced_unblocked_group(pour, holes);
+        if (!union_cells.empty() && !keeps(pour, union_cells)) return false;
+    }
+    if (touched_pours.empty()) return true;
+    std::sort(touched_groups.begin(), touched_groups.end());
+    touched_groups.erase(std::unique(touched_groups.begin(), touched_groups.end()), touched_groups.end());
+    return keeps_parallel_with(touched_pours, touched_groups, [&](const Pour& pour) { return pierced_unblocked_group(pour, holes); });
+}
+
+bool PourGuard::admits_single(const Item& drilled) const {
     if (!drilled_item(drilled)) return true;
     discover();
     std::vector<std::size_t>& touched_pours = scratch_.touched_pours;
@@ -1186,13 +1248,11 @@ bool PourGuard::holds(int net) {
     return true;
 }
 
-bool PourGuard::keeps(const Pour& pour, const Item& drilled) {
-    std::vector<std::size_t> cells = pierced(pour.picture, drilled, pour.reach);
-    cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());
-    return keeps(pour, cells);
+bool PourGuard::keeps(const Pour& pour, const Item& drilled) const {
+    return keeps(pour, pierced_unblocked(pour, drilled));
 }
 
-bool PourGuard::keeps_zero_reroute(const Pour& pour, const std::vector<std::size_t>& cells) {
+bool PourGuard::keeps_zero_reroute(const Pour& pour, const std::vector<std::size_t>& cells) const {
     if (cells.empty()) return true;
     std::uint64_t touched = 0;
     for (const std::size_t at : cells) touched |= pour.judge_touch_mask[at];
@@ -1214,7 +1274,7 @@ bool PourGuard::keeps_zero_reroute(const Pour& pour, const std::vector<std::size
     return keeps_connectivity(pour, cells);
 }
 
-bool PourGuard::keeps(const Pour& pour, const std::vector<std::size_t>& cells) {
+bool PourGuard::keeps(const Pour& pour, const std::vector<std::size_t>& cells) const {
     if (cells.empty()) return true;
     std::uint64_t touched = 0;
     for (const std::size_t at : cells) touched |= pour.judge_touch_mask[at];
@@ -1246,7 +1306,7 @@ bool PourGuard::keeps(const Pour& pour, const std::vector<std::size_t>& cells) {
     return true;
 }
 
-bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells) {
+bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells) const {
     if (cells.empty()) return true;
     const IslandPicture& picture = pour.picture;
     const std::size_t total_cells = picture.copper.size();
@@ -1466,7 +1526,7 @@ bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size
     return false;
 }
 
-bool PourGuard::parallel_zero_reroute_safe(const Item& block) {
+bool PourGuard::parallel_zero_reroute_safe(const Item& block) const {
     Scratch& work = scratch_;
     std::vector<std::size_t>& block_pours = work.block_pours;
     std::vector<std::size_t>& block_groups = work.block_groups;
@@ -1550,7 +1610,8 @@ bool PourGuard::parallel_zero_reroute_safe(const Item& block) {
     return true;
 }
 
-bool PourGuard::keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups) {
+template <typename CellsFn>
+bool PourGuard::keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour) const {
     for (const std::size_t pour_idx : touched_pours) refresh(pours_[pour_idx]);
     for (const std::size_t group_idx : touched_groups)
         for (const ParallelLeg& leg : groups_[group_idx].legs) refresh(pours_[leg.pour]);
@@ -1570,8 +1631,7 @@ bool PourGuard::keeps_parallel(const Item& drilled, const std::vector<std::size_
     std::vector<std::pair<std::size_t, const Judge*>>& mending = work.mending;
     for (const std::size_t pour_idx : touched_pours) {
         const Pour& pour = pours_[pour_idx];
-        std::vector<std::size_t> cells = pierced(pour.picture, drilled, pour.reach);
-        cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());
+        std::vector<std::size_t> cells = cells_for_pour(pour);
         if (cells.empty()) continue;
         std::uint64_t touched = 0;
         for (const std::size_t at : cells) touched |= pour.judge_touch_mask[at];
@@ -1664,6 +1724,10 @@ bool PourGuard::keeps_parallel(const Item& drilled, const std::vector<std::size_
     return true;
 }
 
+bool PourGuard::keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups) const {
+    return keeps_parallel_with(touched_pours, touched_groups, [&](const Pour& pour) { return pierced_unblocked(pour, drilled); });
+}
+
 void PourGuard::cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const {
     if (judge.used[at]) {
         paths.emplace_back(judge.path[at], at);
@@ -1682,7 +1746,7 @@ void PourGuard::cuts(const Pour& pour, const Judge& judge, std::size_t at, std::
     }
 }
 
-std::size_t PourGuard::count_crossing(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells) {
+std::size_t PourGuard::count_crossing(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells) const {
     Scratch& work = scratch_;
     const std::size_t needed = judge.flow + 1;
     if (work.path_seen.size() < needed) {
@@ -1726,7 +1790,7 @@ std::size_t PourGuard::count_crossing(const Pour& pour, const Judge& judge, cons
     return crossing;
 }
 
-std::size_t PourGuard::reroute_count(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, std::size_t widths, bool& whole) {
+std::size_t PourGuard::reroute_count(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, std::size_t widths, bool& whole) const {
     if (max_wanted == 0) return 0;
     const IslandPicture& picture = pour.picture;
     const Nm columns = picture.columns, rows = picture.rows;
@@ -1952,7 +2016,7 @@ std::size_t PourGuard::reroute_count(const Pour& pour, const Judge& judge, const
     return mended;
 }
 
-std::size_t PourGuard::reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted) {
+std::size_t PourGuard::reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted) const {
     if (max_wanted == 0) return 0;
     const std::size_t reach_w = static_cast<std::size_t>(constants::reroute_reach.value);
     const std::size_t far_w = static_cast<std::size_t>(constants::reroute_far.value);
@@ -2659,7 +2723,7 @@ void PourGuard::label(Judge& judge) const {
         }
 }
 
-void PourGuard::augment(const Pour& pour, Judge& judge, std::size_t goal) {
+void PourGuard::augment(const Pour& pour, Judge& judge, std::size_t goal) const {
     const IslandPicture& picture = pour.picture;
     const std::size_t count = picture.copper.size();
     const auto open = [&](std::size_t at) { return picture.copper[at] && pour.blocked[at] == 0; };

@@ -219,6 +219,7 @@ public:
     bool pierces_safely(const Item& drilled) const;
     bool guard_quiet(const Item& drilled) const;
     bool pours_admit(const Item& drilled) const;
+    bool pours_admit_group(const std::vector<Item>& holes) const;
     bool pour_holds(int net) const;
     bool lands_on_main_plane(std::size_t layer, const Item& drilled) const;
     bool via_connects_plane(const Item& drilled) const;
@@ -267,6 +268,7 @@ private:
     std::vector<std::vector<std::size_t>> adj_signal_;
     std::vector<std::optional<std::size_t>> ref_layer_;
     std::vector<std::vector<std::vector<int>>> void_allows_net_;
+    std::unordered_map<std::string, std::vector<std::size_t>> tap_pads_;
     std::vector<std::pair<std::size_t, bool>> journal_;
     std::size_t changes_ = 0;
     std::vector<PlaneGrid> planes_;

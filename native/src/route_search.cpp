@@ -871,7 +871,7 @@ public:
         if (known != drilled_.end()) return known->second;
         const Point at = point(hub);
         const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
-        const Nm vip_inset = setup_.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : 0;
+        const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
         std::array<Item, 2> probes;
         std::array<bool, 2> open{};
         for (std::size_t index = 0; index < probes.size(); ++index) {
@@ -1015,28 +1015,130 @@ public:
         path.vias += gang_.size() - 1;
     }
 
-    bool drill_room(const Cell& cell, const Item& probe) const {
-        if (shunned(probe) || std::any_of(setup_.spurned.begin(), setup_.spurned.end(), [&](Point spot) { return !apart(probe.shape, disc(spot, probe.shape.radius), 2 * clearance_); })) return false;
-        for (std::size_t layer = probe.first; setup_.off_plane && layer <= probe.last; ++layer)
-            if (board_.rules.layers[layer].meets(net_, point(cell), probe.shape.radius + board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class].clearance, world_.plane(layer)))
-                return false;
-        return !in_lane(spine_via_ > 0 ? via(board_, net_, point(cell)) : probe);
+    bool exact_gang() const { return spine_via_ == 0 && !gang_.empty(); }
+
+    std::vector<Item> gang_vias_at(Point hub) const {
+        std::vector<Item> vias;
+        vias.reserve(gang_.size());
+        for (const Point& offset : gang_) vias.push_back(own(via(board_, net_, {hub.x + offset.x, hub.y + offset.y})));
+        return vias;
     }
 
+    bool spurned_hub(Point hub, Nm radius) const {
+        const Shape disc_at = disc(hub, radius);
+        return std::any_of(setup_.spurned.begin(), setup_.spurned.end(), [&](Point spot) { return !apart(disc_at, disc(spot, radius), 2 * clearance_); });
+    }
 
-    bool gang_has_mask_dam(Point hub, Nm dam) const {
-        const Nm vip_inset = setup_.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : 0;
-        if (gang_.empty()) return world_.has_pad_mask_dam(via(board_, net_, hub), dam, vip_inset);
-        for (const Point& offset : gang_)
-            if (!world_.has_pad_mask_dam(via(board_, net_, {hub.x + offset.x, hub.y + offset.y}), dam, vip_inset)) return false;
+    bool off_plane_at(const Item& probe, Point center) const {
+        for (std::size_t layer = probe.first; setup_.off_plane && layer <= probe.last; ++layer)
+            if (board_.rules.layers[layer].meets(net_, center, probe.shape.radius + clearance_, world_.plane(layer))) return true;
+        return false;
+    }
+
+    bool drill_room(const Cell& cell, const Item& probe) const {
+        const Point center = point(cell);
+        if (shunned(probe) || spurned_hub(center, probe.shape.radius) || off_plane_at(probe, center)) return false;
+        return !in_lane(spine_via_ > 0 ? via(board_, net_, center) : probe);
+    }
+
+    bool gang_room(Point hub, const std::vector<Item>& vias) const {
+        if (spurned_hub(hub, gang_reach_)) return false;
+        for (const Item& v : vias) {
+            if (shunned(v) || off_plane_at(v, v.shape.core[0]) || in_lane(v)) return false;
+        }
         return true;
     }
 
-    bool gang_large_pad_vip_ok(Point hub) const {
-        if (spine_via_ > 0) return true;
-        if (gang_.empty()) return large_pad_vip_clear(world_, via(board_, net_, hub));
-        for (const Point& offset : gang_)
-            if (!large_pad_vip_clear(world_, via(board_, net_, {hub.x + offset.x, hub.y + offset.y}))) return false;
+    bool can_defer_via(const Cell& cell) const {
+        if (exact_gang()) {
+            const std::vector<Item> vias = gang_vias_at(point(cell));
+            for (const Item& v : vias)
+                if (!within(v.shape, board_.outline, board_.rules.edge_clearance) || !world_.guard_quiet(v)) return false;
+            return true;
+        }
+        const Item probe = drill_probe(cell);
+        return within(probe.shape, board_.outline, board_.rules.edge_clearance) && world_.guard_quiet(probe);
+    }
+
+    bool gang_has_mask_dam(const std::vector<Item>& vias, Nm dam) const {
+        const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
+        for (const Item& v : vias)
+            if (!world_.has_pad_mask_dam(v, dam, vip_inset)) return false;
+        return true;
+    }
+
+    bool gang_large_pad_vip_ok(const std::vector<Item>& vias) const {
+        for (const Item& v : vias)
+            if (!large_pad_vip_clear(world_, v)) return false;
+        return true;
+    }
+
+    void drill_conflicts_into(const Item& probe, std::vector<std::size_t>& found) const {
+        world_.conflicts_into(probe, found, no_net);
+        if (partner_ == no_net) return;
+        found.erase(std::remove_if(found.begin(), found.end(), [&](std::size_t id) { return world_.item(id).net == partner_ && world_.item(id).kind != ItemKind::pad; }), found.end());
+        Item mirrored = probe;
+        mirrored.net = partner_;
+        world_.conflicts_into(mirrored, flat_arena.scratch, no_net);
+        for (const std::size_t id : flat_arena.scratch)
+            if (world_.item(id).net == net_ && world_.item(id).kind == ItemKind::pad) found.push_back(id);
+    }
+
+    bool collect_gang_conflicts(const std::vector<Item>& vias, std::vector<std::size_t>& found) const {
+        found.clear();
+        for (const Item& v : vias) {
+            drill_conflicts_into(v, flat_arena.scratch);
+            for (const std::size_t id : flat_arena.scratch)
+                if (std::find(found.begin(), found.end(), id) == found.end()) found.push_back(id);
+            if (!flat_arena.scratch.empty() && !soft(flat_arena.scratch)) return true;
+        }
+        return false;
+    }
+
+    std::uint8_t evaluate_via_cell(const Cell& cell, std::vector<std::size_t>& found) {
+        const Point hub = point(cell);
+        const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
+        if (exact_gang()) {
+            const std::vector<Item> vias = gang_vias_at(hub);
+            for (const Item& v : vias)
+                if (!within(v.shape, board_.outline, board_.rules.edge_clearance)) return 0;
+            if (!gang_room(hub, vias)) return 0;
+            if (collect_gang_conflicts(vias, found)) {
+                for (const std::size_t id : found) blockers_.insert(id);
+                return 0;
+            }
+            if (!gang_has_mask_dam(vias, mask_dam) || !gang_pierces_safely_cached(hub, vias)) return 0;
+            for (const std::size_t id : found) blockers_.insert(id);
+            const std::uint8_t dam_bit = gang_large_pad_vip_ok(vias) ? 0 : val_tight_dam;
+            return static_cast<std::uint8_t>(val_free | (found.empty() ? 0 : val_soft) | dam_bit);
+        }
+        const Item probe = drill_probe(cell);
+        if (!within(probe.shape, board_.outline, board_.rules.edge_clearance) || !drill_room(cell, probe)) return 0;
+        drill_conflicts_into(probe, found);
+        if (!found.empty() && !soft(found)) {
+            for (const std::size_t id : found) blockers_.insert(id);
+            return 0;
+        }
+        const Item single = via(board_, net_, hub);
+        const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
+        if (!world_.has_pad_mask_dam(single, mask_dam, vip_inset) || !pierces_safely_cached(probe)) return 0;
+        for (const std::size_t id : found) blockers_.insert(id);
+        const std::uint8_t dam_bit = (spine_via_ > 0 || large_pad_vip_clear(world_, single)) ? 0 : val_tight_dam;
+        return static_cast<std::uint8_t>(val_free | (found.empty() ? 0 : val_soft) | dam_bit);
+    }
+
+    bool note_via_probe(const Cell& cell, std::vector<std::size_t>& found, bool& clashes, std::vector<Item>& vias, Item& probe) const {
+        const Point hub = point(cell);
+        if (exact_gang()) {
+            vias = gang_vias_at(hub);
+            if (!gang_room(hub, vias)) return false;
+            clashes = collect_gang_conflicts(vias, found);
+            return true;
+        }
+        probe = drill_probe(cell);
+        if (!drill_room(cell, probe)) return false;
+        drill_conflicts_into(probe, found);
+        clashes = !found.empty() && !soft(found);
         return true;
     }
 
@@ -1044,28 +1146,9 @@ public:
         const Key key = cell_key({cell.column, cell.row, 0});
         const auto known = drill_.find(key);
         if (known != drill_.end()) return (known->second & val_free) != 0;
-        const Item probe = drill_probe(cell);
-        const bool inside = within(probe.shape, board_.outline, board_.rules.edge_clearance);
-        bool free = inside && drill_room(cell, probe);
-        std::uint8_t val = 0;
-        if (free) {
-            const std::vector<std::size_t> found = drill_conflicts(probe);
-            const bool clashes = !found.empty() && !soft(found);
-            const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
-            const bool dam_ok = gang_has_mask_dam(point(cell), mask_dam);
-            if (clashes) {
-                free = false;
-                for (const std::size_t id : found) blockers_.insert(id);
-            } else if (!dam_ok) {
-                free = false;
-            } else if (!pierces_safely_cached(probe)) {
-                free = false;
-            } else {
-                val = gang_large_pad_vip_ok(point(cell)) ? val_free : static_cast<std::uint8_t>(val_free | val_tight_dam);
-                for (const std::size_t id : found) blockers_.insert(id);
-                if (!found.empty()) soft_drill_[key] = found;
-            }
-        }
+        std::vector<std::size_t> found;
+        const std::uint8_t val = evaluate_via_cell(cell, found);
+        if ((val & val_soft) != 0) soft_drill_[key] = std::move(found);
         drill_.emplace(key, val);
         return (val & val_free) != 0;
     }
@@ -1073,17 +1156,6 @@ public:
     std::int64_t dam_toll(const Cell& cell) const {
         const auto found = drill_.find(cell_key({cell.column, cell.row, 0}));
         return found != drill_.end() && (found->second & val_tight_dam) != 0 ? pad_dam_toll_ : 0;
-    }
-
-    std::vector<std::size_t> drill_conflicts(const Item& probe) const {
-        std::vector<std::size_t> found = world_.conflicts(probe);
-        if (partner_ == no_net) return found;
-        found.erase(std::remove_if(found.begin(), found.end(), [&](std::size_t id) { return world_.item(id).net == partner_ && world_.item(id).kind != ItemKind::pad; }), found.end());
-        Item mirrored = probe;
-        mirrored.net = partner_;
-        for (const std::size_t id : world_.conflicts(mirrored))
-            if (world_.item(id).net == net_ && world_.item(id).kind == ItemKind::pad) found.push_back(id);
-        return found;
     }
 
     std::optional<std::pair<std::size_t, std::size_t>> span() const {
@@ -1324,8 +1396,7 @@ public:
             }
             if (flat_ || setup_.surface || here.start || here.cell.layer < low || here.cell.layer > high) continue;
             if (lazy && drill_.count(cell_key({here.cell.column, here.cell.row, 0})) == 0) {
-                const Item probe = drill_probe(here.cell);
-                if (within(probe.shape, board_.outline, board_.rules.edge_clearance) && world_.guard_quiet(probe)) {
+                if (can_defer_via(here.cell)) {
                     pending.push_back({here, next.key, serial, false});
                     open.push({here.cost + via_ + greed_ * estimate(here.cell) / greed_base, serial++, 0, 0, pending.size()});
                     continue;
@@ -1351,10 +1422,11 @@ public:
             if ((known->second & val_free) != 0) children([&](const Cell& child) { open_cell(child); });
             return;
         }
-        const Item probe = drill_probe(cell);
-        if (!drill_room(cell, probe)) return;
-        const std::vector<std::size_t> found = drill_conflicts(probe);
-        const bool clashes = !found.empty() && !soft(found);
+        std::vector<std::size_t> found;
+        bool clashes = false;
+        std::vector<Item> vias;
+        Item probe;
+        if (!note_via_probe(cell, found, clashes, vias, probe)) return;
         std::vector<std::size_t> named = found;
         if (!clashes)
             children([&](const Cell& child) {
@@ -1362,7 +1434,7 @@ public:
                 for (const std::size_t id : track_conflicts(child)) named.push_back(id);
             });
         if (std::all_of(named.begin(), named.end(), [&](std::size_t id) { return blockers_.count(id) != 0; })) return;
-        if (!world_.pierces_safely(probe)) return;
+        if (exact_gang() ? !gang_pierces_safely_cached(point(cell), vias) : !pierces_safely_cached(probe)) return;
         for (const std::size_t id : found) blockers_.insert(id);
         if (!clashes) children([&](const Cell& child) { open_cell(child); });
     }
@@ -1635,33 +1707,9 @@ public:
         };
         const auto via_fits_flat = [&](std::uint32_t xy, const Cell& cell) -> bool {
             if (arena.drill_gen[xy] == drill_s) return (arena.drill_val[xy] & val_free) != 0;
-            const Item probe = drill_probe(cell);
-            const bool inside = within(probe.shape, board_.outline, board_.rules.edge_clearance);
-            bool free = inside && drill_room(cell, probe);
-            std::uint8_t val = 0;
-            if (free) {
-                world_.conflicts_into(probe, arena.scratch, no_net);
-                const bool clashes = !arena.scratch.empty() && !soft(arena.scratch);
-                const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
-                const bool dam_ok = gang_has_mask_dam(point(cell), mask_dam);
-                if (clashes) {
-                    free = false;
-                    for (const std::size_t id : arena.scratch) blockers_.insert(id);
-                } else if (!dam_ok) {
-                    free = false;
-                } else if (!pierces_safely_cached(probe)) {
-                    free = false;
-                } else {
-                    for (const std::size_t id : arena.scratch) blockers_.insert(id);
-                    const std::uint8_t dam_bit = gang_large_pad_vip_ok(point(cell)) ? 0 : val_tight_dam;
-                    if (!arena.scratch.empty()) {
-                        val = static_cast<std::uint8_t>(val_free | val_soft | dam_bit);
-                        soft_drill_flat[xy] = arena.scratch;
-                    } else {
-                        val = static_cast<std::uint8_t>(val_free | dam_bit);
-                    }
-                }
-            }
+            std::vector<std::size_t> found;
+            const std::uint8_t val = evaluate_via_cell(cell, found);
+            if ((val & val_soft) != 0) soft_drill_flat[xy] = std::move(found);
             arena.drill_gen[xy] = drill_s;
             arena.drill_val[xy] = val;
             return (val & val_free) != 0;
@@ -1784,11 +1832,12 @@ public:
                     }
                 return;
             }
-            const Item probe = drill_probe(cell);
-            if (!drill_room(cell, probe)) return;
-            world_.conflicts_into(probe, arena.scratch, no_net);
-            const bool clashes = !arena.scratch.empty() && !soft(arena.scratch);
-            arena.scratch2 = arena.scratch;
+            std::vector<std::size_t> found;
+            bool clashes = false;
+            std::vector<Item> vias;
+            Item probe;
+            if (!note_via_probe(cell, found, clashes, vias, probe)) return;
+            arena.scratch2 = found;
             if (!clashes)
                 for (std::size_t layer = low; layer <= high; ++layer) {
                     if (layer == from_layer || layer_to_slot[layer] < 0) continue;
@@ -1803,9 +1852,8 @@ public:
                     arena.scratch2.insert(arena.scratch2.end(), arena.scratch.begin(), arena.scratch.end());
                 }
             if (std::all_of(arena.scratch2.begin(), arena.scratch2.end(), [&](std::size_t id) { return blockers_.count(id) != 0; })) return;
-            if (!world_.pierces_safely(probe)) return;
-            world_.conflicts_into(probe, arena.scratch, no_net);
-            for (const std::size_t id : arena.scratch) blockers_.insert(id);
+            if (exact_gang() ? !gang_pierces_safely_cached(point(cell), vias) : !pierces_safely_cached(probe)) return;
+            for (const std::size_t id : found) blockers_.insert(id);
             if (!clashes)
                 for (std::size_t layer = low; layer <= high; ++layer) {
                     if (layer == from_layer || layer_to_slot[layer] < 0) continue;
@@ -1913,8 +1961,7 @@ public:
             if (flat_ || setup_.surface || here_start || here_cell.layer < low || here_cell.layer > high) continue;
             const std::uint32_t xy = static_cast<std::uint32_t>(static_cast<std::size_t>(next.slot) % xy_size);
             if (arena.drill_gen[xy] != drill_s) {
-                const Item probe = drill_probe(here_cell);
-                if (within(probe.shape, board_.outline, board_.rules.edge_clearance) && world_.guard_quiet(probe)) {
+                if (can_defer_via(here_cell)) {
                     arena.pending.push_back({here_cost, next.slot, serial, false});
                     heap_push({here_cost + via_ + greed_ * estimate_flat(xy, here_cell) / greed_base, serial++, 0, 0, arena.pending.size()});
                     continue;
@@ -2250,33 +2297,9 @@ public:
         };
         const auto via_fits_spine = [&](std::uint32_t xy, const Cell& cell) -> bool {
             if (arena.drill_gen[xy] == drill_s) return (arena.drill_val[xy] & val_free) != 0;
-            const Item probe = drill_probe(cell);
-            const bool inside = within(probe.shape, board_.outline, board_.rules.edge_clearance);
-            bool free = inside && drill_room(cell, probe);
-            std::uint8_t val = 0;
-            if (free) {
-                const std::vector<std::size_t> found = drill_conflicts(probe);
-                const bool clashes = !found.empty() && !soft(found);
-                const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
-                const bool dam_ok = gang_has_mask_dam(point(cell), mask_dam);
-                if (clashes) {
-                    free = false;
-                    for (const std::size_t id : found) blockers_.insert(id);
-                } else if (!dam_ok) {
-                    free = false;
-                } else if (!pierces_safely_cached(probe)) {
-                    free = false;
-                } else {
-                    for (const std::size_t id : found) blockers_.insert(id);
-                    const std::uint8_t dam_bit = gang_large_pad_vip_ok(point(cell)) ? 0 : val_tight_dam;
-                    if (!found.empty()) {
-                        val = static_cast<std::uint8_t>(val_free | val_soft | dam_bit);
-                        soft_drill_flat[xy] = found;
-                    } else {
-                        val = static_cast<std::uint8_t>(val_free | dam_bit);
-                    }
-                }
-            }
+            std::vector<std::size_t> found;
+            const std::uint8_t val = evaluate_via_cell(cell, found);
+            if ((val & val_soft) != 0) soft_drill_flat[xy] = std::move(found);
             arena.drill_gen[xy] = drill_s;
             arena.drill_val[xy] = val;
             return (val & val_free) != 0;
@@ -2289,7 +2312,7 @@ public:
             std::uint8_t& cached = arena.via_point_cache[key];
             if (cached != 0) return cached == 2;
             const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
-            const Nm vip_inset = setup_.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : 0;
+            const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
             const Item probe = via(board_, which > 0 ? net_ : partner_, pt);
             const bool ok = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe) &&
                             world_.has_pad_mask_dam(probe, mask_dam, vip_inset) && pierces_safely_cached(probe);
@@ -2805,11 +2828,12 @@ private:
     Nm clearance_ = 0;
     std::int64_t turn_ = 0, via_ = 0, via_reversal_ = 0, single_via_rev_ = 0, greed_ = 0, cross_ = 0, ride_ = 0, pad_dam_toll_ = 0, min_hop_cost_ = 0, soft_split_cost_ = 0;
     struct PierceKey {
-        std::size_t first = 0, last = 0;
+        std::size_t first = 0, last = 0, count = 1;
         Nm radius = 0, drill = 0, x = 0, y = 0;
         int plane_net = no_net;
         bool operator==(const PierceKey& other) const {
-            return first == other.first && last == other.last && radius == other.radius && drill == other.drill && x == other.x && y == other.y && plane_net == other.plane_net;
+            return first == other.first && last == other.last && count == other.count && radius == other.radius && drill == other.drill && x == other.x && y == other.y &&
+                   plane_net == other.plane_net;
         }
     };
     struct PierceHash {
@@ -2818,21 +2842,37 @@ private:
             const unsigned shift = static_cast<unsigned>(constants::spine_hash_shift.value);
             std::uint64_t h = static_cast<std::uint64_t>(key.x) * mix ^ (static_cast<std::uint64_t>(key.y) * (mix + 2u));
             h ^= (static_cast<std::uint64_t>(key.first) * mix) ^ (static_cast<std::uint64_t>(key.last) << (shift / 2u));
+            h ^= static_cast<std::uint64_t>(key.count) * (mix + 1u);
             h ^= static_cast<std::uint64_t>(key.radius) ^ (static_cast<std::uint64_t>(key.drill) * mix);
             h ^= static_cast<std::uint64_t>(key.plane_net) * mix;
             h ^= h >> shift;
             return static_cast<std::size_t>(h);
         }
     };
+    bool plane_carried(int net) const {
+        return (net == net_ && net_on_plane_) || (net == partner_ && partner_on_plane_) ||
+               (net != net_ && net != partner_ && net != no_net &&
+                std::any_of(board_.rules.layers.begin(), board_.rules.layers.end(),
+                            [&](const Layer& layer) { return layer.kind == LayerKind::plane && layer.carries(net); }));
+    }
     bool pierces_safely_cached(const Item& probe) const {
-        const bool carries = (probe.net == net_ && net_on_plane_) || (probe.net == partner_ && partner_on_plane_) ||
-                             (probe.net != net_ && probe.net != partner_ && probe.net != no_net &&
-                              std::any_of(board_.rules.layers.begin(), board_.rules.layers.end(),
-                                          [&](const Layer& layer) { return layer.kind == LayerKind::plane && layer.carries(probe.net); }));
-        const PierceKey key{probe.first, probe.last, probe.shape.radius, probe.drill, probe.shape.core[0].x, probe.shape.core[0].y, carries ? probe.net : no_net};
+        const PierceKey key{probe.first, probe.last, 1, probe.shape.radius, probe.drill, probe.shape.core[0].x, probe.shape.core[0].y,
+                            plane_carried(probe.net) ? probe.net : no_net};
         const auto found = pierce_cache_.find(key);
         if (found != pierce_cache_.end()) return found->second;
         const bool ok = world_.pierces_safely(probe);
+        pierce_cache_.emplace(key, ok);
+        return ok;
+    }
+    bool gang_pierces_safely_cached(Point hub, const std::vector<Item>& vias) const {
+        if (vias.empty()) return true;
+        if (vias.size() == 1) return pierces_safely_cached(vias.front());
+        const Item& sample = vias.front();
+        const PierceKey key{sample.first, sample.last, vias.size(), sample.shape.radius, sample.drill, hub.x, hub.y,
+                            plane_carried(sample.net) ? sample.net : no_net};
+        const auto found = pierce_cache_.find(key);
+        if (found != pierce_cache_.end()) return found->second;
+        const bool ok = world_.pours_admit_group(vias);
         pierce_cache_.emplace(key, ok);
         return ok;
     }

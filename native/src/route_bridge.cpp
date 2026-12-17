@@ -807,6 +807,18 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
             lay_senses(with_rails, retry);
         }
         if (retry.refused == no_net) return retry;
+        if (retry.refused != out.refused && retry.sensed.count(retry.refused) == 0 && rails.count(retry.refused) != 0) {
+            const auto joined_rails = [&](const TrackLaying& laying) {
+                std::size_t count = 0;
+                for (const NetOutcome& net : laying.nets)
+                    if (rails.count(net.net) != 0 && net.joined == net.links) ++count;
+                return count;
+            };
+            const bool fixed_refused = std::any_of(retry.nets.begin(), retry.nets.end(), [&](const NetOutcome& net) {
+                return net.net == out.refused && net.joined == net.links;
+            });
+            if (fixed_refused && joined_rails(retry) > joined_rails(out)) return retry;
+        }
     }
     return out;
 }
