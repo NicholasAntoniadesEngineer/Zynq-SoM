@@ -3039,8 +3039,10 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                         } else {
                             sides = {false};
                         }
+                        std::size_t total_hubs_tried = 0;
+                        const std::size_t max_total_hubs = static_cast<std::size_t>(constants::escape_max_total_hubs.value);
                         for (const bool escape_ends : sides) {
-                            if (laid) break;
+                            if (laid || total_hubs_tried >= max_total_hubs) break;
                             const std::size_t pad_face = escape_ends ? ends_face : tree_face;
                             const Point pad_pt = escape_ends ? ends_pt : tree_pt;
                             const std::vector<std::size_t>& small_side = escape_ends ? ends : capable_tree;
@@ -3078,8 +3080,6 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                 }
                             }
                             const double v_pitch = static_cast<double>(vk.drill + b.rules.hole_spacing);
-                            std::size_t total_hubs_tried = 0;
-                            const std::size_t max_total_hubs = static_cast<std::size_t>(constants::escape_max_total_hubs.value);
                             for (const std::size_t dst_layer : target_layers) {
                                 if (laid || total_hubs_tried >= max_total_hubs) break;
                                 std::size_t exhausted_hubs_on_layer = 0;
@@ -3110,8 +3110,6 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                                 d_pad > static_cast<double>(max_r))
                                                 continue;
                                             bool ok = true;
-                                            std::vector<Item> gang_vias;
-                                            gang_vias.reserve(offsets.size());
                                             for (const Point& off : offsets) {
                                                 const Point vp{hub.x + off.x, hub.y + off.y};
                                                 const Item v_it = via(b, job.net, vp);
@@ -3120,7 +3118,6 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                                     ok = false;
                                                     break;
                                                 }
-                                                gang_vias.push_back(v_it);
                                                 if (vp != hub) {
                                                     const Item sp1{ItemKind::track, job.net, pad_face, pad_face, capsule(hub, vp, r_pad), 0, {}, 0};
                                                     const Item sp2{ItemKind::track, job.net, dst_layer, dst_layer, capsule(hub, vp, r_dst), 0, {}, 0};
@@ -3131,7 +3128,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                                     }
                                                 }
                                             }
-                                            if (ok && world.pours_admit_group(gang_vias)) cands.push_back({d_pad + length_of(hub, far_pt) / 2.0, hub});
+                                            if (ok) cands.push_back({d_pad + length_of(hub, far_pt) / 2.0, hub});
                                         }
                                     std::sort(cands.begin(), cands.end(), [](const BundleCand& a, const BundleCand& b_c) { return a.score < b_c.score; });
                                     std::vector<Point> picked_hubs;
@@ -3139,6 +3136,10 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                         if (picked_hubs.size() >= site_cap) break;
                                         if (std::any_of(picked_hubs.begin(), picked_hubs.end(), [&](Point h) { return length_of(h, bc.hub) < 2.0 * static_cast<double>(vk.pad); }))
                                             continue;
+                                        std::vector<Item> gang_vias;
+                                        gang_vias.reserve(offsets.size());
+                                        for (const Point& off : offsets) gang_vias.push_back(via(b, job.net, {bc.hub.x + off.x, bc.hub.y + off.y}));
+                                        if (!world.pours_admit_group(gang_vias)) continue;
                                         picked_hubs.push_back(bc.hub);
                                     }
                                     for (const Point hub : picked_hubs) {
