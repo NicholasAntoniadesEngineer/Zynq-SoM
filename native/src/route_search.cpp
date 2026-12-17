@@ -10,6 +10,7 @@
 #include <limits>
 #include <queue>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -910,20 +911,19 @@ public:
         const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
         const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
         std::array<Item, 2> probes;
-        std::array<bool, 2> open{};
+        bool open = true;
         for (std::size_t index = 0; index < probes.size(); ++index) {
             const int which = index == 0 ? 1 : -1;
             const double by = static_cast<double>(side * which) * static_cast<double>(pair_apart_) / 2;
             probes[index] = via(board_, which > 0 ? net_ : partner_, beside(at, heading, by));
             const Item& probe = probes[index];
-            open[index] = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe) &&
-                          world_.has_pad_mask_dam(probe, mask_dam, vip_inset);
+            if (!within(probe.shape, board_.outline, board_.rules.edge_clearance) || in_lane(probe) || !world_.clear_of(probe) ||
+                !world_.has_pad_mask_dam(probe, mask_dam, vip_inset) || !world_.via_connects_plane(probe)) {
+                open = false;
+                break;
+            }
         }
-        bool clear = open[0] && open[1];
-        for (std::size_t index = 0; index < probes.size(); ++index) {
-            if (!open[index] || (!clear && world_.guard_quiet(probes[index]))) continue;
-            if (!pierces_safely_cached(probes[index])) clear = false;
-        }
+        const bool clear = open && pair_pierces_safely_cached(probes[0], probes[1]);
         drilled_.emplace(key, clear);
         return clear;
     }
@@ -1164,7 +1164,7 @@ public:
         }
         const Item single = via(board_, net_, hub);
         const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
-        if (!world_.has_pad_mask_dam(single, mask_dam, vip_inset) || !pierces_safely_cached(probe)) return 0;
+        if (!world_.has_pad_mask_dam(single, mask_dam, vip_inset) || (spine_via_ == 0 && !pierces_safely_cached(probe))) return 0;
         for (const std::size_t id : found) blockers_.insert(id);
         const std::uint8_t dam_bit = (spine_via_ > 0 || large_pad_vip_clear(world_, single)) ? 0 : val_tight_dam;
         return static_cast<std::uint8_t>(val_free | (found.empty() ? 0 : val_soft) | dam_bit);
@@ -2547,7 +2547,7 @@ public:
             const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
             const Item probe = via(board_, which > 0 ? net_ : partner_, pt);
             const bool ok = within(probe.shape, board_.outline, board_.rules.edge_clearance) && !in_lane(probe) && world_.clear_of(probe) &&
-                            world_.has_pad_mask_dam(probe, mask_dam, vip_inset) && pierces_safely_cached(probe);
+                            world_.has_pad_mask_dam(probe, mask_dam, vip_inset) && world_.via_connects_plane(probe);
             cached = ok ? 2 : 1;
             return ok;
         };
@@ -2561,14 +2561,11 @@ public:
                 return (arena.pdrill_ok[xy] & bit) != 0;
             }
             const Point at = point(hub);
-            bool clear = true;
-            for (const int which : {1, -1}) {
-                const double by = static_cast<double>(side * which) * static_cast<double>(pair_apart_) / 2;
-                if (!via_point_ok(beside(at, heading, by), which)) {
-                    clear = false;
-                    break;
-                }
-            }
+            const double apart_first = static_cast<double>(side) * static_cast<double>(pair_apart_) / 2;
+            const Point first_pt = beside(at, heading, apart_first);
+            const Point second_pt = beside(at, heading, -apart_first);
+            const bool clear = via_point_ok(first_pt, 1) && via_point_ok(second_pt, -1) &&
+                               pair_pierces_safely_cached(via(board_, net_, first_pt), via(board_, partner_, second_pt));
             arena.pdrill_known[xy] = static_cast<std::uint16_t>(arena.pdrill_known[xy] | bit);
             if (clear) arena.pdrill_ok[xy] = static_cast<std::uint16_t>(arena.pdrill_ok[xy] | bit);
             return clear;
@@ -2731,11 +2728,12 @@ public:
                         break;
                     }
                 }
-                if (!any_dest_open || !via_fits_spine(hub_xy, hub)) continue;
+                if (!any_dest_open) continue;
                 if (++pending_opened > setup_.budget) {
                     exhausted_ = !best;
                     return best;
                 }
+                if (!via_fits_spine(hub_xy, hub)) continue;
                 const std::int64_t hop_penalty = (here_drilled && here.since_via < min_hop_cost_) ? via_ : 0;
                 const std::int64_t hub_dam = dam_toll_spine(hub_xy);
                 const std::int64_t leg_in = run_steps * (here_heading % 2 == 0 ? straight : diagonal);
@@ -3128,8 +3126,61 @@ private:
         pierce_cache_.emplace(key, ok);
         return ok;
     }
+    struct ViaSig {
+        Nm x = 0, y = 0, radius = 0, drill = 0;
+        std::size_t first = 0, last = 0;
+        int plane_net = no_net;
+        bool operator<(const ViaSig& other) const {
+            return std::tie(x, y, radius, drill, first, last, plane_net) <
+                   std::tie(other.x, other.y, other.radius, other.drill, other.first, other.last, other.plane_net);
+        }
+        bool operator==(const ViaSig& other) const {
+            return x == other.x && y == other.y && radius == other.radius && drill == other.drill &&
+                   first == other.first && last == other.last && plane_net == other.plane_net;
+        }
+    };
+    struct PairPierceKey {
+        ViaSig a;
+        ViaSig b;
+        bool operator==(const PairPierceKey& other) const { return a == other.a && b == other.b; }
+    };
+    struct PairPierceHash {
+        std::size_t operator()(const PairPierceKey& key) const {
+            const std::uint64_t mix = static_cast<std::uint64_t>(constants::spine_hash_mix.value);
+            const unsigned shift = static_cast<unsigned>(constants::spine_hash_shift.value);
+            const auto hash_sig = [&](const ViaSig& sig) -> std::uint64_t {
+                std::uint64_t h = static_cast<std::uint64_t>(sig.x) * mix ^ (static_cast<std::uint64_t>(sig.y) * (mix + 2u));
+                h ^= static_cast<std::uint64_t>(sig.radius) ^ (static_cast<std::uint64_t>(sig.drill) * (mix + 1u));
+                h ^= (static_cast<std::uint64_t>(sig.first) * mix) ^ (static_cast<std::uint64_t>(sig.last) << (shift / 2u));
+                h ^= static_cast<std::uint64_t>(sig.plane_net) * mix;
+                return h ^ (h >> shift);
+            };
+            const std::uint64_t h = hash_sig(key.a) ^ (hash_sig(key.b) * mix + 1u);
+            return static_cast<std::size_t>(h ^ (h >> shift));
+        }
+    };
+    bool pair_pierces_safely_cached(const Item& first_via, const Item& second_via) const {
+        if (pair_pierce_changes_ != world_.changes()) {
+            pair_pierce_cache_.clear();
+            pair_pierce_changes_ = world_.changes();
+        }
+        const auto sig_of = [&](const Item& v) {
+            return ViaSig{v.shape.core[0].x, v.shape.core[0].y, v.shape.radius, v.drill, v.first, v.last, plane_carried(v.net) ? v.net : no_net};
+        };
+        ViaSig a = sig_of(first_via);
+        ViaSig b = sig_of(second_via);
+        if (b < a) std::swap(a, b);
+        const PairPierceKey key{a, b};
+        const auto found = pair_pierce_cache_.find(key);
+        if (found != pair_pierce_cache_.end()) return found->second;
+        const bool ok = world_.pours_admit_group({first_via, second_via});
+        pair_pierce_cache_.emplace(key, ok);
+        return ok;
+    }
     bool net_on_plane_ = false, partner_on_plane_ = false;
     mutable std::unordered_map<PierceKey, bool, PierceHash> pierce_cache_;
+    mutable std::unordered_map<PairPierceKey, bool, PairPierceHash> pair_pierce_cache_;
+    mutable std::size_t pair_pierce_changes_ = 0;
     Box window_;
     std::unordered_map<Key, bool> legal_;
     std::unordered_map<Key, std::uint8_t> drill_;

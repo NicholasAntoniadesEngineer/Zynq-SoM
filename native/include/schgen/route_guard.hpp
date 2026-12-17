@@ -29,7 +29,11 @@ inline constexpr NamedConstant verdict_block{"verdict_block", 2, "cells", "polic
     "side, in cells of a pour's current picture, of the square of via sites the guard first answers for together: it judges one hole at the square's middle, wider by the square's half diagonal, which holds every hole of that size centred in the square. If the pour keeps its current with that hole it keeps it with each smaller one inside, so the sites share the answer; if not, each site is judged alone. Two cells is four steps of the search lattice, so sixteen sites share one answer where the copper has room"};
 inline constexpr NamedConstant parallel_ratio_eps{"parallel_ratio_eps", 1e-9, "ratio", "policy",
     "floating-point tolerance when PourGuard checks combined parallel power-plane capacity sum_L (flow_L * step / full_need_L) >= 1.0"};
-inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps};
+inline constexpr NamedConstant tile_cuts_cap{"tile_cuts_cap", 64, "entries", "policy",
+    "maximum cut-signature entries cached per pour guard tile"};
+inline constexpr NamedConstant tile_cut_cells_cap{"tile_cut_cells_cap", 128, "cells", "policy",
+    "maximum blocked cell count eligible for tile cut-signature caching"};
+inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps, tile_cuts_cap, tile_cut_cells_cap};
 }
 
 struct PourShortfall {
@@ -46,6 +50,7 @@ public:
     bool admits_group(const std::vector<Item>& holes) const;
     bool quiet(const Item& drilled);
     bool holds(int net);
+    bool holds_added(const std::vector<Item>& added_vias);
     bool guards(std::size_t layer, int net) const {
         for (const Pour& pour : pours_)
             if (pour.layer == layer && pour.net == net) return true;
@@ -86,6 +91,7 @@ private:
         std::vector<std::size_t> neck;
         std::vector<std::size_t> wrote;
         std::vector<std::size_t> from, to;
+        std::vector<std::uint8_t> s_reachable;
     };
     struct Pin {
         double amps = 0;
@@ -157,9 +163,13 @@ private:
         Box centres{};
         bool kept = false;
     };
+    struct BlockVerdict {
+        bool safe = false;
+        bool local_only = false;
+    };
     struct Tile {
         std::unordered_map<Site, bool, SiteHash> verdicts;
-        std::unordered_map<Site, bool, SiteHash> block_safe;
+        std::unordered_map<Site, BlockVerdict, SiteHash> block_safe;
         std::map<std::vector<std::size_t>, Cut> cuts;
         Box centres{};
         Nm radius = 0;
@@ -236,11 +246,13 @@ private:
     bool admits_single(const Item& drilled) const;
     std::vector<std::size_t> pierced_unblocked(const Pour& pour, const Item& hole) const;
     void fill_pierced_unblocked_group(const Pour& pour, const std::vector<Item>& holes, std::vector<std::size_t>& cells) const;
+    void fill_pierced_group(const Pour& pour, const std::vector<Item>& holes, std::vector<std::size_t>& cells) const;
     std::vector<std::size_t> pierced_unblocked_group(const Pour& pour, const std::vector<Item>& holes) const;
     bool keeps(const Pour& pour, const std::vector<std::size_t>& cells) const;
     bool keeps(const Pour& pour, const Item& drilled) const;
-    bool keeps_zero_reroute(const Pour& pour, const std::vector<std::size_t>& cells) const;
-    bool keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells) const;
+    bool keeps_zero_reroute(const Pour& pour, const std::vector<std::size_t>& cells, bool* local_only = nullptr) const;
+    bool keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells, bool already_blocked = false, bool* local_only = nullptr) const;
+    bool group_holds(const ParallelGroup& group) const;
     template <typename CellsFn>
     bool keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour) const;
     bool keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups) const;

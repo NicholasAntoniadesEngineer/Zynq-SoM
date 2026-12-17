@@ -83,9 +83,10 @@ public:
     Nm columns() const { return columns_; }
     Nm rows() const { return rows_; }
     std::optional<std::size_t> region_at(const Layer& layer, Point at) const;
-    bool uniform(const Layer& layer, Box box) const;
+    bool uniform(const Layer& layer, Box box, std::int32_t* region_out = nullptr) const;
     bool cell_uniform(const Layer& layer, Nm column, Nm row, std::int32_t& region_out) const;
     bool uniform_region(const Layer& layer, Box box, std::int32_t expected) const;
+    const std::vector<Box>& bounds() const { return bounds_; }
 
 private:
     std::optional<std::size_t> exact(const Layer& layer, Point at) const;
@@ -279,6 +280,7 @@ public:
     bool guard_quiet(const Item& drilled) const;
     bool pours_admit(const Item& drilled) const;
     bool pours_admit_group(const std::vector<Item>& holes) const;
+    bool pours_hold_added(const std::vector<Item>& added_vias) const;
     bool pour_holds(int net) const;
     bool lands_on_main_plane(std::size_t layer, const Item& drilled) const;
     bool via_connects_plane(const Item& drilled) const;
@@ -301,6 +303,7 @@ private:
     Nm own_reach(const Item& item) const;
     bool clash(const Item& candidate, const Item& other) const;
     bool split_pours_admit(const Item& drilled) const;
+    void ensure_split_guard_cache(const PourGuard& pg) const;
     bool kept_apart(const Item& candidate, const Item& other) const;
     void index(std::size_t id, bool insert);
     PourGuard& guard() const;
@@ -332,6 +335,13 @@ private:
     std::size_t changes_ = 0;
     std::vector<PlaneGrid> planes_;
     Nm reach_ = 0, base_reach_ = 0;
+    struct UnguardedBox {
+        std::size_t region = 0;
+        Box box{};
+    };
+    mutable bool split_guard_ready_ = false;
+    mutable std::vector<std::vector<std::uint8_t>> unguarded_region_flags_;
+    mutable std::vector<std::vector<UnguardedBox>> unguarded_boxes_;
     mutable std::shared_ptr<PourGuard> guard_;
     mutable std::shared_ptr<MainIslands> main_islands_;
 };

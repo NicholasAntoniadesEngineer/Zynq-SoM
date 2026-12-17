@@ -1281,6 +1281,194 @@ void checked_narrowest_falls_back_when_coarse_exhausts() {
     require(fallback.opened <= narrow.budget, "narrowest wide power search routes directly at setup.pitch within budget");
 }
 
+void pour_guard_s_reachable_skip_matches_fresh_guard() {
+    using namespace fixture;
+    const Nm inner_cu = 17500, least = unit / 4;
+    const Nm reg_via_pad = 65 * unit / 100, reg_via_drill = 3 * unit / 10;
+    const double rail_amps = 1.6;
+    const Nm need = width_for(rail_amps, inner_cu, true);
+    const int rail = 0, sig = 1;
+    const Nm mid_y = 15 * unit;
+    const Nm neck_half = need / 2 + 3 * unit / 10;
+    const Nm chamber_half = need / 2 + 3 * unit / 2;
+
+    Board board = board_of(3, true);
+    board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+    Layer& plane = board.rules.layers[plane_layer];
+    plane = Layer{"plane", LayerKind::plane, rail};
+    plane.copper = inner_cu;
+    plane.regions = {
+        Region{rail,
+               {{2 * unit, mid_y - neck_half}, {16 * unit, mid_y - neck_half},
+                {16 * unit, mid_y - chamber_half}, {38 * unit, mid_y - chamber_half},
+                {38 * unit, mid_y + chamber_half}, {16 * unit, mid_y + chamber_half},
+                {16 * unit, mid_y + neck_half}, {2 * unit, mid_y + neck_half}},
+               1, clearance, least}
+    };
+    board.fixed = {pad(rail, {5 * unit, mid_y}, "F.1"), pad(rail, {35 * unit, mid_y}, "D.1")};
+    board.pin_current = {{"F.1", rail_amps}, {"D.1", -rail_amps}};
+    board.validate();
+
+    World world(board);
+    PourGuard pg(world, {plane_layer}, true);
+    pg.verify_caches(true);
+
+    const Item probe_neck = via(board, sig, {10 * unit, mid_y - neck_half + 2 * unit / 10});
+    const Item probe_chamber = via(board, sig, {28 * unit, mid_y});
+    const Item far_edge_via = via(board, sig, {32 * unit, mid_y + chamber_half - 2 * unit / 10});
+    const Item cut_via = via(board, sig, {11 * unit, mid_y});
+
+    const std::size_t m1 = world.mark();
+    world.add(far_edge_via);
+    require(pg.holds(rail) == PourGuard(world, {plane_layer}, true).holds(rail),
+            "adding far chamber via matches fresh PourGuard");
+    require(pg.admits(probe_neck) == PourGuard(world, {plane_layer}, true).admits(probe_neck),
+            "neck probe with far via present matches fresh PourGuard");
+    world.rollback(m1);
+    require(pg.holds(rail) == PourGuard(world, {plane_layer}, true).holds(rail),
+            "rolling back far via on maxed judge matches fresh PourGuard");
+    require(pg.admits(probe_neck) == PourGuard(world, {plane_layer}, true).admits(probe_neck),
+            "neck probe after far via rollback matches fresh PourGuard");
+    require(pg.admits(probe_chamber) == PourGuard(world, {plane_layer}, true).admits(probe_chamber),
+            "chamber probe after far via rollback matches fresh PourGuard");
+
+    const std::size_t m2 = world.mark();
+    world.add(cut_via);
+    require(!pg.holds(rail) && !PourGuard(world, {plane_layer}, true).holds(rail),
+            "adding min-cut via drops flow below need on both cached and fresh PourGuard");
+    require(pg.admits(probe_chamber) == PourGuard(world, {plane_layer}, true).admits(probe_chamber),
+            "chamber probe with cut via present matches fresh PourGuard");
+    world.rollback(m2);
+    require(pg.holds(rail) && PourGuard(world, {plane_layer}, true).holds(rail),
+            "rolling back min-cut via wakes maxed judge via s_reachable and restores holds");
+    require(pg.admits(probe_neck) == PourGuard(world, {plane_layer}, true).admits(probe_neck),
+            "neck probe after min-cut rollback matches fresh PourGuard");
+}
+
+void world_pours_hold_added_contracts() {
+    using namespace fixture;
+    const Nm inner_cu = 17500, least = unit / 4;
+    const Nm reg_via_pad = 65 * unit / 100, reg_via_drill = 3 * unit / 10;
+    const double rail_amps = 2.0;
+    const Nm need = width_for(rail_amps, inner_cu, true);
+    const Nm mid_y = 15 * unit;
+    const int rail = 0, sig = 1;
+
+    const auto make_board = [&](Nm corridor, double amps) {
+        Board board = board_of(3, true);
+        board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+        Layer& plane = board.rules.layers[plane_layer];
+        plane = Layer{"plane", LayerKind::plane, rail};
+        plane.copper = inner_cu;
+        plane.regions = {
+            Region{rail, {{2 * unit, mid_y - corridor / 2}, {38 * unit, mid_y - corridor / 2}, {38 * unit, mid_y + corridor / 2}, {2 * unit, mid_y + corridor / 2}},
+                   1, clearance, least}
+        };
+        board.fixed = {pad(rail, {5 * unit, mid_y}, "F.1"), pad(rail, {35 * unit, mid_y}, "D.1")};
+        board.pin_current = {{"F.1", amps}, {"D.1", -amps}};
+        board.validate();
+        return board;
+    };
+
+    const Board wide_board = make_board(need + 38 * unit / 10, rail_amps);
+    World wide_world(wide_board);
+    const std::vector<Item> gang3{
+        via(wide_board, sig, {16 * unit, mid_y - 45 * unit / 100}),
+        via(wide_board, sig, {16 * unit + 90 * unit / 100, mid_y - 45 * unit / 100}),
+        via(wide_board, sig, {16 * unit, mid_y + 45 * unit / 100}),
+    };
+    const std::size_t m_gang3 = wide_world.mark();
+    for (const Item& v : gang3) wide_world.add(v);
+    require(wide_world.pours_hold_added(gang3), "pours_hold_added accepts a valid 3-via gang on a spacious power pour");
+    wide_world.rollback(m_gang3);
+
+    const std::vector<Item> two_gangs{
+        via(wide_board, sig, {14 * unit, mid_y - 45 * unit / 100}),
+        via(wide_board, sig, {14 * unit, mid_y + 45 * unit / 100}),
+        via(wide_board, sig, {24 * unit, mid_y - 45 * unit / 100}),
+        via(wide_board, sig, {24 * unit, mid_y + 45 * unit / 100}),
+    };
+    const std::size_t m_two = wide_world.mark();
+    for (const Item& v : two_gangs) wide_world.add(v);
+    require(wide_world.pours_hold_added(two_gangs), "pours_hold_added accepts a valid 2-gang path on a spacious power pour");
+    wide_world.rollback(m_two);
+
+    const Board tight_board = make_board(need + 16 * unit / 10, rail_amps);
+    World tight_world(tight_board);
+    const std::vector<Item> choking_gang{
+        via(tight_board, sig, {20 * unit - 45 * unit / 100, mid_y - 45 * unit / 100}),
+        via(tight_board, sig, {20 * unit + 45 * unit / 100, mid_y - 45 * unit / 100}),
+        via(tight_board, sig, {20 * unit - 45 * unit / 100, mid_y + 45 * unit / 100}),
+        via(tight_board, sig, {20 * unit + 45 * unit / 100, mid_y + 45 * unit / 100}),
+    };
+    const std::size_t m_choke = tight_world.mark();
+    for (const Item& v : choking_gang) tight_world.add(v);
+    require(!tight_world.pours_hold_added(choking_gang), "pours_hold_added rejects a gang that drops flow below need");
+    tight_world.rollback(m_choke);
+
+    const double tiny_amps = 0.006;
+    const Board low_board = make_board(12 * unit / 10, tiny_amps);
+    World low_world(low_board);
+    const std::vector<Item> severing_gang{
+        via(low_board, sig, {20 * unit, mid_y - 3 * unit / 10}),
+        via(low_board, sig, {20 * unit, mid_y + 3 * unit / 10}),
+    };
+    const std::size_t m_sever = low_world.mark();
+    for (const Item& v : severing_gang) low_world.add(v);
+    require(!low_world.pours_hold_added(severing_gang), "pours_hold_added rejects a gang that disconnects a low-current pour");
+    low_world.rollback(m_sever);
+}
+
+void world_split_pours_admit_fast_path_contracts() {
+    using namespace fixture;
+    const Nm inner_cu = 17500, least = unit / 4;
+    const Nm reg_via_pad = 65 * unit / 100, reg_via_drill = 3 * unit / 10;
+    const double rail_amps = 2.0;
+    const Nm mid_y = 15 * unit;
+    const int guarded_rail = 0, unguarded_aux = 1, sig = 2;
+
+    Board board = board_of(3, true);
+    board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+    board.nets = {{"rail", 0}, {"aux", 0}, {"sig", 0}};
+    Layer& plane = board.rules.layers[plane_layer];
+    plane = Layer{"plane", LayerKind::plane, guarded_rail};
+    plane.copper = inner_cu;
+    plane.regions = {
+        Region{guarded_rail, {{2 * unit, 6 * unit}, {18 * unit, 6 * unit}, {18 * unit, 24 * unit}, {2 * unit, 24 * unit}}, 1, clearance, least},
+        Region{unguarded_aux,
+               {{22 * unit, 14 * unit + 3 * unit / 10}, {31 * unit, 14 * unit + 3 * unit / 10},
+                {31 * unit, 13 * unit}, {38 * unit, 13 * unit},
+                {38 * unit, 17 * unit}, {31 * unit, 17 * unit},
+                {31 * unit, 15 * unit + 7 * unit / 10}, {22 * unit, 15 * unit + 7 * unit / 10}},
+               1, clearance, least},
+    };
+    board.fixed = {
+        pad(guarded_rail, {5 * unit, mid_y}, "F.1"),
+        pad(guarded_rail, {15 * unit, mid_y}, "D.1"),
+    };
+    board.pin_current = {{"F.1", rail_amps}, {"D.1", -rail_amps}};
+    board.validate();
+
+    World world(board);
+    const Item existing_edge = via(board, sig, {29 * unit, 14 * unit + 5 * unit / 10});
+    world.add(existing_edge);
+
+    const Item deep_guarded = via(board, sig, {10 * unit, mid_y});
+    require(world.pours_admit(deep_guarded), "via deep inside guarded pour passes split_pours_admit O(1) fast path");
+
+    const Item bare_gap = via(board, sig, {20 * unit, mid_y});
+    require(world.pours_admit(bare_gap), "via in bare space outside unguarded pour boxes passes split_pours_admit O(1) fast path");
+
+    const Item inside_unguarded_clear = via(board, sig, {34 * unit + 5 * unit / 10, mid_y});
+    require(world.pours_admit(inside_unguarded_clear), "via inside uniform unguarded pour chamber clear of holes is admitted");
+
+    const Item severing_unguarded = via(board, sig, {29 * unit, 15 * unit + 6 * unit / 10});
+    require(!world.pours_admit(severing_unguarded), "via near existing hole that splits unguarded pour is rejected");
+
+    const Item inside_near_hole_safe = via(board, sig, {25 * unit, 15 * unit + 6 * unit / 10});
+    require(world.pours_admit(inside_near_hole_safe), "via grazing unguarded pour edge away from existing hole leaves single arc and is admitted");
+}
+
 }
 
 int main() {
@@ -1310,6 +1498,9 @@ int main() {
         sparse_spine_lazy_via_deferral_routes_across_wall();
         plane_box_uniform_matches_ground_under();
         checked_narrowest_falls_back_when_coarse_exhausts();
+        pour_guard_s_reachable_skip_matches_fresh_guard();
+        world_pours_hold_added_contracts();
+        world_split_pours_admit_fast_path_contracts();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

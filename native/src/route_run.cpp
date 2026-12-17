@@ -81,7 +81,9 @@ constexpr NamedConstant hairpin_vertex_tol{"hairpin_vertex_tol", 10, "nm", "poli
     "endpoint snapping tolerance for detecting near-coincident degree-2 acute copper hairpin vertices"};
 constexpr NamedConstant outer_surface_probe_budget{"outer_surface_probe_budget", 25000, "points", "policy",
     "bounded lattice probe budget for preferring outer copper on track-routed bulk rails before falling back to multi-layer routing"};
-[[maybe_unused]] constexpr std::array route_run_local_registry{small_pad_gang_span, small_pad_escape_reach, small_pad_escape_sites, caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, low_current_tap_amps, micro_weld_tol, pad_graze_snap_tol, pad_interior_inset, vip_min_inset, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, hot_loop_bridge_min_track, surface_bridge_max_len, surface_bridge_detour_ratio, surface_bridge_detour_slack, t_junction_max_cos, acute_hairpin_min_cos, hairpin_vertex_tol, outer_surface_probe_budget};
+constexpr NamedConstant via_cluster_span_mult{"via_cluster_span_mult", 4, "ratio", "policy",
+    "pad-plus-hole-spacing multiplier defining the spatial clustering radius for multi-via gang PourGuard admission in commit"};
+[[maybe_unused]] constexpr std::array route_run_local_registry{small_pad_gang_span, small_pad_escape_reach, small_pad_escape_sites, caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, low_current_tap_amps, micro_weld_tol, pad_graze_snap_tol, pad_interior_inset, vip_min_inset, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, hot_loop_bridge_min_track, surface_bridge_max_len, surface_bridge_detour_ratio, surface_bridge_detour_slack, t_junction_max_cos, acute_hairpin_min_cos, hairpin_vertex_tol, outer_surface_probe_budget, via_cluster_span_mult};
 
 
 struct Terminal {
@@ -508,17 +510,84 @@ std::optional<Item> vip_center_snap(const World& world, const Item& drilled, Nm 
 bool commit(World& world, const Path& path, std::vector<std::size_t>& added, Refusal& refusal) {
     const std::size_t mark = world.mark();
     std::vector<Point> drills;
+    std::vector<Item> new_vias;
     for (const Item& item : path.items) {
         if (has_same_via(world, item)) continue;
-        const bool refused = drilled(item) && (!world.pours_admit(item) || !via_vip_inset_ok(world, item));
-        if (refused || world.conflict(item)) {
+        if (drilled(item)) {
+            const bool dup = std::any_of(new_vias.begin(), new_vias.end(), [&](const Item& other) {
+                return other.kind == item.kind && other.net == item.net && other.first <= item.first && other.last >= item.last &&
+                       other.shape.core[0] == item.shape.core[0];
+            });
+            if (dup) continue;
+            if (!via_vip_inset_ok(world, item)) {
+                world.rollback(mark);
+                added.clear();
+                refusal = {item.shape.core[0], drills};
+                return false;
+            }
+            if (world.conflict(item)) {
+                world.rollback(mark);
+                added.clear();
+                return false;
+            }
+            new_vias.push_back(item);
+            continue;
+        }
+        if (world.conflict(item)) {
             world.rollback(mark);
             added.clear();
-            if (refused) refusal = {item.shape.core[0], drills};
             return false;
         }
-        if (drilled(item)) drills.push_back(item.shape.core[0]);
         added.push_back(world.add(item));
+    }
+    if (new_vias.empty()) return true;
+    const Board& board = world.board();
+    const auto cluster_reach_for = [&](const Item& v) -> double {
+        if (v.net == no_net || static_cast<std::size_t>(v.net) >= board.nets.size()) return 0.0;
+        const ViaKind& vk = board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(v.net)].net_class].via];
+        return via_cluster_span_mult.value * static_cast<double>(vk.pad + board.rules.hole_spacing);
+    };
+    std::vector<char> grouped(new_vias.size(), 0);
+    for (std::size_t seed = 0; seed < new_vias.size(); ++seed) {
+        if (grouped[seed]) continue;
+        grouped[seed] = 1;
+        std::vector<Item> cluster{new_vias[seed]};
+        const double reach = cluster_reach_for(new_vias[seed]);
+        for (std::size_t head = 0; head < cluster.size(); ++head) {
+            const Point center = cluster[head].shape.core[0];
+            for (std::size_t cand = 0; cand < new_vias.size(); ++cand) {
+                if (grouped[cand]) continue;
+                const double cand_reach = std::max(reach, cluster_reach_for(new_vias[cand]));
+                if (length_of(center, new_vias[cand].shape.core[0]) <= cand_reach) {
+                    grouped[cand] = 1;
+                    cluster.push_back(new_vias[cand]);
+                }
+            }
+        }
+        for (const Item& v : cluster) {
+            if (!world.via_connects_plane(v)) {
+                world.rollback(mark);
+                added.clear();
+                refusal = {v.shape.core[0], drills};
+                return false;
+            }
+        }
+        const bool fast_ok = cluster.size() == 1 ? world.pours_admit(cluster.front()) : world.pours_admit_group(cluster);
+        for (const Item& v : cluster) {
+            if (world.conflict(v)) {
+                world.rollback(mark);
+                added.clear();
+                return false;
+            }
+            drills.push_back(v.shape.core[0]);
+            added.push_back(world.add(v));
+        }
+        if (!fast_ok && !world.pours_hold_added(cluster)) {
+            world.rollback(mark);
+            added.clear();
+            refusal = {cluster.front().shape.core[0], drills};
+            return false;
+        }
     }
     return true;
 }
@@ -2986,6 +3055,8 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                     double bundle_len = 0.0;
                                     Nm bundle_least = 0;
                                     bool bundle_ok = true;
+                                    std::vector<Item> bundle_vias;
+                                    bundle_vias.reserve(offsets.size());
                                     for (const Point& off : offsets) {
                                         const Point vp{hub.x + off.x, hub.y + off.y};
                                         if (vp != hub) {
@@ -3002,11 +3073,21 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                             bundle_least = bundle_least == 0 ? lw : std::min(bundle_least, lw);
                                         }
                                         const Item v_it = via(b, job.net, vp);
-                                        if (world.conflict(v_it) || !world.pours_admit(v_it)) {
+                                        if (world.conflict(v_it) || !world.via_connects_plane(v_it)) {
                                             bundle_ok = false;
                                             break;
                                         }
-                                        bundle_ids.push_back(world.add(v_it));
+                                        bundle_vias.push_back(v_it);
+                                    }
+                                    if (bundle_ok && !world.pours_admit_group(bundle_vias)) bundle_ok = false;
+                                    if (bundle_ok) {
+                                        for (const Item& v_it : bundle_vias) {
+                                            if (world.conflict(v_it)) {
+                                                bundle_ok = false;
+                                                break;
+                                            }
+                                            bundle_ids.push_back(world.add(v_it));
+                                        }
                                     }
                                     if (!bundle_ok) {
                                         world.rollback(esc_mark);

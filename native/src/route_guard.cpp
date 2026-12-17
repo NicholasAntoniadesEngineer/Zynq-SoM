@@ -784,7 +784,7 @@ void PourGuard::refresh(Pour& pour) const {
     pour.settled = world_.changes();
     bool cutting = false, freeing = false, joined = false;
     std::vector<char> moved(pour.picture.copper.size(), 0);
-    std::vector<std::size_t> newly_cut, changed;
+    std::vector<std::size_t> newly_cut, freed, changed;
     for (Join& join : pour.joins) {
         const bool live = world_.present(join.id);
         if (live == join.applied) continue;
@@ -810,6 +810,7 @@ void PourGuard::refresh(Pour& pour) const {
                 }
             } else {
                 if (--pour.blocked[at] == 0) {
+                    freed.push_back(at);
                     if (!moved[at]) {
                         moved[at] = 1;
                         changed.push_back(at);
@@ -837,6 +838,8 @@ void PourGuard::refresh(Pour& pour) const {
             else pour.judge_touch_mask[at] &= ~touch_overflow_bit;
         };
         std::vector<Flow> before;
+        const std::ptrdiff_t cols = static_cast<std::ptrdiff_t>(pour.picture.columns);
+        const std::array<std::ptrdiff_t, step_x.size()> offsets{1, cols, -1, -cols};
         for (std::size_t idx = 0; idx < pour.judges.size(); ++idx) {
             Judge& judge = pour.judges[idx];
             judge.wrote.clear();
@@ -866,17 +869,44 @@ void PourGuard::refresh(Pour& pour) const {
                         }
                 }
             }
-            const bool can_grow = judge.flow < judge.cap && (!judge.maxed || freeing || pin_hit);
+            bool can_grow = judge.flow < judge.cap && (!judge.maxed || freeing || pin_hit);
+            if (!pin_hit && !hit_cut && can_grow && judge.maxed && freeing && !judge.s_reachable.empty()) {
+                bool touches_s = false;
+                for (const std::size_t at : freed) {
+                    if (pour.blocked[at] != 0 || !pour.picture.copper[at]) continue;
+                    if (judge.source_of[at] != none) {
+                        touches_s = true;
+                        break;
+                    }
+                    const std::uint8_t mask = pour.sides[at];
+                    for (std::size_t side = 0; side < offsets.size(); ++side) {
+                        if (((mask >> side) & 1u) == 0) continue;
+                        const std::size_t nb = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + offsets[side]);
+                        if (judge.s_reachable[nb] != 0) {
+                            touches_s = true;
+                            break;
+                        }
+                    }
+                    if (touches_s) break;
+                }
+                can_grow = touches_s;
+            }
             if (!pin_hit && !hit_cut && !can_grow) continue;
             before.push_back({idx, judge.flow, judge.path});
             const std::size_t old_flow = judge.flow;
             if (hit_cut || pin_hit) {
                 cut(pour, judge);
-                if (judge.flow < old_flow) judge.maxed = false;
+                if (judge.flow < old_flow) {
+                    judge.maxed = false;
+                    judge.s_reachable.clear();
+                }
             }
-            if (freeing || pin_hit) judge.maxed = false;
+            if (freeing || pin_hit) {
+                judge.maxed = false;
+                judge.s_reachable.clear();
+            }
             if (judge.flow < judge.cap && !judge.maxed) augment(pour, judge, judge.cap);
-            label(judge);
+            if (!judge.wrote.empty() || judge.flow != old_flow) label(judge);
             if (pin_hit) {
                 if (idx < touch_mask_overflow) {
                     const std::uint64_t bit = touch_bit(idx);
@@ -916,42 +946,84 @@ void PourGuard::refresh(Pour& pour) const {
 }
 
 void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed, bool full_reset) const {
-    if (!changed.empty()) {
-        bool tight_pour = pour.judges.empty() && pour.anchors.size() > 1;
-        for (const Judge& judge : pour.judges) {
-            if (judge.flow <= judge.need) {
-                tight_pour = true;
-                break;
-            }
-        }
-        if (tight_pour) {
-            pour.tiles.clear();
-            return;
-        }
-    }
-    if (full_reset) {
+    if (pour.tiles.empty()) return;
+    const auto clear_all_tiles = [&]() {
         for (Tile& tile : pour.tiles) {
             tile.verdicts.clear();
             tile.block_safe.clear();
             tile.cuts.clear();
+            tile.centres = {};
+            tile.radius = 0;
         }
+    };
+    if (full_reset) {
+        clear_all_tiles();
         return;
     }
+    bool tight_pour = pour.judges.empty() && pour.anchors.size() > 1;
+    bool any_deficit = false;
+    for (const Judge& judge : pour.judges) {
+        if (judge.flow <= judge.need) tight_pour = true;
+        if (judge.flow < judge.need) any_deficit = true;
+    }
+    bool flow_changed = false;
     for (const Flow& old : before)
         if (old.flow != pour.judges[old.index].flow) {
-            for (Tile& tile : pour.tiles) {
-                tile.verdicts.clear();
-                tile.block_safe.clear();
-                tile.cuts.clear();
-            }
-            return;
+            flow_changed = true;
+            break;
         }
     const IslandPicture& picture = pour.picture;
+    const bool clear_mode = (!changed.empty() && tight_pour) || flow_changed;
+    if (clear_mode && (any_deficit || pour.judges.empty())) {
+        clear_all_tiles();
+        return;
+    }
     if (before.empty()) {
-        if (changed.empty() || pour.tiles.empty()) return;
+        if (changed.empty()) return;
         std::vector<std::pair<Nm, Nm>> pts;
         pts.reserve(changed.size());
         for (const std::size_t at : changed) pts.emplace_back(static_cast<Nm>(at) % picture.columns, static_cast<Nm>(at) / picture.columns);
+        if (clear_mode) {
+            for (Tile& tile : pour.tiles) {
+                tile.verdicts.clear();
+                tile.cuts.clear();
+                Box kept_centres{};
+                Nm kept_radius = 0;
+                bool has_kept = false;
+                for (auto entry = tile.block_safe.begin(); entry != tile.block_safe.end();) {
+                    const Site& key = entry->first;
+                    const BlockVerdict& verdict = entry->second;
+                    bool keep = verdict.safe && verdict.local_only;
+                    if (keep) {
+                        const Nm range = pour.reach + key.radius, step = picture.step;
+                        const Nm low_column = std::max<Nm>(0, floor_of(key.x - range - picture.origin.x, step) - 2);
+                        const Nm high_column = std::min(picture.columns - 1, floor_of(key.x + range - picture.origin.x, step) + 2);
+                        const Nm low_row = std::max<Nm>(0, floor_of(key.y - range - picture.origin.y, step) - 2);
+                        const Nm high_row = std::min(picture.rows - 1, floor_of(key.y + range - picture.origin.y, step) + 2);
+                        if (low_column <= high_column && low_row <= high_row) {
+                            for (const auto& [col, row] : pts) {
+                                if (col >= low_column && col <= high_column && row >= low_row && row <= high_row) {
+                                    keep = false;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (!keep) {
+                        entry = tile.block_safe.erase(entry);
+                    } else {
+                        const Box b{key.x, key.y, key.x, key.y};
+                        kept_centres = has_kept ? layout::united(kept_centres, b) : b;
+                        kept_radius = has_kept ? std::max(kept_radius, key.radius) : key.radius;
+                        has_kept = true;
+                        ++entry;
+                    }
+                }
+                tile.centres = kept_centres;
+                tile.radius = kept_radius;
+            }
+            return;
+        }
         const auto touched_fast = [&](const Box& centres, Nm radius) {
             const Nm range = pour.reach + radius, step = picture.step;
             const Nm first_column = floor_of(centres.x0 - range - picture.origin.x, step) - 1, last_column = floor_of(centres.x1 + range - picture.origin.x, step) + 1;
@@ -1001,6 +1073,45 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
         for (std::size_t column = 0; column < columns; ++column)
             sum[(row + 1) * (columns + 1) + column + 1] = sum[row * (columns + 1) + column + 1] + sum[(row + 1) * (columns + 1) + column] - sum[row * (columns + 1) + column] +
                                                           static_cast<std::uint32_t>(moved[row * columns + column]);
+    const auto sum_box = [&](Nm low_column, Nm high_column, Nm low_row, Nm high_row) -> bool {
+        if (low_column > high_column || low_row > high_row) return false;
+        const auto at = [&](Nm row, Nm column) { return sum[static_cast<std::size_t>(row) * (columns + 1) + static_cast<std::size_t>(column)]; };
+        return at(high_row + 1, high_column + 1) - at(low_row, high_column + 1) - at(high_row + 1, low_column) + at(low_row, low_column) != 0;
+    };
+    if (clear_mode) {
+        for (Tile& tile : pour.tiles) {
+            tile.verdicts.clear();
+            tile.cuts.clear();
+            Box kept_centres{};
+            Nm kept_radius = 0;
+            bool has_kept = false;
+            for (auto entry = tile.block_safe.begin(); entry != tile.block_safe.end();) {
+                const Site& key = entry->first;
+                const BlockVerdict& verdict = entry->second;
+                bool keep = verdict.safe && verdict.local_only;
+                if (keep) {
+                    const Nm range = pour.reach + key.radius, step = picture.step;
+                    const Nm low_column = std::max<Nm>(0, floor_of(key.x - range - picture.origin.x, step) - 2);
+                    const Nm high_column = std::min(picture.columns - 1, floor_of(key.x + range - picture.origin.x, step) + 2);
+                    const Nm low_row = std::max<Nm>(0, floor_of(key.y - range - picture.origin.y, step) - 2);
+                    const Nm high_row = std::min(picture.rows - 1, floor_of(key.y + range - picture.origin.y, step) + 2);
+                    if (sum_box(low_column, high_column, low_row, high_row)) keep = false;
+                }
+                if (!keep) {
+                    entry = tile.block_safe.erase(entry);
+                } else {
+                    const Box b{key.x, key.y, key.x, key.y};
+                    kept_centres = has_kept ? layout::united(kept_centres, b) : b;
+                    kept_radius = has_kept ? std::max(kept_radius, key.radius) : key.radius;
+                    has_kept = true;
+                    ++entry;
+                }
+            }
+            tile.centres = kept_centres;
+            tile.radius = kept_radius;
+        }
+        return;
+    }
     const auto touched = [&](const Box& centres, Nm radius) {
         const Nm range = pour.reach + radius, step = picture.step;
         const Nm first_column = floor_of(centres.x0 - range - picture.origin.x, step) - 1, last_column = floor_of(centres.x1 + range - picture.origin.x, step) + 1;
@@ -1008,9 +1119,7 @@ void PourGuard::forget(Pour& pour, const std::vector<Flow>& before, std::vector<
         const Nm grow = static_cast<Nm>(std::max(constants::reroute_reach.value, constants::reroute_far.value)) * (std::max(last_column - first_column, last_row - first_row) + 1) + 1;
         const Nm low_column = std::max<Nm>(0, first_column - grow), high_column = std::min(picture.columns - 1, last_column + grow);
         const Nm low_row = std::max<Nm>(0, first_row - grow), high_row = std::min(picture.rows - 1, last_row + grow);
-        if (low_column > high_column || low_row > high_row) return false;
-        const auto at = [&](Nm row, Nm column) { return sum[static_cast<std::size_t>(row) * (columns + 1) + static_cast<std::size_t>(column)]; };
-        return at(high_row + 1, high_column + 1) - at(low_row, high_column + 1) - at(high_row + 1, low_column) + at(low_row, low_column) != 0;
+        return sum_box(low_column, high_column, low_row, high_row);
     };
     for (Tile& tile : pour.tiles) {
         if ((tile.verdicts.empty() && tile.block_safe.empty() && tile.cuts.empty()) || !touched(tile.centres, tile.radius)) continue;
@@ -1051,6 +1160,17 @@ void PourGuard::fill_pierced_unblocked_group(const Pour& pour, const std::vector
         const std::vector<std::size_t> part = pierced(pour.picture, hole, pour.reach);
         for (const std::size_t at : part)
             if (pour.blocked[at] == 0) cells.push_back(at);
+    }
+    std::sort(cells.begin(), cells.end());
+    cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
+}
+
+void PourGuard::fill_pierced_group(const Pour& pour, const std::vector<Item>& holes, std::vector<std::size_t>& cells) const {
+    cells.clear();
+    for (const Item& hole : holes) {
+        if (!drilled_item(hole) || !touches(pour, hole)) continue;
+        const std::vector<std::size_t> part = pierced(pour.picture, hole, pour.reach);
+        cells.insert(cells.end(), part.begin(), part.end());
     }
     std::sort(cells.begin(), cells.end());
     cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
@@ -1137,16 +1257,17 @@ bool PourGuard::admits_group(const std::vector<Item>& holes) const {
         const auto block_found = block_tile.block_safe.find(block_key);
         bool safe = false;
         if (block_found != block_tile.block_safe.end()) {
-            safe = block_found->second;
+            safe = block_found->second.safe;
         } else {
             std::vector<std::size_t> block_cells = pierced(pour.picture, block, pour.reach);
             block_cells.erase(std::remove_if(block_cells.begin(), block_cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), block_cells.end());
-            safe = keeps_zero_reroute(pour, block_cells);
+            bool local_only = false;
+            safe = keeps_zero_reroute(pour, block_cells, &local_only);
             const bool was_empty = block_tile.verdicts.empty() && block_tile.block_safe.empty() && block_tile.cuts.empty();
             block_tile.centres = was_empty ? Box{block_key.x, block_key.y, block_key.x, block_key.y}
                                            : layout::united(block_tile.centres, Box{block_key.x, block_key.y, block_key.x, block_key.y});
             block_tile.radius = was_empty ? block_key.radius : std::max(block_tile.radius, block_key.radius);
-            block_tile.block_safe.emplace(block_key, safe);
+            block_tile.block_safe.emplace(block_key, BlockVerdict{safe, local_only});
         }
         if (safe) {
             if (verify_) {
@@ -1170,15 +1291,18 @@ bool PourGuard::admits_group(const std::vector<Item>& holes) const {
                                  std::to_string(layout::to_mm(c.y)) + " differs from the verdict judged again");
         } else {
             kept = keeps(pour, group_cells_scratch_);
-            Box centres{c.x, c.y, c.x, c.y};
-            for (const std::size_t at : group_cells_scratch_) {
-                const Point centre = pour.picture.centre(at);
-                centres = layout::united(centres, Box{centre.x, centre.y, centre.x, centre.y});
+            if (group_cells_scratch_.size() <= static_cast<std::size_t>(constants::tile_cut_cells_cap.value) &&
+                tile.cuts.size() < static_cast<std::size_t>(constants::tile_cuts_cap.value)) {
+                Box centres{c.x, c.y, c.x, c.y};
+                for (const std::size_t at : group_cells_scratch_) {
+                    const Point centre = pour.picture.centre(at);
+                    centres = layout::united(centres, Box{centre.x, centre.y, centre.x, centre.y});
+                }
+                const bool was_empty = tile.verdicts.empty() && tile.block_safe.empty() && tile.cuts.empty();
+                tile.centres = was_empty ? centres : layout::united(tile.centres, centres);
+                tile.radius = was_empty ? env_r : std::max(tile.radius, env_r);
+                tile.cuts.emplace(group_cells_scratch_, Cut{centres, kept});
             }
-            const bool was_empty = tile.verdicts.empty() && tile.block_safe.empty() && tile.cuts.empty();
-            tile.centres = was_empty ? centres : layout::united(tile.centres, centres);
-            tile.radius = was_empty ? env_r : std::max(tile.radius, env_r);
-            tile.cuts.emplace(group_cells_scratch_, Cut{centres, kept});
         }
         if (!kept) return false;
     }
@@ -1267,19 +1391,24 @@ bool PourGuard::admits_single(const Item& drilled) const {
             cells.erase(std::remove_if(cells.begin(), cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), cells.end());
             const auto shared = tile.cuts.find(cells);
             bool kept = false;
+            const bool was_empty = tile.verdicts.empty() && tile.block_safe.empty() && tile.cuts.empty();
+            Box tile_box{key.x, key.y, key.x, key.y};
             if (shared != tile.cuts.end()) {
                 kept = checked(hole, shared->second.kept);
             } else {
                 kept = keeps(pour, cells);
-                Box centres{key.x, key.y, key.x, key.y};
-                for (const std::size_t at : cells) {
-                    const Point centre = pour.picture.centre(at);
-                    centres = layout::united(centres, Box{centre.x, centre.y, centre.x, centre.y});
+                if (cells.size() <= static_cast<std::size_t>(constants::tile_cut_cells_cap.value) &&
+                    tile.cuts.size() < static_cast<std::size_t>(constants::tile_cuts_cap.value)) {
+                    Box centres = tile_box;
+                    for (const std::size_t at : cells) {
+                        const Point centre = pour.picture.centre(at);
+                        centres = layout::united(centres, Box{centre.x, centre.y, centre.x, centre.y});
+                    }
+                    tile_box = layout::united(tile_box, centres);
+                    tile.cuts.emplace(cells, Cut{centres, kept});
                 }
-                tile.cuts.emplace(cells, Cut{centres, kept});
             }
-            const bool was_empty = tile.verdicts.empty() && tile.block_safe.empty() && tile.cuts.empty();
-            tile.centres = was_empty ? Box{key.x, key.y, key.x, key.y} : layout::united(tile.centres, Box{key.x, key.y, key.x, key.y});
+            tile.centres = was_empty ? tile_box : layout::united(tile.centres, tile_box);
             tile.radius = was_empty ? key.radius : std::max(tile.radius, key.radius);
             tile.verdicts.emplace(key, kept);
             return kept;
@@ -1301,15 +1430,16 @@ bool PourGuard::admits_single(const Item& drilled) const {
             const auto block_found = block_tile.block_safe.find(block_key);
             bool safe = false;
             if (block_found != block_tile.block_safe.end()) {
-                safe = block_found->second;
+                safe = block_found->second.safe;
             } else {
                 std::vector<std::size_t> block_cells = pierced(pour.picture, block, pour.reach);
                 block_cells.erase(std::remove_if(block_cells.begin(), block_cells.end(), [&](std::size_t at) { return pour.blocked[at] > 0; }), block_cells.end());
-                safe = keeps_zero_reroute(pour, block_cells);
+                bool local_only = false;
+                safe = keeps_zero_reroute(pour, block_cells, &local_only);
                 const bool was_empty = block_tile.verdicts.empty() && block_tile.block_safe.empty() && block_tile.cuts.empty();
                 block_tile.centres = was_empty ? Box{block_key.x, block_key.y, block_key.x, block_key.y} : layout::united(block_tile.centres, Box{block_key.x, block_key.y, block_key.x, block_key.y});
                 block_tile.radius = was_empty ? block_key.radius : std::max(block_tile.radius, block_key.radius);
-                block_tile.block_safe.emplace(block_key, safe);
+                block_tile.block_safe.emplace(block_key, BlockVerdict{safe, local_only});
             }
             if (safe) {
                 checked(drilled, true);
@@ -1372,6 +1502,18 @@ bool PourGuard::quiet(const Item& drilled) {
     return true;
 }
 
+bool PourGuard::group_holds(const ParallelGroup& group) const {
+    const double eps = constants::parallel_ratio_eps.value;
+    double combined = 0.0;
+    for (const ParallelLeg& leg : group.legs) {
+        const Pour& pour = pours_[leg.pour];
+        const Judge& judge = pour.judges[leg.judge];
+        const double r_cu = leg.full_need > 0 ? static_cast<double>(judge.flow) * static_cast<double>(pour.picture.step) / static_cast<double>(leg.full_need) : 0.0;
+        combined += std::min(leg.via_cap, r_cu);
+    }
+    return combined + eps >= 1.0;
+}
+
 bool PourGuard::holds(int net) {
     discover();
     for (Pour& pour : pours_) {
@@ -1382,17 +1524,64 @@ bool PourGuard::holds(int net) {
             if (judge.flow < judge.need) return false;
         }
     }
-    const double eps = constants::parallel_ratio_eps.value;
     for (const ParallelGroup& group : groups_) {
         if (group.net != net) continue;
-        double combined = 0.0;
-        for (const ParallelLeg& leg : group.legs) {
-            const Pour& pour = pours_[leg.pour];
-            const Judge& judge = pour.judges[leg.judge];
-            const double r_cu = leg.full_need > 0 ? static_cast<double>(judge.flow) * static_cast<double>(pour.picture.step) / static_cast<double>(leg.full_need) : 0.0;
-            combined += std::min(leg.via_cap, r_cu);
+        if (!group_holds(group)) return false;
+    }
+    return true;
+}
+
+bool PourGuard::holds_added(const std::vector<Item>& added_vias) {
+    if (added_vias.empty()) return true;
+    bool any_drilled = false;
+    for (const Item& v : added_vias)
+        if (drilled_item(v)) {
+            any_drilled = true;
+            break;
         }
-        if (combined + eps < 1.0) return false;
+    if (!any_drilled) return true;
+    discover();
+    std::vector<std::size_t>& touched_pours = scratch_.touched_pours;
+    std::vector<std::size_t>& touched_groups = scratch_.touched_groups;
+    touched_pours.clear();
+    touched_groups.clear();
+    std::vector<std::uint8_t> foreign_hit(pours_.size(), 0);
+    for (std::size_t pour_idx = 0; pour_idx < pours_.size(); ++pour_idx) {
+        const Pour& pour = pours_[pour_idx];
+        bool f_hit = false, o_hit = false;
+        for (const Item& v : added_vias) {
+            if (!drilled_item(v)) continue;
+            if (touches(pour, v)) f_hit = true;
+            else if (v.net == pour.net && v.first <= pour.layer && pour.layer <= v.last &&
+                     layout::overlaps(layout::grown(v.shape.bound(), pour.reach), pour.bound))
+                o_hit = true;
+        }
+        if (!f_hit && !o_hit) continue;
+        touched_pours.push_back(pour_idx);
+        foreign_hit[pour_idx] = f_hit ? 1 : 0;
+        for (const Judge& judge : pour.judges)
+            if (judge.group.has_value()) touched_groups.push_back(*judge.group);
+    }
+    if (touched_pours.empty() && touched_groups.empty()) return true;
+    std::sort(touched_groups.begin(), touched_groups.end());
+    touched_groups.erase(std::unique(touched_groups.begin(), touched_groups.end()), touched_groups.end());
+    for (const std::size_t pour_idx : touched_pours) refresh(pours_[pour_idx]);
+    for (const std::size_t group_idx : touched_groups)
+        for (const ParallelLeg& leg : groups_[group_idx].legs) refresh(pours_[leg.pour]);
+    for (const std::size_t pour_idx : touched_pours) {
+        const Pour& pour = pours_[pour_idx];
+        for (const Judge& judge : pour.judges) {
+            if (judge.group.has_value()) continue;
+            if (judge.flow < judge.need) return false;
+        }
+    }
+    for (const std::size_t group_idx : touched_groups)
+        if (!group_holds(groups_[group_idx])) return false;
+    for (const std::size_t pour_idx : touched_pours) {
+        if (foreign_hit[pour_idx] == 0) continue;
+        const Pour& pour = pours_[pour_idx];
+        fill_pierced_group(pour, added_vias, group_cells_scratch_);
+        if (!group_cells_scratch_.empty() && !keeps_connectivity(pour, group_cells_scratch_, true)) return false;
     }
     return true;
 }
@@ -1401,26 +1590,43 @@ bool PourGuard::keeps(const Pour& pour, const Item& drilled) const {
     return keeps(pour, pierced_unblocked(pour, drilled));
 }
 
-bool PourGuard::keeps_zero_reroute(const Pour& pour, const std::vector<std::size_t>& cells) const {
-    if (cells.empty()) return true;
+bool PourGuard::keeps_zero_reroute(const Pour& pour, const std::vector<std::size_t>& cells, bool* local_only) const {
+    if (cells.empty()) {
+        if (local_only != nullptr) *local_only = true;
+        return true;
+    }
     std::uint64_t touched = 0;
     for (const std::size_t at : cells) touched |= pour.judge_touch_mask[at];
+    bool all_zero_crossing = true;
     const auto check_judge = [&](const Judge& judge) -> bool {
-        if (judge.twin) return true;
         const std::size_t crossing = count_crossing(pour, judge, cells);
+        if (crossing != 0) all_zero_crossing = false;
+        if (judge.twin) return true;
         return crossing == 0 || judge.flow >= judge.need + crossing;
     };
     std::uint64_t low = touched & ~touch_overflow_bit;
     while (low != 0) {
         const std::size_t ji = static_cast<std::size_t>(__builtin_ctzll(low));
         low &= low - 1;
-        if (!check_judge(pour.judges[ji])) return false;
+        if (!check_judge(pour.judges[ji])) {
+            if (local_only != nullptr) *local_only = false;
+            return false;
+        }
     }
     if ((touched & touch_overflow_bit) != 0) {
         for (std::size_t ji = touch_mask_overflow; ji < pour.judges.size(); ++ji)
-            if (!check_judge(pour.judges[ji])) return false;
+            if (!check_judge(pour.judges[ji])) {
+                if (local_only != nullptr) *local_only = false;
+                return false;
+            }
     }
-    return keeps_connectivity(pour, cells);
+    bool conn_local = false;
+    if (!keeps_connectivity(pour, cells, false, local_only != nullptr ? &conn_local : nullptr)) {
+        if (local_only != nullptr) *local_only = false;
+        return false;
+    }
+    if (local_only != nullptr) *local_only = all_zero_crossing && conn_local;
+    return true;
 }
 
 bool PourGuard::keeps(const Pour& pour, const std::vector<std::size_t>& cells) const {
@@ -1455,8 +1661,12 @@ bool PourGuard::keeps(const Pour& pour, const std::vector<std::size_t>& cells) c
     return true;
 }
 
-bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells) const {
-    if (cells.empty()) return true;
+bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells, bool already_blocked, bool* local_only) const {
+    if (local_only != nullptr) *local_only = false;
+    if (cells.empty()) {
+        if (local_only != nullptr) *local_only = true;
+        return true;
+    }
     const IslandPicture& picture = pour.picture;
     const std::size_t total_cells = picture.copper.size();
     const std::ptrdiff_t cols = static_cast<std::ptrdiff_t>(picture.columns);
@@ -1482,6 +1692,15 @@ bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size
         if (pour.pin_role[at] != 0) hits_pin = true;
     }
     const auto has_open_outside_cut = [&](const std::vector<std::size_t>& target) -> bool {
+        if (already_blocked) {
+            bool touched = false;
+            for (const std::size_t at : target) {
+                if (!picture.copper[at]) continue;
+                if (work.holed[at] == cut_tag) touched = true;
+                if (pour.blocked[at] == 0) return true;
+            }
+            return !touched;
+        }
         bool had_open = false, stays_open = false;
         for (const std::size_t at : target) {
             if (!picture.copper[at] || pour.blocked[at] > 0) continue;
@@ -1516,7 +1735,10 @@ bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size
             }
         }
     }
-    if (work.starts.size() < 2) return true;
+    if (work.starts.size() < 2) {
+        if (local_only != nullptr) *local_only = !hits_pin;
+        return true;
+    }
     const std::uint32_t max_clusters = static_cast<std::uint32_t>(work.starts.size());
     std::uint32_t cut_cur = cut_tag;
     std::uint32_t rim_cur = rim_tag;
@@ -1562,7 +1784,10 @@ bool PourGuard::keeps_connectivity(const Pour& pour, const std::vector<std::size
         work.comp_role.push_back(role);
         work.comp_exhausted.push_back(0);
     }
-    if (clusters < 2) return true;
+    if (clusters < 2) {
+        if (local_only != nullptr) *local_only = !hits_pin;
+        return true;
+    }
     const auto find_root = [&](std::uint32_t x) {
         while (work.comp_parent[x] != x) {
             work.comp_parent[x] = work.comp_parent[work.comp_parent[x]];
@@ -2873,6 +3098,7 @@ void PourGuard::label(Judge& judge) const {
 }
 
 void PourGuard::augment(const Pour& pour, Judge& judge, std::size_t goal) const {
+    judge.s_reachable.clear();
     const IslandPicture& picture = pour.picture;
     const std::size_t count = picture.copper.size();
     const auto open = [&](std::size_t at) { return picture.copper[at] && pour.blocked[at] == 0; };
@@ -2978,8 +3204,11 @@ void PourGuard::augment(const Pour& pour, Judge& judge, std::size_t goal) const 
         if (deepest == max_u32) {
             judge.maxed = true;
             judge.neck.clear();
-            for (std::size_t at = 0; at < count; ++at)
+            judge.s_reachable.assign(count, 0);
+            for (std::size_t at = 0; at < count; ++at) {
+                if (stamps_[node(at, false)] == mark || stamps_[node(at, true)] == mark) judge.s_reachable[at] = 1;
                 if (judge.used[at] && stamps_[node(at, false)] == mark && stamps_[node(at, true)] != mark) judge.neck.push_back(at);
+            }
             return;
         }
         for (const std::size_t src_at : sources) {

@@ -671,7 +671,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             return result;
         };
         std::string blocked;
-        const auto lay = [&](const Item& item, std::vector<std::size_t>& items) {
+        const auto can_lay = [&](const Item& item, bool check_pour) {
             if (item.kind == ItemKind::track && crosses_split(board, item)) {
                 blocked = " (track crosses a split in its reference plane)";
                 return false;
@@ -682,7 +682,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                           " leaves insufficient solder mask dam to an SMD pad)";
                 return false;
             }
-            if (item.kind == ItemKind::via && !world.pours_admit(item)) {
+            if (check_pour && item.kind == ItemKind::via && !world.pours_admit(item)) {
                 blocked = " (via at " + std::to_string(layout::to_mm(item.shape.core[0].x)) + "," + std::to_string(layout::to_mm(item.shape.core[0].y)) +
                           " would leave a pour narrower than its current needs)";
                 return false;
@@ -698,7 +698,23 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                           ")";
                 return false;
             }
+            return true;
+        };
+        const auto lay = [&](const Item& item, std::vector<std::size_t>& items) {
+            if (!can_lay(item, true)) return false;
             items.push_back(world.add(item));
+            return true;
+        };
+        const auto lay_via_pair = [&](const Item& first_v, std::vector<std::size_t>& first_items, const Item& second_v, std::vector<std::size_t>& second_items) {
+            if (!can_lay(first_v, false) || !can_lay(second_v, false)) return false;
+            if (!world.via_connects_plane(first_v) || !world.via_connects_plane(second_v) || !world.pours_admit_group({first_v, second_v})) {
+                blocked = " (via at " + std::to_string(layout::to_mm(first_v.shape.core[0].x)) + "," + std::to_string(layout::to_mm(first_v.shape.core[0].y)) +
+                          " would leave a pour narrower than its current needs)";
+                return false;
+            }
+            first_items.push_back(world.add(first_v));
+            if (!can_lay(second_v, false)) return false;
+            second_items.push_back(world.add(second_v));
             return true;
         };
         Point first_start, second_start, first_end, second_end;
@@ -868,7 +884,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 if (!lay(track(first, in_first[k], in_first[k + 1]), result.first_items)) in_laid = false;
             for (std::size_t k = 0; in_laid && k + 1 < in_second.size(); ++k)
                 if (!lay(track(second, in_second[k], in_second[k + 1]), result.second_items)) in_laid = false;
-            if (!in_laid || !lay(via(board, first, first_via), result.first_items) || !lay(via(board, second, second_via), result.second_items)) {
+            if (!in_laid || !lay_via_pair(via(board, first, first_via), result.first_items, via(board, second, second_via), result.second_items)) {
                 laid_spine = false;
                 failed_hub = hub;
                 spine_why = "no room for the pair's two vias side by side" + blocked;
@@ -1343,7 +1359,7 @@ PairResult route_sense_pair(World& world, const SearchSetup& setup, int first, i
             }
             const std::size_t mark = world.mark();
             std::string blocked;
-            const auto lay = [&](Item item, const std::string& owner, std::vector<std::size_t>& items) {
+            const auto can_lay = [&](Item& item, const std::string& owner, bool check_pour) {
                 item.sense = true;
                 item.owner = owner;
                 if (!within(item.shape, board.outline, board.rules.edge_clearance)) {
@@ -1360,7 +1376,7 @@ PairResult route_sense_pair(World& world, const SearchSetup& setup, int first, i
                         blocked = " (via leaves insufficient solder mask dam to an SMD pad)";
                         return false;
                     }
-                    if (!world.pours_admit(item)) {
+                    if (check_pour && !world.pours_admit(item)) {
                         blocked = " (via narrows a power pour below its current requirement)";
                         return false;
                     }
@@ -1373,7 +1389,26 @@ PairResult route_sense_pair(World& world, const SearchSetup& setup, int first, i
                     blocked = " (clearance or keepout conflict)";
                     return false;
                 }
+                return true;
+            };
+            const auto lay = [&](Item item, const std::string& owner, std::vector<std::size_t>& items) {
+                if (!can_lay(item, owner, true)) return false;
                 items.push_back(world.add(item));
+                return true;
+            };
+            const auto lay_via_pair = [&](Item first_v, const std::string& first_owner, std::vector<std::size_t>& first_items,
+                                          Item second_v, const std::string& second_owner, std::vector<std::size_t>& second_items) {
+                if (!can_lay(first_v, first_owner, false) || !can_lay(second_v, second_owner, false)) return false;
+                if (!world.via_connects_plane(first_v) || !world.via_connects_plane(second_v) || !world.pours_admit_group({first_v, second_v})) {
+                    blocked = " (via narrows a power pour below its current requirement)";
+                    return false;
+                }
+                first_items.push_back(world.add(first_v));
+                if (world.conflict(second_v)) {
+                    blocked = " (clearance or keepout conflict)";
+                    return false;
+                }
+                second_items.push_back(world.add(second_v));
                 return true;
             };
             Point first_start{}, second_start{}, first_end{}, second_end{};
@@ -1467,8 +1502,8 @@ PairResult route_sense_pair(World& world, const SearchSetup& setup, int first, i
                 }
                 if (!lay(track(first, first_line.back(), first_via), ends.first_owner, result.first_items) ||
                     !lay(track(second, second_line.back(), second_via), ends.second_owner, result.second_items) ||
-                    !lay(via(board, first, first_via), ends.first_owner, result.first_items) ||
-                    !lay(via(board, second, second_via), ends.second_owner, result.second_items)) {
+                    !lay_via_pair(via(board, first, first_via), ends.first_owner, result.first_items,
+                                  via(board, second, second_via), ends.second_owner, result.second_items)) {
                     laid_spine = false;
                     failed_hub = hub;
                     spine_why = "no room for Kelvin sense paired vias" + blocked;

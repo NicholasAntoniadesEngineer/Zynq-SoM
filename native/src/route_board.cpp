@@ -213,7 +213,7 @@ std::optional<std::size_t> PlaneGrid::region_at(const Layer& layer, Point at) co
     return static_cast<std::size_t>(known);
 }
 
-bool PlaneGrid::uniform(const Layer& layer, Box box) const {
+bool PlaneGrid::uniform(const Layer& layer, Box box, std::int32_t* region_out) const {
     const Nm cell = static_cast<Nm>(constants::plane_cell.value);
     if (columns_ == 0 || box.x0 < box_.x0 || box.y0 < box_.y0 || box.x1 >= box_.x0 + columns_ * cell || box.y1 >= box_.y0 + rows_ * cell) return false;
     std::int32_t first = unseen;
@@ -228,6 +228,7 @@ bool PlaneGrid::uniform(const Layer& layer, Box box) const {
             if (first == unseen) first = known;
             else if (known != first) return false;
         }
+    if (region_out != nullptr) *region_out = first;
     return true;
 }
 
@@ -1000,12 +1001,42 @@ bool World::pours_admit_group(const std::vector<Item>& holes) const {
     return true;
 }
 
+bool World::pours_hold_added(const std::vector<Item>& added_vias) const {
+    if (added_vias.empty()) return true;
+    for (const Item& via_item : added_vias)
+        if (via_item.kind == ItemKind::via && !via_connects_plane(via_item)) return false;
+    if (!guard().holds_added(added_vias)) return false;
+    for (const Item& via_item : added_vias)
+        if (!split_pours_admit(via_item)) return false;
+    return true;
+}
+
 bool World::pour_holds(int net) const { return guard().holds(net); }
 
 void World::verify_guard() const { guard().verify_caches(true); }
 
 bool World::pierces_safely(const Item& drilled) const {
     return pours_admit(drilled);
+}
+
+void World::ensure_split_guard_cache(const PourGuard& pg) const {
+    if (split_guard_ready_) return;
+    const std::size_t layer_count = board_.rules.layers.size();
+    unguarded_region_flags_.assign(layer_count, {});
+    unguarded_boxes_.assign(layer_count, {});
+    for (std::size_t layer = 0; layer < layer_count; ++layer) {
+        const Layer& on = board_.rules.layers[layer];
+        if (on.kind != LayerKind::plane || on.regions.empty()) continue;
+        const std::vector<Box>& bounds = planes_[layer].bounds();
+        unguarded_region_flags_[layer].assign(on.regions.size(), 0);
+        for (std::size_t reg_idx = 0; reg_idx < on.regions.size(); ++reg_idx) {
+            const Region& region = on.regions[reg_idx];
+            if (board_.references.count(region.net) != 0 || pg.guards(layer, region.net)) continue;
+            unguarded_region_flags_[layer][reg_idx] = 1;
+            if (reg_idx < bounds.size()) unguarded_boxes_[layer].push_back({reg_idx, bounds[reg_idx]});
+        }
+    }
+    split_guard_ready_ = true;
 }
 
 bool World::split_pours_admit(const Item& drilled) const {
@@ -1028,14 +1059,19 @@ bool World::split_pours_admit(const Item& drilled) const {
         return p.x >= board_.outline.x0 && p.x <= board_.outline.x1 && p.y >= board_.outline.y0 && p.y <= board_.outline.y1;
     };
     const PourGuard& pg = guard();
+    ensure_split_guard_cache(pg);
     for (std::size_t layer = drilled.first; layer <= drilled.last; ++layer) {
         const Layer& on = board_.rules.layers[layer];
         if (on.kind != LayerKind::plane || on.regions.empty()) continue;
         if (on.regions.size() == 1 && board_.references.count(on.regions[0].net) != 0) continue;
+        const std::vector<UnguardedBox>& uboxes = unguarded_boxes_[layer];
+        if (uboxes.empty()) continue;
+        const std::vector<std::uint8_t>& uflags = unguarded_region_flags_[layer];
         bool has_unguarded = false;
         Nm gap = 0, least = 0;
-        for (const Region& region : on.regions) {
-            if (region.net == drilled.net || board_.references.count(region.net) != 0 || pg.guards(layer, region.net)) continue;
+        for (const UnguardedBox& ub : uboxes) {
+            const Region& region = on.regions[ub.region];
+            if (region.net == drilled.net) continue;
             has_unguarded = true;
             gap = std::max(gap, region.clearance);
             least = std::max(least, region.least);
@@ -1044,14 +1080,34 @@ bool World::split_pours_admit(const Item& drilled) const {
         const Nm reach = gap + least / 2;
         const Nm margin = least / 2;
         const Nm far = dr + reach + static_cast<Nm>(constants::island_cell.value);
+        const Box around{at.x - far - margin, at.y - far - margin, at.x + far + margin, at.y + far + margin};
+        bool overlaps_unguarded = false;
+        for (const UnguardedBox& ub : uboxes) {
+            if (on.regions[ub.region].net == drilled.net) continue;
+            if (within_reach(around, ub.box)) {
+                overlaps_unguarded = true;
+                break;
+            }
+        }
+        if (!overlaps_unguarded) continue;
         const PlaneGrid* grid = &planes_[layer];
+        const bool no_void = std::none_of(on.voids.begin(), on.voids.end(), [&](const Box& box) {
+            return box.x0 <= around.x1 && around.x0 <= box.x1 && box.y0 <= around.y1 && around.y0 <= box.y1;
+        });
+        std::int32_t uniform_reg = -1;
+        const bool is_uniform = grid->uniform(on, around, &uniform_reg);
+        if (is_uniform && no_void) {
+            if (uniform_reg < 0) continue;
+            const std::size_t reg_idx = static_cast<std::size_t>(uniform_reg);
+            if (on.regions[reg_idx].net == drilled.net || uflags[reg_idx] == 0) continue;
+        }
         std::vector<const Item*> holes;
         const Box hole_box{at.x - far - reach, at.y - far - reach, at.x + far + reach, at.y + far + reach};
         const auto scan_hole = [&](std::size_t id) {
             const Item& item = items_[id];
             if (!live_[id] || item.kind == ItemKind::keepout || (item.drill == 0 && item.first == item.last)) return;
             if ((item.net == drilled.net && drill_center(item) == at) || apart(disc(at, far), item.shape, reach)) return;
-            if (std::find(holes.begin(), holes.end(), &item) == holes.end()) holes.push_back(&item);
+            holes.push_back(&item);
         };
         each_bucket(layer, layer, hole_box, [&](std::size_t slot) {
             for (const std::size_t id : grid_[slot]) scan_hole(id);
@@ -1061,10 +1117,11 @@ bool World::split_pours_admit(const Item& drilled) const {
                 for (const std::size_t id : wide_grid_[slot]) scan_hole(id);
             });
         }
-        const Box around{at.x - far - margin, at.y - far - margin, at.x + far + margin, at.y + far + margin};
-        if (holes.empty() && grid->uniform(on, around) &&
-            std::none_of(on.voids.begin(), on.voids.end(), [&](const Box& box) { return box.x0 <= around.x1 && around.x0 <= box.x1 && box.y0 <= around.y1 && around.y0 <= box.y1; }))
-            continue;
+        if (holes.empty() && is_uniform && no_void) continue;
+        if (holes.size() > 1) {
+            std::sort(holes.begin(), holes.end());
+            holes.erase(std::unique(holes.begin(), holes.end()), holes.end());
+        }
         std::vector<std::int32_t> held(ring.size(), no_net);
         for (std::size_t index = 0; index < ring.size(); ++index) {
             const Point point{at.x + static_cast<Nm>(std::llround(static_cast<double>(far) * ring[index].first)),
@@ -1080,7 +1137,7 @@ bool World::split_pours_admit(const Item& drilled) const {
             const std::optional<std::size_t> region = on.pour_at(point, grid);
             if (!region) continue;
             const Region& reg = on.regions[*region];
-            if (reg.net == drilled.net || board_.references.count(reg.net) != 0 || pg.guards(layer, reg.net)) continue;
+            if (reg.net == drilled.net || uflags[*region] == 0) continue;
             const Nm rmargin = reg.least / 2;
             const Nm rreach = reg.clearance + rmargin;
             bool solid = true;
