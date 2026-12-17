@@ -11427,7 +11427,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
     }
     const auto doomed_fixed_only = [&](const State& st) {
         if (!setup.fail_fast_only || setup.only.empty()) return false;
-        if (st.outcome.spent || st.outcome.failure.find("shut in by parts and fixed copper alone") == std::string::npos) return false;
+        if (st.outcome.spent) return false;
+        const bool fixed_shut = st.outcome.failure.find("shut in by parts and fixed copper alone") != std::string::npos;
+        if (!fixed_shut && st.outcome.joined != 0) return false;
         return std::none_of(st.wall_items.begin(), st.wall_items.end(), [&](std::size_t id) { return id >= fixed; });
     };
     const std::size_t end_rounds = static_cast<std::size_t>(constants::endgame_passes.value);
@@ -11485,7 +11487,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
     if (talks.search.strict_dam && joined_now() < links_now()) {
         std::vector<std::size_t> open_now;
         for (std::size_t index = 0; index < states.size(); ++index)
-            if (open_of(states[index])) open_now.push_back(index);
+            if (open_of(states[index]) && !doomed_fixed_only(states[index])) open_now.push_back(index);
         if (!open_now.empty()) {
             const bool prev_strict = talks.search.strict_dam;
             talks.search.strict_dam = false;

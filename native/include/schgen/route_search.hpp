@@ -78,7 +78,7 @@ inline constexpr NamedConstant pair_via_ratio{"pair_via_ratio", 2.5, "ratio", "p
     "multiplier on via cost during coupled differential-pair spine search to discourage unnecessary layer hops"};
 inline constexpr NamedConstant pair_min_hop{"pair_min_hop", 5000000, "nm", "policy",
     "minimum coupled differential-pair trace run between consecutive via pairs before an additional short-hop via penalty is waived"};
-inline constexpr NamedConstant spine_flat_limit{"spine_flat_limit", 4000000, "slots", "policy",
+inline constexpr NamedConstant spine_flat_limit{"spine_flat_limit", 10500000, "slots", "policy",
     "maximum cell slots in the stamp-indexed flat differential-pair spine arena before falling back to sparse hash storage"};
 inline constexpr NamedConstant spine_table_min{"spine_table_min", 4096, "buckets", "policy",
     "minimum power-of-two bucket count for the open-addressed state table in the flat differential-pair spine arena"};

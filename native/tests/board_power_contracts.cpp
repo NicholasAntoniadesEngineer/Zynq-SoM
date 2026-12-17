@@ -450,6 +450,104 @@ void boost_inductor_negative_input_current_preserved(const fs::path& root) {
     require(std::abs(pin_val(u_ref + ".1") + sw_floor) < tol,
             "boost IC SW pin draws negative switching current from inductor");
 }
+
+void zero_corridor_low_current_rail_moves_to_tracks() {
+    const double feed_amps = 0.254;
+    const double draw_amps = -0.127;
+    const double main_feed_amps = 1.0;
+    const double main_draw_amps = -0.5;
+    const std::string board_text = R"pcb((kicad_pcb
+	(version 20241229)
+	(layers
+		(0 "F.Cu" signal)
+		(1 "In1.Cu" signal)
+		(2 "In2.Cu" signal)
+		(31 "B.Cu" signal)
+		(25 "Edge.Cuts" user)
+	)
+	(setup
+		(stackup
+			(layer "F.Cu" (type "copper") (thickness 0.035))
+			(layer "dielectric 1" (type "core") (thickness 0.2))
+			(layer "In1.Cu" (type "copper") (thickness 0.0152))
+			(layer "dielectric 2" (type "core") (thickness 0.2))
+			(layer "In2.Cu" (type "copper") (thickness 0.0152))
+			(layer "dielectric 3" (type "core") (thickness 0.2))
+			(layer "B.Cu" (type "copper") (thickness 0.035))
+		)
+	)
+	(net 0 "")
+	(net 1 "GND")
+	(net 2 "+3V3_IO")
+	(net 3 "+5V_MAIN")
+	(gr_rect (start 0 0) (end 30 20) (layer "Edge.Cuts"))
+	(footprint "sample:pin" (layer "F.Cu") (at 4 10) (property "Reference" "U1")
+		(pad "1" smd rect (at 0 0) (size 0.8 0.8) (layers "F.Cu") (net 2 "+3V3_IO")))
+	(footprint "sample:pin" (layer "F.Cu") (at 24 6) (property "Reference" "U2")
+		(pad "1" smd rect (at 0 0) (size 0.8 0.8) (layers "F.Cu") (net 2 "+3V3_IO")))
+	(footprint "sample:pin" (layer "F.Cu") (at 24 14) (property "Reference" "U3")
+		(pad "1" smd rect (at 0 0) (size 0.8 0.8) (layers "F.Cu") (net 2 "+3V3_IO")))
+	(footprint "sample:pin" (layer "F.Cu") (at 20 4) (property "Reference" "U4")
+		(pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net 3 "+5V_MAIN")))
+	(footprint "sample:pin" (layer "F.Cu") (at 20 16) (property "Reference" "U5")
+		(pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net 3 "+5V_MAIN")))
+	(footprint "sample:pin" (layer "F.Cu") (at 26 10) (property "Reference" "U6")
+		(pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net 3 "+5V_MAIN")))
+	(footprint "sample:pin" (layer "F.Cu") (at 10 18) (property "Reference" "U7")
+		(pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net 1 "GND")))
+	(zone
+		(net 1)
+		(net_name "GND")
+		(layer "In1.Cu")
+		(connect_pads
+			(clearance 0.25)
+		)
+		(fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3))
+		(polygon
+			(pts (xy 0 0) (xy 30 0) (xy 30 20) (xy 0 20))
+		)
+	)
+	(zone
+		(net 0)
+		(net_name "")
+		(layer "In2.Cu")
+		(keepout (tracks allowed) (vias allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+		(polygon
+			(pts (xy 1 1) (xy 16 1) (xy 16 19) (xy 1 19))
+		)
+	)
+)
+)pcb";
+    const JsonNode project = parse_json_text(R"project({
+ "board": {"design_settings": {"rules": {"min_copper_edge_clearance": 0.3, "min_hole_clearance": 0.2, "min_hole_to_hole": 0.45, "min_track_width": 0.09}}},
+ "net_settings": {
+  "classes": [
+   {"name": "POWER", "clearance": 0.2, "track_width": 0.4, "via_diameter": 0.6, "via_drill": 0.3},
+   {"name": "Default", "clearance": 0.15, "track_width": 0.2, "via_diameter": 0.6, "via_drill": 0.3}
+  ],
+  "netclass_patterns": [{"netclass": "POWER", "pattern": "+3V3_IO"}, {"netclass": "POWER", "pattern": "+5V_MAIN"}]
+ }
+})project");
+    route::RunSetup setup;
+    setup.pad_vias = false;
+    setup.pin_current = {
+        {"U1.1", feed_amps},
+        {"U2.1", draw_amps},
+        {"U3.1", draw_amps},
+        {"U4.1", main_feed_amps},
+        {"U5.1", main_draw_amps},
+        {"U6.1", main_draw_amps},
+    };
+    const route::RailPours poured = route::pour_rails(board_text, project, {"In2.Cu"}, "POWER", setup, 1, 1);
+    require(poured.ample && poured.missing == 0, "unanchored low-current rail moves to outer tracks so pour_rails succeeds: " + poured.report);
+    require(poured.board_text.find("(net_name \"+3V3_IO\")\n\t\t(layer \"In2.Cu\")") == std::string::npos,
+            "unanchored low-current rail has no zone on In2.Cu: " + poured.report);
+    require(poured.board_text.find("(net_name \"+5V_MAIN\")\n\t\t(layer \"In2.Cu\")") != std::string::npos,
+            "anchored rail keeps its pour on In2.Cu: " + poured.report);
+    require(poured.report.find("RAILS MOVED TO OUTER COPPER") != std::string::npos &&
+                poured.report.find("+3V3_IO (sweep 0): 0.000 mm on In2.Cu") != std::string::npos,
+            "report records the zero-corridor rail move to outer copper: " + poured.report);
+}
 }
 
 int main(int argc, char** argv) {
@@ -463,6 +561,7 @@ int main(int argc, char** argv) {
         draw_at_part();
         minimum_volts();
         boost_inductor_negative_input_current_preserved(root);
+        zero_corridor_low_current_rail_moves_to_tracks();
         std::cout << checks << " board power contracts passed\n";
         return 0;
     } catch (const std::exception& e) {

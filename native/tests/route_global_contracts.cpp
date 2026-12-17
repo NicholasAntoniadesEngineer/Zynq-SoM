@@ -4,6 +4,7 @@
 #include "schgen/route_check.hpp"
 #include "schgen/route_global.hpp"
 #include "schgen/route_guard.hpp"
+#include "schgen/route_pair.hpp"
 #include "schgen/route_power.hpp"
 #include "schgen/route_run.hpp"
 #include "schgen/route_search.hpp"
@@ -1073,6 +1074,114 @@ void board_gap_holds_void_cache_contracts() {
         require(fut.get(), "concurrent validate and gap_holds on shared unvalidated board are thread-safe");
 }
 
+void flat_find_path_to_single_layer_and_exhausted_guard() {
+    using namespace fixture;
+    Board board = board_of(10, false);
+    board.outline = {0, 0, 80 * unit, 80 * unit};
+    for (std::size_t layer = 0; layer < 10; ++layer)
+        board.rules.layers[layer] = (layer == 1 || layer == 3 || layer == 6 || layer == 8)
+                                        ? Layer{"plane" + std::to_string(layer), LayerKind::plane, ground}
+                                        : Layer{"sig" + std::to_string(layer), LayerKind::signal, no_net};
+    board.rules.vias.front().last = 9;
+    const Point src_pt{10 * unit, 40 * unit};
+    const Point dst_pt{16 * unit + 50000, 40 * unit + 50000};
+    board.fixed = {
+        pad(0, src_pt, "S.1", 0, 9),
+        pad(wall, {15520000, dst_pt.y}, "W.1", 0, 0),
+        pad(wall, {16580000, dst_pt.y}, "W.2", 0, 0),
+        pad(wall, {dst_pt.x, 40580000}, "W.3", 0, 0),
+    };
+    board.validate();
+    const World world(board);
+    SearchSetup setup;
+    setup.margin = 80 * unit;
+    const SearchResult landed = find_path_to(world, setup, 0, {0}, dst_pt, 0);
+    require(landed.path.has_value(), "single-layer find_path_to with PTH source uses 1-layer flat arena inside flat_limit and lands on layer 0");
+    require(landed.path->vias == 0, "find_path_to stays flat on target layer 0");
+
+    Board boxed = board_of(10, false);
+    boxed.outline = {0, 0, 80 * unit, 80 * unit};
+    for (std::size_t layer = 0; layer < 10; ++layer)
+        boxed.rules.layers[layer] = (layer == 1 || layer == 3 || layer == 6 || layer == 8)
+                                        ? Layer{"plane" + std::to_string(layer), LayerKind::plane, ground}
+                                        : Layer{"sig" + std::to_string(layer), LayerKind::signal, no_net};
+    boxed.rules.vias.front().last = 9;
+    boxed.fixed = {pad(0, src_pt, "S.1", 0, 0)};
+    boxed.validate();
+    const World boxed_world(boxed);
+    SearchSetup tiny;
+    tiny.budget = 8;
+    const SearchResult spent = find_path_to(boxed_world, tiny, 0, {0}, {40 * unit, 40 * unit}, 0);
+    require(!spent.path && spent.exhausted, "budget-exhausted find_path_to reports exhausted");
+    require(spent.opened <= tiny.budget + 2, "budget-exhausted find_path_to skips redundant spot_pitch retry");
+}
+
+void wide_power_rail_keeps_coarse_pitch_under_narrowest() {
+    using namespace fixture;
+    Board board = board_of(2, false);
+    board.outline = {0, 0, 100 * unit, 80 * unit};
+    for (Layer& layer : board.rules.layers) layer.copper = 35000;
+    const Point p0{10 * unit, 40 * unit}, p1{60 * unit, 40 * unit};
+    board.fixed = {
+        {ItemKind::pad, 0, 0, 1, rectangle({p0.x - unit, p0.y - unit, p0.x + unit, p0.y + unit}), 0, "P.1"},
+        {ItemKind::pad, 0, 0, 1, rectangle({p1.x - unit, p1.y - unit, p1.x + unit, p1.y + unit}), 0, "P.2"},
+        {ItemKind::keepout, no_net, 0, 1, rectangle({34 * unit, 20 * unit, 36 * unit, 60 * unit}), 0, "B.1"},
+    };
+    board.validate();
+    const World world(board);
+
+    SearchSetup sig_narrow;
+    sig_narrow.narrowest = true;
+    sig_narrow.surface = true;
+    const SearchResult sig_res = find_path(world, sig_narrow, 0, {0}, {1});
+    require(sig_res.path.has_value(), "signal narrowest search finds detour path");
+
+    SearchSetup pwr_narrow;
+    pwr_narrow.narrowest = true;
+    pwr_narrow.surface = true;
+    pwr_narrow.amps = 3.0;
+    const SearchResult pwr_res = find_path(world, pwr_narrow, 0, {0}, {1});
+    require(pwr_res.path.has_value(), "wide power rail under narrowest == true finds detour path");
+    require(pwr_res.opened * 3 < sig_res.opened, "wide power rail under narrowest == true preserves coarse pitch and opens far fewer nodes than 0.10 mm signal search");
+}
+
+void sparse_spine_lazy_via_deferral_routes_across_wall() {
+    using namespace fixture;
+    Board board = board_of(6, false);
+    board.outline = {0, 0, 150 * unit, 150 * unit};
+    board.rules.classes = {{"diff", track_width, clearance, 0, track_width, clearance}};
+    board.rules.vias.front().last = 5;
+    const Point n1{20 * unit, 75 * unit}, n2{20 * unit, 75 * unit + 500000};
+    const Point f1{36 * unit, 75 * unit}, f2{36 * unit, 75 * unit + 500000};
+    board.fixed = {
+        pad(0, n1, "N.1", 0, 0),
+        pad(1, n2, "N.2", 0, 0),
+        pad(0, f1, "F.1", 2, 2),
+        pad(1, f2, "F.2", 2, 2),
+        {ItemKind::keepout, no_net, 0, 0, rectangle({28 * unit, 40 * unit, 30 * unit, 110 * unit}), 0, "W.0"},
+        {ItemKind::keepout, no_net, 2, 2, rectangle({22 * unit, 40 * unit, 24 * unit, 110 * unit}), 0, "W.2"},
+    };
+    board.validate();
+    const World world(board);
+    PairShape shape;
+    shape.partner = 1;
+    shape.half = track_width + clearance / 2;
+    shape.track_half = track_width / 2;
+    shape.offset = (track_width + clearance) / 2;
+    shape.via_half = (via_pad + clearance + via_pad) / 2;
+    shape.via_drill = via_drill + via_pad + clearance;
+    shape.via_apart = via_pad + clearance + static_cast<Nm>(constants::pair_via_margin.value);
+    shape.via_run = via_pad + clearance;
+    PairTips tips{n1, n2, f1, f2};
+    PairGate empty_gate;
+    SearchSetup setup;
+    setup.margin = 80 * unit;
+    setup.budget = 200000;
+    const SearchResult spine = find_spine(world, setup, 0, shape, {0}, {2}, tips, empty_gate, empty_gate, 2 * unit);
+    require(spine.path.has_value(), "sparse spine search above spine_flat_limit finds coupled path with lazy via deferral");
+    require(spine.path->vias >= 1, "sparse spine transitions layers across the wall");
+}
+
 }
 
 int main() {
@@ -1097,6 +1206,9 @@ int main() {
         pour_guard_forget_invalidates_far_reroute_and_tight_pours();
         pour_guard_admits_group_caches_fast_paths_soundly();
         board_gap_holds_void_cache_contracts();
+        flat_find_path_to_single_layer_and_exhausted_guard();
+        wide_power_rail_keeps_coarse_pitch_under_narrowest();
+        sparse_spine_lazy_via_deferral_routes_across_wall();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

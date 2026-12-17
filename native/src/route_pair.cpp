@@ -12,7 +12,11 @@ constexpr NamedConstant pair_breakout_hairpin_cos{"pair_breakout_hairpin_cos", 0
     "cosine threshold for 30 degree cross-layer via foldback rejection inside uncoupled pair breakouts"};
 constexpr NamedConstant pair_breakout_detour_headroom{"pair_breakout_detour_headroom", 1.5, "ratio", "policy",
     "breakout detour multiplier applied on one extra retry when standard uncoupled breakout detour caps reject a dense differential-pair span before single-ended fallback"};
-[[maybe_unused]] constexpr std::array route_pair_local_registry{pair_breakout_hairpin_cos, pair_breakout_detour_headroom};
+constexpr NamedConstant pair_breakout_budget_floor{"pair_breakout_budget_floor", 50000, "points", "policy",
+    "minimum lattice point budget for short uncoupled differential-pair breakouts before linear scaling with breakout distance"};
+constexpr NamedConstant pair_breakout_budget_span{"pair_breakout_budget_span", 10000000, "nm", "policy",
+    "reference breakout span length at which uncoupled differential-pair breakout search budget reaches full setup budget"};
+[[maybe_unused]] constexpr std::array route_pair_local_registry{pair_breakout_hairpin_cos, pair_breakout_detour_headroom, pair_breakout_budget_floor, pair_breakout_budget_span};
 
 bool crosses_split(const Board& board, const Item& item) {
     if (item.kind != ItemKind::track || item.shape.count < 2 || item.net == no_net || !board.nets[static_cast<std::size_t>(item.net)].bound) return false;
@@ -949,10 +953,15 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 const Item& p = world.item(id);
                 return p.first <= on && on <= p.last;
             });
+            const double away = length_of(centre_of(world.item(pads.front())), anchor);
+            const std::size_t scaled_budget = std::max(static_cast<std::size_t>(pair_breakout_budget_floor.value),
+                                                       static_cast<std::size_t>(std::llround(static_cast<double>(own.budget) * away / pair_breakout_budget_span.value)));
+            SearchSetup leg_setup = own;
+            leg_setup.budget = std::min(own.budget, scaled_budget);
             SearchResult found;
             double planar_detour_len = 0.0;
-            if (touches_on && !own.surface) {
-                SearchSetup planar = own;
+            if (touches_on && !leg_setup.surface) {
+                SearchSetup planar = leg_setup;
                 planar.surface = true;
                 found = find_path_to(world, planar, net, pads, anchor, on);
                 total_opened += found.opened;
@@ -963,7 +972,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 }
             }
             if (!found.path) {
-                found = find_path_to(world, own, net, pads, anchor, on);
+                found = find_path_to(world, leg_setup, net, pads, anchor, on);
                 total_opened += found.opened;
                 result.opened = total_opened;
             }
@@ -1022,10 +1031,21 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             joined.push_back(found.path->length);
             return true;
         };
+        const auto group_length = [&](const std::vector<std::size_t>& group) {
+            double total = 0.0;
+            for (const std::size_t id : group) {
+                const Item& item = world.item(id);
+                if (item.kind == ItemKind::track && item.shape.count > 1) total += length_of(item.shape.core[0], item.shape.core[1]);
+            }
+            return total;
+        };
+        const Nm skew_most = ends.skew_limit ? *ends.skew_limit : board.skew_of(first, second);
+        const double end_skew_tol = (skew_most > 0 ? std::min(static_cast<double>(skew_most), constants::pair_target_skew.value) : constants::pair_target_skew.value) / 2.0;
+        const double near_stub_diff = ends.count_near_copper ? (group_length(ends.near_first) - group_length(ends.near_second)) : 0.0;
         const std::size_t layer = legs.front().layer, far_layer = legs.back().layer;
         const auto join_end = [&](const std::vector<std::size_t>& first_pads, Point first_anchor, Point first_trunk_next,
                                   const std::vector<std::size_t>& second_pads, Point second_anchor, Point second_trunk_next, std::size_t on,
-                                  bool& out_tight, bool& out_headroom) {
+                                  bool is_near, bool& out_tight, bool& out_headroom) {
             struct Trial {
                 bool ok = false;
                 bool tight_exceeded = false;
@@ -1075,7 +1095,9 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 return trial;
             };
             const Trial direct = run_order(false);
-            const Trial swapped = run_order(true);
+            const bool near_phase_ok = !is_near || skew_most <= 0 || std::abs(ends.prior_skew + near_stub_diff + (direct.first_len - direct.second_len)) <= static_cast<double>(skew_most);
+            const bool direct_clean = direct.ok && std::abs(direct.first_len - direct.second_len) <= end_skew_tol && near_phase_ok;
+            const Trial swapped = direct_clean ? Trial{} : run_order(true);
             const Trial* pick = nullptr;
             if (direct.ok && swapped.ok)
                 pick = std::abs(swapped.first_len - swapped.second_len) < std::abs(direct.first_len - direct.second_len) ? &swapped : &direct;
@@ -1097,7 +1119,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             return true;
         };
         bool end_tight = false, end_headroom = false;
-        if (!join_end(ends.near_first, first_start, first_start_next, ends.near_second, second_start, second_start_next, layer, end_tight, end_headroom)) {
+        if (!join_end(ends.near_first, first_start, first_start_next, ends.near_second, second_start, second_start_next, layer, true, end_tight, end_headroom)) {
             world.rollback(mark);
             last_why = "no way from " + stuck + ", its end of the coupled run";
             if (end_tight) soft_spurned.push_back(opening.front());
@@ -1107,7 +1129,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             } else hard_spurned.push_back(opening.front());
             continue;
         }
-        if (!join_end(ends.far_first, first_end, first_end_prev, ends.far_second, second_end, second_end_prev, far_layer, end_tight, end_headroom)) {
+        if (!join_end(ends.far_first, first_end, first_end_prev, ends.far_second, second_end, second_end_prev, far_layer, false, end_tight, end_headroom)) {
             world.rollback(mark);
             last_why = "no way from " + stuck + ", its end of the coupled run";
             if (end_tight) soft_spurned.push_back(closing.back());
@@ -1117,14 +1139,6 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             } else hard_spurned.push_back(closing.back());
             continue;
         }
-        const auto group_length = [&](const std::vector<std::size_t>& group) {
-            double total = 0.0;
-            for (const std::size_t id : group) {
-                const Item& item = world.item(id);
-                if (item.kind == ItemKind::track && item.shape.count > 1) total += length_of(item.shape.core[0], item.shape.core[1]);
-            }
-            return total;
-        };
         const auto copper_length = [&](const std::vector<std::size_t>& laid, const std::vector<std::size_t>& near_end, const std::vector<std::size_t>& far_end) {
             double total = group_length(laid) + group_length(far_end);
             if (ends.count_near_copper) total += group_length(near_end);
@@ -1145,9 +1159,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         result.coupled = true;
         result.coupled_length = spine.path->length;
         result.skew_before = std::abs(ends.prior_skew + result.first_length - result.second_length);
-        const double near_stub_diff = ends.count_near_copper ? (group_length(ends.near_first) - group_length(ends.near_second)) : 0.0;
         const double near_skew = ends.prior_skew + near_stub_diff + (joined[0] - joined[1]);
-        const Nm skew_most = ends.skew_limit ? *ends.skew_limit : board.skew_of(first, second);
         even_out(world, entry, skew_most, result, joined[0] - joined[1] <= joined[joined.size() - 2] - joined.back(), ends.prior_skew, near_skew);
         return result;
     }

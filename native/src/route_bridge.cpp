@@ -16,10 +16,12 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <mutex>
 #include <regex>
 #include <set>
 #include <future>
 #include <sstream>
+#include <tuple>
 
 namespace schgen::route {
 namespace {
@@ -204,7 +206,7 @@ std::optional<std::pair<int, MovedRail>> moved_to_tracks(const Board& board, con
             TrackedRail sized = found->second;
             sized.pour = rail.needed;
             sized.track = outer_track(board, rail.net, sized.amps);
-            if (sized.track >= sized.pour || (moved && moved->second.rail.pour - moved->second.room >= rail.needed - rail.corridor)) continue;
+            if ((rail.corridor > 0 && sized.track >= sized.pour) || (moved && moved->second.rail.pour - moved->second.room >= rail.needed - rail.corridor)) continue;
             moved = std::make_pair(rail.net, MovedRail{sized, plan.layer, sweep, rail.corridor});
         }
     if (moved) return moved;
@@ -349,20 +351,76 @@ LaidPower lay_power(const Board& board, const World& world, const PowerSite& sit
         given[rail] = best;
         held[best] += static_cast<double>(own.x1 - own.x0) * static_cast<double>(own.y1 - own.y0);
     }
+    struct DropKey {
+        int net = no_net;
+        std::string pin;
+        std::size_t face = 0;
+        Nm from_x = 0, from_y = 0, width = 0;
+        std::vector<std::pair<Nm, Nm>> vias;
+        std::vector<std::pair<Nm, Nm>> path;
+        std::vector<Nm> widths;
+        bool operator<(const DropKey& other) const {
+            return std::tie(net, pin, face, from_x, from_y, width, vias, path, widths) <
+                   std::tie(other.net, other.pin, other.face, other.from_x, other.from_y, other.width, other.vias, other.path, other.widths);
+        }
+    };
+    struct PlanMemoKey {
+        std::size_t layer = 0;
+        std::vector<int> rails;
+        std::map<int, double> shares;
+        bool relief = false;
+        std::vector<DropKey> beside_drops;
+        bool operator<(const PlanMemoKey& other) const {
+            return std::tie(layer, rails, shares, relief, beside_drops) <
+                   std::tie(other.layer, other.rails, other.shares, other.relief, other.beside_drops);
+        }
+    };
+    std::map<PlanMemoKey, PowerPlan> plan_memo;
+    std::mutex plan_memo_mutex;
+    const auto memo_plan_power = [&](std::size_t share_layer, const std::vector<int>& rails, const std::map<int, double>& layer_shares, bool with_relief,
+                                     const std::vector<const PowerPlan*>& beside_plans) {
+        PlanMemoKey key{share_layer, rails, layer_shares, with_relief, {}};
+        for (const PowerPlan* other_plan : beside_plans) {
+            for (const PinDrop& drop : other_plan->drops) {
+                DropKey dk{drop.net, drop.pin, drop.face, drop.from.x, drop.from.y, drop.width, {}, {}, drop.widths};
+                dk.vias.reserve(drop.vias.size());
+                for (const Point pt : drop.vias) dk.vias.emplace_back(pt.x, pt.y);
+                dk.path.reserve(drop.path.size());
+                for (const Point pt : drop.path) dk.path.emplace_back(pt.x, pt.y);
+                key.beside_drops.push_back(std::move(dk));
+            }
+        }
+        if (workers > 1) {
+            std::lock_guard<std::mutex> lock(plan_memo_mutex);
+            const auto cached = plan_memo.find(key);
+            if (cached != plan_memo.end()) return cached->second;
+        } else {
+            const auto cached = plan_memo.find(key);
+            if (cached != plan_memo.end()) return cached->second;
+        }
+        PowerSite own_site = site;
+        for (const PowerPlan* other_plan : beside_plans) {
+            for (const PinDrop& drop : other_plan->drops) own_site.dropped_pins[drop.pin] = drop.vias;
+            for (Item& item : drop_items(board, other_plan->drops)) own_site.held.push_back(std::move(item));
+        }
+        PowerVariant tuned = variant;
+        tuned.relief = with_relief;
+        PowerPlan computed = plan_power(world, own_site, share_layer, rails, static_cast<Nm>(constants::power_cell.value), tuned, rules, layer_shares);
+        if (workers > 1) {
+            std::lock_guard<std::mutex> lock(plan_memo_mutex);
+            return plan_memo.emplace(std::move(key), std::move(computed)).first->second;
+        }
+        return plan_memo.emplace(std::move(key), std::move(computed)).first->second;
+    };
     const auto planned = [&](const std::map<int, std::size_t>& shared, std::size_t share, const std::vector<PowerPlan>& beside, bool with_relief) {
         std::vector<int> rails;
         for (const auto& entry : shared)
             if (entry.second == share) rails.push_back(entry.first);
         std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
-        PowerSite own_site = site;
+        std::vector<const PowerPlan*> beside_plans;
         for (std::size_t other = 0; other < beside.size(); ++other)
-            if (other != share) {
-                for (const PinDrop& drop : beside[other].drops) own_site.dropped_pins[drop.pin] = drop.vias;
-                for (Item& item : drop_items(board, beside[other].drops)) own_site.held.push_back(std::move(item));
-            }
-        PowerVariant tuned = variant;
-        tuned.relief = with_relief;
-        return plan_power(world, own_site, layers[share], rails, static_cast<Nm>(constants::power_cell.value), tuned, rules);
+            if (other != share) beside_plans.push_back(&beside[other]);
+        return memo_plan_power(layers[share], rails, {}, with_relief, beside_plans);
     };
     const auto lacking = [](const std::vector<PowerPlan>& plans) {
         Nm sum = 0;
@@ -449,20 +507,15 @@ LaidPower lay_power(const Board& board, const World& world, const PowerSite& sit
         for (const auto& [net, assigned_shares] : mapping)
             if (std::find(assigned_shares.begin(), assigned_shares.end(), share) != assigned_shares.end()) rails.push_back(net);
         std::stable_sort(rails.begin(), rails.end(), [&](int a, int b) { return span(a) < span(b); });
-        PowerSite own_site = site;
+        std::vector<const PowerPlan*> beside_plans;
         for (std::size_t other = 0; other < beside.size(); ++other)
-            if (other != share) {
-                for (const PinDrop& drop : beside[other].drops) own_site.dropped_pins[drop.pin] = drop.vias;
-                for (Item& item : drop_items(board, beside[other].drops)) own_site.held.push_back(std::move(item));
-            }
+            if (other != share) beside_plans.push_back(&beside[other]);
         std::map<int, double> layer_shares;
         for (const int net : rails) {
             const auto found = share_table.find({net, layers[share]});
             if (found != share_table.end()) layer_shares[net] = found->second;
         }
-        PowerVariant tuned = variant;
-        tuned.relief = with_relief;
-        return plan_power(world, own_site, layers[share], rails, static_cast<Nm>(constants::power_cell.value), tuned, rules, layer_shares);
+        return memo_plan_power(layers[share], rails, layer_shares, with_relief, beside_plans);
     };
     const auto seated_nets = [](const std::vector<PowerPlan>& current_plans) {
         std::map<int, std::size_t> best_joined;
@@ -572,9 +625,7 @@ LaidPower lay_power(const Board& board, const World& world, const PowerSite& sit
             tried_split.insert(tight);
             bool solo_impossible = plans[from_share].rails.size() <= 1;
             if (!solo_impossible && worst_needed < static_cast<Nm>(constants::split_min_width.value)) {
-                PowerVariant solo_variant = variant;
-                solo_variant.relief = false;
-                const PowerPlan solo = plan_power(world, site, layers[from_share], {tight}, static_cast<Nm>(constants::power_cell.value), solo_variant, rules);
+                const PowerPlan solo = memo_plan_power(layers[from_share], {tight}, {}, false, {});
                 solo_impossible = !solo.ample();
             }
             if (!solo_impossible && worst_needed < static_cast<Nm>(constants::split_min_width.value)) continue;
@@ -1231,11 +1282,22 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     };
     std::optional<PowerSite> cached_site;
     std::set<int> cached_nets;
-    for (;;) {
-        std::map<int, TrackedRail> off;
+    const auto compute_off = [&] {
+        std::map<int, TrackedRail> next_off;
         for (const auto& [net, rail] : tracked)
-            if (poured.count(net) == 0) off.emplace(net, rail);
-        for (const auto& [net, rail] : moved) off.emplace(net, rail.rail);
+            if (poured.count(net) == 0) next_off.emplace(net, rail);
+        for (const auto& [net, rail] : moved) next_off.emplace(net, rail.rail);
+        return next_off;
+    };
+    const auto same_off_nets = [](const std::map<int, TrackedRail>& a, const std::map<int, TrackedRail>& b) {
+        if (a.size() != b.size()) return false;
+        auto ia = a.begin(), ib = b.begin();
+        for (; ia != a.end(); ++ia, ++ib)
+            if (ia->first != ib->first) return false;
+        return true;
+    };
+    for (;;) {
+        const std::map<int, TrackedRail> off = compute_off();
         const std::size_t sweep_index = sweeps.size();
         {
             std::ostringstream line;
@@ -1264,6 +1326,22 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                 poured.count(pre_bare.refused) == 0) {
                 moved.erase(pre_bare.refused);
                 poured.emplace(pre_bare.refused, "even on the board before any power plan: " + pre_bare.why);
+                const std::map<int, TrackedRail> updated_off = compute_off();
+                if (!sweeps.empty() && same_off_nets(updated_off, sweeps.back().off)) {
+                    std::set<int> poured_nets;
+                    for (const auto& entry : poured) poured_nets.insert(entry.first);
+                    const Sweep& prev = sweeps.back();
+                    const std::optional<std::pair<int, MovedRail>> more =
+                        moved_to_tracks(board, rail_class, prev.laid[prev.choice.kept].plans, sweeps.size() - 1, poured_nets);
+                    {
+                        std::ostringstream line;
+                        line << "[pour_rails] sweep " << sweep_index << " reuses sweep " << (sweeps.size() - 1)
+                             << " plan (same off=" << updated_off.size() << "): "
+                             << (more ? "next donor " + board.nets[static_cast<std::size_t>(more->first)].name : std::string("no further donor"));
+                        log_line(line.str());
+                    }
+                    if (!more || !moved.insert(*more).second) break;
+                }
                 continue;
             }
             if (pre_bare.refused == no_net) {
@@ -1360,7 +1438,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                 line << std::fixed << std::setprecision(1)
                      << "[pour_rails] sweep " << sweep_index << " seed " << seed << ": route_ready round 0 "
                      << (run.ready->ready() ? std::string("PASS") : "FAIL(" + std::to_string(run.ready->findings()) + ")")
-                     << " (" << run.judging << "s)";
+                     << " (" << run.judging << "s, pairs=" << run.ready->pairs_seconds << "s, ways=" << run.ready->ways_seconds << "s)";
                 log_line(line.str());
             }
             if (!run.ready->ready() &&
@@ -1422,7 +1500,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                              << "[pour_rails] sweep " << sweep_index << " seed " << seed
                              << ": route_ready round " << (round + 1) << " "
                              << (retry_ready.ready() ? std::string("PASS") : "FAIL(" + std::to_string(retry_ready.findings()) + ")")
-                             << " (" << retry_ready_dt << "s)";
+                             << " (" << retry_ready_dt << "s, pairs=" << retry_ready.pairs_seconds << "s, ways=" << retry_ready.ways_seconds << "s)";
                         log_line(line.str());
                     }
                     cur_ready = retry_ready;
