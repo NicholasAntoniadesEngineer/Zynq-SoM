@@ -1437,7 +1437,10 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                 std::ostringstream line;
                 line << std::fixed << std::setprecision(1)
                      << "[pour_rails] sweep " << sweep_index << " seed " << seed << ": lay_tracks "
-                     << (run.tracks.refused == no_net ? std::string("OK") : "REFUSED " + board.nets[static_cast<std::size_t>(run.tracks.refused)].name)
+                     << (run.tracks.refused == no_net
+                             ? std::string("OK")
+                             : "REFUSED " + board.nets[static_cast<std::size_t>(run.tracks.refused)].name +
+                                   (run.tracks.why.empty() ? std::string() : " [" + run.tracks.why + "]"))
                      << " (" << run.tracks.seconds << "s)";
                 log_line(line.str());
             }
@@ -1455,7 +1458,15 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                 log_line(line.str());
             }
             const auto judged_at = std::chrono::steady_clock::now();
-            run.ready = route_ready(run.planned, project, setup, ready_workers);
+            RunSetup ready_setup = setup;
+            ready_setup.progress = [&](const std::string& msg) {
+                const double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - judged_at).count();
+                std::ostringstream line;
+                line << std::fixed << std::setprecision(1)
+                     << "[pour_rails] sweep " << sweep_index << " seed " << seed << " rr0 +" << dt << "s: " << msg;
+                log_line(line.str());
+            };
+            run.ready = route_ready(run.planned, project, ready_setup, ready_workers);
             run.judging = std::chrono::duration<double>(std::chrono::steady_clock::now() - judged_at).count();
             run.trial.held = run.ready->ready();
             {

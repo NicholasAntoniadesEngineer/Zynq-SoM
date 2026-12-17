@@ -9985,6 +9985,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
     const auto lay_pairs = [&](const std::vector<std::size_t>& order, bool first_round) {
         std::vector<CoupleMade> made(couples.size());
         for (std::size_t order_index = 0; order_index < order.size(); ++order_index) {
+            const auto pair_started = std::chrono::steady_clock::now();
             const std::size_t couple = order[order_index];
             const std::size_t one_idx = couples[couple].first, two_idx = couples[couple].second;
             State& one = states[one_idx];
@@ -10471,6 +10472,14 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 for (std::size_t slot = 0; slot < spans.size(); ++slot)
                     if (!entry.spans[slot].coupled) solo_span_failed.insert({couple, slot});
             }
+            const double pair_dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - pair_started).count();
+            if (setup.progress && pair_dt >= 2.0) {
+                std::ostringstream line;
+                line << std::fixed << std::setprecision(1) << "pair[" << order_index << "] "
+                     << board.nets[static_cast<std::size_t>(one.job.net)].name << " coupled=" << entry.coupled_spans
+                     << "/" << spans.size() << " (" << pair_dt << "s, opened=" << report.opened << ")";
+                tell(line.str());
+            }
         }
         return made;
     };
@@ -10503,16 +10512,20 @@ RunReport route_all(World& world, const RunSetup& stated) {
         setup.search.lanes = saved_lanes;
     };
     std::vector<std::size_t> best_order = order;
+    tell("pair_round 0 start (" + std::to_string(order.size()) + " pairs)");
     std::vector<CoupleMade> made = lay_pairs(order, true);
     std::size_t best = coupled_in(made);
+    tell("pair_round 0 done (" + std::to_string(best) + "/" + std::to_string(laying) + " spans)");
     std::vector<std::vector<std::size_t>> tried{order};
     for (std::size_t round = 1; round < static_cast<std::size_t>(constants::pair_rounds.value) && coupled_in(made) < laying; ++round) {
         std::stable_partition(order.begin(), order.end(), [&](std::size_t couple) { return !made[couple].all_coupled; });
         if (std::find(tried.begin(), tried.end(), order) != tried.end()) break;
         tried.push_back(order);
         restore_before_pairs();
+        tell("pair_round " + std::to_string(round) + " start");
         made = lay_pairs(order, false);
         ++report.pair_rounds;
+        tell("pair_round " + std::to_string(round) + " done (" + std::to_string(coupled_in(made)) + "/" + std::to_string(laying) + " spans)");
         if (coupled_in(made) > best) {
             best = coupled_in(made);
             best_order = order;

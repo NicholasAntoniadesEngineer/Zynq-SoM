@@ -415,6 +415,12 @@ Readiness route_ready(const Board& board, const RunSetup& setup, std::size_t thr
     ready.coupled = run.coupled_pairs;
     ready.overuse = run.global_overuse;
     ready.crowded = run.crowded_cells;
+    if (setup.progress) {
+        std::ostringstream msg;
+        msg << std::fixed << std::setprecision(1) << "pairs_only done (" << ready.pairs_seconds << "s, coupled=" << ready.coupled
+            << "/" << ready.pairs << "); starting ways_out (" << threads << " threads)";
+        setup.progress(msg.str());
+    }
     const auto searched = std::chrono::steady_clock::now();
     Ways ways = ways_out(world, planned, setup.search, run.coupled_nets, run.lanes, run.terminals, threads);
     ready.shut = std::move(ways.shut);
