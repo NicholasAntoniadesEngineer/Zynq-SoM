@@ -1,7 +1,10 @@
 #include "schgen/stackup.hpp"
+#include "schgen/named_constant.hpp"
 #include "schgen/run_config.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -11,6 +14,32 @@ namespace schgen {
 namespace {
 
 const int rear_ordinal = 31;
+
+constexpr NamedConstant ipc_stripline_z0_coeff{
+    "ipc_stripline_z0_coeff", 60.0, "ohm", "physical",
+    "IPC-2141 / Wadell stripline characteristic impedance leading coefficient"};
+constexpr NamedConstant ipc_stripline_b_mult{
+    "ipc_stripline_b_mult", 4.0, "ratio", "physical",
+    "IPC-2141 / Wadell stripline dielectric thickness multiplier inside logarithm numerator"};
+constexpr NamedConstant ipc_stripline_denom_coeff{
+    "ipc_stripline_denom_coeff", 0.67, "ratio", "physical",
+    "IPC-2141 / Wadell stripline denominator empirical factor"};
+constexpr NamedConstant ipc_stripline_width_coeff{
+    "ipc_stripline_width_coeff", 0.8, "ratio", "physical",
+    "IPC-2141 / Wadell stripline effective trace width multiplier"};
+constexpr NamedConstant cohn_coupling_coeff{
+    "cohn_coupling_coeff", 0.347, "ratio", "physical",
+    "Cohn / Wadell edge-coupled stripline odd-mode differential coupling coefficient"};
+constexpr NamedConstant cohn_coupling_exp{
+    "cohn_coupling_exp", 2.9, "ratio", "physical",
+    "Cohn / Wadell edge-coupled stripline gap-to-dielectric decay exponent"};
+constexpr NamedConstant stripline_impedance_tolerance{
+    "stripline_impedance_tolerance", 0.10, "ratio", "policy",
+    "JLCPCB 10% controlled-impedance matching tolerance for inner stripline pair layers"};
+[[maybe_unused]] constexpr std::array stackup_local_registry{
+    ipc_stripline_z0_coeff, ipc_stripline_b_mult, ipc_stripline_denom_coeff,
+    ipc_stripline_width_coeff, cohn_coupling_coeff, cohn_coupling_exp,
+    stripline_impedance_tolerance};
 
 std::optional<Stackup>& selection() {
     static std::optional<Stackup> chosen;
@@ -119,6 +148,74 @@ Stackup parse_stackup(const JsonNode& node) {
     return stackup;
 }
 
+struct GroundBounds {
+    std::size_t above = 0;
+    std::size_t below = 0;
+};
+
+struct DielectricSpan {
+    double thickness_mm = 0.0;
+    double permittivity = 0.0;
+};
+
+std::optional<GroundBounds> find_ground_bounds(const Stackup& stackup, std::size_t index) {
+    if (index == 0 || index >= stackup.copper.size() || index + 1 >= stackup.copper.size() ||
+        stackup.copper[index].role != CopperRole::signal)
+        return std::nullopt;
+    std::size_t above = index - 1;
+    while (above > 0 && stackup.copper[above].role == CopperRole::signal) --above;
+    if (stackup.copper[above].role != CopperRole::ground) return std::nullopt;
+    std::size_t below = index + 1;
+    while (below + 1 < stackup.copper.size() && stackup.copper[below].role == CopperRole::signal) ++below;
+    if (stackup.copper[below].role != CopperRole::ground) return std::nullopt;
+    return GroundBounds{above, below};
+}
+
+double gap_permittivity(const Stackup& stackup, std::size_t gap) {
+    double thickness = 0.0;
+    double weighted = 0.0;
+    for (const DielectricLayer& layer : stackup.dielectric) {
+        if (layer.above != gap) continue;
+        thickness += layer.thickness_mm;
+        weighted += layer.thickness_mm * layer.permittivity;
+    }
+    return thickness > 0.0 ? weighted / thickness : 0.0;
+}
+
+DielectricSpan dielectric_span(const Stackup& stackup, std::size_t from, std::size_t to) {
+    double thickness = 0.0;
+    double weighted = 0.0;
+    for (const DielectricLayer& layer : stackup.dielectric) {
+        if (layer.above < from || layer.above >= to) continue;
+        thickness += layer.thickness_mm;
+        weighted += layer.thickness_mm * layer.permittivity;
+    }
+    for (std::size_t intermediate = from + 1; intermediate < to; ++intermediate) {
+        const double er_above = gap_permittivity(stackup, intermediate - 1);
+        const double er_below = gap_permittivity(stackup, intermediate);
+        double er_local = 0.0;
+        if (er_above > 0.0 && er_below > 0.0) {
+            er_local = (er_above + er_below) / 2.0;
+        } else {
+            er_local = er_above > 0.0 ? er_above : er_below;
+        }
+        if (!(er_local > 0.0)) return {};
+        thickness += stackup.copper[intermediate].thickness_mm;
+        weighted += stackup.copper[intermediate].thickness_mm * er_local;
+    }
+    if (!(thickness > 0.0) || !(weighted > 0.0)) return {};
+    return {thickness, weighted / thickness};
+}
+
+std::optional<double> ipc_stripline_z0(double height_mm, double er, double width_mm, double thickness_mm) {
+    const double pi = std::acos(-1.0);
+    const double b = 2.0 * height_mm + thickness_mm;
+    const double arg = (ipc_stripline_b_mult.value * b) /
+                       (ipc_stripline_denom_coeff.value * pi * (ipc_stripline_width_coeff.value * width_mm + thickness_mm));
+    if (!(arg > 1.0)) return std::nullopt;
+    return (ipc_stripline_z0_coeff.value / std::sqrt(er)) * std::log(arg);
+}
+
 }
 
 const CopperLayer& Stackup::reference_of(bool rear) const { return rear ? copper[copper.size() - 2] : copper[1]; }
@@ -137,6 +234,43 @@ std::size_t Stackup::signal_layers() const {
 }
 
 bool Stackup::ground_referenced(bool rear) const { return reference_of(rear).role == CopperRole::ground; }
+
+bool Stackup::ground_bounded_inner(std::size_t index) const { return find_ground_bounds(*this, index).has_value(); }
+
+std::optional<double> Stackup::stripline_diff_impedance(std::size_t index, double width_mm, double gap_mm) const {
+    if (!(width_mm > 0.0) || !(gap_mm > 0.0)) return std::nullopt;
+    const auto bounds = find_ground_bounds(*this, index);
+    if (!bounds) return std::nullopt;
+    const DielectricSpan span1 = dielectric_span(*this, bounds->above, index);
+    const DielectricSpan span2 = dielectric_span(*this, index, bounds->below);
+    const double t = copper[index].thickness_mm;
+    if (!(span1.thickness_mm > 0.0) || !(span2.thickness_mm > 0.0) || !(t > 0.0) ||
+        !(span1.permittivity > 0.0) || !(span2.permittivity > 0.0))
+        return std::nullopt;
+    const auto z1 = ipc_stripline_z0(span1.thickness_mm, span1.permittivity, width_mm, t);
+    const auto z2 = ipc_stripline_z0(span2.thickness_mm, span2.permittivity, width_mm, t);
+    if (!z1 || !z2 || !(*z1 > 0.0) || !(*z2 > 0.0)) return std::nullopt;
+    const double z0 = 2.0 * (*z1) * (*z2) / (*z1 + *z2);
+    const double h_eff = 2.0 * span1.thickness_mm * span2.thickness_mm / (span1.thickness_mm + span2.thickness_mm);
+    const double b_eff = 2.0 * h_eff + t;
+    return 2.0 * z0 * (1.0 - cohn_coupling_coeff.value * std::exp(-cohn_coupling_exp.value * gap_mm / b_eff));
+}
+
+std::vector<std::string> Stackup::pair_layers(const DifferentialGeometry& geometry) const {
+    if (copper.size() < 2) return {};
+    std::vector<std::string> layers;
+    if (ground_referenced(false)) layers.push_back(copper.front().name);
+    for (std::size_t index = 1; index + 1 < copper.size(); ++index) {
+        if (const auto z = stripline_diff_impedance(index, geometry.width_mm, geometry.gap_mm)) {
+            if (geometry.impedance > 0 &&
+                std::abs(*z - static_cast<double>(geometry.impedance)) <=
+                    static_cast<double>(geometry.impedance) * stripline_impedance_tolerance.value)
+                layers.push_back(copper[index].name);
+        }
+    }
+    if (ground_referenced(true)) layers.push_back(copper.back().name);
+    return layers;
+}
 
 const DifferentialGeometry* Stackup::pair(int impedance) const {
     const auto found = std::find_if(pairs.begin(), pairs.end(),

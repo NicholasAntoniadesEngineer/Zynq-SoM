@@ -590,13 +590,11 @@ namespace {
 route::RunSetup route_setup_of(const BoardPcbStage& stage) {
     route::RunSetup setup;
     setup.orders = stage.inputs.floorplan.project.route_seeds;
-    std::vector<std::string> faces;
-    for (const bool rear : {false, true})
-        if (board_stackup().ground_referenced(rear)) faces.push_back(rear ? board_stackup().copper.back().name : board_stackup().copper.front().name);
     for (const auto& [name, geometry] : stage.placement.model.classes) {
         if (!geometry) continue;
-        if (faces.empty()) throw ProjectError("net class " + name + " has a pair geometry solved for an outer layer over ground, and the stack-up has no such layer to route it on");
-        setup.class_layers[name] = faces;
+        const std::vector<std::string> layers = board_stackup().pair_layers(*geometry);
+        if (layers.empty()) throw ProjectError("net class " + name + " has a pair geometry solved for a ground-referenced layer, and the stack-up has no such layer to route it on");
+        setup.class_layers[name] = layers;
     }
     const auto& fabricator = board_fabrication().profile;
     const PcbEmitPolicy policy = pcb_emit_policy(stage.inputs.floorplan.project);

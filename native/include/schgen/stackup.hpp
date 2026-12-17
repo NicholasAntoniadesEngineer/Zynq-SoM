@@ -2,8 +2,10 @@
 
 #include "schgen/json.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -41,6 +43,9 @@ struct Stackup {
     std::vector<std::string> ground_layers() const;
     std::size_t signal_layers() const;
     bool ground_referenced(bool rear) const;
+    bool ground_bounded_inner(std::size_t index) const;
+    std::optional<double> stripline_diff_impedance(std::size_t index, double width_mm, double gap_mm) const;
+    std::vector<std::string> pair_layers(const DifferentialGeometry& geometry) const;
     const DifferentialGeometry* pair(int impedance) const;
     std::string pair_list(const std::string& label, const std::string& unit, const std::string& joint) const;
     std::string placement_family() const;
