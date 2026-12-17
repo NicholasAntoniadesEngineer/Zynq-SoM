@@ -1182,6 +1182,98 @@ void sparse_spine_lazy_via_deferral_routes_across_wall() {
     require(spine.path->vias >= 1, "sparse spine transitions layers across the wall");
 }
 
+void plane_box_uniform_matches_ground_under() {
+    using namespace fixture;
+    Board plain_board = board_of(2, false);
+    plain_board.fixed = {pad(0, {5 * unit, 5 * unit}, "P.0")};
+    plain_board.validate();
+    const World plain_world(plain_board);
+    const Box plain_box{4 * unit, 4 * unit, 6 * unit, 6 * unit};
+    require(plain_world.plane_box_uniform(0, plain_box, 0), "layer without reference plane matches region 0");
+    require(!plain_world.plane_box_uniform(0, plain_box, 1), "layer without reference plane rejects positive region id");
+
+    Board board = board_of(3, true);
+    Layer& plane = board.rules.layers[plane_layer];
+    plane.regions = {
+        {ground, {{2 * unit, 2 * unit}, {20 * unit, 2 * unit}, {20 * unit, 28 * unit}, {2 * unit, 28 * unit}}, 0},
+        {0, {{20 * unit, 2 * unit}, {38 * unit, 2 * unit}, {38 * unit, 28 * unit}, {20 * unit, 28 * unit}}, 0},
+    };
+    plane.voids = {{8 * unit, 8 * unit, 12 * unit, 12 * unit}};
+    board.fixed = {pad(0, {5 * unit, 5 * unit}, "A.1")};
+    board.validate();
+    const World world(board);
+
+    const Box in_first{4 * unit, 4 * unit, 6 * unit, 6 * unit};
+    require(world.ground_under(0, {5 * unit, 5 * unit}) == 1, "point inside first pour returns region 1");
+    require(world.plane_box_uniform(0, in_first, 1), "uniform box inside first pour matches ground_under");
+    require(!world.plane_box_uniform(0, in_first, 2), "uniform box inside first pour rejects region 2");
+    require(!world.plane_box_uniform(0, in_first, 0), "uniform box inside first pour rejects region 0");
+    require(!world.plane_box_uniform(0, in_first, -1), "uniform box inside first pour rejects region -1");
+
+    const Box in_second{24 * unit, 14 * unit, 26 * unit, 16 * unit};
+    require(world.ground_under(0, {25 * unit, 15 * unit}) == 2, "point inside second pour returns region 2");
+    require(world.plane_box_uniform(0, in_second, 2), "uniform box inside second pour matches ground_under");
+    require(!world.plane_box_uniform(0, in_second, 1), "uniform box inside second pour rejects region 1");
+
+    const Box cross_boundary{19 * unit + unit / 2, 14 * unit, 20 * unit + unit / 2, 16 * unit};
+    require(!world.plane_box_uniform(0, cross_boundary, 1), "box crossing region boundary returns false for region 1");
+    require(!world.plane_box_uniform(0, cross_boundary, 2), "box crossing region boundary returns false for region 2");
+
+    const Box overlap_void{7 * unit + unit / 2, 9 * unit, 8 * unit + unit / 2, 10 * unit};
+    require(!world.plane_box_uniform(0, overlap_void, 1), "box overlapping plane void returns false for region 1");
+    require(!world.plane_box_uniform(0, overlap_void, 0), "box overlapping plane void returns false for region 0");
+
+    const Box outside_pours{unit / 2, unit / 2, unit + unit / 2, unit + unit / 2};
+    require(world.ground_under(0, {unit, unit}) == -1, "point outside pours returns -1");
+    require(!world.plane_box_uniform(0, outside_pours, -1), "plane_box_uniform rejects non-positive region id outside pours");
+    require(!world.plane_box_uniform(0, outside_pours, 1), "plane_box_uniform rejects positive region id outside pours");
+
+    for (Nm x = unit; x <= 38 * unit; x += 2 * unit) {
+        for (Nm y = unit; y <= 28 * unit; y += 2 * unit) {
+            const Box cell{x, y, x + unit / 2, y + unit / 2};
+            for (const int rid : {1, 2}) {
+                if (!world.plane_box_uniform(0, cell, rid)) continue;
+                for (const Point pt : {Point{cell.x0, cell.y0}, Point{cell.x1, cell.y0}, Point{cell.x0, cell.y1},
+                                       Point{cell.x1, cell.y1}, Point{(cell.x0 + cell.x1) / 2, (cell.y0 + cell.y1) / 2}}) {
+                    require(world.ground_under(0, pt) == rid, "plane_box_uniform true implies every point in box matches ground_under");
+                }
+            }
+        }
+    }
+}
+
+void checked_narrowest_falls_back_when_coarse_exhausts() {
+    using namespace fixture;
+    Board board = board_of(2, false);
+    for (Layer& layer : board.rules.layers) layer.copper = 70000;
+    board.rules.classes = {{"pwr", 500000, clearance, 0}};
+    const Nm src_x = 10 * unit;
+    const Nm dst_x = 12 * unit;
+    const Nm slot_y = 15 * unit + 100000;
+    const Nm p_half = 300000;
+    board.fixed = {
+        {ItemKind::pad, 0, 0, 0, rectangle({src_x - p_half, slot_y - p_half, src_x + p_half, slot_y + p_half}), 0, "P.1"},
+        {ItemKind::pad, 0, 0, 0, rectangle({dst_x - p_half, slot_y - p_half, dst_x + p_half, slot_y + p_half}), 0, "P.2"},
+        {ItemKind::keepout, no_net, 0, 1, rectangle({10 * unit + 800000, 2 * unit, 11 * unit + 200000, 14 * unit + 800000}), 0, "W.low"},
+        {ItemKind::keepout, no_net, 0, 1, rectangle({10 * unit + 800000, 15 * unit + 400000, 11 * unit + 200000, 28 * unit}), 0, "W.high"},
+    };
+    board.validate();
+    const World world(board);
+
+    SearchSetup base;
+    base.surface = true;
+    base.amps = 2.0;
+    base.budget = 35;
+
+    const SearchResult normal = find_path(world, base, 0, {0}, {1});
+    require(!normal.path && normal.exhausted, "coarse wide power search exhausts small budget before reaching wall edge when narrowest is false");
+
+    SearchSetup narrow = base;
+    narrow.narrowest = true;
+    const SearchResult fallback = find_path(world, narrow, 0, {0}, {1});
+    require(fallback.path.has_value(), "narrowest wide power search falls back to fine setup.pitch even when coarse exhausts small budget");
+}
+
 }
 
 int main() {
@@ -1209,6 +1301,8 @@ int main() {
         flat_find_path_to_single_layer_and_exhausted_guard();
         wide_power_rail_keeps_coarse_pitch_under_narrowest();
         sparse_spine_lazy_via_deferral_routes_across_wall();
+        plane_box_uniform_matches_ground_under();
+        checked_narrowest_falls_back_when_coarse_exhausts();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

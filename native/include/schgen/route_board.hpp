@@ -85,6 +85,7 @@ public:
     std::optional<std::size_t> region_at(const Layer& layer, Point at) const;
     bool uniform(const Layer& layer, Box box) const;
     bool cell_uniform(const Layer& layer, Nm column, Nm row, std::int32_t& region_out) const;
+    bool uniform_region(const Layer& layer, Box box, std::int32_t expected) const;
 
 private:
     std::optional<std::size_t> exact(const Layer& layer, Point at) const;
@@ -169,6 +170,7 @@ struct Board {
     Nm skew_of(int first, int second) const;
     std::optional<std::size_t> reference_of(std::size_t layer) const;
     int ground_under(std::size_t layer, Point at) const;
+    bool plane_box_uniform(std::size_t layer, Box box, int region_id) const;
     bool gap_holds(std::size_t layer, Point at, int net) const;
     void validate() const;
     bool routable(int net, std::size_t layer) const;
@@ -270,6 +272,7 @@ public:
     std::vector<std::size_t> meeting(const Item& candidate) const;
     std::optional<std::size_t> ref_layer(std::size_t layer) const;
     int ground_under(std::size_t layer, Point at) const;
+    bool plane_box_uniform(std::size_t layer, Box box, int region_id) const;
     bool gap_holds(std::size_t layer, Point at, int net) const;
     int ref_net_at(std::size_t layer, Point at) const;
     bool pierces_safely(const Item& drilled) const;

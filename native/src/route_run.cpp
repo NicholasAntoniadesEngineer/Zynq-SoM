@@ -730,6 +730,7 @@ struct Keep {
     bool probed = false;
     std::vector<Item> witness;
     Box reach;
+    std::size_t exhausted_probes = 0;
 };
 
 Box bound_of(const std::vector<Item>& items) {
@@ -899,7 +900,8 @@ private:
             }
             if (now.exhausted) {
                 keep.witness.clear();
-                keep.probed = false;
+                ++keep.exhausted_probes;
+                if (keep.exhausted_probes < 2) keep.probed = false;
                 continue;
             }
             shut.push_back(index);
@@ -9894,9 +9896,14 @@ RunReport route_all(World& world, const RunSetup& stated) {
         std::size_t coupled_spans = 0;
         bool all_coupled = false;
     };
+    std::vector<char> solo_failed(couples.size(), 0);
+    const std::size_t spec_budget = std::max<std::size_t>(
+        static_cast<std::size_t>(constants::budget_floor.value),
+        static_cast<std::size_t>(constants::search_budget.value) / static_cast<std::size_t>(constants::pair_retry_budget_div.value));
     const auto lay_pairs = [&](const std::vector<std::size_t>& order) {
         std::vector<CoupleMade> made(couples.size());
-        for (const std::size_t couple : order) {
+        for (std::size_t order_index = 0; order_index < order.size(); ++order_index) {
+            const std::size_t couple = order[order_index];
             const std::size_t one_idx = couples[couple].first, two_idx = couples[couple].second;
             State& one = states[one_idx];
             State& two = states[two_idx];
@@ -9963,6 +9970,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 };
                 SearchSetup pair_setup = setup.search;
                 if (pair_global) pair_setup.guide = &pair_global->guide;
+                if (solo_failed[couple] != 0) pair_setup.budget = std::min(pair_setup.budget, spec_budget);
                 keeper.lay(world, [&]() -> std::vector<std::size_t> {
                     entry.spans[slot] = route_pair(world, pair_setup, one.job.net, two.job.net, make_pair_ends(tip_combos.front()));
                     report.opened += entry.spans[slot].opened;
@@ -10049,9 +10057,6 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     laid.insert(laid.end(), entry.spans[slot].second_items.begin(), entry.spans[slot].second_items.end());
                     return laid;
                 });
-                const std::size_t spec_budget = std::max<std::size_t>(
-                    static_cast<std::size_t>(constants::budget_floor.value),
-                    static_cast<std::size_t>(constants::search_budget.value) / static_cast<std::size_t>(constants::pair_retry_budget_div.value));
                 if (!entry.spans[slot].coupled && tip_combos.size() > 1) {
                     SearchSetup alt_setup = pair_setup;
                     alt_setup.budget = std::min(alt_setup.budget, spec_budget);
@@ -10067,7 +10072,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         if (alt_res.coupled) entry.spans[slot] = std::move(alt_res);
                     }
                 }
-                {
+                if (solo_failed[couple] == 0) {
                     struct YieldStub {
                         std::size_t state_idx = 0, term_idx = 0;
                         double dist = 0;
@@ -10197,6 +10202,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
                             break;
                         }
                     }
+                    bool non_pair_yield_exhausted = false;
+                    bool own_yield_exhausted = false;
                     const bool avoid_vias = orig.coupled && orig.vias >= 2;
                     if ((shared_layer && avoid_vias) || !orig.coupled) {
                         std::vector<Point> hop_vias;
@@ -10217,7 +10224,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                             std::map<std::size_t, State> saved_states;
                             lift_non_pair_yields(candidates, lifted_stub_ids, saved_states);
                             SearchSetup retry_setup = pair_setup;
-                            if (avoid_vias) retry_setup.budget = std::min(retry_setup.budget, spec_budget);
+                            retry_setup.budget = std::min(retry_setup.budget, avoid_vias ? spec_budget : spec_budget * 2);
                             retry_setup.lanes.erase(
                                 std::remove_if(retry_setup.lanes.begin(), retry_setup.lanes.end(),
                                                [&](const Lane& lane) { return lifted_stub_ids.count(lane.stub) != 0; }),
@@ -10237,6 +10244,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                                    [&](const Lane& lane) { return lifted_stub_ids.count(lane.stub) != 0; }),
                                     setup.search.lanes.end());
                             } else {
+                                if (!retry.coupled && (retry.opened >= retry_setup.budget || retry.why.find("budget") != std::string::npos))
+                                    non_pair_yield_exhausted = true;
                                 world.rollback(retry_mark);
                                 for (const auto& [st_idx, prev_st] : saved_states) states[st_idx] = prev_st;
                                 for (const YieldStub& cand : candidates) keeper.invalidate(cand.state_idx, cand.term_idx);
@@ -10262,7 +10271,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                 keeper.invalidate(st_idx, term_idx);
                             }
                             SearchSetup own_retry_setup = pair_setup;
-                            if (prev_best.coupled) own_retry_setup.budget = std::min(own_retry_setup.budget, spec_budget);
+                            own_retry_setup.budget = std::min(own_retry_setup.budget, prev_best.coupled ? spec_budget : spec_budget * 2);
                             own_retry_setup.lanes.erase(
                                 std::remove_if(own_retry_setup.lanes.begin(), own_retry_setup.lanes.end(),
                                                [&](const Lane& lane) {
@@ -10284,6 +10293,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                                    [&](const Lane& lane) { return own_stub_ids.count(lane.stub) != 0; }),
                                     setup.search.lanes.end());
                             } else {
+                                if (!own_retry.coupled && (own_retry.opened >= own_retry_setup.budget || own_retry.why.find("budget") != std::string::npos))
+                                    own_yield_exhausted = true;
                                 world.rollback(own_mark);
                                 for (const auto& [st_idx, term_idx, prev_stub] : own_lifted) {
                                     states[st_idx].stubs[term_idx] = prev_stub;
@@ -10292,7 +10303,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
                             }
                         }
                     }
-                    if (!entry.spans[slot].coupled || (shared_layer && entry.spans[slot].vias >= 2)) {
+                    if ((!entry.spans[slot].coupled || (shared_layer && entry.spans[slot].vias >= 2)) &&
+                        !(non_pair_yield_exhausted && own_yield_exhausted)) {
                         const std::vector<YieldStub> comb_non_pair = collect_non_pair_yields({});
                         const auto comb_own = collect_own_stubs();
                         const bool worth_combined = (!comb_non_pair.empty() && !comb_own.empty()) ||
@@ -10371,6 +10383,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 }
             }
             entry.all_coupled = !spans.empty() && entry.coupled_spans == spans.size();
+            if (order_index == 0 && !spans.empty() && entry.coupled_spans == 0) solo_failed[couple] = 1;
         }
         return made;
     };
@@ -11428,8 +11441,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
     const auto doomed_fixed_only = [&](const State& st) {
         if (!setup.fail_fast_only || setup.only.empty()) return false;
         if (st.outcome.spent) return false;
-        const bool fixed_shut = st.outcome.failure.find("shut in by parts and fixed copper alone") != std::string::npos;
-        if (!fixed_shut && st.outcome.joined != 0) return false;
+        if (st.outcome.failure.find("shut in by parts and fixed copper alone") == std::string::npos) return false;
         return std::none_of(st.wall_items.begin(), st.wall_items.end(), [&](std::size_t id) { return id >= fixed; });
     };
     const std::size_t end_rounds = static_cast<std::size_t>(constants::endgame_passes.value);
@@ -11487,7 +11499,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
     if (talks.search.strict_dam && joined_now() < links_now()) {
         std::vector<std::size_t> open_now;
         for (std::size_t index = 0; index < states.size(); ++index)
-            if (open_of(states[index]) && !doomed_fixed_only(states[index])) open_now.push_back(index);
+            if (open_of(states[index])) open_now.push_back(index);
         if (!open_now.empty()) {
             const bool prev_strict = talks.search.strict_dam;
             talks.search.strict_dam = false;

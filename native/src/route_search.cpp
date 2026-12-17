@@ -778,11 +778,16 @@ public:
     }
 
     bool parts(const Cell& from, const Cell& to) {
+        const std::optional<std::size_t> ref = world_.ref_layer(to.layer);
+        if (!ref || board_.rules.layers[*ref].regions.empty()) return false;
         const int before = under(from), after = under(to);
         if (before > 0 && after == 0) return !world_.gap_holds(to.layer, point(to), net_);
         if (before > 0 ? after != before : before < 0 && after < 0) return true;
         if (before > 0) {
             const Point p0 = point(from), p1 = point(to);
+            const Nm pad = (spine_half_ > 0 && pair_offset_ > 0) ? (pair_offset_ + 1) : 0;
+            const Box seg_box{std::min(p0.x, p1.x) - pad, std::min(p0.y, p1.y) - pad, std::max(p0.x, p1.x) + pad, std::max(p0.y, p1.y) + pad};
+            if (world_.plane_box_uniform(to.layer, seg_box, before)) return false;
             const Point mid{(p0.x + p1.x) / 2, (p0.y + p1.y) / 2};
             const int middle = world_.ground_under(to.layer, mid);
             if (middle == 0 ? !world_.gap_holds(to.layer, mid, net_) : middle != before) return true;
@@ -879,8 +884,15 @@ public:
 
     bool bound_segment_clear(Point from, Point to, std::size_t layer) const {
         if (!bound_) return true;
+        const std::optional<std::size_t> ref = world_.ref_layer(layer);
+        if (!ref || board_.rules.layers[*ref].regions.empty()) return true;
+        const int from_under = world_.ground_under(layer, from);
+        if (from_under > 0) {
+            const Box seg_box{std::min(from.x, to.x), std::min(from.y, to.y), std::max(from.x, to.x), std::max(from.y, to.y)};
+            if (world_.plane_box_uniform(layer, seg_box, from_under)) return true;
+        }
         const std::int64_t steps = std::max<std::int64_t>(1, static_cast<std::int64_t>(length_of(from, to) / static_cast<double>(setup_.pitch)) + 1);
-        int before = world_.ground_under(layer, from);
+        int before = from_under;
         for (std::int64_t step = 1; step <= steps; ++step) {
             const Point at{from.x + (to.x - from.x) * step / steps, from.y + (to.y - from.y) * step / steps};
             const int here = world_.ground_under(layer, at);
@@ -2391,11 +2403,16 @@ public:
             return ground;
         };
         const auto parts_spine = [&](std::uint32_t from_slot, const Cell& from, std::uint32_t to_slot, const Cell& to) -> bool {
+            const std::optional<std::size_t> ref = world_.ref_layer(to.layer);
+            if (!ref || board_.rules.layers[*ref].regions.empty()) return false;
             const int before = under_spine(from_slot, from), after = under_spine(to_slot, to);
             if (before > 0 && after == 0) return !world_.gap_holds(to.layer, point(to), net_);
             if (before > 0 ? after != before : before < 0 && after < 0) return true;
             if (before > 0) {
                 const Point p0 = point(from), p1 = point(to);
+                const Nm pad = (spine_half_ > 0 && pair_offset_ > 0) ? (pair_offset_ + 1) : 0;
+                const Box seg_box{std::min(p0.x, p1.x) - pad, std::min(p0.y, p1.y) - pad, std::max(p0.x, p1.x) + pad, std::max(p0.y, p1.y) + pad};
+                if (world_.plane_box_uniform(to.layer, seg_box, before)) return false;
                 const Point mid{(p0.x + p1.x) / 2, (p0.y + p1.y) / 2};
                 const int middle = world_.ground_under(to.layer, mid);
                 if (middle == 0 ? !world_.gap_holds(to.layer, mid, net_) : middle != before) return true;
@@ -2672,6 +2689,7 @@ public:
         const bool has_lanes = !lanes_.empty();
         std::optional<Path> best;
         std::int64_t best_cost = 0;
+        std::size_t pending_opened = 0;
         while (!arena.heap.empty()) {
             const SpineOpen peek = arena.heap.front();
             if (best && peek.estimate >= best_cost) return best;
@@ -2714,12 +2732,18 @@ public:
                     }
                 }
                 if (!any_dest_open || !via_fits_spine(hub_xy, hub)) continue;
+                if (++pending_opened > setup_.budget) {
+                    exhausted_ = !best;
+                    return best;
+                }
                 const std::int64_t hop_penalty = (here_drilled && here.since_via < min_hop_cost_) ? via_ : 0;
                 const std::int64_t hub_dam = dam_toll_spine(hub_xy);
                 const std::int64_t leg_in = run_steps * (here_heading % 2 == 0 ? straight : diagonal);
                 const Point hub_pt = point(hub);
                 const double apart_d = static_cast<double>(here_side) * static_cast<double>(pair_apart_) / 2;
                 std::uint32_t order = 0;
+                std::array<std::int8_t, directions> pdrill_local;
+                pdrill_local.fill(-1);
                 struct ViaTurn {
                     int delta = 0;
                     bool flip = false;
@@ -2743,13 +2767,15 @@ public:
                     const std::int64_t cost = here.cost + via_ + hop_penalty + leg_in + leg_out + turn_steps * turn_ + hub_dam;
                     const std::int64_t est = cost + greed_ * estimate_spine({lc, lr, here_cell.layer}) / greed_base;
                     if (best && est >= best_cost) continue;
+                    std::int8_t& pd = pdrill_local[static_cast<std::size_t>(via_h)];
+                    if (pd < 0) pd = pair_drills_spine(hub_xy, hub, via_h, here_side) ? 1 : 0;
+                    if (pd == 0) continue;
                     if (bound_) {
                         const double off = static_cast<double>(here_side) * static_cast<double>(pair_offset_);
                         if (!bound_segment_clear(beside(hub_pt, here_heading, off), first_via, here_cell.layer) ||
                             !bound_segment_clear(beside(hub_pt, here_heading, -off), second_via, here_cell.layer))
                             continue;
                     }
-                    if (!pair_drills_spine(hub_xy, hub, via_h, here_side)) continue;
                     const std::uint32_t land_xy = xy_of(lc, lr);
                     const std::uint8_t jump_flags = static_cast<std::uint8_t>(flag_jumped | flag_drilled | (vt.flip ? flag_flipped : 0));
                     for (std::size_t layer = low; layer <= high; ++layer) {
@@ -2758,6 +2784,15 @@ public:
                         const std::int64_t layer_cost = cost + ref_toll;
                         const std::int64_t layer_est = est + ref_toll;
                         if (best && layer_est >= best_cost) continue;
+                        const Cell landing{lc, lr, layer};
+                        const std::uint32_t land_slot = slot_of(layer, land_xy);
+                        const std::uint64_t skey = pack_key(land_slot, side, turned_at(landing, out));
+                        const std::uint32_t existing = lookup(skey);
+                        if (existing != none_node) {
+                            const SpineNode& dst = arena.nodes[existing];
+                            if ((dst.flags & flag_closed) != 0 || dst.cost < layer_cost || (dst.cost == layer_cost && dst.written <= pvia.serial)) continue;
+                        }
+                        if (!open_spine(land_slot, landing)) continue;
                         if (bound_) {
                             const double out_off = static_cast<double>(side) * static_cast<double>(pair_offset_);
                             if (!bound_segment_clear(first_via, beside(hub_pt, out, out_off), layer) ||
@@ -2782,13 +2817,8 @@ public:
                             prev_slot = sslot;
                         }
                         if (!passes) continue;
-                        const Cell landing{lc, lr, layer};
-                        const std::uint32_t land_slot = slot_of(layer, land_xy);
-                        const std::uint64_t skey = pack_key(land_slot, side, turned_at(landing, out));
-                        const std::uint32_t existing = lookup(skey);
                         if (existing != none_node) {
                             SpineNode& dst = arena.nodes[existing];
-                            if ((dst.flags & flag_closed) != 0 || dst.cost < layer_cost || (dst.cost == layer_cost && dst.written <= pvia.serial)) continue;
                             dst.cost = layer_cost;
                             dst.written = pvia.serial;
                             dst.parent = pvia.node;
@@ -2979,6 +3009,7 @@ public:
             }
             if (!any_delta || (best && min_f >= best_cost)) continue;
             const std::uint32_t hub_xy = xy_of(hc, hr);
+            if (arena.drill_gen[hub_xy] == drill_s && (arena.drill_val[hub_xy] & val_free) == 0) continue;
             const std::uint32_t hub_slot = slot_of(here_cell.layer, hub_xy);
             arena.pending.push_back({next.node, hub_xy, hub_slot, serial});
             heap_push({min_f, serial++, 0, 0, arena.pending.size()});
@@ -3725,9 +3756,14 @@ SearchResult checked(const World& world, const SearchSetup& setup, int net, cons
         guarded.opened += exact.opened;
         return guarded;
     };
+    const Nm min_w = effective_track_width(world, setup, net);
+    const Nm wide_floor = static_cast<Nm>(constants::wide_pitch_floor.value);
+    const bool wide_power_rail = setup.amps >= constants::feed_anchor_amps.value && setup.sense.empty() && min_w >= wide_floor;
     SearchSetup active = pitched_setup(world, setup, net);
     SearchResult exact = try_at(active);
-    if ((!exact.path || (setup.soft_from != 0 && !exact.crossed.empty())) && !exact.exhausted && active.pitch > setup.pitch) {
+    const bool coarse_failed_retry = !exact.path && (!exact.exhausted || setup.narrowest);
+    const bool soft_crossing_retry = !wide_power_rail && setup.soft_from != 0 && !exact.crossed.empty() && !exact.exhausted;
+    if ((coarse_failed_retry || soft_crossing_retry) && active.pitch > setup.pitch) {
         active.pitch = setup.pitch;
         SearchResult fine = try_at(active);
         fine.opened += exact.opened;
@@ -3738,9 +3774,6 @@ SearchResult checked(const World& world, const SearchSetup& setup, int net, cons
         }
     }
     const Nm finest = static_cast<Nm>(constants::spot_pitch.value);
-    const Nm min_w = effective_track_width(world, setup, net);
-    const Nm wide_floor = static_cast<Nm>(constants::wide_pitch_floor.value);
-    const bool wide_power_rail = setup.amps > 0 && setup.sense.empty() && min_w >= wide_floor;
     const bool allow_spot = !wide_power_rail && (setup.narrowest || !setup.sense.empty() || min_w < wide_floor);
     if (allow_spot && !exact.path && !exact.exhausted && active.pitch > finest) {
         SearchSetup fine_setup = active;

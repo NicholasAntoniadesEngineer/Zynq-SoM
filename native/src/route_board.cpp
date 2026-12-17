@@ -244,6 +244,23 @@ bool PlaneGrid::cell_uniform(const Layer& layer, Nm column, Nm row, std::int32_t
     return true;
 }
 
+bool PlaneGrid::uniform_region(const Layer& layer, Box box, std::int32_t expected) const {
+    const Nm cell = static_cast<Nm>(constants::plane_cell.value);
+    if (columns_ == 0 || box.x0 > box.x1 || box.y0 > box.y1 || box.x0 < box_.x0 || box.y0 < box_.y0 ||
+        box.x1 >= box_.x0 + columns_ * cell || box.y1 >= box_.y0 + rows_ * cell)
+        return false;
+    const Nm row0 = (box.y0 - box_.y0) / cell;
+    const Nm row1 = (box.y1 - box_.y0) / cell;
+    const Nm col0 = (box.x0 - box_.x0) / cell;
+    const Nm col1 = (box.x1 - box_.x0) / cell;
+    for (Nm row = row0; row <= row1; ++row)
+        for (Nm column = col0; column <= col1; ++column) {
+            std::int32_t found = unseen;
+            if (!cell_uniform(layer, column, row, found) || found != expected) return false;
+        }
+    return true;
+}
+
 int Layer::net_at(Point at, const PlaneGrid* grid) const {
     if (kind != LayerKind::plane) return no_net;
     for (const Box& box : voids)
@@ -870,6 +887,17 @@ int World::ground_under(std::size_t layer, Point at) const {
         if (at.x >= box.x0 && at.x <= box.x1 && at.y >= box.y0 && at.y <= box.y1) return 0;
     const std::optional<std::size_t> region = under.pour_at(at, &planes_[plane]);
     return region ? static_cast<int>(*region) + 1 : -1;
+}
+
+bool World::plane_box_uniform(std::size_t layer, Box box, int region_id) const {
+    if (layer >= ref_layer_.size() || !ref_layer_[layer]) return region_id == 0;
+    const std::size_t plane = *ref_layer_[layer];
+    const Layer& under = board_.rules.layers[plane];
+    if (under.regions.empty()) return region_id == 0;
+    if (region_id <= 0 || box.x0 > box.x1 || box.y0 > box.y1) return false;
+    for (const Box& v : under.voids)
+        if (!(box.x1 < v.x0 || box.x0 > v.x1 || box.y1 < v.y0 || box.y0 > v.y1)) return false;
+    return planes_[plane].uniform_region(under, box, static_cast<std::int32_t>(region_id - 1));
 }
 
 bool World::gap_holds(std::size_t layer, Point at, int net) const {

@@ -16,7 +16,9 @@ constexpr NamedConstant pair_breakout_budget_floor{"pair_breakout_budget_floor",
     "minimum lattice point budget for short uncoupled differential-pair breakouts before linear scaling with breakout distance"};
 constexpr NamedConstant pair_breakout_budget_span{"pair_breakout_budget_span", 10000000, "nm", "policy",
     "reference breakout span length at which uncoupled differential-pair breakout search budget reaches full setup budget"};
-[[maybe_unused]] constexpr std::array route_pair_local_registry{pair_breakout_hairpin_cos, pair_breakout_detour_headroom, pair_breakout_budget_floor, pair_breakout_budget_span};
+constexpr NamedConstant unguided_spine_budget_div{"unguided_spine_budget_div", 4, "ratio", "policy",
+    "divisor applied to spine search budget when retrying without a global guide after a guided search exhausts budget"};
+[[maybe_unused]] constexpr std::array route_pair_local_registry{pair_breakout_hairpin_cos, pair_breakout_detour_headroom, pair_breakout_budget_floor, pair_breakout_budget_span, unguided_spine_budget_div};
 
 bool crosses_split(const Board& board, const Item& item) {
     if (item.kind != ItemKind::track || item.shape.count < 2 || item.net == no_net || !board.nets[static_cast<std::size_t>(item.net)].bound) return false;
@@ -576,6 +578,10 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         if (!spine.path || spine.path->items.empty()) {
             if (spine_setup.guide != nullptr && !final_try && !extra_detour_try) {
                 spine_setup.guide = nullptr;
+                if (spine.exhausted)
+                    spine_setup.budget = std::min(spine_setup.budget,
+                                                  std::max(static_cast<std::size_t>(pair_breakout_budget_floor.value),
+                                                           spine_setup.budget / static_cast<std::size_t>(unguided_spine_budget_div.value)));
                 continue;
             }
             if (!spine.exhausted && (near_gate.held || far_gate.held) && !final_try && !extra_detour_try) {
