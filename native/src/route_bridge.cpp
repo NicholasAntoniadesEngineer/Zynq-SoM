@@ -207,6 +207,59 @@ std::optional<std::pair<int, MovedRail>> moved_to_tracks(const Board& board, con
             if (sized.track >= sized.pour || (moved && moved->second.rail.pour - moved->second.room >= rail.needed - rail.corridor)) continue;
             moved = std::make_pair(rail.net, MovedRail{sized, plan.layer, sweep, rail.corridor});
         }
+    if (moved) return moved;
+    const PowerPlan* tight_plan = nullptr;
+    const RailReport* tight_rail = nullptr;
+    for (const PowerPlan& plan : plans)
+        for (const RailReport& rail : plan.rails) {
+            if (rail.needed <= rail.corridor || poured.count(rail.net) == 0) continue;
+            if (!tight_rail || rail.needed - rail.corridor > tight_rail->needed - tight_rail->corridor) {
+                tight_plan = &plan;
+                tight_rail = &rail;
+            }
+        }
+    if (!tight_plan || !tight_rail) return moved;
+    const auto pin_box = [&](int net) -> std::optional<Box> {
+        std::optional<Box> box;
+        for (const Item& item : board.fixed) {
+            if (item.kind != ItemKind::pad || item.net != net || board.taps.count(item.owner) != 0) continue;
+            const Box bound = item.shape.bound();
+            box = box ? layout::united(*box, bound) : bound;
+        }
+        return box;
+    };
+    const std::optional<Box> tight_box = pin_box(tight_rail->net);
+    if (!tight_box) return moved;
+    const std::size_t last = board.rules.layers.size() - 1;
+    const bool inner = tight_plan->layer > 0 && tight_plan->layer < last;
+    const Nm layer_copper = board.rules.layers[tight_plan->layer].copper;
+    bool best_fewer = false;
+    Nm best_savings = 0;
+    std::size_t best_pins = 0;
+    for (const RailReport& donor : tight_plan->rails) {
+        if (donor.net == tight_rail->net || poured.count(donor.net) != 0) continue;
+        const auto found = heaviest.find(donor.net);
+        if (found == heaviest.end()) continue;
+        const Nm pour_w = donor.needed > 0 ? donor.needed : width_for(found->second.amps, layer_copper, inner);
+        const Nm track_w = outer_track(board, donor.net, found->second.amps);
+        if (track_w >= pour_w) continue;
+        const std::optional<Box> donor_box = pin_box(donor.net);
+        if (!donor_box) continue;
+        if (donor_box->x0 > tight_box->x1 || tight_box->x0 > donor_box->x1 || donor_box->y0 > tight_box->y1 || tight_box->y0 > donor_box->y1) continue;
+        const bool fewer = donor.pins < tight_rail->pins;
+        const Nm savings = pour_w - track_w;
+        const bool better = !moved || (fewer != best_fewer ? fewer : (savings != best_savings ? savings > best_savings : donor.pins < best_pins));
+        if (!better) continue;
+        best_fewer = fewer;
+        best_savings = savings;
+        best_pins = donor.pins;
+        TrackedRail sized = found->second;
+        sized.pin += " (moved to free inner-plane space for " + board.nets[static_cast<std::size_t>(tight_rail->net)].name + ")";
+        sized.pour = pour_w;
+        sized.track = track_w;
+        const Nm room = donor.needed > 0 ? donor.corridor : pour_w;
+        moved = std::make_pair(donor.net, MovedRail{sized, tight_plan->layer, sweep, room});
+    }
     return moved;
 }
 
@@ -899,14 +952,15 @@ TrackLaying laid_in_order(const std::string& planned, const Board& board, const 
     return out;
 }
 
-TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off) {
+TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held = {}) {
     const auto started = std::chrono::steady_clock::now();
     if (off.empty() && setup.taps.empty()) return {};
     const Board board = loaded_board(planned, project, setup);
     std::set<int> rails;
     for (const auto& entry : off) rails.insert(entry.first);
     std::set<int> leading;
-    TrackLaying out = laid_in_order(planned, board, project, setup, off, leading);
+    const std::string route_base = extra_held.empty() ? planned : copper_into(planned, board, extra_held, planned_family);
+    TrackLaying out = laid_in_order(route_base, board, project, setup, off, leading);
     if (out.refused == no_net && (!out.copper.empty() || !out.sense.empty())) {
         const DropRoom before = drop_room(planned, project, setup);
         const auto lost = [&](const TrackLaying& laying) {
@@ -950,7 +1004,7 @@ TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, cons
                     out.why = "its copper takes the place of the via " + board.fixed[gone.front()].owner + " needs to its plane, whether laid before or after that via";
                     break;
                 }
-                std::vector<Item> held;
+                std::vector<Item> held = extra_held;
                 for (const std::size_t pad : held_pads) held.insert(held.end(), before.copper.at(pad).begin(), before.copper.at(pad).end());
                 TrackLaying again = laid_on(copper_into(planned, board, held, planned_family), project, setup, off, leading);
                 if (again.refused != no_net) {
@@ -1022,6 +1076,72 @@ TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, cons
     }
     out.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     return out;
+}
+
+std::vector<Item> shut_corridor_witness(const Board& base_board, const World& base_world, const RunSetup& setup, const ShutPad& shut) {
+    int net = no_net;
+    for (std::size_t index = 0; index < base_board.nets.size(); ++index)
+        if (base_board.nets[index].name == shut.net) {
+            net = static_cast<int>(index);
+            break;
+        }
+    if (net == no_net) return {};
+    std::vector<std::size_t> sources;
+    for (std::size_t index = 0; index < base_board.fixed.size(); ++index) {
+        const Item& item = base_board.fixed[index];
+        if (item.kind == ItemKind::pad && item.net == net && item.owner == shut.pin) sources.push_back(index);
+    }
+    if (sources.empty()) return {};
+    const auto tap = base_board.taps.find(shut.pin);
+    std::vector<std::size_t> goals;
+    for (std::size_t index = 0; index < base_board.fixed.size(); ++index) {
+        const Item& item = base_board.fixed[index];
+        if (item.kind != ItemKind::pad || item.net != net) continue;
+        if (tap != base_board.taps.end()) {
+            if (item.owner == tap->second) goals.push_back(index);
+        } else if (item.owner != shut.pin && base_board.taps.count(item.owner) == 0) {
+            goals.push_back(index);
+        }
+    }
+    const bool on_plane = std::any_of(base_board.rules.layers.begin(), base_board.rules.layers.end(),
+        [&](const Layer& layer) { return layer.kind == LayerKind::plane && layer.carries(net); });
+    SearchSetup search = setup.search;
+    search.narrowest = true;
+    search.guide = nullptr;
+    search.tolls = nullptr;
+    search.lanes.clear();
+    if (tap != base_board.taps.end()) {
+        search.off_plane = true;
+        search.sense = shut.pin;
+    }
+    const auto middle = [](const Item& item) {
+        const Box bound = item.shape.bound();
+        return Point{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
+    };
+    const auto settle = [&](std::size_t most, const auto& search_once) {
+        SearchSetup wanted = search;
+        for (std::size_t budget = static_cast<std::size_t>(constants::probe_budget.value);; budget *= static_cast<std::size_t>(constants::probe_growth.value)) {
+            wanted.budget = std::min(budget, most);
+            SearchResult result = search_once(wanted);
+            if (result.path || !result.exhausted || wanted.budget == most) return result;
+        }
+    };
+    if (on_plane && tap == base_board.taps.end()) {
+        const SearchResult dropped = settle(search.budget, [&](const SearchSetup& wanted) { return find_plane_drop(base_world, wanted, net, sources); });
+        if (dropped.path) return dropped.path->items;
+    }
+    if (!goals.empty()) {
+        double nearest = std::numeric_limits<double>::max();
+        for (const std::size_t goal : goals)
+            for (const std::size_t source : sources) nearest = std::min(nearest, length_of(middle(base_board.fixed[source]), middle(base_board.fixed[goal])));
+        const std::size_t most = tap != base_board.taps.end()
+            ? search.budget
+            : std::max(static_cast<std::size_t>(constants::budget_floor.value),
+                       static_cast<std::size_t>(static_cast<double>(search.budget) * nearest / constants::budget_span.value));
+        const SearchResult result = settle(most, [&](const SearchSetup& wanted) { return find_path(base_world, wanted, net, sources, goals); });
+        if (result.path) return result.path->items;
+    }
+    return {};
 }
 
 }
@@ -1138,6 +1258,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
             run.fault = own_fault(bare_check, run.planned, project, setup);
             if (!run.fault.empty()) run.trial.held = false;
             if (!run.trial.ample || !run.fault.empty()) return run;
+            const std::string base_planned = run.planned;
             run.tracks = lay_tracks(run.planned, project, setup, off);
             run.tracks.tried = true;
             run.trial.held = run.tracks.refused == no_net;
@@ -1153,6 +1274,61 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
             run.ready = route_ready(run.planned, project, setup);
             run.judging = std::chrono::duration<double>(std::chrono::steady_clock::now() - judged_at).count();
             run.trial.held = run.ready->ready();
+            if (!run.ready->ready() &&
+                std::none_of(run.ready->split.begin(), run.ready->split.end(), [](const SplitPair& pair) { return pair.hard(); }) &&
+                !run.ready->shut.empty() &&
+                (!run.tracks.copper.empty() || !run.tracks.sense.empty())) {
+                const Board base_board = loaded_board(base_planned, project, setup);
+                const World base_world(base_board);
+                const auto distinct_pad_owners = [&](const std::string& net_name) {
+                    int target = no_net;
+                    for (std::size_t index = 0; index < base_board.nets.size(); ++index)
+                        if (base_board.nets[index].name == net_name) {
+                            target = static_cast<int>(index);
+                            break;
+                        }
+                    if (target == no_net) return std::size_t{0};
+                    std::set<std::string> owners;
+                    for (const Item& item : base_board.fixed)
+                        if (item.kind == ItemKind::pad && item.net == target && base_board.taps.count(item.owner) == 0) owners.insert(item.owner);
+                    return owners.size();
+                };
+                std::vector<Item> held_corridors;
+                std::set<std::string> held_nets;
+                std::set<std::pair<std::string, std::string>> held_pins;
+                Readiness cur_ready = *run.ready;
+                const std::size_t limit = static_cast<std::size_t>(constants::drop_hold_rounds.value);
+                for (std::size_t round = 0; round < limit; ++round) {
+                    bool added_any = false;
+                    for (const ShutPad& shut : cur_ready.shut) {
+                        if (held_pins.count({shut.net, shut.pin}) != 0) continue;
+                        if (base_board.taps.count(shut.pin) == 0 && held_nets.count(shut.net) != 0 && distinct_pad_owners(shut.net) <= 2) continue;
+                        std::vector<Item> witness = shut_corridor_witness(base_board, base_world, setup, shut);
+                        if (witness.empty()) continue;
+                        held_pins.insert({shut.net, shut.pin});
+                        held_nets.insert(shut.net);
+                        held_corridors.insert(held_corridors.end(), witness.begin(), witness.end());
+                        added_any = true;
+                    }
+                    if (!added_any) break;
+                    TrackLaying retry = lay_tracks(base_planned, project, setup, off, held_corridors);
+                    retry.tried = true;
+                    if (retry.refused != no_net) break;
+                    std::string retry_planned = with_laid(base_planned, board, retry);
+                    if (!own_fault(bare_check, retry_planned, project, setup).empty()) break;
+                    const auto retry_judged_at = std::chrono::steady_clock::now();
+                    const Readiness retry_ready = route_ready(retry_planned, project, setup);
+                    run.judging += std::chrono::duration<double>(std::chrono::steady_clock::now() - retry_judged_at).count();
+                    cur_ready = retry_ready;
+                    if (retry_ready.ready() || retry_ready.findings() < run.ready->findings()) {
+                        run.tracks = std::move(retry);
+                        run.planned = std::move(retry_planned);
+                        run.ready = retry_ready;
+                        run.trial.held = run.ready->ready();
+                    }
+                    if (run.ready->ready()) break;
+                }
+            }
             return run;
         };
         std::map<std::uint64_t, SeedRun> runs;

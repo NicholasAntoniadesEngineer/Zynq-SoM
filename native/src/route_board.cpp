@@ -683,11 +683,16 @@ bool World::clash(const Item& candidate, const Item& other) const {
                     const Item& tap = items_[tid];
                     if (tap.net != sensing.net) continue;
                     if (tap.first > sensing.last || sensing.first > tap.last || tap.first > met.last || met.first > tap.last) continue;
-                    if (!touching(sensing.shape, tap.shape) || !touching(met.shape, tap.shape)) continue;
+                    const bool s_hits = touching(sensing.shape, tap.shape);
+                    const bool m_hits = touching(met.shape, tap.shape);
+                    if (!s_hits && !m_hits) continue;
+                    if (!(s_hits && m_hits) && touching(candidate.shape, other.shape)) return true;
                     const Box box = tap.shape.bound();
                     std::vector<Shape> ext_a, ext_b;
-                    exterior_of_box(candidate.shape, box, ext_a);
-                    exterior_of_box(other.shape, box, ext_b);
+                    if (candidate.sense ? s_hits : m_hits) exterior_of_box(candidate.shape, box, ext_a);
+                    else ext_a.push_back(candidate.shape);
+                    if (other.sense ? s_hits : m_hits) exterior_of_box(other.shape, box, ext_b);
+                    else ext_b.push_back(other.shape);
                     if (ext_a.empty() || ext_b.empty()) return false;
                     const Nm gap = board_.rules.between(candidate, other, board_.nets);
                     for (const Shape& sa : ext_a)

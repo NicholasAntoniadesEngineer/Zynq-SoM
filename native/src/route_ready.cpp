@@ -97,6 +97,7 @@ Probe probe_terminal(const World& world, const SearchSetup& stated, const JoinJo
             }
             if (outward) probe.blockers.insert(probe.blockers.end(), found.blockers.begin(), found.blockers.end());
             if (!found.exhausted) {
+                if (!outward && !found.blockers.empty()) probe.blockers = found.blockers;
                 probe.way = Way::shut;
                 probe.apart = !outward;
                 return probe;

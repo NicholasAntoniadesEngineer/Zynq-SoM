@@ -5,6 +5,7 @@
 #include "schgen/route_global.hpp"
 #include "schgen/route_guard.hpp"
 #include "schgen/route_power.hpp"
+#include "schgen/route_run.hpp"
 #include "schgen/route_search.hpp"
 
 #include <algorithm>
@@ -623,6 +624,209 @@ void tap_pad_exterior_clipping() {
             "two same-net vias inside tap pad violating hole_spacing are still rejected");
 }
 
+void one_sided_tap_pad_moat() {
+    using namespace fixture;
+    Board board = board_of(2, false);
+    const Nm bulk_track = 6 * unit / 10;
+    const Nm sense_track = unit / 10;
+    board.rules.classes = {{"signal", sense_track, clearance, 0}, {"power", bulk_track, clearance, 0}};
+    board.nets[0].net_class = 1;
+    const Point tap_center{15 * unit, 15 * unit};
+    const Nm tap_half_x = unit / 2, tap_half_y = 3 * unit / 10;
+    board.fixed = {
+        pad(0, {5 * unit, 15 * unit}, "U1.5"),
+        {ItemKind::pad, 0, 0, 0, rectangle({tap_center.x - tap_half_x, tap_center.y - tap_half_y, tap_center.x + tap_half_x, tap_center.y + tap_half_y}), 0, "Q21.3"},
+    };
+    board.taps["U1.5"] = "Q21.3";
+    board.validate();
+
+    World world(board);
+    const Nm bulk_half = bulk_track / 2;
+    const Nm sense_half = sense_track / 2;
+    const Item bulk_mid{ItemKind::track, 0, 0, 0, capsule({10 * unit, 15 * unit}, tap_center, bulk_half), 0, {}, 0, false};
+    world.add(bulk_mid);
+
+    const Nm moat_d = 4 * unit / 10;
+    const Item sense_moat{ItemKind::track, 0, 0, 0, capsule({15 * unit, 15 * unit + moat_d}, {15 * unit, 17 * unit}, sense_half), 0, "U1.5", 0, true};
+    require(!world.first_conflict_ignoring(sense_moat),
+            "sense track approaching narrow tap pad inside unclipped bulk clearance moat does not clash with centered bulk track");
+
+    const Nm touch_d = 34 * unit / 100;
+    const Item sense_outside_touch{ItemKind::track, 0, 0, 0, capsule({13 * unit, 15 * unit + touch_d}, {13 * unit, 17 * unit}, sense_half), 0, "U1.5", 0, true};
+    require(world.first_conflict_ignoring(sense_outside_touch),
+            "sense track physically touching bulk track outside tap pad is still rejected");
+
+    World overhang_world(board);
+    const Nm overhang_half = 312000;
+    const Item bulk_overhang{ItemKind::track, 0, 0, 0, capsule({10 * unit, 15 * unit}, tap_center, overhang_half), 0, {}, 0, false};
+    overhang_world.add(bulk_overhang);
+    const Nm overhang_d = 36 * unit / 100;
+    const Item sense_overhang_touch{ItemKind::track, 0, 0, 0, capsule({15 * unit, 15 * unit + overhang_d}, {15 * unit, 17 * unit}, sense_half), 0, "U1.5", 0, true};
+    require(overhang_world.first_conflict_ignoring(sense_overhang_touch),
+            "sense track touching overhanging bulk copper outside narrow tap pad is still rejected");
+}
+
+void widen_necked_path_preserves_narrow_tap_pad() {
+    using namespace fixture;
+    Board board = board_of(2, false);
+    const Nm wide_power = 624000;
+    const Nm tap_width = 600000;
+    const Nm tap_half_x = unit / 2, tap_half_y = tap_width / 2;
+    board.rules.classes = {{"signal", 15 * unit / 100, clearance, 0}, {"power", wide_power, clearance, 0}};
+    board.nets[0].net_class = 1;
+    board.nets[0].bulk = true;
+    const Point src_center{5 * unit, 15 * unit};
+    const Point tap_center{15 * unit, 15 * unit};
+    const Shape tap_shape = rectangle({tap_center.x - tap_half_x, tap_center.y - tap_half_y, tap_center.x + tap_half_x, tap_center.y + tap_half_y});
+    board.fixed = {
+        {ItemKind::pad, 0, 0, 0, rectangle({src_center.x - unit, src_center.y - unit, src_center.x + unit, src_center.y + unit}), 0, "P.1"},
+        {ItemKind::pad, 0, 0, 0, tap_shape, 0, "Q21.3"},
+        {ItemKind::pad, 0, 0, 0, rectangle({tap_center.x - unit / 4, tap_center.y - 3 * unit, tap_center.x + unit / 4, tap_center.y - 2 * unit}), 0, "U1.5"},
+    };
+    board.taps["U1.5"] = "Q21.3";
+    board.validate();
+
+    const World world(board);
+    SearchSetup setup;
+    setup.pitch = unit / 10;
+    setup.min_track = wide_power;
+    setup.narrowest = true;
+    const SearchResult hit = find_path(world, setup, 0, {0}, {1});
+    require(hit.path.has_value(), "power path into narrow tap-target pad succeeds");
+    bool saw_full_outside = false;
+    for (const Item& item : hit.path->items) {
+        if (item.kind != ItemKind::track) continue;
+        if (touching(item.shape, tap_shape)) {
+            require(2 * item.shape.radius <= tap_width,
+                    "widen_necked_path must not widen segment touching narrow tap-target pad beyond pad width");
+        } else if (2 * item.shape.radius >= wide_power) {
+            saw_full_outside = true;
+        }
+    }
+    require(saw_full_outside, "widen_necked_path still widens segments outside the narrow tap-target pad");
+}
+
+void rectangular_gang_rotated_orientation() {
+    using namespace fixture;
+    const Nm reg_via_pad = 65 * unit / 100, reg_via_drill = 3 * unit / 10;
+    const Nm hole_space_3x2 = 45 * unit / 100;
+    const Nm outer_cu = 70000;
+    const double six_via_amps = 4.5;
+    const Nm mid_x = 20 * unit;
+    const Nm wall_half_gap = 105 * unit / 100;
+    const int sig = 0;
+
+    Board board = board_of(3, false);
+    board.rules.layers[0].copper = outer_cu;
+    board.rules.layers[1].copper = outer_cu;
+    board.rules.layers[2].copper = outer_cu;
+    board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+    board.rules.hole_spacing = hole_space_3x2;
+    board.nets = {{"rail", 0}, {"wall", 0}};
+    board.fixed = {
+        pad(sig, {mid_x, 10 * unit}, "S.1", 0, 0),
+        pad(sig, {mid_x, 20 * unit}, "S.2", 2, 2),
+        {ItemKind::keepout, no_net, 0, 2, rectangle({outline.x0, outline.y0, mid_x - wall_half_gap, outline.y1}), 0, "left_wall"},
+        {ItemKind::keepout, no_net, 0, 2, rectangle({mid_x + wall_half_gap, outline.y0, outline.x1, outline.y1}), 0, "right_wall"},
+    };
+    board.validate();
+
+    const World world(board);
+    SearchSetup setup;
+    setup.amps = six_via_amps;
+    setup.pitch = unit / 4;
+    const SearchResult hit = find_path(world, setup, sig, {0}, {1});
+    require(hit.path.has_value(), "6-via rectangular gang fits narrow vertical corridor using rotated 2x3 orientation");
+    std::vector<Point> vias;
+    for (const Item& item : hit.path->items)
+        if (item.kind == ItemKind::via) vias.push_back(item.shape.core[0]);
+    require(vias.size() == 6, "rotated rectangular gang emits 6 vias");
+    Nm min_x = vias.front().x, max_x = vias.front().x;
+    Nm min_y = vias.front().y, max_y = vias.front().y;
+    for (const Point& pt : vias) {
+        min_x = std::min(min_x, pt.x);
+        max_x = std::max(max_x, pt.x);
+        min_y = std::min(min_y, pt.y);
+        max_y = std::max(max_y, pt.y);
+    }
+    require(max_x - min_x < max_y - min_y, "emitted 6-via gang uses 2x3 vertical orientation rather than 3x2");
+}
+
+void star_branch_fallback_and_capable_goals() {
+    using namespace fixture;
+    const Nm outer_cu = 35000;
+    const Nm bulk_w = 4 * unit / 10;
+    const Nm star_via_pad = 45 * unit / 100;
+    const Nm star_via_drill = 3 * unit / 10;
+    const Nm feed_half = 22 * unit / 10;
+    const Nm cap_half = 4 * unit / 10;
+    const Nm branch_half = 16 * unit / 10;
+    const Nm small_draw_half = unit;
+    const Point feed_pt{6 * unit, 14 * unit};
+    const Point cap_elbow{6 * unit, 5 * unit};
+    const Point cap_pt{33 * unit, 5 * unit};
+    const Point big_draw_pt{33 * unit, 14 * unit};
+    const Point small_draw_pt{6 * unit, 23 * unit};
+    const Nm wall_x0 = 12 * unit, wall_x1 = 14 * unit;
+    const Nm gap_y0 = 122 * unit / 10, gap_y1 = 158 * unit / 10;
+    const Nm slot_y0 = 42 * unit / 10, slot_y1 = 58 * unit / 10;
+    const double feed_amps = 6.8;
+    const double big_amps = 5.0;
+    const double small_amps = 1.8;
+
+    Board board = board_of(2, false);
+    for (Layer& layer : board.rules.layers) layer.copper = outer_cu;
+    board.rules.classes = {{"signal", track_width, clearance, 0}, {"bulk", bulk_w, clearance, 0}};
+    board.rules.vias = {{"through", star_via_pad, star_via_drill, 0, 1}};
+    board.nets = {{"VESC", 1, false, {}, bulk_w, true}, {"wall", 0}};
+    board.fixed = {
+        {ItemKind::pad, 0, 0, 0, rectangle({feed_pt.x - feed_half, feed_pt.y - feed_half, feed_pt.x + feed_half, feed_pt.y + feed_half}), 0, "F6001.2"},
+        {ItemKind::pad, 0, 0, 0, rectangle({cap_pt.x - cap_half, cap_pt.y - cap_half, cap_pt.x + cap_half, cap_pt.y + cap_half}), 0, "C6001.1"},
+        {ItemKind::pad, 0, 0, 0, rectangle({big_draw_pt.x - branch_half, big_draw_pt.y - branch_half, big_draw_pt.x + branch_half, big_draw_pt.y + branch_half}), 0, "Q6001.3"},
+        {ItemKind::pad, 0, 0, 0, rectangle({small_draw_pt.x - small_draw_half, small_draw_pt.y - small_draw_half, small_draw_pt.x + small_draw_half, small_draw_pt.y + small_draw_half}), 0, "Q6002.3"},
+        {ItemKind::keepout, no_net, 0, 0, rectangle({wall_x0, outline.y0, wall_x1, gap_y0}), 0, "upper_gate"},
+        {ItemKind::keepout, no_net, 0, 0, rectangle({wall_x0, gap_y1, wall_x1, outline.y1}), 0, "lower_gate"},
+        {ItemKind::keepout, no_net, 1, 1, rectangle({wall_x0, outline.y0, wall_x1, slot_y0}), 0, "l1_upper_gate"},
+        {ItemKind::keepout, no_net, 1, 1, rectangle({wall_x0, slot_y1, wall_x1, outline.y1}), 0, "l1_lower_gate"},
+    };
+    board.pin_current = {{"F6001.2", feed_amps}, {"Q6001.3", -big_amps}, {"Q6002.3", -small_amps}, {"C6001.1", 0.0}};
+    board.validate();
+
+    World world(board);
+    const Item feed_via = via(board, 0, feed_pt);
+    const Item cap_seg1{ItemKind::track, 0, 1, 1, capsule(feed_pt, cap_elbow, bulk_w / 2), 0, {}, 0};
+    const Item cap_seg2{ItemKind::track, 0, 1, 1, capsule(cap_elbow, cap_pt, bulk_w / 2), 0, {}, 0};
+    const Item cap_via = via(board, 0, cap_pt);
+    world.add(feed_via);
+    world.add(cap_seg1);
+    world.add(cap_seg2);
+    world.add(cap_via);
+
+    RunSetup setup;
+    setup.search.pitch = unit / 10;
+    setup.resume = true;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.joined == run.links,
+            "star power net with narrow 0 A cap branch routes all draws cleanly via pick_carried fallback and capable goals: " +
+                std::to_string(run.joined) + "/" + std::to_string(run.links) +
+                (run.nets.empty() ? std::string{} : " (" + run.nets.front().failure + ")"));
+    const CheckReport report = verify(board, world.routed());
+    require(report.ok(), "star power net passes verify cleanly: " + report.summary());
+    const Nm need_big = width_for(big_amps, outer_cu, false);
+    const Shape cap_pad_shape = board.fixed[1].shape;
+    bool saw_wide_trunk = false;
+    bool touched_cap = false;
+    for (const Item& item : world.routed()) {
+        if (item.kind == ItemKind::track && item.net == 0) {
+            if (2 * item.shape.radius >= need_big) saw_wide_trunk = true;
+            if (item.first == 0 && touching(item.shape, cap_pad_shape)) touched_cap = true;
+        }
+    }
+    require(saw_wide_trunk, "5.0 A branch lays full 5.0 A width copper to feed");
+    require(!touched_cap, "5.0 A branch routes to 6.8 A feed without poisoning by 0 A cap pad");
+}
+
 }
 
 int main() {
@@ -640,6 +844,10 @@ int main() {
         pour_guard_admits_group_evaluates_joint_multi_via_gang();
         exact_gang_search_and_vip_inset();
         tap_pad_exterior_clipping();
+        one_sided_tap_pad_moat();
+        widen_necked_path_preserves_narrow_tap_pad();
+        rectangular_gang_rotated_orientation();
+        star_branch_fallback_and_capable_goals();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {
