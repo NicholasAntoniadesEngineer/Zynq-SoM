@@ -9,6 +9,7 @@
 #include "schgen/route_search.hpp"
 
 #include <algorithm>
+#include <future>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -1049,6 +1050,27 @@ void board_gap_holds_void_cache_contracts() {
     require(board.gap_holds(0, {probe_x, probe_y}, foreign_net), "appending fixed pad inside void invalidates cache and holds gap");
     board.validate();
     require(board.gap_holds(0, {probe_x, probe_y}, foreign_net), "re-validating board refreshes warm void cache");
+
+    Board concurrent = board_of(3, true);
+    concurrent.rules.layers[plane_layer].voids = {{void_min, void_min, void_max, void_max}};
+    concurrent.fixed = {
+        pad(match_net, {inside_x, inside_y}, "P.0"),
+        pad(foreign_net, {outside_x, inside_y}, "P.1"),
+    };
+    const Board& shared_board = concurrent;
+    constexpr std::size_t thread_count = 8;
+    std::vector<std::future<bool>> futures;
+    futures.reserve(thread_count);
+    for (std::size_t t = 0; t < thread_count; ++t) {
+        futures.push_back(std::async(std::launch::async, [&]() {
+            shared_board.validate();
+            return shared_board.gap_holds(0, {probe_x, probe_y}, match_net) &&
+                   !shared_board.gap_holds(0, {probe_x, probe_y}, foreign_net) &&
+                   !shared_board.gap_holds(0, {outside_probe, outside_probe}, match_net);
+        }));
+    }
+    for (std::future<bool>& fut : futures)
+        require(fut.get(), "concurrent validate and gap_holds on shared unvalidated board are thread-safe");
 }
 
 }

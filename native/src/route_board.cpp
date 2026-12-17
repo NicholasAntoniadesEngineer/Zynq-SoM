@@ -338,13 +338,25 @@ int Board::ground_under(std::size_t layer, Point at) const {
     return region ? static_cast<int>(*region) + 1 : -1;
 }
 
-void Board::ensure_void_cache() const {
-    void_nets_.assign(rules.layers.size(), {});
+bool Board::void_cache_valid(const VoidCache* cache) const {
+    if (!cache || cache->fixed_count != fixed.size() || cache->nets.size() != rules.layers.size()) return false;
+    for (std::size_t layer = 0; layer < rules.layers.size(); ++layer)
+        if (cache->nets[layer].size() != rules.layers[layer].voids.size()) return false;
+    return true;
+}
+
+const Board::VoidCache* Board::ensure_void_cache() const {
+    std::lock_guard<std::mutex> lock(void_cache_.mu);
+    const VoidCache* existing = void_cache_.fast.load(std::memory_order_relaxed);
+    if (void_cache_valid(existing)) return existing;
+    auto built = std::make_shared<VoidCache>();
+    built->fixed_count = fixed.size();
+    built->nets.assign(rules.layers.size(), {});
     bool any_voids = false;
     for (std::size_t layer = 0; layer < rules.layers.size(); ++layer) {
         const std::vector<Box>& voids = rules.layers[layer].voids;
         if (voids.empty()) continue;
-        void_nets_[layer].resize(voids.size());
+        built->nets[layer].resize(voids.size());
         any_voids = true;
     }
     if (any_voids) {
@@ -357,19 +369,22 @@ void Board::ensure_void_cache() const {
                 for (std::size_t v = 0; v < voids.size(); ++v) {
                     const Box& box = voids[v];
                     if (centre.x >= box.x0 && centre.x <= box.x1 && centre.y >= box.y0 && centre.y <= box.y1)
-                        void_nets_[layer][v].push_back(item.net);
+                        built->nets[layer][v].push_back(item.net);
                 }
             }
         }
         for (std::size_t layer = 0; layer < rules.layers.size(); ++layer) {
-            for (std::vector<int>& vn : void_nets_[layer]) {
+            for (std::vector<int>& vn : built->nets[layer]) {
                 std::sort(vn.begin(), vn.end());
                 vn.erase(std::unique(vn.begin(), vn.end()), vn.end());
             }
         }
     }
-    void_cache_fixed_ = fixed.size();
-    void_cache_ready_ = true;
+    const VoidCache* ptr = built.get();
+    if (void_cache_.data) void_cache_.retired.push_back(std::move(void_cache_.data));
+    void_cache_.data = std::move(built);
+    void_cache_.fast.store(ptr, std::memory_order_release);
+    return ptr;
 }
 
 bool Board::gap_holds(std::size_t layer, Point at, int net) const {
@@ -377,14 +392,15 @@ bool Board::gap_holds(std::size_t layer, Point at, int net) const {
     if (!plane) return false;
     const std::vector<Box>& voids = rules.layers[*plane].voids;
     if (voids.empty()) return false;
-    if (!void_cache_ready_ || void_cache_fixed_ != fixed.size() ||
-        void_nets_.size() != rules.layers.size() || void_nets_[*plane].size() != voids.size()) {
-        ensure_void_cache();
+    const VoidCache* cache = void_cache_.fast.load(std::memory_order_acquire);
+    if (!cache || cache->fixed_count != fixed.size() ||
+        cache->nets.size() != rules.layers.size() || cache->nets[*plane].size() != voids.size()) {
+        cache = ensure_void_cache();
     }
     for (std::size_t v = 0; v < voids.size(); ++v) {
         const Box& box = voids[v];
         if (at.x < box.x0 || at.x > box.x1 || at.y < box.y0 || at.y > box.y1) continue;
-        const std::vector<int>& vn = void_nets_[*plane][v];
+        const std::vector<int>& vn = cache->nets[*plane][v];
         if (std::binary_search(vn.begin(), vn.end(), net)) return true;
     }
     return false;
@@ -441,7 +457,7 @@ void Board::validate() const {
             }
         }
     }
-    ensure_void_cache();
+    if (!void_cache_valid(void_cache_.fast.load(std::memory_order_acquire))) ensure_void_cache();
 }
 
 Item track(const Board& board, int net, std::size_t layer, Point from, Point to) {

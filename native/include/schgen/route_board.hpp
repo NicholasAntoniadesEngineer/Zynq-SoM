@@ -4,8 +4,10 @@
 #include "schgen/route_geometry.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -172,10 +174,58 @@ struct Board {
     bool routable(int net, std::size_t layer) const;
 
 private:
-    void ensure_void_cache() const;
-    mutable std::size_t void_cache_fixed_ = 0;
-    mutable bool void_cache_ready_ = false;
-    mutable std::vector<std::vector<std::vector<int>>> void_nets_;
+    struct VoidCache {
+        std::size_t fixed_count = 0;
+        std::vector<std::vector<std::vector<int>>> nets;
+    };
+    struct VoidCacheBox {
+        mutable std::mutex mu;
+        mutable std::shared_ptr<const VoidCache> data;
+        mutable std::vector<std::shared_ptr<const VoidCache>> retired;
+        mutable std::atomic<const VoidCache*> fast{nullptr};
+        VoidCacheBox() = default;
+        VoidCacheBox(const VoidCacheBox& other) {
+            std::lock_guard<std::mutex> lock(other.mu);
+            data = other.data;
+            fast.store(data.get(), std::memory_order_relaxed);
+        }
+        VoidCacheBox& operator=(const VoidCacheBox& other) {
+            if (this == &other) return *this;
+            std::shared_ptr<const VoidCache> copy;
+            {
+                std::lock_guard<std::mutex> lock(other.mu);
+                copy = other.data;
+            }
+            std::lock_guard<std::mutex> lock(mu);
+            if (data) retired.push_back(std::move(data));
+            data = std::move(copy);
+            fast.store(data.get(), std::memory_order_release);
+            return *this;
+        }
+        VoidCacheBox(VoidCacheBox&& other) noexcept {
+            std::lock_guard<std::mutex> lock(other.mu);
+            data = std::move(other.data);
+            other.fast.store(nullptr, std::memory_order_relaxed);
+            fast.store(data.get(), std::memory_order_relaxed);
+        }
+        VoidCacheBox& operator=(VoidCacheBox&& other) noexcept {
+            if (this == &other) return *this;
+            std::shared_ptr<const VoidCache> moved;
+            {
+                std::lock_guard<std::mutex> lock(other.mu);
+                moved = std::move(other.data);
+                other.fast.store(nullptr, std::memory_order_relaxed);
+            }
+            std::lock_guard<std::mutex> lock(mu);
+            if (data) retired.push_back(std::move(data));
+            data = std::move(moved);
+            fast.store(data.get(), std::memory_order_release);
+            return *this;
+        }
+    };
+    bool void_cache_valid(const VoidCache* cache) const;
+    const VoidCache* ensure_void_cache() const;
+    VoidCacheBox void_cache_;
 };
 
 Item track(const Board& board, int net, std::size_t layer, Point from, Point to);
