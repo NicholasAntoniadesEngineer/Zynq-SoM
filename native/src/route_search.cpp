@@ -509,7 +509,9 @@ public:
         };
         const Nm least = std::min(bound.x1 - bound.x0, bound.y1 - bound.y0);
         Nm neck_floor = neck_floor_for(board_, setup_, net_, least);
-        if (is_wide_power_net(board_, setup_, net_) && setup_.amps >= constants::feed_anchor_amps.value) {
+        if (is_wide_power_net(board_, setup_, net_) &&
+            (setup_.amps >= constants::feed_anchor_amps.value ||
+             setup_.min_track >= static_cast<Nm>(constants::bulk_rail_min_track.value))) {
             const NetClass& entry = board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class];
             const Nm min_trunk = std::min(entry.track, static_cast<Nm>(bulk_loaded_min_track.value));
             neck_floor = std::max(neck_floor, std::min(least, min_trunk));
@@ -536,7 +538,10 @@ public:
     }
 
     Nm loaded_trunk_floor(std::size_t layer) const {
-        if (!is_wide_power_net(board_, setup_, net_) || setup_.amps < constants::feed_anchor_amps.value) return 0;
+        if (!is_wide_power_net(board_, setup_, net_) ||
+            (setup_.amps < constants::feed_anchor_amps.value &&
+             setup_.min_track < static_cast<Nm>(constants::bulk_rail_min_track.value)))
+            return 0;
         const NetClass& entry = board_.rules.classes[board_.nets[static_cast<std::size_t>(net_)].net_class];
         return std::min(entry.track, std::max(needs_[layer], static_cast<Nm>(bulk_loaded_min_track.value)));
     }

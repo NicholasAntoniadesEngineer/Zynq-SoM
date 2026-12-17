@@ -77,7 +77,9 @@ constexpr NamedConstant acute_hairpin_min_cos{"acute_hairpin_min_cos", 0.0872, "
     "cosine of 85 degrees for acute copper hairpin straightening"};
 constexpr NamedConstant hairpin_vertex_tol{"hairpin_vertex_tol", 10, "nm", "policy",
     "endpoint snapping tolerance for detecting near-coincident degree-2 acute copper hairpin vertices"};
-[[maybe_unused]] constexpr std::array route_run_local_registry{small_pad_gang_span, small_pad_escape_reach, small_pad_escape_sites, caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, low_current_tap_amps, micro_weld_tol, pad_graze_snap_tol, pad_interior_inset, vip_min_inset, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, hot_loop_bridge_min_track, surface_bridge_max_len, surface_bridge_detour_ratio, surface_bridge_detour_slack, t_junction_max_cos, acute_hairpin_min_cos, hairpin_vertex_tol};
+constexpr NamedConstant outer_surface_probe_budget{"outer_surface_probe_budget", 25000, "points", "policy",
+    "bounded lattice probe budget for preferring outer copper on track-routed bulk rails before falling back to multi-layer routing"};
+[[maybe_unused]] constexpr std::array route_run_local_registry{small_pad_gang_span, small_pad_escape_reach, small_pad_escape_sites, caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, low_current_tap_amps, micro_weld_tol, pad_graze_snap_tol, pad_interior_inset, vip_min_inset, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, hot_loop_bridge_min_track, surface_bridge_max_len, surface_bridge_detour_ratio, surface_bridge_detour_slack, t_junction_max_cos, acute_hairpin_min_cos, hairpin_vertex_tol, outer_surface_probe_budget};
 
 
 struct Terminal {
@@ -2543,25 +2545,12 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             if (prefer_outer) {
                 SearchSetup surf = setup.negotiate ? through : loaded;
                 surf.surface = true;
+                surf.budget = std::min(surf.budget, static_cast<std::size_t>(outer_surface_probe_budget.value));
                 goals_now = goals_for(surf.amps);
                 SearchResult surf_res = seek(surf);
                 if (foreign(surf_res).empty() && settle(surf, surf_res)) {
                     found = std::move(surf_res);
                     laid = true;
-                }
-                if (!laid && setup.negotiate && surf_res.path && !foreign(surf_res).empty()) {
-                    SearchSetup surf_clear = loaded;
-                    surf_clear.surface = true;
-                    goals_now = goals_for(surf_clear.amps);
-                    SearchResult surf_clear_res = seek(surf_clear);
-                    if (foreign(surf_clear_res).empty() && settle(surf_clear, surf_clear_res)) {
-                        found = std::move(surf_clear_res);
-                        laid = true;
-                    }
-                }
-                if (!laid) {
-                    through.amps = std::max(through.amps, whole);
-                    loaded.amps = std::max(loaded.amps, whole);
                 }
             }
             if (!laid) {
