@@ -4,13 +4,13 @@ Generates the Zynq carrier, motor carrier, and mini devkit boards end-to-end in 
 
 ## Boards & 3D Renders
 
-All three boards pass 100% across native `schgen route-check`, KiCad 10 DRC (`--refill-zones`), and zoomed electrical/mechanical review (`0` `route-check` faults, `0` KiCad DRC errors, `0` unconnected items, `0` co-located holes, and `0` inner/outer/opposite-side 2 kV Ethernet isolation violations).
+All three boards are generated, placed, power-planned, and routed **100% offline** by one native C++17 `schgen` binary on zero-surcharge standard JLCPCB stackups, achieving **100.00% routing completion**, **`0` `route-check` faults**, **`0` KiCad 10 DRC errors (`--refill-zones`)**, **`0` unconnected items**, and **`0` copper DFM errors** (`0` pad straddles, `0` micro-stubs, `0` mask-dam slivers, `0` acute vertex corners, `0` co-located holes, and `0` 2 kV Ethernet moat violations).
 
 | Board | JLCPCB Stackup | Size | Nets | `route-check` | KiCad 10 DRC | Highlights |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **`devkit_mini`** | 6L `JLC06161H-3313` | `76.75 × 69 mm` | `268 / 268` | **PASS (0 faults)** | **0 err / 0 open** | Wide buck SW copper, coupled USB-C UART pair, Kelvin `INA3221` sensing |
-| **`motor_carrier`** | 8L `JLC08161H-3313` | `101.5 × 124.25 mm` | `381 / 381` | **PASS (0 faults)** | **0 err / 0 open** | 10/10 coupled pairs (`<= 0.64 mm` skew), spotless 2 kV `T7001`/`J14001` moat, exact HSOF-8 pads |
-| **`carrier`** | 10L `JLC10161H-2116` | `142 × 110.25 mm` | `437 / 437` | **PASS (0 faults)** | **0 err / 0 open** | 25/26 coupled pairs (`ETH_LINE_MDI_1` `0.23 mm`, 12 FMC pairs `0.06–0.09 mm`), 27/27 thermal vias intact |
+| **`devkit_mini`** | 6L `JLC06161H-3313` | `77.50 × 73.50 mm` | `268 / 268` | **PASS (0 faults)** | **0 err / 0 open** | Full cold `BOARD: PASS`, `0` copper DFM errors, clean 6L power plane (`In3.Cu`) |
+| **`motor_carrier`** | 8L `JLC08161H-3313` | `99.00 × 128.50 mm` | `381 / 381` (`938/938` conn) | **PASS (0 faults)** | **0 err / 0 open** | **20/20** 1200-DPI Lead EE tiles PASS (`0` critical), clean 2 kV `T7001`/`J14001` moat, heavy ESC busbars & Kelvin sense |
+| **`carrier`** | 10L `JLC10161H-2116` | `134.50 × 113.00 mm` | `437 / 437` (`1,490/1,490` conn) | **PASS (0 faults)** | **0 err / 0 open** | `0` copper DFM errors, `0` micro-stubs, `0` narrow pours, full 10L `In4.Cu` power plane (`In1/5/8.Cu` GND) |
 
 ### 1. `devkit_mini` — 6-Layer `JLC06161H-3313`
 
@@ -40,15 +40,6 @@ All three boards pass 100% across native `schgen route-check`, KiCad 10 DRC (`--
 | :---: | :---: |
 | ![motor_carrier Signal Routing](docs/renders/motor_carrier_signals.jpg) | ![motor_carrier Power Planes](docs/renders/motor_carrier_power.png) |
 
-<details>
-<summary>Zoomed Copper Audits — <code>motor_carrier</code> (2 kV Ethernet Moat, U6002 ESC Stage, Bucks)</summary>
-
-| `T7001` & `J14001` 2 kV Isolation Moat | `U6002` Hot-Swap & `Q6001`/`Q6002` ESC Stage | Buck Regulators & Thermal Pours |
-| :---: | :---: | :---: |
-| ![motor_carrier T7001 Moat](docs/renders/ee_motor_t7001.png) | ![motor_carrier U6002 ESC](docs/renders/ee_motor_u6002.png) | ![motor_carrier Bucks](docs/renders/ee_motor_bucks.png) |
-
-</details>
-
 ### 3. `carrier` — 10-Layer `JLC10161H-2116`
 
 | Isometric Top (3D Parts) | Isometric Bottom (3D Parts) |
@@ -59,18 +50,9 @@ All three boards pass 100% across native `schgen route-check`, KiCad 10 DRC (`--
 | :---: | :---: |
 | ![carrier 3D Top](docs/renders/carrier_3d_top.jpg) | ![carrier 3D Bottom](docs/renders/carrier_3d_bottom.jpg) |
 
-| Signal Copper (`F.Cu`, `In2/3/6/7.Cu`, `B.Cu`) | Power Planes (`In4.Cu`, `In5.Cu`) |
+| Signal Copper (`F.Cu`, `In2/3/6/7.Cu`, `B.Cu`) | Power Plane (`In4.Cu`) |
 | :---: | :---: |
-| ![carrier Signal Routing](docs/renders/carrier_signals.jpg) | ![carrier Power Planes](docs/renders/carrier_power.png) |
-
-<details>
-<summary>Zoomed Copper Audits — <code>carrier</code> (2 kV Ethernet Moat, Buck Converters, FMC &amp; SoM Fanout)</summary>
-
-| `T10001` & `J23001` 2 kV Isolation Moat | Buck Converters (`U20001`, `U20002`, `U22004`) | FMC & SoM Coupled Routing |
-| :---: | :---: | :---: |
-| ![carrier Ethernet Moat](docs/renders/ee_carrier_eth_moat.png) | ![carrier Bucks](docs/renders/ee_carrier_bucks.png) | ![carrier FMC Routing](docs/renders/ee_carrier_fmc.png) |
-
-</details>
+| ![carrier Signal Routing](docs/renders/carrier_signals.jpg) | ![carrier Power Plane](docs/renders/carrier_power.png) |
 
 ## Build
 
