@@ -152,7 +152,7 @@ void Planner::append_sense_voids(const Rail& rail, const std::vector<Point>& out
     const bool has_senses = std::any_of(rail.seats.begin(), rail.seats.end(), [](const Seat& seat) { return seat.senses; });
     if (!has_senses) return;
     const NetClass& entry = board_.rules.classes[board_.nets[static_cast<std::size_t>(rail.net)].net_class];
-    const Nm clear = board_.rules.vias[entry.via].pad + 2 * entry.clearance + grid_.cell + static_cast<Nm>(constants::mask_dam_gap.value);
+    const Nm clear = board_.rules.vias[entry.via].pad + entry.clearance + std::max(entry.clearance, static_cast<Nm>(constants::mask_dam_gap.value)) + grid_.cell;
     for (const Item& item : board_.fixed) {
         if (item.kind != ItemKind::pad || item.net != rail.net || board_.taps.count(item.owner) == 0) continue;
         const Box bound = item.shape.bound();

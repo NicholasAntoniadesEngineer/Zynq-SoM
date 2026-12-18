@@ -949,6 +949,38 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
             }
             return true;
         };
+        const auto no_acute_segs = [&](const std::vector<std::pair<Point, Point>>& segs, std::size_t layer, const Item& ref_item, std::size_t ig) {
+            for (const auto& [sa, sb] : segs) {
+                if (sa == sb) continue;
+                if (!no_acute_vertex(sa, sb, layer, ref_item, ig) || !no_acute_vertex(sb, sa, layer, ref_item, ig)) return false;
+                const Item seg_probe{ItemKind::track, audit.net, layer, layer, capsule(sa, sb, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
+                for (const std::size_t oid : world.meeting(seg_probe)) {
+                    if (oid == ig || !world.present(oid)) continue;
+                    const Item& o = world.item(oid);
+                    if (o.kind != ItemKind::track || o.net != audit.net || o.first != layer || !NetAudit::compatible(ref_item, o) || o.shape.count < 2) continue;
+                    const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
+                    if (q0 == q1) continue;
+                    for (const Point q : {q0, q1}) {
+                        if (q != sa && q != sb && segment_distance(q, sa, sb) == 0.0) {
+                            if (!no_acute_vertex(q, sa, layer, ref_item, ig) || !no_acute_vertex(q, sb, layer, ref_item, ig)) return false;
+                        }
+                    }
+                    for (const auto [pt, other] : std::array<std::pair<Point, Point>, 2>{{{sa, sb}, {sb, sa}}}) {
+                        if (pt != q0 && pt != q1 && segment_distance(pt, q0, q1) == 0.0) {
+                            if ((cross128(pt, other, q0) != 0 && dot128(pt, other, pt, q0) > 0) ||
+                                (cross128(pt, other, q1) != 0 && dot128(pt, other, pt, q1) > 0))
+                                return false;
+                        }
+                    }
+                    const __int128 c1 = cross128(sa, sb, q0), c2 = cross128(sa, sb, q1);
+                    const __int128 c3 = cross128(q0, q1, sa), c4 = cross128(q0, q1, sb);
+                    if (((c1 > 0 && c2 < 0) || (c1 < 0 && c2 > 0)) && ((c3 > 0 && c4 < 0) || (c3 < 0 && c4 > 0))) {
+                        if (dot128(sa, sb, q0, q1) != 0) return false;
+                    }
+                }
+            }
+            return true;
+        };
         const auto commit_patch = [&](std::size_t id, std::size_t idx, const Item& item, bool replace_self, const std::vector<std::pair<Point, Point>>& segs, bool check_pour = false) {
             const std::size_t mark = world.mark();
             const bool was_coupled = audit.coupled_ids.count(id) != 0;
@@ -1123,7 +1155,7 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
                     for (const Point target : targets) {
                         if (other_pt != target && cross128(other_pt, end_pt, target) == 0 &&
                             dot128(other_pt, end_pt, other_pt, target) > 0 &&
-                            no_acute_vertex(other_pt, target, item.first, item, id) &&
+                            no_acute_segs({{other_pt, target}}, item.first, item, id) &&
                             commit_patch(id, idx, item, true, {{other_pt, target}})) {
                             snapped_pad = true;
                             break;
@@ -1132,18 +1164,20 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
                             if (pts.size() < 2 || dot128(other_pt, end_pt, end_pt, pts[1]) < 0) continue;
                             std::vector<std::pair<Point, Point>> segs;
                             for (std::size_t k = 0; k + 1 < pts.size(); ++k) segs.emplace_back(pts[k], pts[k + 1]);
-                            if (commit_patch(id, idx, item, false, segs)) {
+                            if (no_acute_segs(segs, item.first, item, id) && commit_patch(id, idx, item, false, segs)) {
                                 snapped_pad = true;
                                 break;
                             }
                         }
                         if (snapped_pad) break;
-                        if (dot128(other_pt, end_pt, end_pt, target) >= 0 && commit_patch(id, idx, item, false, {{end_pt, target}})) {
+                        if (dot128(other_pt, end_pt, end_pt, target) >= 0 &&
+                            no_acute_segs({{end_pt, target}}, item.first, item, id) &&
+                            commit_patch(id, idx, item, false, {{end_pt, target}})) {
                             snapped_pad = true;
                             break;
                         }
                         if (!is_coupled && other_pt != target && dot128(other_pt, end_pt, other_pt, target) > 0 &&
-                            no_acute_vertex(other_pt, target, item.first, item, id) &&
+                            no_acute_segs({{other_pt, target}}, item.first, item, id) &&
                             commit_patch(id, idx, item, true, {{other_pt, target}})) {
                             snapped_pad = true;
                             break;
@@ -1151,7 +1185,7 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
                         if (dot128(other_pt, end_pt, end_pt, target) < 0) {
                             if (const std::optional<Point> proj = project_strict_inside(other_pt, end_pt, target)) {
                                 if (dot128(other_pt, *proj, *proj, target) >= 0 &&
-                                    no_acute_vertex(other_pt, *proj, item.first, item, id) &&
+                                    no_acute_segs({{other_pt, *proj}, {*proj, target}}, item.first, item, id) &&
                                     commit_patch(id, idx, item, true, {{other_pt, *proj}, {*proj, target}})) {
                                     snapped_pad = true;
                                     break;
