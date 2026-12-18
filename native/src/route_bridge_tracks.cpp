@@ -64,7 +64,8 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
     const auto log_track_step = [](const std::string& msg) {
         std::cerr << "[route-rails] " << msg << "\n" << std::flush;
     };
-    const auto lay_senses = [&](const std::string& target_text, const Board& target_board, TrackLaying& dst) {
+    const auto lay_senses_subset = [&](const std::string& target_text, const Board& target_board, const std::set<int>& subset, TrackLaying& dst) {
+        if (subset.empty()) return;
         const auto t0 = std::chrono::steady_clock::now();
         std::optional<Board> sense_held_board;
         const Board* effective_board = &target_board;
@@ -73,7 +74,7 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
             effective_board = &*sense_held_board;
         }
         World world(*effective_board);
-        const RunReport run = route_all(world, laying_setup(*effective_board, setup, sensing, true));
+        const RunReport run = route_all(world, laying_setup(*effective_board, setup, subset, true));
         std::map<int, std::size_t> taps;
         for (const Item& item : effective_board->fixed)
             if (item.kind == ItemKind::pad && effective_board->taps.count(item.owner) != 0) ++taps[item.net];
@@ -108,6 +109,9 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
         oss << std::fixed << std::setprecision(1) << "lay_senses done (" << sec << "s, items=" << dst.sense.size()
             << ", refused=" << (dst.refused == no_net ? "none" : effective_board->nets[static_cast<std::size_t>(dst.refused)].name) << ")";
         log_track_step(oss.str());
+    };
+    const auto lay_senses = [&](const std::string& target_text, const Board& target_board, TrackLaying& dst) {
+        lay_senses_subset(target_text, target_board, sensing, dst);
     };
     const auto lay_rails = [&](const Board& target_board, bool defer_senses, TrackLaying& dst) {
         const auto t0 = std::chrono::steady_clock::now();
@@ -181,6 +185,29 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
             lay_senses(rails_text, with_rails, retry);
         }
         if (retry.refused == no_net) return retry;
+        if (retry.sensed.count(retry.refused) != 0) {
+            std::set<int> priority_senses;
+            for (const NetOutcome& net : retry.nets)
+                if (sensing.count(net.net) != 0 && !net.failure.empty()) priority_senses.insert(net.net);
+            if (!priority_senses.empty() && priority_senses.size() < sensing.size()) {
+                std::set<int> remaining_senses;
+                for (const int net : sensing)
+                    if (priority_senses.count(net) == 0) remaining_senses.insert(net);
+                TrackLaying staged;
+                lay_senses_subset(planned, board, priority_senses, staged);
+                if (staged.refused == no_net) {
+                    const std::string prio_text = staged.sense.empty() ? planned : copper_into(planned, board, staged.sense, sensed_family);
+                    const Board with_prio = loaded_board(prio_text, project, setup);
+                    lay_rails(with_prio, true, staged);
+                    if (staged.refused == no_net && !remaining_senses.empty()) {
+                        const std::string rails_text = staged.copper.empty() ? prio_text : copper_into(prio_text, with_prio, staged.copper, planned_family);
+                        const Board with_rails = loaded_board(rails_text, project, setup);
+                        lay_senses_subset(rails_text, with_rails, remaining_senses, staged);
+                    }
+                    if (staged.refused == no_net) return staged;
+                }
+            }
+        }
         if (retry.refused != out.refused && retry.sensed.count(retry.refused) == 0 && rails.count(retry.refused) != 0) {
             const auto joined_rails = [&](const TrackLaying& laying) {
                 std::size_t count = 0;
