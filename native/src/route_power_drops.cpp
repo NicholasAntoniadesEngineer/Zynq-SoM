@@ -19,7 +19,9 @@ constexpr NamedConstant feed_routed_drop_trials{"feed_routed_drop_trials", 4, "s
     "most spaced legal multi-via pour landing lines probed with a routed outer-copper feeder search when straight and single-elbow prefixes are blocked for a heavy feed or draw pin"};
 constexpr NamedConstant feed_routed_drop_budget{"feed_routed_drop_budget", 4000, "nodes", "policy",
     "per-target lattice search budget used when routing an outer-copper feeder track from a blocked heavy pin to an open multi-via pour landing line"};
-[[maybe_unused]] constexpr std::array route_power_drops_local_registry{vip_inset_max_bloat, feed_routed_drop_trials, feed_routed_drop_budget};
+constexpr NamedConstant max_drop_reach{"max_drop_reach", 15000000, "nm", "policy",
+    "maximum outer-copper search reach around one heavy pin in drop_for so extreme-width rails do not blow up local drop search windows"};
+[[maybe_unused]] constexpr std::array route_power_drops_local_registry{vip_inset_max_bloat, feed_routed_drop_trials, feed_routed_drop_budget, max_drop_reach};
 
 }
 
@@ -492,9 +494,10 @@ std::optional<PinDrop> Planner::drop_for(const PourLoad& load, const std::vector
     for (const PourLoad& other : loads_)
         if (other.net == load.net && other.amps > 0.0) ++positive_feed_load_count;
     const bool primary_feed = amps >= constants::feed_anchor_amps.value || (load.amps > 0.0 && positive_feed_load_count == 1);
-    const Nm reach = primary_feed
+    const Nm unclipped_reach = primary_feed
                          ? std::max(need_reach, static_cast<Nm>(constants::feed_drop_reach.value))
                          : need_reach;
+    const Nm reach = std::min(unclipped_reach, static_cast<Nm>(max_drop_reach.value));
     const auto pad = std::find_if(load.pads.begin(), load.pads.end(), [&](const Item* item) {
         return item->first == item->last && (item->first == 0 || item->first + 1 == board_.rules.layers.size());
     });

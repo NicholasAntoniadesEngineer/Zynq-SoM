@@ -7,6 +7,7 @@
 #include "schgen/route_ready.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -27,6 +28,14 @@ namespace schgen::route {
 using namespace bridge_detail;
 
 namespace {
+
+constexpr NamedConstant extreme_pour_outer_ratio{"extreme_pour_outer_ratio", 3, "ratio", "policy",
+    "minimum ratio of inner-layer pour width to outer-copper track width before a single-feed trunk rail with few sinks is left on outer tracks"};
+constexpr NamedConstant extreme_pour_width_floor{"extreme_pour_width_floor", 15000000, "nm", "policy",
+    "minimum required inner-layer pour width before a single-feed trunk rail with few sinks is left on outer tracks"};
+constexpr NamedConstant extreme_pour_max_sinks{"extreme_pour_max_sinks", 2, "pins", "policy",
+    "maximum drawing-pin count for a single-feed trunk rail with an extreme inner-layer pour width to be left on outer tracks"};
+[[maybe_unused]] constexpr std::array route_power_sweep_local_registry{extreme_pour_outer_ratio, extreme_pour_width_floor, extreme_pour_max_sinks};
 
 struct LaidPower {
     std::vector<PowerPlan> plans;
@@ -198,20 +207,34 @@ std::optional<std::pair<int, MovedRail>> move_sensed_pour_to_tracks(const Board&
 }
 
 std::map<int, TrackedRail> left_to_tracks(const Board& board, const std::string& rail_class, const std::vector<std::size_t>& layers) {
-    std::map<int, std::set<std::string>> drawing;
+    std::map<int, std::set<std::string>> drawing, feeding;
     for (const Item& item : board.fixed) {
         if (item.kind != ItemKind::pad || item.net == no_net || board.rules.classes[board.nets[static_cast<std::size_t>(item.net)].net_class].name != rail_class || board.taps.count(item.owner) != 0) continue;
         const auto stated = board.pin_current.find(item.owner);
-        if (stated != board.pin_current.end() && stated->second < 0) drawing[item.net].insert(item.owner);
+        if (stated == board.pin_current.end()) continue;
+        if (stated->second < 0) drawing[item.net].insert(item.owner);
+        else if (stated->second > 0) feeding[item.net].insert(item.owner);
     }
     const std::size_t last = board.rules.layers.size() - 1;
     std::map<int, TrackedRail> tracked;
     for (const auto& [net, pins] : drawing) {
-        if (pins.size() != 1) continue;
-        TrackedRail rail{*pins.begin(), std::abs(board.pin_current.at(*pins.begin())), std::numeric_limits<Nm>::max(), std::numeric_limits<Nm>::max()};
+        const bool single_sink = pins.size() == 1;
+        const auto feed_it = feeding.find(net);
+        const bool single_feed_trunk = feed_it != feeding.end() && feed_it->second.size() == 1 && pins.size() <= static_cast<std::size_t>(extreme_pour_max_sinks.value);
+        if (!single_sink && !single_feed_trunk) continue;
+        double fed_amps = 0.0, drawn_amps = 0.0;
+        if (feed_it != feeding.end())
+            for (const std::string& pin : feed_it->second) fed_amps += std::abs(board.pin_current.at(pin));
+        for (const std::string& pin : pins) drawn_amps += std::abs(board.pin_current.at(pin));
+        const double amps = single_sink ? drawn_amps : std::max(fed_amps, drawn_amps);
+        const std::string label = single_sink ? *pins.begin() : "the pins that draw from it";
+        TrackedRail rail{label, amps, std::numeric_limits<Nm>::max(), std::numeric_limits<Nm>::max()};
         for (const std::size_t layer : layers) rail.pour = std::min(rail.pour, width_for(rail.amps, board.rules.layers[layer].copper, layer > 0 && layer < last));
         rail.track = outer_track(board, net, rail.amps);
-        if (rail.pour > rail.track) tracked.emplace(net, rail);
+        const bool extreme_pour = single_feed_trunk &&
+            rail.pour > static_cast<Nm>(extreme_pour_outer_ratio.value) * rail.track &&
+            rail.pour >= static_cast<Nm>(extreme_pour_width_floor.value);
+        if ((single_sink && rail.pour > rail.track) || extreme_pour) tracked.emplace(net, rail);
     }
     return tracked;
 }

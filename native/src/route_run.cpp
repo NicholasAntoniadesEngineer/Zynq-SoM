@@ -3556,6 +3556,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         reinforce_s.firm.clear();
                         reinforce_s.soft_from = 0;
                         reinforce_s.amps = 0.0;
+                        reinforce_s.narrowest = true;
                         reinforce_s.allow_single_bulk_via = true;
                         reinforce_s.strict_dam = true;
                         bool outer_thicker = false;
@@ -3599,20 +3600,37 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                 reinforce_s.lanes.clear();
                                 laid_stitch = try_stitch();
                             }
-                            if (!laid_stitch) break;
+                            if (!laid_stitch && reinforce_s.pitch > board.rules.least_track / 2) {
+                                reinforce_s.pitch = std::max<Nm>(board.rules.least_track / 2, reinforce_s.pitch / 2);
+                                laid_stitch = try_stitch();
+                            }
+                            if (!laid_stitch) {
+                                tell("caged recovery sat stitch step " + std::to_string(step) + " on " +
+                                     board.nets[static_cast<std::size_t>(sp.net)].name + ": no stitch site (" + extra_found.note + ")");
+                                break;
+                            }
                             bool lands_on_layer = false;
+                            Point via_pt{};
                             for (const std::size_t aid : extra_added) {
                                 const Item& it = world.item(aid);
-                                if (it.kind == ItemKind::via && it.first <= sp.layer && sp.layer <= it.last &&
-                                    sp.layer < board.rules.layers.size() && board.rules.layers[sp.layer].kind == LayerKind::plane &&
-                                    board.rules.layers[sp.layer].holds(sp.net, it.shape.core[0], it.shape.radius, world.plane(sp.layer))) {
-                                    lands_on_layer = true;
-                                    break;
+                                if (it.kind == ItemKind::via) {
+                                    via_pt = it.shape.core[0];
+                                    if (it.first <= sp.layer && sp.layer <= it.last &&
+                                        sp.layer < board.rules.layers.size() && board.rules.layers[sp.layer].kind == LayerKind::plane &&
+                                        board.rules.layers[sp.layer].holds(sp.net, it.shape.core[0], it.shape.radius, world.plane(sp.layer))) {
+                                        lands_on_layer = true;
+                                        break;
+                                    }
                                 }
                             }
-                            const bool step_sound = lands_on_layer && world.pour_holds(sp.net) &&
-                                                    load_of(world, extra_added, BranchCluster::finished).sound;
-                            if (!step_sound) {
+                            const bool pour_ok = lands_on_layer && world.pour_holds(sp.net);
+                            const bool load_ok = pour_ok && load_of(world, extra_added, BranchCluster::finished).sound;
+                            if (!load_ok) {
+                                tell("caged recovery sat stitch step " + std::to_string(step) + " on " +
+                                     board.nets[static_cast<std::size_t>(sp.net)].name + " @" +
+                                     std::to_string(layout::to_mm(via_pt.x)) + "," + std::to_string(layout::to_mm(via_pt.y)) +
+                                     " rejected: lands=" + std::to_string(lands_on_layer) +
+                                     " pour=" + std::to_string(pour_ok) + " load=" + std::to_string(load_ok));
                                 for (const std::size_t aid : extra_added) {
                                     if (world.item(aid).kind == ItemKind::via)
                                         reinforce_s.spurned.push_back(world.item(aid).shape.core[0]);
@@ -3640,7 +3658,18 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                 relaxed_prio.search.strict_dam = false;
                                 route(relaxed_prio, states[failed], false);
                             }
+                            if (open_of(states[failed]) && prio.search.pitch > board.rules.least_track / 2) {
+                                RunSetup fine_prio = prio;
+                                fine_prio.search.strict_dam = false;
+                                fine_prio.search.narrowest = true;
+                                fine_prio.search.pitch = std::max<Nm>(board.rules.least_track / 2, prio.search.pitch / 2);
+                                route(fine_prio, states[failed], false);
+                            }
                             const std::size_t now = joined_now();
+                            tell("caged recovery sat stitch step " + std::to_string(step) + " on " +
+                                 board.nets[static_cast<std::size_t>(sp.net)].name + " @" +
+                                 std::to_string(layout::to_mm(via_pt.x)) + "," + std::to_string(layout::to_mm(via_pt.y)) +
+                                 ": joined=" + std::to_string(now) + "/" + std::to_string(rec_had));
                             if (now > rec_had) {
                                 const auto sp_it = index_of.find(sp.net);
                                 if (sp_it != index_of.end()) {

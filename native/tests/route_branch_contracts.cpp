@@ -167,6 +167,20 @@ void two_distinct_via_gangs_in_ring_keep_through_current() {
             "both distinct via gangs forming a parallel two-layer ring still carry the full through current");
 }
 
+void cut_vertex_hub_shunts_zero_ext_stub_without_symmetric_shunt() {
+    const std::vector<BranchNode> stubbed{source(heavy), wire(), wire(), wire(), wire(), sink(heavy)};
+    const std::vector<double> stubbed_amps = branch_amps(stubbed, {{1}, {2, 3, 4}, {4, 5}, {4, 5}, {}, {}}, BranchCluster::finished);
+    require(near(stubbed_amps[1], heavy) && near(stubbed_amps[2], heavy) && near(stubbed_amps[3], heavy),
+            "trunk hub and parallel branches keep full through current");
+    require(near(stubbed_amps[4], 0),
+            "zero-external-current parallel stub shunted by a cut-vertex hub carrying through stays at 0 A");
+
+    const std::vector<BranchNode> symmetric{source(heavy), wire(), wire(), wire(), sink(heavy)};
+    const std::vector<double> symmetric_amps = branch_amps(symmetric, {{1}, {2, 3}, {3, 4}, {4}, {}}, BranchCluster::finished);
+    require(near(symmetric_amps[2], heavy) && near(symmetric_amps[3], heavy),
+            "two symmetric zero-external-current parallel wires with pre_block_value below through do not shunt each other");
+}
+
 }
 
 int main() {
@@ -182,6 +196,7 @@ int main() {
         dominated_hub_keeps_tap_at_own_load();
         symmetric_parallel_tracks_keep_through_current();
         two_distinct_via_gangs_in_ring_keep_through_current();
+        cut_vertex_hub_shunts_zero_ext_stub_without_symmetric_shunt();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

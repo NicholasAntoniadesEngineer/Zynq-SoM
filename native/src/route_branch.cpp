@@ -349,15 +349,18 @@ std::vector<double> branch_amps(const std::vector<BranchNode>& nodes, const std:
                 }
             }
         }
-        const auto is_shunted_by_hub = [&](std::size_t member) {
+        const std::vector<double> pre_block_value = value;
+        const auto is_shunted_by_hub = [&](std::size_t member, std::size_t member_slot) {
             const std::vector<std::size_t> inside = unpeeled_neighbors(member);
             if (is_clique(inside)) return true;
+            const bool zero_ext = ext[member_slot].fed == 0.0 && ext[member_slot].drawn == 0.0;
             for (const std::size_t hub : inside) {
                 const bool touches_all = std::all_of(inside.begin(), inside.end(), [&](std::size_t u) {
                     return u == hub || std::binary_search(near[hub].begin(), near[hub].end(), u);
                 });
                 if (!touches_all) continue;
                 if (!nodes[hub].wire) return true;
+                if (zero_ext && pre_block_value[hub] >= through) return true;
                 for (const std::size_t w : near[hub]) {
                     if (w == member) continue;
                     const auto it = std::lower_bound(block.members.begin(), block.members.end(), w);
@@ -371,7 +374,7 @@ std::vector<double> branch_amps(const std::vector<BranchNode>& nodes, const std:
         for (std::size_t i = 0; i < n; ++i) {
             const std::size_t member = block.members[i];
             if (!nodes[member].wire || peeled[i] || value[member] >= through) continue;
-            if (!is_shunted_by_hub(member)) value[member] = through;
+            if (!is_shunted_by_hub(member, i)) value[member] = through;
         }
     }
     return value;
