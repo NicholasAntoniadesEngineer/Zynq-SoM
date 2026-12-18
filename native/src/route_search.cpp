@@ -34,7 +34,9 @@ constexpr NamedConstant linear_gang_max{"linear_gang_max", 3, "vias", "policy",
     "largest via-gang count laid as a 1xN line with orthogonal Nx1 alternate so it aligns with power-pour flow"};
 constexpr NamedConstant pour_blocker_site_cap{"pour_blocker_site_cap", 4, "sites", "policy",
     "maximum copper-clear PourGuard-rejected sites sampled for foreign piercing-via blockers during find_plane_drop"};
-[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track, pair_pierce_cache_cap, pierce_cache_cap, linear_gang_max, pour_blocker_site_cap};
+constexpr NamedConstant gang_anchor_tol{"gang_anchor_tol", 1000, "nm", "geometry",
+    "distance tolerance within which minimum-distance non-zero gang offsets are treated as tied when selecting a single anchor spoke"};
+[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track, pair_pierce_cache_cap, pierce_cache_cap, linear_gang_max, pour_blocker_site_cap, gang_anchor_tol};
 }
 
 CongestionMap::CongestionMap(const Board& board, Nm pitch) : box(board.outline), cell(std::max<Nm>(1, pitch)), layers(board.rules.layers.size()) {
@@ -1137,48 +1139,121 @@ public:
         return probe;
     }
 
+    bool gang_shape_clear(std::size_t layer, const Shape& shape) const {
+        const Item probe = own({ItemKind::track, net_, layer, layer, shape, 0, {}, 0});
+        if (!within(probe.shape, board_.outline, board_.rules.edge_clearance) || shunned(probe)) return false;
+        world_.conflicts_into(probe, flat_arena.scratch, partner_);
+        return flat_arena.scratch.empty() || soft(flat_arena.scratch);
+    }
+
     bool gang_side_clear(const Cell& side, bool alt = false) const {
         const std::vector<Point>& offsets = alt ? gang_alt_ : gang_;
         if (offsets.empty()) return true;
-        const Nm r = std::max(half_at(side), gang_via_half_);
-        if (r <= gang_via_half_) return true;
+        const Nm vr = gang_via_half_;
+        const Nm side_half = half_at(side);
+        const Nm r = std::max(side_half, vr);
         const Point hub = point(side);
+        if (r > side_half && !gang_shape_clear(side.layer, disc(hub, r))) return false;
+        bool has_center = false;
+        std::size_t uncovered = 0;
+        double min_nz_dist = std::numeric_limits<double>::infinity();
         for (const Point& offset : offsets) {
-            const Point target{hub.x + offset.x, hub.y + offset.y};
-            if (target == hub) continue;
-            const Item spoke = own({ItemKind::track, net_, side.layer, side.layer, capsule(hub, target, r), 0, {}, 0});
-            if (!within(spoke.shape, board_.outline, board_.rules.edge_clearance) || shunned(spoke)) return false;
-            world_.conflicts_into(spoke, flat_arena.scratch, partner_);
-            if (!flat_arena.scratch.empty() && !soft(flat_arena.scratch)) return false;
+            if (offset.x == 0 && offset.y == 0) {
+                has_center = true;
+                continue;
+            }
+            const double dist = length_of({0, 0}, offset);
+            if (dist < min_nz_dist) min_nz_dist = dist;
+            if (dist + static_cast<double>(vr) > static_cast<double>(r)) {
+                ++uncovered;
+                const Point target{hub.x + offset.x, hub.y + offset.y};
+                if (!gang_shape_clear(side.layer, capsule(hub, target, r))) return false;
+            }
+        }
+        if (uncovered == 0 && !has_center && std::isfinite(min_nz_dist)) {
+            bool any_anchor = false;
+            for (const Point& offset : offsets) {
+                if (offset.x == 0 && offset.y == 0) continue;
+                const double dist = length_of({0, 0}, offset);
+                if (dist > min_nz_dist + gang_anchor_tol.value) continue;
+                const Point target{hub.x + offset.x, hub.y + offset.y};
+                if (gang_shape_clear(side.layer, capsule(hub, target, r))) {
+                    any_anchor = true;
+                    break;
+                }
+            }
+            if (!any_anchor) return false;
         }
         return true;
     }
 
     bool use_alt_gang(const Cell& from_cell, const Cell& to_cell) {
         if (!exact_gang() || gang_alt_.empty()) return false;
-        if (via_fits(from_cell, false) && gang_side_clear(from_cell, false) && gang_side_clear(to_cell, false)) return false;
-        return via_fits(from_cell, true) && gang_side_clear(from_cell, true) && gang_side_clear(to_cell, true);
+        if (gang_side_clear(from_cell, false) && gang_side_clear(to_cell, false) && via_fits(from_cell, false)) return false;
+        return gang_side_clear(from_cell, true) && gang_side_clear(to_cell, true) && via_fits(from_cell, true);
     }
 
-    void emit_gang(Path& path, const Cell& from_cell, const Cell& to_cell) {
+    void emit_gang(Path& path, const Cell& from_cell, const Cell& to_cell, std::optional<Point> prev_pt = std::nullopt, std::optional<Point> next_pt = std::nullopt) {
         const Point hub = point(to_cell);
         const std::vector<Point>& offsets = use_alt_gang(from_cell, to_cell) ? gang_alt_ : gang_;
-        for (const Cell& side : {from_cell, to_cell}) {
-            const Nm r = std::max(half_at(side), gang_via_half_);
-            for (const Point& offset : offsets) {
-                const Point target{hub.x + offset.x, hub.y + offset.y};
-                if (target == hub) continue;
-                const Item spoke = own({ItemKind::track, net_, side.layer, side.layer, capsule(hub, target, r), 0, {}, 0});
-                if (setup_.soft_from != 0) {
-                    world_.conflicts_into(spoke, flat_arena.scratch, partner_);
-                    for (const std::size_t id : flat_arena.scratch)
-                        if (std::find(crossed_.begin(), crossed_.end(), id) == crossed_.end()) crossed_.push_back(id);
-                }
-                path.items.push_back(spoke);
-                path.least_width = path.least_width == 0 ? 2 * r : std::min(path.least_width, 2 * r);
-                path.length += length_of(hub, target);
+        const Nm vr = gang_via_half_;
+        const auto push_spoke = [&](std::size_t layer, Point target, Nm r) {
+            const Item spoke = own({ItemKind::track, net_, layer, layer, capsule(hub, target, r), 0, {}, 0});
+            if (setup_.soft_from != 0) {
+                world_.conflicts_into(spoke, flat_arena.scratch, partner_);
+                for (const std::size_t id : flat_arena.scratch)
+                    if (std::find(crossed_.begin(), crossed_.end(), id) == crossed_.end()) crossed_.push_back(id);
             }
-        }
+            path.items.push_back(spoke);
+            path.least_width = path.least_width == 0 ? 2 * r : std::min(path.least_width, 2 * r);
+            path.length += length_of(hub, target);
+        };
+        const auto emit_side = [&](const Cell& side, std::optional<Point> adj_pt) {
+            const Nm r = std::max(half_at(side), vr);
+            bool has_center = false;
+            std::size_t uncovered = 0;
+            double min_nz_dist = std::numeric_limits<double>::infinity();
+            for (const Point& offset : offsets) {
+                if (offset.x == 0 && offset.y == 0) {
+                    has_center = true;
+                    continue;
+                }
+                const double dist = length_of({0, 0}, offset);
+                if (dist < min_nz_dist) min_nz_dist = dist;
+                if (dist + static_cast<double>(vr) > static_cast<double>(r)) {
+                    ++uncovered;
+                    push_spoke(side.layer, {hub.x + offset.x, hub.y + offset.y}, r);
+                }
+            }
+            if (uncovered == 0 && (!has_center || (!adj_pt.has_value() && offsets.size() > 1)) && std::isfinite(min_nz_dist)) {
+                std::optional<Point> best_clear;
+                double best_clear_score = -std::numeric_limits<double>::infinity();
+                std::optional<Point> best_any;
+                double best_any_score = -std::numeric_limits<double>::infinity();
+                for (const Point& offset : offsets) {
+                    if (offset.x == 0 && offset.y == 0) continue;
+                    const double dist = length_of({0, 0}, offset);
+                    if (dist > min_nz_dist + gang_anchor_tol.value) continue;
+                    const Point target{hub.x + offset.x, hub.y + offset.y};
+                    const double score = adj_pt
+                        ? (static_cast<double>(offset.x) * static_cast<double>(hub.x - adj_pt->x) +
+                           static_cast<double>(offset.y) * static_cast<double>(hub.y - adj_pt->y)) / dist
+                        : 0.0;
+                    if (!best_any || score > best_any_score) {
+                        best_any = target;
+                        best_any_score = score;
+                    }
+                    if (gang_shape_clear(side.layer, capsule(hub, target, r)) && (!best_clear || score > best_clear_score)) {
+                        best_clear = target;
+                        best_clear_score = score;
+                    }
+                }
+                if (best_clear) push_spoke(side.layer, *best_clear, r);
+                else if (best_any) push_spoke(side.layer, *best_any, r);
+            }
+        };
+        emit_side(from_cell, prev_pt);
+        emit_side(to_cell, next_pt);
         for (const Point& offset : offsets) path.items.push_back(own(via(board_, net_, {hub.x + offset.x, hub.y + offset.y})));
         path.vias += offsets.size() - 1;
     }
@@ -1394,6 +1469,7 @@ public:
                 if (settled_xy.size() >= cap) break;
             }
         };
+        std::vector<Cell> dest_cells;
         while (!open.empty()) {
             const Open next = open.top();
             if (best && next.estimate >= best_cost) return best;
@@ -1492,25 +1568,30 @@ public:
                     }
                     continue;
                 }
-                const bool primary_base = via_fits(via.here.cell, false) && gang_side_clear(via.here.cell, false);
-                const bool can_alt = exact_gang() && !gang_alt_.empty();
-                if (!primary_base && (!can_alt || !via_fits(via.here.cell, true) || !gang_side_clear(via.here.cell, true))) continue;
-                std::uint32_t order = 0;
+                dest_cells.clear();
                 children(via, [&](const Cell& cell) {
                     if ((!goal(cell) || !setup_.sense.empty()) && !open_cell(cell)) return;
+                    dest_cells.push_back(cell);
+                });
+                if (dest_cells.empty()) continue;
+                const bool primary_base = gang_side_clear(via.here.cell, false) && via_fits(via.here.cell, false);
+                const bool can_alt = exact_gang() && !gang_alt_.empty();
+                if (!primary_base && (!can_alt || !gang_side_clear(via.here.cell, true) || !via_fits(via.here.cell, true))) continue;
+                std::uint32_t order = 0;
+                for (const Cell& cell : dest_cells) {
                     bool use_alt = false;
                     if (!primary_base || !gang_side_clear(cell, false)) {
-                        if (!can_alt || !via_fits(via.here.cell, true) || !gang_side_clear(via.here.cell, true) || !gang_side_clear(cell, true)) return;
+                        if (!can_alt || !gang_side_clear(via.here.cell, true) || !gang_side_clear(cell, true) || !via_fits(via.here.cell, true)) continue;
                         use_alt = true;
                     }
                     const std::int64_t cost = via.here.cost + via_ + ref_mismatch_toll(via.here.cell.layer, cell.layer, point(via.here.cell)) + crossing(via.here.cell, cell) + drilling(cell, use_alt) + hist_via(via.here.cell) + dam_toll(via.here.cell, use_alt);
                     const Key key = state_key(cell, via.here.side, turned_at(cell, undirected));
                     const auto found = visits_.find(key);
-                    if (found != visits_.end() && (found->second.closed || found->second.cost < cost || (found->second.cost == cost && found->second.written < via.serial))) return;
+                    if (found != visits_.end() && (found->second.closed || found->second.cost < cost || (found->second.cost == cost && found->second.written < via.serial))) continue;
                     visits_[key] = {cost, via.key, cell, undirected, false, false, via.here.side, {}, false, undirected == via.here.heading ? via.here.straight_steps + 1 : 1, via.here.drilled,
                                     via.here.first_drill, via.here.second_drill, via.serial, 0};
                     open.push({cost + greed_ * estimate(cell) / greed_base, via.serial, key, ++order, 0});
-                });
+                }
                 continue;
             }
             Visit& visit = visits_[next.key];
@@ -1669,19 +1750,24 @@ public:
                     continue;
                 }
             }
-            const bool primary_base = via_fits(here.cell, false) && gang_side_clear(here.cell, false);
-            const bool can_alt = exact_gang() && !gang_alt_.empty();
-            if (!primary_base && (!can_alt || !via_fits(here.cell, true) || !gang_side_clear(here.cell, true))) continue;
+            dest_cells.clear();
             for (std::size_t layer = low; layer <= high; ++layer) {
                 if (layer == here.cell.layer || !board_.routable(net_, layer)) continue;
                 const Cell cell{here.cell.column, here.cell.row, layer};
                 if ((!goal(cell) || !setup_.sense.empty()) && !open_cell(cell)) continue;
+                dest_cells.push_back(cell);
+            }
+            if (dest_cells.empty()) continue;
+            const bool primary_base = gang_side_clear(here.cell, false) && via_fits(here.cell, false);
+            const bool can_alt = exact_gang() && !gang_alt_.empty();
+            if (!primary_base && (!can_alt || !gang_side_clear(here.cell, true) || !via_fits(here.cell, true))) continue;
+            for (const Cell& cell : dest_cells) {
                 bool use_alt = false;
                 if (!primary_base || !gang_side_clear(cell, false)) {
-                    if (!can_alt || !via_fits(here.cell, true) || !gang_side_clear(here.cell, true) || !gang_side_clear(cell, true)) continue;
+                    if (!can_alt || !gang_side_clear(here.cell, true) || !gang_side_clear(cell, true) || !via_fits(here.cell, true)) continue;
                     use_alt = true;
                 }
-                relax(cell, undirected, here.cost + via_ + ref_mismatch_toll(here.cell.layer, layer, point(here.cell)) + crossing(here.cell, cell) + drilling(cell, use_alt) + hist_via(here.cell) + dam_toll(here.cell, use_alt), 0);
+                relax(cell, undirected, here.cost + via_ + ref_mismatch_toll(here.cell.layer, cell.layer, point(here.cell)) + crossing(here.cell, cell) + drilling(cell, use_alt) + hist_via(here.cell) + dam_toll(here.cell, use_alt), 0);
             }
         }
         settle_pending();
@@ -1771,7 +1857,13 @@ public:
                 } else if (gang_.empty()) {
                     path.items.push_back(own(via(board_, net_, point(chain[index]->cell))));
                 } else {
-                    emit_gang(path, chain[index - 1]->cell, chain[index]->cell);
+                    const std::optional<Point> prev_pt = (index >= 2 && chain[index - 2]->cell.layer == chain[index - 1]->cell.layer)
+                                                             ? std::optional<Point>{point(chain[index - 2]->cell)}
+                                                             : std::nullopt;
+                    const std::optional<Point> next_pt = (index + 1 < chain.size() && chain[index + 1]->cell.layer == chain[index]->cell.layer)
+                                                             ? std::optional<Point>{point(chain[index + 1]->cell)}
+                                                             : std::nullopt;
+                    emit_gang(path, chain[index - 1]->cell, chain[index]->cell, prev_pt, next_pt);
                 }
                 ++path.vias;
                 from = index;
@@ -2109,7 +2201,13 @@ public:
                     if (gang_.empty()) {
                         path.items.push_back(own(via(board_, net_, point(cells[index]))));
                     } else {
-                        emit_gang(path, cells[index - 1], cells[index]);
+                        const std::optional<Point> prev_pt = (index >= 2 && cells[index - 2].layer == cells[index - 1].layer)
+                                                                 ? std::optional<Point>{point(cells[index - 2])}
+                                                                 : std::nullopt;
+                        const std::optional<Point> next_pt = (index + 1 < cells.size() && cells[index + 1].layer == cells[index].layer)
+                                                                 ? std::optional<Point>{point(cells[index + 1])}
+                                                                 : std::nullopt;
+                        emit_gang(path, cells[index - 1], cells[index], prev_pt, next_pt);
                     }
                     ++path.vias;
                     from = index;
@@ -2208,6 +2306,7 @@ public:
             }
         };
         std::size_t local_opened = 0;
+        std::vector<std::pair<Cell, std::uint32_t>> dest_cells;
         while (!arena.heap.empty()) {
             const FlatOpen next = heap_pop();
             if (next.event != 0) {
@@ -2215,22 +2314,27 @@ public:
                 pvia.done = true;
                 const Cell vcell = decode(pvia.slot);
                 const std::uint32_t xy = static_cast<std::uint32_t>(static_cast<std::size_t>(pvia.slot) % xy_size);
-                const bool primary_base = via_fits_flat(xy, vcell, false) && gang_side_clear(vcell, false);
-                const bool can_alt = exact_gang() && !gang_alt_.empty();
-                if (!primary_base && (!can_alt || !via_fits_flat(xy, vcell, true) || !gang_side_clear(vcell, true))) continue;
-                std::uint32_t order = 0;
+                dest_cells.clear();
                 for (std::size_t layer = low; layer <= high; ++layer) {
                     if (layer == vcell.layer || layer_to_slot[layer] < 0) continue;
                     const Cell child{vcell.column, vcell.row, layer};
                     const std::uint32_t cs = slot_of(layer, xy);
                     const bool is_goal = arena.goal_gen[cs] == goal_s;
                     if (!is_goal && (!in_corridor(child) || !open_flat(cs, child))) continue;
+                    dest_cells.emplace_back(child, cs);
+                }
+                if (dest_cells.empty()) continue;
+                const bool primary_base = gang_side_clear(vcell, false) && via_fits_flat(xy, vcell, false);
+                const bool can_alt = exact_gang() && !gang_alt_.empty();
+                if (!primary_base && (!can_alt || !gang_side_clear(vcell, true) || !via_fits_flat(xy, vcell, true))) continue;
+                std::uint32_t order = 0;
+                for (const auto& [child, cs] : dest_cells) {
                     bool use_alt = false;
                     if (!primary_base || !gang_side_clear(child, false)) {
-                        if (!can_alt || !via_fits_flat(xy, vcell, true) || !gang_side_clear(vcell, true) || !gang_side_clear(child, true)) continue;
+                        if (!can_alt || !gang_side_clear(vcell, true) || !gang_side_clear(child, true) || !via_fits_flat(xy, vcell, true)) continue;
                         use_alt = true;
                     }
-                    const std::int64_t cost = pvia.cost + via_ + ref_mismatch_toll(vcell.layer, layer, point(vcell)) + crossing_flat(pvia.slot, cs) + drilling_flat(xy, use_alt) + hist_via(vcell) + dam_toll_flat(xy, use_alt);
+                    const std::int64_t cost = pvia.cost + via_ + ref_mismatch_toll(vcell.layer, child.layer, point(vcell)) + crossing_flat(pvia.slot, cs) + drilling_flat(xy, use_alt) + hist_via(vcell) + dam_toll_flat(xy, use_alt);
                     FlatVisit& dst = arena.visits[cs];
                     if (dst.stamp == visit_s && ((dst.flags & flag_closed) != 0 || dst.cost < cost || (dst.cost == cost && dst.written < pvia.serial))) continue;
                     dst = {cost, pvia.slot, visit_s, pvia.serial, static_cast<std::uint8_t>(undirected), 0};
@@ -2310,21 +2414,26 @@ public:
                     continue;
                 }
             }
-            const bool primary_base = via_fits_flat(xy, here_cell, false) && gang_side_clear(here_cell, false);
-            const bool can_alt = exact_gang() && !gang_alt_.empty();
-            if (!primary_base && (!can_alt || !via_fits_flat(xy, here_cell, true) || !gang_side_clear(here_cell, true))) continue;
+            dest_cells.clear();
             for (std::size_t layer = low; layer <= high; ++layer) {
                 if (layer == here_cell.layer || layer_to_slot[layer] < 0) continue;
                 const Cell cell{here_cell.column, here_cell.row, layer};
                 const std::uint32_t cs = slot_of(layer, xy);
                 const bool is_goal = arena.goal_gen[cs] == goal_s;
                 if (!is_goal && (!in_corridor(cell) || !open_flat(cs, cell))) continue;
+                dest_cells.emplace_back(cell, cs);
+            }
+            if (dest_cells.empty()) continue;
+            const bool primary_base = gang_side_clear(here_cell, false) && via_fits_flat(xy, here_cell, false);
+            const bool can_alt = exact_gang() && !gang_alt_.empty();
+            if (!primary_base && (!can_alt || !gang_side_clear(here_cell, true) || !via_fits_flat(xy, here_cell, true))) continue;
+            for (const auto& [cell, cs] : dest_cells) {
                 bool use_alt = false;
                 if (!primary_base || !gang_side_clear(cell, false)) {
-                    if (!can_alt || !via_fits_flat(xy, here_cell, true) || !gang_side_clear(here_cell, true) || !gang_side_clear(cell, true)) continue;
+                    if (!can_alt || !gang_side_clear(here_cell, true) || !gang_side_clear(cell, true) || !via_fits_flat(xy, here_cell, true)) continue;
                     use_alt = true;
                 }
-                const std::int64_t cost = here_cost + via_ + ref_mismatch_toll(here_cell.layer, layer, point(here_cell)) + crossing_flat(next.slot, cs) + drilling_flat(xy, use_alt) + hist_via(here_cell) + dam_toll_flat(xy, use_alt);
+                const std::int64_t cost = here_cost + via_ + ref_mismatch_toll(here_cell.layer, cell.layer, point(here_cell)) + crossing_flat(next.slot, cs) + drilling_flat(xy, use_alt) + hist_via(here_cell) + dam_toll_flat(xy, use_alt);
                 FlatVisit& dst = arena.visits[cs];
                 if (dst.stamp == visit_s && ((dst.flags & flag_closed) != 0 || dst.cost <= cost)) continue;
                 dst = {cost, next.slot, visit_s, serial, static_cast<std::uint8_t>(undirected), 0};

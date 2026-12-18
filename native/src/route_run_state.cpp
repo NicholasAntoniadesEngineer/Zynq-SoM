@@ -53,7 +53,9 @@ constexpr NamedConstant outer_surface_probe_budget{"outer_surface_probe_budget",
     "bounded lattice probe budget for preferring outer copper on track-routed bulk rails before falling back to multi-layer routing"};
 constexpr NamedConstant small_pad_linear_gang_max{"small_pad_linear_gang_max", 4, "vias", "policy",
     "maximum gang via count for which small-pad escape also tries linear 1xN and Nx1 via-bundle shapes alongside compact grid shapes"};
-[[maybe_unused]] constexpr std::array route_run_state_local_registry{small_pad_gang_span, small_pad_escape_reach, small_pad_escape_sites, low_current_tap_amps, hot_loop_bridge_min_track, surface_bridge_max_len, surface_bridge_detour_ratio, surface_bridge_detour_slack, outer_surface_probe_budget, small_pad_linear_gang_max};
+constexpr NamedConstant gang_anchor_tol{"gang_anchor_tol", 1000, "nm", "geometry",
+    "distance tolerance within which minimum-distance non-zero gang offsets are treated as tied when selecting a single anchor spoke"};
+[[maybe_unused]] constexpr std::array route_run_state_local_registry{small_pad_gang_span, small_pad_escape_reach, small_pad_escape_sites, low_current_tap_amps, hot_loop_bridge_min_track, surface_bridge_max_len, surface_bridge_detour_ratio, surface_bridge_detour_slack, outer_surface_probe_budget, small_pad_linear_gang_max, gang_anchor_tol};
 
 }
 
@@ -2087,6 +2089,46 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                 const Nm vip_in = esc_loaded.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : Nm{0};
                                 const Nm scan_step = std::max(setup.search.pitch * 2, vk.pad);
                                 const Nm max_esc = static_cast<Nm>(small_pad_escape_reach.value);
+                                const Nm vr = vk.pad / 2;
+                                const auto spoke_clear = [&](std::size_t layer, Point hub, Point vp, Nm rad) -> bool {
+                                    const Item sp{ItemKind::track, job.net, layer, layer, capsule(hub, vp, rad), 0, {}, 0};
+                                    return within(sp.shape, b.outline, b.rules.edge_clearance) && !world.conflict(sp) && !track_crosses_split(b, sp);
+                                };
+                                const auto layer_spokes_ok = [&](std::size_t layer, bool is_pad_face, Point hub, const std::vector<Point>& offsets) -> bool {
+                                    const Nm r_hub = is_pad_face ? sp1_radius(hub, hub) : r_dst;
+                                    const Item hub_disc{ItemKind::track, job.net, layer, layer, disc(hub, r_hub), 0, {}, 0};
+                                    if (!within(hub_disc.shape, b.outline, b.rules.edge_clearance) || world.conflict(hub_disc)) return false;
+                                    std::size_t uncovered = 0;
+                                    double min_nz_dist = std::numeric_limits<double>::infinity();
+                                    for (const Point& off : offsets) {
+                                        if (off.x == 0 && off.y == 0) continue;
+                                        const Point vp{hub.x + off.x, hub.y + off.y};
+                                        const Nm r_spoke = is_pad_face ? sp1_radius(hub, vp) : r_dst;
+                                        const Nm r_cov = std::min(r_hub, r_spoke);
+                                        const double dist = length_of({0, 0}, off);
+                                        if (dist < min_nz_dist) min_nz_dist = dist;
+                                        if (dist + static_cast<double>(vr) > static_cast<double>(r_cov)) {
+                                            ++uncovered;
+                                            if (!spoke_clear(layer, hub, vp, r_spoke)) return false;
+                                        }
+                                    }
+                                    if (uncovered == 0 && std::isfinite(min_nz_dist)) {
+                                        bool any_anchor = false;
+                                        for (const Point& off : offsets) {
+                                            if (off.x == 0 && off.y == 0) continue;
+                                            const double dist = length_of({0, 0}, off);
+                                            if (dist > min_nz_dist + gang_anchor_tol.value) continue;
+                                            const Point vp{hub.x + off.x, hub.y + off.y};
+                                            const Nm r_spoke = is_pad_face ? sp1_radius(hub, vp) : r_dst;
+                                            if (spoke_clear(layer, hub, vp, r_spoke)) {
+                                                any_anchor = true;
+                                                break;
+                                            }
+                                        }
+                                        if (!any_anchor) return false;
+                                    }
+                                    return true;
+                                };
                                 struct BundleCand {
                                     double score = 0;
                                     Point hub{};
@@ -2112,16 +2154,9 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                                     ok = false;
                                                     break;
                                                 }
-                                                if (vp != hub) {
-                                                    const Item sp1{ItemKind::track, job.net, pad_face, pad_face, capsule(hub, vp, sp1_radius(hub, vp)), 0, {}, 0};
-                                                    const Item sp2{ItemKind::track, job.net, dst_layer, dst_layer, capsule(hub, vp, r_dst), 0, {}, 0};
-                                                    if (!within(sp1.shape, b.outline, b.rules.edge_clearance) || world.conflict(sp1) || track_crosses_split(b, sp1) ||
-                                                        !within(sp2.shape, b.outline, b.rules.edge_clearance) || world.conflict(sp2) || track_crosses_split(b, sp2)) {
-                                                        ok = false;
-                                                        break;
-                                                    }
-                                                }
                                             }
+                                            if (ok && (!layer_spokes_ok(pad_face, true, hub, offsets) || !layer_spokes_ok(dst_layer, false, hub, offsets)))
+                                                ok = false;
                                             if (ok) cands.push_back({d_pad + length_of(hub, far_pt) / 2.0, hub});
                                         }
                                     std::sort(cands.begin(), cands.end(), [](const BundleCand& a, const BundleCand& b_c) { return a.score < b_c.score; });
@@ -2155,28 +2190,71 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                         bool bundle_ok = true;
                                         std::vector<Item> bundle_vias;
                                         bundle_vias.reserve(offsets.size());
-                                        for (const Point& off : offsets) {
-                                            const Point vp{hub.x + off.x, hub.y + off.y};
-                                            if (vp != hub) {
-                                                const Nm r_sp1 = sp1_radius(hub, vp);
-                                                const Item sp1{ItemKind::track, job.net, pad_face, pad_face, capsule(hub, vp, r_sp1), 0, {}, 0};
-                                                const Item sp2{ItemKind::track, job.net, dst_layer, dst_layer, capsule(hub, vp, r_dst), 0, {}, 0};
-                                                if (world.conflict(sp1) || world.conflict(sp2)) {
+                                        const auto emit_layer_spokes = [&](std::size_t layer, bool is_pad_face, Point pref_dir) -> bool {
+                                            const Nm r_hub = is_pad_face ? sp1_radius(hub, hub) : r_dst;
+                                            std::size_t uncovered = 0;
+                                            double min_nz_dist = std::numeric_limits<double>::infinity();
+                                            for (const Point& off : offsets) {
+                                                if (off.x == 0 && off.y == 0) continue;
+                                                const Point vp{hub.x + off.x, hub.y + off.y};
+                                                const Nm r_spoke = is_pad_face ? sp1_radius(hub, vp) : r_dst;
+                                                const Nm r_cov = std::min(r_hub, r_spoke);
+                                                const double dist = length_of({0, 0}, off);
+                                                if (dist < min_nz_dist) min_nz_dist = dist;
+                                                if (dist + static_cast<double>(vr) > static_cast<double>(r_cov)) {
+                                                    ++uncovered;
+                                                    const Item sp{ItemKind::track, job.net, layer, layer, capsule(hub, vp, r_spoke), 0, {}, 0};
+                                                    if (!within(sp.shape, b.outline, b.rules.edge_clearance) || world.conflict(sp) || track_crosses_split(b, sp))
+                                                        return false;
+                                                    bundle_ids.push_back(world.add(sp));
+                                                    bundle_len += length_of(hub, vp);
+                                                    const Nm lw = 2 * r_spoke;
+                                                    bundle_least = bundle_least == 0 ? lw : std::min(bundle_least, lw);
+                                                }
+                                            }
+                                            if (uncovered == 0 && std::isfinite(min_nz_dist)) {
+                                                std::optional<Point> best_vp;
+                                                Nm best_r = 0;
+                                                double best_score = -std::numeric_limits<double>::infinity();
+                                                for (const Point& off : offsets) {
+                                                    if (off.x == 0 && off.y == 0) continue;
+                                                    const double dist = length_of({0, 0}, off);
+                                                    if (dist > min_nz_dist + gang_anchor_tol.value) continue;
+                                                    const Point vp{hub.x + off.x, hub.y + off.y};
+                                                    const Nm r_spoke = is_pad_face ? sp1_radius(hub, vp) : r_dst;
+                                                    if (!spoke_clear(layer, hub, vp, r_spoke)) continue;
+                                                    const double score = (static_cast<double>(off.x) * static_cast<double>(pref_dir.x) +
+                                                                          static_cast<double>(off.y) * static_cast<double>(pref_dir.y)) / dist;
+                                                    if (!best_vp || score > best_score) {
+                                                        best_vp = vp;
+                                                        best_r = r_spoke;
+                                                        best_score = score;
+                                                    }
+                                                }
+                                                if (!best_vp) return false;
+                                                const Item sp{ItemKind::track, job.net, layer, layer, capsule(hub, *best_vp, best_r), 0, {}, 0};
+                                                bundle_ids.push_back(world.add(sp));
+                                                bundle_len += length_of(hub, *best_vp);
+                                                const Nm lw = 2 * best_r;
+                                                bundle_least = bundle_least == 0 ? lw : std::min(bundle_least, lw);
+                                            }
+                                            return true;
+                                        };
+                                        const Point pad_pref{hub.x - pad_pt.x, hub.y - pad_pt.y};
+                                        const Point far_pref{far_pt.x - hub.x, far_pt.y - hub.y};
+                                        if (!emit_layer_spokes(pad_face, true, pad_pref) || !emit_layer_spokes(dst_layer, false, far_pref)) {
+                                            bundle_ok = false;
+                                        }
+                                        if (bundle_ok) {
+                                            for (const Point& off : offsets) {
+                                                const Point vp{hub.x + off.x, hub.y + off.y};
+                                                const Item v_it = via(b, job.net, vp);
+                                                if (world.conflict(v_it) || !world.via_connects_plane(v_it)) {
                                                     bundle_ok = false;
                                                     break;
                                                 }
-                                                bundle_ids.push_back(world.add(sp1));
-                                                bundle_ids.push_back(world.add(sp2));
-                                                bundle_len += 2.0 * length_of(hub, vp);
-                                                const Nm lw = 2 * std::min(r_sp1, r_dst);
-                                                bundle_least = bundle_least == 0 ? lw : std::min(bundle_least, lw);
+                                                bundle_vias.push_back(v_it);
                                             }
-                                            const Item v_it = via(b, job.net, vp);
-                                            if (world.conflict(v_it) || !world.via_connects_plane(v_it)) {
-                                                bundle_ok = false;
-                                                break;
-                                            }
-                                            bundle_vias.push_back(v_it);
                                         }
                                         if (bundle_ok && !world.pours_admit_group(bundle_vias)) bundle_ok = false;
                                         if (bundle_ok) {

@@ -47,6 +47,11 @@ std::uint8_t dir_from_delta(std::ptrdiff_t delta, std::ptrdiff_t span) {
 
 bool drilled_item(const Item& item) { return item.kind != ItemKind::keepout && (item.drill > 0 || item.first != item.last); }
 
+double drill_amps(const Item& item, Nm fallback_drill) {
+    const Nm drill = item.drill > 0 ? item.drill : fallback_drill;
+    return drill > 0 ? via_amps(drill) : 0.0;
+}
+
 std::size_t cells_for(Nm width, Nm step) { return static_cast<std::size_t>((width + step - 1) / step); }
 
 Nm floor_of(Nm value, Nm by) { return value >= 0 ? value / by : -((-value + by - 1) / by); }
@@ -347,8 +352,16 @@ PourGuard::PourGuard(const World& world, const std::vector<std::size_t>& layers,
                     Pin pin;
                     pin.amps = side.load->amps;
                     for (const Item* pad : side.load->pads) pin.pads.push_back(static_cast<std::size_t>(pad - &world_.item(0)));
+                    const ViaKind& kind = board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(side.load->net)].net_class].via];
+                    double direct_amps = 0.0;
+                    for (const Item* item : side.load->drills) {
+                        if (item->first > layer || layer > item->last) continue;
+                        const std::vector<std::size_t> under = islands.under(*item);
+                        if (std::find(under.begin(), under.end(), island) == under.end()) continue;
+                        direct_amps += drill_amps(*item, kind.drill);
+                    }
                     pin.has_direct = side.has_direct;
-                    pin.settled = std::any_of(side.load->drills.begin(), side.load->drills.end(), [&](const Item* item) { return item->first <= layer && layer <= item->last; });
+                    pin.settled = side.has_direct && direct_amps >= std::abs(side.load->amps);
                     pin.landed = pin.settled;
                     pin.band = side.cells;
                     pin.cells = side.cells;
@@ -766,9 +779,9 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
         Pin& pin = pour.pins[pin_idx];
         if (pin.settled) continue;
         std::vector<std::size_t> landed;
-        std::size_t count = 0;
+        double landed_amps = 0.0;
         double target_amps = std::abs(pin.amps);
-        const auto found = holding.find(pin.pads.front());
+        const auto found = pin.pads.empty() ? holding.end() : holding.find(pin.pads.front());
         if (found != holding.end()) {
             target_amps = std::max(target_amps, std::abs(found->second->amps));
             for (const Item* item : found->second->drills) {
@@ -776,12 +789,12 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
                 if (item->first > pour.layer || pour.layer > item->last) continue;
                 const std::vector<std::size_t> under = islands.under(*item);
                 if (std::find(under.begin(), under.end(), pour.island) == under.end()) continue;
-                ++count;
+                landed_amps += drill_amps(*item, kind.drill);
                 const std::vector<std::size_t> cells = marked(pour.picture, item->shape, coarse);
                 landed.insert(landed.end(), cells.begin(), cells.end());
             }
         }
-        const bool whole = count >= vias_for(target_amps, kind.drill);
+        const bool whole = !landed.empty() && landed_amps >= target_amps;
         if (landed.empty()) landed.insert(landed.end(), pin.band.begin(), pin.band.end());
         std::sort(landed.begin(), landed.end());
         landed.erase(std::unique(landed.begin(), landed.end()), landed.end());
