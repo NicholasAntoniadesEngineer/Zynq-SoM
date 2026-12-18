@@ -155,6 +155,13 @@ struct BusMatchGroup {
     std::vector<std::vector<int>> members;
 };
 
+struct CustomPadPart {
+    int net = no_net;
+    std::size_t layer = 0;
+    std::size_t pad_id = 0;
+    Shape shape;
+};
+
 struct Board {
     Box outline;
     Rules rules;
@@ -167,6 +174,7 @@ struct Board {
     std::set<std::pair<int, int>> pairs = {};
     std::vector<BusMatchGroup> bus_matches = {};
     std::map<std::string, std::vector<int>> iso_allowed = {};
+    std::vector<CustomPadPart> custom_pad_parts = {};
     bool iso_allows(const std::string& owner, int net) const;
     Nm skew_of(int first, int second) const;
     std::optional<std::size_t> reference_of(std::size_t layer) const;
@@ -327,6 +335,7 @@ private:
     std::size_t wide_count_ = 0;
     std::vector<std::size_t> smd_layers_;
     std::vector<std::vector<std::size_t>> smd_pad_grid_;
+    std::vector<std::vector<std::size_t>> custom_pad_part_grid_;
     std::vector<std::vector<std::size_t>> xtalk_grid_;
     std::vector<std::uint8_t> xtalk_flags_;
     std::vector<std::vector<std::size_t>> adj_signal_;

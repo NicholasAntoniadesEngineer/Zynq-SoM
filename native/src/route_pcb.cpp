@@ -471,6 +471,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                 item.clearance = std::max(item.clearance, board.rules.classes.front().clearance) + optical_margin;
                 item.guard = std::max(item.guard, item.clearance);
             }
+            std::vector<Shape> custom_part_shapes;
             if (type == "np_thru_hole") {
                 item.net = no_net;
                 item.shape = disc(centre, std::max(item.drill, nm(std::max(wide, tall))) / 2);
@@ -583,6 +584,13 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                                                        static_cast<Nm>(constants::power_via_foreign_pad_dam.value)});
                         std::size_t guard_seq = 0;
                         for (const Box& gbox : guard_boxes) {
+                            Shape part_shape;
+                            part_shape.core = {turned(layout::to_mm(gbox.x0), layout::to_mm(gbox.y0), angle, home),
+                                               turned(layout::to_mm(gbox.x1), layout::to_mm(gbox.y0), angle, home),
+                                               turned(layout::to_mm(gbox.x1), layout::to_mm(gbox.y1), angle, home),
+                                               turned(layout::to_mm(gbox.x0), layout::to_mm(gbox.y1), angle, home)};
+                            part_shape.count = core_limit;
+                            custom_part_shapes.push_back(part_shape);
                             const Box grown = layout::grown(gbox, ko_margin);
                             Shape ko_shape;
                             ko_shape.core = {turned(layout::to_mm(grown.x0), layout::to_mm(grown.y0), angle, home),
@@ -612,7 +620,13 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                 mount_hole = PendingMountHole{centre, pad_r, item.drill, item.net};
             }
             record_smd(name, item);
+            const std::size_t pad_id = board.fixed.size();
             board.fixed.push_back(std::move(item));
+            const Item& parent = board.fixed[pad_id];
+            if (!custom_part_shapes.empty() && parent.net != no_net && parent.first == parent.last) {
+                for (const Shape& part_shape : custom_part_shapes)
+                    board.custom_pad_parts.push_back({parent.net, parent.first, pad_id, part_shape});
+            }
         }
         if (pad_count == 1 && mount_hole) {
             const Nm keepout_r = std::max(mount_hole->pad_r,

@@ -163,6 +163,7 @@ struct SearchSetup {
     Nm min_track = 0;
     bool allow_single_bulk_via = false;
     bool need_blockers = true;
+    bool collect_pour_blockers_on_soft = false;
     std::size_t margin_rounds = 0;
 };
 
@@ -175,7 +176,7 @@ struct Path {
 
 struct SearchResult {
     std::optional<Path> path;
-    std::vector<std::size_t> blockers, crossed;
+    std::vector<std::size_t> blockers, crossed, pour_blockers;
     std::size_t opened = 0;
     bool exhausted = false;
     bool spurned = false;

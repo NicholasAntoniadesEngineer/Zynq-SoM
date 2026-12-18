@@ -773,7 +773,6 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
     const Islands& islands = *island_refs_.at(pour.layer);
     const Nm coarse = static_cast<Nm>(constants::current_cell.value);
     const ViaKind& kind = board.rules.vias[board.rules.classes[board.nets[static_cast<std::size_t>(pour.net)].net_class].via];
-    std::unordered_set<const Item*> pin_drills;
     bool changed = false;
     for (std::size_t pin_idx = 0; pin_idx < pour.pins.size(); ++pin_idx) {
         Pin& pin = pour.pins[pin_idx];
@@ -785,7 +784,6 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
         if (found != holding.end()) {
             target_amps = std::max(target_amps, std::abs(found->second->amps));
             for (const Item* item : found->second->drills) {
-                pin_drills.insert(item);
                 if (item->first > pour.layer || pour.layer > item->last) continue;
                 const std::vector<std::size_t> under = islands.under(*item);
                 if (std::find(under.begin(), under.end(), pour.island) == under.end()) continue;
@@ -811,7 +809,6 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
         if (!join.applied) continue;
         const Item& item = world_.item(join.id);
         if (!drilled_item(item) || item.first > pour.layer || pour.layer > item.last) continue;
-        if (pin_drills.count(&item) != 0) continue;
         const std::vector<std::size_t> under = islands.under(item);
         if (std::find(under.begin(), under.end(), pour.island) == under.end()) continue;
         std::vector<std::size_t> cells = marked(pour.picture, item.shape, coarse);
@@ -2320,6 +2317,50 @@ bool PourGuard::holds(int net) {
             if (mj.group.has_value()) continue;
             if (mj.flow < mj.need) return false;
         }
+        if (pour.judges.empty() && pour.merged_judges.empty()) {
+            const IslandPicture& picture = pour.picture;
+            std::vector<const std::vector<std::size_t>*> groups;
+            for (const Pin& pin : pour.pins)
+                if (pin.amps != 0 && !pin.cells.empty()) groups.push_back(&pin.cells);
+            for (const std::vector<std::size_t>& anchor : pour.anchors)
+                if (!anchor.empty()) groups.push_back(&anchor);
+            if (groups.size() >= 2) {
+                const std::size_t missing = picture.copper.size();
+                std::size_t start = missing;
+                for (const std::size_t at : *groups.front())
+                    if (picture.copper[at] && pour.blocked[at] == 0) {
+                        start = at;
+                        break;
+                    }
+                if (start == missing) return false;
+                const std::ptrdiff_t cols = static_cast<std::ptrdiff_t>(picture.columns);
+                const std::array<std::ptrdiff_t, step_x.size()> offsets{1, cols, -1, -cols};
+                std::vector<std::uint8_t> seen(picture.copper.size(), 0);
+                std::vector<std::size_t> queue;
+                queue.push_back(start);
+                seen[start] = 1;
+                for (std::size_t head = 0; head < queue.size(); ++head) {
+                    const std::size_t cur = queue[head];
+                    const std::uint8_t mask = pour.sides[cur];
+                    for (std::size_t side = 0; side < offsets.size(); ++side) {
+                        if (((mask >> side) & 1u) == 0) continue;
+                        const std::size_t next = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(cur) + offsets[side]);
+                        if (!picture.copper[next] || pour.blocked[next] > 0 || seen[next]) continue;
+                        seen[next] = 1;
+                        queue.push_back(next);
+                    }
+                }
+                for (const std::vector<std::size_t>* grp : groups) {
+                    bool reached = false;
+                    for (const std::size_t at : *grp)
+                        if (seen[at]) {
+                            reached = true;
+                            break;
+                        }
+                    if (!reached) return false;
+                }
+            }
+        }
     }
     for (const ParallelGroup& group : groups_) {
         if (group.net != net) continue;
@@ -2379,6 +2420,7 @@ bool PourGuard::holds_added(const std::vector<Item>& added_vias) {
             if (mj.group.has_value()) continue;
             if (mj.flow < mj.need) return false;
         }
+        if (pour.judges.empty() && pour.merged_judges.empty() && !holds(pour.net)) return false;
     }
     for (const std::size_t group_idx : touched_groups)
         if (!group_holds(groups_[group_idx])) return false;
@@ -3864,14 +3906,14 @@ std::size_t PourGuard::reroute_progressive(const Pour& pour, const Judge& judge,
                         const std::size_t row_base = static_cast<std::size_t>(gr * columns);
                         for (Nm gc = lc; gc <= hc; ++gc, ++u) {
                             const std::size_t g = row_base + static_cast<std::size_t>(gc);
-                            if (!picture.copper[g]) continue;
+                            if (!picture.copper[g] || pour.blocked[g] > 0 || in_hole(g)) continue;
                             bool on_cut = (loc_state[u] & cell_used) != 0 &&
                                           loc_level_stamp[u << 1] == epoch &&
                                           loc_level_stamp[(u << 1) | 1u] != epoch;
-                            if (!on_cut) {
-                                const bool u_out = loc_level_stamp[(u << 1) | 1u] == epoch;
+                            if (!on_cut && loc_level_stamp[(u << 1) | 1u] == epoch) {
                                 const auto crosses_nb = [&](std::uint32_t nb, std::size_t g_nb) -> bool {
-                                    return picture.copper[g_nb] && u_out != (loc_level_stamp[nb << 1] == epoch);
+                                    return picture.copper[g_nb] && pour.blocked[g_nb] == 0 && !in_hole(g_nb) &&
+                                           judge.source_of[g_nb] == none && loc_level_stamp[nb << 1] != epoch;
                                 };
                                 if ((gc + 1 <= hc && crosses_nb(u + 1, g + 1)) ||
                                     (gr + 1 <= hr && crosses_nb(u + static_cast<std::uint32_t>(span), g + static_cast<std::size_t>(columns))) ||

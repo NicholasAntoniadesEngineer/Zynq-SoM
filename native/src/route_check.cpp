@@ -652,11 +652,12 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
                 for (std::size_t index = 0; index < wires.size(); ++index) {
                     const Item& other = *wires[index];
                     if (taken[index] || other.net != net || other.kind != ItemKind::track || !shares_layer(*from, other) || !touching(from->shape, other.shape)) continue;
+                    const bool is_sense_wire = other.sense || other.owner == tap.first || other.owner == planned_sense;
                     const bool in_pad = std::any_of(ends.begin(), ends.end(), [&](const Item* end) {
-                        return shares_layer(other, *end) && touching(disc(other.shape.core[0], other.shape.radius), end->shape) &&
-                               (other.shape.count < 2 || touching(disc(other.shape.core[1], other.shape.radius), end->shape));
+                        return shares_layer(other, *end) && touching(disc(other.shape.core[0], 0), end->shape) &&
+                               (other.shape.count < 2 || touching(disc(other.shape.core[1], 0), end->shape));
                     });
-                    if (other.sense || other.owner == tap.first || other.owner == planned_sense || in_pad) {
+                    if (is_sense_wire && in_pad) {
                         taken[index] = 1;
                         reached.push_back(&other);
                     }

@@ -3,6 +3,7 @@
 #include "schgen/route_run.hpp"
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_branch.hpp"
+#include "schgen/route_islands.hpp"
 #include "schgen/route_pair.hpp"
 #include "schgen/route_search.hpp"
 
@@ -189,6 +190,14 @@ struct NetAudit {
     std::size_t total_stated = 0;
     bool has_load = false;
     bool was_pour_ok = false;
+    std::vector<std::size_t> plane_layers;
+    std::vector<std::size_t> base_drilled_ids;
+    std::vector<Islands> base_islands;
+    bool has_split_plane = false;
+    std::size_t plane_comp_before = 0;
+    mutable std::vector<std::size_t> cached_drilled_ids;
+    mutable std::vector<Islands> cached_islands;
+    mutable std::size_t cached_hole_changes = 0;
 
     static bool compatible(const Item& self, const Item& other) {
         if (other.kind == ItemKind::pad) return true;
@@ -198,6 +207,8 @@ struct NetAudit {
 
     NetAudit(const World& w, State& s);
     std::vector<std::size_t> compute_components() const;
+    std::size_t compute_plane_components(const std::vector<Islands>& layer_islands) const;
+    bool plane_components_sound() const;
     void inherit_terms(std::size_t old_id, const std::vector<std::size_t>& new_ids);
     bool plane_terminal_sound(std::size_t t) const;
     bool net_sound_for(const std::vector<std::size_t>& affected_ids) const;

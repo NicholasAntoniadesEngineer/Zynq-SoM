@@ -626,6 +626,7 @@ World::World(const Board& board) : board_(board) {
     if (!smd_layers_.empty()) {
         const std::size_t stride = static_cast<std::size_t>(grid_columns_ * grid_rows_);
         smd_pad_grid_.assign(smd_layers_.size() * stride, {});
+        custom_pad_part_grid_.assign(smd_layers_.size() * stride, {});
         for (std::size_t id = 0; id < fixed_; ++id) {
             const Item& item = items_[id];
             if (item.kind != ItemKind::pad || item.first != item.last) continue;
@@ -638,6 +639,19 @@ World::World(const Board& board) : board_(board) {
             for (Nm col = low_col; col <= high_col; ++col)
                 for (Nm row = low_row; row <= high_row; ++row)
                     smd_pad_grid_[base + static_cast<std::size_t>(col * grid_rows_ + row)].push_back(id);
+        }
+        for (std::size_t p_idx = 0; p_idx < board.custom_pad_parts.size(); ++p_idx) {
+            const CustomPadPart& part = board.custom_pad_parts[p_idx];
+            if (part.layer >= smd_slot.size() || smd_slot[part.layer] < 0) continue;
+            const std::size_t base = static_cast<std::size_t>(smd_slot[part.layer]) * stride;
+            const Box bound = part.shape.bound();
+            const Nm low_col = std::clamp<Nm>(floor_cell(bound.x0) - grid_column_, 0, grid_columns_ - 1);
+            const Nm high_col = std::clamp<Nm>(floor_cell(bound.x1) - grid_column_, 0, grid_columns_ - 1);
+            const Nm low_row = std::clamp<Nm>(floor_cell(bound.y0) - grid_row_, 0, grid_rows_ - 1);
+            const Nm high_row = std::clamp<Nm>(floor_cell(bound.y1) - grid_row_, 0, grid_rows_ - 1);
+            for (Nm col = low_col; col <= high_col; ++col)
+                for (Nm row = low_row; row <= high_row; ++row)
+                    custom_pad_part_grid_[base + static_cast<std::size_t>(col * grid_rows_ + row)].push_back(p_idx);
         }
     }
     for (const Layer& layer : board.rules.layers) planes_.emplace_back(layer, board.outline);
@@ -958,8 +972,9 @@ bool World::has_pad_mask_dam(const Item& drilled, Nm dam, Nm vip_inset) const {
         if (layer < drilled.first || layer > drilled.last) continue;
         const std::size_t base = idx * stride;
         for (Nm column = low_column; column <= high_column; ++column)
-            for (Nm row = low_row; row <= high_row; ++row)
-                for (const std::size_t id : smd_pad_grid_[base + static_cast<std::size_t>(column * grid_rows_ + row)]) {
+            for (Nm row = low_row; row <= high_row; ++row) {
+                const std::size_t cell_idx = base + static_cast<std::size_t>(column * grid_rows_ + row);
+                for (const std::size_t id : smd_pad_grid_[cell_idx]) {
                     const Item& other = items_[id];
                     if (other.net != drilled.net) {
                         if (other.net == no_net) continue;
@@ -971,6 +986,16 @@ bool World::has_pad_mask_dam(const Item& drilled, Nm dam, Nm vip_inset) const {
                     if (!within_reach(box, dam_shape.bound())) continue;
                     if (!apart(drilled.shape, dam_shape, dam) && !contains_disc(other.shape, drilled.shape.core[0], drilled.shape.radius + vip_inset)) return false;
                 }
+                for (const std::size_t p_idx : custom_pad_part_grid_[cell_idx]) {
+                    const CustomPadPart& part = board_.custom_pad_parts[p_idx];
+                    if (part.net != drilled.net || !within_reach(box, part.shape.bound())) continue;
+                    const Item& parent = items_[part.pad_id];
+                    if (!contains_disc(parent.shape, drilled.shape.core[0], drilled.shape.radius + vip_inset) &&
+                        !apart(drilled.shape, part.shape, dam) &&
+                        !contains_disc(part.shape, drilled.shape.core[0], drilled.shape.radius + vip_inset))
+                        return false;
+                }
+            }
     }
     return true;
 }

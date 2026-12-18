@@ -460,7 +460,16 @@ bool via_vip_inset_ok(const World& world, const Item& drilled, Nm min_inset) {
         }
         return true;
     });
-    return ok;
+    if (!ok) return false;
+    for (const CustomPadPart& part : world.board().custom_pad_parts) {
+        if (part.net != drilled.net || part.layer < drilled.first || part.layer > drilled.last) continue;
+        if (!touching(disc(drilled.shape.core[0], 0), part.shape)) continue;
+        const Item& parent = world.item(part.pad_id);
+        if (!contains_disc(parent.shape, drilled.shape.core[0], drilled.shape.radius + min_inset) &&
+            !contains_disc(part.shape, drilled.shape.core[0], drilled.shape.radius + min_inset))
+            return false;
+    }
+    return true;
 }
 
 bool commit(World& world, const Path& path, std::vector<std::size_t>& added, Refusal& refusal) {

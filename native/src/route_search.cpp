@@ -3399,12 +3399,14 @@ public:
     SearchResult result(std::optional<Path> path) const {
         std::vector<std::size_t> pour_ids;
         std::unordered_set<std::size_t> pour_seen;
-        if (!path && setup_.need_blockers) {
+        if (setup_.need_blockers && (!path || (setup_.collect_pour_blockers_on_soft && !crossed_.empty()))) {
             for (const Item& p : deferred_pour_sites_) {
                 for (const std::size_t id : world_.pour_pierce_blockers(p, setup_.soft_from, setup_.firm)) {
                     if (pour_seen.insert(id).second) pour_ids.push_back(id);
                 }
             }
+        }
+        if (!path && setup_.need_blockers) {
             for (const DeferredViaBlocker& d : deferred_via_blockers_) {
                 if (std::all_of(d.ids.begin(), d.ids.end(), [&](std::size_t id) { return blockers_.count(id) != 0; })) continue;
                 const bool ok = d.gang ? gang_pierces_safely_cached(d.hub, gang_vias_at(d.hub, d.alt), d.alt)
@@ -3416,11 +3418,14 @@ public:
         }
         SearchResult out;
         out.path = std::move(path);
-        const std::size_t pour_count = pour_ids.size();
-        out.blockers = std::move(pour_ids);
+        out.pour_blockers = pour_ids;
+        const bool merge_pour = !out.path && setup_.need_blockers;
+        const std::size_t pour_count = merge_pour ? pour_ids.size() : 0;
+        if (merge_pour) out.blockers = std::move(pour_ids);
         out.blockers.reserve(pour_count + blockers_.size());
         for (const std::size_t id : blockers_) {
-            if (pour_seen.count(id) == 0) out.blockers.push_back(id);
+            if (merge_pour && pour_seen.count(id) != 0) continue;
+            out.blockers.push_back(id);
         }
         std::sort(out.blockers.begin() + static_cast<std::ptrdiff_t>(pour_count), out.blockers.end());
         out.crossed = crossed_;
@@ -4150,10 +4155,18 @@ void widen_necked_path(const World& world, const SearchSetup& setup, int net, Pa
 SearchResult checked(const World& world, const SearchSetup& setup, int net, const std::vector<std::size_t>& sources, const std::vector<std::size_t>& goals) {
     SearchSetup active = pitched_setup(world, setup, net);
     SearchResult exact = search(world, active, net, sources, goals, false);
+    const auto carry_pour_blockers = [&](const SearchResult& from, SearchResult& to) {
+        if (from.pour_blockers.empty() || (to.path && (setup.soft_from == 0 || to.crossed.empty()))) return;
+        for (const std::size_t id : from.pour_blockers) {
+            if (std::find(to.pour_blockers.begin(), to.pour_blockers.end(), id) == to.pour_blockers.end())
+                to.pour_blockers.push_back(id);
+        }
+    };
     if (!exact.path && !exact.exhausted && active.pitch > setup.pitch) {
         active.pitch = setup.pitch;
         SearchResult fine = search(world, active, net, sources, goals, false);
         fine.opened += exact.opened;
+        carry_pour_blockers(exact, fine);
         exact = std::move(fine);
     }
     const Nm finest = static_cast<Nm>(constants::spot_pitch.value);
@@ -4173,6 +4186,7 @@ SearchResult checked(const World& world, const SearchSetup& setup, int net, cons
         SearchResult fine = search(world, fine_setup, net, sources, goals, false);
         fine.opened += exact.opened;
         if (capped && !fine.path) fine.exhausted = false;
+        carry_pour_blockers(exact, fine);
         exact = std::move(fine);
         if (exact.path) active = fine_setup;
     }
@@ -4672,10 +4686,14 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         }
     }
     if (!pour_blockers.empty()) {
-        std::unordered_set<std::size_t> existing_blockers(result.blockers.begin(), result.blockers.end());
-        for (const std::size_t id : pour_blockers) {
-            if (existing_blockers.insert(id).second) result.blockers.push_back(id);
+        result.pour_blockers = pour_blockers;
+        std::vector<std::size_t> merged = std::move(pour_blockers);
+        std::unordered_set<std::size_t> existing_blockers(merged.begin(), merged.end());
+        merged.reserve(merged.size() + result.blockers.size());
+        for (const std::size_t id : result.blockers) {
+            if (existing_blockers.insert(id).second) merged.push_back(id);
         }
+        result.blockers = std::move(merged);
     }
     result.note = tried > 0 ? "no way to any of the " + std::to_string(tried) + " nearest places for a via to its plane"
                             : "no place for a via to its plane within " + std::to_string(layout::to_mm(reach)) + " mm" + (refused.empty() ? "" : ", " + refused + " (" + std::to_string(layout::to_mm(static_cast<Nm>(refused_at))) + " mm away)");
