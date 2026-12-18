@@ -1782,6 +1782,66 @@ bool PourGuard::admits_single(const Item& drilled) const {
     return keeps_parallel(drilled, touched_pours, touched_groups);
 }
 
+std::vector<std::size_t> PourGuard::piercing_blockers(const Item& drilled, std::size_t soft_from, const std::vector<std::size_t>& firm) const {
+    if (drilled.kind != ItemKind::via || !drilled_item(drilled)) return {};
+    if (admits_single(drilled)) return {};
+    std::vector<std::size_t> failing_pours, parallel_pours, parallel_groups;
+    for (std::size_t pour_idx = 0; pour_idx < pours_.size(); ++pour_idx) {
+        Pour& pour = pours_[pour_idx];
+        if (!touches(pour, drilled) || pour.net == drilled.net) continue;
+        if (pour.parallel) {
+            parallel_pours.push_back(pour_idx);
+            for (const Judge& judge : pour.judges)
+                if (judge.group.has_value()) parallel_groups.push_back(*judge.group);
+            continue;
+        }
+        if (!admits_pour_single(pour, drilled)) failing_pours.push_back(pour_idx);
+    }
+    if (!parallel_pours.empty()) {
+        std::sort(parallel_groups.begin(), parallel_groups.end());
+        parallel_groups.erase(std::unique(parallel_groups.begin(), parallel_groups.end()), parallel_groups.end());
+        for (const std::size_t pour_idx : parallel_pours) refresh(pours_[pour_idx]);
+        for (const std::size_t group_idx : parallel_groups)
+            for (const ParallelLeg& leg : groups_[group_idx].legs) refresh(pours_[leg.pour]);
+        std::vector<std::size_t> parallel_failed;
+        keeps_parallel_with(parallel_pours, parallel_groups, [&](const Pour& pour) { return pierced_unblocked(pour, drilled); }, &parallel_failed);
+        failing_pours.insert(failing_pours.end(), parallel_failed.begin(), parallel_failed.end());
+    }
+    if (failing_pours.empty()) return {};
+    std::sort(failing_pours.begin(), failing_pours.end());
+    failing_pours.erase(std::unique(failing_pours.begin(), failing_pours.end()), failing_pours.end());
+    const Point origin = drill_center(drilled);
+    std::unordered_set<std::size_t> seen_ids;
+    struct Candidate {
+        __int128 dist2 = 0;
+        std::size_t id = 0;
+    };
+    std::vector<Candidate> candidates;
+    for (const std::size_t pour_idx : failing_pours) {
+        const Pour& pour = pours_[pour_idx];
+        for (const Hole& h : pour.holes) {
+            if (h.id < soft_from || h.id >= world_.size() || !world_.present(h.id)) continue;
+            const Item& it = world_.item(h.id);
+            if (it.kind != ItemKind::via || it.net == pour.net || it.net == drilled.net) continue;
+            if (std::find(firm.begin(), firm.end(), h.id) != firm.end()) continue;
+            if (!seen_ids.insert(h.id).second) continue;
+            const Point pos = drill_center(it);
+            const __int128 dx = static_cast<__int128>(pos.x) - static_cast<__int128>(origin.x);
+            const __int128 dy = static_cast<__int128>(pos.y) - static_cast<__int128>(origin.y);
+            candidates.push_back({dx * dx + dy * dy, h.id});
+        }
+    }
+    std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
+        return std::tie(a.dist2, a.id) < std::tie(b.dist2, b.id);
+    });
+    const std::size_t cap = static_cast<std::size_t>(constants::pour_pierce_blocker_cap.value);
+    if (candidates.size() > cap) candidates.resize(cap);
+    std::vector<std::size_t> out;
+    out.reserve(candidates.size());
+    for (const Candidate& c : candidates) out.push_back(c.id);
+    return out;
+}
+
 bool PourGuard::quiet(const Item& drilled) {
     if (!drilled_item(drilled)) return true;
     discover();
@@ -2412,7 +2472,7 @@ bool PourGuard::parallel_zero_reroute_safe(const Item& block) const {
 }
 
 template <typename CellsFn>
-bool PourGuard::keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour) const {
+bool PourGuard::keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour, std::vector<std::size_t>* failed_pours) const {
     for (const std::size_t pour_idx : touched_pours) refresh(pours_[pour_idx]);
     for (const std::size_t group_idx : touched_groups)
         for (const ParallelLeg& leg : groups_[group_idx].legs) refresh(pours_[leg.pour]);
@@ -2445,23 +2505,42 @@ bool PourGuard::keeps_parallel_with(const std::vector<std::size_t>& touched_pour
             mending.emplace_back(crossing - (judge.flow - judge.need), &judge);
             return true;
         };
+        bool pour_ok = true;
         std::uint64_t low = touched & ~touch_overflow_bit;
         while (low != 0) {
             const std::size_t ji = static_cast<std::size_t>(__builtin_ctzll(low));
             low &= low - 1;
-            if (!check_non_group(pour.judges[ji])) return false;
+            if (!check_non_group(pour.judges[ji])) {
+                pour_ok = false;
+                break;
+            }
         }
-        if ((touched & touch_overflow_bit) != 0) {
+        if (pour_ok && (touched & touch_overflow_bit) != 0) {
             for (std::size_t ji = touch_mask_overflow; ji < pour.judges.size(); ++ji)
-                if (!check_non_group(pour.judges[ji])) return false;
+                if (!check_non_group(pour.judges[ji])) {
+                    pour_ok = false;
+                    break;
+                }
         }
-        for (const Judge& mj : pour.merged_judges)
-            if (!check_non_group(mj)) return false;
-        if (!keeps_connectivity(pour, cells)) return false;
-        if (!mending.empty()) {
+        if (pour_ok) {
+            for (const Judge& mj : pour.merged_judges)
+                if (!check_non_group(mj)) {
+                    pour_ok = false;
+                    break;
+                }
+        }
+        if (pour_ok && !keeps_connectivity(pour, cells)) pour_ok = false;
+        if (pour_ok && !mending.empty()) {
             std::sort(mending.begin(), mending.end(), [](const auto& one, const auto& other) { return one.first > other.first; });
             for (const auto& [wanted, judge] : mending)
-                if (reroute_progressive(pour, *judge, cells, wanted) < wanted) return false;
+                if (reroute_progressive(pour, *judge, cells, wanted) < wanted) {
+                    pour_ok = false;
+                    break;
+                }
+        }
+        if (!pour_ok) {
+            if (failed_pours == nullptr) return false;
+            failed_pours->push_back(pour_idx);
         }
         work.pour_cells[pour_idx] = std::move(cells);
         work.pour_touch_mask[pour_idx] = touched;
@@ -2469,17 +2548,27 @@ bool PourGuard::keeps_parallel_with(const std::vector<std::size_t>& touched_pour
         any_cells = true;
     }
     if (!any_cells) return true;
-    for (const std::size_t group_idx : touched_groups)
-        if (!group_keeps_parallel(groups_[group_idx], cell_epoch)) return false;
+    for (const std::size_t group_idx : touched_groups) {
+        if (!group_keeps_parallel(groups_[group_idx], cell_epoch)) {
+            if (failed_pours == nullptr) return false;
+            for (const ParallelLeg& leg : groups_[group_idx].legs) failed_pours->push_back(leg.pour);
+        }
+    }
     std::vector<std::size_t> touched_merged_groups;
     for (const std::size_t pour_idx : touched_pours)
         for (const Judge& mj : pours_[pour_idx].merged_judges)
             if (mj.group.has_value()) touched_merged_groups.push_back(*mj.group);
     std::sort(touched_merged_groups.begin(), touched_merged_groups.end());
     touched_merged_groups.erase(std::unique(touched_merged_groups.begin(), touched_merged_groups.end()), touched_merged_groups.end());
-    for (const std::size_t group_idx : touched_merged_groups)
-        if (!group_keeps_parallel(merged_groups_[group_idx], cell_epoch)) return false;
-    return true;
+    for (const std::size_t group_idx : touched_merged_groups) {
+        if (failed_pours != nullptr)
+            for (const ParallelLeg& leg : merged_groups_[group_idx].legs) refresh(pours_[leg.pour]);
+        if (!group_keeps_parallel(merged_groups_[group_idx], cell_epoch)) {
+            if (failed_pours == nullptr) return false;
+            for (const ParallelLeg& leg : merged_groups_[group_idx].legs) failed_pours->push_back(leg.pour);
+        }
+    }
+    return failed_pours == nullptr || failed_pours->empty();
 }
 
 bool PourGuard::keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups) const {

@@ -34,7 +34,9 @@ inline constexpr NamedConstant tile_digest_cuts_cap{"tile_digest_cuts_cap", 8192
     "maximum compact 128-bit cut-digest verdicts cached per pour guard tile"};
 inline constexpr NamedConstant parallel_digest_cuts_cap{"parallel_digest_cuts_cap", 32768, "entries", "policy",
     "maximum combined cut-digest verdicts cached across parallel power pours"};
-inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps, tile_digest_cuts_cap, parallel_digest_cuts_cap};
+inline constexpr NamedConstant pour_pierce_blocker_cap{"pour_pierce_blocker_cap", 8, "vias", "policy",
+    "maximum nearest movable foreign piercing vias returned by PourGuard::piercing_blockers for a rejected via site"};
+inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps, tile_digest_cuts_cap, parallel_digest_cuts_cap, pour_pierce_blocker_cap};
 }
 
 struct PourShortfall {
@@ -61,6 +63,7 @@ public:
     std::size_t pours() const { return pours_.size(); }
     const std::vector<std::string>& lonely() const { return lonely_; }
     std::vector<PourShortfall> shortfalls(Nm spare) const;
+    std::vector<std::size_t> piercing_blockers(const Item& drilled, std::size_t soft_from, const std::vector<std::size_t>& firm) const;
 
 private:
     enum class CutKind : std::uint8_t { total, feed, draw, part_feed, part_draw };
@@ -279,7 +282,7 @@ private:
     bool group_zero_reroute(const ParallelGroup& group, std::uint32_t cell_epoch) const;
     bool group_keeps_parallel(const ParallelGroup& group, std::uint32_t cell_epoch) const;
     template <typename CellsFn>
-    bool keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour) const;
+    bool keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour, std::vector<std::size_t>* failed_pours = nullptr) const;
     bool keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups) const;
     template <typename CellsFn>
     bool parallel_zero_reroute_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour) const;

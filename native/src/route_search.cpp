@@ -32,7 +32,9 @@ constexpr NamedConstant pierce_cache_cap{"pierce_cache_cap", 65536, "entries", "
     "maximum single and gang via pierce verdicts retained in the thread-local flat arena"};
 constexpr NamedConstant linear_gang_max{"linear_gang_max", 3, "vias", "policy",
     "largest via-gang count laid as a 1xN line with orthogonal Nx1 alternate so it aligns with power-pour flow"};
-[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track, pair_pierce_cache_cap, pierce_cache_cap, linear_gang_max};
+constexpr NamedConstant pour_blocker_site_cap{"pour_blocker_site_cap", 4, "sites", "policy",
+    "maximum copper-clear PourGuard-rejected sites sampled for foreign piercing-via blockers during find_plane_drop"};
+[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track, pair_pierce_cache_cap, pierce_cache_cap, linear_gang_max, pour_blocker_site_cap};
 }
 
 CongestionMap::CongestionMap(const Board& board, Nm pitch) : box(board.outline), cell(std::max<Nm>(1, pitch)), layers(board.rules.layers.size()) {
@@ -4258,6 +4260,10 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         return dy >= 0 ? 2 : quad_count - 1;
     };
     std::unordered_set<SiteKey, SiteKeyHash> failed_geom, failed_pour;
+    std::vector<std::size_t> pour_blockers;
+    std::unordered_set<std::size_t> pour_blocker_seen;
+    std::size_t pour_blocker_sites = 0;
+    const std::size_t pour_site_cap = static_cast<std::size_t>(pour_blocker_site_cap.value);
     const int effective_net = net_carries_plane(board, net) ? net : no_net;
     const auto consider = [&](Point at, bool require_dam, Nm vip_inset, bool force_narrow, bool defer_capped, std::size_t site_limit,
                               std::vector<std::size_t>& quad_fails, std::vector<Point>& deferred) -> std::optional<SearchResult> {
@@ -4282,6 +4288,46 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
             return std::nullopt;
         }
         if (require_dam && !world.has_pad_mask_dam(probe, mask_dam, vip_inset)) return std::nullopt;
+        bool on_main = false;
+        for (std::size_t layer = probe.first; layer <= probe.last && !on_main; ++layer)
+            if ((holds_mask & (std::uint32_t{1} << layer)) != 0 && world.lands_on_main_plane(layer, probe)) on_main = true;
+        if (!on_main) {
+            failed_geom.insert(sk);
+            return std::nullopt;
+        }
+        const auto has_same_drill = [&]() {
+            bool hit = false;
+            world.each_meeting(probe, [&](std::size_t id) {
+                if (world.item(id).drill > 0 && world.item(id).shape.core[0] == at) {
+                    hit = true;
+                    return false;
+                }
+                return true;
+            });
+            return hit;
+        };
+        const bool pour_ok = world_pierces_safely_cached(world, probe, effective_net, effective_net);
+        if (!pour_ok) {
+            failed_pour.insert(sk);
+            refuse(at, "the pour guard, as a hole there would leave a pour narrower than its current needs");
+            if (setup.soft_from > 0 && pour_blocker_sites < pour_site_cap) {
+                bool copper_clear = true;
+                world.conflicts_into(probe, flat_arena.scratch, no_net);
+                for (const std::size_t id : flat_arena.scratch) {
+                    if (id < setup.soft_from || std::binary_search(setup.firm.begin(), setup.firm.end(), id)) {
+                        copper_clear = false;
+                        break;
+                    }
+                }
+                if (copper_clear && !has_same_drill()) {
+                    ++pour_blocker_sites;
+                    for (const std::size_t id : world.pour_pierce_blockers(probe, setup.soft_from, setup.firm)) {
+                        if (pour_blocker_seen.insert(id).second) pour_blockers.push_back(id);
+                    }
+                }
+            }
+            return std::nullopt;
+        }
         std::vector<std::size_t> via_crossed;
         if (setup.soft_from == 0) {
             std::size_t blocker = 0;
@@ -4305,28 +4351,8 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
                 via_crossed.push_back(id);
             }
         }
-        bool same_drill = false;
-        world.each_meeting(probe, [&](std::size_t id) {
-            if (world.item(id).drill > 0 && world.item(id).shape.core[0] == at) {
-                same_drill = true;
-                return false;
-            }
-            return true;
-        });
-        if (same_drill) {
+        if (has_same_drill()) {
             failed_geom.insert(sk);
-            return std::nullopt;
-        }
-        bool on_main = false;
-        for (std::size_t layer = probe.first; layer <= probe.last && !on_main; ++layer)
-            if ((holds_mask & (std::uint32_t{1} << layer)) != 0 && world.lands_on_main_plane(layer, probe)) on_main = true;
-        if (!on_main) {
-            failed_geom.insert(sk);
-            return std::nullopt;
-        }
-        if (!world_pierces_safely_cached(world, probe, effective_net, effective_net)) {
-            failed_pour.insert(sk);
-            refuse(at, "the pour guard, as a hole there would leave a pour narrower than its current needs");
             return std::nullopt;
         }
         if (std::any_of(sources.begin(), sources.end(), [&](std::size_t id) {
@@ -4470,6 +4496,16 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         if (require_dam && !result.exhausted && !setup.narrowest) {
             if (auto found = run_pass(true, vip_inset, true)) return *found;
         }
+    }
+    const auto has_movable_blocker = [&]() -> bool {
+        if (setup.soft_from == 0) return !result.blockers.empty();
+        for (const std::size_t id : result.blockers) {
+            if (id >= setup.soft_from && !std::binary_search(setup.firm.begin(), setup.firm.end(), id)) return true;
+        }
+        return false;
+    };
+    if (!has_movable_blocker() && !pour_blockers.empty()) {
+        result.blockers.insert(result.blockers.end(), pour_blockers.begin(), pour_blockers.end());
     }
     result.note = tried > 0 ? "no way to any of the " + std::to_string(tried) + " nearest places for a via to its plane"
                             : "no place for a via to its plane within " + std::to_string(layout::to_mm(reach)) + " mm" + (refused.empty() ? "" : ", " + refused + " (" + std::to_string(layout::to_mm(static_cast<Nm>(refused_at))) + " mm away)");

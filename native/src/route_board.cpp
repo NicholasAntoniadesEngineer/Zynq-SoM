@@ -1015,6 +1015,11 @@ bool World::pours_hold_added(const std::vector<Item>& added_vias) const {
 
 bool World::pour_holds(int net) const { return guard().holds(net); }
 
+std::vector<std::size_t> World::pour_pierce_blockers(const Item& drilled, std::size_t soft_from, const std::vector<std::size_t>& firm) const {
+    if (!guard_) return {};
+    return guard_->piercing_blockers(drilled, soft_from, firm);
+}
+
 void World::verify_guard() const { guard().verify_caches(true); }
 
 bool World::pierces_safely(const Item& drilled) const {
