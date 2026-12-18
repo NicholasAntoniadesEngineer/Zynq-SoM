@@ -2192,7 +2192,7 @@ std::vector<std::size_t> PourGuard::piercing_blockers(const Item& drilled, std::
         for (const Hole& h : pour.holes) {
             if (h.id < soft_from || h.id >= world_.size() || !world_.present(h.id)) continue;
             const Item& it = world_.item(h.id);
-            if (it.kind != ItemKind::via || it.net == pour.net || it.net == drilled.net) continue;
+            if (it.kind != ItemKind::via || it.net == pour.net) continue;
             if (std::find(firm.begin(), firm.end(), h.id) != firm.end()) continue;
             if (++epoch == 0) {
                 std::fill(seen_cell.begin(), seen_cell.end(), 0);

@@ -2258,6 +2258,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     break;
                 }
                 std::vector<std::size_t> crossing;
+                std::vector<std::size_t> self_pierce_vias;
                 std::vector<std::size_t> in_way = open.wall_items;
                 bound_items(in_way, area);
                 std::optional<Path> way = open.through;
@@ -2272,6 +2273,17 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         }))
                         return;
                     crossing.push_back(found->second);
+                };
+                const auto apply_pin_amps = [&](SearchSetup& target, std::size_t terminal) {
+                    if (terminal >= open.amps.size() || open.amps[terminal] <= 0) return;
+                    target.amps = open.amps[terminal];
+                    const std::size_t layer = world.item(open.job.terminals[terminal].items.front()).first;
+                    const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(open.job.net)].net_class];
+                    const Nm here = width_for(target.amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size());
+                    for (std::size_t other = 0; other < board.rules.layers.size(); ++other)
+                        if (other != layer && board.routable(open.job.net, other) &&
+                            width_for(target.amps, board.rules.layers[other].copper, other > 0 && other + 1 < board.rules.layers.size()) > std::max(here, entry.track))
+                            target.surface = true;
                 };
                 std::size_t plane_attempt = 0;
                 if (open.job.plane) {
@@ -2305,16 +2317,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         std::vector<std::size_t> from = with_stubs(open, pin);
                         from.insert(from.end(), open.drops[pin].begin(), open.drops[pin].end());
                         SearchSetup soft = held.search;
-                        if (pin < open.amps.size() && open.amps[pin] > 0) {
-                            soft.amps = open.amps[pin];
-                            const std::size_t layer = world.item(open.job.terminals[pin].items.front()).first;
-                            const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(open.job.net)].net_class];
-                            const Nm here = width_for(soft.amps, board.rules.layers[layer].copper, layer > 0 && layer + 1 < board.rules.layers.size());
-                            for (std::size_t other = 0; other < board.rules.layers.size(); ++other)
-                                if (other != layer && board.routable(open.job.net, other) &&
-                                    width_for(soft.amps, board.rules.layers[other].copper, other > 0 && other + 1 < board.rules.layers.size()) > std::max(here, entry.track))
-                                    soft.surface = true;
-                        }
+                        apply_pin_amps(soft, pin);
                         soft.soft_from = fixed;
                         SearchResult through = find_plane_drop(world, soft, open.job.net, from);
                         report.opened += through.opened;
@@ -2348,9 +2351,21 @@ RunReport route_all(World& world, const RunSetup& stated) {
                             if (!tree.empty()) {
                                 SearchResult lean = find_path(world, soft, open.job.net, from, tree);
                                 report.opened += lean.opened;
+                                if (!lean.path && !soft.narrowest && !lean.exhausted) {
+                                    SearchSetup narrow_soft = soft;
+                                    narrow_soft.narrowest = true;
+                                    SearchResult narrow_lean = find_path(world, narrow_soft, open.job.net, from, tree);
+                                    report.opened += narrow_lean.opened;
+                                    if (narrow_lean.path)
+                                        lean = std::move(narrow_lean);
+                                    else
+                                        lean.blockers.insert(lean.blockers.end(), narrow_lean.blockers.begin(), narrow_lean.blockers.end());
+                                }
                                 if (lean.path) {
                                     through = std::move(lean);
                                     leaning = true;
+                                } else {
+                                    through.blockers.insert(through.blockers.end(), lean.blockers.begin(), lean.blockers.end());
                                 }
                             }
                         }
@@ -2388,6 +2403,33 @@ RunReport route_all(World& world, const RunSetup& stated) {
                             for (const auto& [net, away] : nearest) ranked.emplace_back(away, net);
                             std::sort(ranked.begin(), ranked.end());
                             for (std::size_t slot = 0; slot < ranked.size() && crossing.size() < static_cast<std::size_t>(constants::rip_nets.value); ++slot) take(ranked[slot].second);
+                            const NetClass& open_nc = board.rules.classes[board.nets[static_cast<std::size_t>(open.job.net)].net_class];
+                            const Nm open_drill = board.rules.vias[open_nc.via].drill;
+                            const std::size_t self_pierce_cap = static_cast<std::size_t>(constants::rip_nets.value);
+                            for (const std::size_t id : through.blockers) {
+                                if (self_pierce_vias.size() >= self_pierce_cap) break;
+                                if (id < fixed || !world.present(id)) continue;
+                                const Item& item = world.item(id);
+                                if (item.net != open.job.net || item.kind != ItemKind::via) continue;
+                                if (std::binary_search(held.search.firm.begin(), held.search.firm.end(), id)) continue;
+                                if (std::find(self_pierce_vias.begin(), self_pierce_vias.end(), id) != self_pierce_vias.end()) continue;
+                                bool has_movable_owner = false;
+                                bool has_protected_owner = false;
+                                for (std::size_t other_term = 0; other_term < open.drops.size(); ++other_term) {
+                                    if (other_term >= open.done.size() || !open.done[other_term]) continue;
+                                    if (std::find(open.drops[other_term].begin(), open.drops[other_term].end(), id) == open.drops[other_term].end()) continue;
+                                    const bool term_protected = other_term == pin ||
+                                                                (other_term < open.held.size() && open.held[other_term]) ||
+                                                                (other_term < open.taps.size() && !open.taps[other_term].empty()) ||
+                                                                (other_term < open.amps.size() && vias_for(open.amps[other_term], open_drill) > 1);
+                                    if (term_protected) {
+                                        has_protected_owner = true;
+                                        break;
+                                    }
+                                    has_movable_owner = true;
+                                }
+                                if (has_movable_owner && !has_protected_owner) self_pierce_vias.push_back(id);
+                            }
                         }
                     }
                 } else {
@@ -2421,7 +2463,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 };
                 spent["searches through copper"].seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - searched).count();
                 spent["searches through copper"].opened += report.opened - searched_opened;
-                if (crossing.empty()) {
+                if (crossing.empty() && self_pierce_vias.empty()) {
                     if (give_up("; no way is left through copper that can move")) continue;
                     break;
                 }
@@ -2444,6 +2486,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                             std::any_of(ost.amps.begin(), ost.amps.end(), [](double a) { return a > 0.0; });
                     other_pour_held.push_back(check_pour && world.pour_holds(ost.job.net) ? 1 : 0);
                 }
+                for (const std::size_t id : self_pierce_vias)
+                    if (std::find(in_way.begin(), in_way.end(), id) == in_way.end()) in_way.push_back(id);
                 const float hist_cap = static_cast<float>(constants::congestion_cap.value);
                 const float rip_bump = static_cast<float>(constants::congestion_bump.value * (1.0 + static_cast<double>(round) * constants::congestion_round_gain.value));
                 for (const std::size_t id : in_way)
@@ -2458,6 +2502,26 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     refresh_lanes_for(other);
                     tolls[static_cast<std::size_t>(states[other].job.net)] +=
                         constants::rip_toll.value * static_cast<double>(round + 1) * static_cast<double>(widest) / static_cast<double>(std::max<Nm>(1, board.rules.least_track));
+                }
+                if (!self_pierce_vias.empty()) {
+                    for (const auto& [kind, count] : lift_drops(world, open, self_pierce_vias)) lifts[kind] += count;
+                    refresh_lanes_for(failed);
+                    SearchSetup drop_search = held.search;
+                    drop_search.lanes = active_lanes;
+                    apply_pin_amps(drop_search, pin);
+                    const std::vector<std::size_t> pin_from = with_stubs(open, pin);
+                    SearchResult drop = find_plane_drop(world, drop_search, open.job.net, pin_from);
+                    report.opened += drop.opened;
+                    if (!drop.path && !drop_search.narrowest) {
+                        drop_search.narrowest = true;
+                        drop = find_plane_drop(world, drop_search, open.job.net, pin_from);
+                        report.opened += drop.opened;
+                    }
+                    if (drop.path) {
+                        way = drop.path;
+                        way_terminal = pin;
+                        leaning = false;
+                    }
                 }
                 if (way && (!open.job.plane || !open.done[way_terminal])) {
                     const std::size_t way_mark = world.mark();
@@ -2544,9 +2608,12 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     }
                 }
                 route(held, open, false);
-                const bool landed = open.job.plane ? open.done[pin] != 0 : open.outcome.joined > open_before.outcome.joined;
+                const bool landed = open.job.plane
+                                        ? (open.done[pin] != 0 && (self_pierce_vias.empty() || open.outcome.joined >= open_before.outcome.joined))
+                                        : open.outcome.joined > open_before.outcome.joined;
                 std::string names;
                 for (const std::size_t other : crossing) names += " " + name_of(other);
+                if (names.empty() && !self_pierce_vias.empty()) names = " sibling plane drops";
                 const auto rollback_step = [&](const std::string& reason) {
                     world.rollback(step);
                     open = open_before;

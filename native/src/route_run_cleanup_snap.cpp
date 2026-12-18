@@ -74,8 +74,10 @@ NetAudit::NetAudit(const World& w, State& s)
     std::set<std::size_t> seen;
     for (const State::Laid& laid : state.paths)
         if (laid.coupled) {
-            const std::vector<std::size_t>& protected_ids = laid.trunk_items.empty() ? laid.items : laid.trunk_items;
-            coupled_ids.insert(protected_ids.begin(), protected_ids.end());
+            if (!laid.trunk_items.empty())
+                coupled_ids.insert(laid.trunk_items.begin(), laid.trunk_items.end());
+            else if (state.resumed)
+                coupled_ids.insert(laid.items.begin(), laid.items.end());
         }
     const auto add_owned = [&](const std::vector<std::size_t>& ids) {
         for (const std::size_t id : ids)

@@ -228,7 +228,8 @@ void stitch_pair_returns(World& world, const std::vector<std::size_t>& first_ite
         const auto fits = [&](const Item& drilled) {
             if (drilled.first > low_ref || drilled.last < high_ref || !within(drilled.shape, board.outline, board.rules.edge_clearance)) return false;
             for (const std::size_t rl : ref_layers)
-                if (!board.rules.layers[rl].holds(plane, drilled.shape.core[0], drilled.shape.radius, world.plane(rl)))
+                if (!board.rules.layers[rl].holds(plane, drilled.shape.core[0], drilled.shape.radius, world.plane(rl)) ||
+                    !world.lands_on_main_plane(rl, drilled))
                     return false;
             return !overlaps_existing_hole(world, drilled) && !world.conflict(drilled) && world.pierces_safely(drilled) &&
                    world.has_pad_mask_dam(drilled, static_cast<Nm>(constants::mask_dam_gap.value), static_cast<Nm>(constants::vip_edge_inset.value)) &&
@@ -409,7 +410,8 @@ void stitch_bound_returns(World& world, const std::vector<State>& states, RunRep
                 const Item cand = via(board, ref_net, spot);
                 if (cand.first > low_ref || cand.last < high_ref || !within(cand.shape, board.outline, board.rules.edge_clearance)) return false;
                 for (const std::size_t rl : ref_layers)
-                    if (!board.rules.layers[rl].holds(ref_net, spot, cand.shape.radius, world.plane(rl))) return false;
+                    if (!board.rules.layers[rl].holds(ref_net, spot, cand.shape.radius, world.plane(rl)) ||
+                        !world.lands_on_main_plane(rl, cand)) return false;
                 if (overlaps_existing_hole(world, cand) || world.conflict(cand) || !world.pierces_safely(cand) || !world.pours_admit(cand) ||
                     !world.has_pad_mask_dam(cand, static_cast<Nm>(constants::mask_dam_gap.value), static_cast<Nm>(constants::vip_edge_inset.value)) ||
                     !via_vip_inset_ok(world, cand))
@@ -557,7 +559,8 @@ void stitch_signal_returns(World& world, const std::vector<State>& states, RunRe
                 const Item cand = via(board, ref_net, spot);
                 if (cand.first > low_ref || cand.last < high_ref || !within(cand.shape, board.outline, board.rules.edge_clearance)) return false;
                 for (const std::size_t rl : ref_layers)
-                    if (!board.rules.layers[rl].holds(ref_net, spot, cand.shape.radius, world.plane(rl))) return false;
+                    if (!board.rules.layers[rl].holds(ref_net, spot, cand.shape.radius, world.plane(rl)) ||
+                        !world.lands_on_main_plane(rl, cand)) return false;
                 if (overlaps_existing_hole(world, cand) || world.conflict(cand) || !world.pierces_safely(cand) || !world.pours_admit(cand) ||
                     !world.has_pad_mask_dam(cand, static_cast<Nm>(constants::mask_dam_gap.value), static_cast<Nm>(constants::vip_edge_inset.value)) ||
                     !via_vip_inset_ok(world, cand))

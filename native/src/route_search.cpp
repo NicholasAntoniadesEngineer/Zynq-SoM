@@ -1339,12 +1339,14 @@ public:
         const std::vector<Item>& vias = gang_vias_at(hub, alt);
         for (const Item& v : vias)
             if (!within(v.shape, board_.outline, board_.rules.edge_clearance)) return 0;
-        if (!gang_room(hub, vias)) return 0;
+        if (!gang_room(hub, vias) || !gang_has_mask_dam(vias, mask_dam)) return 0;
         if (collect_gang_conflicts(vias, found)) {
-            for (const std::size_t id : found) blockers_.insert(id);
+            if (spine_via_ > 0 || gang_pierces_safely_cached(hub, vias, alt)) {
+                for (const std::size_t id : found) blockers_.insert(id);
+            }
             return 0;
         }
-        if (!gang_has_mask_dam(vias, mask_dam) || !gang_pierces_safely_cached(hub, vias, alt)) return 0;
+        if (spine_via_ == 0 && !gang_pierces_safely_cached(hub, vias, alt)) return 0;
         for (const std::size_t id : found) blockers_.insert(id);
         const std::uint8_t dam_bit = gang_large_pad_vip_ok(vias) ? 0 : val_tight_dam;
         return static_cast<std::uint8_t>(val_free | (found.empty() ? 0 : val_soft) | dam_bit);
@@ -1356,14 +1358,17 @@ public:
         if (exact_gang()) return evaluate_gang_orient(hub, false, found);
         const Item probe = drill_probe(cell);
         if (!within(probe.shape, board_.outline, board_.rules.edge_clearance) || !drill_room(cell, probe)) return 0;
-        drill_conflicts_into(probe, found);
-        if (!found.empty() && !soft(found)) {
-            for (const std::size_t id : found) blockers_.insert(id);
-            return 0;
-        }
         const Item single = via(board_, net_, hub);
         const Nm vip_inset = static_cast<Nm>(constants::vip_edge_inset.value);
-        if (!world_.has_pad_mask_dam(single, mask_dam, vip_inset) || (spine_via_ == 0 && !pierces_safely_cached(probe))) return 0;
+        if (!world_.has_pad_mask_dam(single, mask_dam, vip_inset)) return 0;
+        drill_conflicts_into(probe, found);
+        if (!found.empty() && !soft(found)) {
+            if (spine_via_ > 0 || pierces_safely_cached(probe)) {
+                for (const std::size_t id : found) blockers_.insert(id);
+            }
+            return 0;
+        }
+        if (spine_via_ == 0 && !pierces_safely_cached(probe)) return 0;
         for (const std::size_t id : found) blockers_.insert(id);
         const std::uint8_t dam_bit = (spine_via_ > 0 || large_pad_vip_clear(world_, single)) ? 0 : val_tight_dam;
         return static_cast<std::uint8_t>(val_free | (found.empty() ? 0 : val_soft) | dam_bit);
