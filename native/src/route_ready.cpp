@@ -2,6 +2,7 @@
 
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_bridge.hpp"
+#include "schgen/route_power.hpp"
 #include "schgen/sexpr.hpp"
 
 #include <algorithm>
@@ -169,11 +170,26 @@ std::vector<SplitPair> split_pairs(const World& world) {
 
 std::vector<std::string> blockers_of(const World& world, const std::vector<std::size_t>& ids) {
     const Board& board = world.board();
-    std::vector<std::string> names;
+    const auto is_planned = [&](std::size_t id, const Item& item) {
+        return id >= board.fixed.size() || item.owner.find(planned_track) != std::string::npos ||
+               item.owner.find(planned_sense) != std::string::npos || item.owner.find(planned_drop) != std::string::npos ||
+               item.owner.find(planned_stitch) != std::string::npos;
+    };
+    std::vector<std::string> planned_names;
+    std::vector<std::string> static_names;
     for (const std::size_t id : ids) {
         const Item& item = id < board.fixed.size() ? board.fixed[id] : world.item(id);
         const std::string name = std::string(kind_name(item.kind)) + " " + (item.owner.empty() ? std::string("of the router") : item.owner) + " on " + net_name(board, item.net);
-        if (std::find(names.begin(), names.end(), name) == names.end() && names.size() < static_cast<std::size_t>(constants::blockers_listed.value)) names.push_back(name);
+        std::vector<std::string>& bucket = is_planned(id, item) ? planned_names : static_names;
+        if (std::find(bucket.begin(), bucket.end(), name) == bucket.end()) bucket.push_back(name);
+    }
+    const std::size_t cap = static_cast<std::size_t>(constants::blockers_listed.value);
+    std::vector<std::string> names;
+    for (const std::vector<std::string>* bucket : {&planned_names, &static_names}) {
+        for (const std::string& name : *bucket) {
+            if (names.size() >= cap) return names;
+            if (std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
+        }
     }
     return names;
 }

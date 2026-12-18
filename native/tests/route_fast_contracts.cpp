@@ -6,6 +6,7 @@
 #include "schgen/route_meander.hpp"
 #include "schgen/route_pair.hpp"
 #include "schgen/route_power.hpp"
+#include "schgen/route_ready.hpp"
 #include "schgen/route_run.hpp"
 
 #include <algorithm>
@@ -4931,6 +4932,199 @@ void pour_guard_dynamic_merged_load_shortfall() {
             "rolling back the outer-copper merge must cleanly clear dynamic merged judges and restore pour_holds");
 }
 
+void off_plane_search_ignores_global_guide() {
+    using namespace fixture;
+    const int gnd = 0, rail = 1;
+    Board board = make_six_layer_board(gnd, rail);
+    board.nets = {{"GND", 1}, {"+3V3", 0}};
+    board.rules.layers[pwr_layer].kind = LayerKind::plane;
+    board.rules.layers[pwr_layer].plane_net = rail;
+    board.rules.layers[pwr_layer].regions = {
+        Region{rail, {{2 * unit, 2 * unit}, {22 * unit, 2 * unit}, {22 * unit, 9 * unit}, {2 * unit, 9 * unit}}, 1, power_clear, power_width, 0},
+    };
+    const std::size_t u1_id = board.fixed.size();
+    board.fixed.push_back(rect_pad(rail, {4 * unit, 12 * unit}, pad_half, pad_half, "U1.1", 0));
+    const std::size_t u2_id = board.fixed.size();
+    board.fixed.push_back(rect_pad(rail, {20 * unit, 12 * unit}, pad_half, pad_half, "U2.1", 0));
+    board.validate();
+
+    const World world(board);
+    GlobalGuide guide;
+    guide.box = board.outline;
+    guide.cell = 2 * unit;
+    guide.columns = 12;
+    guide.rows = 8;
+    guide.slot_of = {0, -1, 1, -1, -1, 2};
+    std::vector<std::uint32_t>& way = guide.nodes[rail];
+    for (std::size_t row = 2; row <= 6; ++row) {
+        way.push_back(static_cast<std::uint32_t>(row * guide.columns + 2));
+        way.push_back(static_cast<std::uint32_t>(row * guide.columns + 10));
+    }
+    for (std::size_t col = 2; col <= 10; ++col) way.push_back(static_cast<std::uint32_t>(2 * guide.columns + col));
+    std::sort(way.begin(), way.end());
+    way.erase(std::unique(way.begin(), way.end()), way.end());
+
+    SearchSetup setup;
+    setup.pitch = search_pitch;
+    setup.guide = &guide;
+    setup.off_plane = true;
+    setup.budget = 2000;
+    const SearchResult res = find_path(world, setup, rail, {u1_id}, {u2_id});
+    require(res.path.has_value(), "off_plane search must succeed under a tight budget without stray_ratio blowup");
+    require(res.opened <= setup.budget, "off_plane search must stay within tight search budget");
+}
+
+void stitch_split_rails_avoids_crowded_exits_and_sense_targets() {
+    using namespace fixture;
+    const int gnd = 0, vhigh = 1, sig = 2;
+    const std::size_t in3 = 3, in4 = 4, bot8 = 7;
+    const Nm split_w = 36 * unit;
+    const Nm split_h = 20 * unit;
+    const Nm mid_y = split_h / 2;
+    const double amps_68 = 6.8;
+    const PlanRules rules{power_clear, power_width, true};
+
+    Board board;
+    board.outline = {0, 0, split_w, split_h};
+    const Region gnd_full{gnd, {{0, 0}, {split_w, 0}, {split_w, split_h}, {0, split_h}}, 0, power_clear, power_width, 0};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {gnd_full}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In3.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In4.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In5.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In6.Cu", LayerKind::plane, gnd, {gnd_full}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0},
+        {"POWER", power_width, power_clear, 0},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, bot8}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.references = {gnd};
+    board.nets = {{"GND", 1}, {"+VHIGH", 1}, {"SIG", 0}};
+
+    board.fixed.push_back(Item{ItemKind::pad, vhigh, 0, bot8, disc({6 * unit, mid_y}, 8 * unit / 10), via_drill, "J1.1"});
+    const Item rs_pad = rect_pad(vhigh, {26 * unit, mid_y}, unit, unit, "RS1.1", 0);
+    const Box rs_box = rs_pad.shape.bound();
+    board.fixed.push_back(rs_pad);
+    board.fixed.push_back(rect_pad(vhigh, {26 * unit, 14 * unit}, pad_half, pad_half, "U2.1", 0));
+    board.taps["U2.1"] = "RS1.1";
+    board.pin_current["J1.1"] = amps_68;
+    board.pin_current["RS1.1"] = -amps_68;
+
+    const Nm qfn_x0 = 8 * unit;
+    const Nm qfn_pitch = 5 * unit / 10;
+    const Nm qfn_half_w = 125 * unit / 1000;
+    const Nm qfn_half_h = 400 * unit / 1000;
+    const Nm qfn_bot_y = 85 * unit / 10;
+    const Nm qfn_top_y = 115 * unit / 10;
+    std::vector<Box> guard_boxes;
+    const Nm qfn_reach = qfn_half_h + via_pad + clearance;
+    const Nm qfn_expand = track_width / 2 + clearance;
+    for (std::size_t k = 0; k < 8; ++k) {
+        const Nm cx = qfn_x0 + static_cast<Nm>(k) * qfn_pitch;
+        board.fixed.push_back(rect_pad(sig, {cx, qfn_bot_y}, qfn_half_w, qfn_half_h, "U10." + std::to_string(k + 1), 0));
+        const Point bot_c{cx, qfn_bot_y};
+        guard_boxes.push_back(schgen::layout::grown(schgen::layout::spanning(bot_c, {cx, qfn_bot_y - qfn_reach}), qfn_expand));
+        board.fixed.push_back(rect_pad(sig, {cx, qfn_top_y}, qfn_half_w, qfn_half_h, "U10." + std::to_string(k + 9), 0));
+        const Point top_c{cx, qfn_top_y};
+        guard_boxes.push_back(schgen::layout::grown(schgen::layout::spanning(top_c, {cx, qfn_top_y + qfn_reach}), qfn_expand));
+    }
+    board.validate();
+
+    const Region vhigh_full{vhigh, {{2 * unit, 2 * unit}, {34 * unit, 2 * unit}, {34 * unit, 18 * unit}, {2 * unit, 18 * unit}}, 1, power_clear, power_width, 0};
+    PowerPlan p3;
+    p3.layer = in3;
+    p3.regions = {vhigh_full};
+    PinDrop rs_drop;
+    rs_drop.net = vhigh;
+    rs_drop.pin = "RS1.1";
+    rs_drop.face = 0;
+    rs_drop.from = {26 * unit, mid_y};
+    rs_drop.width = power_width;
+    rs_drop.needs = power_width;
+    rs_drop.has = power_width;
+    rs_drop.vias = {{24 * unit, mid_y}, {24 * unit, mid_y + 6 * unit / 10}, {24 * unit, mid_y - 6 * unit / 10}};
+    rs_drop.path = {{26 * unit, mid_y}, {24 * unit, mid_y}, {24 * unit, mid_y - 6 * unit / 10}};
+    rs_drop.widths = {power_width, power_width};
+    p3.drops.push_back(rs_drop);
+    PowerPlan p4;
+    p4.layer = in4;
+    p4.regions = {vhigh_full};
+
+    const SplitStitch stitched = stitch_split_rails(board, {p3, p4}, {{vhigh, {in3, in4}}}, {{{vhigh, in3}, 0.5}, {{vhigh, in4}, 0.5}}, rules);
+    require(!stitched.stitches.empty(), "stitch_split_rails must place stitching vias on the split pour");
+    const Nm sense_excl = power_clear + via_pad / 2;
+    for (const Item& st : stitched.stitches) {
+        const Point pt = drill_center(st);
+        const Nm dx = std::max<Nm>({0, rs_box.x0 - pt.x, pt.x - rs_box.x1});
+        const Nm dy = std::max<Nm>({0, rs_box.y0 - pt.y, pt.y - rs_box.y1});
+        require(dx * dx + dy * dy >= sense_excl * sense_excl,
+                "stitch_split_rails must place 0 stitch vias inside or within clearance+pad/2 of Kelvin sense target pad");
+        const bool in_guard = std::any_of(guard_boxes.begin(), guard_boxes.end(), [&](const Box& b) {
+            return pt.x >= b.x0 && pt.x <= b.x1 && pt.y >= b.y0 && pt.y <= b.y1;
+        });
+        require(!in_guard, "stitch_split_rails must place 0 stitch vias inside any crowded pin exit guard box");
+    }
+}
+
+void blockers_of_prioritizes_planned_copper_over_low_id_pads() {
+    using namespace fixture;
+    const int sig = 0, wall = 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0, 0, 0, {1, 0}},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 1}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"SIG", 0}, {"WALL", 0}};
+
+    const Nm wall_half = 200 * unit / 1000;
+    const std::array<Point, 8> wall_centers{{
+        {52 * unit / 10, 54 * unit / 10},
+        {52 * unit / 10, 60 * unit / 10},
+        {52 * unit / 10, 66 * unit / 10},
+        {57 * unit / 10, 70 * unit / 10},
+        {63 * unit / 10, 70 * unit / 10},
+        {57 * unit / 10, 50 * unit / 10},
+        {63 * unit / 10, 50 * unit / 10},
+        {68 * unit / 10, 66 * unit / 10},
+    }};
+    for (std::size_t i = 0; i < wall_centers.size(); ++i) {
+        board.fixed.push_back(rect_pad(wall, wall_centers[i], wall_half, wall_half, "R" + std::to_string(i + 1) + ".1", 0));
+    }
+    board.fixed.push_back(rect_pad(sig, {6 * unit, 6 * unit}, wall_half, wall_half, "U_SHUT.1", 0));
+    board.fixed.push_back(rect_pad(sig, {20 * unit, 6 * unit}, wall_half, wall_half, "U_GOAL.1", 0));
+    board.fixed.push_back(Item{ItemKind::track, wall, 0, 0, capsule({68 * unit / 10, 51 * unit / 10}, {68 * unit / 10, 65 * unit / 10}, track_width / 2), 0, planned_track, 0});
+    board.validate();
+
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const Readiness ready = route_ready(board, setup, 1);
+    const auto shut_it = std::find_if(ready.shut.begin(), ready.shut.end(), [](const ShutPad& s) { return s.pin == "U_SHUT.1"; });
+    require(shut_it != ready.shut.end(), "expected U_SHUT.1 to be reported as shut in (shut count=" + std::to_string(ready.shut.size()) + ")");
+    const bool has_planned = std::any_of(shut_it->blockers.begin(), shut_it->blockers.end(), [](const std::string& blocker) {
+        return blocker.find(planned_track) != std::string::npos;
+    });
+    require(has_planned, "blockers_of must prioritize planned copper over >6 low-ID static pads");
+}
+
 }
 
 int main() {
@@ -5004,6 +5198,9 @@ int main() {
         girth_quantizes_to_current_cell_and_shy_triple_junction_relief();
         stitch_split_rails_no_smd_poison_and_opposite_face_drop();
         pour_guard_dynamic_merged_load_shortfall();
+        off_plane_search_ignores_global_guide();
+        stitch_split_rails_avoids_crowded_exits_and_sense_targets();
+        blockers_of_prioritizes_planned_copper_over_low_id_pads();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

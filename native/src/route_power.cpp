@@ -4,6 +4,7 @@
 #include "schgen/route_check.hpp"
 #include "schgen/route_guard.hpp"
 #include "schgen/route_islands.hpp"
+#include "schgen/route_run.hpp"
 #include "schgen/route_search.hpp"
 
 #include "schgen/layout_geometry.hpp"
@@ -78,6 +79,17 @@ Nm apart_from(Point at, const Box& box) {
 Nm spacing(Point one, Point two) {
     const double across = static_cast<double>(one.x - two.x), down = static_cast<double>(one.y - two.y);
     return static_cast<Nm>(std::llround(std::sqrt(across * across + down * down)));
+}
+
+bool inside_outline(const std::vector<Point>& outline, Point at) {
+    bool inside = false;
+    for (std::size_t index = 0, last = outline.size() - 1; index < outline.size(); last = index++) {
+        const Point a = outline[index], b = outline[last];
+        if ((a.y > at.y) == (b.y > at.y)) continue;
+        const __int128 cross = static_cast<__int128>(b.x - a.x) * (at.y - a.y) - static_cast<__int128>(at.x - a.x) * (b.y - a.y);
+        if ((b.y > a.y) == (cross > 0)) inside = !inside;
+    }
+    return inside;
 }
 
 std::vector<Point> simplify_path(const std::vector<Point>& raw) {
@@ -2674,6 +2686,7 @@ private:
                 plan.regions = base_plan->regions;
                 plan.rails = base_plan->rails;
                 plan.drops = base_plan->drops;
+                plan.voids = base_plan->voids;
                 necks = *base_necks;
                 return plan;
             }
@@ -2696,6 +2709,7 @@ private:
             }
             if (outline.empty()) continue;
             Region region{rail.net, std::move(outline), static_cast<int>(rank) + 1, rules_.clearance, rules_.least};
+            append_sense_voids(rail, region.outline, owner, plan.voids);
             RailReport& report = plan.rails[rail_idx];
             ++report.regions;
             report.area += static_cast<double>(piece.count) * static_cast<double>(grid_.cell) * static_cast<double>(grid_.cell);
@@ -2710,10 +2724,120 @@ private:
         return plan;
     }
 
+    void append_sense_voids(const Rail& rail, const std::vector<Point>& outline, const std::vector<int>& owner, std::vector<Box>& voids) const {
+        if (rail.sensed.empty() || outline.empty()) return;
+        const bool has_senses = std::any_of(rail.seats.begin(), rail.seats.end(), [](const Seat& seat) { return seat.senses; });
+        if (!has_senses) return;
+        const NetClass& entry = board_.rules.classes[board_.nets[static_cast<std::size_t>(rail.net)].net_class];
+        const Nm clear = board_.rules.vias[entry.via].pad + 2 * entry.clearance + grid_.cell;
+        for (const Item& item : board_.fixed) {
+            if (item.kind != ItemKind::pad || item.net != rail.net || board_.taps.count(item.owner) == 0) continue;
+            const Box bound = item.shape.bound();
+            const std::int64_t c0 = std::max<std::int64_t>(0, (bound.x0 - clear - grid_.origin.x) / grid_.cell);
+            const std::int64_t c1 = std::min<std::int64_t>(grid_.columns - 1, (bound.x1 + clear - grid_.origin.x) / grid_.cell);
+            const std::int64_t r0 = std::max<std::int64_t>(0, (bound.y0 - clear - grid_.origin.y) / grid_.cell);
+            const std::int64_t r1 = std::min<std::int64_t>(grid_.rows - 1, (bound.y1 + clear - grid_.origin.y) / grid_.cell);
+            if (c0 > c1 || r0 > r1) continue;
+            const Point pad_centre = centre_of(item);
+            bool has_seed = false;
+            std::int64_t sc = 0, sr = 0;
+            double best_dist = std::numeric_limits<double>::max();
+            for (std::int64_t r = r0; r <= r1; ++r)
+                for (std::int64_t c = c0; c <= c1; ++c) {
+                    const std::size_t at = grid_.index(c, r);
+                    if (owner[at] != unowned || rail.sensed[at] == 0) continue;
+                    const Point pt = grid_.centre(c, r);
+                    if (!inside_outline(outline, pt)) continue;
+                    const double d = length_of(pt, pad_centre);
+                    if (!has_seed || d < best_dist) {
+                        has_seed = true;
+                        best_dist = d;
+                        sc = c;
+                        sr = r;
+                    }
+                }
+            if (!has_seed) continue;
+            const std::int64_t span_c = c1 - c0 + 1;
+            const std::int64_t span_r = r1 - r0 + 1;
+            std::vector<char> visited(static_cast<std::size_t>(span_c * span_r), 0);
+            const auto visit_idx = [&](std::int64_t c, std::int64_t r) -> std::size_t {
+                return static_cast<std::size_t>((r - r0) * span_c + (c - c0));
+            };
+            std::deque<std::pair<std::int64_t, std::int64_t>> queue;
+            visited[visit_idx(sc, sr)] = 1;
+            queue.emplace_back(sc, sr);
+            std::int64_t vc0 = sc, vc1 = sc, vr0 = sr, vr1 = sr;
+            while (!queue.empty()) {
+                const auto [cc, cr] = queue.front();
+                queue.pop_front();
+                vc0 = std::min(vc0, cc);
+                vc1 = std::max(vc1, cc);
+                vr0 = std::min(vr0, cr);
+                vr1 = std::max(vr1, cr);
+                for (std::size_t side = 0; side < side_x.size(); ++side) {
+                    const std::int64_t nc = cc + side_x[side], nr = cr + side_y[side];
+                    if (nc < c0 || nc > c1 || nr < r0 || nr > r1) continue;
+                    const std::size_t v_idx = visit_idx(nc, nr);
+                    if (visited[v_idx]) continue;
+                    const std::size_t at = grid_.index(nc, nr);
+                    if (owner[at] != unowned || rail.sensed[at] == 0) continue;
+                    if (!inside_outline(outline, grid_.centre(nc, nr))) continue;
+                    visited[v_idx] = 1;
+                    queue.emplace_back(nc, nr);
+                }
+            }
+            for (;;) {
+                std::int64_t bad_c = -1, bad_r = -1;
+                for (std::int64_t r = vr0; r <= vr1 && bad_c < 0; ++r)
+                    for (std::int64_t c = vc0; c <= vc1; ++c)
+                        if (owner[grid_.index(c, r)] != unowned) {
+                            bad_c = c;
+                            bad_r = r;
+                            break;
+                        }
+                if (bad_c < 0) break;
+                std::int64_t best_area = -1;
+                std::int64_t next_c0 = vc0, next_c1 = vc1, next_r0 = vr0, next_r1 = vr1;
+                const auto try_trim = [&](std::int64_t nc0, std::int64_t nc1, std::int64_t nr0, std::int64_t nr1) {
+                    if (nc0 > sc || nc1 < sc || nr0 > sr || nr1 < sr) return;
+                    const std::int64_t area = (nc1 - nc0 + 1) * (nr1 - nr0 + 1);
+                    if (area > best_area) {
+                        best_area = area;
+                        next_c0 = nc0;
+                        next_c1 = nc1;
+                        next_r0 = nr0;
+                        next_r1 = nr1;
+                    }
+                };
+                if (bad_c < sc) try_trim(bad_c + 1, vc1, vr0, vr1);
+                if (bad_c > sc) try_trim(vc0, bad_c - 1, vr0, vr1);
+                if (bad_r < sr) try_trim(vc0, vc1, bad_r + 1, vr1);
+                if (bad_r > sr) try_trim(vc0, vc1, vr0, bad_r - 1);
+                if (best_area < 0) break;
+                vc0 = next_c0;
+                vc1 = next_c1;
+                vr0 = next_r0;
+                vr1 = next_r1;
+            }
+            const Point p0 = grid_.corner(vc0, vr0);
+            const Point p1 = grid_.corner(vc1 + 1, vr1 + 1);
+            const Box void_box{
+                std::max(board_.outline.x0, p0.x),
+                std::max(board_.outline.y0, p0.y),
+                std::min(board_.outline.x1, p1.x),
+                std::min(board_.outline.y1, p1.y),
+            };
+            if (void_box.x1 > void_box.x0 && void_box.y1 > void_box.y0 &&
+                std::find(voids.begin(), voids.end(), void_box) == voids.end()) {
+                voids.push_back(void_box);
+            }
+        }
+    }
+
     bool judge_incremental(PowerPlan& plan, const std::vector<int>& owner, std::vector<std::vector<std::size_t>>& necks, const std::vector<char>& diff_rails, const PowerPlan& base_plan,
                            const std::vector<std::vector<std::size_t>>& base_necks, const JudgeCache& base_cache, JudgeCache* cache_out) const {
         const Layer& base = board_.rules.layers[layer_];
-        if (base.copper <= 0) return false;
+        if (base.copper <= 0 || plan.voids != base_plan.voids) return false;
         std::vector<std::optional<Box>> region_bounds(rails_.size());
         for (const Region& reg : plan.regions) {
             if (reg.outline.empty()) continue;
@@ -2814,6 +2938,7 @@ private:
         Layer& on = probe.rules.layers[layer_];
         on.kind = LayerKind::plane;
         on.regions = std::move(sub_regions);
+        on.voids.insert(on.voids.end(), plan.voids.begin(), plan.voids.end());
         on.plane_net = on.regions.front().net;
         const PlaneGrid grid(on, probe.outline);
         const Islands islands(probe, layer_, sub_drilled);
@@ -3238,6 +3363,7 @@ private:
         Layer& on = probe.rules.layers[layer_];
         on.kind = LayerKind::plane;
         on.regions = plan.regions;
+        on.voids.insert(on.voids.end(), plan.voids.begin(), plan.voids.end());
         on.plane_net = plan.regions.empty() ? no_net : plan.regions.front().net;
         const PlaneGrid grid(on, probe.outline);
         const Islands islands(probe, layer_, site_.drilled);
@@ -3745,6 +3871,7 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
         Layer& on = probe.rules.layers[plan.layer];
         on.kind = LayerKind::plane;
         on.regions = plan.regions;
+        on.voids.insert(on.voids.end(), plan.voids.begin(), plan.voids.end());
         on.plane_net = plan.regions.empty() ? no_net : plan.regions.front().net;
         planned_layers.push_back(plan.layer);
         for (const PinDrop& drop : plan.drops) dropped_pin_names.insert(drop.pin);
@@ -3790,6 +3917,54 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
             if (item.kind != ItemKind::keepout && item.net != no_net && (item.kind == ItemKind::pad || !item.sense)) base_joined.push_back(&item);
         const std::vector<PourLoad> base_loads = pour_loads(probe, base_joined);
         std::map<std::string, std::vector<Point>> added_drop_vias;
+        std::set<std::string> tap_targets;
+        for (const auto& [sense_owner, target_owner] : board.taps) tap_targets.insert(target_owner);
+        std::vector<const Item*> sense_target_pads;
+        for (const Item& item : board.fixed)
+            if (item.kind == ItemKind::pad && tap_targets.count(item.owner) != 0) sense_target_pads.push_back(&item);
+        std::map<std::string, std::vector<std::size_t>> dense_smd_parts, dense_all_parts;
+        for (std::size_t id = 0; id < board.fixed.size(); ++id) {
+            const Item& item = board.fixed[id];
+            if (item.kind != ItemKind::pad) continue;
+            const std::string part = item.owner.substr(0, item.owner.find('.'));
+            dense_all_parts[part].push_back(id);
+            if (item.first == item.last) dense_smd_parts[part].push_back(id);
+        }
+        std::vector<Box> crowded_guard_boxes;
+        for (const auto& [name, ids] : dense_smd_parts) {
+            if (ids.size() < static_cast<std::size_t>(constants::dense_pins.value)) continue;
+            double middle_x = 0.0, middle_y = 0.0;
+            const std::vector<std::size_t>& all = dense_all_parts.at(name);
+            for (const std::size_t id : all) {
+                middle_x += static_cast<double>(centre_of(board.fixed[id]).x);
+                middle_y += static_cast<double>(centre_of(board.fixed[id]).y);
+            }
+            middle_x /= static_cast<double>(all.size());
+            middle_y /= static_cast<double>(all.size());
+            for (const std::size_t id : ids) {
+                const Item& pad = board.fixed[id];
+                if (pad.net == no_net) continue;
+                const Box bound = pad.shape.bound();
+                const Nm wide = bound.x1 - bound.x0, tall = bound.y1 - bound.y0;
+                if (wide == tall) continue;
+                const NetClass& pad_class = board.rules.classes[board.nets[static_cast<std::size_t>(pad.net)].net_class];
+                bool crowded = false;
+                for (const std::size_t other : ids)
+                    if (other != id && !apart(pad.shape, board.fixed[other].shape, pad_class.track + 2 * pad_class.clearance)) {
+                        crowded = true;
+                        break;
+                    }
+                if (!crowded) continue;
+                const Point centre = centre_of(pad);
+                const bool long_x = wide > tall;
+                const Nm sign = (long_x ? static_cast<double>(centre.x) >= middle_x : static_cast<double>(centre.y) >= middle_y) ? Nm{1} : Nm{-1};
+                const Nm length = long_x ? wide : tall;
+                const Nm reach = length / 2 + board.rules.vias[pad_class.via].pad + pad_class.clearance;
+                const Point exit_end = long_x ? Point{centre.x + sign * reach, centre.y} : Point{centre.x, centre.y + sign * reach};
+                const Nm pad_expand = pad_class.track / 2 + pad_class.clearance;
+                crowded_guard_boxes.push_back(layout::grown(layout::spanning(centre, exit_end), pad_expand));
+            }
+        }
         for (const auto& split_entry : split_layers) {
             const int net = split_entry.first;
             const std::vector<std::size_t>& layers_of_net = split_entry.second;
@@ -4189,6 +4364,9 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                 for (const Item* p : load.pads)
                     if (p->first == p->last) undropped_heavy_smd_pads.push_back(p);
             }
+            for (const Item* p : sense_target_pads)
+                if (std::find(undropped_heavy_smd_pads.begin(), undropped_heavy_smd_pads.end(), p) == undropped_heavy_smd_pads.end())
+                    undropped_heavy_smd_pads.push_back(p);
             std::optional<Box> overlap_bound;
             for (const std::size_t layer : layers_of_net) {
                 std::optional<Box> layer_bound;
@@ -4249,6 +4427,14 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                     if (islands_ok) overlap_spots.push_back(pt);
                 }
             if (overlap_spots.empty()) continue;
+            std::vector<Point> preferred_spots, fallback_spots;
+            for (const Point pt : overlap_spots) {
+                const bool guarded = std::any_of(crowded_guard_boxes.begin(), crowded_guard_boxes.end(), [&](const Box& b) {
+                    return pt.x >= b.x0 && pt.x <= b.x1 && pt.y >= b.y0 && pt.y <= b.y1;
+                });
+                (guarded ? fallback_spots : preferred_spots).push_back(pt);
+            }
+            const std::vector<Point>& candidate_spots = !preferred_spots.empty() ? preferred_spots : fallback_spots;
             const Nm vip_inset_nm = static_cast<Nm>(constants::vip_edge_inset.value);
             std::vector<Point> placed_stitches;
             const auto try_stitch = [&](Point spot, Nm min_stitch_gap, Nm vip_inset) -> bool {
@@ -4293,8 +4479,8 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                         anchor_box = anchor_box ? layout::united(*anchor_box, pad->shape.bound()) : pad->shape.bound();
                 if (!anchor_box) continue;
                 std::vector<std::pair<Nm, Point>> ordered;
-                ordered.reserve(overlap_spots.size());
-                for (const Point pt : overlap_spots) ordered.emplace_back(apart_from(pt, *anchor_box), pt);
+                ordered.reserve(candidate_spots.size());
+                for (const Point pt : candidate_spots) ordered.emplace_back(apart_from(pt, *anchor_box), pt);
                 const std::size_t first_batch = std::min(ordered.size(), std::max(want * static_cast<std::size_t>(stitch_load_sort_mult.value), static_cast<std::size_t>(stitch_sort_batch.value)));
                 std::partial_sort(ordered.begin(), ordered.begin() + static_cast<std::ptrdiff_t>(first_batch), ordered.end(), stitch_spot_less);
                 std::size_t sorted_count = first_batch;
@@ -4314,8 +4500,8 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                     }
                 }
             }
-            Box spot_box{overlap_spots.front().x, overlap_spots.front().y, overlap_spots.front().x, overlap_spots.front().y};
-            for (const Point pt : overlap_spots) spot_box = layout::united(spot_box, Box{pt.x, pt.y, pt.x, pt.y});
+            Box spot_box{candidate_spots.front().x, candidate_spots.front().y, candidate_spots.front().x, candidate_spots.front().y};
+            for (const Point pt : candidate_spots) spot_box = layout::united(spot_box, Box{pt.x, pt.y, pt.x, pt.y});
             const Nm span_x = spot_box.x1 - spot_box.x0, span_y = spot_box.y1 - spot_box.y0;
             const Nm span = std::max(span_x, span_y);
             const Nm corridor_step = static_cast<Nm>(constants::stitch_corridor_step.value);
@@ -4329,8 +4515,8 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                                                 : spot_box.y0 + span_y * static_cast<Nm>(k) / static_cast<Nm>(target + 1);
                     const Point ideal = along_x ? Point{major_at, minor_mid} : Point{minor_mid, major_at};
                     std::vector<std::pair<Nm, Point>> ordered;
-                    ordered.reserve(overlap_spots.size());
-                    for (const Point pt : overlap_spots) ordered.emplace_back(spacing(pt, ideal), pt);
+                    ordered.reserve(candidate_spots.size());
+                    for (const Point pt : candidate_spots) ordered.emplace_back(spacing(pt, ideal), pt);
                     const std::size_t first_batch = std::min(ordered.size(), static_cast<std::size_t>(stitch_sort_batch.value));
                     std::partial_sort(ordered.begin(), ordered.begin() + static_cast<std::ptrdiff_t>(first_batch), ordered.end(), stitch_spot_less);
                     std::size_t sorted_count = first_batch;

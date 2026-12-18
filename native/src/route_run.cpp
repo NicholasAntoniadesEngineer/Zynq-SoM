@@ -1032,6 +1032,7 @@ private:
         SearchSetup search = search_;
         if (!keep.sense.empty()) {
             search.off_plane = true;
+            search.guide = nullptr;
             search.sense = keep.sense;
         }
         const bool drop = state.job.plane && keep.sense.empty();
@@ -1322,6 +1323,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 for (const std::size_t index : order) {
                     SearchSetup own = setup.search;
                     own.off_plane = true;
+                    own.guide = nullptr;
                     own.sense = world.item(job.terminals[index].items.front()).owner;
                     SearchResult found;
                     std::vector<std::size_t> added;
@@ -1588,6 +1590,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 SearchSetup s = base_s;
                 s.surface = true;
                 s.off_plane = true;
+                s.guide = nullptr;
                 if (narrow) s.narrowest = true;
                 const SearchResult found = find_path(world, s, job.net, src, dst);
                 opened += found.opened;
@@ -2398,6 +2401,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 for (const std::size_t index : order) {
                     SearchSetup own = setup.search;
                     own.off_plane = true;
+                    own.guide = nullptr;
                     own.sense = world.item(job.terminals[index].items.front()).owner;
                     std::vector<std::size_t> from = job.terminals[index].items;
                     from.insert(from.end(), stubbed[index].begin(), stubbed[index].end());

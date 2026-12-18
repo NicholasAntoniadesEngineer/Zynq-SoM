@@ -2081,6 +2081,179 @@ void caged_recovery_alternate_direction() {
     require(rep.ok(), "caged recovery alternate-direction escape passes verify cleanly: " + rep.summary());
 }
 
+struct MultiLayerSynthPin {
+    std::string ref;
+    std::string pad;
+    std::string net;
+    std::string layer;
+    double x = 0.0;
+    double y = 0.0;
+    double amps = 0.0;
+};
+
+std::string make_multi_layer_synth_board(const std::vector<std::string>& layers, const std::vector<std::string>& nets,
+                                         const std::vector<MultiLayerSynthPin>& pins, const std::vector<SynthKeepout>& keepouts) {
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(4);
+    out << "(kicad_pcb\n\t(version 20241229)\n\t(layers\n";
+    for (std::size_t idx = 0; idx < layers.size(); ++idx)
+        out << "\t\t(" << (idx + 1 == layers.size() ? std::size_t{31} : idx) << " \"" << layers[idx] << "\" signal)\n";
+    out << "\t\t(25 \"Edge.Cuts\" user)\n\t)\n\t(setup\n\t\t(stackup\n";
+    for (std::size_t idx = 0; idx < layers.size(); ++idx) {
+        out << "\t\t\t(layer \"" << layers[idx] << "\" (type \"copper\") (thickness "
+            << (idx == 0 || idx + 1 == layers.size() ? "0.035" : "0.0175") << "))\n";
+        if (idx + 1 < layers.size()) out << "\t\t\t(layer \"dielectric " << idx + 1 << "\" (type \"core\") (thickness 0.2))\n";
+    }
+    out << "\t\t)\n\t)\n\t(net 0 \"\")\n";
+    for (std::size_t idx = 0; idx < nets.size(); ++idx) out << "\t(net " << (idx + 1) << " \"" << nets[idx] << "\")\n";
+    out << "\t(gr_rect (start 0 0) (end 40 30) (layer \"Edge.Cuts\"))\n";
+    for (const MultiLayerSynthPin& p : pins) {
+        const std::size_t num = static_cast<std::size_t>(std::find(nets.begin(), nets.end(), p.net) - nets.begin()) + 1;
+        out << "\t(footprint \"sample:pin\"\n\t\t(layer \"" << p.layer << "\")\n\t\t(at " << p.x << " " << p.y << ")\n\t\t(property \"Reference\" \"" << p.ref
+            << "\")\n\t\t(pad \"" << p.pad << "\" smd rect (at 0 0) (size 0.8 0.8) (layers \"" << p.layer << "\") (net " << num << " \"" << p.net << "\"))\n\t)\n";
+    }
+    for (std::size_t idx = 0; idx < keepouts.size(); ++idx) {
+        const SynthKeepout& k = keepouts[idx];
+        out << "\t(zone\n\t\t(net 0)\n\t\t(net_name \"\")\n\t\t(layer \"" << k.layer << "\")\n\t\t(name \"ko_" << idx
+            << "\")\n\t\t(keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed))\n"
+            << "\t\t(polygon\n\t\t\t(pts (xy " << k.x0 << " " << k.y0 << ") (xy " << k.x1 << " " << k.y0 << ") (xy " << k.x1 << " " << k.y1
+            << ") (xy " << k.x0 << " " << k.y1 << "))\n\t\t)\n\t)\n";
+    }
+    out << "\t(zone\n\t\t(net 1)\n\t\t(net_name \"GND\")\n\t\t(layer \"In1.Cu\")\n\t\t(connect_pads\n\t\t\t(clearance 0.2)\n\t\t)\n"
+        << "\t\t(fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3))\n"
+        << "\t\t(polygon\n\t\t\t(pts (xy 0 0) (xy 40 0) (xy 40 30) (xy 0 30))\n\t\t)\n\t)\n";
+    out << ")\n";
+    return out.str();
+}
+
+void interior_sense_pin_pour_void_allows_off_plane_sense_via() {
+    const std::vector<std::string> layers{"F.Cu", "In1.Cu", "In2.Cu", "In3.Cu", "In4.Cu", "B.Cu"};
+    const std::vector<std::string> nets{"GND", "RAIL"};
+    const std::vector<MultiLayerSynthPin> pins{
+        {"F1", "1", "RAIL", "F.Cu", 6.0, 15.0, 2.0},
+        {"L1", "1", "RAIL", "F.Cu", 34.0, 13.0, -1.0},
+        {"L2", "1", "RAIL", "F.Cu", 34.0, 17.0, -1.0},
+        {"U1", "2", "RAIL", "B.Cu", 20.0, 15.0, 0.0},
+        {"R1", "2", "RAIL", "F.Cu", 20.0, 12.0, 0.0},
+        {"Z1", "1", "GND", "F.Cu", 4.0, 26.0, 0.0},
+        {"Z2", "1", "GND", "F.Cu", 36.0, 26.0, 0.0},
+    };
+    const std::string text = make_multi_layer_synth_board(layers, nets, pins, {});
+    const schgen::JsonNode project = make_synth_project({"RAIL"});
+    RunSetup setup;
+    setup.search.pitch = 250000;
+    setup.search.budget = 25000;
+    setup.passes = 2;
+    setup.orders = 1;
+    setup.pad_vias = false;
+    setup.references = {"GND"};
+    setup.pin_current = {{"F1.1", 2.0}, {"L1.1", -1.0}, {"L2.1", -1.0}};
+    setup.taps = {{"U1.2", "R1.2"}};
+
+    Board board = board_from_pcb(schgen::sexpr_loads(text), project);
+    keep_to_layers(board, setup);
+    state_currents(board, setup.pin_current);
+    state_references(board, setup.references);
+    const World world(board);
+    const PowerPlan plan = plan_power(world, 3, {1}, static_cast<Nm>(constants::power_cell.value), power_variant(0), PlanRules{200000, 300000, false});
+    require(!plan.voids.empty(), "plan_power emits pour void around interior B.Cu sense pin U1.2");
+
+    const RailPours poured = pour_rails(text, project, {"In3.Cu"}, "POWER", setup, 1, 1);
+    require(poured.ample && poured.ready && poured.ready->ready(),
+            "6-layer interior sense pin board pours and routes cleanly: " + poured.report);
+    require(poured.board_text.find("(copperpour not_allowed)") != std::string::npos,
+            "with_regions emits copperpour not_allowed keepout zone");
+    require(poured.board_text.find("(tracks allowed)") != std::string::npos &&
+                poured.board_text.find("(vias allowed)") != std::string::npos,
+            "with_regions emits tracks allowed and vias allowed on sense void");
+    require(poured.board_text.find("(name \"sense_void\")") != std::string::npos,
+            "with_regions emits sense_void keepout zone name");
+
+    const Board reloaded = board_from_pcb(schgen::sexpr_loads(poured.board_text), project);
+    require(!reloaded.rules.layers[3].voids.empty(), "board_from_pcb reloads sense_void into Layer::voids");
+    require(!reloaded.rules.layers[3].meets(1, {20 * fixture::unit, 15 * fixture::unit}, 200000),
+            "Layer::meets returns false at interior sense pin U1.2 inside sense_void");
+
+    std::size_t sensed_vias = 0;
+    for (const Item& item : reloaded.fixed) {
+        if (item.kind == ItemKind::via && item.net == 1 && item.owner == planned_sense) ++sensed_vias;
+    }
+    require(sensed_vias == 1, "sense track U1.2 -> R1.2 routes cleanly with 1 local via, saw " + std::to_string(sensed_vias));
+}
+
+void held_corridors_protects_single_layer_net_and_accumulates_witnesses() {
+    const std::vector<std::string> layers{"F.Cu", "In1.Cu", "In2.Cu", "B.Cu"};
+    const std::vector<std::string> nets{"GND", "OFF_RAIL", "PWR_MAIN", "SIG_1L"};
+    const std::vector<MultiLayerSynthPin> pins{
+        {"U1", "1", "OFF_RAIL", "F.Cu", 15.0, 15.0, -1.0},
+        {"U1", "2", "SIG_1L", "F.Cu", 16.5, 15.0, 0.0},
+        {"S1", "1", "OFF_RAIL", "F.Cu", 25.0, 15.0, 1.0},
+        {"J1", "1", "SIG_1L", "F.Cu", 16.5, 22.0, 0.0},
+        {"P1", "1", "PWR_MAIN", "F.Cu", 5.0, 6.0, 2.0},
+        {"P2", "1", "PWR_MAIN", "F.Cu", 35.0, 6.0, -1.0},
+        {"P3", "1", "PWR_MAIN", "F.Cu", 35.0, 9.0, -1.0},
+        {"Z1", "1", "GND", "F.Cu", 4.0, 26.0, 0.0},
+        {"Z2", "1", "GND", "F.Cu", 36.0, 26.0, 0.0},
+    };
+    const std::vector<SynthKeepout> keepouts{
+        {"F.Cu", 15.7, 13.5, 17.3, 14.3},
+        {"F.Cu", 17.3, 13.5, 18.2, 16.5},
+    };
+    const std::string text = make_multi_layer_synth_board(layers, nets, pins, keepouts);
+    const schgen::JsonNode project = make_synth_project({"OFF_RAIL", "PWR_MAIN"});
+    RunSetup setup;
+    setup.search.pitch = 250000;
+    setup.search.budget = 25000;
+    setup.passes = 2;
+    setup.orders = 1;
+    setup.pad_vias = false;
+    setup.references = {"GND"};
+    setup.net_layers["SIG_1L"] = {"F.Cu"};
+    setup.pin_current = {{"U1.1", -1.0}, {"S1.1", 1.0}, {"P1.1", 2.0}, {"P2.1", -1.0}, {"P3.1", -1.0}};
+
+    const RailPours poured = pour_rails(text, project, {"In2.Cu"}, "POWER", setup, 1, 1);
+    require(poured.ample && poured.ready && poured.ready->ready(),
+            "single-layer net sharing IC with off-plane rail stays ready: " + poured.report);
+    require(poured.ready->shut.empty(),
+            "pour_rails leaves 0 shut pins on round 0 with proactive single-layer protection");
+}
+
+void pour_rails_moves_poured_rail_on_planned_only_sense_refusal() {
+    const std::vector<std::string> layers{"F.Cu", "In1.Cu", "In2.Cu", "B.Cu"};
+    const std::vector<std::string> nets{"GND", "R_SENSE"};
+    const std::vector<MultiLayerSynthPin> pins{
+        {"S1", "1", "R_SENSE", "F.Cu", 6.0, 15.0, 1.6},
+        {"D1", "1", "R_SENSE", "F.Cu", 24.0, 15.0, -0.8},
+        {"D2", "1", "R_SENSE", "F.Cu", 34.0, 15.0, -0.8},
+        {"U1", "2", "R_SENSE", "B.Cu", 15.0, 15.0, 0.0},
+        {"Z1", "1", "GND", "F.Cu", 4.0, 26.0, 0.0},
+        {"Z2", "1", "GND", "F.Cu", 36.0, 26.0, 0.0},
+    };
+    const std::vector<SynthKeepout> keepouts{
+        {"F.Cu", 19.0, 0.0, 20.5, 30.0},
+        {"B.Cu", 13.0, 0.0, 28.0, 13.0},
+        {"B.Cu", 13.0, 17.0, 28.0, 30.0},
+        {"B.Cu", 26.0, 0.0, 28.0, 30.0},
+    };
+    const std::string text = make_multi_layer_synth_board(layers, nets, pins, keepouts);
+    const schgen::JsonNode project = make_synth_project({"R_SENSE"});
+    RunSetup setup;
+    setup.search.pitch = 250000;
+    setup.search.budget = 25000;
+    setup.passes = 2;
+    setup.orders = 1;
+    setup.pad_vias = false;
+    setup.references = {"GND"};
+    setup.pin_current = {{"S1.1", 1.6}, {"D1.1", -0.8}, {"D2.1", -0.8}};
+    setup.taps = {{"U1.2", "D1.1"}};
+
+    const RailPours poured = pour_rails(text, project, {"In2.Cu"}, "POWER", setup, 1, 1);
+    require(poured.report.find("R_SENSE (sweep 0)") != std::string::npos,
+            "poured rail R_SENSE is moved to outer copper after planned-only sense refusal: " + poured.report);
+    require(poured.ample && poured.ready && poured.ready->ready(),
+            "after moving R_SENSE to outer copper, sweep 1 succeeds cleanly: " + poured.report);
+}
+
 }
 
 int main() {
@@ -2122,6 +2295,9 @@ int main() {
         exit_stub_turned_in_respects_pour_guard();
         cleanup_per_net_bisect_and_post_weld_heal();
         caged_recovery_alternate_direction();
+        interior_sense_pin_pour_void_allows_off_plane_sense_via();
+        held_corridors_protects_single_layer_net_and_accumulates_witnesses();
+        pour_rails_moves_poured_rail_on_planned_only_sense_refusal();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

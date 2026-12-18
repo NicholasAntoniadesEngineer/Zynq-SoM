@@ -612,7 +612,7 @@ public:
         index_lanes();
         cross_ = static_cast<Nm>(constants::cross_length.value) * straight / setup.pitch;
         ride_ = static_cast<Nm>(constants::ride_length.value) * straight / setup.pitch;
-        way_ = setup.guide == nullptr ? nullptr : setup.guide->way_of(net);
+        way_ = (setup.guide == nullptr || setup.off_plane) ? nullptr : setup.guide->way_of(net);
         turn_ = setup.turn * straight / setup.pitch;
         via_ = setup.via * straight / setup.pitch;
         single_via_rev_ = static_cast<std::int64_t>(std::llround(single_via_reversal_penalty.value)) * straight / setup.pitch;
@@ -3413,11 +3413,11 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
         span = layout::united(span, targets.back());
     }
     if (starts.empty() || (!spot && wanted.empty())) return engine.result(std::nullopt);
-    if (setup.guide != nullptr)
+    if (setup.guide != nullptr && !setup.off_plane)
         if (const std::optional<Box> way = setup.guide->extent_of(net)) span = layout::united(span, *way);
     const auto goal = [&](const Cell& cell) { return wanted.count(cell_key(cell)) != 0; };
     std::vector<double> field;
-    if (setup.guide != nullptr)
+    if (setup.guide != nullptr && !setup.off_plane)
         if (const std::vector<std::uint32_t>* way = setup.guide->way_of(net)) {
             const Board& board = world.board();
             std::vector<char> usable;

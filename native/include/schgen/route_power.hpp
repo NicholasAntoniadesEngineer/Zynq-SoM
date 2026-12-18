@@ -183,6 +183,7 @@ struct PowerPlan {
     std::vector<std::size_t> disputed;
     std::vector<std::pair<int, int>> pushes = {};
     std::vector<PinDrop> drops = {};
+    std::vector<Box> voids = {};
     std::string summary(const Board& board) const;
     bool ample() const;
 };
