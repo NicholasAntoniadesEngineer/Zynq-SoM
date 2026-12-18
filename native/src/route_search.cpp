@@ -691,7 +691,8 @@ public:
     bool shunned(const Item& probe) const {
         for (const std::size_t id : shunned_) {
             const Item& item = world_.item(id);
-            if (item.first <= probe.last && probe.first <= item.last && !apart(probe.shape, item.shape, clearance_)) return true;
+            const Nm gap = (item.net == net_ && !item.sense && setup_.sense.empty()) ? Nm{0} : clearance_;
+            if (item.first <= probe.last && probe.first <= item.last && !apart(probe.shape, item.shape, gap)) return true;
         }
         return false;
     }

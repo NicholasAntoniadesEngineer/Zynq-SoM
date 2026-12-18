@@ -1465,6 +1465,33 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 pick_fed += fed_of[member];
                 pick_drawn += drawn_of[member];
             }
+            const bool pick_needs_feed = both_sides && balanced && pick_drawn > 0.0 && pick_fed == 0.0;
+            const bool pick_needs_draw = both_sides && balanced && pick_fed > 0.0 && pick_drawn == 0.0;
+            const auto collect_anchors = [&](const std::unordered_set<std::size_t>& pool, std::size_t* term_count) {
+                std::vector<std::size_t> anchors;
+                if (term_count) *term_count = 0;
+                for (std::size_t t = 0; t < job.terminals.size(); ++t) {
+                    if (!connected[t]) continue;
+                    const bool ok_term = pick_needs_feed ? (fed_of[t] > 0.0)
+                                       : pick_needs_draw ? (drawn_of[t] > 0.0)
+                                                         : (carried[t] > 0.0);
+                    if (!ok_term) continue;
+                    bool any_present = false;
+                    for (const std::size_t id : job.terminals[t].items) {
+                        if (pool.count(id) != 0) {
+                            anchors.push_back(id);
+                            any_present = true;
+                        }
+                    }
+                    if (any_present && term_count) ++(*term_count);
+                }
+                if (anchors.empty() && root < job.terminals.size()) {
+                    for (const std::size_t id : job.terminals[root].items) {
+                        if (pool.count(id) != 0) anchors.push_back(id);
+                    }
+                }
+                return anchors;
+            };
             std::map<std::tuple<std::size_t, std::size_t, std::int64_t>, std::vector<std::size_t>> goals_cache;
             const auto goals_for = [&](double req_amps) -> std::vector<std::size_t> {
                 if (req_amps <= 0.0) return tree;
@@ -1479,41 +1506,86 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     for (const std::size_t id : tree) {
                         if (world.present(id)) {
                             const Item& it = world.item(id);
-                            if (it.net == job.net && !it.sense) tree_set.insert(id);
+                            if (it.net == job.net && it.kind != ItemKind::keepout && !it.sense) tree_set.insert(id);
                         }
                     }
                     if (tree_set.empty()) return tree;
                     const Board& gb = world.board();
                     const Nm default_drill = gb.rules.vias[gb.rules.classes[net_entry.net_class].via].drill;
-                    const bool pick_needs_feed = both_sides && balanced && pick_drawn > 0.0 && pick_fed == 0.0;
-                    const bool pick_needs_draw = both_sides && balanced && pick_fed > 0.0 && pick_drawn == 0.0;
-                    std::vector<std::size_t> anchors;
-                    for (std::size_t t = 0; t < job.terminals.size(); ++t) {
-                        if (!connected[t]) continue;
-                        const bool ok_term = pick_needs_feed ? (fed_of[t] > 0.0)
-                                           : pick_needs_draw ? (drawn_of[t] > 0.0)
-                                                             : (carried[t] > 0.0);
-                        if (!ok_term) continue;
-                        for (const std::size_t id : job.terminals[t].items) {
-                            if (tree_set.count(id) != 0) anchors.push_back(id);
-                        }
-                    }
-                    if (anchors.empty() && root < job.terminals.size()) {
-                        for (const std::size_t id : job.terminals[root].items) {
-                            if (tree_set.count(id) != 0) anchors.push_back(id);
-                        }
-                    }
+                    std::size_t anchor_terms = 0;
+                    const std::vector<std::size_t> anchors = collect_anchors(tree_set, &anchor_terms);
                     if (anchors.empty()) return tree;
-                    const auto is_capable_nonvia = [&](const Item& it) {
+                    const bool use_existing = (pick_needs_feed || pick_needs_draw) && anchor_terms == 1 && req_amps > 0.0;
+                    std::unordered_map<std::size_t, double> existing_amps;
+                    if (use_existing) {
+                        std::vector<std::size_t> comp_ids(tree_set.begin(), tree_set.end());
+                        std::sort(comp_ids.begin(), comp_ids.end());
+                        std::unordered_map<std::size_t, std::size_t> comp_slot;
+                        comp_slot.reserve(comp_ids.size());
+                        for (std::size_t i = 0; i < comp_ids.size(); ++i) comp_slot.emplace(comp_ids[i], i);
+                        std::vector<std::vector<std::size_t>> touching_tree(comp_ids.size());
+                        std::vector<BranchNode> tree_nodes;
+                        tree_nodes.reserve(comp_ids.size());
+                        for (std::size_t i = 0; i < comp_ids.size(); ++i) {
+                            const Item& item = world.item(comp_ids[i]);
+                            tree_nodes.push_back(branch_node(gb, item, pads_named(gb, item)));
+                            world.each_meeting(item, [&](std::size_t nb) {
+                                if (nb == comp_ids[i]) return;
+                                const auto sit = comp_slot.find(nb);
+                                if (sit != comp_slot.end()) touching_tree[i].push_back(sit->second);
+                            });
+                        }
+                        std::vector<char> seen_comp(comp_ids.size(), 0);
+                        for (std::size_t seed = 0; seed < comp_ids.size(); ++seed) {
+                            if (seen_comp[seed]) continue;
+                            std::vector<std::size_t> comp{seed};
+                            seen_comp[seed] = 1;
+                            for (std::size_t head = 0; head < comp.size(); ++head) {
+                                for (const std::size_t nb : touching_tree[comp[head]]) {
+                                    if (!seen_comp[nb]) {
+                                        seen_comp[nb] = 1;
+                                        comp.push_back(nb);
+                                    }
+                                }
+                            }
+                            std::vector<BranchNode> sub_nodes;
+                            sub_nodes.reserve(comp.size());
+                            bool has_current = false;
+                            for (const std::size_t idx : comp) {
+                                sub_nodes.push_back(tree_nodes[idx]);
+                                if (tree_nodes[idx].fed > 0.0 || tree_nodes[idx].drawn > 0.0) has_current = true;
+                            }
+                            if (!has_current) continue;
+                            std::vector<std::size_t> local_of(comp_ids.size(), comp.size());
+                            for (std::size_t i = 0; i < comp.size(); ++i) local_of[comp[i]] = i;
+                            std::vector<std::vector<std::size_t>> sub_touching(comp.size());
+                            for (std::size_t i = 0; i < comp.size(); ++i) {
+                                for (const std::size_t nb : touching_tree[comp[i]]) {
+                                    if (local_of[nb] < comp.size()) sub_touching[i].push_back(local_of[nb]);
+                                }
+                            }
+                            const std::vector<double> amps = branch_amps(sub_nodes, sub_touching, BranchCluster::growing);
+                            for (std::size_t i = 0; i < comp.size(); ++i) {
+                                existing_amps[comp_ids[comp[i]]] = amps[i];
+                            }
+                        }
+                    }
+                    const auto wire_req = [&](std::size_t id) -> double {
+                        if (!use_existing) return req_amps;
+                        const auto it = existing_amps.find(id);
+                        const double cur_a = it != existing_amps.end() ? it->second : 0.0;
+                        return std::min(whole, req_amps + cur_a);
+                    };
+                    const auto is_capable_nonvia = [&](std::size_t id, const Item& it) {
                         if (it.kind == ItemKind::pad) return true;
-                        if (it.kind == ItemKind::track) return 2 * it.shape.radius >= carry_width(gb, it, req_amps);
+                        if (it.kind == ItemKind::track) return 2 * it.shape.radius >= carry_width(gb, it, wire_req(id));
                         return false;
                     };
                     std::vector<std::size_t> nonvia_ids;
                     std::unordered_map<std::size_t, std::size_t> nonvia_idx;
                     for (const std::size_t id : tree_set) {
                         const Item& it = world.item(id);
-                        if (is_capable_nonvia(it)) {
+                        if (is_capable_nonvia(id, it)) {
                             nonvia_idx[id] = nonvia_ids.size();
                             nonvia_ids.push_back(id);
                         }
@@ -1556,7 +1628,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                 const Item& v_it = world.item(v);
                                 if (v_it.kind == ItemKind::via) {
                                     pending_vias.insert(v);
-                                } else if (is_capable_nonvia(v_it)) {
+                                } else if (is_capable_nonvia(v, v_it)) {
                                     admit(v);
                                 }
                             });
@@ -1620,7 +1692,9 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                 const Nm d = vit.drill > 0 ? vit.drill : default_drill;
                                 min_drill = std::min(min_drill, d);
                             }
-                            const std::size_t need = vias_for(req_amps, min_drill);
+                            double group_req = req_amps;
+                            for (const std::size_t idx : uniq) group_req = std::max(group_req, wire_req(infos[idx].id));
+                            const std::size_t need = vias_for(group_req, min_drill);
                             if (uniq.size() >= need) {
                                 for (const std::size_t idx : uniq) admit(infos[idx].id);
                             }
@@ -1846,6 +1920,27 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                     std::find(job.terminals[root].items.begin(), job.terminals[root].items.end(), id) != job.terminals[root].items.end())
                                     continue;
                                 goals_now.erase(std::remove(goals_now.begin(), goals_now.end(), id), goals_now.end());
+                            }
+                        }
+                        if (!goals_now.empty()) {
+                            const std::unordered_set<std::size_t> rem(goals_now.begin(), goals_now.end());
+                            std::vector<std::size_t> bfs_q = collect_anchors(rem, nullptr);
+                            std::unordered_set<std::size_t> kept(bfs_q.begin(), bfs_q.end());
+                            for (std::size_t head = 0; head < bfs_q.size(); ++head) {
+                                const std::size_t cur = bfs_q[head];
+                                if (!world.present(cur)) continue;
+                                world.each_meeting(world.item(cur), [&](std::size_t nb) {
+                                    if (nb == cur || rem.count(nb) == 0 || kept.count(nb) != 0) return;
+                                    const Item& nb_it = world.item(nb);
+                                    if (nb_it.net != job.net || nb_it.sense) return;
+                                    if (kept.insert(nb).second) bfs_q.push_back(nb);
+                                });
+                            }
+                            if (!kept.empty()) {
+                                goals_now.erase(
+                                    std::remove_if(goals_now.begin(), goals_now.end(),
+                                                   [&](std::size_t id) { return kept.count(id) == 0; }),
+                                    goals_now.end());
                             }
                         }
                         const auto shun_item = [&](std::size_t id) {
