@@ -4654,6 +4654,204 @@ void non_bound_signal_soft_split_toll_and_fenced_crossing() {
     }
 }
 
+void girth_quantizes_to_current_cell_and_shy_triple_junction_relief() {
+    using namespace fixture;
+    const int gnd = 0, v_main = 1, v_top = 2, v_bot = 3;
+    const std::size_t rear = four_layers - 1;
+    const double main_amps = 2.054;
+    const Nm main_need = width_for(main_amps, inner_copper, true);
+    const Nm step_cell = static_cast<Nm>(constants::current_cell.value);
+    require(main_need > 42 * step_cell && main_need < 43 * step_cell,
+            "2.054 A on 0.5 oz inner copper must need between 4.2 mm and 4.3 mm (quantizes up to 4.3 mm)");
+
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0},
+        {"POWER", power_width, power_clear, 0},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.references = {gnd};
+    board.nets = {{"GND", 1}, {"VMAIN", 1}, {"VTOP", 1}, {"VBOT", 1}};
+
+    board.fixed.push_back(rect_pad(v_main, {4 * unit, 8 * unit}, heavy_pad_half, heavy_pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(v_main, {20 * unit, 8 * unit}, heavy_pad_half, heavy_pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(v_top, {9 * unit, 3 * unit}, pad_half, pad_half, "U3.1", 0));
+    board.fixed.push_back(rect_pad(v_top, {15 * unit, 3 * unit}, pad_half, pad_half, "U3.2", 0));
+    board.fixed.push_back(rect_pad(v_top, {12 * unit, 52 * unit / 10}, pad_half, pad_half, "U3.3", 0));
+    board.fixed.push_back(rect_pad(v_bot, {9 * unit, 13 * unit}, pad_half, pad_half, "U4.1", 0));
+    board.fixed.push_back(rect_pad(v_bot, {15 * unit, 13 * unit}, pad_half, pad_half, "U4.2", 0));
+    board.fixed.push_back(rect_pad(v_bot, {12 * unit, 108 * unit / 10}, pad_half, pad_half, "U4.3", 0));
+    board.pin_current["U1.1"] = main_amps;
+    board.pin_current["U2.1"] = -main_amps;
+    board.pin_current["U3.1"] = small_amps;
+    board.pin_current["U3.2"] = -small_amps;
+    board.pin_current["U4.1"] = small_amps;
+    board.pin_current["U4.2"] = -small_amps;
+    board.validate();
+
+    const Nm cell = static_cast<Nm>(constants::power_cell.value);
+    const Nm least_pour = 300000;
+    const World world(board);
+    const PowerPlan plan = plan_power(world, 2, {v_main, v_top, v_bot}, cell, power_variant(0), PlanRules{power_clear, least_pour, true});
+    require(plan.ample(), "pinched rail at triple junction must reach ample() == true: " + plan.summary(board));
+
+    Board check_board = board;
+    check_board.rules.layers[2].kind = LayerKind::plane;
+    check_board.rules.layers[2].regions = plan.regions;
+    check_board.rules.layers[2].plane_net = v_main;
+    for (const Item& item : drop_items(board, plan.drops)) check_board.fixed.push_back(item);
+    check_board.validate();
+    std::vector<const Item*> drilled;
+    std::vector<const Item*> from_drills, to_drills;
+    for (const Item& item : check_board.fixed) {
+        if (item.kind != ItemKind::keepout && (item.drill > 0 || item.first != item.last)) drilled.push_back(&item);
+        if (item.net == v_main && (item.kind == ItemKind::via || (item.kind == ItemKind::pad && item.first != item.last))) {
+            const Point c{(item.shape.bound().x0 + item.shape.bound().x1) / 2, (item.shape.bound().y0 + item.shape.bound().y1) / 2};
+            if (c.x < 12 * unit) from_drills.push_back(&item);
+            else to_drills.push_back(&item);
+        }
+    }
+    if (!from_drills.empty() && !to_drills.empty()) {
+        const Islands isl(check_board, 2, drilled);
+        const std::vector<std::size_t> under = isl.under(*from_drills.front());
+        require(!under.empty(), "VMAIN source drill must land on planned In2.Cu island");
+        const Nm measured = isl.width_between(under.front(), from_drills, to_drills, main_need);
+        require(measured >= 43 * step_cell, "measured width across triple junction must be >= 4.300 mm, got " + std::to_string(schgen::layout::to_mm(measured)));
+    }
+}
+
+void stitch_split_rails_no_smd_poison_and_opposite_face_drop() {
+    using namespace fixture;
+    const int gnd = 0, vhigh = 1;
+    const std::size_t in3 = 3, in4 = 4, bot8 = 7;
+    const Nm split_w = 36 * unit;
+    const Nm split_h = 20 * unit;
+    const Nm mid_y = split_h / 2;
+    const Nm src_x = 6 * unit;
+    const Nm snk_x = 28 * unit;
+    const double amps_68 = 6.8;
+    const std::size_t needed_vias = vias_for(amps_68, via_drill);
+    const PlanRules rules{power_clear, power_width, true};
+
+    Board board;
+    board.outline = {0, 0, split_w, split_h};
+    const Region gnd_full{gnd, {{0, 0}, {split_w, 0}, {split_w, split_h}, {0, split_h}}, 0, power_clear, power_width, 0};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {gnd_full}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In3.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In4.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In5.Cu", LayerKind::signal, no_net, {}, {}, inner_copper, core_gap},
+        {"In6.Cu", LayerKind::plane, gnd, {gnd_full}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0},
+        {"POWER", power_width, power_clear, 0},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, bot8}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.references = {gnd};
+    board.nets = {{"GND", 1}, {"+VHIGH", 1}};
+
+    board.fixed.push_back(rect_pad(vhigh, {src_x, mid_y}, 9 * unit / 10, 7 * unit / 10, "J1.1", 0));
+    board.fixed.push_back(rect_pad(vhigh, {snk_x, mid_y}, heavy_pad_half, heavy_pad_half, "U1.1", 0));
+    board.pin_current["J1.1"] = amps_68;
+    board.pin_current["U1.1"] = -amps_68;
+
+    const Nm pocket_x0 = src_x - 275 * unit / 100;
+    const Nm pocket_x1 = src_x + 275 * unit / 100;
+    const Nm pocket_y0 = mid_y - 175 * unit / 100;
+    const Nm pocket_y1 = mid_y + 175 * unit / 100;
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 0, 0, rectangle({unit, 5 * unit, pocket_x0, 15 * unit}), 0, "pocket_left", 0});
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 0, 0, rectangle({pocket_x1, 5 * unit, 12 * unit, 15 * unit}), 0, "pocket_right", 0});
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 0, 0, rectangle({pocket_x0, pocket_y1, pocket_x1, 15 * unit}), 0, "pocket_top", 0});
+    board.fixed.push_back(Item{ItemKind::keepout, no_net, 0, 0, rectangle({pocket_x0, 5 * unit, pocket_x1, pocket_y0}), 0, "pocket_bot", 0});
+    board.validate();
+
+    const Region vhigh_full{vhigh, {{unit, unit}, {split_w - unit, unit}, {split_w - unit, split_h - unit}, {unit, split_h - unit}}, 1, power_clear, power_width, 0};
+    PowerPlan p3;
+    p3.layer = in3;
+    p3.regions = {vhigh_full};
+    PowerPlan p4;
+    p4.layer = in4;
+    p4.regions = {vhigh_full};
+
+    const std::map<int, std::vector<std::size_t>> split_layers{{vhigh, {in3, in4}}};
+    const std::map<std::pair<int, std::size_t>, double> rail_shares{{{vhigh, in3}, 0.5}, {{vhigh, in4}, 0.5}};
+    const SplitStitch stitched = stitch_split_rails(board, {p3, p4}, split_layers, rail_shares, rules);
+    require(stitched.findings.empty(), "stitch_split_rails must report zero findings with opposite-face handoff");
+
+    const auto opp_drop = std::find_if(stitched.extra_drops.begin(), stitched.extra_drops.end(), [](const PinDrop& d) { return d.pin == "J1.1"; });
+    require(opp_drop != stitched.extra_drops.end(), "J1.1 boxed in on F.Cu must receive an opposite-face PinDrop in extra_drops");
+    require(opp_drop->face == bot8, "J1.1 opposite-face PinDrop feeder must run on B.Cu");
+    require(opp_drop->pad_face == 0, "J1.1 opposite-face PinDrop pad_face must record F.Cu");
+    require(opp_drop->vias.size() >= 2 * needed_vias, "opposite-face PinDrop must include vias_for(6.8 A) gang vias plus spread vias");
+    require(opp_drop->path.size() >= 2, "opposite-face PinDrop must build B.Cu feeder segments");
+
+    Board check_board = board;
+    check_board.rules.layers[in3].kind = LayerKind::plane;
+    check_board.rules.layers[in3].regions = p3.regions;
+    check_board.rules.layers[in3].plane_net = vhigh;
+    check_board.rules.layers[in4].kind = LayerKind::plane;
+    check_board.rules.layers[in4].regions = p4.regions;
+    check_board.rules.layers[in4].plane_net = vhigh;
+    std::vector<Item> copper = drop_items(check_board, stitched.extra_drops);
+    copper.insert(copper.end(), stitched.stitches.begin(), stitched.stitches.end());
+    const CheckReport report = verify(check_board, copper);
+    require(report.ok(), "opposite-face PinDrop + stitches must pass verify cleanly: " + fault_summary(report));
+    require(report.shorts.empty() && report.clearances.empty() && report.starved.empty() && report.pours.empty(),
+            "verify must report zero shorts, clearances, starved, and pours findings");
+
+    Board lock_board = board;
+    lock_board.rules.pad_vias = false;
+    const PlanRules lock_rules{power_clear, power_width, false};
+    const Nm lock_x = 16 * unit;
+    const Nm lock_y = mid_y;
+    const Item lock_pad = rect_pad(vhigh, {lock_x, lock_y}, 8 * unit / 10, 8 * unit / 10, "U_LOCK.1", 0);
+    const Box lock_box = lock_pad.shape.bound();
+    lock_board.fixed.push_back(lock_pad);
+    lock_board.pin_current["J1.1"] = amps_68;
+    lock_board.pin_current["U_LOCK.1"] = 2.0;
+    lock_board.pin_current["U1.1"] = -8.8;
+    for (const std::size_t face_layer : {std::size_t{0}, bot8}) {
+        lock_board.fixed.push_back(Item{ItemKind::keepout, no_net, face_layer, face_layer, rectangle({lock_x - 2 * unit, lock_y - 2 * unit, lock_box.x0 - power_clear, lock_y + 2 * unit}), 0, "lock_l", 0});
+        lock_board.fixed.push_back(Item{ItemKind::keepout, no_net, face_layer, face_layer, rectangle({lock_box.x1 + power_clear, lock_y - 2 * unit, lock_x + 2 * unit, lock_y + 2 * unit}), 0, "lock_r", 0});
+        lock_board.fixed.push_back(Item{ItemKind::keepout, no_net, face_layer, face_layer, rectangle({lock_box.x0 - power_clear, lock_box.y1 + power_clear, lock_box.x1 + power_clear, lock_y + 2 * unit}), 0, "lock_t", 0});
+        lock_board.fixed.push_back(Item{ItemKind::keepout, no_net, face_layer, face_layer, rectangle({lock_box.x0 - power_clear, lock_y - 2 * unit, lock_box.x1 + power_clear, lock_box.y0 - power_clear}), 0, "lock_b", 0});
+    }
+    lock_board.validate();
+    const SplitStitch lock_stitched = stitch_split_rails(lock_board, {p3, p4}, split_layers, rail_shares, lock_rules);
+    const auto lock_opp = std::find_if(lock_stitched.extra_drops.begin(), lock_stitched.extra_drops.end(), [](const PinDrop& d) { return d.pin == "J1.1"; });
+    require(lock_opp != lock_stitched.extra_drops.end() && !lock_opp->pad_stubs.empty(),
+            "pad_vias=false opposite-face PinDrop must emit F.Cu pad_stubs to pad-local gang vias");
+    const Nm excl_gap = power_clear + via_pad / 2;
+    for (const Item& st : lock_stitched.stitches) {
+        const Point pt = drill_center(st);
+        const Nm dx = std::max<Nm>({0, lock_box.x0 - pt.x, pt.x - lock_box.x1});
+        const Nm dy = std::max<Nm>({0, lock_box.y0 - pt.y, pt.y - lock_box.y1});
+        require(dx * dx + dy * dy >= excl_gap * excl_gap,
+                "stitching via must never land inside or within clearance+pad/2 of an un-dropped heavy SMD pad");
+    }
+}
+
 }
 
 int main() {
@@ -4724,6 +4922,8 @@ int main() {
         hot_loop_wide_inductor_pad_bridges_adjacent_shunt_cap();
         bulk_rail_055a_preserves_multivia_on_narrowest_retry();
         non_bound_signal_soft_split_toll_and_fenced_crossing();
+        girth_quantizes_to_current_cell_and_shy_triple_junction_relief();
+        stitch_split_rails_no_smd_poison_and_opposite_face_drop();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

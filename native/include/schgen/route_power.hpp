@@ -110,6 +110,9 @@ struct PinDrop {
     std::vector<Point> vias;
     std::vector<Point> path = {};
     std::vector<Nm> widths = {};
+    std::size_t pad_face = 0;
+    std::vector<std::pair<Point, Point>> pad_stubs = {};
+    Nm pad_stub_width = 0;
 };
 
 struct PowerVariant {

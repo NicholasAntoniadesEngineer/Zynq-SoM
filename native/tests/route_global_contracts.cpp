@@ -1,6 +1,7 @@
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_board.hpp"
 #include "schgen/route_branch.hpp"
+#include "schgen/route_bridge.hpp"
 #include "schgen/route_check.hpp"
 #include "schgen/route_global.hpp"
 #include "schgen/route_guard.hpp"
@@ -11,7 +12,9 @@
 
 #include <algorithm>
 #include <future>
+#include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -1541,6 +1544,278 @@ void world_split_pours_admit_fast_path_contracts() {
     require(world.pours_admit(inside_near_hole_safe), "via grazing unguarded pour edge away from existing hole leaves single arc and is admitted");
 }
 
+struct SynthPin {
+    std::string ref;
+    std::string net;
+    double x = 0.0;
+    double y = 0.0;
+    double amps = 0.0;
+};
+
+struct SynthKeepout {
+    std::string layer;
+    double x0 = 0.0;
+    double y0 = 0.0;
+    double x1 = 0.0;
+    double y1 = 0.0;
+};
+
+std::string make_synth_board(const std::vector<std::string>& nets, const std::vector<SynthPin>& pins, const std::vector<SynthKeepout>& keepouts) {
+    const std::vector<std::string> layers{"F.Cu", "In1.Cu", "In2.Cu", "B.Cu"};
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(4);
+    out << "(kicad_pcb\n\t(version 20241229)\n\t(layers\n";
+    for (std::size_t idx = 0; idx < layers.size(); ++idx)
+        out << "\t\t(" << (idx + 1 == layers.size() ? std::size_t{31} : idx) << " \"" << layers[idx] << "\" signal)\n";
+    out << "\t\t(25 \"Edge.Cuts\" user)\n\t)\n\t(setup\n\t\t(stackup\n";
+    for (std::size_t idx = 0; idx < layers.size(); ++idx) {
+        out << "\t\t\t(layer \"" << layers[idx] << "\" (type \"copper\") (thickness "
+            << (idx == 0 || idx + 1 == layers.size() ? "0.035" : "0.0175") << "))\n";
+        if (idx + 1 < layers.size()) out << "\t\t\t(layer \"dielectric " << idx + 1 << "\" (type \"core\") (thickness 0.2))\n";
+    }
+    out << "\t\t)\n\t)\n\t(net 0 \"\")\n";
+    for (std::size_t idx = 0; idx < nets.size(); ++idx) out << "\t(net " << (idx + 1) << " \"" << nets[idx] << "\")\n";
+    out << "\t(gr_rect (start 0 0) (end 40 30) (layer \"Edge.Cuts\"))\n";
+    for (const SynthPin& p : pins) {
+        const std::size_t num = static_cast<std::size_t>(std::find(nets.begin(), nets.end(), p.net) - nets.begin()) + 1;
+        out << "\t(footprint \"sample:pin\"\n\t\t(layer \"F.Cu\")\n\t\t(at " << p.x << " " << p.y << ")\n\t\t(property \"Reference\" \"" << p.ref
+            << "\")\n\t\t(pad \"1\" smd rect (at 0 0) (size 0.8 0.8) (layers \"F.Cu\") (net " << num << " \"" << p.net << "\"))\n\t)\n";
+    }
+    for (std::size_t idx = 0; idx < keepouts.size(); ++idx) {
+        const SynthKeepout& k = keepouts[idx];
+        out << "\t(zone\n\t\t(net 0)\n\t\t(net_name \"\")\n\t\t(layer \"" << k.layer << "\")\n\t\t(name \"ko_" << idx
+            << "\")\n\t\t(keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed))\n"
+            << "\t\t(polygon\n\t\t\t(pts (xy " << k.x0 << " " << k.y0 << ") (xy " << k.x1 << " " << k.y0 << ") (xy " << k.x1 << " " << k.y1
+            << ") (xy " << k.x0 << " " << k.y1 << "))\n\t\t)\n\t)\n";
+    }
+    out << "\t(zone\n\t\t(net 1)\n\t\t(net_name \"GND\")\n\t\t(layer \"In1.Cu\")\n\t\t(connect_pads\n\t\t\t(clearance 0.2)\n\t\t)\n"
+        << "\t\t(fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3))\n"
+        << "\t\t(polygon\n\t\t\t(pts (xy 0 0) (xy 40 0) (xy 40 30) (xy 0 30))\n\t\t)\n\t)\n";
+    out << ")\n";
+    return out.str();
+}
+
+schgen::JsonNode make_synth_project(const std::vector<std::string>& power_nets) {
+    std::ostringstream js;
+    js << R"({"board":{"design_settings":{"rules":{"min_copper_edge_clearance":0.3,"min_hole_clearance":0.2,"min_hole_to_hole":0.45,"min_track_width":0.09}}},)"
+       << R"("net_settings":{"classes":[{"name":"POWER","clearance":0.2,"track_width":0.3,"via_diameter":0.6,"via_drill":0.3},)"
+       << R"({"name":"Default","clearance":0.15,"track_width":0.2,"via_diameter":0.6,"via_drill":0.3}],"netclass_patterns":[)";
+    for (std::size_t idx = 0; idx < power_nets.size(); ++idx) {
+        if (idx > 0) js << ",";
+        js << R"({"netclass":"POWER","pattern":")" << power_nets[idx] << R"("})";
+    }
+    js << "]}}";
+    return schgen::parse_json_text(js.str(), "synth_project");
+}
+
+RunSetup make_synth_setup(const std::vector<SynthPin>& pins, bool pad_vias = false) {
+    RunSetup setup;
+    setup.search.pitch = 250000;
+    setup.search.budget = 25000;
+    setup.passes = 2;
+    setup.orders = 1;
+    setup.pad_vias = pad_vias;
+    setup.references = {"GND"};
+    for (const SynthPin& p : pins)
+        if (p.amps != 0.0) setup.pin_current[p.ref + ".1"] = p.amps;
+    return setup;
+}
+
+void moved_to_tracks_prefers_narrow_sufficient_pinch_donor() {
+    const std::vector<std::string> nets{"GND", "TIGHT", "PINCH_NARROW", "PINCH_WIDE", "FAR_WIDE"};
+    const std::vector<SynthPin> pins{
+        {"U1", "TIGHT", 5.0, 15.0, 2.0},
+        {"U2", "TIGHT", 35.0, 13.0, -1.0},
+        {"U3", "TIGHT", 35.0, 17.0, -1.0},
+        {"U4", "TIGHT", 20.0, 15.0, 0.0},
+        {"U5", "PINCH_NARROW", 17.0, 13.5, 0.9},
+        {"U6", "PINCH_NARROW", 23.0, 13.5, -0.45},
+        {"U7", "PINCH_NARROW", 20.0, 13.5, -0.45},
+        {"U8", "PINCH_WIDE", 17.0, 16.5, 1.4},
+        {"U9", "PINCH_WIDE", 23.0, 16.5, -0.7},
+        {"U10", "PINCH_WIDE", 20.0, 16.5, -0.7},
+        {"U11", "FAR_WIDE", 6.0, 7.0, 1.5},
+        {"U12", "FAR_WIDE", 34.0, 7.0, -0.75},
+        {"U13", "FAR_WIDE", 20.0, 7.0, -0.75},
+        {"U14", "GND", 4.0, 26.0, 0.0},
+        {"U15", "GND", 36.0, 26.0, 0.0},
+    };
+    const std::vector<SynthKeepout> keepouts{
+        {"In2.Cu", 0.0, 10.5, 40.0, 11.8},
+        {"In2.Cu", 0.0, 18.2, 40.0, 30.0},
+        {"F.Cu", 10.0, 0.0, 11.5, 30.0},
+        {"B.Cu", 10.0, 0.0, 11.5, 30.0},
+    };
+    const std::string text = make_synth_board(nets, pins, keepouts);
+    const schgen::JsonNode project = make_synth_project({"TIGHT", "PINCH_NARROW", "PINCH_WIDE", "FAR_WIDE"});
+    const RunSetup setup = make_synth_setup(pins);
+    const RailPours poured = pour_rails(text, project, {"In2.Cu"}, "POWER", setup, 1, 1);
+    require(poured.report.find("PINCH_NARROW (sweep ") != std::string::npos,
+            "narrow sufficient pinch-touching donor is moved over wider or non-pinch-touching donors: " + poured.report);
+    require(poured.report.find("FAR_WIDE (sweep ") == std::string::npos,
+            "far donor outside pinch neighborhood is not chosen ahead of pinch-local donor: " + poured.report);
+}
+
+void pour_rails_candidate_rollback_and_best_sweep() {
+    const std::vector<std::string> nets{"GND", "R_KEEP", "TIGHT", "D_BAD", "D_GOOD"};
+    const std::vector<SynthPin> rollback_pins{
+        {"R1", "R_KEEP", 16.0, 6.0, 1.2},
+        {"R2", "R_KEEP", 26.0, 6.0, -1.2},
+        {"T1", "TIGHT", 5.0, 15.0, 2.0},
+        {"T2", "TIGHT", 35.0, 13.0, -1.0},
+        {"T3", "TIGHT", 35.0, 17.0, -1.0},
+        {"T4", "TIGHT", 20.0, 15.0, 0.0},
+        {"B1", "D_BAD", 17.0, 13.5, 0.9},
+        {"B2", "D_BAD", 23.0, 13.5, -0.45},
+        {"B3", "D_BAD", 20.0, 13.5, -0.45},
+        {"G1", "D_GOOD", 17.0, 16.5, 1.4},
+        {"G2", "D_GOOD", 23.0, 16.5, -0.7},
+        {"G3", "D_GOOD", 20.0, 16.5, -0.7},
+        {"Z1", "GND", 4.0, 26.0, 0.0},
+        {"Z2", "GND", 36.0, 26.0, 0.0},
+    };
+    const std::vector<SynthKeepout> rollback_ko{
+        {"In2.Cu", 0.0, 9.8, 40.0, 11.1},
+        {"In2.Cu", 0.0, 18.9, 40.0, 30.0},
+        {"F.Cu", 10.0, 0.0, 11.5, 30.0},
+        {"B.Cu", 10.0, 0.0, 11.5, 30.0},
+        {"F.Cu", 21.8, 12.3, 24.2, 12.6},
+        {"F.Cu", 21.8, 14.4, 24.2, 14.7},
+        {"F.Cu", 21.8, 12.3, 22.1, 14.7},
+        {"F.Cu", 23.9, 12.3, 24.2, 14.7},
+        {"B.Cu", 21.8, 12.3, 24.2, 14.7},
+    };
+    const std::string rollback_text = make_synth_board(nets, rollback_pins, rollback_ko);
+    const schgen::JsonNode rollback_proj = make_synth_project({"R_KEEP", "TIGHT", "D_BAD", "D_GOOD"});
+    const RailPours rollback_res = pour_rails(rollback_text, rollback_proj, {"In2.Cu"}, "POWER", make_synth_setup(rollback_pins), 1, 1);
+    const std::size_t r_keep_pos = rollback_res.report.find("  R_KEEP: ");
+    const std::size_t r_keep_end = rollback_res.report.find('\n', r_keep_pos);
+    require(r_keep_pos != std::string::npos && r_keep_end != std::string::npos &&
+                rollback_res.report.substr(r_keep_pos, r_keep_end - r_keep_pos).find("given a pour") == std::string::npos,
+            "verified rail R_KEEP stays off-plane while blocked candidate D_BAD rolls back: " + rollback_res.report);
+    require(rollback_res.report.find("D_GOOD (sweep ") != std::string::npos,
+            "after D_BAD candidate rollback, sweep advances to D_GOOD: " + rollback_res.report);
+    require(rollback_res.report.find("D_BAD (sweep ") == std::string::npos,
+            "rolled-back candidate D_BAD is not listed as moved to outer copper: " + rollback_res.report);
+
+    const std::vector<std::string> fallback_nets{"GND", "TIGHT", "DONOR"};
+    const std::vector<SynthPin> fallback_pins{
+        {"T1", "TIGHT", 5.0, 15.0, 2.5},
+        {"T2", "TIGHT", 35.0, 14.0, -1.25},
+        {"T3", "TIGHT", 35.0, 16.0, -1.25},
+        {"T4", "TIGHT", 20.0, 15.0, 0.0},
+        {"D1", "DONOR", 32.0, 9.0, 0.6},
+        {"D2", "DONOR", 37.5, 9.0, -0.3},
+        {"D3", "DONOR", 37.5, 20.0, -0.3},
+        {"Z1", "GND", 4.0, 26.0, 0.0},
+        {"Z2", "GND", 36.0, 26.0, 0.0},
+    };
+    const std::vector<SynthKeepout> fallback_ko{
+        {"In2.Cu", 12.0, 0.0, 28.0, 13.5},
+        {"In2.Cu", 12.0, 16.5, 28.0, 30.0},
+        {"F.Cu", 10.0, 0.0, 11.5, 30.0},
+        {"B.Cu", 10.0, 0.0, 11.5, 30.0},
+    };
+    const std::string fallback_text = make_synth_board(fallback_nets, fallback_pins, fallback_ko);
+    const schgen::JsonNode fallback_proj = make_synth_project({"TIGHT", "DONOR"});
+    const RailPours fallback_res = pour_rails(fallback_text, fallback_proj, {"In2.Cu"}, "POWER", make_synth_setup(fallback_pins), 1, 1);
+    require(!fallback_res.ample && fallback_res.missing > 0, "best-sweep fallback case stays short overall");
+    require(fallback_res.report.find("sweep 0") != std::string::npos && fallback_res.report.find("sweep 1") != std::string::npos,
+            "fallback case exercises multiple sweeps: " + fallback_res.report);
+    require(fallback_res.report.find("RAILS MOVED TO OUTER COPPER") == std::string::npos,
+            "when later sweep does not improve over sweep 0, best-sweep fallback keeps sweep 0 with no moved rails: " + fallback_res.report);
+}
+
+void small_pad_escape_uses_carry_width_spokes_and_vip_center() {
+    using namespace fixture;
+    const Nm outer_cu = 35000, inner_cu = 17500;
+    const Nm reg_via_pad = 450000, reg_via_drill = 200000;
+    const Nm hole_space_sm = 450000;
+    const double high_amps = 6.8;
+
+    {
+        Board board = board_of(4, false);
+        board.rules.layers = {
+            {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, 0},
+            {"In1.Cu", LayerKind::plane, ground, {{ground, {{0, 0}, {outline.x1, 0}, {outline.x1, outline.y1}, {0, outline.y1}}, 0, clearance, track_width, 0}}, {}, inner_cu, 0},
+            {"In2.Cu", LayerKind::signal, no_net, {}, {}, inner_cu, 0},
+            {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, 0},
+        };
+        board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 3};
+        board.rules.hole_spacing = hole_space_sm;
+        board.rules.pad_vias = false;
+        board.nets = {{"rail", 0, false, {}, 0, true}, {"other", 0, false}, {"gnd", 0, false}};
+        const Nm sm_half = 600000;
+        const Nm dst_half = unit;
+        const Point src_pt{12 * unit, 15 * unit};
+        const Point dst_pt{30 * unit, 15 * unit};
+        const Nm slot_half = 1850000;
+        board.fixed = {
+            {ItemKind::pad, 0, 0, 0, rectangle({src_pt.x - sm_half, src_pt.y - sm_half, src_pt.x + sm_half, src_pt.y + sm_half}), 0, "U1.1"},
+            {ItemKind::pad, 0, 3, 3, rectangle({dst_pt.x - dst_half, dst_pt.y - dst_half, dst_pt.x + dst_half, dst_pt.y + dst_half}), 0, "J1.1"},
+            {ItemKind::keepout, no_net, 0, 0, rectangle({6 * unit, 10 * unit, 16 * unit, src_pt.y - slot_half}), 0, "upper_slot"},
+            {ItemKind::keepout, no_net, 0, 0, rectangle({6 * unit, src_pt.y + slot_half, 16 * unit, 20 * unit}), 0, "lower_slot"},
+            {ItemKind::keepout, no_net, 0, 0, rectangle({src_pt.x + sm_half + 2 * clearance, src_pt.y - slot_half, 16 * unit, src_pt.y + slot_half}), 0, "right_stop"},
+            {ItemKind::keepout, no_net, 0, 0, rectangle({6 * unit, src_pt.y - slot_half, src_pt.x - 45 * unit / 10, src_pt.y + slot_half}), 0, "left_stop"},
+        };
+        board.pin_current = {{"U1.1", high_amps}, {"J1.1", -high_amps}};
+        board.validate();
+
+        World world(board);
+        RunSetup setup;
+        setup.search.pitch = unit / 4;
+        setup.tidy = false;
+        const RunReport run = route_all(world, setup);
+        require(run.joined == run.links,
+                "6.8 A small SMD pad escapes narrow F.Cu slot via carry_width spokes and drops gang to B.Cu: " +
+                    std::to_string(run.joined) + "/" + std::to_string(run.links));
+        const CheckReport rep = verify(board, world.routed());
+        require(rep.ok(), "narrow-slot small-pad escape passes verify cleanly: " + rep.summary());
+    }
+
+    {
+        Board board = board_of(4, false);
+        board.rules.layers = {
+            {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, 0},
+            {"In1.Cu", LayerKind::plane, ground, {{ground, {{0, 0}, {outline.x1, 0}, {outline.x1, outline.y1}, {0, outline.y1}}, 0, clearance, track_width, 0}}, {}, inner_cu, 0},
+            {"In2.Cu", LayerKind::signal, no_net, {}, {}, inner_cu, 0},
+            {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, 0},
+        };
+        board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 3};
+        board.rules.hole_spacing = hole_space_sm;
+        board.rules.pad_vias = true;
+        board.nets = {{"rail", 0, false, {}, 0, true}, {"other", 0, false}, {"gnd", 0, false}};
+        const double vip_amps = 1.6;
+        const Nm vip_hx = 850000;
+        const Nm vip_hy = 750000;
+        const Nm dst_half = unit;
+        const Point src_pt{10 * unit, 15 * unit};
+        const Point dst_pt{30 * unit, 15 * unit};
+        const Nm ring_gap = 250000;
+        board.fixed = {
+            {ItemKind::pad, 0, 0, 0, rectangle({src_pt.x - vip_hx, src_pt.y - vip_hy, src_pt.x + vip_hx, src_pt.y + vip_hy}), 0, "U1.1"},
+            {ItemKind::pad, 0, 3, 3, rectangle({dst_pt.x - dst_half, dst_pt.y - dst_half, dst_pt.x + dst_half, dst_pt.y + dst_half}), 0, "J1.1"},
+            {ItemKind::keepout, no_net, 0, 0, rectangle({8 * unit, 12 * unit, 12 * unit, src_pt.y - vip_hy - ring_gap}), 0, "ko_top"},
+            {ItemKind::keepout, no_net, 0, 0, rectangle({8 * unit, src_pt.y + vip_hy + ring_gap, 12 * unit, 18 * unit}), 0, "ko_bot"},
+            {ItemKind::keepout, no_net, 0, 0, rectangle({8 * unit, 12 * unit, src_pt.x - vip_hx - ring_gap, 18 * unit}), 0, "ko_left"},
+            {ItemKind::keepout, no_net, 0, 0, rectangle({src_pt.x + vip_hx + ring_gap, 12 * unit, 12 * unit, 18 * unit}), 0, "ko_right"},
+        };
+        board.pin_current = {{"U1.1", vip_amps}, {"J1.1", -vip_amps}};
+        board.validate();
+
+        World world(board);
+        RunSetup setup;
+        setup.search.pitch = unit / 4;
+        setup.tidy = false;
+        const RunReport run = route_all(world, setup);
+        require(run.joined == run.links,
+                "boxed-in pad with via-in-pad enabled centers gang directly on pad and routes on B.Cu: " +
+                    std::to_string(run.joined) + "/" + std::to_string(run.links) + "\n" + run.summary(board));
+        const CheckReport rep = verify(board, world.routed());
+        require(rep.ok(), "via-in-pad centered gang escape passes verify cleanly: " + rep.summary());
+    }
+}
+
 }
 
 int main() {
@@ -1574,6 +1849,9 @@ int main() {
         pour_guard_s_reachable_skip_matches_fresh_guard();
         world_pours_hold_added_contracts();
         world_split_pours_admit_fast_path_contracts();
+        moved_to_tracks_prefers_narrow_sufficient_pinch_donor();
+        pour_rails_candidate_rollback_and_best_sweep();
+        small_pad_escape_uses_carry_width_spokes_and_vip_center();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

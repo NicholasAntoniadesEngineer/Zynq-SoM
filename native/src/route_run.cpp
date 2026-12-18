@@ -3087,8 +3087,12 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                                            b.rules.layers[pad_face].copper > 0 ? width_for(esc_loaded.amps, b.rules.layers[pad_face].copper, false) : Nm{0}});
                                 const Nm w_dst = std::max({nc.track, net_entry.min_track, esc_loaded.min_track,
                                                            b.rules.layers[dst_layer].copper > 0 ? width_for(esc_loaded.amps, b.rules.layers[dst_layer].copper, dst_layer > 0 && dst_layer + 1 < b.rules.layers.size()) : Nm{0}});
-                                const Nm r_pad = std::max((w_pad + 1) / 2, vk.pad / 2);
                                 const Nm r_dst = std::max((w_dst + 1) / 2, vk.pad / 2);
+                                const auto sp1_radius = [&](Point hub, Point vp) {
+                                    const Nm carry_w = carry_width(b, Item{ItemKind::track, job.net, pad_face, pad_face, capsule(hub, vp, (w_pad + 1) / 2), 0, {}, 0}, esc_loaded.amps);
+                                    const Nm spoke_w = carry_w > 0 ? std::min(w_pad, carry_w) : w_pad;
+                                    return std::max((spoke_w + 1) / 2, vk.pad / 2);
+                                };
                                 const Nm dam = static_cast<Nm>(constants::pad_mask_dam.value);
                                 const Nm vip_in = esc_loaded.strict_dam ? static_cast<Nm>(constants::vip_edge_inset.value) : Nm{0};
                                 const Nm scan_step = std::max(setup.search.pitch * 2, vk.pad);
@@ -3103,7 +3107,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                     const std::int64_t span_n = max_r / std::max<Nm>(1, step_nm);
                                     for (std::int64_t gy = -span_n; gy <= span_n; ++gy)
                                         for (std::int64_t gx = -span_n; gx <= span_n; ++gx) {
-                                            if (gx == 0 && gy == 0) continue;
+                                            if (!b.rules.pad_vias && gx == 0 && gy == 0) continue;
                                             const Point hub{pad_pt.x + static_cast<Nm>(gx) * step_nm, pad_pt.y + static_cast<Nm>(gy) * step_nm};
                                             const double d_pad = length_of(pad_pt, hub);
                                             if ((exclusive_min ? d_pad <= static_cast<double>(min_r) : d_pad < static_cast<double>(min_r)) ||
@@ -3119,7 +3123,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                                     break;
                                                 }
                                                 if (vp != hub) {
-                                                    const Item sp1{ItemKind::track, job.net, pad_face, pad_face, capsule(hub, vp, r_pad), 0, {}, 0};
+                                                    const Item sp1{ItemKind::track, job.net, pad_face, pad_face, capsule(hub, vp, sp1_radius(hub, vp)), 0, {}, 0};
                                                     const Item sp2{ItemKind::track, job.net, dst_layer, dst_layer, capsule(hub, vp, r_dst), 0, {}, 0};
                                                     if (!within(sp1.shape, b.outline, b.rules.edge_clearance) || world.conflict(sp1) || track_crosses_split(b, sp1) ||
                                                         !within(sp2.shape, b.outline, b.rules.edge_clearance) || world.conflict(sp2) || track_crosses_split(b, sp2)) {
@@ -3155,7 +3159,8 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                         for (const Point& off : offsets) {
                                             const Point vp{hub.x + off.x, hub.y + off.y};
                                             if (vp != hub) {
-                                                const Item sp1{ItemKind::track, job.net, pad_face, pad_face, capsule(hub, vp, r_pad), 0, {}, 0};
+                                                const Nm r_sp1 = sp1_radius(hub, vp);
+                                                const Item sp1{ItemKind::track, job.net, pad_face, pad_face, capsule(hub, vp, r_sp1), 0, {}, 0};
                                                 const Item sp2{ItemKind::track, job.net, dst_layer, dst_layer, capsule(hub, vp, r_dst), 0, {}, 0};
                                                 if (world.conflict(sp1) || world.conflict(sp2)) {
                                                     bundle_ok = false;
@@ -3164,7 +3169,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                                 bundle_ids.push_back(world.add(sp1));
                                                 bundle_ids.push_back(world.add(sp2));
                                                 bundle_len += 2.0 * length_of(hub, vp);
-                                                const Nm lw = 2 * std::min(r_pad, r_dst);
+                                                const Nm lw = 2 * std::min(r_sp1, r_dst);
                                                 bundle_least = bundle_least == 0 ? lw : std::min(bundle_least, lw);
                                             }
                                             const Item v_it = via(b, job.net, vp);
@@ -3188,19 +3193,37 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                             world.rollback(esc_mark);
                                             continue;
                                         }
-                                        SearchSetup esc_s = esc_loaded;
-                                        esc_s.surface = true;
-                                        esc_s.narrowest = true;
-                                        esc_s.need_blockers = false;
-                                        esc_s.budget = std::min(esc_s.budget, static_cast<std::size_t>(constants::probe_budget.value));
-                                        esc_s.margin = std::min(esc_s.margin, 2 * max_esc);
-                                        SearchResult leg1 = find_path(world, esc_s, job.net, small_side, bundle_ids);
-                                        opened += leg1.opened;
+                                        bool touches_small = false;
+                                        for (const std::size_t sid : small_side) {
+                                            if (!world.present(sid)) continue;
+                                            const Item& si = world.item(sid);
+                                            for (const std::size_t bid : bundle_ids) {
+                                                if (!world.present(bid)) continue;
+                                                const Item& bi = world.item(bid);
+                                                if (bi.first <= pad_face && bi.last >= pad_face && si.first <= pad_face && si.last >= pad_face &&
+                                                    touching(si.shape, bi.shape)) {
+                                                    touches_small = true;
+                                                    break;
+                                                }
+                                            }
+                                            if (touches_small) break;
+                                        }
+                                        SearchResult leg1;
                                         std::vector<std::size_t> leg1_ids;
-                                        Refusal ref1;
-                                        if (!leg1.path || !foreign(leg1).empty() || !commit(world, *leg1.path, leg1_ids, ref1)) {
-                                            world.rollback(esc_mark);
-                                            continue;
+                                        if (!touches_small) {
+                                            SearchSetup esc_s = esc_loaded;
+                                            esc_s.surface = true;
+                                            esc_s.narrowest = true;
+                                            esc_s.need_blockers = false;
+                                            esc_s.budget = std::min(esc_s.budget, static_cast<std::size_t>(constants::probe_budget.value));
+                                            esc_s.margin = std::min(esc_s.margin, 2 * max_esc);
+                                            leg1 = find_path(world, esc_s, job.net, small_side, bundle_ids);
+                                            opened += leg1.opened;
+                                            Refusal ref1;
+                                            if (!leg1.path || !foreign(leg1).empty() || !commit(world, *leg1.path, leg1_ids, ref1)) {
+                                                world.rollback(esc_mark);
+                                                continue;
+                                            }
                                         }
                                         SearchSetup far_planar = esc_loaded;
                                         far_planar.surface = true;
@@ -3240,10 +3263,10 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                             continue;
                                         }
                                         Path merged_path;
-                                        merged_path.length = bundle_len + leg1.path->length + leg2.path->length;
-                                        merged_path.vias = gang_need + leg1.path->vias + leg2.path->vias;
+                                        merged_path.length = bundle_len + (leg1.path ? leg1.path->length : 0.0) + leg2.path->length;
+                                        merged_path.vias = gang_need + (leg1.path ? leg1.path->vias : std::size_t{0}) + leg2.path->vias;
                                         Nm lw = bundle_least;
-                                        for (const Nm cand_w : {leg1.path->least_width, leg2.path->least_width})
+                                        for (const Nm cand_w : {leg1.path ? leg1.path->least_width : Nm{0}, leg2.path->least_width})
                                             if (cand_w > 0) lw = lw == 0 ? cand_w : std::min(lw, cand_w);
                                         merged_path.least_width = lw;
                                         for (const std::size_t eid : all_esc) merged_path.items.push_back(world.item(eid));
@@ -3257,7 +3280,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                 const std::size_t max_sites = static_cast<std::size_t>(small_pad_escape_sites.value);
                                 for (const bool outer_ring : {false, true}) {
                                     if (laid || total_hubs_tried >= max_total_hubs || exhausted_hubs_on_layer >= 2) break;
-                                    const Nm ring_min = outer_ring ? max_esc : vk.pad;
+                                    const Nm ring_min = outer_ring ? max_esc : (b.rules.pad_vias ? Nm{0} : vk.pad);
                                     const Nm ring_max = outer_ring ? 2 * max_esc : max_esc;
                                     const Nm ring_step = outer_ring ? 2 * scan_step : scan_step;
                                     const std::size_t ring_cap = outer_ring ? std::max<std::size_t>(1, max_sites / 2) : max_sites;

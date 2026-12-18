@@ -235,8 +235,13 @@ std::optional<std::pair<int, MovedRail>> moved_to_tracks(const Board& board, con
     const std::size_t last = board.rules.layers.size() - 1;
     const bool inner = tight_plan->layer > 0 && tight_plan->layer < last;
     const Nm layer_copper = board.rules.layers[tight_plan->layer].copper;
+    const Nm tight_gap = std::max<Nm>(0, tight_rail->needed - tight_rail->corridor);
     bool best_fewer = false;
+    bool best_touches_pinch = false;
+    bool best_sufficient = false;
+    Nm best_track_w = 0;
     Nm best_savings = 0;
+    double best_near_pinch = 0.0;
     std::size_t best_pins = 0;
     for (const RailReport& donor : tight_plan->rails) {
         if (donor.net == tight_rail->net || poured.count(donor.net) != 0) continue;
@@ -248,12 +253,46 @@ std::optional<std::pair<int, MovedRail>> moved_to_tracks(const Board& board, con
         const std::optional<Box> donor_box = pin_box(donor.net);
         if (!donor_box) continue;
         if (donor_box->x0 > tight_box->x1 || tight_box->x0 > donor_box->x1 || donor_box->y0 > tight_box->y1 || tight_box->y0 > donor_box->y1) continue;
+        double near_pinch = std::numeric_limits<double>::infinity();
+        bool has_region_pts = false;
+        for (const Region& region : tight_plan->regions) {
+            if (region.net != donor.net) continue;
+            for (const Point& pt : region.outline) {
+                has_region_pts = true;
+                near_pinch = std::min(near_pinch, length_of(pt, tight_rail->weakest));
+            }
+        }
+        if (!has_region_pts) {
+            const double dx = static_cast<double>(std::max<Nm>({0, donor_box->x0 - tight_rail->weakest.x, tight_rail->weakest.x - donor_box->x1}));
+            const double dy = static_cast<double>(std::max<Nm>({0, donor_box->y0 - tight_rail->weakest.y, tight_rail->weakest.y - donor_box->y1}));
+            near_pinch = std::sqrt(dx * dx + dy * dy);
+        }
+        const bool touches_pinch = near_pinch <= static_cast<double>(tight_rail->needed);
+        const bool sufficient = pour_w >= tight_gap;
         const bool fewer = donor.pins < tight_rail->pins;
         const Nm savings = pour_w - track_w;
-        const bool better = !moved || (fewer != best_fewer ? fewer : (savings != best_savings ? savings > best_savings : donor.pins < best_pins));
+        bool better = !moved;
+        if (!better) {
+            if (fewer != best_fewer) better = fewer;
+            else if (touches_pinch != best_touches_pinch) better = touches_pinch;
+            else if (sufficient != best_sufficient) better = sufficient;
+            else if (sufficient) {
+                if (track_w != best_track_w) better = track_w < best_track_w;
+                else if (near_pinch != best_near_pinch) better = near_pinch < best_near_pinch;
+                else better = donor.pins < best_pins;
+            } else {
+                if (savings != best_savings) better = savings > best_savings;
+                else if (near_pinch != best_near_pinch) better = near_pinch < best_near_pinch;
+                else better = donor.pins < best_pins;
+            }
+        }
         if (!better) continue;
         best_fewer = fewer;
+        best_touches_pinch = touches_pinch;
+        best_sufficient = sufficient;
+        best_track_w = track_w;
         best_savings = savings;
+        best_near_pinch = near_pinch;
         best_pins = donor.pins;
         TrackedRail sized = found->second;
         sized.pin += " (moved to free inner-plane space for " + board.nets[static_cast<std::size_t>(tight_rail->net)].name + ")";
@@ -328,13 +367,15 @@ struct DropKey {
     int net = no_net;
     std::string pin;
     std::size_t face = 0;
-    Nm from_x = 0, from_y = 0, width = 0;
+    std::size_t pad_face = 0;
+    Nm from_x = 0, from_y = 0, width = 0, pad_stub_width = 0;
     std::vector<std::pair<Nm, Nm>> vias;
     std::vector<std::pair<Nm, Nm>> path;
     std::vector<Nm> widths;
+    std::vector<std::pair<std::pair<Nm, Nm>, std::pair<Nm, Nm>>> pad_stubs;
     bool operator<(const DropKey& other) const {
-        return std::tie(net, pin, face, from_x, from_y, width, vias, path, widths) <
-               std::tie(other.net, other.pin, other.face, other.from_x, other.from_y, other.width, other.vias, other.path, other.widths);
+        return std::tie(net, pin, face, pad_face, from_x, from_y, width, pad_stub_width, vias, path, widths, pad_stubs) <
+               std::tie(other.net, other.pin, other.face, other.pad_face, other.from_x, other.from_y, other.width, other.pad_stub_width, other.vias, other.path, other.widths, other.pad_stubs);
     }
 };
 
@@ -394,11 +435,13 @@ LaidPower lay_power(const Board& board, const World& world, const PowerSite& sit
         PlanMemoKey key{variant.seed, variant.press, variant.pinch, variant.settle_laid, share_layer, rails, layer_shares, with_relief, {}};
         for (const PowerPlan* other_plan : beside_plans) {
             for (const PinDrop& drop : other_plan->drops) {
-                DropKey dk{drop.net, drop.pin, drop.face, drop.from.x, drop.from.y, drop.width, {}, {}, drop.widths};
+                DropKey dk{drop.net, drop.pin, drop.face, drop.pad_face, drop.from.x, drop.from.y, drop.width, drop.pad_stub_width, {}, {}, drop.widths, {}};
                 dk.vias.reserve(drop.vias.size());
                 for (const Point pt : drop.vias) dk.vias.emplace_back(pt.x, pt.y);
                 dk.path.reserve(drop.path.size());
                 for (const Point pt : drop.path) dk.path.emplace_back(pt.x, pt.y);
+                dk.pad_stubs.reserve(drop.pad_stubs.size());
+                for (const auto& stub : drop.pad_stubs) dk.pad_stubs.push_back({{stub.first.x, stub.first.y}, {stub.second.x, stub.second.y}});
                 key.beside_drops.push_back(std::move(dk));
             }
         }
@@ -1327,6 +1370,8 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         std::vector<double> planning, judging;
         std::vector<std::string> faults;
         std::map<int, TrackedRail> off;
+        std::map<int, MovedRail> moved;
+        std::map<int, std::string> poured;
         std::optional<TrackLaying> bare;
         PowerSeedChoice choice;
     };
@@ -1394,6 +1439,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
             if (ia->first != ib->first) return false;
         return true;
     };
+    const auto named = [&](int net) { return board.nets[static_cast<std::size_t>(net)].name; };
     for (;;) {
         const std::map<int, TrackedRail> off = compute_off();
         const std::size_t sweep_index = sweeps.size();
@@ -1403,9 +1449,10 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                  << " moved=" << moved.size() << " poured=" << poured.size();
             log_line(line.str());
         }
-        const bool has_unchecked = std::any_of(off.begin(), off.end(), [&](const auto& entry) {
-            return bare_checked.count(entry.first) == 0;
-        });
+        std::vector<int> unchecked;
+        for (const auto& entry : off)
+            if (bare_checked.count(entry.first) == 0) unchecked.push_back(entry.first);
+        const bool has_unchecked = !unchecked.empty();
         if (sweep_index > 0 && has_unchecked) {
             std::optional<TrackLaying> pre_bare_opt;
             if (off.size() > 1) {
@@ -1442,28 +1489,34 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                 log_line(line.str());
             }
             const TrackLaying& pre_bare = *pre_bare_opt;
-            if (pre_bare.refused != no_net &&
-                (tracked.count(pre_bare.refused) != 0 || moved.count(pre_bare.refused) != 0) &&
-                poured.count(pre_bare.refused) == 0) {
-                moved.erase(pre_bare.refused);
-                poured.emplace(pre_bare.refused, "even on the board before any power plan: " + pre_bare.why);
-                const std::map<int, TrackedRail> updated_off = compute_off();
-                if (!sweeps.empty() && same_off_nets(updated_off, sweeps.back().off)) {
-                    std::set<int> poured_nets;
-                    for (const auto& entry : poured) poured_nets.insert(entry.first);
-                    const Sweep& prev = sweeps.back();
-                    const std::optional<std::pair<int, MovedRail>> more =
-                        moved_to_tracks(board, rail_class, prev.laid[prev.choice.kept].plans, sweeps.size() - 1, poured_nets);
-                    {
-                        std::ostringstream line;
-                        line << "[pour_rails] sweep " << sweep_index << " reuses sweep " << (sweeps.size() - 1)
-                             << " plan (same off=" << updated_off.size() << "): "
-                             << (more ? "next donor " + board.nets[static_cast<std::size_t>(more->first)].name : std::string("no further donor"));
-                        log_line(line.str());
+            if (pre_bare.refused != no_net) {
+                int culprit = pre_bare.refused;
+                if (unchecked.size() == 1 && moved.count(unchecked.front()) != 0) culprit = unchecked.front();
+                if (culprit != no_net && (tracked.count(culprit) != 0 || moved.count(culprit) != 0) && poured.count(culprit) == 0) {
+                    moved.erase(culprit);
+                    const std::string reason =
+                        culprit == pre_bare.refused
+                            ? "even on the board before any power plan: " + pre_bare.why
+                            : "even on the board before any power plan: conflicts with " + named(pre_bare.refused) + " (" + pre_bare.why + ")";
+                    poured.emplace(culprit, reason);
+                    const std::map<int, TrackedRail> updated_off = compute_off();
+                    if (!sweeps.empty() && same_off_nets(updated_off, sweeps.back().off)) {
+                        std::set<int> poured_nets;
+                        for (const auto& entry : poured) poured_nets.insert(entry.first);
+                        const Sweep& prev = sweeps.back();
+                        const std::optional<std::pair<int, MovedRail>> more =
+                            moved_to_tracks(board, rail_class, prev.laid[prev.choice.kept].plans, sweeps.size() - 1, poured_nets);
+                        {
+                            std::ostringstream line;
+                            line << "[pour_rails] sweep " << sweep_index << " reuses sweep " << (sweeps.size() - 1)
+                                 << " plan (same off=" << updated_off.size() << "): "
+                                 << (more ? "next donor " + named(more->first) : std::string("no further donor"));
+                            log_line(line.str());
+                        }
+                        if (!more || !moved.insert(*more).second) break;
                     }
-                    if (!more || !moved.insert(*more).second) break;
+                    continue;
                 }
-                continue;
             }
             if (pre_bare.refused == no_net) {
                 for (const auto& [net, rail] : off) {
@@ -1487,6 +1540,8 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         sweeps.emplace_back();
         Sweep& sweep = sweeps.back();
         sweep.off = off;
+        sweep.moved = moved;
+        sweep.poured = poured;
         struct SeedRun {
             PowerVariant variant;
             LaidPower laid;
@@ -1695,11 +1750,29 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         });
         const PowerSeedTrial& best = sweep.choice.tried[sweep.choice.kept];
         if (best.ample && best.held) break;
-        const TrackLaying& laying = sweep.bare && sweep.bare->refused != no_net ? *sweep.bare : sweep.tracks[sweep.choice.kept];
+        const bool bare_refused = sweep.bare && sweep.bare->refused != no_net;
+        const TrackLaying& laying = bare_refused ? *sweep.bare : sweep.tracks[sweep.choice.kept];
         if (laying.refused != no_net) {
-            if ((tracked.count(laying.refused) == 0 && moved.count(laying.refused) == 0) || poured.count(laying.refused) != 0) break;
-            moved.erase(laying.refused);
-            poured.emplace(laying.refused, laying.why);
+            int culprit = laying.refused;
+            if (bare_refused && unchecked.size() == 1 && moved.count(unchecked.front()) != 0 &&
+                bare_checked.count(laying.refused) != 0)
+                culprit = unchecked.front();
+            if ((tracked.count(culprit) == 0 && moved.count(culprit) == 0) || poured.count(culprit) != 0) break;
+            moved.erase(culprit);
+            const std::string reason =
+                culprit == laying.refused
+                    ? laying.why
+                    : "even on the board before any power plan: conflicts with " + named(laying.refused) + " (" + laying.why + ")";
+            poured.emplace(culprit, reason);
+            const std::map<int, TrackedRail> updated_off = compute_off();
+            if (sweeps.size() >= 2 && same_off_nets(updated_off, sweeps[sweeps.size() - 2].off)) {
+                std::set<int> poured_nets;
+                for (const auto& entry : poured) poured_nets.insert(entry.first);
+                const Sweep& prev = sweeps[sweeps.size() - 2];
+                const std::optional<std::pair<int, MovedRail>> more =
+                    moved_to_tracks(board, rail_class, prev.laid[prev.choice.kept].plans, sweeps.size() - 2, poured_nets);
+                if (!more || !moved.insert(*more).second) break;
+            }
             continue;
         }
         if (best.ample) break;
@@ -1711,7 +1784,34 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
         if (!more) break;
         moved.insert(*more);
     }
-    const Sweep& last = sweeps.back();
+    std::size_t best_sweep_idx = sweeps.size() - 1;
+    {
+        const Sweep& back = sweeps.back();
+        const PowerSeedTrial& back_chosen = back.choice.tried[back.choice.kept];
+        if (!(back_chosen.ample && back_chosen.held)) {
+            const auto sweep_rank = [](const Sweep& s) {
+                const PowerSeedTrial& t = s.choice.tried[s.choice.kept];
+                const bool fault_free = s.faults[s.choice.kept].empty();
+                const bool bare_bad = s.bare && s.bare->refused != no_net;
+                const TrackLaying& lay = bare_bad ? *s.bare : s.tracks[s.choice.kept];
+                const bool ample_no_refusal = t.ample && lay.refused == no_net;
+                const std::size_t findings = s.ready[s.choice.kept] ? s.ready[s.choice.kept]->findings() : std::numeric_limits<std::size_t>::max();
+                return std::make_tuple(!fault_free, !ample_no_refusal, !t.ample, t.missing, findings);
+            };
+            best_sweep_idx = 0;
+            auto best_rank = sweep_rank(sweeps[0]);
+            for (std::size_t i = 1; i < sweeps.size(); ++i) {
+                const auto rank = sweep_rank(sweeps[i]);
+                if (rank < best_rank) {
+                    best_rank = rank;
+                    best_sweep_idx = i;
+                }
+            }
+        }
+    }
+    const Sweep& last = sweeps[best_sweep_idx];
+    const std::map<int, MovedRail>& kept_moved = last.moved;
+    const std::map<int, std::string>& kept_poured = last.poured;
     const PowerSeedChoice& choice = last.choice;
     const PowerSeedTrial& chosen = choice.tried[choice.kept];
     const LaidPower& kept = last.laid[choice.kept];
@@ -1719,7 +1819,6 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     const TrackLaying& laying = hopeless ? *last.bare : last.tracks[choice.kept];
     const std::string where = hopeless ? " cannot be laid even on the board before any power plan, so no power seed can lay it: " : " cannot be laid on its planned board: ";
     const std::optional<Readiness>& readiness = last.ready[choice.kept];
-    const auto named = [&](int net) { return board.nets[static_cast<std::size_t>(net)].name; };
     const std::string& own_fault_kept = last.faults[choice.kept];
     RailPours out{chosen.held ? last.planned[choice.kept] : planned_text(board_text, board, kept, own_fault_kept.empty()), {}, chosen.ample && chosen.held, chosen.seed, choice.tried.size(), power_seeds, chosen.missing, {}, chosen.ample && chosen.held ? readiness : std::optional<Readiness>{}};
     std::ostringstream text;
@@ -1740,8 +1839,8 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
     else
         text << "POWER SEEDS: none of the " << power_seeds << " power seeds asked for gives a plane wide enough everywhere; kept power seed " << chosen.seed << ", the one with the least copper missing ("
              << layout::to_mm(chosen.missing) << " mm in all)";
-    if (!moved.empty()) text << ", after " << moved.size() << " rails the power layer could not carry were moved to tracks on outer copper";
-    if (!poured.empty()) text << ", after " << poured.size() << " rails whose tracks could not be laid were given a pour";
+    if (!kept_moved.empty()) text << ", after " << kept_moved.size() << " rails the power layer could not carry were moved to tracks on outer copper";
+    if (!kept_poured.empty()) text << ", after " << kept_poured.size() << " rails whose tracks could not be laid were given a pour";
     out.outcome = text.str();
     text << "\n  power seed 0 is the reference planner; a power seed above 0 draws the order the rails are laid and settled in (A9), the order they are given a power layer and offered another (A10), the growth of the "
             "sharing charge (A11) and how much dearer a tight cell is (A12), each a SplitMix64 draw of the power seed and the axis; seeds are tried from 0 up and the first plane wide enough everywhere, whose rails "
@@ -1780,12 +1879,12 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                 "before any other net, and kept as planned copper the router does not move; a rail whose tracks cannot be laid is given a pour\n";
     for (const auto& [net, rail] : tracked)
         text << "  " << named(net) << ": " << rail.amps << " A drawn at " << rail.pin << ", " << layout::to_mm(rail.pour) << " mm of pour against a " << layout::to_mm(rail.track) << " mm track"
-             << (poured.count(net) != 0 ? "; given a pour, as its tracks could not be laid: " + poured.at(net) : std::string()) << "\n";
-    if (!moved.empty())
+             << (kept_poured.count(net) != 0 ? "; given a pour, as its tracks could not be laid: " + kept_poured.at(net) : std::string()) << "\n";
+    if (!kept_moved.empty())
         text << "RAILS MOVED TO OUTER COPPER: of the rails that the kept power seed of a sweep leaves narrower on their power layer than their current needs there, the one with the most width missing, if its whole current, the larger of what "
                 "its pins feed and what they draw, which bounds the current along any stretch of a track tree between them, needs a narrower track on outer copper by the same IPC-2221 table (or its "
                 "class width, when wider), gets no power layer; its tracks are laid here with the rails left to tracks, the route check measures them, and the power seeds are planned again without it\n";
-    for (const auto& [net, rail] : moved)
+    for (const auto& [net, rail] : kept_moved)
         text << "  " << named(net) << " (sweep " << rail.sweep << "): " << layout::to_mm(rail.room) << " mm on " << board.rules.layers[rail.layer].name << " where "
              << layout::to_mm(rail.rail.pour) << " mm is needed; " << rail.rail.amps << " A from " << rail.rail.pin << " needs a " << layout::to_mm(rail.rail.track) << " mm track on outer copper\n";
     if (hopeless)

@@ -366,7 +366,368 @@ Nm coarse_floor(Nm value, Nm origin, Nm step) {
 
 bool same_drop(const PinDrop& one, const PinDrop& two) {
     return one.net == two.net && one.pin == two.pin && one.face == two.face && one.from == two.from && one.width == two.width && one.vias == two.vias && one.path == two.path &&
-           one.widths == two.widths;
+           one.widths == two.widths && one.pad_face == two.pad_face && one.pad_stubs == two.pad_stubs && one.pad_stub_width == two.pad_stub_width;
+}
+
+struct OppFaceHandoffInput {
+    const Board& board;
+    const World& world;
+    int net = no_net;
+    const Item& pad;
+    double amps = 0.0;
+    Nm needs = 0;
+    Nm reach = 0;
+    Nm step_cell = 0;
+    Nm vip_inset = 0;
+    bool tapped = false;
+    const std::vector<Item>& near;
+    const std::vector<Point>& used_drills;
+    const std::function<bool(Point, Nm)>& spot_ok;
+    const std::function<bool(Point)>& gang_pour_ok;
+    const std::function<bool(Point)>& spread_pour_ok;
+    const std::function<Nm(const std::vector<Point>&, Point)>& measure_vias;
+    const std::function<std::size_t(const std::vector<Point>&)>& overlap_hits;
+    const std::function<void(const Box&)>& note_probe;
+};
+
+std::optional<PinDrop> find_opposite_face_drop(const OppFaceHandoffInput& in) {
+    const std::size_t layer_count = in.board.rules.layers.size();
+    if (layer_count < 2 || in.pad.first != in.pad.last) return std::nullopt;
+    const std::size_t face = in.pad.first;
+    if (face != 0 && face + 1 != layer_count) return std::nullopt;
+    const std::size_t opp_face = face == 0 ? layer_count - 1 : 0;
+    const Layer& skin = in.board.rules.layers[face];
+    const Layer& opp_skin = in.board.rules.layers[opp_face];
+    if (skin.copper <= 0 || opp_skin.copper <= 0 || !in.board.routable(in.net, opp_face)) return std::nullopt;
+    const NetClass& entry = in.board.rules.classes[in.board.nets[static_cast<std::size_t>(in.net)].net_class];
+    const ViaKind& kind = in.board.rules.vias[entry.via];
+    const std::size_t needed_vias = vias_for(in.amps, kind.drill);
+    if (needed_vias <= 1) return std::nullopt;
+    const Nm closest = kind.drill + in.board.rules.hole_spacing;
+    const Nm same_face_width = std::max(width_for(in.amps, skin.copper, false), entry.track);
+    const Nm opp_width = std::max(width_for(in.amps, opp_skin.copper, false), entry.track);
+    const Box box = in.pad.shape.bound();
+    const Point from = centre_of(in.pad);
+    const Nm pad_w = box.x1 - box.x0, pad_h = box.y1 - box.y0;
+    const Nm half_w = pad_w / 2, half_h = pad_h / 2;
+    const Nm pad_stub_w = std::min(same_face_width, std::max(entry.track, std::min(pad_w, pad_h)));
+    const Nm sense_gap = entry.clearance + (in.board.rules.least_track + 1) / 2;
+    const Nm mask_dam = static_cast<Nm>(constants::pad_mask_dam.value);
+    const Nm neck_reach_nm = static_cast<Nm>(constants::neck_reach.value);
+    const std::size_t trial_limit = static_cast<std::size_t>(constants::drop_trials.value);
+    const auto clear_local = [&](const Item& item) {
+        if (in.note_probe) in.note_probe(item.shape.bound());
+        if (!schgen::route::within(item.shape, in.board.outline, in.board.rules.edge_clearance)) return false;
+        if (!in.world.conflicts(item).empty()) return false;
+        for (const Item& other : in.near) {
+            if (other.last < item.first || item.last < other.first) continue;
+            if (other.net != item.net && !apart(item.shape, other.shape, in.board.rules.between(item, other, in.board.nets))) return false;
+            if (item.drill > 0 && other.drill > 0 &&
+                !apart(disc(drill_center(item), item.drill / 2), disc(drill_center(other), other.drill / 2), in.board.rules.hole_spacing))
+                return false;
+        }
+        return true;
+    };
+    const std::size_t sq_cols = static_cast<std::size_t>(std::ceil(std::sqrt(static_cast<double>(needed_vias))));
+    const std::size_t sq_rows = (needed_vias + sq_cols - 1) / sq_cols;
+    std::vector<std::pair<std::size_t, std::size_t>> shapes{{sq_cols, sq_rows}};
+    if (sq_rows != sq_cols) shapes.emplace_back(sq_rows, sq_cols);
+    if (static_cast<Nm>(needed_vias - 1) * closest <= 2 * neck_reach_nm) {
+        const std::pair<std::size_t, std::size_t> horiz{needed_vias, 1}, vert{1, needed_vias};
+        if (std::find(shapes.begin(), shapes.end(), horiz) == shapes.end()) shapes.push_back(horiz);
+        if (std::find(shapes.begin(), shapes.end(), vert) == shapes.end()) shapes.push_back(vert);
+    }
+    struct GangCandidate {
+        Nm away = 0;
+        Point gang_hub{};
+        std::vector<Point> gang_vias;
+        std::vector<std::pair<Point, Point>> pad_stubs;
+        std::vector<Point> opp_spokes;
+    };
+    std::vector<GangCandidate> gangs;
+    const Nm fine_step = std::max<Nm>(1, std::min(in.step_cell, static_cast<Nm>(constants::current_cell.value)));
+    const Nm out_off = kind.pad / 2 + mask_dam;
+    const Nm opp_rad = opp_width / 2;
+    const std::array pad_corners{Point{box.x0, box.y0}, Point{box.x1, box.y0}, Point{box.x1, box.y1}, Point{box.x0, box.y1}};
+    for (const auto& [cols, rows] : shapes) {
+        const Nm gw = static_cast<Nm>(cols - 1) * closest;
+        const Nm gh = static_cast<Nm>(rows - 1) * closest;
+        std::vector<std::pair<Nm, Point>> centers;
+        const std::array priority_centers{
+            from,
+            Point{box.x1 + out_off + gw / 2, from.y},
+            Point{box.x0 - out_off - gw / 2, from.y},
+            Point{from.x, box.y1 + out_off + gh / 2},
+            Point{from.x, box.y0 - out_off - gh / 2},
+        };
+        for (const Point gc : priority_centers) {
+            const Nm d = apart_from(gc, box);
+            if (d <= neck_reach_nm) centers.emplace_back(d, gc);
+        }
+        for (Nm dy = -half_h - neck_reach_nm; dy <= half_h + neck_reach_nm; dy += in.step_cell > 0 ? in.step_cell : fine_step) {
+            for (Nm dx = -half_w - neck_reach_nm; dx <= half_w + neck_reach_nm; dx += in.step_cell > 0 ? in.step_cell : fine_step) {
+                const Point gc{from.x + dx, from.y + dy};
+                const Nm d = apart_from(gc, box);
+                if (d <= neck_reach_nm) centers.emplace_back(d, gc);
+            }
+        }
+        std::stable_sort(centers.begin(), centers.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        std::vector<Point> tried_centers;
+        for (const auto& center_entry : centers) {
+            const Point gc = center_entry.second;
+            if (tried_centers.size() >= trial_limit) break;
+            if (std::any_of(tried_centers.begin(), tried_centers.end(), [&](Point done) { return spacing(done, gc) < fine_step; })) continue;
+            const Nm x0 = gc.x - gw / 2, y0 = gc.y - gh / 2;
+            std::vector<Point> gang_vias;
+            gang_vias.reserve(needed_vias);
+            bool vias_ok = true;
+            __int128 sum_x = 0, sum_y = 0;
+            for (std::size_t r = 0; r < rows && gang_vias.size() < needed_vias && vias_ok; ++r) {
+                for (std::size_t c = 0; c < cols && gang_vias.size() < needed_vias; ++c) {
+                    const Point pt{x0 + static_cast<Nm>(c) * closest, y0 + static_cast<Nm>(r) * closest};
+                    if (!within_neck_box(box, pt) || !in.spot_ok(pt, in.vip_inset) || !in.gang_pour_ok(pt) ||
+                        std::any_of(in.used_drills.begin(), in.used_drills.end(), [&](Point prev) { return spacing(pt, prev) < closest; })) {
+                        vias_ok = false;
+                        break;
+                    }
+                    gang_vias.push_back(pt);
+                    sum_x += pt.x;
+                    sum_y += pt.y;
+                }
+            }
+            if (!vias_ok || gang_vias.size() != needed_vias) continue;
+            const Point gang_hub{static_cast<Nm>(sum_x / static_cast<__int128>(needed_vias)), static_cast<Nm>(sum_y / static_cast<__int128>(needed_vias))};
+            Point pad_anchor = from;
+            if (in.tapped) {
+                const Nm dx = gang_hub.x - from.x, dy = gang_hub.y - from.y;
+                if (std::abs(dx) > std::abs(dy)) pad_anchor = {dx > 0 ? box.x1 : box.x0, from.y};
+                else if (std::abs(dy) > std::abs(dx)) pad_anchor = {from.x, dy > 0 ? box.y1 : box.y0};
+                else {
+                    const Nm shift = std::min(half_w, half_h);
+                    pad_anchor = {from.x + (dx >= 0 ? shift : -shift), from.y + (dy >= 0 ? shift : -shift)};
+                }
+            }
+            std::vector<std::pair<Point, Point>> pad_stubs;
+            std::vector<Item> stub_items;
+            bool stubs_ok = true;
+            for (const Point vp : gang_vias) {
+                if (vp == pad_anchor || contains_disc(in.pad.shape, vp, kind.drill / 2)) continue;
+                Item stub{ItemKind::track, in.net, face, face, capsule(pad_anchor, vp, (pad_stub_w + 1) / 2), 0, planned_drop, 0};
+                if (!clear_local(stub)) {
+                    stubs_ok = false;
+                    break;
+                }
+                pad_stubs.emplace_back(pad_anchor, vp);
+                stub_items.push_back(std::move(stub));
+            }
+            if (!stubs_ok) continue;
+            if (in.tapped && !stub_items.empty()) {
+                const bool sense_open = std::any_of(pad_corners.begin(), pad_corners.end(), [&](Point corner) {
+                    return std::all_of(stub_items.begin(), stub_items.end(), [&](const Item& seg) { return apart(seg.shape, disc(corner, 0), sense_gap); });
+                });
+                if (!sense_open) continue;
+            }
+            std::vector<Point> opp_spokes;
+            bool spokes_ok = true;
+            for (const Point vp : gang_vias) {
+                const Nm dx = vp.x - gang_hub.x, dy = vp.y - gang_hub.y;
+                if (static_cast<__int128>(dx) * dx + static_cast<__int128>(dy) * dy <= static_cast<__int128>(opp_rad) * opp_rad) continue;
+                Item spoke{ItemKind::track, in.net, opp_face, opp_face, capsule(gang_hub, vp, (opp_width + 1) / 2), 0, planned_drop, 0};
+                if (!clear_local(spoke)) {
+                    spokes_ok = false;
+                    break;
+                }
+                opp_spokes.push_back(vp);
+            }
+            if (!spokes_ok) continue;
+            tried_centers.push_back(gc);
+            gangs.push_back({apart_from(gang_hub, box), gang_hub, std::move(gang_vias), std::move(pad_stubs), std::move(opp_spokes)});
+        }
+    }
+    if (gangs.empty()) return std::nullopt;
+    std::stable_sort(gangs.begin(), gangs.end(), [](const GangCandidate& a, const GangCandidate& b) { return a.away < b.away; });
+    const std::array cardinal_dirs{std::pair<int, int>{1, 0}, std::pair<int, int>{-1, 0}, std::pair<int, int>{0, 1}, std::pair<int, int>{0, -1}};
+    const std::array diagonal_dirs{std::pair<int, int>{1, 1}, std::pair<int, int>{1, -1}, std::pair<int, int>{-1, 1}, std::pair<int, int>{-1, -1}};
+    const Nm step_cell = std::max<Nm>(1, in.step_cell);
+    const Nm widest = needed_vias > 1 ? std::max(closest, in.needs / static_cast<Nm>(needed_vias - 1)) : closest;
+    const std::size_t steps = widest > closest ? static_cast<std::size_t>((widest - closest) / step_cell) : 0;
+    const Nm max_ray = in.reach + std::max(pad_w, pad_h);
+    const std::size_t max_gangs = std::min(gangs.size(), trial_limit);
+    std::optional<PinDrop> best;
+    std::size_t best_hits = 0;
+    Nm best_away = std::numeric_limits<Nm>::max();
+    for (std::size_t g_idx = 0; g_idx < max_gangs; ++g_idx) {
+        const GangCandidate& cand = gangs[g_idx];
+        const auto spread_spot_ok = [&](Point spot) {
+            if (!in.spot_ok(spot, in.vip_inset) || !in.spread_pour_ok(spot)) return false;
+            if (std::any_of(cand.gang_vias.begin(), cand.gang_vias.end(), [&](Point g) { return spacing(spot, g) < closest; })) return false;
+            if (std::any_of(in.used_drills.begin(), in.used_drills.end(), [&](Point prev) { return spacing(spot, prev) < closest; })) return false;
+            return true;
+        };
+        const auto eval_opp = [&](Point start, Nm step_x, Nm step_y, const std::vector<Point>& prefix, std::size_t& out_hits) -> std::optional<PinDrop> {
+            std::vector<Point> spread_vias;
+            spread_vias.reserve(needed_vias);
+            for (std::size_t step = 0; step < needed_vias; ++step) {
+                const Point spot{start.x + static_cast<Nm>(step) * step_x, start.y + static_cast<Nm>(step) * step_y};
+                if (!spread_spot_ok(spot)) return std::nullopt;
+                spread_vias.push_back(spot);
+            }
+            std::vector<Point> raw = prefix;
+            raw.push_back(spread_vias.back());
+            const std::vector<Point> simplified = simplify_path(raw);
+            if (simplified.size() < 2) return std::nullopt;
+            for (std::size_t idx = 0; idx + 1 < simplified.size(); ++idx) {
+                Item seg{ItemKind::track, in.net, opp_face, opp_face, capsule(simplified[idx], simplified[idx + 1], (opp_width + 1) / 2), 0, planned_drop, 0};
+                if (!clear_local(seg)) return std::nullopt;
+            }
+            std::vector<Point> all_vias = cand.gang_vias;
+            all_vias.insert(all_vias.end(), spread_vias.begin(), spread_vias.end());
+            const Nm has = in.measure_vias(all_vias, spread_vias.front());
+            if (has < 0) return std::nullopt;
+            out_hits = in.overlap_hits ? in.overlap_hits(all_vias) : 0;
+            std::vector<Point> full_path;
+            std::vector<Nm> full_widths;
+            if (!cand.opp_spokes.empty()) {
+                full_path.push_back(cand.opp_spokes.front());
+                full_path.push_back(cand.gang_hub);
+                full_widths.push_back(opp_width);
+                for (std::size_t s_idx = 1; s_idx < cand.opp_spokes.size(); ++s_idx) {
+                    full_path.push_back(cand.opp_spokes[s_idx]);
+                    full_widths.push_back(opp_width);
+                    full_path.push_back(cand.gang_hub);
+                    full_widths.push_back(opp_width);
+                }
+                full_path.insert(full_path.end(), simplified.begin() + 1, simplified.end());
+            } else {
+                full_path = simplified;
+            }
+            full_widths.insert(full_widths.end(), simplified.size() - 1, opp_width);
+            return PinDrop{in.net, in.pad.owner, opp_face, cand.gang_hub, opp_width, in.needs, has, std::move(all_vias), std::move(full_path), std::move(full_widths), face, cand.pad_stubs, pad_stub_w};
+        };
+        const auto search_opp_spread = [&](const auto& make_at, Nm away, bool& legal_found) {
+            for (std::size_t spread = steps + 1; spread-- > 0;) {
+                std::size_t hits = 0;
+                const std::optional<PinDrop> line = make_at(closest + static_cast<Nm>(spread) * step_cell, hits);
+                if (!line) continue;
+                legal_found = true;
+                if (line->has < in.needs) break;
+                std::size_t low = 0, high = spread;
+                std::optional<PinDrop> kept = line;
+                std::size_t kept_hits = hits;
+                while (low < high) {
+                    const std::size_t mid = low + (high - low) / 2;
+                    std::size_t mid_hits = 0;
+                    const std::optional<PinDrop> closer = make_at(closest + static_cast<Nm>(mid) * step_cell, mid_hits);
+                    if (closer && closer->has >= in.needs) {
+                        kept = closer;
+                        kept_hits = mid_hits;
+                        high = mid;
+                    } else {
+                        low = mid + 1;
+                    }
+                }
+                if (!best || kept_hits > best_hits || (kept_hits == best_hits && away < best_away)) {
+                    best = std::move(kept);
+                    best_hits = kept_hits;
+                    best_away = away;
+                }
+                return true;
+            }
+            return false;
+        };
+        for (const bool diagonal : {false, true}) {
+            const auto& dirs = diagonal ? diagonal_dirs : cardinal_dirs;
+            struct RaySpot {
+                Nm away = 0;
+                Point start;
+                int ux = 0, uy = 0;
+            };
+            std::vector<RaySpot> ray_spots;
+            for (const auto& [ux, uy] : dirs) {
+                for (Nm dist = step_cell; dist <= max_ray; dist += step_cell) {
+                    const Nm delta = diagonal ? static_cast<Nm>(std::llround(static_cast<double>(dist) * constants::diagonal_share.value)) : dist;
+                    const Point start{cand.gang_hub.x + static_cast<Nm>(ux) * delta, cand.gang_hub.y + static_cast<Nm>(uy) * delta};
+                    const Nm away = apart_from(start, box);
+                    if (away > in.reach) break;
+                    if (!in.spread_pour_ok(start)) continue;
+                    ray_spots.push_back({away, start, ux, uy});
+                }
+            }
+            std::stable_sort(ray_spots.begin(), ray_spots.end(), [](const RaySpot& a, const RaySpot& b) { return a.away < b.away; });
+            std::vector<Point> tried_starts;
+            for (const RaySpot& spot : ray_spots) {
+                if (tried_starts.size() >= trial_limit) break;
+                if (std::any_of(tried_starts.begin(), tried_starts.end(), [&](Point done) { return spacing(done, spot.start) < kind.pad; })) continue;
+                if (!spread_spot_ok(spot.start)) continue;
+                bool legal_found = false;
+                const std::vector<Point> prefix{cand.gang_hub, spot.start};
+                const bool found = search_opp_spread(
+                    [&](Nm pitch, std::size_t& hits) {
+                        const auto [step_x, step_y] = octilinear_step(spot.ux, spot.uy, pitch);
+                        return eval_opp(spot.start, step_x, step_y, prefix, hits);
+                    },
+                    spot.away, legal_found);
+                if (found && !in.overlap_hits) return best;
+                if (legal_found) tried_starts.push_back(spot.start);
+            }
+        }
+        if (best) return best;
+        std::vector<std::pair<Nm, Point>> grid_spots;
+        for (Nm y = cand.gang_hub.y - max_ray; y <= cand.gang_hub.y + max_ray; y += step_cell) {
+            for (Nm x = cand.gang_hub.x - max_ray; x <= cand.gang_hub.x + max_ray; x += step_cell) {
+                const Point pt{x, y};
+                const Nm away = apart_from(pt, box);
+                if (away > in.reach || !in.spread_pour_ok(pt)) continue;
+                grid_spots.emplace_back(away, pt);
+            }
+        }
+        std::stable_sort(grid_spots.begin(), grid_spots.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        std::vector<Point> tried_starts;
+        for (const auto& grid_entry : grid_spots) {
+            const Nm away = grid_entry.first;
+            const Point start = grid_entry.second;
+            if (tried_starts.size() >= trial_limit) break;
+            if (std::any_of(tried_starts.begin(), tried_starts.end(), [&](Point done) { return spacing(done, start) < kind.pad; })) continue;
+            if (!spread_spot_ok(start)) continue;
+            const Nm ex = start.x - cand.gang_hub.x, ey = start.y - cand.gang_hub.y;
+            if (ex == 0 && ey == 0) continue;
+            const Nm ax = std::abs(ex), ay = std::abs(ey);
+            std::vector<std::vector<Point>> prefixes;
+            if (ax == 0 || ay == 0 || ax == ay) {
+                prefixes.push_back({cand.gang_hub, start});
+            } else {
+                const Nm diag = std::min(ax, ay);
+                const Nm sx = ex > 0 ? 1 : -1, sy = ey > 0 ? 1 : -1;
+                prefixes.push_back({cand.gang_hub, {cand.gang_hub.x + sx * diag, cand.gang_hub.y + sy * diag}, start});
+                const Point card_elbow = ax > ay ? Point{cand.gang_hub.x + sx * (ax - diag), cand.gang_hub.y} : Point{cand.gang_hub.x, cand.gang_hub.y + sy * (ay - diag)};
+                prefixes.push_back({cand.gang_hub, card_elbow, start});
+            }
+            bool legal_found = false;
+            for (const bool diagonal : {false, true}) {
+                std::vector<std::pair<int, int>> ordered_dirs;
+                for (const auto& d : (diagonal ? diagonal_dirs : cardinal_dirs)) ordered_dirs.push_back(d);
+                std::stable_sort(ordered_dirs.begin(), ordered_dirs.end(), [&](const auto& a, const auto& b) {
+                    return static_cast<__int128>(a.first) * ex + static_cast<__int128>(a.second) * ey >
+                           static_cast<__int128>(b.first) * ex + static_cast<__int128>(b.second) * ey;
+                });
+                for (const auto& dir : ordered_dirs) {
+                    for (const std::vector<Point>& prefix : prefixes) {
+                        const bool found = search_opp_spread(
+                            [&](Nm pitch, std::size_t& hits) {
+                                const auto [step_x, step_y] = octilinear_step(dir.first, dir.second, pitch);
+                                return eval_opp(start, step_x, step_y, prefix, hits);
+                            },
+                            away, legal_found);
+                        if (found && !in.overlap_hits) return best;
+                        if (found) break;
+                    }
+                }
+            }
+            if (legal_found) tried_starts.push_back(start);
+        }
+        if (best) return best;
+    }
+    return best;
 }
 
 class Planner {
@@ -731,6 +1092,28 @@ private:
         const Nm half_w = (box.x1 - box.x0) / 2, half_h = (box.y1 - box.y0) / 2;
         const Nm max_ray = reach + std::max(box.x1 - box.x0, box.y1 - box.y0);
         bool inset_differed = false;
+        const auto measure_vias_at = [&](Point anchor_via, const std::vector<Point>& vias) -> Nm {
+            std::vector<const Item*> sources;
+            Box hull{anchor_via.x, anchor_via.y, anchor_via.x, anchor_via.y};
+            for (const Point spot : vias) {
+                made.push_back(via(board_, load.net, spot));
+                sources.push_back(&made.back());
+                hull = layout::united(hull, Box{spot.x, spot.y, spot.x, spot.y});
+            }
+            const std::vector<std::size_t> under = islands.under(via(board_, load.net, anchor_via));
+            const Nm out = kind.pad / 2 + depth;
+            const Nm edge = static_cast<Nm>(constants::current_cell.value);
+            const Box window{hull.x0 - out - edge, hull.y0 - out - edge, hull.x1 + out + edge, hull.y1 + out + edge};
+            if (trace != nullptr) note_measure(*trace, islands, under, anchor_via, window);
+            if (under.empty()) return -1;
+            const Point corners[] = {{hull.x0 - out, hull.y0 - out}, {hull.x1 + out, hull.y0 - out}, {hull.x1 + out, hull.y1 + out}, {hull.x0 - out, hull.y1 + out}};
+            std::vector<const Item*> sinks = far;
+            for (std::size_t side = 0; side < std::size(corners); ++side) {
+                made.push_back(Item{ItemKind::track, load.net, layer_, layer_, capsule(corners[side], corners[(side + 1) % std::size(corners)], 0), 0, {}, 0});
+                sinks.push_back(&made.back());
+            }
+            return islands.width_between(under.front(), sources, sinks, needs, nullptr, &window);
+        };
         const auto search_with_inset = [&](Nm vip_inset) -> std::optional<PinDrop> {
             std::map<std::pair<Nm, Nm>, char> spot_cache;
             const auto via_spot_ok = [&](Point spot) {
@@ -750,26 +1133,7 @@ private:
                 return true;
             };
             const auto measure_vias = [&](Point start, const std::vector<Point>& vias) -> Nm {
-                std::vector<const Item*> sources;
-                Box hull{start.x, start.y, start.x, start.y};
-                for (const Point spot : vias) {
-                    made.push_back(via(board_, load.net, spot));
-                    sources.push_back(&made.back());
-                    hull = layout::united(hull, Box{spot.x, spot.y, spot.x, spot.y});
-                }
-                const std::vector<std::size_t> under = islands.under(*sources.front());
-                const Nm out = kind.pad / 2 + depth;
-                const Nm edge = static_cast<Nm>(constants::current_cell.value);
-                const Box window{hull.x0 - out - edge, hull.y0 - out - edge, hull.x1 + out + edge, hull.y1 + out + edge};
-                if (trace != nullptr) note_measure(*trace, islands, under, vias.front(), window);
-                if (under.empty()) return -1;
-                const Point corners[] = {{hull.x0 - out, hull.y0 - out}, {hull.x1 + out, hull.y0 - out}, {hull.x1 + out, hull.y1 + out}, {hull.x0 - out, hull.y1 + out}};
-                std::vector<const Item*> sinks = far;
-                for (std::size_t side = 0; side < std::size(corners); ++side) {
-                    made.push_back(Item{ItemKind::track, load.net, layer_, layer_, capsule(corners[side], corners[(side + 1) % std::size(corners)], 0), 0, {}, 0});
-                    sinks.push_back(&made.back());
-                }
-                return islands.width_between(under.front(), sources, sinks, needs, nullptr, &window);
+                return measure_vias_at(vias.empty() ? start : vias.front(), vias);
             };
             const auto build_feeder_ok = [&](const std::vector<Point>& prefix, Point last_via, std::vector<Point>& path, std::vector<Nm>& widths) {
                 std::vector<Point> raw = prefix;
@@ -1155,19 +1519,51 @@ private:
         };
         const Nm vip_inset_nm = static_cast<Nm>(constants::vip_edge_inset.value);
         const Nm max_bloat = static_cast<Nm>(vip_inset_max_bloat.value);
-        std::optional<PinDrop> kept_inset = search_with_inset(vip_inset_nm);
-        if (kept_inset && (!inset_differed || spacing(from, kept_inset->vias.back()) <= max_bloat)) return kept_inset;
-        if (!kept_inset && !inset_differed) return best;
-        std::optional<PinDrop> kept_zero = search_with_inset(0);
-        if (kept_inset && kept_zero) {
-            const Nm span_inset = spacing(from, kept_inset->vias.back());
-            const Nm span_zero = spacing(from, kept_zero->vias.back());
-            if (span_inset <= span_zero + max_bloat) return kept_inset;
-            return kept_zero;
+        const auto pick_same_face = [&]() -> std::optional<PinDrop> {
+            std::optional<PinDrop> kept_inset = search_with_inset(vip_inset_nm);
+            if (kept_inset && (!inset_differed || spacing(from, kept_inset->vias.back()) <= max_bloat)) return kept_inset;
+            if (!kept_inset && !inset_differed) return best;
+            std::optional<PinDrop> kept_zero = search_with_inset(0);
+            if (kept_inset && kept_zero) {
+                const Nm span_inset = spacing(from, kept_inset->vias.back());
+                const Nm span_zero = spacing(from, kept_zero->vias.back());
+                if (span_inset <= span_zero + max_bloat) return kept_inset;
+                return kept_zero;
+            }
+            if (kept_inset) return kept_inset;
+            if (kept_zero) return kept_zero;
+            return best;
+        };
+        std::optional<PinDrop> same_face = pick_same_face();
+        if (same_face && same_face->has >= needs) return same_face;
+        if (count > 1 && board_.rules.layers.size() >= 2) {
+            const auto opp_spot_ok = [&](Point spot, Nm vip_inset) {
+                const bool holds = on.holds(load.net, spot, margin, &grid);
+                if (trace != nullptr) trace->holds.emplace(std::make_pair(spot.x, spot.y), holds ? char{1} : char{0});
+                if (!holds) return false;
+                const Item probe = via(board_, load.net, spot);
+                note_probe(probe.shape.bound());
+                if (!clear_of(probe, near)) return false;
+                return fits(load.net, spot, vip_inset);
+            };
+            const auto opp_pour_ok = [&](Point spot) {
+                const bool holds = on.holds(load.net, spot, margin, &grid);
+                if (trace != nullptr) trace->holds.emplace(std::make_pair(spot.x, spot.y), holds ? char{1} : char{0});
+                return holds;
+            };
+            const auto opp_measure = [&](const std::vector<Point>& vias, Point anchor_via) -> Nm {
+                return measure_vias_at(anchor_via, vias);
+            };
+            const std::vector<Point> empty_drills;
+            for (const Nm vip_inset : {vip_inset_nm, Nm{0}}) {
+                const OppFaceHandoffInput opp_in{board_, world_, load.net, **pad, amps, needs, reach, grid_.cell, vip_inset, tapped, near, empty_drills, opp_spot_ok, opp_pour_ok, opp_pour_ok, opp_measure, {}, note_probe};
+                if (std::optional<PinDrop> opp = find_opposite_face_drop(opp_in)) {
+                    if (opp->has >= needs && (!same_face || opp->has > same_face->has)) return opp;
+                }
+                if (vip_inset == 0) break;
+            }
         }
-        if (kept_inset) return kept_inset;
-        if (kept_zero) return kept_zero;
-        return best;
+        return same_face;
     }
 
     void seat() {
@@ -1342,7 +1738,9 @@ private:
     std::int64_t girth_for(int net, double amps) const {
         const Nm needed = needs_of(net, amps);
         if (needed == 0) return least_;
-        const Nm target = needed + loss_;
+        const Nm coarse = static_cast<Nm>(constants::current_cell.value);
+        const Nm quantized = needed > 0 ? ((needed + coarse - 1) / coarse) * coarse : 0;
+        const Nm target = quantized + loss_;
         return std::max<std::int64_t>(least_, ((target + grid_.cell - 1) / grid_.cell) / 2);
     }
 
@@ -1971,25 +2369,9 @@ private:
                 std::vector<std::vector<std::size_t>> best_necks;
                 JudgeCache best_cache;
                 const std::size_t base_seated = seated(plan);
-                for (const int other : beside) {
-                    if (spent()) break;
-                    std::vector<int> trial = owner;
-                    if (!borrow_step(trial, tight, {other}, nullptr, pinned_seat)) continue;
-                    std::vector<std::vector<std::size_t>> trial_necks;
-                    JudgeCache trial_cache;
-                    bool screened = false;
-                    PowerPlan judged = settle(trial, trial_necks, base_seated, false, &screened, &plan, &necks, &cache, &trial_cache);
-                    if (screened) continue;
-                    if (!relief_spared(judged, tight) || seated(judged) < base_seated || lacking(judged) >= lacking(into == unowned ? plan : best)) continue;
-                    into = other;
-                    best = std::move(judged);
-                    best_owner = std::move(trial);
-                    best_necks = std::move(trial_necks);
-                    best_cache = std::move(trial_cache);
-                    if (best.rails[tight_idx].needed == 0) break;
-                }
                 const Nm pinch_limit = 2 * probe_cells * grid_.cell;
-                if (into == unowned && !focus.empty() && !local_beside.empty() && eff_local_depth > 0 && plan.rails[tight_idx].corridor > 0 && worst <= pinch_limit) {
+                const auto try_local_relief = [&]() {
+                    if (focus.empty() || local_beside.empty() || eff_local_depth == 0 || plan.rails[tight_idx].corridor <= 0 || worst > pinch_limit) return;
                     std::vector<char> local_mask(cells_, 0);
                     for (const std::size_t at : focus) within(at, local_radius, [&](std::size_t near) { local_mask[near] = 1; });
                     const Nm tight_before = plan.rails[tight_idx].needed - plan.rails[tight_idx].corridor;
@@ -2052,12 +2434,45 @@ private:
                         try_local_donors(multi_donors, pinned_seat, false, multi_donors.front());
                     }
                     if (into == unowned && worst < shy_limit) {
+                        std::vector<int> shy_multi_donors;
                         for (const int other : local_beside) {
                             if (spent()) break;
-                            try_local_donors({other}, pinned_nonzero_seat, true, other);
+                            bool broke_spared = false;
+                            try_local_donors({other}, pinned_nonzero_seat, true, other, &broke_spared);
+                            if (!broke_spared) shy_multi_donors.push_back(other);
                             if (into != unowned && best.rails[tight_idx].needed == 0) break;
                         }
+                        if (into == unowned && shy_multi_donors.size() >= 2) {
+                            try_local_donors(shy_multi_donors, pinned_nonzero_seat, true, shy_multi_donors.front());
+                        }
                     }
+                };
+                bool tried_local = false;
+                if (worst < shy_limit && !focus.empty() && !local_beside.empty()) {
+                    try_local_relief();
+                    tried_local = true;
+                }
+                if (into == unowned) {
+                    for (const int other : beside) {
+                        if (spent()) break;
+                        std::vector<int> trial = owner;
+                        if (!borrow_step(trial, tight, {other}, nullptr, pinned_seat)) continue;
+                        std::vector<std::vector<std::size_t>> trial_necks;
+                        JudgeCache trial_cache;
+                        bool screened = false;
+                        PowerPlan judged = settle(trial, trial_necks, base_seated, false, &screened, &plan, &necks, &cache, &trial_cache);
+                        if (screened) continue;
+                        if (!relief_spared(judged, tight) || seated(judged) < base_seated || lacking(judged) >= lacking(into == unowned ? plan : best)) continue;
+                        into = other;
+                        best = std::move(judged);
+                        best_owner = std::move(trial);
+                        best_necks = std::move(trial_necks);
+                        best_cache = std::move(trial_cache);
+                        if (best.rails[tight_idx].needed == 0) break;
+                    }
+                }
+                if (!tried_local && into == unowned) {
+                    try_local_relief();
                 }
                 if (into == unowned) break;
                 pushes.emplace_back(rails_[tight_idx].net, rails_[static_cast<std::size_t>(into)].net);
@@ -2310,10 +2725,15 @@ private:
         }
         const auto drop_bound = [&](const PinDrop& d) {
             const Nm rad = std::max(d.width, via_kind(d.net).pad) / 2;
+            const Nm stub_rad = (d.pad_stub_width > 0 ? d.pad_stub_width : d.width) / 2;
             const Point seed = !d.vias.empty() ? d.vias.front() : (!d.path.empty() ? d.path.front() : d.from);
             Box b{seed.x - rad, seed.y - rad, seed.x + rad, seed.y + rad};
             for (const Point pt : d.vias) b = layout::united(b, Box{pt.x - rad, pt.y - rad, pt.x + rad, pt.y + rad});
             for (const Point pt : d.path) b = layout::united(b, Box{pt.x - rad, pt.y - rad, pt.x + rad, pt.y + rad});
+            for (const auto& [pa, pb] : d.pad_stubs) {
+                b = layout::united(b, Box{pa.x - stub_rad, pa.y - stub_rad, pa.x + stub_rad, pa.y + stub_rad});
+                b = layout::united(b, Box{pb.x - stub_rad, pb.y - stub_rad, pb.x + stub_rad, pb.y + stub_rad});
+            }
             return b;
         };
         std::vector<std::pair<std::size_t, Box>> base_drop_boxes;
@@ -3434,6 +3854,39 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                 const bool tapped = std::any_of(probe.taps.begin(), probe.taps.end(), [&](const auto& tap) { return tap.second == smd_pad.owner; });
                 const Nm half_w = (box.x1 - box.x0) / 2, half_h = (box.y1 - box.y0) / 2;
                 const Nm max_ray = reach + std::max(box.x1 - box.x0, box.y1 - box.y0);
+                const Nm target_needs = static_cast<Nm>(std::ceil(static_cast<double>(full_needs) * std::max(0.0, primary_share)));
+                std::vector<const Item*> far;
+                for (const PourLoad& other : base_loads) {
+                    if (other.net != net || other.amps == 0 || (other.amps > 0) == (load->amps > 0)) continue;
+                    for (const Item* item : other.drills)
+                        if (item->first <= primary && primary <= item->last) far.push_back(item);
+                }
+                const Nm fine_split = static_cast<Nm>(constants::island_cell.value);
+                const Nm loss_split = 2 * (rules.least / 2 / fine_split) * fine_split + 2 * static_cast<Nm>(constants::current_cell.value);
+                const Nm depth_split = (target_needs + loss_split + 1) / 2;
+                std::deque<Item> split_measure_made;
+                const auto measure_vias_split = [&](const std::vector<Point>& vias, Point anchor_via) -> Nm {
+                    if (target_needs <= 0) return 0;
+                    std::vector<const Item*> sources;
+                    Box hull{anchor_via.x, anchor_via.y, anchor_via.x, anchor_via.y};
+                    for (const Point spot : vias) {
+                        split_measure_made.push_back(via(probe, net, spot));
+                        sources.push_back(&split_measure_made.back());
+                        hull = layout::united(hull, Box{spot.x, spot.y, spot.x, spot.y});
+                    }
+                    const std::vector<std::size_t> under = primary_islands.under(via(probe, net, anchor_via));
+                    if (under.empty()) return -1;
+                    const Nm out_pad = kind.pad / 2 + depth_split;
+                    const Nm edge = static_cast<Nm>(constants::current_cell.value);
+                    const Box window{hull.x0 - out_pad - edge, hull.y0 - out_pad - edge, hull.x1 + out_pad + edge, hull.y1 + out_pad + edge};
+                    const Point corners[] = {{hull.x0 - out_pad, hull.y0 - out_pad}, {hull.x1 + out_pad, hull.y0 - out_pad}, {hull.x1 + out_pad, hull.y1 + out_pad}, {hull.x0 - out_pad, hull.y1 + out_pad}};
+                    std::vector<const Item*> sinks = far;
+                    for (std::size_t side = 0; side < std::size(corners); ++side) {
+                        split_measure_made.push_back(Item{ItemKind::track, net, primary, primary, capsule(corners[side], corners[(side + 1) % std::size(corners)], 0), 0, {}, 0});
+                        sinks.push_back(&split_measure_made.back());
+                    }
+                    return primary_islands.width_between(under.front(), sources, sinks, target_needs, nullptr, &window);
+                };
                 const auto try_drop = [&](Point start, Point anchor, Nm step_x, Nm step_y, const std::vector<Point>& prefix, std::size_t& overlap_hits, Nm vip_inset) -> std::optional<PinDrop> {
                     std::vector<Point> vias;
                     vias.reserve(count);
@@ -3468,13 +3921,56 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                         });
                         if (!sense_open) return std::nullopt;
                     }
-                    const Nm target_needs = static_cast<Nm>(std::ceil(static_cast<double>(full_needs) * std::max(0.0, primary_share)));
-                    return PinDrop{net, smd_pad.owner, face, anchor, width, target_needs, target_needs, std::move(vias), std::move(path), std::move(widths)};
+                    const Nm has = measure_vias_split(vias, vias.front());
+                    if (has < 0) return std::nullopt;
+                    return PinDrop{net, smd_pad.owner, face, anchor, width, target_needs, has, std::move(vias), std::move(path), std::move(widths)};
                 };
+                const Nm widest_split = count > 1 ? std::max(closest, target_needs / static_cast<Nm>(count - 1)) : closest;
+                const std::size_t steps_split = widest_split > closest ? static_cast<std::size_t>((widest_split - closest) / cell) : 0;
                 const Nm vip_inset_nm = static_cast<Nm>(constants::vip_edge_inset.value);
                 std::optional<PinDrop> best_drop;
+                std::optional<PinDrop> partial_same;
                 const std::size_t max_hits = count * (layers_of_net.size() - 1);
                 const std::size_t trial_limit = static_cast<std::size_t>(constants::drop_trials.value);
+                const auto record_partial = [&](const std::optional<PinDrop>& cand) {
+                    if (cand && (!partial_same || cand->has > partial_same->has)) partial_same = cand;
+                };
+                const auto try_spread_split = [&](const auto& make_at, std::size_t& out_hits) -> std::optional<PinDrop> {
+                    std::size_t h0 = 0;
+                    const std::optional<PinDrop> compact = make_at(closest, h0);
+                    if (compact) {
+                        if (compact->has >= target_needs) {
+                            out_hits = h0;
+                            return compact;
+                        }
+                        record_partial(compact);
+                    }
+                    for (std::size_t spread = steps_split + 1; spread-- > 1;) {
+                        std::size_t h = 0;
+                        const std::optional<PinDrop> wide = make_at(closest + static_cast<Nm>(spread) * cell, h);
+                        if (!wide) continue;
+                        record_partial(wide);
+                        if (wide->has < target_needs) break;
+                        std::size_t low = 1, high = spread;
+                        std::optional<PinDrop> kept = wide;
+                        std::size_t kept_h = h;
+                        while (low < high) {
+                            const std::size_t mid = low + (high - low) / 2;
+                            std::size_t mh = 0;
+                            const std::optional<PinDrop> closer = make_at(closest + static_cast<Nm>(mid) * cell, mh);
+                            if (closer && closer->has >= target_needs) {
+                                kept = closer;
+                                kept_h = mh;
+                                high = mid;
+                            } else {
+                                low = mid + 1;
+                            }
+                        }
+                        out_hits = kept_h;
+                        return kept;
+                    }
+                    return std::nullopt;
+                };
                 for (const Nm vip_inset : {vip_inset_nm, Nm{0}}) {
                     if (best_drop) break;
                     std::size_t best_hits = 0;
@@ -3514,9 +4010,13 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                         for (const RaySpot& spot : ray_spots) {
                             if (tried_starts.size() >= trial_limit) break;
                             if (std::any_of(tried_starts.begin(), tried_starts.end(), [&](Point done) { return spacing(done, spot.start) < kind.pad; })) continue;
-                            const auto [step_x, step_y] = octilinear_step(spot.ux, spot.uy, closest);
                             std::size_t hits = 0;
-                            if (std::optional<PinDrop> candidate = try_drop(spot.start, spot.anchor, step_x, step_y, {spot.anchor, spot.start}, hits, vip_inset)) {
+                            if (std::optional<PinDrop> candidate = try_spread_split(
+                                    [&](Nm pitch, std::size_t& out_h) {
+                                        const auto [step_x, step_y] = octilinear_step(spot.ux, spot.uy, pitch);
+                                        return try_drop(spot.start, spot.anchor, step_x, step_y, {spot.anchor, spot.start}, out_h, vip_inset);
+                                    },
+                                    hits)) {
                                 tried_starts.push_back(spot.start);
                                 if (!best_drop || hits > best_hits || (hits == best_hits && spot.away < best_away)) {
                                     best_drop = std::move(candidate);
@@ -3573,11 +4073,15 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                             bool found_here = false;
                             for (const bool diagonal : {false, true}) {
                                 const auto& dirs = diagonal ? diagonal_dirs : cardinal_dirs;
-                                for (const auto& [ux, uy] : dirs) {
-                                    const auto [step_x, step_y] = octilinear_step(ux, uy, closest);
+                                for (const auto& dir : dirs) {
                                     for (const std::vector<Point>& prefix : prefixes) {
                                         std::size_t hits = 0;
-                                        if (std::optional<PinDrop> candidate = try_drop(start, anchor, step_x, step_y, prefix, hits, vip_inset)) {
+                                        if (std::optional<PinDrop> candidate = try_spread_split(
+                                                [&](Nm pitch, std::size_t& out_h) {
+                                                    const auto [step_x, step_y] = octilinear_step(dir.first, dir.second, pitch);
+                                                    return try_drop(start, anchor, step_x, step_y, prefix, out_h, vip_inset);
+                                                },
+                                                hits)) {
                                             found_here = true;
                                             if (!best_drop || hits > best_hits || (hits == best_hits && away < best_away)) {
                                                 best_drop = std::move(candidate);
@@ -3596,6 +4100,54 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                         }
                     }
                 }
+                if (!best_drop && count > 1 && probe.rules.layers.size() >= 2) {
+                    const std::vector<Item> no_near;
+                    const auto opp_spot_ok = [&](Point spot, Nm vip_inset) {
+                        Item v = via(probe, net, spot);
+                        v.owner = planned_drop;
+                        if (!within(v.shape, probe.outline, probe.rules.edge_clearance) || !probe_world.clear_of(v) ||
+                            !probe_world.has_pad_mask_dam(v, mask_dam, vip_inset) || !foreign_guard.admits(v))
+                            return false;
+                        const auto& existing = used_drills[net];
+                        return std::none_of(existing.begin(), existing.end(), [&](Point prev) { return spacing(spot, prev) < closest; });
+                    };
+                    const auto opp_gang_pour_ok = [&](Point spot) {
+                        Item v = via(probe, net, spot);
+                        v.owner = planned_drop;
+                        for (const std::size_t layer : layers_of_net)
+                            if (grids.count(layer) != 0 && islands.count(layer) != 0 &&
+                                probe.rules.layers[layer].holds(net, spot, margin, &grids.at(layer)) && !islands.at(layer).under(v).empty())
+                                return true;
+                        return false;
+                    };
+                    const auto opp_spread_pour_ok = [&](Point spot) {
+                        Item v = via(probe, net, spot);
+                        v.owner = planned_drop;
+                        return on_primary.holds(net, spot, margin, &primary_grid) && !primary_islands.under(v).empty();
+                    };
+                    const auto opp_overlap_hits = [&](const std::vector<Point>& vias) -> std::size_t {
+                        std::size_t hits = 0;
+                        for (const Point spot : vias) {
+                            Item v = via(probe, net, spot);
+                            v.owner = planned_drop;
+                            for (const std::size_t other_layer : layers_of_net)
+                                if (other_layer != primary && grids.count(other_layer) != 0 && islands.count(other_layer) != 0 &&
+                                    probe.rules.layers[other_layer].holds(net, spot, margin, &grids.at(other_layer)) && !islands.at(other_layer).under(v).empty())
+                                    ++hits;
+                        }
+                        return hits;
+                    };
+                    for (const Nm vip_inset : {vip_inset_nm, Nm{0}}) {
+                        const OppFaceHandoffInput opp_in{probe, probe_world, net, smd_pad, amps, target_needs, reach, cell, vip_inset, tapped, no_near, used_drills[net], opp_spot_ok, opp_gang_pour_ok, opp_spread_pour_ok, measure_vias_split, opp_overlap_hits, {}};
+                        if (std::optional<PinDrop> opp = find_opposite_face_drop(opp_in)) {
+                            if (opp->has >= target_needs && (!partial_same || opp->has > partial_same->has)) {
+                                best_drop = std::move(opp);
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (!best_drop && partial_same) best_drop = std::move(partial_same);
                 if (best_drop) {
                     for (const Item& added : drop_items(probe, {*best_drop})) probe_world.add(added);
                     dropped_pin_names.insert(best_drop->pin);
@@ -3621,9 +4173,22 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
             }
             s_max = std::clamp(s_max, 0.0, 1.0);
             const ViaKind& kind = via_kind_of(net);
+            const NetClass& entry = probe.rules.classes[probe.nets[static_cast<std::size_t>(net)].net_class];
             const Nm closest = kind.drill + probe.rules.hole_spacing;
             const Nm preferred_pitch = std::max(closest, static_cast<Nm>(constants::stitch_pitch.value));
             const Nm margin = landing_margin_of(net);
+            std::vector<const Item*> undropped_heavy_smd_pads;
+            for (const PourLoad& load : base_loads) {
+                if (load.net != net || load.amps == 0 || load.pads.empty()) continue;
+                if (vias_for(std::abs(load.amps), kind.drill) <= 1) continue;
+                const bool has_tht = std::any_of(load.pads.begin(), load.pads.end(), [](const Item* p) { return p->first != p->last; });
+                if (has_tht) continue;
+                const bool has_drop = std::any_of(load.pins.begin(), load.pins.end(), [&](const std::string& pin) { return dropped_pin_names.count(pin) != 0; }) ||
+                                      std::any_of(load.pads.begin(), load.pads.end(), [&](const Item* p) { return dropped_pin_names.count(p->owner) != 0; });
+                if (has_drop) continue;
+                for (const Item* p : load.pads)
+                    if (p->first == p->last) undropped_heavy_smd_pads.push_back(p);
+            }
             std::optional<Box> overlap_bound;
             for (const std::size_t layer : layers_of_net) {
                 std::optional<Box> layer_bound;
@@ -3663,6 +4228,15 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
                     if (!holds_all) continue;
                     Item v = via(probe, net, pt);
                     v.owner = planned_stitch;
+                    bool hits_undropped_smd = false;
+                    for (const Item* smd : undropped_heavy_smd_pads) {
+                        if (v.first <= smd->last && smd->first <= v.last &&
+                            (apart_from(pt, smd->shape.bound()) < entry.clearance + kind.pad / 2 || !apart(v.shape, smd->shape, entry.clearance))) {
+                            hits_undropped_smd = true;
+                            break;
+                        }
+                    }
+                    if (hits_undropped_smd) continue;
                     if (!within(v.shape, probe.outline, probe.rules.edge_clearance)) continue;
                     if (!probe_world.clear_of(v)) continue;
                     if (!probe_world.has_pad_mask_dam(v, mask_dam, Nm{0})) continue;
@@ -3819,18 +4393,32 @@ SplitStitch stitch_split_rails(const Board& board, const std::vector<PowerPlan>&
         PourLoad& load = split_loads[idx];
         load_mag[idx] = std::abs(load.amps);
         const std::vector<std::size_t>& layers_of_net = split_layers.at(load.net);
-        bool planted = false;
-        for (const Item* drill : load.drills)
+        const ViaKind& kind = via_kind_of(load.net);
+        const bool has_tht = std::any_of(load.pads.begin(), load.pads.end(), [](const Item* p) { return p->first != p->last; });
+        const bool has_drop = std::any_of(load.pins.begin(), load.pins.end(), [&](const std::string& pin) { return dropped_pin_names.count(pin) != 0; }) ||
+                              std::any_of(load.pads.begin(), load.pads.end(), [&](const Item* p) { return dropped_pin_names.count(p->owner) != 0; });
+        bool any_on_split = false;
+        std::size_t non_stitch_drills = 0;
+        for (const Item* drill : load.drills) {
+            bool on_split = false;
             for (const std::size_t layer : layers_of_net)
                 if (drill->first <= layer && layer <= drill->last && grids.count(layer) != 0 &&
-                    probe.rules.layers[layer].net_at(centre_of(*drill), &grids.at(layer)) == load.net)
-                    planted = true;
+                    probe.rules.layers[layer].net_at(centre_of(*drill), &grids.at(layer)) == load.net) {
+                    on_split = true;
+                    break;
+                }
+            if (on_split) {
+                any_on_split = true;
+                if (drill->owner != planned_stitch) ++non_stitch_drills;
+            }
+        }
+        const std::size_t needed_drills = load.amps != 0 ? vias_for(std::abs(load.amps), kind.drill) : 1;
+        const bool planted = (has_tht || has_drop) ? any_on_split : (non_stitch_drills >= needed_drills);
         if (planted) {
             load_landed[idx] = 1;
             continue;
         }
         const Nm margin = landing_margin_of(load.net);
-        const ViaKind& kind = via_kind_of(load.net);
         std::map<std::pair<Nm, Nm>, Nm> nearest_map;
         for (const Item* pad : load.pads) {
             const Box bound = pad->shape.bound();
@@ -3965,6 +4553,10 @@ std::vector<Item> drop_items(const Board& board, const std::vector<PinDrop>& dro
     std::vector<Item> out;
     for (const PinDrop& drop : drops) {
         if (drop.vias.empty()) throw RouteError("route: a planned drop of " + drop.pin + " has no vias");
+        for (const auto& [a, b] : drop.pad_stubs) {
+            const Nm stub_w = drop.pad_stub_width > 0 ? drop.pad_stub_width : drop.width;
+            out.push_back(Item{ItemKind::track, drop.net, drop.pad_face, drop.pad_face, capsule(a, b, (stub_w + 1) / 2), 0, planned_drop, 0});
+        }
         const Nm radius = (drop.width + 1) / 2;
         if (drop.path.size() >= 2) {
             for (std::size_t idx = 0; idx + 1 < drop.path.size(); ++idx) {
