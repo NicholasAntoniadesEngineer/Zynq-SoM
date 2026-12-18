@@ -2,6 +2,7 @@
 
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_bridge.hpp"
+#include "schgen/route_checkpoint.hpp"
 #include "schgen/route_power.hpp"
 #include "schgen/sexpr.hpp"
 
@@ -416,34 +417,87 @@ HeavyCheck heavy_check(const std::string& board_text, const JsonNode& project, c
     return check;
 }
 
-Readiness route_ready(const Board& board, const RunSetup& setup, std::size_t threads) {
+Readiness route_ready(const Board& board, const RunSetup& setup, const ReadyOptions& options) {
+    if (options.pairs_only && options.ways_only) throw RouteError("route ready: pairs_only and ways_only cannot both be set");
     const World planned(board);
     Readiness ready;
     ready.split = split_pairs(planned);
     ready.heavy = heavy_check(planned);
     World world(board);
-    RunSetup pairs = setup;
-    pairs.pairs_only = true;
-    const auto paired = std::chrono::steady_clock::now();
-    const RunReport run = route_all(world, pairs);
-    ready.pairs_seconds = seconds_since(paired);
-    ready.pairs = run.pairs;
-    ready.coupled = run.coupled_pairs;
-    ready.overuse = run.global_overuse;
-    ready.crowded = run.crowded_cells;
-    if (setup.progress) {
-        std::ostringstream msg;
-        msg << std::fixed << std::setprecision(1) << "pairs_only done (" << ready.pairs_seconds << "s, coupled=" << ready.coupled
-            << "/" << ready.pairs << "); starting ways_out (" << threads << " threads)";
-        setup.progress(msg.str());
+    std::vector<int> coupled_nets;
+    std::vector<Lane> lanes;
+    std::vector<TerminalState> terminals;
+    if (!options.checkpoint_in.empty()) {
+        const RouteCheckpoint ckpt = load_route_checkpoint(options.checkpoint_in);
+        if (ckpt.board_fixed_count != board.fixed.size())
+            throw RouteError("route ready: checkpoint board fixed item count mismatch (" + std::to_string(ckpt.board_fixed_count) + " vs " + std::to_string(board.fixed.size()) + ")");
+        if (ckpt.board_nets_count != board.nets.size())
+            throw RouteError("route ready: checkpoint board net count mismatch (" + std::to_string(ckpt.board_nets_count) + " vs " + std::to_string(board.nets.size()) + ")");
+        if (ckpt.board_layers_count != board.rules.layers.size())
+            throw RouteError("route ready: checkpoint board layer count mismatch (" + std::to_string(ckpt.board_layers_count) + " vs " + std::to_string(board.rules.layers.size()) + ")");
+        for (const Item& item : ckpt.items) world.add(item);
+        ready.pairs = ckpt.report.pairs;
+        ready.coupled = ckpt.report.coupled_pairs;
+        ready.overuse = ckpt.report.global_overuse;
+        ready.crowded = ckpt.report.crowded_cells;
+        for (const CheckpointState& st : ckpt.states)
+            if (st.coupled) coupled_nets.push_back(st.net);
+        for (const Lane& lane : ckpt.lanes)
+            if (std::find(coupled_nets.begin(), coupled_nets.end(), lane.net) == coupled_nets.end()) lanes.push_back(lane);
+        if (!ckpt.report.terminals.empty()) {
+            terminals = ckpt.report.terminals;
+        } else {
+            const std::vector<JoinJob> jobs = join_jobs(world);
+            if (ckpt.states.size() == jobs.size()) {
+                for (std::size_t idx = 0; idx < jobs.size(); ++idx) {
+                    const CheckpointState& cs = ckpt.states[idx];
+                    const JoinJob& job = jobs[idx];
+                    if (cs.net != job.net || cs.term_count != job.terminals.size()) continue;
+                    for (std::size_t terminal = 0; terminal < job.terminals.size(); ++terminal) {
+                        const bool is_done = job.plane && terminal < cs.done.size() && cs.done[terminal] != 0;
+                        const std::vector<std::size_t>& stub = is_done && terminal < cs.drops.size()
+                            ? cs.drops[terminal]
+                            : (terminal < cs.stubs.size() ? cs.stubs[terminal] : std::vector<std::size_t>{});
+                        terminals.push_back({job.net, job.terminals[terminal].front(), is_done, stub});
+                    }
+                }
+            }
+        }
+        if (setup.progress && !options.pairs_only) {
+            std::ostringstream msg;
+            msg << std::fixed << std::setprecision(1) << "checkpoint loaded (stage=" << route_stage_name(ckpt.stage)
+                << ", coupled=" << ready.coupled << "/" << ready.pairs << "); starting ways_out (" << options.threads << " threads)";
+            setup.progress(msg.str());
+        }
+    } else if (!options.ways_only) {
+        RunSetup pairs = setup;
+        pairs.pairs_only = true;
+        const auto paired = std::chrono::steady_clock::now();
+        const RunReport run = route_all(world, pairs);
+        ready.pairs_seconds = seconds_since(paired);
+        ready.pairs = run.pairs;
+        ready.coupled = run.coupled_pairs;
+        ready.overuse = run.global_overuse;
+        ready.crowded = run.crowded_cells;
+        coupled_nets = run.coupled_nets;
+        lanes = run.lanes;
+        terminals = run.terminals;
+        if (setup.progress && !options.pairs_only) {
+            std::ostringstream msg;
+            msg << std::fixed << std::setprecision(1) << "pairs_only done (" << ready.pairs_seconds << "s, coupled=" << ready.coupled
+                << "/" << ready.pairs << "); starting ways_out (" << options.threads << " threads)";
+            setup.progress(msg.str());
+        }
     }
-    const auto searched = std::chrono::steady_clock::now();
-    Ways ways = ways_out(world, planned, setup.search, run.coupled_nets, run.lanes, run.terminals, threads);
-    ready.shut = std::move(ways.shut);
-    ready.laned = std::move(ways.laned);
-    ready.unsettled = std::move(ways.unsettled);
-    ready.searched = ways.searched;
-    ready.ways_seconds = seconds_since(searched);
+    if (!options.pairs_only) {
+        const auto searched = std::chrono::steady_clock::now();
+        Ways ways = ways_out(world, planned, setup.search, coupled_nets, lanes, terminals, options.threads);
+        ready.shut = std::move(ways.shut);
+        ready.laned = std::move(ways.laned);
+        ready.unsettled = std::move(ways.unsettled);
+        ready.searched = ways.searched;
+        ready.ways_seconds = seconds_since(searched);
+    }
     std::ostringstream out;
     out << std::fixed << std::setprecision(3);
     out << "ROUTE READY: what can be known of the planned, unrouted board before it is routed; A and B fail the board, C and D are figures\n";
@@ -481,12 +535,24 @@ Readiness route_ready(const Board& board, const RunSetup& setup, std::size_t thr
     return ready;
 }
 
-Readiness route_ready(const std::string& board_text, const JsonNode& project, const RunSetup& setup, std::size_t threads) {
+Readiness route_ready(const Board& board, const RunSetup& setup, std::size_t threads) {
+    ReadyOptions options;
+    options.threads = threads;
+    return route_ready(board, setup, options);
+}
+
+Readiness route_ready(const std::string& board_text, const JsonNode& project, const RunSetup& setup, const ReadyOptions& options) {
     Board board = board_from_pcb(sexpr_loads(board_text), project);
     keep_to_layers(board, setup);
     state_currents(board, setup.pin_current);
     state_references(board, setup.references);
-    return route_ready(board, setup, threads);
+    return route_ready(board, setup, options);
+}
+
+Readiness route_ready(const std::string& board_text, const JsonNode& project, const RunSetup& setup, std::size_t threads) {
+    ReadyOptions options;
+    options.threads = threads;
+    return route_ready(board_text, project, setup, options);
 }
 
 }

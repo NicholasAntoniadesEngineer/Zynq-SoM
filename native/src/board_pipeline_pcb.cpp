@@ -16,6 +16,7 @@
 #include "schgen/order_files.hpp"
 #include "schgen/assembly_parts.hpp"
 #include "schgen/stackup.hpp"
+#include "schgen/land_spacing.hpp"
 #include "schgen/run_config.hpp"
 #include "schgen/layout_json.hpp"
 #include "schgen/seed_draw.hpp"
@@ -373,12 +374,40 @@ void pcb_stages(Context& c){
         for(std::size_t k=0;k<attempts.size();++k){const auto& a=attempts[k];if(!a.same_as&&a.correct&&a.placement&&a.layout)order.push_back(k);}
         std::stable_sort(order.begin(),order.end(),[&](std::size_t a,std::size_t b){return better(attempts[a],attempts[b]);});
         const auto trial_of=[&](const SearchAttempt& a){
-            BoardPcbStage trial;trial.circuits=stage.circuits;trial.inputs=stage.inputs;trial.placement=*a.placement;trial.placement.model=a.layout->model;trial.reached=rules::Stage::layout;
+            BoardPcbStage trial;trial.circuits=stage.circuits;trial.inputs=stage.inputs;trial.placement=*a.placement;
+            if(a.layout){trial.placement.model=a.layout->model;trial.reached=rules::Stage::layout;}
             std::optional<labels::LabelSeating> own;
             if(policy.labels)own=labels::seat_labels(trial.placement.model,policy);
             trial.emission=render_pcb(trial.placement.model,policy,nullptr,own?&*own:nullptr);
             return trial;
         };
+        if(c.options.stop_after_placement){
+            std::vector<std::size_t> seed_indices=order;
+            if(seed_indices.empty()&&chosen)seed_indices.push_back(*chosen);
+            JsonNode layers_json;layers_json.kind=JsonKind::Array;
+            for(const CopperLayer& layer:board_stackup().copper)if(layer.role==CopperRole::power)layers_json.array_value.push_back(text(layer.name));
+            const std::string& stem=stage.inputs.floorplan.project.file_stem;
+            std::size_t seeds_written=0;
+            for(const std::size_t k:seed_indices){
+                const BoardPcbStage trial=trial_of(attempts[k]);
+                const fs::path dir=c.out/"placed"/("seed_"+std::to_string(attempts[k].seed));
+                fs::create_directories(dir);
+                publish_text(dir/board_file_name(stem,BoardFileKind::Pcb),trial.emission.pcb);
+                publish_text(dir/board_file_name(stem,BoardFileKind::Project),board_project_text(trial,dir));
+                publish_text(dir/board_file_name(stem,BoardFileKind::ProjectRules),land_spacing_kicad_rules(judge_land_spacing(PcbCheckInput(trial.placement.model))));
+                publish_text(dir/"route_setup.json",board_route_setup(trial));
+                JsonNode power_info;power_info.kind=JsonKind::Object;
+                power_info.object_value.emplace_back("layers",layers_json);
+                power_info.object_value.emplace_back("rail_class",text(policy.power_class));
+                power_info.object_value.emplace_back("power_seeds",number(static_cast<double>(search.power_seeds)));
+                power_info.object_value.emplace_back("threads",number(static_cast<double>(search.threads)));
+                publish_text(dir/"power_layers.json",json(power_info)+"\n");
+                if(attempts[k].layout)publish_text(dir/"reports"/"layout_placement.json",attempts[k].layout->document);
+                ++seeds_written;
+            }
+            c.gate("pcb",true,"exported "+std::to_string(seeds_written)+" bare placed seed(s) under placed/");
+            return;
+        }
         const auto folder_of=[&](const SearchAttempt& a){return c.out/"seeds"/("seed_"+std::to_string(a.seed));};
         const auto power_block=[&](const std::string& published){
             std::ostringstream text;
@@ -517,6 +546,7 @@ void pcb_stages(Context& c){
             JsonNode meta;meta.kind=JsonKind::Object;for(const auto* key:{"worst_cover_mm","vias","coverage_mm","escape_region","plane","coexistence","som_interface_sha256","constants"})if(const auto* value=object_field(c.pcb->placement.model.escape_meta,key))meta.object_value.emplace_back(key,*value);
             sidecar.object_value.emplace_back("escape_meta",meta);publish_text(c.out/"escape_block.json",json(sidecar)+"\n");}
         c.gate("pcb",true,std::to_string(c.pcb->placement.model.placed)+" footprints; deferred: "+join(c.pcb->placement.model.deferred));});
+    if(c.options.stop_after_placement)return;
     carrier_surface_requirements_stage(c);
     c.attempt("pcb_drc",[&]{if(!c.pcb_published)throw ProjectError("no board emitted this invocation");
         auto r=drc(pcb_path,c.options.extraction.kicad_cli,true);const auto errors=r.n_errors?*r.n_errors:drc(pcb_path,c.options.extraction.kicad_cli,false).n_violations;

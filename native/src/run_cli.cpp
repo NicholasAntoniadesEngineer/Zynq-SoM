@@ -14,17 +14,21 @@
 namespace schgen {
 
 const char* const precheck_folder = "precheck";
+const char* const place_folder = "place";
 
-int run_board(const RunConfig& config, const std::string& board, const std::filesystem::path& file, bool precheck) {
+namespace {
+
+int run_board_stage(const RunConfig& config, const std::string& board, const std::filesystem::path& file, bool precheck, bool place) {
     const ProjectCatalogPaths catalogue = project_catalog_paths(std::filesystem::current_path(), board);
     if (!compile_part_catalog(catalogue.parts_dir.string(), catalogue.part_catalog.string()))
         throw std::runtime_error("the part catalogue could not be compiled from " + catalogue.parts_dir.string());
     RunConfig chosen = config;
     if (precheck) chosen.output = config.output / precheck_folder;
+    else if (place) chosen.output = config.output / place_folder;
     std::vector<std::string> arguments = chosen.board_arguments(board, file);
-    if (precheck) {
+    if (precheck || place) {
         arguments.erase(std::remove(arguments.begin(), arguments.end(), std::string("--no-render")), arguments.end());
-        arguments.push_back("--precheck");
+        arguments.push_back(precheck ? "--precheck" : "--stop-after-placement");
         arguments.push_back("--no-render");
     }
     std::vector<char*> raw;
@@ -33,6 +37,12 @@ int run_board(const RunConfig& config, const std::string& board, const std::file
     const auto result = run_project_command(static_cast<int>(raw.size()), raw.data());
     if (!result) throw std::logic_error("the board command did not run");
     return *result;
+}
+
+}
+
+int run_board(const RunConfig& config, const std::string& board, const std::filesystem::path& file, bool precheck) {
+    return run_board_stage(config, board, file, precheck, false);
 }
 
 std::vector<std::string> failed_entry_boards(const std::vector<std::string>& boards, const std::filesystem::path& file) {
@@ -55,7 +65,8 @@ std::vector<std::string> failed_entry_boards(const std::vector<std::string>& boa
 
 std::optional<int> run_config_command(int argc, char** argv) {
     const bool bare = argc == 1;
-    if (!bare && std::string(argv[1]) != "run" && std::string(argv[1]) != "precheck") return std::nullopt;
+    const bool place_only = !bare && std::string(argv[1]) == "place";
+    if (!bare && std::string(argv[1]) != "run" && std::string(argv[1]) != "precheck" && !place_only) return std::nullopt;
     const bool precheck_only = !bare && std::string(argv[1]) == "precheck";
     const RunArguments request = parse_run_arguments(bare ? std::vector<std::string>{} : std::vector<std::string>(argv + 2, argv + argc), {});
     const RunConfig config = load_run_config(request.file);
@@ -66,6 +77,21 @@ std::optional<int> run_config_command(int argc, char** argv) {
         for (const auto& board : failed) std::cout << " " << board;
         std::cout << ": no board was run\n";
         return 1;
+    }
+    if (place_only) {
+        std::vector<std::string> stopped;
+        for (const std::string& board : boards) {
+            std::cout << "== place " << board << ": bare placed seeds ==\n";
+            if (run_board_stage(config, board, request.file, false, true) != 0) stopped.push_back(board);
+        }
+        if (!stopped.empty()) {
+            std::cout << "PLACE FAILED on";
+            for (const auto& board : stopped) std::cout << " " << board;
+            std::cout << ": the reports are in " << (config.output / place_folder).string() << "\n";
+            return 1;
+        }
+        std::cout << "PLACE PASSED on every board; the placed seeds are in " << (config.output / place_folder).string() << "\n";
+        return 0;
     }
     std::vector<std::string> stopped;
     for (const std::string& board : boards) {

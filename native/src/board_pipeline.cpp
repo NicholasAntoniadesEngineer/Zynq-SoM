@@ -162,14 +162,15 @@ BoardPipelineResult run_board_pipeline(const ProjectPaths& p,const BoardPipeline
     c.attempt("board_definition",[&]{const auto r=check_board_definition(p.repository_root,p.project_root,p.run_config?*p.run_config:p.repository_root/run_config_file);
         const auto text=r.text();c.report("board_definition.txt",text);c.gate("board_definition",r.ok(),text.substr(0,text.find('\n')));});
     bool stopped=false;
-    c.result.precheck=o.stop_before_layout;
+    c.result.precheck=o.stop_before_layout||o.stop_after_placement;
     if(c.loaded){schematic_stage(c);electrical_stages(c);early_document_stages(c);
         std::vector<std::string> failed;
         for(const auto& g:c.result.gates)if((g.mandatory||board_pipeline_gate_mandatory(g.name))&&g.status!=BoardGateStatus::passed)failed.push_back(g.name);
         if(!failed.empty()){stopped=true;c.gate("before_layout",false,"stopped before layout and routing, which cannot make the board pass: "+join(failed,", ")+" failed");}
         else if(o.stop_before_layout){stopped=true;c.gate("before_layout",true,"every gate that needs no layout passed; the precheck stops here");}
+        else if(o.stop_after_placement){pcb_stages(c);stopped=true;c.gate("after_placement",true,"stopped after placement; bare placed seeds exported under placed/");}
         else{pcb_stages(c);document_stages(c);audit_stages(c);}}
-    if(!o.stop_before_layout||!stopped)for(const auto& name:required)if(std::none_of(c.result.gates.begin(),c.result.gates.end(),[&](const auto& g){return g.name==name;}))c.gate(name,false,stopped?"not run: the board stopped before layout":"stage did not run; prerequisite unavailable");
+    if(!c.result.precheck||!stopped)for(const auto& name:required)if(std::none_of(c.result.gates.begin(),c.result.gates.end(),[&](const auto& g){return g.name==name;}))c.gate(name,false,stopped?"not run: the board stopped before layout":"stage did not run; prerequisite unavailable");
     c.result.quantization=c.quantizations.engagements();c.result.fallbacks=c.fallbacks.census();c.result.ledger=c.ledger.render();
     if(c.pcb&&c.geometry){const auto& model=c.pcb->placement.model;
         c.result.measurements=BoardPipelineResult::Measurements{model.board_w,model.board_h,

@@ -74,6 +74,7 @@ void publish_board_pipeline_inputs(BoardAuthoredProject&,
 struct BoardPipelineOptions {
     std::optional<layout::StageOptions> layout;
     bool stop_before_layout = false;
+    bool stop_after_placement = false;
     // Explicit output tree. Empty means paths.project_root, as cmd_board.
     // Inputs remain rooted at ProjectPaths; no chdir/environment modification.
     std::filesystem::path output_root;

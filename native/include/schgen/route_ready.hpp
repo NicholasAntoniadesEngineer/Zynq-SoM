@@ -76,7 +76,16 @@ Ways ways_out(const World& world, const World& planned, const SearchSetup& setup
 std::vector<HeavyNet> heavy_nets(const World& world);
 HeavyCheck heavy_check(const World& world);
 HeavyCheck heavy_check(const std::string& board_text, const JsonNode& project, const RunSetup& setup);
+struct ReadyOptions {
+    std::size_t threads = 1;
+    bool pairs_only = false;
+    bool ways_only = false;
+    std::string checkpoint_in = {};
+};
+
 Readiness route_ready(const Board& board, const RunSetup& setup, std::size_t threads = 1);
 Readiness route_ready(const std::string& board_text, const JsonNode& project, const RunSetup& setup, std::size_t threads = 1);
+Readiness route_ready(const Board& board, const RunSetup& setup, const ReadyOptions& options);
+Readiness route_ready(const std::string& board_text, const JsonNode& project, const RunSetup& setup, const ReadyOptions& options);
 
 }

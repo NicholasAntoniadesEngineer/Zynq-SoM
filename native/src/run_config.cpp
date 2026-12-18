@@ -290,6 +290,8 @@ std::string run_usage() {
            "  electrical, BOM and assembly codes, pin maps) into <output>/precheck/; one failure stops the run there.\n"
            "usage: schgen precheck [BOARD ...] [--config FILE]\n"
            "  Runs only those checks, in minutes, and stops.\n"
+           "usage: schgen place [BOARD ...] [--config FILE]\n"
+           "  Runs entry checks and stops after placement, exporting bare placed seeds under <output>/place/.\n"
            "usage: schgen study layers [BOARD ...] [--config FILE] [--stackups NAME,NAME,...]\n"
            "  Builds the same boards once per stack-up into <output>/study/ and writes one comparison per board.\n"
            "  The stack-ups come from --stackups, or from 'study.stackups' in schgen.json.\n"

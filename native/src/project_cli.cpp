@@ -5,6 +5,9 @@
 #include "schgen/run_config.hpp"
 #include "schgen/module_symbols.hpp"
 #include "schgen/board_files.hpp"
+#include "schgen/land_spacing.hpp"
+#include "schgen/named_constant.hpp"
+#include "schgen/stackup.hpp"
 #include "schgen/native_authoring_guard.hpp"
 
 #include "schgen/bom.hpp"
@@ -44,6 +47,7 @@
 #include "schgen/process.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <filesystem>
 #include <fstream>
@@ -51,6 +55,7 @@
 #include <iostream>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -59,6 +64,27 @@
 namespace schgen {
 namespace {
 namespace fs = std::filesystem;
+constexpr NamedConstant json_ctrl_limit{"json_ctrl_limit", 32, "code", "definition", "first printable ASCII code point for JSON string escaping"};
+constexpr NamedConstant json_hex_shift{"json_hex_shift", 4, "bits", "definition", "bit shift for extracting the upper hexadecimal nibble of a byte"};
+constexpr NamedConstant json_hex_mask{"json_hex_mask", 15, "mask", "definition", "bit mask for extracting the lower hexadecimal nibble of a byte"};
+[[maybe_unused]] constexpr std::array project_cli_registry{json_ctrl_limit, json_hex_shift, json_hex_mask};
+std::string json_quote(const std::string& text) {
+    std::string out = "\"";
+    const char* hex = "0123456789abcdef";
+    for (unsigned char c : text) {
+        if (c == '"' || c == '\\') {
+            out += '\\';
+            out += static_cast<char>(c);
+        } else if (c < static_cast<unsigned char>(json_ctrl_limit.value)) {
+            out += "\\u00";
+            out += hex[c >> static_cast<unsigned>(json_hex_shift.value)];
+            out += hex[c & static_cast<unsigned>(json_hex_mask.value)];
+        } else {
+            out += static_cast<char>(c);
+        }
+    }
+    return out + '"';
+}
 struct Options {
     std::string command, refs, kicad_cli = "kicad-cli";
     fs::path repository = fs::current_path(), som, contract, output, pcb, run_config;
@@ -66,6 +92,7 @@ struct Options {
     std::vector<std::string> subsystems;
     bool allow_missing = false, qualified_refs = false, no_ngspice = false, keep = false;
     bool no_render = false, timing = false, conservative_only = false, precheck = false;
+    bool stop_after_placement = false, no_pour = false;
     std::size_t audit_projection_slots=1;
     bool compact_search = false;
     bool layout_squeeze = false;
@@ -224,10 +251,12 @@ Options parse(int argc, char** argv) {
             if(!seen.insert(arg).second)throw ProjectError("duplicate option "+arg);
             out.conservative_only=true;continue;
         }
-        if (arg == "--no-render" || arg == "--timing" || arg == "--precheck") {
+        if (arg == "--no-render" || arg == "--timing" || arg == "--precheck" || arg == "--stop-after-placement" || arg == "--no-pour") {
             if (!seen.insert(arg).second) throw std::runtime_error("duplicate option " + arg);
             if (arg == "--no-render") out.no_render = true;
             else if (arg == "--precheck") out.precheck = true;
+            else if (arg == "--stop-after-placement") out.stop_after_placement = true;
+            else if (arg == "--no-pour") out.no_pour = true;
             else out.timing = true;
             continue;
         }
@@ -324,7 +353,7 @@ Options parse(int argc, char** argv) {
         allowed.insert("--initial-outline-mm");
         allowed.insert("--floorplan-spec");
         allowed.insert("--interior-order");
-        allowed.insert("--no-render"); allowed.insert("--timing"); allowed.insert("--kicad-cli"); allowed.insert("--precheck");
+        allowed.insert("--no-render"); allowed.insert("--timing"); allowed.insert("--kicad-cli"); allowed.insert("--precheck"); allowed.insert("--stop-after-placement");
     } else if (out.command == "build") {
         allowed.insert("--no-render"); allowed.insert("--kicad-cli");
     } else if (out.command == "subsystem-check" || out.command == "carrier-check") {
@@ -352,7 +381,7 @@ Options parse(int argc, char** argv) {
     } else if (out.command == "model3d-check") {
         // Checks the selected project's real model inventory.
     } else if (out.command == "board-schematic" || out.command == "selftest" || out.command == "pcb-stage") {
-        if(out.command=="pcb-stage")allowed.insert("--compact-placement");
+        if(out.command=="pcb-stage"){allowed.insert("--compact-placement");allowed.insert("--no-pour");}
         allowed.insert("--kicad-cli");
         if (out.command == "selftest") allowed.insert("--keep");
     } else if (out.command == "thermal" || out.command == "powertree" || out.command == "part-rules") {
@@ -436,7 +465,7 @@ std::optional<int> run_project_command(int argc, char** argv) {
         if(options.command=="build"||options.command=="subsystem-new")std::cout<<" NAME";
         else if(experiment_command(options.command)&&options.command!="dump-circuits")std::cout<<(options.command=="w11-sweep"?" MM":" TAG")<<" [SHEET ...]";
         std::cout<<" [options]\nOptions:\n  --help, -h\n";
-        const std::set<std::string> flags={"--no-render","--timing","--precheck","--cons-only","--allow-missing","--qualified-refs","--no-ngspice","--keep","--compact-placement","--multiscale-outline","--edge-feasibility","--failed-first-retry","--owned-quality-first","--shape-area-first","--owned-face-cohesion","--owned-extent-alternatives","--granular-minor-occupancy","--vertical-compaction"};
+        const std::set<std::string> flags={"--no-render","--timing","--precheck","--stop-after-placement","--no-pour","--cons-only","--allow-missing","--qualified-refs","--no-ngspice","--keep","--compact-placement","--multiscale-outline","--edge-feasibility","--failed-first-retry","--owned-quality-first","--shape-area-first","--owned-face-cohesion","--owned-extent-alternatives","--granular-minor-occupancy","--vertical-compaction"};
         for(const auto& option:options.help_options)std::cout<<"  "<<option<<(flags.count(option)?"":" VALUE")<<(option=="--output"?" (alias -o)":"")<<'\n';
         if(options.command=="board")std::cout<<"--granular-minor-occupancy: reserve individual opposite-face courtyards with fanout halos and through-hole occupancy; requires compact placement.\n--vertical-compaction: also explore vertical leftover contacts for explicit contract-group sheets; all qualification gates remain active.\n";
         if(options.command=="nets"||options.command=="board-schematic"||options.command=="pcb-stage")std::cout<<"--output is required.\n";
@@ -602,6 +631,7 @@ std::optional<int> run_project_command(int argc, char** argv) {
         build.output_root = options.output;
         build.no_render = options.no_render;
         build.stop_before_layout = options.precheck;
+        build.stop_after_placement = options.stop_after_placement;
         build.timing = options.timing;
         build.audit.projection_slots = options.audit_projection_slots;
         build.native_policy = true;
@@ -729,8 +759,34 @@ std::optional<int> run_project_command(int argc, char** argv) {
         pcb_options.compact_search=options.compact_search;
         const auto stage = prepare_board_pcb(paths, {options.kicad_cli},pcb_options);
         const auto run_search = load_run_config(paths.run_config ? *paths.run_config : paths.repository_root / run_config_file).search;
-        PourMemo pours(run_search.power_seeds, run_search.threads);
-        publish_board_pcb(stage, options.output, pours);
+        if (options.no_pour) {
+            fs::create_directories(options.output);
+            const auto& stem = stage.inputs.floorplan.project.file_stem;
+            const auto policy = pcb_emit_policy(stage.inputs.floorplan.project);
+            publish_text(options.output / board_file_name(stem, BoardFileKind::Pcb), stage.emission.pcb);
+            publish_text(options.output / board_file_name(stem, BoardFileKind::Project), board_project_text(stage, options.output));
+            publish_text(options.output / board_file_name(stem, BoardFileKind::ProjectRules),
+                         land_spacing_kicad_rules(judge_land_spacing(PcbCheckInput(stage.placement.model))));
+            publish_text(options.output / "route_setup.json", board_route_setup(stage));
+            std::ostringstream layers_json;
+            layers_json << "[";
+            bool first_layer = true;
+            for (const CopperLayer& layer : board_stackup().copper) {
+                if (layer.role != CopperRole::power) continue;
+                layers_json << (first_layer ? "" : ",") << json_quote(layer.name);
+                first_layer = false;
+            }
+            layers_json << "]";
+            std::ostringstream power_json;
+            power_json << "{\"layers\":" << layers_json.str()
+                       << ",\"rail_class\":" << json_quote(policy.power_class)
+                       << ",\"power_seeds\":" << run_search.power_seeds
+                       << ",\"threads\":" << run_search.threads << "}\n";
+            publish_text(options.output / "power_layers.json", power_json.str());
+        } else {
+            PourMemo pours(run_search.power_seeds, run_search.threads);
+            publish_board_pcb(stage, options.output, pours);
+        }
         for (const auto& diagnostic : stage.emission.diagnostics) std::cout << diagnostic << '\n';
         std::cout << "PCB STAGE: constructed " << stage.placement.model.insts.size()
                   << " footprints -> " << options.output.string()

@@ -25,6 +25,15 @@ void state_currents(Board& board, const std::map<std::string, double>& amps);
 void state_references(Board& board, const std::vector<std::string>& names);
 void state_taps(Board& board, const std::map<std::string, std::string>& taps);
 std::string with_copper(const std::string& board_text, const Board& board, const std::vector<Item>& copper);
+struct PourOptions {
+    std::optional<std::uint64_t> single_seed = std::nullopt;
+    bool bare_check_only = false;
+    bool stop_after_pour = false;
+    bool skip_route_ready = false;
+    std::vector<std::string> force_moved = {};
+    std::vector<std::string> force_poured = {};
+};
+
 struct RailPours {
     std::string board_text, report;
     bool ample = true;
@@ -34,9 +43,11 @@ struct RailPours {
     std::string outcome;
     std::optional<Readiness> ready = {};
     std::string timing = {};
+    std::vector<std::string> tracked_rails = {}, moved_rails = {}, poured_rails = {}, off_rails = {};
 };
 
 RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const RunSetup& setup, std::size_t power_seeds, std::size_t threads);
+RailPours pour_rails(const std::string& board_text, const JsonNode& project, const std::vector<std::string>& layer_names, const std::string& rail_class, const RunSetup& setup, std::size_t power_seeds, std::size_t threads, const PourOptions& options);
 struct RoutedBoard {
     std::string board_text, report, left;
     bool complete = false, stopped = false;
