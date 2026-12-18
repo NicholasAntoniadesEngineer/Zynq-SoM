@@ -12997,9 +12997,19 @@ RunReport route_all(World& world, const RunSetup& stated) {
     reinforce_plane_clusters();
     const bool complete_now = joined_now() == links_now();
     if (complete_now) {
+        const std::size_t clean_mark = world.mark();
+        const std::vector<State> clean_states = states;
         std::pair<std::size_t, std::size_t> cleanup_faults = faults_at_start();
-        run_cleanup(true, &cleanup_faults, faults_now);
-        known_faults = cleanup_faults;
+        run_cleanup(true);
+        const std::pair<std::size_t, std::size_t> after_clean = faults_now();
+        if (after_clean.first > cleanup_faults.first || after_clean.second > cleanup_faults.second) {
+            world.rollback(clean_mark);
+            states = clean_states;
+            run_cleanup(true, &cleanup_faults, faults_now);
+            known_faults = cleanup_faults;
+        } else {
+            known_faults = after_clean;
+        }
     } else {
         run_cleanup(true);
     }

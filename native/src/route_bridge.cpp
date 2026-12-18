@@ -919,6 +919,7 @@ struct TrackLaying {
     bool tried = false;
     std::vector<Item> copper;
     std::vector<Item> sense;
+    std::vector<Item> held;
     std::vector<NetOutcome> nets;
     std::set<int> sensed;
     int refused = no_net;
@@ -1387,12 +1388,34 @@ TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, cons
         if (!proactive.empty()) {
             TrackLaying with_pro = lay_tracks_with(planned, board, project, setup, off, proactive);
             if (with_pro.refused == no_net) {
+                with_pro.held = proactive;
                 out = std::move(with_pro);
                 laid = true;
+            } else if (with_pro.why.find("shut in by parts and fixed copper alone") != std::string::npos) {
+                const Nm reach = static_cast<Nm>(constants::keep_reach.value);
+                bool near_refused = false;
+                for (const Item& fixed_item : board.fixed) {
+                    if (fixed_item.kind != ItemKind::pad || fixed_item.net != with_pro.refused) continue;
+                    const Box box = layout::grown(fixed_item.shape.bound(), reach);
+                    for (const Item& pro_item : proactive) {
+                        if (layout::overlaps(pro_item.shape.bound(), box)) {
+                            near_refused = true;
+                            break;
+                        }
+                    }
+                    if (near_refused) break;
+                }
+                if (!near_refused) {
+                    out = std::move(with_pro);
+                    laid = true;
+                }
             }
         }
     }
-    if (!laid) out = lay_tracks_with(planned, board, project, setup, off, extra_held);
+    if (!laid) {
+        out = lay_tracks_with(planned, board, project, setup, off, extra_held);
+        if (out.refused == no_net && !extra_held.empty()) out.held = extra_held;
+    }
     out.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     return out;
 }
@@ -1793,8 +1816,11 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                 !run.ready->shut.empty() &&
                 (!run.tracks.copper.empty() || !run.tracks.sense.empty())) {
                 const Board base_board = loaded_board(base_planned, project, setup);
+                const std::vector<Item> base_held = run.tracks.held;
                 std::optional<World> witness_world;
                 witness_world.emplace(base_board);
+                for (const Item& item : base_held)
+                    if (!witness_world->conflict(item)) witness_world->add(item);
                 const auto distinct_pad_owners = [&](const std::string& net_name) {
                     int target = no_net;
                     for (std::size_t index = 0; index < base_board.nets.size(); ++index)
@@ -1808,12 +1834,29 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                         if (item.kind == ItemKind::pad && item.net == target && base_board.taps.count(item.owner) == 0) owners.insert(item.owner);
                     return owners.size();
                 };
-                std::vector<Item> held_corridors;
+                const auto anchor_for = [&](const ShutPad& shut, const std::vector<Item>& witness) -> Box {
+                    int target = no_net;
+                    for (std::size_t index = 0; index < base_board.nets.size(); ++index)
+                        if (base_board.nets[index].name == shut.net) {
+                            target = static_cast<int>(index);
+                            break;
+                        }
+                    std::optional<Box> anchor;
+                    for (const Item& item : base_board.fixed) {
+                        if (item.kind != ItemKind::pad || item.owner != shut.pin) continue;
+                        if (target != no_net && item.net != target) continue;
+                        const Box bound = item.shape.bound();
+                        anchor = anchor ? layout::united(*anchor, bound) : bound;
+                    }
+                    return anchor ? *anchor : witness.front().shape.bound();
+                };
+                std::vector<Item> held_corridors = base_held;
                 std::vector<std::vector<Item>> witness_groups;
+                std::vector<Box> group_anchors;
                 std::set<std::string> held_nets;
                 std::set<std::pair<std::string, std::string>> held_pins;
                 const auto rebuild_held = [&] {
-                    held_corridors.clear();
+                    held_corridors = base_held;
                     for (const std::vector<Item>& group : witness_groups)
                         held_corridors.insert(held_corridors.end(), group.begin(), group.end());
                     witness_world.emplace(base_board);
@@ -1842,10 +1885,12 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                             witness_world->rollback(mark);
                             continue;
                         }
+                        const Box anchor = anchor_for(shut, witness);
                         held_pins.insert({shut.net, shut.pin});
                         held_nets.insert(shut.net);
                         held_corridors.insert(held_corridors.end(), witness.begin(), witness.end());
                         witness_groups.push_back(std::move(witness));
+                        group_anchors.push_back(anchor);
                         added_any = true;
                     }
                     {
@@ -1871,30 +1916,45 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                         for (const Item& item : base_board.fixed)
                             if (item.kind == ItemKind::pad && item.net == retry.refused)
                                 refused_boxes.push_back(layout::grown(item.shape.bound(), reach));
-                        const auto group_overlaps = [&](const std::vector<Item>& group, std::size_t max_items) {
-                            const std::size_t count = std::min(group.size(), max_items);
-                            for (std::size_t idx = 0; idx < count; ++idx) {
-                                const Box ib = group[idx].shape.bound();
+                        const auto items_overlap_refused = [&](const std::vector<Item>& items) {
+                            for (const Item& item : items) {
+                                const Box ib = item.shape.bound();
                                 for (const Box& rb : refused_boxes)
                                     if (layout::overlaps(ib, rb)) return true;
                             }
                             return false;
                         };
+                        const auto local_corridor = [&](const std::vector<Item>& group, const Box& anchor) {
+                            std::vector<Item> kept;
+                            const Box zone = layout::grown(anchor, reach);
+                            for (const Item& item : group)
+                                if (layout::overlaps(item.shape.bound(), zone)) kept.push_back(item);
+                            if (kept.empty() && !group.empty()) kept.push_back(group.front());
+                            return kept;
+                        };
                         std::vector<std::vector<Item>> trimmed_groups;
+                        std::vector<Box> trimmed_anchors;
                         bool changed = false;
-                        for (const std::vector<Item>& group : witness_groups) {
-                            if (group_overlaps(group, group.size())) {
+                        for (std::size_t idx = 0; idx < witness_groups.size(); ++idx) {
+                            const std::vector<Item>& group = witness_groups[idx];
+                            const Box& anchor = group_anchors[idx];
+                            if (items_overlap_refused(group)) {
                                 changed = true;
-                                if (group.size() > 2 && !group_overlaps(group, 2))
-                                    trimmed_groups.emplace_back(group.begin(), group.begin() + 2);
+                                std::vector<Item> kept = local_corridor(group, anchor);
+                                if (!kept.empty() && !items_overlap_refused(kept)) {
+                                    trimmed_groups.push_back(std::move(kept));
+                                    trimmed_anchors.push_back(anchor);
+                                }
                             } else {
                                 trimmed_groups.push_back(group);
+                                trimmed_anchors.push_back(anchor);
                             }
                         }
                         if (!changed) {
-                            for (std::vector<Item>& group : trimmed_groups) {
-                                if (group.size() > 2) {
-                                    group.resize(2);
+                            for (std::size_t idx = 0; idx < trimmed_groups.size(); ++idx) {
+                                std::vector<Item> kept = local_corridor(trimmed_groups[idx], trimmed_anchors[idx]);
+                                if (kept.size() != trimmed_groups[idx].size()) {
+                                    trimmed_groups[idx] = std::move(kept);
                                     changed = true;
                                 }
                             }
@@ -1907,6 +1967,7 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                             break;
                         }
                         witness_groups = std::move(trimmed_groups);
+                        group_anchors = std::move(trimmed_anchors);
                         rebuild_held();
                         {
                             std::ostringstream line;

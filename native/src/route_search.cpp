@@ -3457,7 +3457,7 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
             }
         return best;
     };
-    const bool try_corridor = setup.guide != nullptr && setup.guide->way_of(net) != nullptr && !setup.guide->way_of(net)->empty() && !ignore_guide && setup.soft_from == 0 && !spot;
+    const bool try_corridor = setup.guide != nullptr && setup.guide->way_of(net) != nullptr && !setup.guide->way_of(net)->empty() && !setup.off_plane && setup.soft_from == 0 && !spot;
     if (try_corridor) {
         const Box window = grown_within(span, setup.margin, engine.outline());
         engine.set_window(window);
