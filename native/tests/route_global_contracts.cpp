@@ -1816,6 +1816,271 @@ void small_pad_escape_uses_carry_width_spokes_and_vip_center() {
     }
 }
 
+void plane_island_daisy_chain_multi_via() {
+    using namespace fixture;
+    const Nm outer_cu = 35000, inner_cu = 17500;
+    const Nm ten_mil_drill = 254000;
+    const Nm reg_via_pad = 550000;
+    const int rail = 0;
+
+    Board board = board_of(3, true);
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, 0},
+        {"In1.Cu", LayerKind::plane, rail, {{rail, {{16 * unit, 0}, {outline.x1, 0}, {outline.x1, outline.y1}, {16 * unit, outline.y1}}, 0, clearance, track_width, 0}}, {}, inner_cu, 0},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, 0},
+    };
+    board.rules.vias.front() = {"through", reg_via_pad, ten_mil_drill, 0, 2};
+    board.nets = {{"RAIL", 0}, {"other", 0}};
+    board.fixed = {
+        pad(rail, {18 * unit, 15 * unit}, "U0.1"),
+        pad(rail, {13 * unit, 11 * unit}, "U1.1"),
+        pad(rail, {13 * unit, 13 * unit}, "U2.1"),
+        pad(rail, {13 * unit, 17 * unit}, "U3.1"),
+        pad(rail, {13 * unit, 19 * unit}, "U4.1"),
+        pad(rail, {35 * unit, 15 * unit}, "J1.1"),
+        {ItemKind::keepout, no_net, 1, 1, rectangle({0, 0, 16 * unit, outline.y1}), 0, "off_plane"},
+    };
+    board.pin_current = {{"U1.1", 0.3}, {"U2.1", 0.3}, {"U3.1", 0.3}, {"U4.1", 0.3}, {"J1.1", -1.2}};
+    board.validate();
+
+    World world(board);
+    const Item pre_track{ItemKind::track, rail, 0, 0, capsule({13 * unit, 11 * unit}, {13 * unit, 19 * unit}, track_width / 2), 0, {}, 0};
+    const Item pre_bridge{ItemKind::track, rail, 0, 0, capsule({13 * unit, 15 * unit}, {18 * unit, 15 * unit}, track_width / 2), 0, {}, 0};
+    const Item pre_via = via(board, rail, {18 * unit, 15 * unit});
+    world.add(pre_track);
+    world.add(pre_bridge);
+    world.add(pre_via);
+
+    RunSetup setup;
+    setup.search.pitch = unit / 4;
+    setup.resume = true;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.joined == run.links,
+            "daisy-chained 4x0.3 A pins on 1-via over-plane island route cleanly: " +
+                std::to_string(run.joined) + "/" + std::to_string(run.links));
+    const CheckReport rep = verify(board, world.routed());
+    require(rep.starved.empty() && rep.pours.empty() && rep.ok(),
+            "daisy-chained 1.2 A island has zero starved pins and zero pour shortfalls: " + rep.summary());
+
+    std::size_t island_vias = 0;
+    for (const Item& item : world.routed()) {
+        if (item.kind == ItemKind::via && item.net == rail && item.shape.core[0].x < 25 * unit) ++island_vias;
+    }
+    require(island_vias >= 2, "final 1.2 A island is reinforced to >= 2 plane vias, saw " + std::to_string(island_vias));
+}
+
+void negotiation_heavy_plane_pin_multi_via() {
+    using namespace fixture;
+    const Nm outer_cu = 35000, inner_cu = 17500;
+    const Nm ten_mil_drill = 254000;
+    const Nm reg_via_pad = 550000;
+    const int rail = 0, sig = 1;
+
+    Board board = board_of(3, true);
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, 0},
+        {"In1.Cu", LayerKind::plane, rail, {{rail, {{0, 0}, {outline.x1, 0}, {outline.x1, outline.y1}, {0, outline.y1}}, 0, clearance, track_width, 0}}, {}, inner_cu, 0},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, 0},
+    };
+    board.rules.vias.front() = {"through", reg_via_pad, ten_mil_drill, 0, 2};
+    board.rules.pad_vias = false;
+    board.nets = {{"RAIL", 0}, {"SIG", 0}};
+    const Point u1{10 * unit, 15 * unit};
+    board.fixed = {
+        pad(rail, u1, "U1.1"),
+        pad(rail, {32 * unit, 15 * unit}, "J1.1"),
+        pad(sig, {12 * unit, 10 * unit}, "S1.1"),
+        pad(sig, {12 * unit, 20 * unit}, "S1.2"),
+        {ItemKind::keepout, no_net, 0, 0, rectangle({7 * unit, 12 * unit, 14 * unit, 14 * unit}), 0, "ko_top"},
+        {ItemKind::keepout, no_net, 0, 0, rectangle({7 * unit, 16 * unit, 14 * unit, 18 * unit}), 0, "ko_bot"},
+        {ItemKind::keepout, no_net, 0, 0, rectangle({7 * unit, 12 * unit, 9 * unit, 18 * unit}), 0, "ko_left"},
+    };
+    board.pin_current = {{"U1.1", 0.95}, {"J1.1", -0.95}};
+    board.validate();
+
+    World world(board);
+    world.add(Item{ItemKind::track, sig, 0, 0, capsule({12 * unit, 10 * unit}, {12 * unit, 20 * unit}, track_width / 2), 0, {}, 0});
+
+    RunSetup setup;
+    setup.search.pitch = unit / 4;
+    setup.resume = true;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.joined == run.links,
+            "negotiated 0.95 A plane pin routes all links: " + std::to_string(run.joined) + "/" + std::to_string(run.links));
+    const CheckReport rep = verify(board, world.routed());
+    require(rep.ok(), "negotiated 0.95 A plane pin passes verify cleanly: " + rep.summary());
+
+    std::size_t u1_vias = 0;
+    for (const Item& item : world.routed()) {
+        if (item.kind == ItemKind::via && item.net == rail && item.shape.core[0].x < 20 * unit) ++u1_vias;
+    }
+    require(u1_vias >= 2, "0.95 A plane pin committed >= 2 plane vias after negotiation, saw " + std::to_string(u1_vias));
+}
+
+void exit_stub_turned_in_respects_pour_guard() {
+    using namespace fixture;
+    const Nm outer_cu = 35000, inner_cu = 17500;
+    const Nm reg_via_pad = 650000, reg_via_drill = 300000;
+    const double rail_amps = 1.6;
+    const Nm need = width_for(rail_amps, inner_cu, true);
+    const int rail = 0, sig = 1;
+
+    const Nm neck_y0 = 13 * unit;
+    const Nm neck_y1 = neck_y0 + need + 7 * unit / 10;
+
+    Board board = board_of(3, true);
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, 0},
+        {"In1.Cu", LayerKind::plane, rail,
+         {{rail, {{2 * unit, neck_y0}, {38 * unit, neck_y0}, {38 * unit, neck_y1}, {2 * unit, neck_y1}}, 1, clearance, unit / 4}},
+         {}, inner_cu, 0},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_cu, 0},
+    };
+    board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+    board.rules.pad_vias = false;
+    board.nets = {{"RAIL", 0}, {"SIG", 0}};
+
+    const Nm pad_w = 12 * unit / 10, pad_h = 4 * unit / 10, pitch = 7 * unit / 10;
+    const Nm start_y = 11 * unit;
+    for (int i = 0; i < 8; ++i) {
+        const Nm cy = start_y + static_cast<Nm>(i) * pitch;
+        const int pnet = (i == 4) ? rail : sig;
+        board.fixed.push_back({ItemKind::pad, pnet, 0, 0,
+                               rectangle({20 * unit - pad_w / 2, cy - pad_h / 2, 20 * unit + pad_w / 2, cy + pad_h / 2}),
+                               0, "U1." + std::to_string(i + 1)});
+    }
+    board.fixed.push_back(pad(rail, {5 * unit, (neck_y0 + neck_y1) / 2}, "F1.1"));
+    board.fixed.push_back(pad(rail, {35 * unit, (neck_y0 + neck_y1) / 2}, "D1.1"));
+    board.fixed.push_back(pad(sig, {25 * unit, 11 * unit}, "J2.1"));
+    board.fixed.push_back({ItemKind::keepout, no_net, 0, 0, rectangle({21 * unit, 13 * unit, 23 * unit, 15 * unit}), 0, "outer_block"});
+    board.pin_current = {{"F1.1", rail_amps}, {"D1.1", -rail_amps}};
+    board.validate();
+
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = unit / 4;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.inward == 0, "turned_in refuses inward via inside tight 1.6 A power pour neck");
+    const CheckReport rep = verify(board, world.routed());
+    require(rep.pours.empty() && world.pour_holds(rail),
+            "pour width across tight 1.6 A neck is preserved without pour shortfalls: " + rep.summary());
+}
+
+void cleanup_per_net_bisect_and_post_weld_heal() {
+    using namespace fixture;
+    Board board = board_of(2, false);
+    const int net_a = 0, net_b = 1;
+    const Nm wide_r = 200000;
+    board.rules.classes = {{"signal", track_width, clearance, 0}, {"wide", 2 * wide_r, clearance, 0}};
+    board.nets = {{"sigA", 0}, {"sigB", 1}};
+    board.fixed = {
+        pad(net_a, {10 * unit, 15 * unit}, "A.1"),
+        pad(net_a, {20 * unit, 15 * unit}, "A.2"),
+        pad(net_a, {13 * unit, 17 * unit}, "A.3"),
+        pad(net_b, {10 * unit, 22 * unit}, "B.1"),
+        pad(net_b, {22 * unit, 22 * unit}, "B.2"),
+    };
+    board.validate();
+
+    World world(board);
+    world.add(Item{ItemKind::track, net_a, 0, 0, capsule({10 * unit, 15 * unit}, {20 * unit, 15 * unit}, track_width / 2), 0, {}, 0});
+    world.add(Item{ItemKind::track, net_a, 0, 0, capsule({13 * unit, 17 * unit}, {15 * unit, 15 * unit}, track_width / 2), 0, {}, 0});
+    world.add(Item{ItemKind::track, net_b, 0, 0, capsule({10 * unit, 22 * unit}, {16 * unit, 22 * unit}, wide_r), 0, {}, 0});
+    world.add(Item{ItemKind::track, net_b, 0, 0, capsule({16 * unit + 60000, 22 * unit + 60000}, {22 * unit, 22 * unit + 60000}, wide_r), 0, {}, 0});
+    world.add(Item{ItemKind::track, net_b, 0, 0, capsule({22 * unit, 22 * unit + 60000}, {22 * unit, 22 * unit}, wide_r), 0, {}, 0});
+
+    RunSetup setup;
+    setup.search.pitch = unit / 4;
+    setup.resume = true;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.joined == run.links, "resumed board with T-junction and butt joint stays 100% joined");
+    const CheckReport rep = verify(board, world.routed());
+    require(rep.ok(), "cleanup heals T-junction and butt joint cleanly: " + rep.summary());
+
+    const std::vector<Item> routed = world.routed();
+    for (const Item& it : routed) {
+        if (it.kind != ItemKind::track) continue;
+        require(it.shape.count >= 2 && it.shape.core[0] != it.shape.core[1], "zero-length track segments must not survive cleanup");
+    }
+    for (std::size_t i = 0; i < routed.size(); ++i) {
+        if (routed[i].kind != ItemKind::track) continue;
+        for (std::size_t end = 0; end < 2; ++end) {
+            const Point ep = routed[i].shape.core[end];
+            bool anchored = false;
+            std::size_t deg = 0;
+            for (const Item& fx : board.fixed) {
+                if (fx.net == routed[i].net && fx.kind == ItemKind::pad && fx.first <= routed[i].first && routed[i].first <= fx.last &&
+                    touching(disc(ep, 0), fx.shape)) {
+                    anchored = true;
+                }
+            }
+            for (std::size_t j = 0; j < routed.size(); ++j) {
+                const Item& o = routed[j];
+                if (o.net != routed[i].net) continue;
+                if (o.kind == ItemKind::via && ep == o.shape.core[0]) anchored = true;
+                if (j != i && o.kind == ItemKind::track && o.first == routed[i].first && (o.shape.core[0] == ep || o.shape.core[1] == ep)) {
+                    ++deg;
+                    const Point other_i = routed[i].shape.core[1 - end];
+                    const Point other_j = o.shape.core[0] == ep ? o.shape.core[1] : o.shape.core[0];
+                    const double dot = static_cast<double>(other_i.x - ep.x) * static_cast<double>(other_j.x - ep.x) +
+                                       static_cast<double>(other_i.y - ep.y) * static_cast<double>(other_j.y - ep.y);
+                    require(dot <= 0.0, "cleanup must leave 0 acute bends at track vertices");
+                }
+            }
+            require(anchored || deg >= 2,
+                    "cleanup must leave 0 dangling micro-stubs (net=" + std::to_string(routed[i].net) + " ep=" +
+                        std::to_string(ep.x) + "," + std::to_string(ep.y) + " other=" +
+                        std::to_string(routed[i].shape.core[1 - end].x) + "," +
+                        std::to_string(routed[i].shape.core[1 - end].y) + ")");
+        }
+    }
+}
+
+void caged_recovery_alternate_direction() {
+    using namespace fixture;
+    const Nm outer_cu = 35000;
+    const int target = 0, wall_w = 1, wall_e = 2;
+
+    Board board = board_of(2, false);
+    for (Layer& l : board.rules.layers) l.copper = outer_cu;
+    board.rules.classes = {{"signal", track_width, clearance, 0}, {"wide", 3 * unit / 10, clearance, 0}};
+    board.nets = {{"TARGET", 0}, {"WALL_W", 0}, {"WALL_E", 1}};
+    board.fixed = {
+        pad(target, {15 * unit, 15 * unit}, "T.1"),
+        pad(target, {15 * unit, 23 * unit}, "T.2"),
+        pad(wall_w, {13 * unit, 13 * unit}, "W.1"),
+        pad(wall_w, {13 * unit, 17 * unit}, "W.2"),
+        pad(wall_e, {19 * unit, 13 * unit}, "E.1"),
+        pad(wall_e, {19 * unit, 17 * unit}, "E.2"),
+        {ItemKind::keepout, no_net, 0, 0, rectangle({14 * unit, 11 * unit, 16 * unit, 14 * unit}), 0, "f_top"},
+        {ItemKind::keepout, no_net, 0, 0, rectangle({14 * unit, 16 * unit, 16 * unit, 18 * unit}), 0, "f_bot"},
+        {ItemKind::keepout, no_net, 1, 1, rectangle({12 * unit, 12 * unit, 16 * unit, 18 * unit}), 0, "b_west_cage"},
+        {ItemKind::keepout, no_net, 0, 0, rectangle({10 * unit, 12 * unit, 12 * unit, 18 * unit}), 0, "f_west_wall"},
+        {ItemKind::keepout, no_net, 0, 0, rectangle({12 * unit, 12 * unit, 14 * unit, 125 * unit / 10}), 0, "w_top_cap"},
+        {ItemKind::keepout, no_net, 0, 0, rectangle({12 * unit, 175 * unit / 10, 14 * unit, 18 * unit}), 0, "w_bot_cap"},
+    };
+    board.validate();
+
+    World world(board);
+    world.add(Item{ItemKind::track, wall_w, 0, 0, capsule({13 * unit, 13 * unit}, {13 * unit, 17 * unit}, track_width / 2), 0, {}, 0});
+    world.add(Item{ItemKind::track, wall_e, 0, 0, capsule({19 * unit, 13 * unit}, {19 * unit, 17 * unit}, 3 * unit / 20), 0, {}, 0});
+
+    RunSetup setup;
+    setup.search.pitch = unit / 4;
+    setup.resume = true;
+    setup.tidy = false;
+    const RunReport run = route_all(world, setup);
+    require(run.joined == run.links,
+            "caged recovery escapes opposite direction when first wall cannot reroute: " +
+                std::to_string(run.joined) + "/" + std::to_string(run.links));
+    const CheckReport rep = verify(board, world.routed());
+    require(rep.ok(), "caged recovery alternate-direction escape passes verify cleanly: " + rep.summary());
+}
+
 }
 
 int main() {
@@ -1852,6 +2117,11 @@ int main() {
         moved_to_tracks_prefers_narrow_sufficient_pinch_donor();
         pour_rails_candidate_rollback_and_best_sweep();
         small_pad_escape_uses_carry_width_spokes_and_vip_center();
+        plane_island_daisy_chain_multi_via();
+        negotiation_heavy_plane_pin_multi_via();
+        exit_stub_turned_in_respects_pour_guard();
+        cleanup_per_net_bisect_and_post_weld_heal();
+        caged_recovery_alternate_direction();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {

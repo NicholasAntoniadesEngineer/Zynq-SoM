@@ -68,6 +68,7 @@ private:
         std::size_t pour = 0, judge = 0;
         Nm full_need = 0;
         double via_cap = 0;
+        bool merged = false;
     };
     struct ParallelGroup {
         int net = no_net;
@@ -92,6 +93,7 @@ private:
         std::vector<std::size_t> neck;
         std::vector<std::size_t> wrote;
         std::vector<std::size_t> from, to;
+        std::vector<std::size_t> merged_cells;
         std::vector<std::uint8_t> s_reachable;
     };
     struct Pin {
@@ -107,6 +109,7 @@ private:
     struct Flow {
         std::size_t index = 0, flow = 0;
         std::vector<std::int32_t> path;
+        bool merged = false;
     };
     struct Hole {
         std::size_t id = 0;
@@ -188,14 +191,18 @@ private:
     struct Pour {
         std::size_t layer = 0, island = 0;
         int net = no_net;
-        Nm reach = 0;
+        Nm reach = 0, copper = 0, least = 0;
+        std::size_t slack = 0;
+        double share_ratio = 1.0;
+        bool inner = false;
         Box bound{};
         IslandPicture picture;
         std::vector<std::uint16_t> blocked;
         std::vector<std::uint8_t> sides;
         std::vector<std::uint8_t> pin_role;
         std::vector<std::uint64_t> judge_touch_mask;
-        std::vector<Judge> judges;
+        std::vector<std::size_t> feed_pins, draw_pins;
+        std::vector<Judge> judges, merged_judges;
         std::vector<Hole> holes;
         std::vector<Pin> pins;
         std::vector<std::vector<std::size_t>> anchors;
@@ -246,7 +253,9 @@ private:
 
     void discover() const;
     std::vector<PourLoad> loads_of(int net, bool routed) const;
-    bool reland(Pour& pour, std::vector<char>& moved, std::vector<char>& pin_changed, bool& anchors_changed) const;
+    bool reland(Pour& pour, std::vector<char>& moved, std::vector<char>& pin_changed, bool& anchors_changed, bool& merged_changed) const;
+    void rebuild_merged_groups() const;
+    const Judge& leg_judge(const ParallelLeg& leg) const;
     void place(const Pour& pour, Judge& judge) const;
     void share(const Pour& pour, Judge& judge) const;
     bool touches(const Pour& pour, const Item& drilled) const;
@@ -267,6 +276,8 @@ private:
     bool keeps_zero_reroute(const Pour& pour, const std::vector<std::size_t>& cells, bool* local_only = nullptr) const;
     bool keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells, bool already_blocked = false, bool* local_only = nullptr) const;
     bool group_holds(const ParallelGroup& group) const;
+    bool group_zero_reroute(const ParallelGroup& group, std::uint32_t cell_epoch) const;
+    bool group_keeps_parallel(const ParallelGroup& group, std::uint32_t cell_epoch) const;
     template <typename CellsFn>
     bool keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour) const;
     bool keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups) const;
@@ -287,7 +298,7 @@ private:
     std::map<std::size_t, Islands> islands_;
     std::map<std::size_t, const Islands*> island_refs_;
     mutable std::vector<Pour> pours_;
-    mutable std::vector<ParallelGroup> groups_;
+    mutable std::vector<ParallelGroup> groups_, merged_groups_;
     std::vector<std::string> lonely_;
     mutable std::size_t seen_ = 0;
     mutable std::vector<std::uint32_t> level_, stamps_, line_, dfs_path_;

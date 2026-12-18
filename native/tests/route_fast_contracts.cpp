@@ -4852,6 +4852,85 @@ void stitch_split_rails_no_smd_poison_and_opposite_face_drop() {
     }
 }
 
+void pour_guard_dynamic_merged_load_shortfall() {
+    using namespace fixture;
+    const int gnd = 0, rail = 1, sig = 2;
+    const std::size_t in2_layer = 2;
+    const Nm x0 = 2 * unit, x_step = 16 * unit, x_end = 22 * unit;
+    const Nm y0 = 2 * unit, y1 = 14 * unit;
+    const Nm neck_y0 = 720 * unit / 100, neck_y1 = 880 * unit / 100;
+    const Nm mid_y = 8 * unit;
+    const double pin_draw = -0.35;
+    const double aux_draw = -0.95;
+    const double total_feed = 2.0;
+
+    Board board = make_six_layer_board(gnd, rail);
+    board.rules.layers[in2_layer].kind = LayerKind::plane;
+    board.rules.layers[in2_layer].plane_net = rail;
+    board.rules.layers[in2_layer].regions = {
+        Region{rail, {{x0, y0}, {x_step, y0}, {x_step, neck_y0}, {x_end, neck_y0}, {x_end, neck_y1}, {x_step, neck_y1}, {x_step, y1}, {x0, y1}}, 1, power_clear, power_width, 0},
+    };
+    board.rules.layers[pwr_layer].kind = LayerKind::plane;
+    board.rules.layers[pwr_layer].plane_net = gnd;
+    board.rules.layers[pwr_layer].regions = {};
+    board.nets = {{"GND", 1}, {"+5V_TEST", 1}, {"SIG", 0}};
+
+    board.fixed.push_back(rect_pad(rail, {5 * unit, mid_y}, heavy_pad_half, heavy_pad_half, "U1.1", 0));
+    board.fixed.push_back(via(board, rail, {5 * unit, 5 * unit}));
+    board.fixed.push_back(via(board, rail, {5 * unit, 65 * unit / 10}));
+    board.fixed.push_back(via(board, rail, {5 * unit, mid_y}));
+    board.fixed.push_back(via(board, rail, {5 * unit, 95 * unit / 10}));
+    board.fixed.push_back(via(board, rail, {5 * unit, 11 * unit}));
+    board.fixed.push_back(Item{ItemKind::track, rail, 0, 0, capsule({5 * unit, 5 * unit}, {5 * unit, 11 * unit}, power_width / 2), 0, {}, 0});
+    board.fixed.push_back(rect_pad(rail, {10 * unit, 11 * unit}, pad_half, pad_half, "U5.1", 0));
+    board.fixed.push_back(via(board, rail, {10 * unit, 95 * unit / 10}));
+    board.fixed.push_back(via(board, rail, {10 * unit, 11 * unit}));
+    board.fixed.push_back(via(board, rail, {10 * unit, 125 * unit / 10}));
+    board.fixed.push_back(Item{ItemKind::track, rail, 0, 0, capsule({10 * unit, 95 * unit / 10}, {10 * unit, 125 * unit / 10}, power_width / 2), 0, {}, 0});
+
+    board.fixed.push_back(rect_pad(rail, {19 * unit, mid_y}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(rail, {18 * unit, 4 * unit}, pad_half, pad_half, "U3.1", 0));
+    board.fixed.push_back(rect_pad(rail, {18 * unit, 12 * unit}, pad_half, pad_half, "U4.1", 0));
+
+    board.pin_current["U1.1"] = total_feed;
+    board.pin_current["U2.1"] = pin_draw;
+    board.pin_current["U3.1"] = pin_draw;
+    board.pin_current["U4.1"] = pin_draw;
+    board.pin_current["U5.1"] = aux_draw;
+    board.validate();
+
+    World world(board);
+    world.verify_guard();
+    require(world.pour_holds(rail), "pre-merge unrouted low-current pins must initially hold on PourGuard");
+    require(world.pours_admit(via(board, sig, {17 * unit, 75 * unit / 10})),
+            "pre-merge corridor must admit a signal via before low-current pins merge");
+
+    const std::size_t mark_before_merge = world.mark();
+    world.add(Item{ItemKind::track, rail, 0, 0, capsule({18 * unit, 4 * unit}, {18 * unit, 12 * unit}, power_width / 2), 0, {}, 0});
+    world.add(Item{ItemKind::track, rail, 0, 0, capsule({18 * unit, mid_y}, {19 * unit, mid_y}, power_width / 2), 0, {}, 0});
+    world.add(via(board, rail, {19 * unit, mid_y}));
+    require(!world.pour_holds(rail),
+            "merging 3x 0.35 A pins onto 1 via in a 1.6 mm narrow pour corridor must fail pour_holds");
+    require(!world.pours_admit(via(board, sig, {17 * unit, 75 * unit / 10})),
+            "PourGuard::admits must invalidate tile caches on merge and reject a signal via crossing the starved 1.05 A neck");
+
+    const std::size_t mark_before_second_via = world.mark();
+    world.add(Item{ItemKind::track, rail, 0, 0, capsule({15 * unit, 4 * unit}, {18 * unit, 4 * unit}, power_width / 2), 0, {}, 0});
+    world.add(via(board, rail, {15 * unit, 4 * unit}));
+    world.add(Item{ItemKind::track, rail, 0, 0, capsule({15 * unit, 12 * unit}, {18 * unit, 12 * unit}, power_width / 2), 0, {}, 0});
+    world.add(via(board, rail, {15 * unit, 12 * unit}));
+    require(world.pour_holds(rail),
+            "adding open-pour vias for the merged 1.05 A load must satisfy pour_holds");
+
+    world.rollback(mark_before_second_via);
+    require(!world.pour_holds(rail),
+            "rolling back the 2nd open-pour via must restore the 1.05 A dynamic merged-load shortfall");
+
+    world.rollback(mark_before_merge);
+    require(world.pour_holds(rail),
+            "rolling back the outer-copper merge must cleanly clear dynamic merged judges and restore pour_holds");
+}
+
 }
 
 int main() {
@@ -4924,6 +5003,7 @@ int main() {
         non_bound_signal_soft_split_toll_and_fenced_crossing();
         girth_quantizes_to_current_cell_and_shy_triple_junction_relief();
         stitch_split_rails_no_smd_poison_and_opposite_face_drop();
+        pour_guard_dynamic_merged_load_shortfall();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;
