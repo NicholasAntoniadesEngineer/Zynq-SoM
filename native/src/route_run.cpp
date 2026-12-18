@@ -3541,6 +3541,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
                             }
                         }
                     }
+                    tell("caged recovery round " + std::to_string(caged_round + 1) + " saturated pour check for " + name_of(failed) +
+                         ": probes=" + std::to_string(collected_pour_probes.size()) + " sat_pins=" + std::to_string(sat_pins.size()));
                     for (const SaturatedPourPin& sp : sat_pins) {
                         if (lanes_dirty) rebuild_active_lanes();
                         const std::size_t rec_mark = world.mark(), rec_had = joined_now();
@@ -3553,13 +3555,15 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         reinforce_s.lanes = active_lanes;
                         reinforce_s.firm.clear();
                         reinforce_s.soft_from = 0;
-                        reinforce_s.amps = sp.amps;
+                        reinforce_s.amps = 0.0;
+                        reinforce_s.allow_single_bulk_via = true;
                         reinforce_s.strict_dam = true;
                         bool outer_thicker = false;
                         if (sp.amps > 0.0) {
                             const std::size_t pad_layer = world.item(sp.pads.front()).first;
                             const NetClass& nc = board.rules.classes[board.nets[static_cast<std::size_t>(sp.net)].net_class];
                             const Nm here = width_for(sp.amps, board.rules.layers[pad_layer].copper, pad_layer > 0 && pad_layer + 1 < board.rules.layers.size());
+                            reinforce_s.min_track = std::max(nc.track, here);
                             for (std::size_t other = 0; other < board.rules.layers.size(); ++other) {
                                 if (other != pad_layer && board.routable(sp.net, other) &&
                                     width_for(sp.amps, board.rules.layers[other].copper, other > 0 && other + 1 < board.rules.layers.size()) > std::max(here, nc.track)) {
@@ -3579,19 +3583,23 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         bool improved = false;
                         const std::size_t stitch_cap = static_cast<std::size_t>(caged_sat_stitch_cap.value);
                         for (std::size_t step = 0; step < stitch_cap; ++step) {
-                            const std::vector<std::size_t> comp = copper_from(world, sp.net, sp.pads);
                             const std::size_t step_mark = world.mark();
                             SearchResult extra_found;
                             std::vector<std::size_t> extra_added;
-                            if (!lay_loaded(world, reinforce_s, sp.net, comp, {}, true, false, extra_added, extra_found, report.opened) || extra_added.empty()) {
-                                if (reinforce_s.strict_dam) {
-                                    reinforce_s.strict_dam = false;
-                                    extra_added.clear();
-                                    if (!lay_loaded(world, reinforce_s, sp.net, comp, {}, true, false, extra_added, extra_found, report.opened) || extra_added.empty()) break;
-                                } else {
-                                    break;
-                                }
+                            auto try_stitch = [&]() {
+                                extra_added.clear();
+                                return lay_loaded(world, reinforce_s, sp.net, sp.pads, {}, true, false, extra_added, extra_found, report.opened) && !extra_added.empty();
+                            };
+                            bool laid_stitch = try_stitch();
+                            if (!laid_stitch && reinforce_s.strict_dam) {
+                                reinforce_s.strict_dam = false;
+                                laid_stitch = try_stitch();
                             }
+                            if (!laid_stitch && !reinforce_s.lanes.empty()) {
+                                reinforce_s.lanes.clear();
+                                laid_stitch = try_stitch();
+                            }
+                            if (!laid_stitch) break;
                             bool lands_on_layer = false;
                             for (const std::size_t aid : extra_added) {
                                 const Item& it = world.item(aid);
