@@ -64,7 +64,9 @@ constexpr NamedConstant caged_sat_pin_cap{"caged_sat_pin_cap", 4, "pins", "polic
     "maximum deduplicated saturated pour pins attempted for reinforcement per caged open terminal"};
 constexpr NamedConstant caged_sat_stitch_cap{"caged_sat_stitch_cap", 3, "vias", "policy",
     "maximum extra stitch vias dropped to reinforce one saturated pour pin during caged recovery"};
-[[maybe_unused]] constexpr std::array route_run_local_registry{caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, plane_rip_max_terms, self_pierce_pre_lean_foreign_cap, caged_self_pour_cap, caged_dir_tries_plain, caged_dir_tries_pour, caged_sat_probe_cap, caged_sat_pin_cap, caged_sat_stitch_cap};
+constexpr NamedConstant caged_sat_pocket_spurn{"caged_sat_pocket_spurn", 2000000, "nm", "policy",
+    "radius around a caged open terminal within which its rejected pour probes are spurned when placing saturated-pour stitch vias"};
+[[maybe_unused]] constexpr std::array route_run_local_registry{caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, plane_rip_max_terms, self_pierce_pre_lean_foreign_cap, caged_self_pour_cap, caged_dir_tries_plain, caged_dir_tries_pour, caged_sat_probe_cap, caged_sat_pin_cap, caged_sat_stitch_cap, caged_sat_pocket_spurn};
 
 }
 
@@ -3577,6 +3579,14 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         for (const std::size_t cid : copper_from(world, sp.net, sp.pads)) {
                             if (world.present(cid) && world.item(cid).kind == ItemKind::via)
                                 reinforce_s.spurned.push_back(world.item(cid).shape.core[0]);
+                        }
+                        if (target_term) {
+                            const Point term_ctr = states[failed].job.terminals[*target_term].centre;
+                            const double spurn_r = static_cast<double>(caged_sat_pocket_spurn.value);
+                            for (const Item& p : collected_pour_probes) {
+                                if (length_of(p.shape.core[0], term_ctr) <= spurn_r)
+                                    reinforce_s.spurned.push_back(p.shape.core[0]);
+                            }
                         }
                         std::vector<std::size_t> added_all;
                         double added_len = 0.0;

@@ -2254,6 +2254,82 @@ void pour_rails_moves_poured_rail_on_planned_only_sense_refusal() {
             "after moving R_SENSE to outer copper, sweep 1 succeeds cleanly: " + poured.report);
 }
 
+void pour_guard_unwinds_saturated_feed_to_new_stitch_via() {
+    using namespace fixture;
+    const Nm inner_cu = 17500, least = unit / 4;
+    const Nm coarse = static_cast<Nm>(constants::current_cell.value);
+    const Nm reg_via_pad = 65 * unit / 100, reg_via_drill = 3 * unit / 10;
+    const double rail_amps = 1.0;
+    const Nm need_nm = width_for(rail_amps, inner_cu, true);
+    const std::size_t need_cells = static_cast<std::size_t>((need_nm + coarse - 1) / coarse);
+    const int rail = 0, sig = 1;
+
+    const Nm neck_y0 = 14 * unit;
+    const Nm neck_y1 = neck_y0 + static_cast<Nm>(need_cells + 2) * coarse;
+    const Nm mid_y = neck_y0 + static_cast<Nm>((need_cells + 2) / 2) * coarse;
+    const Nm pocket_y0 = neck_y0 - coarse;
+    const Nm pocket_y1 = neck_y1 + coarse;
+    const Nm slot_thick = 5 * coarse;
+    const Nm outer_y0 = pocket_y0 - slot_thick;
+    const Nm outer_y1 = pocket_y1 + slot_thick;
+    const Point old_feed_pt{5 * unit, mid_y};
+    const Point stitch_pt{75 * unit / 10, outer_y0 - 7 * coarse};
+    const Point probe_pt{75 * unit / 10, mid_y};
+    const Point draw_pt{35 * unit, mid_y};
+
+    Board board = board_of(3, true);
+    board.rules.vias.front() = {"through", reg_via_pad, reg_via_drill, 0, 2};
+    Layer& plane = board.rules.layers[plane_layer];
+    plane = Layer{"plane", LayerKind::plane, rail};
+    plane.copper = inner_cu;
+    plane.regions = {
+        Region{rail,
+               {{2 * unit, 8 * unit},
+                {20 * unit, 8 * unit},
+                {20 * unit, neck_y0},
+                {38 * unit, neck_y0},
+                {38 * unit, neck_y1},
+                {20 * unit, neck_y1},
+                {20 * unit, 22 * unit},
+                {2 * unit, 22 * unit},
+                {2 * unit, outer_y1},
+                {8 * unit, outer_y1},
+                {8 * unit, pocket_y1},
+                {4 * unit, pocket_y1},
+                {4 * unit, pocket_y0},
+                {8 * unit, pocket_y0},
+                {8 * unit, outer_y0},
+                {2 * unit, outer_y0}},
+               1, clearance, least}
+    };
+    board.fixed = {
+        pad(rail, old_feed_pt, "F.1", 0, 0),
+        pad(rail, draw_pt, "D.1", 0, 0),
+        {ItemKind::track, rail, 0, 0, capsule(old_feed_pt, stitch_pt, track_width / 2), 0, "F.1"},
+        via(board, rail, old_feed_pt),
+        via(board, rail, draw_pt),
+    };
+    board.pin_current = {{"F.1", rail_amps}, {"D.1", -rail_amps}};
+    board.validate();
+
+    World world(board);
+    PourGuard pg(world, {plane_layer}, true);
+    pg.verify_caches(true);
+
+    const Item foreign_probe = via(board, sig, probe_pt);
+    const Item bottleneck_probe = via(board, sig, {28 * unit, mid_y});
+    require(pg.holds(rail), "saturated pour with downstream bottleneck holds initial flow == need");
+    require(!pg.admits(bottleneck_probe), "bottleneck probe fails when downstream flow == need");
+    require(!pg.admits(foreign_probe),
+            "before adding stitch via, foreign via at pocket mouth cutting paths with begin > 0 is rejected");
+
+    const Item stitch_via = via(board, rail, stitch_pt);
+    world.add(stitch_via);
+    require(pg.holds(rail), "after reland with new stitch via, pour still holds");
+    require(pg.admits(foreign_probe),
+            "after reland adds same-net stitch via to saturated feed pin, PourGuard::admits unwinds begin > 0 paths to stitch via and admits foreign via");
+}
+
 }
 
 int main() {
@@ -2298,6 +2374,7 @@ int main() {
         interior_sense_pin_pour_void_allows_off_plane_sense_via();
         held_corridors_protects_single_layer_net_and_accumulates_witnesses();
         pour_rails_moves_poured_rail_on_planned_only_sense_refusal();
+        pour_guard_unwinds_saturated_feed_to_new_stitch_via();
         std::cout << "route global contracts: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& error) {
