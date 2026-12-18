@@ -18,16 +18,23 @@ inline constexpr NamedConstant block_port_sides{"block_port_sides", 2, "sides", 
     "each ampere crossing a biconnected copper block enters through one port and leaves through another, so summing the per-port exchange bounds counts every crossing ampere twice"};
 inline constexpr NamedConstant ored_sources_min{"ored_sources_min", 2, "sources", "definition",
     "fewest redundant OR-ed power feeds on a single rail whose stated feeds each equal the rail's total drawn current; each feed branch carries the full drawn current while zero-current spurs carry none"};
-inline constexpr std::array route_branch_registry{balance_slack, ring_items, block_port_sides, ored_sources_min};
+inline constexpr NamedConstant via_gang_pitch_mult{"via_gang_pitch_mult", 2.0, "ratio", "policy",
+    "multiplier on (drill + hole_spacing) within which parallel vias bridging the same non-via copper pieces belong to one local via gang in branch_amps"};
+inline constexpr std::array route_branch_registry{balance_slack, ring_items, block_port_sides, ored_sources_min, via_gang_pitch_mult};
 }
 
 struct BranchNode {
     double fed = 0, drawn = 0;
     bool boundless = false;
     bool wire = false;
+    std::size_t gang = 0;
 };
 
 enum class BranchCluster { finished, growing };
+
+void assign_via_gangs(const Board& board, const std::vector<const Item*>& items,
+                      const std::vector<std::vector<std::size_t>>& touching,
+                      std::vector<BranchNode>& nodes);
 
 std::vector<double> branch_amps(const std::vector<BranchNode>& nodes, const std::vector<std::vector<std::size_t>>& touching, BranchCluster state);
 

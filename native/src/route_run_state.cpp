@@ -1564,6 +1564,10 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                     if (local_of[nb] < comp.size()) sub_touching[i].push_back(local_of[nb]);
                                 }
                             }
+                            std::vector<const Item*> sub_items;
+                            sub_items.reserve(comp.size());
+                            for (const std::size_t idx : comp) sub_items.push_back(&world.item(comp_ids[idx]));
+                            assign_via_gangs(gb, sub_items, sub_touching, sub_nodes);
                             const std::vector<double> amps = branch_amps(sub_nodes, sub_touching, BranchCluster::growing);
                             for (std::size_t i = 0; i < comp.size(); ++i) {
                                 existing_amps[comp_ids[comp[i]]] = amps[i];

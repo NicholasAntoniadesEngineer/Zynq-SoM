@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <numeric>
 #include <string>
 
@@ -15,13 +16,7 @@ struct Side {
     double fed = 0, drawn = 0;
 };
 
-}
-
-std::vector<double> branch_amps(const std::vector<BranchNode>& nodes, const std::vector<std::vector<std::size_t>>& touching, BranchCluster state) {
-    const std::size_t count = nodes.size();
-    if (touching.size() != count) throw RouteError("route: a branch cluster states contacts for " + std::to_string(touching.size()) + " of its " + std::to_string(count) + " items");
-    std::vector<double> value(count, 0);
-    if (count == 0) return value;
+std::vector<std::vector<std::size_t>> build_near(std::size_t count, const std::vector<std::vector<std::size_t>>& touching) {
     std::vector<std::vector<std::size_t>> near(count);
     for (std::size_t one = 0; one < count; ++one)
         for (const std::size_t other : touching[one]) {
@@ -34,6 +29,162 @@ std::vector<double> branch_amps(const std::vector<BranchNode>& nodes, const std:
         std::sort(list.begin(), list.end());
         list.erase(std::unique(list.begin(), list.end()), list.end());
     }
+    return near;
+}
+
+std::size_t find_root(std::vector<std::size_t>& parent, std::size_t node) {
+    while (parent[node] != node) {
+        parent[node] = parent[parent[node]];
+        node = parent[node];
+    }
+    return node;
+}
+
+void unite_sets(std::vector<std::size_t>& parent, std::size_t first, std::size_t second) {
+    const std::size_t root_first = find_root(parent, first);
+    const std::size_t root_second = find_root(parent, second);
+    if (root_first != root_second) parent[root_second] = root_first;
+}
+
+}
+
+void assign_via_gangs(const Board& board, const std::vector<const Item*>& items,
+                      const std::vector<std::vector<std::size_t>>& touching,
+                      std::vector<BranchNode>& nodes) {
+    const std::size_t count = nodes.size();
+    if (items.size() != count || touching.size() != count) {
+        throw RouteError("route: via gang assignment received mismatched cluster sizes");
+    }
+    if (count == 0) return;
+    for (BranchNode& node : nodes) node.gang = 0;
+    const std::vector<std::vector<std::size_t>> near = build_near(count, touching);
+    std::vector<std::size_t> piece_parent(count);
+    std::iota(piece_parent.begin(), piece_parent.end(), std::size_t{0});
+    for (std::size_t one = 0; one < count; ++one) {
+        if (items[one] == nullptr || items[one]->kind == ItemKind::via) continue;
+        for (const std::size_t other : near[one]) {
+            if (other <= one || items[other] == nullptr || items[other]->kind == ItemKind::via) continue;
+            unite_sets(piece_parent, one, other);
+        }
+    }
+    std::vector<std::size_t> piece(count, unset);
+    for (std::size_t i = 0; i < count; ++i) {
+        if (items[i] != nullptr && items[i]->kind != ItemKind::via) piece[i] = find_root(piece_parent, i);
+    }
+    struct ViaCandidate {
+        std::size_t index = 0;
+        std::vector<std::size_t> sides;
+        std::vector<std::size_t> pin_touch;
+        Point center{};
+        Nm drill = 0;
+    };
+    std::vector<ViaCandidate> vias;
+    for (std::size_t u = 0; u < count; ++u) {
+        if (items[u] == nullptr || items[u]->kind != ItemKind::via || nodes[u].boundless) continue;
+        ViaCandidate cand;
+        cand.index = u;
+        for (const std::size_t nb : near[u]) {
+            if (items[nb] == nullptr || items[nb]->kind == ItemKind::via) continue;
+            cand.sides.push_back(piece[nb]);
+            if (items[nb]->kind == ItemKind::pad && (nodes[nb].fed > 0 || nodes[nb].drawn > 0)) {
+                cand.pin_touch.push_back(nb);
+            }
+        }
+        std::sort(cand.sides.begin(), cand.sides.end());
+        cand.sides.erase(std::unique(cand.sides.begin(), cand.sides.end()), cand.sides.end());
+        if (cand.sides.size() < 2) continue;
+        if (items[u]->shape.count > 0) {
+            cand.center = items[u]->shape.core[0];
+        } else {
+            const Box bound = items[u]->shape.bound();
+            cand.center = {(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
+        }
+        Nm default_drill = 0;
+        if (items[u]->net != no_net && items[u]->net >= 0) {
+            const std::size_t net_idx = static_cast<std::size_t>(items[u]->net);
+            if (net_idx < board.nets.size()) {
+                const std::size_t cls_idx = board.nets[net_idx].net_class;
+                if (cls_idx < board.rules.classes.size()) {
+                    const std::size_t via_idx = board.rules.classes[cls_idx].via;
+                    if (via_idx < board.rules.vias.size()) default_drill = board.rules.vias[via_idx].drill;
+                }
+            }
+        }
+        cand.drill = items[u]->drill > 0 ? items[u]->drill : default_drill;
+        vias.push_back(std::move(cand));
+    }
+    const std::size_t via_count = vias.size();
+    if (via_count < 2) return;
+    std::vector<std::size_t> via_parent(via_count);
+    std::iota(via_parent.begin(), via_parent.end(), std::size_t{0});
+    for (std::size_t i = 0; i < via_count; ++i) {
+        for (std::size_t j = i + 1; j < via_count; ++j) {
+            if (vias[i].sides != vias[j].sides || vias[i].pin_touch != vias[j].pin_touch) continue;
+            const Nm pitch_base = std::max(vias[i].drill, vias[j].drill) + board.rules.hole_spacing;
+            const double max_dist = constants::via_gang_pitch_mult.value * static_cast<double>(pitch_base);
+            if (length_of(vias[i].center, vias[j].center) <= max_dist) {
+                unite_sets(via_parent, i, j);
+            }
+        }
+    }
+    std::vector<std::size_t> cluster_size(via_count, 0);
+    for (std::size_t i = 0; i < via_count; ++i) ++cluster_size[find_root(via_parent, i)];
+    std::vector<std::size_t> gang_id_of(via_count, 0);
+    std::size_t next_gang = 1;
+    for (std::size_t i = 0; i < via_count; ++i) {
+        const std::size_t r = find_root(via_parent, i);
+        if (cluster_size[r] < 2) continue;
+        if (gang_id_of[r] == 0) gang_id_of[r] = next_gang++;
+        nodes[vias[i].index].gang = gang_id_of[r];
+    }
+}
+
+std::vector<double> branch_amps(const std::vector<BranchNode>& nodes, const std::vector<std::vector<std::size_t>>& touching, BranchCluster state) {
+    const std::size_t count = nodes.size();
+    if (touching.size() != count) throw RouteError("route: a branch cluster states contacts for " + std::to_string(touching.size()) + " of its " + std::to_string(count) + " items");
+    std::vector<double> value(count, 0);
+    if (count == 0) return value;
+    for (const BranchNode& node : nodes) {
+        if (node.fed < 0 || node.drawn < 0) throw RouteError("route: a branch item states a negative fed or drawn current");
+    }
+    if (std::any_of(nodes.begin(), nodes.end(), [](const BranchNode& node) { return node.gang > 0; })) {
+        std::vector<std::size_t> orig_to_c(count, unset);
+        std::map<std::size_t, std::size_t> gang_slot;
+        std::vector<BranchNode> c_nodes;
+        c_nodes.reserve(count);
+        for (std::size_t i = 0; i < count; ++i) {
+            std::size_t c_idx = unset;
+            if (nodes[i].gang == 0) {
+                c_idx = c_nodes.size();
+                c_nodes.push_back(BranchNode{});
+            } else {
+                const auto [it, inserted] = gang_slot.emplace(nodes[i].gang, c_nodes.size());
+                c_idx = it->second;
+                if (inserted) c_nodes.push_back(BranchNode{});
+            }
+            orig_to_c[i] = c_idx;
+            BranchNode& c_node = c_nodes[c_idx];
+            c_node.fed += nodes[i].fed;
+            c_node.drawn += nodes[i].drawn;
+            c_node.boundless = c_node.boundless || nodes[i].boundless;
+            c_node.wire = c_node.wire || nodes[i].wire;
+            c_node.gang = 0;
+        }
+        const std::size_t c_count = c_nodes.size();
+        std::vector<std::vector<std::size_t>> c_touching(c_count);
+        for (std::size_t u = 0; u < count; ++u) {
+            const std::size_t cu = orig_to_c[u];
+            for (const std::size_t v : touching[u]) {
+                if (v >= count) throw RouteError("route: a branch cluster names an item it does not hold");
+                const std::size_t cv = orig_to_c[v];
+                if (cu != cv) c_touching[cu].push_back(cv);
+            }
+        }
+        const std::vector<double> c_val = branch_amps(c_nodes, c_touching, state);
+        for (std::size_t i = 0; i < count; ++i) value[i] = c_val[orig_to_c[i]];
+        return value;
+    }
+    const std::vector<std::vector<std::size_t>> near = build_near(count, touching);
     double fed = 0, drawn = 0, max_feed = 0;
     bool boundless = false;
     for (const BranchNode& node : nodes) {
@@ -166,7 +317,7 @@ std::vector<double> branch_amps(const std::vector<BranchNode>& nodes, const std:
         sum_port += exchange(top_ext);
         const double through = std::min(whole, sum_port / constants::block_port_sides.value);
         std::vector<char> peeled(n, 0);
-        const auto is_shunted = [&](std::size_t member) {
+        const auto unpeeled_neighbors = [&](std::size_t member) {
             std::vector<std::size_t> inside;
             for (const std::size_t other : near[member]) {
                 const auto it = std::lower_bound(block.members.begin(), block.members.end(), other);
@@ -174,10 +325,16 @@ std::vector<double> branch_amps(const std::vector<BranchNode>& nodes, const std:
                 const std::size_t j = static_cast<std::size_t>(it - block.members.begin());
                 if (!peeled[j]) inside.push_back(other);
             }
+            return inside;
+        };
+        const auto is_clique = [&](const std::vector<std::size_t>& inside) {
             for (std::size_t one = 0; one < inside.size(); ++one)
                 for (std::size_t other = one + 1; other < inside.size(); ++other)
                     if (!std::binary_search(near[inside[one]].begin(), near[inside[one]].end(), inside[other])) return false;
             return true;
+        };
+        const auto is_shunted = [&](std::size_t member) {
+            return is_clique(unpeeled_neighbors(member));
         };
         bool changed = true;
         while (changed) {
@@ -192,10 +349,29 @@ std::vector<double> branch_amps(const std::vector<BranchNode>& nodes, const std:
                 }
             }
         }
+        const auto is_shunted_by_hub = [&](std::size_t member) {
+            const std::vector<std::size_t> inside = unpeeled_neighbors(member);
+            if (is_clique(inside)) return true;
+            for (const std::size_t hub : inside) {
+                const bool touches_all = std::all_of(inside.begin(), inside.end(), [&](std::size_t u) {
+                    return u == hub || std::binary_search(near[hub].begin(), near[hub].end(), u);
+                });
+                if (!touches_all) continue;
+                if (!nodes[hub].wire) return true;
+                for (const std::size_t w : near[hub]) {
+                    if (w == member) continue;
+                    const auto it = std::lower_bound(block.members.begin(), block.members.end(), w);
+                    if (it == block.members.end() || *it != w) continue;
+                    const std::size_t j = static_cast<std::size_t>(it - block.members.begin());
+                    if (!peeled[j] && !std::binary_search(inside.begin(), inside.end(), w)) return true;
+                }
+            }
+            return false;
+        };
         for (std::size_t i = 0; i < n; ++i) {
             const std::size_t member = block.members[i];
             if (!nodes[member].wire || peeled[i] || value[member] >= through) continue;
-            if (!is_shunted(member)) value[member] = through;
+            if (!is_shunted_by_hub(member)) value[member] = through;
         }
     }
     return value;

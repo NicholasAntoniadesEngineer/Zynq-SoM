@@ -398,6 +398,10 @@ Load load_of(const World& world, const std::vector<std::size_t>& added, BranchCl
         for (std::size_t i = 0; i < comp.size(); ++i)
             for (const std::size_t nb : touching[comp[i]])
                 if (local_of[nb] < comp.size()) sub_touching[i].push_back(local_of[nb]);
+        std::vector<const Item*> sub_items;
+        sub_items.reserve(comp.size());
+        for (const std::size_t idx : comp) sub_items.push_back(&world.item(queue[idx]));
+        assign_via_gangs(board, sub_items, sub_touching, sub_nodes);
         const std::vector<double> amps = branch_amps(sub_nodes, sub_touching, cluster);
         std::vector<double> eff_amps = amps;
         if (floor_amps > 0.0)
@@ -416,9 +420,6 @@ Load load_of(const World& world, const std::vector<std::size_t>& added, BranchCl
                 load.narrow_old_items.push_back(queue[orig]);
             }
         }
-        std::vector<const Item*> sub_items;
-        sub_items.reserve(comp.size());
-        for (const std::size_t idx : comp) sub_items.push_back(&world.item(queue[idx]));
         for (const ChangeShortfall& change : short_changes(board, sub_items, sub_touching, eff_amps)) {
             load.sound = false;
             const bool own = std::any_of(change.vias.begin(), change.vias.end(), [&](std::size_t index) { return fresh.count(queue[comp[index]]) != 0; });

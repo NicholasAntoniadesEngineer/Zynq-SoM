@@ -728,6 +728,10 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             }
         }
         if (named == nullptr) continue;
+        std::vector<const Item*> cluster;
+        cluster.reserve(members.size());
+        for (const std::size_t member : members) cluster.push_back(joined[member]);
+        assign_via_gangs(board, cluster, touching, nodes);
         const std::vector<double> amps = branch_amps(nodes, touching, BranchCluster::finished);
         const std::string who = stated > 1 ? " and the pins its tracks join carry " : " carries ";
         std::vector<std::string> rows;
@@ -739,8 +743,6 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             rows.push_back(named->owner + who + std::to_string(amps[index]) + " A through a track " + std::to_string(layout::to_mm(2 * item.shape.radius)) + " mm wide where " +
                            std::to_string(layout::to_mm(needed)) + " mm is needed, " + where(item));
         }
-        std::vector<const Item*> cluster;
-        for (const std::size_t member : members) cluster.push_back(joined[member]);
         for (const ChangeShortfall& change : short_changes(board, cluster, touching, amps))
             rows.push_back(named->owner + who + std::to_string(change.amps) + " A from one layer to another through " + std::to_string(change.vias.size()) + " vias where " +
                            std::to_string(change.needs) + " are needed, " + where(*cluster[change.vias.front()]));

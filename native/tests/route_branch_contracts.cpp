@@ -11,7 +11,8 @@ using namespace schgen::route;
 
 constexpr double rounding = 1e-12;
 constexpr double heavy = 2.0, light = 1.0, drawn_pad = 1.5;
-constexpr std::size_t thirds = 3;
+constexpr double feed_amps = 6.828, tap_amps = 1.825, sink_amps = 5.003;
+constexpr std::size_t thirds = 3, gang_via_count = 6, gang_one = 1, gang_two = 2;
 
 int checks = 0;
 
@@ -26,6 +27,7 @@ BranchNode source(double amps) { return {amps, 0, false, false}; }
 BranchNode sink(double amps) { return {0, amps, false, false}; }
 BranchNode idle() { return {0, 0, false, false}; }
 BranchNode wire() { return {0, 0, false, true}; }
+BranchNode wire_in_gang(std::size_t gang) { return {0, 0, false, true, gang}; }
 BranchNode plane_via() { return {0, 0, true, true}; }
 
 void chains_carry_the_whole_current() {
@@ -105,6 +107,66 @@ void bad_input_is_refused() {
     require(refused, "a cluster that is not one connected piece is refused");
 }
 
+void multi_via_gang_contracts_to_single_bridge() {
+    std::vector<BranchNode> nodes{source(feed_amps), wire(), wire(), sink(tap_amps)};
+    std::vector<std::vector<std::size_t>> touching{{1}, {2}, {3}, {}};
+    const std::size_t via_start = nodes.size();
+    const std::size_t f_cu = via_start + gang_via_count;
+    const std::size_t main_sink = f_cu + 1;
+    for (std::size_t i = 0; i < gang_via_count; ++i) {
+        touching[1].push_back(nodes.size());
+        nodes.push_back(wire_in_gang(gang_one));
+        touching.push_back({f_cu});
+    }
+    nodes.push_back(wire());
+    touching.push_back({main_sink});
+    nodes.push_back(sink(sink_amps));
+    touching.push_back({});
+    const std::vector<double> amps = branch_amps(nodes, touching, BranchCluster::finished);
+    require(near(amps[1], feed_amps), "the feed-side copper carrying both tap and via gang keeps the full feed current");
+    require(near(amps[2], tap_amps), "a tap branching off before a contracted via gang carries only the tap current");
+    require(near(amps[f_cu], sink_amps), "the far-side copper after a contracted via gang carries only the far-side sink current");
+    for (std::size_t i = 0; i < gang_via_count; ++i) {
+        require(near(amps[via_start + i], sink_amps), "each via in a contracted parallel gang carries the net gang current rather than the full feed");
+    }
+}
+
+void dominated_hub_keeps_tap_at_own_load() {
+    const std::vector<BranchNode> nodes{
+        source(feed_amps), wire(), wire(), wire(), wire(), sink(tap_amps), sink(sink_amps)
+    };
+    const std::vector<std::vector<std::size_t>> touching{
+        {1}, {2, 3, 4, 6}, {4, 6}, {4, 6}, {5}, {}, {}
+    };
+    const std::vector<double> amps = branch_amps(nodes, touching, BranchCluster::finished);
+    require(near(amps[4], tap_amps), "a tap whose block neighborhood is strictly contained in a dominating trunk hub keeps its own load");
+    require(near(amps[1], feed_amps), "the dominating trunk hub carries the full block through current");
+}
+
+void symmetric_parallel_tracks_keep_through_current() {
+    const std::vector<BranchNode> nodes{source(heavy), wire(), wire(), wire(), sink(heavy), wire()};
+    const std::vector<std::vector<std::size_t>> touching{{1}, {2, 5}, {3, 5}, {4, 5}, {}, {}};
+    const std::vector<double> amps = branch_amps(nodes, touching, BranchCluster::finished);
+    require(near(amps[2], heavy) && near(amps[5], heavy),
+            "symmetric parallel tracks with identical closed block neighborhoods still carry the full through current");
+}
+
+void two_distinct_via_gangs_in_ring_keep_through_current() {
+    const std::vector<BranchNode> nodes{
+        source(heavy), wire(), wire(), wire(), sink(heavy), wire(),
+        wire_in_gang(gang_one), wire_in_gang(gang_one),
+        wire_in_gang(gang_two), wire_in_gang(gang_two)
+    };
+    const std::vector<std::vector<std::size_t>> touching{
+        {1}, {2, 6, 7}, {3}, {4, 8, 9}, {}, {6, 7, 8, 9}, {}, {}, {}, {}
+    };
+    const std::vector<double> amps = branch_amps(nodes, touching, BranchCluster::finished);
+    require(near(amps[2], heavy) && near(amps[5], heavy),
+            "both layers of a parallel two-layer ring bridged by two distinct via gangs still carry the full through current");
+    require(near(amps[6], heavy) && near(amps[7], heavy) && near(amps[8], heavy) && near(amps[9], heavy),
+            "both distinct via gangs forming a parallel two-layer ring still carry the full through current");
+}
+
 }
 
 int main() {
@@ -116,6 +178,10 @@ int main() {
         parallel_tracks_are_each_asked_the_whole();
         unbalanced_clusters_keep_the_whole_demand();
         bad_input_is_refused();
+        multi_via_gang_contracts_to_single_bridge();
+        dominated_hub_keeps_tap_at_own_load();
+        symmetric_parallel_tracks_keep_through_current();
+        two_distinct_via_gangs_in_ring_keep_through_current();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;
