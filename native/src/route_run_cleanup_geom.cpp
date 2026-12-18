@@ -33,6 +33,33 @@ namespace schgen::route {
 using namespace run_detail;
 namespace {
 
+constexpr NamedConstant near_parallel_cos{"near_parallel_cos", 0.985, "ratio", "policy",
+    "minimum absolute unit-vector dot product identifying a short near-parallel redundant overlapping track"};
+constexpr NamedConstant near_acute_cos_min{"near_acute_cos_min", 0.08, "ratio", "policy",
+    "minimum outgoing unit-vector dot product identifying an exposed near-vertex acute copper notch"};
+constexpr NamedConstant near_acute_cos_max{"near_acute_cos_max", 0.995, "ratio", "policy",
+    "maximum outgoing unit-vector dot product for near-vertex acute micro-loop edge pruning"};
+constexpr NamedConstant near_notch_cos_max{"near_notch_cos_max", 0.985, "ratio", "policy",
+    "maximum outgoing unit-vector dot product distinguishing a near-vertex acute V-notch from a collinear continuation"};
+constexpr NamedConstant orthogonal_exit_max_cos{"orthogonal_exit_max_cos", 0.05, "ratio", "policy",
+    "maximum outgoing unit-vector dot product allowed between a reshaped orthogonal exit leg and the kept near-vertex neighbor"};
+constexpr NamedConstant elbow_chamfer_div{"elbow_chamfer_div", 2, "ratio", "policy",
+    "divisor applied to the shorter L-elbow leg when sizing a forty-five-degree chamfered orthogonal-exit elbow"};
+[[maybe_unused]] constexpr std::array route_run_cleanup_geom_local_registry{
+    near_parallel_cos, near_acute_cos_min, near_acute_cos_max,
+    near_notch_cos_max, orthogonal_exit_max_cos, elbow_chamfer_div};
+
+double dir_cos(Point a0, Point a1, Point b0, Point b1) {
+    const double la = length_of(a0, a1);
+    const double lb = length_of(b0, b1);
+    if (la <= 0.0 || lb <= 0.0) return 0.0;
+    const double ax = static_cast<double>(a1.x - a0.x) / la;
+    const double ay = static_cast<double>(a1.y - a0.y) / la;
+    const double bx = static_cast<double>(b1.x - b0.x) / lb;
+    const double by = static_cast<double>(b1.y - b0.y) / lb;
+    return ax * bx + ay * by;
+}
+
 bool centerline_contact(Point a0, Point a1, Point b0, Point b1) {
     if (a0 == b0 || a0 == b1 || a1 == b0 || a1 == b1) return true;
     if (segment_distance(a0, b0, b1) <= 1.0 || segment_distance(a1, b0, b1) <= 1.0 ||
@@ -765,13 +792,14 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states, const std
             }
             return deg;
         };
-        const auto endpoints_locally_connected = [&](Point p0, Point p1, std::size_t layer, const Item& ref_item) {
+        const auto endpoints_locally_connected = [&](Point p0, Point p1, std::size_t layer, const Item& ref_item, bool allow_overlap_hop = false) {
             if (p0 == p1) return true;
             std::map<std::pair<Nm, Nm>, double> dist;
             std::set<std::pair<double, std::pair<Nm, Nm>>> open;
             const std::pair<Nm, Nm> start{p0.x, p0.y}, goal{p1.x, p1.y};
             dist[start] = 0.0;
             open.insert({0.0, start});
+            const Nm probe_rad = allow_overlap_hop ? ref_item.shape.radius : Nm{0};
             while (!open.empty()) {
                 const auto [d, uk] = *open.begin();
                 open.erase(open.begin());
@@ -780,7 +808,7 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states, const std
                 const auto dit = dist.find(uk);
                 if (dit != dist.end() && d > dit->second) continue;
                 const Point u{uk.first, uk.second};
-                const Item probe{ItemKind::track, net, layer, layer, disc(u, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
+                const Item probe{ItemKind::track, net, layer, layer, disc(u, probe_rad), 0, ref_item.owner, 0, ref_item.sense, 0};
                 for (const std::size_t oid : world.meeting(probe)) {
                     const Item& o = world.item(oid);
                     if (o.net != net || o.first > layer || layer > o.last || !NetAudit::compatible(ref_item, o)) continue;
@@ -790,15 +818,33 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states, const std
                         return true;
                     if (o.kind != ItemKind::track || o.first != layer || o.shape.count < 2) continue;
                     const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
-                    if (q0 == q1 || (q0 != u && q1 != u)) continue;
-                    const Point nxt = q0 == u ? q1 : q0;
-                    const double nd = d + length_of(u, nxt);
-                    if (nd > walk_lim) continue;
-                    const std::pair<Nm, Nm> nk{nxt.x, nxt.y};
-                    const auto nit = dist.find(nk);
-                    if (nit == dist.end() || nd < nit->second) {
-                        dist[nk] = nd;
-                        open.insert({nd, nk});
+                    if (q0 == q1) continue;
+                    if (q0 == u || q1 == u) {
+                        const Point nxt = q0 == u ? q1 : q0;
+                        const double nd = d + length_of(u, nxt);
+                        if (nd > walk_lim) continue;
+                        const std::pair<Nm, Nm> nk{nxt.x, nxt.y};
+                        const auto nit = dist.find(nk);
+                        if (nit == dist.end() || nd < nit->second) {
+                            dist[nk] = nd;
+                            open.insert({nd, nk});
+                        }
+                    } else if (allow_overlap_hop) {
+                        const double r_sum = static_cast<double>(ref_item.shape.radius + o.shape.radius);
+                        if (segment_distance(u, q0, q1) > r_sum) continue;
+                        if (segment_distance(p1, q0, q1) <= r_sum && d + length_of(u, p1) <= walk_lim) return true;
+                        for (const Point ep : {q0, q1}) {
+                            const double step_d = length_of(u, ep);
+                            if (step_d > r_sum) continue;
+                            const double nd = d + step_d;
+                            if (nd > walk_lim) continue;
+                            const std::pair<Nm, Nm> nk{ep.x, ep.y};
+                            const auto nit = dist.find(nk);
+                            if (nit == dist.end() || nd < nit->second) {
+                                dist[nk] = nd;
+                                open.insert({nd, nk});
+                            }
+                        }
                     }
                 }
             }
@@ -833,6 +879,42 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states, const std
                 if (q0 == vertex || q1 == vertex) {
                     const Point q_other = q0 == vertex ? q1 : q0;
                     if (dot128(vertex, next_pt, vertex, q_other) > 0) return false;
+                }
+            }
+            return true;
+        };
+        const auto has_obtuse_bridge = [&](Point vA, Point farA, Point vB, Point farB, std::size_t layer, const Item& ref_item, std::size_t ignore1, std::size_t ignore2) {
+            const Item probe{ItemKind::track, net, layer, layer, disc(vA, 0), 0, ref_item.owner, 0, ref_item.sense, 0};
+            for (const std::size_t oid : world.meeting(probe)) {
+                if (oid == ignore1 || oid == ignore2 || !world.present(oid)) continue;
+                const Item& o = world.item(oid);
+                if (o.kind != ItemKind::track || o.net != net || o.first != layer || !NetAudit::compatible(ref_item, o) || o.shape.count < 2) continue;
+                const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
+                if ((q0 == vA && q1 == vB) || (q1 == vA && q0 == vB)) {
+                    if (dot128(vA, vB, vA, farA) <= 0 && dot128(vB, vA, vB, farB) <= 0) return true;
+                }
+            }
+            return false;
+        };
+        const auto no_near_acute_at = [&](Point v, Point next_pt, std::size_t layer, const Item& ref_item, std::size_t ignore1, std::size_t ignore2) {
+            if (v == next_pt) return true;
+            const Item probe{ItemKind::track, net, layer, layer, disc(v, ref_item.shape.radius), 0, ref_item.owner, 0, ref_item.sense, 0};
+            for (const std::size_t oid : world.meeting(probe)) {
+                if (oid == ignore1 || oid == ignore2 || !world.present(oid)) continue;
+                const Item& o = world.item(oid);
+                if (o.kind != ItemKind::track || o.net != net || o.first != layer || !NetAudit::compatible(ref_item, o) || o.shape.count < 2) continue;
+                const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
+                if (q0 == q1) continue;
+                const double r_sum = static_cast<double>(ref_item.shape.radius + o.shape.radius);
+                for (std::size_t end_i = 0; end_i < 2; ++end_i) {
+                    const Point qv = o.shape.core[end_i], qfar = o.shape.core[1 - end_i];
+                    if (qv == v || qfar == v || next_pt == qv) continue;
+                    const double gap = length_of(v, qv);
+                    if (gap <= 0.0 || gap > r_sum) continue;
+                    const double c = dir_cos(v, next_pt, qv, qfar);
+                    if (c > near_acute_cos_min.value && c < near_notch_cos_max.value &&
+                        !has_obtuse_bridge(v, next_pt, qv, qfar, layer, ref_item, ignore1, ignore2))
+                        return false;
                 }
             }
             return true;
@@ -918,7 +1000,8 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states, const std
                 }
                 std::vector<std::size_t> affected{e1, e2};
                 affected.insert(affected.end(), laid.begin(), laid.end());
-                if (audit.net_sound_for(affected)) {
+                const bool pour_ok = !state.job.plane || !audit.was_pour_ok || board.rules.layers[layer].kind != LayerKind::plane || world.pour_holds(net);
+                if (pour_ok && audit.net_sound_for(affected)) {
                     audit.inherit_terms(e1, laid);
                     audit.inherit_terms(e2, laid);
                     const bool was_coupled = audit.coupled_ids.count(e1) != 0 || audit.coupled_ids.count(e2) != 0;
@@ -977,7 +1060,8 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states, const std
                 }
                 std::vector<std::size_t> affected{e_mut};
                 affected.insert(affected.end(), laid.begin(), laid.end());
-                if (audit.net_sound_for(affected)) {
+                const bool pour_ok = !state.job.plane || !audit.was_pour_ok || board.rules.layers[layer].kind != LayerKind::plane || world.pour_holds(net);
+                if (pour_ok && audit.net_sound_for(affected)) {
                     audit.inherit_terms(e_mut, laid);
                     const bool was_coupled = audit.coupled_ids.count(e_mut) != 0;
                     replaced[e_mut] = laid;
@@ -1006,20 +1090,73 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states, const std
                     if (item.kind != ItemKind::track || item.shape.count < 2) continue;
                     const Point p0 = item.shape.core[0], p1 = item.shape.core[1];
                     const double seg_len = p0 == p1 ? 0.0 : length_of(p0, p1);
+                    if (p0 != p1 && seg_len > cycle_lim) continue;
                     const std::size_t acute_before = count_acute_at(p0, item.first, item) + (p0 == p1 ? std::size_t{0} : count_acute_at(p1, item.first, item));
                     const bool touches_acute = acute_before > 0;
-                    const double lim = touches_acute ? cycle_lim : micro_lim;
-                    if (p0 != p1 && seg_len > lim) continue;
+                    const bool in_basic_lim = p0 == p1 || seg_len <= (touches_acute ? cycle_lim : micro_lim);
+                    bool has_near_parallel_wider = false;
+                    bool has_near_parallel_narrower = false;
+                    bool has_near_acute = false;
+                    if (p0 != p1) {
+                        for (const std::size_t oid : world.meeting(item)) {
+                            if (oid == id || !world.present(oid)) continue;
+                            const Item& o = world.item(oid);
+                            if (o.kind != ItemKind::track || o.net != net || o.first != item.first ||
+                                !NetAudit::compatible(item, o) || o.shape.count < 2)
+                                continue;
+                            const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
+                            if (q0 == q1) continue;
+                            const double r_sum = static_cast<double>(item.shape.radius + o.shape.radius);
+                            const double o_len = length_of(q0, q1);
+                            const double abs_cos = std::abs(dir_cos(p0, p1, q0, q1));
+                            if (abs_cos >= near_parallel_cos.value &&
+                                segment_distance(p0, q0, q1) <= r_sum &&
+                                segment_distance(p1, q0, q1) <= r_sum) {
+                                const bool o_imm = oid < audit.fixed_count || owned_set.count(oid) == 0 || audit.coupled_ids.count(oid) != 0;
+                                const bool o_pref = o.shape.radius > item.shape.radius ||
+                                                    (o.shape.radius == item.shape.radius &&
+                                                     (o_imm || o_len > seg_len || (o_len == seg_len && oid < id)));
+                                if (o_pref) has_near_parallel_wider = true;
+                                else if (o_imm || o_len > cycle_lim) has_near_parallel_narrower = true;
+                            }
+                            for (std::size_t e_self = 0; e_self < 2 && !has_near_acute; ++e_self) {
+                                const Point v_self = item.shape.core[e_self], far_self = item.shape.core[1 - e_self];
+                                for (std::size_t e_other = 0; e_other < 2; ++e_other) {
+                                    const Point v_other = o.shape.core[e_other], far_other = o.shape.core[1 - e_other];
+                                    if (length_of(v_self, v_other) > r_sum) continue;
+                                    const double c = dir_cos(v_self, far_self, v_other, far_other);
+                                    if (c > near_acute_cos_min.value && c < near_acute_cos_max.value) {
+                                        has_near_acute = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (!in_basic_lim && !has_near_parallel_wider && !has_near_parallel_narrower && !has_near_acute) continue;
                     const bool p0_via = is_via_center(p0, item.first, item);
                     const bool p1_via = is_via_center(p1, item.first, item);
                     const bool via_deg_one = (p1_via && !p0_via && track_degree_at(p0, item.first, item, id) == 1) ||
                                              (p0_via && !p1_via && track_degree_at(p1, item.first, item, id) == 1);
+                    const bool via_center_protected = (p0_via && track_degree_at(p0, item.first, item, id) == 0) ||
+                                                      (p1_via && track_degree_at(p1, item.first, item, id) == 0);
                     const std::size_t mark = world.mark();
                     world.remove(id);
                     const std::size_t acute_after = count_acute_at(p0, item.first, item) + (p0 == p1 ? std::size_t{0} : count_acute_at(p1, item.first, item));
-                    const bool heals_acute = touches_acute && acute_after < acute_before;
+                    const bool heals_acute = in_basic_lim && touches_acute && acute_after < acute_before;
                     const bool closes_loop = seg_len <= micro_lim && acute_after <= acute_before && endpoints_locally_connected(p0, p1, item.first, item);
-                    if ((!via_deg_one || heals_acute || closes_loop) && (heals_acute || closes_loop) && audit.net_sound_for({id})) {
+                    bool redundant_overlap = false;
+                    bool near_acute_loop = false;
+                    if (!via_center_protected && acute_after <= acute_before) {
+                        if (has_near_parallel_wider || has_near_parallel_narrower || has_near_acute) {
+                            const bool local_conn = endpoints_locally_connected(p0, p1, item.first, item, false);
+                            if ((has_near_parallel_wider || has_near_parallel_narrower) && local_conn) redundant_overlap = true;
+                            if (has_near_acute && local_conn) near_acute_loop = true;
+                        }
+                    }
+                    const bool basic_ok = (!via_deg_one || heals_acute || closes_loop) && (heals_acute || closes_loop);
+                    const bool pour_ok = !state.job.plane || !audit.was_pour_ok || board.rules.layers[item.first].kind != LayerKind::plane || world.pour_holds(net);
+                    if ((basic_ok || redundant_overlap || near_acute_loop) && pour_ok && audit.net_sound_for({id})) {
                         gone.insert(id);
                         mark_dead(id);
                         state_changed = true;
@@ -1330,6 +1467,18 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states, const std
                                             }
                                         }
                                     }
+                                    if (!healed_v && dir_cos(v, pt_short, v, pt_long) >= near_parallel_cos.value &&
+                                        pt_short != pt_long &&
+                                        dot128(pt_short, v, pt_short, pt_long) <= 0 &&
+                                        no_acute_at(pt_short, pt_long, layer, it_long, e_long, invalid) &&
+                                        no_acute_at(pt_long, pt_short, layer, it_long, e_long, invalid)) {
+                                        if (commit_replace_one(e_long, {make_seg(it_long, pt_long, pt_short, it_long.shape.radius)}, true)) {
+                                            touched.insert(e_long);
+                                            healed_v = true;
+                                            pass_changed = true;
+                                            break;
+                                        }
+                                    }
                                     if (!healed_v && length_of(v, pt_short) <= short_bypass_lim && pt_short != pt_long &&
                                         no_acute_at(pt_short, pt_long, layer, it_short, e_long, e_short) &&
                                         no_acute_at(pt_long, pt_short, layer, it_long, e_long, e_short)) {
@@ -1482,6 +1631,177 @@ std::size_t heal_acute_bends(World& world, std::vector<State>& states, const std
                                     touched.insert(e_short);
                                     healed_v = true;
                                     pass_changed = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            {
+                const std::size_t snap_count = audit.owned.size();
+                const double split_gap = constants::min_split_gap.value;
+                const auto is_axis = [](Point a, Point b) { return a.x == b.x || a.y == b.y; };
+                const auto make_seg = [&](const Item& base, Point p_from, Point p_to, Nm rad) {
+                    Item seg = base;
+                    seg.shape = capsule(p_from, p_to, rad);
+                    return seg;
+                };
+                for (std::size_t idx = 0; idx < snap_count; ++idx) {
+                    const std::size_t idA = audit.owned[idx];
+                    if (idA == invalid || !world.present(idA) || audit.coupled_ids.count(idA) != 0) continue;
+                    const Item itA = world.item(idA);
+                    if (itA.kind != ItemKind::track || itA.shape.count < 2) continue;
+                    const Point a0 = itA.shape.core[0], a1 = itA.shape.core[1];
+                    if (a0 == a1) continue;
+                    const std::size_t layer = itA.first;
+                    const std::vector<std::size_t> near_ids = world.meeting(itA);
+                    bool healed_pair = false;
+                    for (const std::size_t idB : near_ids) {
+                        if (healed_pair || !world.present(idA)) break;
+                        if (idB == idA || !world.present(idB)) continue;
+                        const Item itB = world.item(idB);
+                        if (itB.kind != ItemKind::track || itB.net != net || itB.first != layer ||
+                            !NetAudit::compatible(itA, itB) || itB.shape.count < 2)
+                            continue;
+                        const Point b0 = itB.shape.core[0], b1 = itB.shape.core[1];
+                        if (b0 == b1) continue;
+                        const double r_sum = static_cast<double>(itA.shape.radius + itB.shape.radius);
+                        const bool mutB = idB >= audit.fixed_count && owned_set.count(idB) != 0 && audit.coupled_ids.count(idB) == 0;
+                        if (mutB && idB < idA) continue;
+                        for (std::size_t endA = 0; endA < 2 && !healed_pair; ++endA) {
+                            const Point vA = itA.shape.core[endA], otherA = itA.shape.core[1 - endA];
+                            for (std::size_t endB = 0; endB < 2 && !healed_pair; ++endB) {
+                                const Point vB = itB.shape.core[endB], otherB = itB.shape.core[1 - endB];
+                                if (vA == vB || otherA == vB || otherB == vA) continue;
+                                const double gap = length_of(vA, vB);
+                                if (gap <= 0.0 || gap > r_sum) continue;
+                                if (has_obtuse_bridge(vA, otherA, vB, otherB, layer, itA, idA, idB)) continue;
+                                const double u_cos = dir_cos(vA, otherA, vB, otherB);
+                                if (u_cos <= near_acute_cos_min.value || u_cos >= near_notch_cos_max.value) continue;
+                                const bool axisA = is_axis(vA, otherA), axisB = is_axis(vB, otherB);
+                                std::vector<bool> try_a_first;
+                                if (!mutB) {
+                                    try_a_first.push_back(true);
+                                } else if (!axisA && axisB) {
+                                    try_a_first.push_back(true);
+                                } else if (axisA && !axisB) {
+                                    try_a_first.push_back(false);
+                                } else {
+                                    const double lenA = length_of(vA, otherA), lenB = length_of(vB, otherB);
+                                    const bool a_pref = itA.shape.radius != itB.shape.radius ? (itA.shape.radius < itB.shape.radius) : (lenA <= lenB);
+                                    try_a_first.push_back(a_pref);
+                                    try_a_first.push_back(!a_pref);
+                                }
+                                for (const bool a_is_mut : try_a_first) {
+                                    if (healed_pair) break;
+                                    const std::size_t id_mut = a_is_mut ? idA : idB;
+                                    const std::size_t id_keep = a_is_mut ? idB : idA;
+                                    const Item& it_mut = a_is_mut ? itA : itB;
+                                    const Item& it_keep = a_is_mut ? itB : itA;
+                                    const Point v_mut = a_is_mut ? vA : vB;
+                                    const Point far_mut = a_is_mut ? otherA : otherB;
+                                    const Point v_keep = a_is_mut ? vB : vA;
+                                    const Point far_keep = a_is_mut ? otherB : otherA;
+                                    const bool keep_mut = id_keep >= audit.fixed_count && owned_set.count(id_keep) != 0 && audit.coupled_ids.count(id_keep) == 0;
+                                    const bool v_mut_deg0 = track_degree_at(v_mut, layer, it_mut, id_mut) == 0;
+                                    const bool v_mut_via = is_via_center(v_mut, layer, it_mut);
+                                    if (is_axis(v_keep, far_keep) && v_mut_deg0 && !v_mut_via && audit.coupled_ids.count(id_keep) == 0) {
+                                        if (const std::optional<Point> proj = project_strict_inside(v_keep, far_keep, far_mut)) {
+                                            const std::size_t ignore2 = keep_mut ? id_keep : invalid;
+                                            if (*proj != far_mut &&
+                                                length_of(*proj, far_mut) >= micro_lim &&
+                                                length_of(*proj, v_keep) >= split_gap &&
+                                                length_of(*proj, far_keep) >= split_gap &&
+                                                no_acute_at(far_mut, *proj, layer, it_mut, id_mut, ignore2) &&
+                                                no_near_acute_at(far_mut, *proj, layer, it_mut, id_mut, ignore2) &&
+                                                no_acute_at(*proj, far_mut, layer, it_mut, id_mut, ignore2) &&
+                                                no_near_acute_at(*proj, far_mut, layer, it_mut, id_mut, ignore2)) {
+                                                if (keep_mut) {
+                                                    const std::vector<Item> pieces{
+                                                        make_seg(it_keep, v_keep, *proj, it_keep.shape.radius),
+                                                        make_seg(it_keep, *proj, far_keep, it_keep.shape.radius),
+                                                        make_seg(it_mut, *proj, far_mut, it_mut.shape.radius)
+                                                    };
+                                                    if (pieces_valid(pieces, layer, it_mut, id_mut, id_keep) &&
+                                                        commit_replace(id_mut, id_keep, pieces, false)) {
+                                                        healed_pair = true;
+                                                        pass_changed = true;
+                                                        break;
+                                                    }
+                                                } else {
+                                                    const std::vector<Item> pieces{make_seg(it_mut, *proj, far_mut, it_mut.shape.radius)};
+                                                    if (pieces_valid(pieces, layer, it_mut, id_mut, invalid) &&
+                                                        commit_replace_one(id_mut, pieces, false)) {
+                                                        healed_pair = true;
+                                                        pass_changed = true;
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    std::vector<Point> starts{v_mut};
+                                    if (v_mut_deg0 && !v_mut_via) starts.push_back(v_keep);
+                                    for (const Point start : starts) {
+                                        if (healed_pair) break;
+                                        if (start == far_mut) continue;
+                                        std::vector<std::pair<double, Point>> knees;
+                                        for (const Point k : {Point{far_mut.x, start.y}, Point{start.x, far_mut.y}}) {
+                                            if (k == start || k == far_mut) continue;
+                                            const double exit_cos = dir_cos(start, k, v_keep, far_keep);
+                                            if (exit_cos > orthogonal_exit_max_cos.value) continue;
+                                            knees.emplace_back(std::abs(exit_cos), k);
+                                        }
+                                        std::sort(knees.begin(), knees.end(), [](const std::pair<double, Point>& lhs, const std::pair<double, Point>& rhs) {
+                                            return lhs.first < rhs.first;
+                                        });
+                                        for (const auto& knee : knees) {
+                                            if (healed_pair) break;
+                                            const Point k = knee.second;
+                                            std::vector<std::vector<Point>> paths;
+                                            const Nm l1_nm = std::abs(k.x - start.x) + std::abs(k.y - start.y);
+                                            const Nm l2_nm = std::abs(far_mut.x - k.x) + std::abs(far_mut.y - k.y);
+                                            const Nm chamfer = std::min(l1_nm, l2_nm) / static_cast<Nm>(elbow_chamfer_div.value);
+                                            if (chamfer > 0) {
+                                                const Nm sx1 = k.x > start.x ? Nm{1} : (k.x < start.x ? Nm{-1} : Nm{0});
+                                                const Nm sy1 = k.y > start.y ? Nm{1} : (k.y < start.y ? Nm{-1} : Nm{0});
+                                                const Nm sx2 = far_mut.x > k.x ? Nm{1} : (far_mut.x < k.x ? Nm{-1} : Nm{0});
+                                                const Nm sy2 = far_mut.y > k.y ? Nm{1} : (far_mut.y < k.y ? Nm{-1} : Nm{0});
+                                                const Point c1{k.x - sx1 * chamfer, k.y - sy1 * chamfer};
+                                                const Point c2{k.x + sx2 * chamfer, k.y + sy2 * chamfer};
+                                                if (c1 != start && c1 != c2 && c2 != far_mut)
+                                                    paths.push_back({start, c1, c2, far_mut});
+                                            }
+                                            paths.push_back({start, k, far_mut});
+                                            for (const std::vector<Point>& pts : paths) {
+                                                if (pts.size() < 3) continue;
+                                                if (!no_acute_at(start, pts[1], layer, it_mut, id_mut, invalid) ||
+                                                    !no_near_acute_at(start, pts[1], layer, it_mut, id_mut, invalid) ||
+                                                    !no_acute_at(far_mut, pts[pts.size() - 2], layer, it_mut, id_mut, invalid) ||
+                                                    !no_near_acute_at(far_mut, pts[pts.size() - 2], layer, it_mut, id_mut, invalid))
+                                                    continue;
+                                                bool knees_ok = true;
+                                                for (std::size_t m = 1; m + 1 < pts.size() && knees_ok; ++m) {
+                                                    if (dot128(pts[m], pts[m - 1], pts[m], pts[m + 1]) > 0 ||
+                                                        !no_acute_at(pts[m], pts[m - 1], layer, it_mut, id_mut, invalid) ||
+                                                        !no_acute_at(pts[m], pts[m + 1], layer, it_mut, id_mut, invalid) ||
+                                                        !no_near_acute_at(pts[m], pts[m - 1], layer, it_mut, id_mut, invalid) ||
+                                                        !no_near_acute_at(pts[m], pts[m + 1], layer, it_mut, id_mut, invalid))
+                                                        knees_ok = false;
+                                                }
+                                                if (!knees_ok) continue;
+                                                std::vector<Item> pieces;
+                                                for (std::size_t m = 0; m + 1 < pts.size(); ++m)
+                                                    pieces.push_back(make_seg(it_mut, pts[m], pts[m + 1], it_mut.shape.radius));
+                                                if (pieces_valid(pieces, layer, it_mut, id_mut, invalid) &&
+                                                    commit_replace_one(id_mut, pieces, false)) {
+                                                    healed_pair = true;
+                                                    pass_changed = true;
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

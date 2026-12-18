@@ -5125,6 +5125,121 @@ void blockers_of_prioritizes_planned_copper_over_low_id_pads() {
     require(has_planned, "blockers_of must prioritize planned copper over >6 low-ID static pads");
 }
 
+void pair_breakout_foldback_recovery_and_guided_fallback() {
+    using namespace fixture;
+    const auto assert_no_acute_bends = [](const std::vector<Item>& items, int net_a, int net_b) {
+        for (const int net : {net_a, net_b}) {
+            for (std::size_t i = 0; i < items.size(); ++i) {
+                const Item& a = items[i];
+                if (a.kind != ItemKind::track || a.net != net || a.shape.count < 2 || a.shape.core[0] == a.shape.core[1]) continue;
+                for (std::size_t j = i + 1; j < items.size(); ++j) {
+                    const Item& b = items[j];
+                    if (b.kind != ItemKind::track || b.net != net || b.first != a.first || b.shape.count < 2 || b.shape.core[0] == b.shape.core[1]) continue;
+                    for (const Point p : {a.shape.core[0], a.shape.core[1]}) {
+                        if (p != b.shape.core[0] && p != b.shape.core[1]) continue;
+                        const Point oa = p == a.shape.core[0] ? a.shape.core[1] : a.shape.core[0];
+                        const Point ob = p == b.shape.core[0] ? b.shape.core[1] : b.shape.core[0];
+                        const __int128 dot = static_cast<__int128>(oa.x - p.x) * (ob.x - p.x) +
+                                             static_cast<__int128>(oa.y - p.y) * (ob.y - p.y);
+                        require(dot <= 0, "recovered pair copper must have zero acute bends");
+                    }
+                }
+            }
+        }
+    };
+    {
+        const int gnd = 0, pwr = 1, dp = 2, dn = 3, wall = 4;
+        Board board = make_six_layer_board(gnd, pwr);
+        board.nets = {{"GND", 1}, {"PWR", 1}, {"PAIR_P", 2}, {"PAIR_N", 2}, {"WALL", 0}};
+        board.pairs.insert({dp, dn});
+        board.pair_skew["PAIR_P"] = pair_skew;
+        board.pair_skew["PAIR_N"] = pair_skew;
+
+        const std::size_t near_p_pad = board.fixed.size();
+        board.fixed.push_back(rect_pad(dp, {6 * unit, 8 * unit}, pad_half, pad_half, "J1.1", 0));
+        const std::size_t near_n_pad = board.fixed.size();
+        board.fixed.push_back(rect_pad(dn, {6 * unit, 88 * unit / 10}, pad_half, pad_half, "J1.2", 0));
+        const std::size_t near_p_stub = board.fixed.size();
+        board.fixed.push_back(Item{ItemKind::track, dp, 0, 0, capsule({6 * unit, 8 * unit}, {52 * unit / 10, 8 * unit}, track_width / 2), 0, "J1.1", 0});
+        const std::size_t near_n_stub = board.fixed.size();
+        board.fixed.push_back(Item{ItemKind::track, dn, 0, 0, capsule({6 * unit, 88 * unit / 10}, {52 * unit / 10, 88 * unit / 10}, track_width / 2), 0, "J1.2", 0});
+
+        const std::size_t far_p_pad = board.fixed.size();
+        board.fixed.push_back(rect_pad(dp, {18 * unit, 8 * unit}, pad_half, pad_half, "U1.1", 0));
+        const std::size_t far_n_pad = board.fixed.size();
+        board.fixed.push_back(rect_pad(dn, {18 * unit, 88 * unit / 10}, pad_half, pad_half, "U1.2", 0));
+
+        board.fixed.push_back({ItemKind::pad, wall, 0, 0, rectangle({67 * unit / 10, 78 * unit / 10, 69 * unit / 10, 90 * unit / 10}), 0, "W1"});
+        board.validate();
+
+        World world(board);
+        SearchSetup setup;
+        setup.pitch = search_pitch;
+        PairEnds ends;
+        ends.near_first = {near_p_pad, near_p_stub};
+        ends.near_second = {near_n_pad, near_n_stub};
+        ends.far_first = {far_p_pad};
+        ends.far_second = {far_n_pad};
+        ends.near_first_tip = Point{52 * unit / 10, 8 * unit};
+        ends.near_second_tip = Point{52 * unit / 10, 88 * unit / 10};
+        const PairResult res = route_pair(world, setup, dp, dn, ends);
+        require(res.coupled, "pair with backward-facing exit stubs must recover and couple: " + res.why);
+        const std::vector<Item> routed = world.routed();
+        const CheckReport check = verify(board, routed);
+        require(check.ok(), "recovered exit-stub pair must pass verify: " + fault_summary(check));
+        std::vector<Item> all_copper = board.fixed;
+        all_copper.insert(all_copper.end(), routed.begin(), routed.end());
+        assert_no_acute_bends(all_copper, dp, dn);
+    }
+    {
+        const int gnd = 0, pwr = 1, dp = 2, dn = 3;
+        Board board = make_six_layer_board(gnd, pwr);
+        board.nets = {{"GND", 1}, {"PWR", 1}, {"DIFF_P", 2}, {"DIFF_N", 2}};
+        board.pairs.insert({dp, dn});
+        board.pair_skew["DIFF_P"] = pair_skew;
+        board.pair_skew["DIFF_N"] = pair_skew;
+
+        const std::size_t near_p = board.fixed.size();
+        board.fixed.push_back(rect_pad(dp, {3 * unit, 8 * unit}, pad_half, pad_half, "J2.1", 0));
+        const std::size_t near_n = board.fixed.size();
+        board.fixed.push_back(rect_pad(dn, {3 * unit, 88 * unit / 10}, pad_half, pad_half, "J2.2", 0));
+        const std::size_t far_p = board.fixed.size();
+        board.fixed.push_back(rect_pad(dp, {21 * unit, 8 * unit}, pad_half, pad_half, "U2.1", 0));
+        const std::size_t far_n = board.fixed.size();
+        board.fixed.push_back(rect_pad(dn, {21 * unit, 88 * unit / 10}, pad_half, pad_half, "U2.2", 0));
+
+        for (Nm y = 5 * unit; y <= 11 * unit; y += 6 * unit / 10) {
+            board.fixed.push_back({ItemKind::pad, no_net, 0, bot_layer, rectangle({11750000, y - pad_half, 12250000, y + pad_half}), 0, "W"});
+        }
+        board.validate();
+
+        World world(board);
+        GlobalGuide guide;
+        guide.box = board.outline;
+        guide.cell = 2 * unit;
+        guide.columns = 12;
+        guide.rows = 8;
+        guide.slot_of = {0, -1, 1, -1, -1, 2};
+        std::vector<std::uint32_t>& way = guide.nodes[dp];
+        for (std::size_t col = 1; col <= 10; ++col) way.push_back(static_cast<std::uint32_t>(4 * guide.columns + col));
+        std::sort(way.begin(), way.end());
+
+        SearchSetup setup;
+        setup.pitch = search_pitch;
+        setup.guide = &guide;
+        PairEnds ends;
+        ends.near_first = {near_p};
+        ends.near_second = {near_n};
+        ends.far_first = {far_p};
+        ends.far_second = {far_n};
+        const PairResult res = route_pair(world, setup, dp, dn, ends);
+        require(res.coupled, "pair with blocked guided corridor must recover via unguided high-greed fallback: " + res.why);
+        require(res.opened <= setup.budget, "guided fail-fast plus unguided fallback must stay within setup budget: opened=" + std::to_string(res.opened));
+        const CheckReport check = verify(board, world.routed());
+        require(check.ok(), "guided fallback pair must pass verify: " + fault_summary(check));
+    }
+}
+
 }
 
 int main() {
@@ -5201,6 +5316,7 @@ int main() {
         off_plane_search_ignores_global_guide();
         stitch_split_rails_avoids_crowded_exits_and_sense_targets();
         blockers_of_prioritizes_planned_copper_over_low_id_pads();
+        pair_breakout_foldback_recovery_and_guided_fallback();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

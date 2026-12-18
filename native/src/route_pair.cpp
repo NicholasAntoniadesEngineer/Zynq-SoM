@@ -16,9 +16,19 @@ constexpr NamedConstant pair_breakout_budget_floor{"pair_breakout_budget_floor",
     "minimum lattice point budget for short uncoupled differential-pair breakouts before linear scaling with breakout distance"};
 constexpr NamedConstant pair_breakout_budget_span{"pair_breakout_budget_span", 10000000, "nm", "policy",
     "reference breakout span length at which uncoupled differential-pair breakout search budget reaches full setup budget"};
-constexpr NamedConstant unguided_spine_budget_div{"unguided_spine_budget_div", 4, "ratio", "policy",
-    "divisor applied to spine search budget when retrying without a global guide after a guided search exhausts budget"};
-[[maybe_unused]] constexpr std::array route_pair_local_registry{pair_breakout_hairpin_cos, pair_breakout_detour_headroom, pair_breakout_budget_floor, pair_breakout_budget_span, unguided_spine_budget_div};
+constexpr NamedConstant guided_spine_budget_cap{"guided_spine_budget_cap", 160000, "points", "policy",
+    "maximum posed-state lattice budget spent on a globally guided coupled spine search so blocked guide corridors fail fast before unguided high-greed recovery"};
+constexpr NamedConstant unguided_spine_greed{"unguided_spine_greed", 2.0, "ratio", "policy",
+    "minimum A-star greed ratio applied when retrying a coupled spine search without a global guide or after low-greed budget exhaustion"};
+constexpr NamedConstant unguided_spine_budget_cap{"unguided_spine_budget_cap", 240000, "points", "policy",
+    "maximum posed-state lattice budget for unguided high-greed coupled spine fallback searches across long board spans"};
+constexpr NamedConstant pair_breakout_lead_step{"pair_breakout_lead_step", 2, "pitches", "policy",
+    "base lattice pitch step for short obtuse lead-in and lead-out segments when recovering an uncoupled differential-pair breakout from acute stub or trunk foldback"};
+constexpr NamedConstant pair_breakout_lead_attempts{"pair_breakout_lead_attempts", 2, "attempts", "policy",
+    "number of discrete lead segment step multiples tried per obtuse or forward compass heading during uncoupled differential-pair breakout foldback recovery"};
+constexpr NamedConstant pair_breakout_retry_budget{"pair_breakout_retry_budget", 12000, "points", "policy",
+    "maximum lattice point budget spent on each obtuse lead-in or lead-out foldback recovery retry"};
+[[maybe_unused]] constexpr std::array route_pair_local_registry{pair_breakout_hairpin_cos, pair_breakout_detour_headroom, pair_breakout_budget_floor, pair_breakout_budget_span, guided_spine_budget_cap, unguided_spine_greed, unguided_spine_budget_cap, pair_breakout_lead_step, pair_breakout_lead_attempts, pair_breakout_retry_budget};
 
 bool crosses_split(const Board& board, const Item& item) {
     if (item.kind != ItemKind::track || item.shape.count < 2 || item.net == no_net || !board.nets[static_cast<std::size_t>(item.net)].bound) return false;
@@ -220,6 +230,23 @@ std::vector<Point> via_lead_points(Point tip, Point prev, Point via_pt, Point ot
             return {tip, elbow, via_pt};
     }
     return {tip, via_pt};
+}
+
+constexpr std::array<int, 8> compass_x{1, 1, 0, -1, -1, -1, 0, 1};
+constexpr std::array<int, 8> compass_y{0, 1, 1, 1, 0, -1, -1, -1};
+
+std::size_t snap_compass(double dx, double dy) {
+    std::size_t best = 0;
+    double best_proj = -std::numeric_limits<double>::infinity();
+    for (std::size_t h = 0; h < compass_x.size(); ++h) {
+        const double len = std::hypot(static_cast<double>(compass_x[h]), static_cast<double>(compass_y[h]));
+        const double proj = (dx * static_cast<double>(compass_x[h]) + dy * static_cast<double>(compass_y[h])) / len;
+        if (proj > best_proj) {
+            best_proj = proj;
+            best = h;
+        }
+    }
+    return best;
 }
 
 }
@@ -556,6 +583,8 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
     std::vector<Point> soft_spurned;
     std::vector<Point> detour_spurned;
     bool saw_detour_exceeded = false;
+    bool unguided_after_exhaust = false;
+    bool high_greed_retried = false;
     std::string last_why;
     std::size_t total_opened = 0;
     const std::size_t max_tries = static_cast<std::size_t>(constants::spine_retries.value);
@@ -571,6 +600,13 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         } else {
             spine_setup.guide = nullptr;
         }
+        if (spine_setup.guide != nullptr) {
+            spine_setup.budget = std::min(setup.budget, static_cast<std::size_t>(guided_spine_budget_cap.value));
+        } else if (unguided_after_exhaust) {
+            spine_setup.budget = std::min(setup.budget, static_cast<std::size_t>(unguided_spine_budget_cap.value));
+        } else {
+            spine_setup.budget = setup.budget;
+        }
         result = {};
         const SearchResult spine = find_spine(world, spine_setup, first, shape, near_layers, far_layers, tips, near_gate, far_gate, reach);
         total_opened += spine.opened;
@@ -578,10 +614,16 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
         if (!spine.path || spine.path->items.empty()) {
             if (spine_setup.guide != nullptr && !final_try && !extra_detour_try) {
                 spine_setup.guide = nullptr;
-                if (spine.exhausted)
-                    spine_setup.budget = std::min(spine_setup.budget,
-                                                  std::max(static_cast<std::size_t>(pair_breakout_budget_floor.value),
-                                                           spine_setup.budget / static_cast<std::size_t>(unguided_spine_budget_div.value)));
+                if (spine.exhausted) {
+                    unguided_after_exhaust = true;
+                    spine_setup.greed = std::max(spine_setup.greed, unguided_spine_greed.value);
+                }
+                continue;
+            }
+            if (spine.exhausted && !high_greed_retried && spine_setup.greed < unguided_spine_greed.value && !final_try && !extra_detour_try) {
+                high_greed_retried = true;
+                unguided_after_exhaust = true;
+                spine_setup.greed = unguided_spine_greed.value;
                 continue;
             }
             if (!spine.exhausted && (near_gate.held || far_gate.held) && !final_try && !extra_detour_try) {
@@ -971,6 +1013,62 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 }
                 return false;
             };
+            enum class BreakoutFail { none, detour, hairpin, exit_fold, trunk_fold, copper };
+            const auto validate_path = [&](const Path& path, std::string& reason, bool track_detour) -> BreakoutFail {
+                if (path.length > breakout_cap) {
+                    if (track_detour) {
+                        if (path.length <= 2.0 * constants::breakout_reach.value) tight_exceeded = true;
+                        else if (path.length <= max_detour_cap) headroom_exceeded = true;
+                    }
+                    reason = world.item(pads.front()).owner + " (uncoupled breakout detour exceeds limit)";
+                    return BreakoutFail::detour;
+                }
+                if (has_cross_layer_hairpin(path)) {
+                    reason = world.item(pads.front()).owner + " (breakout folds back across a via)";
+                    return BreakoutFail::hairpin;
+                }
+                for (auto it = path.items.begin(); it != path.items.end(); ++it) {
+                    if (it->kind != ItemKind::track || it->shape.count < 2 || it->shape.core[0] == it->shape.core[1]) continue;
+                    if (folds_back_on(world, it->shape.core[0], it->shape.core[1], it->first, pads)) {
+                        reason = world.item(pads.front()).owner + " (breakout folds back acutely onto its exit stub)";
+                        return BreakoutFail::exit_fold;
+                    }
+                    break;
+                }
+                for (auto it = path.items.rbegin(); it != path.items.rend(); ++it) {
+                    if (it->kind != ItemKind::track || it->shape.count < 2 || it->shape.core[0] == it->shape.core[1]) continue;
+                    const Point prev = it->shape.core[0], tip_pt = it->shape.core[1];
+                    const double tx = static_cast<double>(trunk_next.x - anchor.x), ty = static_cast<double>(trunk_next.y - anchor.y);
+                    const double bx = static_cast<double>(prev.x - tip_pt.x), by = static_cast<double>(prev.y - tip_pt.y);
+                    if (bx * tx + by * ty > 0) {
+                        reason = world.item(pads.front()).owner + " (breakout folds back acutely onto the coupled trunk)";
+                        return BreakoutFail::trunk_fold;
+                    }
+                    break;
+                }
+                for (const Item& item : path.items) {
+                    if (item.kind == ItemKind::track && crosses_split(board, item)) {
+                        reason = world.item(pads.front()).owner + " (track crosses a split in its reference plane)";
+                        return BreakoutFail::copper;
+                    }
+                    if (item.kind == ItemKind::via && !world.pours_admit(item)) {
+                        reason = world.item(pads.front()).owner + " (its via at " + std::to_string(layout::to_mm(item.shape.core[0].x)) + "," + std::to_string(layout::to_mm(item.shape.core[0].y)) +
+                                 " would leave a pour narrower than its current needs)";
+                        return BreakoutFail::copper;
+                    }
+                    if (const auto hit = world.conflict(item)) {
+                        reason = world.item(pads.front()).owner + " (its track would touch " + (hit->edge ? std::string("the board edge") : std::string(kind_name(world.item(hit->item).kind)) + " " + world.item(hit->item).owner) + ")";
+                        return BreakoutFail::copper;
+                    }
+                }
+                return BreakoutFail::none;
+            };
+            const auto commit_path = [&](const Path& path) {
+                for (const Item& item : path.items) items.push_back(world.add(item));
+                result.loose_length += path.length;
+                joined.push_back(path.length);
+                return true;
+            };
             const double away = length_of(centre_of(world.item(pads.front())), anchor);
             const std::size_t scaled_budget = std::max(static_cast<std::size_t>(pair_breakout_budget_floor.value),
                                                        static_cast<std::size_t>(std::llround(static_cast<double>(own.budget) * away / pair_breakout_budget_span.value)));
@@ -984,54 +1082,147 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                         std::to_string(layout::to_mm(anchor.y)) + " on " + board.rules.layers[on].name;
                 return false;
             }
-            if (found.path->length > breakout_cap) {
-                if (found.path->length <= 2.0 * constants::breakout_reach.value) tight_exceeded = true;
-                else if (found.path->length <= max_detour_cap) headroom_exceeded = true;
-                stuck = world.item(pads.front()).owner + " (uncoupled breakout detour exceeds limit)";
-                return false;
-            }
-            if (has_cross_layer_hairpin(*found.path)) {
-                stuck = world.item(pads.front()).owner + " (breakout folds back across a via)";
-                return false;
-            }
-            for (auto it = found.path->items.begin(); it != found.path->items.end(); ++it) {
-                if (it->kind != ItemKind::track || it->shape.count < 2 || it->shape.core[0] == it->shape.core[1]) continue;
-                if (folds_back_on(world, it->shape.core[0], it->shape.core[1], it->first, pads)) {
-                    stuck = world.item(pads.front()).owner + " (breakout folds back acutely onto its exit stub)";
-                    return false;
-                }
-                break;
-            }
-            for (auto it = found.path->items.rbegin(); it != found.path->items.rend(); ++it) {
-                if (it->kind != ItemKind::track || it->shape.count < 2 || it->shape.core[0] == it->shape.core[1]) continue;
-                const Point prev = it->shape.core[0], tip_pt = it->shape.core[1];
+            const BreakoutFail primary_fail = validate_path(*found.path, stuck, true);
+            if (primary_fail == BreakoutFail::none) return commit_path(*found.path);
+            const Net& net_entry = board.nets[static_cast<std::size_t>(net)];
+            const NetClass& net_cls = board.rules.classes[net_entry.net_class];
+            const Nm tail_half = (std::max({board.rules.least_track, net_cls.track, net_entry.min_track, leg_setup.min_track}) + 1) / 2;
+            SearchSetup retry_setup = leg_setup;
+            retry_setup.budget = std::min(leg_setup.budget, static_cast<std::size_t>(pair_breakout_retry_budget.value));
+            retry_setup.greed = std::max(retry_setup.greed, unguided_spine_greed.value);
+            retry_setup.margin = std::min(retry_setup.margin, static_cast<Nm>(constants::breakout_reach.value));
+            retry_setup.margin_rounds = 1;
+            const std::size_t dir_count = compass_x.size();
+            const std::size_t lead_attempts = static_cast<std::size_t>(pair_breakout_lead_attempts.value);
+            const std::size_t lead_step = static_cast<std::size_t>(pair_breakout_lead_step.value);
+            if (primary_fail == BreakoutFail::trunk_fold) {
                 const double tx = static_cast<double>(trunk_next.x - anchor.x), ty = static_cast<double>(trunk_next.y - anchor.y);
-                const double bx = static_cast<double>(prev.x - tip_pt.x), by = static_cast<double>(prev.y - tip_pt.y);
-                if (bx * tx + by * ty > 0) {
-                    stuck = world.item(pads.front()).owner + " (breakout folds back acutely onto the coupled trunk)";
-                    return false;
+                if (tx != 0.0 || ty != 0.0) {
+                    const std::size_t trunk_h = snap_compass(tx, ty);
+                    const std::size_t opp = (trunk_h + dir_count / 2) % dir_count;
+                    std::array<std::size_t, 5> dirs{
+                        opp, (opp + 1) % dir_count, (opp + dir_count - 1) % dir_count,
+                        (trunk_h + 2) % dir_count, (trunk_h + dir_count - 2) % dir_count};
+                    const Point pad_ref = centre_of(world.item(pads.front()));
+                    std::sort(dirs.begin(), dirs.end(), [&](std::size_t lhs, std::size_t rhs) {
+                        const Point pl{anchor.x + compass_x[lhs] * leg_setup.pitch, anchor.y + compass_y[lhs] * leg_setup.pitch};
+                        const Point pr{anchor.x + compass_x[rhs] * leg_setup.pitch, anchor.y + compass_y[rhs] * leg_setup.pitch};
+                        return length_of(pad_ref, pl) < length_of(pad_ref, pr);
+                    });
+                    for (std::size_t mult = 1; mult <= lead_attempts; ++mult) {
+                        const Nm step = static_cast<Nm>(mult * lead_step) * leg_setup.pitch;
+                        for (const std::size_t dir : dirs) {
+                            const Point lead_pt{anchor.x + compass_x[dir] * step, anchor.y + compass_y[dir] * step};
+                            const Item tail{ItemKind::track, net, on, on, capsule(lead_pt, anchor, tail_half), 0, {}, 0};
+                            if (!within(tail.shape, board.outline, board.rules.edge_clearance) || crosses_split(board, tail) || world.conflict(tail)) continue;
+                            SearchResult retry = find_path_to(world, retry_setup, net, pads, lead_pt, on);
+                            total_opened += retry.opened;
+                            result.opened = total_opened;
+                            if (!retry.path || retry.path->items.empty()) continue;
+                            const Item& last_it = retry.path->items.back();
+                            bool end_ok = false;
+                            if (last_it.kind == ItemKind::track) {
+                                end_ok = last_it.shape.count >= 2 && last_it.shape.core[1] == lead_pt &&
+                                         last_it.shape.core[0] != last_it.shape.core[1] &&
+                                         dot128(lead_pt, last_it.shape.core[0], anchor) <= 0;
+                            } else if (last_it.kind == ItemKind::via) {
+                                end_ok = last_it.shape.core[0] == lead_pt;
+                            }
+                            if (!end_ok) continue;
+                            retry.path->items.push_back(tail);
+                            retry.path->length += length_of(lead_pt, anchor);
+                            std::string retry_why;
+                            if (validate_path(*retry.path, retry_why, false) == BreakoutFail::none) return commit_path(*retry.path);
+                        }
+                    }
                 }
-                break;
+            } else if (primary_fail == BreakoutFail::exit_fold) {
+                Point s0{};
+                std::size_t s_layer = on;
+                std::optional<Point> stub_other;
+                Nm stub_half = 0;
+                for (const Item& seg : found.path->items) {
+                    if (seg.kind != ItemKind::track || seg.shape.count < 2 || seg.shape.core[0] == seg.shape.core[1]) continue;
+                    s0 = seg.shape.core[0];
+                    s_layer = seg.first;
+                    const __int128 seg_dx = static_cast<__int128>(seg.shape.core[1].x) - s0.x;
+                    const __int128 seg_dy = static_cast<__int128>(seg.shape.core[1].y) - s0.y;
+                    for (const std::size_t pid : pads) {
+                        const Item& stub = world.item(pid);
+                        if (stub.kind != ItemKind::track || stub.first != s_layer || stub.shape.count < 2) continue;
+                        const Point a = stub.shape.core[0], b = stub.shape.core[1];
+                        if (a == b) continue;
+                        if (s0 == a || s0 == b) {
+                            const Point other = s0 == a ? b : a;
+                            const __int128 stub_dx = static_cast<__int128>(s0.x) - other.x;
+                            const __int128 stub_dy = static_cast<__int128>(s0.y) - other.y;
+                            if (seg_dx * stub_dx + seg_dy * stub_dy < 0) {
+                                stub_other = other;
+                                stub_half = stub.shape.radius;
+                                break;
+                            }
+                        }
+                    }
+                    break;
+                }
+                if (stub_other) {
+                    const std::size_t out_h = snap_compass(static_cast<double>(s0.x - stub_other->x), static_cast<double>(s0.y - stub_other->y));
+                    const std::array<std::size_t, 3> dirs{out_h, (out_h + 1) % dir_count, (out_h + dir_count - 1) % dir_count};
+                    const Nm head_half = stub_half > 0 ? stub_half : tail_half;
+                    for (std::size_t mult = 1; mult <= lead_attempts; ++mult) {
+                        const Nm step = static_cast<Nm>(mult * lead_step) * leg_setup.pitch;
+                        for (const std::size_t dir : dirs) {
+                            const Point lead_start{s0.x + compass_x[dir] * step, s0.y + compass_y[dir] * step};
+                            const Item head{ItemKind::track, net, s_layer, s_layer, capsule(s0, lead_start, head_half), 0, {}, 0};
+                            if (!within(head.shape, board.outline, board.rules.edge_clearance) || crosses_split(board, head) || world.conflict(head)) continue;
+                            const std::size_t head_mark = world.mark();
+                            world.add(head);
+                            const std::size_t tip_seed = world.add(Item{ItemKind::track, net, s_layer, s_layer, disc(lead_start, head_half), 0, {}, 0});
+                            SearchResult retry = find_path_to(world, retry_setup, net, {tip_seed}, anchor, on);
+                            world.rollback(head_mark);
+                            total_opened += retry.opened;
+                            result.opened = total_opened;
+                            if (!retry.path || retry.path->items.empty()) continue;
+                            const Item& first_it = retry.path->items.front();
+                            bool start_ok = false;
+                            if (first_it.kind == ItemKind::track) {
+                                start_ok = first_it.shape.count >= 2 && first_it.shape.core[0] == lead_start &&
+                                           first_it.shape.core[0] != first_it.shape.core[1] &&
+                                           dot128(lead_start, s0, first_it.shape.core[1]) <= 0;
+                            } else if (first_it.kind == ItemKind::via && touching(head.shape, first_it.shape)) {
+                                start_ok = true;
+                                if (first_it.shape.core[0] != lead_start) {
+                                    for (std::size_t n = 1; n < retry.path->items.size(); ++n) {
+                                        const Item& nxt = retry.path->items[n];
+                                        if (nxt.kind == ItemKind::via) break;
+                                        if (nxt.kind == ItemKind::track && nxt.shape.count >= 2 && nxt.shape.core[0] != nxt.shape.core[1]) {
+                                            const Point vc = first_it.shape.core[0];
+                                            const Point out_to = nxt.shape.core[0] == vc ? nxt.shape.core[1] : nxt.shape.core[0];
+                                            const double la = length_of(s0, lead_start), lb = length_of(vc, out_to);
+                                            if (la > 0.0 && lb > 0.0 && nxt.first != s_layer) {
+                                                const double fold_cos = (static_cast<double>(s0.x - lead_start.x) * static_cast<double>(out_to.x - vc.x) +
+                                                                         static_cast<double>(s0.y - lead_start.y) * static_cast<double>(out_to.y - vc.y)) /
+                                                                        (la * lb);
+                                                if (fold_cos > pair_breakout_hairpin_cos.value) start_ok = false;
+                                            }
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                            if (!start_ok) continue;
+                            Path combined;
+                            combined.items.reserve(1 + retry.path->items.size());
+                            combined.items.push_back(head);
+                            combined.items.insert(combined.items.end(), retry.path->items.begin(), retry.path->items.end());
+                            combined.length = length_of(s0, lead_start) + retry.path->length;
+                            std::string retry_why;
+                            if (validate_path(combined, retry_why, false) == BreakoutFail::none) return commit_path(combined);
+                        }
+                    }
+                }
             }
-            for (const Item& item : found.path->items) {
-                if (item.kind == ItemKind::track && crosses_split(board, item)) {
-                    stuck = world.item(pads.front()).owner + " (track crosses a split in its reference plane)";
-                    return false;
-                }
-                if (item.kind == ItemKind::via && !world.pours_admit(item)) {
-                    stuck = world.item(pads.front()).owner + " (its via at " + std::to_string(layout::to_mm(item.shape.core[0].x)) + "," + std::to_string(layout::to_mm(item.shape.core[0].y)) +
-                            " would leave a pour narrower than its current needs)";
-                    return false;
-                }
-                if (const auto hit = world.conflict(item)) {
-                    stuck = world.item(pads.front()).owner + " (its track would touch " + (hit->edge ? std::string("the board edge") : std::string(kind_name(world.item(hit->item).kind)) + " " + world.item(hit->item).owner) + ")";
-                    return false;
-                }
-                items.push_back(world.add(item));
-            }
-            result.loose_length += found.path->length;
-            joined.push_back(found.path->length);
-            return true;
+            return false;
         };
         const auto group_length = [&](const std::vector<std::size_t>& group) {
             double total = 0.0;
