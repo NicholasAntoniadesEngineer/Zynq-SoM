@@ -158,7 +158,9 @@ inline constexpr NamedConstant amps_cache_scale{"amps_cache_scale", 1000.0, "rat
     "milliamp scaling factor for memoizing ampacity-capable goal sets"};
 inline constexpr NamedConstant tht_thermal_moat{"tht_thermal_moat", 500000, "nm", "policy",
     "thermal relief clearance moat radius around same-net through-hole pads avoided by standalone return vias"};
-inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, gang_spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes, min_split_gap, micro_seg_collapse, lean_detour_trigger, lean_saving_floor, bridge_arch_max, bridge_exit_clear, power_cap_bridge_reach, power_busbar_pitch_margin, pair_return_existing, bulk_rail_min_track, bulk_rail_min_vias, sw_trunk_min_track, cycle_prune_limit, signal_return_existing, signal_return_reach, power_cap_cluster_span, min_stub_floor, pair_alt_tip_cap, pair_comb_tip_cap, pair_retry_budget_div, deg1_stub_snap_limit, sub_micron_seg_limit, sub_micron_acute_cos, large_pad_vip_span, large_pad_vip_inset, large_pad_vip_detour_cap, escape_leg_budget, escape_max_total_hubs, escape_max_pour_probes, amps_cache_scale, tht_thermal_moat};
+inline constexpr NamedConstant self_pierce_term_cap{"self_pierce_term_cap", 2, "tries", "policy",
+    "maximum same-net sibling piercing via relocation attempts per terminal"};
+inline constexpr std::array route_run_registry{route_passes, rip_nets, probe_budget, probe_growth, dense_pins, stub_step, tidy_rounds, tidy_greed, pair_rounds, rip_toll, rip_chain, rip_most, return_reach, half_turn, merge_tries, spurn_tries, gang_spurn_tries, drop_sites, local_span, progress_stride, budget_span, budget_floor, keep_reach, points_per_million, rip_requeues, stall_passes, endgame_rip_most, endgame_passes, endgame_requeues, congestion_bump, congestion_wall_bump, congestion_round_gain, congestion_cap, bound_return_existing, mask_dam_gap, acute_heal_passes, acute_cutback_steps, pair_stub_yield_cap, pair_short_hop_limit, via_direct_snap_limit, power_redundant_via_amps, cleanup_passes, min_split_gap, micro_seg_collapse, lean_detour_trigger, lean_saving_floor, bridge_arch_max, bridge_exit_clear, power_cap_bridge_reach, power_busbar_pitch_margin, pair_return_existing, bulk_rail_min_track, bulk_rail_min_vias, sw_trunk_min_track, cycle_prune_limit, signal_return_existing, signal_return_reach, power_cap_cluster_span, min_stub_floor, pair_alt_tip_cap, pair_comb_tip_cap, pair_retry_budget_div, deg1_stub_snap_limit, sub_micron_seg_limit, sub_micron_acute_cos, large_pad_vip_span, large_pad_vip_inset, large_pad_vip_detour_cap, escape_leg_budget, escape_max_total_hubs, escape_max_pour_probes, amps_cache_scale, tht_thermal_moat, self_pierce_term_cap};
 }
 
 enum class RouteStage : std::uint8_t {
@@ -207,6 +209,7 @@ struct RunSetup {
     std::string checkpoint_in = {};
     std::string checkpoint_out = {};
     bool cleanup_only = false;
+    bool reopen_negotiate = false;
 };
 
 struct NetOutcome {

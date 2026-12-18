@@ -34,9 +34,11 @@ constexpr NamedConstant linear_gang_max{"linear_gang_max", 3, "vias", "policy",
     "largest via-gang count laid as a 1xN line with orthogonal Nx1 alternate so it aligns with power-pour flow"};
 constexpr NamedConstant pour_blocker_site_cap{"pour_blocker_site_cap", 4, "sites", "policy",
     "maximum copper-clear PourGuard-rejected sites sampled for foreign piercing-via blockers during find_plane_drop"};
+constexpr NamedConstant deferred_pour_site_cap{"deferred_pour_site_cap", 8, "sites", "policy",
+    "maximum PourGuard-rejected via sites retained for deferred blocker attribution on failed soft searches"};
 constexpr NamedConstant gang_anchor_tol{"gang_anchor_tol", 1000, "nm", "geometry",
     "distance tolerance within which minimum-distance non-zero gang offsets are treated as tied when selecting a single anchor spoke"};
-[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track, pair_pierce_cache_cap, pierce_cache_cap, linear_gang_max, pour_blocker_site_cap, gang_anchor_tol};
+[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track, pair_pierce_cache_cap, pierce_cache_cap, linear_gang_max, pour_blocker_site_cap, deferred_pour_site_cap, gang_anchor_tol};
 }
 
 CongestionMap::CongestionMap(const Board& board, Nm pitch) : box(board.outline), cell(std::max<Nm>(1, pitch)), layers(board.rules.layers.size()) {
@@ -1376,7 +1378,13 @@ public:
             }
             return 0;
         }
-        if (spine_via_ == 0 && !pierces_safely_cached(probe)) return 0;
+        if (spine_via_ == 0 && !pierces_safely_cached(probe)) {
+            if (setup_.need_blockers && setup_.soft_from > 0 && found.empty() &&
+                deferred_pour_sites_.size() < static_cast<std::size_t>(deferred_pour_site_cap.value)) {
+                deferred_pour_sites_.push_back(probe);
+            }
+            return 0;
+        }
         for (const std::size_t id : found) blockers_.insert(id);
         const std::uint8_t dam_bit = (spine_via_ > 0 || large_pad_vip_clear(world_, single)) ? 0 : val_tight_dam;
         return static_cast<std::uint8_t>(val_free | (found.empty() ? 0 : val_soft) | dam_bit);
@@ -3380,10 +3388,18 @@ public:
         xtalk_.clear();
         noted_.clear();
         deferred_via_blockers_.clear();
+        deferred_pour_sites_.clear();
     }
 
     SearchResult result(std::optional<Path> path) const {
+        std::vector<std::size_t> pour_ids;
+        std::unordered_set<std::size_t> pour_seen;
         if (!path && setup_.need_blockers) {
+            for (const Item& p : deferred_pour_sites_) {
+                for (const std::size_t id : world_.pour_pierce_blockers(p, setup_.soft_from, setup_.firm)) {
+                    if (pour_seen.insert(id).second) pour_ids.push_back(id);
+                }
+            }
             for (const DeferredViaBlocker& d : deferred_via_blockers_) {
                 if (std::all_of(d.ids.begin(), d.ids.end(), [&](std::size_t id) { return blockers_.count(id) != 0; })) continue;
                 const bool ok = d.gang ? gang_pierces_safely_cached(d.hub, gang_vias_at(d.hub, d.alt), d.alt)
@@ -3395,8 +3411,13 @@ public:
         }
         SearchResult out;
         out.path = std::move(path);
-        out.blockers.assign(blockers_.begin(), blockers_.end());
-        std::sort(out.blockers.begin(), out.blockers.end());
+        const std::size_t pour_count = pour_ids.size();
+        out.blockers = std::move(pour_ids);
+        out.blockers.reserve(pour_count + blockers_.size());
+        for (const std::size_t id : blockers_) {
+            if (pour_seen.count(id) == 0) out.blockers.push_back(id);
+        }
+        std::sort(out.blockers.begin() + static_cast<std::ptrdiff_t>(pour_count), out.blockers.end());
         out.crossed = crossed_;
         out.opened = opened_;
         out.exhausted = exhausted_;
@@ -3516,6 +3537,7 @@ private:
         std::vector<std::size_t> ids;
     };
     mutable std::vector<DeferredViaBlocker> deferred_via_blockers_;
+    mutable std::vector<Item> deferred_pour_sites_;
     std::size_t opened_ = 0;
     bool exhausted_ = false;
 };

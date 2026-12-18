@@ -53,7 +53,7 @@ constexpr NamedConstant route_cleanup_positional_args{"route_cleanup_positional_
     route_try_min_args, route_try_max_args, route_cleanup_positional_args};
 
 const char* const rails_schema = "schgen.route.rails/1";
-const char* const usage = "usage: schgen route-try [--resume] [--verify-faults] [--every-order] [--order N] [--passes N] [--no-tidy] [--only NET1,NET2] [--stop-after STAGE] [--checkpoint-out FILE] [--from-checkpoint FILE] BOARD PROJECT SETUP [BOARD_OUT]\n"
+const char* const usage = "usage: schgen route-try [--resume] [--verify-faults] [--every-order] [--order N] [--passes N] [--no-tidy] [--only NET1,NET2] [--stop-after STAGE] [--checkpoint-out FILE] [--from-checkpoint FILE] [--reopen-negotiate] BOARD PROJECT SETUP [BOARD_OUT]\n"
                           "       schgen route-cleanup [--checkpoint FILE] BOARD PROJECT SETUP BOARD_OUT\n"
                           "       schgen route-exits BOARD PROJECT\n"
                           "       schgen route-power [--verify-widths] [--power-seed N] [--bare-check] [--stop-after-pour] [--skip-route-ready] [--moved R1,R2] [--poured R1,R2] [--dump-rails FILE] BOARD PROJECT LAYER[,LAYER...] CLASS SETUP POWER_SEEDS THREADS BOARD_OUT\n"
@@ -587,6 +587,7 @@ std::optional<int> run_route_command(int argc, char** argv) {
     RouteStage stop_after = RouteStage::complete;
     std::string checkpoint_out;
     std::string checkpoint_in;
+    bool reopen_negotiate = false;
     bool help = false;
     std::vector<std::string> pos;
     for (int i = 2; i < argc; ++i) {
@@ -601,6 +602,8 @@ std::optional<int> run_route_command(int argc, char** argv) {
             every_order = true;
         } else if (arg == "--no-tidy") {
             no_tidy = true;
+        } else if (arg == "--reopen-negotiate") {
+            reopen_negotiate = true;
         } else if (arg == "--order" || arg == "--passes" || arg == "--only" || arg == "--stop-after" ||
                    arg == "--checkpoint-out" || arg == "--from-checkpoint") {
             if (++i >= argc) throw RouteError("route-try: missing value for " + arg);
@@ -638,6 +641,8 @@ std::optional<int> run_route_command(int argc, char** argv) {
         std::cout << usage;
         return help ? 0 : 2;
     }
+    if (reopen_negotiate && checkpoint_in.empty())
+        throw RouteError("route-try: --reopen-negotiate requires --from-checkpoint");
     std::size_t arg_idx = 0;
     const std::string& board_path = pos[arg_idx++];
     const std::string& project_path = pos[arg_idx++];
@@ -653,6 +658,7 @@ std::optional<int> run_route_command(int argc, char** argv) {
     setup.stop_after = stop_after;
     setup.checkpoint_out = checkpoint_out;
     setup.checkpoint_in = checkpoint_in;
+    setup.reopen_negotiate = reopen_negotiate;
     if (!setup.checkpoint_in.empty()) {
         const auto [ckpt_stage, ckpt_order] = peek_route_checkpoint_header(setup.checkpoint_in);
         (void)ckpt_stage;

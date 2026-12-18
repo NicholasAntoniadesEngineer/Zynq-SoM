@@ -2240,6 +2240,10 @@ std::vector<std::size_t> PourGuard::piercing_blockers(const Item& drilled, std::
         if (a.flow_adj != b.flow_adj) return a.flow_adj > b.flow_adj;
         return std::tie(a.dist2, a.id) < std::tie(b.dist2, b.id);
     });
+    if (!candidates.empty() && (candidates.front().cut_adj > 0 || candidates.front().flow_adj > 0)) {
+        candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
+            [](const Candidate& c) { return c.cut_adj == 0 && c.flow_adj == 0; }), candidates.end());
+    }
     std::vector<Candidate> foreign_cands, same_cands;
     for (const Candidate& c : candidates) {
         if (world_.item(c.id).net == drilled.net)

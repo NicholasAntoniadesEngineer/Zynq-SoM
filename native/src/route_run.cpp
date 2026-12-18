@@ -468,6 +468,10 @@ RunReport route_all(World& world, const RunSetup& stated) {
             init_active_lanes(ckpt.lanes);
         }
         start_stage = ckpt.stage;
+        if (stated.reopen_negotiate && start_stage >= RouteStage::negotiate && start_stage < RouteStage::complete) {
+            start_stage = RouteStage::first_pass;
+            for (State& st : states) st.through.reset();
+        }
         loaded_ckpt = std::move(ckpt);
     } else if (stated.cleanup_only) {
         std::map<int, std::size_t> by_net;
@@ -2217,6 +2221,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 ? rip_chain_limit * std::max<std::size_t>(1, std::min(open_term_count, static_cast<std::size_t>(plane_rip_max_terms.value)))
                 : rip_chain_limit;
             std::map<std::size_t, std::size_t> term_attempts;
+            std::map<std::size_t, std::size_t> term_self_pierce;
             std::optional<std::size_t> prev_plane_pin;
             for (std::size_t attempt = 0; attempt < max_total_attempts && open_of(states[failed]); ++attempt) {
                 if (stopped()) return false;
@@ -2321,51 +2326,89 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         soft.soft_from = fixed;
                         SearchResult through = find_plane_drop(world, soft, open.job.net, from);
                         report.opened += through.opened;
+                        const std::vector<std::size_t> drop_blockers = through.blockers;
+                        const auto collect_self_pierce = [&](const std::vector<std::size_t>& src) {
+                            std::vector<std::size_t> vias;
+                            const NetClass& open_nc = board.rules.classes[board.nets[static_cast<std::size_t>(open.job.net)].net_class];
+                            const Nm open_drill = board.rules.vias[open_nc.via].drill;
+                            const std::size_t self_pierce_cap = std::size_t{1};
+                            for (const std::size_t id : src) {
+                                if (vias.size() >= self_pierce_cap) break;
+                                if (id < fixed || !world.present(id)) continue;
+                                const Item& item = world.item(id);
+                                if (item.net != open.job.net || item.kind != ItemKind::via) continue;
+                                if (std::binary_search(held.search.firm.begin(), held.search.firm.end(), id)) continue;
+                                if (std::find(vias.begin(), vias.end(), id) != vias.end()) continue;
+                                bool has_movable_owner = false;
+                                bool has_protected_owner = false;
+                                for (std::size_t other_term = 0; other_term < open.drops.size(); ++other_term) {
+                                    if (other_term >= open.done.size() || !open.done[other_term]) continue;
+                                    if (std::find(open.drops[other_term].begin(), open.drops[other_term].end(), id) == open.drops[other_term].end()) continue;
+                                    const bool term_protected = other_term == pin ||
+                                                                (other_term < open.held.size() && open.held[other_term]) ||
+                                                                (other_term < open.taps.size() && !open.taps[other_term].empty()) ||
+                                                                (other_term < open.amps.size() && vias_for(open.amps[other_term], open_drill) > 1);
+                                    if (term_protected) {
+                                        has_protected_owner = true;
+                                        break;
+                                    }
+                                    has_movable_owner = true;
+                                }
+                                if (has_movable_owner && !has_protected_owner) vias.push_back(id);
+                            }
+                            return vias;
+                        };
                         leaning = false;
                         std::vector<std::size_t> tree;
                         if (!through.path) {
-                            const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(open.job.net)].net_class];
-                            const Nm outer_skin = board.rules.layers.front().copper;
-                            const auto heavy_drop = [&](double amps) {
-                                return amps > 0 && (vias_for(amps, board.rules.vias[entry.via].drill) > 1 || (outer_skin > 0 && width_for(amps, outer_skin, false) > entry.track));
-                            };
-                            const bool light_pin = pin >= open.amps.size() || !heavy_drop(open.amps[pin]);
-                            for (std::size_t other = 0; other < open.done.size(); ++other)
-                                if (other != pin && open.done[other] && (open.taps.empty() || open.taps[other].empty())) {
-                                    if (light_pin && other < open.amps.size() && heavy_drop(open.amps[other])) continue;
-                                    const std::vector<std::size_t> reached = with_stubs(open, other);
-                                    tree.insert(tree.end(), reached.begin(), reached.end());
-                                    tree.insert(tree.end(), open.drops[other].begin(), open.drops[other].end());
-                                }
-                            if (!light_pin || tree.empty()) tree.insert(tree.end(), open.job.planted.begin(), open.job.planted.end());
-                            {
-                                std::unordered_set<std::size_t> existing(tree.begin(), tree.end());
-                                if (!tree.empty()) {
-                                    for (const std::size_t cid : copper_from(world, open.job.net, tree)) existing.insert(cid);
-                                }
-                                for (const std::size_t vid : standalone_plane_vias(world, open.job.net, existing)) {
-                                    tree.push_back(vid);
-                                    existing.insert(vid);
-                                }
+                            if (term_self_pierce[pin] < static_cast<std::size_t>(constants::self_pierce_term_cap.value)) {
+                                self_pierce_vias = collect_self_pierce(drop_blockers);
+                                if (!self_pierce_vias.empty()) ++term_self_pierce[pin];
                             }
-                            if (!tree.empty()) {
-                                SearchResult lean = find_path(world, soft, open.job.net, from, tree);
-                                report.opened += lean.opened;
-                                if (!lean.path && !soft.narrowest && !lean.exhausted) {
-                                    SearchSetup narrow_soft = soft;
-                                    narrow_soft.narrowest = true;
-                                    SearchResult narrow_lean = find_path(world, narrow_soft, open.job.net, from, tree);
-                                    report.opened += narrow_lean.opened;
-                                    if (narrow_lean.path)
-                                        lean = std::move(narrow_lean);
-                                    else
-                                        lean.blockers.insert(lean.blockers.end(), narrow_lean.blockers.begin(), narrow_lean.blockers.end());
+                            if (self_pierce_vias.empty()) {
+                                const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(open.job.net)].net_class];
+                                const Nm outer_skin = board.rules.layers.front().copper;
+                                const auto heavy_drop = [&](double amps) {
+                                    return amps > 0 && (vias_for(amps, board.rules.vias[entry.via].drill) > 1 || (outer_skin > 0 && width_for(amps, outer_skin, false) > entry.track));
+                                };
+                                const bool light_pin = pin >= open.amps.size() || !heavy_drop(open.amps[pin]);
+                                for (std::size_t other = 0; other < open.done.size(); ++other)
+                                    if (other != pin && open.done[other] && (open.taps.empty() || open.taps[other].empty())) {
+                                        if (light_pin && other < open.amps.size() && heavy_drop(open.amps[other])) continue;
+                                        const std::vector<std::size_t> reached = with_stubs(open, other);
+                                        tree.insert(tree.end(), reached.begin(), reached.end());
+                                        tree.insert(tree.end(), open.drops[other].begin(), open.drops[other].end());
+                                    }
+                                if (!light_pin || tree.empty()) tree.insert(tree.end(), open.job.planted.begin(), open.job.planted.end());
+                                {
+                                    std::unordered_set<std::size_t> existing(tree.begin(), tree.end());
+                                    if (!tree.empty()) {
+                                        for (const std::size_t cid : copper_from(world, open.job.net, tree)) existing.insert(cid);
+                                    }
+                                    for (const std::size_t vid : standalone_plane_vias(world, open.job.net, existing)) {
+                                        tree.push_back(vid);
+                                        existing.insert(vid);
+                                    }
                                 }
-                                if (lean.path) {
-                                    through = std::move(lean);
-                                    leaning = true;
-                                } else {
-                                    through.blockers.insert(through.blockers.end(), lean.blockers.begin(), lean.blockers.end());
+                                if (!tree.empty()) {
+                                    SearchResult lean = find_path(world, soft, open.job.net, from, tree);
+                                    report.opened += lean.opened;
+                                    if (!lean.path && !soft.narrowest && !lean.exhausted) {
+                                        SearchSetup narrow_soft = soft;
+                                        narrow_soft.narrowest = true;
+                                        SearchResult narrow_lean = find_path(world, narrow_soft, open.job.net, from, tree);
+                                        report.opened += narrow_lean.opened;
+                                        if (narrow_lean.path)
+                                            lean = std::move(narrow_lean);
+                                        else
+                                            lean.blockers.insert(lean.blockers.end(), narrow_lean.blockers.begin(), narrow_lean.blockers.end());
+                                    }
+                                    if (lean.path) {
+                                        through = std::move(lean);
+                                        leaning = true;
+                                    } else {
+                                        through.blockers.insert(through.blockers.end(), lean.blockers.begin(), lean.blockers.end());
+                                    }
                                 }
                             }
                         }
@@ -2385,51 +2428,28 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                 }
                         } else {
                             open.through.reset();
-                            std::map<int, double> nearest;
-                            note_walls(world, through.blockers, fixed, open.job.net, open.job.terminals[pin].centre, nearest, in_way);
-                            note_walls(world, hard_walls, fixed, open.job.net, open.job.terminals[pin].centre, nearest, in_way);
-                            in_way.erase(std::remove_if(in_way.begin(), in_way.end(), [&](std::size_t id) { return std::binary_search(held.search.firm.begin(), held.search.firm.end(), id); }), in_way.end());
-                            if (nearest.empty()) {
-                                const SearchResult blocked = find_plane_drop(world, held.search, open.job.net, from);
-                                report.opened += blocked.opened;
-                                note_walls(world, blocked.blockers, fixed, open.job.net, open.job.terminals[pin].centre, nearest, in_way);
-                                if (nearest.empty() && !tree.empty()) {
-                                    const SearchResult blocked_lean = find_path(world, held.search, open.job.net, from, tree);
-                                    report.opened += blocked_lean.opened;
-                                    note_walls(world, blocked_lean.blockers, fixed, open.job.net, open.job.terminals[pin].centre, nearest, in_way);
-                                }
-                            }
-                            std::vector<std::pair<double, int>> ranked;
-                            for (const auto& [net, away] : nearest) ranked.emplace_back(away, net);
-                            std::sort(ranked.begin(), ranked.end());
-                            for (std::size_t slot = 0; slot < ranked.size() && crossing.size() < static_cast<std::size_t>(constants::rip_nets.value); ++slot) take(ranked[slot].second);
-                            if (crossing.empty()) {
-                                const NetClass& open_nc = board.rules.classes[board.nets[static_cast<std::size_t>(open.job.net)].net_class];
-                                const Nm open_drill = board.rules.vias[open_nc.via].drill;
-                                const std::size_t self_pierce_cap = std::size_t{1};
-                                for (const std::size_t id : through.blockers) {
-                                    if (self_pierce_vias.size() >= self_pierce_cap) break;
-                                    if (id < fixed || !world.present(id)) continue;
-                                    const Item& item = world.item(id);
-                                    if (item.net != open.job.net || item.kind != ItemKind::via) continue;
-                                    if (std::binary_search(held.search.firm.begin(), held.search.firm.end(), id)) continue;
-                                    if (std::find(self_pierce_vias.begin(), self_pierce_vias.end(), id) != self_pierce_vias.end()) continue;
-                                    bool has_movable_owner = false;
-                                    bool has_protected_owner = false;
-                                    for (std::size_t other_term = 0; other_term < open.drops.size(); ++other_term) {
-                                        if (other_term >= open.done.size() || !open.done[other_term]) continue;
-                                        if (std::find(open.drops[other_term].begin(), open.drops[other_term].end(), id) == open.drops[other_term].end()) continue;
-                                        const bool term_protected = other_term == pin ||
-                                                                    (other_term < open.held.size() && open.held[other_term]) ||
-                                                                    (other_term < open.taps.size() && !open.taps[other_term].empty()) ||
-                                                                    (other_term < open.amps.size() && vias_for(open.amps[other_term], open_drill) > 1);
-                                        if (term_protected) {
-                                            has_protected_owner = true;
-                                            break;
-                                        }
-                                        has_movable_owner = true;
+                            if (self_pierce_vias.empty()) {
+                                std::map<int, double> nearest;
+                                note_walls(world, through.blockers, fixed, open.job.net, open.job.terminals[pin].centre, nearest, in_way);
+                                note_walls(world, hard_walls, fixed, open.job.net, open.job.terminals[pin].centre, nearest, in_way);
+                                in_way.erase(std::remove_if(in_way.begin(), in_way.end(), [&](std::size_t id) { return std::binary_search(held.search.firm.begin(), held.search.firm.end(), id); }), in_way.end());
+                                if (nearest.empty()) {
+                                    const SearchResult blocked = find_plane_drop(world, held.search, open.job.net, from);
+                                    report.opened += blocked.opened;
+                                    note_walls(world, blocked.blockers, fixed, open.job.net, open.job.terminals[pin].centre, nearest, in_way);
+                                    if (nearest.empty() && !tree.empty()) {
+                                        const SearchResult blocked_lean = find_path(world, held.search, open.job.net, from, tree);
+                                        report.opened += blocked_lean.opened;
+                                        note_walls(world, blocked_lean.blockers, fixed, open.job.net, open.job.terminals[pin].centre, nearest, in_way);
                                     }
-                                    if (has_movable_owner && !has_protected_owner) self_pierce_vias.push_back(id);
+                                }
+                                std::vector<std::pair<double, int>> ranked;
+                                for (const auto& [net, away] : nearest) ranked.emplace_back(away, net);
+                                std::sort(ranked.begin(), ranked.end());
+                                for (std::size_t slot = 0; slot < ranked.size() && crossing.size() < static_cast<std::size_t>(constants::rip_nets.value); ++slot) take(ranked[slot].second);
+                                if (crossing.empty() && term_self_pierce[pin] < static_cast<std::size_t>(constants::self_pierce_term_cap.value)) {
+                                    self_pierce_vias = collect_self_pierce(through.blockers);
+                                    if (!self_pierce_vias.empty()) ++term_self_pierce[pin];
                                 }
                             }
                         }
@@ -2472,6 +2492,16 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 if (crossing.size() > rip_cap) {
                     if (give_up("; its way would move more than " + std::to_string(rip_cap) + " nets")) continue;
                     break;
+                }
+                if (!crossing.empty()) {
+                    std::unordered_set<int> crossing_nets;
+                    crossing_nets.reserve(crossing.size());
+                    for (const std::size_t other : crossing) crossing_nets.insert(states[other].job.net);
+                    in_way.erase(std::remove_if(in_way.begin(), in_way.end(), [&](std::size_t id) {
+                        return !world.present(id) || crossing_nets.count(world.item(id).net) == 0;
+                    }), in_way.end());
+                } else {
+                    in_way.clear();
                 }
                 const auto relaid = std::chrono::steady_clock::now();
                 const std::size_t relaid_opened = report.opened;
@@ -2643,7 +2673,16 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 for (std::size_t slot = 0; slot < crossing.size(); ++slot) {
                     const std::size_t other = crossing[slot];
                     route(talks, states[other], false);
-                    if (other_pour_held[slot] && !world.pour_holds(states[other].job.net)) {
+                    if (!other_pour_held[slot]) continue;
+                    const State& prev = moved_before[slot];
+                    const State& ost = states[other];
+                    bool lost_power_pin = false;
+                    for (std::size_t t = 0; t < ost.amps.size() && t < prev.done.size() && t < ost.done.size(); ++t)
+                        if (ost.amps[t] > 0.0 && prev.done[t] && !ost.done[t]) {
+                            lost_power_pin = true;
+                            break;
+                        }
+                    if (lost_power_pin || !world.pour_holds(ost.job.net)) {
                         pour_broken = true;
                         break;
                     }
