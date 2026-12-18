@@ -6,6 +6,7 @@
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_branch.hpp"
 #include "schgen/route_check.hpp"
+#include "schgen/route_guard.hpp"
 
 #include "schgen/route_pair.hpp"
 #include "schgen/route_meander.hpp"
@@ -57,7 +58,13 @@ constexpr NamedConstant caged_dir_tries_plain{"caged_dir_tries_plain", 2, "tries
     "maximum directional probe tries per caged open net when no saved pour blockers are present"};
 constexpr NamedConstant caged_dir_tries_pour{"caged_dir_tries_pour", 3, "tries", "policy",
     "maximum directional probe tries per caged open net when saved pour blockers add a dedicated pour-unblock pass"};
-[[maybe_unused]] constexpr std::array route_run_local_registry{caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, plane_rip_max_terms, self_pierce_pre_lean_foreign_cap, caged_self_pour_cap, caged_dir_tries_plain, caged_dir_tries_pour};
+constexpr NamedConstant caged_sat_probe_cap{"caged_sat_probe_cap", 16, "probes", "policy",
+    "maximum PourGuard-rejected probe items collected per open terminal for saturated-pour-pin reinforcement"};
+constexpr NamedConstant caged_sat_pin_cap{"caged_sat_pin_cap", 4, "pins", "policy",
+    "maximum deduplicated saturated pour pins attempted for reinforcement per caged open terminal"};
+constexpr NamedConstant caged_sat_stitch_cap{"caged_sat_stitch_cap", 3, "vias", "policy",
+    "maximum extra stitch vias dropped to reinforce one saturated pour pin during caged recovery"};
+[[maybe_unused]] constexpr std::array route_run_local_registry{caged_recovery_max_opens, caged_recovery_max_blockers, caged_recovery_rounds, senses_alone_retries, long_net_budget_span, long_net_budget_scale, long_net_signal_layers, plane_rip_max_terms, self_pierce_pre_lean_foreign_cap, caged_self_pour_cap, caged_dir_tries_plain, caged_dir_tries_pour, caged_sat_probe_cap, caged_sat_pin_cap, caged_sat_stitch_cap};
 
 }
 
@@ -3086,6 +3093,18 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 const std::vector<std::size_t> hard_firm = build_hard_firm();
                 std::vector<std::size_t> tried_blocker_items;
                 std::vector<std::size_t> saved_pour_blockers;
+                std::vector<Item> collected_pour_probes;
+                const std::size_t sat_probe_cap = static_cast<std::size_t>(caged_sat_probe_cap.value);
+                const auto collect_probes = [&](const SearchResult& sr) {
+                    for (const Item& p : sr.pour_probes) {
+                        if (collected_pour_probes.size() >= sat_probe_cap) break;
+                        if (std::none_of(collected_pour_probes.begin(), collected_pour_probes.end(), [&](const Item& prev) {
+                                return prev.shape.core[0] == p.shape.core[0];
+                            })) {
+                            collected_pour_probes.push_back(p);
+                        }
+                    }
+                };
                 const std::size_t plain_dir_tries = static_cast<std::size_t>(caged_dir_tries_plain.value);
                 const std::size_t pour_dir_tries = static_cast<std::size_t>(caged_dir_tries_pour.value);
                 for (std::size_t dir_try = 0; dir_try < (saved_pour_blockers.empty() ? plain_dir_tries : pour_dir_tries) && open_of(states[failed]); ++dir_try) {
@@ -3132,6 +3151,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                             const std::vector<std::size_t> t_sources = with_stubs(open_st, t_i);
                             const SearchResult pr = find_plane_drop(world, probe_s, open_st.job.net, t_sources);
                             report.opened += pr.opened;
+                            collect_probes(pr);
                             if (!pr.pour_blockers.empty()) {
                                 const NetClass& open_nc = board.rules.classes[board.nets[static_cast<std::size_t>(open_st.job.net)].net_class];
                                 const Nm open_drill = board.rules.vias[open_nc.via].drill;
@@ -3201,6 +3221,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                 if (!lean_tree.empty()) {
                                     const SearchResult lpr = find_path(world, probe_s, open_st.job.net, t_sources, lean_tree);
                                     report.opened += lpr.opened;
+                                    collect_probes(lpr);
                                     record_probe(lpr);
                                 }
                             }
@@ -3248,6 +3269,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                     if (joined_tree.empty()) break;
                                     const SearchResult pr = find_path(world, probe_s, open_st.job.net, with_stubs(open_st, ut), joined_tree);
                                     report.opened += pr.opened;
+                                    collect_probes(pr);
                                     record_probe(pr);
                                     if (dir_try == 0) {
                                         for (const std::size_t pid : pr.pour_blockers) {
@@ -3432,6 +3454,226 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         congestion = rec_congestion;
                         known_faults = rec_faults;
                         record_tried();
+                    }
+                }
+                if (open_of(states[failed]) && (!target_term || !states[failed].done[*target_term])) {
+                    if (collected_pour_probes.empty()) {
+                        const State& open_st = states[failed];
+                        SearchSetup probe_s = talks.search;
+                        probe_s.soft_from = board.fixed.size();
+                        probe_s.firm = hard_firm;
+                        probe_s.lanes.clear();
+                        probe_s.narrowest = true;
+                        probe_s.strict_dam = false;
+                        probe_s.need_blockers = true;
+                        probe_s.collect_pour_blockers_on_soft = true;
+                        if (target_term) {
+                            const std::size_t t_i = *target_term;
+                            const std::vector<std::size_t> t_sources = with_stubs(open_st, t_i);
+                            const SearchResult pr = find_plane_drop(world, probe_s, open_st.job.net, t_sources);
+                            report.opened += pr.opened;
+                            collect_probes(pr);
+                            if (collected_pour_probes.empty()) {
+                                std::vector<std::size_t> lean_tree;
+                                const NetClass& entry = board.rules.classes[board.nets[static_cast<std::size_t>(open_st.job.net)].net_class];
+                                const Nm outer_skin = board.rules.layers.front().copper;
+                                const auto heavy_drop = [&](double amps) {
+                                    return amps > 0 && (vias_for(amps, board.rules.vias[entry.via].drill) > 1 || (outer_skin > 0 && width_for(amps, outer_skin, false) > entry.track));
+                                };
+                                const bool light_pin = t_i >= open_st.amps.size() || !heavy_drop(open_st.amps[t_i]);
+                                for (std::size_t other = 0; other < open_st.done.size(); ++other) {
+                                    if (other != t_i && open_st.done[other] && (open_st.taps.empty() || open_st.taps[other].empty())) {
+                                        if (light_pin && other < open_st.amps.size() && heavy_drop(open_st.amps[other])) continue;
+                                        const std::vector<std::size_t> reached = with_stubs(open_st, other);
+                                        lean_tree.insert(lean_tree.end(), reached.begin(), reached.end());
+                                        lean_tree.insert(lean_tree.end(), open_st.drops[other].begin(), open_st.drops[other].end());
+                                    }
+                                }
+                                if (!light_pin || lean_tree.empty()) lean_tree.insert(lean_tree.end(), open_st.job.planted.begin(), open_st.job.planted.end());
+                                std::unordered_set<std::size_t> existing(lean_tree.begin(), lean_tree.end());
+                                if (!lean_tree.empty()) {
+                                    for (const std::size_t cid : copper_from(world, open_st.job.net, lean_tree)) existing.insert(cid);
+                                }
+                                for (const std::size_t vid : standalone_plane_vias(world, open_st.job.net, existing)) {
+                                    lean_tree.push_back(vid);
+                                    existing.insert(vid);
+                                }
+                                if (!lean_tree.empty()) {
+                                    const SearchResult lpr = find_path(world, probe_s, open_st.job.net, t_sources, lean_tree);
+                                    report.opened += lpr.opened;
+                                    collect_probes(lpr);
+                                }
+                            }
+                        } else {
+                            std::vector<std::size_t> joined_tree;
+                            std::vector<std::size_t> unjoined_terms;
+                            const std::vector<std::size_t> root_reach = copper_from(world, open_st.job.net, with_stubs(open_st, 0));
+                            for (std::size_t t_i = 0; t_i < open_st.job.terminals.size(); ++t_i) {
+                                if (!open_st.taps.empty() && !open_st.taps[t_i].empty()) continue;
+                                if (std::binary_search(root_reach.begin(), root_reach.end(), open_st.job.terminals[t_i].items.front())) {
+                                    const std::vector<std::size_t> ws = with_stubs(open_st, t_i);
+                                    joined_tree.insert(joined_tree.end(), ws.begin(), ws.end());
+                                } else {
+                                    unjoined_terms.push_back(t_i);
+                                }
+                            }
+                            joined_tree.insert(joined_tree.end(), open_st.items.begin(), open_st.items.end());
+                            for (const std::size_t ut : unjoined_terms) {
+                                if (joined_tree.empty()) break;
+                                const SearchResult pr = find_path(world, probe_s, open_st.job.net, with_stubs(open_st, ut), joined_tree);
+                                report.opened += pr.opened;
+                                collect_probes(pr);
+                            }
+                        }
+                    }
+                    std::vector<SaturatedPourPin> sat_pins;
+                    const std::size_t sat_pin_cap = static_cast<std::size_t>(caged_sat_pin_cap.value);
+                    for (const Item& probe : collected_pour_probes) {
+                        if (sat_pins.size() >= sat_pin_cap) break;
+                        for (const SaturatedPourPin& sp : world.saturated_pour_pins(probe)) {
+                            if (sp.pads.empty() || sp.net == no_net) continue;
+                            const bool dup = std::any_of(sat_pins.begin(), sat_pins.end(), [&](const SaturatedPourPin& prev) {
+                                return prev.net == sp.net && prev.layer == sp.layer && prev.pads.front() == sp.pads.front();
+                            });
+                            if (!dup) {
+                                sat_pins.push_back(sp);
+                                if (sat_pins.size() >= sat_pin_cap) break;
+                            }
+                        }
+                    }
+                    for (const SaturatedPourPin& sp : sat_pins) {
+                        if (lanes_dirty) rebuild_active_lanes();
+                        const std::size_t rec_mark = world.mark(), rec_had = joined_now();
+                        const std::pair<std::size_t, std::size_t> rec_faults = faults_at_start();
+                        const std::vector<State> rec_states = states;
+                        const std::vector<Lane> rec_all_lanes = all_lanes;
+                        const std::vector<double> rec_tolls = tolls;
+                        const CongestionMap rec_congestion = congestion;
+                        SearchSetup reinforce_s = talks.search;
+                        reinforce_s.lanes = active_lanes;
+                        reinforce_s.firm.clear();
+                        reinforce_s.soft_from = 0;
+                        reinforce_s.amps = sp.amps;
+                        reinforce_s.strict_dam = true;
+                        bool outer_thicker = false;
+                        if (sp.amps > 0.0) {
+                            const std::size_t pad_layer = world.item(sp.pads.front()).first;
+                            const NetClass& nc = board.rules.classes[board.nets[static_cast<std::size_t>(sp.net)].net_class];
+                            const Nm here = width_for(sp.amps, board.rules.layers[pad_layer].copper, pad_layer > 0 && pad_layer + 1 < board.rules.layers.size());
+                            for (std::size_t other = 0; other < board.rules.layers.size(); ++other) {
+                                if (other != pad_layer && board.routable(sp.net, other) &&
+                                    width_for(sp.amps, board.rules.layers[other].copper, other > 0 && other + 1 < board.rules.layers.size()) > std::max(here, nc.track)) {
+                                    outer_thicker = true;
+                                    break;
+                                }
+                            }
+                        }
+                        reinforce_s.surface = outer_thicker;
+                        for (const std::size_t cid : copper_from(world, sp.net, sp.pads)) {
+                            if (world.present(cid) && world.item(cid).kind == ItemKind::via)
+                                reinforce_s.spurned.push_back(world.item(cid).shape.core[0]);
+                        }
+                        std::vector<std::size_t> added_all;
+                        double added_len = 0.0;
+                        std::size_t added_vias = 0;
+                        bool improved = false;
+                        const std::size_t stitch_cap = static_cast<std::size_t>(caged_sat_stitch_cap.value);
+                        for (std::size_t step = 0; step < stitch_cap; ++step) {
+                            const std::vector<std::size_t> comp = copper_from(world, sp.net, sp.pads);
+                            const std::size_t step_mark = world.mark();
+                            SearchResult extra_found;
+                            std::vector<std::size_t> extra_added;
+                            if (!lay_loaded(world, reinforce_s, sp.net, comp, {}, true, false, extra_added, extra_found, report.opened) || extra_added.empty()) {
+                                if (reinforce_s.strict_dam) {
+                                    reinforce_s.strict_dam = false;
+                                    extra_added.clear();
+                                    if (!lay_loaded(world, reinforce_s, sp.net, comp, {}, true, false, extra_added, extra_found, report.opened) || extra_added.empty()) break;
+                                } else {
+                                    break;
+                                }
+                            }
+                            bool lands_on_layer = false;
+                            for (const std::size_t aid : extra_added) {
+                                const Item& it = world.item(aid);
+                                if (it.kind == ItemKind::via && it.first <= sp.layer && sp.layer <= it.last &&
+                                    sp.layer < board.rules.layers.size() && board.rules.layers[sp.layer].kind == LayerKind::plane &&
+                                    board.rules.layers[sp.layer].holds(sp.net, it.shape.core[0], it.shape.radius, world.plane(sp.layer))) {
+                                    lands_on_layer = true;
+                                    break;
+                                }
+                            }
+                            const bool step_sound = lands_on_layer && world.pour_holds(sp.net) &&
+                                                    load_of(world, extra_added, BranchCluster::finished).sound;
+                            if (!step_sound) {
+                                for (const std::size_t aid : extra_added) {
+                                    if (world.item(aid).kind == ItemKind::via)
+                                        reinforce_s.spurned.push_back(world.item(aid).shape.core[0]);
+                                }
+                                world.rollback(step_mark);
+                                continue;
+                            }
+                            added_all.insert(added_all.end(), extra_added.begin(), extra_added.end());
+                            if (extra_found.path) added_len += extra_found.path->length;
+                            for (const std::size_t aid : extra_added) {
+                                if (world.item(aid).kind == ItemKind::via) {
+                                    reinforce_s.spurned.push_back(world.item(aid).shape.core[0]);
+                                    ++added_vias;
+                                }
+                            }
+                            const std::size_t after_stitch_mark = world.mark();
+                            const State saved_failed_state = states[failed];
+                            RunSetup prio = talks;
+                            prio.negotiate = false;
+                            prio.search.firm.clear();
+                            prio.search.soft_from = 0;
+                            route(prio, states[failed], false);
+                            if (open_of(states[failed]) && prio.search.strict_dam) {
+                                RunSetup relaxed_prio = prio;
+                                relaxed_prio.search.strict_dam = false;
+                                route(relaxed_prio, states[failed], false);
+                            }
+                            const std::size_t now = joined_now();
+                            if (now > rec_had) {
+                                const auto sp_it = index_of.find(sp.net);
+                                if (sp_it != index_of.end()) {
+                                    State& sp_st = states[sp_it->second];
+                                    sp_st.items.insert(sp_st.items.end(), added_all.begin(), added_all.end());
+                                    sp_st.outcome.length += added_len;
+                                    sp_st.outcome.vias += added_vias;
+                                    if (sp_st.job.plane) {
+                                        const std::vector<std::size_t> sp_comp = copper_from(world, sp.net, sp.pads);
+                                        for (std::size_t t = 0; t < sp_st.job.terminals.size(); ++t) {
+                                            if (t < sp_st.done.size() && sp_st.done[t] && !sp_st.job.terminals[t].items.empty() &&
+                                                std::binary_search(sp_comp.begin(), sp_comp.end(), sp_st.job.terminals[t].items.front())) {
+                                                sp_st.drops[t].insert(sp_st.drops[t].end(), added_all.begin(), added_all.end());
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                                const std::pair<std::size_t, std::size_t> found_faults = faults_now();
+                                if (found_faults.first <= rec_faults.first && (now < total_links || found_faults.second <= rec_faults.second)) {
+                                    known_faults = found_faults;
+                                    lanes_dirty = true;
+                                    ++round_recovered;
+                                    improved = true;
+                                    tell("caged recovery round " + std::to_string(caged_round + 1) + " reinforced saturated pour pin on " +
+                                         board.nets[static_cast<std::size_t>(sp.net)].name + " to close " + name_of(failed) + ": joined " +
+                                         std::to_string(now) + " against " + std::to_string(rec_had) + ", faults " + std::to_string(found_faults.second));
+                                }
+                                break;
+                            }
+                            world.rollback(after_stitch_mark);
+                            states[failed] = saved_failed_state;
+                            lanes_dirty = true;
+                        }
+                        if (improved) break;
+                        world.rollback(rec_mark);
+                        states = rec_states;
+                        init_active_lanes(rec_all_lanes);
+                        tolls = rec_tolls;
+                        congestion = rec_congestion;
+                        known_faults = rec_faults;
                     }
                 }
             }

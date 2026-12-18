@@ -56,6 +56,13 @@ struct PourShortfall {
     std::vector<Point> neck;
 };
 
+struct SaturatedPourPin {
+    int net = no_net;
+    std::size_t layer = 0;
+    double amps = 0.0;
+    std::vector<std::size_t> pads;
+};
+
 class PourGuard {
 public:
     PourGuard(const World& world, const std::vector<std::size_t>& layers, bool spare = true, const std::map<std::size_t, const Islands*>& prebuilt = {}, const std::map<int, double>& shares = {});
@@ -74,6 +81,7 @@ public:
     const std::vector<std::string>& lonely() const { return lonely_; }
     std::vector<PourShortfall> shortfalls(Nm spare) const;
     std::vector<std::size_t> piercing_blockers(const Item& drilled, std::size_t soft_from, const std::vector<std::size_t>& firm) const;
+    std::vector<SaturatedPourPin> saturated_pins(const Item& drilled) const;
 
 private:
     enum class CutKind : std::uint8_t { total, feed, draw, part_feed, part_draw };

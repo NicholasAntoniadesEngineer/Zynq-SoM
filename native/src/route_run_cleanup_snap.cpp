@@ -1034,7 +1034,7 @@ std::size_t snap_via_centers(World& world, std::vector<State>& states, const std
                     snapped_end = try_candidate(false, {{end_pt, vc}});
                 }
                 if (!snapped_end && end_deg1 && r > best_via_r) {
-                    const Nm neck_r = std::max(best_via_r, (stub_floor_width(board, audit.entry) + 1) / 2);
+                    const Nm neck_r = std::max(best_via_r, (board.rules.least_track + 1) / 2);
                     if (neck_r < r) {
                         bool done_neck = false;
                         for (const std::vector<Point>& pts : octilinear_paths(end_pt, vc)) {
@@ -1072,6 +1072,7 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
     const Nm weld_tol = static_cast<Nm>(micro_weld_tol.value);
     const Nm graze_tol_base = static_cast<Nm>(pad_graze_snap_tol.value);
     const Nm inset_margin = static_cast<Nm>(pad_interior_inset.value);
+    const double split_gap = constants::min_split_gap.value;
     std::size_t total_fixed = 0;
     for (std::size_t s_idx = 0; s_idx < states.size(); ++s_idx) {
         if (filter && !(*filter)[s_idx]) continue;
@@ -1097,8 +1098,11 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
                 if (q.kind == ItemKind::pad && touching(disc(pt, 0), q.shape)) return false;
                 if (q.kind == ItemKind::via && touching(disc(pt, 0), q.shape)) return false;
                 if (q.kind == ItemKind::track && q.shape.count >= 2 && q.shape.core[0] != q.shape.core[1]) {
-                    if (q.shape.core[0] == pt || q.shape.core[1] == pt) return false;
-                    if (segment_distance(pt, q.shape.core[0], q.shape.core[1]) == 0.0) return false;
+                    const Point q0 = q.shape.core[0], q1 = q.shape.core[1];
+                    if (q0 == pt || q1 == pt) return false;
+                    if (segment_distance(pt, q0, q1) == 0.0 &&
+                        length_of(pt, q0) >= split_gap && length_of(pt, q1) >= split_gap)
+                        return false;
                 }
             }
             return true;
@@ -1221,17 +1225,28 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
                     if (o.kind != ItemKind::track || o.net != audit.net || o.first != item.first || !NetAudit::compatible(item, o) || o.shape.count < 2) continue;
                     const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
                     if (q0 == q1) continue;
-                    for (const Point q : {q0, q1}) {
-                        const double d = length_of(end_pt, q);
-                        if (d > 0.0 && d <= static_cast<double>(weld_tol)) weld_cands.push_back({q, d, true});
-                    }
+                    const bool on_interior = segment_distance(end_pt, q0, q1) == 0.0;
                     const Point proj = project_along_leg(q0, q1, end_pt, false);
                     const double dp = length_of(end_pt, proj);
+                    bool added_q0 = false, added_q1 = false;
+                    for (std::size_t qi = 0; qi < 2; ++qi) {
+                        const Point q = qi == 0 ? q0 : q1;
+                        const double d = length_of(end_pt, q);
+                        if (d > 0.0 && (d <= static_cast<double>(weld_tol) || ((on_interior || dp <= 1.0) && d < split_gap))) {
+                            weld_cands.push_back({q, d, true});
+                            if (qi == 0) added_q0 = true;
+                            else added_q1 = true;
+                        }
+                    }
                     if (dp > 0.0 && dp <= static_cast<double>(weld_tol)) {
                         const double d0 = length_of(proj, q0), d1 = length_of(proj, q1);
-                        if (d0 <= static_cast<double>(weld_tol)) weld_cands.push_back({q0, length_of(end_pt, q0), true});
-                        else if (d1 <= static_cast<double>(weld_tol)) weld_cands.push_back({q1, length_of(end_pt, q1), true});
-                        else weld_cands.push_back({proj, dp, false});
+                        if (d0 <= static_cast<double>(weld_tol)) {
+                            if (!added_q0 && q0 != end_pt) weld_cands.push_back({q0, length_of(end_pt, q0), true});
+                        } else if (d1 <= static_cast<double>(weld_tol)) {
+                            if (!added_q1 && q1 != end_pt) weld_cands.push_back({q1, length_of(end_pt, q1), true});
+                        } else if (dp > 1.0 || (d0 >= split_gap && d1 >= split_gap)) {
+                            weld_cands.push_back({proj, dp, false});
+                        }
                     }
                 }
                 std::sort(weld_cands.begin(), weld_cands.end(), [](const WeldCand& a, const WeldCand& b) {

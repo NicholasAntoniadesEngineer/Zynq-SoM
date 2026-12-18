@@ -1045,6 +1045,11 @@ std::vector<std::size_t> World::pour_pierce_blockers(const Item& drilled, std::s
     return guard_->piercing_blockers(drilled, soft_from, firm);
 }
 
+std::vector<SaturatedPourPin> World::saturated_pour_pins(const Item& drilled) const {
+    if (!guard_) return {};
+    return guard_->saturated_pins(drilled);
+}
+
 void World::verify_guard() const { guard().verify_caches(true); }
 
 bool World::pierces_safely(const Item& drilled) const {

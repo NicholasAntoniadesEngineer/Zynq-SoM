@@ -776,7 +776,6 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
     bool changed = false;
     for (std::size_t pin_idx = 0; pin_idx < pour.pins.size(); ++pin_idx) {
         Pin& pin = pour.pins[pin_idx];
-        if (pin.settled) continue;
         std::vector<std::size_t> landed;
         double landed_amps = 0.0;
         double target_amps = std::abs(pin.amps);
@@ -792,8 +791,11 @@ bool PourGuard::reland(Pour& pour, std::vector<char>& moved, std::vector<char>& 
                 landed.insert(landed.end(), cells.begin(), cells.end());
             }
         }
-        const bool whole = !landed.empty() && landed_amps >= target_amps;
-        if (landed.empty()) landed.insert(landed.end(), pin.band.begin(), pin.band.end());
+        const bool whole = pin.settled || (!landed.empty() && landed_amps >= target_amps);
+        if (landed.empty()) {
+            if (pin.settled) continue;
+            landed.insert(landed.end(), pin.band.begin(), pin.band.end());
+        }
         std::sort(landed.begin(), landed.end());
         landed.erase(std::unique(landed.begin(), landed.end()), landed.end());
         if (landed == pin.cells && whole == pin.landed) continue;
@@ -2268,6 +2270,91 @@ std::vector<std::size_t> PourGuard::piercing_blockers(const Item& drilled, std::
     out.reserve(foreign_cands.size() + same_cands.size());
     for (const Candidate& c : foreign_cands) out.push_back(c.id);
     for (const Candidate& c : same_cands) out.push_back(c.id);
+    return out;
+}
+
+std::vector<SaturatedPourPin> PourGuard::saturated_pins(const Item& drilled) const {
+    if (!drilled_item(drilled)) return {};
+    discover();
+    struct Candidate {
+        std::ptrdiff_t flow_margin = 0;
+        double amps = 0.0;
+        SaturatedPourPin pin;
+    };
+    std::vector<Candidate> candidates;
+    for (Pour& pour : pours_) {
+        if (!touches(pour, drilled)) continue;
+        refresh(pour);
+        if (admits_pour_single(pour, drilled)) continue;
+        const std::vector<std::size_t> drilled_cells = pierced_unblocked(pour, drilled);
+        if (drilled_cells.empty()) continue;
+        const IslandPicture& picture = pour.picture;
+        const std::size_t total_cells = picture.copper.size();
+        const std::ptrdiff_t cols = static_cast<std::ptrdiff_t>(picture.columns);
+        const std::array<std::ptrdiff_t, step_x.size()> offsets{1, cols, -1, -cols};
+        for (const Judge& judge : pour.judges) {
+            if (judge.twin || judge.group.has_value()) continue;
+            if (judge.flow > judge.need || !judge.maxed) continue;
+            std::vector<std::size_t> post_cut;
+            if (judge.flow >= judge.need) {
+                const std::size_t crossing = count_crossing(pour, judge, drilled_cells);
+                if (crossing == 0 || judge.flow >= judge.need + crossing) continue;
+                const std::size_t wanted = crossing - (judge.flow - judge.need);
+                if (reroute_progressive(pour, judge, drilled_cells, wanted, nullptr, nullptr, &post_cut) >= wanted) continue;
+            }
+            std::sort(post_cut.begin(), post_cut.end());
+            post_cut.erase(std::unique(post_cut.begin(), post_cut.end()), post_cut.end());
+            const auto in_post_cut = [&](std::size_t at) {
+                return std::binary_search(post_cut.begin(), post_cut.end(), at);
+            };
+            const bool has_s_reach = judge.s_reachable.size() == total_cells;
+            const std::ptrdiff_t flow_margin = static_cast<std::ptrdiff_t>(judge.flow) - static_cast<std::ptrdiff_t>(judge.need);
+            const auto check_side = [&](const std::vector<std::size_t>& side, bool is_from) {
+                for (const std::size_t p : side) {
+                    const Pin& pin = pour.pins[p];
+                    if (pin.pads.empty()) continue;
+                    bool bottleneck = side.size() == 1;
+                    if (!bottleneck) {
+                        for (const std::size_t c : pin.cells) {
+                            if (c >= total_cells) continue;
+                            if (in_post_cut(c)) {
+                                bottleneck = true;
+                                break;
+                            }
+                            const std::uint8_t mask = pour.sides[c];
+                            for (std::size_t s = 0; s < offsets.size(); ++s) {
+                                if (((mask >> s) & 1u) == 0) continue;
+                                const std::size_t nb = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(c) + offsets[s]);
+                                if (!picture.copper[nb] || pour.blocked[nb] > 0) continue;
+                                const bool reach_cut = has_s_reach && (is_from ? (judge.s_reachable[nb] == 0) : (judge.s_reachable[nb] != 0));
+                                if (reach_cut || in_post_cut(nb)) {
+                                    bottleneck = true;
+                                    break;
+                                }
+                            }
+                            if (bottleneck) break;
+                        }
+                    }
+                    if (!bottleneck) continue;
+                    const double mag = std::abs(pin.amps);
+                    candidates.push_back({flow_margin, mag, SaturatedPourPin{pour.net, pour.layer, mag, pin.pads}});
+                }
+            };
+            check_side(judge.from, true);
+            check_side(judge.to, false);
+        }
+    }
+    std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
+        if (a.flow_margin != b.flow_margin) return a.flow_margin < b.flow_margin;
+        if (a.amps != b.amps) return a.amps > b.amps;
+        return std::tie(a.pin.net, a.pin.layer, a.pin.pads.front()) < std::tie(b.pin.net, b.pin.layer, b.pin.pads.front());
+    });
+    std::vector<SaturatedPourPin> out;
+    std::set<std::pair<int, std::size_t>> seen;
+    for (Candidate& cand : candidates) {
+        if (!seen.emplace(cand.pin.net, cand.pin.pads.front()).second) continue;
+        out.push_back(std::move(cand.pin));
+    }
     return out;
 }
 

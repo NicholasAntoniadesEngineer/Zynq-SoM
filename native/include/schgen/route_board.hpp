@@ -251,6 +251,7 @@ Item via(const Board& board, int net, Point at);
 const char* kind_name(ItemKind kind);
 
 class PourGuard;
+struct SaturatedPourPin;
 struct MainIslands;
 
 struct Conflict {
@@ -291,6 +292,7 @@ public:
     bool pours_hold_added(const std::vector<Item>& added_vias) const;
     bool pour_holds(int net) const;
     std::vector<std::size_t> pour_pierce_blockers(const Item& drilled, std::size_t soft_from, const std::vector<std::size_t>& firm) const;
+    std::vector<SaturatedPourPin> saturated_pour_pins(const Item& drilled) const;
     bool lands_on_main_plane(std::size_t layer, const Item& drilled) const;
     bool via_connects_plane(const Item& drilled) const;
     std::uint8_t xtalk_flags(int net) const;

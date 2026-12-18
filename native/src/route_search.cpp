@@ -3419,6 +3419,8 @@ public:
         SearchResult out;
         out.path = std::move(path);
         out.pour_blockers = pour_ids;
+        if (setup_.need_blockers && (!out.path || (setup_.collect_pour_blockers_on_soft && !crossed_.empty())))
+            out.pour_probes = deferred_pour_sites_;
         const bool merge_pour = !out.path && setup_.need_blockers;
         const std::size_t pour_count = merge_pour ? pour_ids.size() : 0;
         if (merge_pour) out.blockers = std::move(pour_ids);
@@ -4156,10 +4158,17 @@ SearchResult checked(const World& world, const SearchSetup& setup, int net, cons
     SearchSetup active = pitched_setup(world, setup, net);
     SearchResult exact = search(world, active, net, sources, goals, false);
     const auto carry_pour_blockers = [&](const SearchResult& from, SearchResult& to) {
-        if (from.pour_blockers.empty() || (to.path && (setup.soft_from == 0 || to.crossed.empty()))) return;
+        if (to.path && (setup.soft_from == 0 || to.crossed.empty())) return;
         for (const std::size_t id : from.pour_blockers) {
             if (std::find(to.pour_blockers.begin(), to.pour_blockers.end(), id) == to.pour_blockers.end())
                 to.pour_blockers.push_back(id);
+        }
+        for (const Item& probe : from.pour_probes) {
+            if (std::none_of(to.pour_probes.begin(), to.pour_probes.end(), [&](const Item& prev) {
+                    return prev.shape.core[0] == probe.shape.core[0] && prev.first == probe.first && prev.last == probe.last;
+                })) {
+                to.pour_probes.push_back(probe);
+            }
         }
     };
     if (!exact.path && !exact.exhausted && active.pitch > setup.pitch) {
@@ -4195,6 +4204,7 @@ SearchResult checked(const World& world, const SearchSetup& setup, int net, cons
     if (sound) return exact;
     SearchResult guarded = search(world, active, net, sources, goals, true);
     guarded.opened += exact.opened;
+    carry_pour_blockers(exact, guarded);
     return guarded;
 }
 
@@ -4215,6 +4225,18 @@ SearchResult find_path_to(const World& world, const SearchSetup& setup, int net,
         SearchResult retry = search(world, fine_setup, net, sources, {}, false, &spot);
         retry.opened += exact.opened;
         if (!retry.path && fine_setup.budget < active.budget) retry.exhausted = false;
+        if (!retry.path || (setup.soft_from != 0 && !retry.crossed.empty())) {
+            for (const std::size_t id : exact.pour_blockers) {
+                if (std::find(retry.pour_blockers.begin(), retry.pour_blockers.end(), id) == retry.pour_blockers.end())
+                    retry.pour_blockers.push_back(id);
+            }
+            for (const Item& probe : exact.pour_probes) {
+                if (std::none_of(retry.pour_probes.begin(), retry.pour_probes.end(), [&](const Item& prev) {
+                        return prev.shape.core[0] == probe.shape.core[0] && prev.first == probe.first && prev.last == probe.last;
+                    }))
+                    retry.pour_probes.push_back(probe);
+            }
+        }
         exact = std::move(retry);
         if (exact.path) active = fine_setup;
     }
@@ -4446,8 +4468,18 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
     std::vector<std::size_t> pour_blockers;
     std::unordered_set<std::size_t> pour_blocker_seen;
     std::vector<Point> pour_blocker_pts;
+    std::vector<Item> pour_probes;
     std::size_t pour_blocker_sites = 0;
     const std::size_t pour_site_cap = static_cast<std::size_t>(pour_blocker_site_cap.value);
+    const auto attach_soft_probes = [&](SearchResult& sr) {
+        if (!setup.collect_pour_blockers_on_soft || sr.crossed.empty()) return;
+        for (const Item& p : pour_probes) {
+            if (std::none_of(sr.pour_probes.begin(), sr.pour_probes.end(), [&](const Item& prev) {
+                    return prev.shape.core[0] == p.shape.core[0] && prev.first == p.first && prev.last == p.last;
+                }))
+                sr.pour_probes.push_back(p);
+        }
+    };
     const int effective_net = net_carries_plane(board, net) ? net : no_net;
     const auto consider = [&](Point at, bool require_dam, Nm vip_inset, bool force_narrow, bool defer_capped, std::size_t site_limit,
                               std::vector<std::size_t>& quad_fails, std::vector<Point>& deferred) -> std::optional<SearchResult> {
@@ -4508,6 +4540,7 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
                         return length_of(pt, probe.shape.core[0]) < pour_blocker_site_spacing.value;
                     })) {
                     pour_blocker_pts.push_back(probe.shape.core[0]);
+                    pour_probes.push_back(probe);
                     ++pour_blocker_sites;
                     for (const std::size_t id : world.pour_pierce_blockers(probe, setup.soft_from, setup.firm)) {
                         if (pour_blocker_seen.insert(id).second) pour_blockers.push_back(id);
@@ -4553,7 +4586,10 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
             landed.crossed.insert(landed.crossed.end(), via_crossed.begin(), via_crossed.end());
             if (via_crossed.empty()) return landed;
             const std::size_t count = distinct_nets(landed.crossed);
-            if (count <= 1) return landed;
+            if (count <= 1) {
+                attach_soft_probes(landed);
+                return landed;
+            }
             if (!best_soft || count < best_soft_nets) {
                 best_soft = std::move(landed);
                 best_soft_nets = count;
@@ -4577,6 +4613,15 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         result.crossed.insert(result.crossed.end(), found.crossed.begin(), found.crossed.end());
         if (found.opened == 0) --tried;
         if (!found.path) {
+            if (setup.soft_from > 0) {
+                for (const Item& p : found.pour_probes) {
+                    if (pour_probes.size() >= pour_site_cap) break;
+                    if (std::none_of(pour_probes.begin(), pour_probes.end(), [&](const Item& prev) {
+                            return prev.shape.core[0] == p.shape.core[0] && prev.first == p.first && prev.last == p.last;
+                        }))
+                        pour_probes.push_back(p);
+                }
+            }
             ++quad_fails[q];
             return std::nullopt;
         }
@@ -4622,6 +4667,7 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         }
         if (best_soft) {
             best_soft->opened = result.opened;
+            attach_soft_probes(*best_soft);
             return *best_soft;
         }
         return std::nullopt;
@@ -4685,6 +4731,7 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
             if (auto found = run_pass(true, vip_inset, true)) return *found;
         }
     }
+    if (!pour_probes.empty()) result.pour_probes = std::move(pour_probes);
     if (!pour_blockers.empty()) {
         result.pour_blockers = pour_blockers;
         std::vector<std::size_t> merged = std::move(pour_blockers);

@@ -177,6 +177,7 @@ struct Path {
 struct SearchResult {
     std::optional<Path> path;
     std::vector<std::size_t> blockers, crossed, pour_blockers;
+    std::vector<Item> pour_probes;
     std::size_t opened = 0;
     bool exhausted = false;
     bool spurned = false;
