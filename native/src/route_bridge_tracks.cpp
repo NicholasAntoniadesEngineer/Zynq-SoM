@@ -14,6 +14,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace schgen::route {
@@ -43,7 +44,8 @@ RunSetup laying_setup(const Board& board, const RunSetup& setup, const std::set<
 }
 
 TrackLaying laid_on(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::set<int>& first = {},
-                    const PreSensed* pre_sensed = nullptr) {
+                    const PreSensed* pre_sensed = nullptr, const std::vector<Item>& extra_held_senses = {}) {
+    if (!extra_held_senses.empty()) pre_sensed = nullptr;
     TrackLaying out;
     std::optional<Board> loaded;
     if (pre_sensed == nullptr) loaded.emplace(loaded_board(planned, project, setup));
@@ -62,13 +64,19 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
     const auto log_track_step = [](const std::string& msg) {
         std::cerr << "[route-rails] " << msg << "\n" << std::flush;
     };
-    const auto lay_senses = [&](const Board& target_board, TrackLaying& dst) {
+    const auto lay_senses = [&](const std::string& target_text, const Board& target_board, TrackLaying& dst) {
         const auto t0 = std::chrono::steady_clock::now();
-        World world(target_board);
-        const RunReport run = route_all(world, laying_setup(target_board, setup, sensing, true));
+        std::optional<Board> sense_held_board;
+        const Board* effective_board = &target_board;
+        if (!extra_held_senses.empty()) {
+            sense_held_board.emplace(loaded_board(copper_into(target_text, target_board, extra_held_senses, planned_family), project, setup));
+            effective_board = &*sense_held_board;
+        }
+        World world(*effective_board);
+        const RunReport run = route_all(world, laying_setup(*effective_board, setup, sensing, true));
         std::map<int, std::size_t> taps;
-        for (const Item& item : target_board.fixed)
-            if (item.kind == ItemKind::pad && target_board.taps.count(item.owner) != 0) ++taps[item.net];
+        for (const Item& item : effective_board->fixed)
+            if (item.kind == ItemKind::pad && effective_board->taps.count(item.owner) != 0) ++taps[item.net];
         std::map<int, NetOutcome> laid;
         for (const std::size_t id : run.sensed) {
             const Item& item = world.item(id);
@@ -98,7 +106,7 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
         const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         std::ostringstream oss;
         oss << std::fixed << std::setprecision(1) << "lay_senses done (" << sec << "s, items=" << dst.sense.size()
-            << ", refused=" << (dst.refused == no_net ? "none" : target_board.nets[static_cast<std::size_t>(dst.refused)].name) << ")";
+            << ", refused=" << (dst.refused == no_net ? "none" : effective_board->nets[static_cast<std::size_t>(dst.refused)].name) << ")";
         log_track_step(oss.str());
     };
     const auto lay_rails = [&](const Board& target_board, bool defer_senses, TrackLaying& dst) {
@@ -148,7 +156,7 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
             }
             out.sense = pre_sensed->sense_items;
         } else {
-            lay_senses(board, out);
+            lay_senses(planned, board, out);
         }
     }
     if (out.refused == no_net && !rails.empty()) {
@@ -170,7 +178,7 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
         if (retry.refused == no_net) {
             const std::string rails_text = retry.copper.empty() ? planned : copper_into(planned, board, retry.copper, planned_family);
             const Board with_rails = loaded_board(rails_text, project, setup);
-            lay_senses(with_rails, retry);
+            lay_senses(rails_text, with_rails, retry);
         }
         if (retry.refused == no_net) return retry;
         if (retry.refused != out.refused && retry.sensed.count(retry.refused) == 0 && rails.count(retry.refused) != 0) {
@@ -238,25 +246,60 @@ std::vector<Item> proactive_single_layer_witnesses(const Board& board, const Run
     if (off_refs.empty()) return {};
     std::map<int, std::vector<std::string>> target_pins;
     std::map<int, std::set<std::string>> distinct_owners;
-    for (const Item& item : board.fixed) {
-        if (item.kind != ItemKind::pad || item.net == no_net || board.taps.count(item.owner) != 0) continue;
+    std::map<int, std::map<std::string, std::vector<std::size_t>>> pad_ids;
+    for (std::size_t idx = 0; idx < board.fixed.size(); ++idx) {
+        const Item& item = board.fixed[idx];
+        if (item.kind != ItemKind::pad || item.net == no_net || item.owner.empty() || board.taps.count(item.owner) != 0) continue;
         distinct_owners[item.net].insert(item.owner);
-        if (!item.owner.empty() && off_refs.count(refdes_of(item.owner)) != 0) target_pins[item.net].push_back(item.owner);
+        pad_ids[item.net][item.owner].push_back(idx);
+        if (off_refs.count(refdes_of(item.owner)) != 0) target_pins[item.net].push_back(item.owner);
     }
     World pro_world(board);
     std::vector<Item> held;
     for (const auto& entry : target_pins) {
         const int net = entry.first;
-        const std::vector<std::string>& owners = entry.second;
-        if (off.count(net) != 0 || board.references.count(net) != 0) continue;
+        const std::set<std::string>& net_owners = distinct_owners[net];
+        if (net_owners.size() <= 1 || off.count(net) != 0 || board.references.count(net) != 0) continue;
         if (std::any_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& layer) { return layer.carries(net); })) continue;
         std::size_t signal_layers = 0;
         for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer)
             if (board.rules.layers[layer].kind == LayerKind::signal && board.routable(net, layer)) ++signal_layers;
         if (signal_layers != 1) continue;
-        std::set<std::string> tried_owners;
-        for (const std::string& owner : owners) {
-            if (!tried_owners.insert(owner).second) continue;
+        std::vector<std::string> all_owners;
+        std::set<std::string> seen_owners;
+        for (const std::string& owner : entry.second)
+            if (seen_owners.insert(owner).second) all_owners.push_back(owner);
+        for (const std::string& owner : net_owners)
+            if (seen_owners.insert(owner).second) all_owners.push_back(owner);
+        const auto reachable_owners_from = [&](const std::string& start_owner) {
+            std::set<std::string> reached;
+            const auto found_pads = pad_ids[net].find(start_owner);
+            if (found_pads == pad_ids[net].end()) return reached;
+            std::unordered_set<std::size_t> visited;
+            std::vector<std::size_t> queue;
+            for (const std::size_t pid : found_pads->second) {
+                if (visited.insert(pid).second) queue.push_back(pid);
+            }
+            for (std::size_t head = 0; head < queue.size(); ++head) {
+                const Item& cur = pro_world.item(queue[head]);
+                if (cur.kind == ItemKind::pad && !cur.owner.empty() && board.taps.count(cur.owner) == 0)
+                    reached.insert(cur.owner);
+                pro_world.each_meeting(cur, [&](std::size_t next_id) {
+                    if (pro_world.item(next_id).net == net && visited.insert(next_id).second) queue.push_back(next_id);
+                });
+            }
+            return reached;
+        };
+        if (reachable_owners_from(all_owners.front()).size() == all_owners.size()) continue;
+        std::set<std::string> witnessed_owners;
+        for (const std::string& owner : all_owners) {
+            if (!witnessed_owners.empty()) {
+                const std::set<std::string> reached = reachable_owners_from(owner);
+                const bool connected_to_witnessed = std::any_of(reached.begin(), reached.end(), [&](const std::string& r) {
+                    return witnessed_owners.count(r) != 0;
+                });
+                if (connected_to_witnessed) continue;
+            }
             const std::vector<Item> witness = shut_corridor_witness(board, pro_world, setup, ShutPad{owner, board.nets[static_cast<std::size_t>(net)].name, false, false, {}});
             if (witness.empty()) continue;
             const std::size_t mark = pro_world.mark();
@@ -273,7 +316,8 @@ std::vector<Item> proactive_single_layer_witnesses(const Board& board, const Run
                 continue;
             }
             held.insert(held.end(), witness.begin(), witness.end());
-            if (distinct_owners[net].size() <= 2) break;
+            witnessed_owners.insert(owner);
+            if (reachable_owners_from(all_owners.front()).size() == all_owners.size()) break;
         }
     }
     return held;
@@ -346,10 +390,10 @@ std::string with_laid(const std::string& planned, const Board& board, const Trac
 }
 
 TrackLaying laid_in_order(const std::string& planned, const Board& board, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, std::set<int>& leading,
-                          const PreSensed* pre_sensed) {
+                          const PreSensed* pre_sensed, const std::vector<Item>& extra_held_senses) {
     std::set<int> rails;
     for (const auto& entry : off) rails.insert(entry.first);
-    TrackLaying out = laid_on(planned, project, setup, off, {}, pre_sensed);
+    TrackLaying out = laid_on(planned, project, setup, off, {}, pre_sensed, extra_held_senses);
     if (out.refused != no_net && rails.count(out.refused) != 0) {
         const std::string clause = " shut in by the copper of ";
         std::string blocker;
@@ -362,7 +406,7 @@ TrackLaying laid_in_order(const std::string& planned, const Board& board, const 
         }
         if (!blocker.empty()) {
             const std::string behind = board.nets[static_cast<std::size_t>(out.refused)].name;
-            TrackLaying again = laid_on(planned, project, setup, off, {out.refused}, pre_sensed);
+            TrackLaying again = laid_on(planned, project, setup, off, {out.refused}, pre_sensed, extra_held_senses);
             if (again.refused == no_net) {
                 leading = {out.refused};
                 out = std::move(again);
@@ -374,12 +418,13 @@ TrackLaying laid_in_order(const std::string& planned, const Board& board, const 
     return out;
 }
 
-TrackLaying lay_tracks_with(const std::string& planned, const Board& board, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held) {
+TrackLaying lay_tracks_with(const std::string& planned, const Board& board, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held,
+                            const std::vector<Item>& extra_held_senses) {
     std::set<int> rails;
     for (const auto& entry : off) rails.insert(entry.first);
     std::set<int> leading;
     const std::string route_base = extra_held.empty() ? planned : copper_into(planned, board, extra_held, planned_family);
-    TrackLaying out = laid_in_order(route_base, board, project, setup, off, leading);
+    TrackLaying out = laid_in_order(route_base, board, project, setup, off, leading, nullptr, extra_held_senses);
     if (out.refused == no_net && (!out.copper.empty() || !out.sense.empty())) {
         const DropRoom before = drop_room(planned, project, setup);
         const auto lost = [&](const TrackLaying& laying) {
@@ -427,7 +472,7 @@ TrackLaying lay_tracks_with(const std::string& planned, const Board& board, cons
                 std::vector<Item> held = extra_held;
                 for (const std::size_t pad : held_pads) held.insert(held.end(), before.copper.at(pad).begin(), before.copper.at(pad).end());
                 std::cerr << "[route-rails] drop_hold round " << round << ": held_pads=" << held_pads.size() << " held_items=" << held.size() << "\n" << std::flush;
-                TrackLaying again = laid_on(copper_into(planned, board, held, planned_family), project, setup, off, leading);
+                TrackLaying again = laid_on(copper_into(planned, board, held, planned_family), project, setup, off, leading, nullptr, extra_held_senses);
                 if (again.refused != no_net) {
                     out = std::move(again);
                     break;
@@ -499,13 +544,14 @@ TrackLaying lay_tracks_with(const std::string& planned, const Board& board, cons
     return out;
 }
 
-TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held) {
+TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held,
+                       const std::vector<Item>& extra_held_senses) {
     const auto started = std::chrono::steady_clock::now();
     if (off.empty() && setup.taps.empty()) return {};
     const Board board = loaded_board(planned, project, setup);
     TrackLaying out;
     bool laid = false;
-    if (extra_held.empty() && !off.empty()) {
+    if (extra_held.empty() && extra_held_senses.empty() && !off.empty()) {
         const std::vector<Item> proactive = proactive_single_layer_witnesses(board, setup, off);
         if (!proactive.empty()) {
             TrackLaying with_pro = lay_tracks_with(planned, board, project, setup, off, proactive);
@@ -535,14 +581,15 @@ TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, cons
         }
     }
     if (!laid) {
-        out = lay_tracks_with(planned, board, project, setup, off, extra_held);
+        out = lay_tracks_with(planned, board, project, setup, off, extra_held, extra_held_senses);
         if (out.refused == no_net && !extra_held.empty()) out.held = extra_held;
     }
     out.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     return out;
 }
 
-std::vector<Item> shut_corridor_witness(const Board& base_board, const World& base_world, const RunSetup& setup, const ShutPad& shut) {
+std::vector<Item> shut_corridor_witness(const Board& base_board, const World& base_world, const RunSetup& setup, const ShutPad& shut,
+                                        const std::vector<Item>* prefer_avoid) {
     int net = no_net;
     for (std::size_t index = 0; index < base_board.nets.size(); ++index)
         if (base_board.nets[index].name == shut.net) {
@@ -582,30 +629,46 @@ std::vector<Item> shut_corridor_witness(const Board& base_board, const World& ba
         const Box bound = item.shape.bound();
         return Point{(bound.x0 + bound.x1) / 2, (bound.y0 + bound.y1) / 2};
     };
-    const auto settle = [&](std::size_t most, const auto& search_once) {
-        SearchSetup wanted = search;
-        for (std::size_t budget = static_cast<std::size_t>(constants::probe_budget.value);; budget *= static_cast<std::size_t>(constants::probe_growth.value)) {
-            wanted.budget = std::min(budget, most);
-            SearchResult result = search_once(wanted);
-            if (result.path || !result.exhausted || wanted.budget == most) return result;
+    const auto run_witness_search = [&](const World& w, const SearchSetup& base_search) -> std::vector<Item> {
+        const auto settle = [&](std::size_t most, const auto& search_once) {
+            SearchSetup wanted = base_search;
+            for (std::size_t budget = static_cast<std::size_t>(constants::probe_budget.value);; budget *= static_cast<std::size_t>(constants::probe_growth.value)) {
+                wanted.budget = std::min(budget, most);
+                SearchResult result = search_once(wanted);
+                if (result.path || !result.exhausted || wanted.budget == most) return result;
+            }
+        };
+        if (on_plane && tap == base_board.taps.end()) {
+            const SearchResult dropped = settle(base_search.budget, [&](const SearchSetup& wanted) { return find_plane_drop(w, wanted, net, sources); });
+            if (dropped.path) return dropped.path->items;
         }
+        if (!goals.empty()) {
+            double nearest = std::numeric_limits<double>::max();
+            for (const std::size_t goal : goals)
+                for (const std::size_t source : sources) nearest = std::min(nearest, length_of(middle(base_board.fixed[source]), middle(base_board.fixed[goal])));
+            const std::size_t most = tap != base_board.taps.end()
+                ? base_search.budget
+                : std::max(static_cast<std::size_t>(constants::budget_floor.value),
+                           static_cast<std::size_t>(static_cast<double>(base_search.budget) * nearest / constants::budget_span.value));
+            const SearchResult result = settle(most, [&](const SearchSetup& wanted) { return find_path(w, wanted, net, sources, goals); });
+            if (result.path) return result.path->items;
+        }
+        return {};
     };
-    if (on_plane && tap == base_board.taps.end()) {
-        const SearchResult dropped = settle(search.budget, [&](const SearchSetup& wanted) { return find_plane_drop(base_world, wanted, net, sources); });
-        if (dropped.path) return dropped.path->items;
+    if (prefer_avoid != nullptr && !prefer_avoid->empty()) {
+        World scratch(base_board);
+        for (const Item& item : base_world.routed()) scratch.add(item);
+        const std::size_t soft_from = scratch.size();
+        for (const Item& item : *prefer_avoid)
+            if (item.net != net) scratch.add(item);
+        if (scratch.size() > soft_from) {
+            SearchSetup soft_search = search;
+            soft_search.soft_from = soft_from;
+            std::vector<Item> soft_path = run_witness_search(scratch, soft_search);
+            if (!soft_path.empty()) return soft_path;
+        }
     }
-    if (!goals.empty()) {
-        double nearest = std::numeric_limits<double>::max();
-        for (const std::size_t goal : goals)
-            for (const std::size_t source : sources) nearest = std::min(nearest, length_of(middle(base_board.fixed[source]), middle(base_board.fixed[goal])));
-        const std::size_t most = tap != base_board.taps.end()
-            ? search.budget
-            : std::max(static_cast<std::size_t>(constants::budget_floor.value),
-                       static_cast<std::size_t>(static_cast<double>(search.budget) * nearest / constants::budget_span.value));
-        const SearchResult result = settle(most, [&](const SearchSetup& wanted) { return find_path(base_world, wanted, net, sources, goals); });
-        if (result.path) return result.path->items;
-    }
-    return {};
+    return run_witness_search(base_world, search);
 }
 
 bool any_shut_still_blocked(const std::string& board_text, const JsonNode& project, const RunSetup& setup, const std::vector<ShutPad>& shut) {

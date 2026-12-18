@@ -2126,13 +2126,19 @@ std::vector<std::size_t> PourGuard::piercing_blockers(const Item& drilled, std::
         const std::size_t total_cells = picture.copper.size();
         const std::vector<std::size_t> drilled_cells = pierced_unblocked(pour, drilled);
         std::vector<const Judge*> active_judges;
+        std::vector<std::size_t> post_cut;
         const auto is_non_group_failing = [&](const Judge& judge) -> bool {
             if (judge.twin || judge.group.has_value()) return false;
             if (judge.flow < judge.need) return true;
             const std::size_t cross = count_crossing(pour, judge, drilled_cells);
             if (cross == 0 || judge.flow >= judge.need + cross) return false;
             const std::size_t wanted = cross - (judge.flow - judge.need);
-            return reroute_progressive(pour, judge, drilled_cells, wanted) < wanted;
+            std::vector<std::size_t> judge_cut;
+            if (reroute_progressive(pour, judge, drilled_cells, wanted, nullptr, nullptr, &judge_cut) < wanted) {
+                post_cut.insert(post_cut.end(), judge_cut.begin(), judge_cut.end());
+                return true;
+            }
+            return false;
         };
         for (const Judge& judge : pour.judges) {
             if (judge.twin) continue;
@@ -2165,23 +2171,29 @@ std::vector<std::size_t> PourGuard::piercing_blockers(const Item& drilled, std::
                 if (!mj.twin && mj.flow > 0) active_judges.push_back(&mj);
         }
         std::vector<std::uint8_t> cell_role(total_cells, 0);
-        const std::ptrdiff_t cols_diff = static_cast<std::ptrdiff_t>(cols);
-        const std::array<std::ptrdiff_t, step_x.size()> offsets{1, cols_diff, -1, -cols_diff};
-        for (const Judge* jp : active_judges) {
-            const Judge& j = *jp;
-            for (std::size_t at = 0; at < total_cells; ++at)
-                if (j.used[at]) cell_role[at] |= 1u;
-            for (const std::size_t at : j.neck) cell_role[at] |= 3u;
-            if (j.s_reachable.size() == total_cells) {
-                for (std::size_t at = 0; at < total_cells; ++at) {
-                    if (!picture.copper[at] || pour.blocked[at] > 0 || j.s_reachable[at] == 0) continue;
-                    const std::uint8_t mask = pour.sides[at];
-                    for (std::size_t s = 0; s < offsets.size(); ++s) {
-                        if (((mask >> s) & 1u) == 0) continue;
-                        const std::size_t nb = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + offsets[s]);
-                        if (picture.copper[nb] && pour.blocked[nb] == 0 && j.s_reachable[nb] == 0) {
-                            cell_role[at] |= 2u;
-                            cell_role[nb] |= 2u;
+        if (!post_cut.empty()) {
+            std::sort(post_cut.begin(), post_cut.end());
+            post_cut.erase(std::unique(post_cut.begin(), post_cut.end()), post_cut.end());
+            for (const std::size_t at : post_cut) cell_role[at] |= 3u;
+        } else {
+            const std::ptrdiff_t cols_diff = static_cast<std::ptrdiff_t>(cols);
+            const std::array<std::ptrdiff_t, step_x.size()> offsets{1, cols_diff, -1, -cols_diff};
+            for (const Judge* jp : active_judges) {
+                const Judge& j = *jp;
+                for (std::size_t at = 0; at < total_cells; ++at)
+                    if (j.used[at]) cell_role[at] |= 1u;
+                for (const std::size_t at : j.neck) cell_role[at] |= 3u;
+                if (j.s_reachable.size() == total_cells) {
+                    for (std::size_t at = 0; at < total_cells; ++at) {
+                        if (!picture.copper[at] || pour.blocked[at] > 0 || j.s_reachable[at] == 0) continue;
+                        const std::uint8_t mask = pour.sides[at];
+                        for (std::size_t s = 0; s < offsets.size(); ++s) {
+                            if (((mask >> s) & 1u) == 0) continue;
+                            const std::size_t nb = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + offsets[s]);
+                            if (picture.copper[nb] && pour.blocked[nb] == 0 && j.s_reachable[nb] == 0) {
+                                cell_role[at] |= 2u;
+                                cell_role[nb] |= 2u;
+                            }
                         }
                     }
                 }
@@ -3304,7 +3316,8 @@ std::size_t PourGuard::reroute_count(const Pour& pour, const Judge& judge, const
     return mended;
 }
 
-std::size_t PourGuard::reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, const Box* min_window, Box* actual_window) const {
+std::size_t PourGuard::reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, const Box* min_window, Box* actual_window, std::vector<std::size_t>* post_cut_cells) const {
+    if (post_cut_cells != nullptr) post_cut_cells->clear();
     if (actual_window != nullptr) {
         *actual_window = {0, 0, std::max<Nm>(0, pour.picture.columns - 1), std::max<Nm>(0, pour.picture.rows - 1)};
     }
@@ -3843,7 +3856,36 @@ std::size_t PourGuard::reroute_progressive(const Pour& pour, const Judge& judge,
                     }
                 }
             }
-            if (deepest == max_u32) break;
+            if (deepest == max_u32) {
+                if (post_cut_cells != nullptr) {
+                    post_cut_cells->clear();
+                    for (Nm gr = lr; gr <= hr; ++gr) {
+                        std::uint32_t u = loc_of(lc, gr);
+                        const std::size_t row_base = static_cast<std::size_t>(gr * columns);
+                        for (Nm gc = lc; gc <= hc; ++gc, ++u) {
+                            const std::size_t g = row_base + static_cast<std::size_t>(gc);
+                            if (!picture.copper[g]) continue;
+                            bool on_cut = (loc_state[u] & cell_used) != 0 &&
+                                          loc_level_stamp[u << 1] == epoch &&
+                                          loc_level_stamp[(u << 1) | 1u] != epoch;
+                            if (!on_cut) {
+                                const bool u_out = loc_level_stamp[(u << 1) | 1u] == epoch;
+                                const auto crosses_nb = [&](std::uint32_t nb, std::size_t g_nb) -> bool {
+                                    return picture.copper[g_nb] && u_out != (loc_level_stamp[nb << 1] == epoch);
+                                };
+                                if ((gc + 1 <= hc && crosses_nb(u + 1, g + 1)) ||
+                                    (gr + 1 <= hr && crosses_nb(u + static_cast<std::uint32_t>(span), g + static_cast<std::size_t>(columns))) ||
+                                    (gc > lc && crosses_nb(u - 1, g - 1)) ||
+                                    (gr > lr && crosses_nb(u - static_cast<std::uint32_t>(span), g - static_cast<std::size_t>(columns)))) {
+                                    on_cut = true;
+                                }
+                            }
+                            if (on_cut) post_cut_cells->push_back(g);
+                        }
+                    }
+                }
+                break;
+            }
             for (const auto& [start_u, src_slot] : loc_starts) {
                 if (mended >= max_wanted) break;
                 const std::uint32_t root = (start_u << 1) | 1u;
@@ -3958,6 +4000,7 @@ std::size_t PourGuard::reroute_progressive(const Pour& pour, const Judge& judge,
         }
         if (mended >= max_wanted || whole) break;
     }
+    if (post_cut_cells != nullptr && mended >= max_wanted) post_cut_cells->clear();
     return finish(mended);
 }
 

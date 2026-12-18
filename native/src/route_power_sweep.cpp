@@ -1178,20 +1178,22 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                 !run.ready->shut.empty() &&
                 (!run.tracks.copper.empty() || !run.tracks.sense.empty())) {
                 const Board base_board = loaded_board(base_planned, project, setup);
-                const std::vector<Item> base_held = run.tracks.held;
+                std::vector<Item> base_held = run.tracks.held;
                 RunSetup stub_setup = setup;
                 stub_setup.stop_after = RouteStage::stubs;
                 stub_setup.passes = 0;
                 stub_setup.tidy = false;
                 stub_setup.progress = {};
                 std::optional<World> witness_world;
-                const auto reset_witness_world = [&](const std::vector<Item>& items) {
+                const auto reset_witness_world = [&](const std::vector<Item>& rail_items, const std::vector<Item>& sense_items) {
                     witness_world.emplace(base_board);
                     route_all(*witness_world, stub_setup);
-                    for (const Item& item : items)
+                    for (const Item& item : rail_items)
+                        if (!witness_world->conflict(item)) witness_world->add(item);
+                    for (const Item& item : sense_items)
                         if (!witness_world->conflict(item)) witness_world->add(item);
                 };
-                reset_witness_world(base_held);
+                reset_witness_world(base_held, {});
                 const auto distinct_pad_owners = [&](const std::string& net_name) {
                     int target = no_net;
                     for (std::size_t index = 0; index < base_board.nets.size(); ++index)
@@ -1252,6 +1254,9 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                     return anchors;
                 };
                 const Nm reach = static_cast<Nm>(constants::keep_reach.value);
+                const Nm exit_reach = static_cast<Nm>(constants::witness_exit_reach.value);
+                const Nm via_reach = static_cast<Nm>(constants::witness_exit_via_reach.value);
+                const Nm tight_reach = static_cast<Nm>(constants::witness_exit_tight_reach.value);
                 const auto local_corridor = [&](const std::vector<Item>& group, const std::vector<Box>& anchors) {
                     std::vector<Item> kept;
                     for (const Item& item : group) {
@@ -1264,28 +1269,173 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                     if (kept.empty() && !group.empty()) kept.push_back(group.front());
                     return kept;
                 };
-                std::vector<Item> held_corridors = base_held;
-                std::vector<std::vector<Item>> witness_groups;
-                std::vector<std::vector<Box>> group_anchors;
+                const auto exit_prefix = [&](const std::vector<Item>& group, const Box& pad_box, Nm prefix_reach, Nm prefix_via_reach) {
+                    if (group.empty()) return std::vector<Item>{};
+                    const Box seed_box = layout::grown(pad_box, static_cast<Nm>(constants::stub_step.value));
+                    const Box reach_box = layout::grown(pad_box, prefix_reach);
+                    const Box via_box = layout::grown(pad_box, prefix_via_reach);
+                    const Shape pad_rect = rectangle(pad_box);
+                    const Point pad_center{(pad_box.x0 + pad_box.x1) / 2, (pad_box.y0 + pad_box.y1) / 2};
+                    const double reach_d = static_cast<double>(prefix_reach);
+                    const auto in_box = [](Point p, const Box& box) {
+                        return p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1;
+                    };
+                    const auto try_track = [&](const Item& item) -> std::optional<Item> {
+                        if (item.shape.count < 2) {
+                            if (in_box(item.shape.core[0], reach_box)) return item;
+                            return std::nullopt;
+                        }
+                        const Point p0 = item.shape.core[0];
+                        const Point p1 = item.shape.core[1];
+                        const Point mid{(p0.x + p1.x) / 2, (p0.y + p1.y) / 2};
+                        const double d0 = length_of(p0, pad_center);
+                        const double d1 = length_of(p1, pad_center);
+                        const bool zero_first = d0 <= d1;
+                        const Point near_pt = zero_first ? p0 : p1;
+                        const Point far_pt = zero_first ? p1 : p0;
+                        if (!in_box(mid, reach_box) && !in_box(near_pt, reach_box)) return std::nullopt;
+                        const double near_d = zero_first ? d0 : d1;
+                        const double far_d = zero_first ? d1 : d0;
+                        if (in_box(near_pt, reach_box) && near_d < reach_d && far_d > reach_d) {
+                            const double dx = static_cast<double>(far_pt.x - near_pt.x);
+                            const double dy = static_cast<double>(far_pt.y - near_pt.y);
+                            const double ax = static_cast<double>(near_pt.x - pad_center.x);
+                            const double ay = static_cast<double>(near_pt.y - pad_center.y);
+                            const double a = dx * dx + dy * dy;
+                            const double b = 2.0 * (ax * dx + ay * dy);
+                            const double c = ax * ax + ay * ay - reach_d * reach_d;
+                            const double disc = b * b - 4.0 * a * c;
+                            if (a > 0.0 && disc >= 0.0) {
+                                const double t = (-b + std::sqrt(disc)) / (2.0 * a);
+                                if (t > 0.0 && t < 1.0) {
+                                    const Point clipped_far{
+                                        near_pt.x + static_cast<Nm>(std::llround(t * dx)),
+                                        near_pt.y + static_cast<Nm>(std::llround(t * dy))};
+                                    if (clipped_far != near_pt) {
+                                        Item clipped = item;
+                                        clipped.shape = zero_first
+                                            ? capsule(p0, clipped_far, item.shape.radius)
+                                            : capsule(clipped_far, p1, item.shape.radius);
+                                        return clipped;
+                                    }
+                                }
+                            }
+                        }
+                        return item;
+                    };
+                    std::vector<char> visited(group.size(), 0);
+                    std::vector<std::size_t> queue;
+                    std::vector<Item> kept;
+                    const auto accept = [&](std::size_t idx) {
+                        const Item& item = group[idx];
+                        if (item.kind == ItemKind::via) {
+                            if (layout::overlaps(item.shape.bound(), via_box)) {
+                                visited[idx] = 1;
+                                kept.push_back(item);
+                            }
+                            return;
+                        }
+                        if (const std::optional<Item> kept_item = try_track(item)) {
+                            visited[idx] = 1;
+                            kept.push_back(*kept_item);
+                            queue.push_back(idx);
+                        }
+                    };
+                    for (std::size_t idx = 0; idx < group.size(); ++idx) {
+                        const Item& item = group[idx];
+                        if (touching(item.shape, pad_rect) || layout::overlaps(item.shape.bound(), seed_box)) accept(idx);
+                    }
+                    for (std::size_t head = 0; head < queue.size(); ++head) {
+                        const Item& cur = group[queue[head]];
+                        for (std::size_t next = 0; next < group.size(); ++next) {
+                            if (visited[next]) continue;
+                            const Item& cand = group[next];
+                            if (cur.first <= cand.last && cand.first <= cur.last && touching(cur.shape, cand.shape)) accept(next);
+                        }
+                    }
+                    return kept;
+                };
+                const auto is_sense_only = [](const ShutPad& shut) {
+                    if (shut.blockers.empty()) return false;
+                    bool has_sense = false;
+                    for (const std::string& blocker : shut.blockers) {
+                        if (blocker.find(planned_track) != std::string::npos) return false;
+                        if (blocker.find(planned_sense) != std::string::npos) has_sense = true;
+                    }
+                    return has_sense;
+                };
+                const auto same_items = [](const std::vector<Item>& a, const std::vector<Item>& b) {
+                    if (a.size() != b.size()) return false;
+                    for (std::size_t i = 0; i < a.size(); ++i) {
+                        if (a[i].kind != b[i].kind || a[i].net != b[i].net || a[i].first != b[i].first ||
+                            a[i].last != b[i].last || a[i].shape.count != b[i].shape.count ||
+                            a[i].shape.radius != b[i].shape.radius)
+                            return false;
+                        for (std::size_t c = 0; c < a[i].shape.count; ++c)
+                            if (a[i].shape.core[c] != b[i].shape.core[c]) return false;
+                    }
+                    return true;
+                };
+                struct WitnessGroup {
+                    std::vector<Item> items;
+                    std::vector<Box> anchors;
+                    bool apart = false;
+                    bool sense_only = false;
+                };
+                const auto trim_group = [&](const WitnessGroup& group, Nm non_apart_reach) {
+                    if (!group.apart && !group.items.empty()) {
+                        const Box pad_box = !group.anchors.empty() ? group.anchors.front() : group.items.front().shape.bound();
+                        std::vector<Item> kept = exit_prefix(group.items, pad_box, non_apart_reach, via_reach);
+                        if (!kept.empty()) return kept;
+                    }
+                    return local_corridor(group.items, group.anchors);
+                };
+                const auto log_shut_details = [&](std::size_t round_num, const std::string& phase, const Readiness& report) {
+                    for (const ShutPad& shut : report.shut) {
+                        std::ostringstream detail;
+                        detail << "[pour_rails] sweep " << sweep_index << " seed " << seed
+                               << " " << phase << " round " << round_num << " shut: pin=" << shut.pin
+                               << " net=" << shut.net << " apart=" << (shut.apart ? 1 : 0) << " blockers=[";
+                        for (std::size_t b = 0; b < shut.blockers.size(); ++b) {
+                            if (b > 0) detail << ", ";
+                            detail << shut.blockers[b];
+                        }
+                        detail << "]";
+                        log_line(detail.str());
+                    }
+                };
+                std::vector<Item> held_rail_corridors = base_held;
+                std::vector<Item> held_sense_corridors;
+                std::vector<WitnessGroup> witness_groups;
                 std::set<std::string> held_nets;
                 std::set<std::pair<std::string, std::string>> held_pins;
                 const auto rebuild_held = [&] {
-                    held_corridors = base_held;
-                    for (const std::vector<Item>& group : witness_groups)
-                        held_corridors.insert(held_corridors.end(), group.begin(), group.end());
-                    reset_witness_world(held_corridors);
+                    held_rail_corridors = base_held;
+                    held_sense_corridors.clear();
+                    for (const WitnessGroup& group : witness_groups) {
+                        std::vector<Item>& dst = group.sense_only ? held_sense_corridors : held_rail_corridors;
+                        dst.insert(dst.end(), group.items.begin(), group.items.end());
+                    }
+                    reset_witness_world(held_rail_corridors, held_sense_corridors);
                 };
                 Readiness cur_ready = *run.ready;
+                bool tried_bare_fallback = false;
                 const std::size_t limit = static_cast<std::size_t>(constants::drop_hold_rounds.value);
                 for (std::size_t round = 0; round < limit; ++round) {
                     std::size_t added_count = 0;
                     for (const ShutPad& shut : cur_ready.shut) {
                         if (held_pins.count({shut.net, shut.pin}) != 0) continue;
                         if (base_board.taps.count(shut.pin) == 0 && held_nets.count(shut.net) != 0 && distinct_pad_owners(shut.net) <= 2) continue;
-                        std::vector<Item> witness = shut_corridor_witness(base_board, *witness_world, setup, shut);
+                        const std::vector<Item>* prefer_avoid = shut.apart && !run.tracks.copper.empty() ? &run.tracks.copper : nullptr;
+                        std::vector<Item> witness = shut_corridor_witness(base_board, *witness_world, setup, shut, prefer_avoid);
                         if (witness.empty()) continue;
                         const std::vector<Box> anchors = anchors_for(shut, witness);
-                        std::vector<Item> compact = local_corridor(witness, anchors);
+                        std::vector<Item> compact;
+                        if (!shut.apart) {
+                            const Box pad_box = !anchors.empty() ? anchors.front() : witness.front().shape.bound();
+                            compact = exit_prefix(witness, pad_box, exit_reach, via_reach);
+                        }
+                        if (compact.empty()) compact = local_corridor(witness, anchors);
                         if (!compact.empty()) witness = std::move(compact);
                         const std::size_t mark = witness_world->mark();
                         bool witness_ok = true;
@@ -1300,29 +1450,33 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                             witness_world->rollback(mark);
                             continue;
                         }
+                        const bool sense_only = is_sense_only(shut);
                         held_pins.insert({shut.net, shut.pin});
                         held_nets.insert(shut.net);
-                        held_corridors.insert(held_corridors.end(), witness.begin(), witness.end());
-                        witness_groups.push_back(std::move(witness));
-                        group_anchors.push_back(anchors);
+                        std::vector<Item>& dst = sense_only ? held_sense_corridors : held_rail_corridors;
+                        dst.insert(dst.end(), witness.begin(), witness.end());
+                        witness_groups.push_back({std::move(witness), anchors, shut.apart, sense_only});
                         ++added_count;
                     }
                     {
                         std::ostringstream line;
                         line << "[pour_rails] sweep " << sweep_index << " seed " << seed
                              << " retry round " << (round + 1) << ": added=" << added_count
-                             << " groups=" << witness_groups.size() << " held_items=" << held_corridors.size();
+                             << " groups=" << witness_groups.size()
+                             << " rail_items=" << held_rail_corridors.size()
+                             << " sense_items=" << held_sense_corridors.size();
                         log_line(line.str());
                     }
                     if (added_count == 0) break;
-                    TrackLaying retry = lay_tracks(base_planned, project, setup, off, held_corridors);
+                    TrackLaying retry = lay_tracks(base_planned, project, setup, off, held_rail_corridors, held_sense_corridors);
                     retry.tried = true;
                     if (retry.refused != no_net) {
                         {
                             std::ostringstream line;
                             line << "[pour_rails] sweep " << sweep_index << " seed " << seed
                                  << " retry round " << (round + 1) << ": lay_tracks refused "
-                                 << named(retry.refused) << " (" << retry.why << "), held_items=" << held_corridors.size();
+                                 << named(retry.refused) << " (" << retry.why << "), rail_items=" << held_rail_corridors.size()
+                                 << " sense_items=" << held_sense_corridors.size();
                             log_line(line.str());
                         }
                         std::vector<Box> refused_boxes;
@@ -1337,29 +1491,23 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                             }
                             return false;
                         };
-                        std::vector<std::vector<Item>> trimmed_groups;
-                        std::vector<std::vector<Box>> trimmed_anchors;
+                        std::vector<WitnessGroup> trimmed_groups;
                         bool changed = false;
-                        for (std::size_t idx = 0; idx < witness_groups.size(); ++idx) {
-                            const std::vector<Item>& group = witness_groups[idx];
-                            const std::vector<Box>& anchors = group_anchors[idx];
-                            if (items_overlap_refused(group)) {
+                        for (const WitnessGroup& group : witness_groups) {
+                            if (items_overlap_refused(group.items)) {
                                 changed = true;
-                                std::vector<Item> kept = local_corridor(group, anchors);
-                                if (!kept.empty() && !items_overlap_refused(kept)) {
-                                    trimmed_groups.push_back(std::move(kept));
-                                    trimmed_anchors.push_back(anchors);
-                                }
+                                std::vector<Item> kept = trim_group(group, tight_reach);
+                                if (!kept.empty() && !items_overlap_refused(kept))
+                                    trimmed_groups.push_back({std::move(kept), group.anchors, group.apart, group.sense_only});
                             } else {
                                 trimmed_groups.push_back(group);
-                                trimmed_anchors.push_back(anchors);
                             }
                         }
                         if (!changed) {
-                            for (std::size_t idx = 0; idx < trimmed_groups.size(); ++idx) {
-                                std::vector<Item> kept = local_corridor(trimmed_groups[idx], trimmed_anchors[idx]);
-                                if (kept.size() != trimmed_groups[idx].size()) {
-                                    trimmed_groups[idx] = std::move(kept);
+                            for (WitnessGroup& group : trimmed_groups) {
+                                std::vector<Item> kept = trim_group(group, tight_reach);
+                                if (!same_items(kept, group.items)) {
+                                    group.items = std::move(kept);
                                     changed = true;
                                 }
                             }
@@ -1372,16 +1520,16 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                             break;
                         }
                         witness_groups = std::move(trimmed_groups);
-                        group_anchors = std::move(trimmed_anchors);
                         rebuild_held();
                         {
                             std::ostringstream line;
                             line << "[pour_rails] sweep " << sweep_index << " seed " << seed
                                  << " retry round " << (round + 1) << ": fallback retrying with groups="
-                                 << witness_groups.size() << " held_items=" << held_corridors.size();
+                                 << witness_groups.size() << " rail_items=" << held_rail_corridors.size()
+                                 << " sense_items=" << held_sense_corridors.size();
                             log_line(line.str());
                         }
-                        retry = lay_tracks(base_planned, project, setup, off, held_corridors);
+                        retry = lay_tracks(base_planned, project, setup, off, held_rail_corridors, held_sense_corridors);
                         retry.tried = true;
                         if (retry.refused != no_net) {
                             std::ostringstream line;
@@ -1427,12 +1575,59 @@ RailPours pour_rails(const std::string& board_text, const JsonNode& project, con
                              << " (" << retry_ready_dt << "s, pairs=" << retry_ready.pairs_seconds << "s, ways=" << retry_ready.ways_seconds << "s)";
                         log_line(line.str());
                     }
+                    if (!retry_ready.ready()) log_shut_details(round + 1, "retry", retry_ready);
                     if (retry_ready.ready() || retry_ready.findings() < run.ready->findings()) {
                         cur_ready = retry_ready;
                         run.tracks = std::move(retry);
                         run.planned = std::move(retry_planned);
                         run.ready = retry_ready;
                         run.trial.held = run.ready->ready();
+                    } else if (!tried_bare_fallback && (!base_held.empty() || !held_rail_corridors.empty() || !held_sense_corridors.empty())) {
+                        tried_bare_fallback = true;
+                        base_held.clear();
+                        for (WitnessGroup& group : witness_groups) {
+                            if (!group.apart) {
+                                std::vector<Item> trimmed = trim_group(group, tight_reach);
+                                if (!trimmed.empty()) group.items = std::move(trimmed);
+                            }
+                        }
+                        rebuild_held();
+                        {
+                            std::ostringstream line;
+                            line << "[pour_rails] sweep " << sweep_index << " seed " << seed
+                                 << " retry round " << (round + 1) << ": regression fallback with rail_items="
+                                 << held_rail_corridors.size() << " sense_items=" << held_sense_corridors.size();
+                            log_line(line.str());
+                        }
+                        TrackLaying fb_tracks = lay_tracks(base_planned, project, setup, off, held_rail_corridors, held_sense_corridors);
+                        fb_tracks.tried = true;
+                        if (fb_tracks.refused != no_net) break;
+                        std::string fb_planned = with_laid(base_planned, board, fb_tracks);
+                        if (!own_fault(bare_check, fb_planned, project, setup).empty()) break;
+                        if (any_shut_still_blocked(fb_planned, project, setup, cur_ready.shut)) break;
+                        const auto fb_judged_at = std::chrono::steady_clock::now();
+                        const Readiness fb_ready = route_ready(fb_planned, project, setup, ready_workers);
+                        const double fb_ready_dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - fb_judged_at).count();
+                        run.judging += fb_ready_dt;
+                        {
+                            std::ostringstream line;
+                            line << std::fixed << std::setprecision(1)
+                                 << "[pour_rails] sweep " << sweep_index << " seed " << seed
+                                 << ": route_ready round " << (round + 1) << " bare-fallback "
+                                 << (fb_ready.ready() ? std::string("PASS") : "FAIL(" + std::to_string(fb_ready.findings()) + ")")
+                                 << " (" << fb_ready_dt << "s, pairs=" << fb_ready.pairs_seconds << "s, ways=" << fb_ready.ways_seconds << "s)";
+                            log_line(line.str());
+                        }
+                        if (!fb_ready.ready()) log_shut_details(round + 1, "bare-fallback", fb_ready);
+                        if (fb_ready.ready() || fb_ready.findings() < run.ready->findings()) {
+                            cur_ready = fb_ready;
+                            run.tracks = std::move(fb_tracks);
+                            run.planned = std::move(fb_planned);
+                            run.ready = fb_ready;
+                            run.trial.held = run.ready->ready();
+                        } else {
+                            break;
+                        }
                     } else {
                         break;
                     }

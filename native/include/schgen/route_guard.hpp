@@ -36,7 +36,7 @@ inline constexpr NamedConstant parallel_digest_cuts_cap{"parallel_digest_cuts_ca
     "maximum combined cut-digest verdicts cached across parallel power pours"};
 inline constexpr NamedConstant pour_pierce_blocker_cap{"pour_pierce_blocker_cap", 8, "vias", "policy",
     "maximum nearest movable foreign piercing vias returned by PourGuard::piercing_blockers for a rejected via site"};
-inline constexpr NamedConstant pour_pierce_same_cap{"pour_pierce_same_cap", 2, "vias", "policy",
+inline constexpr NamedConstant pour_pierce_same_cap{"pour_pierce_same_cap", 8, "vias", "policy",
     "maximum same-net piercing via blockers appended after foreign piercing blockers"};
 inline constexpr NamedConstant gang_subset_min{"gang_subset_min", 6, "holes", "policy",
     "Minimum gang size to run monotonicity subset pre-filter"};
@@ -309,7 +309,7 @@ private:
     void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
     std::size_t count_crossing(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells) const;
     std::size_t reroute_count(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, std::size_t widths, bool& whole) const;
-    std::size_t reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, const Box* min_window = nullptr, Box* actual_window = nullptr) const;
+    std::size_t reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, const Box* min_window = nullptr, Box* actual_window = nullptr, std::vector<std::size_t>* post_cut_cells = nullptr) const;
     void cut(const Pour& pour, Judge& judge) const;
     void label(Judge& judge) const;
     void augment(const Pour& pour, Judge& judge, std::size_t goal) const;

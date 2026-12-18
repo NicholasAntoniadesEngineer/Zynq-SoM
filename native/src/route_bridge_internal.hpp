@@ -51,10 +51,13 @@ PreSensed build_pre_sensed(const std::string& planned, const JsonNode& project, 
 std::string own_fault(const CheckReport& bare, const std::string& handed, const JsonNode& project, const RunSetup& setup);
 std::string with_laid(const std::string& planned, const Board& board, const TrackLaying& laying);
 TrackLaying laid_in_order(const std::string& planned, const Board& board, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, std::set<int>& leading,
-                          const PreSensed* pre_sensed = nullptr);
-TrackLaying lay_tracks_with(const std::string& planned, const Board& board, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held);
-TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held = {});
-std::vector<Item> shut_corridor_witness(const Board& base_board, const World& base_world, const RunSetup& setup, const ShutPad& shut);
+                          const PreSensed* pre_sensed = nullptr, const std::vector<Item>& extra_held_senses = {});
+TrackLaying lay_tracks_with(const std::string& planned, const Board& board, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held,
+                            const std::vector<Item>& extra_held_senses = {});
+TrackLaying lay_tracks(const std::string& planned, const JsonNode& project, const RunSetup& setup, const std::map<int, TrackedRail>& off, const std::vector<Item>& extra_held = {},
+                       const std::vector<Item>& extra_held_senses = {});
+std::vector<Item> shut_corridor_witness(const Board& base_board, const World& base_world, const RunSetup& setup, const ShutPad& shut,
+                                        const std::vector<Item>* prefer_avoid = nullptr);
 bool any_shut_still_blocked(const std::string& board_text, const JsonNode& project, const RunSetup& setup, const std::vector<ShutPad>& shut);
 
 }

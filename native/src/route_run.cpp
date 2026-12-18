@@ -2327,20 +2327,42 @@ RunReport route_all(World& world, const RunSetup& stated) {
                         SearchResult through = find_plane_drop(world, soft, open.job.net, from);
                         report.opened += through.opened;
                         const std::vector<std::size_t> drop_blockers = through.blockers;
-                        const auto collect_self_pierce = [&](const std::vector<std::size_t>& src) {
-                            std::vector<std::size_t> vias;
+                        const auto collect_self_pierce = [&](const std::vector<std::size_t>& src, std::size_t cap) {
+                            struct SelfPierceCand {
+                                double alt_dist = std::numeric_limits<double>::infinity();
+                                std::size_t rank = 0;
+                                std::size_t id = 0;
+                            };
+                            std::vector<SelfPierceCand> cands;
+                            std::vector<std::size_t> seen_ids;
+                            std::vector<std::pair<std::size_t, Point>> alt_vias;
+                            bool alt_vias_ready = false;
+                            const auto ensure_alt_vias = [&]() {
+                                if (alt_vias_ready) return;
+                                alt_vias_ready = true;
+                                for (const std::size_t ov : open.items) {
+                                    if (world.present(ov) && world.item(ov).kind == ItemKind::via)
+                                        alt_vias.emplace_back(ov, drill_center(world.item(ov)));
+                                }
+                                for (std::size_t ov = 0; ov < fixed; ++ov) {
+                                    if (!world.present(ov)) continue;
+                                    const Item& oit = world.item(ov);
+                                    if (oit.net == open.job.net && (oit.kind == ItemKind::via || oit.drill > 0))
+                                        alt_vias.emplace_back(ov, drill_center(oit));
+                                }
+                            };
                             const NetClass& open_nc = board.rules.classes[board.nets[static_cast<std::size_t>(open.job.net)].net_class];
                             const Nm open_drill = board.rules.vias[open_nc.via].drill;
-                            const std::size_t self_pierce_cap = std::size_t{1};
-                            for (const std::size_t id : src) {
-                                if (vias.size() >= self_pierce_cap) break;
+                            for (std::size_t src_idx = 0; src_idx < src.size(); ++src_idx) {
+                                const std::size_t id = src[src_idx];
                                 if (id < fixed || !world.present(id)) continue;
                                 const Item& item = world.item(id);
                                 if (item.net != open.job.net || item.kind != ItemKind::via) continue;
                                 if (std::binary_search(held.search.firm.begin(), held.search.firm.end(), id)) continue;
-                                if (std::find(vias.begin(), vias.end(), id) != vias.end()) continue;
+                                if (std::find(seen_ids.begin(), seen_ids.end(), id) != seen_ids.end()) continue;
                                 bool has_movable_owner = false;
                                 bool has_protected_owner = false;
+                                std::vector<std::size_t> owners;
                                 for (std::size_t other_term = 0; other_term < open.drops.size(); ++other_term) {
                                     if (other_term >= open.done.size() || !open.done[other_term]) continue;
                                     if (std::find(open.drops[other_term].begin(), open.drops[other_term].end(), id) == open.drops[other_term].end()) continue;
@@ -2353,16 +2375,39 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                         break;
                                     }
                                     has_movable_owner = true;
+                                    owners.push_back(other_term);
                                 }
-                                if (has_movable_owner && !has_protected_owner) vias.push_back(id);
+                                if (!has_movable_owner || has_protected_owner) continue;
+                                seen_ids.push_back(id);
+                                ensure_alt_vias();
+                                double worst_alt = 0.0;
+                                for (const std::size_t t : owners) {
+                                    double best_t = std::numeric_limits<double>::infinity();
+                                    const Point t_ctr = open.job.terminals[t].centre;
+                                    for (const auto& [ov, o_pos] : alt_vias) {
+                                        if (ov == id) continue;
+                                        if (std::find(open.drops[t].begin(), open.drops[t].end(), ov) != open.drops[t].end()) continue;
+                                        best_t = std::min(best_t, length_of(t_ctr, o_pos));
+                                    }
+                                    worst_alt = std::max(worst_alt, best_t);
+                                }
+                                cands.push_back({worst_alt, src_idx, id});
                             }
+                            std::sort(cands.begin(), cands.end(), [](const SelfPierceCand& a, const SelfPierceCand& b) {
+                                return std::tie(a.alt_dist, a.rank, a.id) < std::tie(b.alt_dist, b.rank, b.id);
+                            });
+                            std::vector<std::size_t> vias;
+                            const std::size_t take_count = std::min(cap, cands.size());
+                            vias.reserve(take_count);
+                            for (std::size_t i = 0; i < take_count; ++i) vias.push_back(cands[i].id);
                             return vias;
                         };
                         leaning = false;
                         std::vector<std::size_t> tree;
                         if (!through.path) {
                             if (term_self_pierce[pin] < static_cast<std::size_t>(constants::self_pierce_term_cap.value)) {
-                                self_pierce_vias = collect_self_pierce(drop_blockers);
+                                const std::size_t cap = term_self_pierce[pin] == 0 ? std::size_t{1} : std::size_t{2};
+                                self_pierce_vias = collect_self_pierce(drop_blockers, cap);
                                 if (!self_pierce_vias.empty()) ++term_self_pierce[pin];
                             }
                             if (self_pierce_vias.empty()) {
@@ -2448,7 +2493,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                 std::sort(ranked.begin(), ranked.end());
                                 for (std::size_t slot = 0; slot < ranked.size() && crossing.size() < static_cast<std::size_t>(constants::rip_nets.value); ++slot) take(ranked[slot].second);
                                 if (crossing.empty() && term_self_pierce[pin] < static_cast<std::size_t>(constants::self_pierce_term_cap.value)) {
-                                    self_pierce_vias = collect_self_pierce(through.blockers);
+                                    const std::size_t cap = term_self_pierce[pin] == 0 ? std::size_t{1} : std::size_t{2};
+                                    self_pierce_vias = collect_self_pierce(through.blockers, cap);
                                     if (!self_pierce_vias.empty()) ++term_self_pierce[pin];
                                 }
                             }

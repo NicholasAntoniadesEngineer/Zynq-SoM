@@ -32,13 +32,15 @@ constexpr NamedConstant pierce_cache_cap{"pierce_cache_cap", 65536, "entries", "
     "maximum single and gang via pierce verdicts retained in the thread-local flat arena"};
 constexpr NamedConstant linear_gang_max{"linear_gang_max", 3, "vias", "policy",
     "largest via-gang count laid as a 1xN line with orthogonal Nx1 alternate so it aligns with power-pour flow"};
-constexpr NamedConstant pour_blocker_site_cap{"pour_blocker_site_cap", 4, "sites", "policy",
+constexpr NamedConstant pour_blocker_site_cap{"pour_blocker_site_cap", 12, "sites", "policy",
     "maximum copper-clear PourGuard-rejected sites sampled for foreign piercing-via blockers during find_plane_drop"};
+constexpr NamedConstant pour_blocker_site_spacing{"pour_blocker_site_spacing", 800000, "nm", "policy",
+    "minimum distance between sampled PourGuard-rejected sites in find_plane_drop"};
 constexpr NamedConstant deferred_pour_site_cap{"deferred_pour_site_cap", 8, "sites", "policy",
     "maximum PourGuard-rejected via sites retained for deferred blocker attribution on failed soft searches"};
 constexpr NamedConstant gang_anchor_tol{"gang_anchor_tol", 1000, "nm", "geometry",
     "distance tolerance within which minimum-distance non-zero gang offsets are treated as tied when selecting a single anchor spoke"};
-[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track, pair_pierce_cache_cap, pierce_cache_cap, linear_gang_max, pour_blocker_site_cap, deferred_pour_site_cap, gang_anchor_tol};
+[[maybe_unused]] constexpr std::array route_search_local_registry{ep_vip_min_span, pair_via_reversal_penalty, single_via_reversal_penalty, pair_via_flip_extra_turns, bulk_loaded_min_track, pair_pierce_cache_cap, pierce_cache_cap, linear_gang_max, pour_blocker_site_cap, pour_blocker_site_spacing, deferred_pour_site_cap, gang_anchor_tol};
 }
 
 CongestionMap::CongestionMap(const Board& board, Nm pitch) : box(board.outline), cell(std::max<Nm>(1, pitch)), layers(board.rules.layers.size()) {
@@ -1380,7 +1382,10 @@ public:
         }
         if (spine_via_ == 0 && !pierces_safely_cached(probe)) {
             if (setup_.need_blockers && setup_.soft_from > 0 && found.empty() &&
-                deferred_pour_sites_.size() < static_cast<std::size_t>(deferred_pour_site_cap.value)) {
+                deferred_pour_sites_.size() < static_cast<std::size_t>(deferred_pour_site_cap.value) &&
+                std::none_of(deferred_pour_sites_.begin(), deferred_pour_sites_.end(), [&](const Item& prev) {
+                    return length_of(prev.shape.core[0], probe.shape.core[0]) < pour_blocker_site_spacing.value;
+                })) {
                 deferred_pour_sites_.push_back(probe);
             }
             return 0;
@@ -4426,6 +4431,7 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
     std::unordered_set<SiteKey, SiteKeyHash> failed_geom, failed_pour;
     std::vector<std::size_t> pour_blockers;
     std::unordered_set<std::size_t> pour_blocker_seen;
+    std::vector<Point> pour_blocker_pts;
     std::size_t pour_blocker_sites = 0;
     const std::size_t pour_site_cap = static_cast<std::size_t>(pour_blocker_site_cap.value);
     const int effective_net = net_carries_plane(board, net) ? net : no_net;
@@ -4483,7 +4489,11 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
                         break;
                     }
                 }
-                if (copper_clear && !has_same_drill()) {
+                if (copper_clear && !has_same_drill() &&
+                    std::none_of(pour_blocker_pts.begin(), pour_blocker_pts.end(), [&](Point pt) {
+                        return length_of(pt, probe.shape.core[0]) < pour_blocker_site_spacing.value;
+                    })) {
+                    pour_blocker_pts.push_back(probe.shape.core[0]);
                     ++pour_blocker_sites;
                     for (const std::size_t id : world.pour_pierce_blockers(probe, setup.soft_from, setup.firm)) {
                         if (pour_blocker_seen.insert(id).second) pour_blockers.push_back(id);
