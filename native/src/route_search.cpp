@@ -4497,15 +4497,11 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
             if (auto found = run_pass(true, vip_inset, true)) return *found;
         }
     }
-    const auto has_movable_blocker = [&]() -> bool {
-        if (setup.soft_from == 0) return !result.blockers.empty();
-        for (const std::size_t id : result.blockers) {
-            if (id >= setup.soft_from && !std::binary_search(setup.firm.begin(), setup.firm.end(), id)) return true;
+    if (!pour_blockers.empty()) {
+        std::unordered_set<std::size_t> existing_blockers(result.blockers.begin(), result.blockers.end());
+        for (const std::size_t id : pour_blockers) {
+            if (existing_blockers.insert(id).second) result.blockers.push_back(id);
         }
-        return false;
-    };
-    if (!has_movable_blocker() && !pour_blockers.empty()) {
-        result.blockers.insert(result.blockers.end(), pour_blockers.begin(), pour_blockers.end());
     }
     result.note = tried > 0 ? "no way to any of the " + std::to_string(tried) + " nearest places for a via to its plane"
                             : "no place for a via to its plane within " + std::to_string(layout::to_mm(reach)) + " mm" + (refused.empty() ? "" : ", " + refused + " (" + std::to_string(layout::to_mm(static_cast<Nm>(refused_at))) + " mm away)");

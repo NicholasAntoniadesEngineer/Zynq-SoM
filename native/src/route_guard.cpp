@@ -1157,6 +1157,7 @@ void PourGuard::refresh(Pour& pour) const {
         parallel_block_safe_.clear();
         parallel_group_verdicts_.clear();
         parallel_digest_cuts_.clear();
+        parallel_reject_cores_.clear();
     }
 }
 
@@ -1540,24 +1541,41 @@ bool PourGuard::admits_group(const std::vector<Item>& holes) const {
                              std::to_string(layout::to_mm(c.y)) + " differs from the verdict judged again");
         return kept;
     };
-    parallel_group_key_scratch_.holes.clear();
-    for (const Item& hole : holes) {
-        if (!drilled_item(hole)) continue;
-        ParallelHoleKey hk;
-        hk.count = static_cast<std::int64_t>(hole.shape.count);
-        for (std::uint8_t k = 0; k < hole.shape.count; ++k) hk.core[k] = hole.shape.core[k];
-        hk.radius = hole.shape.radius;
-        hk.first = static_cast<std::int64_t>(hole.first);
-        hk.last = static_cast<std::int64_t>(hole.last);
-        hk.net = static_cast<std::int64_t>(parallel_nets_.count(hole.net) != 0 ? hole.net : no_net);
-        parallel_group_key_scratch_.holes.push_back(hk);
-    }
-    std::sort(parallel_group_key_scratch_.holes.begin(), parallel_group_key_scratch_.holes.end());
-    parallel_group_key_scratch_.holes.erase(std::unique(parallel_group_key_scratch_.holes.begin(), parallel_group_key_scratch_.holes.end()),
-                                            parallel_group_key_scratch_.holes.end());
-    parallel_group_key_scratch_.hash = std::hash<std::string_view>{}(
-        std::string_view(reinterpret_cast<const char*>(parallel_group_key_scratch_.holes.data()),
-                         parallel_group_key_scratch_.holes.size() * sizeof(ParallelHoleKey)));
+    const auto fill_group_key = [&](const std::vector<Item>& group_holes, ParallelGroupKey& key) {
+        key.holes.clear();
+        for (const Item& hole : group_holes) {
+            if (!drilled_item(hole)) continue;
+            ParallelHoleKey hk;
+            hk.count = static_cast<std::int64_t>(hole.shape.count);
+            for (std::uint8_t k = 0; k < hole.shape.count; ++k) hk.core[k] = hole.shape.core[k];
+            hk.radius = hole.shape.radius;
+            hk.first = static_cast<std::int64_t>(hole.first);
+            hk.last = static_cast<std::int64_t>(hole.last);
+            hk.net = static_cast<std::int64_t>(parallel_nets_.count(hole.net) != 0 ? hole.net : no_net);
+            key.holes.push_back(hk);
+        }
+        std::sort(key.holes.begin(), key.holes.end());
+        key.holes.erase(std::unique(key.holes.begin(), key.holes.end()), key.holes.end());
+        key.hash = std::hash<std::string_view>{}(
+            std::string_view(reinterpret_cast<const char*>(key.holes.data()),
+                             key.holes.size() * sizeof(ParallelHoleKey)));
+    };
+    const auto combined_digest = [&](const std::vector<std::vector<std::size_t>>& pour_cells, std::uint32_t& total_count) -> CutDigest {
+        std::uint64_t h1 = splitmix_gamma.value;
+        std::uint64_t h2 = splitmix_second.value;
+        total_count = 0;
+        for (std::size_t ti = 0; ti < touched_pours.size(); ++ti) {
+            const std::vector<std::size_t>& cells = pour_cells[ti];
+            if (cells.empty()) continue;
+            const CutDigest pd = digest_of(cells);
+            const std::uint64_t p_tag = static_cast<std::uint64_t>(touched_pours[ti]);
+            h1 = splitmix(h1 ^ pd.h1 ^ (p_tag * splitmix_first.value) ^ static_cast<std::uint64_t>(pd.count));
+            h2 = splitmix(h2 + pd.h2 + (p_tag ^ splitmix_gamma.value) + static_cast<std::uint64_t>(pd.count));
+            total_count += pd.count;
+        }
+        return {h1, h2, total_count};
+    };
+    fill_group_key(holes, parallel_group_key_scratch_);
     const auto found = parallel_group_verdicts_.find(parallel_group_key_scratch_);
     if (found != parallel_group_verdicts_.end()) return check_parallel_group(found->second);
     const int cache_net = (same_net && parallel_nets_.count(common_net) != 0) ? common_net : no_net;
@@ -1577,22 +1595,12 @@ bool PourGuard::admits_group(const std::vector<Item>& holes) const {
         if (safe) return check_parallel_group(true);
     }
     scratch_.group_pour_cells.resize(touched_pours.size());
-    std::uint64_t h1 = splitmix_gamma.value;
-    std::uint64_t h2 = splitmix_second.value;
-    std::uint32_t total_count = 0;
     for (std::size_t ti = 0; ti < touched_pours.size(); ++ti) {
-        const Pour& pour = pours_[touched_pours[ti]];
-        std::vector<std::size_t>& cells = scratch_.group_pour_cells[ti];
-        fill_pierced_unblocked_group(pour, holes, cells);
-        if (cells.empty()) continue;
-        const CutDigest pd = digest_of(cells);
-        const std::uint64_t p_tag = static_cast<std::uint64_t>(touched_pours[ti]);
-        h1 = splitmix(h1 ^ pd.h1 ^ (p_tag * splitmix_first.value) ^ static_cast<std::uint64_t>(pd.count));
-        h2 = splitmix(h2 + pd.h2 + (p_tag ^ splitmix_gamma.value) + static_cast<std::uint64_t>(pd.count));
-        total_count += pd.count;
+        fill_pierced_unblocked_group(pours_[touched_pours[ti]], holes, scratch_.group_pour_cells[ti]);
     }
+    std::uint32_t total_count = 0;
+    const CutDigest digest = combined_digest(scratch_.group_pour_cells, total_count);
     if (total_count == 0) return check_parallel_group(true);
-    const CutDigest digest{h1, h2, total_count};
     const auto digest_found = parallel_digest_cuts_.find(digest);
     if (digest_found != parallel_digest_cuts_.end()) return check_parallel_group(digest_found->second);
     std::size_t zero_ti = 0;
@@ -1627,16 +1635,293 @@ bool PourGuard::admits_group(const std::vector<Item>& holes) const {
             }
         }
         if (!single_rejected) {
+            std::vector<Box> curr_windows(touched_pours.size());
+            for (std::size_t ti = 0; ti < touched_pours.size(); ++ti) {
+                curr_windows[ti] = far_window_of(pours_[touched_pours[ti]], scratch_.group_pour_cells[ti]);
+            }
+            const auto window_covers = [](const Box& outer, const Box& inner) -> bool {
+                return outer.x0 <= inner.x0 && outer.y0 <= inner.y0 && outer.x1 >= inner.x1 && outer.y1 >= inner.y1;
+            };
+            const auto hits_reject_core = [&]() -> bool {
+                for (std::size_t ci = parallel_reject_cores_.size(); ci-- > 0;) {
+                    const ParallelRejectCore& entry = parallel_reject_cores_[ci];
+                    if (entry.pours.size() > touched_pours.size()) continue;
+                    std::size_t ti = 0;
+                    bool matched = true;
+                    for (std::size_t ei = 0; ei < entry.pours.size(); ++ei) {
+                        while (ti < touched_pours.size() && touched_pours[ti] < entry.pours[ei]) ++ti;
+                        if (ti == touched_pours.size() || touched_pours[ti] != entry.pours[ei]) {
+                            matched = false;
+                            break;
+                        }
+                        if (!window_covers(entry.windows[ei], curr_windows[ti])) {
+                            matched = false;
+                            break;
+                        }
+                        if (entry.cells[ei].size() > scratch_.group_pour_cells[ti].size() ||
+                            !std::includes(scratch_.group_pour_cells[ti].begin(), scratch_.group_pour_cells[ti].end(),
+                                           entry.cells[ei].begin(), entry.cells[ei].end())) {
+                            matched = false;
+                            break;
+                        }
+                    }
+                    if (matched) return true;
+                }
+                return false;
+            };
+            const auto cache_eroded_or_exact = [&](const std::vector<std::vector<std::size_t>>& base_cells, const std::vector<Box>& base_used_windows) {
+                std::vector<std::vector<std::size_t>> eroded_cells(touched_pours.size());
+                bool any_eroded = false;
+                for (std::size_t ti = 0; ti < touched_pours.size(); ++ti) {
+                    eroded_cells[ti] = erode_cells_8(pours_[touched_pours[ti]], base_cells[ti]);
+                    if (!eroded_cells[ti].empty()) any_eroded = true;
+                }
+                if (any_eroded) {
+                    std::vector<Box> pad_min_windows(pours_.size());
+                    const Nm pad = static_cast<Nm>(constants::gang_reject_erode_pad.value);
+                    for (std::size_t ti = 0; ti < touched_pours.size(); ++ti) {
+                        const Pour& pour = pours_[touched_pours[ti]];
+                        const Box& cw = curr_windows[ti];
+                        pad_min_windows[touched_pours[ti]] = {
+                            std::max<Nm>(0, cw.x0 - pad),
+                            std::max<Nm>(0, cw.y0 - pad),
+                            std::min(pour.picture.columns - 1, cw.x1 + pad),
+                            std::min(pour.picture.rows - 1, cw.y1 + pad)
+                        };
+                    }
+                    std::vector<Box> eroded_used_windows;
+                    std::size_t eti = 0;
+                    if (!keeps_parallel_with(touched_pours, touched_groups,
+                                             [&](const Pour&) { return eroded_cells[eti++]; },
+                                             nullptr, &pad_min_windows, &eroded_used_windows)) {
+                        std::vector<Box> compact_wins;
+                        compact_wins.reserve(touched_pours.size());
+                        for (const std::size_t pour_idx : touched_pours) compact_wins.push_back(eroded_used_windows[pour_idx]);
+                        record_parallel_reject_core(touched_pours, std::move(eroded_cells), std::move(compact_wins));
+                        return;
+                    }
+                }
+                std::vector<Box> compact_wins;
+                compact_wins.reserve(touched_pours.size());
+                for (const std::size_t pour_idx : touched_pours) compact_wins.push_back(base_used_windows[pour_idx]);
+                record_parallel_reject_core(touched_pours, base_cells, std::move(compact_wins));
+            };
+            const auto cache_full_verdict = [&](bool verdict) {
+                if (parallel_digest_cuts_.size() < static_cast<std::size_t>(constants::parallel_digest_cuts_cap.value))
+                    parallel_digest_cuts_.emplace(digest, verdict);
+                parallel_group_verdicts_.emplace(parallel_group_key_scratch_, verdict);
+            };
+            if (hits_reject_core()) {
+                cache_full_verdict(false);
+                return check_parallel_group(false);
+            }
+            if (holes.size() >= static_cast<std::size_t>(constants::gang_subset_min.value)) {
+                const std::size_t target = static_cast<std::size_t>(constants::gang_subset_target.value);
+                std::size_t idx_min_x = holes.size(), idx_max_x = holes.size(), idx_min_y = holes.size(), idx_max_y = holes.size(), idx_ctr = holes.size();
+                Nm min_bx = std::numeric_limits<Nm>::max(), max_bx = std::numeric_limits<Nm>::min();
+                Nm min_by = std::numeric_limits<Nm>::max(), max_by = std::numeric_limits<Nm>::min();
+                __int128 best_ctr_d2 = std::numeric_limits<__int128>::max();
+                for (std::size_t i = 0; i < holes.size(); ++i) {
+                    if (!drilled_item(holes[i])) continue;
+                    const Box b = holes[i].shape.bound();
+                    if (b.x0 < min_bx) {
+                        min_bx = b.x0;
+                        idx_min_x = i;
+                    }
+                    if (b.x1 > max_bx) {
+                        max_bx = b.x1;
+                        idx_max_x = i;
+                    }
+                    if (b.y0 < min_by) {
+                        min_by = b.y0;
+                        idx_min_y = i;
+                    }
+                    if (b.y1 > max_by) {
+                        max_by = b.y1;
+                        idx_max_y = i;
+                    }
+                    const Point hc = drill_center(holes[i]);
+                    const __int128 dx = static_cast<__int128>(hc.x) - static_cast<__int128>(c.x);
+                    const __int128 dy = static_cast<__int128>(hc.y) - static_cast<__int128>(c.y);
+                    const __int128 d2 = dx * dx + dy * dy;
+                    if (d2 < best_ctr_d2) {
+                        best_ctr_d2 = d2;
+                        idx_ctr = i;
+                    }
+                }
+                std::vector<std::size_t> sub_indices;
+                for (const std::size_t idx : {idx_min_x, idx_max_x, idx_min_y, idx_max_y, idx_ctr}) {
+                    if (idx < holes.size() && sub_indices.size() < target &&
+                        std::find(sub_indices.begin(), sub_indices.end(), idx) == sub_indices.end()) {
+                        sub_indices.push_back(idx);
+                    }
+                }
+                if (!sub_indices.empty() && sub_indices.size() < holes.size()) {
+                    std::vector<Item> sub;
+                    sub.reserve(sub_indices.size());
+                    for (const std::size_t idx : sub_indices) sub.push_back(holes[idx]);
+                    bool same_touched = true;
+                    for (const std::size_t pour_idx : touched_pours) {
+                        const Pour& pour = pours_[pour_idx];
+                        bool hit = false;
+                        for (const Item& sh : sub) {
+                            if (touches(pour, sh)) {
+                                hit = true;
+                                break;
+                            }
+                        }
+                        if (!hit) {
+                            same_touched = false;
+                            break;
+                        }
+                    }
+                    if (same_touched) {
+                        ParallelGroupKey sub_key;
+                        fill_group_key(sub, sub_key);
+                        std::vector<std::vector<std::size_t>> sub_cells(touched_pours.size());
+                        for (std::size_t ti = 0; ti < touched_pours.size(); ++ti) {
+                            fill_pierced_unblocked_group(pours_[touched_pours[ti]], sub, sub_cells[ti]);
+                        }
+                        std::vector<Box> sub_windows(touched_pours.size());
+                        bool sub_windows_cover = true;
+                        for (std::size_t ti = 0; ti < touched_pours.size(); ++ti) {
+                            sub_windows[ti] = far_window_of(pours_[touched_pours[ti]], sub_cells[ti]);
+                            if (!window_covers(sub_windows[ti], curr_windows[ti])) sub_windows_cover = false;
+                        }
+                        std::uint32_t sub_total_count = 0;
+                        const CutDigest sub_digest = combined_digest(sub_cells, sub_total_count);
+                        bool sub_resolved = false;
+                        bool sub_kept = true;
+                        if (sub_total_count == 0) {
+                            sub_resolved = true;
+                            sub_kept = true;
+                        } else if (sub_windows_cover) {
+                            const auto sub_v = parallel_group_verdicts_.find(sub_key);
+                            if (sub_v != parallel_group_verdicts_.end()) {
+                                sub_resolved = true;
+                                sub_kept = sub_v->second;
+                            } else {
+                                const auto sub_d = parallel_digest_cuts_.find(sub_digest);
+                                if (sub_d != parallel_digest_cuts_.end()) {
+                                    sub_resolved = true;
+                                    sub_kept = sub_d->second;
+                                    parallel_group_verdicts_.emplace(sub_key, sub_kept);
+                                }
+                            }
+                        }
+                        std::vector<Box> sub_used_windows;
+                        if (!sub_resolved) {
+                            std::size_t sub_zero_ti = 0;
+                            if (parallel_zero_reroute_with(touched_pours, touched_groups, [&](const Pour&) { return sub_cells[sub_zero_ti++]; })) {
+                                sub_kept = true;
+                                if (sub_windows_cover) {
+                                    if (parallel_digest_cuts_.size() < static_cast<std::size_t>(constants::parallel_digest_cuts_cap.value))
+                                        parallel_digest_cuts_.emplace(sub_digest, true);
+                                    parallel_group_verdicts_.emplace(sub_key, true);
+                                }
+                            } else {
+                                std::vector<Box> min_wins_by_pour;
+                                const std::vector<Box>* min_wins_ptr = nullptr;
+                                if (!sub_windows_cover) {
+                                    min_wins_by_pour.resize(pours_.size());
+                                    for (std::size_t ti = 0; ti < touched_pours.size(); ++ti) min_wins_by_pour[touched_pours[ti]] = curr_windows[ti];
+                                    min_wins_ptr = &min_wins_by_pour;
+                                }
+                                std::size_t sub_keep_ti = 0;
+                                sub_kept = keeps_parallel_with(touched_pours, touched_groups, [&](const Pour&) { return sub_cells[sub_keep_ti++]; },
+                                                               nullptr, min_wins_ptr, &sub_used_windows);
+                                if (sub_windows_cover) {
+                                    if (parallel_digest_cuts_.size() < static_cast<std::size_t>(constants::parallel_digest_cuts_cap.value))
+                                        parallel_digest_cuts_.emplace(sub_digest, sub_kept);
+                                    parallel_group_verdicts_.emplace(sub_key, sub_kept);
+                                }
+                            }
+                        }
+                        if (!sub_kept) {
+                            if (sub_used_windows.empty()) {
+                                sub_used_windows.resize(pours_.size());
+                                for (std::size_t ti = 0; ti < touched_pours.size(); ++ti) sub_used_windows[touched_pours[ti]] = sub_windows[ti];
+                            }
+                            cache_eroded_or_exact(sub_cells, sub_used_windows);
+                            cache_full_verdict(false);
+                            return check_parallel_group(false);
+                        }
+                    }
+                }
+            }
+            std::vector<Box> full_used_windows;
             std::size_t keep_ti = 0;
-            kept = keeps_parallel_with(touched_pours, touched_groups, [&](const Pour&) {
-                return verify_ ? scratch_.group_pour_cells[keep_ti++] : std::move(scratch_.group_pour_cells[keep_ti++]);
-            });
+            kept = keeps_parallel_with(touched_pours, touched_groups, [&](const Pour&) { return scratch_.group_pour_cells[keep_ti++]; },
+                                       nullptr, nullptr, &full_used_windows);
+            if (!kept) cache_eroded_or_exact(scratch_.group_pour_cells, full_used_windows);
         }
     }
     if (parallel_digest_cuts_.size() < static_cast<std::size_t>(constants::parallel_digest_cuts_cap.value))
         parallel_digest_cuts_.emplace(digest, kept);
     parallel_group_verdicts_.emplace(parallel_group_key_scratch_, kept);
     return check_parallel_group(kept);
+}
+
+Box PourGuard::far_window_of(const Pour& pour, const std::vector<std::size_t>& cells, Nm pad) {
+    const Nm cols = pour.picture.columns;
+    const Nm rows = pour.picture.rows;
+    if (cells.empty() || cols <= 0 || rows <= 0) return {0, 0, std::max<Nm>(0, cols - 1), std::max<Nm>(0, rows - 1)};
+    Nm lc = cols, lr = rows, hc = -1, hr = -1;
+    for (const std::size_t at : cells) {
+        const Nm r = static_cast<Nm>(at) / cols;
+        const Nm c = static_cast<Nm>(at) - r * cols;
+        lc = std::min(lc, c);
+        hc = std::max(hc, c);
+        lr = std::min(lr, r);
+        hr = std::max(hr, r);
+    }
+    const Nm far_w = static_cast<Nm>(std::max(constants::reroute_reach.value, constants::reroute_far.value));
+    const Nm reach = far_w * (std::max(hc - lc, hr - lr) + 1) + pad;
+    return {std::max<Nm>(0, lc - reach), std::max<Nm>(0, lr - reach), std::min(cols - 1, hc + reach), std::min(rows - 1, hr + reach)};
+}
+
+std::vector<std::size_t> PourGuard::erode_cells_8(const Pour& pour, const std::vector<std::size_t>& cells) const {
+    if (cells.empty()) return {};
+    const Nm cols = pour.picture.columns;
+    const Nm rows = pour.picture.rows;
+    const std::size_t total = pour.picture.copper.size();
+    Scratch& work = scratch_;
+    if (work.holed.size() < total) {
+        work.holed.assign(total, 0);
+        work.hole_stamp = 0;
+    }
+    if (++work.hole_stamp == 0) {
+        std::fill(work.holed.begin(), work.holed.end(), 0);
+        work.hole_stamp = 1;
+    }
+    const std::uint32_t tag = work.hole_stamp;
+    for (const std::size_t at : cells) work.holed[at] = tag;
+    std::vector<std::size_t> out;
+    out.reserve(cells.size());
+    for (const std::size_t at : cells) {
+        const Nm r = static_cast<Nm>(at) / cols;
+        const Nm c = static_cast<Nm>(at) - r * cols;
+        if (c == 0 || c + 1 >= cols || r == 0 || r + 1 >= rows) continue;
+        bool interior = true;
+        for (Nm dr = -1; dr <= 1 && interior; ++dr) {
+            const std::size_t row_off = static_cast<std::size_t>((r + dr) * cols);
+            for (Nm dc = -1; dc <= 1; ++dc) {
+                if (work.holed[row_off + static_cast<std::size_t>(c + dc)] != tag) {
+                    interior = false;
+                    break;
+                }
+            }
+        }
+        if (interior) out.push_back(at);
+    }
+    return out;
+}
+
+void PourGuard::record_parallel_reject_core(std::vector<std::size_t> pours, std::vector<std::vector<std::size_t>> cells, std::vector<Box> windows) const {
+    const std::size_t cap = static_cast<std::size_t>(constants::gang_reject_cache_cap.value);
+    if (cap == 0) return;
+    if (parallel_reject_cores_.size() >= cap) parallel_reject_cores_.erase(parallel_reject_cores_.begin());
+    parallel_reject_cores_.push_back({std::move(pours), std::move(cells), std::move(windows)});
 }
 
 PourGuard::CutDigest PourGuard::digest_of(const std::vector<std::size_t>& cells) {
@@ -1797,6 +2082,7 @@ std::vector<std::size_t> PourGuard::piercing_blockers(const Item& drilled, std::
         }
         if (!admits_pour_single(pour, drilled)) failing_pours.push_back(pour_idx);
     }
+    std::uint32_t par_epoch = 0;
     if (!parallel_pours.empty()) {
         std::sort(parallel_groups.begin(), parallel_groups.end());
         parallel_groups.erase(std::unique(parallel_groups.begin(), parallel_groups.end()), parallel_groups.end());
@@ -1805,33 +2091,140 @@ std::vector<std::size_t> PourGuard::piercing_blockers(const Item& drilled, std::
             for (const ParallelLeg& leg : groups_[group_idx].legs) refresh(pours_[leg.pour]);
         std::vector<std::size_t> parallel_failed;
         keeps_parallel_with(parallel_pours, parallel_groups, [&](const Pour& pour) { return pierced_unblocked(pour, drilled); }, &parallel_failed);
+        par_epoch = scratch_.pour_cell_epoch;
         failing_pours.insert(failing_pours.end(), parallel_failed.begin(), parallel_failed.end());
     }
     if (failing_pours.empty()) return {};
     std::sort(failing_pours.begin(), failing_pours.end());
     failing_pours.erase(std::unique(failing_pours.begin(), failing_pours.end()), failing_pours.end());
     const Point origin = drill_center(drilled);
-    std::unordered_set<std::size_t> seen_ids;
     struct Candidate {
+        std::size_t cut_adj = 0;
+        std::size_t flow_adj = 0;
         __int128 dist2 = 0;
         std::size_t id = 0;
     };
     std::vector<Candidate> candidates;
+    std::unordered_map<std::size_t, std::size_t> candidate_index;
     for (const std::size_t pour_idx : failing_pours) {
         const Pour& pour = pours_[pour_idx];
+        const IslandPicture& picture = pour.picture;
+        const Nm cols = picture.columns, rows = picture.rows;
+        const std::size_t total_cells = picture.copper.size();
+        const std::vector<std::size_t> drilled_cells = pierced_unblocked(pour, drilled);
+        std::vector<const Judge*> active_judges;
+        const auto is_non_group_failing = [&](const Judge& judge) -> bool {
+            if (judge.twin || judge.group.has_value()) return false;
+            if (judge.flow < judge.need) return true;
+            const std::size_t cross = count_crossing(pour, judge, drilled_cells);
+            if (cross == 0 || judge.flow >= judge.need + cross) return false;
+            const std::size_t wanted = cross - (judge.flow - judge.need);
+            return reroute_progressive(pour, judge, drilled_cells, wanted) < wanted;
+        };
+        for (const Judge& judge : pour.judges) {
+            if (judge.twin) continue;
+            if (judge.group.has_value()) {
+                if (pour.parallel && par_epoch != 0 && !group_keeps_parallel(groups_[*judge.group], par_epoch)) active_judges.push_back(&judge);
+            } else if (is_non_group_failing(judge)) {
+                active_judges.push_back(&judge);
+            }
+        }
+        for (const Judge& mj : pour.merged_judges) {
+            if (mj.twin) continue;
+            if (mj.group.has_value()) {
+                if (pour.parallel && par_epoch != 0 && !group_keeps_parallel(merged_groups_[*mj.group], par_epoch)) active_judges.push_back(&mj);
+            } else if (is_non_group_failing(mj)) {
+                active_judges.push_back(&mj);
+            }
+        }
+        if (active_judges.empty()) {
+            const auto collect_fallback = [&](const Judge& judge) {
+                if (judge.twin) return;
+                if (judge.maxed || judge.flow <= judge.need || count_crossing(pour, judge, drilled_cells) > 0) active_judges.push_back(&judge);
+            };
+            for (const Judge& judge : pour.judges) collect_fallback(judge);
+            for (const Judge& mj : pour.merged_judges) collect_fallback(mj);
+        }
+        if (active_judges.empty()) {
+            for (const Judge& judge : pour.judges)
+                if (!judge.twin && judge.flow > 0) active_judges.push_back(&judge);
+            for (const Judge& mj : pour.merged_judges)
+                if (!mj.twin && mj.flow > 0) active_judges.push_back(&mj);
+        }
+        std::vector<std::uint8_t> cell_role(total_cells, 0);
+        const std::ptrdiff_t cols_diff = static_cast<std::ptrdiff_t>(cols);
+        const std::array<std::ptrdiff_t, step_x.size()> offsets{1, cols_diff, -1, -cols_diff};
+        for (const Judge* jp : active_judges) {
+            const Judge& j = *jp;
+            for (std::size_t at = 0; at < total_cells; ++at)
+                if (j.used[at]) cell_role[at] |= 1u;
+            for (const std::size_t at : j.neck) cell_role[at] |= 3u;
+            if (j.s_reachable.size() == total_cells) {
+                for (std::size_t at = 0; at < total_cells; ++at) {
+                    if (!picture.copper[at] || pour.blocked[at] > 0 || j.s_reachable[at] == 0) continue;
+                    const std::uint8_t mask = pour.sides[at];
+                    for (std::size_t s = 0; s < offsets.size(); ++s) {
+                        if (((mask >> s) & 1u) == 0) continue;
+                        const std::size_t nb = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + offsets[s]);
+                        if (picture.copper[nb] && pour.blocked[nb] == 0 && j.s_reachable[nb] == 0) {
+                            cell_role[at] |= 2u;
+                            cell_role[nb] |= 2u;
+                        }
+                    }
+                }
+            }
+        }
+        std::vector<std::uint32_t> seen_cell(total_cells, 0);
+        std::uint32_t epoch = 0;
         for (const Hole& h : pour.holes) {
             if (h.id < soft_from || h.id >= world_.size() || !world_.present(h.id)) continue;
             const Item& it = world_.item(h.id);
             if (it.kind != ItemKind::via || it.net == pour.net || it.net == drilled.net) continue;
             if (std::find(firm.begin(), firm.end(), h.id) != firm.end()) continue;
-            if (!seen_ids.insert(h.id).second) continue;
-            const Point pos = drill_center(it);
-            const __int128 dx = static_cast<__int128>(pos.x) - static_cast<__int128>(origin.x);
-            const __int128 dy = static_cast<__int128>(pos.y) - static_cast<__int128>(origin.y);
-            candidates.push_back({dx * dx + dy * dy, h.id});
+            if (++epoch == 0) {
+                std::fill(seen_cell.begin(), seen_cell.end(), 0);
+                epoch = 1;
+            }
+            std::size_t cut_adj = 0, flow_adj = 0;
+            for (const std::size_t at : h.cells) {
+                const Nm r = static_cast<Nm>(at) / cols;
+                const Nm c = static_cast<Nm>(at) - r * cols;
+                for (Nm dr = -1; dr <= 1; ++dr) {
+                    const Nm nr = r + dr;
+                    if (nr < 0 || nr >= rows) continue;
+                    const std::size_t row_off = static_cast<std::size_t>(nr * cols);
+                    for (Nm dc = -1; dc <= 1; ++dc) {
+                        const Nm nc = c + dc;
+                        if (nc < 0 || nc >= cols) continue;
+                        const std::size_t nb = row_off + static_cast<std::size_t>(nc);
+                        if (seen_cell[nb] == epoch) continue;
+                        seen_cell[nb] = epoch;
+                        const std::uint8_t role = cell_role[nb];
+                        if ((role & 2u) != 0) ++cut_adj;
+                        if (role != 0) ++flow_adj;
+                    }
+                }
+            }
+            const auto existing = candidate_index.find(h.id);
+            if (existing != candidate_index.end()) {
+                candidates[existing->second].cut_adj += cut_adj;
+                candidates[existing->second].flow_adj += flow_adj;
+            } else {
+                const Point pos = drill_center(it);
+                const __int128 dx = static_cast<__int128>(pos.x) - static_cast<__int128>(origin.x);
+                const __int128 dy = static_cast<__int128>(pos.y) - static_cast<__int128>(origin.y);
+                candidate_index.emplace(h.id, candidates.size());
+                candidates.push_back({cut_adj, flow_adj, dx * dx + dy * dy, h.id});
+            }
         }
     }
     std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
+        const bool a_cut = a.cut_adj > 0, b_cut = b.cut_adj > 0;
+        if (a_cut != b_cut) return a_cut > b_cut;
+        const bool a_flow = a.flow_adj > 0, b_flow = b.flow_adj > 0;
+        if (a_flow != b_flow) return a_flow > b_flow;
+        if (a.cut_adj != b.cut_adj) return a.cut_adj > b.cut_adj;
+        if (a.flow_adj != b.flow_adj) return a.flow_adj > b.flow_adj;
         return std::tie(a.dist2, a.id) < std::tie(b.dist2, b.id);
     });
     const std::size_t cap = static_cast<std::size_t>(constants::pour_pierce_blocker_cap.value);
@@ -2334,7 +2727,7 @@ bool PourGuard::group_zero_reroute(const ParallelGroup& group, std::uint32_t cel
     return total_crossing == 0 || r_min + eps >= 1.0;
 }
 
-bool PourGuard::group_keeps_parallel(const ParallelGroup& group, std::uint32_t cell_epoch) const {
+bool PourGuard::group_keeps_parallel(const ParallelGroup& group, std::uint32_t cell_epoch, const std::vector<Box>* min_windows, std::vector<Box>* used_windows) const {
     Scratch& work = scratch_;
     const double eps = constants::parallel_ratio_eps.value;
     std::vector<std::size_t>& crossing = work.group_crossing;
@@ -2384,7 +2777,10 @@ bool PourGuard::group_keeps_parallel(const ParallelGroup& group, std::uint32_t c
         max_wanted = std::min(max_wanted, crossing[li]);
         if (max_wanted == 0) continue;
         const std::vector<std::size_t>& cells = work.pour_cells[leg.pour];
-        const std::size_t best_mended = reroute_progressive(pour, judge, cells, max_wanted);
+        const Box* min_w = min_windows != nullptr ? &(*min_windows)[leg.pour] : nullptr;
+        Box actual_w{};
+        const std::size_t best_mended = reroute_progressive(pour, judge, cells, max_wanted, min_w, used_windows != nullptr ? &actual_w : nullptr);
+        if (used_windows != nullptr) (*used_windows)[leg.pour] = actual_w;
         const double r_leg_post = std::min(leg.via_cap, static_cast<double>(base_flow + best_mended) * unit);
         r_post += std::max(0.0, r_leg_post - r_leg_min);
     }
@@ -2472,10 +2868,17 @@ bool PourGuard::parallel_zero_reroute_safe(const Item& block) const {
 }
 
 template <typename CellsFn>
-bool PourGuard::keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour, std::vector<std::size_t>* failed_pours) const {
+bool PourGuard::keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour, std::vector<std::size_t>* failed_pours, const std::vector<Box>* min_windows, std::vector<Box>* used_windows) const {
     for (const std::size_t pour_idx : touched_pours) refresh(pours_[pour_idx]);
     for (const std::size_t group_idx : touched_groups)
         for (const ParallelLeg& leg : groups_[group_idx].legs) refresh(pours_[leg.pour]);
+    if (used_windows != nullptr) {
+        used_windows->resize(pours_.size());
+        for (const std::size_t pour_idx : touched_pours) {
+            const IslandPicture& pic = pours_[pour_idx].picture;
+            (*used_windows)[pour_idx] = {0, 0, std::max<Nm>(0, pic.columns - 1), std::max<Nm>(0, pic.rows - 1)};
+        }
+    }
     Scratch& work = scratch_;
     if (work.pour_cells.size() < pours_.size()) {
         work.pour_cells.resize(pours_.size());
@@ -2532,11 +2935,16 @@ bool PourGuard::keeps_parallel_with(const std::vector<std::size_t>& touched_pour
         if (pour_ok && !keeps_connectivity(pour, cells)) pour_ok = false;
         if (pour_ok && !mending.empty()) {
             std::sort(mending.begin(), mending.end(), [](const auto& one, const auto& other) { return one.first > other.first; });
-            for (const auto& [wanted, judge] : mending)
-                if (reroute_progressive(pour, *judge, cells, wanted) < wanted) {
+            const Box* min_w = min_windows != nullptr ? &(*min_windows)[pour_idx] : nullptr;
+            Box actual_w{};
+            for (const auto& [wanted, judge] : mending) {
+                const std::size_t got = reroute_progressive(pour, *judge, cells, wanted, min_w, used_windows != nullptr ? &actual_w : nullptr);
+                if (used_windows != nullptr) (*used_windows)[pour_idx] = actual_w;
+                if (got < wanted) {
                     pour_ok = false;
                     break;
                 }
+            }
         }
         if (!pour_ok) {
             if (failed_pours == nullptr) return false;
@@ -2549,7 +2957,7 @@ bool PourGuard::keeps_parallel_with(const std::vector<std::size_t>& touched_pour
     }
     if (!any_cells) return true;
     for (const std::size_t group_idx : touched_groups) {
-        if (!group_keeps_parallel(groups_[group_idx], cell_epoch)) {
+        if (!group_keeps_parallel(groups_[group_idx], cell_epoch, min_windows, used_windows)) {
             if (failed_pours == nullptr) return false;
             for (const ParallelLeg& leg : groups_[group_idx].legs) failed_pours->push_back(leg.pour);
         }
@@ -2563,7 +2971,7 @@ bool PourGuard::keeps_parallel_with(const std::vector<std::size_t>& touched_pour
     for (const std::size_t group_idx : touched_merged_groups) {
         if (failed_pours != nullptr)
             for (const ParallelLeg& leg : merged_groups_[group_idx].legs) refresh(pours_[leg.pour]);
-        if (!group_keeps_parallel(merged_groups_[group_idx], cell_epoch)) {
+        if (!group_keeps_parallel(merged_groups_[group_idx], cell_epoch, min_windows, used_windows)) {
             if (failed_pours == nullptr) return false;
             for (const ParallelLeg& leg : merged_groups_[group_idx].legs) failed_pours->push_back(leg.pour);
         }
@@ -2869,12 +3277,15 @@ std::size_t PourGuard::reroute_count(const Pour& pour, const Judge& judge, const
     return mended;
 }
 
-std::size_t PourGuard::reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted) const {
+std::size_t PourGuard::reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, const Box* min_window, Box* actual_window) const {
+    if (actual_window != nullptr) {
+        *actual_window = {0, 0, std::max<Nm>(0, pour.picture.columns - 1), std::max<Nm>(0, pour.picture.rows - 1)};
+    }
     if (max_wanted == 0) return 0;
     const std::size_t reach_w = static_cast<std::size_t>(constants::reroute_reach.value);
     const std::size_t far_w = static_cast<std::size_t>(constants::reroute_far.value);
     const auto finish = [&](std::size_t result) -> std::size_t {
-        if (verify_) {
+        if (verify_ && min_window == nullptr) {
             std::size_t ref = 0;
             bool ref_whole = false;
             for (std::size_t w = 1; w <= reach_w && ref < max_wanted && !ref_whole; ++w)
@@ -2917,8 +3328,15 @@ std::size_t PourGuard::reroute_progressive(const Pour& pour, const Judge& judge,
     if (width_steps.empty()) return finish(0);
     const Nm hole_span = std::max(hole_hc - hole_lc, hole_hr - hole_lr) + 1;
     const Nm max_reach = static_cast<Nm>(width_steps.back()) * hole_span;
-    const Nm max_lc = std::max<Nm>(0, hole_lc - max_reach), max_lr = std::max<Nm>(0, hole_lr - max_reach);
-    const Nm max_hc = std::min(columns - 1, hole_hc + max_reach), max_hr = std::min(rows - 1, hole_hr + max_reach);
+    Nm max_lc = std::max<Nm>(0, hole_lc - max_reach), max_lr = std::max<Nm>(0, hole_lr - max_reach);
+    Nm max_hc = std::min(columns - 1, hole_hc + max_reach), max_hr = std::min(rows - 1, hole_hr + max_reach);
+    if (min_window != nullptr) {
+        max_lc = std::min(max_lc, std::max<Nm>(0, min_window->x0));
+        max_lr = std::min(max_lr, std::max<Nm>(0, min_window->y0));
+        max_hc = std::max(max_hc, std::min(columns - 1, min_window->x1));
+        max_hr = std::max(max_hr, std::min(rows - 1, min_window->y1));
+    }
+    if (actual_window != nullptr) *actual_window = {max_lc, max_lr, max_hc, max_hr};
     const std::size_t max_count = static_cast<std::size_t>((max_hc - max_lc + 1 + 2) * (max_hr - max_lr + 1 + 2));
     std::vector<std::size_t>&free_source = work.free_source, &free_sink = work.free_sink;
     free_source.assign(judge.source_room.size(), 0);
@@ -3121,10 +3539,17 @@ std::size_t PourGuard::reroute_progressive(const Pour& pour, const Judge& judge,
     std::vector<std::uint32_t>& loc_dfs_path = work.loc_dfs_path;
     std::vector<std::uint8_t>& loc_arc = work.loc_arc;
     const std::uint32_t max_u32 = std::numeric_limits<std::uint32_t>::max();
-    for (const std::size_t widths : width_steps) {
+    for (std::size_t wi = 0; wi < width_steps.size(); ++wi) {
+        const std::size_t widths = width_steps[wi];
         const Nm reach = static_cast<Nm>(widths) * hole_span;
-        const Nm lc = std::max<Nm>(0, hole_lc - reach), lr = std::max<Nm>(0, hole_lr - reach);
-        const Nm hc = std::min(columns - 1, hole_hc + reach), hr = std::min(rows - 1, hole_hr + reach);
+        Nm lc = std::max<Nm>(0, hole_lc - reach), lr = std::max<Nm>(0, hole_lr - reach);
+        Nm hc = std::min(columns - 1, hole_hc + reach), hr = std::min(rows - 1, hole_hr + reach);
+        if (wi + 1 == width_steps.size()) {
+            lc = std::min(lc, max_lc);
+            lr = std::min(lr, max_lr);
+            hc = std::max(hc, max_hc);
+            hr = std::max(hr, max_hr);
+        }
         const bool whole = lc == 0 && lr == 0 && hc == columns - 1 && hr == rows - 1;
         if (req_lc <= req_hc && (lc > req_lc || hc < req_hc || lr > req_lr || hr < req_hr)) {
             if (whole) break;

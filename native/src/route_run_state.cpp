@@ -417,6 +417,14 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 while (res.drilled < extra && !world.pour_holds(job.net))
                     if (!add_drop(false)) break;
             }
+            if (amps > 0 && !world.pour_holds(job.net)) {
+                world.rollback(mark);
+                res.laid.clear();
+                res.drilled = 0;
+                res.length = 0;
+                res.ok = false;
+                return res;
+            }
             res.ok = true;
             return res;
         };
@@ -2118,14 +2126,23 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                                         }
                                     std::sort(cands.begin(), cands.end(), [](const BundleCand& a, const BundleCand& b_c) { return a.score < b_c.score; });
                                     std::vector<Point> picked_hubs;
+                                    std::vector<Point> rejected_hubs;
+                                    std::size_t pour_rejects = 0;
+                                    const std::size_t max_pour_probes = static_cast<std::size_t>(constants::escape_max_pour_probes.value);
                                     for (const BundleCand& bc : cands) {
                                         if (picked_hubs.size() >= site_cap) break;
                                         if (std::any_of(picked_hubs.begin(), picked_hubs.end(), [&](Point h) { return length_of(h, bc.hub) < 2.0 * static_cast<double>(vk.pad); }))
                                             continue;
+                                        if (std::any_of(rejected_hubs.begin(), rejected_hubs.end(), [&](Point h) { return length_of(h, bc.hub) <= static_cast<double>(vk.pad); }))
+                                            continue;
                                         std::vector<Item> gang_vias;
                                         gang_vias.reserve(offsets.size());
                                         for (const Point& off : offsets) gang_vias.push_back(via(b, job.net, {bc.hub.x + off.x, bc.hub.y + off.y}));
-                                        if (!world.pours_admit_group(gang_vias)) continue;
+                                        if (!world.pours_admit_group(gang_vias)) {
+                                            rejected_hubs.push_back(bc.hub);
+                                            if (++pour_rejects >= max_pour_probes) break;
+                                            continue;
+                                        }
                                         picked_hubs.push_back(bc.hub);
                                     }
                                     for (const Point hub : picked_hubs) {

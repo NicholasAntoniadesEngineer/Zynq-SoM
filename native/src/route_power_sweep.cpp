@@ -386,6 +386,8 @@ LaidPower lay_power(const Board& board, const World& world, const PowerSite& sit
     std::vector<PowerPlan>& plans = out.plans;
     const bool trial_relief = variant.relief && (shares == 1 || pins.size() <= static_cast<std::size_t>(constants::plane_rail_cap.value));
     for (std::size_t share = 0; share < shares; ++share) plans.push_back(planned(given, share, plans, trial_relief));
+    const std::map<int, std::size_t> initial_given = given;
+    const std::vector<PowerPlan> initial_plans = plans;
     for (std::size_t round = 0; shares > 1 && round < static_cast<std::size_t>(constants::share_rounds.value); ++round) {
         int tight = no_net;
         Nm worst = 0;
@@ -551,130 +553,163 @@ LaidPower lay_power(const Board& board, const World& world, const PowerSite& sit
         });
         for (const std::size_t share : ordered) target_plans[share] = planned_multi(mapping, share, target_plans, with_relief, share_table);
     };
-    bool stitch_fresh = false;
-    if (shares >= 2 && lacking(plans) > 0) {
-        std::set<int> tried_split;
-        for (;;) {
-            int tight = no_net;
-            Nm worst_gap = 0;
-            Nm worst_needed = 0;
-            std::size_t from_share = 0;
-            for (std::size_t share = 0; share < shares; ++share)
-                for (const RailReport& rail : plans[share].rails) {
-                    if (tried_split.count(rail.net) != 0 || assigned[rail.net].size() >= shares) continue;
-                    const Nm gap = rail.needed - rail.corridor;
-                    if (gap > worst_gap) {
-                        worst_gap = gap;
-                        worst_needed = rail.needed;
-                        tight = rail.net;
-                        from_share = share;
+    struct SplitState {
+        std::vector<PowerPlan> plans;
+        std::map<int, std::vector<std::size_t>> assigned;
+        std::map<std::pair<int, std::size_t>, double> rail_shares;
+        std::vector<Item> stitches;
+        std::vector<PinDrop> extra_drops;
+        std::string splits;
+        bool stitch_fresh = false;
+    };
+    const auto run_splits = [&](const std::map<int, std::size_t>& start_given, std::vector<PowerPlan> start_plans) -> SplitState {
+        SplitState st;
+        st.plans = std::move(start_plans);
+        for (const auto& [net, share] : start_given) st.assigned[net] = {share};
+        if (shares >= 2 && lacking(st.plans) > 0) {
+            std::set<int> tried_split;
+            for (;;) {
+                int tight = no_net;
+                Nm worst_gap = 0;
+                Nm worst_needed = 0;
+                std::size_t from_share = 0;
+                for (std::size_t share = 0; share < shares; ++share)
+                    for (const RailReport& rail : st.plans[share].rails) {
+                        if (tried_split.count(rail.net) != 0 || st.assigned[rail.net].size() >= shares) continue;
+                        const Nm gap = rail.needed - rail.corridor;
+                        if (gap > worst_gap) {
+                            worst_gap = gap;
+                            worst_needed = rail.needed;
+                            tight = rail.net;
+                            from_share = share;
+                        }
                     }
+                if (tight == no_net) break;
+                tried_split.insert(tight);
+                bool solo_impossible = st.plans[from_share].rails.size() <= 1;
+                if (!solo_impossible && worst_needed < static_cast<Nm>(constants::split_min_width.value)) {
+                    const PowerPlan solo = memo_plan_power(layers[from_share], {tight}, {}, false, {});
+                    solo_impossible = !solo.ample();
                 }
-            if (tight == no_net) break;
-            tried_split.insert(tight);
-            bool solo_impossible = plans[from_share].rails.size() <= 1;
-            if (!solo_impossible && worst_needed < static_cast<Nm>(constants::split_min_width.value)) {
-                const PowerPlan solo = memo_plan_power(layers[from_share], {tight}, {}, false, {});
-                solo_impossible = !solo.ample();
-            }
-            if (!solo_impossible && worst_needed < static_cast<Nm>(constants::split_min_width.value)) continue;
-            const Nm before = lacking(plans);
-            const std::size_t held_before = seated_nets(plans);
-            std::optional<std::size_t> pick_to;
-            std::vector<PowerPlan> best_plans;
-            std::map<int, std::vector<std::size_t>> best_assigned;
-            std::map<std::pair<int, std::size_t>, double> best_shares;
-            SplitStitch best_stitch;
-            for (std::size_t to = 0; to < shares; ++to) {
-                if (std::find(assigned[tight].begin(), assigned[tight].end(), to) != assigned[tight].end()) continue;
-                std::map<int, std::vector<std::size_t>> trial_assigned = assigned;
-                trial_assigned[tight].push_back(to);
-                std::map<std::pair<int, std::size_t>, double> trial_shares = rail_shares;
-                double total_copper = 0.0;
-                for (const std::size_t share : trial_assigned[tight]) total_copper += static_cast<double>(board.rules.layers[layers[share]].copper);
-                for (const std::size_t share : trial_assigned[tight]) {
-                    const double ratio = total_copper > 0.0 ? static_cast<double>(board.rules.layers[layers[share]].copper) / total_copper
-                                                            : 1.0 / static_cast<double>(trial_assigned[tight].size());
-                    trial_shares[{tight, layers[share]}] = ratio;
-                }
-                std::vector<PowerPlan> trial = plans;
-                replan_shares(trial, trial_assigned[tight], trial_assigned, trial_shares, tight, trial_relief);
-                const std::map<int, std::vector<std::size_t>> trial_splits = split_layers_of(trial_assigned);
-                SplitStitch stitch = stitch_split_rails(board, trial, trial_splits, trial_shares, rules);
-                apply_stack_findings(trial, trial_assigned, trial_shares, trial_splits, stitch);
-                const std::size_t rebalance_limit = static_cast<std::size_t>(constants::split_rounds.value);
-                for (std::size_t round = 0; round < rebalance_limit; ++round) {
-                    Nm tight_gap = 0;
-                    for (const PowerPlan& plan : trial)
-                        for (const RailReport& report : plan.rails)
-                            if (report.net == tight) tight_gap += std::max<Nm>(0, report.needed - report.corridor);
-                    if (tight_gap == 0) break;
-                    std::vector<std::size_t> capped, roomy;
+                if (!solo_impossible && worst_needed < static_cast<Nm>(constants::split_min_width.value)) continue;
+                const Nm before = lacking(st.plans);
+                const std::size_t held_before = seated_nets(st.plans);
+                std::optional<std::size_t> pick_to;
+                std::vector<PowerPlan> best_plans;
+                std::map<int, std::vector<std::size_t>> best_assigned;
+                std::map<std::pair<int, std::size_t>, double> best_shares;
+                SplitStitch best_stitch;
+                for (std::size_t to = 0; to < shares; ++to) {
+                    if (std::find(st.assigned[tight].begin(), st.assigned[tight].end(), to) != st.assigned[tight].end()) continue;
+                    std::map<int, std::vector<std::size_t>> trial_assigned = st.assigned;
+                    trial_assigned[tight].push_back(to);
+                    std::map<std::pair<int, std::size_t>, double> trial_shares = st.rail_shares;
+                    double total_copper = 0.0;
+                    for (const std::size_t share : trial_assigned[tight]) total_copper += static_cast<double>(board.rules.layers[layers[share]].copper);
                     for (const std::size_t share : trial_assigned[tight]) {
-                        const double target_share = trial_shares.at({tight, layers[share]});
-                        const auto got = stitch.achieved_ratios.find({tight, layers[share]});
-                        const double achieved = got != stitch.achieved_ratios.end() ? got->second : 0.0;
-                        if (achieved < target_share) capped.push_back(share);
-                        else roomy.push_back(share);
+                        const double ratio = total_copper > 0.0 ? static_cast<double>(board.rules.layers[layers[share]].copper) / total_copper
+                                                                : 1.0 / static_cast<double>(trial_assigned[tight].size());
+                        trial_shares[{tight, layers[share]}] = ratio;
                     }
-                    if (capped.empty() || roomy.empty()) break;
-                    std::map<std::pair<int, std::size_t>, double> next_shares = trial_shares;
-                    double fixed_sum = 0.0;
-                    for (const std::size_t share : capped) {
-                        const auto got = stitch.achieved_ratios.find({tight, layers[share]});
-                        const double achieved = got != stitch.achieved_ratios.end() ? got->second : 0.0;
-                        const double clamped = std::max(constants::split_min_share.value, achieved);
-                        next_shares[{tight, layers[share]}] = clamped;
-                        fixed_sum += clamped;
+                    std::vector<PowerPlan> trial = st.plans;
+                    replan_shares(trial, trial_assigned[tight], trial_assigned, trial_shares, tight, trial_relief);
+                    const std::map<int, std::vector<std::size_t>> trial_splits = split_layers_of(trial_assigned);
+                    SplitStitch stitch = stitch_split_rails(board, trial, trial_splits, trial_shares, rules);
+                    apply_stack_findings(trial, trial_assigned, trial_shares, trial_splits, stitch);
+                    const std::size_t rebalance_limit = static_cast<std::size_t>(constants::split_rounds.value);
+                    for (std::size_t round = 0; round < rebalance_limit; ++round) {
+                        Nm tight_gap = 0;
+                        for (const PowerPlan& plan : trial)
+                            for (const RailReport& report : plan.rails)
+                                if (report.net == tight) tight_gap += std::max<Nm>(0, report.needed - report.corridor);
+                        if (tight_gap == 0) break;
+                        std::vector<std::size_t> capped, roomy;
+                        for (const std::size_t share : trial_assigned[tight]) {
+                            const double target_share = trial_shares.at({tight, layers[share]});
+                            const auto got = stitch.achieved_ratios.find({tight, layers[share]});
+                            const double achieved = got != stitch.achieved_ratios.end() ? got->second : 0.0;
+                            if (achieved < target_share) capped.push_back(share);
+                            else roomy.push_back(share);
+                        }
+                        if (capped.empty() || roomy.empty()) break;
+                        std::map<std::pair<int, std::size_t>, double> next_shares = trial_shares;
+                        double fixed_sum = 0.0;
+                        for (const std::size_t share : capped) {
+                            const auto got = stitch.achieved_ratios.find({tight, layers[share]});
+                            const double achieved = got != stitch.achieved_ratios.end() ? got->second : 0.0;
+                            const double clamped = std::max(constants::split_min_share.value, achieved);
+                            next_shares[{tight, layers[share]}] = clamped;
+                            fixed_sum += clamped;
+                        }
+                        const double roomy_floor = constants::split_min_share.value * static_cast<double>(roomy.size());
+                        if (fixed_sum + roomy_floor >= 1.0) break;
+                        const double remainder = 1.0 - fixed_sum;
+                        double roomy_copper = 0.0;
+                        for (const std::size_t share : roomy) roomy_copper += static_cast<double>(board.rules.layers[layers[share]].copper);
+                        for (const std::size_t share : roomy) {
+                            const double weight = roomy_copper > 0.0 ? static_cast<double>(board.rules.layers[layers[share]].copper) / roomy_copper
+                                                                     : 1.0 / static_cast<double>(roomy.size());
+                            next_shares[{tight, layers[share]}] = remainder * weight;
+                        }
+                        bool changed = false;
+                        for (const std::size_t share : trial_assigned[tight])
+                            if (std::abs(next_shares[{tight, layers[share]}] - trial_shares[{tight, layers[share]}]) > std::numeric_limits<double>::epsilon()) changed = true;
+                        if (!changed) break;
+                        std::vector<PowerPlan> re_trial = trial;
+                        replan_shares(re_trial, trial_assigned[tight], trial_assigned, next_shares, tight, trial_relief);
+                        SplitStitch re_stitch = stitch_split_rails(board, re_trial, trial_splits, next_shares, rules);
+                        apply_stack_findings(re_trial, trial_assigned, next_shares, trial_splits, re_stitch);
+                        if (seated_nets(re_trial) < seated_nets(trial) || lacking(re_trial) >= lacking(trial)) break;
+                        trial = std::move(re_trial);
+                        trial_shares = std::move(next_shares);
+                        stitch = std::move(re_stitch);
                     }
-                    const double roomy_floor = constants::split_min_share.value * static_cast<double>(roomy.size());
-                    if (fixed_sum + roomy_floor >= 1.0) break;
-                    const double remainder = 1.0 - fixed_sum;
-                    double roomy_copper = 0.0;
-                    for (const std::size_t share : roomy) roomy_copper += static_cast<double>(board.rules.layers[layers[share]].copper);
-                    for (const std::size_t share : roomy) {
-                        const double weight = roomy_copper > 0.0 ? static_cast<double>(board.rules.layers[layers[share]].copper) / roomy_copper
-                                                                 : 1.0 / static_cast<double>(roomy.size());
-                        next_shares[{tight, layers[share]}] = remainder * weight;
-                    }
-                    bool changed = false;
-                    for (const std::size_t share : trial_assigned[tight])
-                        if (std::abs(next_shares[{tight, layers[share]}] - trial_shares[{tight, layers[share]}]) > std::numeric_limits<double>::epsilon()) changed = true;
-                    if (!changed) break;
-                    std::vector<PowerPlan> re_trial = trial;
-                    replan_shares(re_trial, trial_assigned[tight], trial_assigned, next_shares, tight, trial_relief);
-                    SplitStitch re_stitch = stitch_split_rails(board, re_trial, trial_splits, next_shares, rules);
-                    apply_stack_findings(re_trial, trial_assigned, next_shares, trial_splits, re_stitch);
-                    if (seated_nets(re_trial) < seated_nets(trial) || lacking(re_trial) >= lacking(trial)) break;
-                    trial = std::move(re_trial);
-                    trial_shares = std::move(next_shares);
-                    stitch = std::move(re_stitch);
+                    if (seated_nets(trial) < held_before || lacking(trial) >= (pick_to ? lacking(best_plans) : before)) continue;
+                    pick_to = to;
+                    best_plans = std::move(trial);
+                    best_assigned = std::move(trial_assigned);
+                    best_shares = std::move(trial_shares);
+                    best_stitch = std::move(stitch);
                 }
-                if (seated_nets(trial) < held_before || lacking(trial) >= (pick_to ? lacking(best_plans) : before)) continue;
-                pick_to = to;
-                best_plans = std::move(trial);
-                best_assigned = std::move(trial_assigned);
-                best_shares = std::move(trial_shares);
-                best_stitch = std::move(stitch);
+                if (!pick_to) continue;
+                std::string share_desc;
+                for (std::size_t idx = 0; idx < best_assigned[tight].size(); ++idx) {
+                    const std::size_t sh = best_assigned[tight][idx];
+                    share_desc += (idx == 0 ? "" : " + ") + layer_names[sh] + " (" + std::to_string(best_shares[{tight, layers[sh]}]) + ")";
+                }
+                st.splits += "  " + board.nets[static_cast<std::size_t>(tight)].name + " split across " + share_desc + ": copper short by " + std::to_string(layout::to_mm(before)) +
+                             " mm in all before, " + std::to_string(layout::to_mm(lacking(best_plans))) + " mm after, with " + std::to_string(best_stitch.stitches.size()) + " stitching vias\n";
+                st.assigned = std::move(best_assigned);
+                st.rail_shares = std::move(best_shares);
+                st.plans = std::move(best_plans);
+                st.stitches = std::move(best_stitch.stitches);
+                st.extra_drops = std::move(best_stitch.extra_drops);
+                st.stitch_fresh = true;
+                if (lacking(st.plans) == 0) break;
+                if (st.assigned[tight].size() < shares) tried_split.erase(tight);
             }
-            if (!pick_to) continue;
-            std::string share_desc;
-            for (std::size_t idx = 0; idx < best_assigned[tight].size(); ++idx) {
-                const std::size_t sh = best_assigned[tight][idx];
-                share_desc += (idx == 0 ? "" : " + ") + layer_names[sh] + " (" + std::to_string(best_shares[{tight, layers[sh]}]) + ")";
-            }
-            out.splits += "  " + board.nets[static_cast<std::size_t>(tight)].name + " split across " + share_desc + ": copper short by " + std::to_string(layout::to_mm(before)) +
-                          " mm in all before, " + std::to_string(layout::to_mm(lacking(best_plans))) + " mm after, with " + std::to_string(best_stitch.stitches.size()) + " stitching vias\n";
-            assigned = std::move(best_assigned);
-            rail_shares = std::move(best_shares);
-            plans = std::move(best_plans);
-            out.stitches = std::move(best_stitch.stitches);
-            out.extra_drops = std::move(best_stitch.extra_drops);
-            stitch_fresh = true;
-            if (lacking(plans) == 0) break;
-            if (assigned[tight].size() < shares) tried_split.erase(tight);
+        }
+        return st;
+    };
+    SplitState split_state = run_splits(given, std::move(plans));
+    if (!out.moves.empty() && lacking(split_state.plans) > 0) {
+        SplitState fallback = run_splits(initial_given, initial_plans);
+        const Nm cur_lack = lacking(split_state.plans);
+        const Nm fb_lack = lacking(fallback.plans);
+        const std::size_t cur_seated = seated_nets(split_state.plans);
+        const std::size_t fb_seated = seated_nets(fallback.plans);
+        if (fb_lack < cur_lack || (fb_lack == cur_lack && fb_seated > cur_seated)) {
+            split_state = std::move(fallback);
+            out.moves.clear();
         }
     }
+    plans = std::move(split_state.plans);
+    assigned = std::move(split_state.assigned);
+    rail_shares = std::move(split_state.rail_shares);
+    out.stitches = std::move(split_state.stitches);
+    out.extra_drops = std::move(split_state.extra_drops);
+    out.splits = std::move(split_state.splits);
+    bool stitch_fresh = split_state.stitch_fresh;
     const bool ran_final_relief = shares > 1 && variant.relief && !trial_relief;
     if (ran_final_relief) {
         for (std::size_t share = 0; share < shares; ++share) plans[share] = planned_multi(assigned, share, plans, true, rail_shares);

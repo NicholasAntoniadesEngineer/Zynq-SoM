@@ -36,7 +36,15 @@ inline constexpr NamedConstant parallel_digest_cuts_cap{"parallel_digest_cuts_ca
     "maximum combined cut-digest verdicts cached across parallel power pours"};
 inline constexpr NamedConstant pour_pierce_blocker_cap{"pour_pierce_blocker_cap", 8, "vias", "policy",
     "maximum nearest movable foreign piercing vias returned by PourGuard::piercing_blockers for a rejected via site"};
-inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps, tile_digest_cuts_cap, parallel_digest_cuts_cap, pour_pierce_blocker_cap};
+inline constexpr NamedConstant gang_subset_min{"gang_subset_min", 6, "holes", "policy",
+    "Minimum gang size to run monotonicity subset pre-filter"};
+inline constexpr NamedConstant gang_subset_target{"gang_subset_target", 5, "holes", "policy",
+    "Maximum holes in monotonicity subset pre-filter"};
+inline constexpr NamedConstant gang_reject_cache_cap{"gang_reject_cache_cap", 64, "entries", "policy",
+    "Maximum failed pierced-cell core entries cached per parallel pour guard"};
+inline constexpr NamedConstant gang_reject_erode_pad{"gang_reject_erode_pad", 2, "cells", "policy",
+    "Grid-cell window padding when testing an eroded negative core for shifted-gang monotonicity"};
+inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps, tile_digest_cuts_cap, parallel_digest_cuts_cap, pour_pierce_blocker_cap, gang_subset_min, gang_subset_target, gang_reject_cache_cap, gang_reject_erode_pad};
 }
 
 struct PourShortfall {
@@ -180,6 +188,11 @@ private:
         Box centres{};
         bool kept = false;
     };
+    struct ParallelRejectCore {
+        std::vector<std::size_t> pours;
+        std::vector<std::vector<std::size_t>> cells;
+        std::vector<Box> windows;
+    };
     struct BlockVerdict {
         bool safe = false;
         bool local_only = false;
@@ -267,6 +280,9 @@ private:
     void refresh(Pour& pour) const;
     void forget(Pour& pour, const std::vector<Flow>& before, std::vector<char>& moved, const std::vector<std::size_t>& changed, bool full_reset) const;
     static CutDigest digest_of(const std::vector<std::size_t>& cells);
+    static Box far_window_of(const Pour& pour, const std::vector<std::size_t>& cells, Nm pad = 0);
+    std::vector<std::size_t> erode_cells_8(const Pour& pour, const std::vector<std::size_t>& cells) const;
+    void record_parallel_reject_core(std::vector<std::size_t> pours, std::vector<std::vector<std::size_t>> cells, std::vector<Box> windows) const;
     void cache_digest_cut(Tile& tile, const Pour& pour, const CutDigest& digest, const std::vector<std::size_t>& cells, Point origin, Nm radius, bool kept) const;
     bool admits_pour_single(Pour& pour, const Item& drilled) const;
     bool admits_single(const Item& drilled) const;
@@ -280,9 +296,9 @@ private:
     bool keeps_connectivity(const Pour& pour, const std::vector<std::size_t>& cells, bool already_blocked = false, bool* local_only = nullptr) const;
     bool group_holds(const ParallelGroup& group) const;
     bool group_zero_reroute(const ParallelGroup& group, std::uint32_t cell_epoch) const;
-    bool group_keeps_parallel(const ParallelGroup& group, std::uint32_t cell_epoch) const;
+    bool group_keeps_parallel(const ParallelGroup& group, std::uint32_t cell_epoch, const std::vector<Box>* min_windows = nullptr, std::vector<Box>* used_windows = nullptr) const;
     template <typename CellsFn>
-    bool keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour, std::vector<std::size_t>* failed_pours = nullptr) const;
+    bool keeps_parallel_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour, std::vector<std::size_t>* failed_pours = nullptr, const std::vector<Box>* min_windows = nullptr, std::vector<Box>* used_windows = nullptr) const;
     bool keeps_parallel(const Item& drilled, const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups) const;
     template <typename CellsFn>
     bool parallel_zero_reroute_with(const std::vector<std::size_t>& touched_pours, const std::vector<std::size_t>& touched_groups, CellsFn&& cells_for_pour) const;
@@ -291,7 +307,7 @@ private:
     void cuts(const Pour& pour, const Judge& judge, std::size_t at, std::vector<std::pair<std::int32_t, std::size_t>>& paths) const;
     std::size_t count_crossing(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells) const;
     std::size_t reroute_count(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, std::size_t widths, bool& whole) const;
-    std::size_t reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted) const;
+    std::size_t reroute_progressive(const Pour& pour, const Judge& judge, const std::vector<std::size_t>& cells, std::size_t max_wanted, const Box* min_window = nullptr, Box* actual_window = nullptr) const;
     void cut(const Pour& pour, Judge& judge) const;
     void label(Judge& judge) const;
     void augment(const Pour& pour, Judge& judge, std::size_t goal) const;
@@ -312,6 +328,7 @@ private:
     mutable std::unordered_map<ParallelSiteKey, bool, ParallelSiteHash> parallel_verdicts_, parallel_block_safe_;
     mutable std::unordered_map<ParallelGroupKey, bool, ParallelGroupHash> parallel_group_verdicts_;
     mutable std::unordered_map<CutDigest, bool, CutDigestHash> parallel_digest_cuts_;
+    mutable std::vector<ParallelRejectCore> parallel_reject_cores_;
     mutable std::vector<std::size_t> group_cells_scratch_;
     mutable ParallelGroupKey parallel_group_key_scratch_;
     mutable Scratch scratch_;

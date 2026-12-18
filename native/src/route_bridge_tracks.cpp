@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <iomanip>
+#include <iostream>
 #include <limits>
 #include <map>
 #include <optional>
@@ -29,7 +31,13 @@ RunSetup laying_setup(const Board& board, const RunSetup& setup, const std::set<
     only.senses_alone = senses;
     only.tidy = false;
     only.fail_fast_only = true;
-    only.progress = {};
+    only.progress = [](const std::string& line) {
+        if (line.rfind("  steps for ", 0) == 0) return;
+        if (line.find("pass") != std::string::npos || line.find("round") != std::string::npos ||
+            line.find("open") != std::string::npos || line.find("done") != std::string::npos) {
+            std::cerr << "[route-rails] " << line << "\n" << std::flush;
+        }
+    };
     for (const int net : nets) only.only.insert(board.nets[static_cast<std::size_t>(net)].name);
     return only;
 }
@@ -51,7 +59,11 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
             if (item.kind == ItemKind::pad && item.net != no_net && board.taps.count(item.owner) != 0) local_sensing.insert(item.net);
     }
     const std::set<int>& sensing = pre_sensed != nullptr ? pre_sensed->sensing : local_sensing;
+    const auto log_track_step = [](const std::string& msg) {
+        std::cerr << "[route-rails] " << msg << "\n" << std::flush;
+    };
     const auto lay_senses = [&](const Board& target_board, TrackLaying& dst) {
+        const auto t0 = std::chrono::steady_clock::now();
         World world(target_board);
         const RunReport run = route_all(world, laying_setup(target_board, setup, sensing, true));
         std::map<int, std::size_t> taps;
@@ -83,11 +95,21 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
             }
         }
         for (const std::size_t id : run.sensed) dst.sense.push_back(world.item(id));
+        const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        std::ostringstream oss;
+        oss << std::fixed << std::setprecision(1) << "lay_senses done (" << sec << "s, items=" << dst.sense.size()
+            << ", refused=" << (dst.refused == no_net ? "none" : target_board.nets[static_cast<std::size_t>(dst.refused)].name) << ")";
+        log_track_step(oss.str());
     };
     const auto lay_rails = [&](const Board& target_board, bool defer_senses, TrackLaying& dst) {
+        const auto t0 = std::chrono::steady_clock::now();
         World world(target_board);
         for (const std::set<int>& group : {first, after}) {
             if (group.empty()) continue;
+            std::ostringstream group_msg;
+            group_msg << "lay_rails group (defer_senses=" << (defer_senses ? "true" : "false") << "):";
+            for (const int net : group) group_msg << " " << target_board.nets[static_cast<std::size_t>(net)].name;
+            log_track_step(group_msg.str());
             RunSetup rs = laying_setup(target_board, setup, group, false);
             rs.defer_senses = defer_senses;
             const RunReport run = route_all(world, rs);
@@ -105,6 +127,11 @@ TrackLaying laid_on(const std::string& planned, const JsonNode& project, const R
                 dst.copper.push_back(item);
             }
         }
+        const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        std::ostringstream oss;
+        oss << std::fixed << std::setprecision(1) << "lay_rails done (" << sec << "s, copper=" << dst.copper.size()
+            << ", refused=" << (dst.refused == no_net ? "none" : target_board.nets[static_cast<std::size_t>(dst.refused)].name) << ")";
+        log_track_step(oss.str());
     };
     if (!sensing.empty()) {
         if (pre_sensed != nullptr) {
@@ -175,7 +202,13 @@ DropRoom drop_room(const std::string& text, const JsonNode& project, const RunSe
     only.resume = false;
     only.pairs_only = false;
     only.drops_alone = true;
-    only.progress = {};
+    only.progress = [](const std::string& line) {
+        if (line.rfind("  steps for ", 0) == 0) return;
+        if (line.find("pass") != std::string::npos || line.find("round") != std::string::npos ||
+            line.find("open") != std::string::npos || line.find("done") != std::string::npos) {
+            std::cerr << "[route-rails] " << line << "\n" << std::flush;
+        }
+    };
     if (only.only.empty())
         for (std::size_t net = 0; net < board.nets.size(); ++net)
             if (std::any_of(board.rules.layers.begin(), board.rules.layers.end(), [&](const Layer& layer) { return layer.carries(static_cast<int>(net)); })) only.only.insert(board.nets[net].name);
@@ -380,6 +413,7 @@ TrackLaying lay_tracks_with(const std::string& planned, const Board& board, cons
         };
         std::vector<std::size_t> gone = lost(out);
         if (!gone.empty()) {
+            std::cerr << "[route-rails] drop_hold start: gone=" << gone.size() << "\n" << std::flush;
             std::set<std::size_t> held_pads;
             const std::size_t limit = static_cast<std::size_t>(constants::drop_hold_rounds.value);
             for (std::size_t round = 0; round < limit && !gone.empty(); ++round) {
@@ -392,12 +426,14 @@ TrackLaying lay_tracks_with(const std::string& planned, const Board& board, cons
                 }
                 std::vector<Item> held = extra_held;
                 for (const std::size_t pad : held_pads) held.insert(held.end(), before.copper.at(pad).begin(), before.copper.at(pad).end());
+                std::cerr << "[route-rails] drop_hold round " << round << ": held_pads=" << held_pads.size() << " held_items=" << held.size() << "\n" << std::flush;
                 TrackLaying again = laid_on(copper_into(planned, board, held, planned_family), project, setup, off, leading);
                 if (again.refused != no_net) {
                     out = std::move(again);
                     break;
                 }
                 gone = lost(again);
+                std::cerr << "[route-rails] drop_hold round " << round << " done: gone=" << gone.size() << "\n" << std::flush;
                 out = std::move(again);
                 if (round + 1 == limit && !gone.empty()) {
                     out.refused = board.fixed[gone.front()].net;
