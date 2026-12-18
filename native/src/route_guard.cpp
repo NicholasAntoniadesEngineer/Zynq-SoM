@@ -2240,11 +2240,21 @@ std::vector<std::size_t> PourGuard::piercing_blockers(const Item& drilled, std::
         if (a.flow_adj != b.flow_adj) return a.flow_adj > b.flow_adj;
         return std::tie(a.dist2, a.id) < std::tie(b.dist2, b.id);
     });
-    const std::size_t cap = static_cast<std::size_t>(constants::pour_pierce_blocker_cap.value);
-    if (candidates.size() > cap) candidates.resize(cap);
+    std::vector<Candidate> foreign_cands, same_cands;
+    for (const Candidate& c : candidates) {
+        if (world_.item(c.id).net == drilled.net)
+            same_cands.push_back(c);
+        else
+            foreign_cands.push_back(c);
+    }
+    const std::size_t foreign_cap = static_cast<std::size_t>(constants::pour_pierce_blocker_cap.value);
+    const std::size_t same_cap = static_cast<std::size_t>(constants::pour_pierce_same_cap.value);
+    if (foreign_cands.size() > foreign_cap) foreign_cands.resize(foreign_cap);
+    if (same_cands.size() > same_cap) same_cands.resize(same_cap);
     std::vector<std::size_t> out;
-    out.reserve(candidates.size());
-    for (const Candidate& c : candidates) out.push_back(c.id);
+    out.reserve(foreign_cands.size() + same_cands.size());
+    for (const Candidate& c : foreign_cands) out.push_back(c.id);
+    for (const Candidate& c : same_cands) out.push_back(c.id);
     return out;
 }
 

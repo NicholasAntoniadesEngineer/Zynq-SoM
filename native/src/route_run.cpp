@@ -2403,32 +2403,34 @@ RunReport route_all(World& world, const RunSetup& stated) {
                             for (const auto& [net, away] : nearest) ranked.emplace_back(away, net);
                             std::sort(ranked.begin(), ranked.end());
                             for (std::size_t slot = 0; slot < ranked.size() && crossing.size() < static_cast<std::size_t>(constants::rip_nets.value); ++slot) take(ranked[slot].second);
-                            const NetClass& open_nc = board.rules.classes[board.nets[static_cast<std::size_t>(open.job.net)].net_class];
-                            const Nm open_drill = board.rules.vias[open_nc.via].drill;
-                            const std::size_t self_pierce_cap = static_cast<std::size_t>(constants::rip_nets.value);
-                            for (const std::size_t id : through.blockers) {
-                                if (self_pierce_vias.size() >= self_pierce_cap) break;
-                                if (id < fixed || !world.present(id)) continue;
-                                const Item& item = world.item(id);
-                                if (item.net != open.job.net || item.kind != ItemKind::via) continue;
-                                if (std::binary_search(held.search.firm.begin(), held.search.firm.end(), id)) continue;
-                                if (std::find(self_pierce_vias.begin(), self_pierce_vias.end(), id) != self_pierce_vias.end()) continue;
-                                bool has_movable_owner = false;
-                                bool has_protected_owner = false;
-                                for (std::size_t other_term = 0; other_term < open.drops.size(); ++other_term) {
-                                    if (other_term >= open.done.size() || !open.done[other_term]) continue;
-                                    if (std::find(open.drops[other_term].begin(), open.drops[other_term].end(), id) == open.drops[other_term].end()) continue;
-                                    const bool term_protected = other_term == pin ||
-                                                                (other_term < open.held.size() && open.held[other_term]) ||
-                                                                (other_term < open.taps.size() && !open.taps[other_term].empty()) ||
-                                                                (other_term < open.amps.size() && vias_for(open.amps[other_term], open_drill) > 1);
-                                    if (term_protected) {
-                                        has_protected_owner = true;
-                                        break;
+                            if (crossing.empty()) {
+                                const NetClass& open_nc = board.rules.classes[board.nets[static_cast<std::size_t>(open.job.net)].net_class];
+                                const Nm open_drill = board.rules.vias[open_nc.via].drill;
+                                const std::size_t self_pierce_cap = std::size_t{1};
+                                for (const std::size_t id : through.blockers) {
+                                    if (self_pierce_vias.size() >= self_pierce_cap) break;
+                                    if (id < fixed || !world.present(id)) continue;
+                                    const Item& item = world.item(id);
+                                    if (item.net != open.job.net || item.kind != ItemKind::via) continue;
+                                    if (std::binary_search(held.search.firm.begin(), held.search.firm.end(), id)) continue;
+                                    if (std::find(self_pierce_vias.begin(), self_pierce_vias.end(), id) != self_pierce_vias.end()) continue;
+                                    bool has_movable_owner = false;
+                                    bool has_protected_owner = false;
+                                    for (std::size_t other_term = 0; other_term < open.drops.size(); ++other_term) {
+                                        if (other_term >= open.done.size() || !open.done[other_term]) continue;
+                                        if (std::find(open.drops[other_term].begin(), open.drops[other_term].end(), id) == open.drops[other_term].end()) continue;
+                                        const bool term_protected = other_term == pin ||
+                                                                    (other_term < open.held.size() && open.held[other_term]) ||
+                                                                    (other_term < open.taps.size() && !open.taps[other_term].empty()) ||
+                                                                    (other_term < open.amps.size() && vias_for(open.amps[other_term], open_drill) > 1);
+                                        if (term_protected) {
+                                            has_protected_owner = true;
+                                            break;
+                                        }
+                                        has_movable_owner = true;
                                     }
-                                    has_movable_owner = true;
+                                    if (has_movable_owner && !has_protected_owner) self_pierce_vias.push_back(id);
                                 }
-                                if (has_movable_owner && !has_protected_owner) self_pierce_vias.push_back(id);
                             }
                         }
                     }
@@ -2609,7 +2611,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 }
                 route(held, open, false);
                 const bool landed = open.job.plane
-                                        ? (open.done[pin] != 0 && (self_pierce_vias.empty() || open.outcome.joined >= open_before.outcome.joined))
+                                        ? (open.done[pin] != 0 && (self_pierce_vias.empty() || open.outcome.joined > open_before.outcome.joined))
                                         : open.outcome.joined > open_before.outcome.joined;
                 std::string names;
                 for (const std::size_t other : crossing) names += " " + name_of(other);
@@ -2685,8 +2687,16 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         return true;
     };
+    const auto doomed_fixed_only = [&](const State& st) {
+        if (!setup.fail_fast_only || setup.only.empty()) return false;
+        if (st.outcome.spent) return false;
+        if (st.outcome.failure.find("shut in by parts and fixed copper alone") == std::string::npos) return false;
+        return std::none_of(st.wall_items.begin(), st.wall_items.end(), [&](std::size_t id) { return id >= fixed; });
+    };
+    const bool any_doomed_fixed = setup.fail_fast_only && !setup.only.empty() &&
+        std::any_of(states.begin(), states.end(), [&](const State& st) { return open_of(st) && doomed_fixed_only(st); });
     std::size_t stalled_passes = 0;
-    for (std::size_t round = 0; round < setup.passes; ++round) {
+    for (std::size_t round = 0; !any_doomed_fixed && round < setup.passes; ++round) {
         std::vector<std::size_t> open_now;
         for (std::size_t index = 0; index < states.size(); ++index)
             if (open_of(states[index])) open_now.push_back(index);
@@ -2750,15 +2760,9 @@ RunReport route_all(World& world, const RunSetup& stated) {
             if (pass_ripped == 0 || ++stalled_passes >= static_cast<std::size_t>(constants::stall_passes.value)) break;
         }
     }
-    const auto doomed_fixed_only = [&](const State& st) {
-        if (!setup.fail_fast_only || setup.only.empty()) return false;
-        if (st.outcome.spent) return false;
-        if (st.outcome.failure.find("shut in by parts and fixed copper alone") == std::string::npos) return false;
-        return std::none_of(st.wall_items.begin(), st.wall_items.end(), [&](std::size_t id) { return id >= fixed; });
-    };
     const std::size_t end_rounds = static_cast<std::size_t>(constants::endgame_passes.value);
     const std::size_t end_cap = static_cast<std::size_t>(constants::endgame_rip_most.value);
-    for (std::size_t end_round = 0; setup.passes > 0 && end_round < end_rounds && joined_now() < links_now(); ++end_round) {
+    for (std::size_t end_round = 0; !any_doomed_fixed && setup.passes > 0 && end_round < end_rounds && joined_now() < links_now(); ++end_round) {
         std::vector<std::size_t> open_now;
         for (std::size_t index = 0; index < states.size(); ++index)
             if (open_of(states[index]) && !doomed_fixed_only(states[index])) open_now.push_back(index);
@@ -3472,17 +3476,18 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
     } else {
         run_cleanup(true);
+        known_faults.reset();
     }
     const auto guarded_stitch = [&](const char* label, std::size_t& counter, auto&& fn) {
         const std::size_t mark = world.mark();
         const std::size_t before_world = world.size();
         const std::size_t saved_count = counter;
         const std::size_t saved_bare = report.bare_changes.size();
-        const std::pair<std::size_t, std::size_t> pre_faults = complete_now ? faults_at_start() : std::pair<std::size_t, std::size_t>{};
+        const std::pair<std::size_t, std::size_t> pre_faults = faults_at_start();
         fn();
-        if (complete_now && (world.size() > before_world || counter > saved_count)) {
+        if (world.size() > before_world || counter > saved_count) {
             const std::pair<std::size_t, std::size_t> after = faults_now();
-            if (after.first > pre_faults.first || after.second > pre_faults.second) {
+            if (after.first > pre_faults.first || (complete_now && after.second > pre_faults.second)) {
                 world.rollback(mark);
                 counter = saved_count;
                 report.bare_changes.resize(saved_bare);
@@ -3491,6 +3496,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
             } else {
                 known_faults = after;
             }
+        } else if (!known_faults) {
+            known_faults = pre_faults;
         }
     };
     guarded_stitch("pair return stitching", report.returns, [&] {

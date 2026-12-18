@@ -1341,8 +1341,12 @@ public:
             if (!within(v.shape, board_.outline, board_.rules.edge_clearance)) return 0;
         if (!gang_room(hub, vias) || !gang_has_mask_dam(vias, mask_dam)) return 0;
         if (collect_gang_conflicts(vias, found)) {
-            if (spine_via_ > 0 || gang_pierces_safely_cached(hub, vias, alt)) {
-                for (const std::size_t id : found) blockers_.insert(id);
+            if (setup_.need_blockers) {
+                if (spine_via_ > 0) {
+                    for (const std::size_t id : found) blockers_.insert(id);
+                } else if (std::any_of(found.begin(), found.end(), [&](std::size_t id) { return blockers_.count(id) == 0; })) {
+                    deferred_via_blockers_.push_back({hub, {}, true, alt, found});
+                }
             }
             return 0;
         }
@@ -1363,8 +1367,12 @@ public:
         if (!world_.has_pad_mask_dam(single, mask_dam, vip_inset)) return 0;
         drill_conflicts_into(probe, found);
         if (!found.empty() && !soft(found)) {
-            if (spine_via_ > 0 || pierces_safely_cached(probe)) {
-                for (const std::size_t id : found) blockers_.insert(id);
+            if (setup_.need_blockers) {
+                if (spine_via_ > 0) {
+                    for (const std::size_t id : found) blockers_.insert(id);
+                } else if (std::any_of(found.begin(), found.end(), [&](std::size_t id) { return blockers_.count(id) == 0; })) {
+                    deferred_via_blockers_.push_back({hub, probe, false, false, found});
+                }
             }
             return 0;
         }
@@ -3371,9 +3379,20 @@ public:
         under_.clear();
         xtalk_.clear();
         noted_.clear();
+        deferred_via_blockers_.clear();
     }
 
     SearchResult result(std::optional<Path> path) const {
+        if (!path && setup_.need_blockers) {
+            for (const DeferredViaBlocker& d : deferred_via_blockers_) {
+                if (std::all_of(d.ids.begin(), d.ids.end(), [&](std::size_t id) { return blockers_.count(id) != 0; })) continue;
+                const bool ok = d.gang ? gang_pierces_safely_cached(d.hub, gang_vias_at(d.hub, d.alt), d.alt)
+                                       : pierces_safely_cached(d.probe);
+                if (ok) {
+                    for (const std::size_t id : d.ids) blockers_.insert(id);
+                }
+            }
+        }
         SearchResult out;
         out.path = std::move(path);
         out.blockers.assign(blockers_.begin(), blockers_.end());
@@ -3488,7 +3507,15 @@ private:
     Nm xtalk_coplanar_ = 0, xtalk_broadside_ = 0;
     std::vector<std::size_t> crossed_;
     std::unordered_map<Key, Visit> visits_;
-    std::unordered_set<std::size_t> blockers_;
+    mutable std::unordered_set<std::size_t> blockers_;
+    struct DeferredViaBlocker {
+        Point hub{};
+        Item probe{};
+        bool gang = false;
+        bool alt = false;
+        std::vector<std::size_t> ids;
+    };
+    mutable std::vector<DeferredViaBlocker> deferred_via_blockers_;
     std::size_t opened_ = 0;
     bool exhausted_ = false;
 };

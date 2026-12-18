@@ -139,6 +139,59 @@ std::pair<std::set<std::size_t>, int> reference_planes_to_stitch(const World& wo
     return {std::move(ref_layers), *ref_nets.begin()};
 }
 
+bool in_same_net_tht_thermal_moat(const World& world, const Item& cand) {
+    const Nm moat = static_cast<Nm>(constants::tht_thermal_moat.value);
+    const Item probe{ItemKind::via, cand.net, cand.first, cand.last, disc(cand.shape.core[0], cand.shape.radius + moat), 0, {}, 0};
+    bool trapped = false;
+    world.each_meeting(probe, [&](std::size_t oid) -> bool {
+        const Item& o = world.item(oid);
+        if (o.kind != ItemKind::pad || o.first == o.last || o.net != cand.net) return true;
+        if (!touching(cand.shape, o.shape) && !apart(cand.shape, o.shape, moat)) {
+            trapped = true;
+            return false;
+        }
+        return true;
+    });
+    return trapped;
+}
+
+struct LiveMainIslands {
+    std::vector<Islands> layers;
+    std::vector<std::map<int, std::size_t>> largest;
+    explicit LiveMainIslands(const World& world) {
+        const Board& board = world.board();
+        std::vector<const Item*> live_drilled;
+        live_drilled.reserve(world.size());
+        for (std::size_t id = 0; id < world.size(); ++id) {
+            if (!world.present(id)) continue;
+            const Item& item = world.item(id);
+            if (item.kind != ItemKind::keepout && (item.drill > 0 || item.first != item.last)) live_drilled.push_back(&item);
+        }
+        layers.reserve(board.rules.layers.size());
+        largest.resize(board.rules.layers.size());
+        for (std::size_t idx = 0; idx < board.rules.layers.size(); ++idx) {
+            layers.emplace_back(board, idx, live_drilled);
+            const Islands& isl = layers.back();
+            std::map<int, std::size_t> best_size;
+            for (std::size_t id = 0; id < isl.count(); ++id) {
+                const int net = isl.net(id);
+                const std::size_t sz = isl.cells(id);
+                if (best_size.count(net) == 0 || sz > best_size[net]) {
+                    best_size[net] = sz;
+                    largest[idx][net] = id;
+                }
+            }
+        }
+    }
+    bool on_main_plane(std::size_t layer, const Item& drilled) const {
+        if (layer >= layers.size() || drilled.net == no_net) return false;
+        const auto found = largest[layer].find(drilled.net);
+        if (found == largest[layer].end()) return false;
+        const std::vector<std::size_t> hit = layers[layer].under(drilled);
+        return std::find(hit.begin(), hit.end(), found->second) != hit.end();
+    }
+};
+
 }
 
 namespace run_detail {
@@ -164,6 +217,12 @@ void stitch_pair_returns(World& world, const std::vector<std::size_t>& first_ite
     };
     const auto lay_with = [&](const std::function<std::vector<std::size_t>()>& fn) -> std::vector<std::size_t> {
         return keeper ? keeper->lay(world, fn) : fn();
+    };
+    std::optional<LiveMainIslands> live_islands;
+    const auto on_main_plane = [&](std::size_t rl, const Item& drilled) {
+        if (keeper) return world.lands_on_main_plane(rl, drilled);
+        if (!live_islands) live_islands.emplace(world);
+        return live_islands->on_main_plane(rl, drilled);
     };
     for (const std::size_t up : ups) {
         const Item& up_via = world.item(up);
@@ -227,9 +286,10 @@ void stitch_pair_returns(World& world, const std::vector<std::size_t>& first_ite
         const Nm search_limit = has_existing ? std::min(max_return, static_cast<Nm>(std::floor(nearest_existing)) - step) : max_return;
         const auto fits = [&](const Item& drilled) {
             if (drilled.first > low_ref || drilled.last < high_ref || !within(drilled.shape, board.outline, board.rules.edge_clearance)) return false;
+            if (in_same_net_tht_thermal_moat(world, drilled)) return false;
             for (const std::size_t rl : ref_layers)
                 if (!board.rules.layers[rl].holds(plane, drilled.shape.core[0], drilled.shape.radius, world.plane(rl)) ||
-                    !world.lands_on_main_plane(rl, drilled))
+                    !on_main_plane(rl, drilled))
                     return false;
             return !overlaps_existing_hole(world, drilled) && !world.conflict(drilled) && world.pierces_safely(drilled) &&
                    world.has_pad_mask_dam(drilled, static_cast<Nm>(constants::mask_dam_gap.value), static_cast<Nm>(constants::vip_edge_inset.value)) &&
@@ -310,6 +370,11 @@ void stitch_returns(World& world, const PairResult& laid, const std::string& nam
 
 void stitch_bound_returns(World& world, const std::vector<State>& states, RunReport& report) {
     const Board& board = world.board();
+    std::optional<LiveMainIslands> live_islands;
+    const auto on_main_plane = [&](std::size_t rl, const Item& cand) {
+        if (!live_islands) live_islands.emplace(world);
+        return live_islands->on_main_plane(rl, cand);
+    };
     std::set<int> high_speed_nets;
     for (std::size_t n = 0; n < board.nets.size(); ++n)
         if (board.nets[n].bound) high_speed_nets.insert(static_cast<int>(n));
@@ -409,9 +474,10 @@ void stitch_bound_returns(World& world, const std::vector<State>& states, RunRep
             const auto try_spot = [&](Point spot) {
                 const Item cand = via(board, ref_net, spot);
                 if (cand.first > low_ref || cand.last < high_ref || !within(cand.shape, board.outline, board.rules.edge_clearance)) return false;
+                if (in_same_net_tht_thermal_moat(world, cand)) return false;
                 for (const std::size_t rl : ref_layers)
                     if (!board.rules.layers[rl].holds(ref_net, spot, cand.shape.radius, world.plane(rl)) ||
-                        !world.lands_on_main_plane(rl, cand)) return false;
+                        !on_main_plane(rl, cand)) return false;
                 if (overlaps_existing_hole(world, cand) || world.conflict(cand) || !world.pierces_safely(cand) || !world.pours_admit(cand) ||
                     !world.has_pad_mask_dam(cand, static_cast<Nm>(constants::mask_dam_gap.value), static_cast<Nm>(constants::vip_edge_inset.value)) ||
                     !via_vip_inset_ok(world, cand))
@@ -440,6 +506,11 @@ void stitch_bound_returns(World& world, const std::vector<State>& states, RunRep
 
 void stitch_signal_returns(World& world, const std::vector<State>& states, RunReport& report) {
     const Board& board = world.board();
+    std::optional<LiveMainIslands> live_islands;
+    const auto on_main_plane = [&](std::size_t rl, const Item& cand) {
+        if (!live_islands) live_islands.emplace(world);
+        return live_islands->on_main_plane(rl, cand);
+    };
     std::set<int> padded_nets;
     for (const Item& item : board.fixed)
         if (item.kind == ItemKind::pad && item.net != no_net) padded_nets.insert(item.net);
@@ -558,9 +629,10 @@ void stitch_signal_returns(World& world, const std::vector<State>& states, RunRe
             const auto try_spot = [&](Point spot) {
                 const Item cand = via(board, ref_net, spot);
                 if (cand.first > low_ref || cand.last < high_ref || !within(cand.shape, board.outline, board.rules.edge_clearance)) return false;
+                if (in_same_net_tht_thermal_moat(world, cand)) return false;
                 for (const std::size_t rl : ref_layers)
                     if (!board.rules.layers[rl].holds(ref_net, spot, cand.shape.radius, world.plane(rl)) ||
-                        !world.lands_on_main_plane(rl, cand)) return false;
+                        !on_main_plane(rl, cand)) return false;
                 if (overlaps_existing_hole(world, cand) || world.conflict(cand) || !world.pierces_safely(cand) || !world.pours_admit(cand) ||
                     !world.has_pad_mask_dam(cand, static_cast<Nm>(constants::mask_dam_gap.value), static_cast<Nm>(constants::vip_edge_inset.value)) ||
                     !via_vip_inset_ok(world, cand))

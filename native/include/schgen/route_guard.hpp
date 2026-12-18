@@ -36,6 +36,8 @@ inline constexpr NamedConstant parallel_digest_cuts_cap{"parallel_digest_cuts_ca
     "maximum combined cut-digest verdicts cached across parallel power pours"};
 inline constexpr NamedConstant pour_pierce_blocker_cap{"pour_pierce_blocker_cap", 8, "vias", "policy",
     "maximum nearest movable foreign piercing vias returned by PourGuard::piercing_blockers for a rejected via site"};
+inline constexpr NamedConstant pour_pierce_same_cap{"pour_pierce_same_cap", 2, "vias", "policy",
+    "maximum same-net piercing via blockers appended after foreign piercing blockers"};
 inline constexpr NamedConstant gang_subset_min{"gang_subset_min", 6, "holes", "policy",
     "Minimum gang size to run monotonicity subset pre-filter"};
 inline constexpr NamedConstant gang_subset_target{"gang_subset_target", 5, "holes", "policy",
@@ -44,7 +46,7 @@ inline constexpr NamedConstant gang_reject_cache_cap{"gang_reject_cache_cap", 64
     "Maximum failed pierced-cell core entries cached per parallel pour guard"};
 inline constexpr NamedConstant gang_reject_erode_pad{"gang_reject_erode_pad", 2, "cells", "policy",
     "Grid-cell window padding when testing an eroded negative core for shifted-gang monotonicity"};
-inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps, tile_digest_cuts_cap, parallel_digest_cuts_cap, pour_pierce_blocker_cap, gang_subset_min, gang_subset_target, gang_reject_cache_cap, gang_reject_erode_pad};
+inline constexpr std::array route_guard_registry{reroute_reach, reroute_far, diagonal_share, verdict_tile, verdict_block, parallel_ratio_eps, tile_digest_cuts_cap, parallel_digest_cuts_cap, pour_pierce_blocker_cap, pour_pierce_same_cap, gang_subset_min, gang_subset_target, gang_reject_cache_cap, gang_reject_erode_pad};
 }
 
 struct PourShortfall {

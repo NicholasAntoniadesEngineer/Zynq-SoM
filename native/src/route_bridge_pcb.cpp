@@ -81,6 +81,7 @@ std::string judged_text(const CheckReport& judged, std::string& left, bool named
     if (named)
         for (const std::string& row : judged.opens) rows += "    " + row + "\n";
     out << report.substr(0, report.find("  open nets")) << "  open nets: " << judged.opens.size() << "\n" << rows << "  stray copper: " << judged.strays.size() << "\n";
+    for (const std::string& row : judged.strays) out << "    " << row << "\n";
     out << "  tracks that cross a split in their reference plane: " << judged.splits.size() << "\n";
     for (const std::string& row : judged.splits) out << "    " << row << "\n";
     out << "  pins whose copper is too little for their current: " << judged.starved.size() << "\n";

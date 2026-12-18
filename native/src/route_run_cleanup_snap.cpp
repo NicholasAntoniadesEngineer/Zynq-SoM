@@ -1371,7 +1371,7 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
                 const std::size_t id = audit.owned[slot];
                 if (id == invalid || !world.present(id) || audit.coupled_ids.count(id) != 0) continue;
                 const Item& it = world.item(id);
-                if (it.kind != ItemKind::track || it.sense || it.shape.count < 2) continue;
+                if (it.kind != ItemKind::track || it.shape.count < 2) continue;
                 const Point p0 = it.shape.core[0], p1 = it.shape.core[1];
                 if (p0 == p1) continue;
                 add_leg(it.first, p0, p1, id, slot);
@@ -1402,6 +1402,7 @@ std::size_t weld_micro_stubs_and_pad_grazes(World& world, std::vector<State>& st
                     if (!clean_vertex) continue;
                     const Item seg1 = world.item(id1);
                     const Item seg2 = world.item(id2);
+                    if (!NetAudit::compatible(seg1, seg2)) continue;
                     if (A == V || B == V || A == B) continue;
                     const __int128 d128 = dot128(V, A, V, B);
                     if (d128 <= 0) continue;
@@ -1703,7 +1704,7 @@ std::size_t prune_dangling(World& world, std::vector<State>& states, const std::
                     trim_tries.emplace_back(p0, cut1);
                 }
                 for (const auto& [ca, cb] : trim_tries) {
-                    if (ca == cb || old_len - length_of(ca, cb) < constants::stub_step.value) continue;
+                    if (ca == cb || old_len - length_of(ca, cb) < constants::sub_micron_seg_limit.value) continue;
                     Item trimmed = item;
                     trimmed.shape = capsule(ca, cb, item.shape.radius);
                     if (!within(trimmed.shape, board.outline, board.rules.edge_clearance) || track_crosses_split(board, trimmed)) continue;
