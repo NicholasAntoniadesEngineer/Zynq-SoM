@@ -1047,6 +1047,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         const std::size_t small_pins = static_cast<std::size_t>(iso_bridge_small_part_pins.value);
         const int passes = static_cast<int>(iso_bridge_passes.value);
         std::vector<Item> bridge_keepouts;
+        std::set<std::string> barrier_done;
         for (std::size_t ia = 0; ia < iso_list.size(); ++ia) {
             for (std::size_t ib = ia + 1; ib < iso_list.size(); ++ib) {
                 const IsoBoxInfo& info_a = iso_list[ia];
@@ -1099,6 +1100,74 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                     if (pad.kind != ItemKind::pad || pad.net == no_net || is_plane_net(pad.net)) continue;
                     if (pad_faces_gap(pad.shape.bound(), pad.owner)) bridge_nets.insert(pad.net);
                 }
+                const auto emit_internal_barrier = [&](const IsoBoxInfo& info) {
+                    if (!barrier_done.insert(info.ref).second) return;
+                    const std::string pref = info.ref + ".";
+                    bool have_sec = false;
+                    bool have_pri = false;
+                    Nm sec_lo = 0;
+                    Nm sec_hi = 0;
+                    Nm pri_lo = 0;
+                    Nm pri_hi = 0;
+                    for (const Item& pad : board.fixed) {
+                        if (pad.kind != ItemKind::pad || pad.net == no_net || is_plane_net(pad.net) ||
+                            pad.owner.rfind(pref, 0) != 0)
+                            continue;
+                        const Box pb = pad.shape.bound();
+                        const Nm lo = is_horiz ? pb.x0 : pb.y0;
+                        const Nm hi = is_horiz ? pb.x1 : pb.y1;
+                        if (bridge_nets.count(pad.net) != 0 && pad_faces_gap(pb, pad.owner)) {
+                            if (!have_sec) {
+                                sec_lo = lo;
+                                sec_hi = hi;
+                                have_sec = true;
+                            } else {
+                                sec_lo = std::min(sec_lo, lo);
+                                sec_hi = std::max(sec_hi, hi);
+                            }
+                        } else if (bridge_nets.count(pad.net) == 0 && !pad_faces_gap(pb, pad.owner)) {
+                            if (!have_pri) {
+                                pri_lo = lo;
+                                pri_hi = hi;
+                                have_pri = true;
+                            } else {
+                                pri_lo = std::min(pri_lo, lo);
+                                pri_hi = std::max(pri_hi, hi);
+                            }
+                        }
+                    }
+                    if (!have_sec || !have_pri) return;
+                    Nm gap0 = 0;
+                    Nm gap1 = 0;
+                    if (pri_hi < sec_lo) {
+                        gap0 = pri_hi + non_iso_clear;
+                        gap1 = sec_lo - non_iso_clear;
+                    } else if (sec_hi < pri_lo) {
+                        gap0 = sec_hi + non_iso_clear;
+                        gap1 = pri_lo - non_iso_clear;
+                    } else {
+                        return;
+                    }
+                    if (gap1 - gap0 < non_iso_clear) return;
+                    const Box barrier = is_horiz ? Box{gap0, info.hull.y0, gap1, info.hull.y1}
+                                                 : Box{info.hull.x0, gap0, info.hull.x1, gap1};
+                    for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
+                        if (board.rules.layers[layer].kind != LayerKind::signal) continue;
+                        bool safe = true;
+                        for (const Item& pad : board.fixed) {
+                            if (pad.kind != ItemKind::pad || pad.first > layer || layer > pad.last) continue;
+                            if (boxes_overlap(pad.shape.bound(), barrier)) {
+                                safe = false;
+                                break;
+                            }
+                        }
+                        if (!safe) continue;
+                        const std::string owner = "ethernet_isolation_barrier_" + info.ref + "_" + board.rules.layers[layer].name;
+                        bridge_keepouts.push_back({ItemKind::keepout, no_net, layer, layer, rectangle(barrier), 0, owner, 0});
+                    }
+                };
+                emit_internal_barrier(info_a);
+                emit_internal_barrier(info_b);
                 const Box expanded = layout::grown(corridor, pad_reach);
                 const auto inside_expanded = [&](const Box& pb) {
                     const Nm cx = (pb.x0 + pb.x1) / 2;

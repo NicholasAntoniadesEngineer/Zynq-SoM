@@ -5350,6 +5350,51 @@ void isolation_bridge_corridor_moat_synthesized() {
             "shared ETH_LINE_P trace must be allowed across bridge corridor on F.Cu");
     require(!world.conflict(track(board, 1, 5, bridge_a, bridge_b)).has_value(),
             "shared ETH_LINE_P trace must be allowed across bridge corridor on B.Cu");
+    {
+        const std::string dual_pcb = R"((kicad_pcb (version 20240108)
+          (layers
+            (0 "F.Cu" signal) (1 "In1.Cu" power) (2 "In2.Cu" signal)
+            (3 "In3.Cu" signal) (4 "In4.Cu" power) (31 "B.Cu" signal))
+          (net 0 "")
+          (net 1 "GND")
+          (net 2 "ETH_LINE_P")
+          (net 3 "ETH_PHY_P")
+          (gr_rect (start 0 0) (end 60 50) (layer "Edge.Cuts"))
+          (zone (net 1) (net_name "GND") (layers "In1.Cu" "In4.Cu") (priority 0)
+            (connect_pads (clearance 0.2)) (min_thickness 0.2)
+            (fill (thermal_gap 0.3) (thermal_bridge_width 0.3))
+            (polygon (pts (xy 0.5 0.5) (xy 59.5 0.5) (xy 59.5 49.5) (xy 0.5 49.5))))
+          (zone (net 0) (net_name "") (layers "In2.Cu" "In3.Cu") (name "ethernet_isolation_keepout_T1_In2")
+            (keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+            (polygon (pts (xy 15 20) (xy 25 20) (xy 25 30) (xy 15 30))))
+          (zone (net 0) (net_name "") (layers "In2.Cu" "In3.Cu") (name "ethernet_isolation_keepout_J1_In2")
+            (keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+            (polygon (pts (xy 30 18) (xy 40 18) (xy 40 32) (xy 30 32))))
+          (footprint "Iso:Mag" (layer "F.Cu") (at 20 25)
+            (property "Reference" "T1")
+            (pad "1" smd rect (at 4 0) (size 0.8 0.6) (layers "F.Cu" "F.Mask") (net 2 "ETH_LINE_P"))
+            (pad "2" smd rect (at -4 0) (size 0.8 0.6) (layers "F.Cu" "F.Mask") (net 3 "ETH_PHY_P")))
+          (footprint "Iso:Jack" (layer "F.Cu") (at 35 25)
+            (property "Reference" "J1")
+            (pad "1" thru_hole circle (at -4 0) (size 1.2 1.2) (drill 0.8) (layers "*.Cu" "*.Mask") (net 2 "ETH_LINE_P")))
+        ))";
+        const Board dual_board = board_from_pcb(schgen::sexpr_loads(dual_pcb), schgen::parse_json_text(pro_text));
+        const World dual_world(dual_board);
+        for (const char* layer_name : {"F.Cu", "In2.Cu", "In3.Cu", "B.Cu"}) {
+            const std::string barrier_owner = std::string("ethernet_isolation_barrier_T1_") + layer_name;
+            const bool found = std::any_of(dual_board.fixed.begin(), dual_board.fixed.end(),
+                                           [&](const Item& it) { return it.kind == ItemKind::keepout && it.owner == barrier_owner; });
+            require(found, "missing internal 2kV creepage barrier " + barrier_owner);
+            require(!dual_board.iso_allows(barrier_owner, 1), barrier_owner + " must block secondary ETH_LINE_P");
+            require(!dual_board.iso_allows(barrier_owner, 2), barrier_owner + " must block primary ETH_PHY_P");
+        }
+        const Point mid_a{19 * unit, 25 * unit};
+        const Point mid_b{21 * unit, 25 * unit};
+        require(dual_world.conflict(track(dual_board, 1, 0, mid_a, mid_b)).has_value(),
+                "secondary ETH_LINE_P must be blocked inside T1 internal 2kV creepage barrier on F.Cu");
+        require(dual_world.conflict(track(dual_board, 2, 0, mid_a, mid_b)).has_value(),
+                "primary ETH_PHY_P must be blocked inside T1 internal 2kV creepage barrier on F.Cu");
+    }
 
     {
         World route_world(board);
