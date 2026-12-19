@@ -119,18 +119,29 @@ void Placer::breathe(const std::string &phase) {
             opposite_grid(r).stamp(grow_rect(b, pc), value, &ctx.quantization);
     };
     auto page_keepout = offset_rect(keepout, kPageOriginMm, kPageOriginMm);
+    const bool daughter = ctx.in.floorplan.project.daughter_mode;
     for (auto *g : {&top, &bottom}) {
         g->stamp({kPageOriginMm, kPageOriginMm, kPageOriginMm + width, kPageOriginMm + .6}, 1, &ctx.quantization);
         g->stamp({kPageOriginMm, kPageOriginMm + height - .6, kPageOriginMm + width, kPageOriginMm + height}, 1, &ctx.quantization);
         g->stamp({kPageOriginMm, kPageOriginMm, kPageOriginMm + .6, kPageOriginMm + height}, 1, &ctx.quantization);
         g->stamp({kPageOriginMm + width - .6, kPageOriginMm, kPageOriginMm + width, kPageOriginMm + height}, 1, &ctx.quantization);
-        g->stamp(page_keepout, 1, &ctx.quantization);
-        g->stamp(grow_rect(page_keepout, 2), 1, &ctx.quantization);
-        for (const auto &[r, j] : som_refs) {
-            (void)j;
-            if (geometry.bbox_of.count(r) && pos.count(r))
-                g->stamp(grow_rect(box(r, pos.at(r)), 6), 1, &ctx.quantization);
+        if (!daughter) {
+            g->stamp(page_keepout, 1, &ctx.quantization);
+            g->stamp(grow_rect(page_keepout, 2), 1, &ctx.quantization);
         }
+        if (!daughter || g == &bottom) {
+            for (const auto &[r, j] : som_refs) {
+                (void)j;
+                if (geometry.bbox_of.count(r) && pos.count(r))
+                    g->stamp(grow_rect(box(r, pos.at(r)), 6), 1, &ctx.quantization);
+            }
+        }
+    }
+    if (daughter) {
+        for (const auto &fp : {FloorplanPoint{kPageOriginMm + 4.5, kPageOriginMm + 4.5},
+                               FloorplanPoint{kPageOriginMm + width - 4.5, kPageOriginMm + height - 4.5},
+                               FloorplanPoint{kPageOriginMm + 4.5, kPageOriginMm + height - 4.5}})
+            top.stamp({fp.first - 1.2, fp.second - 1.2, fp.first + 1.2, fp.second + 1.2}, 1, &ctx.quantization);
     }
     for (const auto &r : fixed_parts)
         if (geometry.bbox_of.count(r) && geometry.resolvable.count(r))

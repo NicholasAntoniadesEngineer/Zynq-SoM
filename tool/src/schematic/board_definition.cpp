@@ -93,10 +93,28 @@ int whole(const JsonNode& node, const std::string& key, const std::string& where
     return static_cast<int>(value);
 }
 
+std::string module_role_of(const JsonNode& node, const std::string& where) {
+    const JsonNode* role = object_field(node, "role");
+    if (!role) return "carrier";
+    if (role->kind != JsonKind::String || (role->string_value != "carrier" && role->string_value != "daughter"))
+        fail(where, "field 'role' must be 'carrier' or 'daughter'");
+    return role->string_value;
+}
+
+std::optional<std::string> module_connector_part_of(const JsonNode& node, const std::string& where) {
+    const JsonNode* part = object_field(node, "connector_part");
+    if (!part) return std::nullopt;
+    if (part->kind != JsonKind::String || part->string_value.empty())
+        fail(where, "field 'connector_part' must be a non-empty string");
+    return part->string_value;
+}
+
 BoardModule module_of(const JsonNode& node, const std::string& where) {
     reject_unknown_keys(node, document_keys_at(board_document_keys(), "module"), where + " module");
     BoardModule module;
     module.folder = module_folder_path(node, "folder", where);
+    module.role = module_role_of(node, where + " module");
+    module.connector_part = module_connector_part_of(node, where + " module");
     module.pairs = pairs_of(node, where);
     for (const JsonNode& row : rows(node, "loads", where)) module.loads.push_back(load_of(row, where));
     return module;
@@ -204,7 +222,7 @@ std::string density_range() {
 const std::vector<DocumentKey>& board_document_keys() {
     static const std::vector<DocumentKey> keys{
         {"schema", true}, {"name", true}, {"files", true}, {"files.stem", true}, {"root_readme", true}, {"owned_groups", true},
-        {"module", true}, {"module.folder", true}, {"module.pairs", true}, {"module.loads", true},
+        {"module", true}, {"module.folder", true}, {"module.role", false}, {"module.connector_part", false}, {"module.pairs", true}, {"module.loads", true},
         {"power", true}, {"power.sources", true}, {"power.rails", true}, {"power.inlet", true}, {"sheets", true},
         {"layout", false}, {"layout.functions", false}};
     return keys;
@@ -251,7 +269,10 @@ BoardHeader board_header_of(const JsonNode& document, const std::string& file) {
     header.flags.owned_groups = names(document, "owned_groups", source);
     if (std::set<std::string>(header.flags.owned_groups.begin(), header.flags.owned_groups.end()).size() != header.flags.owned_groups.size())
         fail(source, "'owned_groups' lists a sheet twice");
-    header.module_folder = module_folder_path(member(document, "module", JsonKind::Object, source), "folder", source + " module");
+    const JsonNode& module_node = member(document, "module", JsonKind::Object, source);
+    header.module_folder = module_folder_path(module_node, "folder", source + " module");
+    header.module_role = module_role_of(module_node, source + " module");
+    header.module_connector_part = module_connector_part_of(module_node, source + " module");
     return header;
 }
 

@@ -844,6 +844,7 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
     problem.board.origin = {to_nm(model.origin_x), to_nm(model.origin_y)};
     problem.board.width = to_nm(model.board_w);
     problem.board.height = to_nm(model.board_h);
+    problem.board.fixed_outline = model.daughter_mode;
     if (model.som_core)
         problem.board.module_core = box_nm(model.som_core->x0, model.som_core->y0,
                                            model.som_core->x1, model.som_core->y1);
@@ -986,7 +987,9 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         part.module = mezzanine;
         part.isolated = part_fact_for(model.isolation, instance.value, instance.footprint) != nullptr;
         part.field_sensitive = part_class == PartClass::crystal;
-        part.top_only = part.top_only || part.isolated || (face == Face::top && part.height && *part.height > to_nm(constants::rear_height_limit.value));
+        part.top_only = part.top_only || part.isolated ||
+                        (model.daughter_mode && !mezzanine) ||
+                        (face == Face::top && part.height && *part.height > to_nm(constants::rear_height_limit.value));
         if (corner_mark(part_class))
             part.corner = corner_rule(problem.board, {to_nm(instance.x), to_nm(instance.y)});
         const std::size_t part_index = problem.parts.size();

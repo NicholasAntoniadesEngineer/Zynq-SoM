@@ -1,4 +1,4 @@
-PASS native authoring source purity: 19 units, 370 bodies, 24681 references, 0 findings
+PASS native authoring source purity: 19 units, 372 bodies, 24879 references, 0 findings
 compiler: Apple clang version 21.0.0 (clang-2100.3.34.2)
 native context: actual callback targets/owner verified
 capability: tool/include/schgen/authoring.hpp::schgen::AuthoringContext::part | std::function<schgen::CatalogPart (const std::string &)> -> tool/src/catalog/catalog.cpp::schgen::lookup_part_catalog | schgen::CatalogPart (const std::string &)

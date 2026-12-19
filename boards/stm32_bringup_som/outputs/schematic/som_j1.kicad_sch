@@ -12,7 +12,7 @@
 	)
 	(lib_symbols
 		(symbol
-			"DF40C-100DP-0.4V_51:DF40C-100DP-0.4V_51_module_mate"
+			"DF40C-100DS-0.4V_51:DF40C-100DS-0.4V_51"
 			(pin_names
 				(offset 0.508)
 				(hide yes)
@@ -23,7 +23,7 @@
 			(property
 				"Reference"
 				"CN"
-				(at 0 71.12 0)
+				(at 0 68.58 0)
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -32,8 +32,8 @@
 			)
 			(property
 				"Value"
-				"DF40C-100DP-0.4V(51)"
-				(at 0 -71.12 0)
+				"DF40C-100DS-0.4V(51)"
+				(at 0 -68.58 0)
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -42,7 +42,7 @@
 			)
 			(property
 				"Footprint"
-				"DF40C-100DP-0.4V_51:DF40C-100DP-0.4V_51"
+				"DF40C-100DS-0.4V_51:DF40C-100DS-0.4V_51"
 				(at 0 0 0)
 				(effects
 					(font
@@ -53,7 +53,7 @@
 			)
 			(property
 				"Datasheet"
-				"https://www.lcsc.com/datasheet/C531031.pdf"
+				"https://www.lcsc.com/datasheet/C597931.pdf"
 				(at 0 0 0)
 				(effects
 					(font
@@ -64,7 +64,7 @@
 			)
 			(property
 				"Description"
-				"DF40C-100DP-0.4V(51) (CONN-SMD_100P-P0.40_DF40C-100DP-0.4V-51)"
+				"DF40C-100DS-0.4V(51) (CONN-SMD_DF40C-100DS-0.4V-51)"
 				(at 0 0 0)
 				(effects
 					(font
@@ -75,7 +75,7 @@
 			)
 			(property
 				"LCSC"
-				"C531031"
+				"C597931"
 				(at 0 0 0)
 				(effects
 					(font
@@ -85,10 +85,10 @@
 				)
 			)
 			(symbol
-				"DF40C-100DP-0.4V_51_module_mate_0_1"
+				"DF40C-100DS-0.4V_51_0_1"
 				(rectangle
-					(start -2.54 67.31)
-					(end 2.54 -67.31)
+					(start -2.54 64.77)
+					(end 2.54 -64.77)
 					(stroke
 						(width 0.254)
 						(type default)
@@ -99,12 +99,12 @@
 				)
 			)
 			(symbol
-				"DF40C-100DP-0.4V_51_module_mate_1_1"
+				"DF40C-100DS-0.4V_51_1_1"
 				(pin
 					passive
 					line
-					(at -7.62 64.77 0)
-					(length 5.08)
+					(at -5.08 62.23 0)
+					(length 2.54)
 					(name
 						"1"
 						(effects
@@ -125,8 +125,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 62.23 0)
-					(length 5.08)
+					(at -5.08 59.69 0)
+					(length 2.54)
 					(name
 						"3"
 						(effects
@@ -147,8 +147,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 59.69 0)
-					(length 5.08)
+					(at -5.08 57.15 0)
+					(length 2.54)
 					(name
 						"5"
 						(effects
@@ -169,8 +169,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 57.15 0)
-					(length 5.08)
+					(at -5.08 54.61 0)
+					(length 2.54)
 					(name
 						"7"
 						(effects
@@ -191,8 +191,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 54.61 0)
-					(length 5.08)
+					(at -5.08 52.07 0)
+					(length 2.54)
 					(name
 						"9"
 						(effects
@@ -213,8 +213,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 52.07 0)
-					(length 5.08)
+					(at -5.08 49.53 0)
+					(length 2.54)
 					(name
 						"11"
 						(effects
@@ -235,8 +235,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 49.53 0)
-					(length 5.08)
+					(at -5.08 46.99 0)
+					(length 2.54)
 					(name
 						"13"
 						(effects
@@ -257,8 +257,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 46.99 0)
-					(length 5.08)
+					(at -5.08 44.45 0)
+					(length 2.54)
 					(name
 						"15"
 						(effects
@@ -279,8 +279,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 44.45 0)
-					(length 5.08)
+					(at -5.08 41.91 0)
+					(length 2.54)
 					(name
 						"17"
 						(effects
@@ -301,8 +301,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 41.91 0)
-					(length 5.08)
+					(at -5.08 39.37 0)
+					(length 2.54)
 					(name
 						"19"
 						(effects
@@ -323,8 +323,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 39.37 0)
-					(length 5.08)
+					(at -5.08 36.83 0)
+					(length 2.54)
 					(name
 						"21"
 						(effects
@@ -345,8 +345,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 36.83 0)
-					(length 5.08)
+					(at -5.08 34.29 0)
+					(length 2.54)
 					(name
 						"23"
 						(effects
@@ -367,8 +367,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 34.29 0)
-					(length 5.08)
+					(at -5.08 31.75 0)
+					(length 2.54)
 					(name
 						"25"
 						(effects
@@ -389,8 +389,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 31.75 0)
-					(length 5.08)
+					(at -5.08 29.21 0)
+					(length 2.54)
 					(name
 						"27"
 						(effects
@@ -411,8 +411,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 29.21 0)
-					(length 5.08)
+					(at -5.08 26.67 0)
+					(length 2.54)
 					(name
 						"29"
 						(effects
@@ -433,8 +433,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 26.67 0)
-					(length 5.08)
+					(at -5.08 24.13 0)
+					(length 2.54)
 					(name
 						"31"
 						(effects
@@ -455,8 +455,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 24.13 0)
-					(length 5.08)
+					(at -5.08 21.59 0)
+					(length 2.54)
 					(name
 						"33"
 						(effects
@@ -477,8 +477,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 21.59 0)
-					(length 5.08)
+					(at -5.08 19.05 0)
+					(length 2.54)
 					(name
 						"35"
 						(effects
@@ -499,8 +499,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 19.05 0)
-					(length 5.08)
+					(at -5.08 16.51 0)
+					(length 2.54)
 					(name
 						"37"
 						(effects
@@ -521,8 +521,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 16.51 0)
-					(length 5.08)
+					(at -5.08 13.97 0)
+					(length 2.54)
 					(name
 						"39"
 						(effects
@@ -543,8 +543,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 13.97 0)
-					(length 5.08)
+					(at -5.08 11.43 0)
+					(length 2.54)
 					(name
 						"41"
 						(effects
@@ -565,8 +565,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 11.43 0)
-					(length 5.08)
+					(at -5.08 8.89 0)
+					(length 2.54)
 					(name
 						"43"
 						(effects
@@ -587,8 +587,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 8.89 0)
-					(length 5.08)
+					(at -5.08 6.35 0)
+					(length 2.54)
 					(name
 						"45"
 						(effects
@@ -609,8 +609,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 6.35 0)
-					(length 5.08)
+					(at -5.08 3.81 0)
+					(length 2.54)
 					(name
 						"47"
 						(effects
@@ -631,8 +631,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 3.81 0)
-					(length 5.08)
+					(at -5.08 1.27 0)
+					(length 2.54)
 					(name
 						"49"
 						(effects
@@ -653,8 +653,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 1.27 0)
-					(length 5.08)
+					(at -5.08 -1.27 0)
+					(length 2.54)
 					(name
 						"51"
 						(effects
@@ -675,8 +675,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -1.27 0)
-					(length 5.08)
+					(at -5.08 -3.81 0)
+					(length 2.54)
 					(name
 						"53"
 						(effects
@@ -697,8 +697,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -3.81 0)
-					(length 5.08)
+					(at -5.08 -6.35 0)
+					(length 2.54)
 					(name
 						"55"
 						(effects
@@ -719,8 +719,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -6.35 0)
-					(length 5.08)
+					(at -5.08 -8.89 0)
+					(length 2.54)
 					(name
 						"57"
 						(effects
@@ -741,8 +741,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -8.89 0)
-					(length 5.08)
+					(at -5.08 -11.43 0)
+					(length 2.54)
 					(name
 						"59"
 						(effects
@@ -763,8 +763,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -11.43 0)
-					(length 5.08)
+					(at -5.08 -13.97 0)
+					(length 2.54)
 					(name
 						"61"
 						(effects
@@ -785,8 +785,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -13.97 0)
-					(length 5.08)
+					(at -5.08 -16.51 0)
+					(length 2.54)
 					(name
 						"63"
 						(effects
@@ -807,8 +807,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -16.51 0)
-					(length 5.08)
+					(at -5.08 -19.05 0)
+					(length 2.54)
 					(name
 						"65"
 						(effects
@@ -829,8 +829,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -19.05 0)
-					(length 5.08)
+					(at -5.08 -21.59 0)
+					(length 2.54)
 					(name
 						"67"
 						(effects
@@ -851,8 +851,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -21.59 0)
-					(length 5.08)
+					(at -5.08 -24.13 0)
+					(length 2.54)
 					(name
 						"69"
 						(effects
@@ -873,8 +873,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -24.13 0)
-					(length 5.08)
+					(at -5.08 -26.67 0)
+					(length 2.54)
 					(name
 						"71"
 						(effects
@@ -895,8 +895,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -26.67 0)
-					(length 5.08)
+					(at -5.08 -29.21 0)
+					(length 2.54)
 					(name
 						"73"
 						(effects
@@ -917,8 +917,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -29.21 0)
-					(length 5.08)
+					(at -5.08 -31.75 0)
+					(length 2.54)
 					(name
 						"75"
 						(effects
@@ -939,8 +939,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -31.75 0)
-					(length 5.08)
+					(at -5.08 -34.29 0)
+					(length 2.54)
 					(name
 						"77"
 						(effects
@@ -961,8 +961,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -34.29 0)
-					(length 5.08)
+					(at -5.08 -36.83 0)
+					(length 2.54)
 					(name
 						"79"
 						(effects
@@ -983,8 +983,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -36.83 0)
-					(length 5.08)
+					(at -5.08 -39.37 0)
+					(length 2.54)
 					(name
 						"81"
 						(effects
@@ -1005,8 +1005,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -39.37 0)
-					(length 5.08)
+					(at -5.08 -41.91 0)
+					(length 2.54)
 					(name
 						"83"
 						(effects
@@ -1027,8 +1027,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -41.91 0)
-					(length 5.08)
+					(at -5.08 -44.45 0)
+					(length 2.54)
 					(name
 						"85"
 						(effects
@@ -1049,8 +1049,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -44.45 0)
-					(length 5.08)
+					(at -5.08 -46.99 0)
+					(length 2.54)
 					(name
 						"87"
 						(effects
@@ -1071,8 +1071,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -46.99 0)
-					(length 5.08)
+					(at -5.08 -49.53 0)
+					(length 2.54)
 					(name
 						"89"
 						(effects
@@ -1093,8 +1093,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -49.53 0)
-					(length 5.08)
+					(at -5.08 -52.07 0)
+					(length 2.54)
 					(name
 						"91"
 						(effects
@@ -1115,8 +1115,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -52.07 0)
-					(length 5.08)
+					(at -5.08 -54.61 0)
+					(length 2.54)
 					(name
 						"93"
 						(effects
@@ -1137,8 +1137,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -54.61 0)
-					(length 5.08)
+					(at -5.08 -57.15 0)
+					(length 2.54)
 					(name
 						"95"
 						(effects
@@ -1159,8 +1159,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -57.15 0)
-					(length 5.08)
+					(at -5.08 -59.69 0)
+					(length 2.54)
 					(name
 						"97"
 						(effects
@@ -1181,8 +1181,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -59.69 0)
-					(length 5.08)
+					(at -5.08 -62.23 0)
+					(length 2.54)
 					(name
 						"99"
 						(effects
@@ -1203,52 +1203,8 @@
 				(pin
 					passive
 					line
-					(at -7.62 -62.23 0)
-					(length 5.08)
-					(name
-						"103"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number
-						"S2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin
-					passive
-					line
-					(at -7.62 -64.77 0)
-					(length 5.08)
-					(name
-						"101"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number
-						"S4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin
-					passive
-					line
-					(at 7.62 64.77 180)
-					(length 5.08)
+					(at 5.08 62.23 180)
+					(length 2.54)
 					(name
 						"2"
 						(effects
@@ -1269,8 +1225,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 62.23 180)
-					(length 5.08)
+					(at 5.08 59.69 180)
+					(length 2.54)
 					(name
 						"4"
 						(effects
@@ -1291,8 +1247,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 59.69 180)
-					(length 5.08)
+					(at 5.08 57.15 180)
+					(length 2.54)
 					(name
 						"6"
 						(effects
@@ -1313,8 +1269,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 57.15 180)
-					(length 5.08)
+					(at 5.08 54.61 180)
+					(length 2.54)
 					(name
 						"8"
 						(effects
@@ -1335,8 +1291,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 54.61 180)
-					(length 5.08)
+					(at 5.08 52.07 180)
+					(length 2.54)
 					(name
 						"10"
 						(effects
@@ -1357,8 +1313,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 52.07 180)
-					(length 5.08)
+					(at 5.08 49.53 180)
+					(length 2.54)
 					(name
 						"12"
 						(effects
@@ -1379,8 +1335,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 49.53 180)
-					(length 5.08)
+					(at 5.08 46.99 180)
+					(length 2.54)
 					(name
 						"14"
 						(effects
@@ -1401,8 +1357,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 46.99 180)
-					(length 5.08)
+					(at 5.08 44.45 180)
+					(length 2.54)
 					(name
 						"16"
 						(effects
@@ -1423,8 +1379,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 44.45 180)
-					(length 5.08)
+					(at 5.08 41.91 180)
+					(length 2.54)
 					(name
 						"18"
 						(effects
@@ -1445,8 +1401,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 41.91 180)
-					(length 5.08)
+					(at 5.08 39.37 180)
+					(length 2.54)
 					(name
 						"20"
 						(effects
@@ -1467,8 +1423,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 39.37 180)
-					(length 5.08)
+					(at 5.08 36.83 180)
+					(length 2.54)
 					(name
 						"22"
 						(effects
@@ -1489,8 +1445,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 36.83 180)
-					(length 5.08)
+					(at 5.08 34.29 180)
+					(length 2.54)
 					(name
 						"24"
 						(effects
@@ -1511,8 +1467,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 34.29 180)
-					(length 5.08)
+					(at 5.08 31.75 180)
+					(length 2.54)
 					(name
 						"26"
 						(effects
@@ -1533,8 +1489,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 31.75 180)
-					(length 5.08)
+					(at 5.08 29.21 180)
+					(length 2.54)
 					(name
 						"28"
 						(effects
@@ -1555,8 +1511,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 29.21 180)
-					(length 5.08)
+					(at 5.08 26.67 180)
+					(length 2.54)
 					(name
 						"30"
 						(effects
@@ -1577,8 +1533,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 26.67 180)
-					(length 5.08)
+					(at 5.08 24.13 180)
+					(length 2.54)
 					(name
 						"32"
 						(effects
@@ -1599,8 +1555,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 24.13 180)
-					(length 5.08)
+					(at 5.08 21.59 180)
+					(length 2.54)
 					(name
 						"34"
 						(effects
@@ -1621,8 +1577,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 21.59 180)
-					(length 5.08)
+					(at 5.08 19.05 180)
+					(length 2.54)
 					(name
 						"36"
 						(effects
@@ -1643,8 +1599,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 19.05 180)
-					(length 5.08)
+					(at 5.08 16.51 180)
+					(length 2.54)
 					(name
 						"38"
 						(effects
@@ -1665,8 +1621,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 16.51 180)
-					(length 5.08)
+					(at 5.08 13.97 180)
+					(length 2.54)
 					(name
 						"40"
 						(effects
@@ -1687,8 +1643,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 13.97 180)
-					(length 5.08)
+					(at 5.08 11.43 180)
+					(length 2.54)
 					(name
 						"42"
 						(effects
@@ -1709,8 +1665,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 11.43 180)
-					(length 5.08)
+					(at 5.08 8.89 180)
+					(length 2.54)
 					(name
 						"44"
 						(effects
@@ -1731,8 +1687,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 8.89 180)
-					(length 5.08)
+					(at 5.08 6.35 180)
+					(length 2.54)
 					(name
 						"46"
 						(effects
@@ -1753,8 +1709,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 6.35 180)
-					(length 5.08)
+					(at 5.08 3.81 180)
+					(length 2.54)
 					(name
 						"48"
 						(effects
@@ -1775,8 +1731,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 3.81 180)
-					(length 5.08)
+					(at 5.08 1.27 180)
+					(length 2.54)
 					(name
 						"50"
 						(effects
@@ -1797,8 +1753,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 1.27 180)
-					(length 5.08)
+					(at 5.08 -1.27 180)
+					(length 2.54)
 					(name
 						"52"
 						(effects
@@ -1819,8 +1775,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -1.27 180)
-					(length 5.08)
+					(at 5.08 -3.81 180)
+					(length 2.54)
 					(name
 						"54"
 						(effects
@@ -1841,8 +1797,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -3.81 180)
-					(length 5.08)
+					(at 5.08 -6.35 180)
+					(length 2.54)
 					(name
 						"56"
 						(effects
@@ -1863,8 +1819,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -6.35 180)
-					(length 5.08)
+					(at 5.08 -8.89 180)
+					(length 2.54)
 					(name
 						"58"
 						(effects
@@ -1885,8 +1841,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -8.89 180)
-					(length 5.08)
+					(at 5.08 -11.43 180)
+					(length 2.54)
 					(name
 						"60"
 						(effects
@@ -1907,8 +1863,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -11.43 180)
-					(length 5.08)
+					(at 5.08 -13.97 180)
+					(length 2.54)
 					(name
 						"62"
 						(effects
@@ -1929,8 +1885,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -13.97 180)
-					(length 5.08)
+					(at 5.08 -16.51 180)
+					(length 2.54)
 					(name
 						"64"
 						(effects
@@ -1951,8 +1907,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -16.51 180)
-					(length 5.08)
+					(at 5.08 -19.05 180)
+					(length 2.54)
 					(name
 						"66"
 						(effects
@@ -1973,8 +1929,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -19.05 180)
-					(length 5.08)
+					(at 5.08 -21.59 180)
+					(length 2.54)
 					(name
 						"68"
 						(effects
@@ -1995,8 +1951,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -21.59 180)
-					(length 5.08)
+					(at 5.08 -24.13 180)
+					(length 2.54)
 					(name
 						"70"
 						(effects
@@ -2017,8 +1973,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -24.13 180)
-					(length 5.08)
+					(at 5.08 -26.67 180)
+					(length 2.54)
 					(name
 						"72"
 						(effects
@@ -2039,8 +1995,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -26.67 180)
-					(length 5.08)
+					(at 5.08 -29.21 180)
+					(length 2.54)
 					(name
 						"74"
 						(effects
@@ -2061,8 +2017,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -29.21 180)
-					(length 5.08)
+					(at 5.08 -31.75 180)
+					(length 2.54)
 					(name
 						"76"
 						(effects
@@ -2083,8 +2039,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -31.75 180)
-					(length 5.08)
+					(at 5.08 -34.29 180)
+					(length 2.54)
 					(name
 						"78"
 						(effects
@@ -2105,8 +2061,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -34.29 180)
-					(length 5.08)
+					(at 5.08 -36.83 180)
+					(length 2.54)
 					(name
 						"80"
 						(effects
@@ -2127,8 +2083,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -36.83 180)
-					(length 5.08)
+					(at 5.08 -39.37 180)
+					(length 2.54)
 					(name
 						"82"
 						(effects
@@ -2149,8 +2105,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -39.37 180)
-					(length 5.08)
+					(at 5.08 -41.91 180)
+					(length 2.54)
 					(name
 						"84"
 						(effects
@@ -2171,8 +2127,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -41.91 180)
-					(length 5.08)
+					(at 5.08 -44.45 180)
+					(length 2.54)
 					(name
 						"86"
 						(effects
@@ -2193,8 +2149,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -44.45 180)
-					(length 5.08)
+					(at 5.08 -46.99 180)
+					(length 2.54)
 					(name
 						"88"
 						(effects
@@ -2215,8 +2171,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -46.99 180)
-					(length 5.08)
+					(at 5.08 -49.53 180)
+					(length 2.54)
 					(name
 						"90"
 						(effects
@@ -2237,8 +2193,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -49.53 180)
-					(length 5.08)
+					(at 5.08 -52.07 180)
+					(length 2.54)
 					(name
 						"92"
 						(effects
@@ -2259,8 +2215,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -52.07 180)
-					(length 5.08)
+					(at 5.08 -54.61 180)
+					(length 2.54)
 					(name
 						"94"
 						(effects
@@ -2281,8 +2237,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -54.61 180)
-					(length 5.08)
+					(at 5.08 -57.15 180)
+					(length 2.54)
 					(name
 						"96"
 						(effects
@@ -2303,8 +2259,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -57.15 180)
-					(length 5.08)
+					(at 5.08 -59.69 180)
+					(length 2.54)
 					(name
 						"98"
 						(effects
@@ -2325,8 +2281,8 @@
 				(pin
 					passive
 					line
-					(at 7.62 -59.69 180)
-					(length 5.08)
+					(at 5.08 -62.23 180)
+					(length 2.54)
 					(name
 						"100"
 						(effects
@@ -2337,50 +2293,6 @@
 					)
 					(number
 						"100"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin
-					passive
-					line
-					(at 7.62 -62.23 180)
-					(length 5.08)
-					(name
-						"104"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number
-						"S1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin
-					passive
-					line
-					(at 7.62 -64.77 180)
-					(length 5.08)
-					(name
-						"102"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number
-						"S3"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -3265,7 +3177,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 30.48)
+			(xy 149.86 30.48)
 			(xy 139.7 30.48)
 		)
 		(stroke
@@ -3276,7 +3188,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 33.02)
+			(xy 149.86 33.02)
 			(xy 139.7 33.02)
 		)
 		(stroke
@@ -3287,7 +3199,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 35.56)
+			(xy 149.86 35.56)
 			(xy 139.7 35.56)
 		)
 		(stroke
@@ -3298,7 +3210,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 38.1)
+			(xy 149.86 38.1)
 			(xy 139.7 38.1)
 		)
 		(stroke
@@ -3309,7 +3221,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 40.64)
+			(xy 149.86 40.64)
 			(xy 139.7 40.64)
 		)
 		(stroke
@@ -3320,7 +3232,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 43.18)
+			(xy 149.86 43.18)
 			(xy 139.7 43.18)
 		)
 		(stroke
@@ -3331,7 +3243,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 45.72)
+			(xy 149.86 45.72)
 			(xy 139.7 45.72)
 		)
 		(stroke
@@ -3419,7 +3331,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 30.48)
+			(xy 160.02 30.48)
 			(xy 170.18 30.48)
 		)
 		(stroke
@@ -3430,7 +3342,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 33.02)
+			(xy 160.02 33.02)
 			(xy 170.18 33.02)
 		)
 		(stroke
@@ -3441,7 +3353,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 35.56)
+			(xy 160.02 35.56)
 			(xy 170.18 35.56)
 		)
 		(stroke
@@ -3452,7 +3364,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 38.1)
+			(xy 160.02 38.1)
 			(xy 170.18 38.1)
 		)
 		(stroke
@@ -3463,7 +3375,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 40.64)
+			(xy 160.02 40.64)
 			(xy 170.18 40.64)
 		)
 		(stroke
@@ -3474,7 +3386,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 43.18)
+			(xy 160.02 43.18)
 			(xy 170.18 43.18)
 		)
 		(stroke
@@ -3485,7 +3397,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 45.72)
+			(xy 160.02 45.72)
 			(xy 170.18 45.72)
 		)
 		(stroke
@@ -3584,7 +3496,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 48.26)
+			(xy 149.86 48.26)
 			(xy 62.23 48.26)
 		)
 		(stroke
@@ -3595,7 +3507,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 50.8)
+			(xy 149.86 50.8)
 			(xy 62.23 50.8)
 		)
 		(stroke
@@ -3606,7 +3518,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 58.42)
+			(xy 149.86 58.42)
 			(xy 62.23 58.42)
 		)
 		(stroke
@@ -3617,7 +3529,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 78.74)
+			(xy 149.86 78.74)
 			(xy 62.23 78.74)
 		)
 		(stroke
@@ -3628,7 +3540,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 93.98)
+			(xy 149.86 93.98)
 			(xy 62.23 93.98)
 		)
 		(stroke
@@ -3639,7 +3551,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 109.22)
+			(xy 149.86 109.22)
 			(xy 62.23 109.22)
 		)
 		(stroke
@@ -3650,7 +3562,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 124.46)
+			(xy 149.86 124.46)
 			(xy 62.23 124.46)
 		)
 		(stroke
@@ -3661,7 +3573,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 132.08)
+			(xy 149.86 132.08)
 			(xy 62.23 132.08)
 		)
 		(stroke
@@ -3672,7 +3584,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 139.7)
+			(xy 149.86 139.7)
 			(xy 62.23 139.7)
 		)
 		(stroke
@@ -3683,7 +3595,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 147.32)
+			(xy 149.86 147.32)
 			(xy 62.23 147.32)
 		)
 		(stroke
@@ -3694,7 +3606,7 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 154.94)
+			(xy 149.86 154.94)
 			(xy 62.23 154.94)
 		)
 		(stroke
@@ -3826,7 +3738,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 48.26)
+			(xy 160.02 48.26)
 			(xy 236.22 48.26)
 		)
 		(stroke
@@ -3837,7 +3749,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 50.8)
+			(xy 160.02 50.8)
 			(xy 236.22 50.8)
 		)
 		(stroke
@@ -3848,7 +3760,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 63.5)
+			(xy 160.02 63.5)
 			(xy 236.22 63.5)
 		)
 		(stroke
@@ -3859,7 +3771,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 71.12)
+			(xy 160.02 71.12)
 			(xy 236.22 71.12)
 		)
 		(stroke
@@ -3870,7 +3782,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 83.82)
+			(xy 160.02 83.82)
 			(xy 236.22 83.82)
 		)
 		(stroke
@@ -3881,7 +3793,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 106.68)
+			(xy 160.02 106.68)
 			(xy 236.22 106.68)
 		)
 		(stroke
@@ -3892,7 +3804,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 119.38)
+			(xy 160.02 119.38)
 			(xy 236.22 119.38)
 		)
 		(stroke
@@ -3903,7 +3815,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 132.08)
+			(xy 160.02 132.08)
 			(xy 236.22 132.08)
 		)
 		(stroke
@@ -3914,7 +3826,7 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 149.86)
+			(xy 160.02 149.86)
 			(xy 236.22 149.86)
 		)
 		(stroke
@@ -4024,8 +3936,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 53.34)
-			(xy 139.7 53.34)
+			(xy 180.34 172.72)
+			(xy 180.34 170.18)
 		)
 		(stroke
 			(width 0)
@@ -4035,8 +3947,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 53.34)
-			(xy 170.18 53.34)
+			(xy 149.86 53.34)
+			(xy 139.7 53.34)
 		)
 		(stroke
 			(width 0)
@@ -4046,8 +3958,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 55.88)
-			(xy 114.3 55.88)
+			(xy 160.02 53.34)
+			(xy 170.18 53.34)
 		)
 		(stroke
 			(width 0)
@@ -4057,8 +3969,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 55.88)
-			(xy 194.31 55.88)
+			(xy 149.86 55.88)
+			(xy 114.3 55.88)
 		)
 		(stroke
 			(width 0)
@@ -4068,8 +3980,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 60.96)
-			(xy 87.63 60.96)
+			(xy 160.02 55.88)
+			(xy 194.31 55.88)
 		)
 		(stroke
 			(width 0)
@@ -4079,8 +3991,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 63.5)
-			(xy 87.63 63.5)
+			(xy 149.86 60.96)
+			(xy 87.63 60.96)
 		)
 		(stroke
 			(width 0)
@@ -4090,7 +4002,7 @@
 	)
 	(wire
 		(pts
-			(xy 87.63 60.96)
+			(xy 149.86 63.5)
 			(xy 87.63 63.5)
 		)
 		(stroke
@@ -4102,7 +4014,7 @@
 	(wire
 		(pts
 			(xy 87.63 60.96)
-			(xy 85.09 60.96)
+			(xy 87.63 63.5)
 		)
 		(stroke
 			(width 0)
@@ -4112,8 +4024,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 58.42)
-			(xy 219.71 58.42)
+			(xy 87.63 60.96)
+			(xy 85.09 60.96)
 		)
 		(stroke
 			(width 0)
@@ -4123,8 +4035,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 60.96)
-			(xy 219.71 60.96)
+			(xy 160.02 58.42)
+			(xy 219.71 58.42)
 		)
 		(stroke
 			(width 0)
@@ -4134,7 +4046,7 @@
 	)
 	(wire
 		(pts
-			(xy 219.71 58.42)
+			(xy 160.02 60.96)
 			(xy 219.71 60.96)
 		)
 		(stroke
@@ -4146,13 +4058,24 @@
 	(wire
 		(pts
 			(xy 219.71 58.42)
-			(xy 222.25 58.42)
+			(xy 219.71 60.96)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "de9f0492-5ed2-5259-a016-bf23c794ae1b")
+	)
+	(wire
+		(pts
+			(xy 219.71 58.42)
+			(xy 222.25 58.42)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "98daa792-0afa-5f40-948e-36427d3097c3")
 	)
 	(wire
 		(pts
@@ -4163,23 +4086,12 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "98daa792-0afa-5f40-948e-36427d3097c3")
-	)
-	(wire
-		(pts
-			(xy 147.32 66.04)
-			(xy 139.7 66.04)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
 		(uuid "7817c4e3-d294-5217-8795-955d9c73b3a4")
 	)
 	(wire
 		(pts
-			(xy 162.56 66.04)
-			(xy 170.18 66.04)
+			(xy 149.86 66.04)
+			(xy 139.7 66.04)
 		)
 		(stroke
 			(width 0)
@@ -4189,8 +4101,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 68.58)
-			(xy 114.3 68.58)
+			(xy 160.02 66.04)
+			(xy 170.18 66.04)
 		)
 		(stroke
 			(width 0)
@@ -4200,8 +4112,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 68.58)
-			(xy 194.31 68.58)
+			(xy 149.86 68.58)
+			(xy 114.3 68.58)
 		)
 		(stroke
 			(width 0)
@@ -4211,8 +4123,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 71.12)
-			(xy 139.7 71.12)
+			(xy 160.02 68.58)
+			(xy 194.31 68.58)
 		)
 		(stroke
 			(width 0)
@@ -4222,8 +4134,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 73.66)
-			(xy 114.3 73.66)
+			(xy 149.86 71.12)
+			(xy 139.7 71.12)
 		)
 		(stroke
 			(width 0)
@@ -4233,8 +4145,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 73.66)
-			(xy 170.18 73.66)
+			(xy 149.86 73.66)
+			(xy 114.3 73.66)
 		)
 		(stroke
 			(width 0)
@@ -4244,14 +4156,25 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 76.2)
-			(xy 87.63 76.2)
+			(xy 160.02 73.66)
+			(xy 170.18 73.66)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "45b48ca7-55ea-5f81-b998-9d25b180dd12")
+	)
+	(wire
+		(pts
+			(xy 149.86 76.2)
+			(xy 87.63 76.2)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c882b5e1-b204-589e-a522-77106b14a2e5")
 	)
 	(wire
 		(pts
@@ -4262,7 +4185,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c882b5e1-b204-589e-a522-77106b14a2e5")
+		(uuid "964a9586-5142-50a5-a8e5-2c1e8049a0d0")
 	)
 	(wire
 		(pts
@@ -4273,23 +4196,12 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "964a9586-5142-50a5-a8e5-2c1e8049a0d0")
-	)
-	(wire
-		(pts
-			(xy 162.56 76.2)
-			(xy 194.31 76.2)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
 		(uuid "f0a25150-9780-5671-9cac-924826ca82df")
 	)
 	(wire
 		(pts
-			(xy 162.56 78.74)
-			(xy 170.18 78.74)
+			(xy 160.02 76.2)
+			(xy 194.31 76.2)
 		)
 		(stroke
 			(width 0)
@@ -4299,8 +4211,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 81.28)
-			(xy 139.7 81.28)
+			(xy 160.02 78.74)
+			(xy 170.18 78.74)
 		)
 		(stroke
 			(width 0)
@@ -4310,8 +4222,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 81.28)
-			(xy 194.31 81.28)
+			(xy 149.86 81.28)
+			(xy 139.7 81.28)
 		)
 		(stroke
 			(width 0)
@@ -4321,8 +4233,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 83.82)
-			(xy 114.3 83.82)
+			(xy 160.02 81.28)
+			(xy 194.31 81.28)
 		)
 		(stroke
 			(width 0)
@@ -4332,8 +4244,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 86.36)
-			(xy 139.7 86.36)
+			(xy 149.86 83.82)
+			(xy 114.3 83.82)
 		)
 		(stroke
 			(width 0)
@@ -4343,8 +4255,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 86.36)
-			(xy 170.18 86.36)
+			(xy 149.86 86.36)
+			(xy 139.7 86.36)
 		)
 		(stroke
 			(width 0)
@@ -4354,8 +4266,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 88.9)
-			(xy 114.3 88.9)
+			(xy 160.02 86.36)
+			(xy 170.18 86.36)
 		)
 		(stroke
 			(width 0)
@@ -4365,8 +4277,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 88.9)
-			(xy 194.31 88.9)
+			(xy 149.86 88.9)
+			(xy 114.3 88.9)
 		)
 		(stroke
 			(width 0)
@@ -4376,8 +4288,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 91.44)
-			(xy 139.7 91.44)
+			(xy 160.02 88.9)
+			(xy 194.31 88.9)
 		)
 		(stroke
 			(width 0)
@@ -4387,8 +4299,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 91.44)
-			(xy 170.18 91.44)
+			(xy 149.86 91.44)
+			(xy 139.7 91.44)
 		)
 		(stroke
 			(width 0)
@@ -4398,8 +4310,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 93.98)
-			(xy 194.31 93.98)
+			(xy 160.02 91.44)
+			(xy 170.18 91.44)
 		)
 		(stroke
 			(width 0)
@@ -4409,8 +4321,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 96.52)
-			(xy 139.7 96.52)
+			(xy 160.02 93.98)
+			(xy 194.31 93.98)
 		)
 		(stroke
 			(width 0)
@@ -4420,8 +4332,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 96.52)
-			(xy 170.18 96.52)
+			(xy 149.86 96.52)
+			(xy 139.7 96.52)
 		)
 		(stroke
 			(width 0)
@@ -4431,8 +4343,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 99.06)
-			(xy 114.3 99.06)
+			(xy 160.02 96.52)
+			(xy 170.18 96.52)
 		)
 		(stroke
 			(width 0)
@@ -4442,8 +4354,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 99.06)
-			(xy 219.71 99.06)
+			(xy 149.86 99.06)
+			(xy 114.3 99.06)
 		)
 		(stroke
 			(width 0)
@@ -4453,8 +4365,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 101.6)
-			(xy 219.71 101.6)
+			(xy 160.02 99.06)
+			(xy 219.71 99.06)
 		)
 		(stroke
 			(width 0)
@@ -4464,14 +4376,25 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 104.14)
-			(xy 219.71 104.14)
+			(xy 160.02 101.6)
+			(xy 219.71 101.6)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "58c9e915-c314-5ea6-b615-fa3765423842")
+	)
+	(wire
+		(pts
+			(xy 160.02 104.14)
+			(xy 219.71 104.14)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f7774cd0-85f9-5cf8-8071-c531d50419f3")
 	)
 	(wire
 		(pts
@@ -4482,7 +4405,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f7774cd0-85f9-5cf8-8071-c531d50419f3")
+		(uuid "a15cdda3-374d-5f32-81a8-01f6a365fde4")
 	)
 	(wire
 		(pts
@@ -4493,7 +4416,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a15cdda3-374d-5f32-81a8-01f6a365fde4")
+		(uuid "a269f226-ce5e-5f07-a3e7-2708bb39cfcd")
 	)
 	(wire
 		(pts
@@ -4504,7 +4427,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a269f226-ce5e-5f07-a3e7-2708bb39cfcd")
+		(uuid "2387b30b-f673-55e6-bd31-860c91cbf009")
 	)
 	(wire
 		(pts
@@ -4515,23 +4438,12 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2387b30b-f673-55e6-bd31-860c91cbf009")
-	)
-	(wire
-		(pts
-			(xy 147.32 101.6)
-			(xy 139.7 101.6)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
 		(uuid "4c5c3fa9-bb74-5a37-a3f8-dfc7889d4d75")
 	)
 	(wire
 		(pts
-			(xy 147.32 104.14)
-			(xy 114.3 104.14)
+			(xy 149.86 101.6)
+			(xy 139.7 101.6)
 		)
 		(stroke
 			(width 0)
@@ -4541,8 +4453,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 106.68)
-			(xy 139.7 106.68)
+			(xy 149.86 104.14)
+			(xy 114.3 104.14)
 		)
 		(stroke
 			(width 0)
@@ -4552,8 +4464,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 109.22)
-			(xy 170.18 109.22)
+			(xy 149.86 106.68)
+			(xy 139.7 106.68)
 		)
 		(stroke
 			(width 0)
@@ -4563,8 +4475,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 111.76)
-			(xy 139.7 111.76)
+			(xy 160.02 109.22)
+			(xy 170.18 109.22)
 		)
 		(stroke
 			(width 0)
@@ -4574,8 +4486,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 111.76)
-			(xy 194.31 111.76)
+			(xy 149.86 111.76)
+			(xy 139.7 111.76)
 		)
 		(stroke
 			(width 0)
@@ -4585,8 +4497,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 114.3)
-			(xy 114.3 114.3)
+			(xy 160.02 111.76)
+			(xy 194.31 111.76)
 		)
 		(stroke
 			(width 0)
@@ -4596,8 +4508,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 114.3)
-			(xy 170.18 114.3)
+			(xy 149.86 114.3)
+			(xy 114.3 114.3)
 		)
 		(stroke
 			(width 0)
@@ -4607,8 +4519,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 116.84)
-			(xy 139.7 116.84)
+			(xy 160.02 114.3)
+			(xy 170.18 114.3)
 		)
 		(stroke
 			(width 0)
@@ -4618,8 +4530,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 116.84)
-			(xy 194.31 116.84)
+			(xy 149.86 116.84)
+			(xy 139.7 116.84)
 		)
 		(stroke
 			(width 0)
@@ -4629,8 +4541,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 119.38)
-			(xy 114.3 119.38)
+			(xy 160.02 116.84)
+			(xy 194.31 116.84)
 		)
 		(stroke
 			(width 0)
@@ -4640,8 +4552,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 121.92)
-			(xy 139.7 121.92)
+			(xy 149.86 119.38)
+			(xy 114.3 119.38)
 		)
 		(stroke
 			(width 0)
@@ -4651,8 +4563,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 121.92)
-			(xy 170.18 121.92)
+			(xy 149.86 121.92)
+			(xy 139.7 121.92)
 		)
 		(stroke
 			(width 0)
@@ -4662,8 +4574,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 124.46)
-			(xy 194.31 124.46)
+			(xy 160.02 121.92)
+			(xy 170.18 121.92)
 		)
 		(stroke
 			(width 0)
@@ -4673,8 +4585,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 127)
-			(xy 139.7 127)
+			(xy 160.02 124.46)
+			(xy 194.31 124.46)
 		)
 		(stroke
 			(width 0)
@@ -4684,8 +4596,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 127)
-			(xy 170.18 127)
+			(xy 149.86 127)
+			(xy 139.7 127)
 		)
 		(stroke
 			(width 0)
@@ -4695,8 +4607,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 129.54)
-			(xy 114.3 129.54)
+			(xy 160.02 127)
+			(xy 170.18 127)
 		)
 		(stroke
 			(width 0)
@@ -4706,8 +4618,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 129.54)
-			(xy 194.31 129.54)
+			(xy 149.86 129.54)
+			(xy 114.3 129.54)
 		)
 		(stroke
 			(width 0)
@@ -4717,8 +4629,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 134.62)
-			(xy 139.7 134.62)
+			(xy 160.02 129.54)
+			(xy 194.31 129.54)
 		)
 		(stroke
 			(width 0)
@@ -4728,8 +4640,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 134.62)
-			(xy 170.18 134.62)
+			(xy 149.86 134.62)
+			(xy 139.7 134.62)
 		)
 		(stroke
 			(width 0)
@@ -4739,8 +4651,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 137.16)
-			(xy 114.3 137.16)
+			(xy 160.02 134.62)
+			(xy 170.18 134.62)
 		)
 		(stroke
 			(width 0)
@@ -4750,8 +4662,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 137.16)
-			(xy 194.31 137.16)
+			(xy 149.86 137.16)
+			(xy 114.3 137.16)
 		)
 		(stroke
 			(width 0)
@@ -4761,8 +4673,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 139.7)
-			(xy 170.18 139.7)
+			(xy 160.02 137.16)
+			(xy 194.31 137.16)
 		)
 		(stroke
 			(width 0)
@@ -4772,8 +4684,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 142.24)
-			(xy 139.7 142.24)
+			(xy 160.02 139.7)
+			(xy 170.18 139.7)
 		)
 		(stroke
 			(width 0)
@@ -4783,8 +4695,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 142.24)
-			(xy 194.31 142.24)
+			(xy 149.86 142.24)
+			(xy 139.7 142.24)
 		)
 		(stroke
 			(width 0)
@@ -4794,8 +4706,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 144.78)
-			(xy 114.3 144.78)
+			(xy 160.02 142.24)
+			(xy 194.31 142.24)
 		)
 		(stroke
 			(width 0)
@@ -4805,8 +4717,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 144.78)
-			(xy 170.18 144.78)
+			(xy 149.86 144.78)
+			(xy 114.3 144.78)
 		)
 		(stroke
 			(width 0)
@@ -4816,8 +4728,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 147.32)
-			(xy 194.31 147.32)
+			(xy 160.02 144.78)
+			(xy 170.18 144.78)
 		)
 		(stroke
 			(width 0)
@@ -4827,8 +4739,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 149.86)
-			(xy 139.7 149.86)
+			(xy 160.02 147.32)
+			(xy 194.31 147.32)
 		)
 		(stroke
 			(width 0)
@@ -4838,8 +4750,8 @@
 	)
 	(wire
 		(pts
-			(xy 147.32 152.4)
-			(xy 114.3 152.4)
+			(xy 149.86 149.86)
+			(xy 139.7 149.86)
 		)
 		(stroke
 			(width 0)
@@ -4849,8 +4761,8 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 152.4)
-			(xy 170.18 152.4)
+			(xy 149.86 152.4)
+			(xy 114.3 152.4)
 		)
 		(stroke
 			(width 0)
@@ -4860,14 +4772,25 @@
 	)
 	(wire
 		(pts
-			(xy 162.56 154.94)
-			(xy 194.31 154.94)
+			(xy 160.02 152.4)
+			(xy 170.18 152.4)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "85fbf74f-6a9b-5f6d-b86d-a935531429c5")
+	)
+	(wire
+		(pts
+			(xy 160.02 154.94)
+			(xy 194.31 154.94)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d8a2a639-6fda-5806-9f59-de474e4822da")
 	)
 	(junction
 		(at 139.7 30.48)
@@ -5072,22 +4995,6 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "6bac9679-2af2-53fb-8e4b-38cfd7633c8c")
-	)
-	(no_connect
-		(at 147.32 157.48)
-		(uuid "514393f0-f907-54ff-aff6-d3877d5985da")
-	)
-	(no_connect
-		(at 147.32 160.02)
-		(uuid "721410e4-6782-580e-8728-71b6fa2e0a8d")
-	)
-	(no_connect
-		(at 162.56 157.48)
-		(uuid "0afc1097-9a7f-5dd0-87be-54bd47f7541f")
-	)
-	(no_connect
-		(at 162.56 160.02)
-		(uuid "2c5779d9-5ab8-52db-841f-bdc2160a964c")
 	)
 	(hierarchical_label
 		"STM32_USB_D_P"
@@ -5786,8 +5693,8 @@
 		(uuid "8cb046b2-83b1-51ec-8a98-b46b09a79b8e")
 	)
 	(symbol
-		(lib_id "DF40C-100DP-0.4V_51:DF40C-100DP-0.4V_51_module_mate")
-		(at 154.94 95.25 0)
+		(lib_id "DF40C-100DS-0.4V_51:DF40C-100DS-0.4V_51")
+		(at 154.94 92.71 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -5796,7 +5703,7 @@
 		(uuid "2e6e82ac-3d5a-5228-8599-415dc8896b63")
 		(property
 			"Reference"
-			"J6001"
+			"J5001"
 			(at 154.94 26.67 0)
 			(effects
 				(font
@@ -5806,8 +5713,8 @@
 		)
 		(property
 			"Value"
-			"DF40C-100DP-0.4V(51)"
-			(at 154.94 95.25 90)
+			"DF40C-100DS-0.4V(51)"
+			(at 154.94 92.71 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5816,8 +5723,8 @@
 		)
 		(property
 			"Footprint"
-			"Mylibrary:HRS_DF40C-100DP-0.4V_51_"
-			(at 154.94 95.25 0)
+			"Mylibrary:HRS_DF40C-100DS-0.4V_51_"
+			(at 154.94 92.71 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5828,7 +5735,7 @@
 		(property
 			"Datasheet"
 			""
-			(at 154.94 95.25 0)
+			(at 154.94 92.71 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5838,8 +5745,8 @@
 		)
 		(property
 			"LCSC"
-			"C531031"
-			(at 154.94 95.25 0)
+			"C597931"
+			(at 154.94 92.71 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6048,227 +5955,211 @@
 			(uuid "c93e30cf-7b89-5a70-a3e3-0dea3740929e")
 		)
 		(pin
-			"S2"
+			"2"
 			(uuid "f7ff7faf-9c0a-5980-a260-81e749be4373")
 		)
 		(pin
-			"S4"
+			"4"
 			(uuid "9ed7ee3b-fdb2-508b-a8e5-df2ae7fe9667")
 		)
 		(pin
-			"2"
+			"6"
 			(uuid "bc83de4b-bd81-5fb3-84ef-4cd58a59fb54")
 		)
 		(pin
-			"4"
+			"8"
 			(uuid "f74bf7fb-51fe-5c5a-9822-a4ba42e55387")
 		)
 		(pin
-			"6"
+			"10"
 			(uuid "240dfb74-5adc-54f2-9504-93b32ccf427c")
 		)
 		(pin
-			"8"
+			"12"
 			(uuid "d48a3dca-5430-5aed-aef3-a7e26085a4cb")
 		)
 		(pin
-			"10"
+			"14"
 			(uuid "91dd24e1-483d-5997-bd46-1a75f3ddd2d5")
 		)
 		(pin
-			"12"
+			"16"
 			(uuid "edc27793-9f37-5b2c-913c-38d784c95037")
 		)
 		(pin
-			"14"
+			"18"
 			(uuid "a0f53cd8-b147-58a7-8336-a4795bd2a5eb")
 		)
 		(pin
-			"16"
+			"20"
 			(uuid "3d94826d-be40-5ba4-94c4-da5c8cf6797c")
 		)
 		(pin
-			"18"
+			"22"
 			(uuid "38452ffd-cefe-5657-a64e-fe720f19e2f4")
 		)
 		(pin
-			"20"
+			"24"
 			(uuid "519c3223-ad17-5f11-9652-c6525a198901")
 		)
 		(pin
-			"22"
+			"26"
 			(uuid "52c9cf4e-fb9e-5643-8e44-2c96efb8f859")
 		)
 		(pin
-			"24"
+			"28"
 			(uuid "d5031ce6-ed45-5c83-8081-e6250194a6d6")
 		)
 		(pin
-			"26"
+			"30"
 			(uuid "49d3a12e-d06c-590a-8cb8-f85abc9dc31c")
 		)
 		(pin
-			"28"
+			"32"
 			(uuid "d6ca5ad0-fbbd-5e5c-8698-c55e39c5c6bd")
 		)
 		(pin
-			"30"
+			"34"
 			(uuid "e1b85cda-f192-5524-852e-dbba776a539a")
 		)
 		(pin
-			"32"
+			"36"
 			(uuid "31e682e6-79d7-5bec-bad4-a621f10be77c")
 		)
 		(pin
-			"34"
+			"38"
 			(uuid "4c61034c-2694-5a2f-b618-50c332d26e57")
 		)
 		(pin
-			"36"
+			"40"
 			(uuid "7f447448-313c-582c-b900-e9a4d71794f7")
 		)
 		(pin
-			"38"
+			"42"
 			(uuid "c1c78a56-61d6-5b41-9db2-46637fd6e559")
 		)
 		(pin
-			"40"
+			"44"
 			(uuid "edebc272-f908-5e21-b2da-da2ff3e49650")
 		)
 		(pin
-			"42"
+			"46"
 			(uuid "ebe15578-3e1f-5b32-9d5b-bde19ee56a03")
 		)
 		(pin
-			"44"
+			"48"
 			(uuid "a2bce233-6cd2-58c5-b7d0-5113781601e9")
 		)
 		(pin
-			"46"
+			"50"
 			(uuid "5a0aa745-97e5-5ac1-b826-8e7278c9cfe0")
 		)
 		(pin
-			"48"
+			"52"
 			(uuid "7a916236-44bb-56eb-b098-3197f9becadb")
 		)
 		(pin
-			"50"
+			"54"
 			(uuid "bcce61f1-ce7c-5094-9857-78e17bc6428f")
 		)
 		(pin
-			"52"
+			"56"
 			(uuid "05f381a5-c9ad-5287-8cf5-603189daae17")
 		)
 		(pin
-			"54"
+			"58"
 			(uuid "f802b87f-14a2-508a-8582-62ac03c54b97")
 		)
 		(pin
-			"56"
+			"60"
 			(uuid "1c39f686-3ab9-5413-9fbc-c7b6b8445caa")
 		)
 		(pin
-			"58"
+			"62"
 			(uuid "171f9a64-c08e-5263-a810-32a0383ebf89")
 		)
 		(pin
-			"60"
+			"64"
 			(uuid "7eb0b570-6837-5202-a740-b7e848420b8e")
 		)
 		(pin
-			"62"
+			"66"
 			(uuid "ea88bd99-5559-5b40-93b8-d98f5f8eab30")
 		)
 		(pin
-			"64"
+			"68"
 			(uuid "b2facb5f-82a3-5154-a825-2e234044df7f")
 		)
 		(pin
-			"66"
+			"70"
 			(uuid "4c2bb495-434a-5e9a-8bc6-e0aa8bde4ff3")
 		)
 		(pin
-			"68"
+			"72"
 			(uuid "6c0de998-1987-515a-aec6-2e3022d2f920")
 		)
 		(pin
-			"70"
+			"74"
 			(uuid "f5f43024-83ef-5f5a-b7f6-8f6b818c7c32")
 		)
 		(pin
-			"72"
+			"76"
 			(uuid "fbad8082-2569-5fba-8f79-68ac1cac6f57")
 		)
 		(pin
-			"74"
+			"78"
 			(uuid "58441b5d-7a96-5982-944f-fd42d7d6bf16")
 		)
 		(pin
-			"76"
+			"80"
 			(uuid "a4802825-d757-5e99-a230-b7571b685782")
 		)
 		(pin
-			"78"
+			"82"
 			(uuid "71489c58-58d0-53d0-b26b-dee8ec6919c9")
 		)
 		(pin
-			"80"
+			"84"
 			(uuid "63ee2120-55cd-5f4a-af59-1991e2085f79")
 		)
 		(pin
-			"82"
+			"86"
 			(uuid "5969b93c-5478-5060-9aaf-e936bd28011b")
 		)
 		(pin
-			"84"
+			"88"
 			(uuid "762ba8d5-f02b-5122-801c-4f6ce7aad3ff")
 		)
 		(pin
-			"86"
+			"90"
 			(uuid "2247fb4f-42d8-5df0-a472-d499953eea4a")
 		)
 		(pin
-			"88"
+			"92"
 			(uuid "0c903c60-b52e-56dc-bf2b-91d5d676fc46")
 		)
 		(pin
-			"90"
+			"94"
 			(uuid "bc1c425b-2521-503d-98a6-a4a02138d6b9")
 		)
 		(pin
-			"92"
+			"96"
 			(uuid "de214626-a7c5-54f5-b248-0e81da737a55")
 		)
 		(pin
-			"94"
+			"98"
 			(uuid "3a0f87fa-35e2-5a98-a6cd-cd08f29f9871")
 		)
 		(pin
-			"96"
-			(uuid "01e7d5be-b93a-54a9-942d-138cd51c8fec")
-		)
-		(pin
-			"98"
-			(uuid "b7fa442f-741d-57c5-bb52-f170dc4868a7")
-		)
-		(pin
 			"100"
-			(uuid "0a3406b8-aba0-5348-a55d-afb506f7551a")
-		)
-		(pin
-			"S1"
-			(uuid "277ec6e0-55bc-5778-88b9-c316200ec006")
-		)
-		(pin
-			"S3"
-			(uuid "f06d8913-b08a-5955-97fd-c579ec6fa29c")
+			(uuid "01e7d5be-b93a-54a9-942d-138cd51c8fec")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "J6001")
+					(reference "J5001")
 					(unit 1)
 				)
 			)
@@ -6285,7 +6176,7 @@
 		(uuid "0908b5dc-04c8-53ee-863e-1adf51fbdea4")
 		(property
 			"Reference"
-			"#PWR6001"
+			"#PWR5001"
 			(at 139.7 25.4 0)
 			(effects
 				(font
@@ -6328,14 +6219,14 @@
 		)
 		(pin
 			"1"
-			(uuid "fcd67045-85be-5dd2-8097-c9ae405c12a4")
+			(uuid "b7fa442f-741d-57c5-bb52-f170dc4868a7")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#PWR6001")
+					(reference "#PWR5001")
 					(unit 1)
 				)
 			)
@@ -6352,7 +6243,7 @@
 		(uuid "a70498b4-9b8c-5222-a798-f5ee13004d5b")
 		(property
 			"Reference"
-			"#PWR6002"
+			"#PWR5002"
 			(at 85.09 58.42 0)
 			(effects
 				(font
@@ -6395,14 +6286,14 @@
 		)
 		(pin
 			"1"
-			(uuid "4bc12ad2-bb6f-51ef-8326-ee3d2e25d549")
+			(uuid "0a3406b8-aba0-5348-a55d-afb506f7551a")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#PWR6002")
+					(reference "#PWR5002")
 					(unit 1)
 				)
 			)
@@ -6419,7 +6310,7 @@
 		(uuid "5e15d5e9-74eb-5982-8909-f24ae673f05d")
 		(property
 			"Reference"
-			"#PWR6003"
+			"#PWR5003"
 			(at 85.09 73.66 0)
 			(effects
 				(font
@@ -6462,14 +6353,14 @@
 		)
 		(pin
 			"1"
-			(uuid "beb058bd-fe02-5483-9386-4c9fcdcc3380")
+			(uuid "277ec6e0-55bc-5778-88b9-c316200ec006")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#PWR6003")
+					(reference "#PWR5003")
 					(unit 1)
 				)
 			)
@@ -6486,7 +6377,7 @@
 		(uuid "8b1bce6d-8261-55c2-bd12-e7931760e3df")
 		(property
 			"Reference"
-			"#PWR6004"
+			"#PWR5004"
 			(at 62.23 154.94 0)
 			(effects
 				(font
@@ -6529,14 +6420,14 @@
 		)
 		(pin
 			"1"
-			(uuid "5dc381b0-1a6e-5e23-8395-a5272e3957c0")
+			(uuid "f06d8913-b08a-5955-97fd-c579ec6fa29c")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#PWR6004")
+					(reference "#PWR5004")
 					(unit 1)
 				)
 			)
@@ -6553,7 +6444,7 @@
 		(uuid "136f4c15-6fcf-5948-b533-b0e0c66ceb5e")
 		(property
 			"Reference"
-			"#PWR6005"
+			"#PWR5005"
 			(at 170.18 25.4 0)
 			(effects
 				(font
@@ -6596,14 +6487,14 @@
 		)
 		(pin
 			"1"
-			(uuid "8bd08d5e-5829-5372-962b-018dd764787b")
+			(uuid "fcd67045-85be-5dd2-8097-c9ae405c12a4")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#PWR6005")
+					(reference "#PWR5005")
 					(unit 1)
 				)
 			)
@@ -6620,7 +6511,7 @@
 		(uuid "db4c3f4a-cb16-5923-a3af-cc7ed31aea41")
 		(property
 			"Reference"
-			"#PWR6006"
+			"#PWR5006"
 			(at 222.25 55.88 0)
 			(effects
 				(font
@@ -6663,14 +6554,14 @@
 		)
 		(pin
 			"1"
-			(uuid "596ff264-84fb-5c92-99b8-f23c9a920c65")
+			(uuid "4bc12ad2-bb6f-51ef-8326-ee3d2e25d549")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#PWR6006")
+					(reference "#PWR5006")
 					(unit 1)
 				)
 			)
@@ -6687,7 +6578,7 @@
 		(uuid "7623435a-5e3c-5e7a-8589-0229caabc982")
 		(property
 			"Reference"
-			"#PWR6007"
+			"#PWR5007"
 			(at 222.25 96.52 0)
 			(effects
 				(font
@@ -6730,14 +6621,14 @@
 		)
 		(pin
 			"1"
-			(uuid "e8e56e4e-19ab-57b0-b014-b9af2614cd4f")
+			(uuid "beb058bd-fe02-5483-9386-4c9fcdcc3380")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#PWR6007")
+					(reference "#PWR5007")
 					(unit 1)
 				)
 			)
@@ -6754,7 +6645,7 @@
 		(uuid "d5e61511-2261-520f-9c2d-ec33dce02f5f")
 		(property
 			"Reference"
-			"#PWR6008"
+			"#PWR5008"
 			(at 236.22 149.86 0)
 			(effects
 				(font
@@ -6797,14 +6688,14 @@
 		)
 		(pin
 			"1"
-			(uuid "b3bf882a-0dc6-5917-8e1b-e5006568cf27")
+			(uuid "5dc381b0-1a6e-5e23-8395-a5272e3957c0")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#PWR6008")
+					(reference "#PWR5008")
 					(unit 1)
 				)
 			)
@@ -6821,7 +6712,7 @@
 		(uuid "7e723d0a-bef5-5ec2-8733-ae924e1ccf6f")
 		(property
 			"Reference"
-			"#PWR6009"
+			"#PWR5009"
 			(at 129.54 170.18 0)
 			(effects
 				(font
@@ -6864,14 +6755,14 @@
 		)
 		(pin
 			"1"
-			(uuid "c8de9015-84cd-59e3-83f2-025c735d6df9")
+			(uuid "8bd08d5e-5829-5372-962b-018dd764787b")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#PWR6009")
+					(reference "#PWR5009")
 					(unit 1)
 				)
 			)
@@ -6888,7 +6779,7 @@
 		(uuid "9406b080-c6dc-5be4-b881-4412cdca0d9a")
 		(property
 			"Reference"
-			"#FLG6001"
+			"#FLG5001"
 			(at 129.54 172.72 0)
 			(effects
 				(font
@@ -6932,14 +6823,14 @@
 		)
 		(pin
 			"1"
-			(uuid "18a22e84-70d3-5a15-9b89-ba277516edd5")
+			(uuid "596ff264-84fb-5c92-99b8-f23c9a920c65")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#FLG6001")
+					(reference "#FLG5001")
 					(unit 1)
 				)
 			)
@@ -6956,7 +6847,7 @@
 		(uuid "f376f800-49ef-5630-9d02-f05dd16cb6f0")
 		(property
 			"Reference"
-			"#PWR6010"
+			"#PWR5010"
 			(at 142.24 170.18 0)
 			(effects
 				(font
@@ -6999,14 +6890,14 @@
 		)
 		(pin
 			"1"
-			(uuid "ccbfb862-7169-586e-8fda-e4f4dc5b953c")
+			(uuid "e8e56e4e-19ab-57b0-b014-b9af2614cd4f")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#PWR6010")
+					(reference "#PWR5010")
 					(unit 1)
 				)
 			)
@@ -7023,7 +6914,7 @@
 		(uuid "d26f9a85-6ed0-5afc-b591-6ae8508a1d40")
 		(property
 			"Reference"
-			"#FLG6002"
+			"#FLG5002"
 			(at 142.24 172.72 0)
 			(effects
 				(font
@@ -7067,14 +6958,14 @@
 		)
 		(pin
 			"1"
-			(uuid "e8d48037-61d8-5687-82aa-1301c1050e45")
+			(uuid "b3bf882a-0dc6-5917-8e1b-e5006568cf27")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#FLG6002")
+					(reference "#FLG5002")
 					(unit 1)
 				)
 			)
@@ -7091,7 +6982,7 @@
 		(uuid "d793347b-09fe-5bf6-be2c-13e97a88164d")
 		(property
 			"Reference"
-			"#PWR6011"
+			"#PWR5011"
 			(at 154.94 170.18 0)
 			(effects
 				(font
@@ -7134,14 +7025,14 @@
 		)
 		(pin
 			"1"
-			(uuid "3b83d64d-fa84-5303-bdbd-96066078aa87")
+			(uuid "c8de9015-84cd-59e3-83f2-025c735d6df9")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#PWR6011")
+					(reference "#PWR5011")
 					(unit 1)
 				)
 			)
@@ -7158,7 +7049,7 @@
 		(uuid "caa8f919-67af-59d1-b790-1827b646187c")
 		(property
 			"Reference"
-			"#FLG6003"
+			"#FLG5003"
 			(at 154.94 172.72 0)
 			(effects
 				(font
@@ -7202,14 +7093,14 @@
 		)
 		(pin
 			"1"
-			(uuid "1540afaf-d088-51a2-b751-b8378ecbf7bf")
+			(uuid "18a22e84-70d3-5a15-9b89-ba277516edd5")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#FLG6003")
+					(reference "#FLG5003")
 					(unit 1)
 				)
 			)
@@ -7226,7 +7117,7 @@
 		(uuid "8b65c4e0-80bf-52bb-a31d-3eac104d30d0")
 		(property
 			"Reference"
-			"#PWR6012"
+			"#PWR5012"
 			(at 167.64 170.18 0)
 			(effects
 				(font
@@ -7269,14 +7160,14 @@
 		)
 		(pin
 			"1"
-			(uuid "4d64868e-27f6-5027-8ee2-39f361453e72")
+			(uuid "ccbfb862-7169-586e-8fda-e4f4dc5b953c")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#PWR6012")
+					(reference "#PWR5012")
 					(unit 1)
 				)
 			)
@@ -7293,7 +7184,7 @@
 		(uuid "342b854a-f59f-5eb1-8a78-5dac7a019189")
 		(property
 			"Reference"
-			"#FLG6004"
+			"#FLG5004"
 			(at 167.64 172.72 0)
 			(effects
 				(font
@@ -7337,14 +7228,149 @@
 		)
 		(pin
 			"1"
-			(uuid "a370c9ed-6478-54ae-8589-98894d485ff3")
+			(uuid "e8d48037-61d8-5687-82aa-1301c1050e45")
 		)
 		(instances
 			(project
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
-					(reference "#FLG6004")
+					(reference "#FLG5004")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 180.34 172.72 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "db105dbb-c155-5ef6-8998-1bf7d0f67779")
+		(property
+			"Reference"
+			"#PWR5013"
+			(at 180.34 170.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Value"
+			"GND"
+			(at 180.34 176.53 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property
+			"Footprint"
+			""
+			(at 180.34 172.72 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Datasheet"
+			""
+			(at 180.34 172.72 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin
+			"1"
+			(uuid "3b83d64d-fa84-5303-bdbd-96066078aa87")
+		)
+		(instances
+			(project
+				"STM32_Bringup_SoM"
+				(path
+					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
+					(reference "#PWR5013")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:PWR_FLAG")
+		(at 180.34 170.18 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "48af9d42-0344-5d5d-98e7-221537e5ac82")
+		(property
+			"Reference"
+			"#FLG5005"
+			(at 180.34 167.64 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Value"
+			"PWR_FLAG"
+			(at 180.34 172.72 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Footprint"
+			""
+			(at 180.34 170.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property
+			"Datasheet"
+			""
+			(at 180.34 170.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin
+			"1"
+			(uuid "1540afaf-d088-51a2-b751-b8378ecbf7bf")
+		)
+		(instances
+			(project
+				"STM32_Bringup_SoM"
+				(path
+					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/d7a31542-b17f-5950-b9ce-107326ce2693"
+					(reference "#FLG5005")
 					(unit 1)
 				)
 			)

@@ -61,7 +61,7 @@ Obstacles collect_obstacles(const PcbEscapeInput &input, const PcbCheckInstance 
             auto b = board_box_to_uv(inst.x, inst.y, inst.rotation, bb);
             int bucket =
                 obstacle_bucket(region.x0, region.y0, region.x1, region.y1, b.x0, b.y0, b.x1, b.y1,
-                                oi.ref == inst.ref, net == "GND", oi.side == "top");
+                                oi.ref == inst.ref, net == "GND", oi.side == inst.side);
             if (!bucket)
                 continue;
             (bucket == 1   ? obs.same
@@ -140,7 +140,7 @@ std::vector<PcbEscapeCoexistence> coexistence(const PcbEscapeInput &input,
         const auto region = coexistence_region(g.span_u, g.row_v, g.half_h, lane_handle, .50);
         for (auto i : sorted) {
             const auto &oi = input.model().insts[i];
-            if (oi.side != "bottom" || oi.ref == inst.ref)
+            if (oi.side == inst.side || oi.ref == inst.ref)
                 continue;
             const auto &boxes = input.geometry().geometry_at(i).pad_boxes;
             if (!std::any_of(boxes.begin(), boxes.end(), [&](const auto &b) {
@@ -188,16 +188,35 @@ PcbEscapeCopperResult build_pcb_escape_copper(const PcbEscapeInput &input, Quant
     std::map<std::string, std::vector<ReturnPathViolation>> failing;
     for (const auto &v : meta.v1.violations)
         failing[v.ref].push_back(v);
-    if (!input.keepout())
+    if (!input.keepout() && !m.daughter_mode)
         throw PcbEscapeError("model has no SoM keepout — escape region underivable");
-    const auto zone = grow_rect(*input.keepout(), 2.);
-    // Source escape uses ORIGIN_X/Y, not a caller's metadata override.
-    meta.plane = canonical_plane_rect(25., 25., m.board_w, m.board_h, .5, counts);
+    meta.plane = canonical_plane_rect(m.origin_x, m.origin_y, m.board_w, m.board_h, .5, counts);
+    const auto zone = input.keepout() ? grow_rect(*input.keepout(), 2.) : meta.plane;
     if (!rect_covers(meta.plane, zone))
         throw PcbEscapeError("the canonical In1 GND plane " + box_repr(meta.plane) +
                              " does not cover the escape region " + box_repr(zone) +
                              " — the return stitching has no plane to land on (GAP1 geometry "
                              "changed; re-derive deliberately)");
+    std::vector<Box4> escape_corridors;
+    if (!input.keepout()) {
+        for (const auto &[ref, idx] : conn_indices) {
+            (void)ref;
+            const auto &c_inst = m.insts[idx];
+            if (c_inst.mod)
+                escape_corridors.push_back(pcb_escape_corridor_board(
+                    *c_inst.mod, c_inst.x, c_inst.y, c_inst.rotation, counts));
+        }
+    } else {
+        escape_corridors.push_back(zone);
+    }
+    const auto in_escape_zone = [&](double x, double y) {
+        return std::any_of(escape_corridors.begin(), escape_corridors.end(),
+                           [&](const Box4 &c) { return point_in_rect(x, y, c); });
+    };
+    const auto hits_escape_zone = [&](const Box4 &b) {
+        return std::any_of(escape_corridors.begin(), escape_corridors.end(),
+                           [&](const Box4 &c) { return rects_intersect_open(b, c); });
+    };
     for (std::size_t i = 0; i < m.insts.size(); ++i) {
         const auto &oi = m.insts[i];
         const IsolationFact *isolation = part_fact_for(m.isolation, oi.value, oi.footprint);
@@ -206,7 +225,7 @@ PcbEscapeCopperResult build_pcb_escape_copper(const PcbEscapeInput &input, Quant
         auto vr = isolation_void_rect(input.geometry().body_at(i), isolation->margin_mm, counts);
         auto label = "ethernet_isolation_void_" + oi.ref;
         meta.voids_checked.push_back(label);
-        if (rects_intersect_open(vr, zone))
+        if (hits_escape_zone(vr))
             throw PcbEscapeError(
                 "In1 plane VOID " + label + " " + box_repr(vr) + " intersects the escape region " +
                 box_repr(zone) +
@@ -229,7 +248,7 @@ PcbEscapeCopperResult build_pcb_escape_copper(const PcbEscapeInput &input, Quant
             if (it == boxes.end())
                 continue;
             auto [x, y] = rect_center(it->second);
-            if (point_in_rect(x, y, zone))
+            if (in_escape_zone(x, y))
                 barrels.push_back(oi.ref + "." + pad + " (" + (net.empty() ? "no-net" : net) +
                                   ") at (" + f(x, 2) + "," + f(y, 2) + ")");
         }
@@ -297,8 +316,11 @@ PcbEscapeCopperResult build_pcb_escape_copper(const PcbEscapeInput &input, Quant
         meta.ledger.insert(meta.ledger.end(), result.ledger.begin(), result.ledger.end());
         if (result.vias.empty()) {
             auto audit = result.audit;
-            if (audit.size() > 40)
-                audit.erase(audit.begin(), audit.end() - 40);
+            if (audit.size() > 40) {
+                std::vector<std::string> trimmed(audit.begin(), audit.begin() + 20);
+                trimmed.insert(trimmed.end(), audit.end() - 20, audit.end());
+                audit = std::move(trimmed);
+            }
             throw PcbEscapeError(
                 ref + ": no feasible stitch-via seat for contacts " + list_repr(pads) + " (nets " +
                 list_repr(nets) +
@@ -445,6 +467,7 @@ PcbEscapeCopperResult build_pcb_escape_copper(const PcbEscapeInput &input, Quant
         for (const auto &s : segs) {
             PcbCheckCopper cu;
             cu.kind = "segment";
+            cu.layer = inst.side == "bottom" ? "B.Cu" : "F.Cu";
             auto a = board(inst, s.ax, s.ay), b = board(inst, s.bx, s.by);
             std::tie(cu.x1, cu.y1) = std::pair{escape_copper_precision4dp(a.first, counts),
                                             escape_copper_precision4dp(a.second, counts)};

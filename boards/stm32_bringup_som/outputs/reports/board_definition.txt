@@ -1,4 +1,4 @@
-BOARD DEFINITION stm32_bringup_som: 77 rows; 67 present, 0 missing, 0 invalid, 10 absent (optional), 0 blocked
+BOARD DEFINITION stm32_bringup_som: 78 rows; 68 present, 0 missing, 0 invalid, 10 absent (optional), 0 blocked
 status | file | item | message
 present | board.json | file | 
 present | board.json | schema | 
@@ -9,6 +9,8 @@ present | board.json | root_readme |
 present | board.json | owned_groups | 
 present | board.json | module | 
 present | board.json | module.folder | 
+present | board.json | module.role | 
+present | board.json | module.connector_part | 
 present | board.json | module.pairs | 
 present | board.json | module.loads | 
 present | board.json | power | 
@@ -56,7 +58,6 @@ present | som_mapping.json | loads |
 present | escape_triage.json | file | 
 present | escape_triage.json | loads | 
 present | module folder/som_interface.json | loads | 
-present | board.json | sheets.mechanical | 
 present | board.json | sheets.stm32_power_load | 
 present | board.json | sheets.stm32_rail_sense | 
 present | board.json | sheets.stm32_h7_mcu | 

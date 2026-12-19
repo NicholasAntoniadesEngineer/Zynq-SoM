@@ -1,4 +1,4 @@
-authoring_purity: PASS — PASS native authoring source purity: 19 units, 370 bodies, 24681 references, 0 findings
+authoring_purity: PASS — PASS native authoring source purity: 19 units, 372 bodies, 24879 references, 0 findings
 compiler: Apple clang version 21.0.0 (clang-2100.3.34.2)
 native context: actual callback targets/owner verified
 capability: tool/include/schgen/authoring.hpp::schgen::AuthoringContext::part | std::function<schgen::CatalogPart (const std::string &)> -> tool/src/catalog/catalog.cpp::schgen::lookup_part_catalog | schgen::CatalogPart (const std::string &)
@@ -8,7 +8,7 @@ inputs: PASS — live C++ factories authored once; canonical snapshots published
 layout_intent: PASS — LAYOUT INTENT GATE: PASS
   generic support parts: 57; declarations: 44 serving a pin or net, 35 released with a reason; undeclared: 0
 
-board_definition: PASS — BOARD DEFINITION stm32_bringup_som: 77 rows; 67 present, 0 missing, 0 invalid, 10 absent (optional), 0 blocked
+board_definition: PASS — BOARD DEFINITION stm32_bringup_som: 78 rows; 68 present, 0 missing, 0 invalid, 10 absent (optional), 0 blocked
 subsystem_structure: PASS — schgen subsystem-structure gate (NATIVE HARD)
 ============================================================
 
@@ -107,11 +107,8 @@ contract: every project package has circuit.json matching its live native factor
   ADAPTER: native metadata plus the generic library's subsystem.json.
   LOCAL: circuit.json and layout.json only. Python files are not required.
 
-CARRIER STRUCTURE: 8/8 subsystem(s) complete (5 native adapter(s) + 3 native local(s)) (PASS)
-sheet_gates: PASS — mechanical: netlist=PASS erc=PASS visual=PASS paper=A4
-NETLIST GATE: PASS (extracted == declared)
-VISUAL GATE: PASS (0 overlaps, 0 crossings)
-som_j1: netlist=PASS erc=PASS visual=PASS paper=A4
+CARRIER STRUCTURE: 7/7 subsystem(s) complete (4 native adapter(s) + 3 native local(s)) (PASS)
+sheet_gates: PASS — som_j1: netlist=PASS erc=PASS visual=PASS paper=A4
 NETLIST GATE: PASS (extracted == declared)
 VISUAL GATE: PASS (0 overlaps, 0 crossings)
 som_j2: netlist=PASS erc=PASS visual=PASS paper=A4
@@ -141,10 +138,9 @@ stm32_rail_sense.2: netlist=PASS erc=PASS visual=PASS paper=A4
 NETLIST GATE: PASS (extracted == declared)
 VISUAL GATE: PASS (0 overlaps, 0 crossings)
 sheet_render: SKIP (advisory) — --no-render
-cc: PASS — CC GATE [mechanical]: PASS (1 declared nets, 1 geometry components — agree)
-CC GATE [som_j1]: PASS (63 declared nets, 67 geometry components — agree)
-CC GATE [som_j2]: PASS (75 declared nets, 79 geometry components — agree)
-CC GATE [som_j3]: PASS (77 declared nets, 81 geometry components — agree)
+cc: PASS — CC GATE [som_j1]: PASS (63 declared nets, 63 geometry components — agree)
+CC GATE [som_j2]: PASS (75 declared nets, 75 geometry components — agree)
+CC GATE [som_j3]: PASS (77 declared nets, 77 geometry components — agree)
 CC GATE [stm32_debug_io]: PASS (25 declared nets, 28 geometry components — agree)
 CC GATE [stm32_h7_mcu]: PASS (45 declared nets, 122 geometry components — agree)
 CC GATE [stm32_power_load]: PASS (7 declared nets, 8 geometry components — agree)
@@ -153,7 +149,7 @@ CC GATE [stm32_rail_sense.2]: PASS (3 declared nets, 3 geometry components — a
 symbol_law: PASS — SYMBOL-LAW GATE: PASS (0 hand-built real-part symbols on the board)
 link: PASS — schgen link report
 ============================================================
-sheets (8): mechanical, som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense
+sheets (7): som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense
 
 alias map (rails only, exact, enumerated):
   (no pure spelling aliases)
@@ -443,7 +439,7 @@ rails (10):
   +3V3_VCCO34 — carrier-local rail (sheets: som_j3, stm32_rail_sense)
   +3V3_VCCO35 — carrier-local rail (sheets: som_j3, stm32_rail_sense)
   +5V_SOM — P0 REBIND of SoM 'VIN' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: som_j1, stm32_power_load, stm32_rail_sense -> SoM 14 pins
-  GND <- sheets: mechanical, som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense -> SoM 63 pins
+  GND <- sheets: som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense -> SoM 63 pins
 
 deferred ports — author-declared, awaiting later waves (0) [WARNING]:
 
@@ -454,7 +450,7 @@ errors: none
 LINK: PASS (0 errors, 0 warnings)
 constraints: PASS — layout rules and net-class CSV published
 diagram: PASS — block diagram published
-board_schematic: PASS — board: emitted /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/stm32_bringup_som/outputs/precheck/STM32_Bringup_SoM.kicad_sch (+9 sub-sheets, root labels bind ports by canonical name)
+board_schematic: PASS — board: emitted /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/stm32_bringup_som/outputs/precheck/STM32_Bringup_SoM.kicad_sch (+8 sub-sheets, root labels bind ports by canonical name)
 board netlist gate
 ============================================================
   ok   port 'ADC_1V8': 1 net, 4 pins across 2 sheet(s) [stm32_h7_mcu, stm32_rail_sense.1]
@@ -682,7 +678,7 @@ board netlist gate
   ok   rail '+3V3_VCCO34': 1 net, 4 pins across 2 sheet(s) [som_j3, stm32_rail_sense.1]
   ok   rail '+3V3_VCCO35': 1 net, 5 pins across 2 sheet(s) [som_j3, stm32_rail_sense.1]
   ok   rail '+5V_SOM': 1 net, 21 pins across 3 sheet(s) [som_j1, stm32_power_load, stm32_rail_sense.1]
-  ok   rail 'GND': 1 net, 124 pins across 9 sheet(s) [mechanical, som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense.1, stm32_rail_sense.2]
+  ok   rail 'GND': 1 net, 120 pins across 8 sheet(s) [som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense.1, stm32_rail_sense.2]
   (info) undriven-input PORT check: 1 input-bearing PORT nets examined (42 expect-deferred)
 BOARD GATE: PASS — every linked net merged across sheets
   (info) root ERC errors: 0
@@ -839,9 +835,9 @@ enforced: FUSE_CURRENT (power-tree current into its downstream rail <= i_max x c
 9 part-checks evaluated; ratings from schgen/ratings.py (LCSC-keyed).
 
 UNSPEC — reported, NOT failing (21):
-  ? som_j1:J1 (DF40C-100DP-0.4V(51), LCSC C531031) — no ratings row
-  ? som_j2:J2 (DF40C-100DP-0.4V(51), LCSC C531031) — no ratings row
-  ? som_j3:J3 (DF40C-100DP-0.4V(51), LCSC C531031) — no ratings row
+  ? som_j1:J1 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
+  ? som_j2:J2 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
+  ? som_j3:J3 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
   ? stm32_debug_io:C22 (100n) — cap rail unresolved
   ? stm32_debug_io:C23 (100n) — cap rail unresolved
   ? stm32_debug_io:J1 (HX_JN1.27-2x5, LCSC C42372555) — no ratings row
@@ -868,35 +864,18 @@ bom_values: PASS — bom value gate (LCSC actual value == declared value)
 ============================================================
 catalog: 104 LCSC codes; 50 inline-passive checks
 mismatches: none
-
-UNVERIFIED — reported, NOT failing (3):
-  som_j1:J1 'DF40C-100DP-0.4V(51)' LCSC C531031 (not in catalog)
-  som_j2:J2 'DF40C-100DP-0.4V(51)' LCSC C531031 (not in catalog)
-  som_j3:J3 'DF40C-100DP-0.4V(51)' LCSC C531031 (not in catalog)
 footprint_pads: PASS — footprint pad-coverage gate (every symbol pin NUMBER has a footprint PAD)
 ================================================================
 STATUS: HARD-FAIL (any symbol pin with no footprint pad fails the board) — the ethernet:T1 25/26 open that motivated it is fixed
-94 parts with a resolved footprint checked
+90 parts with a resolved footprint checked
 violations: none
 pin_completeness: PASS (advisory) — pin completeness gate (every multi-pin IC pin is NETTED or explicit NC)
 ================================================================
 STATUS: REPORT-FIRST (does NOT fail the board yet; promotes to HARD-FAIL once the NC allowlist is fully blessed)
-68 multi-pin parts checked; 93 author-declared NC pins
+68 multi-pin parts checked; 81 author-declared NC pins
 silent floats: none
 
-NC ALLOWLIST — 0 blessed [seed], 93 to bless [new]:
-  [new]  som_j1:J1.S1 (DF40C-100DP-0.4V(51) 104)
-  [new]  som_j1:J1.S2 (DF40C-100DP-0.4V(51) 103)
-  [new]  som_j1:J1.S3 (DF40C-100DP-0.4V(51) 102)
-  [new]  som_j1:J1.S4 (DF40C-100DP-0.4V(51) 101)
-  [new]  som_j2:J2.S1 (DF40C-100DP-0.4V(51) 104)
-  [new]  som_j2:J2.S2 (DF40C-100DP-0.4V(51) 103)
-  [new]  som_j2:J2.S3 (DF40C-100DP-0.4V(51) 102)
-  [new]  som_j2:J2.S4 (DF40C-100DP-0.4V(51) 101)
-  [new]  som_j3:J3.S1 (DF40C-100DP-0.4V(51) 104)
-  [new]  som_j3:J3.S2 (DF40C-100DP-0.4V(51) 103)
-  [new]  som_j3:J3.S3 (DF40C-100DP-0.4V(51) 102)
-  [new]  som_j3:J3.S4 (DF40C-100DP-0.4V(51) 101)
+NC ALLOWLIST — 0 blessed [seed], 81 to bless [new]:
   [new]  stm32_debug_io:J1.6 (HX_JN1.27-2x5 6)
   [new]  stm32_debug_io:J1.7 (HX_JN1.27-2x5 7)
   [new]  stm32_debug_io:J1.8 (HX_JN1.27-2x5 8)
@@ -1028,41 +1007,41 @@ before_layout: PASS — every gate that needs no layout passed; the precheck sto
 === board native exclusive timing (wall s; audits included) ===
 Nested scopes pause parents; parallel batches use launch/join wall time, never summed worker spans.
 Scope: pipeline entry through build-ledger publication; excludes final summary publications and caller/process setup. Mixed stages remain mixed; not a generation-only total.
-pipeline_setup_and_other: 0.004120
-inputs: 0.005029
-authoring_audit: 10.485157
-authoring_guard_reporting_and_recheck: 0.000776
-input_factory_generation_and_ir_conversion: 0.005930
-input_circuit_validation: 0.000979
-input_publication: 0.006264
-board_definition: 0.031456
-subsystem_structure: 0.190907
-carrier_structure: 0.005572
-sheet_prepare_other: 0.000908
-sheet_place_route_with_internal_checks: 0.244659
-sheet_parallel_checks_and_render_wall: 9.381935
-symbol_law: 0.000285
-link: 0.001711
-constraints: 0.000866
-diagram: 0.001130
-board_schematic: 3.680485
-bom_footprints: 0.000414
-power_tree: 0.001666
-rail_ampacity: 0.000347
-testpoints: 0.000415
-design_rules: 0.001582
-part_rules: 0.000912
-bom_values: 0.000740
-footprint_pads: 0.003124
-pin_completeness: 0.000697
-spice: 0.156703
-xdc: 1.471279
-power_sequence: 0.001088
-model3d: 5.093764
-i2c_bus_map: 0.000578
-module_pin_map: 1.485245
-connector_pinout: 0.000401
-assembly_codes: 0.001548
-bom_ratings: 0.000415
-MEASURED SCOPE TOTAL (not process wall): 32.269086
-PRECHECK: PASS (8 sheets)
+pipeline_setup_and_other: 0.003814
+inputs: 0.004889
+authoring_audit: 10.849132
+authoring_guard_reporting_and_recheck: 0.000865
+input_factory_generation_and_ir_conversion: 0.005916
+input_circuit_validation: 0.001083
+input_publication: 0.006127
+board_definition: 0.032488
+subsystem_structure: 0.193171
+carrier_structure: 0.005499
+sheet_prepare_other: 0.001019
+sheet_place_route_with_internal_checks: 0.240784
+sheet_parallel_checks_and_render_wall: 6.182580
+symbol_law: 0.000303
+link: 0.001666
+constraints: 0.001078
+diagram: 0.001273
+board_schematic: 3.307181
+bom_footprints: 0.000452
+power_tree: 0.001730
+rail_ampacity: 0.000358
+testpoints: 0.000501
+design_rules: 0.000894
+part_rules: 0.001310
+bom_values: 0.000880
+footprint_pads: 0.004712
+pin_completeness: 0.000721
+spice: 0.158602
+xdc: 1.534943
+power_sequence: 0.001186
+model3d: 5.097932
+i2c_bus_map: 0.000576
+module_pin_map: 1.535720
+connector_pinout: 0.000522
+assembly_codes: 0.002467
+bom_ratings: 0.000498
+MEASURED SCOPE TOTAL (not process wall): 29.182871
+PRECHECK: PASS (7 sheets)

@@ -1,6 +1,7 @@
 #include "pcb_placement_internal.hpp"
 #include "pcb_placement_orientations.hpp"
 #include "schgen/board_decision_policy.hpp"
+#include <sstream>
 
 namespace schgen {
 PcbZoneResult pcb_placement::build_zones_for_search(const PcbPlacementInput &in, bool vertical_compaction,
@@ -30,6 +31,7 @@ PcbZoneResult pcb_placement::build_zones_for_search(const PcbPlacementInput &in,
             throw PcbZoneInfeasible("contract-group face candidates require compact mode and a known sheet: "+selected);
     }
     auto &g = out.geometry;
+    const bool daughter = in.floorplan.project.daughter_mode;
     std::set<std::string> edges;
     std::map<std::string, std::set<std::string>> faces;
     std::map<std::string, std::string> connector_class;
@@ -74,7 +76,7 @@ PcbZoneResult pcb_placement::build_zones_for_search(const PcbPlacementInput &in,
         g.resolvable[p.ref] = ctx.key(p.footprint);
         g.bbox_of[p.ref] = bb;
         g.side_of[p.ref] =
-            classify_side(p.ref, p.lib_id, bb, decoupling[p.sheet].count(p.ref), in.two_side, 12,
+            classify_side(p.ref, p.lib_id, bb, decoupling[p.sheet].count(p.ref), in.two_side && !daughter, 12,
                           {"DF40C", "MountingHole", "Mechanical:", "TestPoint", "PinHeader",
                            "PinSocket", "Connector", "Conn_"});
         g.refs_by_sheet[p.sheet].push_back(p.ref);
@@ -103,6 +105,9 @@ PcbZoneResult pcb_placement::build_zones_for_search(const PcbPlacementInput &in,
     std::sort(g.mh_refs.begin(), g.mh_refs.end());
     for (const auto &[sheet, layer] : layers)
         if (layer == "bottom" || layer == "either") {
+            if (daughter)
+                throw PcbZoneInfeasible("floorplan.json: " + sheet + " declares copper-face " +
+                                        layer + "; daughter mode keeps all circuitry on top");
             if (!g.refs_by_sheet.count(sheet))
                 throw PcbZoneInfeasible("floorplan.json: " + sheet + " declares copper-face " +
                                         layer + " but it has no packable zone");
@@ -136,7 +141,7 @@ PcbZoneResult pcb_placement::build_zones_for_search(const PcbPlacementInput &in,
     };
     for (const auto &[sheet, refs] : g.refs_by_sheet) {
         bool edge = edges.count(sheet),
-             eligible = layers[sheet] == "bottom" || layers[sheet] == "either";
+             eligible = !daughter && (layers[sheet] == "bottom" || layers[sheet] == "either");
         PcbStageResult p;
         bool templated = ctx.wired.count(sheet) && in.contracts.count(sheet);
         std::set<std::string> members;
@@ -181,7 +186,7 @@ PcbZoneResult pcb_placement::build_zones_for_search(const PcbPlacementInput &in,
                 }
                 if (unique.size() >= 2)
                     g.shapes[sheet] = std::move(unique);
-            } else if (conn_rot.count(sheet)) {
+            } else if (!daughter && conn_rot.count(sheet)) {
                 auto mirror = member_mirror(ctx, g, sheet, p, conn_rot.at(sheet));
                 if (mirror)
                     g.shapes[sheet] = {shape(p, "asbuilt"), *mirror};
@@ -207,13 +212,14 @@ PcbZoneResult pcb_placement::build_zones_for_search(const PcbPlacementInput &in,
                 std::set<FloorplanPoint> seen{{placement_shape_key_precision4dp(p.w, &ctx.quantization), placement_shape_key_precision4dp(p.h, &ctx.quantization)}};
                 std::vector<Shape> variants;
                 std::vector<Shape> same_box_alternatives;
-                for (double aspect : {2.2, 1., .45}) {
+                for (double aspect : daughter ? std::vector<double>{4.5, 3.5, 2.8, 2.2, 1.5, 1.35, 1.18, 1., .88, .75, .45, .28, .2}
+                                              : std::vector<double>{2.2, 1., .45}) {
                     auto v = pack_zone(ctx, g, refs, aspect);
                     const bool new_box=seen.insert({placement_shape_key_precision4dp(v.w, &ctx.quantization), placement_shape_key_precision4dp(v.h, &ctx.quantization)}).second;
                     if(!new_box&&!in.floorplan.compact_search)continue;
-                    auto candidate=shape(v, aspect == 2.2 ? "a2.2"
-                                                    : aspect == 1 ? "a1"
-                                                                  : "a0.45");
+                    std::ostringstream tag;
+                    tag << "a" << aspect;
+                    auto candidate=shape(v, tag.str());
                     if (new_box)
                         variants.push_back(std::move(candidate));
                     else if(in.floorplan.compact_search)
@@ -232,13 +238,13 @@ PcbZoneResult pcb_placement::build_zones_for_search(const PcbPlacementInput &in,
                     variants.insert(variants.begin(), shape(p, "base"));
                     g.shapes[sheet] = std::move(variants);
                 }
-            } else if (conn_rot.count(sheet)) {
+            } else if (!daughter && conn_rot.count(sheet)) {
                 auto mirror = member_mirror(ctx, g, sheet, p, conn_rot.at(sheet));
                 if (mirror)
                     g.shapes[sheet] = {shape(p, "asbuilt"), *mirror};
             }
         }
-        if (in.floorplan.compact_search && !edge && !conn_rot.count(sheet) &&
+        if ((in.floorplan.compact_search || daughter) && !edge && !conn_rot.count(sheet) &&
             !sheet_edges.count(sheet) && !connector_class.count(sheet))
             append_rigid_zone_orientations(ctx, g, sheet, shape(p, "base"));
         if (in.floorplan.compact_search)
@@ -252,8 +258,8 @@ PcbZoneResult pcb_placement::build_zones_for_search(const PcbPlacementInput &in,
         if(in.floorplan.experiment&&in.floorplan.experiment->owned_face_cohesion)
             append_owned_face_zone_shapes(ctx,out,sheet,shape(p,"base"),
                 !templated&&!edge&&!conn_rot.count(sheet)&&!sheet_edges.count(sheet)&&!connector_class.count(sheet),
-                layers[sheet]!="bottom",eligible,faces[sheet],&child);
-        if(in.floorplan.experiment&&in.floorplan.experiment->dual_primary_reservations&&!edge) {
+                !daughter&&layers[sheet]!="bottom",eligible,faces[sheet],&child);
+        if(!daughter&&in.floorplan.experiment&&in.floorplan.experiment->dual_primary_reservations&&!edge) {
             auto found=g.shapes.find(sheet);
             if(found!=g.shapes.end()) {
                 const auto count=found->second.size();

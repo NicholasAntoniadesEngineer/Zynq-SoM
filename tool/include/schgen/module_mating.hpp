@@ -52,6 +52,7 @@ ModuleConnectorGeom fit_module_mate(const ModuleConnectorGeom& receptacle, const
 std::vector<MatePadFinding> module_row_consistency(const ModuleMate& mate, double* row_inset);
 ModuleMatingJudgement judge_module_mating(const std::vector<ModuleMate>& mates,
                                           const std::map<std::string, const PcbCheckInstance*>& mating_parts,
-                                          const std::optional<std::pair<double, double>>& origin);
+                                          const std::optional<std::pair<double, double>>& origin,
+                                          bool daughter_mode = false);
 
 }

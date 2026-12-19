@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1068 810" width="1068" height="810" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
-<rect width="1068" height="810" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1068 590" width="1068" height="590" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
+<rect width="1068" height="590" fill="#ffffff"/>
 <text x="30" y="38" font-size="26" font-weight="700" fill="#0f172a">Zynq carrier — linked port graph</text>
-<text x="30" y="62" font-size="15" fill="#64748b">8 sheets · 213 SoM contract nets · left-to-right by role; edges aggregated per sheet-pair (count · dominant kind); long cross-board links in the bottom channel</text>
+<text x="30" y="62" font-size="15" fill="#64748b">7 sheets · 213 SoM contract nets · left-to-right by role; edges aggregated per sheet-pair (count · dominant kind); long cross-board links in the bottom channel</text>
 <rect x="520" y="18" width="522" height="89" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
 <text x="532" y="35" font-size="13" font-weight="700" fill="#334155">legend</text>
 <line x1="532" y1="50" x2="560" y2="50" stroke="#b45309" stroke-width="3.0"/>
@@ -105,8 +105,4 @@
 <rect x="746" y="230" width="172" height="56" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.8"/>
 <text x="757" y="253" font-size="15.5" font-weight="700" fill="#0f172a">stm32_rail_sense</text>
 <text x="757" y="273" font-size="12.5" fill="#64748b">7 peer</text>
-<text x="150" y="690" font-size="13" font-weight="700" fill="#475569">unconnected sheets (no inter-sheet nets)</text>
-<rect x="150" y="708" width="172" height="56" rx="8" fill="#f8fafc" stroke="#93c5fd" stroke-width="1.6"/>
-<text x="161" y="730" font-size="15.5" font-weight="700" fill="#334155">mechanical</text>
-<text x="161" y="750" font-size="12.5" fill="#94a3b8">—</text>
 </svg>

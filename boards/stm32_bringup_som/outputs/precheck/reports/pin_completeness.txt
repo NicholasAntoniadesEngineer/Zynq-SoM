@@ -1,22 +1,10 @@
 pin completeness gate (every multi-pin IC pin is NETTED or explicit NC)
 ================================================================
 STATUS: REPORT-FIRST (does NOT fail the board yet; promotes to HARD-FAIL once the NC allowlist is fully blessed)
-68 multi-pin parts checked; 93 author-declared NC pins
+68 multi-pin parts checked; 81 author-declared NC pins
 silent floats: none
 
-NC ALLOWLIST — 0 blessed [seed], 93 to bless [new]:
-  [new]  som_j1:J1.S1 (DF40C-100DP-0.4V(51) 104)
-  [new]  som_j1:J1.S2 (DF40C-100DP-0.4V(51) 103)
-  [new]  som_j1:J1.S3 (DF40C-100DP-0.4V(51) 102)
-  [new]  som_j1:J1.S4 (DF40C-100DP-0.4V(51) 101)
-  [new]  som_j2:J2.S1 (DF40C-100DP-0.4V(51) 104)
-  [new]  som_j2:J2.S2 (DF40C-100DP-0.4V(51) 103)
-  [new]  som_j2:J2.S3 (DF40C-100DP-0.4V(51) 102)
-  [new]  som_j2:J2.S4 (DF40C-100DP-0.4V(51) 101)
-  [new]  som_j3:J3.S1 (DF40C-100DP-0.4V(51) 104)
-  [new]  som_j3:J3.S2 (DF40C-100DP-0.4V(51) 103)
-  [new]  som_j3:J3.S3 (DF40C-100DP-0.4V(51) 102)
-  [new]  som_j3:J3.S4 (DF40C-100DP-0.4V(51) 101)
+NC ALLOWLIST — 0 blessed [seed], 81 to bless [new]:
   [new]  stm32_debug_io:J1.6 (HX_JN1.27-2x5 6)
   [new]  stm32_debug_io:J1.7 (HX_JN1.27-2x5 7)
   [new]  stm32_debug_io:J1.8 (HX_JN1.27-2x5 8)

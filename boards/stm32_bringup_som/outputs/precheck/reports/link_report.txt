@@ -1,6 +1,6 @@
 schgen link report
 ============================================================
-sheets (8): mechanical, som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense
+sheets (7): som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense
 
 alias map (rails only, exact, enumerated):
   (no pure spelling aliases)
@@ -290,7 +290,7 @@ rails (10):
   +3V3_VCCO34 — carrier-local rail (sheets: som_j3, stm32_rail_sense)
   +3V3_VCCO35 — carrier-local rail (sheets: som_j3, stm32_rail_sense)
   +5V_SOM — P0 REBIND of SoM 'VIN' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: som_j1, stm32_power_load, stm32_rail_sense -> SoM 14 pins
-  GND <- sheets: mechanical, som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense -> SoM 63 pins
+  GND <- sheets: som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense -> SoM 63 pins
 
 deferred ports — author-declared, awaiting later waves (0) [WARNING]:
 

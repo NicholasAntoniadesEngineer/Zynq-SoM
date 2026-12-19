@@ -31,7 +31,8 @@ RuleResult check(const RuleContext& context) {
         result.findings.push_back({"module", "the board model does not state where the module sits"});
         return result;
     }
-    const auto judged = judge_module_mating(mates, mating_parts, context.model().module_origin);
+    const auto judged = judge_module_mating(mates, mating_parts, context.model().module_origin,
+                                            context.model().daughter_mode);
     for (const auto& connector : judged.connectors) {
         result.checked += connector.pins;
         std::ostringstream row;

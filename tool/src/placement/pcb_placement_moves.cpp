@@ -18,6 +18,27 @@ Box4 emitted_escape_corridor(const Placer &placer, const std::string &ref) {
     const auto &at = placer.pos.at(ref);
     return pcb_escape_corridor_board(*placer.mod(ref), at.first, at.second, placer.rot(ref), &placer.ctx.quantization);
 }
+Box4 daughter_stitch_channel(const Placer &placer, const std::string &ref) {
+    const Box4 c = emitted_escape_corridor(placer, ref);
+    const auto &at = placer.pos.at(ref);
+    if ((c.x1 - c.x0) >= (c.y1 - c.y0))
+        return {c.x0 + 1.0, at.second - 1.35, c.x1 - 1.0, at.second + 1.35};
+    return {at.first - 1.35, c.y0 + 1.0, at.first + 1.35, c.y1 - 1.0};
+}
+std::optional<Box4> daughter_pad_hit_union(const PcbCheckInput &check, std::size_t idx,
+                                           const std::vector<Box4> &channels) {
+    std::optional<Box4> found;
+    for (const auto &[name, pb] : check.geometry_at(idx).pad_boxes) {
+        (void)name;
+        const Box4 b{pb.x0 - kPageOriginMm, pb.y0 - kPageOriginMm,
+                     pb.x1 - kPageOriginMm, pb.y1 - kPageOriginMm};
+        if (!hit(b, channels)) continue;
+        found = found ? Box4{std::min(found->x0, b.x0), std::min(found->y0, b.y0),
+                             std::max(found->x1, b.x1), std::max(found->y1, b.y1)}
+                      : b;
+    }
+    return found;
+}
 std::set<std::string> independently_locked_owned_members(const Placer &placer) {
     std::set<std::string> members, caps;
     if (!placer.ctx.in.floorplan.compact_search) return members;
@@ -56,7 +77,7 @@ PcbCheckInput refit_fanout_geometry(const Placer &placer, const PcbStageRefitPos
         part.sheet = source.sheet;
         part.footprint = source.footprint;
         part.value = source.value;
-        part.side = placer.fixed.count(ref) ? "top" : placer.side(ref);
+        part.side = (placer.fixed.count(ref) && !placer.som_refs.count(ref)) ? "top" : placer.side(ref);
         part.mod = placer.mod(ref);
         part.mirror = placer.geometry.mirror_refs.count(ref);
         part.x = xy.first;
@@ -181,16 +202,15 @@ bool refit_preserves_clearance(const PcbCheckInput& before, const PcbCheckInput&
     }
     return true;
 }
-bool evict_movable(const Placer &p, const std::string &r, bool checked_contract_group=false) {
+bool evict_movable(const Placer &p, const std::string &r, bool checked_contract_group=false, bool daughter_uncontracted=false) {
     if (!p.grid_placed.count(r) || p.fixed.count(r) || p.som_refs.count(r) ||
         !p.geometry.resolvable.count(r) || !p.geometry.bbox_of.count(r) ||
         p.geometry.conn_edge.count(r) || (!checked_contract_group && p.contract_members.count(r)) ||
         std::find(p.geometry.mh_refs.begin(),p.geometry.mh_refs.end(),r)!=p.geometry.mh_refs.end())
         return false;
     const auto &part = p.ctx.by_ref.at(r);
-    // Context builds l4_exempt from wired sheets and external zone targets,
-    // not board references. Match l4_pull's sheet-keyed eligibility.
-    return (checked_contract_group || !p.ctx.l4_exempt.count(part.sheet)) &&
+    const bool exempt_ok = checked_contract_group || daughter_uncontracted || !p.ctx.l4_exempt.count(part.sheet);
+    return exempt_ok &&
         !module_connector_sheet(p.ctx.in.floorplan.roles,part.sheet) && !under_module_sheet(p.ctx.in.floorplan.roles,part.sheet) &&
         part.footprint.find("Fiducial")==std::string::npos &&
         (checked_contract_group || !(p.ctx.wired.count(part.sheet) && p.ctx.in.contracts.count(part.sheet)));
@@ -221,7 +241,8 @@ bool evict_legal(const Placer &p, const PcbCheckInput &before, const PcbCheckInp
         return std::max({a.x0-b.x1,b.x0-a.x1,a.y0-b.y1,b.y0-a.y1});
     };
     for (const auto &r : members) {
-        if (!evict_movable(p,r,checked_contract_group)) return reject("immovable:"+r);
+        const bool d_uncontracted = p.ctx.in.floorplan.project.daughter_mode && !p.ctx.in.contracts.count(p.ctx.by_ref.at(r).sheet);
+        if (!evict_movable(p,r,checked_contract_group,d_uncontracted)) return reject("immovable:"+r);
         const auto &part=after.model().insts.at(next.at(r));
         const auto b=evict_box(after,next.at(r));
         const bool tht=has_thru_pads_from_text(part.mod->bytes);
@@ -229,8 +250,11 @@ bool evict_legal(const Placer &p, const PcbCheckInput &before, const PcbCheckInp
             return reject("board_edge:"+r);
         if (frame==MovementFrame::CorridorAllocation && !evict_allocated(p,r,b)) return reject("allocated_block:"+r+
             (evict_allocated(p,r,evict_box(before,prior.at(r)))?":incumbent_inside":":incumbent_outside"));
-        if ((part.side=="bottom" || tht) && hit(b,corridors)) return reject("corridor:"+r);
-        if (part.side=="top" && rects_intersect_open(b,p.keepout)) return reject("keepout:"+r);
+        const bool corridor_hit = p.ctx.in.floorplan.project.daughter_mode
+            ? daughter_pad_hit_union(after, next.at(r), corridors).has_value()
+            : ((part.side=="bottom" || tht) && hit(b,corridors));
+        if (corridor_hit) return reject("corridor:"+r);
+        if (!p.ctx.in.floorplan.project.daughter_mode && part.side=="top" && rects_intersect_open(b,p.keepout)) return reject("keepout:"+r);
         for (const auto &[s,i] : next) {
             if (r==s) continue;
             const auto &other=after.model().insts[i];
@@ -292,8 +316,10 @@ bool evict_bottom_shadow(const Placer &p, const std::string &ref) {
 std::set<std::string> thermal_contact_group(const Placer& p,const PcbCheckInput& before,
         const std::string& ref,double dx,double dy,const std::set<std::string>& locked) {
     const auto index=evict_index(before);
-    if(!index.count(ref)||locked.count(ref)||!evict_movable(p,ref))return {};
-    const auto sheet=p.ctx.by_ref.at(ref).sheet;
+    const bool daughter = p.ctx.in.floorplan.project.daughter_mode;
+    const auto sheet=p.ctx.by_ref.count(ref) ? p.ctx.by_ref.at(ref).sheet : std::string{};
+    const bool d_uncontracted = daughter && !sheet.empty() && !p.ctx.in.contracts.count(sheet);
+    if(!index.count(ref)||locked.count(ref)||!evict_movable(p,ref,false,d_uncontracted))return {};
     std::set<std::string> members{ref};
     const auto separation=[](Box4 a,Box4 b) {
         return std::max({a.x0-b.x1,b.x0-a.x1,a.y0-b.y1,b.y0-a.y1});
@@ -315,7 +341,7 @@ std::set<std::string> thermal_contact_group(const Placer& p,const PcbCheckInput&
                    !has_thru_pads_from_text(obstacle.mod->bytes))continue;
                 const auto box=evict_box(before,j);
                 if(separation(moved,box)>=std::min(p.ctx.clearance,separation(old,box)))continue;
-                if(p.ctx.by_ref.at(other).sheet!=sheet||locked.count(other)||!evict_movable(p,other))return {};
+                if(p.ctx.by_ref.at(other).sheet!=sheet||locked.count(other)||!evict_movable(p,other,false,d_uncontracted))return {};
                 members.insert(other);changed=true;
             }
         }
@@ -429,7 +455,8 @@ void compact_recover_thermal(Placer& p) {
                             MovementFrame::FinalFrameNonregression,grouped);
                     if (legal && grouped) {
                         auto model=after.model();
-                        model.som_core=som_core_rect(p.plan.som_x,p.plan.som_y,p.plan.som.w,p.plan.som.h,kPageOriginMm,kPageOriginMm,.03);
+                        if (!p.ctx.in.floorplan.project.daughter_mode)
+                            model.som_core=som_core_rect(p.plan.som_x,p.plan.som_y,p.plan.som.w,p.plan.som.h,kPageOriginMm,kPageOriginMm,.03);
                         const PcbCheckInput checked(std::move(model));
                         for (const auto& [sheet,result] : check_all_pcb_placement_contracts(checked,contracts))
                             if (!result.ok) { legal=false; reason="contract:"+sheet; break; }
@@ -467,98 +494,198 @@ void compact_evict(Placer &p) {
         for (const auto &row : owned_group_placements(*evidence))
             if (p.pos.count(row.owner)) rows.push_back(row);
     }
+    const bool daughter = p.ctx.in.floorplan.project.daughter_mode;
     std::vector<Box4> corridors;
     for (const auto &[r,j] : p.som_refs) {
         (void)j;
         if (p.pos.count(r) && p.geometry.resolvable.count(r))
-            corridors.push_back(emitted_escape_corridor(p,r));
+            corridors.push_back(daughter ? daughter_stitch_channel(p,r) : emitted_escape_corridor(p,r));
     }
     if (corridors.empty()) return;
     const auto entry=p.pos;
+    const auto entry_rot=p.rotations;
     auto event=[&](const std::string &s) {
         p.out.fallback_events.push_back(s);
         p.out.placement_accounting.fallback_events.push_back(s);
     };
+    const auto apply_pose=[&](const PcbStageRefitPoses &trial) {
+        for (const auto &[r,pose] : trial) {
+            const FloorplanPoint next{std::get<0>(pose),std::get<1>(pose)};
+            const double next_rot = std::get<2>(pose);
+            if (p.pos.at(r)!=next || p.rot(r)!=next_rot) event("corridor_evict_moved");
+            p.pos[r]=next;
+            if (next_rot == 0) p.rotations.erase(r);
+            else p.rotations[r]=next_rot;
+        }
+    };
     try {
-        for (const auto &[ref,xy] : entry) {
-            (void)xy;
-            if (!evict_bottom_shadow(p,ref)) continue;
-            const auto before=refit_fanout_geometry(p,nullptr);
-            const auto index=evict_index(before);
-            if (!index.count(ref))
-                throw PcbZoneInfeasible("compact eviction: unresolved bottom-shadow member "+ref);
-            const auto b=evict_box(before,index.at(ref));
-            if (!hit(b,corridors)) continue;
-            std::vector<std::tuple<double,double,double>> exits;
-            for (const auto &c : corridors) if (rects_intersect_open(b,c)) {
-                const double m=p.ctx.clearance/2;
-                exits.emplace_back(c.x1-b.x0+m,c.x1-b.x0+m,0);
-                exits.emplace_back(b.x1-c.x0+m,-(b.x1-c.x0+m),0);
-                exits.emplace_back(c.y1-b.y0+m,0,c.y1-b.y0+m);
-                exits.emplace_back(b.y1-c.y0+m,0,-(b.y1-c.y0+m));
-            }
-            std::sort(exits.begin(),exits.end());
-            std::set<std::string> group{ref};
-            bool added;
-            do {
-                added=false;
-                for (const auto &row : rows) if (group.count(row.owner)||group.count(row.cap)) {
-                    added|=group.insert(row.owner).second;
-                    added|=group.insert(row.cap).second;
+        for (int pass = 0; pass < (daughter ? 2 : 1); ++pass) {
+            bool pass_moved = false;
+            for (const auto &[ref,xy] : entry) {
+                (void)xy;
+                if (!daughter && !evict_bottom_shadow(p,ref)) continue;
+                if (daughter && (p.som_refs.count(ref) || p.fixed.count(ref))) continue;
+                const auto before=refit_fanout_geometry(p,nullptr);
+                const auto index=evict_index(before);
+                if (!index.count(ref))
+                    throw PcbZoneInfeasible("compact eviction: unresolved bottom-shadow member "+ref);
+                const auto pad_hit = daughter ? daughter_pad_hit_union(before,index.at(ref),corridors) : std::optional<Box4>{};
+                const auto b = pad_hit ? *pad_hit : evict_box(before,index.at(ref));
+                if (daughter ? !pad_hit.has_value() : !hit(b,corridors)) continue;
+                std::vector<std::tuple<double,double,double>> exits;
+                for (const auto &c : corridors) if (rects_intersect_open(b,c)) {
+                    const double m = daughter ? 0.2 : p.ctx.clearance/2;
+                    exits.emplace_back(c.x1-b.x0+m,c.x1-b.x0+m,0);
+                    exits.emplace_back(b.x1-c.x0+m,-(b.x1-c.x0+m),0);
+                    exits.emplace_back(c.y1-b.y0+m,0,c.y1-b.y0+m);
+                    exits.emplace_back(b.y1-c.y0+m,0,-(b.y1-c.y0+m));
                 }
-            } while (added);
-            bool moved=false;
-            // Same finite exits/steps as the existing eviction; no extra
-            // hardware limit or unbounded repair search. Independent first.
-            for (bool rigid : {false,true}) {
-                if (rigid && group.size()==1) break;
-                const std::set<std::string> members=rigid?group:std::set<std::string>{ref};
-                if (!std::all_of(members.begin(),members.end(),
-                    [&](const auto &r){return evict_movable(p,r);})) continue;
-                for (const auto &[distance,ex,ey] : exits) {
-                    (void)distance;
-                    for (int k=0;k<9;++k) {
-                        const double dx=ex+(ex>0?k:ex<0?-k:0);
-                        const double dy=ey+(ey>0?k:ey<0?-k:0);
-                        PcbStageRefitPoses trial;
-                        for (const auto &r : members) {
-                            const auto old=p.pos.at(r);
-                            trial[r]={placement_evict_trial_precision4dp(old.first+dx,&p.ctx.quantization),
-                                      placement_evict_trial_precision4dp(old.second+dy,&p.ctx.quantization),p.rot(r)};
+                std::sort(exits.begin(),exits.end());
+                std::set<std::string> group{ref};
+                bool added;
+                do {
+                    added=false;
+                    for (const auto &row : rows) if (group.count(row.owner)||group.count(row.cap)) {
+                        added|=group.insert(row.owner).second;
+                        added|=group.insert(row.cap).second;
+                    }
+                } while (added);
+                bool moved=false;
+                const std::vector<MovementFrame> frames = daughter
+                    ? std::vector<MovementFrame>{MovementFrame::CorridorAllocation, MovementFrame::FinalFrameNonregression}
+                    : std::vector<MovementFrame>{MovementFrame::CorridorAllocation};
+                for (const MovementFrame frame : frames) {
+                    for (int mode = 0; mode < 4; ++mode) {
+                        if (mode == 1 && group.size() == 1) continue;
+                        const bool rigid = mode > 0;
+                        std::set<std::string> base_members = mode == 1 ? group : std::set<std::string>{ref};
+                        if (mode == 3) {
+                            base_members.clear();
+                            const auto &sheet = p.ctx.by_ref.at(ref).sheet;
+                            for (const auto &[sr, sxy] : entry) {
+                                (void)sxy;
+                                if (p.ctx.by_ref.count(sr) && p.ctx.by_ref.at(sr).sheet == sheet && !p.fixed.count(sr) && !p.som_refs.count(sr))
+                                    base_members.insert(sr);
+                            }
+                            if (base_members.size() <= 1) continue;
                         }
-                        const auto after=refit_fanout_geometry(p,&trial);
-                        if (!evict_legal(p,before,after,members,rows,corridors,rigid)) continue;
-                        Offsets shifted;
-                        for (const auto &[r,pose] : trial) shifted[r]={std::get<0>(pose),std::get<1>(pose)};
-                        if (std::any_of(shifted.begin(),shifted.end(),
-                            [&](const auto &entry){return p.field_clash(entry.first,entry.second,shifted);})) continue;
-                        for (const auto &[r,pose] : trial) {
-                            const FloorplanPoint next{std::get<0>(pose),std::get<1>(pose)};
-                            if (p.pos.at(r)!=next) event("corridor_evict_moved");
-                            p.pos[r]=next;
+                        if (mode != 2 && !std::all_of(base_members.begin(),base_members.end(),
+                            [&](const auto &r){return evict_movable(p,r,false,daughter);})) continue;
+                        for (const auto &[distance,ex,ey] : exits) {
+                            (void)distance;
+                            for (int k=0;k<9;++k) {
+                                const double step_k = daughter ? k * 0.25 : static_cast<double>(k);
+                                const double dx=ex+(ex>0?step_k:ex<0?-step_k:0);
+                                const double dy=ey+(ey>0?step_k:ey<0?-step_k:0);
+                                const std::set<std::string> members = mode == 2
+                                    ? thermal_contact_group(p, before, ref, dx, dy, {})
+                                    : base_members;
+                                if (mode == 2 && (members.size() <= 1 || !std::all_of(members.begin(), members.end(),
+                                    [&](const auto &r){return evict_movable(p,r,false,daughter);}))) continue;
+                                PcbStageRefitPoses trial;
+                                for (const auto &r : members) {
+                                    const auto old=p.pos.at(r);
+                                    trial[r]={placement_evict_trial_precision4dp(old.first+dx,&p.ctx.quantization),
+                                              placement_evict_trial_precision4dp(old.second+dy,&p.ctx.quantization),p.rot(r)};
+                                }
+                                const auto after=refit_fanout_geometry(p,&trial);
+                                if (!evict_legal(p,before,after,members,rows,corridors,rigid,nullptr,frame)) continue;
+                                Offsets shifted;
+                                for (const auto &[r,pose] : trial) shifted[r]={std::get<0>(pose),std::get<1>(pose)};
+                                if (std::any_of(shifted.begin(),shifted.end(),
+                                    [&](const auto &entry){return p.field_clash(entry.first,entry.second,shifted);})) continue;
+                                apply_pose(trial);
+                                moved=true;
+                                pass_moved=true;
+                                break;
+                            }
+                            if (moved) break;
                         }
-                        moved=true;
-                        break;
+                        if (moved) break;
                     }
                     if (moved) break;
                 }
-                if (moved) break;
+                if (!moved && daughter && evict_movable(p,ref,false,true) && p.mod(ref)->bbox) {
+                    const auto old_pos = p.pos.at(ref);
+                    const double cur_rot = p.rot(ref);
+                    const bool tht = has_thru_pads_from_text(p.mod(ref)->bytes);
+                    const auto &part_side = p.side(ref);
+                    std::vector<std::tuple<std::string,double,double,double,double,double>> pad_rows;
+                    for (const auto &[pname,ptype,px,py,prot,pw,ph] : p.mod(ref)->pads) {
+                        (void)pname;
+                        pad_rows.emplace_back(ptype,px,py,prot,pw,ph);
+                    }
+                    struct Obs { Box4 box; double req; };
+                    std::vector<Obs> obs;
+                    const Box4 self_old = evict_box(before, index.at(ref));
+                    for (const auto &[sr, si] : index) {
+                        if (sr == ref) continue;
+                        const auto &other = before.model().insts[si];
+                        if (part_side != other.side && !tht && !has_thru_pads_from_text(other.mod->bytes)) continue;
+                        const Box4 ob = evict_box(before, si);
+                        const double prev_sep = std::max({self_old.x0-ob.x1,ob.x0-self_old.x1,self_old.y0-ob.y1,ob.y0-self_old.y1});
+                        obs.push_back({ob, std::min(p.ctx.clearance, prev_sep)});
+                    }
+                    struct Cand { double dist; double dx; double dy; double rot; };
+                    std::vector<Cand> cands;
+                    const std::vector<double> rots{cur_rot, std::fmod(cur_rot+90.,360.), std::fmod(cur_rot+270.,360.), std::fmod(cur_rot+180.,360.)};
+                    for (double nrot : rots) {
+                        const auto local_pads = pad_boxes_local(pad_rows, nrot);
+                        for (double dy = -8.0; dy <= 8.001; dy += 0.5) {
+                            for (double dx = -12.0; dx <= 12.001; dx += 0.5) {
+                                const double nx = old_pos.first + dx, ny = old_pos.second + dy;
+                                const Box4 nb = offset_turned_box(*p.mod(ref)->bbox, nrot, nx, ny);
+                                if (nb.x0 < 0.6 || nb.y0 < 0.6 || nb.x1 > p.width - 0.6 || nb.y1 > p.height - 0.6) continue;
+                                bool pad_hits = false;
+                                for (const auto &[pt,px0,py0,px1,py1] : local_pads) {
+                                    (void)pt;
+                                    if (hit({px0+nx,py0+ny,px1+nx,py1+ny}, corridors)) { pad_hits = true; break; }
+                                }
+                                if (pad_hits) continue;
+                                bool clash = false;
+                                for (const auto &o : obs) {
+                                    const double sep = std::max({nb.x0-o.box.x1,o.box.x0-nb.x1,nb.y0-o.box.y1,o.box.y0-nb.y1});
+                                    if (sep < o.req) { clash = true; break; }
+                                }
+                                if (clash) continue;
+                                cands.push_back({std::hypot(dx, dy) + (nrot != cur_rot ? 0.25 : 0.0), dx, dy, nrot});
+                            }
+                        }
+                    }
+                    std::sort(cands.begin(), cands.end(), [](const Cand &a, const Cand &b) { return a.dist < b.dist; });
+                    int legal_tries = 0;
+                    for (const auto &c : cands) {
+                        if (++legal_tries > 24) break;
+                        const double nx = placement_evict_trial_precision4dp(old_pos.first + c.dx, &p.ctx.quantization);
+                        const double ny = placement_evict_trial_precision4dp(old_pos.second + c.dy, &p.ctx.quantization);
+                        PcbStageRefitPoses trial{{ref, {nx, ny, c.rot}}};
+                        const auto after = refit_fanout_geometry(p, &trial);
+                        if (!evict_legal(p, before, after, {ref}, rows, corridors, true, nullptr, MovementFrame::FinalFrameNonregression)) continue;
+                        if (field_clash_at(p.ctx, p.geometry, p.pos, p.rotations, ref, {nx, ny}, {{ref, {nx, ny}}}, {{ref, c.rot}})) continue;
+                        apply_pose(trial);
+                        moved = true;
+                        pass_moved = true;
+                        break;
+                    }
+                }
+                if (!moved && !daughter) {
+                    event("corridor_stray_unmovable");
+                    throw PcbZoneInfeasible("compact eviction: no legal ownership-preserving corridor exit for "+ref);
+                }
             }
-            if (!moved) {
-                event("corridor_stray_unmovable");
-                throw PcbZoneInfeasible("compact eviction: no legal ownership-preserving corridor exit for "+ref);
-            }
+            if (!pass_moved) break;
         }
-        // Do not silently accept another obstruction, including after a group
-        // moved a member already visited by the loop.
-        const auto final=refit_fanout_geometry(p,nullptr);
-        for (const auto &[r,i] : evict_index(final))
-            if (evict_bottom_shadow(p,r) && hit(evict_box(final,i),corridors)) {
-                event("corridor_stray_unmovable");
-                throw PcbZoneInfeasible("compact eviction: corridor remains obstructed by "+r);
-            }
+        if (!daughter) {
+            const auto final=refit_fanout_geometry(p,nullptr);
+            for (const auto &[r,i] : evict_index(final))
+                if (evict_bottom_shadow(p,r) && hit(evict_box(final,i),corridors)) {
+                    event("corridor_stray_unmovable");
+                    throw PcbZoneInfeasible("compact eviction: corridor remains obstructed by "+r);
+                }
+        }
     } catch (...) {
-        p.pos=entry; // Atomic geometry rollback, never rollback actual work.
+        p.pos=entry;
+        p.rotations=entry_rot;
         throw;
     }
 }
@@ -948,9 +1075,10 @@ void Placer::reorder() {
         pos[r] = {x, y};
 }
 void Placer::evict() {
-    if (ctx.in.floorplan.compact_search) {
+    if (ctx.in.floorplan.compact_search || ctx.in.floorplan.project.daughter_mode) {
         compact_evict(*this);
-        compact_recover_thermal(*this);
+        if (ctx.in.floorplan.compact_search)
+            compact_recover_thermal(*this);
         return;
     }
     std::vector<Box4> corridors, through;

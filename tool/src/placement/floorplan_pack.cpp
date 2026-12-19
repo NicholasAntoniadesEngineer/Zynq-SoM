@@ -210,7 +210,61 @@ bool Engine::attempt_pack(bool compact) {
                     return ok;
                 } catch(...) {if(transactional)restore();compact_order=saved_order;throw;}
             }
-            if (!in.compact_search) return attempt_pack_impl(compact);
+            const auto daughter_recovery=[&](const FloorplanPlan& start_plan,
+                                             const decltype(side_offers)& start_offers) {
+                if(!in.project.daughter_mode)return false;
+                const double bw=start_plan.board_w,bh=start_plan.board_h;
+                struct AnchorTriple {
+                    FloorplanPoint a0;
+                    std::optional<FloorplanPoint> a1;
+                    std::optional<FloorplanPoint> a2;
+                };
+                const std::vector<AnchorTriple> anchor_triples{
+                    {{bw,0.0},FloorplanPoint{0.0,bh},FloorplanPoint{0.0,0.0}},
+                    {{bw,0.0},FloorplanPoint{0.0,bh},FloorplanPoint{bw/2.0,bh}},
+                    {{bw,0.0},FloorplanPoint{0.0,bh},FloorplanPoint{bw,bh}},
+                    {{bw,0.0},FloorplanPoint{0.0,bh/2.0},FloorplanPoint{0.0,0.0}},
+                    {{bw,0.0},FloorplanPoint{0.0,bh/2.0},FloorplanPoint{bw,bh}},
+                    {{bw,0.0},FloorplanPoint{0.0,0.0},FloorplanPoint{bw,bh}},
+                    {{bw,0.0},FloorplanPoint{0.0,0.0},FloorplanPoint{0.0,bh}},
+                    {{0.0,0.0},FloorplanPoint{bw,bh},FloorplanPoint{0.0,bh}},
+                    {{0.0,0.0},FloorplanPoint{bw,0.0},FloorplanPoint{0.0,bh}},
+                    {{0.0,bh},FloorplanPoint{bw,0.0},FloorplanPoint{bw,bh}},
+                    {{0.0,bh/2.0},FloorplanPoint{bw,bh/2.0},FloorplanPoint{bw/2.0,bh}},
+                    {{bw,bh/2.0},FloorplanPoint{0.0,bh/2.0},FloorplanPoint{bw/2.0,0.0}},
+                    {{bw,bh},FloorplanPoint{0.0,0.0},FloorplanPoint{bw,0.0}},
+                    {{0.0,bh/2.0},std::nullopt,std::nullopt},
+                    {{bw,bh/2.0},std::nullopt,std::nullopt}};
+                std::vector<const FloorplanBlock*> interior;
+                for(const auto* b:blocks())if(b->kind=="interior")interior.push_back(b);
+                std::stable_sort(interior.begin(),interior.end(),[&](const auto* a,const auto* b) {
+                    const auto awh=zbox.at(a->name),bwh=zbox.at(b->name);
+                    return awh.first*awh.second>bwh.first*bwh.second;
+                });
+                for(const bool min_area:{true,false}) {
+                    for(const auto* b:interior) {
+                        for(const auto& triple:anchor_triples) {
+                            auto accounting=std::move(plan.accounting);
+                            plan=start_plan;plan.accounting=std::move(accounting);
+                            side_offers=start_offers;
+                            if(attempt_pack_impl(compact,nullptr,b->name,nullptr,0,nullptr,true,true,
+                                                 triple.a0,triple.a1,triple.a2,min_area))
+                                return true;
+                        }
+                    }
+                }
+                return false;
+            };
+            if (!in.compact_search) {
+                if (!in.project.daughter_mode) return attempt_pack_impl(compact);
+                const auto start=plan;
+                const auto offers=side_offers;
+                if (attempt_pack_impl(compact)) return true;
+                if (daughter_recovery(start, offers)) return true;
+                auto accounting=std::move(plan.accounting);
+                plan=start;plan.accounting=std::move(accounting);side_offers=offers;
+                return false;
+            }
             const auto start=plan;
             const auto offers=side_offers;
             // Each alternative starts identically. The optional constraint-first
@@ -237,6 +291,7 @@ bool Engine::attempt_pack(bool compact) {
                 }
             }
             compact_order=0;
+            if (daughter_recovery(start, offers)) return true;
             auto accounting=std::move(plan.accounting);
             plan=start;plan.accounting=std::move(accounting);side_offers=offers;
             return false;
@@ -247,7 +302,11 @@ bool Engine::attempt_pack(bool compact) {
 }
 bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
                               const std::string& promote,std::string* failed_subject,
-                              std::size_t first_pose_skip,bool* selected_pose,bool victim_shapes,bool incoming_shapes) {
+                              std::size_t first_pose_skip,bool* selected_pose,bool victim_shapes,bool incoming_shapes,
+                              std::optional<FloorplanPoint> first_anchor,
+                              std::optional<FloorplanPoint> second_anchor,
+                              std::optional<FloorplanPoint> third_anchor,
+                              bool daughter_area_first) {
     if(in.experiment)for(const auto& [sheet,tag]:in.experiment->offered_shape_tags)
         if(std::none_of(plan.interior_blocks.begin(),plan.interior_blocks.end(),
                         [name=sheet](const auto& block){return block.name==name;}))
@@ -359,7 +418,7 @@ bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
     const int som_mask=plan.punch_free ? occ_top:occ_punch, edge_mask=som_mask;
     const Pose som_occ{plan.som_x-som_pad,plan.som_y-som_pad,plan.som.w+2*som_pad,plan.som.h+2*som_pad};
     std::vector<Comp> som_comps;
-    if (plan.punch_free) som_comps=som_components(som_occ.x,som_occ.y,plan.dec_radius,
+    if (!in.project.daughter_mode && plan.punch_free) som_comps=som_components(som_occ.x,som_occ.y,plan.dec_radius,
         under_module_cells(plan.som_x,plan.som_y,plan.som.w,plan.som.h,plan.dec_count,dec_inset,counts),
         {som_rects.begin()+1,som_rects.end()},occ_bottom,occ_punch,counts);
     std::map<std::string,std::vector<Comp>> edge_comps;
@@ -368,10 +427,19 @@ bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
     const auto [reach_bound,envelope]=spatial_bounds_accounted(far_ceil,max_reach,clear,in.place_clear,cable_gap,2.0,
         counts);
     if (std::max(clear,2*reach_bound)>envelope+1e-9) throw std::logic_error("floorplan: spatial interaction envelope underbounds fan-out reach");
-    Occupancy occ(bw,bh,clear,envelope,reach_bound,occ_step,frontier_half);
-    occ.add(som_occ.x,som_occ.y,som_occ.w,som_occ.h,{},{},som_mask,som_comps,counts);
-    const auto corners=legalize_mh_corners(bw,bh,mh_corner);
-    for (const auto& c:corners) occ.add(c.x0,c.y0,c.x1-c.x0,c.y1-c.y0,{},{},occ_punch,{},counts);
+    const double lattice_step = in.project.daughter_mode ? 0.5 : occ_step;
+    Occupancy occ(bw,bh,clear,envelope,reach_bound,lattice_step,frontier_half);
+    std::vector<Box4> corners;
+    if (in.project.daughter_mode) {
+        for (const auto& j:plan.som.js)
+            occ.add(plan.som_x+j.x-j.w/2,plan.som_y+j.y-j.h/2,j.w,j.h,{},{},occ_bottom,{},counts);
+        for (const auto& fp : {FloorplanPoint{4.5,4.5}, FloorplanPoint{bw-4.5,bh-4.5}, FloorplanPoint{4.5,bh-4.5}})
+            occ.add(fp.first-1.2,fp.second-1.2,2.4,2.4,{},{},occ_top,{},counts);
+    } else {
+        occ.add(som_occ.x,som_occ.y,som_occ.w,som_occ.h,{},{},som_mask,som_comps,counts);
+        corners=legalize_mh_corners(bw,bh,mh_corner);
+        for (const auto& c:corners) occ.add(c.x0,c.y0,c.x1-c.x0,c.y1-c.y0,{},{},occ_punch,{},counts);
+    }
     std::map<std::string,FloorplanPoint> centers;
     for (const auto& b:plan.edge_blocks) {
         occ.add(b.x,b.y,b.w,b.h,b.fanout_reach,b.fanout_inset,edge_mask,get(edge_comps,b.name),counts);
@@ -464,7 +532,7 @@ bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
                 break;
             }
             if(target) {
-                const auto domain=near_translation_domain(*hull,*target,*term.bound,occ_step);
+                const auto domain=near_translation_domain(*hull,*target,*term.bound,lattice_step);
                 std::get<0>(win)=std::max(std::get<0>(win),domain.x0);
                 std::get<1>(win)=std::min(std::get<1>(win),domain.x1);
                 std::get<2>(win)=std::max(std::get<2>(win),domain.y0);
@@ -514,7 +582,7 @@ bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
             cands.push_back({static_cast<int>(k),s.w,s.h,s.reach,s.inset,reservation_mask(b.name,static_cast<int>(k),s.side),s.side,s.comps,
                 std::get<0>(win),std::get<1>(win),std::get<2>(win),std::get<3>(win)});
         }
-        auto hits=in.compact_search
+        auto hits=(in.compact_search || in.project.daughter_mode)
             ? seat_shape_candidates_on_current_board(occ,a.first,a.second,cands,bw,bh,clear,counts)
             : seat_shape_sides_on_current_board(occ,a.first,a.second,cands,bw,bh,clear,counts);
         if (hits.empty()) return false;
@@ -543,7 +611,7 @@ bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
             const bool has_quality=in.compact_search && quality!=in.owned_shape_quality.end() &&
                 quality->first.first==b.name;
             const bool observe_selection=in.experiment&&bool(in.experiment->owned_shape_selection_completed);
-            const bool area_first=in.compact_search&&in.experiment&&in.experiment->shape_area_first;
+            const bool area_first=(in.compact_search&&in.experiment&&in.experiment->shape_area_first)||(in.project.daughter_mode&&daughter_area_first);
             double selected=incumbent;
             std::vector<double> evaluated;
             if(area_first&&!observe_selection) {
@@ -557,10 +625,26 @@ bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
                 for(std::size_t i=0;i<hits.size();++i) {
                     const auto& h=hits[i];
                     const bool competitive=areas[i]==minimum;
-                    const auto value=i==0?std::optional<double>(incumbent):i==1?
+                    auto value=i==0?std::optional<double>(incumbent):i==1?
                         std::optional<double>(challenger):evaluate(h,competitive);
                     if(!competitive)continue;
-                    const OutlineCandidate candidate{areas[i],h.w,h.h,value.value(),0};
+                    double est=value.value();
+                    if(in.project.daughter_mode) {
+                        double ov=0;
+                        for(const auto& c:variants->second[h.index].comps) {
+                            if(c.w<8.||c.h<8.)continue;
+                            const double cx0=h.x+c.dx, cy0=h.y+c.dy, cx1=cx0+c.w, cy1=cy0+c.h;
+                            for(const auto& j:in.som.js) {
+                                const double jx0=plan.som_x+j.x-j.w/2.-2.0, jy0=plan.som_y+j.y-j.h/2.-2.0;
+                                const double jx1=plan.som_x+j.x+j.w/2.+2.0, jy1=plan.som_y+j.y+j.h/2.+2.0;
+                                const double ix=std::max(0.,std::min(cx1,jx1)-std::max(cx0,jx0));
+                                const double iy=std::max(0.,std::min(cy1,jy1)-std::max(cy0,jy0));
+                                ov+=ix*iy;
+                            }
+                        }
+                        est+=ov*100.;
+                    }
+                    const OutlineCandidate candidate{areas[i],h.w,h.h,est,0};
                     if(!rank||prefer_outline(candidate,*rank)){rank=candidate;best=h;selected=*value;}
                 }
             } else {
@@ -638,7 +722,7 @@ bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
     bool first_recovery=true;
     const auto shape_order=[&](const auto& variants) {
         std::vector<std::size_t> order;
-        if(in.compact_search&&in.experiment&&in.experiment->shape_area_first) {
+        if((in.compact_search&&in.experiment&&in.experiment->shape_area_first)||(in.project.daughter_mode&&daughter_area_first)) {
             std::vector<double> areas;areas.reserve(variants.size());
             for(const auto& shape:variants)areas.push_back(block_area(shape.w,shape.h,counts));
             return shape_area_trial_order(areas);
@@ -674,7 +758,9 @@ bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
         for (const auto* p:placed) ranks.emplace_back(p->x,p->y,p->w,p->h,p->name);
         const auto ranked=reseat_rank(a.first,a.second,ranks);
         const bool alternatives=in.experiment&&in.experiment->reseat_pose_limits.has_value();
-        for(int pass=0;pass<(incoming_shapes?3:(alternatives?2:1));++pass) for (int idx:ranked) {
+        for(int pass=0;pass<(incoming_shapes?3:(alternatives?2:1));++pass) {
+            if(pass==1&&!alternatives)continue;
+            for (int idx:ranked) {
             auto& e=*placed[idx]; const auto saved_e=e,saved_b=b;
             // Pose/shape trials can change either participant before a replay
             // skips the recovery. Preserve absence as well as values for both;
@@ -783,8 +869,9 @@ bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
             }
             if(in.experiment&&in.experiment->reseat_completed)
                 in.experiment->reseat_completed({bw,bh,b.name,e.name,incoming_seated,ok,plan.punch_free,compact_order});
-            if(pass==1&&in.experiment->pose_retry_completed){observation.success=ok;in.experiment->pose_retry_completed(observation);}
+            if(pass==1&&in.experiment&&in.experiment->pose_retry_completed){observation.success=ok;in.experiment->pose_retry_completed(observation);}
             if(ok)return true;
+        }
         }
         // Only after every one-victim pose/shape strategy failed, reconsider
         // two interior occupants together. Edges remain in occupancy. Both
@@ -876,9 +963,13 @@ bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
               }
         return false;
     };
-    for (auto* b:order) {
+    for (std::size_t order_idx=0; order_idx<order.size(); ++order_idx) {
+        auto* b=order[order_idx];
         std::tie(b->w,b->h)=zbox.at(b->name); b->area=block_area(b->w,b->h, counts);
-        const auto a=pack_anchor(anchor_row(*b,centers));
+        const auto a=(first_anchor&&order_idx==0)?*first_anchor
+                     :(second_anchor&&order_idx==1)?*second_anchor
+                     :(third_anchor&&order_idx==2)?*third_anchor
+                     :pack_anchor(anchor_row(*b,centers));
         if (seat(*b,a,nullptr)) { occ_put(*b); centers[b->name]={b->cx(),b->cy()}; }
         else if (!retry(*b,a)) {
             if(failed_subject&&b!=order.front())*failed_subject=b->name;
@@ -921,12 +1012,14 @@ bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
         for (const auto& b:plan.interior_blocks)
             if (participants.count(b.name) && in.compose.wired_participants.count(b.name)) movable.insert(b.name);
         if (!movable.empty()) {
-            li.fixed_rects.emplace_back("som",legalize_som_rect(plan.som_x,plan.som_y,plan.som.w,plan.som.h,som_pad));
             const auto occupied_faces=[](int primary,const std::vector<Comp>& children) {
                 for(const auto& child:children)primary|=child.mask;
                 return primary;
             };
-            li.primary_fanout["som"]={{},{},som_mask,occupied_faces(som_mask,som_comps),som_comps};
+            if (!in.project.daughter_mode) {
+                li.fixed_rects.emplace_back("som",legalize_som_rect(plan.som_x,plan.som_y,plan.som.w,plan.som.h,som_pad));
+                li.primary_fanout["som"]={{},{},som_mask,occupied_faces(som_mask,som_comps),som_comps};
+            }
             for (const auto& c:corners) {
                 const auto name="corner@"+number(c.x0)+","+number(c.y0);
                 li.fixed_rects.emplace_back(name,c);
@@ -994,7 +1087,9 @@ bool Engine::attempt_pack_impl(bool compact,bool* order_independent_failure,
                 std::vector<PairsBlock> ints,edges;
                 for (const auto& b:plan.interior_blocks) ints.push_back({b.x,b.y,b.w,b.h,b.fanout_reach,b.fanout_inset,reservation_mask(b.name,b.shape_idx,b.side),get(chosen,b.name)});
                 for (const auto& b:plan.edge_blocks) edges.push_back({b.x,b.y,b.w,b.h,b.fanout_reach,b.fanout_inset,edge_mask,get(edge_comps,b.name)});
-                if (!pairs_hold_from_layout(ints,edges,som_occ.x,som_occ.y,som_occ.w,som_occ.h,som_mask,som_comps,bw,bh,mh_corner,occ_punch,clear,counts)) {
+                const int som_check_mask = in.project.daughter_mode ? 0 : som_mask;
+                const double mh_check = in.project.daughter_mode ? 0.0 : mh_corner;
+                if (!pairs_hold_from_layout(ints,edges,som_occ.x,som_occ.y,som_occ.w,som_occ.h,som_check_mask,som_comps,bw,bh,mh_check,occ_punch,clear,counts)) {
                     rejected("post_legalizer_geometry","",do_compact,log);return false;
                 }
                 plan.composition=std::move(log); return true;

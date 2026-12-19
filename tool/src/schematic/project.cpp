@@ -151,6 +151,8 @@ ProjectPaths resolve_project_paths(const fs::path& repository_root,
         const BoardHeader header = load_board_header(out.project_root);
         out.file_stem = header.files.stem;
         out.root_readme = header.flags.root_readme;
+        out.daughter_mode = header.module_role == "daughter";
+        out.module_connector_part = header.module_connector_part;
         out.owned_groups = header.flags.owned_groups;
         out.subsystems_dir = out.output_root / "subsystems";
         out.library_dir = repo_subsystems_dir(out.repository_root);
@@ -215,6 +217,8 @@ ProjectConfig load_project_config(const ProjectPaths& paths) {
         reject_unknown_project_keys(out.raw, "");
         out.name = string_field(out.raw, "name");
         out.file_stem = paths.file_stem;
+        out.daughter_mode = paths.daughter_mode;
+        out.module_connector_part = paths.module_connector_part;
         const RunConfig run = apply_run_config(paths.run_config ? *paths.run_config : paths.repository_root / run_config_file, out.name);
         out.stackup = run.stackup_of(out.name);
         out.labels = run.labels;

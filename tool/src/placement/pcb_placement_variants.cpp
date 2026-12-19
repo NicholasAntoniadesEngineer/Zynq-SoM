@@ -87,7 +87,7 @@ bool connector_anchor(const Context& ctx,const Geometry& g,const std::string& re
 }
 bool orientation_eligible(const Context& ctx, const Geometry& g, const std::string& sheet,
                           bool board_checked_external=false) {
-    if (!ctx.in.floorplan.compact_search) return false;
+    if (!ctx.in.floorplan.compact_search && !ctx.in.floorplan.project.daughter_mode) return false;
     if (floorplan_sheet_edges(ctx.in.floorplan).count(sheet)) return false;
     // External direction/near/flow targets require board-level reasoning.
     // Do not invent a local proxy or weaken those authored constraints.
@@ -108,8 +108,9 @@ bool orientation_eligible(const Context& ctx, const Geometry& g, const std::stri
     }
     // A connector forbids rotating the entire sheet, not moving an independent
     // group. Face exploration pins connector-connected groups below instead.
-    if(!board_checked_external)for(const auto& ref:g.refs_by_sheet.at(sheet))
-        if(connector_anchor(ctx,g,ref))return false;
+    if (!board_checked_external && !ctx.in.floorplan.project.daughter_mode)
+        for (const auto& ref : g.refs_by_sheet.at(sheet))
+            if (connector_anchor(ctx, g, ref)) return false;
     return true;
 }
 bool orientation_holds(const Context& ctx, const Geometry& g, const std::string& sheet,

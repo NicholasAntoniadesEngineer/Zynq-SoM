@@ -1984,6 +1984,23 @@
       "read_utc": "2026-11-22T17:07:38Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C596319", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C596319"]
     },
+    "C597931": {
+      "in_library": true,
+      "class": "extended",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 38162,
+      "lcsc_stock": 37621,
+      "msl": "MSL 1",
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "SMD,P=0.4mm",
+      "mpn": "DF40C-100DS-0.4V(51)",
+      "read_utc": "2026-12-19T15:34:07Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C597931", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C597931"]
+    },
     "C60580": {
       "in_library": true,
       "class": "extended",

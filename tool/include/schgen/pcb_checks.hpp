@@ -98,6 +98,7 @@ struct PcbCheckModel {
     IsolationFacts isolation;
     std::set<std::string> module_connectors;
     std::set<std::string> edge_sheets;
+    bool daughter_mode = false;
 };
 struct PcbCheckGeometry {
     std::optional<Box4> courtyard, pad_bbox, body;

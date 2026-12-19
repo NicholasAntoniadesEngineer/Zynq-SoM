@@ -215,7 +215,11 @@ public:
     bool attempt_pack_impl(bool compact,bool* order_independent_failure=nullptr,
                            const std::string& promote={},std::string* failed_subject=nullptr,
                            std::size_t first_pose_skip=0,bool* selected_pose=nullptr,
-                           bool victim_shapes=false,bool incoming_shapes=false);
+                           bool victim_shapes=false,bool incoming_shapes=false,
+                           std::optional<FloorplanPoint> first_anchor=std::nullopt,
+                           std::optional<FloorplanPoint> second_anchor=std::nullopt,
+                           std::optional<FloorplanPoint> third_anchor=std::nullopt,
+                           bool daughter_area_first=true);
     double refine_screened_incumbent(double incumbent_estimate);
     void choose_connector_shapes();
     PackAnchorIn anchor_row(const FloorplanBlock& b,

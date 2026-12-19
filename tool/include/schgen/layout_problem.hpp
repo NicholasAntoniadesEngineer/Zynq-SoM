@@ -110,6 +110,7 @@ struct Board {
     Point origin;
     Nm width = 0, height = 0;
     std::optional<Box> module_core, module_body;
+    bool fixed_outline = false;
     Box outline() const { return {origin.x, origin.y, origin.x + width, origin.y + height}; }
 };
 

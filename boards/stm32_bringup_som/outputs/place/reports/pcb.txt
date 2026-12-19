@@ -1,0 +1,8 @@
+FAIL: search: no correct attempt in the stated budget
+  seed 0 (S3): layout: no seat within the stub limit for test points TP4010 TP4011 TP4012
+  seed 1 (S3): layout: no seat within the stub limit for test points TP4010 TP4011 TP4012
+CLOSEST seed 0:
+layout: no seat within the stub limit for test points TP4010 TP4011 TP4012
+  TP4010: move the test point to a pad of its net or onto the path between two; 12836 seats tried: 6288 off_board board; 5600 overlap U3001; 484 overlap C3020; 460 copper board; 4 overlap TP4004;
+  TP4011: move the test point to a pad of its net or onto the path between two; 12836 seats tried: 6288 off_board board; 5764 overlap U3001; 460 copper board; 324 overlap C3020;
+  TP4012: move the test point to a pad of its net or onto the path between two; 9812 seats tried: 4216 overlap U3001; 2012 off_board board; 1408 overlap C3020; 900 overlap C3021; 516 overlap TP4003; 500 overlap TP4004; 256 overlap TP4009; 4 overlap Y3001;

@@ -333,8 +333,9 @@ void Engine::prepare_geometry() {
         base.w = zbox.at(b->name).first; base.h = zbox.at(b->name).second;
         base.top_off = get(zg.top_off, b->name); base.bot_off = get(zg.bot_off, b->name);
         base.extra_rot = zg.zone_extra_rot;
-        const bool requested=in.compact_search&&in.experiment&&
-            in.experiment->component_reservation_sheets.count(b->name)&&b->kind=="interior";
+        const bool requested=b->kind=="interior"&&
+            (in.project.daughter_mode||(in.compact_search&&in.experiment&&
+            in.experiment->component_reservation_sheets.count(b->name)));
         const auto prepare_components=[&](const FloorplanZoneShape& s,int index) {
             const FloorplanShapeKey key{b->name,index};
             if(requested&&!s.top_off.empty()) {
@@ -409,10 +410,18 @@ void Engine::board_size(double w, double h) {
     if(!std::isfinite(w)||!std::isfinite(h)||w<=0||h<=0)
         throw FloorplanError("floorplan: computed board dimensions must be finite and > 0");
     plan.board_w = w; plan.board_h = h;
+    if (in.project.daughter_mode) {
+        if (offset.first != 0.0 || offset.second != 0.0)
+            throw FloorplanError("floorplan: daughter mode requires zero module_offset");
+        plan.som_x = 0.0;
+        plan.som_y = 0.0;
+        return;
+    }
     plan.som_x = quantize("som_pose_half_mm", (w-plan.som.w)/2+offset.first);
     plan.som_y = quantize("som_pose_half_mm", (h-plan.som.h)/2+offset.second);
 }
 std::vector<Box4> Engine::som_keepouts() const {
+    if (in.project.daughter_mode) return {};
     std::vector<std::tuple<double,double,double,double>> jacks;
     for (const auto& j : plan.som.js) jacks.emplace_back(j.x,j.y,j.w,j.h);
     return som_keepout_rects(plan.som_x,plan.som_y,plan.som.w,plan.som.h,som_pad,jacks,som_seat_band);

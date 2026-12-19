@@ -1296,6 +1296,7 @@ void Kernel::fill_shape_exact(std::size_t part, const Pose& pose, Shape& shape) 
         for (const Point& at : shape.via_sites) field = united(field, Box{at.x, at.y, at.x, at.y});
         shape.via_field = field;
     }
+    if (!(item.module && !board_.module_body))
     for (const ExitPad& exit : index_->exit_pads[problem_.parts[part].footprint][pose.face == Face::top ? 0 : 1]) {
         if (nets[exit.pad] == no_net ||
             std::all_of(exit.crowders.begin(), exit.crowders.end(), [&](std::size_t other) { return nets[other] == nets[exit.pad]; }))
@@ -2173,17 +2174,34 @@ Nm Kernel::tap_allowance(std::size_t mate, const Box& land, const Shape& tap, Fa
     const Point at{(land.x0 + land.x1) / 2, (land.y0 + land.y1) / 2};
     const Nm body = std::max(tap.bound.width(), tap.bound.height());
     Nm allowance = 0;
+    const Box safe = grown(board_.outline(), -(problem_.rules.edge_clearance + body));
     const auto out_of = [&](const Box& box) {
         if (at.x <= box.x0 || at.x >= box.x1 || at.y <= box.y0 || at.y >= box.y1) return;
-        allowance = std::max(allowance, std::min(std::min(at.x - box.x0, box.x1 - at.x), std::min(at.y - box.y0, box.y1 - at.y)) + body);
+        std::optional<Nm> best;
+        const auto offer = [&](bool valid, Nm dist) {
+            if (valid) best = best ? std::min(*best, dist) : dist;
+        };
+        offer(box.x0 >= safe.x0, at.x - box.x0);
+        offer(box.x1 <= safe.x1, box.x1 - at.x);
+        offer(box.y0 >= safe.y0, at.y - box.y0);
+        offer(box.y1 <= safe.y1, box.y1 - at.y);
+        const Nm span = best.value_or(std::min(std::min(at.x - box.x0, box.x1 - at.x), std::min(at.y - box.y0, box.y1 - at.y)));
+        allowance = std::max(allowance, span + body);
     };
     if (face == Face::top && board_.module_body)
         out_of(grown(*board_.module_body, module_gap_needed(Nm{0}, problem_.rules.module_stack_height, problem_.rules.module_clearance,
                                                               problem_.rules.tall_module_clearance)));
+    const bool mate_field = !board_.module_body && face == Face::top && placement_[mate].face == Face::bottom;
     for (std::size_t reserve = 0; reserve < reserve_boxes_.size(); ++reserve) {
         const Reserve& field = problem_.reserves[reserve];
-        if ((face == Face::top ? field.top : field.bottom) && std::find(field.members.begin(), field.members.end(), mate) != field.members.end())
+        if ((mate_field || (face == Face::top ? field.top : field.bottom)) &&
+            std::find(field.members.begin(), field.members.end(), mate) != field.members.end())
             out_of(reserve_boxes_[reserve]);
+    }
+    if (mate_field && !shapes_[mate].exits.empty()) {
+        Box exits_hull = shapes_[mate].exits.front().hull;
+        for (const Exit& exit : shapes_[mate].exits) exits_hull = united(exits_hull, exit.hull);
+        out_of(grown(exits_hull, problem_.rules.copper_clearance));
     }
     return allowance;
 }

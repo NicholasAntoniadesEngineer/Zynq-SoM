@@ -154,13 +154,14 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
               {node("thickness", {num(p.stack_thickness)}), node("legacy_teardrops", {sym("no")})}),
          node("paper", {str("A3")}),
          node("title_block",
-              {node("title", {str("Zynq Carrier — PCB foundation (schgen)")}),
-               node("company", {str("Zynq SoM Carrier")}),
+              {node("title", {str(m.daughter_mode ? "Daughter Board — PCB foundation (schgen)" : "Zynq Carrier — PCB foundation (schgen)")}),
+               node("company", {str(m.daughter_mode ? "Zynq SoM Daughter" : "Zynq SoM Carrier")}),
                node("comment",
                     {num(1),
-                     str("FOUNDATION: derived outline + SoM-body keep-out + " + std::to_string(board_stackup().copper.size()) + "L stackup + net "
-                         "classes + 2-side placement (SoM-mirror mezzanine, per-subsystem ratsnest "
-                         "bundles). NOT routed — schgen-generated (do not hand-edit).")})}),
+                     str(std::string(m.daughter_mode ? "FOUNDATION: module outline + " : "FOUNDATION: derived outline + SoM-body keep-out + ") +
+                         std::to_string(board_stackup().copper.size()) + "L stackup + net "
+                         "classes + " + (m.daughter_mode ? "daughter placement (B.Cu receptacles, F.Cu active circuitry). " : "2-side placement (SoM-mirror mezzanine, per-subsystem ratsnest bundles). ") +
+                         "NOT routed — schgen-generated (do not hand-edit).")})}),
          emit_layers_node()});
     auto &root = std::get<SexprList>(doc.v);
     root.push_back(node("setup", {emit_stackup_node(), node("pad_to_mask_clearance", {num(0)}),

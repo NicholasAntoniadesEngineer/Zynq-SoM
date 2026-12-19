@@ -89,27 +89,29 @@ public:
             report.attempts.push_back(std::move(repair));
         }
         const auto ratio = static_cast<Nm>(constants::step_ratio.value);
-        for (Nm step = options_.first_step; step >= options_.last_step; step /= ratio) {
-            bool progress = true;
-            while (progress) {
-                progress = false;
-                for (const bool along_x : {true, false}) report.fallen += fall(along_x);
-                for (const bool along_x : {true, false}) {
-                    Attempt attempt;
-                    attempt.step = step;
-                    attempt.scaled = true;
-                    attempt.along_x = along_x;
-                    attempt.kept = take_scale(attempt);
-                    progress = progress || attempt.kept;
-                    report.attempts.push_back(std::move(attempt));
-                }
-                for (const Side side : options_.order) {
-                    Attempt attempt;
-                    attempt.side = side;
-                    attempt.step = step;
-                    attempt.kept = take_step(attempt);
-                    progress = progress || attempt.kept;
-                    report.attempts.push_back(std::move(attempt));
+        if (!problem_.board.fixed_outline) {
+            for (Nm step = options_.first_step; step >= options_.last_step; step /= ratio) {
+                bool progress = true;
+                while (progress) {
+                    progress = false;
+                    for (const bool along_x : {true, false}) report.fallen += fall(along_x);
+                    for (const bool along_x : {true, false}) {
+                        Attempt attempt;
+                        attempt.step = step;
+                        attempt.scaled = true;
+                        attempt.along_x = along_x;
+                        attempt.kept = take_scale(attempt);
+                        progress = progress || attempt.kept;
+                        report.attempts.push_back(std::move(attempt));
+                    }
+                    for (const Side side : options_.order) {
+                        Attempt attempt;
+                        attempt.side = side;
+                        attempt.step = step;
+                        attempt.kept = take_step(attempt);
+                        progress = progress || attempt.kept;
+                        report.attempts.push_back(std::move(attempt));
+                    }
                 }
             }
         }
@@ -182,6 +184,7 @@ public:
     }
 
     bool open(Side side, Nm by) {
+        if (problem_.board.fixed_outline) return false;
         Attempt attempt;
         attempt.side = side;
         attempt.step = -by;
@@ -195,6 +198,10 @@ public:
 
 private:
     bool take_step(Attempt& attempt) {
+        if (problem_.board.fixed_outline) {
+            attempt.blocker = "outline is fixed";
+            return false;
+        }
         const Board board = shrunk(kernel_.board(), attempt.side, attempt.step);
         if (board.width <= 0 || board.height <= 0) {
             attempt.blocker = "the outline has no area left";

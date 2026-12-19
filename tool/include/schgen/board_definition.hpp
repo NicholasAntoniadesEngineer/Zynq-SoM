@@ -31,6 +31,8 @@ struct BoardLoad {
 
 struct BoardModule {
     std::string folder;
+    std::string role = "carrier";
+    std::optional<std::string> connector_part;
     std::vector<BoardPair> pairs;
     std::vector<BoardLoad> loads;
 };
@@ -113,6 +115,8 @@ struct BoardHeader {
     BoardFiles files;
     BoardFlags flags;
     std::string module_folder;
+    std::string module_role = "carrier";
+    std::optional<std::string> module_connector_part;
 };
 
 inline const std::vector<std::string>& connector_handling_classes() {

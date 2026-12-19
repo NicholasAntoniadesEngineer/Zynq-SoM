@@ -30,17 +30,28 @@ FinalGeometry::FinalGeometry(const PcbCheckInput &in, QuantizationCounts* receip
 }
 std::optional<Point> FinalGeometry::centroid(const std::string &name) const {
     if (name == "@som") {
-        if (!input.model().som_core)
-            return {};
-        const auto b = *input.model().som_core;
-        return Point{py_round((b.x0 + b.x1) / 2, 4), py_round((b.y0 + b.y1) / 2, 4)};
+        if (input.model().som_core) {
+            const auto b = *input.model().som_core;
+            return Point{py_round((b.x0 + b.x1) / 2, 4), py_round((b.y0 + b.y1) / 2, 4)};
+        }
+        if (input.model().daughter_mode) {
+            const auto &m = input.model();
+            return Point{py_round(m.origin_x + m.board_w / 2, 4), py_round(m.origin_y + m.board_h / 2, 4)};
+        }
+        return {};
     }
     auto p = centroids.find(name);
     return p == centroids.end() ? std::nullopt : std::optional<Point>(p->second);
 }
 std::optional<Box4> FinalGeometry::bbox(const std::string &name) const {
-    if (name == "@som")
-        return input.model().som_core;
+    if (name == "@som") {
+        if (input.model().som_core) return input.model().som_core;
+        if (input.model().daughter_mode) {
+            const auto &m = input.model();
+            return Box4{m.origin_x, m.origin_y, m.origin_x + m.board_w, m.origin_y + m.board_h};
+        }
+        return {};
+    }
     auto p = bboxes.find(name);
     return p == bboxes.end() ? std::nullopt : std::optional<Box4>(p->second);
 }

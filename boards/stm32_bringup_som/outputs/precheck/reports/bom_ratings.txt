@@ -14,7 +14,7 @@ line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol
 12	AO3400A	Package_TO_SOT_SMD:SOT-23	C20917	1	other	30.000	5.700	1.400	150.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	AO3400A N-ch 30V Vds 5.7A SOT-23
 13	AP2112K-3.3TRG1	AP2112K-3.3TRG1:AP2112K-3.3TRG1	C51118	1	ic	-	0.600	-	85.000	6.000	-	-	1	4.650	1.290	>=1.000	stm32_power_load:U1	-	-	-	-	0	0	0	pass	Diodes AP2112K-3.3TRG1 LDO abs-max 6V 600mA
 14	BOOT0	TS-1187A-B-A-B:TS-1187A-B-A-B	C318884	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
-15	DF40C-100DP-0.4V(51)	Mylibrary:HRS_DF40C-100DP-0.4V_51_	C531031	3	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+15	DF40C-100DS-0.4V(51)	Mylibrary:HRS_DF40C-100DS-0.4V_51_	C597931	3	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
 16	HX_JN1.27-2x5	HX_JN1.27-2x5_TP_H4.9:HX_JN1.27-2x5_TP_H4.9	C42372555	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
 17	NRST	TS-1187A-B-A-B:TS-1187A-B-A-B	C318884	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
 18	STM32H743ZIT6	STM32H743ZIT6:STM32H743ZIT6	C114408	1	ic	-	0.250	-	85.000	4.000	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	ST DS12110 Rev 10 (STM32H743ZIT6): LQFP-144, VDD 1.62-3.6 V (abs-max 4.0 V), IDD 0.15 A typ / 0.25 A max

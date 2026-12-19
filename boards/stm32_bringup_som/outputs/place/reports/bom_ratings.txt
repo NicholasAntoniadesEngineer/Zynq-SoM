@@ -1,0 +1,26 @@
+bom_ratings	order=value,footprint,lcsc
+line	value	footprint	lcsc	qty	kind	v_max_V	i_max_A	p_max_W	t_max_C	vin_max_V	tol	dielectric	checks	v_stress_V	v_ratio	v_limit	v_at	p_stress_W	p_ratio	p_limit	p_at	fail	waived	advisory	verdict	rating_source
+1	100k	Resistor_SMD:R_0603_1608Metric	C25803	2	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF1003T5E 100k 100mW 75V
+2	100n	Capacitor_SMD:C_0603_1608Metric	C14663	14	mlcc	50.000	-	-	125.000	-	±10%	X7R	5	3.300	15.152	>=2.000	stm32_h7_mcu:C1	-	-	-	-	0	0	0	pass	JLC desc CC0603KRX7R9BB104 100nF 50V X7R
+3	10R	Resistor_SMD:R_0603_1608Metric	C22859	1	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF100JT5E 10R 100mW 75V (LM61460 BIAS series)
+4	10k	Resistor_SMD:R_0603_1608Metric	C25804	17	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF1002T5E 10k 100mW 75V
+5	10u	Capacitor_SMD:C_0805_2012Metric	C15850	3	mlcc	25.000	-	-	85.000	-	±10%	X5R	3	4.650	5.376	>=2.000	stm32_power_load:C1	-	-	-	-	0	0	0	pass	JLC desc CL21A106KAYNNNE 10uF 25V X5R
+6	16p	Capacitor_SMD:C_0603_1608Metric	C327125	2	mlcc	50.000	-	-	125.000	-	±5%	C0G	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	Murata GRM1885C1H160JA01D / Samsung CL10C160JB8NNNC 16pF 50V C0G 0603 (buyable in assembly_facts)
+7	1k	Resistor_SMD:R_0603_1608Metric	C21190	2	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF1001T5E 1k 100mW 75V
+8	2.2u	Capacitor_SMD:C_0805_2012Metric	C125847	2	mlcc	50.000	-	-	125.000	-	±10%	X7R	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc CC0805KKX7R9BB225 2.2uF 50V X7R
+9	330R	Resistor_SMD:R_0603_1608Metric	C23138	5	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF3300T5E 330R 100mW 75V
+10	4k7	Resistor_SMD:R_0603_1608Metric	C23162	2	res	75.000	-	0.100	155.000	-	±1%	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc 0603WAF4701T5E 4.7k 100mW 75V
+11	8MHz	1C208000BC0R:1C208000BC0R	C57131	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+12	AO3400A	Package_TO_SOT_SMD:SOT-23	C20917	1	other	30.000	5.700	1.400	150.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	AO3400A N-ch 30V Vds 5.7A SOT-23
+13	AP2112K-3.3TRG1	AP2112K-3.3TRG1:AP2112K-3.3TRG1	C51118	1	ic	-	0.600	-	85.000	6.000	-	-	1	4.650	1.290	>=1.000	stm32_power_load:U1	-	-	-	-	0	0	0	pass	Diodes AP2112K-3.3TRG1 LDO abs-max 6V 600mA
+14	BOOT0	TS-1187A-B-A-B:TS-1187A-B-A-B	C318884	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+15	DF40C-100DS-0.4V(51)	Mylibrary:HRS_DF40C-100DS-0.4V_51_	C597931	3	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+16	HX_JN1.27-2x5	HX_JN1.27-2x5_TP_H4.9:HX_JN1.27-2x5_TP_H4.9	C42372555	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+17	NRST	TS-1187A-B-A-B:TS-1187A-B-A-B	C318884	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+18	STM32H743ZIT6	STM32H743ZIT6:STM32H743ZIT6	C114408	1	ic	-	0.250	-	85.000	4.000	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	ST DS12110 Rev 10 (STM32H743ZIT6): LQFP-144, VDD 1.62-3.6 V (abs-max 4.0 V), IDD 0.15 A typ / 0.25 A max
+19	USER	TS-1187A-B-A-B:TS-1187A-B-A-B	C318884	1	-	-	-	-	-	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unrated	-
+20	green	LED_SMD:LED_0603_1608Metric	C12624	6	diode	-	0.020	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc KT-0603G green LED 20mA
+21	red	LED_SMD:LED_0603_1608Metric	C2286	1	diode	-	0.020	-	85.000	-	-	-	0	-	-	-	-	-	-	-	-	0	0	0	unevaluated	JLC desc KT-0603R red LED 20mA
+totals	order=none
+lines	checks	fail	waived	advisory	unrated
+21	9	0	0	0	6

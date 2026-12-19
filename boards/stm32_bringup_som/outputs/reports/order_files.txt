@@ -1,5 +1,1 @@
-ORDER FILES
-  BOM 19 lines, 68 designators; CPL 68 rows, 68 designators; 31 declared not placed
-  ADVISORY: rotation offsets: not verified; the CPL rotation is KiCad's footprint rotation, and the per-footprint offset table that JLCPCB's placement preview must confirm does not exist yet
-ORDER FILES: PASS
-
+FAIL: PCB unavailable

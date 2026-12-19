@@ -26,9 +26,27 @@ Placer::Placer(const PcbPlacementInput &in, const PcbZoneResult &zones, const Fl
                                             "' not found in parts/ or the KiCad std libs");
                 continue;
             }
-            geometry.resolvable[p.ref] = ctx.key(p.footprint);
-            geometry.bbox_of[p.ref] = footprint_bbox(fp->document, 3);
-            geometry.side_of[p.ref] = "top";
+            if (ctx.in.floorplan.project.daughter_mode && module_connector_sheet(ctx.in.floorplan.roles, p.sheet)) {
+                auto key = ctx.key(p.footprint), mk = "@mirror/" + key;
+                auto doc = mirrored_footprint(fp->document);
+                auto parent = std::filesystem::path(fp->source).parent_path().filename().string();
+                if (parent.size() >= 7 && parent.compare(parent.size() - 7, 7, ".pretty") == 0)
+                    parent.resize(parent.size() - 7);
+                auto path =
+                    (std::filesystem::path(".mirrored_fp") /
+                     (parent + "__" + std::filesystem::path(fp->source).stem().string() + ".kicad_mod"))
+                        .string();
+                auto mfp = pcb_check_footprint(path, sexpr_dumps(doc) + "\n", doc);
+                ctx.pool[mk] = mfp;
+                geometry.resolvable[p.ref] = mk;
+                geometry.bbox_of[p.ref] = footprint_bbox(mfp->document, 3);
+                geometry.side_of[p.ref] = "bottom";
+                geometry.mirror_refs.insert(p.ref);
+            } else {
+                geometry.resolvable[p.ref] = ctx.key(p.footprint);
+                geometry.bbox_of[p.ref] = footprint_bbox(fp->document, 3);
+                geometry.side_of[p.ref] = "top";
+            }
         }
     auto augmented = zones;
     augmented.geometry = geometry;
@@ -222,10 +240,12 @@ void Placer::seed() {
     checkpoint("step3_emission");
 }
 void Placer::instantiate() {
+    const bool daughter = ctx.in.floorplan.project.daughter_mode;
     auto &m = out.model;
     m.board_w = width;
     m.board_h = height;
     m.two_side = ctx.in.two_side;
+    m.daughter_mode = daughter;
     m.connectors = ctx.in.floorplan.project.connectors;
     m.plug_paths = ctx.in.floorplan.project.plug_paths;
     m.isolation = ctx.in.floorplan.project.isolation;
@@ -246,7 +266,7 @@ void Placer::instantiate() {
         auto xy = pos.find(r);
         if (xy == pos.end())
             throw PcbZoneInfeasible("resolved part has no board pose: " + r);
-        std::string face = fixed.count(r) ? "top" : side(r);
+        std::string face = (fixed.count(r) && !som_refs.count(r)) ? "top" : side(r);
         if (face == "bottom" && face_top(p))
             throw PcbZoneInfeasible("EMISSION: user-facing part " + r +
                                     " is about to emit on B.Cu");
@@ -289,11 +309,14 @@ void Placer::instantiate() {
     }
     auto fid = ctx.resolve("Fiducial:Fiducial_1mm_Mask2mm");
     if (fid) {
-        std::vector<FloorplanPoint> positions{{kPageOriginMm + 9, kPageOriginMm + 9},
-                                              {kPageOriginMm + width - 9, kPageOriginMm + 9},
-                                              {kPageOriginMm + 9, kPageOriginMm + height - 9},
-                                              {kPageOriginMm + keepout.x0 + 3, kPageOriginMm + keepout.y0 + 3},
-                                              {kPageOriginMm + keepout.x1 - 3, kPageOriginMm + keepout.y1 - 3}};
+        const double fid_inset = daughter ? 4.5 : 9.0;
+        std::vector<FloorplanPoint> positions{{kPageOriginMm + fid_inset, kPageOriginMm + fid_inset},
+                                              {kPageOriginMm + width - fid_inset, daughter ? kPageOriginMm + height - fid_inset : kPageOriginMm + fid_inset},
+                                              {kPageOriginMm + fid_inset, kPageOriginMm + height - fid_inset}};
+        if (!daughter) {
+            positions.push_back({kPageOriginMm + keepout.x0 + 3, kPageOriginMm + keepout.y0 + 3});
+            positions.push_back({kPageOriginMm + keepout.x1 - 3, kPageOriginMm + keepout.y1 - 3});
+        }
         int index = 1;
         for (auto xy : positions) {
             PcbFootprintInst i;
@@ -311,7 +334,7 @@ void Placer::instantiate() {
             ++m.n_top;
         }
     }
-    m.som_keepout = offset_rect(keepout, kPageOriginMm, kPageOriginMm);
+    m.som_keepout = daughter ? std::nullopt : std::optional<Box4>(offset_rect(keepout, kPageOriginMm, kPageOriginMm));
     m.module_origin = std::make_pair(kPageOriginMm + plan.som_x, kPageOriginMm + plan.som_y);
     m.land_spacing = ctx.in.land_spacing;
     for (const auto &entry : som_refs) {
@@ -329,7 +352,7 @@ void Placer::instantiate() {
             if (pins.count(pad.pin)) mate.receptacle.push_back(pad);
         m.module_mates.push_back(std::move(mate));
     }
-    m.som_core = som_core_rect(plan.som_x, plan.som_y, plan.som.w, plan.som.h, kPageOriginMm, kPageOriginMm, .03);
+    m.som_core = daughter ? std::nullopt : std::optional<Box4>(som_core_rect(plan.som_x, plan.som_y, plan.som.w, plan.som.h, kPageOriginMm, kPageOriginMm, .03));
     propagate_series_pair_classes(ctx.in.floorplan.sheets, ctx.in.floorplan.sheet_index, m);
     checkpoint("instantiate");
     checkpoint("emission_frame", true);

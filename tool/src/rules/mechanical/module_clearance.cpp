@@ -16,6 +16,17 @@ constexpr Rule rule{
 
 RuleResult check(const RuleContext& context) {
     RuleResult result{&rule, 0, {}, {}};
+    if (context.model().daughter_mode) {
+        for (std::size_t part = 0; part < context.parts().size(); ++part) {
+            if (context.module_connector(part)) continue;
+            ++result.checked;
+            if (context.rear(part)) {
+                result.findings.push_back(
+                    {context.label(part), "is on the bottom face; in daughter mode only module connectors may occupy the underside facing the carrier"});
+            }
+        }
+        return result;
+    }
     if (!context.model().som_keepout) return result;
     const Box4& module = *context.model().som_keepout;
     for (std::size_t part = 0; part < context.parts().size(); ++part) {

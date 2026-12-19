@@ -922,7 +922,7 @@ void add_module_mating_obstacles(const PcbModel &m, SilkBoxIndex &occupied, Quan
         occupied.add(*m.som_keepout, counts);
     if (m.som_core)
         occupied.add(*m.som_core, counts);
-    if (!m.som_keepout && !m.som_core && m.module_connectors.size() >= 2) {
+    if (!m.daughter_mode && !m.som_keepout && !m.som_core && m.module_connectors.size() >= 2) {
         Box4 hull{};
         bool have = false;
         for (const auto &i : m.insts) {

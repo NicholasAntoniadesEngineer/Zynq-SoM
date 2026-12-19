@@ -6,9 +6,9 @@ enforced: FUSE_CURRENT (power-tree current into its downstream rail <= i_max x c
 9 part-checks evaluated; ratings from schgen/ratings.py (LCSC-keyed).
 
 UNSPEC — reported, NOT failing (21):
-  ? som_j1:J1 (DF40C-100DP-0.4V(51), LCSC C531031) — no ratings row
-  ? som_j2:J2 (DF40C-100DP-0.4V(51), LCSC C531031) — no ratings row
-  ? som_j3:J3 (DF40C-100DP-0.4V(51), LCSC C531031) — no ratings row
+  ? som_j1:J1 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
+  ? som_j2:J2 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
+  ? som_j3:J3 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
   ? stm32_debug_io:C22 (100n) — cap rail unresolved
   ? stm32_debug_io:C23 (100n) — cap rail unresolved
   ? stm32_debug_io:J1 (HX_JN1.27-2x5, LCSC C42372555) — no ratings row

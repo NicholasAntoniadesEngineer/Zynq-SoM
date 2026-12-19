@@ -67,8 +67,10 @@ PcbModel pcb_model_from_json(const JsonNode &root, const PcbFootprintPool &pool,
         m.n_top = jint(*n);
     if (auto n = object_field(root, "n_bottom"))
         m.n_bottom = jint(*n);
-    if (auto n = object_field(root, "two_side"))
-        m.two_side = jbool(*n);
+    if (auto v = object_field(root, "two_side"))
+        m.two_side = jbool(*v);
+    if (auto v = object_field(root, "daughter_mode"))
+        m.daughter_mode = jbool(*v);
     if (auto n = object_field(root, "som_keepout"))
         if (n->kind != JsonKind::Null)
             m.som_keepout = box(*n);
@@ -252,7 +254,7 @@ JsonNode pcb_model_json(const PcbModel &m) {
         if (object_field(plan, "content_key") || !m.escape_plan->content_key.empty())
             set(plan, "content_key", j(m.escape_plan->content_key));
     }
-    return jo({{"board_w", j(m.board_w)},
+    JsonNode out = jo({{"board_w", j(m.board_w)},
                {"board_h", j(m.board_h)},
                {"origin_x", j(m.origin_x)},
                {"origin_y", j(m.origin_y)},
@@ -271,5 +273,8 @@ JsonNode pcb_model_json(const PcbModel &m) {
                {"escape_meta", std::move(meta)},
                {"escape_plan", std::move(plan)},
                {"stage_moves", std::move(moves)}});
+    if (m.daughter_mode)
+        set(out, "daughter_mode", jb(true));
+    return out;
 }
 } // namespace schgen

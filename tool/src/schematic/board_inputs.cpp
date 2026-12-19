@@ -154,28 +154,47 @@ PcbPlacementInput load_board_inputs(const ProjectPaths& paths,
     FootprintResolutionOptions module_resolution;
     module_resolution.library_tables = {paths.module_root / kicad_footprint_table};
     const auto module_libraries = load_footprint_library_tables(module_resolution);
+    std::map<std::string, std::string> daughter_connector_footprints;
+    if (floor.project.daughter_mode) {
+        for (const auto& sheet : circuits) {
+            const auto& role = sheet_role(roles, sheet.name);
+            if (role.module_connector.empty()) continue;
+            for (const auto& part : sheet.circuit.parts)
+                if (part.ref == role.module_connector)
+                    daughter_connector_footprints[role.module_connector] = part.footprint;
+        }
+    }
     for (auto& jack : floor.som.js) {
         const auto connector = std::find_if(result.som_interface.connectors.begin(), result.som_interface.connectors.end(),
                                             [&](const auto& row) { return row.first == jack.ref; });
         const auto mate_id = connector->second.footprint.value_or("");
         if (mate_id.empty()) throw std::runtime_error(paths.som_interface_file.string() + ": connector " + jack.ref + " names no mate footprint");
-        const auto file = resolve_footprint(mate_id, module_libraries, module_resolution);
-        if (!file) throw std::runtime_error(paths.som_interface_file.string() + ": mate footprint " + mate_id + " of " + jack.ref +
-                                            " is not in the module footprint table " + module_resolution.library_tables.front().string());
+        const auto overridden = daughter_connector_footprints.find(jack.ref);
+        const std::string target_id = overridden != daughter_connector_footprints.end() ? overridden->second : mate_id;
         std::set<std::string> pins;
         for (const auto& [pin, net] : connector->second.pins) { (void)net; pins.insert(pin); }
+        const auto file = resolve_footprint(target_id, module_libraries, module_resolution);
+        if (!file) throw std::runtime_error(paths.som_interface_file.string() + ": mate footprint " + target_id + " of " + jack.ref +
+                                            " is not in the module footprint table " + module_resolution.library_tables.front().string());
         const auto mate = snapshot(*file);
-        jack = fit_module_mate(jack, *mate, pins);
-        const auto nickname = mate_id.substr(0, mate_id.find(':'));
+        if (target_id != mate_id) {
+            jack.turn = jack.rot;
+            jack.mate.clear();
+            for (const auto& pad : jack.pads)
+                if (pins.count(pad.pin)) jack.mate.push_back(pad);
+        } else {
+            jack = fit_module_mate(jack, *mate, pins);
+        }
+        const auto nickname = target_id.substr(0, target_id.find(':'));
         for (const auto& id : footprint_ids)
-            if (id != mate_id && id.substr(0, id.find(':')) == nickname)
-                throw std::runtime_error(mate_id + ": its library " + nickname + " also supplies " + id +
+            if (id != target_id && id.substr(0, id.find(':')) == nickname)
+                throw std::runtime_error(target_id + ": its library " + nickname + " also supplies " + id +
                                          ", so its courtyard cannot be keyed by library");
         const auto dims = courtyard_dims_from_text(mate->bytes);
-        if (!dims) throw std::runtime_error(mate_id + ": the mate land pattern has no courtyard");
+        if (!dims) throw std::runtime_error(target_id + ": the mate land pattern has no courtyard");
         const auto known = floor.courtyard_dims.emplace(nickname, *dims);
         if (!known.second && known.first->second != *dims)
-            throw std::runtime_error(mate_id + ": two module connector land patterns disagree on their courtyard");
+            throw std::runtime_error(target_id + ": two module connector land patterns disagree on their courtyard");
     }
     const auto mapping = link_mapping_from_json(parse_json_file((paths.project_root / "som_mapping.json").string()), paths.module.do_not_load_straps);
     auto functions = mapping.function_map;

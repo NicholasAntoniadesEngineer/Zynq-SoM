@@ -15,7 +15,8 @@ struct ConnectorAuthoringLoad {
     std::string note;
 };
 struct ConnectorAuthoringPolicy {
-    std::string part, module_draw_connector, module_draw_rail, module_draw_note;
+    std::string part, module_part, module_draw_connector, module_draw_rail, module_draw_note;
+    bool daughter = false;
     double module_draw_a = 0.0, sdio_level_v = 0.0;
     std::vector<std::string> sd_bus;
     std::vector<ConnectorAuthoringPair> pairs;

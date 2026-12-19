@@ -225,7 +225,7 @@ board netlist gate
   ok   rail '+3V3_VCCO34': 1 net, 4 pins across 2 sheet(s) [som_j3, stm32_rail_sense.1]
   ok   rail '+3V3_VCCO35': 1 net, 5 pins across 2 sheet(s) [som_j3, stm32_rail_sense.1]
   ok   rail '+5V_SOM': 1 net, 21 pins across 3 sheet(s) [som_j1, stm32_power_load, stm32_rail_sense.1]
-  ok   rail 'GND': 1 net, 124 pins across 9 sheet(s) [mechanical, som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense.1, stm32_rail_sense.2]
+  ok   rail 'GND': 1 net, 120 pins across 8 sheet(s) [som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense.1, stm32_rail_sense.2]
   (info) undriven-input PORT check: 1 input-bearing PORT nets examined (42 expect-deferred)
 BOARD GATE: PASS — every linked net merged across sheets
   (info) root ERC errors: 0

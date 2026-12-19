@@ -1638,7 +1638,17 @@ std::vector<RepairRow> seat_taps(Kernel& kernel, const SqueezeOptions& settings)
         return static_cast<std::size_t>(std::count_if(found.begin(), found.end(),
             [](const Violation& violation) { return violation.kind == Breach::stub; }));
     };
-    for (const Tap& rule : problem.constraints.taps) {
+    std::vector<std::size_t> tap_order(problem.constraints.taps.size());
+    for (std::size_t i = 0; i < tap_order.size(); ++i) tap_order[i] = i;
+    std::stable_sort(tap_order.begin(), tap_order.end(), [&](std::size_t a, std::size_t b) {
+        const Tap& ta = problem.constraints.taps[a];
+        const Tap& tb = problem.constraints.taps[b];
+        const std::size_t pa = problem.nets[static_cast<std::size_t>(ta.net)].pins.size();
+        const std::size_t pb = problem.nets[static_cast<std::size_t>(tb.net)].pins.size();
+        return std::tie(ta.limit, pa, a) < std::tie(tb.limit, pb, b);
+    });
+    for (const std::size_t tap_idx : tap_order) {
+        const Tap& rule = problem.constraints.taps[tap_idx];
         const bool waiting = kernel.parked(rule.part);
         const auto broken = [&] {
             const auto found = kernel.violations();
@@ -1724,12 +1734,74 @@ std::vector<RepairRow> seat_taps(Kernel& kernel, const SqueezeOptions& settings)
             ++tried;
             done = takes_seat(kernel, rule.part, seats[index].second, near);
         }
+        const std::vector<Point> wide = seat_ring(static_cast<Nm>(constants::far_pitch.value), static_cast<Nm>(constants::wide_reach.value), {0, 0});
+        const int small_limit = static_cast<int>(constants::small_pins.value);
+        std::map<std::size_t, int> blocker_fails;
+        std::vector<std::size_t> blocker_owners;
+        for (std::size_t index = 0, tried = 0; waiting && !done && index < seats.size() && tried < static_cast<std::size_t>(constants::tap_evictions.value); ++index) {
+            auto refused = kernel.seat_rejection(rule.part, seats[index].second);
+            if (!refused || refused->kind != Breach::overlap || refused->other >= problem.parts.size()) continue;
+            const std::size_t first_id = refused->other;
+            const Part& first_blocker = problem.parts[first_id];
+            if (first_id == rule.part || first_blocker.fixed || first_blocker.connector ||
+                first_blocker.field_source || first_blocker.fanout_pins > small_limit) continue;
+            if (blocker_fails[first_id] >= 4) continue;
+            ++tried;
+            const Snapshot held = kernel.snapshot();
+            const Box keep_clear = grown(gate_at(problem, rule.part, seats[index].second), problem.rules.copper_clearance);
+            const auto push_clear = [&](std::size_t blocker, const std::vector<Point>& offsets) {
+                const Pose from_b = kernel.placement()[blocker];
+                for (const Point by : offsets) {
+                    if (by.x == 0 && by.y == 0) continue;
+                    for (int quarter = 0; quarter < turn_count; ++quarter) {
+                        const Pose cand{shifted(from_b.at, by), combined(from_b.turn, static_cast<Turn>(quarter)), from_b.face};
+                        if (overlaps(gate_at(problem, blocker, cand), keep_clear)) continue;
+                        if (kernel.crowds_escape(blocker, cand)) continue;
+                        if (kernel.move(blocker, cand)) return true;
+                    }
+                }
+                return false;
+            };
+            bool cleared = false;
+            std::size_t failed_at = first_id;
+            std::string why_fail;
+            for (int step = 0; step < 6; ++step) {
+                const std::size_t blocker = refused->other;
+                failed_at = blocker;
+                const Part& bpart = problem.parts[blocker];
+                if (blocker == rule.part || bpart.fixed || bpart.connector || bpart.field_source || bpart.fanout_pins > small_limit) { why_fail = "immov:" + bpart.reference; break; }
+                if (blocker < problem.ownership.size() && problem.ownership[blocker].owner) {
+                    const std::size_t ow = *problem.ownership[blocker].owner;
+                    if (std::find(blocker_owners.begin(), blocker_owners.end(), ow) == blocker_owners.end())
+                        blocker_owners.push_back(ow);
+                }
+                if (!kernel.movable_alone(blocker) && !kernel.release(blocker)) { why_fail = "rel:" + bpart.reference; break; }
+                if (!push_clear(blocker, near) && !push_clear(blocker, wide)) { why_fail = "push:" + bpart.reference; break; }
+                refused = kernel.seat_rejection(rule.part, seats[index].second);
+                if (!refused) { cleared = true; break; }
+                if (refused->kind != Breach::overlap || refused->other >= problem.parts.size()) {
+                    why_fail = "other";
+                    break;
+                }
+            }
+            if (cleared && take(seats[index].second)) {
+                done = true;
+                break;
+            }
+            ++blocker_fails[first_id];
+            if (failed_at != first_id && why_fail.rfind("immov:", 0) == 0)
+                ++blocker_fails[failed_at];
+            kernel.restore(held);
+        }
         if (!done) {
             const std::size_t illegal = kernel.violations().size();
             std::vector<std::size_t> mates;
             for (const Pin& pin : problem.nets[static_cast<std::size_t>(rule.net)].pins)
                 if (pin.part != rule.part && !kernel.parked(pin.part) && std::find(mates.begin(), mates.end(), pin.part) == mates.end())
                     mates.push_back(pin.part);
+            for (const std::size_t ow : blocker_owners)
+                if (!kernel.parked(ow) && std::find(mates.begin(), mates.end(), ow) == mates.end())
+                    mates.push_back(ow);
             for (std::size_t mate = 0; !done && mate < mates.size(); ++mate) {
                 const std::vector<char> under = owned_under(problem, mates[mate]);
                 if (park_owned(kernel, under) == 0) {
@@ -1740,7 +1812,7 @@ std::vector<RepairRow> seat_taps(Kernel& kernel, const SqueezeOptions& settings)
                 for (std::size_t index = 0; !seated && index < seats.size(); ++index) seated = take(seats[index].second);
                 done = seated &&
                        construct_owned(kernel, settings.pitch, static_cast<Nm>(constants::construct_reach.value), false, &under).unseated.empty() &&
-                       kernel.violations().size() < illegal;
+                       (waiting ? kernel.violations().size() <= illegal : kernel.violations().size() < illegal);
                 if (!done) kernel.restore(snap);
                 else row.action += "; the parts owned by " + problem.parts[mates[mate]].reference + " were seated again around it";
             }

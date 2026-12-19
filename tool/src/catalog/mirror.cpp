@@ -85,7 +85,7 @@ void transform(Sexpr& doc) {
     auto& list = std::get<SexprList>(doc.v);
     const auto name = list.size() > 1 ? atom(list[1]) : "?";
     static const std::set<std::string> plain{
-        "version", "generator", "generator_version", "layer", "descr", "tags", "attr", "model",
+        "version", "generator", "generator_version", "locked", "layer", "descr", "tags", "attr", "model",
         "solder_mask_margin", "solder_paste_margin", "solder_paste_ratio", "solder_paste_margin_ratio",
         "clearance", "autoplace_cost90", "autoplace_cost180", "net_tie_pad_groups", "private_layers",
         "embedded_fonts", "uuid", "path", "sheetname", "sheetfile", "zone_connect",

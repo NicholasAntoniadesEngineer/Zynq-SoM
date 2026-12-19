@@ -35,11 +35,14 @@ std::vector<std::filesystem::path> board_folders(const std::filesystem::path& re
 }
 ConnectorAuthoringPolicy connector_policy_of(const BoardDefinition& board) {
     ConnectorAuthoringPolicy p;const ModuleDefinition& module=board.module_definition;
-    p.part=module.connector_part;
+    const bool override_part=board.module.connector_part&&*board.module.connector_part!=module.connector_part;
+    p.daughter=board.module.role=="daughter";
+    p.module_part=module.connector_part;
+    p.part=override_part?*board.module.connector_part:module.connector_part;
     p.module_draw_connector=module.draw.connector;p.module_draw_rail=module.draw.rail;
     p.module_draw_note=module.draw.note;p.module_draw_a=module.draw.amps;
     p.sdio_level_v=module.sdio_level_v;p.sd_bus=module.sd_bus;
-    p.mate_symbol=module.mate_symbol;p.mate_pad_names=module.mate_pad_names;
+    if(!override_part){p.mate_symbol=module.mate_symbol;p.mate_pad_names=module.mate_pad_names;}
     for(const auto* pairs:{&module.pairs,&board.module.pairs})for(const BoardPair& pair:*pairs)
         p.pairs.push_back({pair.positive,pair.negative,pair.kind,pair.impedance?std::optional<int32_t>(*pair.impedance):std::nullopt});
     for(const BoardLoad& load:board.module.loads)p.loads.push_back({load.connector,load.rail,load.amps,load.note});
@@ -74,7 +77,12 @@ CircuitSheetIr author_som_connector(const std::string& ref,const std::string& na
     std::stable_sort(pins.begin(),pins.end(),[&](const std::pair<std::string,std::string>& a,const std::pair<std::string,std::string>& b){return numeric(a.first)<numeric(b.first);});
     const auto mate=conn->second.footprint.value_or("");
     if(mate.empty())throw CircuitAuthoringError("SoM connector "+ref+" names no mate footprint in the module interface");
-    CircuitAuthor c(name,title,context);AuthoringPartSelection selection;selection.ref=ref;selection.footprint=mate;c.use_part(policy.part,selection);
+    CircuitAuthor c(name,title,context);AuthoringPartSelection selection;selection.ref=ref;
+    if(!policy.module_part.empty()&&policy.part!=policy.module_part){
+        const auto pos=mate.find(policy.module_part);
+        if(pos!=std::string::npos){selection.footprint=mate;selection.footprint->replace(pos,policy.module_part.size(),policy.part);}
+    }else selection.footprint=mate;
+    c.use_part(policy.part,selection);
     std::set<std::string> interface_pins;for(const auto& p:pins)interface_pins.insert(p.first);
     const auto placed=std::find_if(c.view().parts.begin(),c.view().parts.end(),[&](const CircuitPartIr& p){return p.ref==ref;});
     if(placed==c.view().parts.end())throw CircuitAuthoringError("SoM connector "+ref+" was not placed");

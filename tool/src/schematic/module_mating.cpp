@@ -139,7 +139,8 @@ ModuleConnectorGeom fit_module_mate(const ModuleConnectorGeom& receptacle, const
 
 ModuleMatingJudgement judge_module_mating(const std::vector<ModuleMate>& mates,
                                           const std::map<std::string, const PcbCheckInstance*>& mating_parts,
-                                          const std::optional<std::pair<double, double>>& origin) {
+                                          const std::optional<std::pair<double, double>>& origin,
+                                          bool daughter_mode) {
     ModuleMatingJudgement out;
     std::vector<std::pair<const ModuleMate*, std::vector<SomPad>>> placed;
     for (const auto& mate : mates) {
@@ -153,7 +154,9 @@ ModuleMatingJudgement judge_module_mating(const std::vector<ModuleMate>& mates,
             judged.findings.push_back({"", "no board part mates with this module connector"});
         } else if (!found->second->mod) {
             judged.findings.push_back({"", found->second->ref + " has no footprint"});
-        } else if (found->second->side != "top" || found->second->mirror) {
+        } else if (daughter_mode && (found->second->side != "bottom" || !found->second->mirror)) {
+            judged.findings.push_back({"", found->second->ref + " is not mirrored on the bottom face facing the carrier"});
+        } else if (!daughter_mode && (found->second->side != "top" || found->second->mirror)) {
             judged.findings.push_back({"", found->second->ref + " is not on the top face facing the module"});
         } else {
             judged.ref = found->second->ref;
@@ -169,7 +172,8 @@ ModuleMatingJudgement judge_module_mating(const std::vector<ModuleMate>& mates,
         std::size_t count = 0;
         for (const auto& [mate, pads] : placed) {
             const auto board_pads = by_pin(pads);
-            for (const auto& pad : mate->mate) {
+            const auto& target_pads = daughter_mode ? mate->receptacle : mate->mate;
+            for (const auto& pad : target_pads) {
                 const auto hit = board_pads.find(pad.pin);
                 if (hit == board_pads.end()) continue;
                 sx += hit->second->x - pad.x;
@@ -185,7 +189,8 @@ ModuleMatingJudgement judge_module_mating(const std::vector<ModuleMate>& mates,
         auto& judged = *std::find_if(out.connectors.begin(), out.connectors.end(),
                                      [&](const auto& c) { return c.connector == mate->connector; });
         const auto board_pads = by_pin(pads);
-        for (const auto& pad : mate->mate) {
+        const auto& target_pads = daughter_mode ? mate->receptacle : mate->mate;
+        for (const auto& pad : target_pads) {
             const auto hit = board_pads.find(pad.pin);
             if (hit == board_pads.end()) {
                 judged.findings.push_back({pad.pin, judged.ref + " has no pad of this number"});

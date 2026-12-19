@@ -95,8 +95,8 @@ std::set<std::string> deferred_connector_names(const std::string& expectation,co
 double Engine::packing_area_bound(bool free) {
     const int reserved=free ? occ_top:occ_punch;
     const auto& sets=shape_sets[free ? 1:0];
-    std::vector<std::vector<PackingAreaOption>> bodies{
-        {{plan.som.w*plan.som.h,reserved}}};
+    std::vector<std::vector<PackingAreaOption>> bodies;
+    if(!in.project.daughter_mode) bodies.push_back({{plan.som.w*plan.som.h,reserved}});
     for(const auto* b:blocks()) {
         const auto variants=sets.find(b->name);
         std::vector<PackingAreaOption> options;
@@ -323,8 +323,14 @@ FloorplanPlan Engine::run() {
         // executed work, including rejected candidates. Restore only layout.
         auto accounting=std::move(plan.accounting); plan=saved; plan.accounting=std::move(accounting);
     };
-    if (in.spec && in.spec->outline) {
-        board_size(in.spec->outline->first,in.spec->outline->second);
+    const bool fixed_daughter = in.project.daughter_mode;
+    if (fixed_daughter && in.spec && in.spec->outline &&
+        (in.spec->outline->first != plan.som.w || in.spec->outline->second != plan.som.h))
+        throw FloorplanError("floorplan: daughter mode fixed outline disagrees with module dimensions");
+    if (fixed_daughter || (in.spec && in.spec->outline)) {
+        const double fw = fixed_daughter ? plan.som.w : in.spec->outline->first;
+        const double fh = fixed_daughter ? plan.som.h : in.spec->outline->second;
+        board_size(fw, fh);
         auto fixed=[&](bool free) {
             plan.punch_free=free;
             if (!attempt_pack(true)) throw FloorplanPackingInfeasible("floorplan: bounded placement search found no valid layout for the requested fixed outline "+

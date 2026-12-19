@@ -12,6 +12,72 @@
 	(lib_symbols)
 	(wire
 		(pts
+			(xy 44.45 27.94)
+			(xy 31.75 27.94)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "add21782-ab20-59aa-8b50-08003204505b")
+	)
+	(wire
+		(pts
+			(xy 44.45 30.48)
+			(xy 31.75 30.48)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "88d58c99-91e2-57f7-81f4-e080fc6d4850")
+	)
+	(wire
+		(pts
+			(xy 44.45 33.02)
+			(xy 31.75 33.02)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "964bafff-0e19-51e2-bf16-5dd74cb09551")
+	)
+	(wire
+		(pts
+			(xy 44.45 35.56)
+			(xy 31.75 35.56)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "af6a9816-88ed-51be-9905-08b67a9c69d2")
+	)
+	(wire
+		(pts
+			(xy 44.45 38.1)
+			(xy 31.75 38.1)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c43f8a4c-f31a-58ae-a9cd-53026df939ec")
+	)
+	(wire
+		(pts
+			(xy 44.45 40.64)
+			(xy 31.75 40.64)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d25e4fef-0117-545c-bf33-7cc8a2bc5c1c")
+	)
+	(wire
+		(pts
 			(xy 44.45 43.18)
 			(xy 31.75 43.18)
 		)
@@ -19,7 +85,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "add21782-ab20-59aa-8b50-08003204505b")
+		(uuid "3a5c23bc-f8e1-594a-91b0-8e3f49274840")
 	)
 	(wire
 		(pts
@@ -30,7 +96,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "88d58c99-91e2-57f7-81f4-e080fc6d4850")
+		(uuid "1aa4a04d-df00-577a-a701-e2fb11b61787")
 	)
 	(wire
 		(pts
@@ -41,7 +107,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "964bafff-0e19-51e2-bf16-5dd74cb09551")
+		(uuid "bc31a317-8234-5534-a38d-020844cc2590")
 	)
 	(wire
 		(pts
@@ -52,7 +118,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "af6a9816-88ed-51be-9905-08b67a9c69d2")
+		(uuid "d17ace26-019d-50f3-a715-0a167e381d29")
 	)
 	(wire
 		(pts
@@ -63,7 +129,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c43f8a4c-f31a-58ae-a9cd-53026df939ec")
+		(uuid "3f561a3b-b46e-5da6-91aa-6b5d2bd97643")
 	)
 	(wire
 		(pts
@@ -74,7 +140,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "d25e4fef-0117-545c-bf33-7cc8a2bc5c1c")
+		(uuid "a7d25da7-a1fc-5e19-9722-f1532d95399b")
 	)
 	(wire
 		(pts
@@ -85,7 +151,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3a5c23bc-f8e1-594a-91b0-8e3f49274840")
+		(uuid "25ead2d7-0577-5bac-a1a7-e6e299799c80")
 	)
 	(wire
 		(pts
@@ -96,7 +162,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1aa4a04d-df00-577a-a701-e2fb11b61787")
+		(uuid "18c53132-d094-5935-8158-0144c59ad1b5")
 	)
 	(wire
 		(pts
@@ -107,7 +173,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "bc31a317-8234-5534-a38d-020844cc2590")
+		(uuid "168c1100-c8e8-5b90-a8a7-d0eb0f626775")
 	)
 	(wire
 		(pts
@@ -118,7 +184,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "d17ace26-019d-50f3-a715-0a167e381d29")
+		(uuid "f1b9e4e4-2697-560b-85f6-dc462172813a")
 	)
 	(wire
 		(pts
@@ -129,7 +195,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3f561a3b-b46e-5da6-91aa-6b5d2bd97643")
+		(uuid "4bb78cef-006b-57b1-aa0e-78c32f8a649f")
 	)
 	(wire
 		(pts
@@ -140,7 +206,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a7d25da7-a1fc-5e19-9722-f1532d95399b")
+		(uuid "79f047e4-a8f9-5aae-8964-fe529ba6b9a9")
 	)
 	(wire
 		(pts
@@ -151,7 +217,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "25ead2d7-0577-5bac-a1a7-e6e299799c80")
+		(uuid "a7b5709a-2373-5dd4-94d4-7f64aac0ae66")
 	)
 	(wire
 		(pts
@@ -162,7 +228,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "18c53132-d094-5935-8158-0144c59ad1b5")
+		(uuid "698de06e-b348-58b0-9d86-c4349f5a16d2")
 	)
 	(wire
 		(pts
@@ -173,7 +239,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "168c1100-c8e8-5b90-a8a7-d0eb0f626775")
+		(uuid "2891eff8-cce1-5967-a285-08f72a312ca5")
 	)
 	(wire
 		(pts
@@ -184,7 +250,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f1b9e4e4-2697-560b-85f6-dc462172813a")
+		(uuid "0a671e38-7bf2-56f0-9076-a53c66a7192f")
 	)
 	(wire
 		(pts
@@ -195,7 +261,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "4bb78cef-006b-57b1-aa0e-78c32f8a649f")
+		(uuid "cc5fd4e6-c321-57a3-9b89-373131600e4b")
 	)
 	(wire
 		(pts
@@ -206,7 +272,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "79f047e4-a8f9-5aae-8964-fe529ba6b9a9")
+		(uuid "f6353763-1b43-5ca3-907b-3491f2bbba92")
 	)
 	(wire
 		(pts
@@ -217,7 +283,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a7b5709a-2373-5dd4-94d4-7f64aac0ae66")
+		(uuid "3881400b-bf62-57d4-bb09-746a695bbbf8")
 	)
 	(wire
 		(pts
@@ -228,7 +294,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "698de06e-b348-58b0-9d86-c4349f5a16d2")
+		(uuid "c5c774b7-15ff-5672-abe1-f027ce3e1fa5")
 	)
 	(wire
 		(pts
@@ -239,7 +305,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2891eff8-cce1-5967-a285-08f72a312ca5")
+		(uuid "37216e0d-4d51-5198-af69-bf6676738794")
 	)
 	(wire
 		(pts
@@ -250,7 +316,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0a671e38-7bf2-56f0-9076-a53c66a7192f")
+		(uuid "b05569f6-f613-570a-8334-bf85540f1f8c")
 	)
 	(wire
 		(pts
@@ -261,7 +327,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cc5fd4e6-c321-57a3-9b89-373131600e4b")
+		(uuid "54b51c94-cfe8-50c0-b362-63916c43b2a4")
 	)
 	(wire
 		(pts
@@ -272,7 +338,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f6353763-1b43-5ca3-907b-3491f2bbba92")
+		(uuid "c2cc07e3-f1cb-5cbd-8b5d-98965cae28b2")
 	)
 	(wire
 		(pts
@@ -283,7 +349,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3881400b-bf62-57d4-bb09-746a695bbbf8")
+		(uuid "f3ad17e2-5cdb-5765-9ae0-68a7be0f6310")
 	)
 	(wire
 		(pts
@@ -294,7 +360,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c5c774b7-15ff-5672-abe1-f027ce3e1fa5")
+		(uuid "bb103784-351f-525b-8374-166e78297744")
 	)
 	(wire
 		(pts
@@ -305,7 +371,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "37216e0d-4d51-5198-af69-bf6676738794")
+		(uuid "603152e4-d748-5f96-8450-3e84cf176f87")
 	)
 	(wire
 		(pts
@@ -316,7 +382,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b05569f6-f613-570a-8334-bf85540f1f8c")
+		(uuid "e730e54f-8501-5327-b7d7-53f50a393cb7")
 	)
 	(wire
 		(pts
@@ -327,7 +393,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "54b51c94-cfe8-50c0-b362-63916c43b2a4")
+		(uuid "55428bb7-6573-5df0-9fd6-97b3ef903e2e")
 	)
 	(wire
 		(pts
@@ -338,7 +404,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c2cc07e3-f1cb-5cbd-8b5d-98965cae28b2")
+		(uuid "4238a85c-98f6-5415-b745-b41825813352")
 	)
 	(wire
 		(pts
@@ -349,7 +415,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f3ad17e2-5cdb-5765-9ae0-68a7be0f6310")
+		(uuid "bfe6d1de-03bb-5210-aa62-6e094f5eaa79")
 	)
 	(wire
 		(pts
@@ -360,7 +426,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "bb103784-351f-525b-8374-166e78297744")
+		(uuid "742783b8-4108-5fef-adb2-16205be0160c")
 	)
 	(wire
 		(pts
@@ -371,7 +437,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "603152e4-d748-5f96-8450-3e84cf176f87")
+		(uuid "a34ec163-d62e-5c7c-bf31-0376f0727f26")
 	)
 	(wire
 		(pts
@@ -382,7 +448,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e730e54f-8501-5327-b7d7-53f50a393cb7")
+		(uuid "ac34fb5f-c66b-5688-9ca9-0d337ea487dc")
 	)
 	(wire
 		(pts
@@ -393,7 +459,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "55428bb7-6573-5df0-9fd6-97b3ef903e2e")
+		(uuid "30adaa7d-29f5-5013-8f0f-0971372713bb")
 	)
 	(wire
 		(pts
@@ -404,7 +470,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "4238a85c-98f6-5415-b745-b41825813352")
+		(uuid "bbca3255-6e11-5080-a00e-bb419355b89d")
 	)
 	(wire
 		(pts
@@ -415,7 +481,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "bfe6d1de-03bb-5210-aa62-6e094f5eaa79")
+		(uuid "92643d9a-0c39-54a4-bde1-cf2a38898a47")
 	)
 	(wire
 		(pts
@@ -426,7 +492,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "742783b8-4108-5fef-adb2-16205be0160c")
+		(uuid "7c29337f-e52e-5cc1-b929-1006a09f83f2")
 	)
 	(wire
 		(pts
@@ -437,7 +503,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a34ec163-d62e-5c7c-bf31-0376f0727f26")
+		(uuid "a871b219-ab66-5f6d-ab1e-99a788f05087")
 	)
 	(wire
 		(pts
@@ -448,7 +514,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ac34fb5f-c66b-5688-9ca9-0d337ea487dc")
+		(uuid "29246c78-5bf3-5061-a430-34bfeee744be")
 	)
 	(wire
 		(pts
@@ -459,7 +525,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "30adaa7d-29f5-5013-8f0f-0971372713bb")
+		(uuid "41202ff4-ac14-50a7-9ea1-779b57c7d7a4")
 	)
 	(wire
 		(pts
@@ -470,7 +536,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "bbca3255-6e11-5080-a00e-bb419355b89d")
+		(uuid "98ce90b9-0b20-5310-94ca-5d512da31c16")
 	)
 	(wire
 		(pts
@@ -481,7 +547,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "92643d9a-0c39-54a4-bde1-cf2a38898a47")
+		(uuid "4e7f05d2-d870-5d1b-883d-6728dccb4fe4")
 	)
 	(wire
 		(pts
@@ -492,7 +558,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7c29337f-e52e-5cc1-b929-1006a09f83f2")
+		(uuid "efe49eb4-8a65-51d1-8a95-64da2d3de71c")
 	)
 	(wire
 		(pts
@@ -503,7 +569,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a871b219-ab66-5f6d-ab1e-99a788f05087")
+		(uuid "e2883b4f-58f3-524b-8c63-cf532491392a")
 	)
 	(wire
 		(pts
@@ -514,7 +580,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "29246c78-5bf3-5061-a430-34bfeee744be")
+		(uuid "cb941d6a-eb5a-5f1a-88fa-63e27c3dbcb1")
 	)
 	(wire
 		(pts
@@ -525,7 +591,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "41202ff4-ac14-50a7-9ea1-779b57c7d7a4")
+		(uuid "8fb7255b-6db7-5ce3-8934-34ac25ef94fe")
 	)
 	(wire
 		(pts
@@ -536,7 +602,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "98ce90b9-0b20-5310-94ca-5d512da31c16")
+		(uuid "160afede-81ba-5d1a-b295-0dbd188c3d69")
 	)
 	(wire
 		(pts
@@ -547,7 +613,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "4e7f05d2-d870-5d1b-883d-6728dccb4fe4")
+		(uuid "4a51cb05-392d-5c86-b1e4-bf30e92e7de9")
 	)
 	(wire
 		(pts
@@ -558,7 +624,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "efe49eb4-8a65-51d1-8a95-64da2d3de71c")
+		(uuid "8818b4d7-8597-549b-86b0-fb7019d00442")
 	)
 	(wire
 		(pts
@@ -569,78 +635,12 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e2883b4f-58f3-524b-8c63-cf532491392a")
+		(uuid "3825c361-aa6f-5df1-a8d5-5d2a42e131dc")
 	)
 	(wire
 		(pts
 			(xy 44.45 172.72)
 			(xy 31.75 172.72)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "cb941d6a-eb5a-5f1a-88fa-63e27c3dbcb1")
-	)
-	(wire
-		(pts
-			(xy 44.45 175.26)
-			(xy 31.75 175.26)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "8fb7255b-6db7-5ce3-8934-34ac25ef94fe")
-	)
-	(wire
-		(pts
-			(xy 44.45 177.8)
-			(xy 31.75 177.8)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "160afede-81ba-5d1a-b295-0dbd188c3d69")
-	)
-	(wire
-		(pts
-			(xy 44.45 180.34)
-			(xy 31.75 180.34)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "4a51cb05-392d-5c86-b1e4-bf30e92e7de9")
-	)
-	(wire
-		(pts
-			(xy 44.45 182.88)
-			(xy 31.75 182.88)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "8818b4d7-8597-549b-86b0-fb7019d00442")
-	)
-	(wire
-		(pts
-			(xy 44.45 185.42)
-			(xy 31.75 185.42)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3825c361-aa6f-5df1-a8d5-5d2a42e131dc")
-	)
-	(wire
-		(pts
-			(xy 44.45 187.96)
-			(xy 31.75 187.96)
 		)
 		(stroke
 			(width 0)
@@ -2983,7 +2983,7 @@
 	(global_label
 		"ETH_LED1"
 		(shape bidirectional)
-		(at 31.75 43.18 180)
+		(at 31.75 27.94 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -2995,7 +2995,7 @@
 	(global_label
 		"ETH_LED2"
 		(shape bidirectional)
-		(at 31.75 45.72 180)
+		(at 31.75 30.48 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3007,7 +3007,7 @@
 	(global_label
 		"ETH_PHY_MDI0_N"
 		(shape bidirectional)
-		(at 31.75 48.26 180)
+		(at 31.75 33.02 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3019,7 +3019,7 @@
 	(global_label
 		"ETH_PHY_MDI0_P"
 		(shape bidirectional)
-		(at 31.75 50.8 180)
+		(at 31.75 35.56 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3031,7 +3031,7 @@
 	(global_label
 		"ETH_PHY_MDI1_N"
 		(shape bidirectional)
-		(at 31.75 53.34 180)
+		(at 31.75 38.1 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3043,7 +3043,7 @@
 	(global_label
 		"ETH_PHY_MDI1_P"
 		(shape bidirectional)
-		(at 31.75 55.88 180)
+		(at 31.75 40.64 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3055,7 +3055,7 @@
 	(global_label
 		"ETH_PHY_MDI2_N"
 		(shape bidirectional)
-		(at 31.75 58.42 180)
+		(at 31.75 43.18 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3067,7 +3067,7 @@
 	(global_label
 		"ETH_PHY_MDI2_P"
 		(shape bidirectional)
-		(at 31.75 60.96 180)
+		(at 31.75 45.72 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3079,7 +3079,7 @@
 	(global_label
 		"ETH_PHY_MDI3_N"
 		(shape bidirectional)
-		(at 31.75 63.5 180)
+		(at 31.75 48.26 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3091,7 +3091,7 @@
 	(global_label
 		"ETH_PHY_MDI3_P"
 		(shape bidirectional)
-		(at 31.75 66.04 180)
+		(at 31.75 50.8 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3103,7 +3103,7 @@
 	(global_label
 		"IO_0_35"
 		(shape bidirectional)
-		(at 31.75 68.58 180)
+		(at 31.75 53.34 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3115,7 +3115,7 @@
 	(global_label
 		"IO_L1_N_35"
 		(shape bidirectional)
-		(at 31.75 71.12 180)
+		(at 31.75 55.88 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3127,7 +3127,7 @@
 	(global_label
 		"IO_L1_P_35"
 		(shape bidirectional)
-		(at 31.75 73.66 180)
+		(at 31.75 58.42 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3139,7 +3139,7 @@
 	(global_label
 		"IO_L2_N_35"
 		(shape bidirectional)
-		(at 31.75 76.2 180)
+		(at 31.75 60.96 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3151,7 +3151,7 @@
 	(global_label
 		"IO_L4_N_35"
 		(shape bidirectional)
-		(at 31.75 78.74 180)
+		(at 31.75 63.5 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3163,7 +3163,7 @@
 	(global_label
 		"IO_L4_P_35"
 		(shape bidirectional)
-		(at 31.75 81.28 180)
+		(at 31.75 66.04 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3175,7 +3175,7 @@
 	(global_label
 		"IO_L5_N_35"
 		(shape bidirectional)
-		(at 31.75 83.82 180)
+		(at 31.75 68.58 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3187,7 +3187,7 @@
 	(global_label
 		"IO_L5_P_35"
 		(shape bidirectional)
-		(at 31.75 86.36 180)
+		(at 31.75 71.12 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3199,7 +3199,7 @@
 	(global_label
 		"IO_L6_P_35"
 		(shape bidirectional)
-		(at 31.75 88.9 180)
+		(at 31.75 73.66 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3211,7 +3211,7 @@
 	(global_label
 		"IO_L6_VREF_N_35"
 		(shape bidirectional)
-		(at 31.75 91.44 180)
+		(at 31.75 76.2 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3223,7 +3223,7 @@
 	(global_label
 		"SDIO_CLK"
 		(shape bidirectional)
-		(at 31.75 93.98 180)
+		(at 31.75 78.74 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3235,7 +3235,7 @@
 	(global_label
 		"SDIO_CMD"
 		(shape bidirectional)
-		(at 31.75 96.52 180)
+		(at 31.75 81.28 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3247,7 +3247,7 @@
 	(global_label
 		"SDIO_D0"
 		(shape bidirectional)
-		(at 31.75 99.06 180)
+		(at 31.75 83.82 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3259,7 +3259,7 @@
 	(global_label
 		"SDIO_D1"
 		(shape bidirectional)
-		(at 31.75 101.6 180)
+		(at 31.75 86.36 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3271,7 +3271,7 @@
 	(global_label
 		"SDIO_D2"
 		(shape bidirectional)
-		(at 31.75 104.14 180)
+		(at 31.75 88.9 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3283,7 +3283,7 @@
 	(global_label
 		"SDIO_D3"
 		(shape bidirectional)
-		(at 31.75 106.68 180)
+		(at 31.75 91.44 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3295,7 +3295,7 @@
 	(global_label
 		"STM32_BOOT0"
 		(shape bidirectional)
-		(at 31.75 109.22 180)
+		(at 31.75 93.98 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3307,7 +3307,7 @@
 	(global_label
 		"STM32_GPIO4"
 		(shape bidirectional)
-		(at 31.75 111.76 180)
+		(at 31.75 96.52 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3319,7 +3319,7 @@
 	(global_label
 		"STM32_GPIO5"
 		(shape bidirectional)
-		(at 31.75 114.3 180)
+		(at 31.75 99.06 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3331,7 +3331,7 @@
 	(global_label
 		"STM32_GPIO6"
 		(shape bidirectional)
-		(at 31.75 116.84 180)
+		(at 31.75 101.6 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3343,7 +3343,7 @@
 	(global_label
 		"STM32_GPIO7"
 		(shape bidirectional)
-		(at 31.75 119.38 180)
+		(at 31.75 104.14 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3355,7 +3355,7 @@
 	(global_label
 		"STM32_GPIO8"
 		(shape bidirectional)
-		(at 31.75 121.92 180)
+		(at 31.75 106.68 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3367,7 +3367,7 @@
 	(global_label
 		"STM32_I2C2_SCL"
 		(shape bidirectional)
-		(at 31.75 124.46 180)
+		(at 31.75 109.22 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3379,7 +3379,7 @@
 	(global_label
 		"STM32_I2C2_SDA"
 		(shape bidirectional)
-		(at 31.75 127 180)
+		(at 31.75 111.76 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3391,7 +3391,7 @@
 	(global_label
 		"STM32_NRST"
 		(shape bidirectional)
-		(at 31.75 129.54 180)
+		(at 31.75 114.3 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3403,7 +3403,7 @@
 	(global_label
 		"STM32_RAIL_EN_1V8"
 		(shape bidirectional)
-		(at 31.75 132.08 180)
+		(at 31.75 116.84 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3415,7 +3415,7 @@
 	(global_label
 		"STM32_RAIL_EN_3V3"
 		(shape bidirectional)
-		(at 31.75 134.62 180)
+		(at 31.75 119.38 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3427,7 +3427,7 @@
 	(global_label
 		"STM32_RAIL_EN_5V0"
 		(shape bidirectional)
-		(at 31.75 137.16 180)
+		(at 31.75 121.92 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3439,7 +3439,7 @@
 	(global_label
 		"STM32_USB_CC1"
 		(shape bidirectional)
-		(at 31.75 139.7 180)
+		(at 31.75 124.46 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3451,7 +3451,7 @@
 	(global_label
 		"STM32_USB_CC2"
 		(shape bidirectional)
-		(at 31.75 142.24 180)
+		(at 31.75 127 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3463,7 +3463,7 @@
 	(global_label
 		"STM32_USB_D_N"
 		(shape bidirectional)
-		(at 31.75 144.78 180)
+		(at 31.75 129.54 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3475,7 +3475,7 @@
 	(global_label
 		"STM32_USB_D_P"
 		(shape bidirectional)
-		(at 31.75 147.32 180)
+		(at 31.75 132.08 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3487,7 +3487,7 @@
 	(global_label
 		"USB_D+"
 		(shape bidirectional)
-		(at 31.75 149.86 180)
+		(at 31.75 134.62 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3499,7 +3499,7 @@
 	(global_label
 		"USB_D-"
 		(shape bidirectional)
-		(at 31.75 152.4 180)
+		(at 31.75 137.16 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3511,7 +3511,7 @@
 	(global_label
 		"USB_ID"
 		(shape bidirectional)
-		(at 31.75 154.94 180)
+		(at 31.75 139.7 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3523,7 +3523,7 @@
 	(global_label
 		"USB_VBUS"
 		(shape bidirectional)
-		(at 31.75 157.48 180)
+		(at 31.75 142.24 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3535,7 +3535,7 @@
 	(global_label
 		"VBUS_OUT_EN"
 		(shape bidirectional)
-		(at 31.75 160.02 180)
+		(at 31.75 144.78 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3547,7 +3547,7 @@
 	(global_label
 		"ZYNQ_PS_MIO0"
 		(shape bidirectional)
-		(at 31.75 162.56 180)
+		(at 31.75 147.32 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3559,7 +3559,7 @@
 	(global_label
 		"ZYNQ_PS_MIO12"
 		(shape bidirectional)
-		(at 31.75 165.1 180)
+		(at 31.75 149.86 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3571,7 +3571,7 @@
 	(global_label
 		"ZYNQ_PS_MIO7/VM0"
 		(shape bidirectional)
-		(at 31.75 167.64 180)
+		(at 31.75 152.4 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3583,7 +3583,7 @@
 	(global_label
 		"ZYNQ_PS_MIO8\\VM1"
 		(shape bidirectional)
-		(at 31.75 170.18 180)
+		(at 31.75 154.94 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3595,7 +3595,7 @@
 	(global_label
 		"ZYNQ_PS_MIO9"
 		(shape bidirectional)
-		(at 31.75 172.72 180)
+		(at 31.75 157.48 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3607,7 +3607,7 @@
 	(global_label
 		"ZYNQ_PS_UART0_RX"
 		(shape bidirectional)
-		(at 31.75 175.26 180)
+		(at 31.75 160.02 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3619,7 +3619,7 @@
 	(global_label
 		"ZYNQ_PS_UART0_TX"
 		(shape bidirectional)
-		(at 31.75 177.8 180)
+		(at 31.75 162.56 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3631,7 +3631,7 @@
 	(global_label
 		"ZYNQ_TCK"
 		(shape bidirectional)
-		(at 31.75 180.34 180)
+		(at 31.75 165.1 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3643,7 +3643,7 @@
 	(global_label
 		"ZYNQ_TDI"
 		(shape bidirectional)
-		(at 31.75 182.88 180)
+		(at 31.75 167.64 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3655,7 +3655,7 @@
 	(global_label
 		"ZYNQ_TDO"
 		(shape bidirectional)
-		(at 31.75 185.42 180)
+		(at 31.75 170.18 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3667,7 +3667,7 @@
 	(global_label
 		"ZYNQ_TMS"
 		(shape bidirectional)
-		(at 31.75 187.96 180)
+		(at 31.75 172.72 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6222,54 +6222,6 @@
 	)
 	(sheet
 		(at 44.45 25.4)
-		(size 22.86 2.54)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "6a87a5a3-c4b2-5d4c-9b0b-b2793ae5a84b")
-		(property
-			"Sheetname"
-			"mechanical"
-			(at 44.45 24.6884 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property
-			"Sheetfile"
-			"schematic/mechanical.kicad_sch"
-			(at 44.45 28.5246 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(instances
-			(project
-				"STM32_Bringup_SoM"
-				(path
-					"/f3aeb409-540e-5c24-b161-17e7a442e5d5"
-					(page "2")
-				)
-			)
-		)
-	)
-	(sheet
-		(at 44.45 40.64)
 		(size 34.29 149.86)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -6287,7 +6239,7 @@
 		(property
 			"Sheetname"
 			"som_j1"
-			(at 44.45 39.9284 0)
+			(at 44.45 24.6884 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6298,7 +6250,7 @@
 		(property
 			"Sheetfile"
 			"schematic/som_j1.kicad_sch"
-			(at 44.45 191.0846 0)
+			(at 44.45 175.8446 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6309,7 +6261,7 @@
 		(pin
 			"ETH_LED1"
 			bidirectional
-			(at 44.45 43.18 180)
+			(at 44.45 27.94 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6321,7 +6273,7 @@
 		(pin
 			"ETH_LED2"
 			bidirectional
-			(at 44.45 45.72 180)
+			(at 44.45 30.48 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6333,7 +6285,7 @@
 		(pin
 			"ETH_PHY_MDI0_N"
 			bidirectional
-			(at 44.45 48.26 180)
+			(at 44.45 33.02 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6345,7 +6297,7 @@
 		(pin
 			"ETH_PHY_MDI0_P"
 			bidirectional
-			(at 44.45 50.8 180)
+			(at 44.45 35.56 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6357,7 +6309,7 @@
 		(pin
 			"ETH_PHY_MDI1_N"
 			bidirectional
-			(at 44.45 53.34 180)
+			(at 44.45 38.1 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6369,7 +6321,7 @@
 		(pin
 			"ETH_PHY_MDI1_P"
 			bidirectional
-			(at 44.45 55.88 180)
+			(at 44.45 40.64 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6381,7 +6333,7 @@
 		(pin
 			"ETH_PHY_MDI2_N"
 			bidirectional
-			(at 44.45 58.42 180)
+			(at 44.45 43.18 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6393,7 +6345,7 @@
 		(pin
 			"ETH_PHY_MDI2_P"
 			bidirectional
-			(at 44.45 60.96 180)
+			(at 44.45 45.72 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6405,7 +6357,7 @@
 		(pin
 			"ETH_PHY_MDI3_N"
 			bidirectional
-			(at 44.45 63.5 180)
+			(at 44.45 48.26 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6417,7 +6369,7 @@
 		(pin
 			"ETH_PHY_MDI3_P"
 			bidirectional
-			(at 44.45 66.04 180)
+			(at 44.45 50.8 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6429,7 +6381,7 @@
 		(pin
 			"IO_0_35"
 			bidirectional
-			(at 44.45 68.58 180)
+			(at 44.45 53.34 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6441,7 +6393,7 @@
 		(pin
 			"IO_L1_N_35"
 			bidirectional
-			(at 44.45 71.12 180)
+			(at 44.45 55.88 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6453,7 +6405,7 @@
 		(pin
 			"IO_L1_P_35"
 			bidirectional
-			(at 44.45 73.66 180)
+			(at 44.45 58.42 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6465,7 +6417,7 @@
 		(pin
 			"IO_L2_N_35"
 			bidirectional
-			(at 44.45 76.2 180)
+			(at 44.45 60.96 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6477,7 +6429,7 @@
 		(pin
 			"IO_L4_N_35"
 			bidirectional
-			(at 44.45 78.74 180)
+			(at 44.45 63.5 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6489,7 +6441,7 @@
 		(pin
 			"IO_L4_P_35"
 			bidirectional
-			(at 44.45 81.28 180)
+			(at 44.45 66.04 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6501,7 +6453,7 @@
 		(pin
 			"IO_L5_N_35"
 			bidirectional
-			(at 44.45 83.82 180)
+			(at 44.45 68.58 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6513,7 +6465,7 @@
 		(pin
 			"IO_L5_P_35"
 			bidirectional
-			(at 44.45 86.36 180)
+			(at 44.45 71.12 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6525,7 +6477,7 @@
 		(pin
 			"IO_L6_P_35"
 			bidirectional
-			(at 44.45 88.9 180)
+			(at 44.45 73.66 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6537,7 +6489,7 @@
 		(pin
 			"IO_L6_VREF_N_35"
 			bidirectional
-			(at 44.45 91.44 180)
+			(at 44.45 76.2 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6549,7 +6501,7 @@
 		(pin
 			"SDIO_CLK"
 			bidirectional
-			(at 44.45 93.98 180)
+			(at 44.45 78.74 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6561,7 +6513,7 @@
 		(pin
 			"SDIO_CMD"
 			bidirectional
-			(at 44.45 96.52 180)
+			(at 44.45 81.28 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6573,7 +6525,7 @@
 		(pin
 			"SDIO_D0"
 			bidirectional
-			(at 44.45 99.06 180)
+			(at 44.45 83.82 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6585,7 +6537,7 @@
 		(pin
 			"SDIO_D1"
 			bidirectional
-			(at 44.45 101.6 180)
+			(at 44.45 86.36 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6597,7 +6549,7 @@
 		(pin
 			"SDIO_D2"
 			bidirectional
-			(at 44.45 104.14 180)
+			(at 44.45 88.9 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6609,7 +6561,7 @@
 		(pin
 			"SDIO_D3"
 			bidirectional
-			(at 44.45 106.68 180)
+			(at 44.45 91.44 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6621,7 +6573,7 @@
 		(pin
 			"STM32_BOOT0"
 			bidirectional
-			(at 44.45 109.22 180)
+			(at 44.45 93.98 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6633,7 +6585,7 @@
 		(pin
 			"STM32_GPIO4"
 			bidirectional
-			(at 44.45 111.76 180)
+			(at 44.45 96.52 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6645,7 +6597,7 @@
 		(pin
 			"STM32_GPIO5"
 			bidirectional
-			(at 44.45 114.3 180)
+			(at 44.45 99.06 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6657,7 +6609,7 @@
 		(pin
 			"STM32_GPIO6"
 			bidirectional
-			(at 44.45 116.84 180)
+			(at 44.45 101.6 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6669,7 +6621,7 @@
 		(pin
 			"STM32_GPIO7"
 			bidirectional
-			(at 44.45 119.38 180)
+			(at 44.45 104.14 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6681,7 +6633,7 @@
 		(pin
 			"STM32_GPIO8"
 			bidirectional
-			(at 44.45 121.92 180)
+			(at 44.45 106.68 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6693,7 +6645,7 @@
 		(pin
 			"STM32_I2C2_SCL"
 			bidirectional
-			(at 44.45 124.46 180)
+			(at 44.45 109.22 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6705,7 +6657,7 @@
 		(pin
 			"STM32_I2C2_SDA"
 			bidirectional
-			(at 44.45 127 180)
+			(at 44.45 111.76 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6717,7 +6669,7 @@
 		(pin
 			"STM32_NRST"
 			bidirectional
-			(at 44.45 129.54 180)
+			(at 44.45 114.3 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6729,7 +6681,7 @@
 		(pin
 			"STM32_RAIL_EN_1V8"
 			bidirectional
-			(at 44.45 132.08 180)
+			(at 44.45 116.84 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6741,7 +6693,7 @@
 		(pin
 			"STM32_RAIL_EN_3V3"
 			bidirectional
-			(at 44.45 134.62 180)
+			(at 44.45 119.38 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6753,7 +6705,7 @@
 		(pin
 			"STM32_RAIL_EN_5V0"
 			bidirectional
-			(at 44.45 137.16 180)
+			(at 44.45 121.92 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6765,7 +6717,7 @@
 		(pin
 			"STM32_USB_CC1"
 			bidirectional
-			(at 44.45 139.7 180)
+			(at 44.45 124.46 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6777,7 +6729,7 @@
 		(pin
 			"STM32_USB_CC2"
 			bidirectional
-			(at 44.45 142.24 180)
+			(at 44.45 127 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6789,7 +6741,7 @@
 		(pin
 			"STM32_USB_D_N"
 			bidirectional
-			(at 44.45 144.78 180)
+			(at 44.45 129.54 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6801,7 +6753,7 @@
 		(pin
 			"STM32_USB_D_P"
 			bidirectional
-			(at 44.45 147.32 180)
+			(at 44.45 132.08 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6813,7 +6765,7 @@
 		(pin
 			"USB_D+"
 			bidirectional
-			(at 44.45 149.86 180)
+			(at 44.45 134.62 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6825,7 +6777,7 @@
 		(pin
 			"USB_D-"
 			bidirectional
-			(at 44.45 152.4 180)
+			(at 44.45 137.16 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6837,7 +6789,7 @@
 		(pin
 			"USB_ID"
 			bidirectional
-			(at 44.45 154.94 180)
+			(at 44.45 139.7 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6849,7 +6801,7 @@
 		(pin
 			"USB_VBUS"
 			bidirectional
-			(at 44.45 157.48 180)
+			(at 44.45 142.24 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6861,7 +6813,7 @@
 		(pin
 			"VBUS_OUT_EN"
 			bidirectional
-			(at 44.45 160.02 180)
+			(at 44.45 144.78 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6873,7 +6825,7 @@
 		(pin
 			"ZYNQ_PS_MIO0"
 			bidirectional
-			(at 44.45 162.56 180)
+			(at 44.45 147.32 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6885,7 +6837,7 @@
 		(pin
 			"ZYNQ_PS_MIO12"
 			bidirectional
-			(at 44.45 165.1 180)
+			(at 44.45 149.86 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6897,7 +6849,7 @@
 		(pin
 			"ZYNQ_PS_MIO7/VM0"
 			bidirectional
-			(at 44.45 167.64 180)
+			(at 44.45 152.4 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6909,7 +6861,7 @@
 		(pin
 			"ZYNQ_PS_MIO8\\VM1"
 			bidirectional
-			(at 44.45 170.18 180)
+			(at 44.45 154.94 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6921,7 +6873,7 @@
 		(pin
 			"ZYNQ_PS_MIO9"
 			bidirectional
-			(at 44.45 172.72 180)
+			(at 44.45 157.48 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6933,7 +6885,7 @@
 		(pin
 			"ZYNQ_PS_UART0_RX"
 			bidirectional
-			(at 44.45 175.26 180)
+			(at 44.45 160.02 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6945,7 +6897,7 @@
 		(pin
 			"ZYNQ_PS_UART0_TX"
 			bidirectional
-			(at 44.45 177.8 180)
+			(at 44.45 162.56 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6957,7 +6909,7 @@
 		(pin
 			"ZYNQ_TCK"
 			bidirectional
-			(at 44.45 180.34 180)
+			(at 44.45 165.1 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6969,7 +6921,7 @@
 		(pin
 			"ZYNQ_TDI"
 			bidirectional
-			(at 44.45 182.88 180)
+			(at 44.45 167.64 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6981,7 +6933,7 @@
 		(pin
 			"ZYNQ_TDO"
 			bidirectional
-			(at 44.45 185.42 180)
+			(at 44.45 170.18 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6993,7 +6945,7 @@
 		(pin
 			"ZYNQ_TMS"
 			bidirectional
-			(at 44.45 187.96 180)
+			(at 44.45 172.72 180)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -7007,7 +6959,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5"
-					(page "3")
+					(page "2")
 				)
 			)
 		)
@@ -7919,7 +7871,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5"
-					(page "4")
+					(page "3")
 				)
 			)
 		)
@@ -8855,7 +8807,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5"
-					(page "5")
+					(page "4")
 				)
 			)
 		)
@@ -9131,7 +9083,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5"
-					(page "6")
+					(page "5")
 				)
 			)
 		)
@@ -9647,7 +9599,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5"
-					(page "7")
+					(page "6")
 				)
 			)
 		)
@@ -9707,7 +9659,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5"
-					(page "8")
+					(page "7")
 				)
 			)
 		)
@@ -9839,7 +9791,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5"
-					(page "9")
+					(page "8")
 				)
 			)
 		)
@@ -9887,7 +9839,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5"
-					(page "10")
+					(page "9")
 				)
 			)
 		)

@@ -70,6 +70,25 @@
 
 ---
 
+## C++ Engine Code Map (Only Needed When Extending `tool/` — Jump Straight to the Exact File)
+
+| If you need to change... | Go directly to |
+| :--- | :--- |
+| `board.json` / `module.json` schema & parsing | `tool/include/schgen/board_definition.hpp`, `tool/src/schematic/board_definition.cpp` |
+| Repo / board `inputs/` & `outputs/` path resolution | `tool/include/schgen/repo_paths.hpp`, `tool/src/schematic/project.cpp` |
+| Declarative `subsystem.json` authoring & module connectors | `tool/src/schematic/subsystem_authoring_data.cpp`, `tool/src/schematic/project_authoring.cpp` |
+| Schematic auto-placement & wire routing | `tool/src/schematic/schematic_place_{core,fanout,templates,chain,pages}.cpp`, `schematic_route.cpp` |
+| Part import (LCSC) & 3D model verification | `tool/src/catalog/part_import*.cpp`, `tool/src/catalog/model3d_gate.cpp` |
+| PCB placement, squeeze, SoM/daughter mating, keepouts | `tool/src/placement/pcb_placement_{inputs,build,model,pack}.cpp`, `layout_kernel.cpp`, `placement_integrity.cpp` |
+| Power-plane pour planning & off-plane rail sizing | `tool/src/power/route_power_{plan,sweep,drops,judge,stitch}.cpp`, `route_ampacity.cpp` |
+| PCB signal/diff-pair routing, PathFinder & 2 kV barriers | `tool/src/routing/route_pcb.cpp`, `route_search.cpp`, `route_pair.cpp`, `route_run*.cpp`, `route_check.cpp` |
+| KiCad `.kicad_pcb` emission & DFM checks | `tool/src/pcb/pcb_emit.cpp`, `pcb_checks_dfm.cpp` |
+| Per-layer PNGs, 8× 3D renders & enclosure dimension bars | `tool/src/pcb/native_render.cpp`, `render_dimensions.cpp` |
+| Pipeline stages, `build_metrics.{json,md}` & purity/policy audits | `tool/src/audit/board_pipeline*.cpp`, `board_build_metrics.cpp`, `authoring_purity_scope.cpp`, `native_audit_registry.cpp` |
+| CLI subcommands (`run`, `board`, `guide`, `render-layers`, `render3d`) | `tool/src/cli/main.cpp`, `run_cli.cpp`, `project_cli.cpp`, `guide_cli.cpp` |
+
+---
+
 ## C++ Development Rules (Only When Modifying `tool/`)
 - **100% general-purpose C++17:** Never hardcode board names, refdes, or net names in `tool/src/`.
 - **Zero C++ comments (`//` or `/* */`)** in `tool/src/` and `tool/include/` (enforced by `schgen_vocabulary_guard_contracts`).

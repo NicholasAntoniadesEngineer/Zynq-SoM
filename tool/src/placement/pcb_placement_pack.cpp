@@ -8,7 +8,8 @@ PcbStageResult pack_zone(const Context &ctx, const Geometry &g,
                          const std::set<std::string> &face,
                          const std::map<std::string, std::string> *sides) {
     const auto &so = sides ? *sides : g.side_of;
-    double pc = ctx.clearance;
+    double pc = ctx.in.floorplan.project.daughter_mode ? 0.25 : ctx.clearance;
+    const double pad = ctx.in.floorplan.project.daughter_mode ? 0.15 : zone_pad;
     std::vector<std::string> top, bottom;
     for (const auto &r : refs)
         (face.count(r) || so.at(r) == "bottom" ? bottom : top).push_back(r);
@@ -70,15 +71,15 @@ PcbStageResult pack_zone(const Context &ctx, const Geometry &g,
                    bw = horizontal ? y.x1 - y.x0 : y.y1 - y.y0;
             return std::make_pair(-aw, a.first) < std::make_pair(-bw, b.first);
         });
-        double cursor = zone_pad, depth = 0;
+        double cursor = pad, depth = 0;
         for (const auto &[r, bot] : conn) {
             auto h = halo(r);
             double w = h.x1 - h.x0, height = h.y1 - h.y0;
             auto &dst = bot ? result.bottom : result.top;
-            dst[r] = {placement_connector_pose_precision4dp((horizontal ? cursor : zone_pad) - h.x0, &ctx.quantization),
-                      placement_connector_pose_precision4dp((horizontal ? zone_pad : cursor) - h.y0, &ctx.quantization)};
+            dst[r] = {placement_connector_pose_precision4dp((horizontal ? cursor : pad) - h.x0, &ctx.quantization),
+                      placement_connector_pose_precision4dp((horizontal ? pad : cursor) - h.y0, &ctx.quantization)};
             cursor += (horizontal ? w : height) + pc;
-            depth = std::max(depth, zone_pad + (horizontal ? height : w));
+            depth = std::max(depth, pad + (horizontal ? height : w));
         }
         double behind = depth + 2, area = 0;
         for (const auto *list : {&rt, &rb})
@@ -86,8 +87,8 @@ PcbStageResult pack_zone(const Context &ctx, const Geometry &g,
                 auto b = g.bbox_of.at(r);
                 area += (b.x1 - b.x0 + pc) * (b.y1 - b.y0 + pc);
             }
-        double target = connector_target_w(std::max(cursor, 8.), zone_pad, area, board_decision_policy::zone_pack_fill, aspect);
-        auto t = shelf_pack(items(rt, false), target, {}, zone_pad, &ctx.quantization);
+        double target = connector_target_w(std::max(cursor, 8.), pad, area, board_decision_policy::zone_pack_fill, aspect);
+        auto t = shelf_pack(items(rt, false), target, {}, pad, &ctx.quantization);
         std::vector<ShelfOcc> blockers;
         for (const auto &[r, x, y] : t.placed) {
             if (thru(r))
@@ -98,22 +99,22 @@ PcbStageResult pack_zone(const Context &ctx, const Geometry &g,
             else
                 shadow(blockers, r, offset_rect(grow_rect(g.bbox_of.at(r), pc / 2), x, y));
         }
-        auto b = shelf_pack(items(rb, false), target, blockers, zone_pad, &ctx.quantization);
+        auto b = shelf_pack(items(rb, false), target, blockers, pad, &ctx.quantization);
         for (const auto &[r, x, y] : t.placed)
             result.top[r] = {placement_behind_pose_precision4dp(x + (horizontal ? 0 : behind), &ctx.quantization),
                              placement_behind_pose_precision4dp(y + (horizontal ? behind : 0), &ctx.quantization)};
         for (const auto &[r, x, y] : b.placed)
             result.bottom[r] = {placement_behind_pose_precision4dp(x + (horizontal ? 0 : behind), &ctx.quantization),
                                 placement_behind_pose_precision4dp(y + (horizontal ? behind : 0), &ctx.quantization)};
-        result.w = result.h = zone_pad;
+        result.w = result.h = pad;
         for (const auto *map : {&result.top, &result.bottom})
             for (const auto &[r, p] : *map) {
                 auto b = turn_box(g.bbox_of.at(r), rotation(r));
                 result.w = std::max(result.w, p.first + b.x1 + pc / 2);
                 result.h = std::max(result.h, p.second + b.y1 + pc / 2);
             }
-        result.w = placement_pack_extent_precision4dp(result.w + zone_pad, &ctx.quantization);
-        result.h = placement_pack_extent_precision4dp(result.h + zone_pad, &ctx.quantization);
+        result.w = placement_pack_extent_precision4dp(result.w + pad, &ctx.quantization);
+        result.h = placement_pack_extent_precision4dp(result.h + pad, &ctx.quantization);
         if (outer == "S" || outer == "E")
             for (auto *map : {&result.top, &result.bottom})
                 for (auto &[r, p] : *map) {
@@ -130,7 +131,8 @@ PcbStageResult pack_zone(const Context &ctx, const Geometry &g,
         auto b = g.bbox_of.at(r);
         area += (b.x1 - b.x0 + pc) * (b.y1 - b.y0 + pc);
     }
-    double target = zone_target_w(area, board_decision_policy::zone_pack_fill, aspect, 8.);
+    const double fill = ctx.in.floorplan.project.daughter_mode ? 0.90 : board_decision_policy::zone_pack_fill;
+    double target = zone_target_w(area, fill, aspect, 8.);
     std::vector<std::string> buttons;
     std::optional<double> button_gap;
     for (const auto &r : top) {
@@ -150,7 +152,7 @@ PcbStageResult pack_zone(const Context &ctx, const Geometry &g,
             auto b = g.bbox_of.at(r);
             rows.emplace_back(r, b.x0, b.y0, b.x1, b.y1);
         }
-        auto grid = grid_controls(rows, target, *button_gap, zone_pad, pc, &ctx.quantization);
+        auto grid = grid_controls(rows, target, *button_gap, pad, pc, &ctx.quantization);
         std::vector<ShelfOcc> blockers;
         for (auto b : grid.occ)
             blockers.push_back({b, 0, false});
@@ -166,13 +168,13 @@ PcbStageResult pack_zone(const Context &ctx, const Geometry &g,
         for (const auto &r : top)
             if (std::find(buttons.begin(), buttons.end(), r) == buttons.end())
                 rest.push_back(r);
-        auto pack = shelf_pack(items(rest), target, blockers, zone_pad, &ctx.quantization);
+        auto pack = shelf_pack(items(rest), target, blockers, pad, &ctx.quantization);
         for (const auto &[r, p] : offsets(pack))
             result.top[r] = p;
         tw = std::max(grid.packed_w, pack.packed_w);
         th = std::max(grid.packed_h, pack.packed_h);
     } else {
-        auto pack = shelf_pack(items(top), target, {}, zone_pad, &ctx.quantization);
+        auto pack = shelf_pack(items(top), target, {}, pad, &ctx.quantization);
         result.top = offsets(pack);
         tw = pack.packed_w;
         th = pack.packed_h;
@@ -186,7 +188,7 @@ PcbStageResult pack_zone(const Context &ctx, const Geometry &g,
         else
             shadow(blockers, r, offset_rect(halo(r), p.first, p.second));
     }
-    auto pack = shelf_pack(items(bottom), target, blockers, zone_pad, &ctx.quantization);
+    auto pack = shelf_pack(items(bottom), target, blockers, pad, &ctx.quantization);
     result.bottom = offsets(pack);
     result.w = placement_pack_extent_precision4dp(std::max(tw, pack.packed_w), &ctx.quantization);
     result.h = placement_pack_extent_precision4dp(std::max(th, pack.packed_h), &ctx.quantization);

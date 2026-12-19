@@ -438,14 +438,17 @@ std::string document_json(const Problem& problem, const Placement& placement) {
                                                           {"mirror", boolean(reserve.pour->mirror)}})
                                                 : std::string("null")}}));
     const Board& board = problem.board;
+    std::vector<std::pair<std::string, std::string>> board_fields{
+        {"origin", point_json(board.origin)},
+        {"width", integer(board.width)},
+        {"height", integer(board.height)},
+        {"module_core", board.module_core ? box_json(*board.module_core) : "null"},
+        {"module_body", board.module_body ? box_json(*board.module_body) : "null"}};
+    if (board.fixed_outline) board_fields.emplace_back("fixed_outline", "true");
     return json_text::pretty(object({
         {"schema", text_value(schema_name)},
         {"unit", text_value("nm")},
-        {"board", object({{"origin", point_json(board.origin)},
-                          {"width", integer(board.width)},
-                          {"height", integer(board.height)},
-                          {"module_core", board.module_core ? box_json(*board.module_core) : "null"},
-                          {"module_body", board.module_body ? box_json(*board.module_body) : "null"}})},
+        {"board", object(std::move(board_fields))},
         {"rules", object({{"compare_guard", integer(problem.rules.compare_guard)},
                           {"group_guard", integer(problem.rules.group_guard)},
                           {"module_clearance", integer(problem.rules.module_clearance)},
@@ -486,10 +489,14 @@ Document read_document(const JsonNode& root) {
     Document document;
     Problem& problem = document.problem;
     const JsonNode& board = field(root, "board", JsonKind::Object);
-    reject_unknown_keys(board, {"origin", "width", "height", "module_core", "module_body"}, "layout board");
+    reject_unknown_keys(board, {"origin", "width", "height", "module_core", "module_body", "fixed_outline"}, "layout board");
     problem.board.origin = point_of(field(board, "origin", JsonKind::Array));
     problem.board.width = whole(field(board, "width", JsonKind::Number));
     problem.board.height = whole(field(board, "height", JsonKind::Number));
+    if (const JsonNode* fixed = object_field(board, "fixed_outline")) {
+        if (fixed->kind != JsonKind::Bool) throw LayoutError("layout: field fixed_outline must be boolean");
+        problem.board.fixed_outline = fixed->bool_value;
+    }
     const JsonNode* core = object_field(board, "module_core");
     if (!core) throw LayoutError("layout: field module_core is missing");
     if (core->kind != JsonKind::Null) problem.board.module_core = box_of(*core);

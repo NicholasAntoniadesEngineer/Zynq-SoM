@@ -740,7 +740,7 @@
 		(uuid "f94820d6-c5a2-5834-91e9-f4148a027209")
 		(property
 			"Reference"
-			"D3003"
+			"D2003"
 			(at 146.153 87.63 90)
 			(effects
 				(font
@@ -804,7 +804,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/921c731b-0894-5d2c-98a1-fad9f905583a"
-					(reference "D3003")
+					(reference "D2003")
 					(unit 1)
 				)
 			)
@@ -821,7 +821,7 @@
 		(uuid "20086fd3-22ba-5046-9d70-49b296e95acb")
 		(property
 			"Reference"
-			"R3017"
+			"R2017"
 			(at 145.486 95.25 0)
 			(effects
 				(font
@@ -885,7 +885,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/921c731b-0894-5d2c-98a1-fad9f905583a"
-					(reference "R3017")
+					(reference "R2017")
 					(unit 1)
 				)
 			)
@@ -902,7 +902,7 @@
 		(uuid "9cb5f626-fc2e-5c46-b71c-09081d77a94f")
 		(property
 			"Reference"
-			"#PWR3040"
+			"#PWR2040"
 			(at 142.24 82.55 0)
 			(effects
 				(font
@@ -952,7 +952,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/921c731b-0894-5d2c-98a1-fad9f905583a"
-					(reference "#PWR3040")
+					(reference "#PWR2040")
 					(unit 1)
 				)
 			)
@@ -969,7 +969,7 @@
 		(uuid "a265c184-d596-5f3d-ae55-226c29b34c66")
 		(property
 			"Reference"
-			"#PWR3041"
+			"#PWR2041"
 			(at 142.24 100.33 0)
 			(effects
 				(font
@@ -1019,7 +1019,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/921c731b-0894-5d2c-98a1-fad9f905583a"
-					(reference "#PWR3041")
+					(reference "#PWR2041")
 					(unit 1)
 				)
 			)

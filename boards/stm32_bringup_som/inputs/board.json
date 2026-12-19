@@ -6,6 +6,8 @@
   "owned_groups": [],
   "module": {
     "folder": "boards/zynq_som",
+    "role": "daughter",
+    "connector_part": "DF40C-100DS-0.4V_51",
     "pairs": [],
     "loads": []
   },
@@ -62,12 +64,6 @@
     "inlet": null
   },
   "sheets": [
-    {
-      "name": "mechanical",
-      "settings": {
-        "bind": {"CHASSIS_GND": "GND"}
-      }
-    },
     {
       "name": "stm32_power_load",
       "settings": {

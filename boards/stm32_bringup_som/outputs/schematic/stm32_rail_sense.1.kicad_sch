@@ -2383,7 +2383,7 @@
 		(uuid "627faf92-136d-56fa-8533-3e3b616511b4")
 		(property
 			"Reference"
-			"R3005"
+			"R2005"
 			(at 24.232 128.27 0)
 			(effects
 				(font
@@ -2447,7 +2447,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3005")
+					(reference "R2005")
 					(unit 1)
 				)
 			)
@@ -2464,7 +2464,7 @@
 		(uuid "6ad003a9-5a84-563f-b250-a7dfa98b1e0c")
 		(property
 			"Reference"
-			"C3003"
+			"C2003"
 			(at 35.408 135.89 0)
 			(effects
 				(font
@@ -2528,7 +2528,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "C3003")
+					(reference "C2003")
 					(unit 1)
 				)
 			)
@@ -2545,7 +2545,7 @@
 		(uuid "32abff59-e692-5399-8f17-daa36b201779")
 		(property
 			"Reference"
-			"R3006"
+			"R2006"
 			(at 24.232 135.89 0)
 			(effects
 				(font
@@ -2609,7 +2609,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3006")
+					(reference "R2006")
 					(unit 1)
 				)
 			)
@@ -2626,7 +2626,7 @@
 		(uuid "b972c360-4074-50de-a026-6b9461ff8b68")
 		(property
 			"Reference"
-			"R3003"
+			"R2003"
 			(at 71.222 128.27 0)
 			(effects
 				(font
@@ -2690,7 +2690,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3003")
+					(reference "R2003")
 					(unit 1)
 				)
 			)
@@ -2707,7 +2707,7 @@
 		(uuid "394bdf75-5c55-5e2d-a4fd-af44c74e9f8b")
 		(property
 			"Reference"
-			"C3002"
+			"C2002"
 			(at 82.399 135.89 0)
 			(effects
 				(font
@@ -2771,7 +2771,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "C3002")
+					(reference "C2002")
 					(unit 1)
 				)
 			)
@@ -2788,7 +2788,7 @@
 		(uuid "b3112e3d-73c4-57ea-9cf4-cbc2698a2778")
 		(property
 			"Reference"
-			"R3004"
+			"R2004"
 			(at 71.222 135.89 0)
 			(effects
 				(font
@@ -2852,7 +2852,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3004")
+					(reference "R2004")
 					(unit 1)
 				)
 			)
@@ -2869,7 +2869,7 @@
 		(uuid "825b7e85-82fa-51bb-9a28-82d74d37e0f3")
 		(property
 			"Reference"
-			"R3007"
+			"R2007"
 			(at 118.213 128.27 0)
 			(effects
 				(font
@@ -2933,7 +2933,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3007")
+					(reference "R2007")
 					(unit 1)
 				)
 			)
@@ -2950,7 +2950,7 @@
 		(uuid "7e2a30bc-d100-5a21-a662-e4cd2c395c01")
 		(property
 			"Reference"
-			"C3004"
+			"C2004"
 			(at 129.389 135.89 0)
 			(effects
 				(font
@@ -3014,7 +3014,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "C3004")
+					(reference "C2004")
 					(unit 1)
 				)
 			)
@@ -3031,7 +3031,7 @@
 		(uuid "7e3ccb0d-e6fa-5287-94df-3e98e82476b0")
 		(property
 			"Reference"
-			"R3008"
+			"R2008"
 			(at 118.213 135.89 0)
 			(effects
 				(font
@@ -3095,7 +3095,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3008")
+					(reference "R2008")
 					(unit 1)
 				)
 			)
@@ -3112,7 +3112,7 @@
 		(uuid "ea5d301e-15d1-5c04-9827-1b3e5c10f316")
 		(property
 			"Reference"
-			"R3009"
+			"R2009"
 			(at 169.012 128.27 0)
 			(effects
 				(font
@@ -3176,7 +3176,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3009")
+					(reference "R2009")
 					(unit 1)
 				)
 			)
@@ -3193,7 +3193,7 @@
 		(uuid "475b96cc-2d15-5ed2-8b34-796366790e86")
 		(property
 			"Reference"
-			"C3005"
+			"C2005"
 			(at 180.189 135.89 0)
 			(effects
 				(font
@@ -3257,7 +3257,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "C3005")
+					(reference "C2005")
 					(unit 1)
 				)
 			)
@@ -3274,7 +3274,7 @@
 		(uuid "bb43ff80-450a-572e-a8de-ca3189343721")
 		(property
 			"Reference"
-			"R3010"
+			"R2010"
 			(at 169.616 135.89 0)
 			(effects
 				(font
@@ -3338,7 +3338,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3010")
+					(reference "R2010")
 					(unit 1)
 				)
 			)
@@ -3355,7 +3355,7 @@
 		(uuid "50e8add2-255d-5e78-bc89-3fa7cceed2ff")
 		(property
 			"Reference"
-			"R3011"
+			"R2011"
 			(at 220.416 128.27 0)
 			(effects
 				(font
@@ -3419,7 +3419,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3011")
+					(reference "R2011")
 					(unit 1)
 				)
 			)
@@ -3436,7 +3436,7 @@
 		(uuid "e27136bb-9f98-55eb-8f00-b6c85a57d4b6")
 		(property
 			"Reference"
-			"C3006"
+			"C2006"
 			(at 230.988 135.89 0)
 			(effects
 				(font
@@ -3500,7 +3500,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "C3006")
+					(reference "C2006")
 					(unit 1)
 				)
 			)
@@ -3517,7 +3517,7 @@
 		(uuid "ea1b73e0-732d-5ba1-8ab4-178d0f59360a")
 		(property
 			"Reference"
-			"R3012"
+			"R2012"
 			(at 220.416 135.89 0)
 			(effects
 				(font
@@ -3581,7 +3581,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3012")
+					(reference "R2012")
 					(unit 1)
 				)
 			)
@@ -3598,7 +3598,7 @@
 		(uuid "1bf67812-dd78-5056-bf3e-c306dc8e89cd")
 		(property
 			"Reference"
-			"R3013"
+			"R2013"
 			(at 271.216 128.27 0)
 			(effects
 				(font
@@ -3662,7 +3662,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3013")
+					(reference "R2013")
 					(unit 1)
 				)
 			)
@@ -3679,7 +3679,7 @@
 		(uuid "9b7a55a9-2e80-55bd-8363-ad0079fc51b6")
 		(property
 			"Reference"
-			"C3007"
+			"C2007"
 			(at 281.789 135.89 0)
 			(effects
 				(font
@@ -3743,7 +3743,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "C3007")
+					(reference "C2007")
 					(unit 1)
 				)
 			)
@@ -3760,7 +3760,7 @@
 		(uuid "705c56d3-c3b7-5996-ab07-9057b54a5102")
 		(property
 			"Reference"
-			"R3014"
+			"R2014"
 			(at 271.216 135.89 0)
 			(effects
 				(font
@@ -3824,7 +3824,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3014")
+					(reference "R2014")
 					(unit 1)
 				)
 			)
@@ -3841,7 +3841,7 @@
 		(uuid "96169705-73d0-5503-8b3d-c85766376064")
 		(property
 			"Reference"
-			"R3001"
+			"R2001"
 			(at 321.413 128.27 0)
 			(effects
 				(font
@@ -3905,7 +3905,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3001")
+					(reference "R2001")
 					(unit 1)
 				)
 			)
@@ -3922,7 +3922,7 @@
 		(uuid "5733f1cb-95ef-5019-893c-5b1d60e7c794")
 		(property
 			"Reference"
-			"C3001"
+			"C2001"
 			(at 332.589 135.89 0)
 			(effects
 				(font
@@ -3986,7 +3986,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "C3001")
+					(reference "C2001")
 					(unit 1)
 				)
 			)
@@ -4003,7 +4003,7 @@
 		(uuid "ac3384b3-220b-5bb4-b426-f5c7d8eaf92f")
 		(property
 			"Reference"
-			"R3002"
+			"R2002"
 			(at 321.413 135.89 0)
 			(effects
 				(font
@@ -4067,7 +4067,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3002")
+					(reference "R2002")
 					(unit 1)
 				)
 			)
@@ -4084,7 +4084,7 @@
 		(uuid "4c795f73-9ba4-5385-b5b4-7d365976cd5d")
 		(property
 			"Reference"
-			"D3002"
+			"D2002"
 			(at 369.673 128.27 90)
 			(effects
 				(font
@@ -4148,7 +4148,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "D3002")
+					(reference "D2002")
 					(unit 1)
 				)
 			)
@@ -4165,7 +4165,7 @@
 		(uuid "27bb472f-46cc-512b-9b67-081b83dc58a1")
 		(property
 			"Reference"
-			"R3016"
+			"R2016"
 			(at 369.006 135.89 0)
 			(effects
 				(font
@@ -4229,7 +4229,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3016")
+					(reference "R2016")
 					(unit 1)
 				)
 			)
@@ -4246,7 +4246,7 @@
 		(uuid "257a11ee-2351-59db-afcb-1ba5bc8ad166")
 		(property
 			"Reference"
-			"D3001"
+			"D2001"
 			(at 398.883 128.27 90)
 			(effects
 				(font
@@ -4310,7 +4310,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "D3001")
+					(reference "D2001")
 					(unit 1)
 				)
 			)
@@ -4327,7 +4327,7 @@
 		(uuid "0078c350-0c2a-5f3e-a53b-dbf8d73b2e1e")
 		(property
 			"Reference"
-			"R3015"
+			"R2015"
 			(at 398.216 135.89 0)
 			(effects
 				(font
@@ -4391,7 +4391,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "R3015")
+					(reference "R2015")
 					(unit 1)
 				)
 			)
@@ -4408,7 +4408,7 @@
 		(uuid "8b66d422-ee12-544f-974f-18587d2d1feb")
 		(property
 			"Reference"
-			"TP3001"
+			"TP2001"
 			(at 27.122 173.482 0)
 			(effects
 				(font
@@ -4468,7 +4468,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "TP3001")
+					(reference "TP2001")
 					(unit 1)
 				)
 			)
@@ -4485,7 +4485,7 @@
 		(uuid "9a7b0de0-8077-52dc-bdbb-5f1e6e10ee4c")
 		(property
 			"Reference"
-			"TP3002"
+			"TP2002"
 			(at 38.552 173.482 0)
 			(effects
 				(font
@@ -4545,7 +4545,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "TP3002")
+					(reference "TP2002")
 					(unit 1)
 				)
 			)
@@ -4562,7 +4562,7 @@
 		(uuid "fdfd9d13-259a-5850-9e19-f97cb9965a42")
 		(property
 			"Reference"
-			"TP3003"
+			"TP2003"
 			(at 49.982 173.482 0)
 			(effects
 				(font
@@ -4622,7 +4622,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "TP3003")
+					(reference "TP2003")
 					(unit 1)
 				)
 			)
@@ -4639,7 +4639,7 @@
 		(uuid "0c812b71-bb63-5259-a6ce-555575efc94b")
 		(property
 			"Reference"
-			"TP3004"
+			"TP2004"
 			(at 70.302 173.482 0)
 			(effects
 				(font
@@ -4699,7 +4699,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "TP3004")
+					(reference "TP2004")
 					(unit 1)
 				)
 			)
@@ -4716,7 +4716,7 @@
 		(uuid "b2a903a2-b4e1-5f24-aa96-89a6da7e5fc9")
 		(property
 			"Reference"
-			"TP3005"
+			"TP2005"
 			(at 90.622 173.482 0)
 			(effects
 				(font
@@ -4776,7 +4776,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "TP3005")
+					(reference "TP2005")
 					(unit 1)
 				)
 			)
@@ -4793,7 +4793,7 @@
 		(uuid "ae50b97b-3a3f-5816-8ad4-e624933b501c")
 		(property
 			"Reference"
-			"TP3006"
+			"TP2006"
 			(at 110.942 173.482 0)
 			(effects
 				(font
@@ -4853,7 +4853,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "TP3006")
+					(reference "TP2006")
 					(unit 1)
 				)
 			)
@@ -4870,7 +4870,7 @@
 		(uuid "97e7dce0-03a4-5532-b6c6-b35661dd84aa")
 		(property
 			"Reference"
-			"#PWR3001"
+			"#PWR2001"
 			(at 21.59 123.19 0)
 			(effects
 				(font
@@ -4920,7 +4920,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3001")
+					(reference "#PWR2001")
 					(unit 1)
 				)
 			)
@@ -4937,7 +4937,7 @@
 		(uuid "2665b92c-e0ac-51f0-9d68-58e02f87ad61")
 		(property
 			"Reference"
-			"#PWR3002"
+			"#PWR2002"
 			(at 31.75 138.43 0)
 			(effects
 				(font
@@ -4987,7 +4987,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3002")
+					(reference "#PWR2002")
 					(unit 1)
 				)
 			)
@@ -5004,7 +5004,7 @@
 		(uuid "36ea1463-e38d-5e6b-876c-4665e875f5d8")
 		(property
 			"Reference"
-			"#PWR3003"
+			"#PWR2003"
 			(at 21.59 140.97 0)
 			(effects
 				(font
@@ -5054,7 +5054,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3003")
+					(reference "#PWR2003")
 					(unit 1)
 				)
 			)
@@ -5071,7 +5071,7 @@
 		(uuid "943c7c29-6899-5b3d-bcec-33ba9893d787")
 		(property
 			"Reference"
-			"#PWR3004"
+			"#PWR2004"
 			(at 68.58 123.19 0)
 			(effects
 				(font
@@ -5121,7 +5121,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3004")
+					(reference "#PWR2004")
 					(unit 1)
 				)
 			)
@@ -5138,7 +5138,7 @@
 		(uuid "2e0194c2-7dad-5104-8d5f-0d64ecb8deba")
 		(property
 			"Reference"
-			"#PWR3005"
+			"#PWR2005"
 			(at 78.74 138.43 0)
 			(effects
 				(font
@@ -5188,7 +5188,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3005")
+					(reference "#PWR2005")
 					(unit 1)
 				)
 			)
@@ -5205,7 +5205,7 @@
 		(uuid "854bc226-d7da-5f1d-948f-293ecfa80190")
 		(property
 			"Reference"
-			"#PWR3006"
+			"#PWR2006"
 			(at 68.58 140.97 0)
 			(effects
 				(font
@@ -5255,7 +5255,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3006")
+					(reference "#PWR2006")
 					(unit 1)
 				)
 			)
@@ -5272,7 +5272,7 @@
 		(uuid "b1fa18bb-5f22-5567-b4a2-8640635055e6")
 		(property
 			"Reference"
-			"#PWR3007"
+			"#PWR2007"
 			(at 115.57 123.19 0)
 			(effects
 				(font
@@ -5322,7 +5322,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3007")
+					(reference "#PWR2007")
 					(unit 1)
 				)
 			)
@@ -5339,7 +5339,7 @@
 		(uuid "d04fc111-bda6-5b62-97d5-2f3498caefed")
 		(property
 			"Reference"
-			"#PWR3008"
+			"#PWR2008"
 			(at 125.73 138.43 0)
 			(effects
 				(font
@@ -5389,7 +5389,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3008")
+					(reference "#PWR2008")
 					(unit 1)
 				)
 			)
@@ -5406,7 +5406,7 @@
 		(uuid "6581ae9c-c24a-5770-a126-6e6b232593f1")
 		(property
 			"Reference"
-			"#PWR3009"
+			"#PWR2009"
 			(at 115.57 140.97 0)
 			(effects
 				(font
@@ -5456,7 +5456,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3009")
+					(reference "#PWR2009")
 					(unit 1)
 				)
 			)
@@ -5473,7 +5473,7 @@
 		(uuid "ec013324-7d83-5922-9416-e258d16eafb3")
 		(property
 			"Reference"
-			"#PWR3010"
+			"#PWR2010"
 			(at 166.37 123.19 0)
 			(effects
 				(font
@@ -5523,7 +5523,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3010")
+					(reference "#PWR2010")
 					(unit 1)
 				)
 			)
@@ -5540,7 +5540,7 @@
 		(uuid "41b53048-a94f-52cc-b6aa-1ffd02935b94")
 		(property
 			"Reference"
-			"#PWR3011"
+			"#PWR2011"
 			(at 176.53 138.43 0)
 			(effects
 				(font
@@ -5590,7 +5590,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3011")
+					(reference "#PWR2011")
 					(unit 1)
 				)
 			)
@@ -5607,7 +5607,7 @@
 		(uuid "bfc9a3b6-4a63-5429-9692-855b05a694d4")
 		(property
 			"Reference"
-			"#PWR3012"
+			"#PWR2012"
 			(at 166.37 140.97 0)
 			(effects
 				(font
@@ -5657,7 +5657,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3012")
+					(reference "#PWR2012")
 					(unit 1)
 				)
 			)
@@ -5674,7 +5674,7 @@
 		(uuid "960a0420-a85b-57c2-96a3-68f91b94aa7b")
 		(property
 			"Reference"
-			"#PWR3013"
+			"#PWR2013"
 			(at 217.17 123.19 0)
 			(effects
 				(font
@@ -5724,7 +5724,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3013")
+					(reference "#PWR2013")
 					(unit 1)
 				)
 			)
@@ -5741,7 +5741,7 @@
 		(uuid "2c4c0020-3543-5575-a910-eb578f6be921")
 		(property
 			"Reference"
-			"#PWR3014"
+			"#PWR2014"
 			(at 227.33 138.43 0)
 			(effects
 				(font
@@ -5791,7 +5791,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3014")
+					(reference "#PWR2014")
 					(unit 1)
 				)
 			)
@@ -5808,7 +5808,7 @@
 		(uuid "bed376f6-67a2-5a13-a253-6dba236ca3ac")
 		(property
 			"Reference"
-			"#PWR3015"
+			"#PWR2015"
 			(at 217.17 140.97 0)
 			(effects
 				(font
@@ -5858,7 +5858,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3015")
+					(reference "#PWR2015")
 					(unit 1)
 				)
 			)
@@ -5875,7 +5875,7 @@
 		(uuid "0540059b-a0e2-53e0-b1e3-1dc87ce6754b")
 		(property
 			"Reference"
-			"#PWR3016"
+			"#PWR2016"
 			(at 267.97 123.19 0)
 			(effects
 				(font
@@ -5925,7 +5925,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3016")
+					(reference "#PWR2016")
 					(unit 1)
 				)
 			)
@@ -5942,7 +5942,7 @@
 		(uuid "e090beb4-fcc8-53f1-af08-ac688398233d")
 		(property
 			"Reference"
-			"#PWR3017"
+			"#PWR2017"
 			(at 278.13 138.43 0)
 			(effects
 				(font
@@ -5992,7 +5992,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3017")
+					(reference "#PWR2017")
 					(unit 1)
 				)
 			)
@@ -6009,7 +6009,7 @@
 		(uuid "d2d20313-651e-5880-a7b2-e3ce3cfe3cd8")
 		(property
 			"Reference"
-			"#PWR3018"
+			"#PWR2018"
 			(at 267.97 140.97 0)
 			(effects
 				(font
@@ -6059,7 +6059,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3018")
+					(reference "#PWR2018")
 					(unit 1)
 				)
 			)
@@ -6076,7 +6076,7 @@
 		(uuid "2ebfa8a4-9d81-534f-b944-b79b440fdbb9")
 		(property
 			"Reference"
-			"#PWR3019"
+			"#PWR2019"
 			(at 318.77 123.19 0)
 			(effects
 				(font
@@ -6126,7 +6126,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3019")
+					(reference "#PWR2019")
 					(unit 1)
 				)
 			)
@@ -6143,7 +6143,7 @@
 		(uuid "f1f5a721-6b44-5d7b-a41c-51b7cf14c241")
 		(property
 			"Reference"
-			"#PWR3020"
+			"#PWR2020"
 			(at 328.93 138.43 0)
 			(effects
 				(font
@@ -6193,7 +6193,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3020")
+					(reference "#PWR2020")
 					(unit 1)
 				)
 			)
@@ -6210,7 +6210,7 @@
 		(uuid "1bb8d94f-1a44-545c-a19a-83dd5c0fb845")
 		(property
 			"Reference"
-			"#PWR3021"
+			"#PWR2021"
 			(at 318.77 140.97 0)
 			(effects
 				(font
@@ -6260,7 +6260,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3021")
+					(reference "#PWR2021")
 					(unit 1)
 				)
 			)
@@ -6277,7 +6277,7 @@
 		(uuid "5c142cb7-be5b-5fb1-b6a4-86589a022859")
 		(property
 			"Reference"
-			"#PWR3022"
+			"#PWR2022"
 			(at 365.76 123.19 0)
 			(effects
 				(font
@@ -6327,7 +6327,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3022")
+					(reference "#PWR2022")
 					(unit 1)
 				)
 			)
@@ -6344,7 +6344,7 @@
 		(uuid "20f1a495-4a45-51e3-a0e7-41b7ef2200aa")
 		(property
 			"Reference"
-			"#PWR3023"
+			"#PWR2023"
 			(at 365.76 140.97 0)
 			(effects
 				(font
@@ -6394,7 +6394,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3023")
+					(reference "#PWR2023")
 					(unit 1)
 				)
 			)
@@ -6411,7 +6411,7 @@
 		(uuid "e3315ea3-4061-54ca-93b9-ec972a24527d")
 		(property
 			"Reference"
-			"#PWR3024"
+			"#PWR2024"
 			(at 394.97 123.19 0)
 			(effects
 				(font
@@ -6461,7 +6461,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3024")
+					(reference "#PWR2024")
 					(unit 1)
 				)
 			)
@@ -6478,7 +6478,7 @@
 		(uuid "6900827f-1038-5a7e-94c2-844e3f783712")
 		(property
 			"Reference"
-			"#PWR3025"
+			"#PWR2025"
 			(at 394.97 140.97 0)
 			(effects
 				(font
@@ -6528,7 +6528,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3025")
+					(reference "#PWR2025")
 					(unit 1)
 				)
 			)
@@ -6545,7 +6545,7 @@
 		(uuid "aa4f4c80-140b-5b7c-a7b1-37466721e822")
 		(property
 			"Reference"
-			"#PWR3034"
+			"#PWR2034"
 			(at 24.13 166.37 0)
 			(effects
 				(font
@@ -6596,7 +6596,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3034")
+					(reference "#PWR2034")
 					(unit 1)
 				)
 			)
@@ -6613,7 +6613,7 @@
 		(uuid "671da951-a3a7-5f8b-aede-62998057bf54")
 		(property
 			"Reference"
-			"#PWR3035"
+			"#PWR2035"
 			(at 35.56 166.37 0)
 			(effects
 				(font
@@ -6664,7 +6664,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3035")
+					(reference "#PWR2035")
 					(unit 1)
 				)
 			)
@@ -6681,7 +6681,7 @@
 		(uuid "871c18a0-1072-5a7a-938f-ee746c52ebd6")
 		(property
 			"Reference"
-			"#PWR3036"
+			"#PWR2036"
 			(at 46.99 166.37 0)
 			(effects
 				(font
@@ -6732,7 +6732,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3036")
+					(reference "#PWR2036")
 					(unit 1)
 				)
 			)
@@ -6749,7 +6749,7 @@
 		(uuid "9d8ea816-a744-5c05-b9b2-057c6089f253")
 		(property
 			"Reference"
-			"#PWR3037"
+			"#PWR2037"
 			(at 67.31 166.37 0)
 			(effects
 				(font
@@ -6800,7 +6800,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3037")
+					(reference "#PWR2037")
 					(unit 1)
 				)
 			)
@@ -6817,7 +6817,7 @@
 		(uuid "1bf2e93e-c8b7-59af-825c-f9344ece97e2")
 		(property
 			"Reference"
-			"#PWR3038"
+			"#PWR2038"
 			(at 87.63 166.37 0)
 			(effects
 				(font
@@ -6868,7 +6868,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3038")
+					(reference "#PWR2038")
 					(unit 1)
 				)
 			)
@@ -6885,7 +6885,7 @@
 		(uuid "377561eb-ba99-56b0-9c5f-49125f0be0a2")
 		(property
 			"Reference"
-			"#PWR3039"
+			"#PWR2039"
 			(at 107.95 166.37 0)
 			(effects
 				(font
@@ -6936,7 +6936,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/701d90ab-14e2-55ed-aba3-1780f6893848"
-					(reference "#PWR3039")
+					(reference "#PWR2039")
 					(unit 1)
 				)
 			)

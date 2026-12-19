@@ -38,12 +38,15 @@ struct ProjectPaths {
     ModuleDefinition module;
     std::string file_stem;
     bool root_readme = false;
+    bool daughter_mode = false;
+    std::optional<std::string> module_connector_part;
     std::vector<std::string> owned_groups;
 };
 
 struct ProjectConfig {
     std::string name, stackup, file_stem;
-    bool labels = true, arrange = false, construct = false, plan = false, route = false, seed_boards = false;
+    bool labels = true, arrange = false, construct = false, plan = false, route = false, seed_boards = false, daughter_mode = false;
+    std::optional<std::string> module_connector_part;
     std::size_t route_seeds = 0;
     std::filesystem::path warm_start;
     int density = 0;

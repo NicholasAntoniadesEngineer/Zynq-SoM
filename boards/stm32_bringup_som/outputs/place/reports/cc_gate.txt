@@ -1,0 +1,8 @@
+CC GATE [som_j1]: PASS (63 declared nets, 63 geometry components — agree)
+CC GATE [som_j2]: PASS (75 declared nets, 75 geometry components — agree)
+CC GATE [som_j3]: PASS (77 declared nets, 77 geometry components — agree)
+CC GATE [stm32_debug_io]: PASS (25 declared nets, 28 geometry components — agree)
+CC GATE [stm32_h7_mcu]: PASS (45 declared nets, 122 geometry components — agree)
+CC GATE [stm32_power_load]: PASS (7 declared nets, 8 geometry components — agree)
+CC GATE [stm32_rail_sense.1]: PASS (17 declared nets, 17 geometry components — agree)
+CC GATE [stm32_rail_sense.2]: PASS (3 declared nets, 3 geometry components — agree)
