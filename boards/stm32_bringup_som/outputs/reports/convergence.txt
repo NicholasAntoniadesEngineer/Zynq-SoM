@@ -1,0 +1,25 @@
+CONVERGENCE: 0 breaches of staged rules (connector spacing, plug paths, face pairs, protection orders) handed over by the placer; 19 repair steps kept of 19 tried; 0 left
+level | rule | subject | action | breaches before>after | kept
+2 | test point on +3V3_SC | TP2001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on LOAD_EN | TP2002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +5V_SOM | TP2003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +3V3 | TP3001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +1V8 | TP3002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +3V3_VCCO13 | TP3003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +3V3_VCCO33 | TP3004 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +3V3_VCCO34 | TP3005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +3V3_VCCO35 | TP3006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on ZYNQ_PS_UART0_TX | TP5003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on ZYNQ_PS_UART0_RX | TP5004 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on ESC_PWR_EN | TP5005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on STM32_RAIL_EN_5V0 | TP5006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on STM32_RAIL_EN_3V3 | TP5007 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on STM32_RAIL_EN_1V8 | TP5008 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +3V3_SC_EXT | TP5009 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on fast net SDIO_CLK | TP5010 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on fast net SDIO_CMD | TP5011 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on VBUS_OUT_EN | TP5012 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+ILLEGAL handed over: exit:C4004/U4001 exit:C4021/U4001 (2)
+ILLEGAL after connector separation: exit:C4004/U4001 exit:C4021/U4001 (2)
+ILLEGAL after repair: (0)
+

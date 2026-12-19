@@ -17,7 +17,7 @@
     "carrier": "JLC10161H-2116",
     "devkit_mini": "JLC06161H-3313",
     "motor_carrier": "JLC08161H-3313",
-    "stm32_bringup_som": "JLC04161H-3313"
+    "stm32_bringup_som": "JLC06161H-3313"
   },
   "density": {
     "carrier": 8,

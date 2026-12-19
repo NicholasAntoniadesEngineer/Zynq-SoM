@@ -1,0 +1,28 @@
+PLACEMENT INTEGRITY GATE: PASS
+  mechanical/module-mating: checked 300, findings 0 [GATE]
+  mechanical/land-spacing: checked 22791, findings 0 [GATE]
+  mechanical/module-clearance: checked 30, findings 0 [GATE]
+  mechanical/module-escape-corridor: checked 183, findings 0 [GATE]
+  mechanical/tall-part-beside-module: checked 39, findings 0 [MEASURED]
+  high_speed/controlled-net-needs-ground: checked 2, findings 0 [GATE]
+  high_speed/termination-distance-report: checked 0, findings 0 [MEASURED]
+  power/regulator-loop-one-face: checked 0, findings 0 [GATE]
+  power/regulator-over-ground: checked 0, findings 0 [GATE]
+  power/input-capacitor-nearest: checked 0, findings 0 [MEASURED]
+  power/nothing-sensitive-under-inductor: checked 0, findings 0 [GATE]
+  protection/protect-first-after-connector: checked 0, findings 0 [GATE]
+  decoupling/bypass-on-pin-face-or-under: checked 8, findings 0 [GATE]
+  sensing/sense-distance-report: checked 0, findings 0 [MEASURED]
+  timing/timing-parts-on-crystal-face: checked 2, findings 0 [GATE]
+    NOTE module-mating: J6001 mates module J1: worst pad error 7.94411e-15 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
+    NOTE module-mating: J7002 mates module J2: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
+    NOTE module-mating: J8003 mates module J3: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
+    NOTE land-spacing: J6001 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
+    NOTE land-spacing: J7002 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
+    NOTE land-spacing: J8003 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
+    NOTE tall-part-beside-module: J5001 (stm32_debug_io) HX_JN1.27-2x5 is 5.19989 mm tall, 3.69989 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/HX_JN1.27-2x5_TP_H4.9/HX_JN1.27-2x5_TP_H4.9.wrl)
+    NOTE tall-part-beside-module: SW5003 (stm32_debug_io) USER is 1.54991 mm tall, 0.049908 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/TS-1187A-B-A-B/TS-1187A-B-A-B.wrl)
+    NOTE tall-part-beside-module: SW5001 (stm32_debug_io) NRST is 1.54991 mm tall, 0.049908 mm above the module underside at 1.5 mm, and 4.2 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/TS-1187A-B-A-B/TS-1187A-B-A-B.wrl)
+    NOTE tall-part-beside-module: SW5002 (stm32_debug_io) BOOT0 is 1.54991 mm tall, 0.049908 mm above the module underside at 1.5 mm, and 11.75 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/TS-1187A-B-A-B/TS-1187A-B-A-B.wrl)
+    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 8 capacitors: least 1.025 mm, median 1.05058 mm, greatest 1.71385 mm; 0 beyond the 2 mm bypass reach; 8 on the pin's face, 0 directly under
+

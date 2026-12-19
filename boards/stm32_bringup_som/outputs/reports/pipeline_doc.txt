@@ -1,0 +1,1 @@
+FAIL: native stage/fallback metadata manifest is required for pipeline documentation

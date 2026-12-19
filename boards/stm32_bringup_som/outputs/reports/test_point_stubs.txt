@@ -1,0 +1,26 @@
+TEST POINT GATE: PASS
+  a test point sits within its limit of another pad of its net, or adds no more than its limit to the path between two of them, on either face;
+  beside a module connector pin the limit counts from the edge of the area kept clear for that connector (the module on top, its escape corridor on the rear)
+  test points on routed nets: 21 (0 over their limit, 21 on the rear face); test points on plane nets connect by a via and are not listed
+    OK   TP2001 (rear) on +3V3_SC: stub 1.0899 mm to U4001, detour 0.661491 mm, limit 3 mm
+    OK   TP2002 (rear) on LOAD_EN: stub 0 mm to U4001, detour 1.3294 mm, limit 3 mm
+    OK   TP2003 (rear) on +5V_SOM: stub 6.9521 mm to U2001, detour 5.35908e-05 mm, limit 3 mm
+    OK   TP3001 (rear) on +3V3: stub 5.565 mm to J6001, detour 10.066 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP3002 (rear) on +1V8: stub 3.9428 mm to D3003, detour 0.0674878 mm, limit 3 mm
+    OK   TP3003 (rear) on +3V3_VCCO13: stub 3.22324 mm to R3007, detour 0.806851 mm, limit 3 mm
+    OK   TP3004 (rear) on +3V3_VCCO33: stub 0.935 mm to R3009, detour 0.522435 mm, limit 3 mm
+    OK   TP3005 (rear) on +3V3_VCCO34: stub 7.325 mm to R3011, detour 2.81132 mm, limit 3 mm
+    OK   TP3006 (rear) on +3V3_VCCO35: stub 8.4559 mm to R3013, detour 0.940645 mm, limit 3 mm
+    OK   TP5001 (rear) on STM32_I2C2_SCL: stub 0 mm to U4001, detour 0.0787129 mm, limit 3 mm
+    OK   TP5002 (rear) on STM32_I2C2_SDA: stub 1.96999 mm to U4001, detour 2.40288 mm, limit 3 mm
+    OK   TP5003 (rear) on ZYNQ_PS_UART0_TX: stub 11.775 mm to J6001, detour 2.44452 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP5004 (rear) on ZYNQ_PS_UART0_RX: stub 8.525 mm to J6001, detour 1.39 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP5005 (rear) on ESC_PWR_EN: stub 17.8251 mm to J7002, detour 0.486064 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP5006 (rear) on STM32_RAIL_EN_5V0: stub 5.60588 mm to J6001, detour 13.8783 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP5007 (rear) on STM32_RAIL_EN_3V3: stub 2.815 mm to J6001, detour 0.878524 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP5008 (rear) on STM32_RAIL_EN_1V8: stub 1.19183 mm to J6001, detour 0.0251675 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP5009 (rear) on +3V3_SC_EXT: stub 5.55084 mm to J6001, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP5010 (rear) on SDIO_CLK: stub 3.60492 mm to J6001, limit 1 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP5011 (rear) on SDIO_CMD: stub 1.065 mm to J6001, limit 1 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP5012 (rear) on VBUS_OUT_EN: stub 4.34217 mm to J6001, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+

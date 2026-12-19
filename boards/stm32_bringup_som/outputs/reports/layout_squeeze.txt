@@ -1,0 +1,93 @@
+SAME FACE: 16 parts held on the face of the pin they serve or of their heavy-current path (regulator loops, timing parts, heavy-current paths); 0 could not be brought to that face
+PROTECTION ORDER: 0 of 0 protection parts are the first part on their net after the connector pin and are held so; 0 were moved nearer to become so, and 0 parts ahead of one were moved back
+TALL PARTS: 1 clusters moved to give parts taller than the module's underside 3 mm from the module
+BOARD PLAN: 23 of 23 clusters seated by plan, 0 left where they stood, 0 without a seat, in 1 passes; taken; airwire 3998.92 to 2126.8 mm, weighted by net kind 4369.15 to 2446.13
+CLUSTERS DRAWN TOGETHER: 12 moves of 42 clusters in 3 passes; airwire 2251.58 to 2174.42 mm, weighted by net kind 2608.54 to 2510.39
+CLUSTER ARRANGEMENT: 42 tied clusters; parts and module span 60.85 x 80.45 mm as placed; squeezes to 4487.01 mm2 without rearranging
+        keep north: span 57.01 x 80.45 mm, 1 clusters moved after opening 4 mm on the kept sides, 3 tightening moves, 1 could not leave: stm32_debug_io/C5022 (overlap against U4001)
+        keep south: span 54.42 x 91.45 mm, 13 clusters moved after opening 28 mm on the kept sides, 0 tightening moves, 3 could not leave: stm32_h7_mcu/C4001 (the block as a whole), stm32_debug_io/C5022 (dispersion against the board), stm32_rail_sense/C3001 (module_core against the board)
+        keep north+south: span 57.01 x 80.45 mm, 1 clusters moved after opening 2 mm on the kept sides, 3 tightening moves, 1 could not leave: stm32_debug_io/C5022 (overlap against U4001)
+        keep west: span 76.85 x 79.35 mm, 16 clusters moved after opening 32 mm on the kept sides, 0 tightening moves, 3 could not leave: stm32_h7_mcu/C4001 (the block as a whole), stm32_debug_io/C5022 (dispersion against the board), stm32_rail_sense/TP3002 (stub against the board)
+        keep north+west: span 52 x 80.45 mm, 3 clusters moved after opening 2 mm on the kept sides, 6 tightening moves, squeezes to 4472.45 mm2, 1 could not leave: stm32_debug_io/D5002 (overlap against SW5001)
+        keep south+west: span 62.42 x 80.8 mm, 17 clusters moved after opening 15 mm on the kept sides, 1 tightening moves, 3 could not leave: stm32_h7_mcu/C4001 (module_core against the board), stm32_debug_io/C5022 (dispersion against the board), stm32_rail_sense/C3003 (module_core against the board)
+  TAKEN keep north+south+west: span 52 x 80.45 mm, 2 clusters moved after opening 2 mm on the kept sides, 10 tightening moves, squeezes to 4355.95 mm2, 1 could not leave: stm32_debug_io/SW5001 (overlap against C5023)
+        keep east: span 62.8 x 79.45 mm, 9 clusters moved after opening 28 mm on the kept sides, 2 tightening moves, 4 could not leave: stm32_h7_mcu/C4001 (the block as a whole), stm32_debug_io/TP5003 (stub against the board), stm32_power_load/C2001 (overlap against C5022), stm32_rail_sense/C3001 (module_core against the board)
+        keep north+east: span 60.85 x 80.45 mm, 0 clusters moved after opening 0 mm on the kept sides, 0 tightening moves, 0 could not leave
+        keep south+east: span 60.85 x 99.35 mm, 9 clusters moved after opening 13 mm on the kept sides, 1 tightening moves, 3 could not leave: stm32_h7_mcu/C4001 (module_core against the board), stm32_debug_io/R5002 (dispersion against the board), stm32_rail_sense/C3001 (module_core against the board)
+        keep north+south+east: span 60.85 x 80.45 mm, 0 clusters moved after opening 0 mm on the kept sides, 0 tightening moves, 0 could not leave
+        keep west+east: span 88.8 x 75.99 mm, 30 clusters moved after opening 14 mm on the kept sides, 1 tightening moves, 2 could not leave: stm32_h7_mcu/C4001 (the block as a whole), stm32_debug_io/D5003 (overlap against J5001)
+        keep north+west+east: span 60.85 x 80.45 mm, 0 clusters moved after opening 0 mm on the kept sides, 0 tightening moves, 0 could not leave
+        keep south+west+east: span 68.85 x 87.35 mm, 13 clusters moved after opening 9 mm on the kept sides, 1 tightening moves, 3 could not leave: stm32_h7_mcu/C4001 (module_core against the board), stm32_debug_io/R5002 (dispersion against the board), stm32_rail_sense/C3003 (module_core against the board)
+        keep north+south+west+east: span 60.85 x 80.45 mm, 0 clusters moved after opening 0 mm on the kept sides, 0 tightening moves, 0 could not leave
+  span of the taken arrangement is held by: north U2001, south the module, west the module, east the module
+  sides that cannot be cleared because a fixed or edge-bound cluster sits there: none
+  arranging took 0.42644 s for 15 plans and 3.79761 s to squeeze the finalists
+OWNERSHIP: 44 authored 35 released 1 signal; 0 off-sheet owners not found
+  parts within reach of the pin they serve: 14 to 44 of 49
+    R2003 is 16.3985 mm from U4001 (reach 1.5 mm): R2003 at 68.435,14.9925 top, U4001 at 83.64,18.86 top; 3188 seats nearer than it is now; 1326 overlap U4001; 1318 module_core board; 122 overlap J5001; 76 overlap C4002; 54 overlap C4001; 42 exit U4001; 42 overlap C3001; 40 overlap C4021
+    C4021 is 4.75332 mm from U4001 (reach 1.5 mm): C4021 at 67.2274,25.315 top, U4001 at 83.64,18.86 top; 580 seats within reach; 580 overlap U4001
+    Y4001 is 3.77502 mm from U4001 (reach 1.5 mm): Y4001 at 68.3399,21.36 top, U4001 at 83.64,18.86 top; 546 seats within reach; 382 overlap U4001; 153 overlap C4001; 6 overlap C4020; 5 overlap C4002
+    C4020 is 3.43333 mm from U4001 (reach 1.5 mm): C4020 at 68.8524,17.405 top, U4001 at 83.64,18.86 top; 580 seats within reach; 578 overlap U4001; 2 overlap C4001
+    Y4001 is 2.02503 mm from U4001 (reach 1.5 mm): Y4001 at 68.3399,21.36 top, U4001 at 83.64,18.86 top; 546 seats within reach; 424 overlap U4001; 87 overlap C4001; 29 overlap C4002; 6 overlap C4020
+OWNER HOLDS: 46 small parts held to the pin they serve; farthest 34.3382 mm before, 12.9151 mm after
+OWNER ATTRACTION: 39 parts wanted a seat at the pin they serve, 36 seated (0 to the rear, 9 blockers moved aside, 0 seated together with the parts they are tied to, 1 took the nearest room beyond the first search); preferences met 14 to 44 of 49
+  routed airwire 4071.8 to 3619.31 mm
+FACE BALANCE: 20 of 21 movable clusters mirrored to the rear (22 parts); courtyard area top 1499.71 to 1386.44 mm2, rear 233.817 to 347.089 mm2
+  4 clusters took a rear seat away from their mirrored place, 0 changed faces together with the parts in their way, 0 parts came up to the top in exchange, 0 face-bound parts were released from a copper field that went to the rear
+  tried mirrored in place only: 16 clusters (16 parts down, 0 up), squeezes to 4213.77 mm2
+  tried with seats away from the mirrored place, exchanges and releases: 20 clusters (22 parts down, 0 up), squeezes to 4195.76 mm2; KEPT
+  squeezed area with mirroring 4195.76 mm2, without 4355.95 mm2; kept the mirrored board
+  rear-capable courtyard left on top when last examined, largest clusters:
+    604.108 mm2 C4001: the rear would hold more than the top
+LAYOUT SQUEEZE: 110 x 100.03 mm to 58.25 x 72.0302 mm, area 11003.3 to 4195.76 mm2 (-61.8683%)
+  routed airwire 2308.02 to 2186.62 mm
+  35 of 90 edge steps kept, 201 relocations, 47 pushes, 3 parts sunk to the rear, 10 jams freed (0 by moving neighbours aside in a chain, 0 by re-seating the cluster elsewhere on the board)
+  east stopped by H1003 overlap FID5
+  height stopped by U4001 exit U4001
+  north stopped by U4001 exit U4001
+  south stopped by fixed copper or the module
+  west stopped by fixed copper or the module
+  width stopped by H1003 overlap FID5
+  1914 cluster steps taken toward the module before the edges moved
+  best of 2 edge orders, areas mm2: 4195.76 4195.76
+RESEAT AFTER SQUEEZE: 30 parts had drifted from the pin they serve, 19 reseated (0 to the rear, 0 to the nearest room beyond the first search); preferences met 43 to 44
+TURNED ABOUT: 20 two-pad parts turned half round where they stood, each because that shortened the wiring and broke no rule; airwire shorter by 22.3322 mm
+FACES: top 49 to 42, rear 50 to 57
+EDGE north: 58.25 mm long, connector bodies 0 mm (0%):
+EDGE south: 58.25 mm long, connector bodies 0 mm (0%):
+EDGE west: 72.0302 mm long, connector bodies 0 mm (0%):
+EDGE east: 72.0302 mm long, connector bodies 0 mm (0%):
+TOP FACE courtyard area by reason (rear holds 305.852 mm2):
+    477.342 mm2 fixed parts
+    686.945 mm2 parts free to go to the rear
+    30.2512 mm2 top-only LEDs
+    107.134 mm2 top-only connectors and headers
+    126 mm2 top-only switches
+PLACEMENT INTEGRITY GATE: PASS
+  mechanical/module-mating: checked 300, findings 0 [GATE]
+  mechanical/land-spacing: checked 22791, findings 0 [GATE]
+  mechanical/module-clearance: checked 30, findings 0 [GATE]
+  mechanical/module-escape-corridor: checked 183, findings 0 [GATE]
+  mechanical/tall-part-beside-module: checked 39, findings 0 [MEASURED]
+  high_speed/controlled-net-needs-ground: checked 2, findings 0 [GATE]
+  high_speed/termination-distance-report: checked 0, findings 0 [MEASURED]
+  power/regulator-loop-one-face: checked 0, findings 0 [GATE]
+  power/regulator-over-ground: checked 0, findings 0 [GATE]
+  power/input-capacitor-nearest: checked 0, findings 0 [MEASURED]
+  power/nothing-sensitive-under-inductor: checked 0, findings 0 [GATE]
+  protection/protect-first-after-connector: checked 0, findings 0 [GATE]
+  decoupling/bypass-on-pin-face-or-under: checked 8, findings 0 [GATE]
+  sensing/sense-distance-report: checked 0, findings 0 [MEASURED]
+  timing/timing-parts-on-crystal-face: checked 2, findings 0 [GATE]
+    NOTE module-mating: J6001 mates module J1: worst pad error 7.94411e-15 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
+    NOTE module-mating: J7002 mates module J2: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
+    NOTE module-mating: J8003 mates module J3: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
+    NOTE land-spacing: J6001 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
+    NOTE land-spacing: J7002 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
+    NOTE land-spacing: J8003 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
+    NOTE tall-part-beside-module: J5001 (stm32_debug_io) HX_JN1.27-2x5 is 5.19989 mm tall, 3.69989 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/HX_JN1.27-2x5_TP_H4.9/HX_JN1.27-2x5_TP_H4.9.wrl)
+    NOTE tall-part-beside-module: SW5003 (stm32_debug_io) USER is 1.54991 mm tall, 0.049908 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/TS-1187A-B-A-B/TS-1187A-B-A-B.wrl)
+    NOTE tall-part-beside-module: SW5001 (stm32_debug_io) NRST is 1.54991 mm tall, 0.049908 mm above the module underside at 1.5 mm, and 4.2 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/TS-1187A-B-A-B/TS-1187A-B-A-B.wrl)
+    NOTE tall-part-beside-module: SW5002 (stm32_debug_io) BOOT0 is 1.54991 mm tall, 0.049908 mm above the module underside at 1.5 mm, and 11.75 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/TS-1187A-B-A-B/TS-1187A-B-A-B.wrl)
+    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 8 capacitors: least 1.025 mm, median 1.05058 mm, greatest 1.71385 mm; 0 beyond the 2 mm bypass reach; 8 on the pin's face, 0 directly under
+

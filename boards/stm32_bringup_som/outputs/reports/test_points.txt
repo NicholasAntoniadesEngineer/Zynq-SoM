@@ -1,0 +1,26 @@
+test_points	order=sheet,ref
+ref	net	sheet	face	x	y
+TP5001	STM32_I2C2_SCL	stm32_debug_io	bottom	38.250	24.030
+TP5002	STM32_I2C2_SDA	stm32_debug_io	bottom	41.250	23.530
+TP5003	ZYNQ_PS_UART0_TX	stm32_debug_io	bottom	28.750	21.030
+TP5004	ZYNQ_PS_UART0_RX	stm32_debug_io	bottom	28.250	24.280
+TP5005	ESC_PWR_EN	stm32_debug_io	bottom	26.000	50.030
+TP5006	STM32_RAIL_EN_5V0	stm32_debug_io	bottom	23.250	37.280
+TP5007	STM32_RAIL_EN_3V3	stm32_debug_io	bottom	27.500	27.280
+TP5008	STM32_RAIL_EN_1V8	stm32_debug_io	bottom	30.000	29.030
+TP5009	+3V3_SC_EXT	stm32_debug_io	bottom	26.000	37.780
+TP5010	SDIO_CLK	stm32_debug_io	bottom	32.000	26.530
+TP5011	SDIO_CMD	stm32_debug_io	bottom	33.750	29.030
+TP5012	VBUS_OUT_EN	stm32_debug_io	bottom	28.750	39.280
+TP2001	+3V3_SC	stm32_power_load	bottom	23.000	26.530
+TP2002	LOAD_EN	stm32_power_load	bottom	25.500	24.030
+TP2003	+5V_SOM	stm32_power_load	bottom	26.000	21.030
+TP2004	GND	stm32_power_load	bottom	23.370	21.080
+TP3001	+3V3	stm32_rail_sense	bottom	24.500	40.530
+TP3002	+1V8	stm32_rail_sense	bottom	19.500	29.280
+TP3003	+3V3_VCCO13	stm32_rail_sense	bottom	21.000	50.030
+TP3004	+3V3_VCCO33	stm32_rail_sense	bottom	23.500	48.280
+TP3005	+3V3_VCCO34	stm32_rail_sense	bottom	30.750	50.030
+TP3006	+3V3_VCCO35	stm32_rail_sense	bottom	21.750	40.530
+waived	order=net,sheet
+net	sheet	reason

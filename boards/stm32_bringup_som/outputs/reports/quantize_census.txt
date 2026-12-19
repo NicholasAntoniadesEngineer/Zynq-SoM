@@ -1,0 +1,3 @@
+NATIVE POLICY AUDIT: FAIL — 69 C++ files, 77 constants, 156 registered transforms
+  UNREGISTERED QUANTIZATION: tool/src/pcb/pcb_emit.cpp:290 [float-to-integer] tool/src/pcb/pcb_emit.cpp::schgen::render_pcb
+  UNREGISTERED QUANTIZATION: tool/src/pcb/pcb_emit.cpp:291 [float-to-integer] tool/src/pcb/pcb_emit.cpp::schgen::render_pcb

@@ -1,0 +1,12 @@
+decoupling	order=sheet,owner,pin,cap
+sheet	owner	pin	net	cap	value	role	gap	reach	verdict
+stm32_h7_mcu	U4001	106	Net-(U4001-Vcap_2)	C4019	2.2u	bypass	1.025	2.000	PASS
+stm32_h7_mcu	U4001	17	+3V3_SC	C4001	100n	bypass	1.025	2.000	PASS
+stm32_h7_mcu	U4001	17	+3V3_SC	C4005	10u	reservoir	1.025	6.000	unjudged
+stm32_h7_mcu	U4001	32	+3V3_SC	C4003	100n	bypass	1.354	2.000	PASS
+stm32_h7_mcu	U4001	33	+3V3_SC	C4002	100n	bypass	1.025	2.000	PASS
+stm32_h7_mcu	U4001	71	Net-(U4001-Vcap_1)	C4018	2.2u	bypass	1.051	2.000	PASS
+stm32_h7_mcu	U4001	95	+3V3_SC	C4004	100n	bypass	1.025	2.000	PASS
+stm32_power_load	U2001	1	+5V_SOM	C2001	10u	bypass	1.473	2.000	PASS
+stm32_power_load	U2001	5	+3V3_SC	C2002	10u	reservoir	4.206	6.000	unjudged
+stm32_power_load	U2001	5	+3V3_SC	C2003	100n	bypass	1.714	2.000	PASS

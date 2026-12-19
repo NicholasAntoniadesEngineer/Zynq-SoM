@@ -1,0 +1,12 @@
+FAN-OUT CLEARANCE GATE (D13, report-first ratchet): PASS
+  multi-pin subjects: 4  starved: 0  baseline(ratchet): 0
+  intelligent need = pin-count tier; clearance = min courtyard gap to nearest FOREIGN part
+  cluster-aware: own-sheet 2-pin R/C/L excluded; DF40 plugs (som_j*, >=40-pin) excluded (no-inflate)
+  OFFENDERS (starved, worst slack first):
+    (none)
+  (tightest PASSING subjects:)
+    ok      U4001     stm32_h7_mcu     144pin clr=2.025 need=2.00 slack=+0.025
+    ok      Q2001     stm32_power_load   3pin clr=1.575 need=1.50 slack=+0.075
+    ok      J5001     stm32_debug_io    10pin clr=1.592 need=1.50 slack=+0.092
+    ok      U2001     stm32_power_load   5pin clr=5.122 need=1.50 slack=+3.622
+  no stored baseline at reports/fanout_baseline.json in the board folder: held to 0, the strictest ceiling

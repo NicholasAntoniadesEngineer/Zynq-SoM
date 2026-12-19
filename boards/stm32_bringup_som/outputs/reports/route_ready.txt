@@ -1,0 +1,16 @@
+ROUTE READY verdict reached when the power plan accepted this exact board text, with this project and route setup; the board was not judged again
+ROUTE READY: what can be known of the planned, unrouted board before it is routed; A and B fail the board, C and D are figures
+A. differential pairs whose two pins in a row of crowded pins are not neighbours: 0, of which 0 fail the board, being in different rows or with more than 1 pin between them, so the pair cannot leave the part coupled
+B. pin groups the router must join that have no way out at the narrowest track to another pad of their net (or, on a plane net, to a via to the plane), searched with no lane closed once the exit stubs and coupled pairs are laid, as the router has them before it lays any other net: 0 of 332 searched in 0.5 s
+  pin groups with a way out only across the exit lane the router keeps in front of another pin's stub until that pin is routed (lanes of coupled pairs open), reported and not failed: 0
+  not settled within the search budget either way: 0
+C. pairs coupled by the pairs stage alone: 1 of 1 in 3.3 s; global plan overuse left 21.5 track widths and via sites; most crowded cells: F.Cu at 84.8, 9.0 (2.4 over), F.Cu at 84.8, 6.6 (1.5 over), F.Cu at 94.4, 21.0 (1.5 over), F.Cu at 87.2, 28.2 (1.5 over), F.Cu at 88.4, 28.2 (1.5 over), F.Cu at 76.4, 37.8 (1.4 over), F.Cu at 74.0, 6.6 (1.0 over), F.Cu at 75.2, 6.6 (1.0 over), F.Cu at 81.2, 6.6 (1.0 over), F.Cu at 88.4, 27.0 (1.0 over), F.Cu at 86.0, 28.2 (1.0 over), F.Cu at 82.4, 39.0 (0.9 over)
+D. nets off their plane with stated current: each branch of the shortest tree between their current-carrying pins, times the track the current through that branch needs on outer copper (IPC-2221; the current through a branch is the sum of the pin currents on one side of it), against the 4195.759 mm2 of the board's bounding box: 6 nets, 0.007 mm2 in all, 0.00 % of the board
+  +3V3: 0.005 A, 0.000 mm widest track, 19.797 mm between 6 pins, 0.003 mm2 charged branch by branch, 0.00 % of the board
+  +1V8: 0.002 A, 0.000 mm widest track, 23.024 mm between 5 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
+  +3V3_VCCO35: 0.001 A, 0.000 mm widest track, 37.090 mm between 4 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
+  +3V3_VCCO33: 0.001 A, 0.000 mm widest track, 28.963 mm between 4 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
+  +3V3_VCCO34: 0.001 A, 0.000 mm widest track, 26.948 mm between 3 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
+  +3V3_VCCO13: 0.001 A, 0.000 mm widest track, 23.282 mm between 4 pins, 0.000 mm2 charged branch by branch, 0.00 % of the board
+ROUTE READY: PASS
+

@@ -2,51 +2,86 @@
 
 | Metric | Value |
 | --- | --- |
-| Verdict | PASS |
-| Total Wall Time (s) | 34.346 |
-| Gates (pass / fail / skip) | 34 / 0 / 0 |
-| Renders (3D views / layers) | 0 / 0 |
+| Verdict | FAIL |
+| Total Wall Time (s) | 120.905 |
+| Gates (pass / fail / skip) | 73 / 7 / 0 |
+| Envelope (W x D x T mm) | 58.250 x 72.030 x 1.600 |
+| Area (mm^2) | 4195.759 |
+| Renders (3D views / layers) | 8 / 9 |
 
 ## Stage Timings
 
 | Stage | Seconds |
 | --- | ---: |
-| pipeline_setup_and_other | 0.006 |
-| inputs | 0.006 |
-| authoring_audit | 10.801 |
+| pipeline_setup_and_other | 0.005 |
+| inputs | 0.005 |
+| authoring_audit | 10.364 |
 | authoring_guard_reporting_and_recheck | 0.001 |
-| input_factory_generation_and_ir_conversion | 0.191 |
-| input_circuit_validation | 0.002 |
+| input_factory_generation_and_ir_conversion | 0.006 |
+| input_circuit_validation | 0.001 |
 | input_publication | 0.006 |
-| board_definition | 0.106 |
-| subsystem_structure | 0.194 |
-| carrier_structure | 0.006 |
+| board_definition | 0.031 |
+| subsystem_structure | 0.024 |
+| carrier_structure | 0.005 |
 | sheet_prepare_other | 0.001 |
-| sheet_place_route_with_internal_checks | 0.247 |
-| sheet_parallel_checks_and_render_wall | 10.629 |
+| sheet_place_route_with_internal_checks | 0.243 |
+| sheet_parallel_checks_and_render_wall | 10.537 |
 | symbol_law | 0.000 |
 | link | 0.002 |
 | constraints | 0.001 |
 | diagram | 0.001 |
-| board_schematic | 3.805 |
+| board_schematic | 3.768 |
 | bom_footprints | 0.000 |
 | power_tree | 0.002 |
 | rail_ampacity | 0.000 |
-| testpoints | 0.000 |
+| testpoints | 0.001 |
 | design_rules | 0.001 |
-| part_rules | 0.001 |
+| part_rules | 0.000 |
 | bom_values | 0.001 |
 | footprint_pads | 0.005 |
 | pin_completeness | 0.001 |
-| spice | 0.158 |
-| xdc | 1.517 |
+| spice | 0.146 |
+| xdc | 1.505 |
 | power_sequence | 0.001 |
-| model3d | 5.149 |
+| model3d | 5.131 |
 | i2c_bus_map | 0.001 |
-| module_pin_map | 1.501 |
-| connector_pinout | 0.000 |
+| module_pin_map | 1.497 |
+| connector_pinout | 0.001 |
 | assembly_codes | 0.002 |
-| bom_ratings | 0.001 |
+| bom_ratings | 0.000 |
+| pcb | 0.017 |
+| pcb_input_loading_and_netlist_validation | 1.022 |
+| pcb_build_model_with_internal_checks | 0.143 |
+| pcb_layout_squeeze | 8.737 |
+| pcb_seed_routing | 29.392 |
+| pcb_render | 0.008 |
+| placement_requirements | 0.002 |
+| pcb_drc | 1.570 |
+| routing | 0.002 |
+| pcb_routing | 0.003 |
+| pcb_geometry | 0.049 |
+| testpoint_map | 0.000 |
+| decoupling_report | 0.001 |
+| assembly | 0.064 |
+| ratsnest_images | 0.117 |
+| thermal | 0.008 |
+| copper_debt | 0.031 |
+| order_files | 0.002 |
+| fab_profile | 0.015 |
+| stage_movement | 0.000 |
+| floorplan | 0.001 |
+| render3d | 29.613 |
+| render_layers | 5.440 |
+| gallery | 0.001 |
+| si | 0.001 |
+| manifest | 0.019 |
+| golden | 0.608 |
+| contract_coverage_lint | 0.001 |
+| fallbacks | 0.000 |
+| ledger_import | 0.001 |
+| quantize_census | 0.000 |
+| source_audit | 10.718 |
+| pipeline_doc | 0.000 |
 
 ## Gate Statuses
 
@@ -85,4 +120,50 @@
 | connector_pinout | yes | PASS |
 | assembly_codes | yes | PASS |
 | bom_ratings | yes | PASS |
-| before_layout | yes | PASS |
+| native_policy | yes | PASS |
+| power_layer | yes | PASS |
+| pcb | yes | PASS |
+| placement_requirements | yes | PASS |
+| pcb_drc | yes | PASS |
+| route_ready | yes | PASS |
+| routing | yes | PASS |
+| ratsnest | yes | PASS |
+| placement_mech | yes | PASS |
+| connector_model | yes | PASS |
+| connector_spacing | yes | PASS |
+| plug_path | yes | PASS |
+| test_point_stubs | yes | PASS |
+| refdes_silk | yes | PASS |
+| placement_contract | yes | PASS |
+| placement_flow | yes | PASS |
+| contract_coverage | no | PASS |
+| floorplan_composition | no | PASS |
+| return_stitch | yes | PASS |
+| escape_lanes | yes | FAIL |
+| placement_integrity | yes | PASS |
+| return_path | no | FAIL |
+| fanout | yes | PASS |
+| pcb_geometry | yes | FAIL |
+| testpoint_map | yes | PASS |
+| decoupling_report | yes | PASS |
+| assembly | yes | PASS |
+| ratsnest_images | no | PASS |
+| thermal | yes | PASS |
+| copper_debt | yes | PASS |
+| order_files | yes | PASS |
+| assembly_parts | yes | PASS |
+| fab_profile | yes | PASS |
+| stage_movement | yes | PASS |
+| floorplan | yes | PASS |
+| render3d | no | PASS |
+| render_layers | no | PASS |
+| gallery | yes | PASS |
+| si | yes | PASS |
+| manifest | yes | PASS |
+| golden | no | FAIL |
+| contract_coverage_lint | no | FAIL |
+| fallbacks | yes | PASS |
+| ledger_import | yes | PASS |
+| quantize_census | yes | FAIL |
+| ledger | yes | FAIL |
+| pipeline_doc | yes | PASS |

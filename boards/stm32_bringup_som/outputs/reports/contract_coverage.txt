@@ -1,0 +1,2 @@
+CONTRACT COVERAGE: 0 wired(gated) / 0 inert-met / 0 inert-VIOLATED  (authored SI/PI intent not yet placer-enforced)
+

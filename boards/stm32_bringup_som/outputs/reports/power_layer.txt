@@ -1,0 +1,63 @@
+POWER SEEDS: kept power seed 0, the first of the 4 asked for whose plane is wide enough everywhere, whose rails left to tracks are laid and whose board is route ready (1 tried)
+  power seed 0 is the reference planner; a power seed above 0 draws the order the rails are laid and settled in (A9), the order they are given a power layer and offered another (A10), the growth of the sharing charge (A11) and how much dearer a tight cell is (A12), each a SplitMix64 draw of the power seed and the axis; seeds are tried from 0 up and the first plane wide enough everywhere, whose rails left to tracks are laid on it and whose board is then route ready, is kept; else the one with the least copper missing, one whose rails are laid and route ready before one that is not, the lower seed on a tie
+  constant splitmix_gamma = 11400714819323198485: SplitMix64 increment (Steele, Lea, Flood 2014, the golden-ratio odd constant)
+  constant splitmix_first = 13787848793156543929: SplitMix64 first finaliser multiplier (Stafford variant 13)
+  constant splitmix_second = 10723151780598845931: SplitMix64 second finaliser multiplier (Stafford variant 13)
+  constant splitmix_shift_a = 30: SplitMix64 first xor-shift (Stafford variant 13)
+  constant splitmix_shift_b = 27: SplitMix64 second xor-shift (Stafford variant 13)
+  constant splitmix_shift_c = 31: SplitMix64 final xor-shift (Stafford variant 13)
+  constant axis_lay = 9: search axis A9, the order a power seed lays the rails of one power layer in every round and settles them in, rails that need more than the least width first
+  constant axis_offer = 10: search axis A10, the order a power seed gives the rails a power layer in and offers them another
+  constant axis_press = 11: search axis A11, the growth of the sharing charge a power seed draws
+  constant axis_pinch = 12: search axis A12, how much dearer a tight cell is under a power seed
+  constant press_spread = 1.500: a power seed above 0 draws the growth of the sharing charge between the reference growth divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from four thirds to three, every draw still growing the charge each round
+  constant pinch_spread = 4.000: a power seed above 0 draws how much dearer a tight cell is between the reference ratio divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from two, where a rail squeezes through a tight place unless the wide way is under twice as long, to thirty-two, where it goes round almost any tight place
+power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready
+0 | 2.000 | 8.000 | 0.000 | wide enough everywhere | none | ready (kept)
+POWER LAYER In3.Cu: 2 rails in 2 regions over 3839.1 mm2 (91.5% of the board)
+  54 of 54 rail pins over their own copper; cells two rails wanted, round by round: 0
+  each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, against the width its current needs
+  +5V_SOM: 1600.3 mm2 in 1 regions, 21 of 21 pins over its copper; up to 0.625 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +3V3_SC: 2238.8 mm2 in 1 regions, 33 of 33 pins over its copper; up to 0.152 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+ROUTE READINESS OF THE KEPT POWER SEED, with its pours, pin drops and rail copper in place: ROUTE READY: PASS
+RAIL PIN CURRENTS, from the power tree (147 pins)
+  +1V8, 0.002 A in all
+    draws 0.002 A: sheet stm32_rail_sense, shared equally by 2 pads of 2 parts
+    feeds 0.002 A: J6001 (the one connector on a rail no regulator feeds), over 3 pads
+  +3V3, 0.005 A in all
+    draws 0.005 A: sheet stm32_rail_sense, shared equally by 2 pads of 2 parts
+    feeds 0.005 A: J6001 (the one connector on a rail no regulator feeds), over 4 pads
+  +3V3_SC, 0.152 A in all
+    feeds 0.152 A: U2001 (regulator output), over 1 pads
+    draws 0.015 A: sheet stm32_debug_io, shared equally by 7 pads of 6 parts
+    draws 0.135 A: sheet stm32_h7_mcu, shared equally by 16 pads of 1 parts
+    draws 0.002 A: sheet stm32_power_load, shared equally by 1 pads of 1 parts
+    reconciled feeder quantization drift: 0.152 A -> 0.152 A
+  +3V3_SC_EXT, 0.000 A in all
+  +3V3_VCCO13, 0.001 A in all
+    draws 0.001 A: sheet stm32_rail_sense, shared equally by 1 pads of 1 parts
+    feeds 0.001 A: J7002 (the one connector on a rail no regulator feeds), over 3 pads
+  +3V3_VCCO33, 0.001 A in all
+    draws 0.001 A: sheet stm32_rail_sense, shared equally by 1 pads of 1 parts
+    feeds 0.001 A: J7002 (the one connector on a rail no regulator feeds), over 3 pads
+  +3V3_VCCO34, 0.001 A in all
+    draws 0.001 A: sheet stm32_rail_sense, shared equally by 1 pads of 1 parts
+    feeds 0.001 A: J8003 (the one connector on a rail no regulator feeds), over 2 pads
+  +3V3_VCCO35, 0.001 A in all
+    draws 0.001 A: sheet stm32_rail_sense, shared equally by 1 pads of 1 parts
+    feeds 0.001 A: J8003 (the one connector on a rail no regulator feeds), over 3 pads
+  +5V_SOM, 2.475 A in all
+    draws 0.152 A: U2001 (regulator input), over 1 pads
+    draws 1.850 A: sheet som_j1, shared equally by 14 pads of 1 parts
+    draws 0.470 A: sheet stm32_power_load, shared equally by 2 pads of 2 parts
+    draws 0.003 A: sheet stm32_rail_sense, shared equally by 2 pads of 2 parts
+    feeds 2.475 A: J6001 (the one connector on a rail no regulator feeds), over 14 pads
+    reconciled feeder quantization drift: 2.475 A -> 2.475 A
+  GND, the return of every part: what a part draws from its rails, less what it feeds, comes back through its pads on GND
+    returns 0.002 A: J5001, over 3 pads
+    returns 0.632 A: J6001, over 20 pads
+    returns 0.002 A: J7002, over 22 pads
+    returns 0.002 A: J8003, over 21 pads
+    returns 0.000 A: U2001, over 1 pads
+    returns 0.135 A: U4001, over 10 pads
+  sense pins: a part with a pin on each side of a series element measures across it, and each such pin is taken to the element's own pad
