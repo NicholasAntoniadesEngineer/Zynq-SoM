@@ -5,7 +5,7 @@
   "root_readme": false,
   "owned_groups": [],
   "module": {
-    "folder": "library/modules/zynq_som",
+    "folder": "boards/zynq_som",
     "pairs": [],
     "loads": [
       {"connector": "J2", "rail": "+3V3", "amps": 0.02, "note": "Zynq banks 13+33 VCCO (LVCMOS33 static + PL output drive) + on-SoM BMI323 VDDIO rider"},

@@ -5,7 +5,7 @@
   "root_readme": true,
   "owned_groups": ["board_aux", "bringup_rails"],
   "module": {
-    "folder": "library/modules/zynq_som",
+    "folder": "boards/zynq_som",
     "pairs": [
       {"positive": "ZYNQ_HDMI_TX_TMDS_CLK_P", "negative": "ZYNQ_HDMI_TX_TMDS_CLK_N", "kind": "tmds_pair"},
       {"positive": "ZYNQ_HDMI_TX_TMDS_0_P", "negative": "ZYNQ_HDMI_TX_TMDS_0_N", "kind": "tmds_pair"},
