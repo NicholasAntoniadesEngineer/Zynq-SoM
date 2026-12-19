@@ -205,7 +205,17 @@ fs::path default_model3d_directory() {
 }
 std::optional<fs::path> resolve_model3d_path(const std::string& raw,const fs::path& md,const fs::path& root) {
     using namespace render_models_detail;
-    auto s=trim(raw); replace(s,"${KICAD10_3DMODEL_DIR}",md.string()); replace(s,"${KISYS3DMOD}",md.string()); replace(s,"${KIPRJMOD}",root.string());
+    auto s=trim(raw);
+    const std::string legacy_parts="${KIPRJMOD}/../parts/";
+    if (s.rfind(legacy_parts,0)==0) {
+        const auto rel=s.substr(legacy_parts.size());
+        for (const auto& base : {root/"../parts",root/"../../library/parts",root/"../../../library/parts",root/"../library/parts",fs::current_path()/"library/parts"}) {
+            std::error_code ec;
+            const auto candidate=(base/rel).lexically_normal();
+            if (fs::is_regular_file(candidate,ec)) return candidate;
+        }
+    }
+    replace(s,"${KICAD10_3DMODEL_DIR}",md.string()); replace(s,"${KISYS3DMOD}",md.string()); replace(s,"${KIPRJMOD}",root.string());
     if (s.find('$')!=s.npos || !fs::path(s).is_absolute()) return std::nullopt;
     return fs::path(s);
 }
