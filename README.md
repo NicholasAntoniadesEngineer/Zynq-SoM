@@ -4,13 +4,13 @@ Generates the Zynq carrier, motor carrier, and mini devkit boards end-to-end in 
 
 ## Boards & 3D Renders
 
-All three boards are generated, placed, power-planned, and routed **100% offline** by one native C++17 `schgen` binary on zero-surcharge standard JLCPCB stackups, achieving **100.00% routing completion**, **`0` `route-check` faults**, **`0` KiCad 10 DRC errors (`--refill-zones`)**, **`0` unconnected items**, and **`0` copper DFM errors** (`0` pad straddles, `0` micro-stubs, `0` mask-dam slivers, `0` acute vertex corners, `0` co-located holes, and `0` 2 kV Ethernet moat violations).
+All three boards are generated, placed, power-planned, and routed **100% offline** by one native C++17 `schgen` binary on zero-surcharge standard JLCPCB stackups, achieving **100.00% routing completion**, **`0` `route-check` faults**, **`0` KiCad 10 DRC errors (`--refill-zones`)**, **`0` unconnected items**, **`0` keep-out violations** (including 2 kV Ethernet bridge & internal transformer creepage barriers), and **`0 CRITICAL`** findings across mandatory 20-tile 1200-DPI Lead EE visual audits.
 
 | Board | JLCPCB Stackup | Size | Nets | `route-check` | KiCad 10 DRC | Highlights |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **`devkit_mini`** | 6L `JLC06161H-3313` | `77.50 × 73.50 mm` | `268 / 268` | **PASS (0 faults)** | **0 err / 0 open** | Full cold `BOARD: PASS`, `0` copper DFM errors, clean 6L power plane (`In3.Cu`) |
-| **`motor_carrier`** | 8L `JLC08161H-3313` | `99.00 × 128.50 mm` | `381 / 381` (`938/938` conn) | **PASS (0 faults)** | **0 err / 0 open** | **20/20** 1200-DPI Lead EE tiles PASS (`0` critical), clean 2 kV `T7001`/`J14001` moat, heavy ESC busbars & Kelvin sense |
-| **`carrier`** | 10L `JLC10161H-2116` | `134.50 × 113.00 mm` | `437 / 437` (`1,490/1,490` conn) | **PASS (0 faults)** | **0 err / 0 open** | `0` copper DFM errors, `0` micro-stubs, `0` narrow pours, full 10L `In4.Cu` power plane (`In1/5/8.Cu` GND) |
+| **`devkit_mini`** | 6L `JLC06161H-3313` | `77.50 × 73.50 mm` | `268 / 268` | **PASS (0 faults)** | **0 err / 0 open** | **14 / 14** EE Scorecard `PASS`, `0` copper DFM errors, clean 6L power plane (`In3.Cu`) |
+| **`motor_carrier`** | 8L `JLC08161H-3313` | `99.00 × 128.50 mm` | `381 / 381` (`1,029/1,029` conn) | **PASS (0 faults)** | **0 err / 0 open** | **20 / 20** 1200-DPI Lead EE tiles (`18 CLEAN / 2 MINOR / 0 CRITICAL`), `0` 2 kV `T7001`/`J14001` bridge & internal barrier violations, `0` acute angles |
+| **`carrier`** | 10L `JLC10161H-2116` | `134.50 × 113.00 mm` | `437 / 437` (`1,510/1,510` conn) | **PASS (0 faults)** | **0 err / 0 open** | **20 / 20** 1200-DPI Lead EE tiles (`0 CRITICAL`), `29 / 41` coupled diff pairs (`1,424 mm`), `0` 2 kV `T10001`/`J23001` moat violations, full 10L `In4.Cu` power plane (`In1/5/8.Cu` GND) |
 
 ### 1. `devkit_mini` — 6-Layer `JLC06161H-3313`
 
