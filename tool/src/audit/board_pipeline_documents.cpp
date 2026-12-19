@@ -13,6 +13,13 @@
 #include "schgen/order_files.hpp"
 
 namespace schgen::board_pipeline_detail {
+namespace {
+fs::path resolved_render_pcb(const Context& c) {
+    const auto filename = board_file_name(c.paths.file_stem, BoardFileKind::Pcb);
+    const auto routed = c.out / "routed" / filename;
+    return fs::is_regular_file(routed) ? routed : (c.out / filename);
+}
+}
 void golden_stage(Context& c){
     c.attempt("golden",[&]{
         if(c.options.no_render){
@@ -80,7 +87,10 @@ void document_stages(Context& c){
     c.attempt("render3d",[&]{if(c.options.no_render){c.status("render3d",BoardGateStatus::skipped,"--no-render");return;}if(!c.pcb_published)throw ProjectError("PCB unavailable");
         Render3dOptions ro;ro.kicad_cli=c.options.extraction.kicad_cli;if(!c.options.model_directory.empty())ro.model_directory=c.options.model_directory;
         ro.source_project_directory=c.paths.project_root;
-        const auto r=render_board_3d(c.out/board_file_name(c.paths.file_stem,BoardFileKind::Pcb),c.renders,ro);c.gate("render3d",r.ok(),r.summary());});
+        const auto r=render_board_3d(resolved_render_pcb(c),c.renders,ro);c.gate("render3d",r.ok(),r.summary());});
+    c.attempt("render_layers",[&]{if(c.options.no_render){c.status("render_layers",BoardGateStatus::skipped,"--no-render");return;}if(!c.pcb_published)throw ProjectError("PCB unavailable");
+        LayerRenderOptions lo;lo.kicad_cli=c.options.extraction.kicad_cli;
+        const auto r=render_board_layers(resolved_render_pcb(c),c.renders/"layers",lo);c.gate("render_layers",r.ok(),r.summary());});
     c.attempt("gallery",[&]{auto paths=c.paths;paths.project_root=c.out;if(c.out!=c.paths.project_root){paths.root_readme=false;paths.repository_root=c.out.parent_path();}
         const auto input=load_gallery_input(paths,c.circuits,c.pages);const auto changed=write_gallery(input);c.gate("gallery",true,gallery_summary(input,changed));});
     c.attempt("si",[&]{if(!c.pcb_published)throw ProjectError("PCB emission must precede SI extension");const auto r=run_si_constraints(c.circuits,c.paths.project_root/"research/si_spec.json",c.manufacturing/board_file_name(c.paths.file_stem,BoardFileKind::DesignRules),c.manufacturing/"SI_CONSTRAINTS.md");c.gate("si",r.verdict.ok,r.verdict.summary());});

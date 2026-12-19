@@ -57,4 +57,26 @@ Render3dResult render_board_3d(const std::filesystem::path& pcb,
 void export_board_step(const std::filesystem::path& pcb,
                        const std::filesystem::path& output,
                        const Render3dOptions& options={});
+struct LayerRenderOptions : NativeRenderOptions {
+    int dpi = 300;
+    bool crop_margins = true;
+    int margin_px = 30;
+};
+struct LayerRenderFailure { std::string name, diagnostic; };
+struct LayerRenderImage {
+    std::string name;
+    std::vector<std::string> layers;
+    std::filesystem::path path;
+    int width = 0, height = 0;
+};
+struct LayerRenderResult {
+    std::vector<std::filesystem::path> written;
+    std::vector<LayerRenderImage> images;
+    std::vector<LayerRenderFailure> failures;
+    bool ok() const { return !written.empty() && failures.empty(); }
+    std::string summary() const;
+};
+LayerRenderResult render_board_layers(const std::filesystem::path& pcb,
+                                      const std::filesystem::path& out_directory,
+                                      const LayerRenderOptions& options = {});
 }

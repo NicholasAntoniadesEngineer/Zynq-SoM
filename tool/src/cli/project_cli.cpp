@@ -119,8 +119,9 @@ struct Options {
     bool help = false;
     std::set<std::string> help_options;
     long long quantity = 1, minimum_stock = 50;
+    int dpi = 300;
 };
-const std::set<std::string> commands{"selftest", "project-check", "circuit-check", "som-interface", "xdc", "bom", "link", "design-rules", "testpoints", "board-schematic", "pcb-stage", "pcb-drc", "subsystem-new", "render3d", "board-step", "model3d-check", "gallery", "diagram", "si-constraints", "fab-profile", "manifest", "preflight", "constraints", "powertree", "thermal", "part-rules", "bom-values", "footprint-pads", "pin-completeness", "symbol-law", "spice", "power-sequence"};
+const std::set<std::string> commands{"selftest", "project-check", "circuit-check", "som-interface", "xdc", "bom", "link", "design-rules", "testpoints", "board-schematic", "pcb-stage", "pcb-drc", "subsystem-new", "render3d", "render-layers", "board-step", "model3d-check", "gallery", "diagram", "si-constraints", "fab-profile", "manifest", "preflight", "constraints", "powertree", "thermal", "part-rules", "bom-values", "footprint-pads", "pin-completeness", "symbol-law", "spice", "power-sequence"};
 bool experiment_command(const std::string& name){
     return name=="chir-rung"||name=="w11-sweep"||name=="w12-bound"||name=="w12-stageprobe"||name=="dump-circuits";
 }
@@ -271,7 +272,7 @@ Options parse(int argc, char** argv) {
         }
         if (arg == "--repo" || arg == "--project" || arg == "--som" ||
             arg == "--contract" || arg == "--output" || arg == "-o" ||
-            arg == "--refs" || arg == "--kicad-cli" || arg == "--pcb" ||
+            arg == "--refs" || arg == "--kicad-cli" || arg == "--pcb" || arg == "--dpi" ||
             arg == "--subsystem" || arg == "--qty" || arg == "--min-stock" || arg == "--initial-outline-mm" ||
             arg == "--floorplan-spec" || arg == "--interior-order" || arg == "--run-config") {
             if (++i == argc) throw std::runtime_error("missing value for " + arg);
@@ -286,6 +287,13 @@ Options parse(int argc, char** argv) {
             else if (arg == "--contract") out.contract = value;
             else if (arg == "--output" || arg == "-o") out.output = value;
             else if (arg == "--pcb") out.pcb = value;
+            else if (arg == "--dpi") {
+                int dpi = 0;
+                const auto parsed = std::from_chars(value.data(), value.data() + value.size(), dpi);
+                if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size() || dpi < 1 || dpi > 2400)
+                    throw ProjectError("dpi must be an integer in [1,2400]");
+                out.dpi = dpi;
+            }
             else if (arg == "--refs") out.refs = value;
             else if (arg == "--floorplan-spec") out.floorplan_spec = value;
             else if (arg == "--run-config") out.run_config = value;
@@ -377,8 +385,9 @@ Options parse(int argc, char** argv) {
         allowed.insert("--pcb");
     } else if (out.command == "subsystem-new") {
         allowed.erase("--project"); allowed.erase("--output");
-    } else if (out.command == "render3d" || out.command == "board-step") {
+    } else if (out.command == "render3d" || out.command == "render-layers" || out.command == "board-step") {
         allowed.insert("--pcb"); allowed.insert("--kicad-cli");
+        if (out.command == "render-layers") allowed.insert("--dpi");
     } else if (out.command == "model3d-check") {
         // Checks the selected project's real model inventory.
     } else if (out.command == "board-schematic" || out.command == "selftest" || out.command == "pcb-stage") {
@@ -454,6 +463,29 @@ std::vector<std::string> refs(const std::string& text) {
     if (out.empty()) throw std::runtime_error("at least one connector reference is required");
     return out;
 }
+int execute_render3d(const fs::path& board, const fs::path& directory,
+                     const std::string& kicad_cli,
+                     const std::optional<fs::path>& source_project_directory) {
+    Render3dOptions render_options;
+    render_options.kicad_cli = kicad_cli;
+    render_options.source_project_directory = source_project_directory;
+    const auto result = render_board_3d(board, directory, render_options);
+    for (const auto& failure : result.failures)
+        std::cerr << failure.view << ": " << failure.diagnostic << '\n';
+    if (result.ok()) std::cout << result.summary() << '\n';
+    return result.ok() ? 0 : 1;
+}
+int execute_render_layers(const fs::path& board, const fs::path& directory,
+                          const std::string& kicad_cli, int dpi) {
+    LayerRenderOptions layer_options;
+    layer_options.kicad_cli = kicad_cli;
+    layer_options.dpi = dpi;
+    const auto result = render_board_layers(board, directory, layer_options);
+    for (const auto& failure : result.failures)
+        std::cerr << failure.name << ": " << failure.diagnostic << '\n';
+    if (result.ok()) std::cout << result.summary() << '\n';
+    return result.ok() ? 0 : 1;
+}
 }
 
 std::optional<int> run_project_command(int argc, char** argv) {
@@ -526,6 +558,21 @@ std::optional<int> run_project_command(int argc, char** argv) {
             std::cout<<"COPPER CLAIMS: PASS — "<<sources.claims.claims.size()<<" claims verified on every board folder and the library under the stack-up of "<<board.filename().string()<<'\n';
         }
         return 0;
+    }
+    if ((options.command == "render3d" || options.command == "render-layers") && !options.pcb.empty()) {
+        if (!options.subsystems.empty()) throw ProjectError(options.command + " takes no subsystem names");
+        const fs::path board = fs::absolute(options.pcb);
+        const fs::path pcb_dir = board.parent_path();
+        if (options.command == "render-layers") {
+            const fs::path directory = options.output.empty() ? (pcb_dir / "renders" / "layers") : options.output;
+            return execute_render_layers(board, directory, options.kicad_cli, options.dpi);
+        }
+        std::optional<fs::path> source_dir;
+        if (options.project) {
+            source_dir = resolve_project_paths(options.repository, options.project).project_root;
+        }
+        const fs::path directory = options.output.empty() ? (pcb_dir / "renders") : options.output;
+        return execute_render3d(board, directory, options.kicad_cli, source_dir);
     }
     auto paths = resolve_project_paths(options.repository, options.project);
     if (!options.run_config.empty()) paths.run_config = fs::absolute(options.run_config);
@@ -672,23 +719,26 @@ std::optional<int> run_project_command(int argc, char** argv) {
         std::cout << result.line() << '\n';
         return result.ok ? 0 : 1;
     }
-    if (options.command == "render3d" || options.command == "board-step") {
+    if (options.command == "render3d" || options.command == "render-layers" || options.command == "board-step") {
         if (!options.subsystems.empty()) throw ProjectError(options.command + " takes no subsystem names");
-        const auto board = options.pcb.empty() ? paths.project_root / board_file_name(paths.file_stem, BoardFileKind::Pcb) : options.pcb;
-        Render3dOptions render_options;
-        render_options.kicad_cli = options.kicad_cli;
+        const auto pcb_name = board_file_name(paths.file_stem, BoardFileKind::Pcb);
+        const auto routed = paths.project_root / "routed" / pcb_name;
+        const auto default_board = fs::is_regular_file(routed) ? routed : (paths.project_root / pcb_name);
+        const auto board = options.pcb.empty() ? default_board : options.pcb;
         if (options.command == "board-step") {
             if (options.output.empty()) throw ProjectError("board-step requires --output FILE");
+            Render3dOptions render_options;
+            render_options.kicad_cli = options.kicad_cli;
             export_board_step(board, options.output, render_options);
             std::cout << "STEP: " << options.output.string() << '\n';
             return 0;
         }
-        const auto directory = options.output.empty() ? paths.project_root / "renders" : options.output;
-        const auto result = render_board_3d(board, directory, render_options);
-        for (const auto& failure : result.failures)
-            std::cerr << failure.view << ": " << failure.diagnostic << '\n';
-        if (result.ok()) std::cout << result.summary() << '\n';
-        return result.ok() ? 0 : 1;
+        if (options.command == "render-layers") {
+            const fs::path directory = options.output.empty() ? (paths.project_root / "renders" / "layers") : options.output;
+            return execute_render_layers(board, directory, options.kicad_cli, options.dpi);
+        }
+        const fs::path directory = options.output.empty() ? (paths.project_root / "renders") : options.output;
+        return execute_render3d(board, directory, options.kicad_cli, paths.project_root);
     }
     if (options.command == "pcb-drc") {
         if (!options.subsystems.empty()) throw ProjectError("pcb-drc takes no subsystem names");

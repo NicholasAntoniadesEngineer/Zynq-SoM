@@ -1,13 +1,16 @@
 #include "schgen/native_render.hpp"
 #include "schgen/model3d.hpp"
 #include "schgen/process.hpp"
+#include "schgen/sexpr.hpp"
 #include "render_models_internal.hpp"
 #include <poppler/cpp/poppler-document.h>
 #include <poppler/cpp/poppler-page.h>
 #include <poppler/cpp/poppler-page-renderer.h>
 #include <png.h>
+#include <algorithm>
 #include <array>
 #include <cerrno>
+#include <cmath>
 #include <cstring>
 #include <cstdlib>
 #include <memory>
@@ -63,18 +66,42 @@ fs::path source_project(const fs::path& pcb,const Render3dOptions& o) {
         throw RenderError("source project directory not found: "+o.source_project_directory->string());
     return fs::canonical(*o.source_project_directory);
 }
+std::optional<fs::path> resolve_parts_model_dir(const fs::path& project) {
+    const std::array<fs::path, 6> candidates{
+        project / "../parts",
+        project / "../../library/parts",
+        project / "../library/parts",
+        project / "library/parts",
+        fs::current_path() / "library/parts",
+        fs::current_path() / "parts",
+    };
+    for (const auto& candidate : candidates) {
+        std::error_code ec;
+        if (fs::is_directory(candidate, ec)) return fs::weakly_canonical(candidate, ec);
+    }
+    return std::nullopt;
+}
+std::string rewrite_parts_model_ref(const std::string& raw, const std::optional<fs::path>& parts_dir) {
+    if (!parts_dir) return raw;
+    for (const std::string& prefix : {std::string("${KIPRJMOD}/../parts/"), std::string("${KIPRJMOD}/../../library/parts/")}) {
+        if (raw.rfind(prefix, 0) == 0) return (*parts_dir / raw.substr(prefix.size())).lexically_normal().string();
+    }
+    return raw;
+}
 fs::path stage_board(const fs::path& input,const fs::path& dir,const fs::path& project) {
     if (!fs::is_regular_file(input)) throw RenderError("PCB not found: "+input.string());
     const auto source=fs::absolute(input); const auto copy=dir/source.filename();
+    const auto parts_dir=resolve_parts_model_dir(project);
     auto text=read(source);
-    // Plain relative model names also resolve against the original project,
-    // not against staging. Variable-bearing paths are resolved by KiCad -D.
     static const std::regex model(R"rx(\(model\s+"([^"]*)")rx");
     std::string rewritten; std::size_t last=0;
     for (std::sregex_iterator it(text.begin(),text.end(),model),end;it!=end;++it) {
         const auto& m=*it; const auto raw=m[1].str(); const auto pos=static_cast<std::size_t>(m.position(1));
         rewritten+=text.substr(last,pos-last);
-        if (!raw.empty()&&raw.find('$')==raw.npos&&!fs::path(raw).is_absolute()) {
+        const std::string mapped=rewrite_parts_model_ref(raw,parts_dir);
+        if (mapped!=raw) {
+            auto absolute=mapped; replace(absolute,"\\","\\\\"); replace(absolute,"\"","\\\""); rewritten+=absolute;
+        } else if (!raw.empty()&&raw.find('$')==raw.npos&&!fs::path(raw).is_absolute()) {
             auto absolute=(project/raw).lexically_normal().string(); replace(absolute,"\\","\\\\"); replace(absolute,"\"","\\\""); rewritten+=absolute;
         } else rewritten+=raw;
         last=pos+raw.size();
@@ -91,9 +118,10 @@ fs::path model_directory(const Render3dOptions& o) {
 }
 void required_models(const fs::path& pcb,const fs::path& project,const fs::path& md,int version,bool step) {
     const auto text=read(pcb); static const std::regex model(R"rx(\(model\s+"([^"]*)")rx");
+    const auto parts_dir=resolve_parts_model_dir(project);
     std::vector<std::string> problems; std::set<fs::path> checked;
     for (std::sregex_iterator it(text.begin(),text.end(),model),end;it!=end;++it) {
-        auto raw=(*it)[1].str(); replace(raw,"${KIPRJMOD}",project.string());
+        auto raw=rewrite_parts_model_ref((*it)[1].str(),parts_dir); replace(raw,"${KIPRJMOD}",project.string());
         replace(raw,"${KICAD"+std::to_string(version)+"_3DMODEL_DIR}",md.string()); replace(raw,"${KISYS3DMOD}",md.string());
         if (raw.find('$')!=raw.npos) { problems.push_back("unresolved required 3D asset variable: "+raw); continue; }
         auto p=fs::path(raw); if (!p.is_absolute()) p=project/p;
@@ -118,12 +146,12 @@ void required_models(const fs::path& pcb,const fs::path& project,const fs::path&
 std::vector<std::string> variables(const fs::path& project,const fs::path& md,int version) {
     return {"-D","KICAD"+std::to_string(version)+"_3DMODEL_DIR="+md.string(),"-D","KIPRJMOD="+project.string()};
 }
-}
-std::pair<double,double> PageRaster::mm_to_px(double x,double y) const {
-    if (!(page_w_mm>0&&page_h_mm>0)) throw RenderError("page physical dimensions must be positive");
-    return {x*(width_px/page_w_mm),y*(height_px/page_h_mm)};
-}
-PageRaster render_pdf_to_png(const fs::path& pdf,const fs::path& png,int dpi) {
+struct RasterizedPage {
+    poppler::image image;
+    int width = 0, height = 0;
+    double w_pt = 0, h_pt = 0;
+};
+RasterizedPage rasterize_pdf_page(const fs::path& pdf, int dpi) {
     if (dpi<1||dpi>2400) throw RenderError("render DPI must be in [1,2400]");
     if (!fs::is_regular_file(pdf)) throw RenderError("PDF not found: "+pdf.string());
     if (!poppler::page_renderer::can_render()) throw RenderError("installed Poppler has no native raster backend");
@@ -138,10 +166,174 @@ PageRaster render_pdf_to_png(const fs::path& pdf,const fs::path& png,int dpi) {
     renderer.set_render_hints(poppler::page_renderer::antialiasing|poppler::page_renderer::text_antialiasing);
     const auto im=renderer.render_page(page.get(),dpi,dpi,0,0,width,height);
     if (!im.is_valid()||im.width()!=width||im.height()!=height) throw RenderError("Poppler native page rendering failed");
+    return {im, width, height, w, h};
+}
+std::string sexpr_text(const Sexpr& node) {
+    if (const auto* s = std::get_if<std::string>(&node.v)) return *s;
+    if (const auto* sym = std::get_if<Sexpr::Sym>(&node.v)) return sym->name;
+    return {};
+}
+bool is_copper_layer_name(const std::string& layer) {
+    return layer.size() > 3 && layer.compare(layer.size() - 3, 3, ".Cu") == 0;
+}
+struct CopperLayerInfo {
+    int id = 0;
+    std::size_t seq = 0;
+    std::string layer;
+    std::string kind;
+};
+std::vector<CopperLayerInfo> parse_copper_layers(const fs::path& pcb) {
+    const auto root = sexpr_loads(read(pcb));
+    const auto* root_list = std::get_if<SexprList>(&root.v);
+    if (!root_list || root_list->empty() || sexpr_text(root_list->front()) != "kicad_pcb") {
+        throw RenderError("invalid KiCad PCB file: " + pcb.string());
+    }
+    const SexprList* layers_list = nullptr;
+    for (std::size_t i = 1; i < root_list->size(); ++i) {
+        const auto* child = std::get_if<SexprList>(&(*root_list)[i].v);
+        if (child && !child->empty() && sexpr_text(child->front()) == "layers") {
+            layers_list = child;
+            break;
+        }
+    }
+    if (!layers_list) throw RenderError("PCB missing (layers ...) section: " + pcb.string());
+    std::vector<CopperLayerInfo> copper;
+    for (std::size_t i = 1; i < layers_list->size(); ++i) {
+        const auto* entry = std::get_if<SexprList>(&(*layers_list)[i].v);
+        if (!entry || entry->size() < 3) continue;
+        const auto* id_num = std::get_if<double>(&(*entry)[0].v);
+        if (!id_num || !std::isfinite(*id_num)) continue;
+        const std::string layer = sexpr_text((*entry)[1]);
+        const std::string kind = sexpr_text((*entry)[2]);
+        if (!is_copper_layer_name(layer)) continue;
+        copper.push_back({static_cast<int>(*id_num), copper.size(), layer, kind});
+    }
+    if (copper.empty()) throw RenderError("no copper layers found in PCB: " + pcb.string());
+    std::sort(copper.begin(), copper.end(), [](const CopperLayerInfo& a, const CopperLayerInfo& b) {
+        return a.id != b.id ? a.id < b.id : a.seq < b.seq;
+    });
+    return copper;
+}
+std::string sanitize_layer_filename(std::string layer) {
+    for (char& ch : layer) {
+        if (ch == '.') ch = '_';
+    }
+    return layer;
+}
+std::string two_digit_index(std::size_t index) {
+    return index < 10 ? "0" + std::to_string(index) : std::to_string(index);
+}
+struct LayerRenderJob {
+    std::string name;
+    std::vector<std::string> layers;
+};
+std::vector<LayerRenderJob> build_layer_jobs(const std::vector<CopperLayerInfo>& copper) {
+    std::vector<LayerRenderJob> jobs;
+    std::vector<std::string> all_cu, signal_cu, power_cu;
+    for (std::size_t i = 0; i < copper.size(); ++i) {
+        const auto& info = copper[i];
+        const std::string filename = "layer_" + two_digit_index(i + 1) + "_" + sanitize_layer_filename(info.layer) + ".png";
+        jobs.push_back({filename, {info.layer, "Edge.Cuts"}});
+        all_cu.push_back(info.layer);
+        if (info.kind == "signal") signal_cu.push_back(info.layer);
+        else if (info.kind == "power") power_cu.push_back(info.layer);
+    }
+    all_cu.push_back("Edge.Cuts");
+    jobs.push_back({"all_layers_combined.png", std::move(all_cu)});
+    if (signal_cu.size() >= 2) {
+        signal_cu.push_back("Edge.Cuts");
+        jobs.push_back({"all_signal_layers.png", std::move(signal_cu)});
+    }
+    if (!power_cu.empty()) {
+        power_cu.push_back("Edge.Cuts");
+        jobs.push_back({"all_power_layers.png", std::move(power_cu)});
+    }
+    return jobs;
+}
+struct PixelBounds {
+    int x0 = 0, y0 = 0, width = 0, height = 0;
+};
+PixelBounds content_bounds(const poppler::image& im, bool crop_margins, int margin_px) {
+    const int w = im.width(), h = im.height();
+    if (!crop_margins) return {0, 0, w, h};
+    if (im.format() != poppler::image::format_rgb24 || !im.const_data() || im.bytes_per_row() < w * 3) {
+        throw RenderError("unexpected Poppler image format");
+    }
+    int min_x = w, min_y = h, max_x = -1, max_y = -1;
+    const auto* base = reinterpret_cast<const unsigned char*>(im.const_data());
+    const std::size_t stride = static_cast<std::size_t>(im.bytes_per_row());
+    for (int y = 0; y < h; ++y) {
+        const unsigned char* row = base + static_cast<std::size_t>(y) * stride;
+        for (int x = 0; x < w; ++x) {
+            const unsigned char r = row[x * 3];
+            const unsigned char g = row[x * 3 + 1];
+            const unsigned char b = row[x * 3 + 2];
+            if (r < 252 || g < 252 || b < 252) {
+                min_x = std::min(min_x, x);
+                min_y = std::min(min_y, y);
+                max_x = std::max(max_x, x);
+                max_y = std::max(max_y, y);
+            }
+        }
+    }
+    if (max_x < min_x || max_y < min_y) return {0, 0, w, h};
+    const int pad = std::max(0, margin_px);
+    const int x0 = std::max(0, min_x - pad);
+    const int y0 = std::max(0, min_y - pad);
+    const int x1 = std::min(w, max_x + 1 + pad);
+    const int y1 = std::min(h, max_y + 1 + pad);
+    return {x0, y0, x1 - x0, y1 - y0};
+}
+void write_cropped_rgb_png(const poppler::image& im, const PixelBounds& bounds, const fs::path& png_path) {
+    if (im.format() != poppler::image::format_rgb24 || !im.const_data() || im.bytes_per_row() < im.width() * 3) {
+        throw RenderError("unexpected Poppler image format");
+    }
+    dimensions(bounds.width, bounds.height);
+    png_image out{};
+    out.version = PNG_IMAGE_VERSION;
+    out.width = static_cast<png_uint_32>(bounds.width);
+    out.height = static_cast<png_uint_32>(bounds.height);
+    out.format = PNG_FORMAT_RGB;
+    struct Free { png_image& image; ~Free() { png_image_free(&image); } } guard{out};
+    const unsigned char* base = reinterpret_cast<const unsigned char*>(im.const_data())
+                              + static_cast<std::size_t>(bounds.y0) * static_cast<std::size_t>(im.bytes_per_row())
+                              + static_cast<std::size_t>(bounds.x0) * 3;
+    if (!png_image_write_to_file(&out, png_path.c_str(), 0, base, static_cast<png_int_32>(im.bytes_per_row()), nullptr)) {
+        throw RenderError("libpng PNG write failed: " + std::string(out.message));
+    }
+    validate_png(png_path, bounds.width, bounds.height, true);
+}
+LayerRenderImage render_single_layer_job(const std::string& exe, const fs::path& abs_pcb,
+                                         const fs::path& tmp_dir, const fs::path& out_directory,
+                                         const LayerRenderJob& job, const LayerRenderOptions& options) {
+    const std::string csv = render_models_detail::join(job.layers, ",");
+    const fs::path tmp_pdf = tmp_dir / (job.name + ".pdf");
+    const fs::path tmp_png = tmp_dir / job.name;
+    const std::vector<std::string> command{
+        exe, "pcb", "export", "pdf", "--layers", csv, "--mode-single", "-o", tmp_pdf.string(), abs_pcb.string()
+    };
+    const auto r = run_process(command, options.timeout);
+    if (r.exit_code != 0 || !fs::is_regular_file(tmp_pdf)) {
+        throw RenderError("kicad-cli pcb export pdf failed: " + diagnostic(r));
+    }
+    const auto raster = rasterize_pdf_page(tmp_pdf, options.dpi);
+    const auto bounds = content_bounds(raster.image, options.crop_margins, options.margin_px);
+    write_cropped_rgb_png(raster.image, bounds, tmp_png);
+    const fs::path dest = out_directory / job.name;
+    write(dest, read(tmp_png));
+    return {job.name, job.layers, dest, bounds.width, bounds.height};
+}
+}
+std::pair<double,double> PageRaster::mm_to_px(double x,double y) const {
+    if (!(page_w_mm>0&&page_h_mm>0)) throw RenderError("page physical dimensions must be positive");
+    return {x*(width_px/page_w_mm),y*(height_px/page_h_mm)};
+}
+PageRaster render_pdf_to_png(const fs::path& pdf,const fs::path& png,int dpi) {
+    const auto raster = rasterize_pdf_page(pdf, dpi);
     Temp temp; const auto output=temp.path/"page.png";
-    if (!im.save(output.string(),"png",dpi)) throw RenderError("Poppler PNG encoding failed");
-    validate_png(output,width,height); write(png,read(output));
-    return {png,width,height,w/72*25.4,h/72*25.4,static_cast<double>(dpi)};
+    if (!raster.image.save(output.string(),"png",dpi)) throw RenderError("Poppler PNG encoding failed");
+    validate_png(output,raster.width,raster.height); write(png,read(output));
+    return {png,raster.width,raster.height,raster.w_pt/72*25.4,raster.h_pt/72*25.4,static_cast<double>(dpi)};
 }
 PageRaster render_sheet_to_png(const fs::path& schematic,const fs::path& png,int dpi,const NativeRenderOptions& o) {
     if (dpi<1||dpi>2400) throw RenderError("render DPI must be in [1,2400]");
@@ -197,5 +389,38 @@ void export_board_step(const fs::path& pcb,const fs::path& output,const Render3d
     std::string log=r.stdout_text+r.stderr_text; std::transform(log.begin(),log.end(),log.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
     if (log.find("error")!=log.npos||log.find("could not")!=log.npos||log.find("unable to")!=log.npos||log.find("not found")!=log.npos) throw RenderError("KiCad STEP model diagnostic: "+log);
     write(output,text);
+}
+std::string LayerRenderResult::summary() const {
+    std::vector<std::string> paths;
+    for (const auto& p : written) paths.push_back(p.string());
+    if (failures.empty()) {
+        return written.empty() ? std::string{} : "LAYER RENDERS: " + std::to_string(written.size()) + " image(s) -> " + render_models_detail::join(paths, ", ");
+    }
+    std::vector<std::string> errors;
+    for (const auto& f : failures) errors.push_back(f.name + ": " + f.diagnostic);
+    return "LAYER RENDERS: " + std::to_string(written.size()) + " image(s), " + std::to_string(failures.size()) + " failure(s) (" + render_models_detail::join(errors, "; ") + ")";
+}
+LayerRenderResult render_board_layers(const fs::path& pcb, const fs::path& out_directory, const LayerRenderOptions& options) {
+    if (options.dpi < 1 || options.dpi > 2400) throw RenderError("render DPI must be in [1,2400]");
+    if (options.margin_px < 0 || options.margin_px > 4096) throw RenderError("render margin_px must be in [0,4096]");
+    if (!fs::is_regular_file(pcb)) throw RenderError("PCB not found: " + pcb.string());
+    if (!poppler::page_renderer::can_render()) throw RenderError("installed Poppler has no native raster backend");
+    const auto exe = cli(options);
+    const auto copper = parse_copper_layers(pcb);
+    const auto jobs = build_layer_jobs(copper);
+    fs::create_directories(out_directory);
+    Temp temp;
+    const fs::path abs_pcb = fs::absolute(pcb);
+    LayerRenderResult result;
+    for (const auto& job : jobs) {
+        try {
+            auto image = render_single_layer_job(exe, abs_pcb, temp.path, out_directory, job, options);
+            result.written.push_back(image.path);
+            result.images.push_back(std::move(image));
+        } catch (const std::exception& e) {
+            result.failures.push_back({job.name, e.what()});
+        }
+    }
+    return result;
 }
 }
