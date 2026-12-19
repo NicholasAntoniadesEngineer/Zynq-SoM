@@ -135,10 +135,13 @@ set_source_files_properties(src/cli/experiment_observers.cpp src/cli/experiment_
 target_sources(schgen_core PRIVATE src/catalog/part_import.cpp src/catalog/part_import_symbol.cpp
     src/catalog/part_import_footprint.cpp src/catalog/part_import_io.cpp src/cli/part_import_cli.cpp src/catalog/footprint_courtyard.cpp)
 target_sources(schgen_core PRIVATE
-    src/audit/board_pipeline.cpp src/schematic/board_entry.cpp src/audit/board_pipeline_authoring.cpp src/audit/board_pipeline_audits.cpp
+    src/audit/board_pipeline.cpp src/audit/board_build_metrics.cpp src/schematic/board_entry.cpp src/audit/board_pipeline_authoring.cpp src/audit/board_pipeline_audits.cpp
     src/audit/board_pipeline_cc.cpp src/audit/board_pipeline_checks.cpp src/audit/board_pipeline_coverage.cpp
     src/audit/board_pipeline_documents.cpp src/audit/board_pipeline_golden.cpp
-    src/audit/board_pipeline_pcb.cpp src/audit/board_pipeline_schematic.cpp)
+    src/audit/board_pipeline_pcb.cpp src/audit/board_pipeline_schematic.cpp
+    src/cli/guide_cli.cpp)
+set_source_files_properties(src/audit/board_build_metrics.cpp src/cli/guide_cli.cpp
+    PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
 target_sources(schgen_core PRIVATE src/placement/compose_repair_json.cpp src/placement/compose_repair_edits.cpp
     src/placement/compose_repair_measure.cpp src/placement/compose_repair_driver.cpp)
 set_source_files_properties(src/placement/compose_repair_json.cpp src/placement/compose_repair_edits.cpp

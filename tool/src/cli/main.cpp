@@ -18,6 +18,7 @@
 #include "schgen/part_import.hpp"
 #include "schgen/footprint_courtyard.hpp"
 #include "schgen/assembly_refresh.hpp"
+#include "schgen/guide_cli.hpp"
 #include "schgen/selftest_full.hpp"
 
 #include <iostream>
@@ -35,6 +36,7 @@ int main(int argc, char** argv) {
         if (argc == 2 && std::string(argv[1]) == "tools") {
             std::cout << "usage: schgen <command>\n"
                          "  self-check\n"
+                         "  guide (print offline AI & human workflow guide)\n"
                          "  check --tests-dir BUILD [--repo ROOT] [--project NAME_OR_PATH] [-o DIRECTORY]\n"
                          "  floorplan [--project NAME] [--export] [-o DIRECTORY]\n"
                          "  compose [--project NAME] [--measure | --repair [--dry-run]] [--allow-intent NAME:FROM->TO]\n"
@@ -95,6 +97,7 @@ int main(int argc, char** argv) {
         if (const auto status = schgen::run_layout_command(argc, argv)) return *status;
         if (const auto status = schgen::route::run_route_command(argc, argv)) return *status;
         if (const auto status = schgen::rules::run_rules_command(argc, argv)) return *status;
+        if (const auto status = schgen::run_guide_command(argc, argv)) return *status;
         if (const auto status = schgen::run_part_import_command(argc, argv)) return *status;
         if (const auto status = schgen::courtyard::run_part_courtyard_command(argc, argv)) return *status;
         if (const auto status = schgen::run_assembly_refresh_command(argc, argv)) return *status;

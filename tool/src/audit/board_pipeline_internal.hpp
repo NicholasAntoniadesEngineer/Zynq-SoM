@@ -10,6 +10,7 @@
 #include "schgen/project_outputs.hpp"
 #include "schgen/board_power.hpp"
 #include <list>
+#include <chrono>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -74,6 +75,7 @@ struct Context {
     std::list<RoutedTrial> routed_trials;
     std::size_t route_threads = 1;
     ExecutionTimings* timing = nullptr;
+    std::chrono::steady_clock::time_point started_at = std::chrono::steady_clock::now();
     Context(const ProjectPaths&, const BoardPipelineOptions&);
     const SheetRoles& require_roles() const { if(!roles) throw ProjectError("sheet roles unavailable; the inputs stage did not run"); return *roles; }
     const PowerPolicy& require_power_policy() const { if(!power_policy) throw ProjectError("board power policy unavailable; the inputs stage did not run"); return *power_policy; }

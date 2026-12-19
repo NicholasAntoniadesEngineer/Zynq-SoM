@@ -295,6 +295,7 @@ std::string run_usage() {
            "usage: schgen study layers [BOARD ...] [--config FILE] [--stackups NAME,NAME,...]\n"
            "  Builds the same boards once per stack-up into <output>/study/ and writes one comparison per board.\n"
            "  The stack-ups come from --stackups, or from 'study.stackups' in schgen.json.\n"
+           "  schgen guide    prints the offline AI & human workflow guide.\n"
            "  schgen tools    lists the individual commands used for diagnosis.\n";
 }
 

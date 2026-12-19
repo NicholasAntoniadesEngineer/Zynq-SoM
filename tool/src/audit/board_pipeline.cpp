@@ -1,4 +1,5 @@
 #include "board_pipeline_internal.hpp"
+#include "board_build_metrics_internal.hpp"
 #include "schgen/board_check.hpp"
 #include "schgen/board_entry.hpp"
 #include "schgen/run_config.hpp"
@@ -178,6 +179,7 @@ BoardPipelineResult run_board_pipeline(const ProjectPaths& p,const BoardPipeline
     c.report("build_ledger.txt",c.result.ledger);
     pipeline.finish();c.result.timing_seconds=std::move(timing_rows);
     publish_final_reports(c);
+    write_build_metrics(c);
     return std::move(c.result);
 }
 }
