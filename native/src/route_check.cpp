@@ -956,7 +956,92 @@ CheckReport verify(const Board& board, const std::vector<Item>& copper) {
             }
         }
     }
+    if (!board.pairs.empty()) {
+        std::map<int, std::vector<const Item*>> vias_by_net;
+        for (const Entry& entry : entries) {
+            const Item& item = *entry.item;
+            if (item.kind == ItemKind::via && item.net != no_net)
+                vias_by_net[item.net].push_back(&item);
+        }
+        const double max_reach = constants::pair_via_symmetry_reach.value;
+        const auto check_side = [&](const std::vector<const Item*>& side, const std::vector<const Item*>& partner,
+                                    int side_net, int partner_net) {
+            for (const Item* via_item : side) {
+                const Point pt = via_item->shape.core[0];
+                double best_dist = std::numeric_limits<double>::infinity();
+                for (const Item* other : partner)
+                    best_dist = std::min(best_dist, length_of(pt, other->shape.core[0]));
+                if (best_dist > max_reach) {
+                    std::ostringstream line;
+                    line << std::fixed << std::setprecision(2)
+                         << net_name(board, side_net) << " via at (" << layout::to_mm(pt.x) << ", "
+                         << layout::to_mm(pt.y) << ") mm has no " << net_name(board, partner_net)
+                         << " partner via within " << (max_reach / layout::constants::nano_scale.value)
+                         << " mm (nearest " << (best_dist / layout::constants::nano_scale.value) << " mm)";
+                    report.pair_asymmetry.push_back(line.str());
+                }
+            }
+        };
+        for (const auto& [net_a, net_b] : board.pairs) {
+            const auto it_a = vias_by_net.find(net_a);
+            const auto it_b = vias_by_net.find(net_b);
+            const std::vector<const Item*> empty_vias;
+            const std::vector<const Item*>& vias_a = it_a == vias_by_net.end() ? empty_vias : it_a->second;
+            const std::vector<const Item*>& vias_b = it_b == vias_by_net.end() ? empty_vias : it_b->second;
+            if (vias_a.size() != vias_b.size()) {
+                report.pair_asymmetry.push_back(
+                    net_name(board, net_a) + " (" + std::to_string(vias_a.size()) + " vias) and " +
+                    net_name(board, net_b) + " (" + std::to_string(vias_b.size()) +
+                    " vias) have mismatched transition via counts");
+            } else if (!vias_a.empty()) {
+                check_side(vias_a, vias_b, net_a, net_b);
+                check_side(vias_b, vias_a, net_b, net_a);
+            }
+        }
+    }
     return report;
+}
+
+std::string scorecard_json(const CheckReport& report) {
+    struct RuleEntry {
+        const char* name;
+        const char* status;
+        std::size_t count;
+    };
+    const auto hard = [](std::size_t n) { return n == 0 ? "PASS" : "FAIL"; };
+    const auto warn = [](std::size_t n) { return n == 0 ? "PASS" : "WARN"; };
+    const std::array<RuleEntry, 14> rules{{
+        {"shorts", hard(report.shorts.size()), report.shorts.size()},
+        {"clearances", hard(report.clearances.size()), report.clearances.size()},
+        {"holes", hard(report.holes.size()), report.holes.size()},
+        {"edges", hard(report.edges.size()), report.edges.size()},
+        {"keepouts", hard(report.keepouts.size()), report.keepouts.size()},
+        {"opens", hard(report.opens.size()), report.opens.size()},
+        {"strays", hard(report.strays.size()), report.strays.size()},
+        {"splits", hard(report.splits.size()), report.splits.size()},
+        {"ampacity", hard(report.starved.size()), report.starved.size()},
+        {"kelvin_senses", hard(report.taps.size()), report.taps.size()},
+        {"pours", hard(report.pours.size()), report.pours.size()},
+        {"via_in_pad", (report.capped || report.padded.empty()) ? "PASS" : "FAIL", report.padded.size()},
+        {"bus_skews", warn(report.bus_skews.size()), report.bus_skews.size()},
+        {"pair_via_symmetry", warn(report.pair_asymmetry.size()), report.pair_asymmetry.size()},
+    }};
+    std::ostringstream out;
+    out << "{\n"
+        << "  \"pass\": " << (report.ok() ? "true" : "false") << ",\n"
+        << "  \"faults\": " << report.faults() << ",\n"
+        << "  \"items\": " << report.items << ",\n"
+        << "  \"nets\": " << report.nets << ",\n"
+        << "  \"joined\": " << report.joined << ",\n"
+        << "  \"capped\": " << (report.capped ? "true" : "false") << ",\n"
+        << "  \"rules\": {\n";
+    for (std::size_t idx = 0; idx < rules.size(); ++idx) {
+        const RuleEntry& rule = rules[idx];
+        out << "    \"" << rule.name << "\": {\"status\": \"" << rule.status << "\", \"count\": " << rule.count << "}"
+            << (idx + 1 < rules.size() ? "," : "") << "\n";
+    }
+    out << "  }\n}\n";
+    return out.str();
 }
 
 std::string CheckReport::summary() const {
@@ -979,6 +1064,7 @@ std::string CheckReport::summary() const {
     section(capped ? "vias standing in a pad of their own net, which the fabricator fills and caps" : "vias standing in a pad of their own net, where the fabricator does not fill and cap them",
             padded);
     if (!bus_skews.empty()) section("bus match groups exceeding their skew tolerance", bus_skews);
+    if (!pair_asymmetry.empty()) section("pair via asymmetry", pair_asymmetry);
     return out;
 }
 

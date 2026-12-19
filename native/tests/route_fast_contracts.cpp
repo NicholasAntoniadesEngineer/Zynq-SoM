@@ -5544,6 +5544,212 @@ void isolation_bridge_corridor_moat_synthesized() {
     }
 }
 
+void crystal_quiet_zone_keepout_contracts() {
+    using namespace fixture;
+    const std::string pro_text = R"({
+      "board": {"design_settings": {"rules": {"min_copper_edge_clearance": 0.3, "min_hole_clearance": 0.2, "min_hole_to_hole": 0.4, "min_track_width": 0.1}}},
+      "net_settings": {"classes": [{"name": "Default", "track_width": 0.15, "clearance": 0.15, "via_diameter": 0.45, "via_drill": 0.3}]}
+    })";
+    const std::string pcb_unshielded = R"((kicad_pcb
+      (layers
+        (0 "F.Cu" signal)
+        (1 "In1.Cu" signal)
+        (2 "In2.Cu" power)
+        (31 "B.Cu" signal)
+        (44 "Edge.Cuts" user))
+      (setup
+        (stackup
+          (layer "F.Cu" (thickness 0.035))
+          (layer "dielectric 1" (thickness 0.1))
+          (layer "In1.Cu" (thickness 0.0175))
+          (layer "dielectric 2" (thickness 0.2))
+          (layer "In2.Cu" (thickness 0.0175))
+          (layer "dielectric 3" (thickness 0.1))
+          (layer "B.Cu" (thickness 0.035))))
+      (net 0 "")
+      (net 1 "GND")
+      (net 2 "XTAL_IN")
+      (net 3 "XTAL_OUT")
+      (net 4 "SIG_AGG")
+      (gr_rect (start 0 0) (end 30 20) (layer "Edge.Cuts"))
+      (zone (net 1) (net_name "GND") (layers "In2.Cu") (priority 0)
+        (connect_pads (clearance 0.2)) (min_thickness 0.2)
+        (fill (thermal_gap 0.3) (thermal_bridge_width 0.3))
+        (polygon (pts (xy 0.5 0.5) (xy 29.5 0.5) (xy 29.5 19.5) (xy 0.5 19.5))))
+      (footprint "Timing:Crystal_SMD_3225" (layer "F.Cu") (at 10 10)
+        (tags "Crystals")
+        (property "Reference" "Q99")
+        (fp_rect (start -1.6 -1.25) (end 1.6 1.25) (layer "F.Fab"))
+        (pad "1" smd rect (at -1.1 0.8) (size 0.9 0.8) (layers "F.Cu" "F.Mask") (net 2 "XTAL_IN"))
+        (pad "2" smd rect (at 1.1 0.8) (size 0.9 0.8) (layers "F.Cu" "F.Mask") (net 1 "GND"))
+        (pad "3" smd rect (at 1.1 -0.8) (size 0.9 0.8) (layers "F.Cu" "F.Mask") (net 3 "XTAL_OUT"))
+        (pad "4" smd rect (at -1.1 -0.8) (size 0.9 0.8) (layers "F.Cu" "F.Mask") (net 1 "GND")))
+      (footprint "Timing:Resonator_2Pin" (layer "B.Cu") (at 22 10)
+        (descr "Ceramic Resonator SMD 2-pad")
+        (property "Reference" "U88")
+        (fp_rect (start -1.5 -1.0) (end 1.5 1.0) (layer "B.Fab"))
+        (pad "1" smd rect (at -1.0 0) (size 0.8 1.2) (layers "B.Cu" "B.Mask") (net 2 "XTAL_IN"))
+        (pad "2" smd rect (at 1.0 0) (size 0.8 1.2) (layers "B.Cu" "B.Mask") (net 3 "XTAL_OUT")))
+    ))";
+    const Board board = board_from_pcb(schgen::sexpr_loads(pcb_unshielded), schgen::parse_json_text(pro_text));
+    const auto has_ko = [&](const std::string& owner) {
+        return std::any_of(board.fixed.begin(), board.fixed.end(),
+                           [&](const Item& it) { return it.kind == ItemKind::keepout && it.owner == owner; });
+    };
+    require(has_ko("crystal_body_keepout_Q99"), "F.Cu SMD crystal with Crystals tag must get same-face keepout regardless of refdes");
+    require(has_ko("crystal_body_keepout_Q99_In1.Cu"), "crystal must get adjacent signal-layer keepout when In1.Cu is not a plane");
+    require(board.iso_allows("crystal_body_keepout_Q99", 0), "crystal keepout must allow crystal GND pad net");
+    require(board.iso_allows("crystal_body_keepout_Q99", 1), "crystal keepout must allow XTAL_IN");
+    require(board.iso_allows("crystal_body_keepout_Q99", 2), "crystal keepout must allow XTAL_OUT");
+    require(!board.iso_allows("crystal_body_keepout_Q99", 3), "crystal keepout must block unrelated SIG_AGG");
+    require(board.iso_allows("crystal_body_keepout_Q99_In1.Cu", 1), "adjacent crystal keepout must allow XTAL_IN");
+    require(!board.iso_allows("crystal_body_keepout_Q99_In1.Cu", 3), "adjacent crystal keepout must block unrelated SIG_AGG");
+    require(has_ko("crystal_body_keepout_U88"), "B.Cu resonator with Resonator descr must get same-face keepout");
+    require(!has_ko("crystal_body_keepout_U88_In2.Cu"), "resonator adjacent to plane In2.Cu must NOT get adjacent-layer keepout");
+    require(board.iso_allows("crystal_body_keepout_U88", 1) && board.iso_allows("crystal_body_keepout_U88", 2),
+            "resonator keepout must allow its own nets");
+    require(!board.iso_allows("crystal_body_keepout_U88", 0) && !board.iso_allows("crystal_body_keepout_U88", 3),
+            "resonator keepout must block unrelated GND and SIG_AGG");
+    const World world(board);
+    require(world.conflict(track(board, 3, 0, {9 * unit, 10 * unit}, {11 * unit, 10 * unit})).has_value(),
+            "foreign SIG_AGG trace under crystal on F.Cu must conflict");
+    require(world.conflict(track(board, 3, 1, {9 * unit, 10 * unit}, {11 * unit, 10 * unit})).has_value(),
+            "foreign SIG_AGG trace under crystal on unshielded In1.Cu must conflict");
+    require(!world.conflict(track(board, 1, 1, {9 * unit, 10 * unit}, {11 * unit, 10 * unit})).has_value(),
+            "own XTAL_IN trace under crystal on In1.Cu must be permitted");
+
+    const std::string pcb_shielded = R"((kicad_pcb
+      (layers
+        (0 "F.Cu" signal)
+        (1 "In1.Cu" power)
+        (2 "In2.Cu" signal)
+        (31 "B.Cu" signal)
+        (44 "Edge.Cuts" user))
+      (net 0 "")
+      (net 1 "GND")
+      (net 2 "XTAL_IN")
+      (net 3 "XTAL_OUT")
+      (gr_rect (start 0 0) (end 30 20) (layer "Edge.Cuts"))
+      (zone (net 1) (net_name "GND") (layers "In1.Cu") (priority 0)
+        (connect_pads (clearance 0.2)) (min_thickness 0.2)
+        (fill (thermal_gap 0.3) (thermal_bridge_width 0.3))
+        (polygon (pts (xy 0.5 0.5) (xy 29.5 0.5) (xy 29.5 19.5) (xy 0.5 19.5))))
+      (footprint "Timing:Crystal_SMD_3225" (layer "F.Cu") (at 10 10)
+        (tags "Crystals")
+        (property "Reference" "Q99")
+        (pad "1" smd rect (at -1.1 0) (size 0.9 0.8) (layers "F.Cu" "F.Mask") (net 2 "XTAL_IN"))
+        (pad "2" smd rect (at 1.1 0) (size 0.9 0.8) (layers "F.Cu" "F.Mask") (net 3 "XTAL_OUT")))
+    ))";
+    const Board shielded = board_from_pcb(schgen::sexpr_loads(pcb_shielded), schgen::parse_json_text(pro_text));
+    const auto has_shielded_ko = [&](const std::string& owner) {
+        return std::any_of(shielded.fixed.begin(), shielded.fixed.end(),
+                           [&](const Item& it) { return it.kind == ItemKind::keepout && it.owner == owner; });
+    };
+    require(has_shielded_ko("crystal_body_keepout_Q99"), "shielded crystal must still get same-face keepout");
+    require(!has_shielded_ko("crystal_body_keepout_Q99_In1.Cu"), "crystal shielded by GND plane on In1.Cu must NOT get In1.Cu keepout");
+}
+
+void diff_pair_via_symmetry_and_scorecard_json_contracts() {
+    using namespace fixture;
+    const int gnd = 0, dp_p = 1, dp_n = 2;
+    const std::size_t rear = four_layers - 1;
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"In1.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0},
+        {"DIFF", pair_width, clearance, 0, pair_width, pair_gap},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.references = {gnd};
+    board.nets = {{"GND", 0}, {"DP_P", 1}, {"DP_N", 1}};
+    board.pairs.insert({dp_p, dp_n});
+
+    const Point p_src{4 * unit, 6 * unit}, p_dst{20 * unit, 6 * unit};
+    const Point n_src{4 * unit, 7 * unit}, n_dst{20 * unit, 7 * unit};
+    board.fixed.push_back(rect_pad(dp_p, p_src, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(dp_p, p_dst, pad_half, pad_half, "J1.1", 0));
+    board.fixed.push_back(rect_pad(dp_n, n_src, pad_half, pad_half, "U1.2", 0));
+    board.fixed.push_back(rect_pad(dp_n, n_dst, pad_half, pad_half, "J1.2", 0));
+    board.validate();
+
+    const Point p_v1{8 * unit, 6 * unit}, p_v2{14 * unit, 6 * unit};
+    const Point n_v1{8 * unit, 7 * unit}, n_v2{14 * unit, 7 * unit};
+    const std::vector<Item> sym_copper{
+        track(board, dp_p, 0, p_src, p_v1), via(board, dp_p, p_v1),
+        track(board, dp_p, rear, p_v1, p_v2), via(board, dp_p, p_v2), track(board, dp_p, 0, p_v2, p_dst),
+        track(board, dp_n, 0, n_src, n_v1), via(board, dp_n, n_v1),
+        track(board, dp_n, rear, n_v1, n_v2), via(board, dp_n, n_v2), track(board, dp_n, 0, n_v2, n_dst),
+    };
+    const CheckReport sym_check = verify(board, sym_copper);
+    require(sym_check.ok(), "symmetric diff pair transitions must pass verify: " + fault_summary(sym_check));
+    require(sym_check.pair_asymmetry.empty(), "symmetric P/N vias within 2.5 mm must report zero pair_asymmetry");
+    const schgen::JsonNode sym_json = schgen::parse_json_text(scorecard_json(sym_check));
+    const schgen::JsonNode* sym_rules = schgen::object_field(sym_json, "rules");
+    require(sym_rules != nullptr, "scorecard_json must include rules object");
+    require(schgen::object_field(sym_json, "pass")->bool_value, "scorecard pass must be true on clean board");
+    require(schgen::object_field(sym_json, "faults")->number_value == 0, "scorecard faults must be 0 on clean board");
+    const schgen::JsonNode* sym_rule = schgen::object_field(*sym_rules, "pair_via_symmetry");
+    require(sym_rule != nullptr && schgen::object_field(*sym_rule, "status")->string_value == "PASS" &&
+            schgen::object_field(*sym_rule, "count")->number_value == 0,
+            "pair_via_symmetry rule must be PASS with count 0 for symmetric vias");
+
+    const std::vector<Item> mismatch_copper{
+        track(board, dp_p, 0, p_src, p_v1), via(board, dp_p, p_v1),
+        track(board, dp_p, rear, p_v1, p_v2), via(board, dp_p, p_v2), track(board, dp_p, 0, p_v2, p_dst),
+        track(board, dp_n, 0, n_src, n_dst),
+    };
+    const CheckReport mismatch_check = verify(board, mismatch_copper);
+    require(mismatch_check.ok(), "mismatched via count is advisory and must keep CheckReport::ok() true");
+    require(mismatch_check.pair_asymmetry.size() == 1, "mismatched via counts must flag pair_asymmetry");
+    require(mismatch_check.summary().find("pair via asymmetry:") != std::string::npos,
+            "CheckReport::summary() must print pair via asymmetry section when non-empty");
+    const schgen::JsonNode mismatch_json = schgen::parse_json_text(scorecard_json(mismatch_check));
+    const schgen::JsonNode* mismatch_rule = schgen::object_field(*schgen::object_field(mismatch_json, "rules"), "pair_via_symmetry");
+    require(mismatch_rule != nullptr && schgen::object_field(*mismatch_rule, "status")->string_value == "WARN" &&
+            schgen::object_field(*mismatch_rule, "count")->number_value == 1,
+            "pair_via_symmetry must emit WARN with count 1 on mismatched via counts");
+
+    const Point n_v2_far{17500000, 7 * unit};
+    const std::vector<Item> asym_copper{
+        track(board, dp_p, 0, p_src, p_v1), via(board, dp_p, p_v1),
+        track(board, dp_p, rear, p_v1, p_v2), via(board, dp_p, p_v2), track(board, dp_p, 0, p_v2, p_dst),
+        track(board, dp_n, 0, n_src, n_v1), via(board, dp_n, n_v1),
+        track(board, dp_n, rear, n_v1, n_v2_far), via(board, dp_n, n_v2_far), track(board, dp_n, 0, n_v2_far, n_dst),
+    };
+    const CheckReport asym_check = verify(board, asym_copper);
+    require(asym_check.pair_asymmetry.size() == 2,
+            "vias separated by > 2.5 mm must flag both unpaired transition vias");
+    const schgen::JsonNode asym_json = schgen::parse_json_text(scorecard_json(asym_check));
+    const schgen::JsonNode* asym_rule = schgen::object_field(*schgen::object_field(asym_json, "rules"), "pair_via_symmetry");
+    require(asym_rule != nullptr && schgen::object_field(*asym_rule, "status")->string_value == "WARN" &&
+            schgen::object_field(*asym_rule, "count")->number_value == 2,
+            "pair_via_symmetry must emit WARN with count 2 when both unpaired vias exceed 2.5 mm");
+
+    Board fail_board = board;
+    fail_board.rules.pad_vias = false;
+    const CheckReport fail_check = verify(fail_board, {via(fail_board, dp_p, p_src)});
+    require(!fail_check.ok(), "open + uncapped via-in-pad must fail verify");
+    const schgen::JsonNode fail_json = schgen::parse_json_text(scorecard_json(fail_check));
+    const schgen::JsonNode* fail_rules = schgen::object_field(fail_json, "rules");
+    require(!schgen::object_field(fail_json, "pass")->bool_value && schgen::object_field(fail_json, "faults")->number_value >= 3,
+            "scorecard pass must be false and faults >= 3 on open + via-in-pad failure");
+    require(schgen::object_field(*schgen::object_field(*fail_rules, "opens"), "status")->string_value == "FAIL",
+            "opens rule must emit FAIL when open nets exist");
+    require(schgen::object_field(*schgen::object_field(*fail_rules, "via_in_pad"), "status")->string_value == "FAIL",
+            "via_in_pad rule must emit FAIL when uncapped pad vias exist");
+}
+
 }
 
 int main() {
@@ -5622,6 +5828,8 @@ int main() {
         blockers_of_prioritizes_planned_copper_over_low_id_pads();
         pair_breakout_foldback_recovery_and_guided_fallback();
         isolation_bridge_corridor_moat_synthesized();
+        crystal_quiet_zone_keepout_contracts();
+        diff_pair_via_symmetry_and_scorecard_json_contracts();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

@@ -42,11 +42,15 @@ constexpr NamedConstant iso_bridge_small_part_pins{"iso_bridge_small_part_pins",
     "maximum pad count of a discrete termination component whose corridor-contained pads propagate allowed nets across the isolation bridge"};
 constexpr NamedConstant iso_bridge_passes{"iso_bridge_passes", 2, "passes", "policy",
     "fixed-point propagation passes over small corridor components for isolation bridge net collection"};
+constexpr NamedConstant crystal_body_min_pins{"crystal_body_min_pins", 2, "pins", "policy",
+    "minimum pad count of an SMD crystal or resonator footprint for synthesizing a quiet-zone body keepout"};
+constexpr NamedConstant crystal_body_max_pins{"crystal_body_max_pins", 4, "pins", "policy",
+    "maximum pad count of an SMD crystal or resonator footprint for synthesizing a quiet-zone body keepout"};
 [[maybe_unused]] constexpr std::array route_pcb_registry{
     inductor_keepout_min_span, inductor_keepout_min_gap, diode_ko_min_span, diode_ko_min_gap,
     fiducial_min_margin, mounting_hole_min_drill, mounting_washer_margin, custom_pad_sliver_tol,
     iso_bridge_max_span, iso_bridge_pad_reach, iso_bridge_face_depth, iso_bridge_non_iso_clear,
-    iso_bridge_small_part_pins, iso_bridge_passes};
+    iso_bridge_small_part_pins, iso_bridge_passes, crystal_body_min_pins, crystal_body_max_pins};
 
 struct SlabInterval {
     Nm x0 = 0;
@@ -295,6 +299,69 @@ Nm length(const JsonNode& node, const std::string& key, const std::string& where
     return nm(value.number_value);
 }
 
+std::optional<Box> footprint_fab_bound(const Sexpr& footprint, const Frame& frame) {
+    std::optional<Box> fab_bound;
+    const auto widen_fab_box = [&](Box box) {
+        fab_bound = fab_bound ? layout::united(*fab_bound, box) : box;
+    };
+    const auto widen_fab = [&](double lx, double ly) {
+        const Point pt = turned(lx, ly, frame.turn, frame);
+        widen_fab_box(Box{pt.x, pt.y, pt.x, pt.y});
+    };
+    for (const char* kind : {"fp_line", "fp_rect", "fp_poly", "fp_circle", "fp_arc"})
+        for (const Sexpr* graphic : children(footprint, kind)) {
+            const Sexpr* layer = child(*graphic, "layer");
+            const std::string lname = layer ? text_at(*layer, 1) : std::string();
+            if (lname != "F.Fab" && lname != "B.Fab") continue;
+            const std::string tag = head(*graphic);
+            if (tag == "fp_rect") {
+                const Sexpr* s = child(*graphic, "start");
+                const Sexpr* e = child(*graphic, "end");
+                if (!s || !e) continue;
+                const double sx = need(*s, 1, "fab rect"), sy = need(*s, 2, "fab rect");
+                const double ex = need(*e, 1, "fab rect"), ey = need(*e, 2, "fab rect");
+                widen_fab(sx, sy);
+                widen_fab(ex, sy);
+                widen_fab(ex, ey);
+                widen_fab(sx, ey);
+            } else if (tag == "fp_circle") {
+                const Sexpr* c = child(*graphic, "center");
+                const Sexpr* e = child(*graphic, "end");
+                if (!c || !e) continue;
+                const double cx = need(*c, 1, "fab circle"), cy = need(*c, 2, "fab circle");
+                const double ex = need(*e, 1, "fab circle"), ey = need(*e, 2, "fab circle");
+                const Point wc = turned(cx, cy, frame.turn, frame);
+                const Nm rad = nm(std::hypot(ex - cx, ey - cy));
+                widen_fab_box(Box{wc.x - rad, wc.y - rad, wc.x + rad, wc.y + rad});
+            } else if (tag == "fp_poly") {
+                if (const Sexpr* pts = child(*graphic, "pts"))
+                    for (const Sexpr* xy : children(*pts, "xy"))
+                        widen_fab(need(*xy, 1, "fab poly"), need(*xy, 2, "fab poly"));
+            } else {
+                for (const char* pt_key : {"start", "mid", "end"})
+                    if (const Sexpr* pt = child(*graphic, pt_key))
+                        widen_fab(need(*pt, 1, "fab graphic"), need(*pt, 2, "fab graphic"));
+            }
+        }
+    return fab_bound;
+}
+
+bool is_crystal_footprint(const Sexpr& footprint) {
+    for (const char* key : {"tags", "descr"}) {
+        for (const Sexpr* entry : children(footprint, key)) {
+            const SexprList* items = list_of(*entry);
+            if (!items) continue;
+            for (std::size_t idx = 1; idx < items->size(); ++idx) {
+                std::string lower = text_at(*entry, idx);
+                for (char& ch : lower) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                if (lower.find("crystal") != std::string::npos || lower.find("resonator") != std::string::npos)
+                    return true;
+            }
+        }
+    }
+    return false;
+}
+
 }
 
 Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes) {
@@ -392,13 +459,13 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         }
     if (!outline) throw RouteError("route: the board file has no outline on Edge.Cuts");
     board.outline = *outline;
+    enum class BodyKoKind : std::uint8_t { inductor, diode, crystal };
     struct PendingBodyKo {
         std::string ref;
         std::size_t face = 0;
         Box body{};
-        int net1 = no_net;
-        int net2 = no_net;
-        bool is_diode = false;
+        std::vector<int> own_nets;
+        BodyKoKind kind = BodyKoKind::inductor;
     };
     std::vector<PendingBodyKo> pending_body_kos;
     for (const Sexpr* footprint : children(pcb, "footprint")) {
@@ -411,6 +478,7 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             if (text_at(*property, 1) == "Reference") reference = text_at(*property, 2);
         const Sexpr* own = child(*footprint, "clearance");
         const Nm part_clearance = own ? nm(need(*own, 1, "footprint clearance")) : 0;
+        const bool crystal_meta = is_crystal_footprint(*footprint);
         const bool inductor_ref = reference.size() >= 2 && reference[0] == 'L' && std::isdigit(static_cast<unsigned char>(reference[1])) != 0;
         const bool diode_ref = reference.size() >= 2 && reference[0] == 'D' && std::isdigit(static_cast<unsigned char>(reference[1])) != 0;
         const bool fiducial_ref = reference.rfind("FID", 0) == 0;
@@ -421,6 +489,10 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             bool same_face = true;
         };
         std::map<std::string, PadSpan> smd_pads;
+        std::optional<std::size_t> crystal_face;
+        bool crystal_single_face = true;
+        std::optional<Box> crystal_pad_bound;
+        std::vector<int> crystal_own_nets;
         bool any_drilled = false;
         std::size_t pad_count = 0;
         struct PendingMountHole {
@@ -431,6 +503,17 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         };
         std::optional<PendingMountHole> mount_hole;
         const auto record_smd = [&](const std::string& pad_name, const Item& added) {
+            if (crystal_meta) {
+                if (added.drill > 0 || added.first != added.last) {
+                    crystal_single_face = false;
+                } else {
+                    if (!crystal_face) crystal_face = added.first;
+                    else if (*crystal_face != added.first) crystal_single_face = false;
+                    const Box box = added.shape.bound();
+                    crystal_pad_bound = crystal_pad_bound ? layout::united(*crystal_pad_bound, box) : box;
+                    if (added.net != no_net) crystal_own_nets.push_back(added.net);
+                }
+            }
             if ((!inductor_ref && !diode_ref) || added.first != added.last) return;
             const Box box = added.shape.bound();
             const auto [it, fresh] = smd_pads.emplace(pad_name, PadSpan{box, added.net, added.first, true});
@@ -653,7 +736,20 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                 board.fixed.push_back({ItemKind::keepout, no_net, side, side, washer, 0, owner, 0});
             }
         }
-        if ((inductor_ref || diode_ref) && !any_drilled && smd_pads.size() == 2) {
+        if (crystal_meta && !any_drilled &&
+            pad_count >= static_cast<std::size_t>(crystal_body_min_pins.value) &&
+            pad_count <= static_cast<std::size_t>(crystal_body_max_pins.value) &&
+            crystal_face.has_value() && crystal_single_face && crystal_pad_bound.has_value()) {
+            const std::optional<Box> fab_bound = footprint_fab_bound(*footprint, frame);
+            const Box raw_body = fab_bound ? layout::united(*fab_bound, *crystal_pad_bound) : *crystal_pad_bound;
+            const Box body{std::max(raw_body.x0, board.outline.x0), std::max(raw_body.y0, board.outline.y0),
+                           std::min(raw_body.x1, board.outline.x1), std::min(raw_body.y1, board.outline.y1)};
+            if (body.x0 < body.x1 && body.y0 < body.y1) {
+                std::sort(crystal_own_nets.begin(), crystal_own_nets.end());
+                crystal_own_nets.erase(std::unique(crystal_own_nets.begin(), crystal_own_nets.end()), crystal_own_nets.end());
+                pending_body_kos.push_back({reference, *crystal_face, body, std::move(crystal_own_nets), BodyKoKind::crystal});
+            }
+        } else if ((inductor_ref || diode_ref) && !any_drilled && smd_pads.size() == 2) {
             const PadSpan& first_pad = smd_pads.begin()->second;
             const PadSpan& second_pad = std::next(smd_pads.begin())->second;
             if (first_pad.same_face && second_pad.same_face && first_pad.face == second_pad.face) {
@@ -681,54 +777,17 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                     }
                 }
                 if (core) {
-                    std::optional<Box> fab_bound;
-                    const auto widen_fab_box = [&](Box box) {
-                        fab_bound = fab_bound ? layout::united(*fab_bound, box) : box;
-                    };
-                    const auto widen_fab = [&](double lx, double ly) {
-                        const Point pt = turned(lx, ly, frame.turn, frame);
-                        widen_fab_box(Box{pt.x, pt.y, pt.x, pt.y});
-                    };
-                    for (const char* kind : {"fp_line", "fp_rect", "fp_poly", "fp_circle", "fp_arc"})
-                        for (const Sexpr* graphic : children(*footprint, kind)) {
-                            const Sexpr* layer = child(*graphic, "layer");
-                            const std::string lname = layer ? text_at(*layer, 1) : std::string();
-                            if (lname != "F.Fab" && lname != "B.Fab") continue;
-                            const std::string tag = head(*graphic);
-                            if (tag == "fp_rect") {
-                                const Sexpr* s = child(*graphic, "start");
-                                const Sexpr* e = child(*graphic, "end");
-                                if (!s || !e) continue;
-                                const double sx = need(*s, 1, "fab rect"), sy = need(*s, 2, "fab rect");
-                                const double ex = need(*e, 1, "fab rect"), ey = need(*e, 2, "fab rect");
-                                widen_fab(sx, sy);
-                                widen_fab(ex, sy);
-                                widen_fab(ex, ey);
-                                widen_fab(sx, ey);
-                            } else if (tag == "fp_circle") {
-                                const Sexpr* c = child(*graphic, "center");
-                                const Sexpr* e = child(*graphic, "end");
-                                if (!c || !e) continue;
-                                const double cx = need(*c, 1, "fab circle"), cy = need(*c, 2, "fab circle");
-                                const double ex = need(*e, 1, "fab circle"), ey = need(*e, 2, "fab circle");
-                                const Point wc = turned(cx, cy, frame.turn, frame);
-                                const Nm rad = nm(std::hypot(ex - cx, ey - cy));
-                                widen_fab_box(Box{wc.x - rad, wc.y - rad, wc.x + rad, wc.y + rad});
-                            } else if (tag == "fp_poly") {
-                                if (const Sexpr* pts = child(*graphic, "pts"))
-                                    for (const Sexpr* xy : children(*pts, "xy"))
-                                        widen_fab(need(*xy, 1, "fab poly"), need(*xy, 2, "fab poly"));
-                            } else {
-                                for (const char* pt_key : {"start", "mid", "end"})
-                                    if (const Sexpr* pt = child(*graphic, pt_key))
-                                        widen_fab(need(*pt, 1, "fab graphic"), need(*pt, 2, "fab graphic"));
-                            }
-                        }
+                    const std::optional<Box> fab_bound = footprint_fab_bound(*footprint, frame);
                     const Box raw_body = fab_bound ? layout::united(*fab_bound, *core) : total;
                     const Box body{std::max(raw_body.x0, board.outline.x0), std::max(raw_body.y0, board.outline.y0),
                                    std::min(raw_body.x1, board.outline.x1), std::min(raw_body.y1, board.outline.y1)};
-                    if (body.x0 < body.x1 && body.y0 < body.y1)
-                        pending_body_kos.push_back({reference, first_pad.face, body, first_pad.net, second_pad.net, diode_ref});
+                    if (body.x0 < body.x1 && body.y0 < body.y1) {
+                        std::vector<int> own_nets;
+                        if (first_pad.net != no_net) own_nets.push_back(first_pad.net);
+                        if (second_pad.net != no_net && second_pad.net != first_pad.net) own_nets.push_back(second_pad.net);
+                        pending_body_kos.push_back({reference, first_pad.face, body, std::move(own_nets),
+                                                    diode_ref ? BodyKoKind::diode : BodyKoKind::inductor});
+                    }
                 }
             }
         }
@@ -861,8 +920,8 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
         const auto add_ko = [&](std::size_t layer, const std::string& owner, TouchMode touch_mode, bool allow_own_nets) {
             std::vector<int>& allowed = board.iso_allowed[owner];
             if (allow_own_nets) {
-                if (ko.net1 != no_net) allowed.push_back(ko.net1);
-                if (ko.net2 != no_net) allowed.push_back(ko.net2);
+                for (const int net : ko.own_nets)
+                    if (net != no_net) allowed.push_back(net);
             }
             if (touch_mode != TouchMode::none) {
                 for (const Item& item : board.fixed) {
@@ -881,8 +940,17 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
             allowed.erase(std::unique(allowed.begin(), allowed.end()), allowed.end());
             board.fixed.push_back({ItemKind::keepout, no_net, layer, layer, rect, 0, owner, 0});
         };
-        if (ko.is_diode) {
+        if (ko.kind == BodyKoKind::diode) {
             add_ko(ko.face, "diode_body_keepout_" + ko.ref, TouchMode::none, true);
+            continue;
+        }
+        if (ko.kind == BodyKoKind::crystal) {
+            add_ko(ko.face, "crystal_body_keepout_" + ko.ref, TouchMode::none, true);
+            const std::size_t adj = ko.face == 0 ? 1 : (rear > 0 ? rear - 1 : rear);
+            if (adj < board.rules.layers.size() && adj != ko.face && board.rules.layers[adj].kind == LayerKind::signal) {
+                add_ko(adj, "crystal_body_keepout_" + ko.ref + "_" + board.rules.layers[adj].name,
+                       TouchMode::thru_hole_only, true);
+            }
             continue;
         }
         add_ko(ko.face, "inductor_core_keepout_" + ko.ref, TouchMode::none, true);

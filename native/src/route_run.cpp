@@ -2955,7 +2955,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         if (round_gained == 0) break;
     }
-    if (talks.search.strict_dam && joined_now() < links_now()) {
+    if (!any_doomed_fixed && talks.search.strict_dam && joined_now() < links_now()) {
         std::vector<std::size_t> open_now;
         for (std::size_t index = 0; index < states.size(); ++index)
             if (open_of(states[index])) open_now.push_back(index);
@@ -3021,7 +3021,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
     const std::size_t max_caged_opens = static_cast<std::size_t>(caged_recovery_max_opens.value);
     const std::size_t max_caged_blockers = static_cast<std::size_t>(caged_recovery_max_blockers.value);
     const std::size_t max_caged_rounds = static_cast<std::size_t>(caged_recovery_rounds.value);
-    for (std::size_t caged_round = 0; setup.passes > 0 && caged_round < max_caged_rounds && joined_now() < links_now(); ++caged_round) {
+    for (std::size_t caged_round = 0; !any_doomed_fixed && setup.passes > 0 && caged_round < max_caged_rounds && joined_now() < links_now(); ++caged_round) {
         const std::size_t total_links = links_now();
         const std::size_t rem_opens = total_links - joined_now();
         if (rem_opens == 0 || rem_opens > max_caged_opens) break;

@@ -47,10 +47,12 @@ constexpr NamedConstant route_try_max_args{"route_try_max_args", 4, "arguments",
     "maximum positional argument count for schgen route-try"};
 constexpr NamedConstant route_cleanup_positional_args{"route_cleanup_positional_args", 4, "arguments", "definition",
     "positional argument count for schgen route-cleanup"};
+constexpr NamedConstant route_check_positional_args{"route_check_positional_args", 3, "arguments", "definition",
+    "positional argument count for schgen route-check"};
 [[maybe_unused]] constexpr std::array route_cli_local_registry{
     json_control_limit, hex_nibble_shift, hex_nibble_mask,
     route_power_positional_args, route_rails_min_args, route_rails_max_args, route_ready_positional_args,
-    route_try_min_args, route_try_max_args, route_cleanup_positional_args};
+    route_try_min_args, route_try_max_args, route_cleanup_positional_args, route_check_positional_args};
 
 const char* const rails_schema = "schgen.route.rails/1";
 const char* const usage = "usage: schgen route-try [--resume] [--verify-faults] [--every-order] [--order N] [--passes N] [--no-tidy] [--only NET1,NET2] [--stop-after STAGE] [--checkpoint-out FILE] [--from-checkpoint FILE] [--reopen-negotiate] BOARD PROJECT SETUP [BOARD_OUT]\n"
@@ -77,7 +79,7 @@ const char* const usage = "usage: schgen route-try [--resume] [--verify-faults] 
                           "  route-rails lays off-plane rail tracks and sense lines for the specified rails (--bare, --no-proactive, --moved R1,R2, --rails-json FILE).\n"
                           "       schgen route-explain BOARD PROJECT SETUP PAD\n"
                           "  says what stops a track leaving one pad, named REFERENCE.PAD, in each of the eight directions.\n"
-                          "       schgen route-check BOARD PROJECT SETUP\n"
+                          "       schgen route-check [--scorecard-json FILE] BOARD PROJECT SETUP\n"
                           "  judges the copper already on a routed board with the route check and routes nothing: the way to try a changed rule on boards routed before.\n"
                           "       schgen route-ready [--threads N] [--pairs-only] [--ways-only] [--checkpoint-in FILE] [--dump-shut FILE] BOARD PROJECT SETUP\n"
                           "  checks the planned, unrouted board for what would leave connections open, before it is routed: pairs split on a row of crowded pins and pads with no way out fail it,\n"
@@ -176,9 +178,30 @@ PcbDfmPolicy dfm_policy_from_project(const JsonNode& project, const char* caller
 }
 
 std::optional<int> run_route_command(int argc, char** argv) {
-    if (argc == 5 && std::string(argv[1]) == "route-check") {
+    if (argc >= 2 && std::string(argv[1]) == "route-check") {
+        std::optional<std::string> scorecard_json_file;
+        bool help = false;
+        std::vector<std::string> pos;
+        for (int i = 2; i < argc; ++i) {
+            const std::string arg = argv[i];
+            if (arg == "--help" || arg == "-h") {
+                help = true;
+            } else if (arg == "--scorecard-json") {
+                if (++i >= argc) throw RouteError("route-check: missing value for " + arg);
+                scorecard_json_file = argv[i];
+            } else if (arg.rfind("--", 0) == 0) {
+                throw RouteError("route-check: unknown option " + arg);
+            } else {
+                pos.push_back(arg);
+            }
+        }
+        if (help || pos.size() != static_cast<std::size_t>(route_check_positional_args.value)) {
+            std::cout << usage;
+            return help ? 0 : 2;
+        }
         const auto started = std::chrono::steady_clock::now();
-        const RoutedBoard judged = check_board(slurp(argv[2]), parse_json_file(argv[3]), read_setup(parse_json_file(argv[4])));
+        const RoutedBoard judged = check_board(slurp(pos[0]), parse_json_file(pos[1]), read_setup(parse_json_file(pos[2])));
+        if (scorecard_json_file) write_text_file(*scorecard_json_file, judged.scorecard);
         std::cout << judged.report << (judged.complete ? "ROUTED BOARD: PASS\n" : "ROUTED BOARD: FAIL (" + judged.left + ")\n");
         std::cerr << std::fixed << std::setprecision(1) << "route-check: judged in " << std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count() << " s\n";
         return judged.complete ? 0 : 1;

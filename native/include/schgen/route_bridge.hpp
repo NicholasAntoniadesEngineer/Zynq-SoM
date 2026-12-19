@@ -53,6 +53,7 @@ struct RoutedBoard {
     bool complete = false, stopped = false;
     std::size_t open = 0, faults = 0, order = 0;
     double length = 0;
+    std::string scorecard = {};
 };
 
 RoutedBoard route_board(const std::string& board_text, const JsonNode& project, const RunSetup& setup);

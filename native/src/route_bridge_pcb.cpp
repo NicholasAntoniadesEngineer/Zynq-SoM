@@ -792,7 +792,7 @@ RoutedBoard check_board(const std::string& board_text, const JsonNode& project, 
     out << judged_text(judged, faults, true);
     std::string left = judged.opens.empty() ? std::string() : std::to_string(judged.opens.size()) + " nets open";
     if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
-    return {board_text, out.str(), left, judged.opens.empty() && judged.ok(), false, judged.opens.size(), judged.faults(), 0, 0};
+    return {board_text, out.str(), left, judged.opens.empty() && judged.ok(), false, judged.opens.size(), judged.faults(), 0, 0, scorecard_json(judged)};
 }
 
 }
