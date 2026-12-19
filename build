@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")/native"
+cd "$(dirname "$0")/tool"
 cmake --preset native-fast
 cmake --build --preset native-fast
 if [ "${1:-}" != "--no-tests" ]; then

@@ -28,10 +28,10 @@ fp-info-cache
 
 # Exported BOM files (we ship our own carrier/manufacturing/bom_jlc.csv)
 *.xml
-!native/tests/data/som_interface.xml
-!native/tests/data/board_schematic/carrier_slice/board.xml
-!native/tests/data/board_schematic/rc_pair/board.xml
-!native/tests/data/board_schematic/devkit_slice/board.xml
+!tool/tests/data/som_interface.xml
+!tool/tests/data/board_schematic/carrier_slice/board.xml
+!tool/tests/data/board_schematic/rc_pair/board.xml
+!tool/tests/data/board_schematic/devkit_slice/board.xml
 
 # OS / editor / IDE artefacts
 .DS_Store
@@ -66,12 +66,13 @@ som/.som_audit_*.js
 .mirrored_fp/
 
 # C++ extension build (scripts/build_native.sh)
-native/build/
-native/bin/
-native/catalog.bin
-native/circuits.bin
-/carrier/native/*.bin
-/devkit_mini/native/*.bin
+tool/build/
+tool/bin/
+tool/catalog.bin
+tool/circuits.bin
+/boards/carrier/native/*.bin
+/boards/devkit_mini/native/*.bin
+/boards/motor_carrier/native/*.bin
 schgen/_geom*.so
 schgen/_geom*.dylib
 schgen/*.so
