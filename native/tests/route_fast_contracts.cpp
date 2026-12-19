@@ -5870,6 +5870,123 @@ void negotiation_ping_pong_cycle_breaker_contracts() {
             "tight 3-net contested corridor must pass route-check cleanly: " + fault_summary(check));
 }
 
+void negotiable_planned_power_rail_frees_trapped_signal_contracts() {
+    using namespace fixture;
+    const std::string pcb_text = R"((kicad_pcb
+	(version 20241229)
+	(layers
+		(0 "F.Cu" signal)
+		(1 "In1.Cu" power)
+		(2 "In2.Cu" signal)
+		(31 "B.Cu" signal)
+		(44 "Edge.Cuts" user)
+	)
+	(setup
+		(stackup
+			(layer "F.Cu" (thickness 0.035))
+			(layer "dielectric 1" (thickness 0.1))
+			(layer "In1.Cu" (thickness 0.0175))
+			(layer "dielectric 2" (thickness 0.2))
+			(layer "In2.Cu" (thickness 0.0175))
+			(layer "dielectric 3" (thickness 0.1))
+			(layer "B.Cu" (thickness 0.035))
+		)
+	)
+	(net 0 "")
+	(net 1 "GND")
+	(net 2 "RAIL_PWR")
+	(net 3 "SIG_NODE")
+	(gr_rect (start 0 0) (end 30 22) (layer "Edge.Cuts"))
+	(zone (net 1) (net_name "GND") (layer "In1.Cu") (priority 0)
+		(connect_pads (clearance 0.2)) (min_thickness 0.2)
+		(fill (thermal_gap 0.3) (thermal_bridge_width 0.3))
+		(polygon (pts (xy 0.5 0.5) (xy 29.5 0.5) (xy 29.5 21.5) (xy 0.5 21.5)))
+	)
+	(footprint "Test:Pad" (layer "F.Cu") (at 9 8)
+		(property "Reference" "U1")
+		(pad "1" smd rect (at 0 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net 2 "RAIL_PWR"))
+	)
+	(footprint "Test:Pad" (layer "F.Cu") (at 15 8)
+		(property "Reference" "U2")
+		(pad "1" smd rect (at 0 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net 2 "RAIL_PWR"))
+	)
+	(footprint "Test:Wall" (layer "F.Cu") (at 12 8)
+		(property "Reference" "J1")
+		(pad "1" smd rect (at -1.5 0) (size 1.6 0.8) (layers "F.Cu" "F.Mask") (net 0 ""))
+		(pad "2" smd rect (at 0 0) (size 1.6 0.8) (layers "F.Cu" "F.Mask") (net 0 ""))
+		(pad "3" smd rect (at 1.5 0) (size 1.6 0.8) (layers "F.Cu" "F.Mask") (net 0 ""))
+	)
+	(footprint "Test:Pad" (layer "F.Cu") (at 12 10)
+		(property "Reference" "U3")
+		(pad "1" smd rect (at 0 0) (size 0.6 0.6) (layers "F.Cu" "F.Mask") (net 3 "SIG_NODE"))
+	)
+	(footprint "Test:Pad" (layer "F.Cu") (at 20 10)
+		(property "Reference" "U4")
+		(pad "1" smd rect (at 0 0) (size 0.6 0.6) (layers "F.Cu" "F.Mask") (net 3 "SIG_NODE"))
+	)
+	(footprint "Test:Pad" (layer "F.Cu") (at 4 4)
+		(property "Reference" "U5")
+		(pad "1" smd rect (at 0 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net 1 "GND"))
+	)
+	(footprint "Test:Pad" (layer "F.Cu") (at 26 4)
+		(property "Reference" "U6")
+		(pad "1" smd rect (at 0 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net 1 "GND"))
+	)
+	(segment
+		(start 9.000000 8.000000)
+		(end 9.000000 12.000000)
+		(width 0.500000)
+		(layer "F.Cu")
+		(net 2)
+		(uuid "5c68656e-726f-4575-b000-000000000001")
+	)
+	(segment
+		(start 9.000000 12.000000)
+		(end 15.000000 12.000000)
+		(width 0.500000)
+		(layer "F.Cu")
+		(net 2)
+		(uuid "5c68656e-726f-4575-b000-000000000002")
+	)
+	(segment
+		(start 15.000000 12.000000)
+		(end 15.000000 8.000000)
+		(width 0.500000)
+		(layer "F.Cu")
+		(net 2)
+		(uuid "5c68656e-726f-4575-b000-000000000003")
+	)
+))";
+    const std::string pro_text = R"({
+      "board": {"design_settings": {"rules": {"min_copper_edge_clearance": 0.3, "min_hole_clearance": 0.2, "min_hole_to_hole": 0.4, "min_track_width": 0.1}}},
+      "net_settings": {"classes": [{"name": "Default", "track_width": 0.15, "clearance": 0.15, "via_diameter": 0.45, "via_drill": 0.3}]}
+    })";
+    const schgen::JsonNode project = schgen::parse_json_text(pro_text);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    setup.orders = 1;
+    setup.references = {"GND"};
+    setup.net_layers["SIG_NODE"] = {"F.Cu"};
+    setup.pin_current["U1.1"] = 1.0;
+    setup.pin_current["U2.1"] = -1.0;
+
+    const RoutedBoard routed = route_board(pcb_text, project, setup);
+    require(routed.complete && routed.open == 0 && routed.faults == 0,
+            "negotiable planned power rail must allow boxed-in signal to route cleanly: " + routed.left + "\n" + routed.report);
+
+    const std::string planned_prefix = std::string(copper_identity) + planned_family + "-";
+    require(routed.board_text.find(planned_prefix) == std::string::npos,
+            "promoted planned_family segments must be stripped from output PCB to prevent duplicates");
+
+    Board check_board = board_from_pcb(schgen::sexpr_loads(routed.board_text), project);
+    keep_to_layers(check_board, setup);
+    state_currents(check_board, setup.pin_current);
+    state_references(check_board, setup.references);
+    const CheckReport report = verify(check_board, {});
+    require(report.opens.empty() && report.ok() && report.starved.empty(),
+            "output PCB must have zero opens, zero faults, and full ampacity for both rail and signal");
+}
+
 }
 
 int main() {
@@ -5952,6 +6069,7 @@ int main() {
         diff_pair_via_symmetry_and_scorecard_json_contracts();
         local_plane_lean_tree_pruning_contracts();
         negotiation_ping_pong_cycle_breaker_contracts();
+        negotiable_planned_power_rail_frees_trapped_signal_contracts();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

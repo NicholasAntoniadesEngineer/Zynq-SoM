@@ -107,6 +107,7 @@ struct State {
     std::vector<std::vector<std::size_t>> sensed;
     std::vector<char> held;
     bool resumed = false;
+    bool planned_rail = false;
     bool kelvin_coupled = false;
     double sensed_length = 0;
     std::size_t sensed_vias = 0;

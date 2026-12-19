@@ -567,6 +567,7 @@ void write_state(Writer& w, const CheckpointState& st) {
     w.write_vec(st.sensed, [&](const std::vector<std::size_t>& v) { w.write_size_vec(v); });
     w.write_char_vec(st.held);
     w.write_bool(st.resumed);
+    w.write_bool(st.planned_rail);
     w.write_bool(st.kelvin_coupled);
     w.write_f64(st.sensed_length);
     w.write_size(st.sensed_vias);
@@ -612,6 +613,7 @@ CheckpointState read_state(Reader& r) {
     for (std::size_t i = 0; i < sensed_count; ++i) st.sensed.push_back(r.read_size_vec());
     st.held = r.read_char_vec();
     st.resumed = r.read_bool();
+    st.planned_rail = r.read_bool();
     st.kelvin_coupled = r.read_bool();
     st.sensed_length = r.read_f64();
     st.sensed_vias = r.read_size();

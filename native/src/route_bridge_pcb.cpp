@@ -110,9 +110,10 @@ std::string judged_text(const CheckReport& judged, std::string& left, bool named
     return out.str();
 }
 
-std::string without_copper(const std::string& board_text, const std::set<std::string>& keep_uuids) {
+std::string without_copper(const std::string& board_text, const std::set<std::string>& keep_uuids, bool strip_routed = true, const std::set<int>& strip_planned_nets = {}) {
     std::string out;
     std::size_t from = 0;
+    const std::string net_prefix = "(net ";
     for (;;) {
         const std::size_t segment = board_text.find("\n\t(segment", from), drilled = board_text.find("\n\t(via", from);
         const std::size_t at = std::min(segment, drilled);
@@ -134,8 +135,25 @@ std::string without_copper(const std::string& board_text, const std::set<std::st
         const std::string block = board_text.substr(at, close + 1 - at);
         out += board_text.substr(from, at - from);
         const std::string prefix = copper_identity;
-        bool kept = block.find("(net 0)") != std::string::npos || block.find(prefix + dropped_family + "-") != std::string::npos || block.find(prefix + planned_family + "-") != std::string::npos ||
-                    block.find(prefix + sensed_family + "-") != std::string::npos || block.find(prefix + stitched_family + "-") != std::string::npos;
+        const bool is_planned = block.find(prefix + planned_family + "-") != std::string::npos;
+        bool strip_this_planned = false;
+        if (is_planned && !strip_planned_nets.empty()) {
+            const std::size_t net_pos = block.find(net_prefix);
+            if (net_pos != std::string::npos) {
+                try {
+                    const int pcb_net = std::stoi(block.substr(net_pos + net_prefix.size()));
+                    strip_this_planned = strip_planned_nets.count(pcb_net) != 0;
+                } catch (...) {
+                }
+            }
+        }
+        bool kept = false;
+        if (strip_routed) {
+            kept = block.find("(net 0)") != std::string::npos || block.find(prefix + dropped_family + "-") != std::string::npos || (is_planned && !strip_this_planned) ||
+                   block.find(prefix + sensed_family + "-") != std::string::npos || block.find(prefix + stitched_family + "-") != std::string::npos;
+        } else {
+            kept = !(is_planned && strip_this_planned);
+        }
         if (!kept && !keep_uuids.empty())
             for (const std::string& id : keep_uuids)
                 if (block.find(id) != std::string::npos) {
@@ -320,27 +338,48 @@ RoutedBoard route_once(const std::string& board_text, const JsonNode& project, c
     std::vector<Item> laid;
     std::set<std::string> thermal_uuids;
     const std::string thermal_prefix = "thermal_via:";
-    if (setup.resume) {
-        for (const Item& item : board.fixed)
-            if (item.kind == ItemKind::via && item.owner.rfind(thermal_prefix, 0) == 0) thermal_uuids.insert(item.owner.substr(thermal_prefix.size()));
+    const bool promote_planned = setup.only.empty() && !setup.drops_alone && !setup.senses_alone && !setup.pairs_only;
+    const auto is_plane_carried = [&](int net) {
+        return net != no_net && std::any_of(board.rules.layers.begin(), board.rules.layers.end(),
+            [&](const Layer& layer) { return layer.kind == LayerKind::plane && layer.carries(net); });
+    };
+    std::set<int> promoted_board_nets;
+    if (setup.resume || promote_planned) {
+        if (setup.resume) {
+            for (const Item& item : board.fixed)
+                if (item.kind == ItemKind::via && item.owner.rfind(thermal_prefix, 0) == 0) thermal_uuids.insert(item.owner.substr(thermal_prefix.size()));
+        }
+        const auto is_movable_routed = [&](const Item& item) {
+            return setup.resume && (item.kind == ItemKind::track || item.kind == ItemKind::via) && item.net != no_net &&
+                   item.owner != planned_drop && item.owner != planned_track && item.owner != planned_sense &&
+                   item.owner != planned_stitch && item.owner.rfind(thermal_prefix, 0) != 0;
+        };
+        const auto is_promoted_planned = [&](const Item& item) {
+            return promote_planned && (item.kind == ItemKind::track || item.kind == ItemKind::via) && item.net != no_net &&
+                   item.owner == planned_track && !is_plane_carried(item.net) && board.references.count(item.net) == 0;
+        };
         const auto moved = std::stable_partition(board.fixed.begin(), board.fixed.end(), [&](const Item& item) {
-            return !((item.kind == ItemKind::track || item.kind == ItemKind::via) && item.net != no_net && item.owner != planned_drop && item.owner != planned_track && item.owner != planned_sense &&
-                     item.owner != planned_stitch && item.owner.rfind(thermal_prefix, 0) != 0);
+            return !(is_movable_routed(item) || is_promoted_planned(item));
         });
         laid.assign(moved, board.fixed.end());
+        for (const Item& item : laid)
+            if (is_promoted_planned(item)) promoted_board_nets.insert(item.net);
         board.fixed.erase(moved, board.fixed.end());
     }
+    RunSetup effective = setup;
+    if (!promoted_board_nets.empty()) effective.negotiable_rails = true;
     World world(board);
-    for (const Item& item : laid) world.add(item);
+    if (setup.checkpoint_in.empty())
+        for (const Item& item : laid) world.add(item);
     std::ostringstream out;
     out << "route: " << board.rules.layers.size() << " copper layers (" << notes.planes << " planes), " << board.nets.size() << " nets in " << board.rules.classes.size()
         << " classes, " << notes.footprints << " footprints, " << notes.pads << " pads, " << notes.tracks << " tracks and " << notes.vias << " vias already on the board, "
         << notes.keepouts << " keep-outs\n";
     for (const std::string& note : notes.approximated) out << "  approximated: " << note << "\n";
-    const RunReport run = route_all(world, setup);
+    const RunReport run = route_all(world, effective);
     if (run.stopped) {
         RoutedBoard stopped;
-        stopped.order = setup.order;
+        stopped.order = effective.order;
         stopped.stopped = true;
         return stopped;
     }
@@ -350,7 +389,22 @@ RoutedBoard route_once(const std::string& board_text, const JsonNode& project, c
     out << judged_text(judged, faults, false);
     std::string left = run.links == run.joined ? std::string() : std::to_string(run.links - run.joined) + " of " + std::to_string(run.links) + " connections open";
     if (!faults.empty()) left += (left.empty() ? "" : "; ") + faults;
-    return {with_copper(setup.resume ? without_copper(board_text, thermal_uuids) : board_text, board, world.routed()), out.str(), left, run.complete() && judged.ok(), false, run.links - run.joined, judged.faults(), setup.order, run.length};
+    std::set<int> promoted_pcb_net_nums;
+    if (!promoted_board_nets.empty()) {
+        std::map<std::string, int> numbers;
+        static const std::regex net_rx(R"rx(\n\t\(net (\d+) "([^"]*)"\))rx");
+        for (std::sregex_iterator match(board_text.begin(), board_text.end(), net_rx), last; match != last; ++match)
+            numbers[(*match)[2].str()] = std::stoi((*match)[1].str());
+        for (const int bnet : promoted_board_nets) {
+            const std::string& name = board.nets.at(static_cast<std::size_t>(bnet)).name;
+            const auto it = numbers.find(name);
+            if (it != numbers.end()) promoted_pcb_net_nums.insert(it->second);
+        }
+    }
+    const std::string base_text = (setup.resume || !promoted_pcb_net_nums.empty())
+        ? without_copper(board_text, thermal_uuids, setup.resume, promoted_pcb_net_nums)
+        : board_text;
+    return {with_copper(base_text, board, world.routed()), out.str(), left, run.complete() && judged.ok(), false, run.links - run.joined, judged.faults(), effective.order, run.length};
 }
 
 }

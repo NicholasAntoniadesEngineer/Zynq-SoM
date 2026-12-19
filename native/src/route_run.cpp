@@ -456,6 +456,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
             st.sensed = cs.sensed;
             st.held = cs.held;
             st.resumed = cs.resumed;
+            st.planned_rail = cs.planned_rail;
             st.kelvin_coupled = cs.kelvin_coupled;
             st.sensed_length = cs.sensed_length;
             st.sensed_vias = cs.sensed_vias;
@@ -576,9 +577,20 @@ RunReport route_all(World& world, const RunSetup& stated) {
         }
         fixed = board.fixed.size();
         start_stage = RouteStage::pre_cleanup;
-    } else if (setup.resume) {
+    } else if (setup.resume || setup.negotiable_rails) {
+        std::set<int> planned_track_nets;
+        for (std::size_t id = board.fixed.size(); id < world.size(); ++id) {
+            if (world.present(id) && world.item(id).owner == planned_track) {
+                planned_track_nets.insert(world.item(id).net);
+            }
+        }
         resumed = resume(world, states);
         mark_whole_resumed_couples();
+        for (State& st : states) {
+            if (planned_track_nets.count(st.job.net) != 0 && !st.items.empty()) {
+                st.planned_rail = true;
+            }
+        }
         tell("resumed " + std::to_string(resumed.kept.size()) + " items of copper, lifted " + std::to_string(resumed.lifted.size()) + " nets");
     }
     std::optional<Keeper> keeper_holder;
@@ -675,6 +687,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
             for (const std::vector<std::size_t>& s : st.sensed) cs.sensed.push_back(remap_vec(s));
             cs.held = st.held;
             cs.resumed = st.resumed;
+            cs.planned_rail = st.planned_rail;
             cs.kelvin_coupled = st.kelvin_coupled;
             cs.sensed_length = st.sensed_length;
             cs.sensed_vias = st.sensed_vias;
@@ -1622,7 +1635,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
     report.kept_opened = keeper.opened;
     report.held_pins = keeper.notes;
     fixed = world.size();
-    if (setup.resume && stated.checkpoint_in.empty()) {
+    if ((setup.resume || setup.negotiable_rails) && stated.checkpoint_in.empty()) {
         std::map<std::size_t, std::string> sensing;
         for (const State& state : states)
             for (std::size_t index = 0; index < state.sensed.size(); ++index)
@@ -2086,6 +2099,11 @@ RunReport route_all(World& world, const RunSetup& stated) {
     for (std::size_t index = 0; index < states.size(); ++index) index_of[states[index].job.net] = index;
     RunSetup talks = setup;
     talks.negotiate = true;
+    if (!loaded_ckpt || !loaded_ckpt->has_congestion) {
+        for (const State& st : states) {
+            if (st.planned_rail) tolls[static_cast<std::size_t>(st.job.net)] += constants::rail_negotiate_toll.value;
+        }
+    }
     talks.search.tolls = &tolls;
     talks.search.history = &congestion;
     const auto name_of = [&](std::size_t index) { return board.nets[static_cast<std::size_t>(states[index].job.net)].name; };
@@ -2177,7 +2195,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
         for (std::size_t index = 0; index < states.size(); ++index) {
             if (index == mover) continue;
             const State& other = states[index];
-            if (other.coupled || requeues[index] >= requeue_cap) {
+            if (other.coupled || requeues[index] >= requeue_cap || (other.planned_rail && !relax_width)) {
                 out.insert(out.end(), other.items.begin(), other.items.end());
                 continue;
             }
@@ -2189,7 +2207,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                 continue;
             }
             for (const State::Laid& laid : other.paths)
-                if (laid.coupled || ((!relax_width || other.resumed) && std::any_of(laid.items.begin(), laid.items.end(), [&](std::size_t id) {
+                if (laid.coupled || ((!relax_width || (other.resumed && !other.planned_rail)) && std::any_of(laid.items.begin(), laid.items.end(), [&](std::size_t id) {
                         return world.present(id) && world.item(id).kind == ItemKind::track && 2 * world.item(id).shape.radius > width;
                     })))
                     out.insert(out.end(), laid.items.begin(), laid.items.end());
