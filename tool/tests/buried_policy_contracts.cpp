@@ -93,9 +93,9 @@ void policy(const std::filesystem::path& root,bool compiler){
     if(!compiler)return;
     const std::vector<CppAuditSource> sources{{"tool/include/schgen/board_decision_policy.hpp"},
         {"tool/include/schgen/floorplan.hpp"},{"tool/include/schgen/legalize.hpp"},
-        {"tool/include/schgen/pcb_stage_templates.hpp"},{"tool/src/floorplan_internal.hpp"},
-        {"tool/src/pcb_stage_internal.hpp"},{"tool/src/pack.cpp"}};
-    CppAuditOptions options;options.flags={"-I"+(root/"tool/include").string(),"-I"+(root/"tool/src").string()};
+        {"tool/include/schgen/pcb_stage_templates.hpp"},{"tool/src/placement/floorplan_internal.hpp"},
+        {"tool/src/placement/pcb_stage_internal.hpp"},{"tool/src/placement/pack.cpp"}};
+    CppAuditOptions options;options.flags={"-I"+(root/"tool/include").string(),"-I"+(root/"tool/src").string(),"-I"+(root/"tool/src/core").string(),"-I"+(root/"tool/src/catalog").string(),"-I"+(root/"tool/src/schematic").string(),"-I"+(root/"tool/src/placement").string(),"-I"+(root/"tool/src/power").string(),"-I"+(root/"tool/src/routing").string(),"-I"+(root/"tool/src/pcb").string(),"-I"+(root/"tool/src/manufacturing").string(),"-I"+(root/"tool/src/audit").string(),"-I"+(root/"tool/src/cli").string()};
     options.timeout=std::chrono::milliseconds{120000};
     const auto census=scan_cpp_audit_sources(root,sources,options);
     NativeLedger ledger;for(const auto& d:p.ledger_declarations)ledger.declare(d);

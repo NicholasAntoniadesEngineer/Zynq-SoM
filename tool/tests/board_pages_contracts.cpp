@@ -1,4 +1,4 @@
-#include "../src/schematic_place_internal.hpp"
+#include "../src/schematic/schematic_place_internal.hpp"
 #include "schgen/atomic_file.hpp"
 #include "schgen/board_schematic.hpp"
 #include "schgen/gallery.hpp"

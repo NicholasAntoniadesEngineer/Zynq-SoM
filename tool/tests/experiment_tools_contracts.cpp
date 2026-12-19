@@ -1,7 +1,7 @@
 #include "schgen/run_config.hpp"
 #include "pcb_placement_fixture.hpp"
 #include "schgen/experiment_tools.hpp"
-#include "../src/experiment_tools_internal.hpp"
+#include "../src/cli/experiment_tools_internal.hpp"
 #include "experiment_metric_contracts.hpp"
 #include <iostream>
 #include <set>

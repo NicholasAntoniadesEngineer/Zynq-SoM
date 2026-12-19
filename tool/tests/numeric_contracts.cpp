@@ -4,7 +4,7 @@
 #include "schgen/occupancy.hpp"
 #include "schgen/sexpr.hpp"
 #include "schgen/quantize.hpp"
-#include "../src/accurate_norm.hpp"
+#include "../src/core/accurate_norm.hpp"
 
 #include <cmath>
 #include <iostream>

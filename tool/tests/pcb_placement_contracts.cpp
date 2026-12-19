@@ -4,8 +4,8 @@
 #include "schgen/pcb_emit.hpp"
 #include "schgen/pcb_placement_gates.hpp"
 #include "pcb_placement_requirements.hpp"
-#include "../src/contract_rigid_groups_internal.hpp"
-#include "../src/pcb_placement_internal.hpp"
+#include "../src/placement/contract_rigid_groups_internal.hpp"
+#include "../src/placement/pcb_placement_internal.hpp"
 #include <algorithm>
 #include <iostream>
 #include <limits>

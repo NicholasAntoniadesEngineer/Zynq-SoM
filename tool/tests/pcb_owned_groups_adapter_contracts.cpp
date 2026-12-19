@@ -4,7 +4,7 @@
 #include "schgen/catalog.hpp"
 #include "schgen/board_schematic.hpp"
 #include "schgen/netlist_gate.hpp"
-#include "../src/pcb_placement_internal.hpp"
+#include "../src/placement/pcb_placement_internal.hpp"
 #include "reviewed_ownership.hpp"
 #include <fstream>
 #include <cstdlib>

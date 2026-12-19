@@ -5,7 +5,7 @@
 #include "schgen/route_bridge.hpp"
 #include "schgen/json.hpp"
 #include "fresh_project_schematic.hpp"
-#include "../src/board_pipeline_internal.hpp"
+#include "../src/audit/board_pipeline_internal.hpp"
 #include <fstream>
 #include <iostream>
 #include <iterator>

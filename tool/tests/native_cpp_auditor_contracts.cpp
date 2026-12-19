@@ -108,16 +108,16 @@ void source_contracts(){
     require(r.buried.size()==1&&r.stale.empty(),"authored exact block cover cannot cover its sibling");
 }
 void production_contracts(const fs::path& root){
-    CppAuditOptions options;options.flags={"-I"+(root/"tool/include").string(),"-I"+(root/"tool/src").string()};
-    const auto census=scan_cpp_audit_sources(root,{{"tool/src/floorplan_internal.hpp"},{"tool/src/floorplan_cross.cpp"},{"tool/src/pcb_placement_breathe.cpp"},{"tool/src/precision_ops.cpp"},{"tool/include/schgen/board_decision_policy.hpp"}},options);
+    CppAuditOptions options;options.flags={"-I"+(root/"tool/include").string(),"-I"+(root/"tool/src").string(),"-I"+(root/"tool/src/core").string(),"-I"+(root/"tool/src/catalog").string(),"-I"+(root/"tool/src/schematic").string(),"-I"+(root/"tool/src/placement").string(),"-I"+(root/"tool/src/power").string(),"-I"+(root/"tool/src/routing").string(),"-I"+(root/"tool/src/pcb").string(),"-I"+(root/"tool/src/manufacturing").string(),"-I"+(root/"tool/src/audit").string(),"-I"+(root/"tool/src/cli").string()};
+    const auto census=scan_cpp_audit_sources(root,{{"tool/src/placement/floorplan_internal.hpp"},{"tool/src/placement/floorplan_cross.cpp"},{"tool/src/placement/pcb_placement_breathe.cpp"},{"tool/src/core/precision_ops.cpp"},{"tool/include/schgen/board_decision_policy.hpp"}},options);
     // Prefix counting also counts the two accounting-wrapper lambdas inside
     // the vector overload. Assert the actual overloads without hiding lambdas.
-    require(census.functions.count("tool/src/floorplan_cross.cpp::schgen::floorplan_detail::Engine::estimate [double ()]")&&census.functions.count("tool/src/floorplan_cross.cpp::schgen::floorplan_detail::Engine::estimate [double (const std::vector<const FloorplanBlock *> &, const std::string &)]"),"both actual Engine::estimate implementations scan without abort");
-    require(std::none_of(census.constants.begin(),census.constants.end(),[](const auto& c){return c.symbol=="tool/src/floorplan_internal.hpp::schgen::floorplan_detail::Engine::raw_area";}),"actual mutable Engine state is not policy");
+    require(census.functions.count("tool/src/placement/floorplan_cross.cpp::schgen::floorplan_detail::Engine::estimate [double ()]")&&census.functions.count("tool/src/placement/floorplan_cross.cpp::schgen::floorplan_detail::Engine::estimate [double (const std::vector<const FloorplanBlock *> &, const std::string &)]"),"both actual Engine::estimate implementations scan without abort");
+    require(std::none_of(census.constants.begin(),census.constants.end(),[](const auto& c){return c.symbol=="tool/src/placement/floorplan_internal.hpp::schgen::floorplan_detail::Engine::raw_area";}),"actual mutable Engine state is not policy");
     require(std::any_of(census.constants.begin(),census.constants.end(),[](const auto& c){return c.symbol=="tool/include/schgen/board_decision_policy.hpp::schgen::board_decision_policy::breathe_epsilon_mm";}),"actual lifted breathe epsilon stays visible at its storage owner");
     NativeLedger none;NativeQuantizations unregistered;const auto report=check_native_audits(census,none,unregistered);
     require(!report.ok&&!report.undeclared.empty()&&!report.unregistered_quantization.empty(),"actual engineering constants and raw precision still fail without truthful policy");
-    require(std::all_of(census.quantization.begin(),census.quantization.end(),[](const auto& q){return q.function.find("tool/src/precision_ops.cpp::schgen::")==0;}),"all sixteen original raw-site lines are now owned by real scalar precision implementations");
+    require(std::all_of(census.quantization.begin(),census.quantization.end(),[](const auto& q){return q.function.find("tool/src/core/precision_ops.cpp::schgen::")==0;}),"all sixteen original raw-site lines are now owned by real scalar precision implementations");
     std::cout<<report.summary()<<'\n';
 }
 }

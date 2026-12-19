@@ -2,7 +2,7 @@
 // the product or the default contracts. See numerical_reliability.md for build.
 #include "schgen/occupancy.hpp"
 #include "schgen/quantize.hpp"
-#include "../src/accurate_norm.hpp"
+#include "../src/core/accurate_norm.hpp"
 #include <mpfr.h>
 #include <cmath>
 #include <cstdint>

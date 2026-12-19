@@ -1,5 +1,5 @@
-#include "../src/schematic_place_internal.hpp"
-#include "../src/precision_receipt.hpp"
+#include "../src/schematic/schematic_place_internal.hpp"
+#include "../src/core/precision_receipt.hpp"
 #include "schgen/native_audit_state.hpp"
 
 #include <cmath>

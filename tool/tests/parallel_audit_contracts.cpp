@@ -4,8 +4,8 @@
 #include "schgen/native_audit_state.hpp"
 #include "schgen/board_policy.hpp"
 #include "schgen/process.hpp"
-#include "../src/audit_dependencies_internal.hpp"
-#include "../src/audit_parallel_internal.hpp"
+#include "../src/audit/audit_dependencies_internal.hpp"
+#include "../src/audit/audit_parallel_internal.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -34,7 +34,7 @@ struct Scratch {
     ~Scratch(){std::error_code e;std::filesystem::remove_all(path,e);}
 };
 void write(const std::filesystem::path& path,const std::string& text){std::ofstream out(path);out<<text;out.close();require(bool(out),"cannot write proof file");}
-CppAuditOptions options(const std::filesystem::path& root,std::size_t workers){CppAuditOptions o;o.workers=workers;o.projection_slots=workers;o.flags={"-I"+(root/"tool/include").string(),"-I"+(root/"tool/src").string()};return o;}
+CppAuditOptions options(const std::filesystem::path& root,std::size_t workers){CppAuditOptions o;o.workers=workers;o.projection_slots=workers;o.flags={"-I"+(root/"tool/include").string(),"-I"+(root/"tool/src").string(),"-I"+(root/"tool/src/core").string(),"-I"+(root/"tool/src/catalog").string(),"-I"+(root/"tool/src/schematic").string(),"-I"+(root/"tool/src/placement").string(),"-I"+(root/"tool/src/power").string(),"-I"+(root/"tool/src/routing").string(),"-I"+(root/"tool/src/pcb").string(),"-I"+(root/"tool/src/manufacturing").string(),"-I"+(root/"tool/src/audit").string(),"-I"+(root/"tool/src/cli").string()};return o;}
 void contracts(const std::filesystem::path& root,const std::string& self){
     for(std::size_t workers:{1,2,3,4,8,16}) {
         std::atomic<std::size_t> live{0},peak{0};std::vector<int> visited(13);
@@ -119,11 +119,11 @@ void contracts(const std::filesystem::path& root,const std::string& self){
     }
     {
         const std::vector<CppAuditSource> pch_sources{
-            {"tool/src/quantize.cpp"},
+            {"tool/src/core/quantize.cpp"},
             {"tool/include/schgen/quantize.hpp"},
-            {"tool/src/occupancy_precision.cpp"},
-            {"tool/src/floorplan_cross.cpp"},
-            {"tool/src/pack_precision.cpp"}};
+            {"tool/src/placement/occupancy_precision.cpp"},
+            {"tool/src/placement/floorplan_cross.cpp"},
+            {"tool/src/placement/pack_precision.cpp"}};
         auto with_pch=options(root,default_native_audit_workers());
         with_pch.use_pch=true;
         auto without_pch=options(root,default_native_audit_workers());

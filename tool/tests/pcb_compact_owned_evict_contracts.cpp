@@ -5,7 +5,7 @@
 #include "schgen/netlist_gate.hpp"
 #include "fresh_project_schematic.hpp"
 #include "schgen/native_audit_state.hpp"
-#include "../src/pcb_placement_moves.cpp"
+#include "../src/placement/pcb_placement_moves.cpp"
 #include <cstdlib>
 #include <fstream>
 #include <iostream>

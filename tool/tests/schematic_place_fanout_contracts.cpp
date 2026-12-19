@@ -1,6 +1,6 @@
 // Frozen Python geometry/error snapshots, executed entirely in native C++.
 // Run: schematic_place_fanout_contracts DATA_DIR. No installed KiCad libraries.
-#include "../src/schematic_place_internal.hpp"
+#include "../src/schematic/schematic_place_internal.hpp"
 
 #include <cmath>
 #include <filesystem>

@@ -3,7 +3,7 @@
 #include "schgen/catalog.hpp"
 #include "schgen/netlist_gate.hpp"
 #include "fresh_project_schematic.hpp"
-#include "../src/floorplan_internal.hpp"
+#include "../src/placement/floorplan_internal.hpp"
 #include <algorithm>
 #include <iostream>
 

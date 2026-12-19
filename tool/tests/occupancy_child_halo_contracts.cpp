@@ -1,6 +1,6 @@
 #include "schgen/pack.hpp"
 #include "schgen/occupancy.hpp"
-#include "../src/pack_refine_internal.hpp"
+#include "../src/placement/pack_refine_internal.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iostream>

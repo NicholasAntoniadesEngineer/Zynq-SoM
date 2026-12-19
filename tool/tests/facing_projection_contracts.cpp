@@ -1,5 +1,5 @@
 // Independent geometry and failure-accounting requirements for facing recovery.
-#include "../src/floorplan_internal.hpp"
+#include "../src/placement/floorplan_internal.hpp"
 #include <iostream>
 #include <stdexcept>
 using namespace schgen;

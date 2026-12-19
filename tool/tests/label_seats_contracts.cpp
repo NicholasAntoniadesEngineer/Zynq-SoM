@@ -5,7 +5,7 @@
 #include "schgen/pcb_scan.hpp"
 #include "schgen/run_config.hpp"
 #include "schgen/sexpr.hpp"
-#include "../src/pcb_emit_internal.hpp"
+#include "../src/pcb/pcb_emit_internal.hpp"
 
 #include <algorithm>
 #include <cstdlib>

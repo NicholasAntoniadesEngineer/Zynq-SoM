@@ -1,5 +1,5 @@
 #include "schgen/pack_edges.hpp"
-#include "../src/floorplan_internal.hpp"
+#include "../src/placement/floorplan_internal.hpp"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>

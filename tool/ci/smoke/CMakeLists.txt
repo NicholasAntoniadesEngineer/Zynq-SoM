@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(schgen_ci_smoke LANGUAGES CXX)
 include(CTest)
 find_package(Threads REQUIRED)
-add_executable(schgen_ci_smoke main.cpp ../../src/process.cpp)
+add_executable(schgen_ci_smoke main.cpp ../../src/core/process.cpp)
 target_include_directories(schgen_ci_smoke PRIVATE ../../include)
 set_target_properties(schgen_ci_smoke PROPERTIES
     CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)

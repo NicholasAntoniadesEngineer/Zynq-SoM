@@ -3,7 +3,7 @@
 // Private proof builds can point at a frozen pre-optimization source snapshot.
 // Indexed modern overrides also define SCHGEN_AUDIT_VISITOR_INDEXED_LINES.
 #ifndef SCHGEN_AUDIT_VISITOR_SOURCE
-#define SCHGEN_AUDIT_VISITOR_SOURCE "../src/native_cpp_audits.cpp"
+#define SCHGEN_AUDIT_VISITOR_SOURCE "../src/audit/native_cpp_audits.cpp"
 #define SCHGEN_AUDIT_VISITOR_INDEXED_LINES
 #endif
 #include SCHGEN_AUDIT_VISITOR_SOURCE

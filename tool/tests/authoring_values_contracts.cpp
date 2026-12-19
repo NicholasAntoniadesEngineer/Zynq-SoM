@@ -2,7 +2,7 @@
 // checker closure. Expectations below are literal contracts, not generated
 // from the implementation under test. No model/geometry header or core archive
 // is needed to compile and run this test.
-#include "../src/authoring_values.hpp"
+#include "../src/schematic/authoring_values.hpp"
 #include <cmath>
 #include <iostream>
 #include <limits>

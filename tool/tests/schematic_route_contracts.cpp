@@ -4,7 +4,7 @@
 // No Python/KiCad runtime is required. Run DATA_DIR [REPOSITORY_ROOT]; the optional
 // repository argument also resolves every real fixture through SymbolLibrary.
 #include "schgen/schematic_route.hpp"
-#include "../src/schematic_place_internal.hpp"
+#include "../src/schematic/schematic_place_internal.hpp"
 #include "schgen/board_schematic.hpp"
 #include "schgen/json.hpp"
 #include "schgen/pack.hpp"

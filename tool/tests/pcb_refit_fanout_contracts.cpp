@@ -1,7 +1,7 @@
 // Standalone test TU includes the owned implementation to exercise private policy helpers.
 // Link schgen_core; do not also compile pcb_placement_moves.cpp into this executable.
 #include "schgen/run_config.hpp"
-#include "../src/pcb_placement_moves.cpp"
+#include "../src/placement/pcb_placement_moves.cpp"
 #include "pcb_placement_fixture.hpp"
 #include <iostream>
 #include <stdexcept>

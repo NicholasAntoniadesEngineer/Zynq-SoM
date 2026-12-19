@@ -1,5 +1,5 @@
 // Frozen full Python Engine-state contracts for the chain seam.
-#include "../src/schematic_place_internal.hpp"
+#include "../src/schematic/schematic_place_internal.hpp"
 #include "schgen/json.hpp"
 #include "schgen/sexpr.hpp"
 

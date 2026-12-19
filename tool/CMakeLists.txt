@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.18)
 project(schgen_native LANGUAGES CXX)
-set_source_files_properties(src/legalize.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
-set_source_files_properties(src/part_import_symbol.cpp src/part_import_footprint.cpp
+set_source_files_properties(src/placement/legalize.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+set_source_files_properties(src/catalog/part_import_symbol.cpp src/catalog/part_import_footprint.cpp
     PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 
 set(CMAKE_CXX_STANDARD 17)
@@ -14,78 +14,91 @@ if(SCHGEN_BUILD_PYTHON)
 endif()
 
 # Compile one engine shared by the standalone CLI and native contracts.
+set(SCHGEN_SRC_INCLUDE_DIRS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/core"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/catalog"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/schematic"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/placement"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/power"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/routing"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/pcb"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/manufacturing"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/audit"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/cli"
+)
 include(cmake/AuthoringPurity.cmake)
 add_library(schgen_core STATIC
-    src/occupancy.cpp src/occupancy_precision.cpp src/seat.cpp src/sexpr.cpp src/route.cpp src/emit.cpp src/stackup.cpp src/run_config.cpp src/study.cpp src/board_definition.cpp src/sheet_roles.cpp src/board_files.cpp
-    src/legalize.cpp src/quantize.cpp src/precision_ops.cpp src/turn.cpp src/pack.cpp
-    src/legalize_precision.cpp src/stage_precision.cpp
-    src/placement_precision.cpp src/output_precision.cpp src/pack_precision.cpp
-    src/pack_geometry_precision.cpp
-    src/pack_search_precision.cpp
-    src/pack_plain_precision.cpp
-    src/pack_grid_precision.cpp
-    src/pack_anchor.cpp src/place_search.cpp src/cc.cpp src/embed_fp.cpp
-    src/pack_edges.cpp src/pcb_scan.cpp src/module_mating.cpp src/module_symbols.cpp src/ladder_stub_rule.cpp src/land_spacing.cpp src/pack_refine.cpp src/place_geom.cpp
-    src/catalog.cpp src/part_facts.cpp src/json.cpp src/circuit.cpp src/circuit_layout.cpp src/reorder.cpp src/atomic_file.cpp
-    src/ratsnest.cpp src/footprint_library.cpp src/xdc.cpp
-    src/bom.cpp src/fabricator.cpp src/assembly_facts.cpp src/assembly_refresh.cpp src/assembly_refresh_cli.cpp src/assembly_parts.cpp src/order_files.cpp src/project.cpp src/project_catalog.cpp src/project_outputs.cpp src/som_interface.cpp
-    src/link.cpp src/symbols.cpp src/validation.cpp
-    src/schematic.cpp src/schematic_route.cpp src/netlist_gate.cpp src/design_rules.cpp
-    src/schematic_place_core.cpp src/schematic_place_fanout.cpp
-    src/schematic_place_templates.cpp src/schematic_place_chain.cpp src/schematic_place_pages.cpp
-    src/schematic_place_path.cpp src/schematic_place_graft.cpp
-    src/selftest.cpp src/board_schematic.cpp src/mirror.cpp src/constraints.cpp
-    src/power_checks.cpp src/board_power.cpp src/board_check.cpp src/thermal_checks.cpp src/part_checks.cpp
-    src/bom_values.cpp src/footprint_pads.cpp src/pin_completeness.cpp src/symbol_law.cpp
-    src/spice.cpp src/spice_process.cpp src/process.cpp
-    src/bringup_facts.cpp src/firmware_docs_power_sequence.cpp
-    src/pcb_checks_model.cpp src/pcb_checks_connectors.cpp src/pcb_checks_placement.cpp src/pcb_checks_plug_paths.cpp
-    src/pcb_checks_return_path.cpp src/pcb_checks_ampacity.cpp src/pcb_checks_escape.cpp src/pcb_checks_stitch.cpp src/pcb_checks_dfm.cpp)
+    src/placement/occupancy.cpp src/placement/occupancy_precision.cpp src/core/seat.cpp src/core/sexpr.cpp src/routing/route.cpp src/manufacturing/emit.cpp src/core/stackup.cpp src/cli/run_config.cpp src/cli/study.cpp src/schematic/board_definition.cpp src/core/sheet_roles.cpp src/schematic/board_files.cpp
+    src/placement/legalize.cpp src/core/quantize.cpp src/core/precision_ops.cpp src/core/turn.cpp src/placement/pack.cpp
+    src/placement/legalize_precision.cpp src/core/stage_precision.cpp
+    src/placement/placement_precision.cpp src/core/output_precision.cpp src/placement/pack_precision.cpp
+    src/placement/pack_geometry_precision.cpp
+    src/placement/pack_search_precision.cpp
+    src/placement/pack_plain_precision.cpp
+    src/placement/pack_grid_precision.cpp
+    src/placement/pack_anchor.cpp src/placement/place_search.cpp src/manufacturing/cc.cpp src/catalog/embed_fp.cpp
+    src/placement/pack_edges.cpp src/pcb/pcb_scan.cpp src/schematic/module_mating.cpp src/catalog/module_symbols.cpp src/pcb/ladder_stub_rule.cpp src/pcb/land_spacing.cpp src/placement/pack_refine.cpp src/placement/place_geom.cpp
+    src/catalog/catalog.cpp src/catalog/part_facts.cpp src/core/json.cpp src/schematic/circuit.cpp src/schematic/circuit_layout.cpp src/core/reorder.cpp src/core/atomic_file.cpp
+    src/placement/ratsnest.cpp src/catalog/footprint_library.cpp src/schematic/xdc.cpp
+    src/catalog/bom.cpp src/manufacturing/fabricator.cpp src/catalog/assembly_facts.cpp src/catalog/assembly_refresh.cpp src/cli/assembly_refresh_cli.cpp src/catalog/assembly_parts.cpp src/manufacturing/order_files.cpp src/schematic/project.cpp src/schematic/project_catalog.cpp src/schematic/project_outputs.cpp src/schematic/som_interface.cpp
+    src/schematic/link.cpp src/catalog/symbols.cpp src/core/validation.cpp
+    src/schematic/schematic.cpp src/schematic/schematic_route.cpp src/schematic/netlist_gate.cpp src/core/design_rules.cpp
+    src/schematic/schematic_place_core.cpp src/schematic/schematic_place_fanout.cpp
+    src/schematic/schematic_place_templates.cpp src/schematic/schematic_place_chain.cpp src/schematic/schematic_place_pages.cpp
+    src/schematic/schematic_place_path.cpp src/schematic/schematic_place_graft.cpp
+    src/audit/selftest.cpp src/schematic/board_schematic.cpp src/catalog/mirror.cpp src/core/constraints.cpp
+    src/power/power_checks.cpp src/power/board_power.cpp src/schematic/board_check.cpp src/power/thermal_checks.cpp src/catalog/part_checks.cpp
+    src/catalog/bom_values.cpp src/catalog/footprint_pads.cpp src/catalog/pin_completeness.cpp src/catalog/symbol_law.cpp
+    src/power/spice.cpp src/power/spice_process.cpp src/core/process.cpp
+    src/schematic/bringup_facts.cpp src/schematic/firmware_docs_power_sequence.cpp
+    src/pcb/pcb_checks_model.cpp src/pcb/pcb_checks_connectors.cpp src/pcb/pcb_checks_placement.cpp src/pcb/pcb_checks_plug_paths.cpp
+    src/pcb/pcb_checks_return_path.cpp src/pcb/pcb_checks_ampacity.cpp src/pcb/pcb_checks_escape.cpp src/pcb/pcb_checks_stitch.cpp src/pcb/pcb_checks_dfm.cpp)
 target_compile_definitions(schgen_core PRIVATE SCHGEN_STACKUP_CATALOG="${CMAKE_CURRENT_SOURCE_DIR}/../library/stackups.json")
 target_compile_definitions(schgen_core PRIVATE SCHGEN_FABRICATOR_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../library/fabricators")
 target_compile_definitions(schgen_core PRIVATE SCHGEN_PART_RATINGS="${CMAKE_CURRENT_SOURCE_DIR}/../library/parts/part_ratings.json")
 target_compile_definitions(schgen_core PRIVATE SCHGEN_PART_FACTS="${CMAKE_CURRENT_SOURCE_DIR}/../library/parts/part_facts.json")
 set(SCHGEN_FLOORPLAN_SOURCES
-    src/floorplan_spec.cpp src/floorplan_geometry.cpp src/floorplan_cross.cpp
-    src/floorplan_pack.cpp src/floorplan_compose.cpp src/floorplan_build.cpp
-    src/floorplan_ledger.cpp src/floorplan_json.cpp
-    src/floorplan_svg.cpp src/floorplan_md.cpp src/floorplan_output.cpp src/floorplan_export.cpp)
+    src/placement/floorplan_spec.cpp src/placement/floorplan_geometry.cpp src/placement/floorplan_cross.cpp
+    src/placement/floorplan_pack.cpp src/placement/floorplan_compose.cpp src/placement/floorplan_build.cpp
+    src/placement/floorplan_ledger.cpp src/placement/floorplan_json.cpp
+    src/placement/floorplan_svg.cpp src/placement/floorplan_md.cpp src/placement/floorplan_output.cpp src/placement/floorplan_export.cpp)
 set(SCHGEN_PCB_EMIT_SOURCES
-    src/pcb_model.cpp src/pcb_embed.cpp src/pcb_emit.cpp src/pcb_project.cpp src/pcb_silk.cpp)
+    src/pcb/pcb_model.cpp src/pcb/pcb_embed.cpp src/pcb/pcb_emit.cpp src/pcb/pcb_project.cpp src/pcb/pcb_silk.cpp)
 target_sources(schgen_core PRIVATE ${SCHGEN_FLOORPLAN_SOURCES} ${SCHGEN_PCB_EMIT_SOURCES})
 set(SCHGEN_SELFTEST_SOURCES
-    src/selftest_full.cpp src/selftest_full_fixtures.cpp src/selftest_full_models.cpp
-    src/selftest_full_json.cpp src/selftest_full_worker.cpp src/ratsnest_gate.cpp
-    src/circuit_helpers.cpp)
+    src/audit/selftest_full.cpp src/audit/selftest_full_fixtures.cpp src/audit/selftest_full_models.cpp
+    src/audit/selftest_full_json.cpp src/audit/selftest_full_worker.cpp src/placement/ratsnest_gate.cpp
+    src/schematic/circuit_helpers.cpp)
 target_sources(schgen_core PRIVATE ${SCHGEN_SELFTEST_SOURCES})
 set(SCHGEN_MANUFACTURING_SOURCES
-    src/manufacturing_assembly_plan.cpp src/manufacturing_assembly_documents.cpp
-    src/manufacturing_assembly_images.cpp src/manufacturing_checks.cpp
-    src/manufacturing_exports_manifest.cpp src/manufacturing_exports_si.cpp
-    src/manufacturing_pipeline.cpp src/manufacturing_runs.cpp)
+    src/manufacturing/manufacturing_assembly_plan.cpp src/manufacturing/manufacturing_assembly_documents.cpp
+    src/manufacturing/manufacturing_assembly_images.cpp src/manufacturing/manufacturing_checks.cpp
+    src/manufacturing/manufacturing_exports_manifest.cpp src/manufacturing/manufacturing_exports_si.cpp
+    src/manufacturing/manufacturing_pipeline.cpp src/manufacturing/manufacturing_runs.cpp)
 include(cmake/ManufacturingCompression.cmake)
 schgen_require_manufacturing_compression()
 target_sources(schgen_core PRIVATE ${SCHGEN_MANUFACTURING_SOURCES})
 target_link_libraries(schgen_core PUBLIC schgen::manufacturing_compression)
 include(cmake/native_audits.cmake)
 schgen_add_native_audits(schgen_core)
-target_sources(schgen_core PRIVATE src/procurement.cpp)
-target_sources(schgen_core PRIVATE src/gallery.cpp src/diagram.cpp)
-target_sources(schgen_core PRIVATE src/pcb_verification.cpp)
-target_sources(schgen_core PRIVATE src/placement_requirements.cpp)
-target_sources(schgen_core PRIVATE src/pcb_owned_groups.cpp src/pcb_owned_groups_adapter.cpp)
-target_sources(schgen_core PRIVATE src/pcb_drc.cpp)
-target_sources(schgen_core PRIVATE src/subsystem_build.cpp)
-target_sources(schgen_core PRIVATE src/net_contract.cpp)
-target_sources(schgen_core PRIVATE src/regression_cli.cpp)
-target_sources(schgen_core PRIVATE src/measure_board.cpp src/measure_metrics.cpp src/measure_report.cpp src/measure_cli.cpp)
-target_sources(schgen_core PRIVATE src/json_text.cpp src/layout_geometry.cpp src/layout_problem.cpp src/layout_kernel.cpp
-    src/layout_adapter.cpp src/layout_json.cpp src/layout_cli.cpp src/layout_squeeze.cpp src/layout_arrange.cpp src/layout_plan.cpp src/layout_stage.cpp src/layout_path_unit.cpp
-    src/route_geometry.cpp src/route_board.cpp src/route_check.cpp src/route_search.cpp src/route_run_core.cpp src/route_run_state.cpp src/route_run_prep.cpp src/route_run_cleanup_snap.cpp src/route_run_cleanup_geom.cpp src/route_run_returns.cpp src/route_run.cpp src/route_checkpoint.cpp src/route_bridge_pcb.cpp src/route_bridge_tracks.cpp src/route_power_sweep.cpp src/route_cli.cpp src/route_pcb.cpp src/route_pair.cpp src/route_meander.cpp src/route_power_plan.cpp src/route_power_drops.cpp src/route_power_judge.cpp src/route_power_stitch.cpp src/route_islands.cpp src/route_guard.cpp src/route_ampacity.cpp src/route_global.cpp src/route_branch.cpp src/route_ready.cpp src/route_escape.cpp
-    src/layout_sink.cpp src/layout_construct.cpp src/layout_density.cpp src/placement_integrity.cpp src/label_seats.cpp
-    src/placement_report.cpp src/testpoint_map.cpp src/decoupling_report.cpp src/i2c_inventory.cpp src/module_pin_map.cpp src/connector_pinout.cpp src/rated_bom.cpp)
+target_sources(schgen_core PRIVATE src/catalog/procurement.cpp)
+target_sources(schgen_core PRIVATE src/schematic/gallery.cpp src/schematic/diagram.cpp)
+target_sources(schgen_core PRIVATE src/pcb/pcb_verification.cpp)
+target_sources(schgen_core PRIVATE src/placement/placement_requirements.cpp)
+target_sources(schgen_core PRIVATE src/placement/pcb_owned_groups.cpp src/placement/pcb_owned_groups_adapter.cpp)
+target_sources(schgen_core PRIVATE src/pcb/pcb_drc.cpp)
+target_sources(schgen_core PRIVATE src/schematic/subsystem_build.cpp)
+target_sources(schgen_core PRIVATE src/core/net_contract.cpp)
+target_sources(schgen_core PRIVATE src/cli/regression_cli.cpp)
+target_sources(schgen_core PRIVATE src/pcb/measure_board.cpp src/pcb/measure_metrics.cpp src/pcb/measure_report.cpp src/cli/measure_cli.cpp)
+target_sources(schgen_core PRIVATE src/core/json_text.cpp src/placement/layout_geometry.cpp src/placement/layout_problem.cpp src/placement/layout_kernel.cpp
+    src/placement/layout_adapter.cpp src/placement/layout_json.cpp src/cli/layout_cli.cpp src/placement/layout_squeeze.cpp src/placement/layout_arrange.cpp src/placement/layout_plan.cpp src/placement/layout_stage.cpp src/placement/layout_path_unit.cpp
+    src/routing/route_geometry.cpp src/routing/route_board.cpp src/routing/route_check.cpp src/routing/route_search.cpp src/routing/route_run_core.cpp src/routing/route_run_state.cpp src/routing/route_run_prep.cpp src/routing/route_run_cleanup_snap.cpp src/routing/route_run_cleanup_geom.cpp src/routing/route_run_returns.cpp src/routing/route_run.cpp src/routing/route_checkpoint.cpp src/routing/route_bridge_pcb.cpp src/routing/route_bridge_tracks.cpp src/power/route_power_sweep.cpp src/cli/route_cli.cpp src/routing/route_pcb.cpp src/routing/route_pair.cpp src/routing/route_meander.cpp src/power/route_power_plan.cpp src/power/route_power_drops.cpp src/power/route_power_judge.cpp src/power/route_power_stitch.cpp src/routing/route_islands.cpp src/routing/route_guard.cpp src/power/route_ampacity.cpp src/routing/route_global.cpp src/routing/route_branch.cpp src/routing/route_ready.cpp src/routing/route_escape.cpp
+    src/placement/layout_sink.cpp src/placement/layout_construct.cpp src/placement/layout_density.cpp src/placement/placement_integrity.cpp src/placement/label_seats.cpp
+    src/placement/placement_report.cpp src/schematic/testpoint_map.cpp src/schematic/decoupling_report.cpp src/schematic/i2c_inventory.cpp src/schematic/module_pin_map.cpp src/schematic/connector_pinout.cpp src/catalog/rated_bom.cpp)
 set(SCHGEN_RULE_SOURCES
-    src/rules/rule_context.cpp src/roles.cpp src/rules/rule_book.cpp src/rules/rule_index.cpp
+    src/rules/rule_context.cpp src/core/roles.cpp src/rules/rule_book.cpp src/rules/rule_index.cpp
     src/rules/mechanical/module_clearance.cpp src/rules/mechanical/module_escape_corridor.cpp
     src/rules/mechanical/tall_part_beside_module.cpp src/rules/mechanical/module_mating.cpp src/rules/mechanical/land_spacing.cpp
     src/rules/high_speed/controlled_net_needs_ground.cpp src/rules/high_speed/termination_distance_report.cpp
@@ -95,78 +108,78 @@ set(SCHGEN_RULE_SOURCES
     src/rules/sensing/sense_distance_report.cpp src/rules/timing/timing_parts_on_crystal_face.cpp)
 target_sources(schgen_core PRIVATE ${SCHGEN_RULE_SOURCES})
 set_source_files_properties(${SCHGEN_RULE_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
-target_sources(schgen_core PRIVATE src/geometry_cli.cpp src/audit_ast_projection.cpp)
-target_sources(schgen_core PRIVATE src/authoring_purity.cpp src/authoring_purity_scope.cpp src/authoring_purity_config.cpp src/native_authoring_guard.cpp)
+target_sources(schgen_core PRIVATE src/cli/geometry_cli.cpp src/audit/audit_ast_projection.cpp)
+target_sources(schgen_core PRIVATE src/audit/authoring_purity.cpp src/audit/authoring_purity_scope.cpp src/audit/authoring_purity_config.cpp src/audit/native_authoring_guard.cpp)
 target_link_libraries(schgen_core PUBLIC ${CMAKE_DL_LIBS})
-set_source_files_properties(src/authoring_purity.cpp src/authoring_purity_scope.cpp src/authoring_purity_config.cpp
+set_source_files_properties(src/audit/authoring_purity.cpp src/audit/authoring_purity_scope.cpp src/audit/authoring_purity_config.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
-set_source_files_properties(src/native_authoring_guard.cpp PROPERTIES
+set_source_files_properties(src/audit/native_authoring_guard.cpp PROPERTIES
     COMPILE_DEFINITIONS "SCHGEN_AUTHORING_PURITY_CONFIGURATION=\"${SCHGEN_AUTHORING_PURITY_CONFIGURATION}\"")
-set_source_files_properties(src/geometry_cli.cpp src/audit_ast_projection.cpp
+set_source_files_properties(src/cli/geometry_cli.cpp src/audit/audit_ast_projection.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
-set_source_files_properties(src/regression_cli.cpp
+set_source_files_properties(src/cli/regression_cli.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
-set_source_files_properties(src/precision_ops.cpp
+set_source_files_properties(src/core/precision_ops.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
-set_source_files_properties(src/net_contract.cpp
+set_source_files_properties(src/core/net_contract.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
-target_sources(schgen_core PRIVATE src/experiment_tools_json.cpp src/experiment_tools_board.cpp
-    src/experiment_tools_probe.cpp src/experiment_tools_catalog.cpp)
-target_sources(schgen_core PRIVATE src/board_policy.cpp src/board_policy_metadata.cpp)
-target_sources(schgen_core PRIVATE src/experiment_observers.cpp
-    src/experiment_floorplan_probe.cpp src/pcb_placement_observer.cpp)
-set_source_files_properties(src/experiment_observers.cpp src/experiment_floorplan_probe.cpp
-    src/pcb_placement_observer.cpp src/experiment_tools_json.cpp src/experiment_tools_board.cpp
-    src/experiment_tools_probe.cpp src/experiment_tools_catalog.cpp
+target_sources(schgen_core PRIVATE src/cli/experiment_tools_json.cpp src/cli/experiment_tools_board.cpp
+    src/cli/experiment_tools_probe.cpp src/cli/experiment_tools_catalog.cpp)
+target_sources(schgen_core PRIVATE src/audit/board_policy.cpp src/audit/board_policy_metadata.cpp)
+target_sources(schgen_core PRIVATE src/cli/experiment_observers.cpp
+    src/cli/experiment_floorplan_probe.cpp src/placement/pcb_placement_observer.cpp)
+set_source_files_properties(src/cli/experiment_observers.cpp src/cli/experiment_floorplan_probe.cpp
+    src/placement/pcb_placement_observer.cpp src/cli/experiment_tools_json.cpp src/cli/experiment_tools_board.cpp
+    src/cli/experiment_tools_probe.cpp src/cli/experiment_tools_catalog.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
-target_sources(schgen_core PRIVATE src/part_import.cpp src/part_import_symbol.cpp
-    src/part_import_footprint.cpp src/part_import_io.cpp src/part_import_cli.cpp src/footprint_courtyard.cpp)
+target_sources(schgen_core PRIVATE src/catalog/part_import.cpp src/catalog/part_import_symbol.cpp
+    src/catalog/part_import_footprint.cpp src/catalog/part_import_io.cpp src/cli/part_import_cli.cpp src/catalog/footprint_courtyard.cpp)
 target_sources(schgen_core PRIVATE
-    src/board_pipeline.cpp src/board_entry.cpp src/board_pipeline_authoring.cpp src/board_pipeline_audits.cpp
-    src/board_pipeline_cc.cpp src/board_pipeline_checks.cpp src/board_pipeline_coverage.cpp
-    src/board_pipeline_documents.cpp src/board_pipeline_golden.cpp
-    src/board_pipeline_pcb.cpp src/board_pipeline_schematic.cpp)
-target_sources(schgen_core PRIVATE src/compose_repair_json.cpp src/compose_repair_edits.cpp
-    src/compose_repair_measure.cpp src/compose_repair_driver.cpp)
-set_source_files_properties(src/compose_repair_json.cpp src/compose_repair_edits.cpp
-    src/compose_repair_measure.cpp src/compose_repair_driver.cpp
+    src/audit/board_pipeline.cpp src/schematic/board_entry.cpp src/audit/board_pipeline_authoring.cpp src/audit/board_pipeline_audits.cpp
+    src/audit/board_pipeline_cc.cpp src/audit/board_pipeline_checks.cpp src/audit/board_pipeline_coverage.cpp
+    src/audit/board_pipeline_documents.cpp src/audit/board_pipeline_golden.cpp
+    src/audit/board_pipeline_pcb.cpp src/audit/board_pipeline_schematic.cpp)
+target_sources(schgen_core PRIVATE src/placement/compose_repair_json.cpp src/placement/compose_repair_edits.cpp
+    src/placement/compose_repair_measure.cpp src/placement/compose_repair_driver.cpp)
+set_source_files_properties(src/placement/compose_repair_json.cpp src/placement/compose_repair_edits.cpp
+    src/placement/compose_repair_measure.cpp src/placement/compose_repair_driver.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
-target_sources(schgen_core PRIVATE src/subsystem_scaffold_templates.cpp src/subsystem_scaffold_publish.cpp
-    src/subsystem_registration.cpp src/subsystem_package_checks.cpp)
-set_source_files_properties(src/subsystem_scaffold_templates.cpp src/subsystem_scaffold_publish.cpp
-    src/subsystem_registration.cpp src/subsystem_package_checks.cpp
+target_sources(schgen_core PRIVATE src/schematic/subsystem_scaffold_templates.cpp src/schematic/subsystem_scaffold_publish.cpp
+    src/schematic/subsystem_registration.cpp src/schematic/subsystem_package_checks.cpp)
+set_source_files_properties(src/schematic/subsystem_scaffold_templates.cpp src/schematic/subsystem_scaffold_publish.cpp
+    src/schematic/subsystem_registration.cpp src/schematic/subsystem_package_checks.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
 include(cmake/NativeRendering.cmake)
-target_sources(schgen_core PRIVATE src/model3d_gate.cpp src/model3d_assets.cpp src/native_render.cpp)
+target_sources(schgen_core PRIVATE src/catalog/model3d_gate.cpp src/catalog/model3d_assets.cpp src/pcb/native_render.cpp)
 target_link_libraries(schgen_core PUBLIC schgen_poppler_cpp PNG::PNG)
-set_source_files_properties(src/model3d_gate.cpp src/model3d_assets.cpp src/native_render.cpp
+set_source_files_properties(src/catalog/model3d_gate.cpp src/catalog/model3d_assets.cpp src/pcb/native_render.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
-target_sources(schgen_core PRIVATE src/component_basis.cpp src/copper_debt.cpp)
-set_source_files_properties(src/component_basis.cpp src/copper_debt.cpp
+target_sources(schgen_core PRIVATE src/catalog/component_basis.cpp src/power/copper_debt.cpp)
+set_source_files_properties(src/catalog/component_basis.cpp src/power/copper_debt.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
-set_source_files_properties(src/pcb_verification.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
-target_sources(schgen_core PRIVATE src/pcb_placement_contract_gate.cpp src/pcb_placement_flow_gate.cpp src/pcb_placement_compose_gate.cpp)
-set_source_files_properties(src/pcb_placement_contract_gate.cpp src/pcb_placement_flow_gate.cpp src/pcb_placement_compose_gate.cpp
+set_source_files_properties(src/pcb/pcb_verification.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+target_sources(schgen_core PRIVATE src/placement/pcb_placement_contract_gate.cpp src/placement/pcb_placement_flow_gate.cpp src/placement/pcb_placement_compose_gate.cpp)
+set_source_files_properties(src/placement/pcb_placement_contract_gate.cpp src/placement/pcb_placement_flow_gate.cpp src/placement/pcb_placement_compose_gate.cpp
     PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
-set_source_files_properties(src/gallery.cpp src/diagram.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
-target_sources(schgen_core PRIVATE src/ratsnest_documents.cpp src/ratsnest_images.cpp src/ratsnest_raster.cpp)
-set_source_files_properties(src/ratsnest_documents.cpp src/ratsnest_images.cpp src/ratsnest_raster.cpp
+set_source_files_properties(src/schematic/gallery.cpp src/schematic/diagram.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+target_sources(schgen_core PRIVATE src/placement/ratsnest_documents.cpp src/placement/ratsnest_images.cpp src/placement/ratsnest_raster.cpp)
+set_source_files_properties(src/placement/ratsnest_documents.cpp src/placement/ratsnest_images.cpp src/placement/ratsnest_raster.cpp
     PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
-set_source_files_properties(src/procurement.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+set_source_files_properties(src/catalog/procurement.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 set(SCHGEN_PCB_PLACEMENT_SOURCES
-    src/pcb_escape_model.cpp src/pcb_escape_triage.cpp src/pcb_escape_triage_data.cpp src/pcb_escape_plan.cpp
-    src/pcb_escape_copper.cpp src/pcb_escape_json.cpp
-    src/pcb_stage_geometry.cpp src/pcb_stage_search.cpp src/pcb_stage_power.cpp src/pcb_stage_zone.cpp
-    src/pcb_placement_inputs.cpp src/pcb_placement_pack.cpp src/pcb_placement_variants.cpp
-    src/pcb_placement_zones.cpp src/pcb_placement_model.cpp src/pcb_placement_moves.cpp
-    src/pcb_placement_breathe.cpp src/pcb_placement_build.cpp src/board_inputs.cpp src/board_pcb.cpp src/rail_currents.cpp)
+    src/pcb/pcb_escape_model.cpp src/pcb/pcb_escape_triage.cpp src/pcb/pcb_escape_triage_data.cpp src/pcb/pcb_escape_plan.cpp
+    src/pcb/pcb_escape_copper.cpp src/pcb/pcb_escape_json.cpp
+    src/placement/pcb_stage_geometry.cpp src/placement/pcb_stage_search.cpp src/placement/pcb_stage_power.cpp src/placement/pcb_stage_zone.cpp
+    src/placement/pcb_placement_inputs.cpp src/placement/pcb_placement_pack.cpp src/placement/pcb_placement_variants.cpp
+    src/placement/pcb_placement_zones.cpp src/placement/pcb_placement_model.cpp src/placement/pcb_placement_moves.cpp
+    src/placement/pcb_placement_breathe.cpp src/placement/pcb_placement_build.cpp src/schematic/board_inputs.cpp src/pcb/board_pcb.cpp src/power/rail_currents.cpp)
 target_sources(schgen_core PRIVATE ${SCHGEN_PCB_PLACEMENT_SOURCES})
 set_source_files_properties(${SCHGEN_PCB_PLACEMENT_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 set_source_files_properties(${SCHGEN_MANUFACTURING_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 file(GLOB authoring_builders CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/subsystem_authoring*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/project_authoring*.cpp")
-set(authoring_sources src/authoring.cpp src/authoring_context.cpp src/authoring_ir.cpp src/authoring_gates.cpp ${authoring_builders})
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/schematic/subsystem_authoring*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/schematic/project_authoring*.cpp")
+set(authoring_sources src/schematic/authoring.cpp src/schematic/authoring_context.cpp src/schematic/authoring_ir.cpp src/schematic/authoring_gates.cpp ${authoring_builders})
 target_sources(schgen_core PRIVATE ${authoring_sources})
 set_source_files_properties(${authoring_sources} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 set_source_files_properties(${SCHGEN_SELFTEST_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
@@ -175,20 +188,20 @@ set_source_files_properties(${SCHGEN_FLOORPLAN_SOURCES} ${SCHGEN_PCB_EMIT_SOURCE
 find_package(Threads REQUIRED)
 find_package(LibXml2 REQUIRED)
 target_link_libraries(schgen_core PUBLIC LibXml2::LibXml2 Threads::Threads)
-target_include_directories(schgen_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(schgen_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" ${SCHGEN_SRC_INCLUDE_DIRS})
 target_compile_options(schgen_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
-set_source_files_properties(src/turn.cpp src/pack_anchor.cpp src/symbols.cpp
-                            src/schematic_route.cpp src/schematic_place_core.cpp
-                            src/schematic_place_fanout.cpp src/schematic_place_templates.cpp
-                            src/schematic_place_chain.cpp src/schematic_place_pages.cpp src/board_schematic.cpp
-                            src/schematic_place_path.cpp src/schematic_place_graft.cpp
-                            src/pack_edges.cpp src/power_checks.cpp src/board_power.cpp src/thermal_checks.cpp src/part_checks.cpp
-                            src/bom_values.cpp src/spice.cpp src/spice_process.cpp
-                            src/pcb_checks_model.cpp src/pcb_checks_connectors.cpp src/pcb_checks_placement.cpp src/pcb_checks_plug_paths.cpp
-                            src/pcb_checks_return_path.cpp src/pcb_checks_ampacity.cpp src/pcb_checks_escape.cpp src/pcb_checks_stitch.cpp src/pcb_checks_dfm.cpp src/placement_integrity.cpp PROPERTIES
+set_source_files_properties(src/core/turn.cpp src/placement/pack_anchor.cpp src/catalog/symbols.cpp
+                            src/schematic/schematic_route.cpp src/schematic/schematic_place_core.cpp
+                            src/schematic/schematic_place_fanout.cpp src/schematic/schematic_place_templates.cpp
+                            src/schematic/schematic_place_chain.cpp src/schematic/schematic_place_pages.cpp src/schematic/board_schematic.cpp
+                            src/schematic/schematic_place_path.cpp src/schematic/schematic_place_graft.cpp
+                            src/placement/pack_edges.cpp src/power/power_checks.cpp src/power/board_power.cpp src/power/thermal_checks.cpp src/catalog/part_checks.cpp
+                            src/catalog/bom_values.cpp src/power/spice.cpp src/power/spice_process.cpp
+                            src/pcb/pcb_checks_model.cpp src/pcb/pcb_checks_connectors.cpp src/pcb/pcb_checks_placement.cpp src/pcb/pcb_checks_plug_paths.cpp
+                            src/pcb/pcb_checks_return_path.cpp src/pcb/pcb_checks_ampacity.cpp src/pcb/pcb_checks_escape.cpp src/pcb/pcb_checks_stitch.cpp src/pcb/pcb_checks_dfm.cpp src/placement/placement_integrity.cpp PROPERTIES
     COMPILE_OPTIONS "-ffp-contract=off")
 
-add_executable(schgen src/main.cpp src/project_cli.cpp src/run_cli.cpp src/study_cli.cpp)
+add_executable(schgen src/cli/main.cpp src/cli/project_cli.cpp src/cli/run_cli.cpp src/cli/study_cli.cpp)
 target_link_libraries(schgen PRIVATE schgen_core)
 target_compile_options(schgen PRIVATE -Wall -Wextra -Wpedantic -Werror)
 set_target_properties(schgen PROPERTIES
@@ -301,20 +314,20 @@ if(BUILD_TESTING)
     add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND} --test-dir "${CMAKE_CURRENT_BINARY_DIR}" -j ${schgen_jobs}
         --output-on-failure USES_TERMINAL)
     add_executable(schgen_owned_shape_quality_engine_contracts tests/owned_shape_quality_engine_contracts.cpp)
-    target_include_directories(schgen_owned_shape_quality_engine_contracts PRIVATE src)
+    target_include_directories(schgen_owned_shape_quality_engine_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_owned_shape_quality_engine_contracts PRIVATE schgen_core)
     target_compile_options(schgen_owned_shape_quality_engine_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_owned_shape_quality_engine_contracts COMMAND schgen_owned_shape_quality_engine_contracts)
     add_test(NAME native_owned_shape_quality_engine_live_contracts COMMAND schgen_owned_shape_quality_engine_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/catalog.bin")
     add_executable(schgen_pcb_compact_strict_facing_contracts tests/pcb_compact_strict_facing_contracts.cpp)
-    target_include_directories(schgen_pcb_compact_strict_facing_contracts PRIVATE src)
+    target_include_directories(schgen_pcb_compact_strict_facing_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pcb_compact_strict_facing_contracts PRIVATE schgen_core)
     target_compile_options(schgen_pcb_compact_strict_facing_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_pcb_compact_strict_facing_contracts COMMAND schgen_pcb_compact_strict_facing_contracts)
     # Diagnostic replay needs an explicitly supplied archived carrier build.
     add_executable(schgen_pcb_compact_strict_facing_replay tests/pcb_compact_strict_facing_replay.cpp)
-    target_include_directories(schgen_pcb_compact_strict_facing_replay PRIVATE src)
+    target_include_directories(schgen_pcb_compact_strict_facing_replay PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pcb_compact_strict_facing_replay PRIVATE schgen_core)
     target_compile_options(schgen_pcb_compact_strict_facing_replay PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_executable(schgen_owned_shape_quality_contracts tests/owned_shape_quality_contracts.cpp)
@@ -322,20 +335,20 @@ if(BUILD_TESTING)
     target_compile_options(schgen_owned_shape_quality_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_owned_shape_quality_contracts COMMAND schgen_owned_shape_quality_contracts)
     add_executable(schgen_owned_shape_quality_live_contracts tests/owned_shape_quality_live_contracts.cpp)
-    target_include_directories(schgen_owned_shape_quality_live_contracts PRIVATE src)
+    target_include_directories(schgen_owned_shape_quality_live_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_owned_shape_quality_live_contracts PRIVATE schgen_core)
     target_compile_options(schgen_owned_shape_quality_live_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_owned_shape_quality_live_contracts COMMAND schgen_owned_shape_quality_live_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/catalog.bin")
     add_executable(schgen_pcb_compact_owned_moves_contracts tests/pcb_compact_owned_moves_contracts.cpp)
-    target_include_directories(schgen_pcb_compact_owned_moves_contracts PRIVATE src)
+    target_include_directories(schgen_pcb_compact_owned_moves_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pcb_compact_owned_moves_contracts PRIVATE schgen_core)
     target_compile_options(schgen_pcb_compact_owned_moves_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_pcb_compact_owned_moves_contracts COMMAND schgen_pcb_compact_owned_moves_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/catalog.bin")
     add_executable(schgen_compact_pack_borrow_contracts tests/compact_pack_borrow_contracts.cpp)
     add_executable(schgen_pcb_compact_owned_evict_contracts tests/pcb_compact_owned_evict_contracts.cpp)
-    target_include_directories(schgen_pcb_compact_owned_evict_contracts PRIVATE src)
+    target_include_directories(schgen_pcb_compact_owned_evict_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pcb_compact_owned_evict_contracts PRIVATE schgen_core)
     target_compile_options(schgen_pcb_compact_owned_evict_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_pcb_compact_owned_evict_contracts COMMAND schgen_pcb_compact_owned_evict_contracts
@@ -356,37 +369,37 @@ if(BUILD_TESTING)
     target_compile_options(schgen_floorplan_base_rotation_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_floorplan_base_rotation_contracts COMMAND schgen_floorplan_base_rotation_contracts)
     add_executable(schgen_pcb_child_halo_seed_contracts tests/pcb_child_halo_seed_contracts.cpp)
-    target_include_directories(schgen_pcb_child_halo_seed_contracts PRIVATE src)
+    target_include_directories(schgen_pcb_child_halo_seed_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pcb_child_halo_seed_contracts PRIVATE schgen_core)
     target_compile_options(schgen_pcb_child_halo_seed_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     # Full archived-board diagnostic: supply an unchanged historical board root
     # explicitly. Deliberate hardware edits must not silently refresh its golden.
     add_executable(schgen_pcb_child_halo_frozen_contracts tests/pcb_child_halo_frozen_contracts.cpp)
-    target_include_directories(schgen_pcb_child_halo_frozen_contracts PRIVATE src)
+    target_include_directories(schgen_pcb_child_halo_frozen_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pcb_child_halo_frozen_contracts PRIVATE schgen_core)
     target_compile_options(schgen_pcb_child_halo_frozen_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_pcb_child_halo_frozen_contracts COMMAND schgen_pcb_child_halo_frozen_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/compact_sw7002_geometry_8212.txt")
     add_executable(schgen_pcb_breathe_clearance_contracts tests/pcb_breathe_clearance_contracts.cpp)
-    target_include_directories(schgen_pcb_breathe_clearance_contracts PRIVATE src)
+    target_include_directories(schgen_pcb_breathe_clearance_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pcb_breathe_clearance_contracts PRIVATE schgen_core)
     target_compile_options(schgen_pcb_breathe_clearance_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_pcb_breathe_clearance_contracts COMMAND schgen_pcb_breathe_clearance_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_executable(schgen_pcb_breathe_owned_groups_contracts tests/pcb_breathe_owned_groups_contracts.cpp)
     add_executable(schgen_pcb_breathe_sheet_exemption_contracts tests/pcb_breathe_sheet_exemption_contracts.cpp)
-    target_include_directories(schgen_pcb_breathe_sheet_exemption_contracts PRIVATE src)
+    target_include_directories(schgen_pcb_breathe_sheet_exemption_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pcb_breathe_sheet_exemption_contracts PRIVATE schgen_core)
     target_compile_options(schgen_pcb_breathe_sheet_exemption_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_pcb_breathe_sheet_exemption_contracts COMMAND schgen_pcb_breathe_sheet_exemption_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/catalog.bin")
-    target_include_directories(schgen_pcb_breathe_owned_groups_contracts PRIVATE src)
+    target_include_directories(schgen_pcb_breathe_owned_groups_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pcb_breathe_owned_groups_contracts PRIVATE schgen_core)
     target_compile_options(schgen_pcb_breathe_owned_groups_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_pcb_breathe_owned_groups_contracts COMMAND schgen_pcb_breathe_owned_groups_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/catalog.bin")
     add_executable(schgen_pcb_owned_groups_adapter_contracts tests/pcb_owned_groups_adapter_contracts.cpp)
-    target_include_directories(schgen_pcb_owned_groups_adapter_contracts PRIVATE src)
+    target_include_directories(schgen_pcb_owned_groups_adapter_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pcb_owned_groups_adapter_contracts PRIVATE schgen_core)
     target_compile_options(schgen_pcb_owned_groups_adapter_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_pcb_owned_groups_adapter_contracts COMMAND schgen_pcb_owned_groups_adapter_contracts
@@ -396,17 +409,17 @@ if(BUILD_TESTING)
     target_compile_options(schgen_pcb_owned_groups_adapter_audit_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_pcb_owned_groups_adapter_audit_contracts COMMAND schgen_pcb_owned_groups_adapter_audit_contracts "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_executable(schgen_pcb_refit_fanout_contracts tests/pcb_refit_fanout_contracts.cpp)
-    target_include_directories(schgen_pcb_refit_fanout_contracts PRIVATE src)
+    target_include_directories(schgen_pcb_refit_fanout_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pcb_refit_fanout_contracts PRIVATE schgen_core)
     target_compile_options(schgen_pcb_refit_fanout_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_pcb_refit_fanout_contracts COMMAND schgen_pcb_refit_fanout_contracts "${CMAKE_CURRENT_SOURCE_DIR}/..")
     # Diagnostic replay requires an explicitly supplied historical evidence directory.
     add_executable(schgen_pcb_compact_fanout_replay tests/pcb_compact_fanout_replay.cpp)
-    target_include_directories(schgen_pcb_compact_fanout_replay PRIVATE src)
+    target_include_directories(schgen_pcb_compact_fanout_replay PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pcb_compact_fanout_replay PRIVATE schgen_core)
     target_compile_options(schgen_pcb_compact_fanout_replay PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_executable(schgen_compact_breathe_tht_contracts tests/compact_breathe_tht_contracts.cpp)
-    target_include_directories(schgen_compact_breathe_tht_contracts PRIVATE src)
+    target_include_directories(schgen_compact_breathe_tht_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_compact_breathe_tht_contracts PRIVATE schgen_core)
     target_compile_options(schgen_compact_breathe_tht_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_compact_breathe_tht_contracts COMMAND schgen_compact_breathe_tht_contracts)
@@ -429,7 +442,7 @@ if(BUILD_TESTING)
     add_test(NAME native_breathe_occupancy_contracts COMMAND schgen_breathe_occupancy_contracts)
     add_executable(schgen_compact_facing_contracts tests/pcb_compact_facing_contracts.cpp)
     target_link_libraries(schgen_compact_facing_contracts PRIVATE schgen_core)
-    target_include_directories(schgen_compact_facing_contracts PRIVATE src)
+    target_include_directories(schgen_compact_facing_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_compile_options(schgen_compact_facing_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_compact_facing_contracts COMMAND schgen_compact_facing_contracts "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_executable(schgen_part_courtyard_contracts tests/part_courtyard_contracts.cpp)
@@ -471,7 +484,7 @@ if(BUILD_TESTING)
     add_test(NAME native_ownership_declaration_contracts COMMAND schgen_ownership_declaration_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/.." carrier)
     add_executable(schgen_carrier_requirements_pipeline_contracts tests/carrier_requirements_pipeline_contracts.cpp)
-    target_include_directories(schgen_carrier_requirements_pipeline_contracts PRIVATE src)
+    target_include_directories(schgen_carrier_requirements_pipeline_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_carrier_requirements_pipeline_contracts PRIVATE schgen_core)
     target_compile_options(schgen_carrier_requirements_pipeline_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_carrier_requirements_pipeline_contracts COMMAND schgen_carrier_requirements_pipeline_contracts
@@ -489,7 +502,7 @@ if(BUILD_TESTING)
         $<TARGET_OBJECTS:schgen_floorplan_fallback_observed>
         $<TARGET_OBJECTS:schgen_floorplan_receipt_observed>
         $<TARGET_OBJECTS:schgen_model_failure_observed>)
-    target_include_directories(schgen_connector_incumbent_contracts PRIVATE src)
+    target_include_directories(schgen_connector_incumbent_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_connector_incumbent_contracts PRIVATE schgen_core)
     target_compile_options(schgen_connector_incumbent_contracts PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -497,17 +510,17 @@ if(BUILD_TESTING)
     add_test(NAME native_connector_incumbent_contracts COMMAND schgen_connector_incumbent_contracts)
     add_executable(schgen_floorplan_final_estimate_contracts tests/floorplan_final_estimate_contracts.cpp)
     add_executable(schgen_floorplan_escape_corridors_contracts tests/floorplan_escape_corridors_contracts.cpp)
-    target_include_directories(schgen_floorplan_escape_corridors_contracts PRIVATE src)
+    target_include_directories(schgen_floorplan_escape_corridors_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_floorplan_escape_corridors_contracts PRIVATE schgen_core)
     target_compile_options(schgen_floorplan_escape_corridors_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_floorplan_escape_corridors_contracts
         COMMAND schgen_floorplan_escape_corridors_contracts ${CMAKE_CURRENT_SOURCE_DIR}/..)
     add_executable(schgen_initial_outline_contracts tests/initial_outline_contracts.cpp)
-    target_include_directories(schgen_initial_outline_contracts PRIVATE src)
+    target_include_directories(schgen_initial_outline_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_initial_outline_contracts PRIVATE schgen_core)
     target_compile_options(schgen_initial_outline_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_initial_outline_contracts COMMAND schgen_initial_outline_contracts)
-    target_include_directories(schgen_floorplan_final_estimate_contracts PRIVATE src)
+    target_include_directories(schgen_floorplan_final_estimate_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_floorplan_final_estimate_contracts PRIVATE schgen_core)
     target_compile_options(schgen_floorplan_final_estimate_contracts PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -527,13 +540,13 @@ if(BUILD_TESTING)
     set_tests_properties(native_removed_archive_contracts PROPERTIES TIMEOUT 120)
     foreach(compose_test compose_repair compose_kernel)
         add_executable(schgen_${compose_test}_contracts tests/${compose_test}_contracts.cpp)
-        target_include_directories(schgen_${compose_test}_contracts PRIVATE src)
+        target_include_directories(schgen_${compose_test}_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
         target_link_libraries(schgen_${compose_test}_contracts PRIVATE schgen_core)
         target_compile_options(schgen_${compose_test}_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
         add_test(NAME native_${compose_test}_contracts COMMAND schgen_${compose_test}_contracts "${CMAKE_CURRENT_SOURCE_DIR}/..")
     endforeach()
     add_executable(schgen_legalize_precision_contracts tests/legalize_precision_contracts.cpp)
-    target_include_directories(schgen_legalize_precision_contracts PRIVATE src)
+    target_include_directories(schgen_legalize_precision_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_legalize_precision_contracts PRIVATE schgen_core)
     target_compile_options(schgen_legalize_precision_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_legalize_precision_contracts COMMAND schgen_legalize_precision_contracts
@@ -549,7 +562,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/.." "$<TARGET_FILE:schgen_core>" "${CMAKE_COMMAND}"
         "${CMAKE_BINARY_DIR}/CMakeCache.txt")
     add_executable(schgen_render_models_contracts tests/render_models_contracts.cpp)
-    target_include_directories(schgen_render_models_contracts PRIVATE src)
+    target_include_directories(schgen_render_models_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_render_models_contracts PRIVATE schgen_core)
     target_compile_options(schgen_render_models_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_render_models_contracts COMMAND schgen_render_models_contracts
@@ -563,18 +576,18 @@ if(BUILD_TESTING)
         target_compile_options(schgen_${audit}_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
         add_test(NAME native_${audit}_contracts COMMAND schgen_${audit}_contracts "${CMAKE_CURRENT_SOURCE_DIR}/..")
     endforeach()
-    add_library(schgen_observed_quantization OBJECT src/quantize.cpp src/native_audit_quantize.cpp)
-    target_include_directories(schgen_observed_quantization PRIVATE include src)
+    add_library(schgen_observed_quantization OBJECT src/core/quantize.cpp src/audit/native_audit_quantize.cpp)
+    target_include_directories(schgen_observed_quantization PRIVATE include ${SCHGEN_SRC_INCLUDE_DIRS})
     target_compile_options(schgen_observed_quantization PRIVATE -Wall -Wextra -Wpedantic -Werror
         -ffp-contract=off -finstrument-functions -fno-inline)
     add_executable(schgen_producer_accounting_contracts tests/producer_accounting_contracts.cpp
         $<TARGET_OBJECTS:schgen_observed_quantization>)
-    target_include_directories(schgen_producer_accounting_contracts PRIVATE src)
+    target_include_directories(schgen_producer_accounting_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_compile_options(schgen_producer_accounting_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     target_link_libraries(schgen_producer_accounting_contracts PRIVATE schgen_core)
     add_test(NAME native_producer_accounting_contracts COMMAND schgen_producer_accounting_contracts "${CMAKE_CURRENT_SOURCE_DIR}/..")
-    add_library(schgen_retry_quantization_observed OBJECT src/native_audit_quantize.cpp)
-    target_include_directories(schgen_retry_quantization_observed PRIVATE include src)
+    add_library(schgen_retry_quantization_observed OBJECT src/audit/native_audit_quantize.cpp)
+    target_include_directories(schgen_retry_quantization_observed PRIVATE include ${SCHGEN_SRC_INCLUDE_DIRS})
     target_compile_options(schgen_retry_quantization_observed PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     set_property(TARGET schgen_retry_quantization_observed PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
@@ -585,7 +598,7 @@ if(BUILD_TESTING)
     endif()
     add_executable(schgen_compact_retry_contracts tests/compact_retry_contracts.cpp
         $<TARGET_OBJECTS:schgen_retry_quantization_observed>)
-    target_include_directories(schgen_compact_retry_contracts PRIVATE src)
+    target_include_directories(schgen_compact_retry_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_compact_retry_contracts PRIVATE schgen_core)
     target_compile_options(schgen_compact_retry_contracts PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -593,7 +606,7 @@ if(BUILD_TESTING)
     add_test(NAME native_compact_retry_contracts COMMAND schgen_compact_retry_contracts)
     add_executable(schgen_constraint_order_contracts tests/constraint_order_contracts.cpp
         $<TARGET_OBJECTS:schgen_retry_quantization_observed>)
-    target_include_directories(schgen_constraint_order_contracts PRIVATE src)
+    target_include_directories(schgen_constraint_order_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_constraint_order_contracts PRIVATE schgen_core)
     target_compile_options(schgen_constraint_order_contracts PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -623,7 +636,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/gallery_diagram"
         "${CMAKE_CURRENT_BINARY_DIR}/gallery-diagram-contract-output" "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_executable(schgen_ratsnest_documents_contracts tests/ratsnest_documents_contracts.cpp)
-    target_include_directories(schgen_ratsnest_documents_contracts PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_include_directories(schgen_ratsnest_documents_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_ratsnest_documents_contracts PRIVATE schgen_core)
     target_compile_options(schgen_ratsnest_documents_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_ratsnest_documents_contracts COMMAND schgen_ratsnest_documents_contracts
@@ -634,7 +647,7 @@ if(BUILD_TESTING)
     add_test(NAME native_procurement_contracts COMMAND schgen_procurement_contracts)
     add_executable(schgen_native_audits_contracts tests/native_audits_contracts.cpp tests/native_accounting_contracts.cpp)
     target_link_libraries(schgen_native_audits_contracts PRIVATE schgen_core)
-    target_include_directories(schgen_native_audits_contracts PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_include_directories(schgen_native_audits_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_compile_options(schgen_native_audits_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_policy_audits_contracts COMMAND schgen_native_audits_contracts "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_executable(schgen_pack_silk_contracts tests/pack_silk_contracts.cpp)
@@ -723,7 +736,7 @@ if(BUILD_TESTING)
     endforeach()
     add_executable(schgen_selftest_full_contracts tests/selftest_full_contracts.cpp)
     target_link_libraries(schgen_selftest_full_contracts PRIVATE schgen_core)
-    target_include_directories(schgen_selftest_full_contracts PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_include_directories(schgen_selftest_full_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_compile_options(schgen_selftest_full_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     find_file(SCHGEN_TEST_RESISTOR_FOOTPRINT R_0603_1608Metric.kicad_mod
         PATHS /Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints
@@ -775,7 +788,7 @@ if(BUILD_TESTING)
         message(FATAL_ERROR "Frozen AST pipe reference changed")
     endif()
     add_library(schgen_audit_ast_pipe_reference OBJECT tests/data/audit_ast_pipe/native_cpp_audits_reference.cpp)
-    target_include_directories(schgen_audit_ast_pipe_reference PRIVATE include src)
+    target_include_directories(schgen_audit_ast_pipe_reference PRIVATE include ${SCHGEN_SRC_INCLUDE_DIRS})
     target_compile_definitions(schgen_audit_ast_pipe_reference PRIVATE
         scan_cpp_audit_sources=scan_cpp_audit_sources_reference
         check_native_audits=check_native_audits_reference
@@ -796,7 +809,7 @@ if(BUILD_TESTING)
     target_link_libraries(schgen_audit_ast_pipe_census PRIVATE schgen_core)
     target_compile_options(schgen_audit_ast_pipe_census PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_executable(schgen_render_project_base_contracts tests/render_project_base_contracts.cpp)
-    target_include_directories(schgen_render_project_base_contracts PRIVATE src)
+    target_include_directories(schgen_render_project_base_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_render_project_base_contracts PRIVATE schgen_core)
     target_compile_options(schgen_render_project_base_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_render_project_base_contracts COMMAND schgen_render_project_base_contracts "${CMAKE_CURRENT_SOURCE_DIR}/..")
@@ -830,7 +843,7 @@ if(BUILD_TESTING)
     add_test(NAME native_parallel_audit_contracts COMMAND schgen_parallel_audit_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_executable(schgen_audit_ast_projection_census tests/audit_ast_projection_census.cpp)
-    target_include_directories(schgen_audit_ast_projection_census PRIVATE src)
+    target_include_directories(schgen_audit_ast_projection_census PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_audit_ast_projection_census PRIVATE schgen_core)
     target_compile_options(schgen_audit_ast_projection_census PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -846,7 +859,7 @@ if(BUILD_TESTING)
     # Observe real external scalar entries only; no observer in the engine.
     # Instrument quantize.cpp too so the legacy legalize_pose_quantum census
     # remains an independently checked invariant of the same full-board solve.
-    add_library(schgen_legalize_precision_observed OBJECT src/legalize_precision.cpp src/quantize.cpp)
+    add_library(schgen_legalize_precision_observed OBJECT src/placement/legalize_precision.cpp src/core/quantize.cpp)
     target_include_directories(schgen_legalize_precision_observed PRIVATE include)
     target_compile_options(schgen_legalize_precision_observed PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -858,7 +871,7 @@ if(BUILD_TESTING)
     foreach(family legalize_accounting legalize_registry)
         add_executable(schgen_${family}_contracts tests/${family}_contracts.cpp
             $<TARGET_OBJECTS:schgen_legalize_precision_observed>)
-        target_include_directories(schgen_${family}_contracts PRIVATE src)
+        target_include_directories(schgen_${family}_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
         target_link_libraries(schgen_${family}_contracts PRIVATE schgen_core)
         target_compile_options(schgen_${family}_contracts PRIVATE
             -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -872,7 +885,7 @@ if(BUILD_TESTING)
 
 
     # Plain pack precision: actual scalar entries, never inferred engagements.
-    add_library(schgen_pack_plain_observed OBJECT src/pack_plain_precision.cpp)
+    add_library(schgen_pack_plain_observed OBJECT src/placement/pack_plain_precision.cpp)
     target_include_directories(schgen_pack_plain_observed PRIVATE include)
     target_compile_options(schgen_pack_plain_observed PRIVATE -Wall -Wextra -Wpedantic -Werror)
     set_property(TARGET schgen_pack_plain_observed PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
@@ -884,7 +897,7 @@ if(BUILD_TESTING)
     foreach(family pack_plain pack_plain_board)
         add_executable(schgen_${family}_contracts tests/${family}_contracts.cpp
             $<TARGET_OBJECTS:schgen_pack_plain_observed>)
-        target_include_directories(schgen_${family}_contracts PRIVATE src)
+        target_include_directories(schgen_${family}_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
         target_link_libraries(schgen_${family}_contracts PRIVATE schgen_core)
         target_compile_options(schgen_${family}_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
         set_property(TARGET schgen_${family}_contracts PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
@@ -897,7 +910,7 @@ if(BUILD_TESTING)
     target_compile_options(schgen_pack_plain_source_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME native_pack_plain_source_contracts COMMAND schgen_pack_plain_source_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
-    add_library(schgen_pack_grid_precision_observed OBJECT src/pack_grid_precision.cpp)
+    add_library(schgen_pack_grid_precision_observed OBJECT src/placement/pack_grid_precision.cpp)
     target_include_directories(schgen_pack_grid_precision_observed PRIVATE include)
     target_compile_options(schgen_pack_grid_precision_observed PRIVATE -Wall -Wextra -Wpedantic -Werror)
     set_property(TARGET schgen_pack_grid_precision_observed PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
@@ -908,7 +921,7 @@ if(BUILD_TESTING)
     endif()
     add_executable(schgen_pack_grid_precision_contracts tests/pack_grid_precision_contracts.cpp
         $<TARGET_OBJECTS:schgen_pack_grid_precision_observed>)
-    target_include_directories(schgen_pack_grid_precision_contracts PRIVATE src)
+    target_include_directories(schgen_pack_grid_precision_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pack_grid_precision_contracts PRIVATE schgen_core)
     target_compile_options(schgen_pack_grid_precision_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
     set_property(TARGET schgen_pack_grid_precision_contracts PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
@@ -919,12 +932,12 @@ if(BUILD_TESTING)
     target_compile_options(schgen_pack_grid_precision_source_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME native_pack_grid_precision_source_contracts COMMAND schgen_pack_grid_precision_source_contracts "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_executable(schgen_pack_grid_precision_baseline tests/pack_grid_precision_baseline.cpp)
-    target_include_directories(schgen_pack_grid_precision_baseline PRIVATE src)
+    target_include_directories(schgen_pack_grid_precision_baseline PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_pack_grid_precision_baseline PRIVATE schgen_core)
     target_compile_definitions(schgen_pack_grid_precision_baseline PRIVATE PACK_GRID_CANDIDATE=1)
     target_compile_options(schgen_pack_grid_precision_baseline PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
-    add_library(schgen_pack_geometry_observed OBJECT src/pack_geometry_precision.cpp)
+    add_library(schgen_pack_geometry_observed OBJECT src/placement/pack_geometry_precision.cpp)
     target_include_directories(schgen_pack_geometry_observed PRIVATE include)
     target_compile_options(schgen_pack_geometry_observed PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     set_property(TARGET schgen_pack_geometry_observed PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
@@ -936,7 +949,7 @@ if(BUILD_TESTING)
     foreach(family pack_geometry pack_geometry_board pack_geometry_negative)
         add_executable(schgen_${family}_contracts tests/${family}_contracts.cpp
             $<TARGET_OBJECTS:schgen_pack_geometry_observed>)
-        target_include_directories(schgen_${family}_contracts PRIVATE src)
+        target_include_directories(schgen_${family}_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
         target_compile_definitions(schgen_${family}_contracts PRIVATE PACK_GEOMETRY_CANDIDATE)
         target_link_libraries(schgen_${family}_contracts PRIVATE schgen_core)
         target_compile_options(schgen_${family}_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -954,11 +967,11 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
     # Match pack.cpp's contraction context for affine SVG projection. In
     # particular, do not add a per-source -ffp-contract=off to output_precision.
-    add_library(schgen_output_precision_observed OBJECT src/output_precision.cpp src/occupancy.cpp)
+    add_library(schgen_output_precision_observed OBJECT src/core/output_precision.cpp src/placement/occupancy.cpp)
     target_include_directories(schgen_output_precision_observed PRIVATE include)
     target_compile_options(schgen_output_precision_observed PRIVATE -Wall -Wextra -Wpedantic -Werror)
     set_property(TARGET schgen_output_precision_observed PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
-    add_library(schgen_pack_precision_observed OBJECT src/pack_precision.cpp)
+    add_library(schgen_pack_precision_observed OBJECT src/placement/pack_precision.cpp)
     target_include_directories(schgen_pack_precision_observed PRIVATE include)
     target_compile_options(schgen_pack_precision_observed PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     set_property(TARGET schgen_pack_precision_observed PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
@@ -970,7 +983,7 @@ if(BUILD_TESTING)
         endif()
         add_executable(schgen_${family}_precision_contracts tests/${family}_precision_contracts.cpp
             $<TARGET_OBJECTS:schgen_${family}_precision_observed>)
-        target_include_directories(schgen_${family}_precision_contracts PRIVATE src)
+        target_include_directories(schgen_${family}_precision_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
         target_link_libraries(schgen_${family}_precision_contracts PRIVATE schgen_core)
         target_compile_options(schgen_${family}_precision_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
         set_property(TARGET schgen_${family}_precision_contracts PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
@@ -983,7 +996,7 @@ if(BUILD_TESTING)
     target_compile_options(schgen_pack_precision_contracts PRIVATE -ffp-contract=off)
     add_executable(schgen_edge_translation_contracts tests/edge_translation_contracts.cpp
         $<TARGET_OBJECTS:schgen_pack_precision_observed>)
-    target_include_directories(schgen_edge_translation_contracts PRIVATE src)
+    target_include_directories(schgen_edge_translation_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_edge_translation_contracts PRIVATE schgen_core)
     target_compile_options(schgen_edge_translation_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     set_property(TARGET schgen_edge_translation_contracts PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
@@ -994,12 +1007,12 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/output_precision_legacy.txt" --full)
     add_executable(schgen_output_pack_registry_contracts tests/output_pack_registry_contracts.cpp
         $<TARGET_OBJECTS:schgen_output_precision_observed> $<TARGET_OBJECTS:schgen_pack_precision_observed>)
-    target_include_directories(schgen_output_pack_registry_contracts PRIVATE src)
+    target_include_directories(schgen_output_pack_registry_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_output_pack_registry_contracts PRIVATE schgen_core)
     target_compile_options(schgen_output_pack_registry_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
     set_property(TARGET schgen_output_pack_registry_contracts PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
     add_test(NAME native_output_pack_registry_contracts COMMAND schgen_output_pack_registry_contracts)
-    add_library(schgen_placement_precision_observed OBJECT src/placement_precision.cpp)
+    add_library(schgen_placement_precision_observed OBJECT src/placement/placement_precision.cpp)
     target_include_directories(schgen_placement_precision_observed PRIVATE include)
     target_compile_options(schgen_placement_precision_observed PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -1012,7 +1025,7 @@ if(BUILD_TESTING)
     foreach(family placement_precision placement_precision_registry pcb_orientation)
         add_executable(schgen_${family}_contracts tests/${family}_contracts.cpp
             $<TARGET_OBJECTS:schgen_placement_precision_observed>)
-        target_include_directories(schgen_${family}_contracts PRIVATE src)
+        target_include_directories(schgen_${family}_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
         target_link_libraries(schgen_${family}_contracts PRIVATE schgen_core)
         target_compile_options(schgen_${family}_contracts PRIVATE
             -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -1026,7 +1039,7 @@ if(BUILD_TESTING)
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_placement_precision_source_contracts COMMAND schgen_placement_precision_source_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
-    add_library(schgen_stage_precision_observed OBJECT src/stage_precision.cpp)
+    add_library(schgen_stage_precision_observed OBJECT src/core/stage_precision.cpp)
     target_include_directories(schgen_stage_precision_observed PRIVATE include)
     target_compile_options(schgen_stage_precision_observed PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -1040,7 +1053,7 @@ if(BUILD_TESTING)
     endif()
     add_executable(schgen_stage_precision_contracts tests/stage_precision_contracts.cpp
         $<TARGET_OBJECTS:schgen_stage_precision_observed>)
-    target_include_directories(schgen_stage_precision_contracts PRIVATE src)
+    target_include_directories(schgen_stage_precision_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_stage_precision_contracts PRIVATE schgen_core)
     target_compile_options(schgen_stage_precision_contracts PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -1053,7 +1066,7 @@ if(BUILD_TESTING)
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_stage_precision_source_contracts COMMAND schgen_stage_precision_source_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
-    add_library(schgen_occupancy_precision_observed OBJECT src/occupancy_precision.cpp)
+    add_library(schgen_occupancy_precision_observed OBJECT src/placement/occupancy_precision.cpp)
     target_include_directories(schgen_occupancy_precision_observed PRIVATE include)
     target_compile_options(schgen_occupancy_precision_observed PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -1080,13 +1093,13 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
     # Only the private operation object is instrumented. Its actual function
     # entries independently verify producer counters; production stays untouched.
-    add_library(schgen_precision_observed OBJECT src/precision_ops.cpp)
+    add_library(schgen_precision_observed OBJECT src/core/precision_ops.cpp)
     target_include_directories(schgen_precision_observed PRIVATE include)
     target_compile_options(schgen_precision_observed PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off -finstrument-functions -fno-inline)
     add_executable(schgen_precision_accounting_contracts tests/precision_accounting_contracts.cpp
         $<TARGET_OBJECTS:schgen_precision_observed>)
-    target_include_directories(schgen_precision_accounting_contracts PRIVATE src)
+    target_include_directories(schgen_precision_accounting_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_precision_accounting_contracts PRIVATE schgen_core)
     target_compile_options(schgen_precision_accounting_contracts PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -1094,7 +1107,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_executable(schgen_connector_precision_contracts tests/connector_precision_contracts.cpp
         $<TARGET_OBJECTS:schgen_precision_observed>)
-    target_include_directories(schgen_connector_precision_contracts PRIVATE src)
+    target_include_directories(schgen_connector_precision_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_connector_precision_contracts PRIVATE schgen_core)
     target_compile_options(schgen_connector_precision_contracts PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -1102,7 +1115,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_executable(schgen_floorplan_precision_contracts tests/floorplan_precision_contracts.cpp
         $<TARGET_OBJECTS:schgen_precision_observed>)
-    target_include_directories(schgen_floorplan_precision_contracts PRIVATE src)
+    target_include_directories(schgen_floorplan_precision_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_floorplan_precision_contracts PRIVATE schgen_core)
     target_compile_options(schgen_floorplan_precision_contracts PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
@@ -1134,14 +1147,14 @@ if(BUILD_TESTING)
     set_tests_properties(native_example_devkit_live_contracts PROPERTIES LABELS live-kicad)
     add_executable(schgen_board_policy_contracts tests/board_policy_contracts.cpp)
     add_executable(schgen_buried_policy_contracts tests/buried_policy_contracts.cpp)
-    target_include_directories(schgen_buried_policy_contracts PRIVATE src)
+    target_include_directories(schgen_buried_policy_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_buried_policy_contracts PRIVATE schgen_core)
     target_compile_options(schgen_buried_policy_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_buried_policy_contracts COMMAND schgen_buried_policy_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/.." --compiler)
-    target_include_directories(schgen_board_policy_contracts PRIVATE src)
+    target_include_directories(schgen_board_policy_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     add_executable(schgen_board_policy_migration_contracts tests/board_policy_migration_contracts.cpp)
-    target_include_directories(schgen_board_policy_migration_contracts PRIVATE src)
+    target_include_directories(schgen_board_policy_migration_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_board_policy_migration_contracts PRIVATE schgen_core)
     target_compile_options(schgen_board_policy_migration_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_board_policy_migration_contracts COMMAND schgen_board_policy_migration_contracts "${CMAKE_CURRENT_SOURCE_DIR}/..")
@@ -1157,11 +1170,11 @@ if(BUILD_TESTING)
     target_link_libraries(schgen_experiment_tools_contracts PRIVATE schgen_core)
     target_compile_options(schgen_experiment_tools_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_experiment_tools_contracts COMMAND schgen_experiment_tools_contracts "${CMAKE_CURRENT_SOURCE_DIR}/.." --live)
-    target_include_directories(schgen_experiment_observer_contracts PRIVATE src)
+    target_include_directories(schgen_experiment_observer_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_experiment_observer_contracts PRIVATE schgen_core)
     target_compile_options(schgen_experiment_observer_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
     add_test(NAME native_experiment_observer_contracts COMMAND schgen_experiment_observer_contracts "${CMAKE_CURRENT_SOURCE_DIR}/.." --live)
-    target_include_directories(schgen_board_pipeline_contracts PRIVATE src)
+    target_include_directories(schgen_board_pipeline_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_board_pipeline_contracts PRIVATE schgen_core PNG::PNG)
     target_compile_options(schgen_board_pipeline_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME native_board_pipeline_contracts COMMAND schgen_board_pipeline_contracts
@@ -1179,7 +1192,7 @@ if(BUILD_TESTING)
     add_test(NAME native_power_sequence_contracts COMMAND schgen_power_sequence_contracts
         "${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_executable(schgen_i2c_collision_contracts tests/i2c_collision_contracts.cpp)
-    target_include_directories(schgen_i2c_collision_contracts PRIVATE src)
+    target_include_directories(schgen_i2c_collision_contracts PRIVATE ${SCHGEN_SRC_INCLUDE_DIRS})
     target_link_libraries(schgen_i2c_collision_contracts PRIVATE schgen_core)
     target_compile_options(schgen_i2c_collision_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME native_i2c_collision_contracts COMMAND schgen_i2c_collision_contracts
@@ -1339,7 +1352,7 @@ if(BUILD_TESTING)
         add_test(NAME native_schematic_place_${stage}_contracts COMMAND schgen_schematic_place_${stage}_contracts
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/schematic_place_${stage}")
     endforeach()
-    add_library(schgen_schematic_grid_observed OBJECT src/quantize.cpp)
+    add_library(schgen_schematic_grid_observed OBJECT src/core/quantize.cpp)
     target_include_directories(schgen_schematic_grid_observed PRIVATE include)
     target_compile_options(schgen_schematic_grid_observed PRIVATE
         -Wall -Wextra -Wpedantic -Werror -ffp-contract=off -finstrument-functions -fno-inline)

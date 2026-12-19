@@ -23,7 +23,7 @@ std::string render_floorplan_md(const FloorplanPlan& plan,const FloorplanInput& 
     line("- SoM outline + connector positions: `"+plan.som_source+"` (Edge.Cuts bbox + connector footprints, parsed live)");
     line("- block sizes: per-part courtyards (`library/parts/<MPN>/<MPN>.kicad_mod` F.CrtYd; KiCad-standard footprints from the dims in their names), big parts raw + small parts x"+number(plan.factor)+" routing factor");
     line("- edge pinning + zones: connector parts in each sheet netlist + linker module-connector bindings (incl. `expect=` deferrals)");
-    line("- electrical notes: `tool/src/constraints.cpp` (" + board_stackup().fabricator_name + "), `tool/src/power_checks.cpp` analysis, typed ports (1.8V SDIO)");
+    line("- electrical notes: `tool/src/core/constraints.cpp` (" + board_stackup().fabricator_name + "), `tool/src/power/power_checks.cpp` analysis, typed ports (1.8V SDIO)");
     line();line("## Extracted SoM geometry");line();
     line("SoM outline: **"+number(plan.som.w)+" x "+number(plan.som.h)+" mm**.");
     line();line("| conn | SoM PCB `(at)` | carrier-top view (SoM-rel) | pad extent |");line("|---|---|---|---|");
@@ -54,7 +54,7 @@ std::string render_floorplan_md(const FloorplanPlan& plan,const FloorplanInput& 
     line();line("## Interior blocks (zone = dominant SoM connector side, or the power cluster)");line();
     line("| sheet | anchor | block (x, y, w x h) | parts | est mm2 | notes |");line("|---|---|---|---|---|---|");
     for(const auto* p:interior){const auto& b=*p;line("| "+b.name+" | "+b.zone+" | ("+number(b.x)+", "+number(b.y)+", "+number(b.w)+" x "+number(b.h)+") | "+std::to_string(b.n_parts)+" | "+number(b.area)+" |  |");}
-    line();line("## Routing constraint classes (" + board_stackup().fabricator_name + " — from tool/src/constraints.cpp)");line();
+    line();line("## Routing constraint classes (" + board_stackup().fabricator_name + " — from tool/src/core/constraints.cpp)");line();
     struct Class{std::set<std::string> nets;std::string kind;int impedance=0;bool paired=false;};
     std::map<std::string,Class> classes;
     std::vector<const CircuitSheetIr*> sheets;

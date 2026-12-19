@@ -1,4 +1,4 @@
-#include "../src/schematic_place_internal.hpp"
+#include "../src/schematic/schematic_place_internal.hpp"
 
 #include "schgen/schematic_route.hpp"
 #include "schgen/validation.hpp"

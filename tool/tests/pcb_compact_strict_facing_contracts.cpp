@@ -1,6 +1,6 @@
 // Include the owned implementation to verify its private accounted evaluator.
 // Link schgen_core; do not additionally compile floorplan_compose.cpp here.
-#include "../src/floorplan_compose.cpp"
+#include "../src/placement/floorplan_compose.cpp"
 #include <iostream>
 
 #include "sheet_roles_fixture.hpp"

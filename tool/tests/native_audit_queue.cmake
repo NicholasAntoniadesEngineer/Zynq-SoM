@@ -7,7 +7,7 @@ endif()
 configure_file(tests/data/native_audit_queue/before-native_cpp_audits.cpp.txt
     "${CMAKE_CURRENT_BINARY_DIR}/audit_queue_reference.cpp" COPYONLY)
 add_library(schgen_audit_queue_reference OBJECT "${CMAKE_CURRENT_BINARY_DIR}/audit_queue_reference.cpp")
-target_include_directories(schgen_audit_queue_reference PRIVATE include src)
+target_include_directories(schgen_audit_queue_reference PRIVATE include ${SCHGEN_SRC_INCLUDE_DIRS})
 target_compile_definitions(schgen_audit_queue_reference PRIVATE
     scan_cpp_audit_sources=scan_cpp_audit_sources_reference
     check_native_audits=check_native_audits_reference

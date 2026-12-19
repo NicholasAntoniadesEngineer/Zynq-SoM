@@ -1,6 +1,6 @@
 // Frozen Python-oracle contracts. No interpreter, installed KiCad, board or
 // production placement entry point is used by this bounded-core executable.
-#include "../src/schematic_place_internal.hpp"
+#include "../src/schematic/schematic_place_internal.hpp"
 #include "schgen/json.hpp"
 
 #include <filesystem>

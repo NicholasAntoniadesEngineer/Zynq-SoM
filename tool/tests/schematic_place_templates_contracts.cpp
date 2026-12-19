@@ -1,7 +1,7 @@
 // Independent, frozen CPython place.py template/mutation baselines. No Python,
 // KiCad CLI, board outputs, generated native oracle, or installed symbol library
 // is needed: the fixture directory includes standalone source symbol snapshots.
-#include "../src/schematic_place_internal.hpp"
+#include "../src/schematic/schematic_place_internal.hpp"
 #include "schgen/json.hpp"
 #include "schgen/sexpr.hpp"
 #include "schgen/schematic_route.hpp"

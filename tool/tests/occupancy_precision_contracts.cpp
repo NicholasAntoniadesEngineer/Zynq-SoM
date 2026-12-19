@@ -4,7 +4,7 @@
 #include "schgen/floorplan.hpp"
 #include "pcb_placement_fixture.hpp"
 #include "occupancy_precision_fixture.hpp"
-#include "../src/occupancy_axis_order_internal.hpp"
+#include "../src/placement/occupancy_axis_order_internal.hpp"
 #include "schgen/native_audit_state.hpp"
 #ifndef OCCUPANCY_LEGACY_PROBE
 #include "schgen/occupancy_precision.hpp"

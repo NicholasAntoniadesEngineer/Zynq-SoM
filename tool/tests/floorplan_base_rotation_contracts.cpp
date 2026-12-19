@@ -1,5 +1,5 @@
 // Synthetic geometry contracts only: no board search, emitted files, or live catalog.
-#include "../src/floorplan_internal.hpp"
+#include "../src/placement/floorplan_internal.hpp"
 #include "schgen/sexpr.hpp"
 #include <algorithm>
 #include <cmath>

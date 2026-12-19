@@ -1,6 +1,6 @@
 #include "schgen/json.hpp"
 #include "schgen/legalize.hpp"
-#include "../src/accurate_norm.hpp"
+#include "../src/core/accurate_norm.hpp"
 #include <cmath>
 #include <filesystem>
 #include <iostream>

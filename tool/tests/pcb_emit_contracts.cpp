@@ -10,7 +10,7 @@
 #include "schgen/stackup.hpp"
 #include "connector_facts_fixture.hpp"
 #include "schgen/thermal_via_planning.hpp"
-#include "../src/pcb_emit_internal.hpp"
+#include "../src/pcb/pcb_emit_internal.hpp"
 #include <algorithm>
 #include <fstream>
 #include <iostream>

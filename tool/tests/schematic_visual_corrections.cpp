@@ -1,5 +1,5 @@
 // Correctness regressions, separate from immutable historical geometry goldens.
-#include "../src/schematic_place_internal.hpp"
+#include "../src/schematic/schematic_place_internal.hpp"
 #include "schgen/native_render.hpp"
 #include <fstream>
 #include <iostream>

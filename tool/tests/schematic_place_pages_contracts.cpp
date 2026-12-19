@@ -1,6 +1,6 @@
 // Native page orchestration contracts against independent frozen Python data.
 // Synthetic operations test policy only; public entry points use real kernels.
-#include "../src/schematic_place_internal.hpp"
+#include "../src/schematic/schematic_place_internal.hpp"
 #include "schgen/json.hpp"
 
 #include <filesystem>

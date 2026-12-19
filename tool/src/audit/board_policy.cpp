@@ -72,7 +72,7 @@ NativeBoardPolicy make_native_board_policy(const ProjectPaths& paths,const Floor
     NativeBoardPolicy out;out.pipeline_metadata=native_board_pipeline_metadata();out.audit_sources=native_board_policy_audit_sources();
     const auto root=std::filesystem::absolute(paths.repository_root);
     const auto tool_dir=repo_tool_dir(root);
-    out.compiler_include_flags={"-I"+(tool_dir/"include").string(),"-I"+(tool_dir/"src").string()};
+    out.compiler_include_flags={"-I"+(tool_dir/"include").string(),"-I"+(tool_dir/"src").string(),"-I"+(tool_dir/"src"/"core").string(),"-I"+(tool_dir/"src"/"catalog").string(),"-I"+(tool_dir/"src"/"schematic").string(),"-I"+(tool_dir/"src"/"placement").string(),"-I"+(tool_dir/"src"/"power").string(),"-I"+(tool_dir/"src"/"routing").string(),"-I"+(tool_dir/"src"/"pcb").string(),"-I"+(tool_dir/"src"/"manufacturing").string(),"-I"+(tool_dir/"src"/"audit").string(),"-I"+(tool_dir/"src"/"cli").string()};
     std::map<std::string,std::pair<std::string,std::function<JsonNode()>>> providers;
     const auto add=[&](const std::vector<Binding>& bindings,const std::string& prefix){
         for(const auto& b:bindings){const std::string name=b.name;
@@ -83,7 +83,7 @@ NativeBoardPolicy make_native_board_policy(const ProjectPaths& paths,const Floor
             }));
         }
     };
-    add(floor_bindings,"tool/src/floorplan_internal.hpp::schgen::floorplan_detail::");
+    add(floor_bindings,"tool/src/placement/floorplan_internal.hpp::schgen::floorplan_detail::");
     add(quantization_bindings,"tool/include/schgen/quantize.hpp::schgen::quantization_policy::");
     add(placement_bindings,"tool/include/schgen/board_decision_policy.hpp::schgen::board_decision_policy::");
     // Own only invocation scalar parameters, not caller objects or observer
@@ -93,15 +93,15 @@ NativeBoardPolicy make_native_board_policy(const ProjectPaths& paths,const Floor
     const auto ordinary_override=in.experiment?in.experiment->ordinary_via_mm:std::optional<double>{};
     providers.emplace("via_ordinary_cost",std::make_pair("tool/include/schgen/quantize.hpp::schgen::quantization_policy::kViaOrdinaryMm",
         [ordinary_override]{return number(ordinary_override.value_or(quantization_policy::kViaOrdinaryMm));}));
-    providers.emplace("zone_pad",std::make_pair("tool/src/pcb_stage_internal.hpp::schgen::pcb_stage::zone_pad",[]{return number(pcb_stage::zone_pad);}));
+    providers.emplace("zone_pad",std::make_pair("tool/src/placement/pcb_stage_internal.hpp::schgen::pcb_stage::zone_pad",[]{return number(pcb_stage::zone_pad);}));
     providers.emplace("place_clear_baseline",std::make_pair("tool/include/schgen/board_decision_policy.hpp::schgen::board_decision_policy::placement::clear",[]{return number(pcb_stage::clear);}));
-    providers.emplace("seat_slide",std::make_pair("tool/src/pcb_stage_internal.hpp::schgen::pcb_stage::slide",[]{return number(pcb_stage::slide);}));
+    providers.emplace("seat_slide",std::make_pair("tool/src/placement/pcb_stage_internal.hpp::schgen::pcb_stage::slide",[]{return number(pcb_stage::slide);}));
     providers.emplace("dispersion_max",std::make_pair("tool/include/schgen/ratsnest_gate.hpp::schgen::ratsnest_dispersion_max",[]{return number(ratsnest_dispersion_max);}));
     providers.emplace("dispersion_small_n",std::make_pair("tool/include/schgen/ratsnest_gate.hpp::schgen::ratsnest_small_n",[]{return number(ratsnest_small_n);}));
     const std::map<std::string,std::string> calc_covers{
-        {"overmold_side_gap","tool/src/floorplan_internal.hpp::schgen::floorplan_detail::overmold_gap"},
-        {"edge_band","tool/src/floorplan_internal.hpp::schgen::floorplan_detail::edge_band"},
-        {"occ_punch_mask","tool/src/floorplan_internal.hpp::schgen::floorplan_detail::occ_punch"}};
+        {"overmold_side_gap","tool/src/placement/floorplan_internal.hpp::schgen::floorplan_detail::overmold_gap"},
+        {"edge_band","tool/src/placement/floorplan_internal.hpp::schgen::floorplan_detail::edge_band"},
+        {"occ_punch_mask","tool/src/placement/floorplan_internal.hpp::schgen::floorplan_detail::occ_punch"}};
     for(const auto& m:floorplan_ledger_policy()){
         NativeLedgerDeclaration d;d.name=m.name;d.kind=m.kind;d.step=m.step;d.unit=m.unit;d.basis=m.basis;
         d.source=m.source;d.inputs=m.inputs;d.expression=m.expression;d.repeated=m.repeated;

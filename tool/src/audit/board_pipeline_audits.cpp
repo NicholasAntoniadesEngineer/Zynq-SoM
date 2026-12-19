@@ -1,23 +1,23 @@
-#include "board_pipeline_internal.hpp"
+#include "audit/board_pipeline_internal.hpp"
 #include "schgen/quantize.hpp"
 #include <set>
 
 namespace schgen {
 std::vector<CppAuditSource> board_pipeline_audit_sources(){
     std::vector<CppAuditSource> out;
-    for(const auto* name:{"quantize.cpp","native_audit_quantize.cpp","floorplan_internal.hpp","floorplan_geometry.cpp","floorplan_cross.cpp","floorplan_pack.cpp","floorplan_compose.cpp","floorplan_build.cpp","floorplan_svg.cpp","floorplan_md.cpp","pcb_stage_internal.hpp","pcb_stage_geometry.cpp","pcb_stage_search.cpp","pcb_stage_power.cpp","pcb_stage_zone.cpp","pcb_placement_internal.hpp","pcb_placement_inputs.cpp","pcb_placement_pack.cpp","pcb_placement_variants.cpp","pcb_placement_zones.cpp","pcb_placement_model.cpp","pcb_placement_moves.cpp","pcb_placement_breathe.cpp","pcb_placement_build.cpp","pcb_escape_internal.hpp","pcb_escape_copper.cpp","pcb_escape_plan.cpp","pcb_escape_model.cpp","pcb_escape_triage.cpp","pcb_embed.cpp","pcb_emit.cpp","pcb_project.cpp","pcb_silk.cpp","legalize.cpp","occupancy.cpp","pack.cpp","ratsnest_gate.cpp"})out.push_back({std::string("tool/src/")+name});
-    out.push_back({"tool/src/pcb_owned_groups.cpp"});
-    out.push_back({"tool/src/pcb_owned_groups_adapter.cpp"});
-    out.push_back({"tool/src/legalize_precision.cpp"});
-    out.push_back({"tool/src/stage_precision.cpp"});
-    out.push_back({"tool/src/placement_precision.cpp"});
-    out.push_back({"tool/src/output_precision.cpp"});
-    out.push_back({"tool/src/pack_precision.cpp"});
-    out.push_back({"tool/src/pack_geometry_precision.cpp"});
-    out.push_back({"tool/src/pack_search_precision.cpp"});
-    out.push_back({"tool/src/pack_plain_precision.cpp"});
-    out.push_back({"tool/src/pack_grid_precision.cpp"});
-    out.push_back({"tool/src/occupancy_axis_order_internal.hpp"});
+    for(const auto* name:{"core/quantize.cpp","audit/native_audit_quantize.cpp","placement/floorplan_internal.hpp","placement/floorplan_geometry.cpp","placement/floorplan_cross.cpp","placement/floorplan_pack.cpp","placement/floorplan_compose.cpp","placement/floorplan_build.cpp","placement/floorplan_svg.cpp","placement/floorplan_md.cpp","placement/pcb_stage_internal.hpp","placement/pcb_stage_geometry.cpp","placement/pcb_stage_search.cpp","placement/pcb_stage_power.cpp","placement/pcb_stage_zone.cpp","placement/pcb_placement_internal.hpp","placement/pcb_placement_inputs.cpp","placement/pcb_placement_pack.cpp","placement/pcb_placement_variants.cpp","placement/pcb_placement_zones.cpp","placement/pcb_placement_model.cpp","placement/pcb_placement_moves.cpp","placement/pcb_placement_breathe.cpp","placement/pcb_placement_build.cpp","pcb/pcb_escape_internal.hpp","pcb/pcb_escape_copper.cpp","pcb/pcb_escape_plan.cpp","pcb/pcb_escape_model.cpp","pcb/pcb_escape_triage.cpp","pcb/pcb_embed.cpp","pcb/pcb_emit.cpp","pcb/pcb_project.cpp","pcb/pcb_silk.cpp","placement/legalize.cpp","placement/occupancy.cpp","placement/pack.cpp","placement/ratsnest_gate.cpp"})out.push_back({std::string("tool/src/")+name});
+    out.push_back({"tool/src/placement/pcb_owned_groups.cpp"});
+    out.push_back({"tool/src/placement/pcb_owned_groups_adapter.cpp"});
+    out.push_back({"tool/src/placement/legalize_precision.cpp"});
+    out.push_back({"tool/src/core/stage_precision.cpp"});
+    out.push_back({"tool/src/placement/placement_precision.cpp"});
+    out.push_back({"tool/src/core/output_precision.cpp"});
+    out.push_back({"tool/src/placement/pack_precision.cpp"});
+    out.push_back({"tool/src/placement/pack_geometry_precision.cpp"});
+    out.push_back({"tool/src/placement/pack_search_precision.cpp"});
+    out.push_back({"tool/src/placement/pack_plain_precision.cpp"});
+    out.push_back({"tool/src/placement/pack_grid_precision.cpp"});
+    out.push_back({"tool/src/placement/occupancy_axis_order_internal.hpp"});
     return out;
 }
 void import_board_floorplan_ledger(NativeLedger& ledger,const FloorplanAccounting& accounting,

@@ -265,13 +265,27 @@ To judge the copper, run `kicad-cli pcb drc --severity-error --refill-zones` on 
 output. Give the output the same file name as its project file, or KiCad judges it
 by default rules.
 
-## Where things are
+## Architecture & Folder Layout
 
 | Folder | Holds |
 |---|---|
-| `carrier/`, `motor_carrier/`, `devkit_mini/` | Each board's design data and generated outputs |
-| `subsystems/`, `parts/` | Shared circuit blocks and part data (including 3D `.wrl`/`.step` models) |
-| `native/` | The tool's source and tests |
+| `tool/` | The native C++17 `schgen` binary, headers (`tool/include/schgen/`), domain sources (`tool/src/`), and contract tests (`tool/tests/`) |
+| `library/` | Shared parts catalog (`library/parts/`), reusable subsystems (`library/subsystems/`), stackups, fabricator profiles, and SoM definitions |
+| `boards/` | Board designs and generated outputs (`boards/carrier/`, `boards/motor_carrier/`, `boards/devkit_mini/`) |
 | `docs/` | Background ([docs/OVERVIEW.md](docs/OVERVIEW.md)) and board renders ([docs/renders/](docs/renders/)) |
 
-`native/bin/schgen tools` lists the individual commands used for diagnosis.
+`tool/src/` is organized into 10 domain modules plus `rules/`:
+
+- `tool/src/core/` — JSON/S-expr parsing, atomic files, precision ops, stackups, design rules, and shared primitives
+- `tool/src/catalog/` — Part catalog, BOM/rated BOM, symbol/footprint/3D model handling, and part import
+- `tool/src/schematic/` — Circuit authoring IR, schematic placement/routing, subsystem scaffolding, and board definitions
+- `tool/src/placement/` — Floorplanning, two-sided PCB packing, occupancy, legalization, compose repair, and ratsnest
+- `tool/src/power/` — Power-plane planning, rail currents, ampacity, thermal checks, and SPICE analysis
+- `tool/src/routing/` — Differential-pair and signal routing, meanders, escape, global routing, and checkpoints
+- `tool/src/pcb/` — PCB emission, KiCad project/DRC, escape copper, silkscreen, measurement, and 3D rendering
+- `tool/src/manufacturing/` — Gerber/CPL/BOM export, assembly plans/documents, and fabricator checks
+- `tool/src/audit/` — Board pipeline, policy/ledger checks, libclang authoring purity & C++ source audits, and selftests
+- `tool/src/cli/` — `schgen` CLI entrypoints, run configuration, studies, and experiment tools
+- `tool/src/rules/` — Declarative placement and electrical rule book
+
+`tool/bin/schgen tools` lists the individual commands used for diagnosis.

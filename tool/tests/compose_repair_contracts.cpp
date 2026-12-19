@@ -6,7 +6,7 @@
 #include "compose_workflow_output.hpp"
 #include "compose_ledger_projection.hpp"
 #include "schgen/legalize.hpp"
-#include "../src/accurate_norm.hpp"
+#include "../src/core/accurate_norm.hpp"
 #include <cstdlib>
 #include <unistd.h>
 #include <cmath>

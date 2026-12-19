@@ -2,13 +2,13 @@
 // No Python, installed footprint library, live board output, or source inspection.
 #include "schgen/run_config.hpp"
 #include "legacy_power_policy.hpp"
-#include "../src/floorplan_internal.hpp"
+#include "../src/placement/floorplan_internal.hpp"
 #include "board_policy_ledger_reference.hpp"
 #include "connector_facts_fixture.hpp"
 #include "sheet_roles_fixture.hpp"
 #include "floorplan_precision_fixture.hpp"
 #include "experiment_metric_contracts.hpp"
-#include "../src/near_translation_domain_internal.hpp"
+#include "../src/placement/near_translation_domain_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
