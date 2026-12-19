@@ -889,7 +889,7 @@ void Engine::_cell(const std::string& ref, double ax, double ay, Handled& handle
                 _top_port_rise(n->name, *item.pin, pt); continue;
             }
             if (n->net_class == "port") { ports.push_back(item); continue; }
-            if (const auto local = _local_drop_chain(n->name, ref)) { _stack_or_defer(*local, pt, side); continue; }
+            if (const auto local = _local_drop_chain(n->name, ref)) { pull.erase(n->name); hang.erase(n->name); _stack_or_defer(*local, pt, side); continue; }
             if (n->net_class == "signal") { _signal_islet_drop(n->name, pt, side); continue; }
             throw SchematicPlaceError(ref + "." + number + " (" + n->name + ") on the " + side + " edge: no engine pattern applies");
         }
