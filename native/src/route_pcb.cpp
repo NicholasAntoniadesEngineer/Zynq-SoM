@@ -1037,10 +1037,14 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                     const Nm cy = (pb.y0 + pb.y1) / 2;
                     return cx >= expanded.x0 && cx <= expanded.x1 && cy >= expanded.y0 && cy <= expanded.y1;
                 };
+                std::set<std::string> bridge_comps;
+                std::set<int> bridge_ref_nets;
+                const auto is_ref_net = [&](int net) {
+                    return std::find(board.references.begin(), board.references.end(), net) != board.references.end();
+                };
                 for (int pass = 0; pass < passes; ++pass) {
                     bool changed = false;
                     for (const auto& [comp, pads] : non_iso_comp_pads) {
-                        (void)comp;
                         if (pads.empty() || pads.size() > small_pins) continue;
                         bool all_in = true;
                         bool has_bridge = false;
@@ -1052,12 +1056,23 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                             if (pad->net != no_net && bridge_nets.count(pad->net) != 0) has_bridge = true;
                         }
                         if (!all_in || !has_bridge) continue;
-                        for (const Item* pad : pads)
-                            if (pad->net != no_net && !is_plane_net(pad->net) && bridge_nets.insert(pad->net).second)
-                                changed = true;
+                        bridge_comps.insert(comp);
+                        for (const Item* pad : pads) {
+                            if (pad->net == no_net) continue;
+                            if (!is_plane_net(pad->net)) {
+                                if (bridge_nets.insert(pad->net).second) changed = true;
+                            } else if (is_ref_net(pad->net)) {
+                                bridge_ref_nets.insert(pad->net);
+                            }
+                        }
                     }
                     if (!changed) break;
                 }
+                const auto is_bridge_ref_pad = [&](const Item& pad) {
+                    if (bridge_ref_nets.count(pad.net) == 0) return false;
+                    const std::size_t dot = pad.owner.find('.');
+                    return dot != std::string::npos && bridge_comps.count(pad.owner.substr(0, dot)) != 0;
+                };
                 bool have_keep = false;
                 Nm keep_lo = 0;
                 Nm keep_hi = 0;
@@ -1090,34 +1105,43 @@ Board board_from_pcb(const Sexpr& pcb, const JsonNode& project, ReadNotes* notes
                 }
                 Box bridge_box = corridor;
                 for (const Item& pad : board.fixed) {
-                    if (pad.kind != ItemKind::pad || pad.net == no_net || bridge_nets.count(pad.net) != 0) continue;
+                    if (pad.kind != ItemKind::pad || pad.net == no_net || bridge_nets.count(pad.net) != 0 || is_bridge_ref_pad(pad)) continue;
                     if (pad.owner.rfind(prefix_a, 0) == 0 || pad.owner.rfind(prefix_b, 0) == 0) continue;
                     const Box pb = pad.shape.bound();
                     const Box inflated = layout::grown(pb, non_iso_clear);
                     if (!boxes_overlap(inflated, bridge_box)) continue;
                     if (is_horiz) {
+                        const Nm mid_x = (corridor.x0 + corridor.x1) / 2;
                         if (inflated.y1 <= keep_lo) bridge_box.y0 = std::max(bridge_box.y0, inflated.y1);
                         else if (inflated.y0 >= keep_hi) bridge_box.y1 = std::min(bridge_box.y1, inflated.y0);
                         else if (pb.y1 <= keep_lo) bridge_box.y0 = std::max(bridge_box.y0, pb.y1 + 1);
                         else if (pb.y0 >= keep_hi) bridge_box.y1 = std::min(bridge_box.y1, pb.y0 - 1);
+                        else if (pb.x0 > mid_x) bridge_box.x1 = std::min(bridge_box.x1, pb.x0 - 1);
+                        else if (pb.x1 < mid_x) bridge_box.x0 = std::max(bridge_box.x0, pb.x1 + 1);
                     } else {
+                        const Nm mid_y = (corridor.y0 + corridor.y1) / 2;
                         if (inflated.x1 <= keep_lo) bridge_box.x0 = std::max(bridge_box.x0, inflated.x1);
                         else if (inflated.x0 >= keep_hi) bridge_box.x1 = std::min(bridge_box.x1, inflated.x0);
                         else if (pb.x1 <= keep_lo) bridge_box.x0 = std::max(bridge_box.x0, pb.x1 + 1);
                         else if (pb.x0 >= keep_hi) bridge_box.x1 = std::min(bridge_box.x1, pb.x0 - 1);
+                        else if (pb.y0 > mid_y) bridge_box.y1 = std::min(bridge_box.y1, pb.y0 - 1);
+                        else if (pb.y1 < mid_y) bridge_box.y0 = std::max(bridge_box.y0, pb.y1 + 1);
                     }
                 }
                 if (bridge_box.x1 <= bridge_box.x0 || bridge_box.y1 <= bridge_box.y0) continue;
                 bool safe = true;
                 for (const Item& pad : board.fixed) {
-                    if (pad.kind != ItemKind::pad || pad.net == no_net || bridge_nets.count(pad.net) != 0) continue;
+                    if (pad.kind != ItemKind::pad || pad.net == no_net || bridge_nets.count(pad.net) != 0 || is_bridge_ref_pad(pad)) continue;
+                    if (pad.owner.rfind(prefix_a, 0) == 0 || pad.owner.rfind(prefix_b, 0) == 0) continue;
                     if (boxes_overlap(pad.shape.bound(), bridge_box)) {
                         safe = false;
                         break;
                     }
                 }
                 if (!safe) continue;
-                const std::vector<int> allowed(bridge_nets.begin(), bridge_nets.end());
+                std::set<int> allowed_set = bridge_nets;
+                allowed_set.insert(bridge_ref_nets.begin(), bridge_ref_nets.end());
+                const std::vector<int> allowed(allowed_set.begin(), allowed_set.end());
                 const std::string emitted_prefix = iso_ko_bridge_prefix + info_a.ref + "_" + info_b.ref + "_";
                 for (const Item& existing : board.fixed) {
                     if (existing.kind == ItemKind::keepout && existing.owner.rfind(emitted_prefix, 0) == 0)
