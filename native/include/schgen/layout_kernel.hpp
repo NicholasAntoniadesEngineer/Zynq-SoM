@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace schgen::layout {
 
@@ -201,6 +202,10 @@ private:
         bool has_second = false;
     };
     using Key = std::uint64_t;
+    struct IsoBridge {
+        std::size_t a = 0, b = 0;
+        std::unordered_set<std::size_t> allowed;
+    };
     struct StaticIndex {
         std::vector<std::array<std::vector<ExitPad>, 2>> exit_pads;
         std::unordered_map<Key, Nm> spacing_limits;
@@ -214,6 +219,7 @@ private:
         std::vector<std::vector<std::size_t>> diff_peers;
         std::vector<std::vector<std::size_t>> part_routed_nets;
         std::vector<Nm> part_reach;
+        std::vector<IsoBridge> iso_bridges;
         Nm base_reach = 0;
     };
 

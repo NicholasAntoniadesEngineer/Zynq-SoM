@@ -11,7 +11,14 @@ namespace {
 
 constexpr NamedConstant pad_mask_dam_nm{"pad_mask_dam_nm", 120000, "nm", "policy",
     "minimum solder-mask dam standoff preserved between a flanked SMD pad and its inward fanout via seat"};
-[[maybe_unused]] constexpr std::array layout_kernel_local_registry{pad_mask_dam_nm};
+constexpr NamedConstant layout_iso_bridge_max_span{"layout_iso_bridge_max_span", 15000000, "nm", "policy",
+    "maximum edge-to-edge gap between two isolated parts sharing signal nets over which placement reserves a clear isolation bridge corridor"};
+constexpr NamedConstant layout_iso_bridge_small_pins{"layout_iso_bridge_small_pins", 2, "pins", "policy",
+    "maximum pad count for passive components permitted inside an isolation bridge corridor when electrically tied to bridge nets"};
+constexpr NamedConstant layout_iso_bridge_passes{"layout_iso_bridge_passes", 2, "passes", "policy",
+    "propagation passes identifying passive bridge components chained between two isolated parts"};
+[[maybe_unused]] constexpr std::array layout_kernel_local_registry{
+    pad_mask_dam_nm, layout_iso_bridge_max_span, layout_iso_bridge_small_pins, layout_iso_bridge_passes};
 
 Nm cell_of(Nm coordinate) {
     const Nm cell = static_cast<Nm>(constants::hash_cell.value);
@@ -149,6 +156,23 @@ bool land_gap_at_least(const Box& box, const Disc& disc, const Box& other_box, c
     if (disc.radius > 0) return gap_at_least(other_box, disc, need);
     if (other_disc.radius > 0) return gap_at_least(box, other_disc, need);
     return gap_at_least(box, other_box, need);
+}
+
+std::optional<Box> iso_bridge_corridor(const Box& ha, const Box& hb) {
+    const Nm max_span = static_cast<Nm>(layout_iso_bridge_max_span.value);
+    if (std::min(ha.y1, hb.y1) > std::max(ha.y0, hb.y0)) {
+        if (ha.x1 < hb.x0 && hb.x0 - ha.x1 <= max_span)
+            return Box{ha.x1, std::min(ha.y0, hb.y0), hb.x0, std::max(ha.y1, hb.y1)};
+        if (hb.x1 < ha.x0 && ha.x0 - hb.x1 <= max_span)
+            return Box{hb.x1, std::min(ha.y0, hb.y0), ha.x0, std::max(ha.y1, hb.y1)};
+    }
+    if (std::min(ha.x1, hb.x1) > std::max(ha.x0, hb.x0)) {
+        if (ha.y1 < hb.y0 && hb.y0 - ha.y1 <= max_span)
+            return Box{std::min(ha.x0, hb.x0), ha.y1, std::max(ha.x1, hb.x1), hb.y0};
+        if (hb.y1 < ha.y0 && ha.y0 - hb.y1 <= max_span)
+            return Box{std::min(ha.x0, hb.x0), hb.y1, std::max(ha.x1, hb.x1), ha.y0};
+    }
+    return std::nullopt;
 }
 
 }
@@ -371,6 +395,83 @@ Kernel::Kernel(const Problem& problem, Placement placement)
         }
         table.part_reach[part] = reach;
         reach_ = std::max(reach_, reach);
+    }
+    std::vector<std::size_t> iso_parts;
+    for (std::size_t part = 0; part < problem_.parts.size(); ++part)
+        if (problem_.parts[part].isolated) iso_parts.push_back(part);
+    if (!iso_parts.empty()) {
+        std::vector<std::vector<std::size_t>> net_parts(problem_.nets.size());
+        for (std::size_t part = 0; part < problem_.parts.size(); ++part)
+            for (const int net_id : problem_.parts[part].pad_nets)
+                if (net_id != no_net) net_parts[static_cast<std::size_t>(net_id)].push_back(part);
+        for (std::size_t net = 0; net < problem_.nets.size(); ++net)
+            for (const Pin& pin : problem_.nets[net].pins)
+                net_parts[net].push_back(pin.part);
+        for (auto& parts_on_net : net_parts) {
+            std::sort(parts_on_net.begin(), parts_on_net.end());
+            parts_on_net.erase(std::unique(parts_on_net.begin(), parts_on_net.end()), parts_on_net.end());
+        }
+        const auto small_pins = static_cast<std::size_t>(layout_iso_bridge_small_pins.value);
+        const int passes = static_cast<int>(layout_iso_bridge_passes.value);
+        for (std::size_t i = 0; i < iso_parts.size(); ++i) {
+            for (std::size_t j = i + 1; j < iso_parts.size(); ++j) {
+                const std::size_t a = iso_parts[i];
+                const std::size_t b = iso_parts[j];
+                std::vector<std::size_t> shared_nets;
+                for (const std::size_t net : table.part_routed_nets[a]) {
+                    if (problem_.nets[net].category != Category::signal) continue;
+                    if (std::binary_search(table.part_routed_nets[b].begin(), table.part_routed_nets[b].end(), net))
+                        shared_nets.push_back(net);
+                }
+                if (shared_nets.empty()) continue;
+                std::unordered_set<std::size_t> bridge_nets(shared_nets.begin(), shared_nets.end());
+                for (const std::size_t owner : {a, b}) {
+                    for (const std::size_t net : table.part_routed_nets[owner]) {
+                        if (problem_.nets[net].category != Category::signal) continue;
+                        bool has_passive = false;
+                        bool only_small_passives = true;
+                        for (const std::size_t conn : net_parts[net]) {
+                            if (conn == a || conn == b) continue;
+                            const Part& cp = problem_.parts[conn];
+                            if (cp.isolated || cp.pad_nets.empty() || cp.pad_nets.size() > small_pins) {
+                                only_small_passives = false;
+                                break;
+                            }
+                            has_passive = true;
+                        }
+                        if (has_passive && only_small_passives) bridge_nets.insert(net);
+                    }
+                }
+                std::unordered_set<std::size_t> allowed{a, b};
+                for (int pass = 0; pass < passes; ++pass) {
+                    for (std::size_t p = 0; p < problem_.parts.size(); ++p) {
+                        const Part& candidate = problem_.parts[p];
+                        if (candidate.isolated || candidate.pad_nets.empty() || candidate.pad_nets.size() > small_pins)
+                            continue;
+                        bool touches_bridge = false;
+                        bool valid_categories = true;
+                        for (const int net_id : candidate.pad_nets) {
+                            if (net_id == no_net) continue;
+                            const std::size_t unet = static_cast<std::size_t>(net_id);
+                            if (bridge_nets.count(unet) != 0) touches_bridge = true;
+                            const Category cat = problem_.nets[unet].category;
+                            if (cat != Category::signal && cat != Category::plane) {
+                                valid_categories = false;
+                                break;
+                            }
+                        }
+                        if (!touches_bridge || !valid_categories) continue;
+                        allowed.insert(p);
+                        for (const int net_id : candidate.pad_nets) {
+                            if (net_id == no_net) continue;
+                            const std::size_t unet = static_cast<std::size_t>(net_id);
+                            if (problem_.nets[unet].category == Category::signal) bridge_nets.insert(unet);
+                        }
+                    }
+                }
+                table.iso_bridges.push_back({a, b, std::move(allowed)});
+            }
+        }
     }
     index_ = std::move(built);
     rebuild();
@@ -1917,6 +2018,12 @@ std::optional<Breach> Kernel::pair_breach(std::size_t first, const Shape& first_
             courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
             return Breach::under_inductor;
         if (!(above.fixed && below.fixed) &&
+            ((above.part_class == PartClass::crystal && below.part_class == PartClass::integrated_circuit) ||
+             (below.part_class == PartClass::crystal && above.part_class == PartClass::integrated_circuit)) &&
+            court_bounds_overlap(first_shape, second_shape) &&
+            courts_overlap(first_shape.courts, first_shape.discs, second_shape.courts, second_shape.discs))
+            return Breach::overlap;
+        if (!(above.fixed && below.fixed) &&
             ((above.thermal_hot && below.thermal_hot) ||
              (index_->part_group[first] != index_->part_group[second] &&
               ((above.thermal_hot && below.field_sensitive) || (below.thermal_hot && above.field_sensitive)))) &&
@@ -2521,6 +2628,31 @@ bool Kernel::rule_breaches(std::size_t part, const Shape& shape, const Pose& pos
         if (!group_gap_met(index, part, &shape, &pose, guard > 0 ? problem_.rules.group_guard : 0) &&
             sink(Violation{Breach::group_bound, part, part}))
             return true;
+    }
+    if (!index_->iso_bridges.empty()) {
+        for (const auto& br : index_->iso_bridges) {
+            if ((absent_[br.a] && br.a != part) || (absent_[br.b] && br.b != part)) continue;
+            const Box& ba = (part == br.a) ? shape.body : shapes_[br.a].body;
+            const Box& bb = (part == br.b) ? shape.body : shapes_[br.b].body;
+            const std::optional<Box> corr = iso_bridge_corridor(ba, bb);
+            if (!corr) continue;
+            if (part != br.a && part != br.b) {
+                if (!owned && br.allowed.count(part) == 0 && !item.fixed && !item.isolated &&
+                    (!shape.courts.empty() || !shape.discs.empty()) &&
+                    overlaps(shape.court_bound, *corr) && sink(Violation{Breach::overlap, part, br.a}))
+                    return true;
+            } else if (!owned || part == br.a) {
+                for (std::size_t other = 0; other < placement_.size(); ++other) {
+                    if (absent_[other] || br.allowed.count(other) != 0) continue;
+                    const Part& peer = problem_.parts[other];
+                    if (peer.fixed || peer.isolated) continue;
+                    if ((!shapes_[other].courts.empty() || !shapes_[other].discs.empty()) &&
+                        overlaps(shapes_[other].court_bound, *corr) &&
+                        sink(Violation{Breach::overlap, part, other}))
+                        return true;
+                }
+            }
+        }
     }
     return false;
 }

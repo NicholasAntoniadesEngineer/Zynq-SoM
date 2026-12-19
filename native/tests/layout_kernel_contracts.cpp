@@ -188,6 +188,9 @@ constexpr double tp_corner_x_mm = 1.55, tp_corner_y_mm = 1.20, tp_site_mm = 20.0
 constexpr std::uint64_t guard_fuzz_seed = 20261211;
 constexpr int guard_fuzz_steps = 180;
 constexpr std::uint64_t guard_fuzz_span = 5;
+constexpr Point iso_a_site{20 * unit, 40 * unit}, iso_b_site{34 * unit, 40 * unit};
+constexpr Point iso_bridge_site{24 * unit, 40 * unit}, iso_corridor_site{29 * unit, 40 * unit};
+constexpr Point iso_outside_site{50 * unit, 40 * unit}, xtal_clear_ic_site{25 * unit, 20 * unit};
 }
 
 void require(bool condition, const std::string& what) {
@@ -4928,8 +4931,92 @@ void construct_owned_rotates_movable_regulator_ic_for_sw_inductor() {
             "sw_inductor lands legally within rule.reach after IC rotation");
 }
 
+void iso_bridge_corridor_protects_both_faces_and_allows_bridge_passives() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    const auto iso_fp = scene.footprint("iso", square_variant(fixture::chip_half, fixture::row_pins, false), false);
+    const auto res_fp = scene.footprint("res", square_variant(fixture::body_half, fixture::passive_pins, false));
+    Part& iso_a = scene.add("T1", "iso", iso_fp, fixture::iso_a_site);
+    iso_a.isolated = true;
+    iso_a.fixed = true;
+    Part& iso_b = scene.add("J1", "iso", iso_fp, fixture::iso_b_site);
+    iso_b.isolated = true;
+    iso_b.fixed = true;
+    Part& r_bridge = scene.add("R_BS", "iso", res_fp, fixture::iso_bridge_site, Face::top);
+    r_bridge.part_class = schgen::PartClass::resistor;
+    Part& c_safety = scene.add("C_HV", "iso", res_fp, fixture::iso_bridge_site, Face::bottom);
+    c_safety.part_class = schgen::PartClass::capacitor;
+    Part& r_led = scene.add("R_LED", "led", res_fp, fixture::iso_outside_site, Face::top);
+    r_led.part_class = schgen::PartClass::resistor;
+    const auto tx_p = scene.net("TX_P", Category::signal);
+    const auto mct = scene.net("MCT1", Category::signal);
+    const auto bs_common = scene.net("BS_COMMON", Category::signal);
+    const auto gnd = scene.net("GND", Category::plane);
+    const auto led_sig = scene.net("LED_SIG", Category::signal);
+    const auto pwr_3v3 = scene.net("+3V3", Category::power);
+    const auto wire = [&](std::size_t part, std::size_t pad, std::size_t net) {
+        scene.problem.parts[part].pad_nets[pad] = static_cast<int>(net);
+        scene.problem.nets[net].pins.push_back({part, pad});
+    };
+    wire(0, 0, tx_p);
+    wire(1, 0, tx_p);
+    wire(0, 1, mct);
+    wire(2, 0, mct);
+    wire(2, 1, bs_common);
+    wire(3, 0, bs_common);
+    wire(3, 1, gnd);
+    wire(1, 1, led_sig);
+    wire(4, 0, led_sig);
+    wire(4, 1, pwr_3v3);
+    Kernel kernel(scene.problem, scene.placement);
+    require(kernel.violations().empty(),
+            "2-pin bridge passives tied to bridge signal and plane nets are allowed inside the corridor on both faces");
+    const Pose top_corridor{fixture::iso_corridor_site, Turn::none, Face::top};
+    const Pose bot_corridor{fixture::iso_corridor_site, Turn::none, Face::bottom};
+    require(kernel.rejection(4, top_corridor).has_value() && kernel.rejection(4, top_corridor)->kind == Breach::overlap,
+            "rejection catches power-rail-tied resistor inside isolation bridge corridor on top face");
+    require(!kernel.move(4, top_corridor),
+            "move rejects power-rail-tied resistor inside isolation bridge corridor on top face");
+    require(kernel.rejection(4, bot_corridor).has_value() && kernel.rejection(4, bot_corridor)->kind == Breach::overlap,
+            "rejection catches power-rail-tied resistor inside isolation bridge corridor on bottom face");
+    require(!kernel.move(4, bot_corridor),
+            "move rejects power-rail-tied resistor inside isolation bridge corridor on bottom face");
+    require(kernel.move(4, {fixture::remote_site, Turn::none, Face::bottom}) && kernel.violations().empty(),
+            "power-rail-tied resistor outside the corridor is allowed");
+    scene.placement[4] = bot_corridor;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+            "violations reports overlap when unrelated resistor is placed inside isolation bridge corridor");
+}
+
+void crystal_opposite_face_rejects_ic_and_allows_non_overlapping() {
+    Scene scene;
+    scene.problem.rules.compare_guard = 1;
+    const auto xtal_fp = scene.footprint("xtal", square_variant(fixture::chip_half, fixture::passive_pins, false));
+    const auto ic_fp = scene.footprint("ic", square_variant(fixture::chip_half, fixture::row_pins, false));
+    Part& y1 = scene.add("Y1", "clk", xtal_fp, fixture::subject_site, Face::top);
+    y1.part_class = schgen::PartClass::crystal;
+    y1.fixed = true;
+    Part& u1 = scene.add("U1", "logic", ic_fp, fixture::remote_site, Face::bottom);
+    u1.part_class = schgen::PartClass::integrated_circuit;
+    Kernel kernel(scene.problem, scene.placement);
+    require(kernel.violations().empty(), "non-overlapping opposite-face IC and crystal start legal");
+    const Pose overlap_pose{fixture::subject_site, Turn::none, Face::bottom};
+    require(kernel.rejection(1, overlap_pose).has_value() && kernel.rejection(1, overlap_pose)->kind == Breach::overlap,
+            "rejection blocks IC placed directly opposite a crystal overlapping its courtyard");
+    require(!kernel.move(1, overlap_pose),
+            "move blocks IC placed directly opposite a crystal overlapping its courtyard");
+    const Pose clear_pose{fixture::xtal_clear_ic_site, Turn::none, Face::bottom};
+    require(!kernel.rejection(1, clear_pose).has_value() && kernel.move(1, clear_pose) && kernel.violations().empty(),
+            "opposite-face IC placed non-overlapping beside crystal is allowed");
+    scene.placement[1] = overlap_pose;
+    require(has(Kernel(scene.problem, scene.placement).violations(), Breach::overlap),
+            "violations reports overlap when IC overlaps crystal courtyard on opposite face");
+}
+
 int main() {
     try {
+        iso_bridge_corridor_protects_both_faces_and_allows_bridge_passives();
+        crystal_opposite_face_rejects_ic_and_allows_non_overlapping();
         buck_loop_tier_classification_and_cboot_sw_pull();
         boot_cap_multipin_attract_evicts_lower_tier_not_input_cap();
         construct_owned_rotates_movable_regulator_ic_for_sw_inductor();
