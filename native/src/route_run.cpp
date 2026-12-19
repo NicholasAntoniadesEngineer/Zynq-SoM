@@ -2199,6 +2199,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
     const std::size_t max_requeue = static_cast<std::size_t>(constants::rip_requeues.value);
     const std::size_t end_requeue = static_cast<std::size_t>(constants::endgame_requeues.value);
     const auto run_queue = [&](std::size_t round, std::size_t rip_cap, std::size_t requeue_cap, bool use_settled, bool relax_width, std::deque<std::size_t>& queue, std::vector<char>& queued, std::vector<std::size_t>& requeues, std::size_t& pass_ripped) -> bool {
+        std::map<std::pair<std::size_t, std::size_t>, std::size_t> displaced_by;
         while (!queue.empty()) {
             if (stopped()) return false;
             const std::size_t failed = queue.front();
@@ -2221,6 +2222,23 @@ RunReport route_all(World& world, const RunSetup& stated) {
             bound_items(states[failed].items, area);
             const std::size_t failed_before = states[failed].outcome.joined;
             std::vector<std::size_t> firm;
+            std::vector<std::size_t> cycle_firm;
+            {
+                const float hist_cap = static_cast<float>(constants::congestion_cap.value);
+                const float cycle_bump = static_cast<float>(constants::congestion_bump.value * (1.0 + static_cast<double>(round) * constants::congestion_round_gain.value) * constants::cycle_congestion_gain.value);
+                for (std::size_t other = 0; other < states.size(); ++other) {
+                    if (other == failed) continue;
+                    const auto it_a = displaced_by.find({failed, other});
+                    const auto it_b = displaced_by.find({other, failed});
+                    if (it_a != displaced_by.end() && it_a->second >= 1 && it_b != displaced_by.end() && it_b->second >= 1) {
+                        for (const std::size_t id : states[other].items) {
+                            if (!world.present(id)) continue;
+                            cycle_firm.push_back(id);
+                            congestion.bump_item(world.item(id), cycle_bump, hist_cap);
+                        }
+                    }
+                }
+            }
             std::set<std::size_t> given_up;
             bool leaning = false;
             std::string tried;
@@ -2263,7 +2281,8 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     firm_cache_dirty = false;
                 }
                 held.search.firm = cached_base_firm;
-                if (!firm.empty()) {
+                if (!cycle_firm.empty() || !firm.empty()) {
+                    held.search.firm.insert(held.search.firm.end(), cycle_firm.begin(), cycle_firm.end());
                     held.search.firm.insert(held.search.firm.end(), firm.begin(), firm.end());
                     std::sort(held.search.firm.begin(), held.search.firm.end());
                     held.search.firm.erase(std::unique(held.search.firm.begin(), held.search.firm.end()), held.search.firm.end());
@@ -2465,6 +2484,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                         existing.insert(vid);
                                     }
                                 }
+                                trim_local_lean_tree(world, open.job.terminals[pin].centre, tree);
                                 if (!tree.empty()) {
                                     SearchResult lean = find_path(world, soft, open.job.net, from, tree);
                                     report.opened += lean.opened;
@@ -2807,12 +2827,20 @@ RunReport route_all(World& world, const RunSetup& stated) {
                     for (std::size_t slot = 0; slot < crossing.size(); ++slot) bound_items(moved_before[slot].items, box);
                     if (box) moved_log.push_back({++clock, *box});
                 }
+                bool bumped_open_new = false;
                 for (std::size_t slot = 0; slot < crossing.size(); ++slot) {
                     const std::size_t other = crossing[slot];
                     std::optional<Box> box;
                     bound_items(states[other].items, box);
                     if (box) moved_log.push_back({++clock, *box});
                     if (open_of(states[other])) {
+                        ++displaced_by[{failed, other}];
+                        if (!bumped_open_new) {
+                            bumped_open_new = true;
+                            for (std::size_t id = step; id < world.size(); ++id)
+                                if (world.present(id) && world.item(id).net == open.job.net)
+                                    congestion.bump_item(world.item(id), rip_bump, hist_cap);
+                        }
                         ++requeues[other];
                         if (!queued[other] && requeues[other] <= requeue_cap) {
                             queued[other] = 1;
@@ -3220,6 +3248,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                     lean_tree.push_back(vid);
                                     existing.insert(vid);
                                 }
+                                trim_local_lean_tree(world, open_st.job.terminals[t_i].centre, lean_tree);
                                 if (!lean_tree.empty()) {
                                     const SearchResult lpr = find_path(world, probe_s, open_st.job.net, t_sources, lean_tree);
                                     report.opened += lpr.opened;
@@ -3500,6 +3529,7 @@ RunReport route_all(World& world, const RunSetup& stated) {
                                     lean_tree.push_back(vid);
                                     existing.insert(vid);
                                 }
+                                trim_local_lean_tree(world, open_st.job.terminals[t_i].centre, lean_tree);
                                 if (!lean_tree.empty()) {
                                     const SearchResult lpr = find_path(world, probe_s, open_st.job.net, t_sources, lean_tree);
                                     report.opened += lpr.opened;

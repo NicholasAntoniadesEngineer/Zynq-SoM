@@ -245,6 +245,7 @@ bool planted_in_plane(const Board& board, const Item& pad);
 PlaneClusterStatus plane_cluster_status(const World& world, int net, const std::vector<std::size_t>& seeds);
 bool plane_cluster_sound(const World& world, int net, const std::vector<std::size_t>& seeds, std::size_t total_stated_on_net);
 std::vector<std::size_t> standalone_plane_vias(const World& world, int net, const std::unordered_set<std::size_t>& skip);
+void trim_local_lean_tree(const World& world, Point origin, std::vector<std::size_t>& tree);
 Box bound_of(const std::vector<Item>& items);
 bool try_compact_busbar_around(World& world, int net, const SearchSetup& drop, double amps, Point focus_pt,
                                const std::vector<std::size_t>& cluster_ids, std::size_t preferred_layer,

@@ -5750,6 +5750,126 @@ void diff_pair_via_symmetry_and_scorecard_json_contracts() {
             "via_in_pad rule must emit FAIL when uncapped pad vias exist");
 }
 
+void local_plane_lean_tree_pruning_contracts() {
+    using namespace fixture;
+    constexpr Nm wide_w = 60 * unit;
+    constexpr Nm wide_h = 40 * unit;
+    constexpr std::size_t cols = 13;
+    constexpr std::size_t rows = 8;
+    constexpr Nm grid_x0 = 4 * unit;
+    constexpr Nm grid_y0 = 4 * unit;
+    constexpr Nm grid_dx = 4 * unit;
+    constexpr Nm grid_dy = 4 * unit;
+    constexpr Nm island_cx = 28 * unit;
+    constexpr Nm island_cy = 20 * unit;
+    constexpr Nm island_half = 2 * unit;
+    constexpr Nm sig_y_a = 18 * unit;
+    constexpr Nm sig_y_b = 18500000;
+    constexpr Nm sig_x0 = 24 * unit;
+    constexpr Nm sig_x1 = 36 * unit;
+    constexpr Nm ch_wall_x = 30 * unit;
+    constexpr Nm ch_gap = 6 * unit / 10;
+
+    const int gnd = 0, sig_a = 1, sig_b = 2;
+    Board board = make_six_layer_board(gnd, no_net);
+    board.outline = {0, 0, wide_w, wide_h};
+    board.rules.layers[pwr_layer].kind = LayerKind::signal;
+    board.rules.layers[pwr_layer].plane_net = no_net;
+    board.nets = {{"GND", 1}, {"SIG_A", 0}, {"SIG_B", 0}};
+    board.fixed.push_back({ItemKind::keepout, no_net, 1, bot_layer - 1,
+                           rectangle({island_cx - island_half, island_cy - island_half, island_cx + island_half, island_cy + island_half}),
+                           0, "LEAN_VIA_BLOCK", 0});
+    board.fixed.push_back(rect_pad(gnd, {island_cx, island_cy}, pad_half, pad_half, "U_OPEN.1", 0));
+
+    std::size_t gnd_idx = 1;
+    for (std::size_t r = 0; r < rows; ++r) {
+        for (std::size_t c = 0; c < cols; ++c) {
+            const Point p{grid_x0 + static_cast<Nm>(c) * grid_dx, grid_y0 + static_cast<Nm>(r) * grid_dy};
+            if (std::abs(p.x - island_cx) <= island_half + unit && std::abs(p.y - island_cy) <= island_half + unit) continue;
+            board.fixed.push_back(rect_pad(gnd, p, pad_half, pad_half, "UG." + std::to_string(gnd_idx++), 0));
+        }
+    }
+    board.fixed.push_back(rect_pad(gnd, {island_cx + island_half + unit, island_cy}, pad_half, pad_half, "U_NEAR.1", 0));
+    require(gnd_idx > static_cast<std::size_t>(constants::plane_lean_max_targets.value),
+            "test board must have more than plane_lean_max_targets GND pads to exercise pruning");
+
+    board.fixed.push_back(rect_pad(sig_a, {sig_x0, sig_y_a}, pad_half, pad_half, "UA.1", 0));
+    board.fixed.push_back(rect_pad(sig_a, {sig_x1, sig_y_b}, pad_half, pad_half, "UA.2", 0));
+    board.fixed.push_back(rect_pad(sig_b, {sig_x0, sig_y_b}, pad_half, pad_half, "UB.1", 0));
+    board.fixed.push_back(rect_pad(sig_b, {sig_x1, sig_y_a}, pad_half, pad_half, "UB.2", 0));
+    for (Nm y = edge_clear + pad_half; y <= wide_h - edge_clear - pad_half; y += wall_step) {
+        if (std::abs(y - sig_y_a) <= ch_gap || std::abs(y - (sig_y_a + sig_y_b) / 2) <= ch_gap) continue;
+        board.fixed.push_back(rect_pad(no_net, {ch_wall_x, y}, pad_half, pad_half, "W." + std::to_string(y / wall_step), 0));
+    }
+
+    board.validate();
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.joined == run.links,
+            "large GND lean-pruning board + 2-net contested channel must route completely: " +
+            std::to_string(run.joined) + "/" + std::to_string(run.links));
+    const CheckReport check = verify(board, world.routed());
+    require(fault_summary(check).empty(),
+            "large GND lean-pruning board must pass route-check cleanly: " + fault_summary(check));
+}
+
+void negotiation_ping_pong_cycle_breaker_contracts() {
+    using namespace fixture;
+    constexpr std::size_t corridor_nets = 3;
+    constexpr Nm top_y = 6 * unit;
+    constexpr Nm mid_y = 7 * unit;
+    constexpr Nm bot_y = 8 * unit;
+    constexpr Nm left_x = 5 * unit;
+    constexpr Nm right_x = 19 * unit;
+    constexpr Nm inner_left_x = 8 * unit;
+    constexpr Nm inner_right_x = 16 * unit;
+    constexpr Nm slot_gap = 350000;
+
+    Board board;
+    board.outline = {0, 0, board_w, board_h};
+    board.rules.layers = {
+        {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+        {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+    };
+    board.rules.classes = {
+        {"Default", track_width, clearance, 0, 0, 0, {1, 1}},
+        {"TOP_ONLY", track_width, clearance, 0, 0, 0, {1, 0}},
+    };
+    board.rules.vias = {{"through", via_pad, via_drill, 0, 1}};
+    board.rules.edge_clearance = edge_clear;
+    board.rules.hole_clearance = hole_clear;
+    board.rules.hole_spacing = hole_space;
+    board.rules.least_track = least_track;
+    board.rules.pad_vias = true;
+    board.nets = {{"NET_1", 1}, {"NET_2", 1}, {"NET_3", 0}};
+
+    board.fixed.push_back(rect_pad(0, {inner_left_x, top_y}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(0, {inner_right_x, bot_y}, pad_half, pad_half, "U1.2", 0));
+    board.fixed.push_back(rect_pad(1, {inner_left_x, bot_y}, pad_half, pad_half, "U2.1", 0));
+    board.fixed.push_back(rect_pad(1, {inner_right_x, top_y}, pad_half, pad_half, "U2.2", 0));
+    board.fixed.push_back(rect_pad(2, {left_x, mid_y}, pad_half, pad_half, "U3.1", 0));
+    board.fixed.push_back(rect_pad(2, {right_x, mid_y}, pad_half, pad_half, "U3.2", 0));
+
+    for (Nm y = edge_clear + pad_half; y <= board_h - edge_clear - pad_half; y += wall_step) {
+        if (std::abs(y - top_y) <= slot_gap || std::abs(y - mid_y) <= slot_gap || std::abs(y - bot_y) <= slot_gap) continue;
+        board.fixed.push_back(rect_pad(no_net, {wall_x, y}, pad_half, pad_half, "WL." + std::to_string(y / wall_step), 0));
+    }
+
+    board.validate();
+    World world(board);
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    const RunReport run = route_all(world, setup);
+    require(run.joined == corridor_nets && run.links == corridor_nets,
+            "tight 3-net contested corridor must connect all 3 nets: " +
+            std::to_string(run.joined) + "/" + std::to_string(run.links));
+    const CheckReport check = verify(board, world.routed());
+    require(fault_summary(check).empty(),
+            "tight 3-net contested corridor must pass route-check cleanly: " + fault_summary(check));
+}
+
 }
 
 int main() {
@@ -5830,6 +5950,8 @@ int main() {
         isolation_bridge_corridor_moat_synthesized();
         crystal_quiet_zone_keepout_contracts();
         diff_pair_via_symmetry_and_scorecard_json_contracts();
+        local_plane_lean_tree_pruning_contracts();
+        negotiation_ping_pong_cycle_breaker_contracts();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

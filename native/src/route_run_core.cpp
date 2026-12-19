@@ -786,6 +786,41 @@ std::vector<std::size_t> standalone_plane_vias(const World& world, int net, cons
     return out;
 }
 
+void trim_local_lean_tree(const World& world, Point origin, std::vector<std::size_t>& tree) {
+    std::vector<std::size_t> present;
+    present.reserve(tree.size());
+    std::unordered_set<std::size_t> seen;
+    seen.reserve(tree.size());
+    for (const std::size_t id : tree) {
+        if (world.present(id) && seen.insert(id).second) present.push_back(id);
+    }
+    const std::size_t max_targets = static_cast<std::size_t>(constants::plane_lean_max_targets.value);
+    if (present.size() <= max_targets) {
+        tree = std::move(present);
+        return;
+    }
+    const double local_reach = constants::plane_lean_local_reach.value;
+    const std::size_t min_targets = std::min(static_cast<std::size_t>(constants::plane_lean_min_targets.value), present.size());
+    std::vector<std::pair<double, std::size_t>> scored;
+    scored.reserve(present.size());
+    for (const std::size_t id : present) {
+        scored.emplace_back(length_of(origin, centre_of(world.item(id))), id);
+    }
+    const auto mid = std::partition(scored.begin(), scored.end(), [&](const auto& entry) {
+        return entry.first <= local_reach;
+    });
+    const std::size_t in_reach = static_cast<std::size_t>(mid - scored.begin());
+    const std::size_t keep = std::clamp(in_reach, min_targets, max_targets);
+    if (in_reach != keep) {
+        std::nth_element(scored.begin(), scored.begin() + static_cast<std::ptrdiff_t>(keep), scored.end());
+    }
+    scored.resize(keep);
+    std::sort(scored.begin(), scored.end());
+    tree.clear();
+    tree.reserve(scored.size());
+    for (const auto& entry : scored) tree.push_back(entry.second);
+}
+
 Box bound_of(const std::vector<Item>& items) {
     Box box = items.front().shape.bound();
     for (const Item& item : items) box = layout::united(box, item.shape.bound());

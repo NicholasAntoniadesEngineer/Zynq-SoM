@@ -295,6 +295,7 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 tree.push_back(vid);
                 skip.insert(vid);
             }
+            trim_local_lean_tree(world, job.terminals[index].centre, tree);
             if (has_spare_cluster) *has_spare_cluster = spare;
             return tree;
         };
