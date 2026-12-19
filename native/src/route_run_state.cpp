@@ -306,23 +306,267 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
             double nearest_d = std::numeric_limits<double>::max();
             for (const std::size_t tid : tree)
                 if (world.present(tid)) nearest_d = std::min(nearest_d, length_of(job.terminals[index].centre, centre_of(world.item(tid))));
-            const auto try_lean = [&](bool use_narrowest) {
+            const auto try_lean = [&](bool use_narrowest, bool relax_min_track = false) {
                 SearchSetup lean_setup = base_lean;
                 if (use_narrowest) lean_setup.narrowest = true;
                 if (relax_bulk_vias) lean_setup.allow_single_bulk_via = true;
+                if (relax_min_track) lean_setup.min_track = std::min(lean_setup.min_track, net_entry.min_track);
                 if (nearest_d < std::numeric_limits<double>::max()) {
                     const std::size_t scaled = std::max(static_cast<std::size_t>(constants::budget_floor.value),
                                                         static_cast<std::size_t>(static_cast<double>(lean_setup.budget) * nearest_d / constants::budget_span.value));
                     lean_setup.budget = std::max(lean_setup.budget, scaled);
                 }
-                const std::size_t lean_mark = world.mark();
-                added.clear();
-                if (!lay_loaded(world, lean_setup, job.net, with_stubs(index), tree, false, true, added, found, opened)) return false;
                 const auto needs_more_vias = [&]() {
                     return !plane_cluster_sound(world, job.net, with_stubs(index), total_stated) ||
                            (my_amps > 0 && !world.pour_holds(job.net)) ||
                            (enforce_bulk_vias && cluster_plane_vias(with_stubs(index)) < bulk_min_v);
                 };
+                const auto try_rebridge_narrow_old = [&](const Load& failed_load) {
+                    if (!failed_load.narrow_old || failed_load.narrow_old_items.empty()) return false;
+                    std::unordered_set<std::size_t> protected_ids(job.planted.begin(), job.planted.end());
+                    for (const std::vector<std::size_t>& st : state.stubs)
+                        protected_ids.insert(st.begin(), st.end());
+                    for (const std::vector<std::size_t>& sn : state.sensed)
+                        protected_ids.insert(sn.begin(), sn.end());
+                    for (const std::size_t id : failed_load.narrow_old_items) {
+                        if (id < fixed || !world.present(id) || protected_ids.count(id) != 0) return false;
+                        const Item& it = world.item(id);
+                        if (it.net != job.net || it.sense) return false;
+                    }
+                    const std::size_t rebridge_mark = world.mark();
+                    SearchSetup lean_only = lean_setup;
+                    lean_only.amps = std::max(lean_only.amps, failed_load.amps);
+                    std::vector<std::size_t> lean_added;
+                    SearchResult lean_res;
+                    if (!lay_admitted(world, lean_only, [&](const SearchSetup& wanted) {
+                            SearchResult result = find_path(world, wanted, job.net, with_stubs(index), tree);
+                            opened += result.opened;
+                            return result;
+                        }, lean_res, lean_added) || lean_added.empty()) {
+                        world.rollback(rebridge_mark);
+                        return false;
+                    }
+                    const Load after_lean = load_of(world, lean_added);
+                    if (after_lean.sound) {
+                        added = std::move(lean_added);
+                        found = std::move(lean_res);
+                        if (!needs_more_vias()) return true;
+                        world.rollback(rebridge_mark);
+                        return false;
+                    }
+                    if (after_lean.narrow_new || !after_lean.narrow_old || after_lean.narrow_old_items.empty()) {
+                        world.rollback(rebridge_mark);
+                        return false;
+                    }
+                    std::unordered_set<std::size_t> lift_set;
+                    for (const std::size_t id : after_lean.narrow_old_items) {
+                        if (id < fixed || !world.present(id) || protected_ids.count(id) != 0) {
+                            world.rollback(rebridge_mark);
+                            return false;
+                        }
+                        const Item& it = world.item(id);
+                        if (it.net != job.net || it.sense) {
+                            world.rollback(rebridge_mark);
+                            return false;
+                        }
+                        lift_set.insert(id);
+                    }
+                    const std::vector<std::size_t> orig_cluster = copper_from(world, job.net, with_stubs(index));
+                    const std::unordered_set<std::size_t> orig_cluster_set(orig_cluster.begin(), orig_cluster.end());
+                    const std::unordered_set<std::size_t> lean_added_set(lean_added.begin(), lean_added.end());
+                    std::vector<std::size_t> orig_done_terms;
+                    for (std::size_t t = 0; t < job.terminals.size(); ++t) {
+                        if (t == index || !state.done[t] || (!state.taps.empty() && !state.taps[t].empty()) || job.terminals[t].items.empty()) continue;
+                        if (orig_cluster_set.count(job.terminals[t].items.front()) != 0) orig_done_terms.push_back(t);
+                    }
+                    std::vector<std::size_t> boundary_candidates;
+                    std::unordered_set<std::size_t> boundary_seen;
+                    for (const std::size_t lid : lift_set) {
+                        world.each_meeting(world.item(lid), [&](std::size_t nb) {
+                            if (lift_set.count(nb) == 0 && orig_cluster_set.count(nb) != 0 && boundary_seen.insert(nb).second)
+                                boundary_candidates.push_back(nb);
+                        });
+                    }
+                    std::vector<std::size_t> removed_ids(lift_set.begin(), lift_set.end());
+                    for (const std::size_t lid : lift_set) world.remove(lid);
+                    std::deque<std::size_t> prune_q(boundary_candidates.begin(), boundary_candidates.end());
+                    std::unordered_set<std::size_t> in_prune_q(boundary_candidates.begin(), boundary_candidates.end());
+                    const auto is_dangling_track = [&](std::size_t cid) {
+                        const Item& it = world.item(cid);
+                        if (it.kind != ItemKind::track || it.shape.count < 2 || stands_in_own_plane(board, it)) return false;
+                        const Shape end0 = disc(it.shape.core[0], it.shape.radius);
+                        const Shape end1 = disc(it.shape.core[1], it.shape.radius);
+                        bool hit0 = false, hit1 = false;
+                        world.each_meeting(it, [&](std::size_t oid) {
+                            if (oid == cid || !world.present(oid)) return true;
+                            const Item& other = world.item(oid);
+                            if (other.net != job.net || other.sense || other.first > it.last || it.first > other.last) return true;
+                            if (!hit0 && touching(end0, other.shape)) hit0 = true;
+                            if (!hit1 && touching(end1, other.shape)) hit1 = true;
+                            return !(hit0 && hit1);
+                        });
+                        return !hit0 || !hit1;
+                    };
+                    const auto via_active_layers = [&](std::size_t cid) {
+                        const Item& it = world.item(cid);
+                        std::vector<char> hit(board.rules.layers.size(), 0);
+                        for (std::size_t layer = it.first; layer <= it.last; ++layer) {
+                            if (board.rules.layers[layer].kind == LayerKind::plane && board.rules.layers[layer].carries(job.net) &&
+                                board.rules.layers[layer].holds(job.net, it.shape.core[0], it.shape.radius, world.plane(layer)))
+                                hit[layer] = 1;
+                        }
+                        world.each_meeting(it, [&](std::size_t oid) {
+                            if (oid == cid || !world.present(oid)) return;
+                            const Item& other = world.item(oid);
+                            if (other.net != job.net || other.sense) return;
+                            for (std::size_t layer = std::max(it.first, other.first); layer <= std::min(it.last, other.last); ++layer) hit[layer] = 1;
+                        });
+                        std::size_t count = 0;
+                        for (const char h : hit) count += h ? std::size_t{1} : std::size_t{0};
+                        return count;
+                    };
+                    while (!prune_q.empty()) {
+                        const std::size_t cid = prune_q.front();
+                        prune_q.pop_front();
+                        in_prune_q.erase(cid);
+                        if (cid < fixed || !world.present(cid) || protected_ids.count(cid) != 0 || lean_added_set.count(cid) != 0) continue;
+                        const Item it = world.item(cid);
+                        if (it.net != job.net || it.sense) continue;
+                        bool prune = false;
+                        if (it.kind == ItemKind::track) prune = is_dangling_track(cid);
+                        else if (it.kind == ItemKind::via) prune = via_active_layers(cid) == 0;
+                        if (!prune) continue;
+                        world.each_meeting(it, [&](std::size_t nb) {
+                            if (nb == cid || !world.present(nb) || orig_cluster_set.count(nb) == 0) return;
+                            if (boundary_seen.insert(nb).second) boundary_candidates.push_back(nb);
+                            if (in_prune_q.insert(nb).second) prune_q.push_back(nb);
+                        });
+                        world.remove(cid);
+                        removed_ids.push_back(cid);
+                    }
+                    const std::vector<std::size_t> east_comp = copper_from(world, job.net, with_stubs(index));
+                    const std::unordered_set<std::size_t> east_set(east_comp.begin(), east_comp.end());
+                    std::vector<std::size_t> east_anchors;
+                    for (const std::size_t cid : boundary_candidates) {
+                        if (world.present(cid) && east_set.count(cid) != 0) east_anchors.push_back(cid);
+                    }
+                    std::vector<std::size_t> west_targets;
+                    std::unordered_set<std::size_t> west_seen;
+                    for (const std::size_t tid : tree) {
+                        if (world.present(tid) && east_set.count(tid) == 0 && west_seen.insert(tid).second) west_targets.push_back(tid);
+                    }
+                    for (const std::size_t cid : boundary_candidates) {
+                        if (world.present(cid) && east_set.count(cid) == 0 && west_seen.insert(cid).second &&
+                            reaches_own_plane(world, job.net, {cid}))
+                            west_targets.push_back(cid);
+                    }
+                    const double bridge_amps = std::max(my_amps, after_lean.amps);
+                    const auto verify_rebridge = [&](const std::vector<std::size_t>& bridge_added) {
+                        if (!load_of(world, lean_added).sound) return false;
+                        if (!bridge_added.empty() && !load_of(world, bridge_added).sound) return false;
+                        if (needs_more_vias()) return false;
+                        for (const std::size_t t : orig_done_terms) {
+                            const std::vector<std::size_t> tf = with_stubs(t);
+                            if (!reaches_own_plane(world, job.net, tf) ||
+                                !plane_cluster_sound(world, job.net, tf, total_stated))
+                                return false;
+                        }
+                        return true;
+                    };
+                    const auto commit_rebridge = [&](std::vector<std::size_t>& bridge_added, const SearchResult& bridge_res) {
+                        for (const std::size_t cid : boundary_candidates) {
+                            if (cid < fixed || !world.present(cid) || protected_ids.count(cid) != 0 || lean_added_set.count(cid) != 0) continue;
+                            if (world.item(cid).kind != ItemKind::via || via_active_layers(cid) > 1) continue;
+                            const std::size_t via_mark = world.mark();
+                            world.remove(cid);
+                            if (verify_rebridge(bridge_added)) {
+                                removed_ids.push_back(cid);
+                            } else {
+                                world.rollback(via_mark);
+                            }
+                        }
+                        const std::unordered_set<std::size_t> removed_set(removed_ids.begin(), removed_ids.end());
+                        const auto prune_vec = [&](std::vector<std::size_t>& vec) {
+                            vec.erase(std::remove_if(vec.begin(), vec.end(), [&](std::size_t id) { return removed_set.count(id) != 0; }), vec.end());
+                        };
+                        prune_vec(state.items);
+                        for (std::vector<std::size_t>& dvec : state.drops) prune_vec(dvec);
+                        added = std::move(lean_added);
+                        added.insert(added.end(), bridge_added.begin(), bridge_added.end());
+                        found = std::move(lean_res);
+                        if (bridge_res.path) {
+                            found.path->length += bridge_res.path->length;
+                            found.path->vias += bridge_res.path->vias;
+                        }
+                        return true;
+                    };
+                    if (reaches_own_plane(world, job.net, with_stubs(index))) {
+                        std::vector<std::size_t> no_bridge;
+                        if (verify_rebridge(no_bridge)) return commit_rebridge(no_bridge, SearchResult{});
+                    }
+                    struct BridgeTier {
+                        bool narrow = false;
+                        bool surface = false;
+                        Nm min_track = 0;
+                    };
+                    std::vector<BridgeTier> tiers;
+                    const auto push_tier = [&](bool narrow, bool surface, Nm min_track) {
+                        for (const BridgeTier& prev : tiers) {
+                            if (prev.narrow == narrow && prev.surface == surface && prev.min_track == min_track) return;
+                        }
+                        tiers.push_back({narrow, surface, min_track});
+                    };
+                    push_tier(lean_setup.narrowest, lean_setup.surface, lean_setup.min_track);
+                    push_tier(true, lean_setup.surface, lean_setup.min_track);
+                    push_tier(true, false, lean_setup.min_track);
+                    if (lean_setup.min_track > net_entry.min_track) {
+                        push_tier(true, lean_setup.surface, net_entry.min_track);
+                        push_tier(true, false, net_entry.min_track);
+                    }
+                    for (const BridgeTier& tier : tiers) {
+                        SearchSetup bs = lean_setup;
+                        bs.amps = bridge_amps;
+                        bs.narrowest = tier.narrow;
+                        bs.surface = tier.surface;
+                        bs.min_track = tier.min_track;
+                        bs.shun.clear();
+                        const std::vector<std::size_t> drop_anchors = !east_anchors.empty() ? east_anchors : with_stubs(index);
+                        for (const std::size_t anchor : drop_anchors) {
+                            const std::size_t tier_mark = world.mark();
+                            std::vector<std::size_t> bridge_added;
+                            SearchResult bridge_res;
+                            if (lay_admitted(world, bs, [&](const SearchSetup& wanted) {
+                                    SearchResult result = find_plane_drop(world, wanted, job.net, {anchor});
+                                    opened += result.opened;
+                                    return result;
+                                }, bridge_res, bridge_added) && verify_rebridge(bridge_added)) {
+                                return commit_rebridge(bridge_added, bridge_res);
+                            }
+                            world.rollback(tier_mark);
+                        }
+                        if (!west_targets.empty()) {
+                            const std::size_t tier_mark = world.mark();
+                            std::vector<std::size_t> bridge_added;
+                            SearchResult bridge_res;
+                            if (lay_admitted(world, bs, [&](const SearchSetup& wanted) {
+                                    SearchResult result = find_path(world, wanted, job.net, east_comp, west_targets);
+                                    opened += result.opened;
+                                    return result;
+                                }, bridge_res, bridge_added) && verify_rebridge(bridge_added)) {
+                                return commit_rebridge(bridge_added, bridge_res);
+                            }
+                            world.rollback(tier_mark);
+                        }
+                    }
+                    world.rollback(rebridge_mark);
+                    return false;
+                };
+                const std::size_t lean_mark = world.mark();
+                added.clear();
+                Load lean_load;
+                if (!lay_loaded(world, lean_setup, job.net, with_stubs(index), tree, false, true, added, found, opened, &lean_load)) {
+                    return try_rebridge_narrow_old(lean_load);
+                }
                 if (needs_more_vias()) {
                     const PlaneClusterStatus st = plane_cluster_status(world, job.net, with_stubs(index));
                     const std::size_t needed = st.needed();
@@ -355,12 +599,13 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                 if (needs_more_vias()) {
                     world.rollback(lean_mark);
                     added.clear();
-                    return false;
+                    return try_rebridge_narrow_old(lean_load);
                 }
                 return true;
             };
             bool leaned = try_lean(false);
             if (!leaned && !base_lean.narrowest) leaned = try_lean(true);
+            if (!leaned && base_lean.min_track > net_entry.min_track) leaned = try_lean(true, true);
             return leaned;
         };
         struct DropAttempt {
@@ -871,6 +1116,8 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                     std::vector<Item> drop_copper;
                     drop_copper.reserve(attempt.laid.size());
                     for (const std::size_t id : attempt.laid) drop_copper.push_back(world.item(id));
+                    const std::vector<std::size_t> saved_items = state.items;
+                    const std::vector<std::vector<std::size_t>> saved_drops = state.drops;
                     world.rollback(pre_drop_mark);
                     std::vector<std::size_t> lean_added;
                     SearchResult lean_found;
@@ -886,6 +1133,8 @@ void route_state(World& world, const RunSetup& stated, State& state, std::size_t
                         continue;
                     }
                     world.rollback(pre_drop_mark);
+                    state.items = saved_items;
+                    state.drops = saved_drops;
                     attempt.laid.clear();
                     for (const Item& item : drop_copper) attempt.laid.push_back(world.add(item));
                 }

@@ -6109,6 +6109,67 @@ void pair_breakout_via_symmetry_and_acute_stub_exit_contracts() {
     }
 }
 
+void off_plane_heavy_lean_rebridges_narrow_inner_cluster_contracts() {
+    using namespace fixture;
+    constexpr Nm test_w = 32 * unit;
+    constexpr Nm test_h = 20 * unit;
+    constexpr Nm pour_x1 = 12 * unit;
+    constexpr Nm lean_pad_half = 85 * unit / 100;
+    const int gnd = 0, pwr = 1;
+    Board board = make_six_layer_board(gnd, pwr);
+    board.outline = {0, 0, test_w, test_h};
+    board.rules.layers[0].copper = outer_copper;
+    board.rules.layers[2].copper = 15200;
+    board.rules.layers[bot_layer].copper = outer_copper;
+    board.rules.layers[pwr_layer].regions = {
+        Region{pwr, {{guard_inset, guard_inset}, {pour_x1, guard_inset}, {pour_x1, test_h - guard_inset}, {guard_inset, test_h - guard_inset}}, 1, power_clear, power_width}
+    };
+    board.nets = {{"GND", 1}, {"PWR_3V3", 1, false, {1, 1, 1, 1, 1, 1}, 0, true}};
+
+    board.fixed.push_back(rect_pad(pwr, {6 * unit, 10 * unit}, pad_half, pad_half, "U1.1", 0));
+    board.fixed.push_back(rect_pad(pwr, {26 * unit, 6 * unit}, r0402_pad_w / 2, r0402_pad_h / 2, "C1.1", 0));
+    board.fixed.push_back({ItemKind::pad, pwr, 0, bot_layer, rectangle({24 * unit - lean_pad_half, 10 * unit - lean_pad_half, 24 * unit + lean_pad_half, 10 * unit + lean_pad_half}), via_drill, "J1.1"});
+    board.fixed.push_back({ItemKind::keepout, no_net, 0, bot_layer, rectangle({19 * unit, 7 * unit, 225 * unit / 10, 15 * unit}), 0, "west_wall"});
+    board.fixed.push_back({ItemKind::keepout, no_net, bot_layer, bot_layer, rectangle({115 * unit / 10, 4 * unit, 14 * unit, 10 * unit}), 0, "bcu_block"});
+
+    board.pin_current["U1.1"] = 0.5;
+    board.pin_current["J1.1"] = -0.5;
+    board.validate();
+
+    World world(board);
+    const Point u1_pt{6 * unit, 10 * unit};
+    world.add(via(board, pwr, u1_pt));
+
+    const Point c1_pt{26 * unit, 6 * unit};
+    const Point v_east{25 * unit, 6 * unit};
+    const Point v_mid{15 * unit, 6 * unit};
+    const Point v_step{13 * unit, 6 * unit};
+    const Point v_west{10 * unit, 6 * unit};
+    world.add(track(board, pwr, 0, c1_pt, v_east));
+    world.add(via(board, pwr, v_east));
+    world.add(track(board, pwr, bot_layer, v_east, v_mid));
+    world.add(via(board, pwr, v_mid));
+    world.add(track(board, pwr, 2, v_mid, v_step));
+    world.add(track(board, pwr, 2, v_step, v_west));
+    world.add(via(board, pwr, v_west));
+
+    RunSetup setup;
+    setup.search.pitch = search_pitch;
+    setup.resume = true;
+    setup.passes = 2;
+    const RunReport run = route_all(world, setup);
+    require(run.complete(), "off-plane 0.5 A pin leaning onto 0.4 mm inner-layer cluster must complete: " + run.summary(board));
+    const std::vector<Item> routed = world.routed();
+    const CheckReport check = verify(board, routed);
+    require(check.ok(), "off-plane 0.5 A pin rebridged cluster must pass route-check cleanly: " + fault_summary(check));
+    for (const Item& it : routed) {
+        if (it.net == pwr && it.kind == ItemKind::track && it.first == 2) {
+            const Nm need = carry_width(board, it, 0.5);
+            require(2 * it.shape.radius >= need, "no starved 0.4 mm In2.Cu bottleneck may remain after rebridge");
+        }
+    }
+}
+
 }
 
 int main() {
@@ -6193,6 +6254,7 @@ int main() {
         negotiation_ping_pong_cycle_breaker_contracts();
         negotiable_planned_power_rail_frees_trapped_signal_contracts();
         pair_breakout_via_symmetry_and_acute_stub_exit_contracts();
+        off_plane_heavy_lean_rebridges_narrow_inner_cluster_contracts();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

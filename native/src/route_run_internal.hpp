@@ -238,7 +238,7 @@ bool lay_jointly(World& world, SearchSetup& setup, const std::function<SearchRes
 bool lay_admitted(World& world, SearchSetup& setup, const std::function<SearchResult(const SearchSetup&)>& find, SearchResult& found, std::vector<std::size_t>& added);
 std::string spurned_note(bool spurned);
 bool lay_loaded(World& world, SearchSetup setup, int net, const std::vector<std::size_t>& sources, std::vector<std::size_t> goals, bool drop, bool merge,
-                std::vector<std::size_t>& added, SearchResult& found, std::size_t& opened);
+                std::vector<std::size_t>& added, SearchResult& found, std::size_t& opened, Load* failed_load = nullptr);
 bool laid_sound(World& world, std::size_t mark, const std::vector<std::size_t>& added);
 std::vector<std::size_t> copper_from(const World& world, int net, std::vector<std::size_t> queue);
 std::size_t total_stated_pads_on_net(const Board& board, int net);

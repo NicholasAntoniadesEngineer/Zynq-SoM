@@ -671,8 +671,9 @@ std::string spurned_note(bool spurned) {
 }
 
 bool lay_loaded(World& world, SearchSetup setup, int net, const std::vector<std::size_t>& sources, std::vector<std::size_t> goals, bool drop, bool merge,
-                std::vector<std::size_t>& added, SearchResult& found, std::size_t& opened) {
+                std::vector<std::size_t>& added, SearchResult& found, std::size_t& opened, Load* failed_load) {
     const std::set<std::size_t> own(sources.begin(), sources.end());
+    if (failed_load != nullptr) *failed_load = Load{};
     for (std::size_t attempt = 0; attempt < static_cast<std::size_t>(constants::merge_tries.value); ++attempt) {
         const std::size_t mark = world.mark();
         if (!lay_admitted(world, setup, [&](const SearchSetup& wanted) {
@@ -683,6 +684,10 @@ bool lay_loaded(World& world, SearchSetup setup, int net, const std::vector<std:
             return false;
         const Load load = load_of(world, added);
         if (load.sound) return true;
+        if (failed_load != nullptr && load.narrow_old && !load.narrow_old_items.empty() &&
+            (failed_load->narrow_old_items.empty() || !load.narrow_new)) {
+            *failed_load = load;
+        }
         world.rollback(mark);
         added.clear();
         if (merge && load.narrow_new) setup.amps = std::max(setup.amps, load.amps);
