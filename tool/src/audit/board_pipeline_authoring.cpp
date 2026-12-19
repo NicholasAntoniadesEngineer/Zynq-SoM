@@ -33,7 +33,7 @@ BoardAuthoredProject author_board_pipeline_inputs(const ProjectPaths& paths,
     input.board=load_board(paths.project_root,paths.module);
     input.som=load_som_interface(paths.som_interface_file);
     input.mapping=link_mapping_from_json(parse_json_file((paths.project_root/"som_mapping.json").string()),paths.module.do_not_load_straps);
-    BoardAuthoredProject out;out.factories=native_project_factories(paths.project_root.filename().string(),input);
+    BoardAuthoredProject out;out.factories=native_project_factories(repo_board_name(paths.project_root),input);
     std::sort(out.factories.begin(),out.factories.end(),[](const auto& a,const auto& b){return a.name<b.name;});
     std::set<std::string> names;
     for(const auto& f:out.factories){package_name(f.name);if(!names.insert(f.name).second)throw ProjectError("duplicate native board factory: "+f.name);}

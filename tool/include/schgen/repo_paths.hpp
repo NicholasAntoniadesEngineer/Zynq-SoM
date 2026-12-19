@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <string>
 #include <system_error>
 
 namespace schgen {
@@ -15,16 +16,48 @@ inline std::filesystem::path repo_preferred_path(
     return fallback;
 }
 
+inline std::string repo_board_name(const std::filesystem::path& board_root) {
+    const std::filesystem::path clean = board_root.filename().empty() ? board_root.parent_path() : board_root;
+    if (clean.filename() == "inputs" || clean.filename() == "outputs") {
+        return clean.parent_path().filename().string();
+    }
+    return clean.filename().string();
+}
+
+inline std::filesystem::path board_output_dir(const std::filesystem::path& board_root) {
+    const std::filesystem::path clean = board_root.filename().empty() ? board_root.parent_path() : board_root;
+    if (clean.filename() == "inputs") {
+        return clean.parent_path() / "outputs";
+    }
+    return clean;
+}
+
 inline std::filesystem::path repo_board_dir(
     const std::filesystem::path& repo,
     const std::filesystem::path& name) {
     if (name.empty()) {
         return repo;
     }
+    std::error_code ec;
     if (name.is_absolute()) {
+        if (std::filesystem::is_regular_file(name / "inputs" / "board.json", ec)) {
+            return name / "inputs";
+        }
         return name;
     }
+    if (std::filesystem::is_regular_file(repo / "boards" / name / "inputs" / "board.json", ec)) {
+        return repo / "boards" / name / "inputs";
+    }
+    if (std::filesystem::is_regular_file(repo / name / "inputs" / "board.json", ec)) {
+        return repo / name / "inputs";
+    }
     return repo_preferred_path(repo / "boards" / name, repo / name);
+}
+
+inline std::filesystem::path repo_board_output_dir(
+    const std::filesystem::path& repo,
+    const std::filesystem::path& name) {
+    return repo / "boards" / repo_board_name(name) / "outputs";
 }
 
 inline std::filesystem::path repo_parts_dir(const std::filesystem::path& repo) {
@@ -54,7 +87,9 @@ inline std::filesystem::path repo_symbols_file(const std::filesystem::path& repo
 }
 
 inline std::filesystem::path repo_som_dir(const std::filesystem::path& repo) {
-    return repo_preferred_path(repo / "library" / "modules" / "zynq_som", repo / "som");
+    return repo_preferred_path(
+        repo / "boards" / "zynq_som",
+        repo_preferred_path(repo / "library" / "modules" / "zynq_som", repo / "som"));
 }
 
 inline std::filesystem::path repo_tool_dir(const std::filesystem::path& repo) {

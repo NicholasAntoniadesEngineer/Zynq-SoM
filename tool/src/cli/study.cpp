@@ -176,6 +176,10 @@ RunConfig row_config(const RunConfig& config, const std::string& board, const st
 }
 
 std::filesystem::path table_file(const RunConfig& config, const std::string& board, const std::string& extension) {
+    const std::string raw = config.output.string();
+    if (raw == "outputs" || raw == "boards" || raw.find("{board}") != std::string::npos) {
+        return config.board_output(board) / study_folder / ("layers_" + board + extension);
+    }
     return config.output / study_folder / ("layers_" + board + extension);
 }
 

@@ -214,7 +214,7 @@ set_target_properties(schgen PROPERTIES
 file(GLOB_RECURSE part_inputs CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/../library/parts/*.json")
 file(GLOB_RECURSE circuit_inputs CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/../boards/carrier/subsystems/*.json")
+    "${CMAKE_CURRENT_SOURCE_DIR}/../boards/carrier/outputs/subsystems/*.json")
 add_custom_command(OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/catalog.bin"
     COMMAND "$<TARGET_FILE:schgen>" catalog-compile
             "${CMAKE_CURRENT_SOURCE_DIR}/../library/parts"
@@ -223,7 +223,7 @@ add_custom_command(OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/catalog.bin"
     VERBATIM)
 add_custom_command(OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/circuits.bin"
     COMMAND "$<TARGET_FILE:schgen>" circuit-compile
-            "${CMAKE_CURRENT_SOURCE_DIR}/../boards/carrier/subsystems"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../boards/carrier/outputs/subsystems"
             "${CMAKE_CURRENT_SOURCE_DIR}/circuits.bin"
     DEPENDS schgen ${circuit_inputs}
     VERBATIM)
@@ -1476,7 +1476,7 @@ if(BUILD_TESTING)
     target_compile_options(schgen_circuit_semantic_contracts PRIVATE
         -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME native_circuit_semantic_contracts COMMAND schgen_circuit_semantic_contracts
-        "${CMAKE_CURRENT_SOURCE_DIR}/../boards/carrier/subsystems")
+        "${CMAKE_CURRENT_SOURCE_DIR}/../boards/carrier/outputs/subsystems")
     add_executable(schgen_xdc_contracts tests/xdc_contracts.cpp)
     target_link_libraries(schgen_xdc_contracts PRIVATE schgen_core)
     target_compile_options(schgen_xdc_contracts PRIVATE -Wall -Wextra -Wpedantic -Werror)

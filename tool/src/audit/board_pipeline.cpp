@@ -43,7 +43,7 @@ std::string join(const std::vector<std::string>& values,const std::string& separ
     std::string out;for(const auto& v:values){if(!out.empty())out+=separator;out+=v;}return out;
 }
 Context::Context(const ProjectPaths& p,const BoardPipelineOptions& o):paths(p),options(o),
-    out(o.output_root.empty()?p.project_root:fs::absolute(o.output_root)),reports(out/"reports"),docs(out/"docs"),
+    out(o.output_root.empty()?(p.output_root.empty()?p.project_root:p.output_root):fs::absolute(o.output_root)),reports(out/"reports"),docs(out/"docs"),
     renders(out/"renders"),manufacturing(out/"manufacturing"),library(project_symbol_library(p)),inbox(quantizations,fallbacks) {
     result.output_root=out;
     for(const auto& d:{out,reports,docs,renders,manufacturing,out/"fpga"})fs::create_directories(d);

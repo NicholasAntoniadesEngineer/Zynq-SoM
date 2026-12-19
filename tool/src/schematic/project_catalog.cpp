@@ -19,8 +19,9 @@ ProjectCatalogPaths project_catalog_paths(const fs::path& repository_root,
     }
     const auto repository = fs::weakly_canonical(fs::absolute(repository_root));
     const auto root = fs::weakly_canonical(repo_board_dir(repository, project));
-    return {root, root / "subsystems", repo_parts_dir(repository),
-            repo_catalog_file(repository), root / "native/circuits.bin"};
+    const auto outputs = board_output_dir(root);
+    return {root, outputs / "subsystems", repo_parts_dir(repository),
+            repo_catalog_file(repository), outputs / "native/circuits.bin"};
 }
 
 std::vector<ProjectSubsystem> discover_project_subsystems(const fs::path& root) {

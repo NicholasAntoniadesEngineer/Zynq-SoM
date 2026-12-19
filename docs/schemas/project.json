@@ -1,0 +1,24 @@
+{
+  "name": "my_board",
+  "placement_requirements": {
+    "applicable": false,
+    "statement": "NOT APPLICABLE: owned_groups is empty."
+  },
+  "placement": {
+    "wired_sheets": ["example_block"],
+    "pilot_prox_sheets": [],
+    "module_offset": [0.0, 0.0],
+    "module_face_anchors": {},
+    "reg_band_prefixes": []
+  },
+  "fpga": {
+    "bank_rails": {}
+  },
+  "silk_labels": {
+    "headers": {},
+    "switches": {}
+  },
+  "escape": {
+    "genuine_pairs": []
+  }
+}

@@ -209,7 +209,7 @@ ComponentBasisPolicy load_component_basis_policy(const std::filesystem::path& re
     ComponentBasisPolicy policy;
     policy.every_board = boards.every_board;
     read_basis_file(repo_subsystems_dir(repository) / basis_file, library_scope, true, policy);
-    for(const auto& folder : boards.roots) read_basis_file(folder / basis_file, folder.filename().string(), false, policy);
+    for(const auto& folder : boards.roots) read_basis_file(folder / basis_file, repo_board_name(folder), false, policy);
     if(boards.every_board)
         for(const auto& name : policy.board_scope_only)
             if(std::none_of(policy.sheets.begin(), policy.sheets.end(), [&](const ComponentBasisSheet& s) { return s.scope != library_scope && s.name == name; }))
@@ -221,7 +221,7 @@ std::set<std::string> component_basis_scopes(const std::filesystem::path& reposi
 }
 std::set<std::string> component_basis_scopes(const ComponentBasisBoards& boards) {
     std::set<std::string> scopes{library_scope};
-    for(const auto& folder : boards.roots) scopes.insert(folder.filename().string());
+    for(const auto& folder : boards.roots) scopes.insert(repo_board_name(folder));
     return scopes;
 }
 std::vector<ComponentBasisInput> author_component_basis_inputs(const std::filesystem::path& root, const ComponentBasisPolicy& policy) {
@@ -252,7 +252,7 @@ std::vector<ComponentBasisInput> author_component_basis_inputs(const std::filesy
         input.board = load_board(folder, load_module(module_root));
         input.som = load_som_interface(module_root / module_interface_file);
         for(const auto& d : project_subsystem_definitions(*input.board))
-            out.push_back({folder.filename().string(), d.name, author_project_subsystem(d.project, d.name, input)});
+            out.push_back({repo_board_name(folder), d.name, author_project_subsystem(d.project, d.name, input)});
     }
     return out;
 }

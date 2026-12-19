@@ -451,7 +451,7 @@ Vocabulary read_vocabulary(const fs::path& repository) {
     Vocabulary vocabulary;
     std::set<std::string> subsystem_names, module_sheets, board_names;
     for (const fs::path& folder : schgen::board_folders(repository)) {
-        board_names.insert(folder.filename().string());
+        board_names.insert(schgen::repo_board_name(folder));
         const fs::path board_file = folder / "board.json";
         const JsonNode board = load_json(board_file);
         for (const JsonNode& sheet : require_field(board, "sheets", JsonKind::Array, board_file.string()).array_value) {

@@ -53,7 +53,7 @@ std::optional<int> study_command(int argc, char** argv) {
         std::vector<study::Row> rows;
         for (const std::string& name : names) {
             const RunConfig row = study::row_config(config, board, name);
-            const std::filesystem::path output = row.output / board, reports = output / study::reports_folder;
+            const std::filesystem::path output = row.board_output(board), reports = output / study::reports_folder;
             for (const char* report : {study::verdict_report, study::squeeze_report}) std::filesystem::remove(reports / report);
             rows.push_back(study::measured_row(catalogue.named(name), output, isolated_board(row, board, request.file)));
         }

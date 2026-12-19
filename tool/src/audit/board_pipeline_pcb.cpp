@@ -318,7 +318,7 @@ void pcb_stages(Context& c){
             std::size_t ran=0,passed=0;std::vector<double> areas;
             for(const auto& a:attempts)if(a.promoted){++ran;if(a.correct){++passed;areas.push_back(a.area);}}
             std::sort(areas.begin(),areas.end());
-            text<<"SEARCH "<<c.paths.project_root.filename().string()<<": "<<(incomplete?"INCOMPLETE":chosen?"PASS":"FAIL")<<"; mode "<<search.mode<<"; seeds";
+            text<<"SEARCH "<<repo_board_name(c.paths.project_root)<<": "<<(incomplete?"INCOMPLETE":chosen?"PASS":"FAIL")<<"; mode "<<search.mode<<"; seeds";
             for(const auto& a:attempts)text<<" "<<a.seed;
             text<<"; screened "<<unique.size()<<" distinct ("<<screened.size()<<" passed S1-S2); laid out "<<ran<<"; correct "<<passed<<"; threads "<<search.threads<<"\n";
             text<<"axes searched: A1 edge assignment of derived edge sheets, A7 arrangement finalists skipped, A8 base squeeze edge order; seed 0 takes every first candidate; a seed whose edge assignment repeats an earlier one reuses that placement\n";
@@ -632,7 +632,7 @@ void pcb_stages(Context& c){
         gate("return_path",r.return_path.ok,"REPORT-ONLY: fixed SoM interface; remediation judged by return_stitch.\n"+r.return_path.summary());
         gate("fanout",r.fanout.ok,r.fanout.summary()+(ceiling.stored?"":"\n  no stored baseline at "+(c.options.fanout_baseline.empty()?std::string("reports/fanout_baseline.json in the board folder"):bp.string())+": held to 0, the strictest ceiling"));
         if(r.fanout.ok){const auto n=std::min(ceiling.ceiling,r.fanout.n_starved);
-            const auto destination=c.out==c.paths.project_root?bp:c.reports/"fanout_baseline.json";
+            const auto destination=(c.out==c.paths.project_root||c.out==c.paths.output_root)?bp:c.reports/"fanout_baseline.json";
             publish_text(destination,"{\n \"starved_baseline\": "+std::to_string(n)+",\n \"note\": \"fan-out ratchet ceiling — may only DECREASE; a build whose starved count exceeds this FAILS. Reach 0 to promote the gate to HARD.\"\n}\n");}
         c.gate("pcb_geometry",r.ok(),"independent final-board gates complete");});
     c.attempt("testpoint_map",[&]{if(!c.pcb||!c.testpoints)throw ProjectError("PCB or test-point coverage unavailable");
@@ -653,7 +653,7 @@ void pcb_stages(Context& c){
     c.attempt("ratsnest_images",[&]{if(!c.pcb||!c.geometry)throw ProjectError("PCB/geometry unavailable");const auto r=run_ratsnest_documents(c.pcb->placement.model,c.out,&c.geometry->nets,&c.geometry->edges);c.gate("ratsnest_images",true,ratsnest_document_summary(r,report_root));});
     c.attempt("thermal",[&]{if(!c.power)throw ProjectError("power result unavailable");const auto r=run_thermal_checks(c.circuits,c.reports,c.require_power_policy(),&*c.power,c.pcb_published?std::optional<fs::path>{pcb_path}:std::nullopt,c.paths.repository_root);c.gate("thermal",r.ok(),thermal_report(r));});
     c.attempt("copper_debt",[&]{auto sources=author_copper_debt_sources(c.paths.repository_root,single_basis_board(c.paths.project_root));
-        const auto scope=c.paths.project_root.filename().string();for(auto& x:sources.circuits)if(x.scope==scope){const auto it=std::find_if(c.circuits.begin(),c.circuits.end(),[&](const auto& s){return s.name==x.sheet;});if(it!=c.circuits.end())x.circuit=it->circuit;}
+        const auto scope=repo_board_name(c.paths.project_root);for(auto& x:sources.circuits)if(x.scope==scope){const auto it=std::find_if(c.circuits.begin(),c.circuits.end(),[&](const auto& s){return s.name==x.sheet;});if(it!=c.circuits.end())x.circuit=it->circuit;}
         if(c.pcb)sources.emission=pcb_emit_policy(c.pcb->inputs.floorplan.project);
         std::optional<ThermalCopper> copper;if(c.pcb_published)copper=scan_thermal_copper(pcb_path);
         const auto r=analyze_copper_debt(copper?&*copper:nullptr,sources);c.report("copper_debt.txt",copper_debt_report(r));c.gate("copper_debt",true,copper_debt_report(r));});

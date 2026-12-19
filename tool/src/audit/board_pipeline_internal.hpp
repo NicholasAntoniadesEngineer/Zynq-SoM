@@ -9,6 +9,7 @@
 #include "schgen/execution_timing.hpp"
 #include "schgen/project_outputs.hpp"
 #include "schgen/board_power.hpp"
+#include "schgen/repo_paths.hpp"
 #include <list>
 #include <chrono>
 #include <fstream>

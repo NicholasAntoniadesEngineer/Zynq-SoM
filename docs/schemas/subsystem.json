@@ -1,0 +1,68 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "example_block",
+  "title": "Example subsystem | concise electrical role",
+  "interface": [
+    "+5V",
+    "+3V3",
+    "GND",
+    "SIG_IN",
+    "SIG_OUT"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "AP2112K-3.3TRG1"
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "10u",
+      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "fields": { "LCSC": "C15850" }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": { "LCSC": "C25804" }
+    }
+  ],
+  "nets": [
+    { "name": "+5V", "pins": ["U1.1", "C1.1"] },
+    { "name": "GND", "pins": ["U1.2", "C1.2"] },
+    { "name": "+3V3", "pins": ["U1.5", "R1.1"] },
+    { "name": "SIG_IN", "class": "port", "pins": ["U1.3"] },
+    { "name": "SIG_OUT", "class": "port", "pins": ["R1.2"] }
+  ],
+  "unconnected": ["U1.4"],
+  "ports": [
+    { "net": "SIG_IN", "kind": "single", "expect": { "instance": "non_empty" } },
+    { "net": "SIG_OUT", "kind": "single", "expect": { "instance": "non_empty" } }
+  ],
+  "hints": [],
+  "draws": [
+    { "rail": "+3V3", "amps": 0.1, "note": "nominal subsystem load" }
+  ],
+  "waivers": [],
+  "purpose": [
+    { "part": "C1", "role": "bypass", "pin": "U1.1" },
+    { "part": "R1", "role": "pull", "pin": "U1.5" }
+  ],
+  "free": []
+}

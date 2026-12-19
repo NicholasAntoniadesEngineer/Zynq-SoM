@@ -1,0 +1,160 @@
+3D model coverage gate (custom footprints reference a stock KiCad 3D model that EXISTS on disk)
+========================================================================
+STATUS: SOFT — gaps are reported, never fail the board (some bespoke parts have no faithful stock body)
+2/78 custom footprints have a resolving 3D model
+
+UNMATCHED (76) — no model (a wrong body is worse than none):
+  0456040.DR: model path does not resolve: ${KIPRJMOD}/../parts/0456040.DR/0456040.DR.wrl
+  0458010.DR: model path does not resolve: ${KIPRJMOD}/../parts/0458010.DR/0458010.DR.wrl
+  0603WAF1001T5E: model path does not resolve: ${KIPRJMOD}/../parts/0603WAF1001T5E/0603WAF1001T5E.wrl
+  0603WAF1002T5E: model path does not resolve: ${KIPRJMOD}/../parts/0603WAF1002T5E/0603WAF1002T5E.wrl
+  0603WAF1502T5E: model path does not resolve: ${KIPRJMOD}/../parts/0603WAF1502T5E/0603WAF1502T5E.wrl
+  0603WAF2702T5E: model path does not resolve: ${KIPRJMOD}/../parts/0603WAF2702T5E/0603WAF2702T5E.wrl
+  1C208000BC0R: model path does not resolve: ${KIPRJMOD}/../parts/1C208000BC0R/1C208000BC0R.wrl
+  24AA025E48T-I_OT: model path does not resolve: ${KIPRJMOD}/../parts/24AA025E48T-I_OT/24AA025E48T-I_OT.wrl
+  4D03WGJ0330T5E: model path does not resolve: ${KIPRJMOD}/../parts/4D03WGJ0330T5E/4D03WGJ0330T5E.wrl
+  878311420: model path does not resolve: ${KIPRJMOD}/../parts/878311420/878311420.wrl
+  AFC07-S40FCA-00: model path does not resolve: ${KIPRJMOD}/../parts/AFC07-S40FCA-00/AFC07-S40FCA-00.wrl
+  AO3400A: model path does not resolve: ${KIPRJMOD}/../parts/AO3400A/AO3400A.wrl
+  AP2112K-1.8TRG1: model path does not resolve: ${KIPRJMOD}/../parts/AP2112K-1.8TRG1/AP2112K-1.8TRG1.wrl
+  AP2112K-3.3TRG1: model path does not resolve: ${KIPRJMOD}/../parts/AP2112K-3.3TRG1/AP2112K-3.3TRG1.wrl
+  CC0603KRX7R9BB104: model path does not resolve: ${KIPRJMOD}/../parts/CC0603KRX7R9BB104/CC0603KRX7R9BB104.wrl
+  CH347T: model path does not resolve: ${KIPRJMOD}/../parts/CH347T/CH347T.wrl
+  CP2102N-A02-GQFN24R: model path does not resolve: ${KIPRJMOD}/../parts/CP2102N-A02-GQFN24R/CP2102N-A02-GQFN24R.wrl
+  DF40C-100DP-0.4V_51: model path does not resolve: ${KIPRJMOD}/../parts/DF40C-100DP-0.4V_51/DF40C-100DP-0.4V_51.wrl
+  DF40C-100DS-0.4V_51: model path does not resolve: ${KIPRJMOD}/../parts/DF40C-100DS-0.4V_51/DF40C-100DS-0.4V_51.wrl
+  DS1024-2x6R2: model path does not resolve: ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl
+  DSHP04TSGER: model path does not resolve: ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl
+  DSHP08TSGER: model path does not resolve: ${KIPRJMOD}/../parts/DSHP08TSGER/DSHP08TSGER.wrl
+  FUSB302BMPX: model path does not resolve: ${KIPRJMOD}/../parts/FUSB302BMPX/FUSB302BMPX.wrl
+  HDMI-019S: model path does not resolve: ${KIPRJMOD}/../parts/HDMI-019S/HDMI-019S.wrl
+  HX5008NLT: model path does not resolve: ${KIPRJMOD}/../parts/HX5008NLT/HX5008NLT.wrl
+  HX_JN1.27-2x5_TP_H4.9: model path does not resolve: ${KIPRJMOD}/../parts/HX_JN1.27-2x5_TP_H4.9/HX_JN1.27-2x5_TP_H4.9.wrl
+  INA237AIDGSR: model path does not resolve: ${KIPRJMOD}/../parts/INA237AIDGSR/INA237AIDGSR.wrl
+  INA3221AIRGVR: model path does not resolve: ${KIPRJMOD}/../parts/INA3221AIRGVR/INA3221AIRGVR.wrl
+  IPT007N06N: model path does not resolve: ${KIPRJMOD}/../parts/IPT007N06N/IPT007N06N.wrl
+  KH-5224-8P8C-D: model path does not resolve: ${KIPRJMOD}/../parts/KH-5224-8P8C-D/KH-5224-8P8C-D.wrl
+  KH-CR1220-2: model path does not resolve: ${KIPRJMOD}/../parts/KH-CR1220-2/KH-CR1220-2.wrl
+  LM61460AANRJRR: model path does not resolve: ${KIPRJMOD}/../parts/LM61460AANRJRR/LM61460AANRJRR.wrl
+  LM74700QDBVRQ1: model path does not resolve: ${KIPRJMOD}/../parts/LM74700QDBVRQ1/LM74700QDBVRQ1.wrl
+  LM74930QRGERQ1: model path does not resolve: ${KIPRJMOD}/../parts/LM74930QRGERQ1/LM74930QRGERQ1.wrl
+  M24C02-WMN6TP: model path does not resolve: ${KIPRJMOD}/../parts/M24C02-WMN6TP/M24C02-WMN6TP.wrl
+  NUP2105LT1G: model path does not resolve: ${KIPRJMOD}/../parts/NUP2105LT1G/NUP2105LT1G.wrl
+  PCA9306DCUR: model path does not resolve: ${KIPRJMOD}/../parts/PCA9306DCUR/PCA9306DCUR.wrl
+  RLM12FTCMR010: model path does not resolve: ${KIPRJMOD}/../parts/RLM12FTCMR010/RLM12FTCMR010.wrl
+  RLM12FTCMR020: model path does not resolve: ${KIPRJMOD}/../parts/RLM12FTCMR020/RLM12FTCMR020.wrl
+  RLM25FEGMR50M: model path does not resolve: ${KIPRJMOD}/../parts/RLM25FEGMR50M/RLM25FEGMR50M.wrl
+  RLP25FEGMR005: model path does not resolve: ${KIPRJMOD}/../parts/RLP25FEGMR005/RLP25FEGMR005.wrl
+  RV-3028-C7-32.768kHz-1ppm-TA-QC: model path does not resolve: ${KIPRJMOD}/../parts/RV-3028-C7-32.768kHz-1ppm-TA-QC/RV-3028-C7-32.768kHz-1ppm-TA-QC.wrl
+  RVT1C101M0605_100UF_16V: model path does not resolve: ${KIPRJMOD}/../parts/RVT1C101M0605_100UF_16V/RVT1C101M0605_100UF_16V.wrl
+  RVT1H471M1213: model path does not resolve: ${KIPRJMOD}/../parts/RVT1H471M1213/RVT1H471M1213.wrl
+  SFW15R-1STE1LF: model path does not resolve: ${KIPRJMOD}/../parts/SFW15R-1STE1LF/SFW15R-1STE1LF.wrl
+  SMBJ28A: model path does not resolve: ${KIPRJMOD}/../parts/SMBJ28A/SMBJ28A.wrl
+  SMBJ36A-13-F: model path does not resolve: ${KIPRJMOD}/../parts/SMBJ36A-13-F/SMBJ36A-13-F.wrl
+  SN74HCT245PWR: model path does not resolve: ${KIPRJMOD}/../parts/SN74HCT245PWR/SN74HCT245PWR.wrl
+  SN74LVC125ADR: model path does not resolve: ${KIPRJMOD}/../parts/SN74LVC125ADR/SN74LVC125ADR.wrl
+  STM32H743ZIT6: model path does not resolve: ${KIPRJMOD}/../parts/STM32H743ZIT6/STM32H743ZIT6.wrl
+  SWPA4030S100MT: model path does not resolve: ${KIPRJMOD}/../parts/SWPA4030S100MT/SWPA4030S100MT.wrl
+  SWPA8040S100MT: model path does not resolve: ${KIPRJMOD}/../parts/SWPA8040S100MT/SWPA8040S100MT.wrl
+  SY6280AAC: model path does not resolve: ${KIPRJMOD}/../parts/SY6280AAC/SY6280AAC.wrl
+  SY7201ABC: model path does not resolve: ${KIPRJMOD}/../parts/SY7201ABC/SY7201ABC.wrl
+  Si2318CDS-T1-GE3: model path does not resolve: ${KIPRJMOD}/../parts/Si2318CDS-T1-GE3/Si2318CDS-T1-GE3.wrl
+  TCA9535PWR: model path does not resolve: ${KIPRJMOD}/../parts/TCA9535PWR/TCA9535PWR.wrl
+  TCAN1042HGVDR: model path does not resolve: ${KIPRJMOD}/../parts/TCAN1042HGVDR/TCAN1042HGVDR.wrl
+  TF-01A: model path does not resolve: ${KIPRJMOD}/../parts/TF-01A/TF-01A.wrl
+  TLV75725PDYDR: model path does not resolve: ${KIPRJMOD}/../parts/TLV75725PDYDR/TLV75725PDYDR.wrl
+  TPD12S016PWR: model path does not resolve: ${KIPRJMOD}/../parts/TPD12S016PWR/TPD12S016PWR.wrl
+  TPD4E02B04DQAR: model path does not resolve: ${KIPRJMOD}/../parts/TPD4E02B04DQAR/TPD4E02B04DQAR.wrl
+  TPD4E05U06DQAR: model path does not resolve: ${KIPRJMOD}/../parts/TPD4E05U06DQAR/TPD4E05U06DQAR.wrl
+  TPD4E1U06DBVR: model path does not resolve: ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl
+  TPD6E001RSER: model path does not resolve: ${KIPRJMOD}/../parts/TPD6E001RSER/TPD6E001RSER.wrl
+  TPS2051CDBVR: model path does not resolve: ${KIPRJMOD}/../parts/TPS2051CDBVR/TPS2051CDBVR.wrl
+  TPS26631PWPR: model path does not resolve: ${KIPRJMOD}/../parts/TPS26631PWPR/TPS26631PWPR.wrl
+  TPS3823-33DBVR: model path does not resolve: ${KIPRJMOD}/../parts/TPS3823-33DBVR/TPS3823-33DBVR.wrl
+  TPS54302DDCR: model path does not resolve: ${KIPRJMOD}/../parts/TPS54302DDCR/TPS54302DDCR.wrl
+  TS-1187A-B-A-B: model path does not resolve: ${KIPRJMOD}/../parts/TS-1187A-B-A-B/TS-1187A-B-A-B.wrl
+  TXS02612RTWR: model path does not resolve: ${KIPRJMOD}/../parts/TXS02612RTWR/TXS02612RTWR.wrl
+  TYPE-C-31-M-12: model path does not resolve: ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl
+  USBLC6-2SC6: model path does not resolve: ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl
+  XT60PW-F: model path does not resolve: ${KIPRJMOD}/../parts/XT60PW-F/XT60PW-F.wrl
+  XT60PW-M: model path does not resolve: ${KIPRJMOD}/../parts/XT60PW-M/XT60PW-M.wrl
+  ZX-SH1.0-4PLT: model path does not resolve: ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl
+  ZX-SH1.0-4PWT: model path does not resolve: ${KIPRJMOD}/../parts/ZX-SH1.0-4PWT/ZX-SH1.0-4PWT.wrl
+
+BROKEN (76) — (model ...) path does not resolve to a file on disk:
+  0456040.DR: ${KIPRJMOD}/../parts/0456040.DR/0456040.DR.wrl
+  0458010.DR: ${KIPRJMOD}/../parts/0458010.DR/0458010.DR.wrl
+  0603WAF1001T5E: ${KIPRJMOD}/../parts/0603WAF1001T5E/0603WAF1001T5E.wrl
+  0603WAF1002T5E: ${KIPRJMOD}/../parts/0603WAF1002T5E/0603WAF1002T5E.wrl
+  0603WAF1502T5E: ${KIPRJMOD}/../parts/0603WAF1502T5E/0603WAF1502T5E.wrl
+  0603WAF2702T5E: ${KIPRJMOD}/../parts/0603WAF2702T5E/0603WAF2702T5E.wrl
+  1C208000BC0R: ${KIPRJMOD}/../parts/1C208000BC0R/1C208000BC0R.wrl
+  24AA025E48T-I_OT: ${KIPRJMOD}/../parts/24AA025E48T-I_OT/24AA025E48T-I_OT.wrl
+  4D03WGJ0330T5E: ${KIPRJMOD}/../parts/4D03WGJ0330T5E/4D03WGJ0330T5E.wrl
+  878311420: ${KIPRJMOD}/../parts/878311420/878311420.wrl
+  AFC07-S40FCA-00: ${KIPRJMOD}/../parts/AFC07-S40FCA-00/AFC07-S40FCA-00.wrl
+  AO3400A: ${KIPRJMOD}/../parts/AO3400A/AO3400A.wrl
+  AP2112K-1.8TRG1: ${KIPRJMOD}/../parts/AP2112K-1.8TRG1/AP2112K-1.8TRG1.wrl
+  AP2112K-3.3TRG1: ${KIPRJMOD}/../parts/AP2112K-3.3TRG1/AP2112K-3.3TRG1.wrl
+  CC0603KRX7R9BB104: ${KIPRJMOD}/../parts/CC0603KRX7R9BB104/CC0603KRX7R9BB104.wrl
+  CH347T: ${KIPRJMOD}/../parts/CH347T/CH347T.wrl
+  CP2102N-A02-GQFN24R: ${KIPRJMOD}/../parts/CP2102N-A02-GQFN24R/CP2102N-A02-GQFN24R.wrl
+  DF40C-100DP-0.4V_51: ${KIPRJMOD}/../parts/DF40C-100DP-0.4V_51/DF40C-100DP-0.4V_51.wrl
+  DF40C-100DS-0.4V_51: ${KIPRJMOD}/../parts/DF40C-100DS-0.4V_51/DF40C-100DS-0.4V_51.wrl
+  DS1024-2x6R2: ${KIPRJMOD}/../parts/DS1024-2x6R2/DS1024-2x6R2.wrl
+  DSHP04TSGER: ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl
+  DSHP08TSGER: ${KIPRJMOD}/../parts/DSHP08TSGER/DSHP08TSGER.wrl
+  FUSB302BMPX: ${KIPRJMOD}/../parts/FUSB302BMPX/FUSB302BMPX.wrl
+  HDMI-019S: ${KIPRJMOD}/../parts/HDMI-019S/HDMI-019S.wrl
+  HX5008NLT: ${KIPRJMOD}/../parts/HX5008NLT/HX5008NLT.wrl
+  HX_JN1.27-2x5_TP_H4.9: ${KIPRJMOD}/../parts/HX_JN1.27-2x5_TP_H4.9/HX_JN1.27-2x5_TP_H4.9.wrl
+  INA237AIDGSR: ${KIPRJMOD}/../parts/INA237AIDGSR/INA237AIDGSR.wrl
+  INA3221AIRGVR: ${KIPRJMOD}/../parts/INA3221AIRGVR/INA3221AIRGVR.wrl
+  IPT007N06N: ${KIPRJMOD}/../parts/IPT007N06N/IPT007N06N.wrl
+  KH-5224-8P8C-D: ${KIPRJMOD}/../parts/KH-5224-8P8C-D/KH-5224-8P8C-D.wrl
+  KH-CR1220-2: ${KIPRJMOD}/../parts/KH-CR1220-2/KH-CR1220-2.wrl
+  LM61460AANRJRR: ${KIPRJMOD}/../parts/LM61460AANRJRR/LM61460AANRJRR.wrl
+  LM74700QDBVRQ1: ${KIPRJMOD}/../parts/LM74700QDBVRQ1/LM74700QDBVRQ1.wrl
+  LM74930QRGERQ1: ${KIPRJMOD}/../parts/LM74930QRGERQ1/LM74930QRGERQ1.wrl
+  M24C02-WMN6TP: ${KIPRJMOD}/../parts/M24C02-WMN6TP/M24C02-WMN6TP.wrl
+  NUP2105LT1G: ${KIPRJMOD}/../parts/NUP2105LT1G/NUP2105LT1G.wrl
+  PCA9306DCUR: ${KIPRJMOD}/../parts/PCA9306DCUR/PCA9306DCUR.wrl
+  RLM12FTCMR010: ${KIPRJMOD}/../parts/RLM12FTCMR010/RLM12FTCMR010.wrl
+  RLM12FTCMR020: ${KIPRJMOD}/../parts/RLM12FTCMR020/RLM12FTCMR020.wrl
+  RLM25FEGMR50M: ${KIPRJMOD}/../parts/RLM25FEGMR50M/RLM25FEGMR50M.wrl
+  RLP25FEGMR005: ${KIPRJMOD}/../parts/RLP25FEGMR005/RLP25FEGMR005.wrl
+  RV-3028-C7-32.768kHz-1ppm-TA-QC: ${KIPRJMOD}/../parts/RV-3028-C7-32.768kHz-1ppm-TA-QC/RV-3028-C7-32.768kHz-1ppm-TA-QC.wrl
+  RVT1C101M0605_100UF_16V: ${KIPRJMOD}/../parts/RVT1C101M0605_100UF_16V/RVT1C101M0605_100UF_16V.wrl
+  RVT1H471M1213: ${KIPRJMOD}/../parts/RVT1H471M1213/RVT1H471M1213.wrl
+  SFW15R-1STE1LF: ${KIPRJMOD}/../parts/SFW15R-1STE1LF/SFW15R-1STE1LF.wrl
+  SMBJ28A: ${KIPRJMOD}/../parts/SMBJ28A/SMBJ28A.wrl
+  SMBJ36A-13-F: ${KIPRJMOD}/../parts/SMBJ36A-13-F/SMBJ36A-13-F.wrl
+  SN74HCT245PWR: ${KIPRJMOD}/../parts/SN74HCT245PWR/SN74HCT245PWR.wrl
+  SN74LVC125ADR: ${KIPRJMOD}/../parts/SN74LVC125ADR/SN74LVC125ADR.wrl
+  STM32H743ZIT6: ${KIPRJMOD}/../parts/STM32H743ZIT6/STM32H743ZIT6.wrl
+  SWPA4030S100MT: ${KIPRJMOD}/../parts/SWPA4030S100MT/SWPA4030S100MT.wrl
+  SWPA8040S100MT: ${KIPRJMOD}/../parts/SWPA8040S100MT/SWPA8040S100MT.wrl
+  SY6280AAC: ${KIPRJMOD}/../parts/SY6280AAC/SY6280AAC.wrl
+  SY7201ABC: ${KIPRJMOD}/../parts/SY7201ABC/SY7201ABC.wrl
+  Si2318CDS-T1-GE3: ${KIPRJMOD}/../parts/Si2318CDS-T1-GE3/Si2318CDS-T1-GE3.wrl
+  TCA9535PWR: ${KIPRJMOD}/../parts/TCA9535PWR/TCA9535PWR.wrl
+  TCAN1042HGVDR: ${KIPRJMOD}/../parts/TCAN1042HGVDR/TCAN1042HGVDR.wrl
+  TF-01A: ${KIPRJMOD}/../parts/TF-01A/TF-01A.wrl
+  TLV75725PDYDR: ${KIPRJMOD}/../parts/TLV75725PDYDR/TLV75725PDYDR.wrl
+  TPD12S016PWR: ${KIPRJMOD}/../parts/TPD12S016PWR/TPD12S016PWR.wrl
+  TPD4E02B04DQAR: ${KIPRJMOD}/../parts/TPD4E02B04DQAR/TPD4E02B04DQAR.wrl
+  TPD4E05U06DQAR: ${KIPRJMOD}/../parts/TPD4E05U06DQAR/TPD4E05U06DQAR.wrl
+  TPD4E1U06DBVR: ${KIPRJMOD}/../parts/TPD4E1U06DBVR/TPD4E1U06DBVR.wrl
+  TPD6E001RSER: ${KIPRJMOD}/../parts/TPD6E001RSER/TPD6E001RSER.wrl
+  TPS2051CDBVR: ${KIPRJMOD}/../parts/TPS2051CDBVR/TPS2051CDBVR.wrl
+  TPS26631PWPR: ${KIPRJMOD}/../parts/TPS26631PWPR/TPS26631PWPR.wrl
+  TPS3823-33DBVR: ${KIPRJMOD}/../parts/TPS3823-33DBVR/TPS3823-33DBVR.wrl
+  TPS54302DDCR: ${KIPRJMOD}/../parts/TPS54302DDCR/TPS54302DDCR.wrl
+  TS-1187A-B-A-B: ${KIPRJMOD}/../parts/TS-1187A-B-A-B/TS-1187A-B-A-B.wrl
+  TXS02612RTWR: ${KIPRJMOD}/../parts/TXS02612RTWR/TXS02612RTWR.wrl
+  TYPE-C-31-M-12: ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl
+  USBLC6-2SC6: ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl
+  XT60PW-F: ${KIPRJMOD}/../parts/XT60PW-F/XT60PW-F.wrl
+  XT60PW-M: ${KIPRJMOD}/../parts/XT60PW-M/XT60PW-M.wrl
+  ZX-SH1.0-4PLT: ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl
+  ZX-SH1.0-4PWT: ${KIPRJMOD}/../parts/ZX-SH1.0-4PWT/ZX-SH1.0-4PWT.wrl

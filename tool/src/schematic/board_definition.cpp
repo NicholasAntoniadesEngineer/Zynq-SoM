@@ -1,4 +1,5 @@
 #include "schgen/board_definition.hpp"
+#include "schgen/repo_paths.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -331,7 +332,10 @@ std::filesystem::path module_root_in(const std::filesystem::path& repository, co
 
 std::filesystem::path module_root_of(const std::filesystem::path& board_root) {
     const auto header = load_board_header(board_root);
-    const auto parent = board_root.parent_path();
+    const auto clean = board_root.filename().empty() ? board_root.parent_path() : board_root;
+    const auto base = (clean.filename() == "inputs" || clean.filename() == "outputs")
+        ? clean.parent_path() : clean;
+    const auto parent = base.parent_path();
     if (parent.filename() == "boards") {
         const auto repo = parent.parent_path();
         std::error_code ec;
@@ -410,7 +414,7 @@ BoardDefinition load_board(const std::filesystem::path& board_root, ModuleDefini
     const std::filesystem::path file = board_root / board_file;
     if (!std::filesystem::is_regular_file(file)) throw std::runtime_error("board file " + file.string() + " is missing");
     BoardDefinition board = parse_board(parse_json_file(file.string()), file.string(), std::move(module));
-    if (board.name != board_root.filename().string()) fail(file.string(), "name " + board.name + " differs from its folder");
+    if (board.name != repo_board_name(board_root)) fail(file.string(), "name " + board.name + " differs from its folder");
     return board;
 }
 

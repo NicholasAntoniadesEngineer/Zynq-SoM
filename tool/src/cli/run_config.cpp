@@ -126,8 +126,24 @@ const FabricationConfig& RunConfig::fabrication_of(const std::string& board) con
     return found->second;
 }
 
+std::filesystem::path RunConfig::board_output(const std::string& board) const {
+    const std::string raw = output.string();
+    if (raw == "outputs" || raw == "boards") {
+        return std::filesystem::path("boards") / board / "outputs";
+    }
+    const std::string token = "{board}";
+    if (raw.find(token) != std::string::npos) {
+        std::string replaced = raw;
+        for (std::size_t pos = 0; (pos = replaced.find(token, pos)) != std::string::npos; pos += board.size()) {
+            replaced.replace(pos, token.size(), board);
+        }
+        return std::filesystem::path(replaced);
+    }
+    return output / board;
+}
+
 std::vector<std::string> RunConfig::board_arguments(const std::string& board, const std::filesystem::path& file) const {
-    std::vector<std::string> arguments{"schgen", "board", "--project", board, "--output", (output / board).string(),
+    std::vector<std::string> arguments{"schgen", "board", "--project", board, "--output", board_output(board).string(),
                                        "--run-config", std::filesystem::absolute(file).string(),
                                        "--audit-projections", std::to_string(audit_projections), "--plane-net",
                                        plane_net};

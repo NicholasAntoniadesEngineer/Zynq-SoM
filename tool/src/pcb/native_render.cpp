@@ -68,9 +68,10 @@ fs::path source_project(const fs::path& pcb,const Render3dOptions& o) {
     return fs::canonical(*o.source_project_directory);
 }
 std::optional<fs::path> resolve_parts_model_dir(const fs::path& project) {
-    const std::array<fs::path, 6> candidates{
+    const std::array<fs::path, 7> candidates{
         project / "../parts",
         project / "../../library/parts",
+        project / "../../../library/parts",
         project / "../library/parts",
         project / "library/parts",
         fs::current_path() / "library/parts",

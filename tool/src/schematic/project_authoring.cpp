@@ -18,8 +18,13 @@ std::vector<std::filesystem::path> board_folders(const std::filesystem::path& re
     std::vector<std::filesystem::path> folders;
     const auto boards_dir = repository / "boards";
     if(std::filesystem::is_directory(boards_dir)) {
-        for(const auto& entry:std::filesystem::directory_iterator(boards_dir))
-            if(entry.is_directory()&&std::filesystem::is_regular_file(entry.path()/board_file))folders.push_back(entry.path());
+        for(const auto& entry:std::filesystem::directory_iterator(boards_dir)) {
+            if(!entry.is_directory())continue;
+            if(std::filesystem::is_regular_file(entry.path()/"inputs"/board_file))
+                folders.push_back(entry.path()/"inputs");
+            else if(std::filesystem::is_regular_file(entry.path()/board_file))
+                folders.push_back(entry.path());
+        }
     }
     if(folders.empty()) {
         for(const auto& entry:std::filesystem::directory_iterator(repository))

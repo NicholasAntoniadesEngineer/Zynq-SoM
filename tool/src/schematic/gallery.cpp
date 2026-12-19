@@ -195,7 +195,7 @@ GalleryInput load_gallery_input(const ProjectPaths &paths,
                                 const std::map<std::string, std::vector<std::string>> &pages) {
     GalleryInput out;
     out.repository_root = paths.repository_root;
-    out.project_root = paths.project_root;
+    out.project_root = paths.output_root.empty() ? paths.project_root : paths.output_root;
     out.root_readme = paths.root_readme;
     for (const auto &s : sheets) {
         const auto found = pages.find(s.circuit.name);
@@ -203,7 +203,7 @@ GalleryInput load_gallery_input(const ProjectPaths &paths,
                               found == pages.end() || found->second.size() < 2 ? std::vector<std::string>{}
                                                                                : found->second});
     }
-    const auto renders = paths.project_root / "renders", rats = renders / "ratsnest";
+    const auto renders = out.project_root / "renders", rats = renders / "ratsnest";
     if (fs::is_directory(renders))
         for (const auto &p : fs::directory_iterator(renders))
             if (fs::exists(p.path()))
@@ -213,7 +213,7 @@ GalleryInput load_gallery_input(const ProjectPaths &paths,
             if ((p.path().extension() == ".png" || p.path().filename() == ".png") &&
                 (p.path().filename() != "som.png" || fs::exists(p.path())))
                 out.ratsnest_files.push_back(p.path().filename().string());
-    const auto project = paths.project_root / "project.json";
+    const auto project = paths.project_file.empty() ? (paths.project_root / "project.json") : paths.project_file;
     // Python consults placement.wired_sheets only when sheet thumbnails exist.
     if (!ratsnest_stems(out).empty() && fs::exists(project)) {
         const auto data = parse_json_file(project.string());

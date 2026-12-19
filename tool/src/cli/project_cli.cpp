@@ -555,7 +555,7 @@ std::optional<int> run_project_command(int argc, char** argv) {
                 audited_once=true;
             }
             verify_copper_debt_sources(sources);
-            std::cout<<"COPPER CLAIMS: PASS — "<<sources.claims.claims.size()<<" claims verified on every board folder and the library under the stack-up of "<<board.filename().string()<<'\n';
+            std::cout<<"COPPER CLAIMS: PASS — "<<sources.claims.claims.size()<<" claims verified on every board folder and the library under the stack-up of "<<repo_board_name(board)<<'\n';
         }
         return 0;
     }
@@ -569,7 +569,8 @@ std::optional<int> run_project_command(int argc, char** argv) {
         }
         std::optional<fs::path> source_dir;
         if (options.project) {
-            source_dir = resolve_project_paths(options.repository, options.project).project_root;
+            const auto resolved = resolve_project_paths(options.repository, options.project);
+            source_dir = resolved.output_root.empty() ? resolved.project_root : resolved.output_root;
         }
         const fs::path directory = options.output.empty() ? (pcb_dir / "renders") : options.output;
         return execute_render3d(board, directory, options.kicad_cli, source_dir);
@@ -577,6 +578,7 @@ std::optional<int> run_project_command(int argc, char** argv) {
     auto paths = resolve_project_paths(options.repository, options.project);
     if (!options.run_config.empty()) paths.run_config = fs::absolute(options.run_config);
     const auto config = load_project_config(paths);
+    const fs::path base_out = paths.output_root.empty() ? paths.project_root : paths.output_root;
     if(options.command=="subsystem-check"||options.command=="carrier-check"){
         if(!options.subsystems.empty())throw ProjectError(options.command+" takes no subsystem selection");
         if(!open_part_catalog(repo_catalog_file(paths.repository_root).string()))throw ProjectError("cannot open native part catalog");
@@ -600,14 +602,14 @@ std::optional<int> run_project_command(int argc, char** argv) {
         if(!open_part_catalog(repo_catalog_file(paths.repository_root).string()))throw ProjectError("cannot open native part catalog");
         if(options.command=="dump-circuits"){
             if(!options.subsystems.empty())throw ProjectError("dump-circuits takes no subsystem selection");
-            std::cout<<run_dump_circuits(paths,paths.project_root.filename().string());return 0;
+            std::cout<<run_dump_circuits(paths,repo_board_name(paths.project_root));return 0;
         }
         if(options.subsystems.empty())throw ProjectError(options.command+" requires a tag or ordinary-via cost");
         const auto argument=options.subsystems.front();
         const std::vector<std::string> selected(options.subsystems.begin()+1,options.subsystems.end());
         if(options.command=="chir-rung"||options.command=="w11-sweep"){
             ExperimentBoardPaths files{paths.project_root/"floorplan.json",paths.reports_dir/"fallback_baseline.json",
-                paths.project_root/board_file_name(paths.file_stem,BoardFileKind::Pcb),paths.reports_dir/"experiment_verdicts.json"};
+                base_out/board_file_name(paths.file_stem,BoardFileKind::Pcb),paths.reports_dir/"experiment_verdicts.json"};
             ExperimentBoardHost host;
             host.run_board=[&](const ExperimentBoardRequest& request){
                 BoardPipelineOptions build;build.native_policy=true;build.no_render=request.no_render;
@@ -657,7 +659,7 @@ std::optional<int> run_project_command(int argc, char** argv) {
             throw ProjectError("cannot open native part catalog");
         ProjectAuthoringInput input;input.project_root=paths.project_root;
         input.context=make_guarded_native_authoring_context(paths.repository_root);
-        const auto circuit=author_project_subsystem(paths.project_root.filename().string(),options.subsystems.front(),input);
+        const auto circuit=author_project_subsystem(repo_board_name(paths.project_root),options.subsystems.front(),input);
         struct Scratch {fs::path path;~Scratch(){if(!path.empty()){std::error_code ignored;fs::remove_all(path,ignored);}}} scratch;
         auto output=options.output;
         if(output.empty()){
@@ -722,8 +724,8 @@ std::optional<int> run_project_command(int argc, char** argv) {
     if (options.command == "render3d" || options.command == "render-layers" || options.command == "board-step") {
         if (!options.subsystems.empty()) throw ProjectError(options.command + " takes no subsystem names");
         const auto pcb_name = board_file_name(paths.file_stem, BoardFileKind::Pcb);
-        const auto routed = paths.project_root / "routed" / pcb_name;
-        const auto default_board = fs::is_regular_file(routed) ? routed : (paths.project_root / pcb_name);
+        const auto routed = base_out / "routed" / pcb_name;
+        const auto default_board = fs::is_regular_file(routed) ? routed : (base_out / pcb_name);
         const auto board = options.pcb.empty() ? default_board : options.pcb;
         if (options.command == "board-step") {
             if (options.output.empty()) throw ProjectError("board-step requires --output FILE");
@@ -734,15 +736,15 @@ std::optional<int> run_project_command(int argc, char** argv) {
             return 0;
         }
         if (options.command == "render-layers") {
-            const fs::path directory = options.output.empty() ? (paths.project_root / "renders" / "layers") : options.output;
+            const fs::path directory = options.output.empty() ? (base_out / "renders" / "layers") : options.output;
             return execute_render_layers(board, directory, options.kicad_cli, options.dpi);
         }
-        const fs::path directory = options.output.empty() ? (paths.project_root / "renders") : options.output;
-        return execute_render3d(board, directory, options.kicad_cli, paths.project_root);
+        const fs::path directory = options.output.empty() ? (base_out / "renders") : options.output;
+        return execute_render3d(board, directory, options.kicad_cli, base_out);
     }
     if (options.command == "pcb-drc") {
         if (!options.subsystems.empty()) throw ProjectError("pcb-drc takes no subsystem names");
-        const auto board = options.pcb.empty() ? paths.project_root / board_file_name(paths.file_stem, BoardFileKind::Pcb) : options.pcb;
+        const auto board = options.pcb.empty() ? base_out / board_file_name(paths.file_stem, BoardFileKind::Pcb) : options.pcb;
         const auto result = run_pcb_drc(board);
         const auto errors = result.n_errors ? *result.n_errors :
             run_pcb_drc(board, std::chrono::minutes{5}, false).n_violations;
@@ -797,9 +799,9 @@ std::optional<int> run_project_command(int argc, char** argv) {
     if (options.command == "fab-profile") {
         if (!options.subsystems.empty()) throw ProjectError("fab-profile requires the emitted project board");
         const auto reports = options.output.empty() ? paths.reports_dir : options.output;
-        const auto result = run_manufacturing_fab(reports, paths.project_root / board_file_name(paths.file_stem, BoardFileKind::Pcb),
-            paths.project_root / "manufacturing" / board_file_name(paths.file_stem, BoardFileKind::DesignRules),
-            paths.project_root / board_file_name(paths.file_stem, BoardFileKind::Project));
+        const auto result = run_manufacturing_fab(reports, base_out / board_file_name(paths.file_stem, BoardFileKind::Pcb),
+            base_out / "manufacturing" / board_file_name(paths.file_stem, BoardFileKind::DesignRules),
+            base_out / board_file_name(paths.file_stem, BoardFileKind::Project));
         std::cout << result.report() << '\n';
         return result.ok ? 0 : 1;
     }
@@ -875,12 +877,12 @@ std::optional<int> run_project_command(int argc, char** argv) {
         auto input = prepare_manufacturing_manifest(circuits, pins, power);
         input.file_stem = paths.file_stem;
         const auto destination = options.output.empty() ? paths.manifest_file : options.output;
-        run_manufacturing_manifest(input, paths.project_root, destination, power);
+        run_manufacturing_manifest(input, base_out, destination, power);
         std::cout << "MANIFEST: " << destination.string() << '\n';
         return 0;
     }
     if (options.command == "si-constraints") {
-        const auto directory = options.output.empty() ? paths.project_root : options.output;
+        const auto directory = options.output.empty() ? base_out : options.output;
         const auto result = run_si_constraints(circuits, paths.project_root / "research/si_spec.json",
             directory / "manufacturing" / board_file_name(paths.file_stem, BoardFileKind::DesignRules), directory / "manufacturing/SI_CONSTRAINTS.md");
         std::cout << result.verdict.summary() << '\n';
@@ -890,7 +892,7 @@ std::optional<int> run_project_command(int argc, char** argv) {
         const auto policy=board_power();const auto power=analyze_power(circuits,policy);
         const auto mapping=link_mapping_from_json(parse_json_file((paths.project_root/"som_mapping.json").string()),paths.module.do_not_load_straps);
         const auto text=render_power_sequence_svg(build_power_sequence(circuits,power,module_supply_rail(paths.module.draw,mapping),policy),load_project_config(paths).name,power.ok(),policy);
-        const auto output=options.output.empty()?paths.project_root/"docs/power_sequence.svg":options.output;
+        const auto output=options.output.empty()?base_out/"docs/power_sequence.svg":options.output;
         publish_text(output,text);std::cout<<options.command<<": "<<output.string()<<'\n';return 0;
     }
     if (options.command == "bom-values" || options.command == "footprint-pads" ||
@@ -933,7 +935,7 @@ std::optional<int> run_project_command(int argc, char** argv) {
             const auto result = analyze_part_rules(circuits,power,policy);
             report = part_rules_report(result); ok = result.ok();
         } else {
-            const auto pcb = options.pcb.empty() ? paths.project_root / board_file_name(paths.file_stem, BoardFileKind::Pcb) : options.pcb;
+            const auto pcb = options.pcb.empty() ? base_out / board_file_name(paths.file_stem, BoardFileKind::Pcb) : options.pcb;
             std::optional<ThermalCopper> copper;
             if (fs::exists(pcb)) copper = scan_thermal_copper(pcb);
             std::string source;
@@ -949,7 +951,7 @@ std::optional<int> run_project_command(int argc, char** argv) {
         return ok ? 0 : 1;
     }
     if (options.command == "constraints") {
-        const auto directory = options.output.empty() ? paths.project_root / "manufacturing" : options.output;
+        const auto directory = options.output.empty() ? base_out / "manufacturing" : options.output;
         const auto result = write_layout_constraints(circuits, paths.project_root / "research/si_spec.json", directory);
         std::cout << "LAYOUT CONSTRAINTS: " << result.port_count << " ports -> " << directory.string() << '\n';
         return 0;
@@ -1016,7 +1018,7 @@ std::optional<int> run_project_command(int argc, char** argv) {
         const auto result = link_sheets(sheets, sheet_module_connectors(load_sheet_roles(paths, circuits)), contract_json,
             parse_json_file((paths.project_root / "som_mapping.json").string()), paths.module.do_not_load_straps);
         if (options.command == "diagram") {
-            const auto output = options.output.empty() ? paths.project_root / "docs/block_diagram.svg" : options.output;
+            const auto output = options.output.empty() ? base_out / "docs/block_diagram.svg" : options.output;
             write_block_diagram(result, link_som_nets_from_json(contract_json), output);
             std::cout << "DIAGRAM: " << output.string() << '\n';
             return result.ok() ? 0 : 1;

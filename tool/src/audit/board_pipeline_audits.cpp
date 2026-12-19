@@ -123,6 +123,6 @@ void audit_stages(Context& c){
     c.attempt("pipeline_doc",[&]{auto meta=c.options.pipeline_metadata;
         if(meta.stages.empty()||meta.fallbacks.empty())throw ProjectError("native stage/fallback metadata manifest is required for pipeline documentation");
         meta.quantization.clear();for(const auto& q:c.quantizations.declarations())meta.quantization.push_back({q.name,q.value,q.proof_class,q.basis});
-        const auto r=run_manufacturing_pipeline(meta,c.paths.project_root.filename().string(),fb,c.docs/"GEOMETRY_PIPELINE.md");c.gate("pipeline_doc",true,r.second?"updated":"unchanged");});
+        const auto r=run_manufacturing_pipeline(meta,repo_board_name(c.paths.project_root),fb,c.docs/"GEOMETRY_PIPELINE.md");c.gate("pipeline_doc",true,r.second?"updated":"unchanged");});
 }
 }

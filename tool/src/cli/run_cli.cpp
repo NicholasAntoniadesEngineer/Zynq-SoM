@@ -23,8 +23,11 @@ int run_board_stage(const RunConfig& config, const std::string& board, const std
     if (!compile_part_catalog(catalogue.parts_dir.string(), catalogue.part_catalog.string()))
         throw std::runtime_error("the part catalogue could not be compiled from " + catalogue.parts_dir.string());
     RunConfig chosen = config;
-    if (precheck) chosen.output = config.output / precheck_folder;
-    else if (place) chosen.output = config.output / place_folder;
+    if (chosen.output == "outputs" || chosen.output == "boards") {
+        chosen.output = std::filesystem::path("boards") / "{board}" / "outputs";
+    }
+    if (precheck) chosen.output = chosen.output / precheck_folder;
+    else if (place) chosen.output = chosen.output / place_folder;
     std::vector<std::string> arguments = chosen.board_arguments(board, file);
     if (precheck || place) {
         arguments.erase(std::remove(arguments.begin(), arguments.end(), std::string("--no-render")), arguments.end());

@@ -13,6 +13,7 @@
 #include "schgen/project.hpp"
 #include "schgen/project_authoring.hpp"
 #include "schgen/project_catalog.hpp"
+#include "schgen/repo_paths.hpp"
 #include "schgen/run_config.hpp"
 #include "schgen/sheet_roles.hpp"
 #include "schgen/som_interface.hpp"
@@ -133,7 +134,7 @@ std::string BoardDefinitionCheck::text() const {
 BoardDefinitionCheck check_board_definition(const fs::path& repository, const fs::path& board_root, const fs::path& run_config) {
     Rows rows;
     BoardDefinitionCheck result;
-    result.board = board_root.filename().string();
+    result.board = repo_board_name(board_root);
 
     const bool board_exists = rows.file(board_root / board_file, board_file, true);
     const auto board_document = parsed(board_root / board_file, board_exists);
@@ -210,7 +211,7 @@ BoardDefinitionCheck check_board_definition(const fs::path& repository, const fs
         for (const BoardSheet& sheet : board->sheets) {
             const bool ready = !sheet.from_module() || (som.has_value() && mapping.has_value());
             authored = rows.judge(board_file, "sheets." + sheet.name, ready, [&] {
-                circuits.push_back({sheet.name, board_root / "subsystems" / sheet.name / "circuit.json",
+                circuits.push_back({sheet.name, board_output_dir(board_root) / "subsystems" / sheet.name / "circuit.json",
                                     author_project_subsystem(board->name, sheet.name, input)});
             }) && authored;
         }

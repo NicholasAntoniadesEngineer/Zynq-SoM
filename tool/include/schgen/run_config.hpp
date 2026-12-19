@@ -44,6 +44,7 @@ struct RunConfig {
     int density_of(const std::string& board) const;
     const std::vector<std::string>& overmold_parts_of(const std::string& board) const;
     const FabricationConfig& fabrication_of(const std::string& board) const;
+    std::filesystem::path board_output(const std::string& board) const;
     std::vector<std::string> board_arguments(const std::string& board, const std::filesystem::path& file) const;
 };
 

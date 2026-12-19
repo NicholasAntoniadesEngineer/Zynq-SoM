@@ -142,6 +142,8 @@ ProjectPaths resolve_project_paths(const fs::path& repository_root,
         const fs::path selection = project ? *project : fs::path(env);
         out.project_root = fs::weakly_canonical(repo_board_dir(out.repository_root, selection));
         if (out.project_root.filename().empty()) out.project_root = out.project_root.parent_path();
+        out.name = repo_board_name(out.project_root);
+        out.output_root = board_output_dir(out.project_root);
         out.project_file = out.project_root / "project.json";
         directory(out.repository_root);
         directory(out.project_root);
@@ -150,22 +152,22 @@ ProjectPaths resolve_project_paths(const fs::path& repository_root,
         out.file_stem = header.files.stem;
         out.root_readme = header.flags.root_readme;
         out.owned_groups = header.flags.owned_groups;
-        out.subsystems_dir = out.project_root / "subsystems";
+        out.subsystems_dir = out.output_root / "subsystems";
         out.library_dir = repo_subsystems_dir(out.repository_root);
         out.sheet_index_file = out.project_root / "sheet_index.json";
         out.module_root = module_root_in(out.repository_root, out.project_root);
         out.module = load_module(out.module_root);
         out.som_interface_file = out.module_root / module_interface_file;
-        out.manifest_file = out.project_root / "manifest.json";
+        out.manifest_file = out.output_root / "manifest.json";
         const auto catalogs = project_catalog_paths(out.repository_root, out.project_root);
         out.parts_dir = catalogs.parts_dir;
         out.part_catalog_file = catalogs.part_catalog;
         out.circuit_catalog_file = catalogs.circuit_catalog;
         out.som_schematic = out.module_root / out.module.schematic;
         out.som_pcb = out.module_root / out.module.pcb;
-        out.schematic_dir = out.project_root / "schematic";
-        out.reports_dir = out.project_root / "reports";
-        out.fpga_dir = out.project_root / "fpga";
+        out.schematic_dir = out.output_root / "schematic";
+        out.reports_dir = out.output_root / "reports";
+        out.fpga_dir = out.output_root / "fpga";
         return out;
     });
 }

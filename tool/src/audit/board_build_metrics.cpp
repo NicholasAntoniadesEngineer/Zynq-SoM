@@ -55,7 +55,7 @@ std::string fmt3(double value) {
 }
 
 std::string board_name(const Context& c) {
-    const std::string dir_name = c.paths.project_root.filename().string();
+    const std::string dir_name = repo_board_name(c.paths.project_root);
     if (!dir_name.empty()) return dir_name;
     if (!c.paths.file_stem.empty()) return c.paths.file_stem;
     return "unknown";

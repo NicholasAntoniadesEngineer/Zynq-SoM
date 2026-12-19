@@ -66,14 +66,13 @@ som/.som_audit_*.js
 .mirrored_fp/
 
 # C++ extension build (scripts/build_native.sh)
-out/
 tool/build/
 tool/bin/
 tool/catalog.bin
 tool/circuits.bin
-/boards/carrier/native/*.bin
-/boards/devkit_mini/native/*.bin
-/boards/motor_carrier/native/*.bin
+/boards/carrier/outputs/native/*.bin
+/boards/devkit_mini/outputs/native/*.bin
+/boards/motor_carrier/outputs/native/*.bin
 schgen/_geom*.so
 schgen/_geom*.dylib
 schgen/*.so
