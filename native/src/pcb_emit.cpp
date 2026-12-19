@@ -199,6 +199,7 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
         std::string ref;
         Box4 body;
         std::set<std::string> sig_nets;
+        bool back = false;
     };
     std::vector<IsoPart> iso_parts;
     for (const auto &i : m.insts)
@@ -210,7 +211,7 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                 if (!net_pair.second.empty() && net_pair.second != "GND")
                     sig_nets.insert(net_pair.second);
             }
-            iso_parts.push_back({i.ref, body, std::move(sig_nets)});
+            iso_parts.push_back({i.ref, body, std::move(sig_nets), i.side == "bottom"});
             const auto corners = rect_corners_ccw(isolation_void_rect(body, isolation->margin_mm, counts));
             const auto body_corners = rect_corners_ccw(body);
             const std::string front = board_stackup().copper.front().name;
@@ -250,6 +251,8 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
             std::string ref;
             std::string net;
             Box4 box;
+            bool back = false;
+            bool thru = false;
         };
         bool pads_loaded = false;
         std::set<std::string> iso_refs;
@@ -263,16 +266,19 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                 if (!inst.mod) continue;
                 std::vector<std::tuple<std::string, double, double, double, double, double>> named;
                 named.reserve(inst.mod->pads.size());
+                std::set<std::string> thru_names;
                 for (const auto& [name, type, x, y, r, w, h] : inst.mod->pads) {
-                    (void)type;
                     named.emplace_back(name, x, y, r, w, h);
+                    if (type == "thru_hole" || type == "np_thru_hole") thru_names.insert(name);
                 }
                 const bool is_iso = iso_refs.count(inst.ref) != 0;
+                const bool inst_back = inst.side == "bottom";
                 for (const auto& [name, x0, y0, x1, y1] : pad_boxes_named(named, inst.rotation)) {
                     const auto found = inst.pad_nets.find(name);
                     if (found == inst.pad_nets.end() || found->second.second.empty()) continue;
                     const InstPadBox entry{inst.ref, found->second.second,
-                                           Box4{x0 + inst.x, y0 + inst.y, x1 + inst.x, y1 + inst.y}};
+                                           Box4{x0 + inst.x, y0 + inst.y, x1 + inst.x, y1 + inst.y},
+                                           inst_back, thru_names.count(name) != 0};
                     all_pads.push_back(entry);
                     if (!is_iso) non_iso_pads[inst.ref].push_back(entry);
                 }
@@ -391,39 +397,62 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                     keep_lo = is_horiz ? overlap_y0 : overlap_x0;
                     keep_hi = is_horiz ? overlap_y1 : overlap_x1;
                 }
+                const auto is_blocking_pad = [&](const InstPadBox& pad) {
+                    return bridge_nets.count(pad.net) == 0 && pad.ref != part_a.ref && pad.ref != part_b.ref &&
+                           !(pad.net == "GND" && bridge_comps.count(pad.ref) != 0);
+                };
+                const auto trim_bridge_box = [&](Box4& box, const Box4& pb, const Box4& inflated, bool opp_side) {
+                    double& t0 = is_horiz ? box.y0 : box.x0;
+                    double& t1 = is_horiz ? box.y1 : box.x1;
+                    double& l0 = is_horiz ? box.x0 : box.y0;
+                    double& l1 = is_horiz ? box.x1 : box.y1;
+                    const double pt0 = is_horiz ? pb.y0 : pb.x0;
+                    const double pt1 = is_horiz ? pb.y1 : pb.x1;
+                    const double pl0 = is_horiz ? pb.x0 : pb.y0;
+                    const double pl1 = is_horiz ? pb.x1 : pb.y1;
+                    const double it0 = is_horiz ? inflated.y0 : inflated.x0;
+                    const double it1 = is_horiz ? inflated.y1 : inflated.x1;
+                    const double mid_l = is_horiz ? (corridor.x0 + corridor.x1) / 2.0 : (corridor.y0 + corridor.y1) / 2.0;
+                    const auto trim_long = [&] {
+                        if (pl0 > mid_l) l1 = std::min(l1, pl0);
+                        else if (pl1 < mid_l) l0 = std::max(l0, pl1);
+                    };
+                    if (!opp_side) {
+                        if (it1 <= keep_lo) t0 = std::max(t0, it1);
+                        else if (it0 >= keep_hi) t1 = std::min(t1, it0);
+                        else if (pt1 <= keep_lo) t0 = std::max(t0, pt1);
+                        else if (pt0 >= keep_hi) t1 = std::min(t1, pt0);
+                        else trim_long();
+                        return;
+                    }
+                    const double mid_t = is_horiz ? (corridor.y0 + corridor.y1) / 2.0 : (corridor.x0 + corridor.x1) / 2.0;
+                    const double ct = (pt0 + pt1) / 2.0;
+                    if (ct < mid_t) {
+                        const double cand = std::max(t0, it1 < t1 ? it1 : pt1);
+                        if (cand < t1) t0 = cand;
+                        else if (pl0 > mid_l || pl1 < mid_l) trim_long();
+                        else t0 = cand;
+                    } else {
+                        const double cand = std::min(t1, it0 > t0 ? it0 : pt0);
+                        if (cand > t0) t1 = cand;
+                        else if (pl0 > mid_l || pl1 < mid_l) trim_long();
+                        else t1 = cand;
+                    }
+                };
                 Box4 bridge_box = corridor;
                 const double clear_mm = iso_bridge_non_iso_clear_mm.value;
                 for (const InstPadBox& pad : all_pads) {
-                    if (bridge_nets.count(pad.net) != 0 || pad.ref == part_a.ref || pad.ref == part_b.ref ||
-                        (pad.net == "GND" && bridge_comps.count(pad.ref) != 0))
-                        continue;
+                    if (!is_blocking_pad(pad)) continue;
                     const Box4& pb = pad.box;
                     const Box4 inflated{pb.x0 - clear_mm, pb.y0 - clear_mm, pb.x1 + clear_mm, pb.y1 + clear_mm};
                     if (!boxes_overlap(inflated, bridge_box)) continue;
-                    if (is_horiz) {
-                        const double mid_x = (corridor.x0 + corridor.x1) / 2.0;
-                        if (inflated.y1 <= keep_lo) bridge_box.y0 = std::max(bridge_box.y0, inflated.y1);
-                        else if (inflated.y0 >= keep_hi) bridge_box.y1 = std::min(bridge_box.y1, inflated.y0);
-                        else if (pb.y1 <= keep_lo) bridge_box.y0 = std::max(bridge_box.y0, pb.y1);
-                        else if (pb.y0 >= keep_hi) bridge_box.y1 = std::min(bridge_box.y1, pb.y0);
-                        else if (pb.x0 > mid_x) bridge_box.x1 = std::min(bridge_box.x1, pb.x0);
-                        else if (pb.x1 < mid_x) bridge_box.x0 = std::max(bridge_box.x0, pb.x1);
-                    } else {
-                        const double mid_y = (corridor.y0 + corridor.y1) / 2.0;
-                        if (inflated.x1 <= keep_lo) bridge_box.x0 = std::max(bridge_box.x0, inflated.x1);
-                        else if (inflated.x0 >= keep_hi) bridge_box.x1 = std::min(bridge_box.x1, inflated.x0);
-                        else if (pb.x1 <= keep_lo) bridge_box.x0 = std::max(bridge_box.x0, pb.x1);
-                        else if (pb.x0 >= keep_hi) bridge_box.x1 = std::min(bridge_box.x1, pb.x0);
-                        else if (pb.y0 > mid_y) bridge_box.y1 = std::min(bridge_box.y1, pb.y0);
-                        else if (pb.y1 < mid_y) bridge_box.y0 = std::max(bridge_box.y0, pb.y1);
-                    }
+                    const bool opp_side = (part_a.back == part_b.back) && (pad.back != part_a.back) && !pad.thru;
+                    trim_bridge_box(bridge_box, pb, inflated, opp_side);
                 }
                 if (bridge_box.x1 <= bridge_box.x0 || bridge_box.y1 <= bridge_box.y0) continue;
                 bool safe = true;
                 for (const InstPadBox& pad : all_pads) {
-                    if (bridge_nets.count(pad.net) != 0 || pad.ref == part_a.ref || pad.ref == part_b.ref ||
-                        (pad.net == "GND" && bridge_comps.count(pad.ref) != 0))
-                        continue;
+                    if (!is_blocking_pad(pad)) continue;
                     if (boxes_overlap(pad.box, bridge_box)) {
                         safe = false;
                         break;

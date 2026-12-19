@@ -5427,6 +5427,121 @@ void isolation_bridge_corridor_moat_synthesized() {
             }
         }
     }
+
+    {
+        const std::string slit_pcb_text = R"((kicad_pcb
+          (layers
+            (0 "F.Cu" signal)
+            (1 "In1.Cu" power)
+            (2 "In2.Cu" signal)
+            (3 "In3.Cu" signal)
+            (4 "In4.Cu" power)
+            (31 "B.Cu" signal)
+            (44 "Edge.Cuts" user))
+          (setup
+            (stackup
+              (layer "F.Cu" (thickness 0.035))
+              (layer "dielectric 1" (thickness 0.1))
+              (layer "In1.Cu" (thickness 0.0175))
+              (layer "dielectric 2" (thickness 0.2))
+              (layer "In2.Cu" (thickness 0.0175))
+              (layer "dielectric 3" (thickness 0.2))
+              (layer "In3.Cu" (thickness 0.0175))
+              (layer "dielectric 4" (thickness 0.2))
+              (layer "In4.Cu" (thickness 0.0175))
+              (layer "dielectric 5" (thickness 0.1))
+              (layer "B.Cu" (thickness 0.035))))
+          (net 0 "")
+          (net 1 "GND")
+          (net 2 "ETH_LINE_P")
+          (net 3 "ETH_LINE_N")
+          (net 4 "MCT1")
+          (net 5 "BS_COMMON")
+          (net 6 "PWR_5V")
+          (gr_rect (start 0 0) (end 60 50) (layer "Edge.Cuts"))
+          (zone (net 1) (net_name "GND") (layers "In1.Cu" "In4.Cu") (priority 0)
+            (connect_pads (clearance 0.2)) (min_thickness 0.2)
+            (fill (thermal_gap 0.3) (thermal_bridge_width 0.3))
+            (polygon (pts (xy 0.5 0.5) (xy 59.5 0.5) (xy 59.5 49.5) (xy 0.5 49.5))))
+          (zone (net 0) (net_name "") (layers "In1.Cu" "In4.Cu") (name "ethernet_isolation_void_T1")
+            (keepout (tracks allowed) (vias allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+            (polygon (pts (xy 14 19) (xy 26 19) (xy 26 31) (xy 14 31))))
+          (zone (net 0) (net_name "") (layers "In2.Cu" "In3.Cu") (name "ethernet_isolation_keepout_T1_In2")
+            (keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+            (polygon (pts (xy 15 20) (xy 25 20) (xy 25 30) (xy 15 30))))
+          (zone (net 0) (net_name "") (layers "In1.Cu" "In4.Cu") (name "ethernet_isolation_void_J1")
+            (keepout (tracks allowed) (vias allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+            (polygon (pts (xy 29 17) (xy 41 17) (xy 41 33) (xy 29 33))))
+          (zone (net 0) (net_name "") (layers "In2.Cu" "In3.Cu") (name "ethernet_isolation_keepout_J1_In2")
+            (keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+            (polygon (pts (xy 30 18) (xy 40 18) (xy 40 32) (xy 30 32))))
+          (zone (net 0) (net_name "") (layers "In2.Cu") (name "ethernet_isolation_keepout_bridge_J1_T1_In2")
+            (keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+            (polygon (pts (xy 25 18) (xy 30 18) (xy 30 32) (xy 25 32))))
+          (footprint "Iso:Mag" (layer "F.Cu") (at 20 25)
+            (property "Reference" "T1")
+            (pad "1" smd rect (at 4 -1) (size 0.8 0.6) (layers "F.Cu" "F.Mask") (net 2 "ETH_LINE_P"))
+            (pad "2" smd rect (at 4 1) (size 0.8 0.6) (layers "F.Cu" "F.Mask") (net 3 "ETH_LINE_N"))
+            (pad "3" smd rect (at 4 -3) (size 0.8 0.6) (layers "F.Cu" "F.Mask") (net 4 "MCT1")))
+          (footprint "Iso:Jack" (layer "F.Cu") (at 35 25)
+            (property "Reference" "J1")
+            (pad "1" smd rect (at -4 -1) (size 1.0 0.8) (layers "F.Cu" "F.Mask") (net 2 "ETH_LINE_P"))
+            (pad "2" smd rect (at -4 1) (size 1.0 0.8) (layers "F.Cu" "F.Mask") (net 3 "ETH_LINE_N")))
+          (footprint "R_0603" (layer "F.Cu") (at 27.5 21.5)
+            (property "Reference" "R1")
+            (pad "1" smd rect (at -0.8 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net 4 "MCT1"))
+            (pad "2" smd rect (at 0.8 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net 5 "BS_COMMON")))
+          (footprint "C_0603" (layer "F.Cu") (at 28.5 23.0)
+            (property "Reference" "C2")
+            (pad "1" smd rect (at -0.8 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net 5 "BS_COMMON"))
+            (pad "2" smd rect (at 0.8 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net 1 "GND")))
+          (footprint "R_0603" (layer "B.Cu") (at 29.5 27.0)
+            (property "Reference" "U3")
+            (pad "1" smd rect (at 0 0) (size 1.2 1.2) (layers "B.Cu" "B.Mask") (net 6 "PWR_5V")))
+          (footprint "Conn" (layer "B.Cu") (at 46 25)
+            (property "Reference" "U2")
+            (pad "1" smd rect (at 0 0) (size 1.0 1.0) (layers "B.Cu" "B.Mask") (net 6 "PWR_5V")))
+        ))";
+        const Board slit_board = board_from_pcb(schgen::sexpr_loads(slit_pcb_text), schgen::parse_json_text(pro_text));
+        require(slit_board.references.empty(), "board_from_pcb leaves board.references empty before state_references");
+        const auto find_ko = [&](const std::string& owner) -> Box {
+            const auto it = std::find_if(slit_board.fixed.begin(), slit_board.fixed.end(), [&](const Item& item) {
+                return item.kind == ItemKind::keepout && item.owner == owner;
+            });
+            require(it != slit_board.fixed.end(), "missing expected bridge keepout " + owner);
+            return it->shape.bound();
+        };
+        const Box f_box = find_ko("ethernet_isolation_bridge_J1_T1_F.Cu");
+        const Box in2_box = find_ko("ethernet_isolation_bridge_J1_T1_In2.Cu");
+        const Box in3_box = find_ko("ethernet_isolation_bridge_J1_T1_In3.Cu");
+        const Box b_box = find_ko("ethernet_isolation_bridge_J1_T1_B.Cu");
+        require(f_box.x0 == 25 * unit && f_box.x1 == 30 * unit && f_box.y0 == 18 * unit && f_box.y1 == 32 * unit,
+                "F.Cu bridge corridor must not be shrunk by safety cap GND pad");
+        require(in2_box.x0 == 25 * unit && in2_box.x1 == 30 * unit && in2_box.y0 == 18 * unit && in2_box.y1 == 32 * unit,
+                "In2.Cu bridge corridor must keep full untrimmed X and Y span");
+        require(in3_box.x0 == 25 * unit && in3_box.x1 == 30 * unit && in3_box.y0 == 18 * unit && in3_box.y1 == 32 * unit,
+                "In3.Cu bridge corridor must keep full untrimmed X and Y span");
+        require(b_box.x0 == 25 * unit && b_box.x1 == 30 * unit && b_box.y0 == 18 * unit && b_box.y1 < 32 * unit,
+                "B.Cu bridge corridor must trim transversely in Y while keeping 100% of X span sealed");
+        require(slit_board.iso_allows("ethernet_isolation_bridge_J1_T1_F.Cu", 0),
+                "F.Cu bridge keepout must allow single-region plane net GND where safety cap pad resides");
+        for (const std::string& owner : {"ethernet_isolation_bridge_J1_T1_In2.Cu",
+                                         "ethernet_isolation_bridge_J1_T1_In3.Cu",
+                                         "ethernet_isolation_bridge_J1_T1_B.Cu",
+                                         "ethernet_isolation_keepout_bridge_J1_T1_In2"}) {
+            require(!slit_board.iso_allows(owner, 0), owner + " must block GND where no bridge ref pad resides");
+            require(!slit_board.iso_allows(owner, 5), owner + " must block PWR_5V");
+        }
+        const World slit_world(slit_board);
+        const Point right_a{29 * unit, 23 * unit};
+        const Point right_b{30 * unit, 23 * unit};
+        require(slit_world.conflict(track(slit_board, 5, 2, right_a, right_b)).has_value(),
+                "In2.Cu must block non-isolated PWR_5V trace along right corridor edge");
+        require(slit_world.conflict(track(slit_board, 0, 2, right_a, right_b)).has_value(),
+                "In2.Cu must block unrelated GND trace across bridge corridor");
+        require(slit_world.conflict(track(slit_board, 0, 5, right_a, right_b)).has_value(),
+                "B.Cu must block unrelated GND trace across bridge corridor");
+    }
 }
 
 }
