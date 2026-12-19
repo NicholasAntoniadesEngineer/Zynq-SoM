@@ -75,6 +75,7 @@
     "SMBJ36A-13-F:SMBJ36A-13-F": "diode",
     "SN74HCT245PWR:SN74HCT245PWR": "integrated_circuit",
     "SN74LVC125ADR:SN74LVC125ADR": "integrated_circuit",
+    "STM32H743ZIT6:STM32H743ZIT6": "integrated_circuit",
     "SWPA4030S100MT:SWPA4030S100MT": "inductor",
     "SWPA8040S100MT:SWPA8040S100MT": "inductor",
     "SY6280AAC:SY6280AAC": "integrated_circuit",
@@ -178,6 +179,7 @@
     "INA3221AIRGVR": {"label": "INA3221", "base": 64, "data_pin": "SDA", "clock_pin": "SCL", "straps": [{"pin": "A0", "selects": {"GND": 0, "VS": 1, "SDA": 2, "SCL": 3}}], "cite": "TI SBOS576C section 7.5.1.1 Table 7-1: A0 to GND, VS, SDA, SCL gives 1000000, 1000001, 1000010, 1000011"},
     "M24C02-WMN6TP": {"label": "M24C02", "base": 80, "data_pin": "SDA", "clock_pin": "SCL", "straps": [{"pin": "E0", "selects": {"VSS": 0, "VCC": 1}}, {"pin": "E1", "selects": {"VSS": 0, "VCC": 2}}, {"pin": "E2", "selects": {"VSS": 0, "VCC": 4}}], "cite": "ST DocID024020 Rev 3 sections 2.3 and 4.5 Table 2: device select code 1010 E2 E1 E0, chip enable inputs tied to VCC or VSS"},
     "RV-3028-C7-32.768kHz-1ppm-TA-QC": {"label": "RV-3028", "base": 82, "data_pin": "SDA", "clock_pin": "SCL", "straps": [], "cite": "Micro Crystal RV-3028-C7 Application Manual Rev. 1.4 section 5.6: 7-bit slave address 1010010b"},
+    "STM32H743ZIT6": {"label": "STM32H743", "base": 0, "data_pin": "PB11", "clock_pin": "PB10", "straps": [], "cite": "STMicroelectronics STM32H743xI/G datasheet Table 11 / RM0433: PB10=I2C2_SCL (pin 69), PB11=I2C2_SDA (pin 70); I2C2 bus controller on stm32_bringup_som (controller base 0x00)"},
     "TCA9535PWR": {"label": "TCA9535", "base": 32, "data_pin": "SDA", "clock_pin": "SCL", "straps": [{"pin": "A0", "selects": {"GND": 0, "VCC": 1}}, {"pin": "A1", "selects": {"GND": 0, "VCC": 2}}, {"pin": "A2", "selects": {"GND": 0, "VCC": 4}}], "cite": "TI SCPS201F section 6.5.2 Figure 6-11 and Table 6-2: target address 0100 A2 A1 A0"}
   },
   "i2c_bridges": {

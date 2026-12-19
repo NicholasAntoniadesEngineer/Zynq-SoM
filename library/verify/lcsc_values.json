@@ -29,6 +29,12 @@
   "declared_value": "200p",
   "confidence": "high"
  },
+ "C114408": {
+  "value": "STM32H743ZIT6",
+  "package": "LQFP-144",
+  "declared_value": "STM32H743ZIT6",
+  "confidence": "high"
+ },
  "C114625": {
   "value": "49.9Ohm",
   "package": "0603",
@@ -125,7 +131,7 @@
   "declared_value": "47n",
   "confidence": "high"
  },
- "C162205": {
+ "C327125": {
   "value": "16pF",
   "package": "0603",
   "declared_value": "16p",

@@ -166,6 +166,9 @@
     "SWPA8040S100MT": {
       "kind": "general"
     },
+    "STM32H743ZIT6": {
+      "kind": "general"
+    },
     "SY6280AAC": {
       "kind": "general"
     },

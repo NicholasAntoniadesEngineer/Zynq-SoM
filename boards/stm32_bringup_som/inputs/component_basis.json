@@ -1,0 +1,407 @@
+{
+  "schema": "schgen.component_basis/1",
+  "uses": [
+    {
+      "sheet": "stm32_power_load",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_PWR_LDO_CIN",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_load",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_PWR_LDO_COUT",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_load",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_PWR_LDO_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_load",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_PWR_EN_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_power_load",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_PWR_LED_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_power_load",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_PWR_LOAD_GATE_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_power_load",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_PWR_LOAD_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R7",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R8",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R9",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R10",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R11",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R12",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R13",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R14",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_DIV_LEG",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_ADC_FILTER",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_ADC_FILTER",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_ADC_FILTER",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_ADC_FILTER",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_ADC_FILTER",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_ADC_FILTER",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "C7",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_ADC_FILTER",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R15",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_LED5V_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R16",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_LED3V_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_rail_sense",
+      "target": "R17",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_SENSE_LED3V_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_VDD_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_VDD_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_VDD_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_VDD_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C18",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_VCAP",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C19",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_VCAP",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "Y1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_HSE_FREQ",
+      "type": "1C208000BC0R:1C208000BC0R"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C20",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_HSE_LOAD",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C21",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_HSE_LOAD",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "C22",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_RC_CAP",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "C23",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_RC_CAP",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_NRST_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_BOOT0_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "R3",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_LED_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "R4",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_LED_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "R5",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_LED_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "R6",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_BTN_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "R7",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_I2C_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "R8",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_I2C_PULL",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "STM32_I2C2_SCL",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.STM32_MCU_I2C_SPEED",
+      "type": "i2c"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "STM32_I2C2_SDA",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.STM32_MCU_I2C_SPEED",
+      "type": "i2c"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "STM32_I2C2_SCL",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.STM32_MCU_I2C_SPEED",
+      "type": "i2c"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "STM32_I2C2_SDA",
+      "attribute": "speed_hz",
+      "declaration": "subsystems.STM32_MCU_I2C_SPEED",
+      "type": "i2c"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "STM32_USB_D_P",
+      "attribute": "impedance",
+      "declaration": "subsystems.STM32_MCU_USB_IMPEDANCE",
+      "type": "usb_hs_pair"
+    },
+    {
+      "sheet": "stm32_h7_mcu",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_VDD_BULK",
+      "type": "Device:C"
+    }
+  ],
+  "sheets": [
+    "mechanical",
+    "som_j1",
+    "som_j2",
+    "som_j3",
+    "stm32_debug_io",
+    "stm32_h7_mcu",
+    "stm32_power_load",
+    "stm32_rail_sense"
+  ]
+}

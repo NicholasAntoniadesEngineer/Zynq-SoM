@@ -1,0 +1,1489 @@
+(footprint
+	"STM32H743ZIT6"
+	(version 20260206)
+	(generator "schgen_part_gen")
+	(generator_version "1.0")
+	(layer "F.Cu")
+	(descr
+		"LQFP-144_L20.0-W20.0-P0.50-LS22.0-BL — STM32H743ZIT6 (LQFP-144_L20.0-W20.0-P0.50-LS22.0-BL) (EasyEDA/LCSC C114408, faithful conversion)"
+	)
+	(tags "ST Microelectronics")
+	(attr smd)
+	(property
+		"Reference"
+		"REF**"
+		(at 0 -12.8 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"Value"
+		"STM32H743ZIT6"
+		(at 0 12.8 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"Datasheet"
+		"https://www.lcsc.com/datasheet/C114408.pdf"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"Description"
+		"STM32H743ZIT6 (LQFP-144_L20.0-W20.0-P0.50-LS22.0-BL)"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property
+		"LCSC"
+		"C114408"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_text
+		user
+		"${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_circle
+		(center -11 11)
+		(end -10.97 11)
+		(stroke
+			(width 0.06)
+			(type solid)
+		)
+		(fill none)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -10 10)
+		(end -10 -10)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start -10 -10)
+		(end 10.0001 -10)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start 10.0001 -10)
+		(end 10.0001 10)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start 10.0001 10)
+		(end -10 10)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+	)
+	(fp_line
+		(start -12.06 -12.06)
+		(end 12.06 -12.06)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 12.06 -12.06)
+		(end 12.06 12.06)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 12.06 12.06)
+		(end -12.06 12.06)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start -12.06 12.06)
+		(end -12.06 -12.06)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start -10.4139 9.144)
+		(end -10.4139 10.414)
+		(stroke
+			(width 0.152)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -10.4139 10.414)
+		(end -9.1439 10.414)
+		(stroke
+			(width 0.152)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -9.6714 9.6714)
+		(end -9.6714 -9.6714)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -9.6714 -9.6714)
+		(end 9.6714 -9.6714)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 9.6714 -9.6714)
+		(end 9.6714 9.6714)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 9.6714 9.6714)
+		(end -9.6714 9.6714)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -10.0762 -9.0805)
+		(end -10.0762 -10.0762)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -10.0762 -10.0762)
+		(end -9.0804 -10.0762)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 10.0763 -9.0805)
+		(end 10.0763 -10.0762)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 10.0763 -10.0762)
+		(end 9.0806 -10.0762)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -10.0762 9.0805)
+		(end -10.0762 10.0763)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -10.0762 10.0763)
+		(end -9.0804 10.0763)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 10.0763 9.0805)
+		(end 10.0763 10.0763)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 10.0763 10.0763)
+		(end 9.0806 10.0763)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_circle
+		(center -9.525 11.049)
+		(end -9.3251 11.049)
+		(stroke
+			(width 0.4)
+			(type solid)
+		)
+		(fill none)
+		(layer "F.SilkS")
+	)
+	(fp_circle
+		(center -9.017 9.017)
+		(end -8.8171 9.017)
+		(stroke
+			(width 0.4)
+			(type solid)
+		)
+		(fill none)
+		(layer "F.SilkS")
+	)
+	(fp_circle
+		(center -8.75 11.4)
+		(end -8.45 11.4)
+		(stroke
+			(width 0.6)
+			(type solid)
+		)
+		(fill none)
+		(layer "Cmts.User")
+	)
+	(pad
+		"1"
+		smd
+		oval
+		(at -8.75 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"2"
+		smd
+		oval
+		(at -8.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"3"
+		smd
+		oval
+		(at -7.75 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"4"
+		smd
+		oval
+		(at -7.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"5"
+		smd
+		oval
+		(at -6.75 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"6"
+		smd
+		oval
+		(at -6.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"7"
+		smd
+		oval
+		(at -5.7501 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"8"
+		smd
+		oval
+		(at -5.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"9"
+		smd
+		oval
+		(at -4.7501 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"10"
+		smd
+		oval
+		(at -4.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"11"
+		smd
+		oval
+		(at -3.7501 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"12"
+		smd
+		oval
+		(at -3.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"13"
+		smd
+		oval
+		(at -2.7501 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"14"
+		smd
+		oval
+		(at -2.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"15"
+		smd
+		oval
+		(at -1.7501 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"16"
+		smd
+		oval
+		(at -1.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"17"
+		smd
+		oval
+		(at -0.7501 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"18"
+		smd
+		oval
+		(at -0.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"19"
+		smd
+		oval
+		(at 0.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"20"
+		smd
+		oval
+		(at 0.7501 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"21"
+		smd
+		oval
+		(at 1.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"22"
+		smd
+		oval
+		(at 1.7501 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"23"
+		smd
+		oval
+		(at 2.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"24"
+		smd
+		oval
+		(at 2.7501 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"25"
+		smd
+		oval
+		(at 3.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"26"
+		smd
+		oval
+		(at 3.7501 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"27"
+		smd
+		oval
+		(at 4.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"28"
+		smd
+		oval
+		(at 4.7501 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"29"
+		smd
+		oval
+		(at 5.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"30"
+		smd
+		oval
+		(at 5.7501 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"31"
+		smd
+		oval
+		(at 6.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"32"
+		smd
+		oval
+		(at 6.75 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"33"
+		smd
+		oval
+		(at 7.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"34"
+		smd
+		oval
+		(at 7.75 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"35"
+		smd
+		oval
+		(at 8.2499 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"36"
+		smd
+		oval
+		(at 8.75 10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"37"
+		smd
+		oval
+		(at 10.8001 8.75)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"38"
+		smd
+		oval
+		(at 10.8001 8.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"39"
+		smd
+		oval
+		(at 10.8001 7.75)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"40"
+		smd
+		oval
+		(at 10.8001 7.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"41"
+		smd
+		oval
+		(at 10.8001 6.75)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"42"
+		smd
+		oval
+		(at 10.8001 6.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"43"
+		smd
+		oval
+		(at 10.8001 5.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"44"
+		smd
+		oval
+		(at 10.8001 5.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"45"
+		smd
+		oval
+		(at 10.8001 4.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"46"
+		smd
+		oval
+		(at 10.8001 4.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"47"
+		smd
+		oval
+		(at 10.8001 3.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"48"
+		smd
+		oval
+		(at 10.8001 3.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"49"
+		smd
+		oval
+		(at 10.8001 2.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"50"
+		smd
+		oval
+		(at 10.8001 2.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"51"
+		smd
+		oval
+		(at 10.8001 1.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"52"
+		smd
+		oval
+		(at 10.8001 1.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"53"
+		smd
+		oval
+		(at 10.8001 0.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"54"
+		smd
+		oval
+		(at 10.8001 0.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"55"
+		smd
+		oval
+		(at 10.8001 -0.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"56"
+		smd
+		oval
+		(at 10.8001 -0.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"57"
+		smd
+		oval
+		(at 10.8001 -1.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"58"
+		smd
+		oval
+		(at 10.8001 -1.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"59"
+		smd
+		oval
+		(at 10.8001 -2.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"60"
+		smd
+		oval
+		(at 10.8001 -2.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"61"
+		smd
+		oval
+		(at 10.8001 -3.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"62"
+		smd
+		oval
+		(at 10.8001 -3.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"63"
+		smd
+		oval
+		(at 10.8001 -4.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"64"
+		smd
+		oval
+		(at 10.8001 -4.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"65"
+		smd
+		oval
+		(at 10.8001 -5.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"66"
+		smd
+		oval
+		(at 10.8001 -5.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"67"
+		smd
+		oval
+		(at 10.8001 -6.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"68"
+		smd
+		oval
+		(at 10.8001 -6.75)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"69"
+		smd
+		oval
+		(at 10.8001 -7.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"70"
+		smd
+		oval
+		(at 10.8001 -7.75)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"71"
+		smd
+		oval
+		(at 10.8001 -8.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"72"
+		smd
+		oval
+		(at 10.8001 -8.75)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"73"
+		smd
+		oval
+		(at 8.75 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"74"
+		smd
+		oval
+		(at 8.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"75"
+		smd
+		oval
+		(at 7.75 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"76"
+		smd
+		oval
+		(at 7.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"77"
+		smd
+		oval
+		(at 6.75 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"78"
+		smd
+		oval
+		(at 6.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"79"
+		smd
+		oval
+		(at 5.7501 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"80"
+		smd
+		oval
+		(at 5.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"81"
+		smd
+		oval
+		(at 4.7501 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"82"
+		smd
+		oval
+		(at 4.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"83"
+		smd
+		oval
+		(at 3.7501 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"84"
+		smd
+		oval
+		(at 3.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"85"
+		smd
+		oval
+		(at 2.7501 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"86"
+		smd
+		oval
+		(at 2.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"87"
+		smd
+		oval
+		(at 1.7501 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"88"
+		smd
+		oval
+		(at 1.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"89"
+		smd
+		oval
+		(at 0.7501 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"90"
+		smd
+		oval
+		(at 0.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"91"
+		smd
+		oval
+		(at -0.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"92"
+		smd
+		oval
+		(at -0.7501 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"93"
+		smd
+		oval
+		(at -1.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"94"
+		smd
+		oval
+		(at -1.7501 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"95"
+		smd
+		oval
+		(at -2.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"96"
+		smd
+		oval
+		(at -2.7501 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"97"
+		smd
+		oval
+		(at -3.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"98"
+		smd
+		oval
+		(at -3.7501 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"99"
+		smd
+		oval
+		(at -4.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"100"
+		smd
+		oval
+		(at -4.7501 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"101"
+		smd
+		oval
+		(at -5.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"102"
+		smd
+		oval
+		(at -5.7501 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"103"
+		smd
+		oval
+		(at -6.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"104"
+		smd
+		oval
+		(at -6.75 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"105"
+		smd
+		oval
+		(at -7.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"106"
+		smd
+		oval
+		(at -7.75 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"107"
+		smd
+		oval
+		(at -8.2499 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"108"
+		smd
+		oval
+		(at -8.75 -10.8001)
+		(size 0.28001 1.999996)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"109"
+		smd
+		oval
+		(at -10.8001 -8.75)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"110"
+		smd
+		oval
+		(at -10.8001 -8.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"111"
+		smd
+		oval
+		(at -10.8001 -7.75)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"112"
+		smd
+		oval
+		(at -10.8001 -7.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"113"
+		smd
+		oval
+		(at -10.8001 -6.75)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"114"
+		smd
+		oval
+		(at -10.8001 -6.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"115"
+		smd
+		oval
+		(at -10.8001 -5.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"116"
+		smd
+		oval
+		(at -10.8001 -5.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"117"
+		smd
+		oval
+		(at -10.8001 -4.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"118"
+		smd
+		oval
+		(at -10.8001 -4.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"119"
+		smd
+		oval
+		(at -10.8001 -3.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"120"
+		smd
+		oval
+		(at -10.8001 -3.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"121"
+		smd
+		oval
+		(at -10.8001 -2.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"122"
+		smd
+		oval
+		(at -10.8001 -2.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"123"
+		smd
+		oval
+		(at -10.8001 -1.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"124"
+		smd
+		oval
+		(at -10.8001 -1.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"125"
+		smd
+		oval
+		(at -10.8001 -0.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"126"
+		smd
+		oval
+		(at -10.8001 -0.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"127"
+		smd
+		oval
+		(at -10.8001 0.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"128"
+		smd
+		oval
+		(at -10.8001 0.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"129"
+		smd
+		oval
+		(at -10.8001 1.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"130"
+		smd
+		oval
+		(at -10.8001 1.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"131"
+		smd
+		oval
+		(at -10.8001 2.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"132"
+		smd
+		oval
+		(at -10.8001 2.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"133"
+		smd
+		oval
+		(at -10.8001 3.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"134"
+		smd
+		oval
+		(at -10.8001 3.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"135"
+		smd
+		oval
+		(at -10.8001 4.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"136"
+		smd
+		oval
+		(at -10.8001 4.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"137"
+		smd
+		oval
+		(at -10.8001 5.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"138"
+		smd
+		oval
+		(at -10.8001 5.7501)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"139"
+		smd
+		oval
+		(at -10.8001 6.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"140"
+		smd
+		oval
+		(at -10.8001 6.75)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"141"
+		smd
+		oval
+		(at -10.8001 7.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"142"
+		smd
+		oval
+		(at -10.8001 7.75)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"143"
+		smd
+		oval
+		(at -10.8001 8.2499)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad
+		"144"
+		smd
+		oval
+		(at -10.8001 8.75)
+		(size 1.999996 0.28001)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(model
+		"${KIPRJMOD}/../parts/STM32H743ZIT6/STM32H743ZIT6.wrl"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

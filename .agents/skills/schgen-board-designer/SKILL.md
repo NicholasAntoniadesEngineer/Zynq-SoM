@@ -77,7 +77,7 @@ Subsystems live in `library/subsystems/<name>/subsystem.json` (`schema: "schgen.
 3. Register every passive value in **BOTH** `library/subsystems/component_basis.json` AND `boards/<board>/inputs/component_basis.json`:
    - `declarations[]`: `{"name": "subsystems.MY_R", "value": "10k", "unit": "ohm", "basis": "...", "class": "datasheet", "numeric": false}` (`class` must be `"datasheet"` or `"standard"` — NOT `"engineering"`).
    - `uses[]`: `{"sheet": "<name>", "target": "R1", "attribute": "value", "declaration": "subsystems.MY_R", "type": "Device:R"}` (`type` must match the exact KiCad symbol, e.g. `"Device:R"` / `"Device:C"` — NOT `"component"`).
-   - For large-pin-count ICs (100–144 pins), keep passives concise and bind every passive via `purpose` to its IC pin so schematic auto-placement succeeds on Pass 1 with zero overlaps.
+   - For large-pin-count ICs (100–144 pins), keep the IC on a dedicated core sheet (MCU + decoupling + crystal only, `<= 12` parts) and move buttons, LEDs, SWD headers, pull-ups, and test points onto a separate `*_debug_io` sheet linked via `"class": "port"` nets; bind every passive via `purpose` to its IC pin so schematic auto-placement succeeds on Pass 1 with zero overlaps.
 4. Validate:
    ```bash
    ./tool/bin/schgen subsystem-check

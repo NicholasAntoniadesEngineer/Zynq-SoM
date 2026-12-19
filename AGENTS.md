@@ -34,6 +34,7 @@
 
 ### 2. Design Reusable Subsystems (Declarative JSON — Zero C++ Rebuild)
 - Create `library/subsystems/<name>/subsystem.json` using schema `schgen.subsystem/1` (see template in `docs/schemas/subsystem.json` and real examples in `library/subsystems/fan/subsystem.json`).
+- **100+ pin IC core sheet rule:** Keep 100+ pin ICs on a dedicated core sheet (MCU + decoupling + crystal only, `<= 12` parts), placing buttons, LEDs, SWD headers, pull-ups, and test points on a separate `*_debug_io` sheet with `"class": "port"` inter-sheet nets.
 - Declare parts, nets, ports, power draws, passive purposes (`bypass`, `reservoir`, `pull`, `set`, `limit`), and explicit `unconnected` pins so `pin_completeness` and ERC pass with `0` errors.
 - Register every passive value in **BOTH** `library/subsystems/component_basis.json` and `boards/<board>/inputs/component_basis.json` using exact schema:
   - `declarations[]`: `{"name": "subsystems.MY_R", "value": "10k", "unit": "ohm", "basis": "...", "class": "datasheet", "numeric": false}` (`class` must be `"datasheet"` or `"standard"`, never `"engineering"`).

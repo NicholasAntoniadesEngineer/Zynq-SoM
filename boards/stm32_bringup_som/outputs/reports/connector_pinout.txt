@@ -1,0 +1,12 @@
+connector_pins	order=sheet,ref,pin
+sheet	ref	board_ref	part	pin	pin_name	net	net_type	port	route_class	ohm	declared	protect
+stm32_debug_io	J1	J5001	HX_JN1.27-2x5	1	1	+3V3_SC	power	-	-	-	-	-
+stm32_debug_io	J1	J5001	HX_JN1.27-2x5	2	2	STM32_GPIO6	port	single	Default	-	-	-
+stm32_debug_io	J1	J5001	HX_JN1.27-2x5	3	3	GND	ground	-	-	-	-	-
+stm32_debug_io	J1	J5001	HX_JN1.27-2x5	4	4	STM32_GPIO5	port	single	Default	-	-	-
+stm32_debug_io	J1	J5001	HX_JN1.27-2x5	5	5	GND	ground	-	-	-	-	-
+stm32_debug_io	J1	J5001	HX_JN1.27-2x5	6	6	-	-	-	-	-	nc	-
+stm32_debug_io	J1	J5001	HX_JN1.27-2x5	7	7	-	-	-	-	-	nc	-
+stm32_debug_io	J1	J5001	HX_JN1.27-2x5	8	8	-	-	-	-	-	nc	-
+stm32_debug_io	J1	J5001	HX_JN1.27-2x5	9	9	GND	ground	-	-	-	-	-
+stm32_debug_io	J1	J5001	HX_JN1.27-2x5	10	10	STM32_NRST	port	single	Default	-	-	-

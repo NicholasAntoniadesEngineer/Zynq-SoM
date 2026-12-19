@@ -1,0 +1,359 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "stm32_rail_sense",
+  "title": "Carrier rail sensing | 7x 10k/10k ADC dividers and 3x rail LEDs",
+  "interface": [
+    "+VIN",
+    "+3V3",
+    "+1V8",
+    "+VCCO_13",
+    "+VCCO_33",
+    "+VCCO_34",
+    "+VCCO_35",
+    "GND",
+    "ADC_VIN",
+    "ADC_3V3",
+    "ADC_1V8",
+    "ADC_VCCO13",
+    "ADC_VCCO33",
+    "ADC_VCCO34",
+    "ADC_VCCO35"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C14663"}
+    },
+    {
+      "ref": "R3",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "R4",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C14663"}
+    },
+    {
+      "ref": "R5",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "R6",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "C3",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C14663"}
+    },
+    {
+      "ref": "R7",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "R8",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "C4",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C14663"}
+    },
+    {
+      "ref": "R9",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "R10",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "C5",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C14663"}
+    },
+    {
+      "ref": "R11",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "R12",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C14663"}
+    },
+    {
+      "ref": "R13",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "R14",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C25804"}
+    },
+    {
+      "ref": "C7",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C14663"}
+    },
+    {
+      "ref": "D1",
+      "symbol": "Device:LED",
+      "value": "green",
+      "footprint": "LED_SMD:LED_0603_1608Metric",
+      "fields": {"LCSC": "C12624"}
+    },
+    {
+      "ref": "R15",
+      "symbol": "Device:R",
+      "value": "1k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C21190"}
+    },
+    {
+      "ref": "D2",
+      "symbol": "Device:LED",
+      "value": "green",
+      "footprint": "LED_SMD:LED_0603_1608Metric",
+      "fields": {"LCSC": "C12624"}
+    },
+    {
+      "ref": "R16",
+      "symbol": "Device:R",
+      "value": "330R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C23138"}
+    },
+    {
+      "ref": "D3",
+      "symbol": "Device:LED",
+      "value": "green",
+      "footprint": "LED_SMD:LED_0603_1608Metric",
+      "fields": {"LCSC": "C12624"}
+    },
+    {
+      "ref": "R17",
+      "symbol": "Device:R",
+      "value": "330R",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {"LCSC": "C23138"}
+    },
+    {
+      "ref": "TP1",
+      "symbol": "Connector:TestPoint",
+      "value": "+3V3",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {"BOM": "exclude"}
+    },
+    {
+      "ref": "TP2",
+      "symbol": "Connector:TestPoint",
+      "value": "+1V8",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {"BOM": "exclude"}
+    },
+    {
+      "ref": "TP3",
+      "symbol": "Connector:TestPoint",
+      "value": "+VCCO_13",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {"BOM": "exclude"}
+    },
+    {
+      "ref": "TP4",
+      "symbol": "Connector:TestPoint",
+      "value": "+VCCO_33",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {"BOM": "exclude"}
+    },
+    {
+      "ref": "TP5",
+      "symbol": "Connector:TestPoint",
+      "value": "+VCCO_34",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {"BOM": "exclude"}
+    },
+    {
+      "ref": "TP6",
+      "symbol": "Connector:TestPoint",
+      "value": "+VCCO_35",
+      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "fields": {"BOM": "exclude"}
+    }
+  ],
+  "nets": [
+    {"name": "+VIN", "pins": ["R1.1", "D1.2"]},
+    {"name": "+3V3", "pins": ["R3.1", "D2.2", "TP1.1"]},
+    {"name": "+1V8", "pins": ["R5.1", "D3.2", "TP2.1"]},
+    {"name": "+VCCO_13", "pins": ["R7.1", "TP3.1"]},
+    {"name": "+VCCO_33", "pins": ["R9.1", "TP4.1"]},
+    {"name": "+VCCO_34", "pins": ["R11.1", "TP5.1"]},
+    {"name": "+VCCO_35", "pins": ["R13.1", "TP6.1"]},
+    {
+      "name": "GND",
+      "pins": [
+        "R2.2", "C1.2",
+        "R4.2", "C2.2",
+        "R6.2", "C3.2",
+        "R8.2", "C4.2",
+        "R10.2", "C5.2",
+        "R12.2", "C6.2",
+        "R14.2", "C7.2",
+        "R15.2", "R16.2", "R17.2"
+      ]
+    },
+    {"name": "ADC_VIN", "class": "port", "pins": ["R1.2", "R2.1", "C1.1"]},
+    {"name": "ADC_3V3", "class": "port", "pins": ["R3.2", "R4.1", "C2.1"]},
+    {"name": "ADC_1V8", "class": "port", "pins": ["R5.2", "R6.1", "C3.1"]},
+    {"name": "ADC_VCCO13", "class": "port", "pins": ["R7.2", "R8.1", "C4.1"]},
+    {"name": "ADC_VCCO33", "class": "port", "pins": ["R9.2", "R10.1", "C5.1"]},
+    {"name": "ADC_VCCO34", "class": "port", "pins": ["R11.2", "R12.1", "C6.1"]},
+    {"name": "ADC_VCCO35", "class": "port", "pins": ["R13.2", "R14.1", "C7.1"]},
+    {"name": "LED_VIN_K", "pins": ["D1.1", "R15.1"]},
+    {"name": "LED_3V3_K", "pins": ["D2.1", "R16.1"]},
+    {"name": "LED_1V8_K", "pins": ["D3.1", "R17.1"]}
+  ],
+  "unconnected": [],
+  "ports": [
+    {"net": "ADC_VIN", "kind": "single", "expect": "stm32_h7_mcu"},
+    {"net": "ADC_3V3", "kind": "single", "expect": "stm32_h7_mcu"},
+    {"net": "ADC_1V8", "kind": "single", "expect": "stm32_h7_mcu"},
+    {"net": "ADC_VCCO13", "kind": "single", "expect": "stm32_h7_mcu"},
+    {"net": "ADC_VCCO33", "kind": "single", "expect": "stm32_h7_mcu"},
+    {"net": "ADC_VCCO34", "kind": "single", "expect": "stm32_h7_mcu"},
+    {"net": "ADC_VCCO35", "kind": "single", "expect": "stm32_h7_mcu"}
+  ],
+  "hints": [],
+  "draws": [
+    {"rail": "+VIN", "amps": 0.003, "note": "VIN rail-good LED ~2.6 mA + 10k/10k divider ~0.23 mA"},
+    {"rail": "+3V3", "amps": 0.005, "note": "+3V3 rail-good LED ~3.9 mA + 10k/10k divider ~0.17 mA"},
+    {"rail": "+1V8", "amps": 0.002, "note": "+1V8 rail-good LED + 10k/10k divider ~0.09 mA"},
+    {"rail": "+VCCO_13", "amps": 0.001, "note": "10k/10k VCCO_13 sense divider ~0.17 mA"},
+    {"rail": "+VCCO_33", "amps": 0.001, "note": "10k/10k VCCO_33 sense divider ~0.17 mA"},
+    {"rail": "+VCCO_34", "amps": 0.001, "note": "10k/10k VCCO_34 sense divider ~0.17 mA"},
+    {"rail": "+VCCO_35", "amps": 0.001, "note": "10k/10k VCCO_35 sense divider ~0.17 mA"}
+  ],
+  "waivers": [],
+  "purpose": [
+    {"part": "R2", "role": "pull", "pin": "R1.2"},
+    {"part": "C1", "role": "filter", "pin": "R1.2"},
+    {"part": "R4", "role": "pull", "pin": "R3.2"},
+    {"part": "C2", "role": "filter", "pin": "R3.2"},
+    {"part": "R6", "role": "pull", "pin": "R5.2"},
+    {"part": "C3", "role": "filter", "pin": "R5.2"},
+    {"part": "R8", "role": "pull", "pin": "R7.2"},
+    {"part": "C4", "role": "filter", "pin": "R7.2"},
+    {"part": "R10", "role": "pull", "pin": "R9.2"},
+    {"part": "C5", "role": "filter", "pin": "R9.2"},
+    {"part": "R12", "role": "pull", "pin": "R11.2"},
+    {"part": "C6", "role": "filter", "pin": "R11.2"},
+    {"part": "R14", "role": "pull", "pin": "R13.2"},
+    {"part": "C7", "role": "filter", "pin": "R13.2"},
+    {"part": "R15", "role": "indicate", "pin": "D1.1"},
+    {"part": "R16", "role": "indicate", "pin": "D2.1"},
+    {"part": "R17", "role": "indicate", "pin": "D3.1"}
+  ],
+  "free": [
+    {"part": "R1", "reason": "top leg of VIN voltage divider feeding ADC_VIN"},
+    {"part": "R3", "reason": "top leg of +3V3 voltage divider feeding ADC_3V3"},
+    {"part": "R5", "reason": "top leg of +1V8 voltage divider feeding ADC_1V8"},
+    {"part": "R7", "reason": "top leg of +VCCO_13 voltage divider feeding ADC_VCCO13"},
+    {"part": "R9", "reason": "top leg of +VCCO_33 voltage divider feeding ADC_VCCO33"},
+    {"part": "R11", "reason": "top leg of +VCCO_34 voltage divider feeding ADC_VCCO34"},
+    {"part": "R13", "reason": "top leg of +VCCO_35 voltage divider feeding ADC_VCCO35"},
+    {"part": "D1", "reason": "VIN rail-good indicator LED on VIN rail"},
+    {"part": "D2", "reason": "+3V3 rail-good indicator LED on +3V3 rail"},
+    {"part": "D3", "reason": "+1V8 rail-good indicator LED on +1V8 rail"},
+    {"part": "TP1", "reason": "probe point; it follows its net"},
+    {"part": "TP2", "reason": "probe point; it follows its net"},
+    {"part": "TP3", "reason": "probe point; it follows its net"},
+    {"part": "TP4", "reason": "probe point; it follows its net"},
+    {"part": "TP5", "reason": "probe point; it follows its net"},
+    {"part": "TP6", "reason": "probe point; it follows its net"}
+  ]
+}

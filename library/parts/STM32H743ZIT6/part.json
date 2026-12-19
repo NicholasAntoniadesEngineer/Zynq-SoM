@@ -1,0 +1,740 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "STM32H743ZIT6",
+  "safe_name": "STM32H743ZIT6",
+  "lcsc": "C114408",
+  "description": "STM32H743ZIT6 (LQFP-144_L20.0-W20.0-P0.50-LS22.0-BL)",
+  "manufacturer": "ST(意法半导体)",
+  "package": "LQFP-144_L20.0-W20.0-P0.50-LS22.0-BL",
+  "jlc_class": "Extended Part",
+  "prefix": "U",
+  "datasheet": "https://www.lcsc.com/datasheet/C114408.pdf",
+  "product_url": "https://lcsc.com/product-detail/ST-Microelectronics_STMicroelectronics_STM32H743ZIT6_STM32H743ZI_C114408.html",
+  "lib_id": "STM32H743ZIT6:STM32H743ZIT6",
+  "footprint": "STM32H743ZIT6:STM32H743ZIT6",
+  "models_3d": [
+    "STM32H743ZIT6.wrl"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "PE2",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "PE3",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "PE4",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "PE5",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "PE6",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "VBAT",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "PC13",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "PC14-OSC32_IN",
+      "etype": "passive"
+    },
+    {
+      "num": "9",
+      "name": "PC15-OSC32_OUT",
+      "etype": "passive"
+    },
+    {
+      "num": "10",
+      "name": "PF0",
+      "etype": "passive"
+    },
+    {
+      "num": "11",
+      "name": "PF1",
+      "etype": "passive"
+    },
+    {
+      "num": "12",
+      "name": "PF2",
+      "etype": "passive"
+    },
+    {
+      "num": "13",
+      "name": "PF3",
+      "etype": "passive"
+    },
+    {
+      "num": "14",
+      "name": "PF4",
+      "etype": "passive"
+    },
+    {
+      "num": "15",
+      "name": "PF5",
+      "etype": "passive"
+    },
+    {
+      "num": "16",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "17",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "18",
+      "name": "PF6",
+      "etype": "passive"
+    },
+    {
+      "num": "19",
+      "name": "PF7",
+      "etype": "passive"
+    },
+    {
+      "num": "20",
+      "name": "PF8",
+      "etype": "passive"
+    },
+    {
+      "num": "21",
+      "name": "PF9",
+      "etype": "passive"
+    },
+    {
+      "num": "22",
+      "name": "PF10",
+      "etype": "passive"
+    },
+    {
+      "num": "23",
+      "name": "PH0-OSC_IN",
+      "etype": "passive"
+    },
+    {
+      "num": "24",
+      "name": "PH1-OSC_OUT",
+      "etype": "passive"
+    },
+    {
+      "num": "25",
+      "name": "NRST",
+      "etype": "passive"
+    },
+    {
+      "num": "26",
+      "name": "PC0",
+      "etype": "passive"
+    },
+    {
+      "num": "27",
+      "name": "PC1",
+      "etype": "passive"
+    },
+    {
+      "num": "28",
+      "name": "PC2_C",
+      "etype": "passive"
+    },
+    {
+      "num": "29",
+      "name": "PC3_C",
+      "etype": "passive"
+    },
+    {
+      "num": "30",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "31",
+      "name": "VSSA",
+      "etype": "passive"
+    },
+    {
+      "num": "32",
+      "name": "VREF+",
+      "etype": "passive"
+    },
+    {
+      "num": "33",
+      "name": "VDDA",
+      "etype": "passive"
+    },
+    {
+      "num": "34",
+      "name": "PA0-WKUP",
+      "etype": "passive"
+    },
+    {
+      "num": "35",
+      "name": "PA1",
+      "etype": "passive"
+    },
+    {
+      "num": "36",
+      "name": "PA2",
+      "etype": "passive"
+    },
+    {
+      "num": "37",
+      "name": "PA3",
+      "etype": "passive"
+    },
+    {
+      "num": "38",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "39",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "40",
+      "name": "PA4",
+      "etype": "passive"
+    },
+    {
+      "num": "41",
+      "name": "PA5",
+      "etype": "passive"
+    },
+    {
+      "num": "42",
+      "name": "PA6",
+      "etype": "passive"
+    },
+    {
+      "num": "43",
+      "name": "PA7",
+      "etype": "passive"
+    },
+    {
+      "num": "44",
+      "name": "PC4",
+      "etype": "passive"
+    },
+    {
+      "num": "45",
+      "name": "PC5",
+      "etype": "passive"
+    },
+    {
+      "num": "46",
+      "name": "PB0",
+      "etype": "passive"
+    },
+    {
+      "num": "47",
+      "name": "PB1",
+      "etype": "passive"
+    },
+    {
+      "num": "48",
+      "name": "PB2",
+      "etype": "passive"
+    },
+    {
+      "num": "49",
+      "name": "PF11",
+      "etype": "passive"
+    },
+    {
+      "num": "50",
+      "name": "PF12",
+      "etype": "passive"
+    },
+    {
+      "num": "51",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "52",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "53",
+      "name": "PF13",
+      "etype": "passive"
+    },
+    {
+      "num": "54",
+      "name": "PF14",
+      "etype": "passive"
+    },
+    {
+      "num": "55",
+      "name": "PF15",
+      "etype": "passive"
+    },
+    {
+      "num": "56",
+      "name": "PG0",
+      "etype": "passive"
+    },
+    {
+      "num": "57",
+      "name": "PG1",
+      "etype": "passive"
+    },
+    {
+      "num": "58",
+      "name": "PE7",
+      "etype": "passive"
+    },
+    {
+      "num": "59",
+      "name": "PE8",
+      "etype": "passive"
+    },
+    {
+      "num": "60",
+      "name": "PE9",
+      "etype": "passive"
+    },
+    {
+      "num": "61",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "62",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "63",
+      "name": "PE10",
+      "etype": "passive"
+    },
+    {
+      "num": "64",
+      "name": "PE11",
+      "etype": "passive"
+    },
+    {
+      "num": "65",
+      "name": "PE12",
+      "etype": "passive"
+    },
+    {
+      "num": "66",
+      "name": "PE13",
+      "etype": "passive"
+    },
+    {
+      "num": "67",
+      "name": "PE14",
+      "etype": "passive"
+    },
+    {
+      "num": "68",
+      "name": "PE15",
+      "etype": "passive"
+    },
+    {
+      "num": "69",
+      "name": "PB10",
+      "etype": "passive"
+    },
+    {
+      "num": "70",
+      "name": "PB11",
+      "etype": "passive"
+    },
+    {
+      "num": "71",
+      "name": "Vcap_1",
+      "etype": "passive"
+    },
+    {
+      "num": "72",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "73",
+      "name": "PB12",
+      "etype": "passive"
+    },
+    {
+      "num": "74",
+      "name": "PB13",
+      "etype": "passive"
+    },
+    {
+      "num": "75",
+      "name": "PB14",
+      "etype": "passive"
+    },
+    {
+      "num": "76",
+      "name": "PB15",
+      "etype": "passive"
+    },
+    {
+      "num": "77",
+      "name": "PD8",
+      "etype": "passive"
+    },
+    {
+      "num": "78",
+      "name": "PD9",
+      "etype": "passive"
+    },
+    {
+      "num": "79",
+      "name": "PD10",
+      "etype": "passive"
+    },
+    {
+      "num": "80",
+      "name": "PD11",
+      "etype": "passive"
+    },
+    {
+      "num": "81",
+      "name": "PD12",
+      "etype": "passive"
+    },
+    {
+      "num": "82",
+      "name": "PD13",
+      "etype": "passive"
+    },
+    {
+      "num": "83",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "84",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "85",
+      "name": "PD14",
+      "etype": "passive"
+    },
+    {
+      "num": "86",
+      "name": "PD15",
+      "etype": "passive"
+    },
+    {
+      "num": "87",
+      "name": "PG2",
+      "etype": "passive"
+    },
+    {
+      "num": "88",
+      "name": "PG3",
+      "etype": "passive"
+    },
+    {
+      "num": "89",
+      "name": "PG4",
+      "etype": "passive"
+    },
+    {
+      "num": "90",
+      "name": "PG5",
+      "etype": "passive"
+    },
+    {
+      "num": "91",
+      "name": "PG6",
+      "etype": "passive"
+    },
+    {
+      "num": "92",
+      "name": "PG7",
+      "etype": "passive"
+    },
+    {
+      "num": "93",
+      "name": "PG8",
+      "etype": "passive"
+    },
+    {
+      "num": "94",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "95",
+      "name": "VDDUSB",
+      "etype": "passive"
+    },
+    {
+      "num": "96",
+      "name": "PC6",
+      "etype": "passive"
+    },
+    {
+      "num": "97",
+      "name": "PC7",
+      "etype": "passive"
+    },
+    {
+      "num": "98",
+      "name": "PC8",
+      "etype": "passive"
+    },
+    {
+      "num": "99",
+      "name": "PC9",
+      "etype": "passive"
+    },
+    {
+      "num": "100",
+      "name": "PA8",
+      "etype": "passive"
+    },
+    {
+      "num": "101",
+      "name": "PA9",
+      "etype": "passive"
+    },
+    {
+      "num": "102",
+      "name": "PA10",
+      "etype": "passive"
+    },
+    {
+      "num": "103",
+      "name": "PA11",
+      "etype": "passive"
+    },
+    {
+      "num": "104",
+      "name": "PA12",
+      "etype": "passive"
+    },
+    {
+      "num": "105",
+      "name": "PA13",
+      "etype": "passive"
+    },
+    {
+      "num": "106",
+      "name": "Vcap_2",
+      "etype": "passive"
+    },
+    {
+      "num": "107",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "108",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "109",
+      "name": "PA14",
+      "etype": "passive"
+    },
+    {
+      "num": "110",
+      "name": "PA15",
+      "etype": "passive"
+    },
+    {
+      "num": "111",
+      "name": "PC10",
+      "etype": "passive"
+    },
+    {
+      "num": "112",
+      "name": "PC11",
+      "etype": "passive"
+    },
+    {
+      "num": "113",
+      "name": "PC12",
+      "etype": "passive"
+    },
+    {
+      "num": "114",
+      "name": "PD0",
+      "etype": "passive"
+    },
+    {
+      "num": "115",
+      "name": "PD1",
+      "etype": "passive"
+    },
+    {
+      "num": "116",
+      "name": "PD2",
+      "etype": "passive"
+    },
+    {
+      "num": "117",
+      "name": "PD3",
+      "etype": "passive"
+    },
+    {
+      "num": "118",
+      "name": "PD4",
+      "etype": "passive"
+    },
+    {
+      "num": "119",
+      "name": "PD5",
+      "etype": "passive"
+    },
+    {
+      "num": "120",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "121",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "122",
+      "name": "PD6",
+      "etype": "passive"
+    },
+    {
+      "num": "123",
+      "name": "PD7",
+      "etype": "passive"
+    },
+    {
+      "num": "124",
+      "name": "PG9",
+      "etype": "passive"
+    },
+    {
+      "num": "125",
+      "name": "PG10",
+      "etype": "passive"
+    },
+    {
+      "num": "126",
+      "name": "PG11",
+      "etype": "passive"
+    },
+    {
+      "num": "127",
+      "name": "PG12",
+      "etype": "passive"
+    },
+    {
+      "num": "128",
+      "name": "PG13",
+      "etype": "passive"
+    },
+    {
+      "num": "129",
+      "name": "PG14",
+      "etype": "passive"
+    },
+    {
+      "num": "130",
+      "name": "VSS",
+      "etype": "passive"
+    },
+    {
+      "num": "131",
+      "name": "VDD",
+      "etype": "passive"
+    },
+    {
+      "num": "132",
+      "name": "PG15",
+      "etype": "passive"
+    },
+    {
+      "num": "133",
+      "name": "PB3",
+      "etype": "passive"
+    },
+    {
+      "num": "134",
+      "name": "PB4",
+      "etype": "passive"
+    },
+    {
+      "num": "135",
+      "name": "PB5",
+      "etype": "passive"
+    },
+    {
+      "num": "136",
+      "name": "PB6",
+      "etype": "passive"
+    },
+    {
+      "num": "137",
+      "name": "PB7",
+      "etype": "passive"
+    },
+    {
+      "num": "138",
+      "name": "BOOT0",
+      "etype": "passive"
+    },
+    {
+      "num": "139",
+      "name": "PB8",
+      "etype": "passive"
+    },
+    {
+      "num": "140",
+      "name": "PB9",
+      "etype": "passive"
+    },
+    {
+      "num": "141",
+      "name": "PE0",
+      "etype": "passive"
+    },
+    {
+      "num": "142",
+      "name": "PE1",
+      "etype": "passive"
+    },
+    {
+      "num": "143",
+      "name": "PDR_ON",
+      "etype": "passive"
+    },
+    {
+      "num": "144",
+      "name": "VDD",
+      "etype": "passive"
+    }
+  ]
+}

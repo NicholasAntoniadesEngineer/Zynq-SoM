@@ -90,6 +90,23 @@
       "read_utc": "2026-11-21T16:44:30Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C113997", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C113997"]
     },
+    "C114408": {
+      "in_library": true,
+      "class": "extended",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 500,
+      "lcsc_stock": 500,
+      "msl": "MSL 3",
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "LQFP-144(20x20)",
+      "mpn": "STM32H743ZIT6",
+      "read_utc": "2026-12-19T13:45:00Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C114408", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C114408"]
+    },
     "C114625": {
       "in_library": true,
       "class": "extended",
