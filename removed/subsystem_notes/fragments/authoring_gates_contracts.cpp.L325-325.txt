@@ -1,1 +1,0 @@
-    write(widget/"README.md","fixture");write(widget/"widget.cir","* fixture\n.end\n");

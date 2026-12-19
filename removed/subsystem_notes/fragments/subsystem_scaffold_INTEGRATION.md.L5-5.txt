@@ -1,1 +1,0 @@
-README, SPICE, `subsystem.json`, and opt-in CMake registration. It is deliberately

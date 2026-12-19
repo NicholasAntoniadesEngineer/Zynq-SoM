@@ -1,1 +1,0 @@
-    fs::rename(widget.package / "saved.cir", widget.package / "widget.cir");

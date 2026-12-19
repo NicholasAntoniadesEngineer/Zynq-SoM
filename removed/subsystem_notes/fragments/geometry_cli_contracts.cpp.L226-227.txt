@@ -1,2 +1,0 @@
-    // Two additional independent full-pipeline hard failures after an eligible edit:
-    // missing local package collateral, then invalid required fallback evidence.

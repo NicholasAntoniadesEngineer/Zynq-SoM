@@ -1,1 +1,0 @@
-7. `<board>/subsystems/<sheet>/README.md` and `<sheet>.cir` for every module-connector sheet.

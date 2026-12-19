@@ -1,2 +1,0 @@
-
-std::string render_firmware_contract(const FirmwareDocsInput&);

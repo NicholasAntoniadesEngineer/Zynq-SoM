@@ -1,1 +1,0 @@
-    if(mode==AuthoringPackageMode::native_assets)return {"README.md",name+".cir"};

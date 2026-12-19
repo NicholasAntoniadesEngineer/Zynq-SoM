@@ -1,1 +1,0 @@
-    const auto floor=parse_json_file((root/"native/tests/data/floorplan"/(name+".json")).string());
