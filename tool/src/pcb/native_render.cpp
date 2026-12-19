@@ -3,6 +3,7 @@
 #include "schgen/process.hpp"
 #include "schgen/sexpr.hpp"
 #include "render_models_internal.hpp"
+#include "render_dimensions_internal.hpp"
 #include <poppler/cpp/poppler-document.h>
 #include <poppler/cpp/poppler-page.h>
 #include <poppler/cpp/poppler-page-renderer.h>
@@ -323,6 +324,22 @@ LayerRenderImage render_single_layer_job(const std::string& exe, const fs::path&
     write(dest, read(tmp_png));
     return {job.name, job.layers, dest, bounds.width, bounds.height};
 }
+struct StagedView {
+    std::string name;
+    fs::path png;
+};
+double resolve_height_mm(const std::vector<StagedView>& staged, const render_dimensions_detail::BoardEnvelope& env) {
+    if (env.width_mm <= 0.0 || env.depth_mm <= 0.0) return 0.0;
+    double best = 0.0;
+    for (const auto& sv : staged) {
+        double span = 0.0;
+        if (sv.name == "front" || sv.name == "back") span = env.width_mm;
+        else if (sv.name == "left" || sv.name == "right") span = env.depth_mm;
+        if (span <= 0.0) continue;
+        best = std::max(best, render_dimensions_detail::estimate_view_height_mm(sv.png, span));
+    }
+    return best > 0.0 ? std::max(env.thickness_mm, best) : 0.0;
+}
 }
 std::pair<double,double> PageRaster::mm_to_px(double x,double y) const {
     if (!(page_w_mm>0&&page_h_mm>0)) throw RenderError("page physical dimensions must be positive");
@@ -356,8 +373,10 @@ Render3dResult render_board_3d(const fs::path& pcb,const fs::path& output,const 
     if (o.quality!="high"&&o.quality!="basic"&&o.quality!="user"&&o.quality!="job_settings") throw RenderError("invalid KiCad render quality");
     const auto project=source_project(pcb,o);
     const auto exe=cli(o); const auto md=model_directory(o); const int version=major(exe,o); required_models(pcb,project,md,version,false);
+    auto env=render_dimensions_detail::parse_board_envelope(pcb);
     Temp temp; const auto input=stage_board(pcb,temp.path,project); const auto vars=variables(project,md,version);
     Render3dResult result;
+    std::vector<StagedView> staged;
     const std::vector<std::pair<std::string,std::vector<std::string>>> views{
         {"top",{"--side","top"}},{"bottom",{"--side","bottom"}},{"left",{"--side","left"}},{"right",{"--side","right"}},
         {"front",{"--side","front"}},{"back",{"--side","back"}},{"persp",{"--perspective"}},{"persp_rear",{"--perspective","--rotate","0,0,180"}}};
@@ -368,8 +387,16 @@ Render3dResult render_board_3d(const fs::path& pcb,const fs::path& output,const 
         try {
             const auto r=run_process(command,o.timeout);
             if (r.exit_code!=0||!fs::is_regular_file(png)) throw RenderError(diagnostic(r));
-            const auto size=validate_png(png,o.width,o.height,false); const auto dest=output/png.filename(); write(dest,read(png)); result.written.push_back(dest); result.views.push_back({name,dest,size.first,size.second});
+            validate_png(png,o.width,o.height,false);
+            staged.push_back({name,png});
         } catch (const std::exception& e) { result.failures.push_back({name,e.what()}); }
+    }
+    env.height_mm=resolve_height_mm(staged,env);
+    for (const auto& sv:staged) {
+        try {
+            if (o.annotate_dimensions&&env.width_mm>0.0&&env.depth_mm>0.0) render_dimensions_detail::annotate_3d_png(sv.png,sv.name,env);
+            const auto size=validate_png(sv.png,o.width,o.height,false); const auto dest=output/sv.png.filename(); write(dest,read(sv.png)); result.written.push_back(dest); result.views.push_back({sv.name,dest,size.first,size.second});
+        } catch (const std::exception& e) { result.failures.push_back({sv.name,e.what()}); }
     }
     return result;
 }

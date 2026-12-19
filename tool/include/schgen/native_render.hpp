@@ -29,6 +29,7 @@ PageRaster render_sheet_to_png(const std::filesystem::path& schematic,
 struct Render3dOptions : NativeRenderOptions {
     std::string quality="high";
     int width=1600,height=1200;
+    bool annotate_dimensions = true;
     std::optional<std::filesystem::path> model_directory;
     // Explicit model-reference base for a PCB emitted outside its source project.
     // Used for KIPRJMOD and plain relative models in validation and private staging.

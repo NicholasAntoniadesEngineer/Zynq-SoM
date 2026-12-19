@@ -150,9 +150,9 @@ set_source_files_properties(src/schematic/subsystem_scaffold_templates.cpp src/s
     src/schematic/subsystem_registration.cpp src/schematic/subsystem_package_checks.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
 include(cmake/NativeRendering.cmake)
-target_sources(schgen_core PRIVATE src/catalog/model3d_gate.cpp src/catalog/model3d_assets.cpp src/pcb/native_render.cpp)
+target_sources(schgen_core PRIVATE src/catalog/model3d_gate.cpp src/catalog/model3d_assets.cpp src/pcb/native_render.cpp src/pcb/render_dimensions.cpp)
 target_link_libraries(schgen_core PUBLIC schgen_poppler_cpp PNG::PNG)
-set_source_files_properties(src/catalog/model3d_gate.cpp src/catalog/model3d_assets.cpp src/pcb/native_render.cpp
+set_source_files_properties(src/catalog/model3d_gate.cpp src/catalog/model3d_assets.cpp src/pcb/native_render.cpp src/pcb/render_dimensions.cpp
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off")
 target_sources(schgen_core PRIVATE src/catalog/component_basis.cpp src/power/copper_debt.cpp)
 set_source_files_properties(src/catalog/component_basis.cpp src/power/copper_debt.cpp
