@@ -28,7 +28,9 @@ constexpr NamedConstant pair_breakout_lead_attempts{"pair_breakout_lead_attempts
     "number of discrete lead segment step multiples tried per obtuse or forward compass heading during uncoupled differential-pair breakout foldback recovery"};
 constexpr NamedConstant pair_breakout_retry_budget{"pair_breakout_retry_budget", 12000, "points", "policy",
     "maximum lattice point budget spent on each obtuse lead-in or lead-out foldback recovery retry"};
-[[maybe_unused]] constexpr std::array route_pair_local_registry{pair_breakout_hairpin_cos, pair_breakout_detour_headroom, pair_breakout_budget_floor, pair_breakout_budget_span, guided_spine_budget_cap, unguided_spine_greed, unguided_spine_budget_cap, pair_breakout_lead_step, pair_breakout_lead_attempts, pair_breakout_retry_budget};
+constexpr NamedConstant pair_breakout_same_layer_via_mult{"pair_breakout_same_layer_via_mult", 4.0, "ratio", "policy",
+    "via cost multiplier during uncoupled diff-pair breakout when pad and coupled spine tip already share the same copper layer to avoid asymmetric 0-vs-2 via hops"};
+[[maybe_unused]] constexpr std::array route_pair_local_registry{pair_breakout_hairpin_cos, pair_breakout_detour_headroom, pair_breakout_budget_floor, pair_breakout_budget_span, guided_spine_budget_cap, unguided_spine_greed, unguided_spine_budget_cap, pair_breakout_lead_step, pair_breakout_lead_attempts, pair_breakout_retry_budget, pair_breakout_same_layer_via_mult};
 
 bool crosses_split(const Board& board, const Item& item) {
     if (item.kind != ItemKind::track || item.shape.count < 2 || item.net == no_net || !board.nets[static_cast<std::size_t>(item.net)].bound) return false;
@@ -1074,6 +1076,11 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                                                        static_cast<std::size_t>(std::llround(static_cast<double>(own.budget) * away / pair_breakout_budget_span.value)));
             SearchSetup leg_setup = own;
             leg_setup.budget = std::min(own.budget, scaled_budget);
+            const bool same_layer_pads = !pads.empty() && std::all_of(pads.begin(), pads.end(), [&](const std::size_t pid) {
+                const Item& pad = world.item(pid);
+                return pad.first <= on && on <= pad.last && pad.first == pad.last;
+            });
+            if (same_layer_pads) leg_setup.via = static_cast<Nm>(std::llround(static_cast<double>(leg_setup.via) * pair_breakout_same_layer_via_mult.value));
             SearchResult found = find_path_to(world, leg_setup, net, pads, anchor, on);
             total_opened += found.opened;
             result.opened = total_opened;
@@ -1243,6 +1250,7 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 bool ok = false;
                 bool tight_exceeded = false;
                 bool headroom_exceeded = false;
+                int first_vias = 0, second_vias = 0;
                 double first_len = 0, second_len = 0;
                 std::vector<Item> first_copper, second_copper;
                 std::string why;
@@ -1277,8 +1285,16 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
                 trial.headroom_exceeded = headroom_exceeded;
                 trial.why = stuck;
                 if (ok) {
-                    for (std::size_t i = prev_first; i < result.first_items.size(); ++i) trial.first_copper.push_back(world.item(result.first_items[i]));
-                    for (std::size_t i = prev_second; i < result.second_items.size(); ++i) trial.second_copper.push_back(world.item(result.second_items[i]));
+                    for (std::size_t i = prev_first; i < result.first_items.size(); ++i) {
+                        const Item& item = world.item(result.first_items[i]);
+                        if (item.kind == ItemKind::via) ++trial.first_vias;
+                        trial.first_copper.push_back(item);
+                    }
+                    for (std::size_t i = prev_second; i < result.second_items.size(); ++i) {
+                        const Item& item = world.item(result.second_items[i]);
+                        if (item.kind == ItemKind::via) ++trial.second_vias;
+                        trial.second_copper.push_back(item);
+                    }
                 }
                 world.rollback(end_mark);
                 result.loose_length = prev_loose;
@@ -1289,12 +1305,22 @@ PairResult route_pair(World& world, const SearchSetup& setup, int first, int sec
             };
             const Trial direct = run_order(false);
             const bool near_phase_ok = !is_near || skew_most <= 0 || std::abs(ends.prior_skew + near_stub_diff + (direct.first_len - direct.second_len)) <= static_cast<double>(skew_most);
-            const bool direct_clean = direct.ok && std::abs(direct.first_len - direct.second_len) <= end_skew_tol && near_phase_ok;
+            const bool direct_via_sym = direct.first_vias == direct.second_vias;
+            const bool direct_clean = direct.ok && direct_via_sym && std::abs(direct.first_len - direct.second_len) <= end_skew_tol && near_phase_ok;
             const Trial swapped = direct_clean ? Trial{} : run_order(true);
             const Trial* pick = nullptr;
-            if (direct.ok && swapped.ok)
-                pick = std::abs(swapped.first_len - swapped.second_len) < std::abs(direct.first_len - direct.second_len) ? &swapped : &direct;
-            else if (direct.ok) pick = &direct;
+            if (direct.ok && swapped.ok) {
+                const int direct_asym = std::abs(direct.first_vias - direct.second_vias);
+                const int swapped_asym = std::abs(swapped.first_vias - swapped.second_vias);
+                const int direct_vias = direct.first_vias + direct.second_vias;
+                const int swapped_vias = swapped.first_vias + swapped.second_vias;
+                if (swapped_asym != direct_asym) pick = swapped_asym < direct_asym ? &swapped : &direct;
+                else if (swapped_vias != direct_vias) pick = swapped_vias < direct_vias ? &swapped : &direct;
+                else if (direct_asym == 0)
+                    pick = std::abs(swapped.first_len - swapped.second_len) < std::abs(direct.first_len - direct.second_len) ? &swapped : &direct;
+                else
+                    pick = &direct;
+            } else if (direct.ok) pick = &direct;
             else if (swapped.ok) pick = &swapped;
             if (!pick) {
                 stuck = direct.why;

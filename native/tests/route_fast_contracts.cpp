@@ -5987,6 +5987,128 @@ void negotiable_planned_power_rail_frees_trapped_signal_contracts() {
             "output PCB must have zero opens, zero faults, and full ampacity for both rail and signal");
 }
 
+void pair_breakout_via_symmetry_and_acute_stub_exit_contracts() {
+    using namespace fixture;
+    {
+        const int gnd = 0, dp_p = 1, dp_n = 2;
+        const std::size_t rear = four_layers - 1;
+        Board board;
+        board.outline = {0, 0, board_w, board_h};
+        board.rules.layers = {
+            {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+            {"In1.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+            {"In2.Cu", LayerKind::plane, gnd, {{gnd, {{0, 0}, {board_w, 0}, {board_w, board_h}, {0, board_h}}, 0, clearance, track_width, 0}}, {}, inner_copper, core_gap},
+            {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+        };
+        board.rules.classes = {
+            {"Default", track_width, clearance, 0},
+            {"DIFF", pair_width, clearance, 0, pair_width, pair_gap},
+        };
+        board.rules.vias = {{"through", via_pad, via_drill, 0, rear}};
+        board.rules.edge_clearance = edge_clear;
+        board.rules.hole_clearance = hole_clear;
+        board.rules.hole_spacing = hole_space;
+        board.rules.least_track = least_track;
+        board.rules.pad_vias = true;
+        board.references = {gnd};
+        board.nets = {{"GND", 0}, {"DP_P", 1}, {"DP_N", 1}};
+        board.pairs.insert({dp_p, dp_n});
+        board.pair_skew["DP_P"] = pair_skew;
+        board.pair_skew["DP_N"] = pair_skew;
+
+        const std::size_t near_p = board.fixed.size();
+        board.fixed.push_back(rect_pad(dp_p, {4 * unit, 6 * unit}, pad_half, pad_half, "U1.1", 0));
+        const std::size_t near_n = board.fixed.size();
+        board.fixed.push_back(rect_pad(dp_n, {4 * unit, 7 * unit}, pad_half, pad_half, "U1.2", 0));
+        const std::size_t far_p = board.fixed.size();
+        board.fixed.push_back(rect_pad(dp_p, {20 * unit, 6 * unit}, pad_half, pad_half, "J1.1", 0));
+        const std::size_t far_n = board.fixed.size();
+        board.fixed.push_back(rect_pad(dp_n, {20 * unit, 65 * unit / 10}, pad_half, pad_half, "J1.2", 0));
+
+        board.fixed.push_back({ItemKind::pad, no_net, 0, 0, rectangle({46 * unit / 10, 52 * unit / 10, 74 * unit / 10, 57 * unit / 10}), 0, "W1"});
+        board.fixed.push_back({ItemKind::pad, no_net, 0, 0, rectangle({46 * unit / 10, 625 * unit / 100, 74 * unit / 10, 90 * unit / 10}), 0, "W2"});
+        board.validate();
+
+        World world(board);
+        SearchSetup setup;
+        setup.pitch = search_pitch;
+        PairEnds ends;
+        ends.near_first = {near_p};
+        ends.near_second = {near_n};
+        ends.far_first = {far_p};
+        ends.far_second = {far_n};
+        const PairResult res = route_pair(world, setup, dp_p, dp_n, ends);
+        require(res.coupled, "constrained same-layer diff pair must couple: " + res.why);
+        std::size_t vias_p = 0, vias_n = 0;
+        const std::vector<Item> routed = world.routed();
+        for (const Item& item : routed) {
+            if (item.kind != ItemKind::via) continue;
+            if (item.net == dp_p) ++vias_p;
+            else if (item.net == dp_n) ++vias_n;
+        }
+        require(vias_p == 0 && vias_n == 0,
+                "reverse-order breakout retry must keep both legs planar with 0 vias each, got P=" + std::to_string(vias_p) + " N=" + std::to_string(vias_n));
+        const CheckReport check = verify(board, routed);
+        require(check.ok(), "planar diff pair breakout must pass verify: " + fault_summary(check));
+        require(check.pair_asymmetry.empty(), "planar diff pair breakout must report empty pair_asymmetry");
+    }
+    {
+        const int sig = 0;
+        Board board;
+        board.outline = {0, 0, board_w, board_h};
+        board.rules.layers = {
+            {"F.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, core_gap},
+            {"B.Cu", LayerKind::signal, no_net, {}, {}, outer_copper, 0},
+        };
+        board.rules.classes = {{"Default", track_width, clearance, 0}};
+        board.rules.vias = {{"through", via_pad, via_drill, 0, 1}};
+        board.rules.edge_clearance = edge_clear;
+        board.rules.hole_clearance = hole_clear;
+        board.rules.hole_spacing = hole_space;
+        board.rules.least_track = least_track;
+        board.nets = {{"SIG", 0}};
+
+        const Point stub_start{6 * unit, 6 * unit};
+        const Point stub_tip{8 * unit, 6 * unit};
+        const std::size_t pad_a = board.fixed.size();
+        board.fixed.push_back(rect_pad(sig, stub_start, pad_half, pad_half, "U1.1", 0));
+        const std::size_t pad_b = board.fixed.size();
+        board.fixed.push_back(rect_pad(sig, {6 * unit, 3 * unit}, pad_half, pad_half, "U2.1", 0));
+
+        board.fixed.push_back({ItemKind::pad, no_net, 0, 1, rectangle({5 * unit, 5 * unit, 784 * unit / 100, 58 * unit / 10}), 0, "W1"});
+        board.fixed.push_back({ItemKind::pad, no_net, 0, 1, rectangle({5 * unit, 62 * unit / 10, 784 * unit / 100, 7 * unit}), 0, "W2"});
+        board.fixed.push_back({ItemKind::pad, no_net, 0, 1, rectangle({5 * unit, 5 * unit, 56 * unit / 10, 7 * unit}), 0, "W3"});
+        board.validate();
+
+        World world(board);
+        const std::size_t stub_id = world.add(track(board, sig, 0, stub_start, stub_tip));
+        SearchSetup setup;
+        setup.pitch = search_pitch;
+        const SearchResult res = find_path(world, setup, sig, {pad_a, stub_id}, {pad_b});
+        require(res.path.has_value() && !res.path->items.empty(), "find_path from east-pointing stub tip to NW target must succeed");
+        const Item* first_track = nullptr;
+        for (const Item& item : res.path->items) {
+            if (item.kind == ItemKind::track && item.shape.count >= 2 && item.shape.core[0] != item.shape.core[1]) {
+                first_track = &item;
+                break;
+            }
+        }
+        require(first_track != nullptr, "path leaving stub tip must start with a track segment");
+        require(first_track->shape.core[0] == stub_tip,
+                "first segment must depart from stub tip, got (" +
+                    std::to_string(schgen::layout::to_mm(first_track->shape.core[0].x)) + "," +
+                    std::to_string(schgen::layout::to_mm(first_track->shape.core[0].y)) + ")->(" +
+                    std::to_string(schgen::layout::to_mm(first_track->shape.core[1].x)) + "," +
+                    std::to_string(schgen::layout::to_mm(first_track->shape.core[1].y)) + ")");
+        const __int128 stub_dx = static_cast<__int128>(stub_tip.x) - stub_start.x;
+        const __int128 stub_dy = static_cast<__int128>(stub_tip.y) - stub_start.y;
+        const __int128 step_dx = static_cast<__int128>(first_track->shape.core[1].x) - first_track->shape.core[0].x;
+        const __int128 step_dy = static_cast<__int128>(first_track->shape.core[1].y) - first_track->shape.core[0].y;
+        require(step_dx * stub_dx + step_dy * stub_dy >= 0,
+                "first segment leaving east-pointing stub tip toward NW target must make >= 90 deg turn, not an acute foldback");
+    }
+}
+
 }
 
 int main() {
@@ -6070,6 +6192,7 @@ int main() {
         local_plane_lean_tree_pruning_contracts();
         negotiation_ping_pong_cycle_breaker_contracts();
         negotiable_planned_power_rail_frees_trapped_signal_contracts();
+        pair_breakout_via_symmetry_and_acute_stub_exit_contracts();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;

@@ -93,6 +93,10 @@ std::string judged_text(const CheckReport& judged, std::string& left, bool named
     const std::string capped = judged.capped ? "vias standing in a pad of their own net, which the fabricator fills and caps" : "vias standing in a pad of their own net, where the fabricator does not fill and cap them";
     out << "  " << capped << ": " << judged.padded.size() << "\n";
     for (const std::string& row : judged.padded) out << "    " << row << "\n";
+    if (!judged.pair_asymmetry.empty()) {
+        out << "  pair via asymmetry: " << judged.pair_asymmetry.size() << "\n";
+        for (const std::string& row : judged.pair_asymmetry) out << "    " << row << "\n";
+    }
     const auto count = [&](std::size_t found, const std::string& what) {
         if (found != 0) left += (left.empty() ? "" : "; ") + std::to_string(found) + " " + what;
     };

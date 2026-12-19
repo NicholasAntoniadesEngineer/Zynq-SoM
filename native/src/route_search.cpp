@@ -740,6 +740,128 @@ public:
 
     void stay_flat() { flat_ = true; }
 
+    void index_stubs(const std::vector<std::size_t>& sources) {
+        stub_heading_at_.clear();
+        std::unordered_set<Key> non_tip_cells;
+        std::vector<std::size_t> track_ids;
+        for (const std::size_t id : sources) {
+            const Item& item = world_.item(id);
+            if (item.kind == ItemKind::pad || item.kind == ItemKind::via) {
+                for (const Cell& cell : cells_on(item)) non_tip_cells.insert(cell_key(cell));
+            } else if (item.kind == ItemKind::track && item.shape.count >= 2 && item.shape.core[0] != item.shape.core[1] &&
+                       board_.routable(net_, item.first)) {
+                track_ids.push_back(id);
+            }
+        }
+        if (track_ids.empty()) return;
+        std::sort(track_ids.begin(), track_ids.end());
+        track_ids.erase(std::unique(track_ids.begin(), track_ids.end()), track_ids.end());
+        const auto endpoint_touches_other = [&](std::size_t self_id, std::size_t layer, Point tip) {
+            bool touched = false;
+            const Item probe{ItemKind::track, net_, layer, layer, disc(tip, 0), 0, {}, 0};
+            world_.each_meeting(probe, [&](std::size_t oid) {
+                if (oid == self_id) return true;
+                const Item& other = world_.item(oid);
+                if (other.net != net_ || other.kind == ItemKind::keepout) return true;
+                if (other.first > layer || layer > other.last) return true;
+                if (touching(other.shape, probe.shape)) {
+                    touched = true;
+                    return false;
+                }
+                return true;
+            });
+            return touched;
+        };
+        const auto cell_touches_other = [&](std::size_t self_id, const Cell& cell, bool any_track) {
+            const Point at = point(cell);
+            bool touched = false;
+            const Item probe{ItemKind::track, net_, cell.layer, cell.layer, disc(at, 0), 0, {}, 0};
+            world_.each_meeting(probe, [&](std::size_t oid) {
+                if (oid == self_id) return true;
+                const Item& other = world_.item(oid);
+                if (other.net != net_ || other.kind == ItemKind::keepout) return true;
+                if (!any_track && other.kind != ItemKind::pad && other.kind != ItemKind::via) return true;
+                if (other.first > cell.layer || cell.layer > other.last) return true;
+                if (touching(other.shape, probe.shape)) {
+                    touched = true;
+                    return false;
+                }
+                return true;
+            });
+            return touched;
+        };
+        const auto dist2 = [&](const Cell& cell, Point pt) -> __int128 {
+            const Point at = point(cell);
+            const __int128 dx = static_cast<__int128>(at.x) - pt.x;
+            const __int128 dy = static_cast<__int128>(at.y) - pt.y;
+            return dx * dx + dy * dy;
+        };
+        for (const std::size_t sid : track_ids) {
+            const Item& stub = world_.item(sid);
+            const std::vector<Cell> cells = cells_on(stub);
+            if (cells.empty()) continue;
+            const Nm max_reach = setup_.pitch + stub.shape.radius;
+            const __int128 max_reach2 = static_cast<__int128>(max_reach) * max_reach;
+            std::unordered_set<Key> tip_keys;
+            for (std::size_t end = 0; end < 2; ++end) {
+                const Point tip = stub.shape.core[end];
+                const Point other = stub.shape.core[1 - end];
+                const bool free_tip = !endpoint_touches_other(sid, stub.first, tip);
+                const Nm dx = tip.x - other.x;
+                const Nm dy = tip.y - other.y;
+                __int128 min_d2 = std::numeric_limits<__int128>::max();
+                for (const Cell& cell : cells)
+                    if (cell.layer == stub.first) min_d2 = std::min(min_d2, dist2(cell, tip));
+                if (min_d2 > max_reach2) continue;
+                for (const Cell& cell : cells) {
+                    if (cell.layer != stub.first || dist2(cell, tip) != min_d2) continue;
+                    const Key key = cell_key(cell);
+                    tip_keys.insert(key);
+                    if (!free_tip || non_tip_cells.count(key) != 0 || cell_touches_other(sid, cell, true)) {
+                        stub_heading_at_[key].ambiguous = true;
+                        continue;
+                    }
+                    auto [it, fresh] = stub_heading_at_.try_emplace(key, StubDir{dx, dy, false, false});
+                    if (!fresh && !it->second.ambiguous) {
+                        const __int128 cross = static_cast<__int128>(it->second.dx) * dy - static_cast<__int128>(it->second.dy) * dx;
+                        const __int128 dot = static_cast<__int128>(it->second.dx) * dx + static_cast<__int128>(it->second.dy) * dy;
+                        if (it->second.interior || cross != 0 || dot <= 0) it->second.ambiguous = true;
+                    }
+                }
+            }
+            const Nm adx = stub.shape.core[1].x - stub.shape.core[0].x;
+            const Nm ady = stub.shape.core[1].y - stub.shape.core[0].y;
+            if (adx == 0 || ady == 0 || std::abs(adx) == std::abs(ady)) {
+                for (const Cell& cell : cells) {
+                    if (cell.layer != stub.first) continue;
+                    const Key key = cell_key(cell);
+                    if (tip_keys.count(key) != 0) continue;
+                    if (non_tip_cells.count(key) != 0 || cell_touches_other(sid, cell, true)) {
+                        stub_heading_at_[key].ambiguous = true;
+                        continue;
+                    }
+                    auto [it, fresh] = stub_heading_at_.try_emplace(key, StubDir{adx, ady, true, false});
+                    if (!fresh && !it->second.ambiguous) {
+                        const __int128 cross = static_cast<__int128>(it->second.dx) * ady - static_cast<__int128>(it->second.dy) * adx;
+                        if (!it->second.interior || cross != 0) it->second.ambiguous = true;
+                    }
+                }
+            }
+        }
+    }
+
+    bool stub_blocks_heading(const Cell& cell, int heading) const {
+        if (stub_heading_at_.empty()) return false;
+        const auto found = stub_heading_at_.find(cell_key(cell));
+        if (found == stub_heading_at_.end() || found->second.ambiguous) return false;
+        const __int128 sx = static_cast<__int128>(step_x[static_cast<std::size_t>(heading)]);
+        const __int128 sy = static_cast<__int128>(step_y[static_cast<std::size_t>(heading)]);
+        const __int128 dot = sx * found->second.dx + sy * found->second.dy;
+        if (!found->second.interior) return dot < 0;
+        const __int128 cross = sx * found->second.dy - sy * found->second.dx;
+        return cross != 0 && dot != 0;
+    }
+
     bool in_sight(int net, Point from, Point to, std::size_t layer) const {
         return world_.clear_of(Item{ItemKind::track, net, layer, layer, capsule(from, to, pair_half_), 0, {}, 0});
     }
@@ -1694,6 +1816,7 @@ public:
                     else if (via_bend > sharpest) bend = via_bend;
                 }
                 if (here.start) {
+                    if (here.heading == undirected && stub_blocks_heading(here.cell, heading)) continue;
                     if (gated_starts_.count(cell_key(here.cell)) != 0) {
                         if (heading != start_heading_) continue;
                     } else {
@@ -2411,6 +2534,7 @@ public:
                     if (via_bend == directions / 2) via_rev_cost = single_via_rev_;
                     else if (via_bend > sharpest) bend = via_bend;
                 }
+                if (here_start && here_heading == undirected && stub_blocks_heading(here_cell, heading)) continue;
                 const std::int64_t nc = here_cell.column + step_x[static_cast<std::size_t>(heading)];
                 const std::int64_t nr = here_cell.row + step_y[static_cast<std::size_t>(heading)];
                 if (!in_bounds(nc, nr)) continue;
@@ -3457,6 +3581,12 @@ private:
     bool oriented_ = false, tolled_ends_ = false, flat_ = false;
     int start_heading_ = undirected, end_heading_ = undirected;
     std::unordered_set<Key> gated_starts_, gated_ends_;
+    struct StubDir {
+        Nm dx = 0, dy = 0;
+        bool interior = false;
+        bool ambiguous = false;
+    };
+    std::unordered_map<Key, StubDir> stub_heading_at_;
     Point end_from_, end_to_;
     Point near_axis_, far_axis_;
     struct Neck {
@@ -3570,6 +3700,7 @@ SearchResult search(const World& world, const SearchSetup& setup, int net, const
         if (world.item(id).kind == ItemKind::pad) engine.neck_at(world.item(id));
     for (const std::size_t id : goals)
         if (world.item(id).kind == ItemKind::pad) engine.neck_at(world.item(id));
+    engine.index_stubs(sources);
     for (const std::size_t id : sources) {
         const std::vector<Cell> cells = engine.cells_on(world.item(id));
         starts.insert(starts.end(), cells.begin(), cells.end());
