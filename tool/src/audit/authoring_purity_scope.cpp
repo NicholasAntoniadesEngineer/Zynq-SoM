@@ -12,7 +12,7 @@ AuthoringPurityScope native_authoring_purity_scope() {
     for (const auto* name : {"tool/src/core/json.cpp", "tool/src/schematic/circuit.cpp", "tool/src/schematic/circuit_layout.cpp", "tool/src/core/roles.cpp", "tool/src/catalog/catalog.cpp", "tool/src/schematic/link.cpp", "tool/src/schematic/som_interface.cpp", "tool/src/schematic/authoring_context.cpp", "tool/src/catalog/symbols.cpp", "tool/src/core/sexpr.cpp", "tool/src/placement/occupancy.cpp", "tool/src/schematic/board_definition.cpp"})
         s.providers.push_back(name);
     for (const auto* name : {"authoring_context", "symbols", "sexpr", "occupancy", "turn", "seat", "quantize", "execution_accounting", "roles",
-            "named_constant"})
+            "named_constant", "repo_paths"})
         s.provider_headers.push_back(std::string("tool/include/schgen/") + name + ".hpp");
     const std::string guard="tool/src/schematic/authoring_context.cpp::schgen::require_native_authoring_context | void (const schgen::AuthoringContext &)";
     s.capabilities = {
