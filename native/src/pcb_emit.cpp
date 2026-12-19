@@ -4,11 +4,31 @@
 #include "schgen/stackup.hpp"
 #include "pcb_emit_internal.hpp"
 #include "schgen/label_seats.hpp"
+#include "schgen/named_constant.hpp"
 #include "schgen/route_search.hpp"
 #include "schgen/schematic.hpp"
+#include <array>
+#include <set>
 
 namespace schgen {
 using namespace pcb_emission;
+namespace {
+constexpr NamedConstant iso_bridge_max_span_mm{"iso_bridge_max_span_mm", 15.0, "mm", "policy",
+    "maximum facing corridor gap between two isolated components to emit Ethernet isolation bridge voids and inner keepouts"};
+constexpr NamedConstant iso_bridge_pad_reach_mm{"iso_bridge_pad_reach_mm", 1.0, "mm", "policy",
+    "corridor expansion margin when scanning small termination parts inside an Ethernet isolation bridge"};
+constexpr NamedConstant iso_bridge_face_depth_mm{"iso_bridge_face_depth_mm", 4.0, "mm", "policy",
+    "inward depth from the corridor-facing edge of an isolated component body within which attached line-side nets are permitted inside the bridge"};
+constexpr NamedConstant iso_bridge_non_iso_clear_mm{"iso_bridge_non_iso_clear_mm", 0.5, "mm", "policy",
+    "minimum clearance margin kept when trimming an isolation bridge corridor box away from nearby non-isolated pads"};
+constexpr NamedConstant iso_bridge_small_part_pins{"iso_bridge_small_part_pins", 2, "pins", "policy",
+    "maximum pad count of a discrete termination component whose corridor-contained pads propagate allowed nets across the isolation bridge"};
+constexpr NamedConstant iso_bridge_passes{"iso_bridge_passes", 2, "passes", "policy",
+    "fixed-point propagation passes over small corridor components for isolation bridge net collection"};
+[[maybe_unused]] constexpr std::array pcb_emit_local_registry{
+    iso_bridge_max_span_mm, iso_bridge_pad_reach_mm, iso_bridge_face_depth_mm,
+    iso_bridge_non_iso_clear_mm, iso_bridge_small_part_pins, iso_bridge_passes};
+}
 const PcbEmitPolicy &default_pcb_emit_policy() {
     static const PcbEmitPolicy policy = [] {
         PcbEmitPolicy p;
@@ -175,9 +195,22 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                                           p.gnd_plane_clearance, false, p.zone_min_thickness));
         }
     }
+    struct IsoPart {
+        std::string ref;
+        Box4 body;
+        std::set<std::string> sig_nets;
+    };
+    std::vector<IsoPart> iso_parts;
     for (const auto &i : m.insts)
         if (const IsolationFact *isolation = part_fact_for(p.isolation, i.value, i.footprint)) {
             const Box4 body = body_box(i);
+            std::set<std::string> sig_nets;
+            for (const auto &[pad_name, net_pair] : i.pad_nets) {
+                (void)pad_name;
+                if (!net_pair.second.empty() && net_pair.second != "GND")
+                    sig_nets.insert(net_pair.second);
+            }
+            iso_parts.push_back({i.ref, body, std::move(sig_nets)});
             const auto corners = rect_corners_ccw(isolation_void_rect(body, isolation->margin_mm, counts));
             const auto body_corners = rect_corners_ccw(body);
             const std::string front = board_stackup().copper.front().name;
@@ -210,6 +243,219 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                         layer_name, p.zone_min_thickness));
             }
         }
+    if (iso_parts.size() >= 2) {
+        std::sort(iso_parts.begin(), iso_parts.end(),
+                  [](const IsoPart& a, const IsoPart& b) { return a.ref < b.ref; });
+        struct InstPadBox {
+            std::string ref;
+            std::string net;
+            Box4 box;
+        };
+        bool pads_loaded = false;
+        std::set<std::string> iso_refs;
+        for (const IsoPart& part : iso_parts) iso_refs.insert(part.ref);
+        std::vector<InstPadBox> all_pads;
+        std::map<std::string, std::vector<InstPadBox>> non_iso_pads;
+        const auto ensure_pads = [&] {
+            if (pads_loaded) return;
+            pads_loaded = true;
+            for (const auto& inst : m.insts) {
+                if (!inst.mod) continue;
+                std::vector<std::tuple<std::string, double, double, double, double, double>> named;
+                named.reserve(inst.mod->pads.size());
+                for (const auto& [name, type, x, y, r, w, h] : inst.mod->pads) {
+                    (void)type;
+                    named.emplace_back(name, x, y, r, w, h);
+                }
+                const bool is_iso = iso_refs.count(inst.ref) != 0;
+                for (const auto& [name, x0, y0, x1, y1] : pad_boxes_named(named, inst.rotation)) {
+                    const auto found = inst.pad_nets.find(name);
+                    if (found == inst.pad_nets.end() || found->second.second.empty()) continue;
+                    const InstPadBox entry{inst.ref, found->second.second,
+                                           Box4{x0 + inst.x, y0 + inst.y, x1 + inst.x, y1 + inst.y}};
+                    all_pads.push_back(entry);
+                    if (!is_iso) non_iso_pads[inst.ref].push_back(entry);
+                }
+            }
+        };
+        const auto boxes_overlap = [](const Box4& a, const Box4& b) {
+            return a.x1 > b.x0 && a.x0 < b.x1 && a.y1 > b.y0 && a.y0 < b.y1;
+        };
+        const std::size_t small_pins = static_cast<std::size_t>(iso_bridge_small_part_pins.value);
+        const int passes = static_cast<int>(iso_bridge_passes.value);
+        for (std::size_t ia = 0; ia < iso_parts.size(); ++ia) {
+            for (std::size_t ib = ia + 1; ib < iso_parts.size(); ++ib) {
+                const IsoPart& part_a = iso_parts[ia];
+                const IsoPart& part_b = iso_parts[ib];
+                std::set<std::string> shared_nets;
+                for (const std::string& net : part_a.sig_nets)
+                    if (part_b.sig_nets.count(net) != 0) shared_nets.insert(net);
+                if (shared_nets.empty()) continue;
+                const Box4& ha = part_a.body;
+                const Box4& hb = part_b.body;
+                const bool horiz_ab = ha.x1 < hb.x0;
+                const bool horiz_ba = hb.x1 < ha.x0;
+                const double overlap_y0 = std::max(ha.y0, hb.y0);
+                const double overlap_y1 = std::min(ha.y1, hb.y1);
+                const bool vert_ab = ha.y1 < hb.y0;
+                const bool vert_ba = hb.y1 < ha.y0;
+                const double overlap_x0 = std::max(ha.x0, hb.x0);
+                const double overlap_x1 = std::min(ha.x1, hb.x1);
+                bool is_horiz = false;
+                Box4 corridor{};
+                if ((horiz_ab || horiz_ba) && overlap_y1 > overlap_y0) {
+                    const double gap_x0 = horiz_ab ? ha.x1 : hb.x1;
+                    const double gap_x1 = horiz_ab ? hb.x0 : ha.x0;
+                    if (gap_x1 - gap_x0 > iso_bridge_max_span_mm.value) continue;
+                    is_horiz = true;
+                    corridor = Box4{gap_x0, std::min(ha.y0, hb.y0), gap_x1, std::max(ha.y1, hb.y1)};
+                } else if ((vert_ab || vert_ba) && overlap_x1 > overlap_x0) {
+                    const double gap_y0 = vert_ab ? ha.y1 : hb.y1;
+                    const double gap_y1 = vert_ab ? hb.y0 : ha.y0;
+                    if (gap_y1 - gap_y0 > iso_bridge_max_span_mm.value) continue;
+                    corridor = Box4{std::min(ha.x0, hb.x0), gap_y0, std::max(ha.x1, hb.x1), gap_y1};
+                } else {
+                    continue;
+                }
+                ensure_pads();
+                std::set<std::string> bridge_nets = shared_nets;
+                const auto pad_faces_gap = [&](const Box4& pb, const std::string& ref) {
+                    if (ref == part_a.ref) {
+                        if (is_horiz) return horiz_ab ? (pb.x1 >= ha.x1 - iso_bridge_face_depth_mm.value) : (pb.x0 <= ha.x0 + iso_bridge_face_depth_mm.value);
+                        return vert_ab ? (pb.y1 >= ha.y1 - iso_bridge_face_depth_mm.value) : (pb.y0 <= ha.y0 + iso_bridge_face_depth_mm.value);
+                    }
+                    if (ref == part_b.ref) {
+                        if (is_horiz) return horiz_ab ? (pb.x0 <= hb.x0 + iso_bridge_face_depth_mm.value) : (pb.x1 >= hb.x1 - iso_bridge_face_depth_mm.value);
+                        return vert_ab ? (pb.y0 <= hb.y0 + iso_bridge_face_depth_mm.value) : (pb.y1 >= hb.y1 - iso_bridge_face_depth_mm.value);
+                    }
+                    return false;
+                };
+                for (const InstPadBox& pad : all_pads) {
+                    if (pad.net == "GND") continue;
+                    if (pad_faces_gap(pad.box, pad.ref)) bridge_nets.insert(pad.net);
+                }
+                const Box4 expanded{corridor.x0 - iso_bridge_pad_reach_mm.value, corridor.y0 - iso_bridge_pad_reach_mm.value,
+                                    corridor.x1 + iso_bridge_pad_reach_mm.value, corridor.y1 + iso_bridge_pad_reach_mm.value};
+                const auto inside_expanded = [&](const Box4& pb) {
+                    const double cx = (pb.x0 + pb.x1) / 2.0;
+                    const double cy = (pb.y0 + pb.y1) / 2.0;
+                    return cx >= expanded.x0 && cx <= expanded.x1 && cy >= expanded.y0 && cy <= expanded.y1;
+                };
+                for (int pass = 0; pass < passes; ++pass) {
+                    bool changed = false;
+                    for (const auto& [comp, pads] : non_iso_pads) {
+                        (void)comp;
+                        if (pads.empty() || pads.size() > small_pins) continue;
+                        bool all_in = true;
+                        bool has_bridge = false;
+                        for (const InstPadBox& pad : pads) {
+                            if (!inside_expanded(pad.box)) {
+                                all_in = false;
+                                break;
+                            }
+                            if (bridge_nets.count(pad.net) != 0) has_bridge = true;
+                        }
+                        if (!all_in || !has_bridge) continue;
+                        for (const InstPadBox& pad : pads)
+                            if (pad.net != "GND" && bridge_nets.insert(pad.net).second) changed = true;
+                    }
+                    if (!changed) break;
+                }
+                bool have_keep = false;
+                double keep_lo = 0.0;
+                double keep_hi = 0.0;
+                const auto widen_keep = [&](const Box4& pb) {
+                    const double lo = is_horiz ? pb.y0 : pb.x0;
+                    const double hi = is_horiz ? pb.y1 : pb.x1;
+                    if (!have_keep) {
+                        keep_lo = lo;
+                        keep_hi = hi;
+                        have_keep = true;
+                    } else {
+                        keep_lo = std::min(keep_lo, lo);
+                        keep_hi = std::max(keep_hi, hi);
+                    }
+                };
+                for (const InstPadBox& pad : all_pads) {
+                    if (bridge_nets.count(pad.net) == 0) continue;
+                    if (inside_expanded(pad.box) || pad_faces_gap(pad.box, pad.ref)) widen_keep(pad.box);
+                }
+                if (!have_keep) {
+                    for (const InstPadBox& pad : all_pads) {
+                        if (bridge_nets.count(pad.net) == 0) continue;
+                        if (pad.ref == part_a.ref || pad.ref == part_b.ref) widen_keep(pad.box);
+                    }
+                }
+                if (!have_keep) {
+                    keep_lo = is_horiz ? overlap_y0 : overlap_x0;
+                    keep_hi = is_horiz ? overlap_y1 : overlap_x1;
+                }
+                Box4 bridge_box = corridor;
+                const double clear_mm = iso_bridge_non_iso_clear_mm.value;
+                for (const InstPadBox& pad : all_pads) {
+                    if (bridge_nets.count(pad.net) != 0 || pad.ref == part_a.ref || pad.ref == part_b.ref) continue;
+                    const Box4& pb = pad.box;
+                    const Box4 inflated{pb.x0 - clear_mm, pb.y0 - clear_mm, pb.x1 + clear_mm, pb.y1 + clear_mm};
+                    if (!boxes_overlap(inflated, bridge_box)) continue;
+                    if (is_horiz) {
+                        if (inflated.y1 <= keep_lo) bridge_box.y0 = std::max(bridge_box.y0, inflated.y1);
+                        else if (inflated.y0 >= keep_hi) bridge_box.y1 = std::min(bridge_box.y1, inflated.y0);
+                        else if (pb.y1 <= keep_lo) bridge_box.y0 = std::max(bridge_box.y0, pb.y1);
+                        else if (pb.y0 >= keep_hi) bridge_box.y1 = std::min(bridge_box.y1, pb.y0);
+                    } else {
+                        if (inflated.x1 <= keep_lo) bridge_box.x0 = std::max(bridge_box.x0, inflated.x1);
+                        else if (inflated.x0 >= keep_hi) bridge_box.x1 = std::min(bridge_box.x1, inflated.x0);
+                        else if (pb.x1 <= keep_lo) bridge_box.x0 = std::max(bridge_box.x0, pb.x1);
+                        else if (pb.x0 >= keep_hi) bridge_box.x1 = std::min(bridge_box.x1, pb.x0);
+                    }
+                }
+                if (bridge_box.x1 <= bridge_box.x0 || bridge_box.y1 <= bridge_box.y0) continue;
+                bool safe = true;
+                for (const InstPadBox& pad : all_pads) {
+                    if (bridge_nets.count(pad.net) != 0) continue;
+                    if (boxes_overlap(pad.box, bridge_box)) {
+                        safe = false;
+                        break;
+                    }
+                }
+                if (!safe) continue;
+                const Box4 rounded_box = round_box(bridge_box, 3, counts);
+                if (rounded_box.x1 <= rounded_box.x0 || rounded_box.y1 <= rounded_box.y0) continue;
+                const auto corners = rect_corners_ccw(rounded_box);
+                const std::string front = board_stackup().copper.front().name;
+                const std::string back = board_stackup().copper.back().name;
+                const std::string pair_key = part_a.ref + ":" + part_b.ref;
+                const std::string pair_name = part_a.ref + "_" + part_b.ref;
+                bool emitted_bridge = false;
+                for (const CopperLayer& layer : board_stackup().copper) {
+                    if (layer.role != CopperRole::signal) {
+                        root.push_back(emit_iso_void_zone(
+                            corners,
+                            uid(layer.name == p.ground_layer ? "iso-void-bridge:" + pair_key : "iso-void-bridge:" + pair_key + ":" + layer.name),
+                            "ethernet_isolation_void_bridge_" + pair_name + (layer.name == p.ground_layer ? "" : "_" + layer.name.substr(0, layer.name.find('.'))),
+                            layer.name, p.zone_min_thickness));
+                        emitted_bridge = true;
+                    } else if (layer.name != front && layer.name != back) {
+                        root.push_back(emit_iso_keepout_zone(
+                            corners,
+                            uid("iso-keepout-bridge:" + pair_key + ":" + layer.name),
+                            "ethernet_isolation_keepout_bridge_" + pair_name + "_" + layer.name.substr(0, layer.name.find('.')),
+                            layer.name, p.zone_min_thickness));
+                        emitted_bridge = true;
+                    }
+                }
+                if (!emitted_bridge) {
+                    const std::vector<std::string> outer_names = front == back ? std::vector<std::string>{front} : std::vector<std::string>{front, back};
+                    for (const std::string& layer_name : outer_names)
+                        root.push_back(emit_iso_void_zone(
+                            corners,
+                            uid("iso-void-bridge:" + pair_key + ":" + layer_name),
+                            "ethernet_isolation_void_bridge_" + pair_name + "_" + layer_name.substr(0, layer_name.find('.')),
+                            layer_name, p.zone_min_thickness));
+                }
+            }
+        }
+    }
     auto thermal = thermal_nodes(m, p, uid, result, counts);
     root.insert(root.end(), thermal.zones.begin(), thermal.zones.end());
     if (m.som_core) {

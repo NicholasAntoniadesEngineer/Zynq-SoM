@@ -851,6 +851,33 @@ std::size_t snap_via_centers(World& world, std::vector<State>& states, const std
                         if (!no_acute_vertex(sa, sb, item.first, item, ignore_id, invalid) ||
                             !no_acute_vertex(sb, sa, item.first, item, ignore_id, invalid))
                             return false;
+                        const Item seg_probe{ItemKind::track, audit.net, item.first, item.first, capsule(sa, sb, 0), 0, item.owner, 0, item.sense, 0};
+                        for (const std::size_t oid : world.meeting(seg_probe)) {
+                            if (oid == ignore_id || !world.present(oid)) continue;
+                            const Item& o = world.item(oid);
+                            if (o.kind != ItemKind::track || o.net != audit.net || o.first != item.first || !NetAudit::compatible(item, o) || o.shape.count < 2) continue;
+                            const Point q0 = o.shape.core[0], q1 = o.shape.core[1];
+                            if (q0 == q1) continue;
+                            for (const Point q : {q0, q1}) {
+                                if (q != sa && q != sb && segment_distance(q, sa, sb) == 0.0) {
+                                    if (!no_acute_vertex(q, sa, item.first, item, ignore_id, invalid) ||
+                                        !no_acute_vertex(q, sb, item.first, item, ignore_id, invalid))
+                                        return false;
+                                }
+                            }
+                            for (const auto [pt, other] : std::array<std::pair<Point, Point>, 2>{{{sa, sb}, {sb, sa}}}) {
+                                if (pt != q0 && pt != q1 && segment_distance(pt, q0, q1) == 0.0) {
+                                    if ((cross128(pt, other, q0) != 0 && dot128(pt, other, pt, q0) > 0) ||
+                                        (cross128(pt, other, q1) != 0 && dot128(pt, other, pt, q1) > 0))
+                                        return false;
+                                }
+                            }
+                            const __int128 c1 = cross128(sa, sb, q0), c2 = cross128(sa, sb, q1);
+                            const __int128 c3 = cross128(q0, q1, sa), c4 = cross128(q0, q1, sb);
+                            if (((c1 > 0 && c2 < 0) || (c1 < 0 && c2 > 0)) && ((c3 > 0 && c4 < 0) || (c3 < 0 && c4 > 0))) {
+                                if (dot128(sa, sb, q0, q1) != 0) return false;
+                            }
+                        }
                         for (std::size_t sj = si + 1; sj < segs.size(); ++sj) {
                             const auto [qa, qb] = segs[sj];
                             if ((sa == qa && sb == qb) || (sa == qb && sb == qa)) return false;

@@ -1,5 +1,7 @@
+#include "schgen/json.hpp"
 #include "schgen/route_ampacity.hpp"
 #include "schgen/route_board.hpp"
+#include "schgen/route_bridge.hpp"
 #include "schgen/route_check.hpp"
 #include "schgen/route_escape.hpp"
 #include "schgen/route_guard.hpp"
@@ -8,6 +10,7 @@
 #include "schgen/route_power.hpp"
 #include "schgen/route_ready.hpp"
 #include "schgen/route_run.hpp"
+#include "schgen/sexpr.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -5240,6 +5243,192 @@ void pair_breakout_foldback_recovery_and_guided_fallback() {
     }
 }
 
+void isolation_bridge_corridor_moat_synthesized() {
+    using namespace fixture;
+    const std::string pcb_text = R"((kicad_pcb
+      (layers
+        (0 "F.Cu" signal)
+        (1 "In1.Cu" power)
+        (2 "In2.Cu" signal)
+        (3 "In3.Cu" signal)
+        (4 "In4.Cu" power)
+        (31 "B.Cu" signal)
+        (44 "Edge.Cuts" user))
+      (setup
+        (stackup
+          (layer "F.Cu" (thickness 0.035))
+          (layer "dielectric 1" (thickness 0.1))
+          (layer "In1.Cu" (thickness 0.0175))
+          (layer "dielectric 2" (thickness 0.2))
+          (layer "In2.Cu" (thickness 0.0175))
+          (layer "dielectric 3" (thickness 0.2))
+          (layer "In3.Cu" (thickness 0.0175))
+          (layer "dielectric 4" (thickness 0.2))
+          (layer "In4.Cu" (thickness 0.0175))
+          (layer "dielectric 5" (thickness 0.1))
+          (layer "B.Cu" (thickness 0.035))))
+      (net 0 "")
+      (net 1 "GND")
+      (net 2 "ETH_LINE_P")
+      (net 3 "ETH_LINE_N")
+      (net 4 "MCT1")
+      (net 5 "BS_COMMON")
+      (net 6 "CHASSIS_GND")
+      (net 7 "PWR_5V")
+      (gr_rect (start 0 0) (end 60 50) (layer "Edge.Cuts"))
+      (zone (net 1) (net_name "GND") (layers "In1.Cu" "In4.Cu") (priority 0)
+        (connect_pads (clearance 0.2)) (min_thickness 0.2)
+        (fill (thermal_gap 0.3) (thermal_bridge_width 0.3))
+        (polygon (pts (xy 0.5 0.5) (xy 59.5 0.5) (xy 59.5 49.5) (xy 0.5 49.5))))
+      (zone (net 0) (net_name "") (layers "In1.Cu" "In4.Cu") (name "ethernet_isolation_void_T1")
+        (keepout (tracks allowed) (vias allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+        (polygon (pts (xy 14 19) (xy 26 19) (xy 26 31) (xy 14 31))))
+      (zone (net 0) (net_name "") (layers "In2.Cu" "In3.Cu") (name "ethernet_isolation_keepout_T1_In2")
+        (keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+        (polygon (pts (xy 15 20) (xy 25 20) (xy 25 30) (xy 15 30))))
+      (zone (net 0) (net_name "") (layers "In1.Cu" "In4.Cu") (name "ethernet_isolation_void_J1")
+        (keepout (tracks allowed) (vias allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+        (polygon (pts (xy 29 17) (xy 41 17) (xy 41 33) (xy 29 33))))
+      (zone (net 0) (net_name "") (layers "In2.Cu" "In3.Cu") (name "ethernet_isolation_keepout_J1_In2")
+        (keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
+        (polygon (pts (xy 30 18) (xy 40 18) (xy 40 32) (xy 30 32))))
+      (footprint "Iso:Mag" (layer "F.Cu") (at 20 25)
+        (property "Reference" "T1")
+        (pad "1" smd rect (at 4 -1) (size 0.8 0.6) (layers "F.Cu" "F.Mask") (net 2 "ETH_LINE_P"))
+        (pad "2" smd rect (at 4 1) (size 0.8 0.6) (layers "F.Cu" "F.Mask") (net 3 "ETH_LINE_N"))
+        (pad "3" smd rect (at 4 -3) (size 0.8 0.6) (layers "F.Cu" "F.Mask") (net 4 "MCT1")))
+      (footprint "Iso:Jack" (layer "F.Cu") (at 35 25)
+        (property "Reference" "J1")
+        (pad "1" thru_hole circle (at -4 -1) (size 1.2 1.2) (drill 0.8) (layers "*.Cu" "*.Mask") (net 2 "ETH_LINE_P"))
+        (pad "2" thru_hole circle (at -4 1) (size 1.2 1.2) (drill 0.8) (layers "*.Cu" "*.Mask") (net 3 "ETH_LINE_N"))
+        (pad "3" thru_hole circle (at -2 -5) (size 1.4 1.4) (drill 1.0) (layers "*.Cu" "*.Mask") (net 6 "CHASSIS_GND")))
+      (footprint "R_0603" (layer "F.Cu") (at 27.5 21.5)
+        (property "Reference" "R1")
+        (pad "1" smd rect (at -0.8 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net 4 "MCT1"))
+        (pad "2" smd rect (at 0.8 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net 5 "BS_COMMON")))
+      (footprint "C_0603" (layer "F.Cu") (at 27.5 19.5)
+        (property "Reference" "C1")
+        (pad "1" smd rect (at -0.8 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net 5 "BS_COMMON"))
+        (pad "2" smd rect (at 0.8 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net 6 "CHASSIS_GND")))
+      (footprint "Conn" (layer "B.Cu") (at 10 25)
+        (property "Reference" "U1")
+        (pad "1" smd rect (at 0 0) (size 1.0 1.0) (layers "B.Cu" "B.Mask") (net 7 "PWR_5V"))
+        (pad "2" thru_hole circle (at 0 -4) (size 1.2 1.2) (drill 0.6) (layers "*.Cu" "*.Mask") (net 1 "GND")))
+      (footprint "Conn" (layer "B.Cu") (at 46 25)
+        (property "Reference" "U2")
+        (pad "1" smd rect (at 0 0) (size 1.0 1.0) (layers "B.Cu" "B.Mask") (net 7 "PWR_5V")))
+    ))";
+    const std::string pro_text = R"({
+      "board": {"design_settings": {"rules": {"min_copper_edge_clearance": 0.3, "min_hole_clearance": 0.2, "min_hole_to_hole": 0.4, "min_track_width": 0.1}}},
+      "net_settings": {"classes": [{"name": "Default", "track_width": 0.15, "clearance": 0.15, "via_diameter": 0.45, "via_drill": 0.3}]}
+    })";
+    const Board board = board_from_pcb(schgen::sexpr_loads(pcb_text), schgen::parse_json_text(pro_text));
+    const World world(board);
+    const auto has_ko = [&](const std::string& owner) {
+        return std::any_of(board.fixed.begin(), board.fixed.end(),
+                           [&](const Item& it) { return it.kind == ItemKind::keepout && it.owner == owner; });
+    };
+    for (const char* layer_name : {"F.Cu", "In2.Cu", "In3.Cu", "B.Cu"}) {
+        const std::string owner = std::string("ethernet_isolation_bridge_J1_T1_") + layer_name;
+        require(has_ko(owner), "missing synthesized isolation bridge keepout " + owner);
+        require(board.iso_allows(owner, 1), owner + " must allow shared ETH_LINE_P");
+        require(board.iso_allows(owner, 2), owner + " must allow shared ETH_LINE_N");
+        require(board.iso_allows(owner, 3), owner + " must allow facing MCT1");
+        require(board.iso_allows(owner, 4), owner + " must allow corridor BS_COMMON");
+        require(board.iso_allows(owner, 5), owner + " must allow corridor CHASSIS_GND");
+        require(!board.iso_allows(owner, 6), owner + " must block non-isolated PWR_5V");
+    }
+    const Point cross_a{24 * unit, 24 * unit};
+    const Point cross_b{31 * unit, 24 * unit};
+    const Point bridge_a{25 * unit + 500000, 24 * unit};
+    const Point bridge_b{30 * unit - 500000, 24 * unit};
+    for (const std::size_t layer : {std::size_t{0}, std::size_t{2}, std::size_t{3}, std::size_t{5}}) {
+        require(world.conflict(track(board, 6, layer, bridge_a, bridge_b)).has_value(),
+                "non-isolated PWR_5V trace must be blocked across bridge corridor on layer " + std::to_string(layer));
+    }
+    require(!world.conflict(track(board, 1, 0, cross_a, cross_b)).has_value(),
+            "shared ETH_LINE_P trace must be allowed across bridge corridor on F.Cu");
+    require(!world.conflict(track(board, 1, 5, bridge_a, bridge_b)).has_value(),
+            "shared ETH_LINE_P trace must be allowed across bridge corridor on B.Cu");
+
+    {
+        World route_world(board);
+        RunSetup setup;
+        setup.search.pitch = search_pitch;
+        const RunReport run = route_all(route_world, setup);
+        require(run.complete(), "isolation bridge board must route completely: " + run.summary(board));
+        const std::vector<Item> routed = route_world.routed();
+        const CheckReport check = verify(board, routed);
+        require(check.ok(), "isolation bridge board must pass verify cleanly: " + fault_summary(check));
+        const auto bridge_it = std::find_if(board.fixed.begin(), board.fixed.end(), [](const Item& it) {
+            return it.kind == ItemKind::keepout && it.owner == "ethernet_isolation_bridge_J1_T1_B.Cu";
+        });
+        require(bridge_it != board.fixed.end(), "B.Cu isolation bridge keepout must exist");
+        const Box bridge_check = bridge_it->shape.bound();
+        require(bridge_check.x0 == 25 * unit && bridge_check.x1 == 30 * unit &&
+                bridge_check.y0 == 18 * unit && bridge_check.y1 == 32 * unit,
+                "isolation bridge moat box must span the full facing corridor");
+        for (const Item& it : routed) {
+            if (it.net != 6) continue;
+            const Box b = it.shape.bound();
+            require(b.x1 <= bridge_check.x0 || b.x0 >= bridge_check.x1 || b.y1 <= bridge_check.y0 || b.y0 >= bridge_check.y1,
+                    "routed PWR_5V copper must detour around the isolation bridge moat");
+        }
+    }
+
+    {
+        const int gnd = 0, pwr = 1, sig = 2;
+        Board acute_board = make_six_layer_board(gnd, pwr);
+        acute_board.nets = {{"GND", 1}, {"PWR", 1}, {"SIG_T", 0}};
+        const Point p_a{5 * unit, 8 * unit};
+        const Point p_b{15 * unit, 8 * unit};
+        const Point p_v{10 * unit, 8 * unit};
+        const Point p_u3{5 * unit, 10 * unit};
+        const Point p_knee{5 * unit, 8130000};
+        const Point p_near{9850000, 8110000};
+        acute_board.fixed.push_back(rect_pad(sig, p_a, pad_half, pad_half, "U1.1", 0));
+        acute_board.fixed.push_back(rect_pad(sig, p_b, pad_half, pad_half, "U2.1", 0));
+        acute_board.fixed.push_back(rect_pad(sig, p_u3, pad_half, pad_half, "U3.1", 0));
+        acute_board.fixed.push_back(rect_pad(gnd, {2 * unit, 2 * unit}, pad_half, pad_half, "J0.1", 0));
+        acute_board.fixed.push_back(rect_pad(pwr, {2 * unit, 14 * unit}, pad_half, pad_half, "J0.2", 0));
+        acute_board.validate();
+
+        World acute_world(acute_board);
+        acute_world.add(track(acute_board, sig, 0, p_a, p_b));
+        acute_world.add(via(acute_board, sig, p_v));
+        acute_world.add(track(acute_board, sig, 0, p_u3, p_knee));
+        acute_world.add(track(acute_board, sig, 0, p_knee, p_near));
+        RunSetup setup;
+        setup.resume = true;
+        setup.tidy = false;
+        setup.search.pitch = search_pitch;
+        const RunReport run = route_all(acute_world, setup);
+        require(run.complete(), "interior-T acute guard test board must complete: " + run.summary(acute_board));
+        const std::vector<Item> routed = acute_world.routed();
+        const CheckReport check = verify(acute_board, routed);
+        require(check.ok(), "interior-T acute guard test board must pass verify: " + fault_summary(check));
+        for (const Item& it : routed) {
+            if (it.kind != ItemKind::track || it.net != sig || it.first != 0 || it.shape.count < 2) continue;
+            const Point q0 = it.shape.core[0], q1 = it.shape.core[1];
+            if ((q0 == p_a && q1 == p_b) || (q0 == p_b && q1 == p_a)) continue;
+            for (const auto [pt, other] : std::array<std::pair<Point, Point>, 2>{{{q0, q1}, {q1, q0}}}) {
+                if (pt.y == p_a.y && pt.x > p_a.x && pt.x < p_b.x) {
+                    const __int128 c_a = static_cast<__int128>(other.x - pt.x) * (p_a.y - pt.y) -
+                                         static_cast<__int128>(other.y - pt.y) * (p_a.x - pt.x);
+                    const __int128 d_a = static_cast<__int128>(other.x - pt.x) * (p_a.x - pt.x) +
+                                         static_cast<__int128>(other.y - pt.y) * (p_a.y - pt.y);
+                    const __int128 d_b = static_cast<__int128>(other.x - pt.x) * (p_b.x - pt.x) +
+                                         static_cast<__int128>(other.y - pt.y) * (p_b.y - pt.y);
+                    require(!(c_a != 0 && (d_a > 0 || d_b > 0)),
+                            "close_butt_joints must not snap an endpoint onto a segment interior at an acute angle: (" +
+                            std::to_string(q0.x) + "," + std::to_string(q0.y) + ")->(" +
+                            std::to_string(q1.x) + "," + std::to_string(q1.y) + ")");
+                }
+            }
+        }
+    }
+}
+
 }
 
 int main() {
@@ -5317,6 +5506,7 @@ int main() {
         stitch_split_rails_avoids_crowded_exits_and_sense_targets();
         blockers_of_prioritizes_planned_copper_over_low_id_pads();
         pair_breakout_foldback_recovery_and_guided_fallback();
+        isolation_bridge_corridor_moat_synthesized();
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
         return 1;
