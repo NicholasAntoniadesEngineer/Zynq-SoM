@@ -77,11 +77,11 @@ som_decoupling: OK
 stm32_buttons: OK
   interface (4): +3V3_SC, GND, STM32_BOOT0, USER_BTN1
 stm32_debug_io: OK
-  interface (14): +3V3_SC, GND, STM32_NRST, LED_PASS, LED_FAIL, LED_HB, LED_USR1, LED_USR2, LED_USR3, STM32_GPIO6, STM32_GPIO5, STM32_I2C2_SCL, STM32_I2C2_SDA, ESC_PWR_EN
+  interface (18): +3V3_SC, GND, STM32_NRST, LED_PASS, LED_FAIL, LED_HB, LED_USR1, LED_USR2, LED_USR3, STM32_GPIO6, STM32_GPIO5, STM32_I2C2_SCL, STM32_I2C2_SDA, ESC_PWR_EN, HDR_UART_TX, HDR_UART_RX, HDR_GPIO1, HDR_GPIO2
 stm32_h7_clock: OK
   interface (3): GND, HSE_OSC_IN, HSE_OSC_OUT
 stm32_h7_mcu: OK
-  interface (48): +3V3_SC, GND, STM32_NRST, STM32_BOOT0, USER_BTN1, LED_PASS, LED_FAIL, LED_HB, LED_USR1, LED_USR2, LED_USR3, STM32_GPIO6, STM32_GPIO5, ADC_VIN, ADC_3V3, ADC_1V8, ADC_VCCO13, ADC_VCCO33, ADC_VCCO34, ADC_VCCO35, LOAD_EN, STM32_RAIL_EN_5V0, STM32_RAIL_EN_3V3, STM32_RAIL_EN_1V8, ESC_FAULT_N, ESC_PWR_EN, STM32_I2C2_SCL, STM32_I2C2_SDA, FAN_PWM, FAN_TACH, ESC_PWM0, ESC_PWM1, ESC_PWM2, ESC_PWM3, ESC_PWM4, ESC_PWM5, ESC_PWM6, ESC_PWM7, ZYNQ_PS_UART0_TX, ZYNQ_PS_UART0_RX, STM32_USB_D_N, STM32_USB_D_P, CAN_RX, CAN_TX, HSE_OSC_IN, HSE_OSC_OUT, STM32_VCAP1, STM32_VCAP2
+  interface (67): +3V3_SC, GND, STM32_NRST, STM32_BOOT0, USER_BTN1, LED_PASS, LED_FAIL, LED_HB, LED_USR1, LED_USR2, LED_USR3, STM32_GPIO6, STM32_GPIO5, ADC_VIN, ADC_3V3, ADC_1V8, ADC_VCCO13, ADC_VCCO33, ADC_VCCO34, ADC_VCCO35, LOAD_EN, STM32_RAIL_EN_5V0, STM32_RAIL_EN_3V3, STM32_RAIL_EN_1V8, ESC_FAULT_N, ESC_PWR_EN, STM32_I2C2_SCL, STM32_I2C2_SDA, FAN_PWM, FAN_TACH, ESC_PWM0, ESC_PWM1, ESC_PWM2, ESC_PWM3, ESC_PWM4, ESC_PWM5, ESC_PWM6, ESC_PWM7, ZYNQ_PS_UART0_TX, ZYNQ_PS_UART0_RX, STM32_USB_D_N, STM32_USB_D_P, CAN_RX, CAN_TX, HSE_OSC_IN, HSE_OSC_OUT, STM32_VCAP1, STM32_VCAP2, SC_INT_N, WATCHDOG_KICK, WATCHDOG_RST_N, ESC_BUF_OE_N, PL_BTN0, VBUS_OUT_EN, HDR_GPIO1, HDR_GPIO2, ESC_VBAT_SENSE, ESC_IMON, ESC_IDLE_SEL, STM32_GPIO7, STM32_GPIO8, PUDC_34, ZYNQ_PS_UART0_CTS_N, ZYNQ_PS_UART0_RTS_N, ESC_TLM_RX, HDR_UART_TX, HDR_UART_RX
 stm32_power_load: OK
   interface (5): +VIN, +5V_SOM, +3V3_SC, GND, LOAD_EN
 stm32_power_or: OK
@@ -174,9 +174,9 @@ CC GATE [som_j3]: PASS (77 declared nets, 77 geometry components — agree)
 CC GATE [stm32_buttons.1]: PASS (3 declared nets, 3 geometry components — agree)
 CC GATE [stm32_buttons.2]: PASS (3 declared nets, 3 geometry components — agree)
 CC GATE [stm32_buttons.3]: PASS (2 declared nets, 2 geometry components — agree)
-CC GATE [stm32_debug_io]: PASS (24 declared nets, 25 geometry components — agree)
+CC GATE [stm32_debug_io]: PASS (28 declared nets, 29 geometry components — agree)
 CC GATE [stm32_h7_clock]: PASS (3 declared nets, 5 geometry components — agree)
-CC GATE [stm32_h7_mcu]: PASS (48 declared nets, 120 geometry components — agree)
+CC GATE [stm32_h7_mcu]: PASS (67 declared nets, 120 geometry components — agree)
 CC GATE [stm32_power_load]: PASS (8 declared nets, 9 geometry components — agree)
 CC GATE [stm32_power_or]: PASS (11 declared nets, 11 geometry components — agree)
 CC GATE [stm32_rail_sense.1]: PASS (17 declared nets, 17 geometry components — agree)
@@ -194,7 +194,7 @@ alias map (rails only, exact, enumerated):
   carrier '+USB_VBUS' == SoM 'USB_VBUS'  (P0 REBIND, not a spelling alias — wave3_function_map.md P0)
   (identity rails +3V3 / +1V8 / GND need no entry; signals are never aliased)
 
-bound ports (276):
+bound ports (299):
   som_j1:STM32_USB_D_P [usb_hs_pair] -> sheet stm32_h7_mcu:STM32_USB_D_P; sheet stm32_usb_port:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
   som_j1:USB_ID -> SoM USB_ID (J1.20)
   som_j1:STM32_USB_D_N [usb_hs_pair] -> sheet stm32_h7_mcu:STM32_USB_D_N; sheet stm32_usb_port:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
@@ -205,9 +205,9 @@ bound ports (276):
   som_j1:STM32_RAIL_EN_5V0 -> sheet stm32_h7_mcu:STM32_RAIL_EN_5V0
   som_j1:STM32_RAIL_EN_3V3 -> sheet stm32_h7_mcu:STM32_RAIL_EN_3V3
   som_j1:ZYNQ_PS_MIO8\VM1 -> SoM ZYNQ_PS_MIO8\VM1 (J1.36)
-  som_j1:VBUS_OUT_EN -> sheet stm32_debug_io:VBUS_OUT_EN; SoM VBUS_OUT_EN (J1.38)
+  som_j1:VBUS_OUT_EN -> sheet stm32_debug_io:VBUS_OUT_EN; sheet stm32_h7_mcu:VBUS_OUT_EN; SoM VBUS_OUT_EN (J1.38)
   som_j1:ZYNQ_PS_MIO7/VM0 -> SoM ZYNQ_PS_MIO7/VM0 (J1.40)
-  som_j1:STM32_GPIO4 -> SoM STM32_GPIO4 (J1.41)
+  som_j1:SC_INT_N -> sheet stm32_h7_mcu:SC_INT_N
   som_j1:ZYNQ_PS_UART0_RX -> sheet stm32_h7_mcu:ZYNQ_PS_UART0_RX
   som_j1:STM32_RAIL_EN_1V8 -> sheet stm32_h7_mcu:STM32_RAIL_EN_1V8
   som_j1:STM32_GPIO6 -> sheet stm32_debug_io:STM32_GPIO6; sheet stm32_h7_mcu:STM32_GPIO6; SoM STM32_GPIO6 (J1.45)
@@ -218,10 +218,10 @@ bound ports (276):
   som_j1:ZYNQ_PS_MIO0 -> SoM ZYNQ_PS_MIO0 (J1.50)
   som_j1:ZYNQ_PS_MIO9 -> SoM ZYNQ_PS_MIO9 (J1.52)
   som_j1:STM32_GPIO5 -> sheet stm32_debug_io:STM32_GPIO5; sheet stm32_h7_mcu:STM32_GPIO5; SoM STM32_GPIO5 (J1.53)
-  som_j1:STM32_GPIO8 -> SoM STM32_GPIO8 (J1.54)
+  som_j1:STM32_GPIO8 -> sheet stm32_h7_mcu:STM32_GPIO8; SoM STM32_GPIO8 (J1.54)
   som_j1:STM32_I2C2_SCL -> sheet stm32_debug_io:STM32_I2C2_SCL; sheet stm32_h7_mcu:STM32_I2C2_SCL
   som_j1:STM32_BOOT0 -> sheet stm32_buttons:STM32_BOOT0; sheet stm32_h7_mcu:STM32_BOOT0; SoM STM32_BOOT0 (J1.57)
-  som_j1:STM32_GPIO7 -> SoM STM32_GPIO7 (J1.59)
+  som_j1:STM32_GPIO7 -> sheet stm32_h7_mcu:STM32_GPIO7; SoM STM32_GPIO7 (J1.59)
   som_j1:SDIO_D1 [sd_bus] -> SoM SDIO_D1 (J1.61)
   som_j1:ZYNQ_TCK -> SoM ZYNQ_TCK (J1.64)
   som_j1:SDIO_D0 [sd_bus] -> SoM SDIO_D0 (J1.65)
@@ -232,7 +232,7 @@ bound ports (276):
   som_j1:ZYNQ_TDI -> SoM ZYNQ_TDI (J1.70)
   som_j1:SDIO_D3 [sd_bus] -> SoM SDIO_D3 (J1.71)
   som_j1:SDIO_D2 [sd_bus] -> SoM SDIO_D2 (J1.73)
-  som_j1:IO_L1_P_35 -> SoM IO_L1_P_35 (J1.74)
+  som_j1:ESC_VBAT_SENSE -> sheet stm32_h7_mcu:ESC_VBAT_SENSE
   som_j1:IO_L6_VREF_N_35 -> SoM IO_L6_VREF_N_35 (J1.76)
   som_j1:ETH_PHY_MDI3_N [diff_pair] -> SoM ETH_PHY_MDI3_N (J1.77)
   som_j1:IO_L6_P_35 -> SoM IO_L6_P_35 (J1.78)
@@ -246,17 +246,17 @@ bound ports (276):
   som_j1:ETH_PHY_MDI1_N [diff_pair] -> SoM ETH_PHY_MDI1_N (J1.89)
   som_j1:IO_L5_P_35 -> SoM IO_L5_P_35 (J1.90)
   som_j1:ETH_PHY_MDI1_P [diff_pair] -> SoM ETH_PHY_MDI1_P (J1.91)
-  som_j1:IO_L1_N_35 -> SoM IO_L1_N_35 (J1.92)
+  som_j1:ESC_IMON -> sheet stm32_h7_mcu:ESC_IMON
   som_j1:ETH_LED2 -> SoM ETH_LED2 (J1.94)
   som_j1:ETH_PHY_MDI0_N [diff_pair] -> SoM ETH_PHY_MDI0_N (J1.95)
   som_j1:ETH_PHY_MDI0_P [diff_pair] -> SoM ETH_PHY_MDI0_P (J1.97)
   som_j1:ETH_LED1 -> SoM ETH_LED1 (J1.98)
   som_j1:IO_L2_N_35 -> SoM IO_L2_N_35 (J1.100)
   som_j2:IO_L24_N_13 -> SoM IO_L24_N_13 (J2.7)
-  som_j2:IO_L18_N_13 -> SoM IO_L18_N_13 (J2.8)
+  som_j2:ZYNQ_PS_UART0_RTS_N -> sheet stm32_h7_mcu:ZYNQ_PS_UART0_RTS_N
   som_j2:IO_L15_P_13 -> SoM IO_L15_P_13 (J2.9)
   som_j2:IO_L24_P_13 -> SoM IO_L24_P_13 (J2.10)
-  som_j2:IO_L18_P_13 -> SoM IO_L18_P_13 (J2.11)
+  som_j2:ZYNQ_PS_UART0_CTS_N -> sheet stm32_h7_mcu:ZYNQ_PS_UART0_CTS_N
   som_j2:IO_L19_P_13 -> SoM IO_L19_P_13 (J2.12)
   som_j2:IO_L21_P_13 -> SoM IO_L21_P_13 (J2.13)
   som_j2:IO_L2_N_13 -> SoM IO_L2_N_13 (J2.14)
@@ -292,7 +292,7 @@ bound ports (276):
   som_j2:IO_L19_VREF_N_33 -> SoM IO_L19_VREF_N_33 (J2.52)
   som_j2:IO_L10_P_13 -> SoM IO_L10_P_13 (J2.53)
   som_j2:CAN_RX -> sheet stm32_h7_mcu:CAN_RX
-  som_j2:IO_L1P_13 -> SoM IO_L1P_13 (J2.57)
+  som_j2:ESC_BUF_OE_N -> sheet stm32_h7_mcu:ESC_BUF_OE_N
   som_j2:IO_L8_P_13 -> SoM IO_L8_P_13 (J2.58)
   som_j2:FAN_PWM -> sheet stm32_h7_mcu:FAN_PWM
   som_j2:IO_L8_N_13 -> SoM IO_L8_N_13 (J2.60)
@@ -310,15 +310,15 @@ bound ports (276):
   som_j2:IO_L24_N_33 -> SoM IO_L24_N_33 (J2.74)
   som_j2:CAN_TX -> sheet stm32_h7_mcu:CAN_TX
   som_j2:IO_L18_P_33 -> SoM IO_L18_P_33 (J2.78)
-  som_j2:IO_25_33 -> SoM IO_25_33 (J2.79)
+  som_j2:PL_BTN0 -> sheet stm32_h7_mcu:PL_BTN0
   som_j2:IO_L18_N_33 -> SoM IO_L18_N_33 (J2.80)
   som_j2:ESC_PWM0 -> sheet stm32_h7_mcu:ESC_PWM0
   som_j2:IO_L17_P_33 -> SoM IO_L17_P_33 (J2.82)
   som_j2:ESC_PWM1 -> sheet stm32_h7_mcu:ESC_PWM1
   som_j2:IO_L17_N_33 -> SoM IO_L17_N_33 (J2.84)
-  som_j2:IO_L16_N_33 -> SoM IO_L16_N_33 (J2.87)
+  som_j2:ESC_IDLE_SEL -> sheet stm32_h7_mcu:ESC_IDLE_SEL
   som_j2:IO_L12_MRCC_N_33 -> SoM IO_L12_MRCC_N_33 (J2.88)
-  som_j2:IO_L6_P_33 -> SoM IO_L6_P_33 (J2.89)
+  som_j2:ESC_TLM_RX -> sheet stm32_h7_mcu:ESC_TLM_RX
   som_j2:IO_L12_MRCC_P_33 -> SoM IO_L12_MRCC_P_33 (J2.90)
   som_j2:ESC_PWM3 -> sheet stm32_h7_mcu:ESC_PWM3
   som_j2:IO_L10_P_33 -> SoM IO_L10_P_33 (J2.92)
@@ -350,7 +350,7 @@ bound ports (276):
   som_j3:IO_L17_N_35 -> SoM IO_L17_N_35 (J3.35)
   som_j3:IO_L5_N_34 -> SoM IO_L5_N_34 (J3.36)
   som_j3:IO_L17_P_35 -> SoM IO_L17_P_35 (J3.37)
-  som_j3:IO_L3P_PUDC_34 -> SoM IO_L3P_PUDC_34 (J3.39)
+  som_j3:PUDC_34 -> sheet stm32_h7_mcu:PUDC_34
   som_j3:IO_L7_N_34 -> SoM IO_L7_N_34 (J3.40)
   som_j3:IO_L4_N_34 -> SoM IO_L4_N_34 (J3.41)
   som_j3:IO_L22_P_35 -> SoM IO_L22_P_35 (J3.42)
@@ -396,8 +396,8 @@ bound ports (276):
   som_j3:ESC_PWM6 -> sheet stm32_h7_mcu:ESC_PWM6
   som_j3:ESC_PWM5 -> sheet stm32_h7_mcu:ESC_PWM5
   som_j3:ESC_PWM7 -> sheet stm32_h7_mcu:ESC_PWM7
-  som_j3:IO_L4_N_33 -> SoM IO_L4_N_33 (J3.96)
-  som_j3:IO_L4_P_33 -> SoM IO_L4_P_33 (J3.98)
+  som_j3:WATCHDOG_KICK -> sheet stm32_h7_mcu:WATCHDOG_KICK
+  som_j3:WATCHDOG_RST_N -> sheet stm32_h7_mcu:WATCHDOG_RST_N
   stm32_buttons:STM32_BOOT0 -> sheet som_j1:STM32_BOOT0; sheet stm32_h7_mcu:STM32_BOOT0; SoM STM32_BOOT0 (J1.57)
   stm32_buttons:USER_BTN1 -> sheet stm32_h7_mcu:USER_BTN1
   stm32_debug_io:STM32_NRST -> sheet som_j1:STM32_NRST; sheet stm32_h7_mcu:STM32_NRST; SoM STM32_NRST (J1.47)
@@ -412,9 +412,13 @@ bound ports (276):
   stm32_debug_io:STM32_I2C2_SCL [i2c] -> sheet som_j1:STM32_I2C2_SCL; sheet stm32_h7_mcu:STM32_I2C2_SCL
   stm32_debug_io:STM32_I2C2_SDA [i2c] -> sheet som_j1:STM32_I2C2_SDA; sheet stm32_h7_mcu:STM32_I2C2_SDA
   stm32_debug_io:ESC_PWR_EN -> sheet som_j2:ESC_PWR_EN; sheet stm32_h7_mcu:ESC_PWR_EN
+  stm32_debug_io:HDR_UART_TX -> sheet stm32_h7_mcu:HDR_UART_TX
+  stm32_debug_io:HDR_UART_RX -> sheet stm32_h7_mcu:HDR_UART_RX
+  stm32_debug_io:HDR_GPIO1 -> sheet stm32_h7_mcu:HDR_GPIO1
+  stm32_debug_io:HDR_GPIO2 -> sheet stm32_h7_mcu:HDR_GPIO2
   stm32_debug_io:SDIO_CLK [sd_bus] -> sheet som_j1:SDIO_CLK; SoM SDIO_CLK (J1.67)
   stm32_debug_io:SDIO_CMD [sd_bus] -> sheet som_j1:SDIO_CMD; SoM SDIO_CMD (J1.69)
-  stm32_debug_io:VBUS_OUT_EN -> sheet som_j1:VBUS_OUT_EN; SoM VBUS_OUT_EN (J1.38)
+  stm32_debug_io:VBUS_OUT_EN -> sheet som_j1:VBUS_OUT_EN; sheet stm32_h7_mcu:VBUS_OUT_EN; SoM VBUS_OUT_EN (J1.38)
   stm32_h7_clock:HSE_OSC_IN -> sheet stm32_h7_mcu:HSE_OSC_IN
   stm32_h7_clock:HSE_OSC_OUT -> sheet stm32_h7_mcu:HSE_OSC_OUT
   stm32_h7_mcu:HSE_OSC_IN -> sheet stm32_h7_clock:HSE_OSC_IN
@@ -461,6 +465,25 @@ bound ports (276):
   stm32_h7_mcu:STM32_USB_D_P [usb_hs_pair] -> sheet som_j1:STM32_USB_D_P; sheet stm32_usb_port:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
   stm32_h7_mcu:CAN_RX -> sheet som_j2:CAN_RX
   stm32_h7_mcu:CAN_TX -> sheet som_j2:CAN_TX
+  stm32_h7_mcu:SC_INT_N -> sheet som_j1:SC_INT_N
+  stm32_h7_mcu:WATCHDOG_KICK -> sheet som_j3:WATCHDOG_KICK
+  stm32_h7_mcu:WATCHDOG_RST_N -> sheet som_j3:WATCHDOG_RST_N
+  stm32_h7_mcu:ESC_BUF_OE_N -> sheet som_j2:ESC_BUF_OE_N
+  stm32_h7_mcu:PL_BTN0 -> sheet som_j2:PL_BTN0
+  stm32_h7_mcu:VBUS_OUT_EN -> sheet som_j1:VBUS_OUT_EN; sheet stm32_debug_io:VBUS_OUT_EN; SoM VBUS_OUT_EN (J1.38)
+  stm32_h7_mcu:HDR_GPIO1 -> sheet stm32_debug_io:HDR_GPIO1
+  stm32_h7_mcu:HDR_GPIO2 -> sheet stm32_debug_io:HDR_GPIO2
+  stm32_h7_mcu:ESC_VBAT_SENSE -> sheet som_j1:ESC_VBAT_SENSE
+  stm32_h7_mcu:ESC_IMON -> sheet som_j1:ESC_IMON
+  stm32_h7_mcu:ESC_IDLE_SEL -> sheet som_j2:ESC_IDLE_SEL
+  stm32_h7_mcu:STM32_GPIO7 -> sheet som_j1:STM32_GPIO7; SoM STM32_GPIO7 (J1.59)
+  stm32_h7_mcu:STM32_GPIO8 -> sheet som_j1:STM32_GPIO8; SoM STM32_GPIO8 (J1.54)
+  stm32_h7_mcu:PUDC_34 -> sheet som_j3:PUDC_34
+  stm32_h7_mcu:ZYNQ_PS_UART0_CTS_N -> sheet som_j2:ZYNQ_PS_UART0_CTS_N
+  stm32_h7_mcu:ZYNQ_PS_UART0_RTS_N -> sheet som_j2:ZYNQ_PS_UART0_RTS_N
+  stm32_h7_mcu:ESC_TLM_RX -> sheet som_j2:ESC_TLM_RX
+  stm32_h7_mcu:HDR_UART_TX -> sheet stm32_debug_io:HDR_UART_TX
+  stm32_h7_mcu:HDR_UART_RX -> sheet stm32_debug_io:HDR_UART_RX
   stm32_power_load:LOAD_EN -> sheet stm32_h7_mcu:LOAD_EN
   stm32_rail_sense:ADC_VIN -> sheet stm32_h7_mcu:ADC_VIN
   stm32_rail_sense:ADC_3V3 -> sheet stm32_h7_mcu:ADC_3V3
@@ -510,7 +533,10 @@ board netlist gate
   ok   port 'ADC_VIN': 1 net, 4 pins across 2 sheet(s) [stm32_h7_mcu, stm32_rail_sense.1]
   ok   port 'CAN_RX': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
   ok   port 'CAN_TX': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
+  ok   port 'ESC_BUF_OE_N': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
   ok   port 'ESC_FAULT_N': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
+  ok   port 'ESC_IDLE_SEL': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
+  ok   port 'ESC_IMON': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_h7_mcu]
   ok   port 'ESC_PWM0': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
   ok   port 'ESC_PWM1': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
   ok   port 'ESC_PWM2': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
@@ -520,6 +546,8 @@ board netlist gate
   ok   port 'ESC_PWM6': 1 net, 2 pins across 2 sheet(s) [som_j3, stm32_h7_mcu]
   ok   port 'ESC_PWM7': 1 net, 2 pins across 2 sheet(s) [som_j3, stm32_h7_mcu]
   ok   port 'ESC_PWR_EN': 1 net, 3 pins across 3 sheet(s) [som_j2, stm32_debug_io, stm32_h7_mcu]
+  ok   port 'ESC_TLM_RX': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
+  ok   port 'ESC_VBAT_SENSE': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_h7_mcu]
   ok   port 'ETH_LED1': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'ETH_LED2': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'ETH_PHY_MDI0_N': 1 net, 1 pins across 1 sheet(s) [som_j1]
@@ -532,11 +560,14 @@ board netlist gate
   ok   port 'ETH_PHY_MDI3_P': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'FAN_PWM': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
   ok   port 'FAN_TACH': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
+  ok   port 'HDR_GPIO1': 1 net, 2 pins across 2 sheet(s) [stm32_debug_io, stm32_h7_mcu]
+  ok   port 'HDR_GPIO2': 1 net, 2 pins across 2 sheet(s) [stm32_debug_io, stm32_h7_mcu]
+  ok   port 'HDR_UART_RX': 1 net, 2 pins across 2 sheet(s) [stm32_debug_io, stm32_h7_mcu]
+  ok   port 'HDR_UART_TX': 1 net, 2 pins across 2 sheet(s) [stm32_debug_io, stm32_h7_mcu]
   ok   port 'HSE_OSC_IN': 1 net, 3 pins across 2 sheet(s) [stm32_h7_clock, stm32_h7_mcu]
   ok   port 'HSE_OSC_OUT': 1 net, 3 pins across 2 sheet(s) [stm32_h7_clock, stm32_h7_mcu]
   ok   port 'IO_0_35': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'IO_25_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
-  ok   port 'IO_25_33': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L10_N_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L10_N_33': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L10_N_34': 1 net, 1 pins across 1 sheet(s) [som_j3]
@@ -577,7 +608,6 @@ board netlist gate
   ok   port 'IO_L15_DQS_P_35': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L15_P_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L16_N_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
-  ok   port 'IO_L16_N_33': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L16_N_34': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L16_N_35': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L16_P_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
@@ -591,11 +621,9 @@ board netlist gate
   ok   port 'IO_L17_P_33': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L17_P_34': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L17_P_35': 1 net, 1 pins across 1 sheet(s) [som_j3]
-  ok   port 'IO_L18_N_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L18_N_33': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L18_N_34': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L18_N_35': 1 net, 1 pins across 1 sheet(s) [som_j3]
-  ok   port 'IO_L18_P_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L18_P_33': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L18_P_35': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L19_N_VREF_35': 1 net, 1 pins across 1 sheet(s) [som_j3]
@@ -603,11 +631,8 @@ board netlist gate
   ok   port 'IO_L19_P_33': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L19_P_35': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L19_VREF_N_33': 1 net, 1 pins across 1 sheet(s) [som_j2]
-  ok   port 'IO_L1P_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L1_N_33': 1 net, 1 pins across 1 sheet(s) [som_j3]
-  ok   port 'IO_L1_N_35': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'IO_L1_P_33': 1 net, 1 pins across 1 sheet(s) [som_j3]
-  ok   port 'IO_L1_P_35': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'IO_L20_N_34': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L20_N_35': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L20_P_34': 1 net, 1 pins across 1 sheet(s) [som_j3]
@@ -642,15 +667,12 @@ board netlist gate
   ok   port 'IO_L2_N_33': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L2_N_35': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'IO_L2_P_33': 1 net, 1 pins across 1 sheet(s) [som_j3]
-  ok   port 'IO_L3P_PUDC_34': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L3_N_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L3_P_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L4_N_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
-  ok   port 'IO_L4_N_33': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L4_N_34': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L4_N_35': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'IO_L4_P_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
-  ok   port 'IO_L4_P_33': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L4_P_35': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'IO_L5P_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L5_N_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
@@ -660,7 +682,6 @@ board netlist gate
   ok   port 'IO_L5_P_35': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'IO_L6_N_VREF_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L6_P_13': 1 net, 1 pins across 1 sheet(s) [som_j2]
-  ok   port 'IO_L6_P_33': 1 net, 1 pins across 1 sheet(s) [som_j2]
   ok   port 'IO_L6_P_35': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'IO_L6_VREF_N_34': 1 net, 1 pins across 1 sheet(s) [som_j3]
   ok   port 'IO_L6_VREF_N_35': 1 net, 1 pins across 1 sheet(s) [som_j1]
@@ -683,6 +704,9 @@ board netlist gate
   ok   port 'LED_USR2': 1 net, 2 pins across 2 sheet(s) [stm32_debug_io, stm32_h7_mcu]
   ok   port 'LED_USR3': 1 net, 2 pins across 2 sheet(s) [stm32_debug_io, stm32_h7_mcu]
   ok   port 'LOAD_EN': 1 net, 4 pins across 2 sheet(s) [stm32_h7_mcu, stm32_power_load]
+  ok   port 'PL_BTN0': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
+  ok   port 'PUDC_34': 1 net, 2 pins across 2 sheet(s) [som_j3, stm32_h7_mcu]
+  ok   port 'SC_INT_N': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_h7_mcu]
   ok   port 'SDIO_CLK': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_debug_io]
   ok   port 'SDIO_CMD': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_debug_io]
   ok   port 'SDIO_D0': 1 net, 1 pins across 1 sheet(s) [som_j1]
@@ -690,13 +714,12 @@ board netlist gate
   ok   port 'SDIO_D2': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'SDIO_D3': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'STM32_BOOT0': 1 net, 4 pins across 4 sheet(s) [som_j1, stm32_buttons.1, stm32_buttons.2, stm32_h7_mcu]
-  ok   port 'STM32_GPIO4': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'STM32_GPIO5': 1 net, 3 pins across 3 sheet(s) [som_j1, stm32_debug_io, stm32_h7_mcu]
   ok   port 'STM32_GPIO6': 1 net, 3 pins across 3 sheet(s) [som_j1, stm32_debug_io, stm32_h7_mcu]
-  ok   port 'STM32_GPIO7': 1 net, 1 pins across 1 sheet(s) [som_j1]
-  ok   port 'STM32_GPIO8': 1 net, 1 pins across 1 sheet(s) [som_j1]
-  ok   port 'STM32_I2C2_SCL': 1 net, 4 pins across 3 sheet(s) [som_j1, stm32_debug_io, stm32_h7_mcu]
-  ok   port 'STM32_I2C2_SDA': 1 net, 4 pins across 3 sheet(s) [som_j1, stm32_debug_io, stm32_h7_mcu]
+  ok   port 'STM32_GPIO7': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_h7_mcu]
+  ok   port 'STM32_GPIO8': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_h7_mcu]
+  ok   port 'STM32_I2C2_SCL': 1 net, 5 pins across 3 sheet(s) [som_j1, stm32_debug_io, stm32_h7_mcu]
+  ok   port 'STM32_I2C2_SDA': 1 net, 5 pins across 3 sheet(s) [som_j1, stm32_debug_io, stm32_h7_mcu]
   ok   port 'STM32_NRST': 1 net, 6 pins across 3 sheet(s) [som_j1, stm32_debug_io, stm32_h7_mcu]
   ok   port 'STM32_RAIL_EN_1V8': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_h7_mcu]
   ok   port 'STM32_RAIL_EN_3V3': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_h7_mcu]
@@ -711,12 +734,16 @@ board netlist gate
   ok   port 'USB_D-': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'USB_ID': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'USER_BTN1': 1 net, 4 pins across 4 sheet(s) [stm32_buttons.1, stm32_buttons.2, stm32_buttons.3, stm32_h7_mcu]
-  ok   port 'VBUS_OUT_EN': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_debug_io]
+  ok   port 'VBUS_OUT_EN': 1 net, 3 pins across 3 sheet(s) [som_j1, stm32_debug_io, stm32_h7_mcu]
+  ok   port 'WATCHDOG_KICK': 1 net, 2 pins across 2 sheet(s) [som_j3, stm32_h7_mcu]
+  ok   port 'WATCHDOG_RST_N': 1 net, 2 pins across 2 sheet(s) [som_j3, stm32_h7_mcu]
   ok   port 'ZYNQ_PS_MIO0': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'ZYNQ_PS_MIO12': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'ZYNQ_PS_MIO7/VM0': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'ZYNQ_PS_MIO8\\VM1': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   port 'ZYNQ_PS_MIO9': 1 net, 1 pins across 1 sheet(s) [som_j1]
+  ok   port 'ZYNQ_PS_UART0_CTS_N': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
+  ok   port 'ZYNQ_PS_UART0_RTS_N': 1 net, 2 pins across 2 sheet(s) [som_j2, stm32_h7_mcu]
   ok   port 'ZYNQ_PS_UART0_RX': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_h7_mcu]
   ok   port 'ZYNQ_PS_UART0_TX': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_h7_mcu]
   ok   port 'ZYNQ_TCK': 1 net, 1 pins across 1 sheet(s) [som_j1]
@@ -725,7 +752,7 @@ board netlist gate
   ok   port 'ZYNQ_TMS': 1 net, 1 pins across 1 sheet(s) [som_j1]
   ok   rail '+1V8': 1 net, 6 pins across 3 sheet(s) [som_j1, stm32_rail_sense.1, stm32_rail_sense.2]
   ok   rail '+3V3': 1 net, 7 pins across 2 sheet(s) [som_j1, stm32_rail_sense.1]
-  ok   rail '+3V3_SC': 1 net, 33 pins across 4 sheet(s) [stm32_buttons.2, stm32_debug_io, stm32_h7_mcu, stm32_power_load]
+  ok   rail '+3V3_SC': 1 net, 34 pins across 4 sheet(s) [stm32_buttons.2, stm32_debug_io, stm32_h7_mcu, stm32_power_load]
   ok   rail '+3V3_SC_EXT': 1 net, 2 pins across 2 sheet(s) [som_j1, stm32_debug_io]
   ok   rail '+3V3_VCCO13': 1 net, 5 pins across 2 sheet(s) [som_j2, stm32_rail_sense.1]
   ok   rail '+3V3_VCCO33': 1 net, 5 pins across 2 sheet(s) [som_j2, stm32_rail_sense.1]
@@ -735,12 +762,12 @@ board netlist gate
   ok   rail '+USBC_VBUS': 1 net, 10 pins across 2 sheet(s) [stm32_power_or, stm32_usb_port]
   ok   rail '+USB_VBUS': 1 net, 7 pins across 2 sheet(s) [som_j1, stm32_power_or]
   ok   rail '+VIN': 1 net, 12 pins across 3 sheet(s) [stm32_power_load, stm32_power_or, stm32_rail_sense.1]
-  ok   rail 'GND': 1 net, 136 pins across 13 sheet(s) [som_j1, som_j2, som_j3, stm32_buttons.1, stm32_buttons.3, stm32_debug_io, stm32_h7_clock, stm32_h7_mcu, stm32_power_load, stm32_power_or, stm32_rail_sense.1, stm32_rail_sense.2, stm32_usb_port]
-  (info) undriven-input PORT check: 1 input-bearing PORT nets examined (49 expect-deferred)
+  ok   rail 'GND': 1 net, 137 pins across 13 sheet(s) [som_j1, som_j2, som_j3, stm32_buttons.1, stm32_buttons.3, stm32_debug_io, stm32_h7_clock, stm32_h7_mcu, stm32_power_load, stm32_power_or, stm32_rail_sense.1, stm32_rail_sense.2, stm32_usb_port]
+  (info) undriven-input PORT check: 1 input-bearing PORT nets examined (67 expect-deferred)
 BOARD GATE: PASS — every linked net merged across sheets
   (info) root ERC errors: 0
 root_erc: PASS (advisory) — root ERC informational; see board.erc.rpt
-bom_footprints: PASS — 25 line items; missing footprints: ; missing LCSC (advisory): 
+bom_footprints: PASS — 26 line items; missing footprints: ; missing LCSC (advisory): 
 power_tree: PASS — schgen power-tree budget gate
 ================================================================
 
@@ -873,7 +900,7 @@ rules (model-only, pin FUNCTION inferred by NAME):
   STRAP no config-input pin floats on a passive-only undriven net
   EP    every exposed/thermal pad is netted to a GROUND net (never nc/floating, never a non-GND net)
 
-checked: 4 IC supply pins, 2 i2c nets, 1 reset nets, 0 config pins, 0 exposed pads
+checked: 4 IC supply pins, 2 i2c nets, 2 reset nets, 0 config pins, 0 exposed pads
 
 DECAP — missing decoupling (0):
   (none)
@@ -890,10 +917,11 @@ STRAP — floating control input (0):
 EP — exposed pad not on GND (0):
   (none)
 
-waivers — author-declared, verbatim (1):
+waivers — author-declared, verbatim (2):
   RESET STM32_NRST (on som_j1): internal-pull whitelist (part provides its own pull; external RC optional)
+  RESET WATCHDOG_RST_N (on som_j3): Carrier TPS3823 RESET# is a push-pull supervisor OUTPUT sampled by STM32 PE4 as a bring-up event input (not a POR line): no pull or RC cap needed on the daughter board
 
-DESIGN RULES: PASS (0 findings, 1 waived)
+DESIGN RULES: PASS (0 findings, 2 waived)
 part_rules: PASS — schgen per-part rule engine (ratings vs netlist usage)
 ==============================================================================
 
@@ -901,7 +929,7 @@ enforced: CAP_VOLTAGE (MLCC 2x / C0G 1.5x / elec 1.5x rail), IC_VIN (abs-max >= 
 enforced: FUSE_CURRENT (power-tree current into its downstream rail <= i_max x continuous x re-rating at 50 C ambient), FUSE_VOLTAGE (rating >= highest rail on its pins).
 17 part-checks evaluated; ratings from schgen/ratings.py (LCSC-keyed).
 
-UNSPEC — reported, NOT failing (21):
+UNSPEC — reported, NOT failing (22):
   ? som_j1:J1 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
   ? som_j2:J2 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
   ? som_j3:J3 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
@@ -909,6 +937,7 @@ UNSPEC — reported, NOT failing (21):
   ? stm32_buttons:SW2 (BOOT0, LCSC C318878) — no ratings row
   ? stm32_buttons:SW3 (USER, LCSC C318878) — no ratings row
   ? stm32_debug_io:C22 (100n) — cap rail unresolved
+  ? stm32_debug_io:J2 (HDR_2X4_254_SMD, LCSC C192300) — no ratings row
   ? stm32_debug_io:SW1 (NRST, LCSC C318878) — no ratings row
   ? stm32_h7_clock:C20 (16p) — cap rail unresolved
   ? stm32_h7_clock:C21 (16p) — cap rail unresolved
@@ -926,13 +955,14 @@ UNSPEC — reported, NOT failing (21):
 
 errors: none
 
-PART RULES: PASS (17 checks, 0 findings, 21 unspeced, 0 waived)
+PART RULES: PASS (17 checks, 0 findings, 22 unspeced, 0 waived)
 bom_values: PASS — bom value gate (LCSC actual value == declared value)
 ============================================================
 catalog: 116 LCSC codes; 63 inline-passive checks
 mismatches: none
 
-UNVERIFIED — reported, NOT failing (6):
+UNVERIFIED — reported, NOT failing (7):
+  stm32_debug_io:J2 'HDR_2X4_254_SMD' LCSC C192300 (not in catalog)
   stm32_power_or:Q1 'Si2318CDS-T1-GE3' LCSC C14498 (not in catalog)
   stm32_power_or:Q2 'Si2318CDS-T1-GE3' LCSC C14498 (not in catalog)
   stm32_power_or:Q3 'Si2318CDS-T1-GE3' LCSC C14498 (not in catalog)
@@ -942,23 +972,18 @@ UNVERIFIED — reported, NOT failing (6):
 footprint_pads: PASS — footprint pad-coverage gate (every symbol pin NUMBER has a footprint PAD)
 ================================================================
 STATUS: HARD-FAIL (any symbol pin with no footprint pad fails the board) — the ethernet:T1 25/26 open that motivated it is fixed
-112 parts with a resolved footprint checked
+113 parts with a resolved footprint checked
 violations: none
 pin_completeness: PASS (advisory) — pin completeness gate (every multi-pin IC pin is NETTED or explicit NC)
 ================================================================
 STATUS: REPORT-FIRST (does NOT fail the board yet; promotes to HARD-FAIL once the NC allowlist is fully blessed)
-92 multi-pin parts checked; 78 author-declared NC pins
+93 multi-pin parts checked; 59 author-declared NC pins
 silent floats: none
 
-NC ALLOWLIST — 0 blessed [seed], 78 to bless [new]:
+NC ALLOWLIST — 0 blessed [seed], 59 to bless [new]:
   [new]  stm32_debug_io:J1.6 (TC2030-IDC-NL Pin_6)
   [new]  stm32_h7_clock:Y1.2 (8MHz NC)
   [new]  stm32_h7_clock:Y1.4 (8MHz NC)
-  [new]  stm32_h7_mcu:U1.1 (STM32H743ZIT6 PE2)
-  [new]  stm32_h7_mcu:U1.2 (STM32H743ZIT6 PE3)
-  [new]  stm32_h7_mcu:U1.3 (STM32H743ZIT6 PE4)
-  [new]  stm32_h7_mcu:U1.4 (STM32H743ZIT6 PE5)
-  [new]  stm32_h7_mcu:U1.5 (STM32H743ZIT6 PE6)
   [new]  stm32_h7_mcu:U1.8 (STM32H743ZIT6 PC14-OSC32_IN)
   [new]  stm32_h7_mcu:U1.9 (STM32H743ZIT6 PC15-OSC32_OUT)
   [new]  stm32_h7_mcu:U1.10 (STM32H743ZIT6 PF0)
@@ -967,28 +992,17 @@ NC ALLOWLIST — 0 blessed [seed], 78 to bless [new]:
   [new]  stm32_h7_mcu:U1.13 (STM32H743ZIT6 PF3)
   [new]  stm32_h7_mcu:U1.14 (STM32H743ZIT6 PF4)
   [new]  stm32_h7_mcu:U1.15 (STM32H743ZIT6 PF5)
-  [new]  stm32_h7_mcu:U1.18 (STM32H743ZIT6 PF6)
   [new]  stm32_h7_mcu:U1.19 (STM32H743ZIT6 PF7)
-  [new]  stm32_h7_mcu:U1.20 (STM32H743ZIT6 PF8)
-  [new]  stm32_h7_mcu:U1.21 (STM32H743ZIT6 PF9)
   [new]  stm32_h7_mcu:U1.22 (STM32H743ZIT6 PF10)
-  [new]  stm32_h7_mcu:U1.26 (STM32H743ZIT6 PC0)
-  [new]  stm32_h7_mcu:U1.27 (STM32H743ZIT6 PC1)
   [new]  stm32_h7_mcu:U1.28 (STM32H743ZIT6 PC2_C)
   [new]  stm32_h7_mcu:U1.29 (STM32H743ZIT6 PC3_C)
   [new]  stm32_h7_mcu:U1.44 (STM32H743ZIT6 PC4)
   [new]  stm32_h7_mcu:U1.45 (STM32H743ZIT6 PC5)
-  [new]  stm32_h7_mcu:U1.54 (STM32H743ZIT6 PF14)
-  [new]  stm32_h7_mcu:U1.55 (STM32H743ZIT6 PF15)
-  [new]  stm32_h7_mcu:U1.56 (STM32H743ZIT6 PG0)
-  [new]  stm32_h7_mcu:U1.57 (STM32H743ZIT6 PG1)
   [new]  stm32_h7_mcu:U1.73 (STM32H743ZIT6 PB12)
   [new]  stm32_h7_mcu:U1.74 (STM32H743ZIT6 PB13)
   [new]  stm32_h7_mcu:U1.75 (STM32H743ZIT6 PB14)
   [new]  stm32_h7_mcu:U1.76 (STM32H743ZIT6 PB15)
   [new]  stm32_h7_mcu:U1.79 (STM32H743ZIT6 PD10)
-  [new]  stm32_h7_mcu:U1.80 (STM32H743ZIT6 PD11)
-  [new]  stm32_h7_mcu:U1.81 (STM32H743ZIT6 PD12)
   [new]  stm32_h7_mcu:U1.82 (STM32H743ZIT6 PD13)
   [new]  stm32_h7_mcu:U1.85 (STM32H743ZIT6 PD14)
   [new]  stm32_h7_mcu:U1.86 (STM32H743ZIT6 PD15)
@@ -1002,13 +1016,10 @@ NC ALLOWLIST — 0 blessed [seed], 78 to bless [new]:
   [new]  stm32_h7_mcu:U1.100 (STM32H743ZIT6 PA8)
   [new]  stm32_h7_mcu:U1.110 (STM32H743ZIT6 PA15)
   [new]  stm32_h7_mcu:U1.111 (STM32H743ZIT6 PC10)
-  [new]  stm32_h7_mcu:U1.112 (STM32H743ZIT6 PC11)
   [new]  stm32_h7_mcu:U1.113 (STM32H743ZIT6 PC12)
   [new]  stm32_h7_mcu:U1.116 (STM32H743ZIT6 PD2)
   [new]  stm32_h7_mcu:U1.117 (STM32H743ZIT6 PD3)
   [new]  stm32_h7_mcu:U1.118 (STM32H743ZIT6 PD4)
-  [new]  stm32_h7_mcu:U1.119 (STM32H743ZIT6 PD5)
-  [new]  stm32_h7_mcu:U1.122 (STM32H743ZIT6 PD6)
   [new]  stm32_h7_mcu:U1.123 (STM32H743ZIT6 PD7)
   [new]  stm32_h7_mcu:U1.124 (STM32H743ZIT6 PG9)
   [new]  stm32_h7_mcu:U1.125 (STM32H743ZIT6 PG10)
@@ -1067,15 +1078,15 @@ power_sequence: PASS — power sequence published
 model3d: PASS — 3D model coverage gate (custom footprints reference a stock KiCad 3D model that EXISTS on disk)
 ========================================================================
 STATUS: SOFT — gaps are reported, never fail the board (some bespoke parts have no faithful stock body)
-80/80 custom footprints have a resolving 3D model
+81/81 custom footprints have a resolving 3D model
 unmatched: none — every custom footprint has a model
 i2c_bus_map: PASS — 1 devices on 1 buses; 0 bridged lines; 2 pull-ups
 module_pin_map: PASS — 300 pins on 3 connectors; 0 without a board net
-connector_pinout: PASS — 16 pins on 1 connectors; 2 unconnected; 1 protecting parts shown
-assembly_codes: PASS — 23 BOM lines, 23 codes, facts rows read from 2026-11-22T17:01:22Z; no failures
-bom_ratings: PASS — 25 lines; 17 checks of 17 evaluated; 0 failing of 0 findings; 6 unrated
+connector_pinout: PASS — 24 pins on 2 connectors; 2 unconnected; 1 protecting parts shown
+assembly_codes: PASS — 24 BOM lines, 24 codes, facts rows read from 2026-11-22T17:01:22Z; no failures
+bom_ratings: PASS — 26 lines; 17 checks of 17 evaluated; 0 failing of 0 findings; 7 unrated
 native_policy: PASS — NATIVE BOARD POLICY: PROVIDERS COMPLETE — 92 declarations, 0 missing providers; source audit still required
-power_layer: PASS — POWER SEEDS: kept power seed 0, the first of the 4 asked for whose plane is wide enough everywhere, whose rails left to tracks are laid and whose board is route ready (1 tried)
+power_layer: PASS — POWER SEEDS: kept power seed 1, the first of the 4 asked for whose plane is wide enough everywhere, whose rails left to tracks are laid and whose board is route ready (2 tried)
   power seed 0 is the reference planner; a power seed above 0 draws the order the rails are laid and settled in (A9), the order they are given a power layer and offered another (A10), the growth of the sharing charge (A11) and how much dearer a tight cell is (A12), each a SplitMix64 draw of the power seed and the axis; seeds are tried from 0 up and the first plane wide enough everywhere, whose rails left to tracks are laid on it and whose board is then route ready, is kept; else the one with the least copper missing, one whose rails are laid and route ready before one that is not, the lower seed on a tie
   constant splitmix_gamma = 11400714819323198485: SplitMix64 increment (Steele, Lea, Flood 2014, the golden-ratio odd constant)
   constant splitmix_first = 13787848793156543929: SplitMix64 first finaliser multiplier (Stafford variant 13)
@@ -1090,20 +1101,21 @@ power_layer: PASS — POWER SEEDS: kept power seed 0, the first of the 4 asked f
   constant press_spread = 1.500: a power seed above 0 draws the growth of the sharing charge between the reference growth divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from four thirds to three, every draw still growing the charge each round
   constant pinch_spread = 4.000: a power seed above 0 draws how much dearer a tight cell is between the reference ratio divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from two, where a rail squeezes through a tight place unless the wide way is under twice as long, to thirty-two, where it goes round almost any tight place
 power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready
-0 | 2.000 | 8.000 | 0.000 | wide enough everywhere | laid | ready (kept)
+0 | 2.000 | 8.000 | 0.000 | wide enough everywhere | laid | NOT READY: 1 findings: TP7012.1 on VBUS_OUT_EN shut in by track planned sense track on +VIN, track planned sense track on +USBC_VBUS, via planned sense track on +USBC_VBUS; a pin shut in by planned copper needs exit room beside it in the layout
+1 | 1.351 | 10.088 | 0.000 | wide enough everywhere | laid | ready (kept)
 PLANNED RAIL COPPER: the tracks and vias of the rails off the power layer, with their sense tracks, then the sense tracks of every other net, each taken on its own track to the pad it senses at, laid by the router on the planned board of the kept power seed with its pours and pin drops in place, before any other net, the rails needing the widest track first, each track as wide as its current needs; the router keeps this copper as it is, and the route check finds no fault in it, open nets aside, that the bare planned board does not have
-  +USBC_VBUS: 1 of 1 sense tracks, its other connections left to the router, 2.2 mm of track, 0 vias
-  +USB_VBUS: 1 of 1 sense tracks, its other connections left to the router, 2.2 mm of track, 0 vias
-  +VIN: 3 of 3 sense tracks, its other connections left to the router, 29.8 mm of track, 0 vias
-  +5V_SOM: 1 of 1 sense tracks, its other connections left to the router, 21.5 mm of track, 0 vias
-POWER LAYER In3.Cu: 3 rails in 3 regions over 1932.1 mm2 (92.0% of the board)
-  53 of 66 rail pins over their own copper; cells two rails wanted, round by round: 286 68 46 46 80 46 56 12 0
+  +USB_VBUS: 1 of 1 sense tracks, its other connections left to the router, 3.0 mm of track, 0 vias
+  +VIN: 3 of 3 sense tracks, its other connections left to the router, 76.3 mm of track, 0 vias
+  +USBC_VBUS: 1 of 1 sense tracks, its other connections left to the router, 32.9 mm of track, 2 vias
+  +5V_SOM: 1 of 1 sense tracks, its other connections left to the router, 40.2 mm of track, 2 vias
+POWER LAYER In3.Cu: 3 rails in 3 regions over 1906.8 mm2 (90.8% of the board)
+  58 of 67 rail pins over their own copper; cells two rails wanted, round by round: 354 146 154 143 104 90 76 179 186 170 105 47 47 47 51 17 17 21 17 17 21 17 17 17
   each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, against the width its current needs
-  +VIN: 137.9 mm2 in 1 regions, 4 of 12 pins over its copper; up to 0.159 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: D2001.2 Q6001.3 Q6003.3 R2001.1 TP6002.1; copper kept clear of the sense pins: U6001.4 U6002.4 U6003.4
-  +5V_SOM: 376.3 mm2 in 1 regions, 20 of 21 pins over its copper; up to 0.629 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U6003.6
-  +3V3_SC: 1417.9 mm2 in 1 regions, 29 of 33 pins over its copper; up to 0.151 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C1002.1 C1003.1 TP1001.1 U1001.5
+  +5V_SOM: 266.7 mm2 in 1 regions, 20 of 21 pins over its copper; up to 0.629 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U6003.6
+  +3V3_SC: 1209.8 mm2 in 1 regions, 29 of 34 pins over its copper; up to 0.151 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C1002.1 C1003.1 D1001.2 TP1001.1 U1001.5
+  +VIN: 430.4 mm2 in 1 regions, 9 of 12 pins over its copper; up to 0.159 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U6001.4 U6002.4 U6003.4
 ROUTE READINESS OF THE KEPT POWER SEED, with its pours, pin drops and rail copper in place: ROUTE READY: PASS
-RAIL PIN CURRENTS, from the power tree (170 pins)
+RAIL PIN CURRENTS, from the power tree (172 pins)
   +1V8, 0.002 A in all
     draws 0.002 A: sheet stm32_rail_sense, shared equally by 2 pads of 2 parts
     feeds 0.002 A: J9001 (the one connector on a rail no regulator feeds), over 3 pads
@@ -1113,7 +1125,7 @@ RAIL PIN CURRENTS, from the power tree (170 pins)
   +3V3_SC, 0.151 A in all
     feeds 0.151 A: U1001 (regulator output), over 1 pads
     draws 0.001 A: sheet stm32_buttons, shared equally by 2 pads of 2 parts
-    draws 0.013 A: sheet stm32_debug_io, shared equally by 4 pads of 4 parts
+    draws 0.013 A: sheet stm32_debug_io, shared equally by 5 pads of 5 parts
     draws 0.135 A: sheet stm32_h7_mcu, shared equally by 16 pads of 1 parts
     draws 0.002 A: sheet stm32_power_load, shared equally by 1 pads of 1 parts
     reconciled feeder quantization drift: 0.151 A -> 0.151 A
@@ -1159,6 +1171,7 @@ RAIL PIN CURRENTS, from the power tree (170 pins)
     returns 0.002 A: J11003, over 21 pads
     returns 0.160 A: J5001, over 6 pads
     returns 0.003 A: J7001, over 1 pads
+    returns 0.003 A: J7002, over 1 pads
     returns 0.797 A: J9001, over 20 pads
     returns 0.000 A: U1001, over 1 pads
     returns 0.135 A: U3001, over 10 pads
@@ -1174,62 +1187,67 @@ RAIL PIN CURRENTS, from the power tree (170 pins)
     U6003.6 senses +5V_SOM at Q6003.2
     U6003.4 senses +VIN at Q6003.3
 
-pcb: PASS — 115 footprints; deferred: 
+pcb: PASS — 116 footprints; deferred: 
 placement_requirements: PASS — NOT APPLICABLE: stm32_bringup_som lists no owned group (board.json owned_groups is empty), so it has no reviewed ownership declaration to check. No qualitative placement approval implied.
-pcb_drc: PASS — 0 non-unrouted errors; 315 unrouted (expected); 
+pcb_drc: PASS — 0 non-unrouted errors; 337 unrouted (expected); 
 route_ready: PASS — ROUTE READY verdict reached when the power plan accepted this exact board text, with this project and route setup; the board was not judged again
 ROUTE READY: what can be known of the planned, unrouted board before it is routed; A and B fail the board, C and D are figures
 A. differential pairs whose two pins in a row of crowded pins are not neighbours: 0, of which 0 fail the board, being in different rows or with more than 1 pin between them, so the pair cannot leave the part coupled
-B. pin groups the router must join that have no way out at the narrowest track to another pad of their net (or, on a plane net, to a via to the plane), searched with no lane closed once the exit stubs and coupled pairs are laid, as the router has them before it lays any other net: 0 of 392 searched in 0.2 s
+B. pin groups the router must join that have no way out at the narrowest track to another pad of their net (or, on a plane net, to a via to the plane), searched with no lane closed once the exit stubs and coupled pairs are laid, as the router has them before it lays any other net: 0 of 432 searched in 2.8 s
   pin groups with a way out only across the exit lane the router keeps in front of another pin's stub until that pin is routed (lanes of coupled pairs open), reported and not failed: 0
   not settled within the search budget either way: 0
-C. pairs coupled by the pairs stage alone: 1 of 2 in 10.2 s; global plan overuse left 73.8 track widths and via sites; most crowded cells: F.Cu at 30.4, 46.0 (6.0 over), F.Cu at 46.0, 28.0 (3.2 over), F.Cu at 47.2, 28.0 (3.2 over), F.Cu at 59.2, 34.0 (3.0 over), F.Cu at 30.4, 47.2 (3.0 over), F.Cu at 47.2, 46.0 (2.9 over), B.Cu at 58.0, 62.8 (2.4 over), B.Cu at 58.0, 64.0 (1.9 over), F.Cu at 68.8, 42.4 (1.5 over), F.Cu at 67.6, 43.6 (1.5 over), B.Cu at 44.8, 28.0 (1.5 over), B.Cu at 46.0, 29.2 (1.5 over)
-D. nets off their plane with stated current: each branch of the shortest tree between their current-carrying pins, times the track the current through that branch needs on outer copper (IPC-2221; the current through a branch is the sum of the pin currents on one side of it), against the 2100.000 mm2 of the board's bounding box: 8 nets, 0.493 mm2 in all, 0.02 % of the board
-  +USBC_VBUS: 0.160 A, 0.024 mm widest track, 21.715 mm between 5 pins, 0.319 mm2 charged branch by branch, 0.02 % of the board
-  +USB_VBUS: 0.160 A, 0.024 mm widest track, 11.772 mm between 3 pins, 0.171 mm2 charged branch by branch, 0.01 % of the board
-  +3V3: 0.005 A, 0.000 mm widest track, 13.564 mm between 6 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
-  +3V3_VCCO33: 0.001 A, 0.000 mm widest track, 22.644 mm between 4 pins, 0.000 mm2 charged branch by branch, 0.00 % of the board
-  +3V3_VCCO34: 0.001 A, 0.000 mm widest track, 19.105 mm between 3 pins, 0.000 mm2 charged branch by branch, 0.00 % of the board
-  +3V3_VCCO13: 0.001 A, 0.000 mm widest track, 20.776 mm between 4 pins, 0.000 mm2 charged branch by branch, 0.00 % of the board
-  +1V8: 0.002 A, 0.000 mm widest track, 11.708 mm between 5 pins, 0.000 mm2 charged branch by branch, 0.00 % of the board
-  +3V3_VCCO35: 0.001 A, 0.000 mm widest track, 17.394 mm between 4 pins, 0.000 mm2 charged branch by branch, 0.00 % of the board
+C. pairs coupled by the pairs stage alone: 1 of 2 in 9.2 s; global plan overuse left 98.4 track widths and via sites; most crowded cells: F.Cu at 65.2, 26.8 (4.6 over), F.Cu at 61.6, 56.8 (3.4 over), F.Cu at 71.2, 49.6 (3.0 over), F.Cu at 47.2, 43.6 (2.9 over), F.Cu at 62.8, 58.0 (2.8 over), F.Cu at 65.2, 29.2 (2.4 over), B.Cu at 49.6, 64.0 (2.4 over), B.Cu at 48.4, 28.0 (2.2 over), F.Cu at 31.6, 46.0 (2.0 over), F.Cu at 47.2, 40.0 (1.9 over), F.Cu at 68.8, 46.0 (1.9 over), F.Cu at 68.8, 50.8 (1.9 over)
+D. nets off their plane with stated current: each branch of the shortest tree between their current-carrying pins, times the track the current through that branch needs on outer copper (IPC-2221; the current through a branch is the sum of the pin currents on one side of it), against the 2100.000 mm2 of the board's bounding box: 8 nets, 0.796 mm2 in all, 0.04 % of the board
+  +USBC_VBUS: 0.160 A, 0.024 mm widest track, 56.396 mm between 5 pins, 0.569 mm2 charged branch by branch, 0.03 % of the board
+  +USB_VBUS: 0.160 A, 0.024 mm widest track, 13.965 mm between 3 pins, 0.215 mm2 charged branch by branch, 0.01 % of the board
+  +3V3: 0.005 A, 0.000 mm widest track, 37.858 mm between 6 pins, 0.006 mm2 charged branch by branch, 0.00 % of the board
+  +1V8: 0.002 A, 0.000 mm widest track, 33.911 mm between 5 pins, 0.002 mm2 charged branch by branch, 0.00 % of the board
+  +3V3_VCCO34: 0.001 A, 0.000 mm widest track, 44.948 mm between 3 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
+  +3V3_VCCO35: 0.001 A, 0.000 mm widest track, 46.291 mm between 4 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
+  +3V3_VCCO33: 0.001 A, 0.000 mm widest track, 40.290 mm between 4 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
+  +3V3_VCCO13: 0.001 A, 0.000 mm widest track, 19.761 mm between 4 pins, 0.000 mm2 charged branch by branch, 0.00 % of the board
 ROUTE READY: PASS
 
 routing: PASS — ROUTING: COMPLETE; KiCad on the routed board with its pours filled: 0 errors, 0 unconnected
-route: 6 copper layers (3 planes), 257 nets in 6 classes, 115 footprints, 711 pads, 44 tracks and 11 vias already on the board, 0 keep-outs
+route: 6 copper layers (3 planes), 261 nets in 6 classes, 116 footprints, 719 pads, 75 tracks and 15 vias already on the board, 0 keep-outs
   approximated: J5001.A1B12 (custom pad inscribed rectangle with non-polygon primitives guarded)
   approximated: J5001.B1A12 (custom pad inscribed rectangle with non-polygon primitives guarded)
   approximated: J5001.B4A9 (custom pad inscribed rectangle with non-polygon primitives guarded)
   approximated: J5001.A4B9 (custom pad inscribed rectangle with non-polygon primitives guarded)
-ROUTE: 184 exit stubs laid at crowded pins first, 110 of them turned inward to a via under the part, 11 given a via at their outer end
-  crowded pins whose straight way out is shut by a fixed item: 0
-318 of 318 connections made (311 before any net was pulled out, 17 nets pulled out and routed again over 1 rounds); 1590 mm of track, 308 vias; 14517940 lattice points opened
-  open nets at the start of each round: 5
+ROUTE: 218 exit stubs laid at crowded pins first, 127 of them turned inward to a via under the part, 19 given a via at their outer end
+  crowded pins whose straight way out is shut by a fixed item: 3
+    U3001.41 (track U6002.4)
+    U3001.42 (track U6002.4)
+    U3001.43 (track U6002.4)
+340 of 340 connections made (317 before any net was pulled out, 156 nets pulled out and routed again over 2 rounds); 3133 mm of track, 469 vias; 209094838 lattice points opened
+  open nets at the start of each round: 18 1
   pins between the two pads of a pair given their via before the pair was laid: 2
-  pins whose last way out an exit stub, a pair, its return vias or the via of a pin between its pads would have shut, that way held open while the copper was laid again elsewhere: 0 (679173 lattice points opened looking for the ways out, not counted above)
-  layer changes of coupled pairs given a return via on each side: 4
-  layer changes of single-ended bound signals stitched with return vias: 1
-  layer changes of general signals stitched with return vias: 31
-GLOBAL PLAN: 82 nets (314 connections) planned on a grid of 42 x 35 cells of 1.2 mm over 3 signal layers, each cell side measured for the tracks it still carries and each cell for the vias it still takes; 26 rounds of negotiation, round 18 kept
-  overuse after each round, in track widths and via sites (a pin's way out of its own cell is not counted against the cell): 758.8 398.0 271.5 225.1 154.1 164.1 102.1 129.0 93.2 88.6 85.5 90.6 94.4 91.8 110.1 104.8 90.9 73.8 90.1 96.5 78.6 82.8 74.8 98.5 97.2 90.9
-  planned 1866.3 mm of track and 195 vias
-  STILL OVERUSED in 59 cells; the most crowded: F.Cu at 30.4, 46.0 (6.0 over), F.Cu at 46.0, 28.0 (3.2 over), F.Cu at 47.2, 28.0 (3.2 over), F.Cu at 59.2, 34.0 (3.0 over), F.Cu at 30.4, 47.2 (3.0 over), F.Cu at 47.2, 46.0 (2.9 over), B.Cu at 58.0, 62.8 (2.4 over), B.Cu at 58.0, 64.0 (1.9 over), F.Cu at 68.8, 42.4 (1.5 over), F.Cu at 67.6, 43.6 (1.5 over), B.Cu at 44.8, 28.0 (1.5 over), B.Cu at 46.0, 29.2 (1.5 over)
-  differential pairs: 1 of 2 routed as coupled pairs, 48 mm coupled and 10 mm of breakout, laid in 2 orders
+  pins whose last way out an exit stub, a pair, its return vias or the via of a pin between its pads would have shut, that way held open while the copper was laid again elsewhere: 1 (2938374 lattice points opened looking for the ways out, not counted above)
+    TP7012.1 on VBUS_OUT_EN, against copper of STM32_GPIO5
+  layer changes of coupled pairs given a return via on each side: 6
+  layer changes of single-ended bound signals stitched with return vias: 8
+  layer changes of general signals stitched with return vias: 55
+    WITHOUT return vias: SDIO_CMD at 59.700000, 28.500000: the layers it joins lie over planes of different nets, which no via can stitch
+GLOBAL PLAN: 100 nets (336 connections) planned on a grid of 42 x 35 cells of 1.2 mm over 3 signal layers, each cell side measured for the tracks it still carries and each cell for the vias it still takes; 28 rounds of negotiation, round 20 kept
+  overuse after each round, in track widths and via sites (a pin's way out of its own cell is not counted against the cell): 1164.5 455.0 339.1 218.1 171.6 163.5 165.9 162.9 135.0 158.9 140.2 137.1 135.9 124.8 127.8 151.5 136.0 108.4 127.4 98.4 125.4 139.8 126.0 128.2 128.9 114.4 142.8 125.6
+  planned 3008.6 mm of track and 218 vias
+  STILL OVERUSED in 94 cells; the most crowded: F.Cu at 65.2, 26.8 (4.6 over), F.Cu at 61.6, 56.8 (3.4 over), F.Cu at 71.2, 49.6 (3.0 over), F.Cu at 47.2, 43.6 (2.9 over), F.Cu at 62.8, 58.0 (2.8 over), F.Cu at 65.2, 29.2 (2.4 over), B.Cu at 49.6, 64.0 (2.4 over), B.Cu at 48.4, 28.0 (2.2 over), F.Cu at 31.6, 46.0 (2.0 over), F.Cu at 47.2, 40.0 (1.9 over), F.Cu at 68.8, 46.0 (1.9 over), F.Cu at 68.8, 50.8 (1.9 over)
+  differential pairs: 1 of 2 routed as coupled pairs, 48 mm coupled and 16 mm of breakout, laid in 2 orders
     routed as two single tracks: STM32_USB_D_N: 1 of 2 spans coupled; search budget spent on the coupled run
   track lengths of each coupled pair, the least equal first (exit stubs counted, vias not):
-    /stm32_usb_port/USBC_DM_CONN 16.76 mm, /stm32_usb_port/USBC_DP_CONN 15.51 mm, apart by 1.25 mm after 3 bumps on the shorter track (was 2.26 mm)
-    STM32_USB_D_N 41.54 mm, STM32_USB_D_P 41.79 mm, apart by 0.25 mm after 3 bumps on the shorter track (was 0.62 mm)
-  nets made shorter or given fewer vias when routed again alone: 37, saving the equal of 32 mm
+    /stm32_usb_port/USBC_DM_CONN 16.98 mm, /stm32_usb_port/USBC_DP_CONN 15.24 mm, apart by 1.74 mm after 2 bumps on the shorter track (was 2.42 mm)
+    STM32_USB_D_N 45.44 mm, STM32_USB_D_P 45.19 mm, apart by 0.25 mm after 7 bumps on the shorter track (was 0.69 mm)
+  nets made shorter or given fewer vias when routed again alone: 91, saving the equal of 270 mm
   nets with a neck narrower than their class width: 11
-SETUP PART exit stubs: 0.344509 s, 0 lattice points
-SETUP PART pairs: 10.382291 s, 4460059 lattice points
-SETUP PART global plan: 0.405799 s, 0 lattice points
-SETUP PART sense tracks: 0.000138 s, 0 lattice points
-STAGE setup, stubs, pairs, global plan and sense tracks: 11.132738 s, 77 connections joined in it, 77 joined after it
-STAGE first pass: 2.524081 s, 234 connections joined in it, 311 joined after it
-STAGE negotiation rounds: 4.627337 s, 7 connections joined in it, 318 joined after it
-STAGE tidy: 3.701711 s, 0 connections joined in it, 318 joined after it
-ROUTE CHECK: PASS (2710 copper items, 257 nets joined)
+SETUP PART exit stubs: 1.397392 s, 0 lattice points
+SETUP PART pairs: 8.135246 s, 4056571 lattice points
+SETUP PART global plan: 0.691393 s, 0 lattice points
+SETUP PART sense tracks: 0.000148 s, 0 lattice points
+STAGE setup, stubs, pairs, global plan and sense tracks: 10.224180 s, 78 connections joined in it, 78 joined after it
+STAGE first pass: 14.129043 s, 239 connections joined in it, 317 joined after it
+STAGE negotiation rounds: 146.846182 s, 23 connections joined in it, 340 joined after it
+STAGE tidy: 9.897377 s, 0 connections joined in it, 340 joined after it
+ROUTE CHECK: PASS (4366 copper items, 261 nets joined)
   shorts: 0
   clearance: 0
   holes: 0
@@ -1241,102 +1259,152 @@ ROUTE CHECK: PASS (2710 copper items, 257 nets joined)
   pins whose copper is too little for their current: 0
   sense pins not taken to the pad they sense at: 0
   pours too narrow for the current they carry, or not measured: 0
-  vias standing in a pad of their own net, which the fabricator fills and caps: 40
-    via at 26.535300,54.460000 on +VIN in C1001.1
-    via at 40.250000,26.350000 on +VIN in Q6002.3
-    via at 28.035300,53.685000 on +VIN in U1001.1
-    via at 26.750000,61.000000 on +5V_SOM in TP1003.1
-    via at 53.605100,33.284900 on +3V3_SC in C3002.1
-    via at 52.085000,33.264900 on +3V3_SC in C3003.1
-    via at 61.064900,58.885100 on +3V3_SC in C3004.1
-    via at 41.910000,49.245000 on +3V3_SC in J7001.1
-    via at 55.500000,64.100000 on +3V3_SC in SW8002.2
-    via at 26.535300,52.910000 on GND in C1001.2
-    via at 26.535300,49.810000 on GND in C1002.2
-    via at 28.535300,48.855000 on GND in C1003.2
-    via at 50.715000,40.595000 on GND in C2003.2
-    via at 46.195000,45.975000 on GND in C2004.2
-    via at 54.325000,46.435000 on GND in C2005.2
-    via at 57.245000,46.125000 on GND in C2006.2
-    via at 57.965000,40.625000 on GND in C2007.2
-    via at 54.565100,33.284900 on GND in C3002.2
-    via at 52.085000,32.304900 on GND in C3003.2
-    via at 60.104900,58.885100 on GND in C3004.2
-    via at 45.784900,56.109900 on GND in C3018.2
-    via at 68.860000,59.135100 on GND in C3019.2
-    via at 55.434997,31.547399 on GND in C4020.2
-    via at 33.248200,38.805000 on GND in C5001.2
-    via at 33.195000,35.975900 on GND in C6001.1
-    via at 43.454100,30.945000 on GND in C6003.1
-    via at 31.405900,35.805000 on GND in C6005.1
-    via at 44.660000,46.995000 on GND in C7022.2
-    via at 64.140000,47.825000 on GND in C8023.2
-    via at 41.910000,46.705000 on GND in J7001.5
-    via at 28.267500,58.695000 on GND in Q1001.2
+  vias standing in a pad of their own net, which the fabricator fills and caps: 39
+    via at 32.510300,31.435000 on GND in C1001.2
+    via at 56.792503,31.629950 on GND in C4020.2
+    via at 34.045000,52.184900 on GND in J7002.2
+    via at 27.100000,34.000000 on Net-(Q1001-D) in Q1001.3
+    via at 34.550000,36.350000 on +5V_SOM in Q6003.2
+    via at 28.000000,35.762500 on +5V_SOM in R1004.1
+    via at 39.250000,33.250000 on +5V_SOM in TP1003.1
+    via at 34.060300,31.435000 on +VIN in C1001.1
+    via at 45.000000,32.650000 on +VIN in Q6001.3
+    via at 44.750000,36.350000 on +VIN in Q6002.3
+    via at 35.500000,38.650000 on +VIN in Q6003.3
+    via at 70.750000,32.000000 on +VIN in TP6002.1
+    via at 33.285300,29.685000 on +VIN in U1001.1
+    via at 54.105000,32.784900 on +3V3_SC in C3003.1
+    via at 62.064900,58.885100 on +3V3_SC in C3004.1
+    via at 60.310100,32.534900 on +3V3_SC in C3005.1
+    via at 37.045000,62.610000 on +3V3_SC in J7001.1
+    via at 34.045000,57.785100 on +3V3_SC in J7002.1
+    via at 30.260300,26.835000 on GND in C1002.2
+    via at 32.035300,29.065000 on GND in C1003.2
+    via at 30.745000,50.745000 on GND in C2002.2
+    via at 37.305000,47.885000 on GND in C2003.2
+    via at 31.475000,53.705000 on GND in C2005.2
+    via at 30.125000,59.715000 on GND in C2006.2
+    via at 53.085100,32.304900 on GND in C3002.2
+    via at 61.104900,58.885100 on GND in C3004.2
+    via at 45.259900,54.584900 on GND in C3018.2
+    via at 69.860000,59.135100 on GND in C3019.2
+    via at 40.482503,47.504950 on GND in C4021.2
+    via at 33.498200,43.105000 on GND in C5001.2
+    via at 73.005900,29.695000 on GND in C6001.1
+    via at 36.025000,60.150000 on GND in C7022.2
+    via at 52.635000,59.985000 on GND in C8023.2
+    via at 34.505000,62.610000 on GND in J7001.5
+    via at 28.937500,33.050000 on GND in Q1001.2
     via at 43.920000,37.780000 on GND in R5001.2
-    via at 33.248200,46.555100 on GND in R5002.2
-    via at 41.025100,56.825000 on GND in SW7001.2
-    via at 64.835100,63.634800 on GND in SW8003.2
-    via at 32.385000,61.525000 on GND in TP1004.1
-    via at 28.984500,53.685000 on GND in U1001.2
-    via at 39.300000,28.600000 on /stm32_power_or/OR_J1_GATE in Q6002.1
-    via at 46.025000,28.865000 on +5V_SOM in Q6003.2
-    via at 31.000000,40.100000 on +USBC_VBUS in J5001.A4B9
+    via at 40.750000,65.599900 on GND in SW7001.2
+    via at 38.775000,35.925000 on GND in TP1004.1
+    via at 34.234500,29.685000 on GND in U1001.2
   pair via asymmetry: 1
-    STM32_USB_D_P via at (50.20, 28.80) mm has no STM32_USB_D_N partner via within 2.50 mm (nearest 15.06 mm)
+    STM32_USB_D_N (3 vias) and STM32_USB_D_P (14 vias) have mismatched transition via counts
 
 MICROSCOPIC DFM AUDIT: FAIL
-  inspected: vias=388 pads=711 segments=1630
+  inspected: vias=609 pads=719 segments=3057
   mask_dam_slivers=0 clean_vip=38 shallow_vip=0 pad_straddles=0
   acute_angles=0 zero_len_segments=0 micro_stubs=0
-  silk_over_via=27 silk_over_pad=0 silk_over_edge=0 refdes_overlaps=0
-  hs_return_via_far=2 cap_gnd_via_far=0
+  silk_over_via=59 silk_over_pad=0 silk_over_edge=0 refdes_overlaps=0
+  hs_return_via_far=21 cap_gnd_via_far=0
   annular_ring_fails=0 hole_to_hole_fails=0
-  ERRORS (27):
-    ERROR: silk over via: D7001:fp_circle hits via(GND) @44.600,53.100
-    ERROR: silk over via: D7002:fp_circle hits via(GND) @43.000,41.200
-    ERROR: silk over via: J9001:fp_line hits via(+5V_SOM) @43.700,30.200
-    ERROR: silk over via: J9001:fp_line hits via(STM32_RAIL_EN_5V0) @42.500,28.000
-    ERROR: silk over via: Q1001:fp_line hits via(+5V_SOM) @28.500,57.700
-    ERROR: silk over via: Q1001:fp_line hits via(Net-(Q1001-D)) @30.200,58.400
-    ERROR: silk over via: Q1001:fp_gfx hits via(+5V_SOM) @28.500,57.700
-    ERROR: silk over via: Q6002:fp_line hits via(+VIN) @41.600,26.600
-    ERROR: silk over via: Q6002:fp_line hits via(+VIN) @41.600,26.600
-    ERROR: silk over via: Q6003:fp_line hits via(+5V_SOM) @46.600,27.655
-    ERROR: silk over via: Q6003:fp_line hits via(+3V3) @43.400,28.000
-    ERROR: silk over via: R1004:fp_line hits via(Net-(Q1001-D)) @30.200,58.400
-    ERROR: silk over via: SW8002:fp_gfx hits via(FAN_PWM) @55.800,62.655
-    ERROR: silk over via: SW8003:fp_line hits via(GND) @63.400,62.655
-    ERROR: silk over via: SW8003:fp_line hits via(STM32_GPIO6) @66.100,62.100
-    ERROR: silk over via: U3001:fp_line hits via(STM32_GPIO5) @68.540,54.585
-    ERROR: silk over via: U3001:fp_line hits via(+3V3_SC) @67.835,55.290
-    ERROR: silk over via: U3001:fp_line hits via(ADC_3V3) @49.700,36.800
-    ERROR: silk over via: U3001:fp_line hits via(ADC_1V8) @50.335,36.380
-    ERROR: silk over via: U3001:fp_line hits via(ESC_PWM7) @68.400,55.800
-    ERROR: silk over via: U3001:fp_circle hits via(+3V3_SC) @67.940,37.085
-    ERROR: silk over via: U5001:fp_line hits via(GND) @39.234,41.734
-    ERROR: silk over via: U6001:fp_line hits via(+USBC_VBUS) @34.000,35.600
-    ERROR: silk over via: U6002:fp_line hits via(/stm32_power_or/OR_J1_GATE) @41.200,30.800
-    ERROR: silk over via: U6003:fp_line hits via(+5V_SOM) @31.200,32.000
-    ERROR: silk over via: Y4001:fp_line hits via(GND) @61.600,32.300
-    ERROR: silk over via: Y4001:fp_line hits via(HSE_OSC_IN) @57.000,32.000
-  WARNINGS (2):
-    WARN: signal layer-transition via(HSE_OSC_IN) @59.300,30.800 nearest GND return=2.420mm > 2.000mm
-    WARN: signal layer-transition via(STM32_I2C2_SCL) @46.900,42.600 nearest GND return=2.209mm > 2.000mm
+  ERRORS (59):
+    ERROR: silk over via: D2003:fp_circle hits via(STM32_USB_D_P) @30.000,53.000
+    ERROR: silk over via: D7003:fp_circle hits via(ZYNQ_PS_UART0_CTS_N) @46.200,62.655
+    ERROR: silk over via: D7005:fp_circle hits via(GND) @46.500,61.200
+    ERROR: silk over via: D7006:fp_circle hits via(GND) @52.300,60.800
+    ERROR: silk over via: J10002:fp_line hits via(ESC_PWR_EN) @42.600,63.000
+    ERROR: silk over via: J11003:fp_line hits via(+3V3_VCCO34) @70.400,56.400
+    ERROR: silk over via: J11003:fp_line hits via(CAN_TX) @70.500,57.200
+    ERROR: silk over via: J7002:fp_line hits via(ESC_IDLE_SEL) @42.700,57.800
+    ERROR: silk over via: J7002:fp_line hits via(LED_PASS) @43.000,55.700
+    ERROR: silk over via: J7002:fp_line hits via(GND) @42.700,52.100
+    ERROR: silk over via: J7002:fp_line hits via(ADC_VIN) @35.100,57.800
+    ERROR: silk over via: J7002:fp_line hits via(HDR_UART_RX) @40.200,52.900
+    ERROR: silk over via: J7002:fp_line hits via(STM32_NRST) @38.100,57.800
+    ERROR: silk over via: J7002:fp_line hits via(ADC_VCCO33) @35.100,52.600
+    ERROR: silk over via: J7002:fp_line hits via(ADC_3V3) @32.200,52.400
+    ERROR: silk over via: J7002:fp_line hits via(STM32_USB_D_P) @32.300,54.200
+    ERROR: silk over via: J9001:fp_line hits via(STM32_I2C2_SDA) @42.900,28.900
+    ERROR: silk over via: J9001:fp_line hits via(+5V_SOM) @64.300,27.200
+    ERROR: silk over via: J9001:fp_line hits via(+5V_SOM) @65.500,28.000
+    ERROR: silk over via: Q1001:fp_line hits via(+5V_SOM) @28.000,35.763
+    ERROR: silk over via: Q1001:fp_line hits via(GND) @27.100,34.800
+    ERROR: silk over via: Q6001:fp_line hits via(+USBC_VBUS) @43.500,31.875
+    ERROR: silk over via: Q6001:fp_line hits via(+USBC_VBUS) @43.500,31.125
+    ERROR: silk over via: Q6001:fp_line hits via(STM32_I2C2_SCL) @45.300,31.000
+    ERROR: silk over via: Q6001:fp_line hits via(GND) @47.000,30.735
+    ERROR: silk over via: Q6002:fp_line hits via(STM32_I2C2_SDA) @45.500,36.400
+    ERROR: silk over via: Q6003:fp_line hits via(+USBC_VBUS) @34.500,38.375
+    ERROR: silk over via: Q6003:fp_line hits via(+USBC_VBUS) @34.500,38.375
+    ERROR: silk over via: Q6003:fp_line hits via(LOAD_EN) @36.400,38.300
+    ERROR: silk over via: R1004:fp_line hits via(GND) @27.100,34.800
+    ERROR: silk over via: R5001:fp_line hits via(GND) @42.700,38.600
+    ERROR: silk over via: SW7001:fp_line hits via(GND) @42.034,63.566
+    ERROR: silk over via: SW8002:fp_line hits via(ESC_TLM_RX) @64.800,59.800
+    ERROR: silk over via: SW8002:fp_gfx hits via(+3V3_SC) @64.900,61.300
+    ERROR: silk over via: SW8003:fp_line hits via(ESC_PWM1) @60.600,61.060
+    ERROR: silk over via: SW8003:fp_gfx hits via(ESC_PWM3) @62.200,62.655
+    ERROR: silk over via: U3001:fp_line hits via(STM32_BOOT0) @70.000,35.300
+    ERROR: silk over via: U3001:fp_line hits via(+3V3_SC) @68.835,55.290
+    ERROR: silk over via: U3001:fp_line hits via(ZYNQ_PS_UART0_CTS_N) @50.500,55.800
+    ERROR: silk over via: U3001:fp_line hits via(ZYNQ_PS_UART0_CTS_N) @50.500,55.800
+    ERROR: silk over via: U3001:fp_line hits via(LOAD_EN) @50.600,36.100
+    ERROR: silk over via: U3001:fp_line hits via(LOAD_EN) @50.600,36.100
+    ERROR: silk over via: U3001:fp_line hits via(ZYNQ_PS_UART0_CTS_N) @50.500,55.800
+    ERROR: silk over via: U3001:fp_line hits via(+3V3_VCCO35) @49.600,35.600
+    ERROR: silk over via: U3001:fp_line hits via(LOAD_EN) @50.600,36.100
+    ERROR: silk over via: U3001:fp_circle hits via(STM32_BOOT0) @70.000,35.300
+    ERROR: silk over via: U3001:fp_circle hits via(+3V3_SC) @69.540,37.585
+    ERROR: silk over via: U5001:fp_line hits via(STM32_I2C2_SDA) @39.200,43.500
+    ERROR: silk over via: U5001:fp_line hits via(+USBC_VBUS) @39.200,40.400
+    ERROR: silk over via: U6001:fp_line hits via(+USBC_VBUS) @72.600,26.300
+    ERROR: silk over via: U6001:fp_line hits via(+USBC_VBUS) @72.200,29.000
+    ERROR: silk over via: U6002:fp_line hits via(+USB_VBUS) @46.400,43.200
+    ERROR: silk over via: U6003:fp_line hits via(GND) @68.400,29.100
+    ERROR: silk over via: Y4001:fp_line hits via(GND) @47.000,45.400
+    ERROR: silk over via: Y4001:fp_line hits via(HDR_GPIO2) @46.100,45.600
+    ERROR: silk over via: Y4001:fp_line hits via(GND) @42.264,49.464
+    ERROR: silk over via: Y4001:fp_line hits via(+1V8) @42.400,45.600
+    ERROR: silk over via: Y4001:fp_line hits via(STM32_USB_D_N) @43.734,45.566
+    ERROR: silk over via: Y4001:fp_line hits via(HDR_GPIO2) @46.100,45.600
+  WARNINGS (21):
+    WARN: signal layer-transition via(ESC_VBAT_SENSE) @56.335,36.380 nearest GND return=2.402mm > 2.000mm
+    WARN: signal layer-transition via(STM32_GPIO8) @50.630,46.585 nearest GND return=2.571mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM1) @60.600,61.060 nearest GND return=2.233mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_D_N) @43.734,45.566 nearest GND return=2.791mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_D_P) @44.266,45.034 nearest GND return=2.688mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_D_P) @48.100,56.400 nearest GND return=2.500mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_D_P) @49.900,57.500 nearest GND return=2.195mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_D_P) @63.900,59.200 nearest GND return=2.419mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_D_P) @64.900,58.000 nearest GND return=3.100mm > 2.000mm
+    WARN: signal layer-transition via(STM32_GPIO8) @49.100,36.200 nearest GND return=2.309mm > 2.000mm
+    WARN: signal layer-transition via(LED_FAIL) @47.900,51.000 nearest GND return=3.841mm > 2.000mm
+    WARN: signal layer-transition via(VBUS_OUT_EN) @56.600,33.700 nearest GND return=2.079mm > 2.000mm
+    WARN: signal layer-transition via(ESC_IDLE_SEL) @47.000,49.500 nearest GND return=4.100mm > 2.000mm
+    WARN: signal layer-transition via(ADC_VCCO13) @47.900,37.600 nearest GND return=3.256mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SDA) @45.800,51.300 nearest GND return=2.561mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SDA) @45.200,40.000 nearest GND return=2.433mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_PS_UART0_CTS_N) @48.900,56.300 nearest GND return=2.921mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM3) @66.200,58.700 nearest GND return=2.349mm > 2.000mm
+    WARN: signal layer-transition via(ADC_VCCO33) @47.900,38.500 nearest GND return=3.453mm > 2.000mm
+    WARN: signal layer-transition via(HDR_UART_RX) @48.400,55.200 nearest GND return=2.594mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_PS_UART0_RX) @55.000,33.500 nearest GND return=2.257mm > 2.000mm
 
 ratsnest: PASS — LAW-5 RATSNEST GATE: PASS (board 50 x 42 mm)
   off-board parts: 0
   dispersed subsystems: 0 (threshold 9x)
-  cross-subsystem airwire: 1039.9 mm (advisory reference 1100 mm, OK; 122 edges; 1039.9/1687 mm = 61.6% of total)
+  cross-subsystem airwire: 1770 mm (advisory reference 1100 mm, OVER; 134 edges; 1770/2579.1 mm = 68.6% of total)
   per-subsystem clusters (n, bbox mm, dispersion):
-    stm32_rail_sense       n=33  bbox_area=    1157 disp= 16.9
-    stm32_debug_io         n=26  bbox_area=     849 disp=  9.2
-    stm32_buttons          n=5   bbox_area=     227 disp=  7.9
-    stm32_power_or         n=14  bbox_area=     240 disp=  2.5
-    stm32_power_load       n=14  bbox_area=     149 disp=  2.3
+    stm32_rail_sense       n=33  bbox_area=    1171 disp= 17.1
+    stm32_h7_clock         n=3   bbox_area=     314 disp= 14.6
+    stm32_power_or         n=14  bbox_area=     757 disp=  7.8
+    stm32_debug_io         n=27  bbox_area=    1179 disp=  6.0
+    stm32_buttons          n=5   bbox_area=     110 disp=  3.8
+    stm32_power_load       n=14  bbox_area=     178 disp=  2.8
     stm32_usb_port         n=6   bbox_area=     232 disp=  1.8
-    stm32_h7_clock         n=3   bbox_area=      26 disp=  1.2
-    stm32_h7_mcu           n=8   bbox_area=     730 disp=  1.2
+    stm32_h7_mcu           n=8   bbox_area=     774 disp=  1.3
 placement_mech: PASS — LAW-6 PLACEMENT (mechanical) GATE: PASS (board 50 x 42 mm)
   off-board connectors: 1 (0 mis-placed)
     OK  J5001     TYPE-C-31-M-12   edge=W rot=270 mouth->(-1, 0) flush=-1.3mm
@@ -1358,25 +1426,25 @@ test_point_stubs: PASS — TEST POINT GATE: PASS
   a test point sits within its limit of another pad of its net, or adds no more than its limit to the path between two of them, on either face;
   beside a module connector pin the limit counts from the edge of the area kept clear for that connector (the module on top, its escape corridor on the rear)
   test points on routed nets: 19 (0 over their limit, 0 on the rear face); test points on plane nets connect by a via and are not listed
-    OK   TP1001 (top) on +3V3_SC: stub 2.9047 mm to C1003, detour 4.12273e-05 mm, limit 3 mm
-    OK   TP1002 (top) on LOAD_EN: stub 7.14755 mm to R1003, detour 0.22357 mm, limit 3 mm
-    OK   TP1003 (top) on +5V_SOM: stub 2.8247 mm to R1004, detour 7.48679 mm, limit 3 mm
-    OK   TP2001 (top) on +3V3: stub 6.5 mm to J9001, detour 9.98814 mm, limit 3 mm plus 5.23 mm to leave the module connector's keep-out
-    OK   TP2002 (top) on +1V8: stub 2.76742 mm to J9001, detour 6.89674 mm, limit 3 mm plus 2.15 mm to leave the module connector's keep-out
-    OK   TP2003 (top) on +3V3_VCCO13: stub 2.23486 mm to J10002, detour 0.200073 mm, limit 3 mm plus 2.15 mm to leave the module connector's keep-out
-    OK   TP2004 (top) on +3V3_VCCO33: stub 4.96307 mm to J10002, detour 0.870225 mm, limit 3 mm plus 2.15 mm to leave the module connector's keep-out
-    OK   TP2005 (top) on +3V3_VCCO34: stub 3.41813 mm to J11003, detour 4.51739 mm, limit 3 mm plus 3.8 mm to leave the module connector's keep-out
-    OK   TP2006 (top) on +3V3_VCCO35: stub 6.46248 mm to J11003, detour 5.77556 mm, limit 3 mm plus 2.15 mm to leave the module connector's keep-out
-    OK   TP5001 (top) on +USBC_VBUS: stub 1.1459 mm to C6002, detour 0.0164993 mm, limit 3 mm
-    OK   TP6001 (top) on +USB_VBUS: stub 0.745 mm to C6003, detour 0.166693 mm, limit 3 mm
-    OK   TP6002 (top) on +VIN: stub 2.00338 mm to U6002, detour 4.75438e-05 mm, limit 3 mm
-    OK   TP7001 (top) on STM32_I2C2_SCL: stub 0 mm to R7007, detour 0.660781 mm, limit 3 mm
-    OK   TP7002 (top) on STM32_I2C2_SDA: stub 0 mm to R7008, detour 0.608425 mm, limit 3 mm
-    OK   TP7005 (top) on ESC_PWR_EN: stub 5.30529 mm to J10002, detour 0.339309 mm, limit 3 mm plus 5.23 mm to leave the module connector's keep-out
-    OK   TP7009 (top) on +3V3_SC_EXT: stub 2.34171 mm to J9001, limit 3 mm plus 5.23 mm to leave the module connector's keep-out
-    OK   TP7010 (top) on SDIO_CLK: stub 3.37285 mm to J9001, limit 1 mm plus 5.23 mm to leave the module connector's keep-out
-    OK   TP7011 (top) on SDIO_CMD: stub 1.6 mm to J9001, limit 1 mm plus 5.23 mm to leave the module connector's keep-out
-    OK   TP7012 (top) on VBUS_OUT_EN: stub 2.44 mm to J9001, limit 3 mm plus 2.15 mm to leave the module connector's keep-out
+    OK   TP1001 (top) on +3V3_SC: stub 4.90885 mm to C1003, detour 0.000237093 mm, limit 3 mm
+    OK   TP1002 (top) on LOAD_EN: stub 7.29056 mm to U3001, detour 0.513066 mm, limit 3 mm
+    OK   TP1003 (top) on +5V_SOM: stub 4.42945 mm to Q6003, detour 8.69017e-05 mm, limit 3 mm
+    OK   TP2001 (top) on +3V3: stub 6.77711 mm to R2003, detour 0.221278 mm, limit 3 mm
+    OK   TP2002 (top) on +1V8: stub 5.10721 mm to J9001, detour 3.65154 mm, limit 3 mm plus 2.15 mm to leave the module connector's keep-out
+    OK   TP2003 (top) on +3V3_VCCO13: stub 2.125 mm to R2007, detour 3.76745 mm, limit 3 mm
+    OK   TP2004 (top) on +3V3_VCCO33: stub 6.7009 mm to J10002, detour 0.0425833 mm, limit 3 mm plus 2.15 mm to leave the module connector's keep-out
+    OK   TP2005 (top) on +3V3_VCCO34: stub 0.715 mm to R2011, detour 2.13217 mm, limit 3 mm
+    OK   TP2006 (top) on +3V3_VCCO35: stub 1.715 mm to R2013, detour 2.85135 mm, limit 3 mm
+    OK   TP5001 (top) on +USBC_VBUS: stub 2.9641 mm to U5001, detour 0.0189262 mm, limit 3 mm
+    OK   TP6001 (top) on +USB_VBUS: stub 0.2 mm to J9001, detour 0.642875 mm, limit 3 mm plus 2.15 mm to leave the module connector's keep-out
+    OK   TP6002 (top) on +VIN: stub 2.99073 mm to U6003, detour 1.66621 mm, limit 3 mm
+    OK   TP7001 (top) on STM32_I2C2_SCL: stub 0 mm to R7007, detour 0.119563 mm, limit 3 mm
+    OK   TP7002 (top) on STM32_I2C2_SDA: stub 0.46 mm to R7008, detour 0.204294 mm, limit 3 mm
+    OK   TP7005 (top) on ESC_PWR_EN: stub 5.22457 mm to J10002, detour 0.0361715 mm, limit 3 mm plus 5.23 mm to leave the module connector's keep-out
+    OK   TP7009 (top) on +3V3_SC_EXT: stub 0.5 mm to J9001, limit 3 mm plus 5.23 mm to leave the module connector's keep-out
+    OK   TP7010 (top) on SDIO_CLK: stub 0 mm to J9001, limit 1 mm plus 5.23 mm to leave the module connector's keep-out
+    OK   TP7011 (top) on SDIO_CMD: stub 2.1 mm to J9001, limit 1 mm plus 5.23 mm to leave the module connector's keep-out
+    OK   TP7012 (top) on VBUS_OUT_EN: stub 4 mm to J9001, detour 1.4257 mm, limit 3 mm plus 2.15 mm to leave the module connector's keep-out
 
 refdes_silk: PASS — emitted-board refdes overlaps checked: top=0 bottom=0
 placement_contract: PASS — PLACEMENT-CONTRACT GATE (stm32_buttons): PASS (contract=none, 0 structures)
@@ -1430,34 +1498,31 @@ floorplan_composition: PASS (advisory) — FLOORPLAN COMPOSITION (T1): 0 hard / 
   hard margins (degrees): measured 0, unresolved 0, sum 0.0, min unavailable (informational)
   hard terms:
   soft terms (advisory ledger — repair triggers, never gates):
-  T2 escape corridors (D13 never-close): 6 loaded, 16 UNMANAGED part intrusion(s), 4 T2-coexistence-managed
-    UNMANAGED INTRUSION C2001 (stm32_rail_sense) in escape:J1:N
+  T2 escape corridors (D13 never-close): 6 loaded, 13 UNMANAGED part intrusion(s), 4 T2-coexistence-managed
     UNMANAGED INTRUSION C4020 (stm32_h7_clock) in escape:J1:N
-    UNMANAGED INTRUSION C4021 (stm32_h7_clock) in escape:J1:N
-    UNMANAGED INTRUSION C6003 (stm32_power_or) in escape:J1:N
-    UNMANAGED INTRUSION D2001 (stm32_rail_sense) in escape:J1:N
-    UNMANAGED INTRUSION D2002 (stm32_rail_sense) in escape:J1:N
-    UNMANAGED INTRUSION D2003 (stm32_rail_sense) in escape:J1:N
-    UNMANAGED INTRUSION R2002 (stm32_rail_sense) in escape:J1:N
-    UNMANAGED INTRUSION R2006 (stm32_rail_sense) in escape:J1:N
-    UNMANAGED INTRUSION R2015 (stm32_rail_sense) in escape:J1:N
-    UNMANAGED INTRUSION SW8003 (stm32_buttons) in escape:J2:S
-    UNMANAGED INTRUSION TP2001 (stm32_rail_sense) in escape:J1:S
-    UNMANAGED INTRUSION TP2002 (stm32_rail_sense) in escape:J1:S
+    UNMANAGED INTRUSION C6006 (stm32_power_or) in escape:J1:S
+    UNMANAGED INTRUSION D7006 (stm32_debug_io) in escape:J2:S
+    UNMANAGED INTRUSION R7003 (stm32_debug_io) in escape:J2:N
+    UNMANAGED INTRUSION R7009 (stm32_debug_io) in escape:J2:S
+    UNMANAGED INTRUSION R7011 (stm32_debug_io) in escape:J2:S
+    UNMANAGED INTRUSION R8002 (stm32_buttons) in escape:J2:S
+    UNMANAGED INTRUSION SW8002 (stm32_buttons) in escape:J2:S
     UNMANAGED INTRUSION TP2004 (stm32_rail_sense) in escape:J2:S
-    UNMANAGED INTRUSION TP7012 (stm32_debug_io) in escape:J1:S
-    UNMANAGED INTRUSION Y4001 (stm32_h7_clock) in escape:J1:N
-    managed Q6003 (stm32_power_or) in escape:J1:S [T2 STAY]
-    managed SW8002 (stm32_buttons) in escape:J2:S [T2 STAY]
-    managed TP7011 (stm32_debug_io) in escape:J1:S [T2 STAY]
+    UNMANAGED INTRUSION TP6001 (stm32_power_or) in escape:J1:N
+    UNMANAGED INTRUSION TP7009 (stm32_debug_io) in escape:J1:S
+    UNMANAGED INTRUSION TP7010 (stm32_debug_io) in escape:J1:S
+    UNMANAGED INTRUSION TP7011 (stm32_debug_io) in escape:J1:S
+    managed D7005 (stm32_debug_io) in escape:J2:S [T2 STAY]
+    managed Q6001 (stm32_power_or) in escape:J1:N [T2 STAY]
+    managed SW8003 (stm32_buttons) in escape:J2:S [T2 STAY]
     managed U3001 (stm32_h7_mcu) in escape:J3:N [T2 STAY]
   D13 channel hotspots (>= 6 cross-airwires; corridor = 2 + 0.2/net mm):
-    stm32_debug_io | stm32_h7_mcu: 17 airwires (174.3 mm) -> corridor >= 5.4 mm
-    stm32_h7_mcu | stm32_rail_sense: 14 airwires (63.7 mm) -> corridor >= 4.8 mm
+    stm32_debug_io | stm32_h7_mcu: 20 airwires (375.1 mm) -> corridor >= 6.0 mm
+    stm32_h7_mcu | stm32_rail_sense: 7 airwires (178.0 mm) -> corridor >= 3.4 mm
 return_stitch: PASS — RETURN-STITCH GATE (return-path v2): PASS (radius 2.0 mm, HARD, class-blind)
   remediation set (v1-failing contacts): 29
   covered by som_escape GND vias        : 29
-  worst contact->via distance           : 1.7590 mm
+  worst contact->via distance           : 1.7354 mm
   som_escape stitch vias                : 11
   som_interface hash                    : ok
   emitted-file parity                   : ok
@@ -1468,7 +1533,7 @@ return_stitch: PASS — RETURN-STITCH GATE (return-path v2): PASS (radius 2.0 mm
   triage-ranked coverage (GENUINE first — ordering only, never a waiver):
     [LOW     ] J1 pad  90 IO_L5_P_35                   -> 1.5400 mm
     [LOW     ] J2 pad  10 IO_L24_P_13                  -> 1.5400 mm
-    [LOW     ] J2 pad  11 IO_L18_P_13                  -> 1.5911 mm
+    [LOW     ] J2 pad  11 ZYNQ_PS_UART0_CTS_N          -> 1.5911 mm
     [LOW     ] J2 pad  20 ESC_PWR_EN                   -> 1.7354 mm
     [LOW     ] J2 pad  29 IO_L13_MRCC_P_13             -> 1.5529 mm
     [LOW     ] J2 pad  30 IO_L16_P_13                  -> 1.5529 mm
@@ -1481,10 +1546,10 @@ return_stitch: PASS — RETURN-STITCH GATE (return-path v2): PASS (radius 2.0 mm
     [LOW     ] J2 pad  49 IO_L12_MRCC_P_13             -> 1.5529 mm
     [LOW     ] J2 pad  50 IO_L9_DQS_P_13               -> 1.5529 mm
     [LOW     ] J2 pad  51 IO_L10_N_13                  -> 1.5529 mm
-    [LOW     ] J2 pad  59 FAN_PWM                      -> 1.7590 mm
-    [LOW     ] J2 pad  60 IO_L8_N_13                   -> 1.7590 mm
-    [LOW     ] J2 pad  61 IO_L4_P_13                   -> 1.6044 mm
-    [LOW     ] J2 pad  62 IO_L7_P_13                   -> 1.6044 mm
+    [LOW     ] J2 pad  59 FAN_PWM                      -> 1.5529 mm
+    [LOW     ] J2 pad  60 IO_L8_N_13                   -> 1.5529 mm
+    [LOW     ] J2 pad  61 IO_L4_P_13                   -> 1.5529 mm
+    [LOW     ] J2 pad  62 IO_L7_P_13                   -> 1.5529 mm
     [LOW     ] J2 pad  69 IO_L22_N_33                  -> 1.5529 mm
     [LOW     ] J2 pad  70 IO_L23_P_33                  -> 1.5529 mm
     [LOW     ] J2 pad  71 IO_L21_DQS_P_33              -> 1.5529 mm
@@ -1542,12 +1607,12 @@ return_stitch: PASS — RETURN-STITCH GATE (return-path v2): PASS (radius 2.0 mm
   |     J2 pad 60 net IO_L8_N_13 (pair IO_L8_*_13): nearest GND at 4 steps > K=2
   |     J2 pad 50 net IO_L9_DQS_P_13 (pair IO_L9_DQS_*_13): nearest GND at 4 steps > K=2
 escape_lanes: PASS — ESCAPE-LANE GATE (Tier-2 plan): PASS
-  lanes: 300  pair records: 62  GENUINE pairs: 4
+  lanes: 300  pair records: 59  GENUINE pairs: 4
   lane copper lands with the routing phase (D13 contract); this gate proves the PLAN
 placement_integrity: PASS — PLACEMENT INTEGRITY GATE: PASS
   mechanical/module-mating: checked 300, findings 0 [GATE]
-  mechanical/land-spacing: checked 21960, findings 0 [GATE]
-  mechanical/module-clearance: checked 112, findings 0 [GATE]
+  mechanical/land-spacing: checked 23166, findings 0 [GATE]
+  mechanical/module-clearance: checked 113, findings 0 [GATE]
   mechanical/module-escape-corridor: checked 6, findings 0 [GATE]
   mechanical/tall-part-beside-module: checked 0, findings 0 [MEASURED]
   high_speed/controlled-net-needs-ground: checked 4, findings 0 [GATE]
@@ -1567,8 +1632,8 @@ placement_integrity: PASS — PLACEMENT INTEGRITY GATE: PASS
     NOTE land-spacing: D2001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D2002 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: D2003 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 0-15 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
-    NOTE protect-first-after-connector: U5001 (stm32_usb_port) is 5.87688 mm from J5001.A6 on net /stm32_usb_port/USBC_DP_CONN
-    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 12 capacitors: least 0.43755 mm, median 0.940002 mm, greatest 1.41989 mm; 0 beyond the 2 mm bypass reach; 12 on the pin's face, 0 directly under
+    NOTE protect-first-after-connector: U5001 (stm32_usb_port) is 5.69001 mm from J5001.A6 on net /stm32_usb_port/USBC_DP_CONN
+    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 12 capacitors: least 0.403996 mm, median 0.940002 mm, greatest 1.86879 mm; 0 beyond the 2 mm bypass reach; 10 on the pin's face, 2 directly under
 
 return_path: FAIL (advisory) — REPORT-ONLY: fixed SoM interface; remediation judged by return_stitch.
 RETURN-PATH GATE (HS pairs): FAIL (K=2 contact steps)
@@ -1616,24 +1681,24 @@ RETURN-PATH GATE (HS pairs): FAIL (K=2 contact steps)
     J2 pad 60 net IO_L8_N_13 (pair IO_L8_*_13): nearest GND at 4 steps > K=2
     J2 pad 50 net IO_L9_DQS_P_13 (pair IO_L9_DQS_*_13): nearest GND at 4 steps > K=2
 fanout: PASS — FAN-OUT CLEARANCE GATE (D13, report-first ratchet): PASS
-  multi-pin subjects: 12  starved: 0  baseline(ratchet): 0
+  multi-pin subjects: 13  starved: 0  baseline(ratchet): 0
   intelligent need = pin-count tier; clearance = min courtyard gap to nearest FOREIGN part
   cluster-aware: own-sheet 2-pin R/C/L excluded; DF40 plugs (som_j*, >=40-pin) excluded (no-inflate)
   OFFENDERS (starved, worst slack first):
     (none)
   (tightest PASSING subjects:)
-    ok      Q6001     stm32_power_or     3pin clr=1.510 need=1.50 slack=+0.010
-    ok      U3001     stm32_h7_mcu     144pin clr=2.010 need=2.00 slack=+0.010
-    ok      U6001     stm32_power_or     6pin clr=1.510 need=1.50 slack=+0.010
-    ok      Q6002     stm32_power_or     3pin clr=1.532 need=1.50 slack=+0.032
-    ok      U6002     stm32_power_or     6pin clr=1.532 need=1.50 slack=+0.032
+    ok      U3001     stm32_h7_mcu     144pin clr=2.037 need=2.00 slack=+0.037
+    ok      U6001     stm32_power_or     6pin clr=1.570 need=1.50 slack=+0.070
+    ok      U6003     stm32_power_or     6pin clr=1.570 need=1.50 slack=+0.070
+    ok      U5001     stm32_usb_port     6pin clr=1.621 need=1.50 slack=+0.121
+    ok      Q6002     stm32_power_or     3pin clr=1.665 need=1.50 slack=+0.165
 pcb_geometry: PASS — independent final-board gates complete
 testpoint_map: PASS — 20 test points; 0 waived nets
 decoupling_report: PASS — 15 rows; 0 failing
-assembly: PASS — ASSEMBLY: 4 steps + 11 phases, 112 parts -> manufacturing/ASSEMBLY.md + renders/assembly (15 PNGs)
+assembly: PASS — ASSEMBLY: 4 steps + 11 phases, 113 parts -> manufacturing/ASSEMBLY.md + renders/assembly (15 PNGs)
 ratsnest_images: PASS (advisory) — ratsnest: renders/ratsnest_top.png + renders/ratsnest_bottom.png + docs/RATSNEST.svg
-  board 50 x 42 mm  (top 77 / bottom 38)
-  airwires: 1687 mm total, 1039.9 mm cross-subsystem (122 edges, 61.6% of length)
+  board 50 x 42 mm  (top 80 / bottom 36)
+  airwires: 2579.1 mm total, 1770 mm cross-subsystem (134 edges, 68.6% of length)
 
 thermal: PASS — schgen per-device thermal (Tj) gate
 ==============================================================================
@@ -1662,7 +1727,7 @@ measured against emitted board copper. REPORT-ONLY copper debt; thermal
 credits remain HARD-gated. 'where' identifies native claim metadata; missing
 components, connections or inconsistent policies FAIL provenance verification.
 
-emitted copper inventory: 5 fill zones (with In1.Cu GND plane), 0 rule areas, 11 vias (11 GND), 44 segments
+emitted copper inventory: 5 fill zones (with In1.Cu GND plane), 0 rule areas, 15 vias (11 GND), 75 segments
 
 CD-01  LM61460 pour-aware effective RthJA (58.7 -> 35 C/W)   [PARTIAL]
   assumes: full-board In1.Cu GND plane + per-buck thermal-via field (>=6 x 0.6/0.3) at PGND1/PGND2 + local F.Cu/B.Cu GND pours (TI SNVSBD5D 7.3 bare 58.7 C/W vs 25 C/W on a 4-layer board; 11.1.1 layout)
@@ -1713,8 +1778,8 @@ CD-08  Under-SoM decoupling fanout vias   [NOTHING]
   risk:    until those vias land the 18 bottom caps decouple nothing (no path from B.Cu pads to the rails) — a routing-wave item, but the prose reads as if the path exists
 
 COPPER DEBT: 8 entries — 2 emitted, 3 partial, 3 unemitted, 0 unmeasured (report-only)
-order_files: PASS — BOM 23 lines, 91 designators; CPL 91 rows, 91 designators; 24 declared not placed; no failures; ADVISORY: rotation offsets: not verified; the CPL rotation is KiCad's footprint rotation, and the per-footprint offset table that JLCPCB's placement preview must confirm does not exist yet
-assembly_parts: PASS — 23 BOM lines, 23 codes, facts rows read from 2026-11-22T17:01:22Z; no failures
+order_files: PASS — BOM 24 lines, 92 designators; CPL 92 rows, 92 designators; 24 declared not placed; no failures; ADVISORY: rotation offsets: not verified; the CPL rotation is KiCad's footprint rotation, and the per-footprint offset table that JLCPCB's placement preview must confirm does not exist yet
+assembly_parts: PASS — 24 BOM lines, 24 codes, facts rows read from 2026-11-22T17:01:22Z; no failures
 fab_profile: PASS — FAB PROFILE GATE  (JLCPCB standard 6-layer (1oz))
   source: https://jlcpcb.com/capabilities/pcb-capabilities, read 2026-11-21T12:50:04Z
 
@@ -1733,7 +1798,7 @@ fab_profile: PASS — FAB PROFILE GATE  (JLCPCB standard 6-layer (1oz))
   min silk text height                n/a    1.0000 mm   PASS
   min silk stroke               0.1500 mm    0.1500 mm   PASS
 
-  segments 1630, vias 388, drilled holes 397
+  segments 3057, vias 609, drilled holes 618
   (.kicad_pro min_via_annular_width DRC floor: 0.0500 mm — permissive rule, not what the board emits)
 
   VERDICT: PASS — every demanded feature is at or above the fab floor
@@ -1747,12 +1812,12 @@ manifest: PASS — artifacts hashed after SI; final reports rehashed at publicat
 golden: FAIL (advisory) — golden renders: DRIFT (explicit --bless to accept):
 no golden baseline; explicit --bless required
 contract_coverage_lint: FAIL (advisory) — CONTRACT COVERAGE LINT — every wired-sheet part in >=1 contract structure or explicitly free
-CONTRACT COVERAGE LINT (advisory): 11 sheets, 112 parts — 0 structured / 0 free / 112 UNGATED
+CONTRACT COVERAGE LINT (advisory): 11 sheets, 113 parts — 0 structured / 0 free / 113 UNGATED
 
 som_j1               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
-    UNGATED J1     -> J9001    DF40C-100DS-0.4V(51)   nets: +1V8, +3V3, +3V3_SC_EXT, +5V_SOM, +USB_VBUS, ETH_LED1 (+57 more)
+    UNGATED J1     -> J9001    DF40C-100DS-0.4V(51)   nets: +1V8, +3V3, +3V3_SC_EXT, +5V_SOM, +USB_VBUS, ESC_IMON (+57 more)
 som_j2               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
-    UNGATED J2     -> J10002   DF40C-100DS-0.4V(51)   nets: +3V3_VCCO13, +3V3_VCCO33, CAN_RX, CAN_TX, ESC_FAULT_N, ESC_PWM0 (+69 more)
+    UNGATED J2     -> J10002   DF40C-100DS-0.4V(51)   nets: +3V3_VCCO13, +3V3_VCCO33, CAN_RX, CAN_TX, ESC_BUF_OE_N, ESC_FAULT_N (+69 more)
 som_j3               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
     UNGATED J3     -> J11003   DF40C-100DS-0.4V(51)   nets: +3V3_VCCO34, +3V3_VCCO35, ESC_PWM4, ESC_PWM5, ESC_PWM6, ESC_PWM7 (+71 more)
 stm32_buttons        parts=  5  structured=  0  free= 0  UNGATED=  5  (no contract)
@@ -1761,7 +1826,7 @@ stm32_buttons        parts=  5  structured=  0  free= 0  UNGATED=  5  (no contra
     UNGATED R6     -> R8006    10k                    nets: +3V3_SC, USER_BTN1
     UNGATED SW2    -> SW8002   BOOT0                  nets: +3V3_SC, STM32_BOOT0
     UNGATED SW3    -> SW8003   USER                   nets: GND, USER_BTN1
-stm32_debug_io       parts= 26  structured=  0  free= 0  UNGATED= 26  (no contract)
+stm32_debug_io       parts= 27  structured=  0  free= 0  UNGATED= 27  (no contract)
     UNGATED C22    -> C7022    100n                   nets: GND, STM32_NRST
     UNGATED C24    -> C7024    100n                   nets: +3V3_SC, GND
     UNGATED D1     -> D7001    green                  nets: GND, LED_PASS_R
@@ -1771,6 +1836,7 @@ stm32_debug_io       parts= 26  structured=  0  free= 0  UNGATED= 26  (no contra
     UNGATED D5     -> D7005    green                  nets: GND, LED_USR2_R
     UNGATED D6     -> D7006    red                    nets: GND, LED_USR3_R
     UNGATED J1     -> J7001    TC2030-IDC-NL          nets: +3V3_SC, GND, STM32_GPIO5, STM32_GPIO6, STM32_NRST
+    UNGATED J2     -> J7002    HDR_2X4_254_SMD        nets: +3V3_SC, GND, HDR_GPIO1, HDR_GPIO2, HDR_UART_RX, HDR_UART_TX (+2 more)
     UNGATED R1     -> R7001    10k                    nets: +3V3_SC, STM32_NRST
     UNGATED R3     -> R7003    330R                   nets: LED_PASS, LED_PASS_R
     UNGATED R4     -> R7004    330R                   nets: LED_FAIL, LED_FAIL_R
@@ -1800,7 +1866,7 @@ stm32_h7_mcu         parts=  8  structured=  0  free= 0  UNGATED=  8  (no contra
     UNGATED C5     -> C3005    10u                    nets: +3V3_SC, GND
     UNGATED C18    -> C3018    2.2u                   nets: GND, STM32_VCAP1
     UNGATED C19    -> C3019    2.2u                   nets: GND, STM32_VCAP2
-    UNGATED U1     -> U3001    STM32H743ZIT6          nets: +3V3_SC, ADC_1V8, ADC_3V3, ADC_VCCO13, ADC_VCCO33, ADC_VCCO34 (+42 more)
+    UNGATED U1     -> U3001    STM32H743ZIT6          nets: +3V3_SC, ADC_1V8, ADC_3V3, ADC_VCCO13, ADC_VCCO33, ADC_VCCO34 (+61 more)
 stm32_power_load     parts= 14  structured=  0  free= 0  UNGATED= 14  (no contract)
     UNGATED C1     -> C1001    10u                    nets: +VIN, GND
     UNGATED C2     -> C1002    10u                    nets: +3V3_SC, GND
@@ -1883,7 +1949,7 @@ SEARCH EFFORT: observational, no acceptance ceiling; counts include rejected wor
   edge_run_translation: 0
   facing_replan_retry: 0
   interior_failed_first_retry: 0
-  interior_reseat_incoming_shape_trial: 0
+  interior_reseat_incoming_shape_trial: 834
   interior_reseat_pair_pose_budget: 0
   interior_reseat_pair_pose_cap: 0
   interior_reseat_pair_pose_recovered: 0
@@ -1899,9 +1965,9 @@ SEARCH EFFORT: observational, no acceptance ceiling; counts include rejected wor
   interior_reseat_pose_search: 0
   interior_reseat_pose_skip: 0
   interior_reseat_pose_trial: 0
-  interior_reseat_retry: 0
+  interior_reseat_retry: 14
   interior_reseat_shape_retry: 0
-  interior_reseat_shape_trial: 0
+  interior_reseat_shape_trial: 9672
   interior_shape_choice_budget: 0
   interior_shape_choice_hint: 0
   interior_shape_choice_replay: 0
@@ -1932,74 +1998,74 @@ pipeline_doc: PASS — unchanged
 === board native exclusive timing (wall s; audits included) ===
 Nested scopes pause parents; parallel batches use launch/join wall time, never summed worker spans.
 Scope: pipeline entry through build-ledger publication; excludes final summary publications and caller/process setup. Mixed stages remain mixed; not a generation-only total.
-pipeline_setup_and_other: 0.003101
-inputs: 0.003206
-authoring_audit: 6.415590
-authoring_guard_reporting_and_recheck: 0.000338
-input_factory_generation_and_ir_conversion: 0.004221
-input_circuit_validation: 0.000865
-input_publication: 0.004886
-board_definition: 0.020787
-subsystem_structure: 0.015542
-carrier_structure: 0.003853
-sheet_prepare_other: 0.000923
-sheet_place_route_with_internal_checks: 0.017944
-sheet_parallel_checks_and_render_wall: 7.710601
-symbol_law: 0.000290
-link: 0.000907
-constraints: 0.000554
-diagram: 0.000696
-board_schematic: 2.851058
-bom_footprints: 0.000327
-power_tree: 0.001010
-rail_ampacity: 0.000198
-testpoints: 0.000275
-design_rules: 0.000613
-part_rules: 0.000377
-bom_values: 0.000637
-footprint_pads: 0.004000
-pin_completeness: 0.000549
-spice: 0.106955
-xdc: 0.951285
-power_sequence: 0.000704
-model3d: 3.348187
-i2c_bus_map: 0.000417
-module_pin_map: 0.947672
-connector_pinout: 0.000290
-assembly_codes: 0.001106
-bom_ratings: 0.000327
-pcb: 0.012459
-pcb_input_loading_and_netlist_validation: 0.788079
-pcb_build_model_with_internal_checks: 1.967828
-pcb_layout_squeeze: 0.320105
-pcb_seed_routing: 38.274414
-pcb_render: 0.006644
-placement_requirements: 0.001038
-pcb_drc: 1.165383
-routing: 0.001518
-pcb_routing: 0.002134
-pcb_geometry: 0.038345
-testpoint_map: 0.000276
-decoupling_report: 0.000555
-assembly: 0.050003
-ratsnest_images: 0.077213
-thermal: 0.006567
-copper_debt: 0.022818
-order_files: 0.001718
-fab_profile: 0.011294
+pipeline_setup_and_other: 0.003593
+inputs: 0.003566
+authoring_audit: 7.077441
+authoring_guard_reporting_and_recheck: 0.001592
+input_factory_generation_and_ir_conversion: 0.004889
+input_circuit_validation: 0.001005
+input_publication: 0.005740
+board_definition: 0.022718
+subsystem_structure: 0.017171
+carrier_structure: 0.004198
+sheet_prepare_other: 0.000959
+sheet_place_route_with_internal_checks: 0.017668
+sheet_parallel_checks_and_render_wall: 8.478417
+symbol_law: 0.000254
+link: 0.001082
+constraints: 0.000657
+diagram: 0.000792
+board_schematic: 2.851860
+bom_footprints: 0.000330
+power_tree: 0.001147
+rail_ampacity: 0.000205
+testpoints: 0.000326
+design_rules: 0.000709
+part_rules: 0.000383
+bom_values: 0.000691
+footprint_pads: 0.004656
+pin_completeness: 0.000523
+spice: 0.117484
+xdc: 1.062072
+power_sequence: 0.000817
+model3d: 3.404170
+i2c_bus_map: 0.000421
+module_pin_map: 0.982236
+connector_pinout: 0.000324
+assembly_codes: 0.001720
+bom_ratings: 0.000336
+pcb: 0.015826
+pcb_input_loading_and_netlist_validation: 0.818922
+pcb_build_model_with_internal_checks: 2.383329
+pcb_layout_squeeze: 0.302799
+pcb_seed_routing: 230.212581
+pcb_render: 0.006883
+placement_requirements: 0.001053
+pcb_drc: 1.199876
+routing: 0.001670
+pcb_routing: 0.002461
+pcb_geometry: 0.045341
+testpoint_map: 0.000292
+decoupling_report: 0.000995
+assembly: 0.049770
+ratsnest_images: 0.080854
+thermal: 0.006783
+copper_debt: 0.023510
+order_files: 0.003020
+fab_profile: 0.014269
 stage_movement: 0.000002
-floorplan: 0.000346
-render3d: 18.161631
-render_layers: 3.507614
-gallery: 0.000741
-si: 0.000609
-manifest: 0.021416
-golden: 0.573986
-contract_coverage_lint: 0.000518
-fallbacks: 0.000304
-ledger_import: 0.000662
-quantize_census: 0.000299
-source_audit: 5.932618
-pipeline_doc: 0.000791
-MEASURED SCOPE TOTAL (not process wall): 93.370216
+floorplan: 0.000347
+render3d: 19.780966
+render_layers: 3.898065
+gallery: 0.000829
+si: 0.000586
+manifest: 0.024157
+golden: 0.575838
+contract_coverage_lint: 0.000544
+fallbacks: 0.000224
+ledger_import: 0.000679
+quantize_census: 0.000343
+source_audit: 6.274971
+pipeline_doc: 0.000769
+MEASURED SCOPE TOTAL (not process wall): 289.800704
 BOARD: PASS (11 sheets)

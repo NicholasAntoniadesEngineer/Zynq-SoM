@@ -4567,7 +4567,7 @@
 		(uuid "b68ce9ff-847d-5af4-9f95-edad338d789c")
 	)
 	(hierarchical_label
-		"IO_L3P_PUDC_34"
+		"PUDC_34"
 		(shape bidirectional)
 		(at 133.35 78.74 180)
 		(effects
@@ -5263,7 +5263,7 @@
 		(uuid "fc199251-af09-5b7f-9f33-be0d1bc99285")
 	)
 	(hierarchical_label
-		"IO_L4_N_33"
+		"WATCHDOG_KICK"
 		(shape bidirectional)
 		(at 163.83 149.86 0)
 		(effects
@@ -5275,7 +5275,7 @@
 		(uuid "5c51551d-7326-54d5-85ab-080c628607fb")
 	)
 	(hierarchical_label
-		"IO_L4_P_33"
+		"WATCHDOG_RST_N"
 		(shape bidirectional)
 		(at 187.96 152.4 0)
 		(effects

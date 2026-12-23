@@ -11,9 +11,9 @@ axes searched: A1 edge assignment of derived edge sheets, A7 arrangement finalis
   constant axis_orders = 8: search axis A8, the base edge order the squeeze rotates and reverses
   constant plan_skips = 4: most arrangement finalists a seed skips: one per board side
 seed | reuses | edge choices | plan skip | order | reached | outline mm | correct | airwire mm | first finding
-0 | - | first | 0 | 0 | S3 | 50 x 42 | yes | 1718.362302 | -
-1 | - | first | 1 | 23 | S3 | 50 x 42 | yes | 1718.362302 | -
-2 | 0 | first | 0 | 0 | S3 | 50 x 42 | yes | 1718.362302 | -
+0 | - | first | 0 | 0 | S3 | 50 x 42 | yes | 2803.085994 | -
+1 | - | first | 1 | 23 | S3 | 50 x 42 | yes | 2803.085994 | -
+2 | 0 | first | 0 | 0 | S3 | 50 x 42 | yes | 2803.085994 | -
 3 | - | first | 1 | 0 | S2 | - | no | - | -
 4 | - | first | 1 | 17 | S2 | - | no | - | -
 5 | - | first | 1 | 4 | S2 | - | no | - | -
@@ -23,7 +23,7 @@ CHOSEN seed 0 by objective among the first batch laid out
 SWEEP: pass rate 3/3; area best 2100 median 2100 worst 2100 mm2; spread 0; HANDLED against pass rate 0.8 and spread 0.05 (integrator's decision 2026-11-21; revisit after the first sweeps on three boards)
 POWER SEEDS: each layout seed tried, in the order of the objective, has its power plane planned with power seeds 0 to 3 in turn (search.power_seeds 4); the first plane wide enough everywhere is kept, else the one with the least copper missing; seeds/seed_N/reports/power_layer.txt lists every variant of a layout seed passed over
 layout seed | power seeds tried | plane
-0 | 1 | power seed 0: wide enough everywhere
-1 | 1 | power seed 0: wide enough everywhere
-PUBLISHED layout seed 0 with power seed 0: the first in the order of the objective whose routed board is complete and clean in KiCad (reports/seed_routing.txt)
+0 | 2 | power seed 1: wide enough everywhere
+1 | 2 | power seed 1: wide enough everywhere
+PUBLISHED layout seed 0 with power seed 1: the first in the order of the objective whose routed board is complete and clean in KiCad (reports/seed_routing.txt)
 

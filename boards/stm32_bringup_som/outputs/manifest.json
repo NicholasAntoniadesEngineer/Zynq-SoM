@@ -2,7 +2,7 @@
   "artifacts": [
     {
       "path": "STM32_Bringup_SoM.kicad_pcb",
-      "sha256": "193b7c7ccb3512222df3ed4f8fb473765522139b5c04db7377943fcc48a5f94b"
+      "sha256": "8462ed1d91ac98f9783ab8b69b6a12a984aeab14a7feb0c4a2eb2452f31f3f0f"
     },
     {
       "path": "STM32_Bringup_SoM.kicad_pro",
@@ -10,23 +10,23 @@
     },
     {
       "path": "STM32_Bringup_SoM.kicad_sch",
-      "sha256": "047771186bcda268a864b9fdeccc3b59931ecc1258964a0b2fdc2daaf39a9049"
+      "sha256": "29e75d33097cca2e581a90fb705b91eea598dff5db991a15e11115f8c4ab8531"
     },
     {
       "path": "docs/FLOORPLAN.md",
-      "sha256": "7c880e0cc706b15a799d1da0ed2d29fbd4297f5e423f4c19e7e3a1695b9f4cb4"
+      "sha256": "4b00280f4c85d134392c4ad4d1851972c9faca44d64060da25c3f2c301340fa6"
     },
     {
       "path": "docs/FLOORPLAN.svg",
-      "sha256": "c3b748c4023929263ab7460fe77ae67e7d68164d75a883202057014c9564d066"
+      "sha256": "adc02c62a06cd5827861c0c47d603043f84d8a410ed528e4142d43d362acaf38"
     },
     {
       "path": "docs/RATSNEST.svg",
-      "sha256": "2c43a3c6f24464a403481e3c41b3493c34e9ebd8d904ca8f2b371d3041f39104"
+      "sha256": "e956192515cf840dafe987bc7da0cda808adb59d42102a93f0373aa5466b8c2c"
     },
     {
       "path": "docs/block_diagram.svg",
-      "sha256": "9003ea1cd9eaa6322e469d6e2b66a42ef5b1204924e9c7615301dfcfa4e49cdd"
+      "sha256": "fe6270b98526ae2b53787b2dbe93e5c8f3c3da7605ccd2414176ed83a51757f5"
     },
     {
       "path": "docs/power_sequence.svg",
@@ -38,7 +38,7 @@
     },
     {
       "path": "fpga/STM32_Bringup_SoM_pins.xdc",
-      "sha256": "6fafd5dc87620036786250ae2641319c5a9d72102f325d4ee3f12463fa5cc99c"
+      "sha256": "f2bc07ffc4dbae8b1bf04d9786537ae067d9accbf662f1d6d35f5836eb404fcb"
     },
     {
       "path": "manufacturing/SI_CONSTRAINTS.md",
@@ -46,11 +46,11 @@
     },
     {
       "path": "manufacturing/STM32_Bringup_SoM_bom.csv",
-      "sha256": "e455790f5a1f80045ff32dfd391cd21cd011f8e3916b35b2a44c61919b8ec21b"
+      "sha256": "b4a02c069c4ad65b7289aad1659d20135082eaa835eb0694f45f7fe5899783b6"
     },
     {
       "path": "manufacturing/STM32_Bringup_SoM_cpl.csv",
-      "sha256": "5351c525f16141ded897fcf0ef567fa761260b8899e27bca2f218fc8d306b4f5"
+      "sha256": "bbf9892d8151a4bfac9b126c60b9d4a2c9a08ed7d7117bb4bd00d5c36d7504a6"
     },
     {
       "path": "manufacturing/STM32_Bringup_SoM_pcb.kicad_dru",
@@ -58,11 +58,11 @@
     },
     {
       "path": "manufacturing/bom_jlc.csv",
-      "sha256": "c72bbf8df2641ba58d1ce4cb519b938da4c7c1b7914a044b8ca392a218a0348a"
+      "sha256": "f8a0c7156b34594b440730979768fd18b6bf4db5a181b292856b57cccfc0f845"
     },
     {
       "path": "manufacturing/layout_constraints.csv",
-      "sha256": "41e88c90b4e820f1b7238cbb11c1b3eb9858ce5742a34f249bc9b189d9a7bead"
+      "sha256": "1b32e94d705cce7990100049e2a6b0a86c9d872bffe31f65fc2628b5570db113"
     },
     {
       "path": "manufacturing/layout_constraints.kicad_dru",
@@ -74,11 +74,11 @@
     },
     {
       "path": "reports/assembly_codes.txt",
-      "sha256": "47c2b1909d2bd45f105a54b8a5ed7380cfd1c69186bf46c3bceb5441aeb78a72"
+      "sha256": "3edb8430f0ca287afef8ec2352a17131f7d37c4a651095382778c885f53fd8c6"
     },
     {
       "path": "reports/assembly_parts.txt",
-      "sha256": "47c2b1909d2bd45f105a54b8a5ed7380cfd1c69186bf46c3bceb5441aeb78a72"
+      "sha256": "3edb8430f0ca287afef8ec2352a17131f7d37c4a651095382778c885f53fd8c6"
     },
     {
       "path": "reports/authoring_purity.txt",
@@ -90,23 +90,23 @@
     },
     {
       "path": "reports/board_gate.txt",
-      "sha256": "ac3df6c97983543d7dcf85e4da2f61fb948f2546a2708251742c0ee13638542a"
+      "sha256": "566e3f80f6286d87cb81ddc236607e5a3d3a182b28a9934749a13a5dbbdda84e"
     },
     {
       "path": "reports/board_plan.txt",
-      "sha256": "ea70ba1ae2cb9d58b08bb4f69c7c67c6f90db820a3acbcbae80163aae60fdd4a"
+      "sha256": "8ddca0ff1ff80a6dfe26b64751d035b458cc5e29161869b7d307e803fe027316"
     },
     {
       "path": "reports/bom_ratings.txt",
-      "sha256": "a075a8f265e55c42c1deffe2e64a19f1bfbb1d5005b398415d6c0748c2cf62af"
+      "sha256": "fd9bde2cb5e9c47ec9ecbd304f443cc9b03507132b4eccd539e26da894ddef6a"
     },
     {
       "path": "reports/bom_values.txt",
-      "sha256": "fb8caac4145585f7572c9aace9502e4c4d31297a7706a9734d3450be085413aa"
+      "sha256": "c011c69df71bd28b89d5afd0c82dfd30894066a3f63294a56c0d38f8ed018e9b"
     },
     {
       "path": "reports/build_ledger.txt",
-      "sha256": "b605d3aec1b71c2e0d35e87e41dac35568007329f05c987c049b783041727c88"
+      "sha256": "7ee7087d201eaaef25705d0d31019ef7936b010b58a6b9ee983964fa7d985ce4"
     },
     {
       "path": "reports/carrier_structure.txt",
@@ -114,7 +114,7 @@
     },
     {
       "path": "reports/cc_gate.txt",
-      "sha256": "8f3bd5b12a58852846b21a48555701598895c837c10206fb5881d8ade577689e"
+      "sha256": "48373812b3129e7f48ebf9cf59c61c07b2b4adc04e9abba44241dc069065b4a0"
     },
     {
       "path": "reports/connector_model.txt",
@@ -122,7 +122,7 @@
     },
     {
       "path": "reports/connector_pinout.txt",
-      "sha256": "649132cc870cba96971012b76b1375c12f3bb592e6d99178932131cbb38a6a40"
+      "sha256": "7816d5dfd78079aee549e8d8298ef9cf7afc5f23941ba4a4633210c31708a338"
     },
     {
       "path": "reports/connector_spacing.txt",
@@ -134,19 +134,19 @@
     },
     {
       "path": "reports/contract_coverage_lint.txt",
-      "sha256": "6dcf58650f971698b5a1c53511ea018e16e7698f49a2491843549f9960357991"
+      "sha256": "42a97ae45a4d5cbaa6602accf62133cefa32e6b894e0c49741d5b9514a7d6b27"
     },
     {
       "path": "reports/convergence.txt",
-      "sha256": "e9896c1034f5e90f77f9b031503a052abfac41a8c69beaafae6ace7ebeaf2048"
+      "sha256": "75164771e2f0a07643931211b0bc18cfccb0b3b1e35ec6c9de0342904f7b6bc0"
     },
     {
       "path": "reports/copper_debt.txt",
-      "sha256": "988c3a139ba3ac9314031b2f0aa3063a0b627974da040621182bbeaa25809f7a"
+      "sha256": "f93d0b0398e3a7c4f79dbf062d56a3f1eaf6d7f939e5910dadef1f4794072551"
     },
     {
       "path": "reports/decoupling.txt",
-      "sha256": "d336230b5645528fd24bd55f10d8ab3c689e13e3a8a9e04d0f1fc3285db3a5c8"
+      "sha256": "252ecd1c5a5e6e4b648d73524b4983de398877e2e597b33155bcc68e34df9618"
     },
     {
       "path": "reports/decoupling_report.txt",
@@ -154,23 +154,23 @@
     },
     {
       "path": "reports/design_rules.txt",
-      "sha256": "b1680bdcb8ceb9ec2e93ac3c31d7d4deff841b12504151bb5c02cbaacc7caa6f"
+      "sha256": "bbd65d376f67d29c256e6947c4eb882d5af25b6072edeb7b8f1909ef1e1e9f16"
     },
     {
       "path": "reports/escape_lanes.txt",
-      "sha256": "c1d490154fe6acebdfe279479934300d0a8def65642def5400d94cfb872850c3"
+      "sha256": "13018582b5b357170b8ed1fc834aa2a31e9e94933b27abcd783380f2973a967e"
     },
     {
       "path": "reports/fab_profile.txt",
-      "sha256": "4c228911456f152942d96de12b7ef823be7cbb9a13aa7f46a24838f765796f3f"
+      "sha256": "37ac56d7cac372ce876cfc2ec40affa48b6bc1f34eae0595090458342fe6680b"
     },
     {
       "path": "reports/fallbacks.txt",
-      "sha256": "635a209a8ee2d4c2a1cf7d230c79bc1bddcd11b4921d9478867f5ae4651c5141"
+      "sha256": "e50b59e0fa91d5d92e59aef3bec6e617710a26d7e29d9c0d25e6b4e81f8b124c"
     },
     {
       "path": "reports/fanout.txt",
-      "sha256": "711f0d26a4cefa2396c897719b40a01f7caceddb534942b829b6f663411d9f3b"
+      "sha256": "74289cde8f860a414358d5352826e6dca79dbb6ab7fccd36db32c56078aed2ca"
     },
     {
       "path": "reports/floorplan.txt",
@@ -178,15 +178,15 @@
     },
     {
       "path": "reports/floorplan_composition.txt",
-      "sha256": "c72b8f3597be02de2bd413bb13a0271b610d63b8b46e878e891c7933508e64b3"
+      "sha256": "a63746fbe3b7abb7b0c2fda4f35ab64bd182d4fd2cd68c2a37b12936b96c46ad"
     },
     {
       "path": "reports/footprint_pads.txt",
-      "sha256": "4cfee1fa709145a2c2130e64581ca4dea888850c0631f6bc883b39c0e8d4d787"
+      "sha256": "4795778913302e68884ce11a19a648be05461e051876974bdd9cfeca05bb0787"
     },
     {
       "path": "reports/gates.txt",
-      "sha256": "d737f6738e620a842c2a20b73eec4fe2f831e5e6e1fb5c9f68e4dd84577eb9ab"
+      "sha256": "1958ced6c79d839f8d5445bd0a14d5a3ecd728624cab54f76499d37a0d4629d3"
     },
     {
       "path": "reports/golden.txt",
@@ -202,7 +202,7 @@
     },
     {
       "path": "reports/layout_density.txt",
-      "sha256": "13baf660d1cdda0399f706c71f53d6cc34fc928d513c47cca174c7194b5a9662"
+      "sha256": "9992c9b9130dbab0ce9d62436740059edbcdda8a6e0df75280a29bcf400adf15"
     },
     {
       "path": "reports/layout_intent.txt",
@@ -210,7 +210,7 @@
     },
     {
       "path": "reports/layout_squeeze.txt",
-      "sha256": "7e04fe00659705a8ca0185f623dec89040b037c40db2f894ac1030b6911abadd"
+      "sha256": "9ad55149f13483c495c86826d51b3cefb66c5c0f0893c560740d78035b86bcc9"
     },
     {
       "path": "reports/ledger_import.txt",
@@ -218,15 +218,15 @@
     },
     {
       "path": "reports/link_report.txt",
-      "sha256": "26762a3c76907bf9941d25027cbaec945453a5ce96461504ff263bc775ec031a"
+      "sha256": "0858f74038408d77a9e6b49b03c3e86a5fd70e83fbbbd203563825d0e624d9fc"
     },
     {
       "path": "reports/model3d.txt",
-      "sha256": "1cae77a6d211e89e049b42efaa38a777012301537fb4a9301f56dba96e009c8f"
+      "sha256": "5614872e347cdc74fd69ec5945ecc1db63880efbfb364304289ca2a7b2ea46e3"
     },
     {
       "path": "reports/module_pin_map.txt",
-      "sha256": "2d5c318bde373fe126fb4b96096ab100510c5752361eab8d0e541b94f4f50e92"
+      "sha256": "97fff4213127b63e631b35b3ea0f2cfc4bf7f253151762be8c5405df2d7849be"
     },
     {
       "path": "reports/native_policy.txt",
@@ -234,11 +234,11 @@
     },
     {
       "path": "reports/order_files.txt",
-      "sha256": "4346d8da0336a0be47f487a179f9e815b6223427151bbfe5c7b5a52778dbd75d"
+      "sha256": "57088ce1a69d5398c29bc4dfcca64ebe6d0fea381f11e8d023375f8f0fffdb81"
     },
     {
       "path": "reports/part_rules.txt",
-      "sha256": "ed1b7f4f1e374dee139c7b871445787317ae99812e3abd6a665f75432ba4cc3e"
+      "sha256": "842a528ba805dd4f74130eb0ee0949dc752d7269d9133d7e1536b037ca43638a"
     },
     {
       "path": "reports/pcb.txt",
@@ -246,7 +246,7 @@
     },
     {
       "path": "reports/pcb_drc.txt",
-      "sha256": "62b9a19c34aa0879354980c804afcb9085dadf6d831d95c6a8b4f15f168c4f96"
+      "sha256": "8704d23fb48ff0f1ca2e7008ec97a7d22cd544912984f72fce6647d9d4e7c787"
     },
     {
       "path": "reports/pcb_emission.txt",
@@ -258,7 +258,7 @@
     },
     {
       "path": "reports/pin_completeness.txt",
-      "sha256": "131c618c03ab7686349daeb2d687f345608dfcac243813f4d171182703762941"
+      "sha256": "4ce163037f4204982639adf5f279e97e0b4ca185bb3b227948c90aef25e1388d"
     },
     {
       "path": "reports/pipeline_doc.txt",
@@ -274,7 +274,7 @@
     },
     {
       "path": "reports/placement_integrity.txt",
-      "sha256": "c4f2b4f8ed6a1ab753e69ed5e2b9ea4219312f613fba07f1cdbd6756fe4a4ca6"
+      "sha256": "b2e9825283aefd805c1c25a740bda70792211a62418ddb3d0691430f67ccf46e"
     },
     {
       "path": "reports/placement_mech.txt",
@@ -294,7 +294,7 @@
     },
     {
       "path": "reports/power_layer.txt",
-      "sha256": "8cbb1942a0ae04ed1efbbdd99a1223ab65aed0e978304cd26ab05a26bf0dc58d"
+      "sha256": "a9e485ec835e9302c59aff956fcc4d4717b36bdd1343ec4d823ae878b1277b19"
     },
     {
       "path": "reports/power_tree.txt",
@@ -310,7 +310,7 @@
     },
     {
       "path": "reports/ratsnest.txt",
-      "sha256": "0bfce3ba8324585f94d832f24ec213017a1e3f1295b150605849cccc964de856"
+      "sha256": "5d68924a613d368042d56219076daebaef825ef0604ac3e69ed6358ad9d7afff"
     },
     {
       "path": "reports/ratsnest_images.txt",
@@ -334,23 +334,23 @@
     },
     {
       "path": "reports/return_stitch.txt",
-      "sha256": "e4f854fdd3994dd567b72e4455db7584f97e26692e814ef8de3547bee0102d4c"
+      "sha256": "5203f0ddb08709a0ebcd13f08772ce302f0d27b008ef9b855eb53376bc71e9fe"
     },
     {
       "path": "reports/route_ready.txt",
-      "sha256": "ea0aaa15c3f0ff76cef4c2379f051b2ef9c39b89fcfe49eaf15e71d9f9ba550a"
+      "sha256": "c4e347021d34500bca8cca97d0035c694fd05dd73dbe3df695f261240aa7aa2e"
     },
     {
       "path": "reports/routing.txt",
-      "sha256": "ba4b8a2de11c9e951a05c3d5a3ad7a0ff0bfd1a0a78681d7fa751a1e5e31bf86"
+      "sha256": "f0e959b0cc62f21f4d92d349190cb10dfc286ab841fa66829266565a7a48c771"
     },
     {
       "path": "reports/search.txt",
-      "sha256": "ef2e184d0309d344b2d1fa9cc58f5d68c8636d909d8d336d56597d3b3e3e7ae6"
+      "sha256": "8305c2b24ee727a16ea219ee54ea9b2fc02e8c606d0ab20b5a2c14666e6ad12b"
     },
     {
       "path": "reports/seed_routing.txt",
-      "sha256": "dc036dae862c0cc1d7f0c9b7d3e64c353f686adff2bcb05efe300c82bd1e83c8"
+      "sha256": "9899ba2492e267ab0bd745e76d854fa0f93d10c76253291a48413afd5d70a803"
     },
     {
       "path": "reports/si.txt",
@@ -366,7 +366,7 @@
     },
     {
       "path": "reports/subsystem_structure.txt",
-      "sha256": "7226ff44997fd861813612d738535e9399bc5dcb2f55bba913ea8c127842795d"
+      "sha256": "0afc81d429ed0f636112669aca6c158ab7ce2b8ed94932d0ab61dad1880cccc9"
     },
     {
       "path": "reports/symbol_law.txt",
@@ -374,11 +374,11 @@
     },
     {
       "path": "reports/test_point_stubs.txt",
-      "sha256": "19793aea88004b5ff370a1060053219b4e65947242ed360f507dacd1adb836d0"
+      "sha256": "997ec5b6d6a68136e2b518b9eba83f6f4d45048f2a7902a38b7ee20ae214a336"
     },
     {
       "path": "reports/test_points.txt",
-      "sha256": "8b9a91edcb32e99e5e04652968fa2e3b08131df9bcde70ab40b66f1946251dde"
+      "sha256": "b36d4a4050150fe5afe0ab7dba40b099d376f0ac08502c0f75d8012f39f150e5"
     },
     {
       "path": "reports/testpoint_map.txt",
@@ -398,15 +398,15 @@
     },
     {
       "path": "schematic/som_j1.kicad_sch",
-      "sha256": "6cb2797b2344faeed703d2ddbbcfda0a1d9340404c269857d4f98c86cbc350c1"
+      "sha256": "7131b094ebefbbb121e0690ad3e5cd1b80e6801afc0017c9a63873c2bd771f3b"
     },
     {
       "path": "schematic/som_j2.kicad_sch",
-      "sha256": "e2f894b850b3e0bec969a2afb93db2dbcc981a0dc027a2fda90b872d44d044d4"
+      "sha256": "8bd73138fc35988e2c137da3a4abc18ca2177948df0f8d5a85488acd83ff8dc6"
     },
     {
       "path": "schematic/som_j3.kicad_sch",
-      "sha256": "69558179df90e6ec83e7484f1c167d6293976fc9ec42bf0efacfab160a6980aa"
+      "sha256": "34dac7c0eb0d1dd67594a767873be2dd458df6c511a99145fad7eaaa1c5ce2a4"
     },
     {
       "path": "schematic/stm32_buttons.1.kicad_sch",
@@ -422,7 +422,7 @@
     },
     {
       "path": "schematic/stm32_debug_io.kicad_sch",
-      "sha256": "5a309e10b3f4b3ca82a404e69a518236d8215044e2d2a739dd4d433dad7861d2"
+      "sha256": "50f620c3d48a6b3c566c8fa769a7a81ce6a2fb67eac79f59b633fffa4d302b69"
     },
     {
       "path": "schematic/stm32_h7_clock.kicad_sch",
@@ -430,11 +430,7 @@
     },
     {
       "path": "schematic/stm32_h7_mcu.kicad_sch",
-      "sha256": "710b1b834d86bea33e34537f01a33e5b5d8d7cc12c372396491459409047423e"
-    },
-    {
-      "path": "schematic/stm32_h7_power.kicad_sch",
-      "sha256": "c9c467b516ea5b9afa0255bfb6f628825fc25abee115e639ba93f5e9994cf71a"
+      "sha256": "6d554eb3222a9290db76c62fd2a900a885d3ecf2b3a5de18faeef54bbaf1f5a5"
     },
     {
       "path": "schematic/stm32_power_load.kicad_sch",
@@ -460,9 +456,9 @@
   "bom": {
     "cost": null,
     "extended": null,
-    "lines": 25,
+    "lines": 26,
     "missing": [],
-    "parts": 91
+    "parts": 92
   },
   "device": "XC7Z020-CLG484",
   "gpio_map": [

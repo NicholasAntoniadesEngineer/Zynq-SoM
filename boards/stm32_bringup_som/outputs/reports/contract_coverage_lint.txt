@@ -1,10 +1,10 @@
 CONTRACT COVERAGE LINT — every wired-sheet part in >=1 contract structure or explicitly free
-CONTRACT COVERAGE LINT (advisory): 11 sheets, 112 parts — 0 structured / 0 free / 112 UNGATED
+CONTRACT COVERAGE LINT (advisory): 11 sheets, 113 parts — 0 structured / 0 free / 113 UNGATED
 
 som_j1               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
-    UNGATED J1     -> J9001    DF40C-100DS-0.4V(51)   nets: +1V8, +3V3, +3V3_SC_EXT, +5V_SOM, +USB_VBUS, ETH_LED1 (+57 more)
+    UNGATED J1     -> J9001    DF40C-100DS-0.4V(51)   nets: +1V8, +3V3, +3V3_SC_EXT, +5V_SOM, +USB_VBUS, ESC_IMON (+57 more)
 som_j2               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
-    UNGATED J2     -> J10002   DF40C-100DS-0.4V(51)   nets: +3V3_VCCO13, +3V3_VCCO33, CAN_RX, CAN_TX, ESC_FAULT_N, ESC_PWM0 (+69 more)
+    UNGATED J2     -> J10002   DF40C-100DS-0.4V(51)   nets: +3V3_VCCO13, +3V3_VCCO33, CAN_RX, CAN_TX, ESC_BUF_OE_N, ESC_FAULT_N (+69 more)
 som_j3               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
     UNGATED J3     -> J11003   DF40C-100DS-0.4V(51)   nets: +3V3_VCCO34, +3V3_VCCO35, ESC_PWM4, ESC_PWM5, ESC_PWM6, ESC_PWM7 (+71 more)
 stm32_buttons        parts=  5  structured=  0  free= 0  UNGATED=  5  (no contract)
@@ -13,7 +13,7 @@ stm32_buttons        parts=  5  structured=  0  free= 0  UNGATED=  5  (no contra
     UNGATED R6     -> R8006    10k                    nets: +3V3_SC, USER_BTN1
     UNGATED SW2    -> SW8002   BOOT0                  nets: +3V3_SC, STM32_BOOT0
     UNGATED SW3    -> SW8003   USER                   nets: GND, USER_BTN1
-stm32_debug_io       parts= 26  structured=  0  free= 0  UNGATED= 26  (no contract)
+stm32_debug_io       parts= 27  structured=  0  free= 0  UNGATED= 27  (no contract)
     UNGATED C22    -> C7022    100n                   nets: GND, STM32_NRST
     UNGATED C24    -> C7024    100n                   nets: +3V3_SC, GND
     UNGATED D1     -> D7001    green                  nets: GND, LED_PASS_R
@@ -23,6 +23,7 @@ stm32_debug_io       parts= 26  structured=  0  free= 0  UNGATED= 26  (no contra
     UNGATED D5     -> D7005    green                  nets: GND, LED_USR2_R
     UNGATED D6     -> D7006    red                    nets: GND, LED_USR3_R
     UNGATED J1     -> J7001    TC2030-IDC-NL          nets: +3V3_SC, GND, STM32_GPIO5, STM32_GPIO6, STM32_NRST
+    UNGATED J2     -> J7002    HDR_2X4_254_SMD        nets: +3V3_SC, GND, HDR_GPIO1, HDR_GPIO2, HDR_UART_RX, HDR_UART_TX (+2 more)
     UNGATED R1     -> R7001    10k                    nets: +3V3_SC, STM32_NRST
     UNGATED R3     -> R7003    330R                   nets: LED_PASS, LED_PASS_R
     UNGATED R4     -> R7004    330R                   nets: LED_FAIL, LED_FAIL_R
@@ -52,7 +53,7 @@ stm32_h7_mcu         parts=  8  structured=  0  free= 0  UNGATED=  8  (no contra
     UNGATED C5     -> C3005    10u                    nets: +3V3_SC, GND
     UNGATED C18    -> C3018    2.2u                   nets: GND, STM32_VCAP1
     UNGATED C19    -> C3019    2.2u                   nets: GND, STM32_VCAP2
-    UNGATED U1     -> U3001    STM32H743ZIT6          nets: +3V3_SC, ADC_1V8, ADC_3V3, ADC_VCCO13, ADC_VCCO33, ADC_VCCO34 (+42 more)
+    UNGATED U1     -> U3001    STM32H743ZIT6          nets: +3V3_SC, ADC_1V8, ADC_3V3, ADC_VCCO13, ADC_VCCO33, ADC_VCCO34 (+61 more)
 stm32_power_load     parts= 14  structured=  0  free= 0  UNGATED= 14  (no contract)
     UNGATED C1     -> C1001    10u                    nets: +VIN, GND
     UNGATED C2     -> C1002    10u                    nets: +3V3_SC, GND

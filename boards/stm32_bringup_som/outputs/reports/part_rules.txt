@@ -5,7 +5,7 @@ enforced: CAP_VOLTAGE (MLCC 2x / C0G 1.5x / elec 1.5x rail), IC_VIN (abs-max >= 
 enforced: FUSE_CURRENT (power-tree current into its downstream rail <= i_max x continuous x re-rating at 50 C ambient), FUSE_VOLTAGE (rating >= highest rail on its pins).
 17 part-checks evaluated; ratings from schgen/ratings.py (LCSC-keyed).
 
-UNSPEC — reported, NOT failing (21):
+UNSPEC — reported, NOT failing (22):
   ? som_j1:J1 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
   ? som_j2:J2 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
   ? som_j3:J3 (DF40C-100DS-0.4V(51), LCSC C597931) — no ratings row
@@ -13,6 +13,7 @@ UNSPEC — reported, NOT failing (21):
   ? stm32_buttons:SW2 (BOOT0, LCSC C318878) — no ratings row
   ? stm32_buttons:SW3 (USER, LCSC C318878) — no ratings row
   ? stm32_debug_io:C22 (100n) — cap rail unresolved
+  ? stm32_debug_io:J2 (HDR_2X4_254_SMD, LCSC C192300) — no ratings row
   ? stm32_debug_io:SW1 (NRST, LCSC C318878) — no ratings row
   ? stm32_h7_clock:C20 (16p) — cap rail unresolved
   ? stm32_h7_clock:C21 (16p) — cap rail unresolved
@@ -30,4 +31,4 @@ UNSPEC — reported, NOT failing (21):
 
 errors: none
 
-PART RULES: PASS (17 checks, 0 findings, 21 unspeced, 0 waived)
+PART RULES: PASS (17 checks, 0 findings, 22 unspeced, 0 waived)

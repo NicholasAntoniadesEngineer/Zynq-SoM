@@ -1,0 +1,61 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "2.54-2*4P立贴针",
+  "safe_name": "HDR_2X4_254_SMD",
+  "lcsc": "C192300",
+  "description": "2.54-2*4P立贴针 (HDR-SMD_8P-P2.54-V-M-R2-C4-LS7.4)",
+  "manufacturer": "BOOMELE(博穆精密)",
+  "package": "HDR-SMD_8P-P2.54-V-M-R2-C4-LS7.4",
+  "jlc_class": "Extended Part",
+  "prefix": "H",
+  "datasheet": "https://www.lcsc.com/datasheet/C192300.pdf",
+  "product_url": "",
+  "lib_id": "HDR_2X4_254_SMD:HDR_2X4_254_SMD",
+  "footprint": "HDR_2X4_254_SMD:HDR_2X4_254_SMD",
+  "models_3d": [
+    "HDR_2X4_254_SMD.wrl",
+    "HDR_2X4_254_SMD.step"
+  ],
+  "pins": [
+    {
+      "num": "1",
+      "name": "1",
+      "etype": "passive"
+    },
+    {
+      "num": "8",
+      "name": "8",
+      "etype": "passive"
+    },
+    {
+      "num": "3",
+      "name": "3",
+      "etype": "passive"
+    },
+    {
+      "num": "6",
+      "name": "6",
+      "etype": "passive"
+    },
+    {
+      "num": "5",
+      "name": "5",
+      "etype": "passive"
+    },
+    {
+      "num": "4",
+      "name": "4",
+      "etype": "passive"
+    },
+    {
+      "num": "7",
+      "name": "7",
+      "etype": "passive"
+    },
+    {
+      "num": "2",
+      "name": "2",
+      "etype": "passive"
+    }
+  ]
+}

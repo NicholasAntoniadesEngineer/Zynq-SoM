@@ -16,7 +16,11 @@
     "STM32_GPIO5",
     "STM32_I2C2_SCL",
     "STM32_I2C2_SDA",
-    "ESC_PWR_EN"
+    "ESC_PWR_EN",
+    "HDR_UART_TX",
+    "HDR_UART_RX",
+    "HDR_GPIO1",
+    "HDR_GPIO2"
   ],
   "placement": {
     "region": "board",
@@ -41,6 +45,11 @@
       "fields": {
         "BOM": "exclude"
       }
+    },
+    {
+      "ref": "J2",
+      "part": "HDR_2X4_254_SMD",
+      "value": "HDR_2X4_254_SMD"
     },
     {
       "ref": "SW1",
@@ -233,6 +242,7 @@
       "name": "+3V3_SC",
       "pins": [
         "J1.1",
+        "J2.1",
         "R1.1",
         "R7.1",
         "R8.1",
@@ -243,6 +253,7 @@
       "name": "GND",
       "pins": [
         "J1.5",
+        "J2.2",
         "SW1.2",
         "C22.2",
         "C24.2",
@@ -366,6 +377,7 @@
       "name": "STM32_I2C2_SCL",
       "class": "port",
       "pins": [
+        "J2.5",
         "R7.2",
         "TP1.1"
       ]
@@ -374,6 +386,7 @@
       "name": "STM32_I2C2_SDA",
       "class": "port",
       "pins": [
+        "J2.6",
         "R8.2",
         "TP2.1"
       ]
@@ -383,6 +396,34 @@
       "class": "port",
       "pins": [
         "TP5.1"
+      ]
+    },
+    {
+      "name": "HDR_UART_TX",
+      "class": "port",
+      "pins": [
+        "J2.3"
+      ]
+    },
+    {
+      "name": "HDR_UART_RX",
+      "class": "port",
+      "pins": [
+        "J2.4"
+      ]
+    },
+    {
+      "name": "HDR_GPIO1",
+      "class": "port",
+      "pins": [
+        "J2.7"
+      ]
+    },
+    {
+      "name": "HDR_GPIO2",
+      "class": "port",
+      "pins": [
+        "J2.8"
       ]
     }
   ],
@@ -453,6 +494,26 @@
     },
     {
       "net": "ESC_PWR_EN",
+      "kind": "single",
+      "expect": "stm32_h7_mcu"
+    },
+    {
+      "net": "HDR_UART_TX",
+      "kind": "single",
+      "expect": "stm32_h7_mcu"
+    },
+    {
+      "net": "HDR_UART_RX",
+      "kind": "single",
+      "expect": "stm32_h7_mcu"
+    },
+    {
+      "net": "HDR_GPIO1",
+      "kind": "single",
+      "expect": "stm32_h7_mcu"
+    },
+    {
+      "net": "HDR_GPIO2",
       "kind": "single",
       "expect": "stm32_h7_mcu"
     }

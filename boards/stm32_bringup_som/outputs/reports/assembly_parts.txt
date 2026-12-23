@@ -1,4 +1,4 @@
 ASSEMBLY PARTS
-  23 BOM lines, 23 codes, facts rows read from 2026-11-22T17:01:22Z
+  24 BOM lines, 24 codes, facts rows read from 2026-11-22T17:01:22Z
 ASSEMBLY PARTS: PASS
 

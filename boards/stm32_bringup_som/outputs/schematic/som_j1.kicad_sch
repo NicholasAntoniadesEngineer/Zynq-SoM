@@ -5227,7 +5227,7 @@
 		(uuid "c41f84e4-7de7-5b09-b0c8-1fe254fa4555")
 	)
 	(hierarchical_label
-		"STM32_GPIO4"
+		"SC_INT_N"
 		(shape bidirectional)
 		(at 135.89 81.28 180)
 		(effects
@@ -5695,7 +5695,7 @@
 		(uuid "f9383c8d-6608-58b4-91d1-34a042a26392")
 	)
 	(hierarchical_label
-		"IO_L1_P_35"
+		"ESC_VBAT_SENSE"
 		(shape bidirectional)
 		(at 166.37 121.92 0)
 		(effects
@@ -5791,7 +5791,7 @@
 		(uuid "7d1bfe24-7c9b-5342-a5f7-eacbb97c79c3")
 	)
 	(hierarchical_label
-		"IO_L1_N_35"
+		"ESC_IMON"
 		(shape bidirectional)
 		(at 166.37 144.78 0)
 		(effects

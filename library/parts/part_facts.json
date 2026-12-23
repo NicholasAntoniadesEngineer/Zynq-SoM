@@ -49,6 +49,7 @@
     "DSHP08TSGER:DSHP08TSGER": "switch",
     "FUSB302BMPX:FUSB302BMPX": "integrated_circuit",
     "HDMI-019S:HDMI-019S": "connector",
+    "HDR_2X4_254_SMD:HDR_2X4_254_SMD": "header",
     "HX5008NLT:HX5008NLT": "transformer",
     "HX_JN1.27-2x5_TP_H4.9:HX_JN1.27-2x5_TP_H4.9": "header",
     "HX_PZ2.54-3x8P_ZZ:HX_PZ2.54-3x8P_ZZ": "header",

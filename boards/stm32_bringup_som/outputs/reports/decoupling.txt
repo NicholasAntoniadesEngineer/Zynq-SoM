@@ -1,17 +1,17 @@
 decoupling	order=sheet,owner,pin,cap
 sheet	owner	pin	net	cap	value	role	gap	reach	verdict
-stm32_debug_io	J7001	1	+3V3_SC	C7024	100n	bypass	1.296	2.000	PASS
+stm32_debug_io	J7001	1	+3V3_SC	C7024	100n	bypass	0.566	2.000	PASS
 stm32_h7_mcu	U3001	106	STM32_VCAP2	C3019	2.2u	bypass	1.025	2.000	PASS
-stm32_h7_mcu	U3001	17	+3V3_SC	C3001	100n	bypass	0.440	2.000	PASS
-stm32_h7_mcu	U3001	17	+3V3_SC	C3005	10u	reservoir	0.525	6.000	unjudged
-stm32_h7_mcu	U3001	32	+3V3_SC	C3003	100n	bypass	0.490	2.000	PASS
-stm32_h7_mcu	U3001	33	+3V3_SC	C3002	100n	bypass	1.420	2.000	PASS
+stm32_h7_mcu	U3001	17	+3V3_SC	C3001	100n	bypass	0.940	2.000	PASS
+stm32_h7_mcu	U3001	17	+3V3_SC	C3005	10u	reservoir	1.025	6.000	unjudged
+stm32_h7_mcu	U3001	32	+3V3_SC	C3003	100n	bypass	1.003	2.000	PASS
+stm32_h7_mcu	U3001	33	+3V3_SC	C3002	100n	bypass	0.490	2.000	PASS
 stm32_h7_mcu	U3001	71	STM32_VCAP1	C3018	2.2u	bypass	1.025	2.000	PASS
 stm32_h7_mcu	U3001	95	+3V3_SC	C3004	100n	bypass	0.940	2.000	PASS
-stm32_power_load	U1001	1	+VIN	C1001	10u	bypass	0.714	2.000	PASS
+stm32_power_load	U1001	1	+VIN	C1001	10u	bypass	0.723	2.000	PASS
 stm32_power_load	U1001	5	+3V3_SC	C1002	10u	reservoir	0.714	6.000	unjudged
-stm32_power_load	U1001	5	+3V3_SC	C1003	100n	bypass	0.438	2.000	PASS
+stm32_power_load	U1001	5	+3V3_SC	C1003	100n	bypass	0.656	2.000	PASS
 stm32_power_or	U6001	6	+USBC_VBUS	C6001	100n	bypass	0.674	2.000	PASS
-stm32_power_or	U6002	6	+USB_VBUS	C6003	100n	bypass	0.454	2.000	PASS
-stm32_power_or	U6003	6	+5V_SOM	C6005	100n	bypass	0.975	2.000	PASS
-stm32_usb_port	J5001	A4B9	+USBC_VBUS	C5001	10u	reservoir	1.475	6.000	unjudged
+stm32_power_or	U6002	6	+USB_VBUS	C6003	100n	bypass	1.869	2.000	PASS
+stm32_power_or	U6003	6	+5V_SOM	C6005	100n	bypass	0.404	2.000	PASS
+stm32_usb_port	J5001	A4B9	+USBC_VBUS	C5001	10u	reservoir	1.981	6.000	unjudged

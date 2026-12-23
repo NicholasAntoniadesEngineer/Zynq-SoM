@@ -255,7 +255,7 @@
 	(model
 		"${KIPRJMOD}/../parts/LM74700QDBVRQ1/LM74700QDBVRQ1.wrl"
 		(offset
-			(xyz 0.8382 -0.9652 0)
+			(xyz 0 0 0)
 		)
 		(scale
 			(xyz 1 1 1)

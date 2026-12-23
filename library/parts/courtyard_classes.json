@@ -74,6 +74,9 @@
     "HDMI-019S": {
       "kind": "connector"
     },
+    "HDR_2X4_254_SMD": {
+      "kind": "connector"
+    },
     "HX5008NLT": {
       "kind": "general"
     },

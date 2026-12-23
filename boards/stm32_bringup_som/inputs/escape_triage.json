@@ -2,9 +2,9 @@
   "schema": "schgen.escape_triage/1",
   "rules": [
     {
-      "pattern": "ZYNQ_PS_UART0_(RX|TX)",
+      "pattern": "ZYNQ_PS_UART0_(RX|TX|RTS_N|CTS_N)",
       "class": "LOW",
-      "note": "PS UART loopback test lines"
+      "note": "PS UART loopback and hardware flow-control test lines"
     },
     {
       "pattern": "FAN_(PWM|TACH)",
@@ -17,9 +17,14 @@
       "note": "FDCAN1 transceiver test lines"
     },
     {
-      "pattern": "ESC_(PWM[0-7]|FAULT_N|PWR_EN)",
+      "pattern": "ESC_(PWM[0-7]|FAULT_N|PWR_EN|BUF_OE_N|IDLE_SEL|TLM_RX|VBAT_SENSE|IMON)",
       "class": "LOW",
-      "note": "ESC PWM, power-enable, and fault test lines"
+      "note": "ESC PWM, power-enable, buffer-enable, telemetry, and analog sense test lines"
+    },
+    {
+      "pattern": "(SC_INT_N|WATCHDOG_KICK|WATCHDOG_RST_N|PL_BTN0|PUDC_34)",
+      "class": "LOW",
+      "note": "carrier system-controller interrupt, hardware watchdog, button, and PUDC lines"
     },
     {
       "pattern": "\\+3V3_(SC_EXT|VCCO(13|33|34|35))",

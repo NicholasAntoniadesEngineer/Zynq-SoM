@@ -2579,6 +2579,23 @@
       "read_utc": "2026-11-22T17:09:20Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C976030", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C976030"]
     },
+    "C192300": {
+      "in_library": true,
+      "class": "extended",
+      "assembly_type": "SMT",
+      "assembly_mode": "smt",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 9434,
+      "lcsc_stock": 9434,
+      "msl": "MSL 1",
+      "audit_flag": true,
+      "special_fee": 0,
+      "jlc_package": "SMD,P=2.54mm",
+      "mpn": "2.54-2*4P",
+      "read_utc": "2026-12-23T16:23:00Z",
+      "source_urls": ["https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C192300"]
+    },
     "C98732": {
       "in_library": true,
       "class": "extended",

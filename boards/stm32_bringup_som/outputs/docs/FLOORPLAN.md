@@ -21,7 +21,7 @@ SoM outline: **50 x 42 mm**.
 
 Derived board: **50 x 42 mm**; SoM origin at **(0, 0)** (centered). All coordinates below are board-frame mm, origin top-left, +y down (KiCad convention).
 
-Outline derivation: FIXED outline 50x42 mm declared in carrier/floorplan.json; estimated cross-subsystem airwire 1476 mm (advisory airwire reference 1100 mm; not an acceptance constraint).
+Outline derivation: FIXED outline 50x42 mm declared in carrier/floorplan.json; estimated cross-subsystem airwire 2011 mm (advisory airwire reference 1100 mm; not an acceptance constraint).
 
 ## Edge connectors (pinned to edges by their mating direction)
 
@@ -33,13 +33,13 @@ Outline derivation: FIXED outline 50x42 mm declared in carrier/floorplan.json; e
 
 | sheet | anchor | block (x, y, w x h) | parts | est mm2 | notes |
 |---|---|---|---|---|---|
-| stm32_buttons | N | (27, 34, 13.55 x 6.85) | 5 | 92.8 |  |
-| stm32_debug_io | N | (15.5, 25, 7.55 x 14.15) | 26 | 106.8 |  |
-| stm32_h7_clock | E | (43, 1.5, 4.51 x 5.15) | 3 | 23.2 |  |
+| stm32_buttons | N | (21.5, 34, 13.55 x 6.85) | 5 | 92.8 |  |
+| stm32_debug_io | N | (7, 25, 17.14 x 15.52) | 27 | 266 |  |
+| stm32_h7_clock | E | (36, 35, 4.51 x 5.15) | 3 | 23.2 |  |
 | stm32_h7_mcu | @stm32_usb_port | (25, 8.5, 24.67 x 24.67) | 8 | 608.6 |  |
-| stm32_power_load | E | (2, 25, 7.73 x 10.25) | 14 | 79.2 |  |
-| stm32_power_or | E | (7, 2.5, 34.64 x 4.35) | 14 | 150.7 |  |
-| stm32_rail_sense | E | (9.5, 25, 6.23 x 10.95) | 33 | 68.2 |  |
+| stm32_power_load | E | (9, 1.5, 10.11 x 8.45) | 14 | 85.4 |  |
+| stm32_power_or | E | (19.5, 0.5, 30.14 x 6.51) | 14 | 196.2 |  |
+| stm32_rail_sense | E | (1, 25, 6.23 x 10.95) | 33 | 68.2 |  |
 
 ## Routing constraint classes (JLC06161H-3313 — from tool/src/core/constraints.cpp)
 

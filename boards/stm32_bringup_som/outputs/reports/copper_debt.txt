@@ -6,7 +6,7 @@ measured against emitted board copper. REPORT-ONLY copper debt; thermal
 credits remain HARD-gated. 'where' identifies native claim metadata; missing
 components, connections or inconsistent policies FAIL provenance verification.
 
-emitted copper inventory: 5 fill zones (with In1.Cu GND plane), 0 rule areas, 11 vias (11 GND), 44 segments
+emitted copper inventory: 5 fill zones (with In1.Cu GND plane), 0 rule areas, 15 vias (11 GND), 75 segments
 
 CD-01  LM61460 pour-aware effective RthJA (58.7 -> 35 C/W)   [PARTIAL]
   assumes: full-board In1.Cu GND plane + per-buck thermal-via field (>=6 x 0.6/0.3) at PGND1/PGND2 + local F.Cu/B.Cu GND pours (TI SNVSBD5D 7.3 bare 58.7 C/W vs 25 C/W on a 4-layer board; 11.1.1 layout)

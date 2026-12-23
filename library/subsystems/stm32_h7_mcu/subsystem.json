@@ -50,7 +50,26 @@
     "HSE_OSC_IN",
     "HSE_OSC_OUT",
     "STM32_VCAP1",
-    "STM32_VCAP2"
+    "STM32_VCAP2",
+    "SC_INT_N",
+    "WATCHDOG_KICK",
+    "WATCHDOG_RST_N",
+    "ESC_BUF_OE_N",
+    "PL_BTN0",
+    "VBUS_OUT_EN",
+    "HDR_GPIO1",
+    "HDR_GPIO2",
+    "ESC_VBAT_SENSE",
+    "ESC_IMON",
+    "ESC_IDLE_SEL",
+    "STM32_GPIO7",
+    "STM32_GPIO8",
+    "PUDC_34",
+    "ZYNQ_PS_UART0_CTS_N",
+    "ZYNQ_PS_UART0_RTS_N",
+    "ESC_TLM_RX",
+    "HDR_UART_TX",
+    "HDR_UART_RX"
   ],
   "placement": {
     "region": "board",
@@ -507,14 +526,142 @@
         "U1.115"
       ],
       "class": "port"
+    },
+    {
+      "name": "SC_INT_N",
+      "pins": [
+        "U1.1"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "WATCHDOG_KICK",
+      "pins": [
+        "U1.2"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "WATCHDOG_RST_N",
+      "pins": [
+        "U1.3"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ESC_BUF_OE_N",
+      "pins": [
+        "U1.4"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PL_BTN0",
+      "pins": [
+        "U1.5"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "VBUS_OUT_EN",
+      "pins": [
+        "U1.18"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HDR_GPIO1",
+      "pins": [
+        "U1.20"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HDR_GPIO2",
+      "pins": [
+        "U1.21"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ESC_VBAT_SENSE",
+      "pins": [
+        "U1.26"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ESC_IMON",
+      "pins": [
+        "U1.27"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ESC_IDLE_SEL",
+      "pins": [
+        "U1.54"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_GPIO7",
+      "pins": [
+        "U1.55"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "STM32_GPIO8",
+      "pins": [
+        "U1.56"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "PUDC_34",
+      "pins": [
+        "U1.57"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ZYNQ_PS_UART0_CTS_N",
+      "pins": [
+        "U1.80"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ZYNQ_PS_UART0_RTS_N",
+      "pins": [
+        "U1.81"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "ESC_TLM_RX",
+      "pins": [
+        "U1.112"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HDR_UART_TX",
+      "pins": [
+        "U1.119"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "HDR_UART_RX",
+      "pins": [
+        "U1.122"
+      ],
+      "class": "port"
     }
   ],
   "unconnected": [
-    "U1.1",
-    "U1.2",
-    "U1.3",
-    "U1.4",
-    "U1.5",
     "U1.8",
     "U1.9",
     "U1.10",
@@ -523,28 +670,17 @@
     "U1.13",
     "U1.14",
     "U1.15",
-    "U1.18",
     "U1.19",
-    "U1.20",
-    "U1.21",
     "U1.22",
-    "U1.26",
-    "U1.27",
     "U1.28",
     "U1.29",
     "U1.44",
     "U1.45",
-    "U1.54",
-    "U1.55",
-    "U1.56",
-    "U1.57",
     "U1.73",
     "U1.74",
     "U1.75",
     "U1.76",
     "U1.79",
-    "U1.80",
-    "U1.81",
     "U1.82",
     "U1.85",
     "U1.86",
@@ -558,13 +694,10 @@
     "U1.100",
     "U1.110",
     "U1.111",
-    "U1.112",
     "U1.113",
     "U1.116",
     "U1.117",
     "U1.118",
-    "U1.119",
-    "U1.122",
     "U1.123",
     "U1.124",
     "U1.125",
@@ -816,6 +949,101 @@
       "net": "STM32_VCAP2",
       "kind": "single",
       "expect": "stm32_h7_power"
+    },
+    {
+      "net": "SC_INT_N",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "WATCHDOG_KICK",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "WATCHDOG_RST_N",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "ESC_BUF_OE_N",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "PL_BTN0",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "VBUS_OUT_EN",
+      "kind": "single",
+      "expect": "stm32_debug_io / som_j1"
+    },
+    {
+      "net": "HDR_GPIO1",
+      "kind": "single",
+      "expect": "stm32_debug_io"
+    },
+    {
+      "net": "HDR_GPIO2",
+      "kind": "single",
+      "expect": "stm32_debug_io"
+    },
+    {
+      "net": "ESC_VBAT_SENSE",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "ESC_IMON",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "ESC_IDLE_SEL",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "STM32_GPIO7",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "STM32_GPIO8",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "PUDC_34",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "ZYNQ_PS_UART0_CTS_N",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "ZYNQ_PS_UART0_RTS_N",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "ESC_TLM_RX",
+      "kind": "single",
+      "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "HDR_UART_TX",
+      "kind": "single",
+      "expect": "stm32_debug_io"
+    },
+    {
+      "net": "HDR_UART_RX",
+      "kind": "single",
+      "expect": "stm32_debug_io"
     }
   ],
   "hints": [],
@@ -826,7 +1054,13 @@
       "note": "STM32H743ZIT6 bring-up core + GPIO"
     }
   ],
-  "waivers": [],
+  "waivers": [
+    {
+      "kind": "reset_waivers",
+      "key": "WATCHDOG_RST_N",
+      "reason": "Carrier TPS3823 RESET# is a push-pull supervisor OUTPUT sampled by STM32 PE4 as a bring-up event input (not a POR line): no pull or RC cap needed on the daughter board"
+    }
+  ],
   "purpose": [
     {
       "part": "C1",
