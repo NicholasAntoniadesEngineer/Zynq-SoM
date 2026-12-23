@@ -1,0 +1,1 @@
+{"schema":"schgen.subsystem-layout/1","name":"stm32_h7_clock","serves":[{"part":"Y1","role":"timing","net":"HSE_OSC_IN"},{"part":"C20","role":"timing","pin":"Y1.1"},{"part":"C21","role":"timing","pin":"Y1.3"}],"free":[]}

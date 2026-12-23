@@ -1,0 +1,112 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "stm32_h7_clock",
+  "title": "STM32 HSE | 8 MHz crystal and load capacitors",
+  "interface": [
+    "GND",
+    "HSE_OSC_IN",
+    "HSE_OSC_OUT"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "Y1",
+      "part": "1C208000BC0R",
+      "value": "8MHz"
+    },
+    {
+      "ref": "C20",
+      "symbol": "Device:C",
+      "value": "16p",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C77590"
+      }
+    },
+    {
+      "ref": "C21",
+      "symbol": "Device:C",
+      "value": "16p",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C77590"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "GND",
+      "class": "ground",
+      "pins": [
+        "C20.2",
+        "C21.2"
+      ]
+    },
+    {
+      "name": "HSE_OSC_IN",
+      "class": "port",
+      "pins": [
+        "Y1.1",
+        "C20.1"
+      ]
+    },
+    {
+      "name": "HSE_OSC_OUT",
+      "class": "port",
+      "pins": [
+        "Y1.3",
+        "C21.1"
+      ]
+    }
+  ],
+  "unconnected": [
+    "Y1.2",
+    "Y1.4"
+  ],
+  "ports": [
+    {
+      "net": "HSE_OSC_IN",
+      "kind": "single",
+      "expect": "stm32_h7_mcu (PH0)"
+    },
+    {
+      "net": "HSE_OSC_OUT",
+      "kind": "single",
+      "expect": "stm32_h7_mcu (PH1)"
+    }
+  ],
+  "hints": [],
+  "draws": [],
+  "waivers": [],
+  "purpose": [
+    {
+      "part": "Y1",
+      "role": "timing",
+      "net": "HSE_OSC_IN"
+    },
+    {
+      "part": "C20",
+      "role": "timing",
+      "pin": "Y1.1"
+    },
+    {
+      "part": "C21",
+      "role": "timing",
+      "pin": "Y1.3"
+    }
+  ],
+  "free": []
+}

@@ -325,7 +325,19 @@ RailPinCurrents board_pin_currents(const BoardPcbStage& stage) {
     return model_pin_currents(stage.circuits, stage.inputs, stage.placement.model);
 }
 RailPinCurrents model_pin_currents(const std::vector<ProjectCircuit>& circuits, const PcbPlacementInput& inputs, const PcbModel& model) {
-    return rail_pin_currents(model.insts, analyze_power(circuits, inputs.floorplan.power), inputs.floorplan.sheet_index, pcb_ground_plane_net);
+    PinNameMap pin_names;
+    std::map<std::string, std::int64_t> band_of;
+    for (const auto& [sheet, band] : inputs.floorplan.sheet_index) band_of.emplace(sheet, band);
+    for (const auto& circuit : circuits) {
+        const auto band_it = band_of.find(circuit.name);
+        const std::int64_t band = band_it != band_of.end() ? band_it->second : 0;
+        for (const auto& part : circuit.circuit.parts) {
+            const std::string ref = board_renamed_ref(part.ref, band, circuit.name);
+            for (const auto& alias : part.pin_names)
+                for (const auto& number : alias.numbers) pin_names[ref][number] = alias.name;
+        }
+    }
+    return rail_pin_currents(model.insts, analyze_power(circuits, inputs.floorplan.power), inputs.floorplan.sheet_index, pcb_ground_plane_net, &pin_names);
 }
 std::vector<SeriesPairContinuation> series_pair_continuations(
     const std::vector<CircuitSheetIr>& sheets, const SheetIndex& index, const PcbModel& model) {

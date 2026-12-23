@@ -4,6 +4,7 @@
   "title": "Bring-up power | AP2112K-3.3 LDO and AO3400A 10R pulsed load",
   "interface": [
     "+VIN",
+    "+5V_SOM",
     "+3V3_SC",
     "GND",
     "LOAD_EN"
@@ -31,54 +32,54 @@
       "ref": "C1",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
       "fields": {
-        "LCSC": "C15850"
+        "LCSC": "C962136"
       }
     },
     {
       "ref": "C2",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
       "fields": {
-        "LCSC": "C15850"
+        "LCSC": "C962136"
       }
     },
     {
       "ref": "C3",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
       "fields": {
-        "LCSC": "C14663"
+        "LCSC": "C307331"
       }
     },
     {
       "ref": "R1",
       "symbol": "Device:R",
       "value": "100k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C25803"
+        "LCSC": "C25741"
       }
     },
     {
       "ref": "D1",
       "symbol": "Device:LED",
       "value": "green",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
+      "footprint": "LED_SMD:LED_0201_0603Metric",
       "fields": {
-        "LCSC": "C12624"
+        "LCSC": "C52675907"
       }
     },
     {
       "ref": "R2",
       "symbol": "Device:R",
       "value": "1k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C21190"
+        "LCSC": "C11702"
       }
     },
     {
@@ -91,9 +92,9 @@
       "ref": "R3",
       "symbol": "Device:R",
       "value": "100k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C25803"
+        "LCSC": "C25741"
       }
     },
     {
@@ -109,7 +110,7 @@
       "ref": "TP1",
       "symbol": "Connector:TestPoint",
       "value": "+3V3_SC",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
       "fields": {
         "BOM": "exclude"
       }
@@ -118,7 +119,7 @@
       "ref": "TP2",
       "symbol": "Connector:TestPoint",
       "value": "LOAD_EN",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
       "fields": {
         "BOM": "exclude"
       }
@@ -127,7 +128,7 @@
       "ref": "TP3",
       "symbol": "Connector:TestPoint",
       "value": "+5V_SOM",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
       "fields": {
         "BOM": "exclude"
       }
@@ -136,7 +137,7 @@
       "ref": "TP4",
       "symbol": "Connector:TestPoint",
       "value": "GND",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
       "fields": {
         "BOM": "exclude"
       }
@@ -148,7 +149,12 @@
       "pins": [
         "U1.1",
         "C1.1",
-        "R1.1",
+        "R1.1"
+      ]
+    },
+    {
+      "name": "+5V_SOM",
+      "pins": [
         "R4.1",
         "TP3.1"
       ]
@@ -221,8 +227,13 @@
   "draws": [
     {
       "rail": "+VIN",
+      "amps": 0.005,
+      "note": "AP2112K Iq and EN pull-up on the OR-ed +VIN rail"
+    },
+    {
+      "rail": "+5V_SOM",
       "amps": 0.47,
-      "note": "pulsed 10R dummy load ~465 mA at 4.65 V when LOAD_EN asserted + LDO Iq"
+      "note": "pulsed 10R dummy load ~465 mA at 4.65 V when LOAD_EN asserted; carrier +5V_SOM only"
     },
     {
       "rail": "+3V3_SC",

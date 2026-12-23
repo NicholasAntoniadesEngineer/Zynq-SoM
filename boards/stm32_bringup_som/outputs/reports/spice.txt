@@ -4,12 +4,12 @@ schgen spice / analytic spot-check gate
 engine: analytic (gate) + ngspice .op cross-check on 7 divider(s), 1% agreement enforced
 
 checks (9):
+  [PASS] stm32_buttons: RC USER_BTN1 = 1 ms (limits 0.2 .. 20 ms; analytic)
+         debounce/reset ramp: R6=10000R with C23=100n -> tau must mask >=0.2 ms bounce, release <20 ms
   [PASS] stm32_debug_io: RC STM32_NRST = 1 ms (limits 0.2 .. 20 ms; analytic)
          debounce/reset ramp: R1=10000R with C22=100n -> tau must mask >=0.2 ms bounce, release <20 ms
-  [PASS] stm32_debug_io: RC USER_BTN1 = 1 ms (limits 0.2 .. 20 ms; analytic)
-         debounce/reset ramp: R6=10000R with C23=100n -> tau must mask >=0.2 ms bounce, release <20 ms
   [PASS] stm32_rail_sense: divider ADC_VIN = 2.325 V (limits  ..  V; analytic+ngspice)  ngspice=2.325
-         +5V_SOM -[R1=10000R]- ADC_VIN -[R2=10000R]- GND @ 4.65 V (informational, no named threshold)
+         +VIN -[R1=10000R]- ADC_VIN -[R2=10000R]- GND @ 4.65 V (informational, no named threshold)
   [PASS] stm32_rail_sense: divider ADC_3V3 = 1.65 V (limits  ..  V; analytic+ngspice)  ngspice=1.65
          +3V3 -[R3=10000R]- ADC_3V3 -[R4=10000R]- GND @ 3.3 V (informational, no named threshold)
   [PASS] stm32_rail_sense: divider ADC_1V8 = 0.9 V (limits  ..  V; analytic+ngspice)  ngspice=0.9

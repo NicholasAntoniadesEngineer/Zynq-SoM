@@ -27,7 +27,7 @@ FloorplanTermIndex pcb_final_compose_index(const PcbPlacementInput &authored,
     for (const auto &s : sheets)
         included.insert(s.name);
     for (const auto &name : placed)
-        if (!included.count(name)) {
+        if (!included.count(name) && scoped.floorplan.roles.count(name)) {
             decltype(scoped.floorplan.sheets)::value_type sheet;
             sheet.name = name;
             sheets.push_back(std::move(sheet));

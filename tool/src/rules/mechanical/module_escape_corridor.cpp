@@ -1,3 +1,4 @@
+#include "schgen/layout_adapter.hpp"
 #include "schgen/placement_integrity.hpp"
 
 #include "schgen/pcb_escape.hpp"
@@ -31,7 +32,7 @@ RuleResult check(const RuleContext& context) {
             continue;
         }
         corridors.emplace_back(part, pcb_escape_corridor_board(*parts[part].mod, parts[part].x, parts[part].y,
-                                                                         parts[part].rotation));
+                                                               parts[part].rotation));
     }
     for (std::size_t part = 0; part < parts.size(); ++part) {
         if (context.module_connector(part)) continue;
@@ -40,9 +41,10 @@ RuleResult check(const RuleContext& context) {
             continue;
         }
         const bool through = drilled_part(parts[part]);
-        if (!context.rear(part) && !through) continue;
         const Box4 body = context.body(part);
         for (const auto& [owner, corridor] : corridors) {
+            const bool blocked_rear = !context.rear(owner) && context.rear(part);
+            if (!blocked_rear && !through) continue;
             ++result.checked;
             if (!through && guests.count({part, owner})) continue;
             const double depth =

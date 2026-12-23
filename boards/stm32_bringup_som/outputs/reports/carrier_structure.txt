@@ -5,4 +5,4 @@ contract: every project package has circuit.json matching its live native factor
   ADAPTER: native metadata plus the generic library's subsystem.json.
   LOCAL: circuit.json and layout.json only. Python files are not required.
 
-CARRIER STRUCTURE: 7/7 subsystem(s) complete (4 native adapter(s) + 3 native local(s)) (PASS)
+CARRIER STRUCTURE: 11/11 subsystem(s) complete (8 native adapter(s) + 3 native local(s)) (PASS)

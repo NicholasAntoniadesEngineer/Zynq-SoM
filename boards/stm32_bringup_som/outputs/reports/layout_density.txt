@@ -1,15 +1,19 @@
-LAYOUT DENSITY: board level 10 of 1 to 10; 0 subsystems state their own level
+LAYOUT DENSITY: board level 8 of 1 to 10; 0 subsystems state their own level
   a lower level only adds a gap between courtyards on the same face; every other rule keeps its limit
   two parts of different subsystems keep the larger of their two gaps; two fixed parts keep none
 SUBSYSTEMS (level, gap added, parts, pairs limited by another rule, smallest gap measured where the full gap applies):
-    mechanical: level 10 (board level), 0 mm, 9 parts, 0 limited pairs
-    som_j1: level 10 (board level), 0 mm, 1 parts, 0 limited pairs
-    som_j2: level 10 (board level), 0 mm, 1 parts, 0 limited pairs
-    som_j3: level 10 (board level), 0 mm, 1 parts, 0 limited pairs
-    stm32_debug_io: level 10 (board level), 0 mm, 29 parts, 0 limited pairs
-    stm32_h7_mcu: level 10 (board level), 0 mm, 11 parts, 0 limited pairs
-    stm32_power_load: level 10 (board level), 0 mm, 14 parts, 0 limited pairs
-    stm32_rail_sense: level 10 (board level), 0 mm, 33 parts, 0 limited pairs
+    mechanical: level 8 (board level), 0.5 mm, 3 parts, 0 limited pairs, smallest 0.545027 mm (TP1003 / FID3)
+    som_j1: level 8 (board level), 0.5 mm, 1 parts, 12 limited pairs, smallest 0.585 mm (C2001 / J9001)
+    som_j2: level 8 (board level), 0.5 mm, 1 parts, 3 limited pairs, smallest 10.345 mm (J10002 / R7001)
+    som_j3: level 8 (board level), 0.5 mm, 1 parts, 2 limited pairs, smallest 5.26 mm (C8023 / J11003)
+    stm32_buttons: level 8 (board level), 0.5 mm, 5 parts, 30 limited pairs, smallest 0.515 mm (C8023 / R8006)
+    stm32_debug_io: level 8 (board level), 0.5 mm, 26 parts, 48 limited pairs, smallest 0.5 mm (D2003 / TP7010)
+    stm32_h7_clock: level 8 (board level), 0.5 mm, 3 parts, 39 limited pairs, smallest 0.5299 mm (TP7011 / Y4001)
+    stm32_h7_mcu: level 8 (board level), 0.5 mm, 8 parts, 94 limited pairs, smallest 0.5799 mm (C3018 / R7003)
+    stm32_power_load: level 8 (board level), 0.5 mm, 14 parts, 67 limited pairs, smallest 0.515 mm (C1003 / J5001)
+    stm32_power_or: level 8 (board level), 0.5 mm, 14 parts, 33 limited pairs, smallest 0.525 mm (D2002 / TP6001)
+    stm32_rail_sense: level 8 (board level), 0.5 mm, 33 parts, 40 limited pairs, smallest 0.5 mm (D2003 / TP7010)
+    stm32_usb_port: level 8 (board level), 0.5 mm, 6 parts, 17 limited pairs, smallest 0.515 mm (C1003 / J5001)
 GAPS NOT KEPT: 0
 TABLE (level: gap added between courtyards on one face):
     10: 0 mm  (the densest level and the stated default: courtyards may touch and nothing is added. PCB Libraries, Footprint Expert Guideline edition 1.8 (2026-11-09), section 10.0: 'In the average case, courtyards can be bumped next to each other')
@@ -30,5 +34,57 @@ TABLE (level: gap added between courtyards on one face):
   constant inspect_gap = 1 mm [standard]: clearance given to a ball-grid package for inspection and rework heat in PCB Libraries, Footprint Expert Guideline edition 1.8, section 10.0, and the smallest gap JLCPCB accepts from a no-lead package to any other part (jlcpcb.com/help/article/minimum-spacing-for-smd-components, read 2026-11-23)
   constant iron_gap = 2 mm [standard]: smallest gap JLCPCB accepts between two ball-grid packages (same page) and the upper end of the 1 to 2 mm allowed around parts soldered with an iron (applied-ee.github.io ee-notebook, design for assembly, read 2026-11-23)
   status: the figures come from the pages named above, opened on 2026-11-23; the IPC-7351 and IPC-7352 texts were not opened, so the table is proposed for review
-PAIRS WHERE ANOTHER RULE LIMITS THE GAP: 0 in 0 rules (the rule wins: parts it binds together keep no added gap, and a distance limit between subsystems caps the gap at that limit)
+PAIRS WHERE ANOTHER RULE LIMITS THE GAP: 265 in 51 rules (the rule wins: parts it binds together keep no added gap, and a distance limit between subsystems caps the gap at that limit)
+    loop of R1003: R1003 / U3001 keep 0 mm instead of 0.5 mm
+    parts that serve J7001: 3 pairs keep 0 mm
+    parts that serve J9001: SW7001 / SW8002 keep 0 mm instead of 0.5 mm
+    parts that serve U3001: 35 pairs keep 0 mm
+    test point on +1V8, within the stub limit of its net: 3 pairs keep 0 mm
+    test point on +3V3, within the stub limit of its net: 3 pairs keep 0 mm
+    test point on +3V3_SC, within the stub limit of its net: 17 pairs keep 0 mm
+    test point on +3V3_SC_EXT, within the stub limit of its net: J9001 / TP7009 keep 0 mm instead of 0.5 mm
+    test point on +3V3_VCCO13, within the stub limit of its net: 2 pairs keep 0 mm
+    test point on +3V3_VCCO33, within the stub limit of its net: 2 pairs keep 0 mm
+    test point on +3V3_VCCO34, within the stub limit of its net: 2 pairs keep 0 mm
+    test point on +3V3_VCCO35, within the stub limit of its net: 2 pairs keep 0 mm
+    test point on +5V_SOM, within the stub limit of its net: 6 pairs keep 0 mm
+    test point on +USBC_VBUS, within the stub limit of its net: 7 pairs keep 0 mm
+    test point on +USB_VBUS, within the stub limit of its net: 5 pairs keep 0 mm
+    test point on +VIN, within the stub limit of its net: 11 pairs keep 0 mm
+    test point on ESC_PWR_EN, within the stub limit of its net: 2 pairs keep 0 mm
+    test point on LOAD_EN, within the stub limit of its net: 3 pairs keep 0 mm
+    test point on STM32_I2C2_SCL, within the stub limit of its net: 2 pairs keep 0 mm
+    test point on STM32_I2C2_SDA, within the stub limit of its net: 2 pairs keep 0 mm
+    test point on VBUS_OUT_EN, within the stub limit of its net: J9001 / TP7012 keep 0 mm instead of 0.5 mm
+    test point on fast net SDIO_CLK, within the stub limit of its net: J9001 / TP7010 keep 0 mm instead of 0.5 mm
+    test point on fast net SDIO_CMD, within the stub limit of its net: J9001 / TP7011 keep 0 mm instead of 0.5 mm
+    tether of SW7001: 3 pairs keep 0 mm
+    tether of SW8002: 2 pairs keep 0 mm
+    tied cluster of C1001: 21 pairs keep 0 mm
+    tied cluster of C2001: 3 pairs keep 0 mm
+    tied cluster of C2002: 3 pairs keep 0 mm
+    tied cluster of C2003: 3 pairs keep 0 mm
+    tied cluster of C2004: 3 pairs keep 0 mm
+    tied cluster of C2005: 3 pairs keep 0 mm
+    tied cluster of C2006: 3 pairs keep 0 mm
+    tied cluster of C2007: 3 pairs keep 0 mm
+    tied cluster of C3001: 66 pairs keep 0 mm
+    tied cluster of C5001: 10 pairs keep 0 mm
+    tied cluster of C6001: 3 pairs keep 0 mm
+    tied cluster of C6003: 3 pairs keep 0 mm
+    tied cluster of C6005: 3 pairs keep 0 mm
+    tied cluster of C7022: 6 pairs keep 0 mm
+    tied cluster of D2001: D2001 / R2015 keep 0 mm instead of 0.5 mm
+    tied cluster of D2002: D2002 / R2016 keep 0 mm instead of 0.5 mm
+    tied cluster of D2003: D2003 / R2017 keep 0 mm instead of 0.5 mm
+    tied cluster of D7001: D7001 / R7003 keep 0 mm instead of 0.5 mm
+    tied cluster of D7002: D7002 / R7004 keep 0 mm instead of 0.5 mm
+    tied cluster of D7003: D7003 / R7005 keep 0 mm instead of 0.5 mm
+    tied cluster of D7004: D7004 / R7009 keep 0 mm instead of 0.5 mm
+    tied cluster of D7005: D7005 / R7010 keep 0 mm instead of 0.5 mm
+    tied cluster of D7006: D7006 / R7011 keep 0 mm instead of 0.5 mm
+    tied cluster of Q1001: 3 pairs keep 0 mm
+    tied cluster of R7007: R7007 / TP7001 keep 0 mm instead of 0.5 mm
+    tied cluster of R7008: R7008 / TP7002 keep 0 mm instead of 0.5 mm
+OPENING: 98 gaps were closed in the placement handed over; 37 cluster moves opened them, and the outline was opened 0 times by 0.5 mm a side, from 50 x 42 mm to 50 x 42 mm, before the squeeze closed it to 50 x 42 mm
 

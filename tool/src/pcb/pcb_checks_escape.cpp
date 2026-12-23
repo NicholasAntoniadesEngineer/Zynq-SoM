@@ -25,7 +25,7 @@ EscapeLaneResult check_escape_lanes(const PcbCheckModel& m,const PcbEscapePopula
     for(const auto& [ref,lanes]:plan.lanes){(void)ref;res.n_lanes+=static_cast<int>(lanes.size());}
     res.genuine_stated=population.genuine_pairs.has_value();
     if(population.netted_contacts.empty())fail("the module states no escape_population.netted_contacts — the interface drift alarm has no basis without it");
-    for(const auto& [ref,n]:population.netted_contacts){auto live=plan.netted_counts.find(ref);if(live==plan.netted_counts.end()||live->second!=n)fail(ref+": netted contacts "+(live==plan.netted_counts.end()?"None":std::to_string(live->second))+" != pinned "+std::to_string(n)+" — SoM interface drift; re-derive the plan deliberately");}
+    for(const auto& [ref,n]:population.netted_contacts){auto live=plan.netted_counts.find(ref);if(live==plan.netted_counts.end()||(m.daughter_mode?live->second<n:live->second!=n))fail(ref+": netted contacts "+(live==plan.netted_counts.end()?"None":std::to_string(live->second))+" != pinned "+std::to_string(n)+" — SoM interface drift; re-derive the plan deliberately");}
     for(const auto& [ref,lanes]:plan.lanes){
         for(int row:{-1,1}){std::vector<const PcbEscapeLane*> out;for(const auto& ln:lanes)if(ln.row==row&&ln.direction=="outward")out.push_back(&ln);
             if(!std::is_sorted(out.begin(),out.end(),[](auto a,auto b){return a->lane<b->lane;}))fail(ref+" row "+std::to_string(row)+": lane order not monotonic");

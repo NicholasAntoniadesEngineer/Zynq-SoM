@@ -11,8 +11,10 @@ STM32_USB_D_N,som_j1,usb_hs_pair,DP90_USB,90,0.1455,0.2032,STM32_USB_D_P,PAIR:ST
 STM32_USB_D_P,som_j1,usb_hs_pair,DP90_USB,90,0.1455,0.2032,STM32_USB_D_N,PAIR:STM32_USB_D_N/STM32_USB_D_P,3.81,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
 USB_D+,som_j1,usb_hs_pair,DP90_USB,90,0.1455,0.2032,USB_D-,PAIR:USB_D+/USB_D-,3.81,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
 USB_D-,som_j1,usb_hs_pair,DP90_USB,90,0.1455,0.2032,USB_D+,PAIR:USB_D+/USB_D-,3.81,"field solve on JLCPCB parameters, 3313 outer prepreg; skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
-STM32_USB_D_N,stm32_h7_mcu,usb_hs_pair,DP90_USB,90,0.1455,0.2032,STM32_USB_D_P,PAIR:STM32_USB_D_N/STM32_USB_D_P,3.81,"deferred: som_j1_connector; field solve on JLCPCB parameters, 3313 outer prepreg; skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
-STM32_USB_D_P,stm32_h7_mcu,usb_hs_pair,DP90_USB,90,0.1455,0.2032,STM32_USB_D_N,PAIR:STM32_USB_D_N/STM32_USB_D_P,3.81,"deferred: som_j1_connector; field solve on JLCPCB parameters, 3313 outer prepreg; skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
+STM32_USB_D_N,stm32_h7_mcu,usb_hs_pair,DP90_USB,90,0.1455,0.2032,STM32_USB_D_P,PAIR:STM32_USB_D_N/STM32_USB_D_P,3.81,"deferred: som_j1_connector / stm32_usb_port; field solve on JLCPCB parameters, 3313 outer prepreg; skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
+STM32_USB_D_P,stm32_h7_mcu,usb_hs_pair,DP90_USB,90,0.1455,0.2032,STM32_USB_D_N,PAIR:STM32_USB_D_N/STM32_USB_D_P,3.81,"deferred: som_j1_connector / stm32_usb_port; field solve on JLCPCB parameters, 3313 outer prepreg; skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
+STM32_USB_D_N,stm32_usb_port,usb_hs_pair,DP90_USB,90,0.1455,0.2032,STM32_USB_D_P,PAIR:STM32_USB_D_N/STM32_USB_D_P,3.81,"deferred: stm32_h7_mcu / som_j1_connector; field solve on JLCPCB parameters, 3313 outer prepreg; skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
+STM32_USB_D_P,stm32_usb_port,usb_hs_pair,DP90_USB,90,0.1455,0.2032,STM32_USB_D_N,PAIR:STM32_USB_D_N/STM32_USB_D_P,3.81,"deferred: stm32_h7_mcu / som_j1_connector; field solve on JLCPCB parameters, 3313 outer prepreg; skew: USB 2.0 Spec Sec 7.1.1.3 / 7.1.6 (90 ohm +-15%); USB-IF HS layout intra-pair <= 150 mil"
 ETH_LED1,som_j1,single,Default,,,,,,,
 ETH_LED2,som_j1,single,Default,,,,,,,
 IO_0_35,som_j1,single,Default,,,,,,,
@@ -40,7 +42,6 @@ STM32_RAIL_EN_5V0,som_j1,single,Default,,,,,,,
 STM32_USB_CC1,som_j1,single,Default,,,,,,,
 STM32_USB_CC2,som_j1,single,Default,,,,,,,
 USB_ID,som_j1,single,Default,,,,,,,
-USB_VBUS,som_j1,single,Default,,,,,,,
 VBUS_OUT_EN,som_j1,single,Default,,,,,,,
 ZYNQ_PS_MIO0,som_j1,single,Default,,,,,,,
 ZYNQ_PS_MIO12,som_j1,single,Default,,,,,,,
@@ -199,21 +200,21 @@ IO_L8_N_34,som_j3,single,Default,,,,,,,
 IO_L8_P_34,som_j3,single,Default,,,,,,,
 IO_L9_DQS_N_34,som_j3,single,Default,,,,,,,
 IO_L9_DQS_P_34,som_j3,single,Default,,,,,,,
+STM32_BOOT0,stm32_buttons,single,Default,,,,,,,deferred: stm32_h7_mcu
+USER_BTN1,stm32_buttons,single,Default,,,,,,,deferred: stm32_h7_mcu
 ESC_PWR_EN,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
 LED_FAIL,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
 LED_HB,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
 LED_PASS,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
-STM32_BOOT0,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
+LED_USR1,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
+LED_USR2,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
+LED_USR3,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
 STM32_GPIO5,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
 STM32_GPIO6,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
 STM32_NRST,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
-STM32_RAIL_EN_1V8,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
-STM32_RAIL_EN_3V3,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
-STM32_RAIL_EN_5V0,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
-USER_BTN1,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
 VBUS_OUT_EN,stm32_debug_io,single,Default,,,,,,,deferred: som_j1_connector
-ZYNQ_PS_UART0_RX,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
-ZYNQ_PS_UART0_TX,stm32_debug_io,single,Default,,,,,,,deferred: stm32_h7_mcu
+HSE_OSC_IN,stm32_h7_clock,single,Default,,,,,,,deferred: stm32_h7_mcu (PH0)
+HSE_OSC_OUT,stm32_h7_clock,single,Default,,,,,,,deferred: stm32_h7_mcu (PH1)
 ADC_1V8,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_rail_sense / stm32_power_load
 ADC_3V3,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_rail_sense / stm32_power_load
 ADC_VCCO13,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_rail_sense / stm32_power_load
@@ -235,18 +236,25 @@ ESC_PWM7,stm32_h7_mcu,single,Default,,,,,,,deferred: som_j1 / som_j2 / som_j3 co
 ESC_PWR_EN,stm32_h7_mcu,single,Default,,,,,,,deferred: som_j1 / som_j2 / som_j3 connector
 FAN_PWM,stm32_h7_mcu,single,Default,,,,,,,deferred: som_j1 / som_j2 / som_j3 connector
 FAN_TACH,stm32_h7_mcu,single,Default,,,,,,,deferred: som_j1 / som_j2 / som_j3 connector
+HSE_OSC_IN,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_h7_clock
+HSE_OSC_OUT,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_h7_clock
 LED_FAIL,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_debug_io
 LED_HB,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_debug_io
 LED_PASS,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_debug_io
+LED_USR1,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_debug_io
+LED_USR2,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_debug_io
+LED_USR3,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_debug_io
 LOAD_EN,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_rail_sense / stm32_power_load
-STM32_BOOT0,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_debug_io / som_j1
+STM32_BOOT0,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_buttons / som_j1
 STM32_GPIO5,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_debug_io / som_j1
 STM32_GPIO6,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_debug_io / som_j1
 STM32_NRST,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_debug_io / som_j1
 STM32_RAIL_EN_1V8,stm32_h7_mcu,single,Default,,,,,,,deferred: som_j1 / som_j2 / som_j3 connector
 STM32_RAIL_EN_3V3,stm32_h7_mcu,single,Default,,,,,,,deferred: som_j1 / som_j2 / som_j3 connector
 STM32_RAIL_EN_5V0,stm32_h7_mcu,single,Default,,,,,,,deferred: som_j1 / som_j2 / som_j3 connector
-USER_BTN1,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_debug_io
+STM32_VCAP1,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_h7_power
+STM32_VCAP2,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_h7_power
+USER_BTN1,stm32_h7_mcu,single,Default,,,,,,,deferred: stm32_buttons
 ZYNQ_PS_UART0_RX,stm32_h7_mcu,single,Default,,,,,,,deferred: som_j1 / som_j2 / som_j3 connector
 ZYNQ_PS_UART0_TX,stm32_h7_mcu,single,Default,,,,,,,deferred: som_j1 / som_j2 / som_j3 connector
 LOAD_EN,stm32_power_load,single,Default,,,,,,,deferred: stm32_h7_mcu

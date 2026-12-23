@@ -1,1 +1,126 @@
-FAIL: authored PCB contracts unavailable for coverage lint
+CONTRACT COVERAGE LINT — every wired-sheet part in >=1 contract structure or explicitly free
+CONTRACT COVERAGE LINT (advisory): 11 sheets, 112 parts — 0 structured / 0 free / 112 UNGATED
+
+som_j1               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
+    UNGATED J1     -> J9001    DF40C-100DS-0.4V(51)   nets: +1V8, +3V3, +3V3_SC_EXT, +5V_SOM, +USB_VBUS, ETH_LED1 (+57 more)
+som_j2               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
+    UNGATED J2     -> J10002   DF40C-100DS-0.4V(51)   nets: +3V3_VCCO13, +3V3_VCCO33, CAN_RX, CAN_TX, ESC_FAULT_N, ESC_PWM0 (+69 more)
+som_j3               parts=  1  structured=  0  free= 0  UNGATED=  1  (no contract)
+    UNGATED J3     -> J11003   DF40C-100DS-0.4V(51)   nets: +3V3_VCCO34, +3V3_VCCO35, ESC_PWM4, ESC_PWM5, ESC_PWM6, ESC_PWM7 (+71 more)
+stm32_buttons        parts=  5  structured=  0  free= 0  UNGATED=  5  (no contract)
+    UNGATED C23    -> C8023    100n                   nets: GND, USER_BTN1
+    UNGATED R2     -> R8002    10k                    nets: GND, STM32_BOOT0
+    UNGATED R6     -> R8006    10k                    nets: +3V3_SC, USER_BTN1
+    UNGATED SW2    -> SW8002   BOOT0                  nets: +3V3_SC, STM32_BOOT0
+    UNGATED SW3    -> SW8003   USER                   nets: GND, USER_BTN1
+stm32_debug_io       parts= 26  structured=  0  free= 0  UNGATED= 26  (no contract)
+    UNGATED C22    -> C7022    100n                   nets: GND, STM32_NRST
+    UNGATED C24    -> C7024    100n                   nets: +3V3_SC, GND
+    UNGATED D1     -> D7001    green                  nets: GND, LED_PASS_R
+    UNGATED D2     -> D7002    red                    nets: GND, LED_FAIL_R
+    UNGATED D3     -> D7003    green                  nets: GND, LED_HB_R
+    UNGATED D4     -> D7004    green                  nets: GND, LED_USR1_R
+    UNGATED D5     -> D7005    green                  nets: GND, LED_USR2_R
+    UNGATED D6     -> D7006    red                    nets: GND, LED_USR3_R
+    UNGATED J1     -> J7001    TC2030-IDC-NL          nets: +3V3_SC, GND, STM32_GPIO5, STM32_GPIO6, STM32_NRST
+    UNGATED R1     -> R7001    10k                    nets: +3V3_SC, STM32_NRST
+    UNGATED R3     -> R7003    330R                   nets: LED_PASS, LED_PASS_R
+    UNGATED R4     -> R7004    330R                   nets: LED_FAIL, LED_FAIL_R
+    UNGATED R5     -> R7005    330R                   nets: LED_HB, LED_HB_R
+    UNGATED R7     -> R7007    4k7                    nets: +3V3_SC, STM32_I2C2_SCL
+    UNGATED R8     -> R7008    4k7                    nets: +3V3_SC, STM32_I2C2_SDA
+    UNGATED R9     -> R7009    330R                   nets: LED_USR1, LED_USR1_R
+    UNGATED R10    -> R7010    330R                   nets: LED_USR2, LED_USR2_R
+    UNGATED R11    -> R7011    330R                   nets: LED_USR3, LED_USR3_R
+    UNGATED SW1    -> SW7001   NRST                   nets: GND, STM32_NRST
+    UNGATED TP1    -> TP7001   STM32_I2C2_SCL         nets: STM32_I2C2_SCL
+    UNGATED TP2    -> TP7002   STM32_I2C2_SDA         nets: STM32_I2C2_SDA
+    UNGATED TP5    -> TP7005   ESC_PWR_EN             nets: ESC_PWR_EN
+    UNGATED TP9    -> TP7009   +3V3_SC_EXT            nets: +3V3_SC_EXT
+    UNGATED TP10   -> TP7010   SDIO_CLK               nets: SDIO_CLK
+    UNGATED TP11   -> TP7011   SDIO_CMD               nets: SDIO_CMD
+    UNGATED TP12   -> TP7012   VBUS_OUT_EN            nets: VBUS_OUT_EN
+stm32_h7_clock       parts=  3  structured=  0  free= 0  UNGATED=  3  (no contract)
+    UNGATED C20    -> C4020    16p                    nets: GND, HSE_OSC_IN
+    UNGATED C21    -> C4021    16p                    nets: GND, HSE_OSC_OUT
+    UNGATED Y1     -> Y4001    8MHz                   nets: HSE_OSC_IN, HSE_OSC_OUT
+stm32_h7_mcu         parts=  8  structured=  0  free= 0  UNGATED=  8  (no contract)
+    UNGATED C1     -> C3001    100n                   nets: +3V3_SC, GND
+    UNGATED C2     -> C3002    100n                   nets: +3V3_SC, GND
+    UNGATED C3     -> C3003    100n                   nets: +3V3_SC, GND
+    UNGATED C4     -> C3004    100n                   nets: +3V3_SC, GND
+    UNGATED C5     -> C3005    10u                    nets: +3V3_SC, GND
+    UNGATED C18    -> C3018    2.2u                   nets: GND, STM32_VCAP1
+    UNGATED C19    -> C3019    2.2u                   nets: GND, STM32_VCAP2
+    UNGATED U1     -> U3001    STM32H743ZIT6          nets: +3V3_SC, ADC_1V8, ADC_3V3, ADC_VCCO13, ADC_VCCO33, ADC_VCCO34 (+42 more)
+stm32_power_load     parts= 14  structured=  0  free= 0  UNGATED= 14  (no contract)
+    UNGATED C1     -> C1001    10u                    nets: +VIN, GND
+    UNGATED C2     -> C1002    10u                    nets: +3V3_SC, GND
+    UNGATED C3     -> C1003    100n                   nets: +3V3_SC, GND
+    UNGATED D1     -> D1001    green                  nets: +3V3_SC, LED_PWR_K
+    UNGATED Q1     -> Q1001    AO3400A                nets: GND, LOAD_DRAIN, LOAD_EN
+    UNGATED R1     -> R1001    100k                   nets: +VIN, LDO_EN
+    UNGATED R2     -> R1002    1k                     nets: GND, LED_PWR_K
+    UNGATED R3     -> R1003    100k                   nets: GND, LOAD_EN
+    UNGATED R4     -> R1004    10R                    nets: +5V_SOM, LOAD_DRAIN
+    UNGATED TP1    -> TP1001   +3V3_SC                nets: +3V3_SC
+    UNGATED TP2    -> TP1002   LOAD_EN                nets: LOAD_EN
+    UNGATED TP3    -> TP1003   +5V_SOM                nets: +5V_SOM
+    UNGATED TP4    -> TP1004   GND                    nets: GND
+    UNGATED U1     -> U1001    AP2112K-3.3TRG1        nets: +3V3_SC, +VIN, GND, LDO_EN
+stm32_power_or       parts= 14  structured=  0  free= 0  UNGATED= 14  (no contract)
+    UNGATED C1     -> C6001    100n                   nets: +USBC_VBUS, GND
+    UNGATED C2     -> C6002    100n                   nets: +USBC_VBUS, OR_USBC_CAP
+    UNGATED C3     -> C6003    100n                   nets: +USB_VBUS, GND
+    UNGATED C4     -> C6004    100n                   nets: +USB_VBUS, OR_J1_CAP
+    UNGATED C5     -> C6005    100n                   nets: +5V_SOM, GND
+    UNGATED C6     -> C6006    100n                   nets: +5V_SOM, OR_SOM_CAP
+    UNGATED Q1     -> Q6001    Si2318CDS-T1-GE3       nets: +USBC_VBUS, +VIN, OR_USBC_GATE
+    UNGATED Q2     -> Q6002    Si2318CDS-T1-GE3       nets: +USB_VBUS, +VIN, OR_J1_GATE
+    UNGATED Q3     -> Q6003    Si2318CDS-T1-GE3       nets: +5V_SOM, +VIN, OR_SOM_GATE
+    UNGATED TP1    -> TP6001   +USB_VBUS              nets: +USB_VBUS
+    UNGATED TP2    -> TP6002   +VIN                   nets: +VIN
+    UNGATED U1     -> U6001    LM74700QDBVRQ1         nets: +USBC_VBUS, +VIN, GND, OR_USBC_CAP, OR_USBC_GATE
+    UNGATED U2     -> U6002    LM74700QDBVRQ1         nets: +USB_VBUS, +VIN, GND, OR_J1_CAP, OR_J1_GATE
+    UNGATED U3     -> U6003    LM74700QDBVRQ1         nets: +5V_SOM, +VIN, GND, OR_SOM_CAP, OR_SOM_GATE
+stm32_rail_sense     parts= 33  structured=  0  free= 0  UNGATED= 33  (no contract)
+    UNGATED C1     -> C2001    100n                   nets: ADC_VIN, GND
+    UNGATED C2     -> C2002    100n                   nets: ADC_3V3, GND
+    UNGATED C3     -> C2003    100n                   nets: ADC_1V8, GND
+    UNGATED C4     -> C2004    100n                   nets: ADC_VCCO13, GND
+    UNGATED C5     -> C2005    100n                   nets: ADC_VCCO33, GND
+    UNGATED C6     -> C2006    100n                   nets: ADC_VCCO34, GND
+    UNGATED C7     -> C2007    100n                   nets: ADC_VCCO35, GND
+    UNGATED D1     -> D2001    green                  nets: +VIN, LED_VIN_K
+    UNGATED D2     -> D2002    green                  nets: +3V3, LED_3V3_K
+    UNGATED D3     -> D2003    green                  nets: +1V8, LED_1V8_K
+    UNGATED R1     -> R2001    10k                    nets: +VIN, ADC_VIN
+    UNGATED R2     -> R2002    10k                    nets: ADC_VIN, GND
+    UNGATED R3     -> R2003    10k                    nets: +3V3, ADC_3V3
+    UNGATED R4     -> R2004    10k                    nets: ADC_3V3, GND
+    UNGATED R5     -> R2005    10k                    nets: +1V8, ADC_1V8
+    UNGATED R6     -> R2006    10k                    nets: ADC_1V8, GND
+    UNGATED R7     -> R2007    10k                    nets: +3V3_VCCO13, ADC_VCCO13
+    UNGATED R8     -> R2008    10k                    nets: ADC_VCCO13, GND
+    UNGATED R9     -> R2009    10k                    nets: +3V3_VCCO33, ADC_VCCO33
+    UNGATED R10    -> R2010    10k                    nets: ADC_VCCO33, GND
+    UNGATED R11    -> R2011    10k                    nets: +3V3_VCCO34, ADC_VCCO34
+    UNGATED R12    -> R2012    10k                    nets: ADC_VCCO34, GND
+    UNGATED R13    -> R2013    10k                    nets: +3V3_VCCO35, ADC_VCCO35
+    UNGATED R14    -> R2014    10k                    nets: ADC_VCCO35, GND
+    UNGATED R15    -> R2015    1k                     nets: GND, LED_VIN_K
+    UNGATED R16    -> R2016    330R                   nets: GND, LED_3V3_K
+    UNGATED R17    -> R2017    330R                   nets: GND, LED_1V8_K
+    UNGATED TP1    -> TP2001   +3V3                   nets: +3V3
+    UNGATED TP2    -> TP2002   +1V8                   nets: +1V8
+    UNGATED TP3    -> TP2003   +3V3_VCCO13            nets: +3V3_VCCO13
+    UNGATED TP4    -> TP2004   +3V3_VCCO33            nets: +3V3_VCCO33
+    UNGATED TP5    -> TP2005   +3V3_VCCO34            nets: +3V3_VCCO34
+    UNGATED TP6    -> TP2006   +3V3_VCCO35            nets: +3V3_VCCO35
+stm32_usb_port       parts=  6  structured=  0  free= 0  UNGATED=  6  (no contract)
+    UNGATED C1     -> C5001    10u                    nets: +USBC_VBUS, GND
+    UNGATED J1     -> J5001    TYPE-C-31-M-12         nets: +USBC_VBUS, GND, USBC_CC1, USBC_CC2, USBC_DM_CONN, USBC_DP_CONN
+    UNGATED R1     -> R5001    5.1k                   nets: GND, USBC_CC1
+    UNGATED R2     -> R5002    5.1k                   nets: GND, USBC_CC2
+    UNGATED TP1    -> TP5001   +USBC_VBUS             nets: +USBC_VBUS
+    UNGATED U1     -> U5001    USBLC6-2SC6            nets: +USBC_VBUS, GND, STM32_USB_D_N, STM32_USB_D_P, USBC_DM_CONN, USBC_DP_CONN

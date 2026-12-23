@@ -9,14 +9,20 @@
       "stm32_power_load",
       "stm32_rail_sense",
       "stm32_h7_mcu",
-      "stm32_debug_io"
+      "stm32_h7_clock",
+      "stm32_usb_port",
+      "stm32_power_or",
+      "stm32_debug_io",
+      "stm32_buttons"
     ],
     "pilot_prox_sheets": [],
     "module_offset": [
       0.0,
       0.0
     ],
-    "module_face_anchors": {},
+    "module_face_anchors": {
+      "stm32_usb_port": "W"
+    },
     "reg_band_prefixes": []
   },
   "fpga": {
@@ -26,5 +32,8 @@
       "34": "+3V3_VCCO34",
       "35": "+3V3_VCCO35"
     }
+  },
+  "escape": {
+    "genuine_pairs": 4
   }
 }

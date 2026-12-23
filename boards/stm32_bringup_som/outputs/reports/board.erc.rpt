@@ -9,15 +9,27 @@ Report includes: Errors
 
 ***** Sheet /som_j3/
 
+***** Sheet /stm32_buttons.1/
+
+***** Sheet /stm32_buttons.2/
+
+***** Sheet /stm32_buttons.3/
+
 ***** Sheet /stm32_debug_io/
+
+***** Sheet /stm32_h7_clock/
 
 ***** Sheet /stm32_h7_mcu/
 
 ***** Sheet /stm32_power_load/
 
+***** Sheet /stm32_power_or/
+
 ***** Sheet /stm32_rail_sense.1/
 
 ***** Sheet /stm32_rail_sense.2/
+
+***** Sheet /stm32_usb_port/
 
  ** ERC messages: 0  Errors 0  Warnings 0
 

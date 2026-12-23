@@ -17,12 +17,16 @@ PcbModel pcb_model_from_json(const JsonNode &root, const PcbFootprintPool &pool,
         i.value = jstr(required(raw, "value"));
         i.footprint = jstr(required(raw, "footprint"));
         i.sheet = jstr(required(raw, "sheet"));
-        const SheetRole &role = sheet_role(roles, i.sheet);
-        i.module_connector = role.module_connector;
-        i.under_module = role.region == SheetRegion::under_module;
-        i.silk_label = role.silk_label;
-        i.escape_basis = role.escape_basis;
-        i.escape_escalates = role.escape_escalates;
+        if (const auto role_it = roles.find(i.sheet); role_it != roles.end()) {
+            const SheetRole &role = role_it->second;
+            i.module_connector = role.module_connector;
+            i.under_module = role.region == SheetRegion::under_module;
+            i.silk_label = role.silk_label;
+            i.escape_basis = role.escape_basis;
+            i.escape_escalates = role.escape_escalates;
+        } else if (i.footprint.find("Fiducial") == std::string::npos) {
+            sheet_role(roles, i.sheet);
+        }
         if (!i.module_connector.empty())
             m.module_connectors.insert(i.module_connector);
         i.x = jnum(required(raw, "x"));

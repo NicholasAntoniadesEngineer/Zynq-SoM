@@ -148,6 +148,9 @@
     "SFW15R-1STE1LF": {
       "kind": "connector"
     },
+    "Si2318CDS-T1-GE3": {
+      "kind": "general"
+    },
     "SMBJ28A": {
       "kind": "general"
     },
@@ -160,22 +163,19 @@
     "SN74LVC125ADR": {
       "kind": "general"
     },
+    "STM32H743ZIT6": {
+      "kind": "general"
+    },
     "SWPA4030S100MT": {
       "kind": "general"
     },
     "SWPA8040S100MT": {
       "kind": "general"
     },
-    "STM32H743ZIT6": {
-      "kind": "general"
-    },
     "SY6280AAC": {
       "kind": "general"
     },
     "SY7201ABC": {
-      "kind": "general"
-    },
-    "Si2318CDS-T1-GE3": {
       "kind": "general"
     },
     "TCA9535PWR": {
@@ -220,6 +220,9 @@
     "TS-1187A-B-A-B": {
       "kind": "general"
     },
+    "TS-2030-2-C": {
+      "kind": "general"
+    },
     "TXS02612RTWR": {
       "kind": "general"
     },
@@ -227,6 +230,9 @@
       "kind": "connector"
     },
     "USBLC6-2SC6": {
+      "kind": "general"
+    },
+    "XL-0201SURC": {
       "kind": "general"
     },
     "XT60PW-F": {

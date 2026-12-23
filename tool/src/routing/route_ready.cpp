@@ -64,7 +64,7 @@ Probe probe_terminal(const World& world, const SearchSetup& stated, const JoinJo
     for (std::size_t other = 0; other < board.fixed.size(); ++other) {
         const Item& item = board.fixed[other];
         if (item.kind != ItemKind::pad || item.net != job.net || std::find(items.begin(), items.end(), other) != items.end()) continue;
-        if (tapped.empty() || item.owner == tapped) goals.push_back(other);
+        if (tapped.empty() ? board.taps.count(item.owner) == 0 : item.owner == tapped) goals.push_back(other);
     }
     double nearest = std::numeric_limits<double>::max();
     for (const std::size_t goal : goals)

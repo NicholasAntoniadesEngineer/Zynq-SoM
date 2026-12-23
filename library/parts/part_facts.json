@@ -4,6 +4,7 @@
     "74xGxx:74LVC1G08": "integrated_circuit",
     "Connector:TestPoint": "test_point",
     "Connector_Generic:Conn_01x03": "header",
+    "Connector_Generic:Conn_01x06": "header",
     "Connector_Generic:Conn_02x03_Odd_Even": "header",
     "Connector_Generic:Conn_02x20_Odd_Even": "header",
     "Device:C": "capacitor",
@@ -76,6 +77,7 @@
     "SN74HCT245PWR:SN74HCT245PWR": "integrated_circuit",
     "SN74LVC125ADR:SN74LVC125ADR": "integrated_circuit",
     "STM32H743ZIT6:STM32H743ZIT6": "integrated_circuit",
+    "XL-0201SURC:XL-0201SURC": "led",
     "SWPA4030S100MT:SWPA4030S100MT": "inductor",
     "SWPA8040S100MT:SWPA8040S100MT": "inductor",
     "SY6280AAC:SY6280AAC": "integrated_circuit",
@@ -95,6 +97,7 @@
     "TPS3823-33DBVR:TPS3823-33DBVR": "integrated_circuit",
     "TPS54302DDCR:TPS54302DDCR": "integrated_circuit",
     "TS-1187A-B-A-B:TS-1187A-B-A-B": "switch",
+    "TS-2030-2-C:TS-2030-2-C": "switch",
     "TXS02612RTWR:TXS02612RTWR": "integrated_circuit",
     "TYPE-C-31-M-12:TYPE-C-31-M-12": "connector",
     "USBLC6-2SC6:USBLC6-2SC6": "diode",
@@ -163,7 +166,8 @@
     "PCA9306DCUR": {"label": "PCA9306", "vref1_pin": "2", "vref2_pin": "7"}
   },
   "control_grid": {
-    "TS-1187A-B-A-B": {"button_gap_mm": 2.0}
+    "TS-1187A-B-A-B": {"button_gap_mm": 2.0},
+    "TS-2030-2-C": {"button_gap_mm": 2.0}
   },
   "model_overrides": {
     "DF40C-100DP-0.4V_51": {"footprint": "Mylibrary:HRS_DF40C-100DP-0.4V_51_", "path": "${KIPRJMOD}/../parts/DF40C-100DP-0.4V_51/DF40C-100DP-0.4V_51.wrl", "rotation_z_deg": 0},
@@ -201,8 +205,18 @@
       "mm": 0,
       "basis": "a test point is a bare copper pad; the KiCad footprint has no body and names no 3D model",
       "reviewed": "2026-11-19"
+    },
+    "TestPoint:TestPoint_Pad_D1.0mm": {
+      "mm": 0,
+      "basis": "a test point is a bare copper pad; the KiCad footprint has no body and names no 3D model",
+      "reviewed": "2026-12-20"
+    },
+    "Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical": {
+      "mm": 0,
+      "basis": "TC2030-IDC-NL is a pad-and-hole land with no fitted body; the KiCad footprint names no 3D model",
+      "reviewed": "2026-12-20"
     }
   },
-  "lands": {"DF40C-100DP-0.4V_51": {"footprint": "Mylibrary:HRS_DF40C-100DP-0.4V_51_", "pad_gap_mm": 0.17, "tolerance_mm": 0.02, "cite": "Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02"}},
+  "lands": {"DF40C-100DP-0.4V_51": {"footprint": "Mylibrary:HRS_DF40C-100DP-0.4V_51_", "pad_gap_mm": 0.17, "tolerance_mm": 0.02, "cite": "Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02"}, "XL-0201SURC": {"footprint": "LED_SMD:LED_0201_0603Metric", "pad_gap_mm": 0.18, "tolerance_mm": 0.02, "cite": "KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf"}},
   "electrical_spacing": {"source": "IPC-2221B Table 6-1, electrical conductor spacing", "column": "B2", "basis": "B2 is the bare-board external conductor, uncoated, sea level to 3050 m column: every pair in the land-spacing scope has at least one land pad, which is an opening in the solder mask, so the coated column B4 does not apply to it", "rows": [{"max_volts": 15, "spacing_mm": 0.1}, {"max_volts": 30, "spacing_mm": 0.1}, {"max_volts": 50, "spacing_mm": 0.6}]}
 }

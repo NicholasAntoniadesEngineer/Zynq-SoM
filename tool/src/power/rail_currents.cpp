@@ -5,11 +5,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <iomanip>
 #include <set>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 
 namespace schgen {
 namespace {
@@ -55,6 +57,32 @@ std::vector<double> pad_weights(const PcbCheckInstance& part, const std::vector<
     return weights;
 }
 
+bool is_non_sense_control_pin(std::string_view raw) {
+    while (!raw.empty() && std::isspace(static_cast<unsigned char>(raw.front()))) raw.remove_prefix(1);
+    while (!raw.empty() && std::isspace(static_cast<unsigned char>(raw.back()))) raw.remove_suffix(1);
+    while (!raw.empty() && (raw.front() == '~' || raw.front() == '/' || raw.front() == '!')) raw.remove_prefix(1);
+    std::string upper;
+    upper.reserve(raw.size());
+    for (const char ch : raw) upper.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(ch))));
+    static constexpr std::array<std::string_view, 16> control_names{
+        "EN", "ENABLE", "SHDN", "NSHDN", "SHUTDOWN", "RUN", "UVLO", "OVLO",
+        "CE", "INH", "DIS", "DISABLE", "ON", "ON_OFF", "STBY", "STANDBY"
+    };
+    return std::find(control_names.begin(), control_names.end(), std::string_view{upper}) != control_names.end();
+}
+
+std::vector<std::string> sense_pads_on(const PcbCheckInstance& part, const std::string& rail, const PinNameMap* pin_names) {
+    std::vector<std::string> pads = pads_on(part, rail);
+    if (!pin_names || pads.empty()) return pads;
+    const auto part_it = pin_names->find(part.ref);
+    if (part_it == pin_names->end()) return pads;
+    pads.erase(std::remove_if(pads.begin(), pads.end(), [&](const std::string& pad) {
+        const auto pin_it = part_it->second.find(pad);
+        return pin_it != part_it->second.end() && is_non_sense_control_pin(pin_it->second);
+    }), pads.end());
+    return pads;
+}
+
 bool shares_a_net(const PcbCheckInstance& first, const PcbCheckInstance& second, const std::string& other_than) {
     for (const auto& [pad, net] : first.pad_nets) {
         if (net.second.empty() || net.second == other_than) continue;
@@ -66,7 +94,7 @@ bool shares_a_net(const PcbCheckInstance& first, const PcbCheckInstance& second,
 
 }
 
-RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, const PowerCheckResult& power, const SheetIndex& index, const std::string& ground) {
+RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, const PowerCheckResult& power, const SheetIndex& index, const std::string& ground, const PinNameMap* pin_names) {
     RailPinCurrents out;
     std::map<const PcbCheckInstance*, double> balance;
     std::ostringstream text;
@@ -248,11 +276,14 @@ RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, co
         const PcbCheckInstance* element = placed(bridge.sheet, bridge.ref);
         if (!element) continue;
         for (const PcbCheckInstance& part : parts) {
-            if (&part == element || regulators.count(&part) != 0 || part_class_of(part) != PartClass::integrated_circuit || pads_on(part, bridge.from).empty() || pads_on(part, bridge.to).empty()) continue;
-            for (const std::string* rail : {&bridge.from, &bridge.to}) {
+            if (&part == element || regulators.count(&part) != 0 || part_class_of(part) != PartClass::integrated_circuit) continue;
+            const std::vector<std::string> from_pads = sense_pads_on(part, bridge.from, pin_names);
+            const std::vector<std::string> to_pads = sense_pads_on(part, bridge.to, pin_names);
+            if (from_pads.empty() || to_pads.empty()) continue;
+            for (const auto& [rail, part_pads] : std::array<std::pair<const std::string*, const std::vector<std::string>*>, 2>{{{&bridge.from, &from_pads}, {&bridge.to, &to_pads}}}) {
                 const std::vector<std::string> ends = pads_on(*element, *rail);
                 if (ends.empty()) continue;
-                for (const std::string& pad : pads_on(part, *rail)) {
+                for (const std::string& pad : *part_pads) {
                     out.taps[part.ref + "." + pad] = element->ref + "." + ends.front();
                     text << "    " << part.ref << "." << pad << " senses " << *rail << " at " << element->ref << "." << ends.front() << "\n";
                 }

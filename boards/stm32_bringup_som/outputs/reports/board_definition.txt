@@ -1,4 +1,4 @@
-BOARD DEFINITION stm32_bringup_som: 78 rows; 68 present, 0 missing, 0 invalid, 10 absent (optional), 0 blocked
+BOARD DEFINITION stm32_bringup_som: 82 rows; 74 present, 0 missing, 0 invalid, 8 absent (optional), 0 blocked
 status | file | item | message
 present | board.json | file | 
 present | board.json | schema | 
@@ -39,8 +39,8 @@ present | project.json | fpga.bank_rails |
 absent | project.json | silk_labels | 
 absent | project.json | silk_labels.headers | 
 absent | project.json | silk_labels.switches | 
-absent | project.json | escape | 
-absent | project.json | escape.genuine_pairs | 
+present | project.json | escape | 
+present | project.json | escape.genuine_pairs | 
 present | run config | file | 
 present | run config | stackup.stm32_bringup_som | 
 present | run config | overmold_parts.stm32_bringup_som | 
@@ -61,7 +61,11 @@ present | module folder/som_interface.json | loads |
 present | board.json | sheets.stm32_power_load | 
 present | board.json | sheets.stm32_rail_sense | 
 present | board.json | sheets.stm32_h7_mcu | 
+present | board.json | sheets.stm32_h7_clock | 
+present | board.json | sheets.stm32_power_or | 
+present | board.json | sheets.stm32_usb_port | 
 present | board.json | sheets.stm32_debug_io | 
+present | board.json | sheets.stm32_buttons | 
 present | board.json | sheets.som_j1 | 
 present | board.json | sheets.som_j2 | 
 present | board.json | sheets.som_j3 | 

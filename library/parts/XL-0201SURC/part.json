@@ -1,0 +1,31 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "XL-0201SURC",
+  "safe_name": "XL-0201SURC",
+  "lcsc": "C3646923",
+  "description": "XL-0201SURC (LED-SMD_L0.65-W0.35-P0.41_XL-0201SURC)",
+  "manufacturer": "XINGLIGHT(成兴光)",
+  "package": "LED-SMD_L0.65-W0.35-P0.41_XL-0201SURC",
+  "jlc_class": "Extended Part",
+  "prefix": "LED",
+  "datasheet": "https://www.lcsc.com/datasheet/C3646923.pdf",
+  "product_url": "",
+  "lib_id": "XL-0201SURC:XL-0201SURC",
+  "footprint": "XL-0201SURC:XL-0201SURC",
+  "models_3d": [
+    "XL-0201SURC.wrl",
+    "XL-0201SURC.step"
+  ],
+  "pins": [
+    {
+      "num": "2",
+      "name": "K",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "A",
+      "etype": "passive"
+    }
+  ]
+}

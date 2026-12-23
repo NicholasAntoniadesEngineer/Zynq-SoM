@@ -1,4 +1,14 @@
+PLACEMENT-CONTRACT GATE (stm32_buttons): PASS (contract=none, 0 structures)
+  fails: hot_loop=0 same_side=0 bulk=0 bulk_out=0 sw_node=0 fb=0 boot=0 vcc=0 bias=0 rt=0 ldo=0 proximity=0 unknown=0
+  unresolved refs: 0
+  violations: 0
+
 PLACEMENT-CONTRACT GATE (stm32_debug_io): PASS (contract=none, 0 structures)
+  fails: hot_loop=0 same_side=0 bulk=0 bulk_out=0 sw_node=0 fb=0 boot=0 vcc=0 bias=0 rt=0 ldo=0 proximity=0 unknown=0
+  unresolved refs: 0
+  violations: 0
+
+PLACEMENT-CONTRACT GATE (stm32_h7_clock): PASS (contract=none, 0 structures)
   fails: hot_loop=0 same_side=0 bulk=0 bulk_out=0 sw_node=0 fb=0 boot=0 vcc=0 bias=0 rt=0 ldo=0 proximity=0 unknown=0
   unresolved refs: 0
   violations: 0
@@ -13,7 +23,17 @@ PLACEMENT-CONTRACT GATE (stm32_power_load): PASS (contract=none, 0 structures)
   unresolved refs: 0
   violations: 0
 
+PLACEMENT-CONTRACT GATE (stm32_power_or): PASS (contract=none, 0 structures)
+  fails: hot_loop=0 same_side=0 bulk=0 bulk_out=0 sw_node=0 fb=0 boot=0 vcc=0 bias=0 rt=0 ldo=0 proximity=0 unknown=0
+  unresolved refs: 0
+  violations: 0
+
 PLACEMENT-CONTRACT GATE (stm32_rail_sense): PASS (contract=none, 0 structures)
+  fails: hot_loop=0 same_side=0 bulk=0 bulk_out=0 sw_node=0 fb=0 boot=0 vcc=0 bias=0 rt=0 ldo=0 proximity=0 unknown=0
+  unresolved refs: 0
+  violations: 0
+
+PLACEMENT-CONTRACT GATE (stm32_usb_port): PASS (contract=none, 0 structures)
   fails: hot_loop=0 same_side=0 bulk=0 bulk_out=0 sw_node=0 fb=0 boot=0 vcc=0 bias=0 rt=0 ldo=0 proximity=0 unknown=0
   unresolved refs: 0
   violations: 0

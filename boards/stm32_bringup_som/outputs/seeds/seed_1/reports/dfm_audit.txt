@@ -1,57 +1,38 @@
 MICROSCOPIC DFM AUDIT: FAIL
-  inspected: vias=409 pads=635 segments=1426
-  mask_dam_slivers=1 clean_vip=67 shallow_vip=0 pad_straddles=0
+  inspected: vias=388 pads=711 segments=1630
+  mask_dam_slivers=0 clean_vip=38 shallow_vip=0 pad_straddles=0
   acute_angles=0 zero_len_segments=0 micro_stubs=0
-  silk_over_via=48 silk_over_pad=0 silk_over_edge=0 refdes_overlaps=0
-  hs_return_via_far=0 cap_gnd_via_far=0
+  silk_over_via=27 silk_over_pad=0 silk_over_edge=0 refdes_overlaps=0
+  hs_return_via_far=2 cap_gnd_via_far=0
   annular_ring_fails=0 hole_to_hole_fails=0
-  ERRORS (49):
-    ERROR: foreign mask dam sliver: via(STM32_RAIL_EN_5V0) @77.300,39.170 gap=0.130mm < 0.150mm to J6001.22(USB_VBUS)
-    ERROR: silk over via: gr_line hits via(GND) @69.280,34.812
-    ERROR: silk over via: gr_text(Zynq SoM) hits via(ADC_3V3) @66.800,35.470
-    ERROR: silk over via: C2002:fp_line hits via(GND) @91.195,22.610
-    ERROR: silk over via: C2002:fp_line hits via(ESC_PWM4) @91.200,21.670
-    ERROR: silk over via: C4018:fp_line hits via(GND) @94.100,30.770
-    ERROR: silk over via: C4018:fp_line hits via(GND) @94.300,32.570
-    ERROR: silk over via: D2001:fp_line hits via(+5V_SOM) @97.400,20.370
-    ERROR: silk over via: D2001:fp_line hits via(+5V_SOM) @97.400,20.370
-    ERROR: silk over via: D3001:fp_line hits via(Net-(D3001-K)) @70.100,27.970
-    ERROR: silk over via: D3001:fp_line hits via(Net-(D3001-K)) @70.100,27.970
-    ERROR: silk over via: D3001:fp_line hits via(ADC_VIN) @70.300,29.870
-    ERROR: silk over via: D3002:fp_line hits via(+3V3) @65.200,30.770
-    ERROR: silk over via: D3003:fp_line hits via(+5V_SOM) @68.400,29.970
-    ERROR: silk over via: D3003:fp_line hits via(Net-(D3003-K)) @68.300,31.470
-    ERROR: silk over via: D5002:fp_line hits via(Net-(D5002-A)) @100.000,33.370
-    ERROR: silk over via: J6001:fp_line hits via(+3V3) @72.000,38.170
-    ERROR: silk over via: J6001:fp_circle hits via(ADC_VCCO13) @73.300,36.370
-    ERROR: silk over via: Q2001:fp_line hits via(Net-(Q2001-D)) @66.700,15.570
-    ERROR: silk over via: Q2001:fp_line hits via(Net-(Q2001-D)) @66.700,15.570
-    ERROR: silk over via: R2001:fp_line hits via(+5V_SOM) @97.400,20.370
-    ERROR: silk over via: R2004:fp_line hits via(GND) @66.700,16.370
-    ERROR: silk over via: R3001:fp_line hits via(ADC_VIN) @70.300,29.870
-    ERROR: silk over via: R3002:fp_line hits via(STM32_RAIL_EN_5V0) @77.600,32.870
-    ERROR: silk over via: R3012:fp_line hits via(ZYNQ_PS_UART0_RX) @80.300,34.970
-    ERROR: silk over via: R3012:fp_line hits via(+3V3_SC_EXT) @80.200,36.370
-    ERROR: silk over via: R5001:fp_line hits via(GND) @56.200,21.370
-    ERROR: silk over via: R5003:fp_line hits via(ESC_PWM6) @98.300,35.270
-    ERROR: silk over via: R5004:fp_line hits via(Net-(D5002-A)) @100.000,33.370
-    ERROR: silk over via: R5007:fp_line hits via(ESC_PWM2) @92.900,33.570
-    ERROR: silk over via: R5008:fp_line hits via(GND) @94.300,32.570
-    ERROR: silk over via: SW5001:fp_circle hits via(STM32_NRST) @97.400,29.070
-    ERROR: silk over via: SW5001:fp_line hits via(ESC_PWM5) @102.100,27.170
-    ERROR: silk over via: SW5001:fp_line hits via(ESC_PWM5) @102.100,27.170
-    ERROR: silk over via: SW5001:fp_line hits via(ESC_PWM5) @102.100,27.170
-    ERROR: silk over via: SW5001:fp_line hits via(STM32_BOOT0) @97.700,27.470
-    ERROR: silk over via: SW5001:fp_line hits via(STM32_BOOT0) @97.700,27.470
-    ERROR: silk over via: SW5002:fp_line hits via(STM32_BOOT0) @102.900,20.970
-    ERROR: silk over via: SW5002:fp_line hits via(STM32_BOOT0) @102.900,20.970
-    ERROR: silk over via: SW5002:fp_line hits via(STM32_BOOT0) @102.100,20.970
-    ERROR: silk over via: SW5002:fp_line hits via(STM32_BOOT0) @102.100,20.970
-    ERROR: silk over via: SW5002:fp_circle hits via(STM32_BOOT0) @102.900,20.970
-    ERROR: silk over via: U4001:fp_line hits via(STM32_GPIO5) @92.390,9.405
-    ERROR: silk over via: U4001:fp_line hits via(+3V3_SC) @93.095,10.110
-    ERROR: silk over via: U4001:fp_line hits via(GND) @93.889,9.558
-    ERROR: silk over via: U4001:fp_circle hits via(+3V3_SC) @75.390,9.405
-    ERROR: silk over via: Y4001:fp_line hits via(GND) @67.300,18.770
-    ERROR: silk over via: Y4001:fp_line hits via(LOAD_EN) @68.100,18.770
-    ERROR: silk over via: Y4001:fp_line hits via(GND) @70.334,23.935
+  ERRORS (27):
+    ERROR: silk over via: D7001:fp_circle hits via(GND) @44.600,53.100
+    ERROR: silk over via: D7002:fp_circle hits via(GND) @43.000,41.200
+    ERROR: silk over via: J9001:fp_line hits via(+5V_SOM) @43.700,30.200
+    ERROR: silk over via: J9001:fp_line hits via(STM32_RAIL_EN_5V0) @42.500,28.000
+    ERROR: silk over via: Q1001:fp_line hits via(+5V_SOM) @28.500,57.700
+    ERROR: silk over via: Q1001:fp_line hits via(Net-(Q1001-D)) @30.200,58.400
+    ERROR: silk over via: Q1001:fp_gfx hits via(+5V_SOM) @28.500,57.700
+    ERROR: silk over via: Q6002:fp_line hits via(+VIN) @41.600,26.600
+    ERROR: silk over via: Q6002:fp_line hits via(+VIN) @41.600,26.600
+    ERROR: silk over via: Q6003:fp_line hits via(+5V_SOM) @46.600,27.655
+    ERROR: silk over via: Q6003:fp_line hits via(+3V3) @43.400,28.000
+    ERROR: silk over via: R1004:fp_line hits via(Net-(Q1001-D)) @30.200,58.400
+    ERROR: silk over via: SW8002:fp_gfx hits via(FAN_PWM) @55.800,62.655
+    ERROR: silk over via: SW8003:fp_line hits via(GND) @63.400,62.655
+    ERROR: silk over via: SW8003:fp_line hits via(STM32_GPIO6) @66.100,62.100
+    ERROR: silk over via: U3001:fp_line hits via(STM32_GPIO5) @68.540,54.585
+    ERROR: silk over via: U3001:fp_line hits via(+3V3_SC) @67.835,55.290
+    ERROR: silk over via: U3001:fp_line hits via(ADC_3V3) @49.700,36.800
+    ERROR: silk over via: U3001:fp_line hits via(ADC_1V8) @50.335,36.380
+    ERROR: silk over via: U3001:fp_line hits via(ESC_PWM7) @68.400,55.800
+    ERROR: silk over via: U3001:fp_circle hits via(+3V3_SC) @67.940,37.085
+    ERROR: silk over via: U5001:fp_line hits via(GND) @39.234,41.734
+    ERROR: silk over via: U6001:fp_line hits via(+USBC_VBUS) @34.000,35.600
+    ERROR: silk over via: U6002:fp_line hits via(/stm32_power_or/OR_J1_GATE) @41.200,30.800
+    ERROR: silk over via: U6003:fp_line hits via(+5V_SOM) @31.200,32.000
+    ERROR: silk over via: Y4001:fp_line hits via(GND) @61.600,32.300
+    ERROR: silk over via: Y4001:fp_line hits via(HSE_OSC_IN) @57.000,32.000
+  WARNINGS (2):
+    WARN: signal layer-transition via(HSE_OSC_IN) @59.300,30.800 nearest GND return=2.420mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SCL) @46.900,42.600 nearest GND return=2.209mm > 2.000mm

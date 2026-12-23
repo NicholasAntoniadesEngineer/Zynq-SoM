@@ -23,7 +23,7 @@
     "carrier": 8,
     "devkit_mini": 10,
     "motor_carrier": 10,
-    "stm32_bringup_som": 10
+    "stm32_bringup_som": 8
   },
   "overmold_parts": {
     "carrier": ["HDMI-019S"],
@@ -33,7 +33,7 @@
   },
   "search": {
     "mode": "quick",
-    "layout_seeds": 2,
+    "layout_seeds": 8,
     "power_seeds": 4,
     "route_seeds": 2,
     "promote": 1,

@@ -5,15 +5,15 @@ model: Tj = Ta + Pd*RthJA ; Ta = 50 C ; FAIL when Tj > Tj_max - 10 C margin
   Pd(LDO) = (Vin-Vout)*Iout ; Pd(buck) = (1/eff-1)*Vout*Iout, eff=0.85 ; Pd(switch/eFuse) = Iout^2*Rds_on
   RthJA = bare JEDEC, unless '*' = pour-aware effective RthJA (EP/power pads -> GND copper + vias; basis cited below)
   pour credits are granted ONLY against copper VERIFIED in the emitted board
-  emitted-copper evidence source: NONE — all pour credits withheld (fail-closed)
+  emitted-copper evidence source: boards/stm32_bringup_som/outputs/STM32_Bringup_SoM.kicad_pcb
 
   device                 package                  kind        in->out               Iout/A   Pd/mW   RthJA    Tj/C   limit   mgn/C  verdict
   -----------------------------------------------------------------------------------------------------------------------------------------
-  stm32_power_load:U1    SOT-23-5                 ldo         +5V_SOM->+3V3_SC       0.152     205  250.0    101.3   115.0    13.7  ok
+  stm32_power_load:U1    SOT-23-5                 ldo         +VIN->+3V3_SC          0.151     204  250.0    101.0   115.0    14.0  ok
 
 datasheet provenance (every RthJA / Tj_max / Rds_on cited):
   AP2112K-3.3TRG1  SOT-23-5                   Diodes AP2112 DS (SOT-23-5 RthJA ~250 C/W; Tj_max 125 C)
 
 errors: none
 
-THERMAL: PASS (1 devices speced, 0 over-limit, 0 unspeced, 0 waived); hottest stm32_power_load:U1 (AP2112K-3.3TRG1) Tj 101.3 C
+THERMAL: PASS (1 devices speced, 0 over-limit, 0 unspeced, 0 waived); hottest stm32_power_load:U1 (AP2112K-3.3TRG1) Tj 101.0 C

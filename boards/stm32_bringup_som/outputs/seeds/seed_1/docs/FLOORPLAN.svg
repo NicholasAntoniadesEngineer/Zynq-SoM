@@ -1,67 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1124 492" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 776 372" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">
 <defs><pattern id="keepout" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#dc2626" stroke-width="1.2"/></pattern></defs>
-<rect width="1124" height="492" fill="white"/>
+<rect width="776" height="372" fill="white"/>
 <text x="46.0" y="26" font-size="16" font-weight="bold">carrier floorplan — SUGGESTION, not constraint</text>
 <text x="46.0" y="44" fill="#6b7280">to scale; derived from the netlists + boards/zynq_som/Zynq_SoM.kicad_pcb — regenerate with `schgen floorplan`; the user owns the outline (PLAN.md round 2)</text>
-<rect x="46.0" y="64.0" width="648" height="372" fill="#fcfcfd" stroke="#111827" stroke-width="2" stroke-dasharray="9,5"/>
-<line x1="106.0" y1="64.0" x2="106.0" y2="436.0" stroke="#eceef1" stroke-width="1"/>
+<rect x="46.0" y="64.0" width="300" height="252" fill="#fcfcfd" stroke="#111827" stroke-width="2" stroke-dasharray="9,5"/>
+<line x1="106.0" y1="64.0" x2="106.0" y2="316.0" stroke="#eceef1" stroke-width="1"/>
 <text x="106.0" y="60.0" fill="#9ca3af" font-size="8" text-anchor="middle">10</text>
-<line x1="166.0" y1="64.0" x2="166.0" y2="436.0" stroke="#eceef1" stroke-width="1"/>
+<line x1="166.0" y1="64.0" x2="166.0" y2="316.0" stroke="#eceef1" stroke-width="1"/>
 <text x="166.0" y="60.0" fill="#9ca3af" font-size="8" text-anchor="middle">20</text>
-<line x1="226.0" y1="64.0" x2="226.0" y2="436.0" stroke="#eceef1" stroke-width="1"/>
+<line x1="226.0" y1="64.0" x2="226.0" y2="316.0" stroke="#eceef1" stroke-width="1"/>
 <text x="226.0" y="60.0" fill="#9ca3af" font-size="8" text-anchor="middle">30</text>
-<line x1="286.0" y1="64.0" x2="286.0" y2="436.0" stroke="#eceef1" stroke-width="1"/>
+<line x1="286.0" y1="64.0" x2="286.0" y2="316.0" stroke="#eceef1" stroke-width="1"/>
 <text x="286.0" y="60.0" fill="#9ca3af" font-size="8" text-anchor="middle">40</text>
-<line x1="346.0" y1="64.0" x2="346.0" y2="436.0" stroke="#eceef1" stroke-width="1"/>
-<text x="346.0" y="60.0" fill="#9ca3af" font-size="8" text-anchor="middle">50</text>
-<line x1="406.0" y1="64.0" x2="406.0" y2="436.0" stroke="#eceef1" stroke-width="1"/>
-<text x="406.0" y="60.0" fill="#9ca3af" font-size="8" text-anchor="middle">60</text>
-<line x1="466.0" y1="64.0" x2="466.0" y2="436.0" stroke="#eceef1" stroke-width="1"/>
-<text x="466.0" y="60.0" fill="#9ca3af" font-size="8" text-anchor="middle">70</text>
-<line x1="526.0" y1="64.0" x2="526.0" y2="436.0" stroke="#eceef1" stroke-width="1"/>
-<text x="526.0" y="60.0" fill="#9ca3af" font-size="8" text-anchor="middle">80</text>
-<line x1="586.0" y1="64.0" x2="586.0" y2="436.0" stroke="#eceef1" stroke-width="1"/>
-<text x="586.0" y="60.0" fill="#9ca3af" font-size="8" text-anchor="middle">90</text>
-<line x1="646.0" y1="64.0" x2="646.0" y2="436.0" stroke="#eceef1" stroke-width="1"/>
-<text x="646.0" y="60.0" fill="#9ca3af" font-size="8" text-anchor="middle">100</text>
-<line x1="46.0" y1="124.0" x2="694.0" y2="124.0" stroke="#eceef1" stroke-width="1"/>
+<line x1="46.0" y1="124.0" x2="346.0" y2="124.0" stroke="#eceef1" stroke-width="1"/>
 <text x="40.0" y="127.0" fill="#9ca3af" font-size="8" text-anchor="end">10</text>
-<line x1="46.0" y1="184.0" x2="694.0" y2="184.0" stroke="#eceef1" stroke-width="1"/>
+<line x1="46.0" y1="184.0" x2="346.0" y2="184.0" stroke="#eceef1" stroke-width="1"/>
 <text x="40.0" y="187.0" fill="#9ca3af" font-size="8" text-anchor="end">20</text>
-<line x1="46.0" y1="244.0" x2="694.0" y2="244.0" stroke="#eceef1" stroke-width="1"/>
+<line x1="46.0" y1="244.0" x2="346.0" y2="244.0" stroke="#eceef1" stroke-width="1"/>
 <text x="40.0" y="247.0" fill="#9ca3af" font-size="8" text-anchor="end">30</text>
-<line x1="46.0" y1="304.0" x2="694.0" y2="304.0" stroke="#eceef1" stroke-width="1"/>
+<line x1="46.0" y1="304.0" x2="346.0" y2="304.0" stroke="#eceef1" stroke-width="1"/>
 <text x="40.0" y="307.0" fill="#9ca3af" font-size="8" text-anchor="end">40</text>
-<line x1="46.0" y1="364.0" x2="694.0" y2="364.0" stroke="#eceef1" stroke-width="1"/>
-<text x="40.0" y="367.0" fill="#9ca3af" font-size="8" text-anchor="end">50</text>
-<line x1="46.0" y1="424.0" x2="694.0" y2="424.0" stroke="#eceef1" stroke-width="1"/>
-<text x="40.0" y="427.0" fill="#9ca3af" font-size="8" text-anchor="end">60</text>
-<text x="46.0" y="452.0" fill="#6b7280">derived outline 108 x 62 mm (SoM + connector bands + component area + perimeter keepout)</text>
-<rect x="532.0" y="352.0" width="78" height="78" rx="3" fill="#f9fafb" stroke="#374151" stroke-width="1.4"/>
-<text x="571.0" y="391.0" text-anchor="middle" font-size="11.0" font-weight="bold">mechanical</text>
-<text x="571.0" y="401.0" text-anchor="middle" font-size="7.5" fill="#6b7280">4p</text>
-<rect x="76.0" y="130.0" width="103.92" height="233.82" rx="3" fill="#f9fafb" stroke="#374151" stroke-width="1.4"/>
-<text x="128.0" y="246.9" text-anchor="middle" font-size="11.0" font-weight="bold">stm32_debug_io</text>
-<text x="128.0" y="256.9" text-anchor="middle" font-size="7.5" fill="#6b7280">29p</text>
-<rect x="538.0" y="154.0" width="151.32" height="187.38" rx="3" fill="#f9fafb" stroke="#374151" stroke-width="1.4"/>
-<text x="613.7" y="247.7" text-anchor="middle" font-size="11.0" font-weight="bold">stm32_h7_mcu</text>
-<text x="613.7" y="257.7" text-anchor="middle" font-size="7.5" fill="#6b7280">11p</text>
-<rect x="346.0" y="70.0" width="113.52" height="39.6" rx="3" fill="#f9fafb" stroke="#374151" stroke-width="1.4"/>
-<text x="402.8" y="89.8" text-anchor="middle" font-size="10.8" font-weight="bold">stm32_power_load</text>
-<text x="402.8" y="99.8" text-anchor="middle" font-size="7.5" fill="#6b7280">14p</text>
-<rect x="184.0" y="106.0" width="24.36" height="285.84" rx="3" fill="#f9fafb" stroke="#374151" stroke-width="1.4"/>
-<text x="196.2" y="248.9" text-anchor="middle" font-size="7.0" font-weight="bold">stm32_rail_sense</text>
-<text x="196.2" y="258.9" text-anchor="middle" font-size="7.5" fill="#6b7280">33p</text>
-<rect x="220.0" y="124.0" width="300" height="252" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="2" opacity="0.95"/>
-<text x="370" y="244" text-anchor="middle" font-size="13" font-weight="bold" fill="#92400e">Zynq SoM 50 x 42</text>
-<text x="370" y="260" text-anchor="middle" font-size="8.5" fill="#92400e">(bottom view: DF40 positions mirrored from the SoM PCB)</text>
-<rect x="334.6" y="133.7" width="118.8" height="22.68" fill="#92400e"/>
-<text x="394.0" y="148.5" text-anchor="middle" font-size="10" font-weight="bold" fill="white">J1</text>
-<rect x="334.6" y="343.7" width="118.8" height="22.68" fill="#92400e"/>
-<text x="394.0" y="358.5" text-anchor="middle" font-size="10" font-weight="bold" fill="white">J2</text>
-<rect x="490.7" y="190.6" width="22.68" height="118.8" fill="#92400e"/>
-<text x="502.0" y="253.5" text-anchor="middle" font-size="10" font-weight="bold" fill="white" transform="rotate(-90 502.0 253.5)">J3</text>
-<line x1="46.0" y1="466.0" x2="166.0" y2="466.0" stroke="#111827" stroke-width="3"/>
-<text x="106.0" y="480.0" text-anchor="middle" fill="#6b7280">20 mm</text>
-<text x="724" y="102" fill="#6b7280" font-size="10">block area = courtyards (big parts raw, small x3.5) — see FLOORPLAN.md</text>
+<text x="46.0" y="332.0" fill="#6b7280">derived outline 50 x 42 mm (SoM + connector bands + component area + perimeter keepout)</text>
+<rect x="208.0" y="268.0" width="81.3" height="41.1" rx="3" fill="#f9fafb" stroke="#374151" stroke-width="1.4"/>
+<text x="248.6" y="288.5" text-anchor="middle" font-size="9.3" font-weight="bold">stm32_buttons</text>
+<text x="248.6" y="298.5" text-anchor="middle" font-size="7.5" fill="#6b7280">5p</text>
+<rect x="139.0" y="214.0" width="45.3" height="84.9" rx="3" fill="#f9fafb" stroke="#374151" stroke-width="1.4"/>
+<text x="161.6" y="256.5" text-anchor="middle" font-size="7.0" font-weight="bold">stm32_debug_io</text>
+<text x="161.6" y="266.5" text-anchor="middle" font-size="7.5" fill="#6b7280">26p</text>
+<rect x="304.0" y="73.0" width="27.06" height="30.9" rx="3" fill="#f9fafb" stroke="#374151" stroke-width="1.4"/>
+<text x="317.5" y="88.5" text-anchor="middle" font-size="7.0" font-weight="bold">stm32_h7_clock</text>
+<text x="317.5" y="98.5" text-anchor="middle" font-size="7.5" fill="#6b7280">3p</text>
+<rect x="196.0" y="115.0" width="148.02" height="148.02" rx="3" fill="#f9fafb" stroke="#374151" stroke-width="1.4" stroke-dasharray="5,4"/>
+<text x="270.0" y="189.0" text-anchor="middle" font-size="11.0" font-weight="bold">stm32_h7_mcu</text>
+<text x="270.0" y="199.0" text-anchor="middle" font-size="7.5" fill="#6b7280">8p</text>
+<rect x="58.0" y="214.0" width="46.38" height="61.5" rx="3" fill="#f9fafb" stroke="#374151" stroke-width="1.4"/>
+<text x="81.2" y="244.8" text-anchor="middle" font-size="7.0" font-weight="bold">stm32_power_load</text>
+<text x="81.2" y="254.8" text-anchor="middle" font-size="7.5" fill="#6b7280">14p</text>
+<rect x="88.0" y="79.0" width="207.84" height="26.1" rx="3" fill="#f9fafb" stroke="#374151" stroke-width="1.4"/>
+<text x="191.9" y="92.0" text-anchor="middle" font-size="11.0" font-weight="bold">stm32_power_or</text>
+<text x="191.9" y="102.0" text-anchor="middle" font-size="7.5" fill="#6b7280">14p</text>
+<rect x="103.0" y="214.0" width="37.38" height="65.7" rx="3" fill="#f9fafb" stroke="#374151" stroke-width="1.4"/>
+<text x="121.7" y="246.9" text-anchor="middle" font-size="7.0" font-weight="bold">stm32_rail_sense</text>
+<text x="121.7" y="256.9" text-anchor="middle" font-size="7.5" fill="#6b7280">33p</text>
+<rect x="55.0" y="134.7" width="129.36" height="68.46" rx="3" fill="#eff6ff" stroke="#1e3a8a" stroke-width="1.4"/>
+<rect x="55.0" y="136.3" width="55.38" height="65.16" fill="#bfdbfe" stroke="#1e3a8a" stroke-width="1.2"/>
+<text x="119.7" y="168.9" text-anchor="middle" font-size="11.0" font-weight="bold">stm32_usb_port</text>
+<text x="119.7" y="178.9" text-anchor="middle" font-size="7.5" fill="#6b7280">6p</text>
+<rect x="46.0" y="64.0" width="300" height="252" rx="8" fill="#fef3c7" stroke="#92400e" stroke-width="2" opacity="0.95"/>
+<text x="196" y="184" text-anchor="middle" font-size="13" font-weight="bold" fill="#92400e">Zynq SoM 50 x 42</text>
+<text x="196" y="200" text-anchor="middle" font-size="8.5" fill="#92400e">(bottom view: DF40 positions mirrored from the SoM PCB)</text>
+<rect x="160.6" y="73.7" width="118.8" height="22.68" fill="#92400e"/>
+<text x="220.0" y="88.5" text-anchor="middle" font-size="10" font-weight="bold" fill="white">J1</text>
+<rect x="160.6" y="283.7" width="118.8" height="22.68" fill="#92400e"/>
+<text x="220.0" y="298.5" text-anchor="middle" font-size="10" font-weight="bold" fill="white">J2</text>
+<rect x="316.7" y="130.6" width="22.68" height="118.8" fill="#92400e"/>
+<text x="328.0" y="193.5" text-anchor="middle" font-size="10" font-weight="bold" fill="white" transform="rotate(-90 328.0 193.5)">J3</text>
+<line x1="46.0" y1="346.0" x2="166.0" y2="346.0" stroke="#111827" stroke-width="3"/>
+<text x="106.0" y="360.0" text-anchor="middle" fill="#6b7280">20 mm</text>
+<text x="376" y="102" fill="#6b7280" font-size="10">block area = courtyards (big parts raw, small x3.5) — see FLOORPLAN.md</text>
 </svg>

@@ -3,13 +3,27 @@ FLOORPLAN COMPOSITION (T1): 0 hard / 0 soft terms; hard RED 0, soft RED 0 (advis
   hard margins (degrees): measured 0, unresolved 0, sum 0.0, min unavailable (informational)
   hard terms:
   soft terms (advisory ledger — repair triggers, never gates):
-  T2 escape corridors (D13 never-close): 6 loaded, 5 UNMANAGED part intrusion(s), 0 T2-coexistence-managed
-    UNMANAGED INTRUSION R3004 (stm32_rail_sense) in escape:J1:N
-    UNMANAGED INTRUSION R3012 (stm32_rail_sense) in escape:J1:N
-    UNMANAGED INTRUSION TP3002 (stm32_rail_sense) in escape:J1:N
-    UNMANAGED INTRUSION TP5008 (stm32_debug_io) in escape:J1:N
-    UNMANAGED INTRUSION TP5011 (stm32_debug_io) in escape:J1:N
+  T2 escape corridors (D13 never-close): 6 loaded, 16 UNMANAGED part intrusion(s), 4 T2-coexistence-managed
+    UNMANAGED INTRUSION C2001 (stm32_rail_sense) in escape:J1:N
+    UNMANAGED INTRUSION C4020 (stm32_h7_clock) in escape:J1:N
+    UNMANAGED INTRUSION C4021 (stm32_h7_clock) in escape:J1:N
+    UNMANAGED INTRUSION C6003 (stm32_power_or) in escape:J1:N
+    UNMANAGED INTRUSION D2001 (stm32_rail_sense) in escape:J1:N
+    UNMANAGED INTRUSION D2002 (stm32_rail_sense) in escape:J1:N
+    UNMANAGED INTRUSION D2003 (stm32_rail_sense) in escape:J1:N
+    UNMANAGED INTRUSION R2002 (stm32_rail_sense) in escape:J1:N
+    UNMANAGED INTRUSION R2006 (stm32_rail_sense) in escape:J1:N
+    UNMANAGED INTRUSION R2015 (stm32_rail_sense) in escape:J1:N
+    UNMANAGED INTRUSION SW8003 (stm32_buttons) in escape:J2:S
+    UNMANAGED INTRUSION TP2001 (stm32_rail_sense) in escape:J1:S
+    UNMANAGED INTRUSION TP2002 (stm32_rail_sense) in escape:J1:S
+    UNMANAGED INTRUSION TP2004 (stm32_rail_sense) in escape:J2:S
+    UNMANAGED INTRUSION TP7012 (stm32_debug_io) in escape:J1:S
+    UNMANAGED INTRUSION Y4001 (stm32_h7_clock) in escape:J1:N
+    managed Q6003 (stm32_power_or) in escape:J1:S [T2 STAY]
+    managed SW8002 (stm32_buttons) in escape:J2:S [T2 STAY]
+    managed TP7011 (stm32_debug_io) in escape:J1:S [T2 STAY]
+    managed U3001 (stm32_h7_mcu) in escape:J3:N [T2 STAY]
   D13 channel hotspots (>= 6 cross-airwires; corridor = 2 + 0.2/net mm):
-    stm32_debug_io | stm32_h7_mcu: 17 airwires (210.4 mm) -> corridor >= 5.4 mm
-    stm32_h7_mcu | stm32_power_load: 12 airwires (54.8 mm) -> corridor >= 4.4 mm
-    stm32_h7_mcu | stm32_rail_sense: 11 airwires (113.7 mm) -> corridor >= 4.2 mm
+    stm32_debug_io | stm32_h7_mcu: 17 airwires (174.3 mm) -> corridor >= 5.4 mm
+    stm32_h7_mcu | stm32_rail_sense: 14 airwires (63.7 mm) -> corridor >= 4.8 mm

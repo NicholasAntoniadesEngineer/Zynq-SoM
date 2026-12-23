@@ -139,9 +139,18 @@ OrderFiles build_order_files(const std::vector<CircuitSheetIr>& sheets, const Sh
             for (std::size_t item = begin; item < end; ++item) designators += (designators.empty() ? "" : std::string(1, cell_separator)) + row.refs[item];
             out.bom += row_text({row.value, designators, row.footprint, row.lcsc});
         }
+    std::set<std::string> bom_excluded;
+    const std::map<std::string, std::int64_t> bands(index.begin(), index.end());
+    for (const CircuitSheetIr& sheet : sheets) {
+        const auto band = bands.find(sheet.name);
+        if (band == bands.end()) continue;
+        for (const CircuitPartIr& part : sheet.parts)
+            if (field_of(part, "BOM") == "exclude")
+                bom_excluded.insert(board_renamed_ref(part.ref, band->second, sheet.name));
+    }
     std::vector<const PcbCheckInstance*> placed;
     for (const PcbCheckInstance& part : model.insts) {
-        if (assembly_class_unplaced(facts, part_class_of(part))) out.unplaced.insert(part.ref);
+        if (assembly_class_unplaced(facts, part_class_of(part)) || bom_excluded.count(part.ref)) out.unplaced.insert(part.ref);
         else { placed.push_back(&part); out.placed.insert(part.ref); }
     }
     std::sort(placed.begin(), placed.end(), [](const PcbCheckInstance* a, const PcbCheckInstance* b) { return natural_less(a->ref, b->ref); });

@@ -1,5 +1,6 @@
 LAW-6 CONNECTOR-MODEL ORIENTATION GATE: PASS
-  off-board connectors inspected: 0
+  off-board connectors inspected: 1
+    OK  J5001     TYPE-C-31-M-12   model_z=180
   non-zero model-Z (flipped opening): 0
-  geometry-cross-checked (through-shell): 0 -> 0 conflict(s)
+  geometry-cross-checked (through-shell): 1 -> 0 conflict(s)
   reviewed geometry exceptions: 7

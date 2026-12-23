@@ -1,127 +1,1115 @@
 {
   "schema": "schgen.part_ratings/1",
   "ratings": [
-    {"lcsc": "C14663", "kind": "mlcc", "v_max": 50, "tol": "±10%", "dielectric": "X7R", "temp_max": 125, "source": "JLC desc CC0603KRX7R9BB104 100nF 50V X7R"},
-    {"lcsc": "C1591", "kind": "mlcc", "v_max": 50, "tol": "±10%", "dielectric": "X7R", "temp_max": 125, "source": "JLC desc CL10B104KB8NNNC 100nF 50V X7R"},
-    {"lcsc": "C100042", "kind": "mlcc", "v_max": 50, "tol": "±10%", "dielectric": "X7R", "temp_max": 125, "source": "JLC desc CC0603KRX7R9BB103 10nF 50V X7R"},
-    {"lcsc": "C1622", "kind": "mlcc", "v_max": 50, "tol": "±10%", "dielectric": "X7R", "temp_max": 125, "source": "JLC desc CL10B473KB8NNNC 47nF 50V X7R"},
-    {"lcsc": "C1631", "kind": "mlcc", "v_max": 50, "tol": "±10%", "dielectric": "X7R", "temp_max": 125, "source": "JLC desc 0603B682K500NT 6.8nF 50V X7R"},
-    {"lcsc": "C15849", "kind": "mlcc", "v_max": 50, "tol": "±10%", "dielectric": "X5R", "temp_max": 85, "source": "JLC desc CL10A105KB8NNNC 1uF 50V X5R"},
-    {"lcsc": "C125847", "kind": "mlcc", "v_max": 50, "tol": "±10%", "dielectric": "X7R", "temp_max": 125, "source": "JLC desc CC0805KKX7R9BB225 2.2uF 50V X7R"},
-    {"lcsc": "C15850", "kind": "mlcc", "v_max": 25, "tol": "±10%", "dielectric": "X5R", "temp_max": 85, "source": "JLC desc CL21A106KAYNNNE 10uF 25V X5R"},
-    {"lcsc": "C13585", "kind": "mlcc", "v_max": 50, "tol": "±10%", "dielectric": "X5R", "temp_max": 85, "source": "JLC desc CL31A106KBHNNNE 10uF 50V X5R"},
-    {"lcsc": "C596319", "kind": "mlcc", "v_max": 50, "tol": "±10%", "dielectric": "X7R", "temp_max": 125, "source": "JLC desc CC1210KKX7R9BB106 10uF 50V X7R"},
-    {"lcsc": "C45783", "kind": "mlcc", "v_max": 25, "tol": "±20%", "dielectric": "X5R", "temp_max": 85, "source": "JLC desc CL21A226MAQNNNE 22uF 25V X5R"},
-    {"lcsc": "C970684", "kind": "elec", "v_max": 16, "tol": "±20%", "temp_max": 105, "source": "DMBJ RVT1C101M0605 100uF 16V SMD aluminium electrolytic — bias-stable VBUS bulk (audit 2026-06-20)"},
-    {"lcsc": "C976030", "kind": "elec", "v_max": 35, "tol": "±20%", "temp_max": 105, "source": "DMBJ RVT1V471M1010 470uF 35V SMD aluminium electrolytic — motor-rail bulk on ESC_VRAIL_IN; 35V >= 4S+margin (OPEN-3, LCSC product page)"},
-    {"lcsc": "C9196", "kind": "mlcc", "v_max": 2000, "tol": "±10%", "dielectric": "X7R", "temp_max": 125, "source": "JLC desc 1206B102K202NT 1nF 2kV X7R (ethernet Bob-Smith)"},
-    {"lcsc": "C113796", "kind": "mlcc", "v_max": 50, "tol": "±5%", "dielectric": "C0G", "temp_max": 125, "source": "JLC desc CC0603JRNPO9BN201 200pF 50V C0G"},
-    {"lcsc": "C22399620", "kind": "mlcc", "v_max": 50, "tol": "±5%", "dielectric": "C0G", "temp_max": 125, "source": "JLC desc CGA0603C0G750J 75pF 50V C0G"},
-    {"lcsc": "C1653", "kind": "mlcc", "v_max": 50, "tol": "±5%", "dielectric": "C0G", "temp_max": 125, "source": "JLC desc CL10C220JB8NNNC 22pF 50V C0G (buck FB feedforward)"},
-    {"lcsc": "C49326329", "kind": "mlcc", "v_max": 100, "tol": "±5%", "dielectric": "C0G", "temp_max": 125, "source": "JLC desc 0603C0G470J101NT 47pF 100V C0G"},
-    {"lcsc": "C22769", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF150KT5E 1.5R 100mW 75V"},
-    {"lcsc": "C22775", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF1000T5E 100R 100mW 75V"},
-    {"lcsc": "C25803", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF1003T5E 100k 100mW 75V"},
-    {"lcsc": "C25804", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF1002T5E 10k 100mW 75V"},
-    {"lcsc": "C22797", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF1302T5E 13k 100mW 75V"},
-    {"lcsc": "C22809", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF1502T5E 15k 100mW 75V"},
-    {"lcsc": "C21190", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF1001T5E 1k 100mW 75V"},
-    {"lcsc": "C22859", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF100JT5E 10R 100mW 75V (LM61460 BIAS series)"},
-    {"lcsc": "C8218", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF2000T5E 200R 100mW 75V"},
-    {"lcsc": "C23345", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF220JT5E 22R 100mW 75V"},
-    {"lcsc": "C31850", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF2202T5E 22k 100mW 75V"},
-    {"lcsc": "C25961", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF2212T5E 22.1k 100mW 75V"},
-    {"lcsc": "C22967", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF2702T5E 27k 100mW 75V"},
-    {"lcsc": "C23138", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF3300T5E 330R 100mW 75V"},
-    {"lcsc": "C23061", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF4752T5E 47.5k 100mW 75V"},
-    {"lcsc": "C114625", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc RC0603FR-0749R9L 49.9R 100mW 75V"},
-    {"lcsc": "C23162", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF4701T5E 4.7k 100mW 75V"},
-    {"lcsc": "C23186", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF5101T5E 5.1k 100mW 75V"},
-    {"lcsc": "C188263", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc RC0603FR-075K49L 5.49k 100mW 75V"},
-    {"lcsc": "C23206", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF5602T5E 56k 100mW 75V"},
-    {"lcsc": "C23212", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF6801T5E 6.8k 100mW 75V"},
-    {"lcsc": "C844583", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc CRCW060368K1FKEA 68.1k 100mW 75V"},
-    {"lcsc": "C14890", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF7322T5E 73.2k 100mW 75V"},
-    {"lcsc": "C4275", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF750JT5E 75R 100mW 75V"},
-    {"lcsc": "C23107", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF7682T5E 76.8k 100mW 75V"},
-    {"lcsc": "C23198", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "JLC desc 0603WAF5232T5E 52.3k 100mW 75V"},
-    {"lcsc": "C188070", "kind": "res", "p_max": 1, "tol": "±1%", "temp_max": 155, "source": "JLC desc RLM12FTCMR010 10mR 1W 1206 shunt"},
-    {"lcsc": "C393094", "kind": "res", "p_max": 1, "tol": "±1%", "temp_max": 155, "source": "JLC desc RLM12FTCMR020 20mR 1W 1206 shunt"},
-    {"lcsc": "C25508", "kind": "res", "p_max": 0.0625, "tol": "±5%", "temp_max": 155, "source": "4D03WGJ0330T5E 4x33R 0603x4 isolated array, 1/16W/elem (motor_io ESC-output series-damping)"},
-    {"lcsc": "C38117", "kind": "ind", "i_max": 2.4, "tol": "±20%", "source": "JLC desc SWPA4030S100MT 10uH Isat 2.4A"},
-    {"lcsc": "C37429", "kind": "ind", "i_max": 4.1, "tol": "±20%", "source": "JLC desc SWPA8040S100MT 10uH Isat 4.1A"},
-    {"lcsc": "C8678", "kind": "diode", "v_max": 40, "i_max": 3, "temp_max": 125, "source": "JLC desc SS34 Schottky 40V 3A"},
-    {"lcsc": "C22452", "kind": "diode", "v_max": 40, "i_max": 5, "temp_max": 125, "source": "JLC desc SS54 Schottky 40V 5A"},
-    {"lcsc": "C85181", "kind": "diode", "v_max": 5.1, "p_max": 0.37, "temp_max": 150, "source": "JLC desc MMSZ5231B 5.1V Zener 370mW"},
-    {"lcsc": "C10214", "kind": "diode", "v_max": 22, "temp_max": 150, "source": "JLC desc SMBJ22A 22V standoff TVS 600W"},
-    {"lcsc": "C2288", "kind": "diode", "i_max": 0.02, "temp_max": 85, "source": "JLC desc KT-0603B blue LED 20mA"},
-    {"lcsc": "C12624", "kind": "diode", "i_max": 0.02, "temp_max": 85, "source": "JLC desc KT-0603G green LED 20mA"},
-    {"lcsc": "C2286", "kind": "diode", "i_max": 0.02, "temp_max": 85, "source": "JLC desc KT-0603R red LED 20mA"},
-    {"lcsc": "C2290", "kind": "diode", "i_max": 0.02, "temp_max": 85, "source": "JLC desc KT-0603W white LED 20mA"},
-    {"lcsc": "C7519", "kind": "diode", "v_max": 5.25, "temp_max": 125, "source": "JLC USBLC6-2SC6 ESD standoff 5.25V"},
-    {"lcsc": "C1973318", "kind": "diode", "v_max": 5.5, "temp_max": 85, "source": "TPD6E001 6-ch ESD: SLLS685D VCC/standoff 0.9-5.5V, IOx 0..VCC, 1.5pF, abs-max VCC 7V"},
-    {"lcsc": "C124691", "kind": "diode", "v_max": 5.5, "temp_max": 125, "source": "TPD4E1U06DBVR 4-ch GND-ref ESD: SLLS478 VRWM 5.5V, CL 0.8pF, +-8kV IEC61000-4-2 (pmod/pmod_expansion clamps; audit 2026-06-20)"},
-    {"lcsc": "C106794", "kind": "diode", "v_max": 5.5, "temp_max": 125, "source": "TPD4E02B04 TMDS RX ESD VRWM 5.5V"},
-    {"lcsc": "C138714", "kind": "diode", "v_max": 5.5, "temp_max": 125, "source": "TPD4E05U06 4-ch GND-ref TVS: SLVSBO7O VRWM 5.5V, VBR(min) 6V, CL 0.5pF, +-12kV contact (HDMI-RX slow-line ESD)"},
-    {"lcsc": "C42440491", "kind": "diode", "v_max": 28, "temp_max": 150, "source": "SMBJ28A 28V standoff TVS 600W SMB (motor_io ESC-rail clamp; note its clamp >INA3221 26V CM, so the rail is bounded <=4S, not the TVS)"},
-    {"lcsc": "C2836319", "kind": "diode", "v_max": 5, "temp_max": 125, "source": "MSKSEMI SRV05-4 5-line steering-diode + surge-TVS ESD array: VRWM 5V (rated for 5V lines), VBR ~6V, clamp ~12.5-17V, SOT-23-6 (motor_pwm 8-ch ESC-output 5V ESD)"},
-    {"lcsc": "C20917", "kind": "other", "v_max": 30, "i_max": 5.7, "p_max": 1.4, "temp_max": 150, "source": "AO3400A N-ch 30V Vds 5.7A SOT-23"},
-    {"lcsc": "C90761", "kind": "ic", "i_max": 3, "temp_max": 150, "vin_max": 28, "source": "TPS54331DDAR buck recommended 3.5-28V 3A"},
-    {"lcsc": "C311983", "kind": "ic", "i_max": 3, "temp_max": 125, "vin_max": 28, "source": "TPS54302DDCR buck recommended 4.5-28V 3A"},
-    {"lcsc": "C2864505", "kind": "ic", "i_max": 6, "temp_max": 150, "vin_max": 42, "source": "LM61460AANRJRR buck (TI SNVSBD5D) abs-max VIN 42V, 6A, Tj op-max 150C; VQFN-HR EP-equiv heat path"},
-    {"lcsc": "C2866319", "kind": "ic", "temp_max": 125, "vin_max": 60, "source": "TPS26631 eFuse recommended 4.5-60V"},
-    {"lcsc": "C176944", "kind": "ic", "i_max": 0.6, "temp_max": 85, "vin_max": 6, "source": "AP2112K-1.8 LDO abs-max 6V 600mA"},
-    {"lcsc": "C51118", "kind": "ic", "i_max": 0.6, "temp_max": 85, "vin_max": 6, "source": "Diodes AP2112K-3.3TRG1 LDO abs-max 6V 600mA"},
-    {"lcsc": "C114408", "kind": "ic", "i_max": 0.25, "temp_max": 85, "vin_max": 4.0, "source": "ST DS12110 Rev 10 (STM32H743ZIT6): LQFP-144, VDD 1.62-3.6 V (abs-max 4.0 V), IDD 0.15 A typ / 0.25 A max"},
-    {"lcsc": "C327125", "kind": "mlcc", "v_max": 50, "tol": "±5%", "dielectric": "C0G", "temp_max": 125, "source": "Murata GRM1885C1H160JA01D / Samsung CL10C160JB8NNNC 16pF 50V C0G 0603 (buyable in assembly_facts)"},
-    {"lcsc": "C35209004", "kind": "ic", "i_max": 1, "temp_max": 125, "vin_max": 6, "source": "TLV75725 LDO abs-max 6V 1A"},
-    {"lcsc": "C55136", "kind": "ic", "temp_max": 125, "vin_max": 6, "source": "SY6280AAC load switch abs-max 6V"},
-    {"lcsc": "C82173", "kind": "ic", "temp_max": 125, "vin_max": 32, "source": "SY7201ABC boost abs-max 32V"},
-    {"lcsc": "C129581", "kind": "ic", "i_max": 0.5, "temp_max": 125, "vin_max": 7, "source": "TPS2051C USB switch abs-max 7V"},
-    {"lcsc": "C132291", "kind": "ic", "temp_max": 125, "vin_max": 6, "source": "FUSB302B PD PHY abs-max VDD 6V"},
-    {"lcsc": "C181255", "kind": "ic", "temp_max": 125, "vin_max": 6, "source": "INA3221 monitor abs-max 6V"},
-    {"lcsc": "C6779", "kind": "ic", "temp_max": 125, "vin_max": 7, "source": "SN74HCT245PWR octal bus buffer abs-max VCC 7V; HCT TTL thresholds accept 3.3V inputs at 5V VCC (motor_io PL->ESC level buffer)"},
-    {"lcsc": "C7666", "kind": "ic", "temp_max": 125, "vin_max": 6.5, "source": "SN74LVC1G08 abs-max Vcc 6.5V"},
-    {"lcsc": "C969151", "kind": "ic", "temp_max": 85, "vin_max": 4.3, "source": "CP2102N abs-max VDD 4.3V"},
-    {"lcsc": "C140276", "kind": "ic", "temp_max": 85, "vin_max": 3.6, "source": "TXS02612 level-shifter 1.1-3.6V"},
-    {"lcsc": "C130204", "kind": "ic", "temp_max": 85, "vin_max": 6, "source": "TCA9535 expander abs-max Vcc 6V"},
-    {"lcsc": "C33196", "kind": "ic", "temp_max": 85, "vin_max": 7, "source": "PCA9306 level translator abs-max 7V"},
-    {"lcsc": "C7719", "kind": "ic", "temp_max": 85, "vin_max": 6, "source": "TPS3823-33 supervisor abs-max Vdd 6V"},
-    {"lcsc": "C7562", "kind": "ic", "temp_max": 85, "vin_max": 6.5, "source": "M24C02 EEPROM abs-max Vcc 6.5V"},
-    {"lcsc": "C129895", "kind": "ic", "temp_max": 85, "vin_max": 6.5, "source": "24AA025E48 EEPROM+MAC abs-max Vcc 6.5V"},
-    {"lcsc": "C3019759", "kind": "ic", "temp_max": 85, "vin_max": 5.5, "source": "RV-3028-C7 RTC 1.1-5.5V"},
-    {"lcsc": "C201665", "kind": "ic", "temp_max": 85, "vin_max": 5.5, "source": "TPD12S016 HDMI ESD/level-shift 4.5-5.5V"},
-    {"lcsc": "C14858", "kind": "mlcc", "v_max": 50, "tol": "±5%", "dielectric": "C0G", "temp_max": 125, "source": "Samsung CL10C101JB8NNNC 100pF 50V C0G 0603; product.samsungsem.com/cn/mlcc/CL10C101JB8NNN.do"},
-    {"lcsc": "C15725", "kind": "mlcc", "v_max": 100, "tol": "±10%", "dielectric": "X7R", "temp_max": 125, "source": "LCSC listing CL10B104KC8NNNC 100nF 100V X7R 0603"},
-    {"lcsc": "C49451356", "kind": "mlcc", "v_max": 100, "tol": "±10%", "dielectric": "X7R", "temp_max": 125, "source": "LCSC listing TCC1210X7R475K101MT 4.7uF 100V X7R 1210"},
-    {"lcsc": "C282823", "kind": "mlcc", "v_max": 100, "tol": "±10%", "dielectric": "X7R", "temp_max": 125, "source": "LCSC listing TCC1206X7R105K101HT 1uF 100V X7R 1206"},
-    {"lcsc": "C90272", "kind": "elec", "v_max": 50, "tol": "±20%", "temp_max": 105, "source": "ROQANG RVT series sheet: 6.3-100 V range, -55 to 105 C, +/-20 %, 2000 h at 105 C; 470uF 50V"},
-    {"lcsc": "C710260", "kind": "res", "p_max": 3, "tol": "±1%", "temp_max": 170, "source": "TA-I TRLM-256Z001A (2019/01/22) section 4: RLM25 3 W, 0.5 mOhm, -55 to +170 C, +/-75 ppm/C, derating from 70 C"},
-    {"lcsc": "C720195", "kind": "res", "tol": "-", "temp_max": 125, "source": "Littelfuse 456 series (revised 11/22/19): 40 A, 72 V, cold resistance 1.05 mOhm, interrupting 600 A at 60 VDC, -55 to 125 C with derating"},
-    {"lcsc": "C22787", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "UNI-ROYAL thick-film chip resistor sheet: 0603 working voltage 75 V, -55 to 155 C; 120R"},
-    {"lcsc": "C14486", "kind": "diode", "v_max": 24, "temp_max": 150, "source": "onsemi NUP2105L/D Rev 12: VRWM 24 V, VBR 26.2-32 V, VC 33 V typ / 40 V max at 5 A (8/20 us), 350 W, 30 pF max"},
-    {"lcsc": "C122552", "kind": "other", "v_max": 60, "i_max": 52, "temp_max": 175, "source": "Infineon IPT007N06N Rev 2.1: VDS 60 V, RDS(on) max 0.75 mOhm at VGS 10 V, ID 52 A at RthJA 40 K/W, VGS +/-20 V"},
-    {"lcsc": "C22428070", "kind": "ic", "temp_max": 125, "vin_max": 70, "source": "TI SNOSDF6 6.1: VS, C, CS+, CS- to GND -1 V to 70 V; A to GND -65 V to 70 V; recommended to 65 V"},
-    {"lcsc": "C2864837", "kind": "ic", "temp_max": 125, "vin_max": 6, "source": "TI SBOSA20A 6.1: VS 6 V; inputs and VBUS -0.3 V to 85 V"},
-    {"lcsc": "C124014", "kind": "ic", "temp_max": 125, "vin_max": 7, "source": "TI SLLSES9D 7.1: VIO -0.3 V to 7 V; CAN bus pins -70 V to 70 V (H variants); 5 V supply"},
-    {"lcsc": "C187564", "kind": "fuse", "v_max": 63, "i_max": 10, "temp_max": 125, "continuous": 0.75, "rerate": [[-60, 1.0875], [-17.5, 1.0422], [25, 1.0], [75, 0.9542], [125, 0.9125]], "source": "Littelfuse 458 Series NANO2 1206 sheet (revised 04/30/15): 0458010 10 A, maximum voltage rating 63 V, interrupting rating 50 A at 63 VDC and 50 A at 32 VAC, nominal cold resistance 0.00465 Ohm, nominal melting I2t 15.0 A2s, operating -55 to 125 C with proper derating; page 2 note 1: the re-rating curve is in addition to the standard derating of 25 % for continuous operation (continuous 0.75); rerate holds the five vertices of the page 2 Temperature Re-rating Curve, read from the PDF vector path against its grid of 10 C and 10 % per division"},
-    {"lcsc": "C135070", "kind": "diode", "v_max": 36, "temp_max": 150, "source": "Diodes Inc SMBJ5.0(C)A - SMBJ200A, DS19002 Rev. 20-2 (May 2017): SMBJ36A VRWM 36 V, VBR 40.00-46.00 V at IT 1 mA, IR 5 uA at VRWM, VC 58.1 V at Ipp 10.3 A, PPK 600 W, TJ -55 to +150 C"},
-    {"lcsc": "C393074", "kind": "res", "p_max": 3, "tol": "±1%", "temp_max": 170, "source": "TA-I TRLP-250S008F (issued 2016/10/11) sections 2, 4 and 5.1: RLP25 power code G = 3 W (2 W and 3 W with 300 mm2 of solder pad and trace), 5 mOhm, F = +/-1 %, -55 to +170 C, +/-50 ppm/C, power derated from 70 C; rated current (P/R)^0.5"},
-    {"lcsc": "C2941042", "kind": "ic", "temp_max": 150, "vin_max": 65, "source": "TI SNOSD17G (October 2017, revised December 2020) 6.1: ANODE to GND -65 V to 65 V, EN to GND -0.3 V to 65 V, GATE and VCAP to ANODE -0.3 V to 15 V, CATHODE to ANODE -5 V to 75 V, operating TJ -40 to 150 C (lifetime de-rated above 125 C); 6.3: ANODE and CATHODE to GND up to 60 V"},
-    {"lcsc": "C14498", "kind": "other", "v_max": 40, "i_max": 4.3, "p_max": 1.25, "temp_max": 150, "source": "Vishay Si2318CDS document 67030, S10-2250-Rev. A (04-Oct-10): N-ch VDS 40 V, VGS +/-20 V, ID 4.3 A and PD 1.25 W at TA 25 C (1 in x 1 in FR4, t 5 s; 5.6 A and 2.1 W at TC 25 C), RDS(on) max 51 mOhm at VGS 4.5 V, TJ -55 to +150 C, SOT-23"},
-    {"lcsc": "C428722", "kind": "connector", "v_max": 500, "i_max": 30, "temp_max": 120, "source": "AMASS XT60PW-F product specification, XT SERIES sheet (LCSC C428722 pdfUrl, read 2026-11-29): rated voltage DC 500 V, rated current 30 A, instantaneous current 60 A, contact resistance 0.50 mOhm, operating -20 to 120 C"},
-    {"lcsc": "C81464", "kind": "other", "v_max": 40, "i_max": 0.2, "p_max": 0.225, "temp_max": 150, "source": "LCSC listing MMBT3904LT1G onsemi NPN 40V VCEO 200mA 225mW 300MHz -55 to +150 C SOT-23 (read 2026-11-29)"},
-    {"lcsc": "C53444", "kind": "other", "v_max": 40, "i_max": 0.2, "p_max": 0.225, "temp_max": 150, "source": "LCSC listing MMBT3906LT1G onsemi PNP 40V VCEO 200mA 225mW 250MHz -55 to +150 C SOT-23 (read 2026-11-29)"},
-    {"lcsc": "C173429", "kind": "diode", "v_max": 12, "p_max": 0.5, "temp_max": 150, "source": "LCSC listing BZT52C12 MDD 12V 500mW zener SOD-123 (read 2026-11-29); MDD BZT52C sheet Rev 2025A6: Pd 500 mW, Tj 150 C, VZ 11.4/12/12.6 V at 5 mA, ZZT 35 Ohm"},
-    {"lcsc": "C60580", "kind": "diode", "v_max": 75, "i_max": 0.15, "p_max": 0.2, "temp_max": 150, "source": "LCSC listing 1N4148WS-7-F Diodes 75V 150mA 200mW SOD-323, TJ -65 to +150 C (read 2026-11-29)"},
-    {"lcsc": "C22935", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "LCSC listing 0603WAF1004T5E UNI-ROYAL 1M 100mW 75V -55 to +155 C (read 2026-11-29)"},
-    {"lcsc": "C22892", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "LCSC listing 0603WAF1822T5E UNI-ROYAL 18.2k 100mW 75V -55 to +155 C (read 2026-11-29)"},
-    {"lcsc": "C22959", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "LCSC listing 0603WAF2262T5E UNI-ROYAL 22.6k 100mW 75V -55 to +155 C (read 2026-11-29)"},
-    {"lcsc": "C22908", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "LCSC listing 0603WAF2491T5E UNI-ROYAL 2.49k 100mW 75V -55 to +155 C (read 2026-11-29)"},
-    {"lcsc": "C23196", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "LCSC listing 0603WAF5102T5E UNI-ROYAL 51k 100mW 75V -55 to +155 C (read 2026-11-29)"},
-    {"lcsc": "C22961", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "LCSC listing 0603WAF2203T5E UNI-ROYAL 220k 100mW 75V -55 to +155 C (read 2026-11-29)"},
-    {"lcsc": "C23178", "kind": "res", "v_max": 75, "p_max": 0.1, "tol": "±1%", "temp_max": 155, "source": "LCSC listing 0603WAF4703T5E UNI-ROYAL 470k 100mW 75V -55 to +155 C (read 2026-11-29)"},
-    {"lcsc": "C57112", "kind": "mlcc", "v_max": 50, "tol": "±10%", "dielectric": "X7R", "temp_max": 125, "source": "LCSC listing 0603B103K500NT FH 10nF 50V X7R 0603 (read 2026-11-29); FH General Series MLCC specification (LCSC C57112 pdfUrl): X7R -55 to 125 C"}
+    {
+      "lcsc": "C14663",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "JLC desc CC0603KRX7R9BB104 100nF 50V X7R"
+    },
+    {
+      "lcsc": "C1591",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "JLC desc CL10B104KB8NNNC 100nF 50V X7R"
+    },
+    {
+      "lcsc": "C100042",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "JLC desc CC0603KRX7R9BB103 10nF 50V X7R"
+    },
+    {
+      "lcsc": "C1622",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "JLC desc CL10B473KB8NNNC 47nF 50V X7R"
+    },
+    {
+      "lcsc": "C1631",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "JLC desc 0603B682K500NT 6.8nF 50V X7R"
+    },
+    {
+      "lcsc": "C15849",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b110%",
+      "dielectric": "X5R",
+      "temp_max": 85,
+      "source": "JLC desc CL10A105KB8NNNC 1uF 50V X5R"
+    },
+    {
+      "lcsc": "C125847",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "JLC desc CC0805KKX7R9BB225 2.2uF 50V X7R"
+    },
+    {
+      "lcsc": "C15850",
+      "kind": "mlcc",
+      "v_max": 25,
+      "tol": "\u00b110%",
+      "dielectric": "X5R",
+      "temp_max": 85,
+      "source": "JLC desc CL21A106KAYNNNE 10uF 25V X5R"
+    },
+    {
+      "lcsc": "C962136",
+      "kind": "mlcc",
+      "v_max": 16,
+      "tol": "\u00b110%",
+      "dielectric": "X5R",
+      "temp_max": 85,
+      "source": "LCSC CL10A106KO8NQNC 10uF 16V X5R 0603, Samsung thickness code 8 = 0.80 mm"
+    },
+    {
+      "lcsc": "C23630",
+      "kind": "mlcc",
+      "v_max": 16,
+      "tol": "\u00b110%",
+      "dielectric": "X5R",
+      "temp_max": 85,
+      "source": "LCSC CL10A225KO8NNNC 2.2uF 16V X5R 0603, Samsung thickness code 8 = 0.80 mm"
+    },
+    {
+      "lcsc": "C13585",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b110%",
+      "dielectric": "X5R",
+      "temp_max": 85,
+      "source": "JLC desc CL31A106KBHNNNE 10uF 50V X5R"
+    },
+    {
+      "lcsc": "C596319",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "JLC desc CC1210KKX7R9BB106 10uF 50V X7R"
+    },
+    {
+      "lcsc": "C45783",
+      "kind": "mlcc",
+      "v_max": 25,
+      "tol": "\u00b120%",
+      "dielectric": "X5R",
+      "temp_max": 85,
+      "source": "JLC desc CL21A226MAQNNNE 22uF 25V X5R"
+    },
+    {
+      "lcsc": "C970684",
+      "kind": "elec",
+      "v_max": 16,
+      "tol": "\u00b120%",
+      "temp_max": 105,
+      "source": "DMBJ RVT1C101M0605 100uF 16V SMD aluminium electrolytic \u2014 bias-stable VBUS bulk (audit 2026-06-20)"
+    },
+    {
+      "lcsc": "C976030",
+      "kind": "elec",
+      "v_max": 35,
+      "tol": "\u00b120%",
+      "temp_max": 105,
+      "source": "DMBJ RVT1V471M1010 470uF 35V SMD aluminium electrolytic \u2014 motor-rail bulk on ESC_VRAIL_IN; 35V >= 4S+margin (OPEN-3, LCSC product page)"
+    },
+    {
+      "lcsc": "C9196",
+      "kind": "mlcc",
+      "v_max": 2000,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "JLC desc 1206B102K202NT 1nF 2kV X7R (ethernet Bob-Smith)"
+    },
+    {
+      "lcsc": "C113796",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b15%",
+      "dielectric": "C0G",
+      "temp_max": 125,
+      "source": "JLC desc CC0603JRNPO9BN201 200pF 50V C0G"
+    },
+    {
+      "lcsc": "C22399620",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b15%",
+      "dielectric": "C0G",
+      "temp_max": 125,
+      "source": "JLC desc CGA0603C0G750J 75pF 50V C0G"
+    },
+    {
+      "lcsc": "C1653",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b15%",
+      "dielectric": "C0G",
+      "temp_max": 125,
+      "source": "JLC desc CL10C220JB8NNNC 22pF 50V C0G (buck FB feedforward)"
+    },
+    {
+      "lcsc": "C49326329",
+      "kind": "mlcc",
+      "v_max": 100,
+      "tol": "\u00b15%",
+      "dielectric": "C0G",
+      "temp_max": 125,
+      "source": "JLC desc 0603C0G470J101NT 47pF 100V C0G"
+    },
+    {
+      "lcsc": "C22769",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF150KT5E 1.5R 100mW 75V"
+    },
+    {
+      "lcsc": "C22775",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF1000T5E 100R 100mW 75V"
+    },
+    {
+      "lcsc": "C25803",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF1003T5E 100k 100mW 75V"
+    },
+    {
+      "lcsc": "C25804",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF1002T5E 10k 100mW 75V"
+    },
+    {
+      "lcsc": "C22797",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF1302T5E 13k 100mW 75V"
+    },
+    {
+      "lcsc": "C22809",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF1502T5E 15k 100mW 75V"
+    },
+    {
+      "lcsc": "C21190",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF1001T5E 1k 100mW 75V"
+    },
+    {
+      "lcsc": "C22859",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF100JT5E 10R 100mW 75V (LM61460 BIAS series)"
+    },
+    {
+      "lcsc": "C8218",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF2000T5E 200R 100mW 75V"
+    },
+    {
+      "lcsc": "C23345",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF220JT5E 22R 100mW 75V"
+    },
+    {
+      "lcsc": "C31850",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF2202T5E 22k 100mW 75V"
+    },
+    {
+      "lcsc": "C25961",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF2212T5E 22.1k 100mW 75V"
+    },
+    {
+      "lcsc": "C22967",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF2702T5E 27k 100mW 75V"
+    },
+    {
+      "lcsc": "C23138",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF3300T5E 330R 100mW 75V"
+    },
+    {
+      "lcsc": "C23061",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF4752T5E 47.5k 100mW 75V"
+    },
+    {
+      "lcsc": "C114625",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc RC0603FR-0749R9L 49.9R 100mW 75V"
+    },
+    {
+      "lcsc": "C23162",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF4701T5E 4.7k 100mW 75V"
+    },
+    {
+      "lcsc": "C23186",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF5101T5E 5.1k 100mW 75V"
+    },
+    {
+      "lcsc": "C188263",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc RC0603FR-075K49L 5.49k 100mW 75V"
+    },
+    {
+      "lcsc": "C23206",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF5602T5E 56k 100mW 75V"
+    },
+    {
+      "lcsc": "C23212",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF6801T5E 6.8k 100mW 75V"
+    },
+    {
+      "lcsc": "C844583",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc CRCW060368K1FKEA 68.1k 100mW 75V"
+    },
+    {
+      "lcsc": "C14890",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF7322T5E 73.2k 100mW 75V"
+    },
+    {
+      "lcsc": "C4275",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF750JT5E 75R 100mW 75V"
+    },
+    {
+      "lcsc": "C23107",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF7682T5E 76.8k 100mW 75V"
+    },
+    {
+      "lcsc": "C23198",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc 0603WAF5232T5E 52.3k 100mW 75V"
+    },
+    {
+      "lcsc": "C188070",
+      "kind": "res",
+      "p_max": 1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc RLM12FTCMR010 10mR 1W 1206 shunt"
+    },
+    {
+      "lcsc": "C393094",
+      "kind": "res",
+      "p_max": 1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "JLC desc RLM12FTCMR020 20mR 1W 1206 shunt"
+    },
+    {
+      "lcsc": "C25508",
+      "kind": "res",
+      "p_max": 0.0625,
+      "tol": "\u00b15%",
+      "temp_max": 155,
+      "source": "4D03WGJ0330T5E 4x33R 0603x4 isolated array, 1/16W/elem (motor_io ESC-output series-damping)"
+    },
+    {
+      "lcsc": "C38117",
+      "kind": "ind",
+      "i_max": 2.4,
+      "tol": "\u00b120%",
+      "source": "JLC desc SWPA4030S100MT 10uH Isat 2.4A"
+    },
+    {
+      "lcsc": "C37429",
+      "kind": "ind",
+      "i_max": 4.1,
+      "tol": "\u00b120%",
+      "source": "JLC desc SWPA8040S100MT 10uH Isat 4.1A"
+    },
+    {
+      "lcsc": "C8678",
+      "kind": "diode",
+      "v_max": 40,
+      "i_max": 3,
+      "temp_max": 125,
+      "source": "JLC desc SS34 Schottky 40V 3A"
+    },
+    {
+      "lcsc": "C22452",
+      "kind": "diode",
+      "v_max": 40,
+      "i_max": 5,
+      "temp_max": 125,
+      "source": "JLC desc SS54 Schottky 40V 5A"
+    },
+    {
+      "lcsc": "C85181",
+      "kind": "diode",
+      "v_max": 5.1,
+      "p_max": 0.37,
+      "temp_max": 150,
+      "source": "JLC desc MMSZ5231B 5.1V Zener 370mW"
+    },
+    {
+      "lcsc": "C10214",
+      "kind": "diode",
+      "v_max": 22,
+      "temp_max": 150,
+      "source": "JLC desc SMBJ22A 22V standoff TVS 600W"
+    },
+    {
+      "lcsc": "C2288",
+      "kind": "diode",
+      "i_max": 0.02,
+      "temp_max": 85,
+      "source": "JLC desc KT-0603B blue LED 20mA"
+    },
+    {
+      "lcsc": "C12624",
+      "kind": "diode",
+      "i_max": 0.02,
+      "temp_max": 85,
+      "source": "JLC desc KT-0603G green LED 20mA"
+    },
+    {
+      "lcsc": "C2286",
+      "kind": "diode",
+      "i_max": 0.02,
+      "temp_max": 85,
+      "source": "JLC desc KT-0603R red LED 20mA"
+    },
+    {
+      "lcsc": "C2290",
+      "kind": "diode",
+      "i_max": 0.02,
+      "temp_max": 85,
+      "source": "JLC desc KT-0603W white LED 20mA"
+    },
+    {
+      "lcsc": "C7519",
+      "kind": "diode",
+      "v_max": 5.25,
+      "temp_max": 125,
+      "source": "JLC USBLC6-2SC6 ESD standoff 5.25V"
+    },
+    {
+      "lcsc": "C1973318",
+      "kind": "diode",
+      "v_max": 5.5,
+      "temp_max": 85,
+      "source": "TPD6E001 6-ch ESD: SLLS685D VCC/standoff 0.9-5.5V, IOx 0..VCC, 1.5pF, abs-max VCC 7V"
+    },
+    {
+      "lcsc": "C124691",
+      "kind": "diode",
+      "v_max": 5.5,
+      "temp_max": 125,
+      "source": "TPD4E1U06DBVR 4-ch GND-ref ESD: SLLS478 VRWM 5.5V, CL 0.8pF, +-8kV IEC61000-4-2 (pmod/pmod_expansion clamps; audit 2026-06-20)"
+    },
+    {
+      "lcsc": "C106794",
+      "kind": "diode",
+      "v_max": 5.5,
+      "temp_max": 125,
+      "source": "TPD4E02B04 TMDS RX ESD VRWM 5.5V"
+    },
+    {
+      "lcsc": "C138714",
+      "kind": "diode",
+      "v_max": 5.5,
+      "temp_max": 125,
+      "source": "TPD4E05U06 4-ch GND-ref TVS: SLVSBO7O VRWM 5.5V, VBR(min) 6V, CL 0.5pF, +-12kV contact (HDMI-RX slow-line ESD)"
+    },
+    {
+      "lcsc": "C42440491",
+      "kind": "diode",
+      "v_max": 28,
+      "temp_max": 150,
+      "source": "SMBJ28A 28V standoff TVS 600W SMB (motor_io ESC-rail clamp; note its clamp >INA3221 26V CM, so the rail is bounded <=4S, not the TVS)"
+    },
+    {
+      "lcsc": "C2836319",
+      "kind": "diode",
+      "v_max": 5,
+      "temp_max": 125,
+      "source": "MSKSEMI SRV05-4 5-line steering-diode + surge-TVS ESD array: VRWM 5V (rated for 5V lines), VBR ~6V, clamp ~12.5-17V, SOT-23-6 (motor_pwm 8-ch ESC-output 5V ESD)"
+    },
+    {
+      "lcsc": "C20917",
+      "kind": "other",
+      "v_max": 30,
+      "i_max": 5.7,
+      "p_max": 1.4,
+      "temp_max": 150,
+      "source": "AO3400A N-ch 30V Vds 5.7A SOT-23"
+    },
+    {
+      "lcsc": "C90761",
+      "kind": "ic",
+      "i_max": 3,
+      "temp_max": 150,
+      "vin_max": 28,
+      "source": "TPS54331DDAR buck recommended 3.5-28V 3A"
+    },
+    {
+      "lcsc": "C311983",
+      "kind": "ic",
+      "i_max": 3,
+      "temp_max": 125,
+      "vin_max": 28,
+      "source": "TPS54302DDCR buck recommended 4.5-28V 3A"
+    },
+    {
+      "lcsc": "C2864505",
+      "kind": "ic",
+      "i_max": 6,
+      "temp_max": 150,
+      "vin_max": 42,
+      "source": "LM61460AANRJRR buck (TI SNVSBD5D) abs-max VIN 42V, 6A, Tj op-max 150C; VQFN-HR EP-equiv heat path"
+    },
+    {
+      "lcsc": "C2866319",
+      "kind": "ic",
+      "temp_max": 125,
+      "vin_max": 60,
+      "source": "TPS26631 eFuse recommended 4.5-60V"
+    },
+    {
+      "lcsc": "C176944",
+      "kind": "ic",
+      "i_max": 0.6,
+      "temp_max": 85,
+      "vin_max": 6,
+      "source": "AP2112K-1.8 LDO abs-max 6V 600mA"
+    },
+    {
+      "lcsc": "C51118",
+      "kind": "ic",
+      "i_max": 0.6,
+      "temp_max": 85,
+      "vin_max": 6,
+      "source": "Diodes AP2112K-3.3TRG1 LDO abs-max 6V 600mA"
+    },
+    {
+      "lcsc": "C114408",
+      "kind": "ic",
+      "i_max": 0.25,
+      "temp_max": 85,
+      "vin_max": 4.0,
+      "source": "ST DS12110 Rev 10 (STM32H743ZIT6): LQFP-144, VDD 1.62-3.6 V (abs-max 4.0 V), IDD 0.15 A typ / 0.25 A max"
+    },
+    {
+      "lcsc": "C327125",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b15%",
+      "dielectric": "C0G",
+      "temp_max": 125,
+      "source": "Murata GRM1885C1H160JA01D / Samsung CL10C160JB8NNNC 16pF 50V C0G 0603 (buyable in assembly_facts)"
+    },
+    {
+      "lcsc": "C35209004",
+      "kind": "ic",
+      "i_max": 1,
+      "temp_max": 125,
+      "vin_max": 6,
+      "source": "TLV75725 LDO abs-max 6V 1A"
+    },
+    {
+      "lcsc": "C55136",
+      "kind": "ic",
+      "temp_max": 125,
+      "vin_max": 6,
+      "source": "SY6280AAC load switch abs-max 6V"
+    },
+    {
+      "lcsc": "C82173",
+      "kind": "ic",
+      "temp_max": 125,
+      "vin_max": 32,
+      "source": "SY7201ABC boost abs-max 32V"
+    },
+    {
+      "lcsc": "C129581",
+      "kind": "ic",
+      "i_max": 0.5,
+      "temp_max": 125,
+      "vin_max": 7,
+      "source": "TPS2051C USB switch abs-max 7V"
+    },
+    {
+      "lcsc": "C132291",
+      "kind": "ic",
+      "temp_max": 125,
+      "vin_max": 6,
+      "source": "FUSB302B PD PHY abs-max VDD 6V"
+    },
+    {
+      "lcsc": "C181255",
+      "kind": "ic",
+      "temp_max": 125,
+      "vin_max": 6,
+      "source": "INA3221 monitor abs-max 6V"
+    },
+    {
+      "lcsc": "C6779",
+      "kind": "ic",
+      "temp_max": 125,
+      "vin_max": 7,
+      "source": "SN74HCT245PWR octal bus buffer abs-max VCC 7V; HCT TTL thresholds accept 3.3V inputs at 5V VCC (motor_io PL->ESC level buffer)"
+    },
+    {
+      "lcsc": "C7666",
+      "kind": "ic",
+      "temp_max": 125,
+      "vin_max": 6.5,
+      "source": "SN74LVC1G08 abs-max Vcc 6.5V"
+    },
+    {
+      "lcsc": "C969151",
+      "kind": "ic",
+      "temp_max": 85,
+      "vin_max": 4.3,
+      "source": "CP2102N abs-max VDD 4.3V"
+    },
+    {
+      "lcsc": "C140276",
+      "kind": "ic",
+      "temp_max": 85,
+      "vin_max": 3.6,
+      "source": "TXS02612 level-shifter 1.1-3.6V"
+    },
+    {
+      "lcsc": "C130204",
+      "kind": "ic",
+      "temp_max": 85,
+      "vin_max": 6,
+      "source": "TCA9535 expander abs-max Vcc 6V"
+    },
+    {
+      "lcsc": "C33196",
+      "kind": "ic",
+      "temp_max": 85,
+      "vin_max": 7,
+      "source": "PCA9306 level translator abs-max 7V"
+    },
+    {
+      "lcsc": "C7719",
+      "kind": "ic",
+      "temp_max": 85,
+      "vin_max": 6,
+      "source": "TPS3823-33 supervisor abs-max Vdd 6V"
+    },
+    {
+      "lcsc": "C7562",
+      "kind": "ic",
+      "temp_max": 85,
+      "vin_max": 6.5,
+      "source": "M24C02 EEPROM abs-max Vcc 6.5V"
+    },
+    {
+      "lcsc": "C129895",
+      "kind": "ic",
+      "temp_max": 85,
+      "vin_max": 6.5,
+      "source": "24AA025E48 EEPROM+MAC abs-max Vcc 6.5V"
+    },
+    {
+      "lcsc": "C3019759",
+      "kind": "ic",
+      "temp_max": 85,
+      "vin_max": 5.5,
+      "source": "RV-3028-C7 RTC 1.1-5.5V"
+    },
+    {
+      "lcsc": "C201665",
+      "kind": "ic",
+      "temp_max": 85,
+      "vin_max": 5.5,
+      "source": "TPD12S016 HDMI ESD/level-shift 4.5-5.5V"
+    },
+    {
+      "lcsc": "C14858",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b15%",
+      "dielectric": "C0G",
+      "temp_max": 125,
+      "source": "Samsung CL10C101JB8NNNC 100pF 50V C0G 0603; product.samsungsem.com/cn/mlcc/CL10C101JB8NNN.do"
+    },
+    {
+      "lcsc": "C15725",
+      "kind": "mlcc",
+      "v_max": 100,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "LCSC listing CL10B104KC8NNNC 100nF 100V X7R 0603"
+    },
+    {
+      "lcsc": "C49451356",
+      "kind": "mlcc",
+      "v_max": 100,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "LCSC listing TCC1210X7R475K101MT 4.7uF 100V X7R 1210"
+    },
+    {
+      "lcsc": "C282823",
+      "kind": "mlcc",
+      "v_max": 100,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "LCSC listing TCC1206X7R105K101HT 1uF 100V X7R 1206"
+    },
+    {
+      "lcsc": "C90272",
+      "kind": "elec",
+      "v_max": 50,
+      "tol": "\u00b120%",
+      "temp_max": 105,
+      "source": "ROQANG RVT series sheet: 6.3-100 V range, -55 to 105 C, +/-20 %, 2000 h at 105 C; 470uF 50V"
+    },
+    {
+      "lcsc": "C710260",
+      "kind": "res",
+      "p_max": 3,
+      "tol": "\u00b11%",
+      "temp_max": 170,
+      "source": "TA-I TRLM-256Z001A (2019/01/22) section 4: RLM25 3 W, 0.5 mOhm, -55 to +170 C, +/-75 ppm/C, derating from 70 C"
+    },
+    {
+      "lcsc": "C720195",
+      "kind": "res",
+      "tol": "-",
+      "temp_max": 125,
+      "source": "Littelfuse 456 series (revised 11/22/19): 40 A, 72 V, cold resistance 1.05 mOhm, interrupting 600 A at 60 VDC, -55 to 125 C with derating"
+    },
+    {
+      "lcsc": "C22787",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "UNI-ROYAL thick-film chip resistor sheet: 0603 working voltage 75 V, -55 to 155 C; 120R"
+    },
+    {
+      "lcsc": "C14486",
+      "kind": "diode",
+      "v_max": 24,
+      "temp_max": 150,
+      "source": "onsemi NUP2105L/D Rev 12: VRWM 24 V, VBR 26.2-32 V, VC 33 V typ / 40 V max at 5 A (8/20 us), 350 W, 30 pF max"
+    },
+    {
+      "lcsc": "C122552",
+      "kind": "other",
+      "v_max": 60,
+      "i_max": 52,
+      "temp_max": 175,
+      "source": "Infineon IPT007N06N Rev 2.1: VDS 60 V, RDS(on) max 0.75 mOhm at VGS 10 V, ID 52 A at RthJA 40 K/W, VGS +/-20 V"
+    },
+    {
+      "lcsc": "C22428070",
+      "kind": "ic",
+      "temp_max": 125,
+      "vin_max": 70,
+      "source": "TI SNOSDF6 6.1: VS, C, CS+, CS- to GND -1 V to 70 V; A to GND -65 V to 70 V; recommended to 65 V"
+    },
+    {
+      "lcsc": "C2864837",
+      "kind": "ic",
+      "temp_max": 125,
+      "vin_max": 6,
+      "source": "TI SBOSA20A 6.1: VS 6 V; inputs and VBUS -0.3 V to 85 V"
+    },
+    {
+      "lcsc": "C124014",
+      "kind": "ic",
+      "temp_max": 125,
+      "vin_max": 7,
+      "source": "TI SLLSES9D 7.1: VIO -0.3 V to 7 V; CAN bus pins -70 V to 70 V (H variants); 5 V supply"
+    },
+    {
+      "lcsc": "C187564",
+      "kind": "fuse",
+      "v_max": 63,
+      "i_max": 10,
+      "temp_max": 125,
+      "continuous": 0.75,
+      "rerate": [
+        [
+          -60,
+          1.0875
+        ],
+        [
+          -17.5,
+          1.0422
+        ],
+        [
+          25,
+          1.0
+        ],
+        [
+          75,
+          0.9542
+        ],
+        [
+          125,
+          0.9125
+        ]
+      ],
+      "source": "Littelfuse 458 Series NANO2 1206 sheet (revised 04/30/15): 0458010 10 A, maximum voltage rating 63 V, interrupting rating 50 A at 63 VDC and 50 A at 32 VAC, nominal cold resistance 0.00465 Ohm, nominal melting I2t 15.0 A2s, operating -55 to 125 C with proper derating; page 2 note 1: the re-rating curve is in addition to the standard derating of 25 % for continuous operation (continuous 0.75); rerate holds the five vertices of the page 2 Temperature Re-rating Curve, read from the PDF vector path against its grid of 10 C and 10 % per division"
+    },
+    {
+      "lcsc": "C135070",
+      "kind": "diode",
+      "v_max": 36,
+      "temp_max": 150,
+      "source": "Diodes Inc SMBJ5.0(C)A - SMBJ200A, DS19002 Rev. 20-2 (May 2017): SMBJ36A VRWM 36 V, VBR 40.00-46.00 V at IT 1 mA, IR 5 uA at VRWM, VC 58.1 V at Ipp 10.3 A, PPK 600 W, TJ -55 to +150 C"
+    },
+    {
+      "lcsc": "C393074",
+      "kind": "res",
+      "p_max": 3,
+      "tol": "\u00b11%",
+      "temp_max": 170,
+      "source": "TA-I TRLP-250S008F (issued 2016/10/11) sections 2, 4 and 5.1: RLP25 power code G = 3 W (2 W and 3 W with 300 mm2 of solder pad and trace), 5 mOhm, F = +/-1 %, -55 to +170 C, +/-50 ppm/C, power derated from 70 C; rated current (P/R)^0.5"
+    },
+    {
+      "lcsc": "C2941042",
+      "kind": "ic",
+      "temp_max": 150,
+      "vin_max": 65,
+      "source": "TI SNOSD17G (October 2017, revised December 2020) 6.1: ANODE to GND -65 V to 65 V, EN to GND -0.3 V to 65 V, GATE and VCAP to ANODE -0.3 V to 15 V, CATHODE to ANODE -5 V to 75 V, operating TJ -40 to 150 C (lifetime de-rated above 125 C); 6.3: ANODE and CATHODE to GND up to 60 V"
+    },
+    {
+      "lcsc": "C14498",
+      "kind": "other",
+      "v_max": 40,
+      "i_max": 4.3,
+      "p_max": 1.25,
+      "temp_max": 150,
+      "source": "Vishay Si2318CDS document 67030, S10-2250-Rev. A (04-Oct-10): N-ch VDS 40 V, VGS +/-20 V, ID 4.3 A and PD 1.25 W at TA 25 C (1 in x 1 in FR4, t 5 s; 5.6 A and 2.1 W at TC 25 C), RDS(on) max 51 mOhm at VGS 4.5 V, TJ -55 to +150 C, SOT-23"
+    },
+    {
+      "lcsc": "C428722",
+      "kind": "connector",
+      "v_max": 500,
+      "i_max": 30,
+      "temp_max": 120,
+      "source": "AMASS XT60PW-F product specification, XT SERIES sheet (LCSC C428722 pdfUrl, read 2026-11-29): rated voltage DC 500 V, rated current 30 A, instantaneous current 60 A, contact resistance 0.50 mOhm, operating -20 to 120 C"
+    },
+    {
+      "lcsc": "C81464",
+      "kind": "other",
+      "v_max": 40,
+      "i_max": 0.2,
+      "p_max": 0.225,
+      "temp_max": 150,
+      "source": "LCSC listing MMBT3904LT1G onsemi NPN 40V VCEO 200mA 225mW 300MHz -55 to +150 C SOT-23 (read 2026-11-29)"
+    },
+    {
+      "lcsc": "C53444",
+      "kind": "other",
+      "v_max": 40,
+      "i_max": 0.2,
+      "p_max": 0.225,
+      "temp_max": 150,
+      "source": "LCSC listing MMBT3906LT1G onsemi PNP 40V VCEO 200mA 225mW 250MHz -55 to +150 C SOT-23 (read 2026-11-29)"
+    },
+    {
+      "lcsc": "C173429",
+      "kind": "diode",
+      "v_max": 12,
+      "p_max": 0.5,
+      "temp_max": 150,
+      "source": "LCSC listing BZT52C12 MDD 12V 500mW zener SOD-123 (read 2026-11-29); MDD BZT52C sheet Rev 2025A6: Pd 500 mW, Tj 150 C, VZ 11.4/12/12.6 V at 5 mA, ZZT 35 Ohm"
+    },
+    {
+      "lcsc": "C60580",
+      "kind": "diode",
+      "v_max": 75,
+      "i_max": 0.15,
+      "p_max": 0.2,
+      "temp_max": 150,
+      "source": "LCSC listing 1N4148WS-7-F Diodes 75V 150mA 200mW SOD-323, TJ -65 to +150 C (read 2026-11-29)"
+    },
+    {
+      "lcsc": "C22935",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC listing 0603WAF1004T5E UNI-ROYAL 1M 100mW 75V -55 to +155 C (read 2026-11-29)"
+    },
+    {
+      "lcsc": "C22892",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC listing 0603WAF1822T5E UNI-ROYAL 18.2k 100mW 75V -55 to +155 C (read 2026-11-29)"
+    },
+    {
+      "lcsc": "C22959",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC listing 0603WAF2262T5E UNI-ROYAL 22.6k 100mW 75V -55 to +155 C (read 2026-11-29)"
+    },
+    {
+      "lcsc": "C22908",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC listing 0603WAF2491T5E UNI-ROYAL 2.49k 100mW 75V -55 to +155 C (read 2026-11-29)"
+    },
+    {
+      "lcsc": "C23196",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC listing 0603WAF5102T5E UNI-ROYAL 51k 100mW 75V -55 to +155 C (read 2026-11-29)"
+    },
+    {
+      "lcsc": "C22961",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC listing 0603WAF2203T5E UNI-ROYAL 220k 100mW 75V -55 to +155 C (read 2026-11-29)"
+    },
+    {
+      "lcsc": "C23178",
+      "kind": "res",
+      "v_max": 75,
+      "p_max": 0.1,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC listing 0603WAF4703T5E UNI-ROYAL 470k 100mW 75V -55 to +155 C (read 2026-11-29)"
+    },
+    {
+      "lcsc": "C57112",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "LCSC listing 0603B103K500NT FH 10nF 50V X7R 0603 (read 2026-11-29); FH General Series MLCC specification (LCSC C57112 pdfUrl): X7R -55 to 125 C"
+    },
+    {
+      "lcsc": "C25744",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC 0402WGF1002TCE 10k 62.5mW 50V"
+    },
+    {
+      "lcsc": "C25104",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC 0402WGF3300TCE 330R 62.5mW 50V"
+    },
+    {
+      "lcsc": "C25900",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC 0402WGF4701TCE 4.7k 62.5mW 50V"
+    },
+    {
+      "lcsc": "C11702",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC 0402WGF1001TCE 1k 62.5mW 50V"
+    },
+    {
+      "lcsc": "C25741",
+      "kind": "res",
+      "v_max": 50,
+      "p_max": 0.0625,
+      "tol": "\u00b11%",
+      "temp_max": 155,
+      "source": "LCSC 0402WGF1003TCE 100k 62.5mW 50V"
+    },
+    {
+      "lcsc": "C307331",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b110%",
+      "dielectric": "X7R",
+      "temp_max": 125,
+      "source": "LCSC CL05B104KB54PNC 100nF 50V X7R 0402"
+    },
+    {
+      "lcsc": "C77590",
+      "kind": "mlcc",
+      "v_max": 50,
+      "tol": "\u00b15%",
+      "dielectric": "C0G",
+      "temp_max": 125,
+      "source": "LCSC CC0402JRNPO9BN160 16pF 50V NP0 0402"
+    },
+    {
+      "lcsc": "C52675907",
+      "kind": "diode",
+      "i_max": 0.005,
+      "temp_max": 85,
+      "source": "LCSC CT-0201UGC-P4 emerald green 0201 LED 5mA"
+    },
+    {
+      "lcsc": "C3646923",
+      "kind": "diode",
+      "i_max": 0.02,
+      "temp_max": 85,
+      "source": "LCSC XL-0201SURC red 0201 LED 20mA"
+    }
   ]
 }
-

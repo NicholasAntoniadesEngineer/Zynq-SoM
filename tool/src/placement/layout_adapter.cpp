@@ -979,7 +979,8 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         part.cluster_passive = foreign && !own;
         const bool controlled = !controlled_net(instance, model).empty();
         const bool drilled = drilled_part(instance);
-        part.top_only = (controlled && !board_stackup().ground_referenced(true)) || presents_on_top(part_class) ||
+        part.top_only = (controlled && !board_stackup().ground_referenced(true)) ||
+                        (presents_on_top(part_class) && !(model.daughter_mode && mezzanine)) ||
                         (face == Face::top && drilled);
         part.core_exempt = module_clearance_exempt(instance);
         part.cohesion_member = !part.core_exempt && !instance.at_module && part_class != PartClass::test_point;
@@ -987,8 +988,11 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         part.module = mezzanine;
         part.isolated = part_fact_for(model.isolation, instance.value, instance.footprint) != nullptr;
         part.field_sensitive = part_class == PartClass::crystal;
+        const bool daughter_rear_passive =
+            (part_class == PartClass::resistor || part_class == PartClass::capacitor) &&
+            part.height && *part.height <= to_nm(constants::daughter_rear_height_limit.value);
         part.top_only = part.top_only || part.isolated ||
-                        (model.daughter_mode && !mezzanine) ||
+                        (model.daughter_mode && !mezzanine && !daughter_rear_passive) ||
                         (face == Face::top && part.height && *part.height > to_nm(constants::rear_height_limit.value));
         if (corner_mark(part_class))
             part.corner = corner_rule(problem.board, {to_nm(instance.x), to_nm(instance.y)});
@@ -1032,9 +1036,10 @@ ModelBinding bind_model(const PcbModel& model, const PcbEmitPolicy& policy, cons
         const auto& instance = model.insts[index];
         if (part_class_of(instance) != PartClass::module_connector) continue;
         const Box4 corridor = pcb_escape_corridor_board(*instance.mod, instance.x, instance.y, instance.rotation);
+        const bool on_back = instance.side == "bottom" || instance.side == "B.Cu";
         problem.reserves.push_back({Box{nearest_nm(corridor.x0), nearest_nm(corridor.y0), nearest_nm(corridor.x1),
                                         nearest_nm(corridor.y1)},
-                                    {index}, "escape corridor of " + instance.ref, false, true});
+                                    {index}, "escape corridor of " + instance.ref, false, !on_back});
     }
     Intent intent = resolved_intent(problem, binding.placement, options.intent, binding.unresolved);
     std::vector<char> regulator(problem.parts.size(), 0), loop_inductor(problem.parts.size(), 0);

@@ -1,9 +1,13 @@
-LAW-5 RATSNEST GATE: PASS (board 58.25 x 72.0302 mm)
+LAW-5 RATSNEST GATE: PASS (board 50 x 42 mm)
   off-board parts: 0
   dispersed subsystems: 0 (threshold 9x)
-  cross-subsystem airwire: 1628.2 mm (advisory reference 777 mm, OVER; 100 edges; 1628.2/2237.7 mm = 72.8% of total)
+  cross-subsystem airwire: 1039.9 mm (advisory reference 1100 mm, OK; 122 edges; 1039.9/1687 mm = 61.6% of total)
   per-subsystem clusters (n, bbox mm, dispersion):
-    stm32_power_load       n=14  bbox_area=     780 disp=  8.5
-    stm32_debug_io         n=29  bbox_area=    2458 disp=  6.8
-    stm32_rail_sense       n=33  bbox_area=     962 disp=  6.2
-    stm32_h7_mcu           n=11  bbox_area=     830 disp=  1.3
+    stm32_rail_sense       n=33  bbox_area=    1157 disp= 16.9
+    stm32_debug_io         n=26  bbox_area=     849 disp=  9.2
+    stm32_buttons          n=5   bbox_area=     227 disp=  7.9
+    stm32_power_or         n=14  bbox_area=     240 disp=  2.5
+    stm32_power_load       n=14  bbox_area=     149 disp=  2.3
+    stm32_usb_port         n=6   bbox_area=     232 disp=  1.8
+    stm32_h7_clock         n=3   bbox_area=      26 disp=  1.2
+    stm32_h7_mcu           n=8   bbox_area=     730 disp=  1.2

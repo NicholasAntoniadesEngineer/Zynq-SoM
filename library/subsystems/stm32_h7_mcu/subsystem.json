@@ -1,7 +1,7 @@
 {
   "schema": "schgen.subsystem/1",
   "name": "stm32_h7_mcu",
-  "title": "STM32H743ZIT6 Core | MCU, decoupling, VCAP, and 8 MHz HSE crystal",
+  "title": "STM32H743ZIT6 Core | MCU and local decoupling",
   "interface": [
     "+3V3_SC",
     "GND",
@@ -11,6 +11,9 @@
     "LED_PASS",
     "LED_FAIL",
     "LED_HB",
+    "LED_USR1",
+    "LED_USR2",
+    "LED_USR3",
     "STM32_GPIO6",
     "STM32_GPIO5",
     "ADC_VIN",
@@ -43,7 +46,11 @@
     "STM32_USB_D_N",
     "STM32_USB_D_P",
     "CAN_RX",
-    "CAN_TX"
+    "CAN_TX",
+    "HSE_OSC_IN",
+    "HSE_OSC_OUT",
+    "STM32_VCAP1",
+    "STM32_VCAP2"
   ],
   "placement": {
     "region": "board",
@@ -65,89 +72,66 @@
       "part": "STM32H743ZIT6"
     },
     {
-      "ref": "Y1",
-      "part": "1C208000BC0R",
-      "value": "8MHz"
-    },
-    {
       "ref": "C1",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
       "fields": {
-        "LCSC": "C14663"
+        "LCSC": "C307331"
       }
     },
     {
       "ref": "C2",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
       "fields": {
-        "LCSC": "C14663"
+        "LCSC": "C307331"
       }
     },
     {
       "ref": "C3",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
       "fields": {
-        "LCSC": "C14663"
+        "LCSC": "C307331"
       }
     },
     {
       "ref": "C4",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
       "fields": {
-        "LCSC": "C14663"
+        "LCSC": "C307331"
       }
     },
     {
       "ref": "C5",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
       "fields": {
-        "LCSC": "C15850"
+        "LCSC": "C962136"
       }
     },
     {
       "ref": "C18",
       "symbol": "Device:C",
       "value": "2.2u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
       "fields": {
-        "LCSC": "C125847"
+        "LCSC": "C23630"
       }
     },
     {
       "ref": "C19",
       "symbol": "Device:C",
       "value": "2.2u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {
-        "LCSC": "C125847"
-      }
-    },
-    {
-      "ref": "C20",
-      "symbol": "Device:C",
-      "value": "16p",
       "footprint": "Capacitor_SMD:C_0603_1608Metric",
       "fields": {
-        "LCSC": "C327125"
-      }
-    },
-    {
-      "ref": "C21",
-      "symbol": "Device:C",
-      "value": "16p",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {
-        "LCSC": "C327125"
+        "LCSC": "C23630"
       }
     }
   ],
@@ -197,9 +181,7 @@
         "C4.2",
         "C5.2",
         "C18.2",
-        "C19.2",
-        "C20.2",
-        "C21.2"
+        "C19.2"
       ]
     },
     {
@@ -207,308 +189,327 @@
       "pins": [
         "U1.71",
         "C18.1"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "STM32_VCAP2",
       "pins": [
         "U1.106",
         "C19.1"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "HSE_OSC_IN",
       "pins": [
-        "U1.23",
-        "Y1.1",
-        "C20.1"
-      ]
+        "U1.23"
+      ],
+      "class": "port"
     },
     {
       "name": "HSE_OSC_OUT",
       "pins": [
-        "U1.24",
-        "Y1.3",
-        "C21.1"
-      ]
+        "U1.24"
+      ],
+      "class": "port"
     },
     {
       "name": "STM32_NRST",
-      "class": "port",
       "pins": [
         "U1.25"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "STM32_BOOT0",
-      "class": "port",
       "pins": [
         "U1.138"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "STM32_GPIO6",
-      "class": "port",
       "pins": [
         "U1.105"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "STM32_GPIO5",
-      "class": "port",
       "pins": [
         "U1.109"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "LED_PASS",
-      "class": "port",
       "pins": [
         "U1.46"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "LED_FAIL",
-      "class": "port",
       "pins": [
         "U1.47"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "LED_HB",
-      "class": "port",
       "pins": [
         "U1.48"
-      ]
+      ],
+      "class": "port"
+    },
+    {
+      "name": "LED_USR1",
+      "pins": [
+        "U1.49"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "LED_USR2",
+      "pins": [
+        "U1.50"
+      ],
+      "class": "port"
+    },
+    {
+      "name": "LED_USR3",
+      "pins": [
+        "U1.53"
+      ],
+      "class": "port"
     },
     {
       "name": "USER_BTN1",
-      "class": "port",
       "pins": [
         "U1.7"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ADC_VIN",
-      "class": "port",
       "pins": [
         "U1.34"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ADC_3V3",
-      "class": "port",
       "pins": [
         "U1.35"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ADC_1V8",
-      "class": "port",
       "pins": [
         "U1.36"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ADC_VCCO13",
-      "class": "port",
       "pins": [
         "U1.37"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ADC_VCCO33",
-      "class": "port",
       "pins": [
         "U1.40"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ADC_VCCO34",
-      "class": "port",
       "pins": [
         "U1.41"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ADC_VCCO35",
-      "class": "port",
       "pins": [
         "U1.42"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "LOAD_EN",
-      "class": "port",
       "pins": [
         "U1.43"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "STM32_RAIL_EN_5V0",
-      "class": "port",
       "pins": [
         "U1.58"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "STM32_RAIL_EN_3V3",
-      "class": "port",
       "pins": [
         "U1.59"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "STM32_RAIL_EN_1V8",
-      "class": "port",
       "pins": [
         "U1.63"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ESC_FAULT_N",
-      "class": "port",
       "pins": [
         "U1.65"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ESC_PWR_EN",
-      "class": "port",
       "pins": [
         "U1.68"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "STM32_I2C2_SCL",
-      "class": "port",
       "pins": [
         "U1.69"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "STM32_I2C2_SDA",
-      "class": "port",
       "pins": [
         "U1.70"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "FAN_PWM",
-      "class": "port",
       "pins": [
         "U1.77"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "FAN_TACH",
-      "class": "port",
       "pins": [
         "U1.78"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ESC_PWM0",
-      "class": "port",
       "pins": [
         "U1.60"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ESC_PWM1",
-      "class": "port",
       "pins": [
         "U1.64"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ESC_PWM2",
-      "class": "port",
       "pins": [
         "U1.66"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ESC_PWM3",
-      "class": "port",
       "pins": [
         "U1.67"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ESC_PWM4",
-      "class": "port",
       "pins": [
         "U1.96"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ESC_PWM5",
-      "class": "port",
       "pins": [
         "U1.97"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ESC_PWM6",
-      "class": "port",
       "pins": [
         "U1.98"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ESC_PWM7",
-      "class": "port",
       "pins": [
         "U1.99"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ZYNQ_PS_UART0_TX",
-      "class": "port",
       "pins": [
         "U1.101"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "ZYNQ_PS_UART0_RX",
-      "class": "port",
       "pins": [
         "U1.102"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "STM32_USB_D_N",
-      "class": "port",
       "pins": [
         "U1.103"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "STM32_USB_D_P",
-      "class": "port",
       "pins": [
         "U1.104"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "CAN_RX",
-      "class": "port",
       "pins": [
         "U1.114"
-      ]
+      ],
+      "class": "port"
     },
     {
       "name": "CAN_TX",
-      "class": "port",
       "pins": [
         "U1.115"
-      ]
+      ],
+      "class": "port"
     }
   ],
   "unconnected": [
-    "Y1.2",
-    "Y1.4",
     "U1.1",
     "U1.2",
     "U1.3",
@@ -533,9 +534,6 @@
     "U1.29",
     "U1.44",
     "U1.45",
-    "U1.49",
-    "U1.50",
-    "U1.53",
     "U1.54",
     "U1.55",
     "U1.56",
@@ -607,7 +605,7 @@
       "kind": "usb_hs_pair",
       "pair_with": "STM32_USB_D_N",
       "impedance": 90,
-      "expect": "som_j1_connector"
+      "expect": "som_j1_connector / stm32_usb_port"
     },
     {
       "net": "STM32_NRST",
@@ -617,12 +615,12 @@
     {
       "net": "STM32_BOOT0",
       "kind": "single",
-      "expect": "stm32_debug_io / som_j1"
+      "expect": "stm32_buttons / som_j1"
     },
     {
       "net": "USER_BTN1",
       "kind": "single",
-      "expect": "stm32_debug_io"
+      "expect": "stm32_buttons"
     },
     {
       "net": "LED_PASS",
@@ -636,6 +634,21 @@
     },
     {
       "net": "LED_HB",
+      "kind": "single",
+      "expect": "stm32_debug_io"
+    },
+    {
+      "net": "LED_USR1",
+      "kind": "single",
+      "expect": "stm32_debug_io"
+    },
+    {
+      "net": "LED_USR2",
+      "kind": "single",
+      "expect": "stm32_debug_io"
+    },
+    {
+      "net": "LED_USR3",
       "kind": "single",
       "expect": "stm32_debug_io"
     },
@@ -783,6 +796,26 @@
       "net": "CAN_TX",
       "kind": "single",
       "expect": "som_j1 / som_j2 / som_j3 connector"
+    },
+    {
+      "net": "HSE_OSC_IN",
+      "kind": "single",
+      "expect": "stm32_h7_clock"
+    },
+    {
+      "net": "HSE_OSC_OUT",
+      "kind": "single",
+      "expect": "stm32_h7_clock"
+    },
+    {
+      "net": "STM32_VCAP1",
+      "kind": "single",
+      "expect": "stm32_h7_power"
+    },
+    {
+      "net": "STM32_VCAP2",
+      "kind": "single",
+      "expect": "stm32_h7_power"
     }
   ],
   "hints": [],
@@ -829,16 +862,6 @@
       "part": "C19",
       "role": "bypass",
       "pin": "U1.106"
-    },
-    {
-      "part": "C20",
-      "role": "timing",
-      "pin": "Y1.1"
-    },
-    {
-      "part": "C21",
-      "role": "timing",
-      "pin": "Y1.3"
     }
   ],
   "free": []

@@ -1,4 +1,4 @@
-PLACEMENT-FLOW GATE: PASS (0 external contract(s); board_area=4196mm^2, flow_budget=89.9mm)
+PLACEMENT-FLOW GATE: PASS (0 external contract(s); board_area=2100mm^2, flow_budget=16.0mm)
   fails: flow=0/0 facing=0/0 far=0/0 near_max=0/0
   unresolved: 0
   violations: 0

@@ -1,26 +1,22 @@
 {
   "schema": "schgen.subsystem/1",
   "name": "stm32_debug_io",
-  "title": "STM32 Debug & I/O | SWD, buttons, LEDs, I2C2 pulls, TPs",
+  "title": "STM32 Debug & I/O | Tag-Connect SWD, NRST, LEDs, I2C2 pulls, key TPs",
   "interface": [
     "+3V3_SC",
     "GND",
     "STM32_NRST",
-    "STM32_BOOT0",
-    "USER_BTN1",
     "LED_PASS",
     "LED_FAIL",
     "LED_HB",
+    "LED_USR1",
+    "LED_USR2",
+    "LED_USR3",
     "STM32_GPIO6",
     "STM32_GPIO5",
     "STM32_I2C2_SCL",
     "STM32_I2C2_SDA",
-    "ZYNQ_PS_UART0_TX",
-    "ZYNQ_PS_UART0_RX",
-    "ESC_PWR_EN",
-    "STM32_RAIL_EN_5V0",
-    "STM32_RAIL_EN_3V3",
-    "STM32_RAIL_EN_1V8"
+    "ESC_PWR_EN"
   ],
   "placement": {
     "region": "board",
@@ -39,146 +35,176 @@
   "parts": [
     {
       "ref": "J1",
-      "part": "HX_JN1.27-2x5_TP_H4.9",
-      "value": "HX_JN1.27-2x5"
+      "symbol": "Connector_Generic:Conn_01x06",
+      "value": "TC2030-IDC-NL",
+      "footprint": "Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical",
+      "fields": {
+        "BOM": "exclude"
+      }
     },
     {
       "ref": "SW1",
-      "part": "TS-1187A-B-A-B",
+      "part": "TS-2030-2-C",
       "value": "NRST"
-    },
-    {
-      "ref": "SW2",
-      "part": "TS-1187A-B-A-B",
-      "value": "BOOT0"
-    },
-    {
-      "ref": "SW3",
-      "part": "TS-1187A-B-A-B",
-      "value": "USER"
     },
     {
       "ref": "R1",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C25804"
-      }
-    },
-    {
-      "ref": "R2",
-      "symbol": "Device:R",
-      "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {
-        "LCSC": "C25804"
+        "LCSC": "C25744"
       }
     },
     {
       "ref": "R3",
       "symbol": "Device:R",
       "value": "330R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C23138"
+        "LCSC": "C25104"
       }
     },
     {
       "ref": "R4",
       "symbol": "Device:R",
       "value": "330R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C23138"
+        "LCSC": "C25104"
       }
     },
     {
       "ref": "R5",
       "symbol": "Device:R",
       "value": "330R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C23138"
+        "LCSC": "C25104"
       }
     },
     {
-      "ref": "R6",
+      "ref": "R9",
       "symbol": "Device:R",
-      "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "value": "330R",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C25804"
+        "LCSC": "C25104"
+      }
+    },
+    {
+      "ref": "R10",
+      "symbol": "Device:R",
+      "value": "330R",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25104"
+      }
+    },
+    {
+      "ref": "R11",
+      "symbol": "Device:R",
+      "value": "330R",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25104"
       }
     },
     {
       "ref": "R7",
       "symbol": "Device:R",
       "value": "4k7",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C23162"
+        "LCSC": "C25900"
       }
     },
     {
       "ref": "R8",
       "symbol": "Device:R",
       "value": "4k7",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C23162"
+        "LCSC": "C25900"
       }
     },
     {
       "ref": "C22",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
       "fields": {
-        "LCSC": "C14663"
+        "LCSC": "C307331"
       }
     },
     {
-      "ref": "C23",
+      "ref": "C24",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
       "fields": {
-        "LCSC": "C14663"
+        "LCSC": "C307331"
       }
     },
     {
       "ref": "D1",
       "symbol": "Device:LED",
       "value": "green",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
+      "footprint": "LED_SMD:LED_0201_0603Metric",
       "fields": {
-        "LCSC": "C12624"
+        "LCSC": "C52675907"
       }
     },
     {
       "ref": "D2",
       "symbol": "Device:LED",
       "value": "red",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
+      "footprint": "LED_SMD:LED_0201_0603Metric",
       "fields": {
-        "LCSC": "C2286"
+        "LCSC": "C3646923"
       }
     },
     {
       "ref": "D3",
       "symbol": "Device:LED",
       "value": "green",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
+      "footprint": "LED_SMD:LED_0201_0603Metric",
       "fields": {
-        "LCSC": "C12624"
+        "LCSC": "C52675907"
+      }
+    },
+    {
+      "ref": "D4",
+      "symbol": "Device:LED",
+      "value": "green",
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {
+        "LCSC": "C52675907"
+      }
+    },
+    {
+      "ref": "D5",
+      "symbol": "Device:LED",
+      "value": "green",
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {
+        "LCSC": "C52675907"
+      }
+    },
+    {
+      "ref": "D6",
+      "symbol": "Device:LED",
+      "value": "red",
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {
+        "LCSC": "C3646923"
       }
     },
     {
       "ref": "TP1",
       "symbol": "Connector:TestPoint",
       "value": "STM32_I2C2_SCL",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
       "fields": {
         "BOM": "exclude"
       }
@@ -187,25 +213,7 @@
       "ref": "TP2",
       "symbol": "Connector:TestPoint",
       "value": "STM32_I2C2_SDA",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-      "fields": {
-        "BOM": "exclude"
-      }
-    },
-    {
-      "ref": "TP3",
-      "symbol": "Connector:TestPoint",
-      "value": "ZYNQ_PS_UART0_TX",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-      "fields": {
-        "BOM": "exclude"
-      }
-    },
-    {
-      "ref": "TP4",
-      "symbol": "Connector:TestPoint",
-      "value": "ZYNQ_PS_UART0_RX",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
       "fields": {
         "BOM": "exclude"
       }
@@ -214,34 +222,7 @@
       "ref": "TP5",
       "symbol": "Connector:TestPoint",
       "value": "ESC_PWR_EN",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-      "fields": {
-        "BOM": "exclude"
-      }
-    },
-    {
-      "ref": "TP6",
-      "symbol": "Connector:TestPoint",
-      "value": "STM32_RAIL_EN_5V0",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-      "fields": {
-        "BOM": "exclude"
-      }
-    },
-    {
-      "ref": "TP7",
-      "symbol": "Connector:TestPoint",
-      "value": "STM32_RAIL_EN_3V3",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
-      "fields": {
-        "BOM": "exclude"
-      }
-    },
-    {
-      "ref": "TP8",
-      "symbol": "Connector:TestPoint",
-      "value": "STM32_RAIL_EN_1V8",
-      "footprint": "TestPoint:TestPoint_Pad_D1.5mm",
+      "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
       "fields": {
         "BOM": "exclude"
       }
@@ -252,60 +233,35 @@
       "name": "+3V3_SC",
       "pins": [
         "J1.1",
-        "SW2.3",
-        "SW2.4",
         "R1.1",
-        "R6.1",
         "R7.1",
-        "R8.1"
+        "R8.1",
+        "C24.1"
       ]
     },
     {
       "name": "GND",
       "pins": [
-        "J1.3",
         "J1.5",
-        "J1.9",
-        "SW1.3",
-        "SW1.4",
-        "SW3.3",
-        "SW3.4",
-        "R2.2",
+        "SW1.2",
         "C22.2",
-        "C23.2",
+        "C24.2",
         "D1.1",
         "D2.1",
-        "D3.1"
+        "D3.1",
+        "D4.1",
+        "D5.1",
+        "D6.1"
       ]
     },
     {
       "name": "STM32_NRST",
       "class": "port",
       "pins": [
-        "J1.10",
+        "J1.3",
         "SW1.1",
-        "SW1.2",
         "R1.2",
         "C22.1"
-      ]
-    },
-    {
-      "name": "STM32_BOOT0",
-      "class": "port",
-      "pins": [
-        "SW2.1",
-        "SW2.2",
-        "R2.1"
-      ]
-    },
-    {
-      "name": "USER_BTN1",
-      "class": "port",
-      "pins": [
-        "SW3.1",
-        "SW3.2",
-        "R6.2",
-        "C23.1"
       ]
     },
     {
@@ -365,6 +321,48 @@
       ]
     },
     {
+      "name": "LED_USR1",
+      "class": "port",
+      "pins": [
+        "R9.1"
+      ]
+    },
+    {
+      "name": "LED_USR1_R",
+      "pins": [
+        "R9.2",
+        "D4.2"
+      ]
+    },
+    {
+      "name": "LED_USR2",
+      "class": "port",
+      "pins": [
+        "R10.1"
+      ]
+    },
+    {
+      "name": "LED_USR2_R",
+      "pins": [
+        "R10.2",
+        "D5.2"
+      ]
+    },
+    {
+      "name": "LED_USR3",
+      "class": "port",
+      "pins": [
+        "R11.1"
+      ]
+    },
+    {
+      "name": "LED_USR3_R",
+      "pins": [
+        "R11.2",
+        "D6.2"
+      ]
+    },
+    {
       "name": "STM32_I2C2_SCL",
       "class": "port",
       "pins": [
@@ -381,66 +379,19 @@
       ]
     },
     {
-      "name": "ZYNQ_PS_UART0_TX",
-      "class": "port",
-      "pins": [
-        "TP3.1"
-      ]
-    },
-    {
-      "name": "ZYNQ_PS_UART0_RX",
-      "class": "port",
-      "pins": [
-        "TP4.1"
-      ]
-    },
-    {
       "name": "ESC_PWR_EN",
       "class": "port",
       "pins": [
         "TP5.1"
       ]
-    },
-    {
-      "name": "STM32_RAIL_EN_5V0",
-      "class": "port",
-      "pins": [
-        "TP6.1"
-      ]
-    },
-    {
-      "name": "STM32_RAIL_EN_3V3",
-      "class": "port",
-      "pins": [
-        "TP7.1"
-      ]
-    },
-    {
-      "name": "STM32_RAIL_EN_1V8",
-      "class": "port",
-      "pins": [
-        "TP8.1"
-      ]
     }
   ],
   "unconnected": [
-    "J1.6",
-    "J1.7",
-    "J1.8"
+    "J1.6"
   ],
   "ports": [
     {
       "net": "STM32_NRST",
-      "kind": "single",
-      "expect": "stm32_h7_mcu"
-    },
-    {
-      "net": "STM32_BOOT0",
-      "kind": "single",
-      "expect": "stm32_h7_mcu"
-    },
-    {
-      "net": "USER_BTN1",
       "kind": "single",
       "expect": "stm32_h7_mcu"
     },
@@ -456,6 +407,21 @@
     },
     {
       "net": "LED_HB",
+      "kind": "single",
+      "expect": "stm32_h7_mcu"
+    },
+    {
+      "net": "LED_USR1",
+      "kind": "single",
+      "expect": "stm32_h7_mcu"
+    },
+    {
+      "net": "LED_USR2",
+      "kind": "single",
+      "expect": "stm32_h7_mcu"
+    },
+    {
+      "net": "LED_USR3",
       "kind": "single",
       "expect": "stm32_h7_mcu"
     },
@@ -486,32 +452,7 @@
       "expect": "stm32_h7_mcu"
     },
     {
-      "net": "ZYNQ_PS_UART0_TX",
-      "kind": "single",
-      "expect": "stm32_h7_mcu"
-    },
-    {
-      "net": "ZYNQ_PS_UART0_RX",
-      "kind": "single",
-      "expect": "stm32_h7_mcu"
-    },
-    {
       "net": "ESC_PWR_EN",
-      "kind": "single",
-      "expect": "stm32_h7_mcu"
-    },
-    {
-      "net": "STM32_RAIL_EN_5V0",
-      "kind": "single",
-      "expect": "stm32_h7_mcu"
-    },
-    {
-      "net": "STM32_RAIL_EN_3V3",
-      "kind": "single",
-      "expect": "stm32_h7_mcu"
-    },
-    {
-      "net": "STM32_RAIL_EN_1V8",
       "kind": "single",
       "expect": "stm32_h7_mcu"
     }
@@ -520,26 +461,26 @@
   "draws": [
     {
       "rail": "+3V3_SC",
-      "amps": 0.015,
-      "note": "3 status LEDs (~12 mA max) + NRST/BOOT0/USER_BTN1/I2C2 pull-ups"
+      "amps": 0.013,
+      "note": "6 GPIO 0201 LEDs (~10 mA max) + NRST/I2C2 pull-ups"
     }
   ],
   "waivers": [],
   "purpose": [
     {
+      "part": "C24",
+      "role": "bypass",
+      "pin": "J1.1"
+    },
+    {
       "part": "R1",
       "role": "pull",
-      "pin": "J1.10"
+      "pin": "J1.3"
     },
     {
       "part": "C22",
       "role": "filter",
-      "pin": "J1.10"
-    },
-    {
-      "part": "R2",
-      "role": "pull",
-      "pin": "SW2.1"
+      "pin": "J1.3"
     },
     {
       "part": "R3",
@@ -557,14 +498,19 @@
       "pin": "D3.2"
     },
     {
-      "part": "R6",
-      "role": "pull",
-      "pin": "SW3.1"
+      "part": "R9",
+      "role": "indicate",
+      "pin": "D4.2"
     },
     {
-      "part": "C23",
-      "role": "filter",
-      "pin": "SW3.1"
+      "part": "R10",
+      "role": "indicate",
+      "pin": "D5.2"
+    },
+    {
+      "part": "R11",
+      "role": "indicate",
+      "pin": "D6.2"
     },
     {
       "part": "R7",
@@ -591,6 +537,18 @@
       "reason": "status LED on GND; driven through R5 by stm32_h7_mcu"
     },
     {
+      "part": "D4",
+      "reason": "user GPIO LED on GND; driven through R9 by stm32_h7_mcu"
+    },
+    {
+      "part": "D5",
+      "reason": "user GPIO LED on GND; driven through R10 by stm32_h7_mcu"
+    },
+    {
+      "part": "D6",
+      "reason": "user GPIO LED on GND; driven through R11 by stm32_h7_mcu"
+    },
+    {
       "part": "TP1",
       "reason": "probe point; it follows its net"
     },
@@ -599,27 +557,7 @@
       "reason": "probe point; it follows its net"
     },
     {
-      "part": "TP3",
-      "reason": "probe point; it follows its net"
-    },
-    {
-      "part": "TP4",
-      "reason": "probe point; it follows its net"
-    },
-    {
       "part": "TP5",
-      "reason": "probe point; it follows its net"
-    },
-    {
-      "part": "TP6",
-      "reason": "probe point; it follows its net"
-    },
-    {
-      "part": "TP7",
-      "reason": "probe point; it follows its net"
-    },
-    {
-      "part": "TP8",
       "reason": "probe point; it follows its net"
     }
   ]

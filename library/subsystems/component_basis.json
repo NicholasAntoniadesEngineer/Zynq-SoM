@@ -2373,7 +2373,7 @@
       "name": "subsystems.STM32_PWR_LDO_CIN",
       "value": "10u",
       "unit": "F",
-      "basis": "AP2112K-3.3 input capacitor on +5V_SOM (VIN); datasheet 1 uF min, board-standard 10 uF 0805 25 V X5R (LCSC C15850) holds through dummy-load steps.",
+      "basis": "AP2112K-3.3 input capacitor on +VIN; datasheet 1 uF min, 10 uF 0603 16 V X5R (LCSC C962136) is 0.80 mm tall so it can sit in the DF40 mate gap.",
       "class": "datasheet",
       "numeric": false
     },
@@ -2381,7 +2381,7 @@
       "name": "subsystems.STM32_PWR_LDO_COUT",
       "value": "10u",
       "unit": "F",
-      "basis": "AP2112K-3.3 output bulk capacitor on +3V3_SC; datasheet >= 1 uF, 10 uF 0805 25 V (LCSC C15850) stabilizes LDO transient step.",
+      "basis": "AP2112K-3.3 output bulk capacitor on +3V3_SC; datasheet >= 1 uF, 10 uF 0603 16 V (LCSC C962136) stabilizes the LDO step and stays inside the 0.80 mm underside height.",
       "class": "datasheet",
       "numeric": false
     },
@@ -2469,7 +2469,7 @@
       "name": "subsystems.STM32_MCU_VDD_BULK",
       "value": "10u",
       "unit": "F",
-      "basis": "ST AN4938 hardware guide requires >= 4.7 uF bulk on VDD; 2x 10 uF 0805 25 V X5R (LCSC C15850) provides >= 20 uF nominal using verified repo stock.",
+      "basis": "ST AN4938 hardware guide requires >= 4.7 uF bulk on VDD; 10 uF 0603 16 V X5R (LCSC C962136) provides the local bulk and stays inside the 0.80 mm underside height.",
       "class": "datasheet",
       "numeric": false
     },
@@ -2477,7 +2477,7 @@
       "name": "subsystems.STM32_MCU_VCAP",
       "value": "2.2u",
       "unit": "F",
-      "basis": "STM32H743ZIT6 datasheet Table 17 / AN4938: 2.2 uF low-ESR ceramic capacitor on each VCAP1 and VCAP2 pin (LCSC C125847, 0805 50 V X7R).",
+      "basis": "STM32H743ZIT6 datasheet Table 17 / AN4938: 2.2 uF low-ESR ceramic capacitor on each VCAP1 and VCAP2 pin (LCSC C23630, 0603 16 V X5R, Samsung thickness code 8 = 0.80 mm).",
       "class": "datasheet",
       "numeric": false
     },
@@ -2560,6 +2560,30 @@
       "basis": "USB 2.0 D+/D- 90 ohm differential pair impedance.",
       "class": "datasheet",
       "numeric": true
+    },
+    {
+      "name": "subsystems.STM32_USB_CC_RD",
+      "value": "5.1k",
+      "unit": "ohm",
+      "basis": "USB Type-C Cable and Connector Specification Rd UFP pull-down on CC1 and CC2 so a source applies VBUS (LCSC C23186).",
+      "class": "datasheet",
+      "numeric": false
+    },
+    {
+      "name": "subsystems.STM32_USB_VBUS_BULK",
+      "value": "10u",
+      "unit": "F",
+      "basis": "USB-C VBUS local bulk 10 uF 0603 16 V X5R (LCSC C962136) behind the receptacle.",
+      "class": "datasheet",
+      "numeric": false
+    },
+    {
+      "name": "subsystems.STM32_USB_OR_BYPASS",
+      "value": "100n",
+      "unit": "F",
+      "basis": "LM74700 ANODE and VCAP 100 nF 0402 X7R (LCSC C307331) at each ideal-diode controller.",
+      "class": "datasheet",
+      "numeric": false
     }
   ],
   "uses": [
@@ -4006,21 +4030,21 @@
       "type": "Device:C"
     },
     {
-      "sheet": "stm32_h7_mcu",
+      "sheet": "stm32_h7_clock",
       "target": "Y1",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_HSE_FREQ",
       "type": "1C208000BC0R:1C208000BC0R"
     },
     {
-      "sheet": "stm32_h7_mcu",
+      "sheet": "stm32_h7_clock",
       "target": "C20",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_HSE_LOAD",
       "type": "Device:C"
     },
     {
-      "sheet": "stm32_h7_mcu",
+      "sheet": "stm32_h7_clock",
       "target": "C21",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_HSE_LOAD",
@@ -4034,8 +4058,15 @@
       "type": "Device:C"
     },
     {
-      "sheet": "stm32_debug_io",
+      "sheet": "stm32_buttons",
       "target": "C23",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_RC_CAP",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "C24",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_RC_CAP",
       "type": "Device:C"
@@ -4048,7 +4079,7 @@
       "type": "Device:R"
     },
     {
-      "sheet": "stm32_debug_io",
+      "sheet": "stm32_buttons",
       "target": "R2",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_BOOT0_PULL",
@@ -4077,6 +4108,27 @@
     },
     {
       "sheet": "stm32_debug_io",
+      "target": "R9",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_LED_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "R10",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_LED_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "R11",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_LED_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_buttons",
       "target": "R6",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_BTN_PULL",
@@ -4137,6 +4189,76 @@
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_VDD_BULK",
       "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_usb_port",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_VBUS_BULK",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_or",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_or",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_or",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_or",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_or",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_or",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_usb_port",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_CC_RD",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_usb_port",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_CC_RD",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_usb_port",
+      "target": "STM32_USB_D_P",
+      "attribute": "impedance",
+      "declaration": "subsystems.STM32_MCU_USB_IMPEDANCE",
+      "type": "usb_hs_pair"
     }
   ],
   "sheets": [
@@ -4151,10 +4273,14 @@
     "pmod_expansion",
     "power",
     "rj45_connector",
+    "stm32_buttons",
     "stm32_debug_io",
+    "stm32_h7_clock",
     "stm32_h7_mcu",
     "stm32_power_load",
+    "stm32_power_or",
     "stm32_rail_sense",
+    "stm32_usb_port",
     "uart_bridge",
     "usb_jtag",
     "usb_jtag_connector",

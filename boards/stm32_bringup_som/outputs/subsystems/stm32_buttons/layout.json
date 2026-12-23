@@ -1,0 +1,1 @@
+{"schema":"schgen.subsystem-layout/1","name":"stm32_buttons","serves":[],"free":[{"part":"R2","reason":"BOOT0 pull-down; it follows its net"},{"part":"R6","reason":"USER_BTN1 pull-up; it follows its net"},{"part":"C23","reason":"USER_BTN1 debounce capacitor; it follows its net"}]}

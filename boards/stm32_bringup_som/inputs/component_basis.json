@@ -261,21 +261,21 @@
       "type": "Device:C"
     },
     {
-      "sheet": "stm32_h7_mcu",
+      "sheet": "stm32_h7_clock",
       "target": "Y1",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_HSE_FREQ",
       "type": "1C208000BC0R:1C208000BC0R"
     },
     {
-      "sheet": "stm32_h7_mcu",
+      "sheet": "stm32_h7_clock",
       "target": "C20",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_HSE_LOAD",
       "type": "Device:C"
     },
     {
-      "sheet": "stm32_h7_mcu",
+      "sheet": "stm32_h7_clock",
       "target": "C21",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_HSE_LOAD",
@@ -289,8 +289,15 @@
       "type": "Device:C"
     },
     {
-      "sheet": "stm32_debug_io",
+      "sheet": "stm32_buttons",
       "target": "C23",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_RC_CAP",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "C24",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_RC_CAP",
       "type": "Device:C"
@@ -303,7 +310,7 @@
       "type": "Device:R"
     },
     {
-      "sheet": "stm32_debug_io",
+      "sheet": "stm32_buttons",
       "target": "R2",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_BOOT0_PULL",
@@ -332,6 +339,27 @@
     },
     {
       "sheet": "stm32_debug_io",
+      "target": "R9",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_LED_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "R10",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_LED_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_debug_io",
+      "target": "R11",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_MCU_LED_R",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_buttons",
       "target": "R6",
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_BTN_PULL",
@@ -392,15 +420,89 @@
       "attribute": "value",
       "declaration": "subsystems.STM32_MCU_VDD_BULK",
       "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_usb_port",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_VBUS_BULK",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_or",
+      "target": "C1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_or",
+      "target": "C2",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_or",
+      "target": "C3",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_or",
+      "target": "C4",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_or",
+      "target": "C5",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_power_or",
+      "target": "C6",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_OR_BYPASS",
+      "type": "Device:C"
+    },
+    {
+      "sheet": "stm32_usb_port",
+      "target": "R1",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_CC_RD",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_usb_port",
+      "target": "R2",
+      "attribute": "value",
+      "declaration": "subsystems.STM32_USB_CC_RD",
+      "type": "Device:R"
+    },
+    {
+      "sheet": "stm32_usb_port",
+      "target": "STM32_USB_D_P",
+      "attribute": "impedance",
+      "declaration": "subsystems.STM32_MCU_USB_IMPEDANCE",
+      "type": "usb_hs_pair"
     }
   ],
   "sheets": [
     "som_j1",
     "som_j2",
     "som_j3",
+    "stm32_buttons",
     "stm32_debug_io",
+    "stm32_h7_clock",
     "stm32_h7_mcu",
     "stm32_power_load",
-    "stm32_rail_sense"
+    "stm32_power_or",
+    "stm32_rail_sense",
+    "stm32_usb_port"
   ]
 }

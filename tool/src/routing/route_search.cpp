@@ -567,10 +567,11 @@ public:
             half_ = narrow_half;
         needs_.assign(board_.rules.layers.size(), 0);
         halves_.assign(board_.rules.layers.size(), half_);
+        const Nm trunk_base = (setup.narrowest && is_wide_power_net(board_, setup_, net_)) ? std::min(base_track, narrow_track) : base_track;
         for (std::size_t layer = 0; layer < board_.rules.layers.size(); ++layer) {
             if (setup.amps <= 0 || !setup.sense.empty() || !board_.routable(net, layer)) continue;
             needs_[layer] = width_for(setup.amps, board_.rules.layers[layer].copper, layer > 0 && layer + 1 < board_.rules.layers.size());
-            halves_[layer] = (std::max({base_track, needs_[layer], loaded_trunk_floor(layer)}) + 1) / 2;
+            halves_[layer] = (std::max({trunk_base, needs_[layer], loaded_trunk_floor(layer)}) + 1) / 2;
         }
         clearance_ = entry.clearance;
         narrow_reach_ = std::max<Nm>(0, setup.neck - static_cast<Nm>(std::ceil(static_cast<double>(setup.pitch) * std::sqrt(2.0))));

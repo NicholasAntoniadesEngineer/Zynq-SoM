@@ -5297,7 +5297,7 @@
 		(uuid "ab918252-4335-56c5-84c5-8604fd01377a")
 		(property
 			"Reference"
-			"J7003"
+			"J11003"
 			(at 148.59 26.67 0)
 			(effects
 				(font
@@ -5753,7 +5753,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/80d4da56-8e23-575a-b45c-d3a99c7a25d7"
-					(reference "J7003")
+					(reference "J11003")
 					(unit 1)
 				)
 			)
@@ -5770,7 +5770,7 @@
 		(uuid "4d68fef1-9d19-572c-9be5-3d96407a292b")
 		(property
 			"Reference"
-			"#PWR7001"
+			"#PWR11001"
 			(at 133.35 25.4 0)
 			(effects
 				(font
@@ -5820,7 +5820,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/80d4da56-8e23-575a-b45c-d3a99c7a25d7"
-					(reference "#PWR7001")
+					(reference "#PWR11001")
 					(unit 1)
 				)
 			)
@@ -5837,7 +5837,7 @@
 		(uuid "0f67a3a8-3471-531b-8ece-94adbf5aaea4")
 		(property
 			"Reference"
-			"#PWR7002"
+			"#PWR11002"
 			(at 125.73 154.94 0)
 			(effects
 				(font
@@ -5887,7 +5887,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/80d4da56-8e23-575a-b45c-d3a99c7a25d7"
-					(reference "#PWR7002")
+					(reference "#PWR11002")
 					(unit 1)
 				)
 			)
@@ -5904,7 +5904,7 @@
 		(uuid "d46a1ea8-1005-5eee-b2f6-6fedb618f206")
 		(property
 			"Reference"
-			"#PWR7003"
+			"#PWR11003"
 			(at 78.74 149.86 0)
 			(effects
 				(font
@@ -5954,7 +5954,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/80d4da56-8e23-575a-b45c-d3a99c7a25d7"
-					(reference "#PWR7003")
+					(reference "#PWR11003")
 					(unit 1)
 				)
 			)
@@ -5971,7 +5971,7 @@
 		(uuid "024da42a-087e-5795-befd-db26ad2cca83")
 		(property
 			"Reference"
-			"#PWR7004"
+			"#PWR11004"
 			(at 163.83 25.4 0)
 			(effects
 				(font
@@ -6021,7 +6021,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/80d4da56-8e23-575a-b45c-d3a99c7a25d7"
-					(reference "#PWR7004")
+					(reference "#PWR11004")
 					(unit 1)
 				)
 			)
@@ -6038,7 +6038,7 @@
 		(uuid "53c0a21c-a3a4-590d-9348-f9dbc67a4257")
 		(property
 			"Reference"
-			"#PWR7005"
+			"#PWR11005"
 			(at 218.44 154.94 0)
 			(effects
 				(font
@@ -6088,7 +6088,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/80d4da56-8e23-575a-b45c-d3a99c7a25d7"
-					(reference "#PWR7005")
+					(reference "#PWR11005")
 					(unit 1)
 				)
 			)
@@ -6105,7 +6105,7 @@
 		(uuid "df9b5d40-8884-5e7b-b9e8-93b911139005")
 		(property
 			"Reference"
-			"#PWR7006"
+			"#PWR11006"
 			(at 132.08 170.18 0)
 			(effects
 				(font
@@ -6155,7 +6155,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/80d4da56-8e23-575a-b45c-d3a99c7a25d7"
-					(reference "#PWR7006")
+					(reference "#PWR11006")
 					(unit 1)
 				)
 			)
@@ -6172,7 +6172,7 @@
 		(uuid "589a0c27-cb52-5f70-9807-f5a3d6427c85")
 		(property
 			"Reference"
-			"#FLG7001"
+			"#FLG11001"
 			(at 132.08 172.72 0)
 			(effects
 				(font
@@ -6223,7 +6223,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/80d4da56-8e23-575a-b45c-d3a99c7a25d7"
-					(reference "#FLG7001")
+					(reference "#FLG11001")
 					(unit 1)
 				)
 			)
@@ -6240,7 +6240,7 @@
 		(uuid "721d3a50-1847-5cb6-b494-84c059fd91de")
 		(property
 			"Reference"
-			"#PWR7007"
+			"#PWR11007"
 			(at 148.59 170.18 0)
 			(effects
 				(font
@@ -6290,7 +6290,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/80d4da56-8e23-575a-b45c-d3a99c7a25d7"
-					(reference "#PWR7007")
+					(reference "#PWR11007")
 					(unit 1)
 				)
 			)
@@ -6307,7 +6307,7 @@
 		(uuid "d663810d-c704-5b99-bfae-e9cdb43cdd89")
 		(property
 			"Reference"
-			"#FLG7002"
+			"#FLG11002"
 			(at 148.59 172.72 0)
 			(effects
 				(font
@@ -6358,7 +6358,7 @@
 				"STM32_Bringup_SoM"
 				(path
 					"/f3aeb409-540e-5c24-b161-17e7a442e5d5/80d4da56-8e23-575a-b45c-d3a99c7a25d7"
-					(reference "#FLG7002")
+					(reference "#FLG11002")
 					(unit 1)
 				)
 			)

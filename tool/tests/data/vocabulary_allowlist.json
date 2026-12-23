@@ -9,6 +9,7 @@
   "tool/src/audit/board_pipeline_pcb.cpp": {"board": 2},
   "tool/src/audit/board_pipeline_schematic.cpp": {"board": 1},
   "tool/src/schematic/circuit_helpers.cpp": {"reference": 1},
+  "tool/src/core/design_rules.cpp": {"part": 2},
   "tool/src/schematic/diagram.cpp": {"module": 4, "subsystem": 23},
   "tool/src/cli/experiment_tools_catalog.cpp": {"board": 1},
   "tool/src/placement/floorplan_svg.cpp": {"subsystem": 3},
@@ -32,6 +33,6 @@
   "tool/src/audit/selftest.cpp": {"module": 5, "part": 6},
   "tool/src/audit/selftest_full_fixtures.cpp": {"part": 11},
   "tool/src/audit/selftest_full_models.cpp": {"part": 7},
-  "tool/src/power/spice.cpp": {"part": 1},
+  "tool/src/power/spice.cpp": {"part": 3},
   "tool/src/catalog/symbol_law.cpp": {"subsystem": 1}
  }}

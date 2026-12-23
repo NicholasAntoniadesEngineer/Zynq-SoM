@@ -1,0 +1,135 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "stm32_buttons",
+  "title": "STM32 buttons | BOOT0 and USER 3x2 mm tact switches",
+  "interface": [
+    "+3V3_SC",
+    "GND",
+    "STM32_BOOT0",
+    "USER_BTN1"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "SW2",
+      "part": "TS-2030-2-C",
+      "value": "BOOT0"
+    },
+    {
+      "ref": "SW3",
+      "part": "TS-2030-2-C",
+      "value": "USER"
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "R6",
+      "symbol": "Device:R",
+      "value": "10k",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {
+        "LCSC": "C25744"
+      }
+    },
+    {
+      "ref": "C23",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C307331"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "+3V3_SC",
+      "pins": [
+        "SW2.2",
+        "R6.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "SW3.2",
+        "R2.2",
+        "C23.2"
+      ]
+    },
+    {
+      "name": "STM32_BOOT0",
+      "class": "port",
+      "pins": [
+        "SW2.1",
+        "R2.1"
+      ]
+    },
+    {
+      "name": "USER_BTN1",
+      "class": "port",
+      "pins": [
+        "SW3.1",
+        "R6.2",
+        "C23.1"
+      ]
+    }
+  ],
+  "unconnected": [],
+  "ports": [
+    {
+      "net": "STM32_BOOT0",
+      "kind": "single",
+      "expect": "stm32_h7_mcu"
+    },
+    {
+      "net": "USER_BTN1",
+      "kind": "single",
+      "expect": "stm32_h7_mcu"
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+3V3_SC",
+      "amps": 0.001,
+      "note": "BOOT0 pull-down is to GND; USER_BTN1 10k pull-up"
+    }
+  ],
+  "waivers": [],
+  "purpose": [],
+  "free": [
+    {
+      "part": "R2",
+      "reason": "BOOT0 pull-down; it follows its net"
+    },
+    {
+      "part": "R6",
+      "reason": "USER_BTN1 pull-up; it follows its net"
+    },
+    {
+      "part": "C23",
+      "reason": "USER_BTN1 debounce capacitor; it follows its net"
+    }
+  ]
+}

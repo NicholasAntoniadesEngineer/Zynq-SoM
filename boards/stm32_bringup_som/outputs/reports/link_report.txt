@@ -1,41 +1,41 @@
 schgen link report
 ============================================================
-sheets (7): som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense
+sheets (11): som_j1, som_j2, som_j3, stm32_buttons, stm32_debug_io, stm32_h7_clock, stm32_h7_mcu, stm32_power_load, stm32_power_or, stm32_rail_sense, stm32_usb_port
 
 alias map (rails only, exact, enumerated):
   (no pure spelling aliases)
   carrier '+3V3_SC_EXT' == SoM '+3V3_SC'  (P0 REBIND, not a spelling alias — wave3_function_map.md P0)
   carrier '+5V_SOM' == SoM 'VIN'  (P0 REBIND, not a spelling alias — wave3_function_map.md P0)
+  carrier '+USB_VBUS' == SoM 'USB_VBUS'  (P0 REBIND, not a spelling alias — wave3_function_map.md P0)
   (identity rails +3V3 / +1V8 / GND need no entry; signals are never aliased)
 
-bound ports (270):
-  som_j1:STM32_USB_D_P [usb_hs_pair] -> sheet stm32_h7_mcu:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
+bound ports (276):
+  som_j1:STM32_USB_D_P [usb_hs_pair] -> sheet stm32_h7_mcu:STM32_USB_D_P; sheet stm32_usb_port:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
   som_j1:USB_ID -> SoM USB_ID (J1.20)
-  som_j1:STM32_USB_D_N [usb_hs_pair] -> sheet stm32_h7_mcu:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
-  som_j1:USB_VBUS -> SoM USB_VBUS (J1.22)
+  som_j1:STM32_USB_D_N [usb_hs_pair] -> sheet stm32_h7_mcu:STM32_USB_D_N; sheet stm32_usb_port:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
   som_j1:STM32_USB_CC1 -> SoM STM32_USB_CC1 (J1.29)
   som_j1:USB_D- [usb_hs_pair] -> SoM USB_D- (J1.30)
   som_j1:STM32_USB_CC2 -> SoM STM32_USB_CC2 (J1.31)
   som_j1:USB_D+ [usb_hs_pair] -> SoM USB_D+ (J1.32)
-  som_j1:STM32_RAIL_EN_5V0 -> sheet stm32_debug_io:STM32_RAIL_EN_5V0; sheet stm32_h7_mcu:STM32_RAIL_EN_5V0
-  som_j1:STM32_RAIL_EN_3V3 -> sheet stm32_debug_io:STM32_RAIL_EN_3V3; sheet stm32_h7_mcu:STM32_RAIL_EN_3V3
+  som_j1:STM32_RAIL_EN_5V0 -> sheet stm32_h7_mcu:STM32_RAIL_EN_5V0
+  som_j1:STM32_RAIL_EN_3V3 -> sheet stm32_h7_mcu:STM32_RAIL_EN_3V3
   som_j1:ZYNQ_PS_MIO8\VM1 -> SoM ZYNQ_PS_MIO8\VM1 (J1.36)
   som_j1:VBUS_OUT_EN -> sheet stm32_debug_io:VBUS_OUT_EN; SoM VBUS_OUT_EN (J1.38)
   som_j1:ZYNQ_PS_MIO7/VM0 -> SoM ZYNQ_PS_MIO7/VM0 (J1.40)
   som_j1:STM32_GPIO4 -> SoM STM32_GPIO4 (J1.41)
-  som_j1:ZYNQ_PS_UART0_RX -> sheet stm32_debug_io:ZYNQ_PS_UART0_RX; sheet stm32_h7_mcu:ZYNQ_PS_UART0_RX
-  som_j1:STM32_RAIL_EN_1V8 -> sheet stm32_debug_io:STM32_RAIL_EN_1V8; sheet stm32_h7_mcu:STM32_RAIL_EN_1V8
+  som_j1:ZYNQ_PS_UART0_RX -> sheet stm32_h7_mcu:ZYNQ_PS_UART0_RX
+  som_j1:STM32_RAIL_EN_1V8 -> sheet stm32_h7_mcu:STM32_RAIL_EN_1V8
   som_j1:STM32_GPIO6 -> sheet stm32_debug_io:STM32_GPIO6; sheet stm32_h7_mcu:STM32_GPIO6; SoM STM32_GPIO6 (J1.45)
   som_j1:ZYNQ_PS_MIO12 -> SoM ZYNQ_PS_MIO12 (J1.46)
   som_j1:STM32_NRST -> sheet stm32_debug_io:STM32_NRST; sheet stm32_h7_mcu:STM32_NRST; SoM STM32_NRST (J1.47)
-  som_j1:ZYNQ_PS_UART0_TX -> sheet stm32_debug_io:ZYNQ_PS_UART0_TX; sheet stm32_h7_mcu:ZYNQ_PS_UART0_TX
+  som_j1:ZYNQ_PS_UART0_TX -> sheet stm32_h7_mcu:ZYNQ_PS_UART0_TX
   som_j1:STM32_I2C2_SDA -> sheet stm32_debug_io:STM32_I2C2_SDA; sheet stm32_h7_mcu:STM32_I2C2_SDA
   som_j1:ZYNQ_PS_MIO0 -> SoM ZYNQ_PS_MIO0 (J1.50)
   som_j1:ZYNQ_PS_MIO9 -> SoM ZYNQ_PS_MIO9 (J1.52)
   som_j1:STM32_GPIO5 -> sheet stm32_debug_io:STM32_GPIO5; sheet stm32_h7_mcu:STM32_GPIO5; SoM STM32_GPIO5 (J1.53)
   som_j1:STM32_GPIO8 -> SoM STM32_GPIO8 (J1.54)
   som_j1:STM32_I2C2_SCL -> sheet stm32_debug_io:STM32_I2C2_SCL; sheet stm32_h7_mcu:STM32_I2C2_SCL
-  som_j1:STM32_BOOT0 -> sheet stm32_debug_io:STM32_BOOT0; sheet stm32_h7_mcu:STM32_BOOT0; SoM STM32_BOOT0 (J1.57)
+  som_j1:STM32_BOOT0 -> sheet stm32_buttons:STM32_BOOT0; sheet stm32_h7_mcu:STM32_BOOT0; SoM STM32_BOOT0 (J1.57)
   som_j1:STM32_GPIO7 -> SoM STM32_GPIO7 (J1.59)
   som_j1:SDIO_D1 [sd_bus] -> SoM SDIO_D1 (J1.61)
   som_j1:ZYNQ_TCK -> SoM ZYNQ_TCK (J1.64)
@@ -213,33 +213,38 @@ bound ports (270):
   som_j3:ESC_PWM7 -> sheet stm32_h7_mcu:ESC_PWM7
   som_j3:IO_L4_N_33 -> SoM IO_L4_N_33 (J3.96)
   som_j3:IO_L4_P_33 -> SoM IO_L4_P_33 (J3.98)
+  stm32_buttons:STM32_BOOT0 -> sheet som_j1:STM32_BOOT0; sheet stm32_h7_mcu:STM32_BOOT0; SoM STM32_BOOT0 (J1.57)
+  stm32_buttons:USER_BTN1 -> sheet stm32_h7_mcu:USER_BTN1
   stm32_debug_io:STM32_NRST -> sheet som_j1:STM32_NRST; sheet stm32_h7_mcu:STM32_NRST; SoM STM32_NRST (J1.47)
-  stm32_debug_io:STM32_BOOT0 -> sheet som_j1:STM32_BOOT0; sheet stm32_h7_mcu:STM32_BOOT0; SoM STM32_BOOT0 (J1.57)
-  stm32_debug_io:USER_BTN1 -> sheet stm32_h7_mcu:USER_BTN1
   stm32_debug_io:STM32_GPIO6 -> sheet som_j1:STM32_GPIO6; sheet stm32_h7_mcu:STM32_GPIO6; SoM STM32_GPIO6 (J1.45)
   stm32_debug_io:STM32_GPIO5 -> sheet som_j1:STM32_GPIO5; sheet stm32_h7_mcu:STM32_GPIO5; SoM STM32_GPIO5 (J1.53)
   stm32_debug_io:LED_PASS -> sheet stm32_h7_mcu:LED_PASS
   stm32_debug_io:LED_FAIL -> sheet stm32_h7_mcu:LED_FAIL
   stm32_debug_io:LED_HB -> sheet stm32_h7_mcu:LED_HB
+  stm32_debug_io:LED_USR1 -> sheet stm32_h7_mcu:LED_USR1
+  stm32_debug_io:LED_USR2 -> sheet stm32_h7_mcu:LED_USR2
+  stm32_debug_io:LED_USR3 -> sheet stm32_h7_mcu:LED_USR3
   stm32_debug_io:STM32_I2C2_SCL [i2c] -> sheet som_j1:STM32_I2C2_SCL; sheet stm32_h7_mcu:STM32_I2C2_SCL
   stm32_debug_io:STM32_I2C2_SDA [i2c] -> sheet som_j1:STM32_I2C2_SDA; sheet stm32_h7_mcu:STM32_I2C2_SDA
-  stm32_debug_io:ZYNQ_PS_UART0_TX -> sheet som_j1:ZYNQ_PS_UART0_TX; sheet stm32_h7_mcu:ZYNQ_PS_UART0_TX
-  stm32_debug_io:ZYNQ_PS_UART0_RX -> sheet som_j1:ZYNQ_PS_UART0_RX; sheet stm32_h7_mcu:ZYNQ_PS_UART0_RX
   stm32_debug_io:ESC_PWR_EN -> sheet som_j2:ESC_PWR_EN; sheet stm32_h7_mcu:ESC_PWR_EN
-  stm32_debug_io:STM32_RAIL_EN_5V0 -> sheet som_j1:STM32_RAIL_EN_5V0; sheet stm32_h7_mcu:STM32_RAIL_EN_5V0
-  stm32_debug_io:STM32_RAIL_EN_3V3 -> sheet som_j1:STM32_RAIL_EN_3V3; sheet stm32_h7_mcu:STM32_RAIL_EN_3V3
-  stm32_debug_io:STM32_RAIL_EN_1V8 -> sheet som_j1:STM32_RAIL_EN_1V8; sheet stm32_h7_mcu:STM32_RAIL_EN_1V8
   stm32_debug_io:SDIO_CLK [sd_bus] -> sheet som_j1:SDIO_CLK; SoM SDIO_CLK (J1.67)
   stm32_debug_io:SDIO_CMD [sd_bus] -> sheet som_j1:SDIO_CMD; SoM SDIO_CMD (J1.69)
   stm32_debug_io:VBUS_OUT_EN -> sheet som_j1:VBUS_OUT_EN; SoM VBUS_OUT_EN (J1.38)
+  stm32_h7_clock:HSE_OSC_IN -> sheet stm32_h7_mcu:HSE_OSC_IN
+  stm32_h7_clock:HSE_OSC_OUT -> sheet stm32_h7_mcu:HSE_OSC_OUT
+  stm32_h7_mcu:HSE_OSC_IN -> sheet stm32_h7_clock:HSE_OSC_IN
+  stm32_h7_mcu:HSE_OSC_OUT -> sheet stm32_h7_clock:HSE_OSC_OUT
   stm32_h7_mcu:STM32_NRST -> sheet som_j1:STM32_NRST; sheet stm32_debug_io:STM32_NRST; SoM STM32_NRST (J1.47)
-  stm32_h7_mcu:STM32_BOOT0 -> sheet som_j1:STM32_BOOT0; sheet stm32_debug_io:STM32_BOOT0; SoM STM32_BOOT0 (J1.57)
+  stm32_h7_mcu:STM32_BOOT0 -> sheet som_j1:STM32_BOOT0; sheet stm32_buttons:STM32_BOOT0; SoM STM32_BOOT0 (J1.57)
   stm32_h7_mcu:STM32_GPIO6 -> sheet som_j1:STM32_GPIO6; sheet stm32_debug_io:STM32_GPIO6; SoM STM32_GPIO6 (J1.45)
   stm32_h7_mcu:STM32_GPIO5 -> sheet som_j1:STM32_GPIO5; sheet stm32_debug_io:STM32_GPIO5; SoM STM32_GPIO5 (J1.53)
   stm32_h7_mcu:LED_PASS -> sheet stm32_debug_io:LED_PASS
   stm32_h7_mcu:LED_FAIL -> sheet stm32_debug_io:LED_FAIL
   stm32_h7_mcu:LED_HB -> sheet stm32_debug_io:LED_HB
-  stm32_h7_mcu:USER_BTN1 -> sheet stm32_debug_io:USER_BTN1
+  stm32_h7_mcu:LED_USR1 -> sheet stm32_debug_io:LED_USR1
+  stm32_h7_mcu:LED_USR2 -> sheet stm32_debug_io:LED_USR2
+  stm32_h7_mcu:LED_USR3 -> sheet stm32_debug_io:LED_USR3
+  stm32_h7_mcu:USER_BTN1 -> sheet stm32_buttons:USER_BTN1
   stm32_h7_mcu:ADC_VIN -> sheet stm32_rail_sense:ADC_VIN
   stm32_h7_mcu:ADC_3V3 -> sheet stm32_rail_sense:ADC_3V3
   stm32_h7_mcu:ADC_1V8 -> sheet stm32_rail_sense:ADC_1V8
@@ -248,9 +253,9 @@ bound ports (270):
   stm32_h7_mcu:ADC_VCCO34 -> sheet stm32_rail_sense:ADC_VCCO34
   stm32_h7_mcu:ADC_VCCO35 -> sheet stm32_rail_sense:ADC_VCCO35
   stm32_h7_mcu:LOAD_EN -> sheet stm32_power_load:LOAD_EN
-  stm32_h7_mcu:STM32_RAIL_EN_5V0 -> sheet som_j1:STM32_RAIL_EN_5V0; sheet stm32_debug_io:STM32_RAIL_EN_5V0
-  stm32_h7_mcu:STM32_RAIL_EN_3V3 -> sheet som_j1:STM32_RAIL_EN_3V3; sheet stm32_debug_io:STM32_RAIL_EN_3V3
-  stm32_h7_mcu:STM32_RAIL_EN_1V8 -> sheet som_j1:STM32_RAIL_EN_1V8; sheet stm32_debug_io:STM32_RAIL_EN_1V8
+  stm32_h7_mcu:STM32_RAIL_EN_5V0 -> sheet som_j1:STM32_RAIL_EN_5V0
+  stm32_h7_mcu:STM32_RAIL_EN_3V3 -> sheet som_j1:STM32_RAIL_EN_3V3
+  stm32_h7_mcu:STM32_RAIL_EN_1V8 -> sheet som_j1:STM32_RAIL_EN_1V8
   stm32_h7_mcu:ESC_FAULT_N -> sheet som_j2:ESC_FAULT_N
   stm32_h7_mcu:ESC_PWR_EN -> sheet som_j2:ESC_PWR_EN; sheet stm32_debug_io:ESC_PWR_EN
   stm32_h7_mcu:STM32_I2C2_SCL [i2c] -> sheet som_j1:STM32_I2C2_SCL; sheet stm32_debug_io:STM32_I2C2_SCL
@@ -265,10 +270,10 @@ bound ports (270):
   stm32_h7_mcu:ESC_PWM5 -> sheet som_j3:ESC_PWM5
   stm32_h7_mcu:ESC_PWM6 -> sheet som_j3:ESC_PWM6
   stm32_h7_mcu:ESC_PWM7 -> sheet som_j3:ESC_PWM7
-  stm32_h7_mcu:ZYNQ_PS_UART0_TX -> sheet som_j1:ZYNQ_PS_UART0_TX; sheet stm32_debug_io:ZYNQ_PS_UART0_TX
-  stm32_h7_mcu:ZYNQ_PS_UART0_RX -> sheet som_j1:ZYNQ_PS_UART0_RX; sheet stm32_debug_io:ZYNQ_PS_UART0_RX
-  stm32_h7_mcu:STM32_USB_D_N [usb_hs_pair] -> sheet som_j1:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
-  stm32_h7_mcu:STM32_USB_D_P [usb_hs_pair] -> sheet som_j1:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
+  stm32_h7_mcu:ZYNQ_PS_UART0_TX -> sheet som_j1:ZYNQ_PS_UART0_TX
+  stm32_h7_mcu:ZYNQ_PS_UART0_RX -> sheet som_j1:ZYNQ_PS_UART0_RX
+  stm32_h7_mcu:STM32_USB_D_N [usb_hs_pair] -> sheet som_j1:STM32_USB_D_N; sheet stm32_usb_port:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
+  stm32_h7_mcu:STM32_USB_D_P [usb_hs_pair] -> sheet som_j1:STM32_USB_D_P; sheet stm32_usb_port:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
   stm32_h7_mcu:CAN_RX -> sheet som_j2:CAN_RX
   stm32_h7_mcu:CAN_TX -> sheet som_j2:CAN_TX
   stm32_power_load:LOAD_EN -> sheet stm32_h7_mcu:LOAD_EN
@@ -279,23 +284,30 @@ bound ports (270):
   stm32_rail_sense:ADC_VCCO33 -> sheet stm32_h7_mcu:ADC_VCCO33
   stm32_rail_sense:ADC_VCCO34 -> sheet stm32_h7_mcu:ADC_VCCO34
   stm32_rail_sense:ADC_VCCO35 -> sheet stm32_h7_mcu:ADC_VCCO35
+  stm32_usb_port:STM32_USB_D_P [usb_hs_pair] -> sheet som_j1:STM32_USB_D_P; sheet stm32_h7_mcu:STM32_USB_D_P; SoM STM32_USB_D_P (J1.19)
+  stm32_usb_port:STM32_USB_D_N [usb_hs_pair] -> sheet som_j1:STM32_USB_D_N; sheet stm32_h7_mcu:STM32_USB_D_N; SoM STM32_USB_D_N (J1.21)
 
-rails (10):
+rails (13):
   +1V8 <- sheets: som_j1, stm32_rail_sense -> SoM 3 pins
   +3V3 <- sheets: som_j1, stm32_rail_sense -> SoM 4 pins
-  +3V3_SC <- sheets: stm32_debug_io, stm32_h7_mcu, stm32_power_load -> SoM 1 pins
+  +3V3_SC <- sheets: stm32_buttons, stm32_debug_io, stm32_h7_mcu, stm32_power_load -> SoM 1 pins
   +3V3_SC_EXT — P0 REBIND of SoM '+3V3_SC' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: som_j1, stm32_debug_io -> SoM 1 pins
   +3V3_VCCO13 — carrier-local rail (sheets: som_j2, stm32_rail_sense)
   +3V3_VCCO33 — carrier-local rail (sheets: som_j2, stm32_rail_sense)
   +3V3_VCCO34 — carrier-local rail (sheets: som_j3, stm32_rail_sense)
   +3V3_VCCO35 — carrier-local rail (sheets: som_j3, stm32_rail_sense)
-  +5V_SOM — P0 REBIND of SoM 'VIN' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: som_j1, stm32_power_load, stm32_rail_sense -> SoM 14 pins
-  GND <- sheets: som_j1, som_j2, som_j3, stm32_debug_io, stm32_h7_mcu, stm32_power_load, stm32_rail_sense -> SoM 63 pins
+  +5V_SOM — P0 REBIND of SoM 'VIN' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: som_j1, stm32_power_load, stm32_power_or -> SoM 14 pins
+  +USBC_VBUS — carrier-local rail (sheets: stm32_power_or, stm32_usb_port)
+  +USB_VBUS — P0 REBIND of SoM 'USB_VBUS' (the SoM 4.2-5V input; never the 20V +VIN PD rail — wave3_function_map.md P0) <- sheets: som_j1, stm32_power_or -> SoM 1 pins
+  +VIN — carrier-local rail (sheets: stm32_power_load, stm32_power_or, stm32_rail_sense)
+  GND <- sheets: som_j1, som_j2, som_j3, stm32_buttons, stm32_debug_io, stm32_h7_clock, stm32_h7_mcu, stm32_power_load, stm32_power_or, stm32_rail_sense, stm32_usb_port -> SoM 63 pins
 
-deferred ports — author-declared, awaiting later waves (0) [WARNING]:
+deferred ports — author-declared, awaiting later waves (2) [WARNING]:
+  stm32_h7_mcu:STM32_VCAP1 — awaiting stm32_h7_power
+  stm32_h7_mcu:STM32_VCAP2 — awaiting stm32_h7_power
 
 unbound SoM nets — no consumer yet, later waves (0) [WARNING]:
 
 errors: none
 
-LINK: PASS (0 errors, 0 warnings)
+LINK: PASS (0 errors, 2 warnings)

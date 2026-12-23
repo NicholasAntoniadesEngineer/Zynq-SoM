@@ -1,4 +1,5 @@
 #include "pcb_placement_internal.hpp"
+#include "schgen/layout_adapter.hpp"
 #include "schgen/pcb_emit.hpp"
 #include "schgen/thermal_via_planning.hpp"
 #include "schgen/pcb_placement_gates.hpp"
@@ -21,9 +22,10 @@ Box4 emitted_escape_corridor(const Placer &placer, const std::string &ref) {
 Box4 daughter_stitch_channel(const Placer &placer, const std::string &ref) {
     const Box4 c = emitted_escape_corridor(placer, ref);
     const auto &at = placer.pos.at(ref);
+    const double half = layout::constants::daughter_stitch_half_width.value;
     if ((c.x1 - c.x0) >= (c.y1 - c.y0))
-        return {c.x0 + 1.0, at.second - 1.35, c.x1 - 1.0, at.second + 1.35};
-    return {at.first - 1.35, c.y0 + 1.0, at.first + 1.35, c.y1 - 1.0};
+        return {c.x0, at.second - half, c.x1, at.second + half};
+    return {at.first - half, c.y0, at.first + half, c.y1};
 }
 std::optional<Box4> daughter_pad_hit_union(const PcbCheckInput &check, std::size_t idx,
                                            const std::vector<Box4> &channels) {
@@ -631,9 +633,9 @@ void compact_evict(Placer &p) {
                     const std::vector<double> rots{cur_rot, std::fmod(cur_rot+90.,360.), std::fmod(cur_rot+270.,360.), std::fmod(cur_rot+180.,360.)};
                     for (double nrot : rots) {
                         const auto local_pads = pad_boxes_local(pad_rows, nrot);
-                        for (double dy = -8.0; dy <= 8.001; dy += 0.5) {
-                            for (double dx = -12.0; dx <= 12.001; dx += 0.5) {
-                                const double nx = old_pos.first + dx, ny = old_pos.second + dy;
+                        for (double ny = 1.0; ny <= p.height - 1.0 + 1e-6; ny += 0.5) {
+                            for (double nx = 1.0; nx <= p.width - 1.0 + 1e-6; nx += 0.5) {
+                                const double dx = nx - old_pos.first, dy = ny - old_pos.second;
                                 const Box4 nb = offset_turned_box(*p.mod(ref)->bbox, nrot, nx, ny);
                                 if (nb.x0 < 0.6 || nb.y0 < 0.6 || nb.x1 > p.width - 0.6 || nb.y1 > p.height - 0.6) continue;
                                 bool pad_hits = false;
@@ -655,12 +657,12 @@ void compact_evict(Placer &p) {
                     std::sort(cands.begin(), cands.end(), [](const Cand &a, const Cand &b) { return a.dist < b.dist; });
                     int legal_tries = 0;
                     for (const auto &c : cands) {
-                        if (++legal_tries > 24) break;
+                        if (++legal_tries > 64) break;
                         const double nx = placement_evict_trial_precision4dp(old_pos.first + c.dx, &p.ctx.quantization);
                         const double ny = placement_evict_trial_precision4dp(old_pos.second + c.dy, &p.ctx.quantization);
                         PcbStageRefitPoses trial{{ref, {nx, ny, c.rot}}};
                         const auto after = refit_fanout_geometry(p, &trial);
-                        if (!evict_legal(p, before, after, {ref}, rows, corridors, true, nullptr, MovementFrame::FinalFrameNonregression)) continue;
+                        if (!evict_legal(p, before, after, {ref}, rows, corridors, false, nullptr, MovementFrame::FinalFrameNonregression)) continue;
                         if (field_clash_at(p.ctx, p.geometry, p.pos, p.rotations, ref, {nx, ny}, {{ref, {nx, ny}}}, {{ref, c.rot}})) continue;
                         apply_pose(trial);
                         moved = true;

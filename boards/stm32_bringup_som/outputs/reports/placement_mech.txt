@@ -1,7 +1,7 @@
-LAW-6 PLACEMENT (mechanical) GATE: PASS (board 58.25 x 72.0302 mm)
-  SoM module-body core: (53.2,34.4)..(104.8,77.6) mm — bottom-passives-only, TOP keepout
-  off-board connectors: 0 (0 mis-placed)
+LAW-6 PLACEMENT (mechanical) GATE: PASS (board 50 x 42 mm)
+  off-board connectors: 1 (0 mis-placed)
+    OK  J5001     TYPE-C-31-M-12   edge=W rot=270 mouth->(-1, 0) flush=-1.3mm
   non-passive parts under SoM core: 0
   controls under SoM core: 0
   carrier TOP parts under SoM core (keepout): 0
-  user-facing parts (TP/LED/SW): 32 (0 face-down)
+  user-facing parts (TP/LED/SW): 33 (0 face-down)

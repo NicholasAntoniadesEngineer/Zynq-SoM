@@ -1,0 +1,139 @@
+ROUTE ORDERS: the board was routed in 2 orders of its nets at the same time, and the first order left it open or faulty; kept order 1, the lowest order complete and clean, or when none is, the one with the fewest connections open, then the fewest faults, then the least track; an order above one that is complete and clean cannot be kept, so it stops as soon as that order is found
+  order 0: 2 connections open, 3 faults found by the check, 1671.8 mm of track
+  order 1: 1 connections open, 1 faults found by the check, 1819.3 mm of track
+route: 6 copper layers (3 planes), 257 nets in 6 classes, 115 footprints, 711 pads, 69 tracks and 15 vias already on the board, 0 keep-outs
+  approximated: J5001.A1B12 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J5001.B1A12 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J5001.B4A9 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J5001.A4B9 (custom pad inscribed rectangle with non-polygon primitives guarded)
+ROUTE: 184 exit stubs laid at crowded pins first, 106 of them turned inward to a via under the part, 13 given a via at their outer end
+  crowded pins whose straight way out is shut by a fixed item: 0
+314 of 315 connections made (305 before any net was pulled out, 54 nets pulled out and routed again over 3 rounds); 1819 mm of track, 359 vias; 19785470 lattice points opened
+  open nets at the start of each round: 6 4 4
+  pins between the two pads of a pair given their via before the pair was laid: 2
+  pins whose last way out an exit stub, a pair, its return vias or the via of a pin between its pads would have shut, that way held open while the copper was laid again elsewhere: 0 (625628 lattice points opened looking for the ways out, not counted above)
+  layer changes of coupled pairs given a return via on each side: 4
+  layer changes of single-ended bound signals stitched with return vias: 2
+  layer changes of general signals stitched with return vias: 20
+GLOBAL PLAN: 82 nets (311 connections) planned on a grid of 42 x 35 cells of 1.2 mm over 3 signal layers, each cell side measured for the tracks it still carries and each cell for the vias it still takes; 49 rounds of negotiation, round 41 kept
+  overuse after each round, in track widths and via sites (a pin's way out of its own cell is not counted against the cell): 738.8 390.4 294.1 238.0 192.4 180.4 158.1 129.0 127.9 124.4 130.5 143.5 122.5 127.8 95.6 107.4 112.6 90.0 102.9 121.9 106.2 90.1 86.2 102.0 106.0 104.1 88.5 77.6 99.0 91.9 83.0 77.1 79.0 75.0 81.6 82.4 68.8 73.0 78.5 92.2 65.9 76.8 90.8 76.8 79.1 91.9 72.0 83.2 77.8
+  planned 1882.9 mm of track and 201 vias
+  STILL OVERUSED in 55 cells; the most crowded: B.Cu at 49.6, 29.2 (4.2 over), B.Cu at 47.2, 25.6 (3.4 over), F.Cu at 60.4, 32.8 (2.9 over), F.Cu at 68.8, 41.2 (2.9 over), F.Cu at 38.8, 32.8 (2.4 over), F.Cu at 65.2, 36.4 (2.4 over), B.Cu at 46.0, 32.8 (2.2 over), F.Cu at 64.0, 60.4 (1.9 over), B.Cu at 56.8, 60.4 (1.9 over), F.Cu at 46.0, 30.4 (1.5 over), F.Cu at 59.2, 34.0 (1.5 over), F.Cu at 70.0, 41.2 (1.5 over)
+  differential pairs: 1 of 2 routed as coupled pairs, 48 mm coupled and 10 mm of breakout, laid in 2 orders
+    routed as two single tracks: STM32_USB_D_P: 1 of 2 spans coupled; search budget spent on the coupled run
+  track lengths of each coupled pair, the least equal first (exit stubs counted, vias not):
+    /stm32_usb_port/USBC_DM_CONN 16.76 mm, /stm32_usb_port/USBC_DP_CONN 15.51 mm, apart by 1.25 mm after 3 bumps on the shorter track (was 2.26 mm)
+    STM32_USB_D_P 41.79 mm, STM32_USB_D_N 41.54 mm, apart by 0.25 mm after 3 bumps on the shorter track (was 0.62 mm)
+  nets made shorter or given fewer vias when routed again alone: 0, saving the equal of 0 mm
+  nets with a neck narrower than their class width: 11
+  +USB_VBUS: 3 of 4 (C6004.1 cannot leave, its search ending where it is enclosed, shut in by parts and fixed copper alone; moved STM32_USB_D_P /stm32_power_or/OR_SOM_GATE +5V_SOM; moving +3V3 STM32_USB_D_P /stm32_power_or/OR_SOM_GATE did not join it; moving GND Net-(D2002-K) did not join it; no way is left through copper that can move)
+SETUP PART exit stubs: 0.333431 s, 0 lattice points
+SETUP PART pairs: 10.200903 s, 4456916 lattice points
+SETUP PART global plan: 0.862262 s, 0 lattice points
+SETUP PART sense tracks: 0.000139 s, 0 lattice points
+STAGE setup, stubs, pairs, global plan and sense tracks: 11.396735 s, 77 connections joined in it, 77 joined after it
+STAGE first pass: 2.496376 s, 228 connections joined in it, 305 joined after it
+STAGE negotiation rounds: 22.654385 s, 9 connections joined in it, 314 joined after it
+STAGE tidy: 0.000010 s, 0 connections joined in it, 314 joined after it
+ROUTE CHECK: FAIL (3218 copper items, 256 nets joined)
+  shorts: 0
+  clearance: 0
+  holes: 0
+  board edge: 0
+  keep-outs: 0
+  open nets: 1
+  stray copper: 0
+  tracks that cross a split in their reference plane: 0
+  pins whose copper is too little for their current: 0
+  sense pins not taken to the pad they sense at: 0
+  pours too narrow for the current they carry, or not measured: 0
+  vias standing in a pad of their own net, which the fabricator fills and caps: 36
+    via at 33.125000,40.250000 on +USBC_VBUS in C5001.1
+    via at 26.535300,54.460000 on +VIN in C1001.1
+    via at 40.250000,26.350000 on +VIN in Q6002.3
+    via at 28.035300,53.685000 on +VIN in U1001.1
+    via at 46.025000,28.865000 on +5V_SOM in Q6003.2
+    via at 26.750000,61.000000 on +5V_SOM in TP1003.1
+    via at 61.064900,58.885100 on +3V3_SC in C3004.1
+    via at 41.910000,49.245000 on +3V3_SC in J7001.1
+    via at 55.500000,64.100000 on +3V3_SC in SW8002.2
+    via at 26.535300,52.910000 on GND in C1001.2
+    via at 26.535300,49.810000 on GND in C1002.2
+    via at 28.535300,48.855000 on GND in C1003.2
+    via at 50.715000,40.595000 on GND in C2003.2
+    via at 46.195000,45.975000 on GND in C2004.2
+    via at 54.325000,46.435000 on GND in C2005.2
+    via at 57.245000,46.125000 on GND in C2006.2
+    via at 57.965000,40.625000 on GND in C2007.2
+    via at 54.565100,33.284900 on GND in C3002.2
+    via at 52.085000,32.304900 on GND in C3003.2
+    via at 45.784900,56.109900 on GND in C3018.2
+    via at 68.860000,59.135100 on GND in C3019.2
+    via at 55.434997,31.547399 on GND in C4020.2
+    via at 33.248200,38.805000 on GND in C5001.2
+    via at 43.454100,30.945000 on GND in C6003.1
+    via at 64.140000,47.825000 on GND in C8023.2
+    via at 41.910000,46.705000 on GND in J7001.5
+    via at 28.267500,58.695000 on GND in Q1001.2
+    via at 43.920000,37.780000 on GND in R5001.2
+    via at 33.248200,46.555100 on GND in R5002.2
+    via at 41.025100,56.825000 on GND in SW7001.2
+    via at 64.835100,63.634800 on GND in SW8003.2
+    via at 32.385000,61.525000 on GND in TP1004.1
+    via at 28.984500,53.685000 on GND in U1001.2
+    via at 49.300000,58.900000 on ESC_PWR_EN in TP7005.1
+    via at 34.500000,29.800000 on /stm32_power_or/OR_USBC_GATE in Q6001.1
+    via at 52.085000,33.264900 on +3V3_SC in C3003.1
+  pair via asymmetry: 1
+    STM32_USB_D_N (6 vias) and STM32_USB_D_P (5 vias) have mismatched transition via counts
+
+MICROSCOPIC DFM AUDIT: FAIL
+  inspected: vias=435 pads=711 segments=2091
+  mask_dam_slivers=0 clean_vip=34 shallow_vip=0 pad_straddles=0
+  acute_angles=0 zero_len_segments=0 micro_stubs=0
+  silk_over_via=33 silk_over_pad=0 silk_over_edge=0 refdes_overlaps=0
+  hs_return_via_far=8 cap_gnd_via_far=0
+  annular_ring_fails=0 hole_to_hole_fails=0
+  ERRORS (33):
+    ERROR: silk over via: D2002:fp_circle hits via(GND) @45.300,31.500
+    ERROR: silk over via: D7002:fp_circle hits via(GND) @43.000,41.200
+    ERROR: silk over via: D7004:fp_circle hits via(GND) @36.100,45.400
+    ERROR: silk over via: J11003:fp_line hits via(+3V3_VCCO35) @73.000,35.800
+    ERROR: silk over via: J9001:fp_line hits via(+USB_VBUS) @42.400,29.400
+    ERROR: silk over via: J9001:fp_circle hits via(/stm32_power_or/OR_SOM_GATE) @43.100,26.400
+    ERROR: silk over via: Q1001:fp_line hits via(+5V_SOM) @28.500,57.700
+    ERROR: silk over via: Q1001:fp_line hits via(Net-(Q1001-D)) @30.200,58.500
+    ERROR: silk over via: Q1001:fp_gfx hits via(+5V_SOM) @28.500,57.700
+    ERROR: silk over via: Q6001:fp_line hits via(+USBC_VBUS) @35.250,32.125
+    ERROR: silk over via: Q6001:fp_line hits via(+USBC_VBUS) @35.250,31.375
+    ERROR: silk over via: Q6002:fp_line hits via(+5V_SOM) @41.300,27.100
+    ERROR: silk over via: Q6002:fp_line hits via(+5V_SOM) @41.300,27.100
+    ERROR: silk over via: Q6002:fp_line hits via(+VIN) @40.600,27.900
+    ERROR: silk over via: Q6002:fp_line hits via(+5V_SOM) @40.000,27.300
+    ERROR: silk over via: Q6002:fp_line hits via(+VIN) @39.200,26.800
+    ERROR: silk over via: Q6003:fp_line hits via(+5V_SOM) @46.600,27.655
+    ERROR: silk over via: R1004:fp_line hits via(Net-(Q1001-D)) @30.200,58.500
+    ERROR: silk over via: SW8002:fp_gfx hits via(FAN_PWM) @55.800,62.655
+    ERROR: silk over via: SW8003:fp_line hits via(GND) @63.400,62.655
+    ERROR: silk over via: SW8003:fp_gfx hits via(+3V3_VCCO33) @64.200,61.400
+    ERROR: silk over via: U1001:fp_line hits via(Net-(U1001-EN)) @30.400,52.800
+    ERROR: silk over via: U3001:fp_line hits via(+3V3_SC) @67.835,55.290
+    ERROR: silk over via: U3001:fp_line hits via(GND) @48.800,36.500
+    ERROR: silk over via: U3001:fp_circle hits via(+3V3_SC) @67.940,37.085
+    ERROR: silk over via: U5001:fp_line hits via(GND) @39.234,41.734
+    ERROR: silk over via: U6001:fp_line hits via(GND) @33.600,36.600
+    ERROR: silk over via: U6002:fp_line hits via(/stm32_power_or/OR_SOM_GATE) @41.750,34.100
+    ERROR: silk over via: U6002:fp_line hits via(Net-(U6002-VCAP)) @40.100,30.500
+    ERROR: silk over via: U6003:fp_line hits via(GND) @30.900,35.200
+    ERROR: silk over via: Y4001:fp_line hits via(STM32_I2C2_SCL) @61.500,29.300
+    ERROR: silk over via: Y4001:fp_line hits via(STM32_I2C2_SCL) @61.500,29.300
+    ERROR: silk over via: Y4001:fp_line hits via(HSE_OSC_OUT) @57.100,31.700
+  WARNINGS (8):
+    WARN: signal layer-transition via(STM32_I2C2_SDA) @50.230,53.585 nearest GND return=3.556mm > 2.000mm
+    WARN: signal layer-transition via(STM32_NRST) @46.900,48.700 nearest GND return=2.640mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SCL) @46.400,43.800 nearest GND return=2.185mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_PS_UART0_RX) @57.200,32.900 nearest GND return=2.224mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_PS_UART0_RX) @57.800,33.500 nearest GND return=3.067mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_D_P) @45.000,25.600 nearest GND return=2.108mm > 2.000mm
+    WARN: signal layer-transition via(/stm32_power_or/OR_SOM_GATE) @43.100,26.400 nearest GND return=3.902mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SDA) @57.800,32.400 nearest GND return=2.514mm > 2.000mm

@@ -1,0 +1,204 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "stm32_usb_port",
+  "title": "STM32 USB-C | device port, CC Rd, D+/D- to PA11/PA12",
+  "interface": [
+    "+USBC_VBUS",
+    "GND",
+    "CHASSIS_GND",
+    "STM32_USB_D_P",
+    "STM32_USB_D_N"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": "USB",
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": true
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "J1",
+      "part": "TYPE-C-31-M-12"
+    },
+    {
+      "ref": "U1",
+      "part": "USBLC6-2SC6"
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "10u",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {
+        "LCSC": "C962136"
+      }
+    },
+    {
+      "ref": "R1",
+      "symbol": "Device:R",
+      "value": "5.1k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C23186"
+      }
+    },
+    {
+      "ref": "R2",
+      "symbol": "Device:R",
+      "value": "5.1k",
+      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "fields": {
+        "LCSC": "C23186"
+      }
+    },
+    {
+      "ref": "TP1",
+      "symbol": "Connector:TestPoint",
+      "value": "+USBC_VBUS",
+      "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "+USBC_VBUS",
+      "pins": [
+        "J1.A4B9",
+        "J1.B4A9",
+        "U1.5",
+        "C1.1",
+        "TP1.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "J1.A1B12",
+        "J1.B1A12",
+        "U1.2",
+        "C1.2",
+        "R1.2",
+        "R2.2"
+      ]
+    },
+    {
+      "name": "CHASSIS_GND",
+      "pins": [
+        "J1.4",
+        "J1.3",
+        "J1.2",
+        "J1.1"
+      ]
+    },
+    {
+      "name": "USBC_DP_CONN",
+      "pins": [
+        "J1.A6",
+        "J1.B6",
+        "U1.1"
+      ]
+    },
+    {
+      "name": "USBC_DM_CONN",
+      "pins": [
+        "J1.A7",
+        "J1.B7",
+        "U1.3"
+      ]
+    },
+    {
+      "name": "STM32_USB_D_P",
+      "class": "port",
+      "pins": [
+        "U1.6"
+      ]
+    },
+    {
+      "name": "STM32_USB_D_N",
+      "class": "port",
+      "pins": [
+        "U1.4"
+      ]
+    },
+    {
+      "name": "USBC_CC1",
+      "pins": [
+        "J1.A5",
+        "R1.1"
+      ]
+    },
+    {
+      "name": "USBC_CC2",
+      "pins": [
+        "J1.B5",
+        "R2.1"
+      ]
+    }
+  ],
+  "unconnected": [
+    "J1.A8",
+    "J1.B8"
+  ],
+  "ports": [
+    {
+      "net": "STM32_USB_D_P",
+      "kind": "usb_hs_pair",
+      "pair_with": "STM32_USB_D_N",
+      "impedance": 90,
+      "expect": "stm32_h7_mcu / som_j1_connector"
+    }
+  ],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+USBC_VBUS",
+      "amps": 0.001,
+      "note": "USBLC6-2SC6 VBUS pin; USB-C sink current is booked on +VIN"
+    }
+  ],
+  "waivers": [
+    {
+      "kind": "tp_waivers",
+      "key": "CHASSIS_GND",
+      "reason": "chassis island is probeable at the USB-C shell tabs; no pad needed"
+    }
+  ],
+  "purpose": [
+    {
+      "part": "C1",
+      "role": "reservoir",
+      "pin": "J1.A4B9"
+    },
+    {
+      "part": "R1",
+      "role": "pull",
+      "pin": "J1.A5"
+    },
+    {
+      "part": "R2",
+      "role": "pull",
+      "pin": "J1.B5"
+    },
+    {
+      "part": "U1",
+      "role": "protect",
+      "pin": "J1.A6"
+    }
+  ],
+  "free": [
+    {
+      "part": "TP1",
+      "reason": "probe point; it follows its net"
+    }
+  ]
+}

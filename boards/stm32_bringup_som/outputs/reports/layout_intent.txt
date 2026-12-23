@@ -1,3 +1,3 @@
 LAYOUT INTENT GATE: PASS
-  generic support parts: 57; declarations: 44 serving a pin or net, 35 released with a reason; undeclared: 0
+  generic support parts: 73; declarations: 56 serving a pin or net, 45 released with a reason; undeclared: 0
 

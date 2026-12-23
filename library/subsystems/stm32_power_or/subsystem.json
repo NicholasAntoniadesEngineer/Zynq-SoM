@@ -1,0 +1,309 @@
+{
+  "schema": "schgen.subsystem/1",
+  "name": "stm32_power_or",
+  "title": "STM32 power OR | USB-C, carrier USB_VBUS and +5V_SOM",
+  "interface": [
+    "+USBC_VBUS",
+    "+USB_VBUS",
+    "+5V_SOM",
+    "+VIN",
+    "GND"
+  ],
+  "placement": {
+    "region": "board",
+    "silk_label": null,
+    "far_guard_mm": null,
+    "escape_basis": null,
+    "escape_escalates": false,
+    "reserves_edge": false
+  },
+  "checks": {
+    "dividers": [],
+    "divider_sources": [],
+    "iset_window_ma": null,
+    "iset_basis": null
+  },
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "LM74700QDBVRQ1"
+    },
+    {
+      "ref": "Q1",
+      "part": "Si2318CDS-T1-GE3"
+    },
+    {
+      "ref": "U2",
+      "part": "LM74700QDBVRQ1"
+    },
+    {
+      "ref": "Q2",
+      "part": "Si2318CDS-T1-GE3"
+    },
+    {
+      "ref": "U3",
+      "part": "LM74700QDBVRQ1"
+    },
+    {
+      "ref": "Q3",
+      "part": "Si2318CDS-T1-GE3"
+    },
+    {
+      "ref": "C1",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C307331"
+      }
+    },
+    {
+      "ref": "C2",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C307331"
+      }
+    },
+    {
+      "ref": "C3",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C307331"
+      }
+    },
+    {
+      "ref": "C4",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C307331"
+      }
+    },
+    {
+      "ref": "C5",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C307331"
+      }
+    },
+    {
+      "ref": "C6",
+      "symbol": "Device:C",
+      "value": "100n",
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {
+        "LCSC": "C307331"
+      }
+    },
+    {
+      "ref": "TP1",
+      "symbol": "Connector:TestPoint",
+      "value": "+USB_VBUS",
+      "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    },
+    {
+      "ref": "TP2",
+      "symbol": "Connector:TestPoint",
+      "value": "+VIN",
+      "footprint": "TestPoint:TestPoint_Pad_D1.0mm",
+      "fields": {
+        "BOM": "exclude"
+      }
+    }
+  ],
+  "nets": [
+    {
+      "name": "+USBC_VBUS",
+      "pins": [
+        "U1.6",
+        "U1.3",
+        "Q1.2",
+        "C1.2",
+        "C2.1"
+      ]
+    },
+    {
+      "name": "+USB_VBUS",
+      "pins": [
+        "U2.6",
+        "U2.3",
+        "Q2.2",
+        "C3.2",
+        "C4.1",
+        "TP1.1"
+      ]
+    },
+    {
+      "name": "+5V_SOM",
+      "pins": [
+        "U3.6",
+        "U3.3",
+        "Q3.2",
+        "C5.2",
+        "C6.1"
+      ]
+    },
+    {
+      "name": "+VIN",
+      "pins": [
+        "U1.4",
+        "Q1.3",
+        "U2.4",
+        "Q2.3",
+        "U3.4",
+        "Q3.3",
+        "TP2.1"
+      ]
+    },
+    {
+      "name": "GND",
+      "pins": [
+        "U1.2",
+        "C1.1",
+        "U2.2",
+        "C3.1",
+        "U3.2",
+        "C5.1"
+      ]
+    },
+    {
+      "name": "OR_USBC_GATE",
+      "pins": [
+        "U1.5",
+        "Q1.1"
+      ]
+    },
+    {
+      "name": "OR_USBC_CAP",
+      "pins": [
+        "U1.1",
+        "C2.2"
+      ]
+    },
+    {
+      "name": "OR_J1_GATE",
+      "pins": [
+        "U2.5",
+        "Q2.1"
+      ]
+    },
+    {
+      "name": "OR_J1_CAP",
+      "pins": [
+        "U2.1",
+        "C4.2"
+      ]
+    },
+    {
+      "name": "OR_SOM_GATE",
+      "pins": [
+        "U3.5",
+        "Q3.1"
+      ]
+    },
+    {
+      "name": "OR_SOM_CAP",
+      "pins": [
+        "U3.1",
+        "C6.2"
+      ]
+    }
+  ],
+  "unconnected": [],
+  "ports": [],
+  "hints": [],
+  "draws": [
+    {
+      "rail": "+USBC_VBUS",
+      "amps": 0.001,
+      "note": "LM74700 ANODE/EN on the USB-C VBUS ideal-diode path"
+    },
+    {
+      "rail": "+USB_VBUS",
+      "amps": 0.001,
+      "note": "LM74700 ANODE/EN on the carrier USB_VBUS ideal-diode path"
+    },
+    {
+      "rail": "+5V_SOM",
+      "amps": 0.001,
+      "note": "LM74700 ANODE/EN on the carrier +5V_SOM ideal-diode path"
+    }
+  ],
+  "waivers": [],
+  "purpose": [
+    {
+      "part": "C1",
+      "role": "bypass",
+      "pin": "U1.6"
+    },
+    {
+      "part": "C2",
+      "role": "set",
+      "pin": "U1.1"
+    },
+    {
+      "part": "C3",
+      "role": "bypass",
+      "pin": "U2.6"
+    },
+    {
+      "part": "C4",
+      "role": "set",
+      "pin": "U2.1"
+    },
+    {
+      "part": "C5",
+      "role": "bypass",
+      "pin": "U3.6"
+    },
+    {
+      "part": "C6",
+      "role": "set",
+      "pin": "U3.1"
+    }
+  ],
+  "free": [
+    {
+      "part": "U1",
+      "reason": "ideal-diode controller; it sits with Q1 on the USB-C VBUS path"
+    },
+    {
+      "part": "Q1",
+      "reason": "ideal-diode FET; it sits with U1 on the USB-C VBUS path"
+    },
+    {
+      "part": "U2",
+      "reason": "ideal-diode controller; it sits with Q2 on the carrier USB_VBUS path"
+    },
+    {
+      "part": "Q2",
+      "reason": "ideal-diode FET; it sits with U2 on the carrier USB_VBUS path"
+    },
+    {
+      "part": "U3",
+      "reason": "ideal-diode controller; it sits with Q3 on the carrier +5V_SOM path"
+    },
+    {
+      "part": "Q3",
+      "reason": "ideal-diode FET; it sits with U3 on the carrier +5V_SOM path"
+    },
+    {
+      "part": "TP1",
+      "reason": "probe point; it follows its net"
+    },
+    {
+      "part": "TP2",
+      "reason": "probe point; it follows its net"
+    }
+  ]
+}

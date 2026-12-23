@@ -1,4 +1,5 @@
 #include "schgen/layout_geometry.hpp"
+#include "schgen/pcb_checks.hpp"
 #include "schgen/placement_integrity.hpp"
 
 #include <algorithm>
@@ -20,10 +21,16 @@ RuleResult check(const RuleContext& context) {
         for (std::size_t part = 0; part < context.parts().size(); ++part) {
             if (context.module_connector(part)) continue;
             ++result.checked;
-            if (context.rear(part)) {
-                result.findings.push_back(
-                    {context.label(part), "is on the bottom face; in daughter mode only module connectors may occupy the underside facing the carrier"});
-            }
+            if (!context.rear(part)) continue;
+            const auto& instance = context.parts()[part];
+            const PartClass cls = part_class_of(instance);
+            const bool low_passive =
+                (cls == PartClass::resistor || cls == PartClass::capacitor) &&
+                instance.height &&
+                instance.height->mm <= layout::constants::daughter_rear_height_limit.value + constants::judging_resolution.value;
+            if (low_passive) continue;
+            result.findings.push_back(
+                {context.label(part), "is on the bottom face; in daughter mode only module connectors and low-profile resistors or capacitors within the underside stack height may occupy the underside facing the carrier"});
         }
         return result;
     }

@@ -1,6 +1,7 @@
 #include "pcb_placement_internal.hpp"
 #include "pcb_placement_orientations.hpp"
 #include "schgen/board_decision_policy.hpp"
+#include "schgen/layout_adapter.hpp"
 #include <sstream>
 
 namespace schgen {
@@ -75,8 +76,13 @@ PcbZoneResult pcb_placement::build_zones_for_search(const PcbPlacementInput &in,
         auto bb = footprint_bbox(fp->document, 3);
         g.resolvable[p.ref] = ctx.key(p.footprint);
         g.bbox_of[p.ref] = bb;
+        const bool daughter_low_passive =
+            daughter && p.fact &&
+            (p.fact->part_class == PartClass::resistor || p.fact->part_class == PartClass::capacitor) &&
+            p.fact->height.mm <= layout::constants::daughter_rear_height_limit.value;
         g.side_of[p.ref] =
-            classify_side(p.ref, p.lib_id, bb, decoupling[p.sheet].count(p.ref), in.two_side && !daughter, 12,
+            classify_side(p.ref, p.lib_id, bb, decoupling[p.sheet].count(p.ref),
+                          in.two_side && (!daughter || daughter_low_passive), 12,
                           {"DF40C", "MountingHole", "Mechanical:", "TestPoint", "PinHeader",
                            "PinSocket", "Connector", "Conn_"});
         g.refs_by_sheet[p.sheet].push_back(p.ref);

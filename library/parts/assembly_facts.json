@@ -124,6 +124,23 @@
       "read_utc": "2026-11-22T16:59:19Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C114625", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C114625"]
     },
+    "C11702": {
+      "in_library": true,
+      "class": "basic",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 21279818,
+      "lcsc_stock": 8923800,
+      "msl": null,
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "0402",
+      "mpn": "0402WGF1001TCE",
+      "read_utc": "2026-12-20T09:30:26Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C11702", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C11702"]
+    },
     "C122552": {
       "in_library": true,
       "class": "extended",
@@ -1212,6 +1229,23 @@
       "read_utc": "2026-11-22T17:04:11Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C23346", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C23346"]
     },
+    "C23630": {
+      "in_library": true,
+      "class": "basic",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 2564792,
+      "lcsc_stock": 498150,
+      "msl": "MSL 1",
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "0603",
+      "mpn": "CL10A225KO8NNNC",
+      "read_utc": "2026-12-20T12:00:00Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C23630", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C23630"]
+    },
     "C240854": {
       "in_library": true,
       "class": "extended",
@@ -1229,6 +1263,23 @@
       "read_utc": "2026-11-22T17:04:16Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C240854", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C240854"]
     },
+    "C25104": {
+      "in_library": true,
+      "class": "basic",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 2210149,
+      "lcsc_stock": 1246500,
+      "msl": null,
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "0402",
+      "mpn": "0402WGF3300TCE",
+      "read_utc": "2026-12-20T09:30:29Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C25104", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C25104"]
+    },
     "C25508": {
       "in_library": true,
       "class": "extended",
@@ -1245,6 +1296,40 @@
       "mpn": "4D03WGJ0330T5E",
       "read_utc": "2026-11-22T17:04:21Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C25508", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C25508"]
+    },
+    "C25741": {
+      "in_library": true,
+      "class": "basic",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 11913098,
+      "lcsc_stock": 3673900,
+      "msl": null,
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "0402",
+      "mpn": "0402WGF1003TCE",
+      "read_utc": "2026-12-20T09:30:35Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C25741", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C25741"]
+    },
+    "C25744": {
+      "in_library": true,
+      "class": "basic",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 35721856,
+      "lcsc_stock": 12570200,
+      "msl": null,
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "0402",
+      "mpn": "0402WGF1002TCE",
+      "read_utc": "2026-12-20T09:30:40Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C25744", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C25744"]
     },
     "C25803": {
       "in_library": true,
@@ -1279,6 +1364,23 @@
       "mpn": "0603WAF1002T5E",
       "read_utc": "2026-11-22T17:04:33Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C25804", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C25804"]
+    },
+    "C25900": {
+      "in_library": true,
+      "class": "basic",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 15014453,
+      "lcsc_stock": 6634000,
+      "msl": null,
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "0402",
+      "mpn": "0402WGF4701TCE",
+      "read_utc": "2026-12-20T09:30:45Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C25900", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C25900"]
     },
     "C25961": {
       "in_library": true,
@@ -1450,6 +1552,23 @@
       "read_utc": "2026-11-22T17:05:22Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C3019759", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C3019759"]
     },
+    "C307331": {
+      "in_library": true,
+      "class": "basic",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 23276531,
+      "lcsc_stock": 4045500,
+      "msl": "MSL 1",
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "0402",
+      "mpn": "CL05B104KB54PNC",
+      "read_utc": "2026-12-20T09:30:51Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C307331", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C307331"]
+    },
     "C3168538": {
       "in_library": true,
       "class": "extended",
@@ -1483,6 +1602,23 @@
       "mpn": "0603WAF2202T5E",
       "read_utc": "2026-11-22T17:05:34Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C31850", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C31850"]
+    },
+    "C318878": {
+      "in_library": true,
+      "class": "extended",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 367,
+      "lcsc_stock": 365,
+      "msl": null,
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "SMD,3x2mm",
+      "mpn": "TS-2030-2-C",
+      "read_utc": "2026-12-20T09:30:55Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C318878", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C318878"]
     },
     "C318884": {
       "in_library": true,
@@ -1602,6 +1738,23 @@
       "mpn": "TLV75725PDYDR",
       "read_utc": "2026-11-22T17:06:12Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C35209004", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C35209004"]
+    },
+    "C3646923": {
+      "in_library": true,
+      "class": "extended",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "standard_only",
+      "buyable": true,
+      "jlc_stock": 27479,
+      "lcsc_stock": 27660,
+      "msl": "MSL 3",
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "0201",
+      "mpn": "XL-0201SURC",
+      "read_utc": "2026-12-20T09:31:01Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C3646923", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C3646923"]
     },
     "C37429": {
       "in_library": true,
@@ -1864,6 +2017,23 @@
       "mpn": "CH347T",
       "read_utc": "2026-11-22T17:07:14Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C5122332", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C5122332"]
+    },
+    "C52675907": {
+      "in_library": true,
+      "class": "extended",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 1063,
+      "lcsc_stock": 1060,
+      "msl": null,
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "0201",
+      "mpn": "CT-0201UGC-P4",
+      "read_utc": "2026-12-20T09:31:06Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C52675907", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C52675907"]
     },
     "C531031": {
       "in_library": true,
@@ -2188,6 +2358,23 @@
       "read_utc": "2026-11-22T17:08:24Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C7719", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C7719"]
     },
+    "C77590": {
+      "in_library": true,
+      "class": "extended",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 72983,
+      "lcsc_stock": 64800,
+      "msl": "MSL 1",
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "0402",
+      "mpn": "CC0402JRNPO9BN160",
+      "read_utc": "2026-12-20T09:31:11Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C77590", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C77590"]
+    },
     "C81464": {
       "in_library": true,
       "class": "extended",
@@ -2306,6 +2493,23 @@
       "mpn": "1206B102K202NT",
       "read_utc": "2026-11-22T17:08:58Z",
       "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C9196", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C9196"]
+    },
+    "C962136": {
+      "in_library": true,
+      "class": "extended",
+      "assembly_type": "SMT Assembly",
+      "assembly_mode": "smtWeld",
+      "pcba_type": "economic_and_standard",
+      "buyable": true,
+      "jlc_stock": 226930,
+      "lcsc_stock": 226930,
+      "msl": "MSL 1",
+      "audit_flag": false,
+      "special_fee": 0,
+      "jlc_package": "0603",
+      "mpn": "CL10A106KO8NQNC",
+      "read_utc": "2026-12-20T12:10:00Z",
+      "source_urls": ["https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList", "https://jlcpcb.com/partdetail/x/C962136", "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=C962136"]
     },
     "C962544": {
       "in_library": true,

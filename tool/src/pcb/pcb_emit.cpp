@@ -288,8 +288,6 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
         const auto boxes_overlap = [](const Box4& a, const Box4& b) {
             return a.x1 > b.x0 && a.x0 < b.x1 && a.y1 > b.y0 && a.y0 < b.y1;
         };
-        const std::size_t small_pins = static_cast<std::size_t>(iso_bridge_small_part_pins.value);
-        const int passes = static_cast<int>(iso_bridge_passes.value);
         for (std::size_t ia = 0; ia < iso_parts.size(); ++ia) {
             for (std::size_t ib = ia + 1; ib < iso_parts.size(); ++ib) {
                 const IsoPart& part_a = iso_parts[ia];
@@ -349,10 +347,10 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
                     return cx >= expanded.x0 && cx <= expanded.x1 && cy >= expanded.y0 && cy <= expanded.y1;
                 };
                 std::set<std::string> bridge_comps;
-                for (int pass = 0; pass < passes; ++pass) {
+                for (double pass = 0; pass < iso_bridge_passes.value; ++pass) {
                     bool changed = false;
                     for (const auto& [comp, pads] : non_iso_pads) {
-                        if (pads.empty() || pads.size() > small_pins) continue;
+                        if (pads.empty() || static_cast<double>(pads.size()) > iso_bridge_small_part_pins.value) continue;
                         bool all_in = true;
                         bool has_bridge = false;
                         for (const InstPadBox& pad : pads) {

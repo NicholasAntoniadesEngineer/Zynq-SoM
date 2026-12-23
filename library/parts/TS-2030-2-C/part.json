@@ -1,0 +1,31 @@
+{
+  "schema": "schgen.part/1",
+  "mpn": "TS-2030-2-C",
+  "safe_name": "TS-2030-2-C",
+  "lcsc": "C318878",
+  "description": "TS-2030-2-C (KEY-SMD_L3.0-W2.0-LS3.5)",
+  "manufacturer": "XKB Connection(中国星坤)",
+  "package": "KEY-SMD_L3.0-W2.0-LS3.5",
+  "jlc_class": "Extended Part",
+  "prefix": "SW",
+  "datasheet": "https://www.lcsc.com/datasheet/C318878.pdf",
+  "product_url": "https://lcsc.com/product-detail/Tactile-Switches_XKB-Enterprise-TS-2030-2-C_C318878.html",
+  "lib_id": "TS-2030-2-C:TS-2030-2-C",
+  "footprint": "TS-2030-2-C:TS-2030-2-C",
+  "models_3d": [
+    "TS-2030-2-C.wrl",
+    "TS-2030-2-C.step"
+  ],
+  "pins": [
+    {
+      "num": "2",
+      "name": "2",
+      "etype": "passive"
+    },
+    {
+      "num": "1",
+      "name": "1",
+      "etype": "passive"
+    }
+  ]
+}

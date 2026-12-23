@@ -15,7 +15,7 @@ model: FAIL when rail_current > n_contacts x 0.3 A x 0.8 derate
   +3V3_VCCO33     3.30         3      0.000    0.720   0.00    +0.720  ok  [J2:3]
   +3V3_VCCO34     3.30         2      0.000    0.480   0.00    +0.480  ok  [J3:2]
   +3V3_VCCO35     3.30         3      0.000    0.720   0.00    +0.720  ok  [J3:3]
-  USB_VBUS           ?         1      0.000    0.240   0.00    +0.240  ok  [J1:1]
+  +USB_VBUS       5.00         1      0.000    0.240   0.00    +0.240  ok  [J1:1]
 
 findings (8):
   + +1V8: 3 DF40 contact(s) assigned but no SoM-side draw declared on the som_j* sheets — capacity proven, load unbooked (no ampacity risk until a draw is declared)
@@ -25,7 +25,7 @@ findings (8):
   + +3V3_VCCO33: 3 DF40 contact(s) assigned but no SoM-side draw declared on the som_j* sheets — capacity proven, load unbooked (no ampacity risk until a draw is declared)
   + +3V3_VCCO34: 2 DF40 contact(s) assigned but no SoM-side draw declared on the som_j* sheets — capacity proven, load unbooked (no ampacity risk until a draw is declared)
   + +3V3_VCCO35: 3 DF40 contact(s) assigned but no SoM-side draw declared on the som_j* sheets — capacity proven, load unbooked (no ampacity risk until a draw is declared)
-  + USB_VBUS: 1 DF40 contact(s) assigned but no SoM-side draw declared on the som_j* sheets — capacity proven, load unbooked (no ampacity risk until a draw is declared)
+  + +USB_VBUS: 1 DF40 contact(s) assigned but no SoM-side draw declared on the som_j* sheets — capacity proven, load unbooked (no ampacity risk until a draw is declared)
 
 errors: none
 

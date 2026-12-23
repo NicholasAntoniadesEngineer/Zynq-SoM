@@ -475,6 +475,26 @@
         "pattern": "+5V_SOM"
       },
       {
+        "netclass": "POWER",
+        "pattern": "+USBC_VBUS"
+      },
+      {
+        "netclass": "POWER",
+        "pattern": "+USB_VBUS"
+      },
+      {
+        "netclass": "POWER",
+        "pattern": "+VIN"
+      },
+      {
+        "netclass": "DP90_USB",
+        "pattern": "/stm32_usb_port/USBC_DM_CONN"
+      },
+      {
+        "netclass": "DP90_USB",
+        "pattern": "/stm32_usb_port/USBC_DP_CONN"
+      },
+      {
         "netclass": "DP100_DIFF",
         "pattern": "ETH_PHY_MDI0_N"
       },

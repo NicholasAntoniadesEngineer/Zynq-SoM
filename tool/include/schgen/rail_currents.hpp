@@ -16,6 +16,8 @@ struct RailPinCurrents {
     std::string report;
 };
 
-RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, const PowerCheckResult& power, const SheetIndex& index, const std::string& ground);
+using PinNameMap = std::map<std::string, std::map<std::string, std::string>>;
+
+RailPinCurrents rail_pin_currents(const std::vector<PcbCheckInstance>& parts, const PowerCheckResult& power, const SheetIndex& index, const std::string& ground, const PinNameMap* pin_names = nullptr);
 
 }

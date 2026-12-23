@@ -552,6 +552,22 @@ std::map<std::string, FloorplanSheetEdge> floorplan_sheet_edges(const FloorplanI
             out.emplace(sc.name,std::move(row)); continue;
         }
         if (!(connector || reserved) || spec.interior.count(sc.name)) continue;
+        if (in.project.daughter_mode) {
+            std::set<std::string> occupied;
+            for (const auto& [jack, edge] : j_edges) {
+                (void)jack;
+                occupied.insert(edge);
+            }
+            for (const auto& e : board_edges)
+                if (!occupied.count(e)) row.candidates.push_back(e);
+            if (!row.candidates.empty()) {
+                const auto choice=in.edge_choice.find(sc.name);
+                const std::size_t pick=choice==in.edge_choice.end() ? 0 : choice->second%row.candidates.size();
+                row.edge=row.candidates[pick];
+                out.emplace(sc.name,std::move(row));
+                continue;
+            }
+        }
         auto ranked=aff[sc.name];
         std::stable_sort(ranked.begin(),ranked.end(),[](const auto& a,const auto& b){
             return a.second!=b.second ? a.second>b.second : a.first<b.first;});

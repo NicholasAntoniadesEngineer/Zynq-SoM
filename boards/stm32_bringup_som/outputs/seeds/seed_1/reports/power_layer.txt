@@ -13,51 +13,86 @@ POWER SEEDS: kept power seed 0, the first of the 4 asked for whose plane is wide
   constant press_spread = 1.500: a power seed above 0 draws the growth of the sharing charge between the reference growth divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from four thirds to three, every draw still growing the charge each round
   constant pinch_spread = 4.000: a power seed above 0 draws how much dearer a tight cell is between the reference ratio divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from two, where a rail squeezes through a tight place unless the wide way is under twice as long, to thirty-two, where it goes round almost any tight place
 power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready
-0 | 2.000 | 8.000 | 0.000 | wide enough everywhere | none | ready (kept)
-POWER LAYER In3.Cu: 2 rails in 2 regions over 3839.1 mm2 (91.5% of the board)
-  54 of 54 rail pins over their own copper; cells two rails wanted, round by round: 0
+0 | 2.000 | 8.000 | 0.000 | wide enough everywhere | laid | ready (kept)
+PLANNED RAIL COPPER: the tracks and vias of the rails off the power layer, with their sense tracks, then the sense tracks of every other net, each taken on its own track to the pad it senses at, laid by the router on the planned board of the kept power seed with its pours and pin drops in place, before any other net, the rails needing the widest track first, each track as wide as its current needs; the router keeps this copper as it is, and the route check finds no fault in it, open nets aside, that the bare planned board does not have
+  +USBC_VBUS: 1 of 1 sense tracks, its other connections left to the router, 2.2 mm of track, 0 vias
+  +USB_VBUS: 1 of 1 sense tracks, its other connections left to the router, 2.2 mm of track, 0 vias
+  +VIN: 3 of 3 sense tracks, its other connections left to the router, 29.8 mm of track, 0 vias
+  +5V_SOM: 1 of 1 sense tracks, its other connections left to the router, 21.5 mm of track, 0 vias
+POWER LAYER In3.Cu: 3 rails in 3 regions over 1932.1 mm2 (92.0% of the board)
+  53 of 66 rail pins over their own copper; cells two rails wanted, round by round: 286 68 46 46 80 46 56 12 0
   each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, against the width its current needs
-  +5V_SOM: 1600.3 mm2 in 1 regions, 21 of 21 pins over its copper; up to 0.625 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
-  +3V3_SC: 2238.8 mm2 in 1 regions, 33 of 33 pins over its copper; up to 0.152 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +VIN: 137.9 mm2 in 1 regions, 4 of 12 pins over its copper; up to 0.159 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: D2001.2 Q6001.3 Q6003.3 R2001.1 TP6002.1; copper kept clear of the sense pins: U6001.4 U6002.4 U6003.4
+  +5V_SOM: 376.3 mm2 in 1 regions, 20 of 21 pins over its copper; up to 0.629 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U6003.6
+  +3V3_SC: 1417.9 mm2 in 1 regions, 29 of 33 pins over its copper; up to 0.151 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C1002.1 C1003.1 TP1001.1 U1001.5
 ROUTE READINESS OF THE KEPT POWER SEED, with its pours, pin drops and rail copper in place: ROUTE READY: PASS
-RAIL PIN CURRENTS, from the power tree (147 pins)
+RAIL PIN CURRENTS, from the power tree (170 pins)
   +1V8, 0.002 A in all
     draws 0.002 A: sheet stm32_rail_sense, shared equally by 2 pads of 2 parts
-    feeds 0.002 A: J6001 (the one connector on a rail no regulator feeds), over 3 pads
+    feeds 0.002 A: J9001 (the one connector on a rail no regulator feeds), over 3 pads
   +3V3, 0.005 A in all
     draws 0.005 A: sheet stm32_rail_sense, shared equally by 2 pads of 2 parts
-    feeds 0.005 A: J6001 (the one connector on a rail no regulator feeds), over 4 pads
-  +3V3_SC, 0.152 A in all
-    feeds 0.152 A: U2001 (regulator output), over 1 pads
-    draws 0.015 A: sheet stm32_debug_io, shared equally by 7 pads of 6 parts
+    feeds 0.005 A: J9001 (the one connector on a rail no regulator feeds), over 4 pads
+  +3V3_SC, 0.151 A in all
+    feeds 0.151 A: U1001 (regulator output), over 1 pads
+    draws 0.001 A: sheet stm32_buttons, shared equally by 2 pads of 2 parts
+    draws 0.013 A: sheet stm32_debug_io, shared equally by 4 pads of 4 parts
     draws 0.135 A: sheet stm32_h7_mcu, shared equally by 16 pads of 1 parts
     draws 0.002 A: sheet stm32_power_load, shared equally by 1 pads of 1 parts
-    reconciled feeder quantization drift: 0.152 A -> 0.152 A
+    reconciled feeder quantization drift: 0.151 A -> 0.151 A
   +3V3_SC_EXT, 0.000 A in all
   +3V3_VCCO13, 0.001 A in all
     draws 0.001 A: sheet stm32_rail_sense, shared equally by 1 pads of 1 parts
-    feeds 0.001 A: J7002 (the one connector on a rail no regulator feeds), over 3 pads
+    feeds 0.001 A: J10002 (the one connector on a rail no regulator feeds), over 3 pads
   +3V3_VCCO33, 0.001 A in all
     draws 0.001 A: sheet stm32_rail_sense, shared equally by 1 pads of 1 parts
-    feeds 0.001 A: J7002 (the one connector on a rail no regulator feeds), over 3 pads
+    feeds 0.001 A: J10002 (the one connector on a rail no regulator feeds), over 3 pads
   +3V3_VCCO34, 0.001 A in all
     draws 0.001 A: sheet stm32_rail_sense, shared equally by 1 pads of 1 parts
-    feeds 0.001 A: J8003 (the one connector on a rail no regulator feeds), over 2 pads
+    feeds 0.001 A: J11003 (the one connector on a rail no regulator feeds), over 2 pads
   +3V3_VCCO35, 0.001 A in all
     draws 0.001 A: sheet stm32_rail_sense, shared equally by 1 pads of 1 parts
-    feeds 0.001 A: J8003 (the one connector on a rail no regulator feeds), over 3 pads
-  +5V_SOM, 2.475 A in all
-    draws 0.152 A: U2001 (regulator input), over 1 pads
-    draws 1.850 A: sheet som_j1, shared equally by 14 pads of 1 parts
-    draws 0.470 A: sheet stm32_power_load, shared equally by 2 pads of 2 parts
+    feeds 0.001 A: J11003 (the one connector on a rail no regulator feeds), over 3 pads
+  +VIN, 0.159 A in all
+    draws 0.151 A: U1001 (regulator input), over 1 pads
+    feeds 0.159 A: Q6001 (series element from +USBC_VBUS), over 1 pads
+    feeds 0.159 A: Q6002 (series element from +USB_VBUS), over 1 pads
+    feeds 0.159 A: Q6003 (series element from +5V_SOM), over 1 pads
+    draws 0.005 A: sheet stm32_power_load, shared equally by 1 pads of 1 parts
     draws 0.003 A: sheet stm32_rail_sense, shared equally by 2 pads of 2 parts
-    feeds 2.475 A: J6001 (the one connector on a rail no regulator feeds), over 14 pads
-    reconciled feeder quantization drift: 2.475 A -> 2.475 A
+  +5V_SOM, 2.480 A in all
+    draws 0.159 A: Q6003 (series element to +VIN), over 1 pads
+    draws 1.850 A: sheet som_j1, shared equally by 14 pads of 1 parts
+    draws 0.470 A: sheet stm32_power_load, shared equally by 1 pads of 1 parts
+    draws 0.001 A: sheet stm32_power_or, shared equally by 2 pads of 1 parts
+    feeds 2.480 A: J9001 (the one connector on a rail no regulator feeds), over 14 pads
+    reconciled feeder quantization drift: 2.480 A -> 2.480 A
+  +USBC_VBUS, 0.161 A in all
+    draws 0.159 A: Q6001 (series element to +VIN), over 1 pads
+    draws 0.001 A: sheet stm32_power_or, shared equally by 2 pads of 1 parts
+    draws 0.001 A: sheet stm32_usb_port, shared equally by 3 pads of 2 parts
+    feeds 0.161 A: J5001 (the one connector on a rail no regulator feeds), over 2 pads
+    reconciled feeder quantization drift: 0.161 A -> 0.161 A
+  +USB_VBUS, 0.160 A in all
+    draws 0.159 A: Q6002 (series element to +VIN), over 1 pads
+    draws 0.001 A: sheet stm32_power_or, shared equally by 2 pads of 1 parts
+    feeds 0.160 A: J9001 (the one connector on a rail no regulator feeds), over 1 pads
   GND, the return of every part: what a part draws from its rails, less what it feeds, comes back through its pads on GND
-    returns 0.002 A: J5001, over 3 pads
-    returns 0.632 A: J6001, over 20 pads
-    returns 0.002 A: J7002, over 22 pads
-    returns 0.002 A: J8003, over 21 pads
-    returns 0.000 A: U2001, over 1 pads
-    returns 0.135 A: U4001, over 10 pads
+    returns 0.002 A: J10002, over 22 pads
+    returns 0.002 A: J11003, over 21 pads
+    returns 0.160 A: J5001, over 6 pads
+    returns 0.003 A: J7001, over 1 pads
+    returns 0.797 A: J9001, over 20 pads
+    returns 0.000 A: U1001, over 1 pads
+    returns 0.135 A: U3001, over 10 pads
+    returns 0.000 A: U5001, over 1 pads
+    returns 0.001 A: U6001, over 1 pads
+    returns 0.001 A: U6002, over 1 pads
+    returns 0.001 A: U6003, over 1 pads
   sense pins: a part with a pin on each side of a series element measures across it, and each such pin is taken to the element's own pad
+    U6001.6 senses +USBC_VBUS at Q6001.2
+    U6001.4 senses +VIN at Q6001.3
+    U6002.6 senses +USB_VBUS at Q6002.2
+    U6002.4 senses +VIN at Q6002.3
+    U6003.6 senses +5V_SOM at Q6003.2
+    U6003.4 senses +VIN at Q6003.3
