@@ -109,7 +109,9 @@ SchematicPlacement Engine::_stack_columns_template() {
         auto cur_net = ch->root;
         for (const auto& leg : ch->legs) {
             const auto near = leg.a == cur_net ? leg.a : leg.b;
-            const auto far = _vertical_2pin(leg.ref, x, cur.second, near, true);
+            const auto far_net = leg.a == cur_net ? leg.b : leg.a;
+            const bool mid_right = !rail(net(far_net)) && (net(far_net).net_class == "port" || !get(ch->hangs, far_net).empty());
+            const auto far = _vertical_2pin(leg.ref, x, cur.second, near, true, mid_right ? "left" : "right");
             cur = far.first; cur_net = far.second; _chain_mid_features(*ch, cur_net, cur);
         }
         if (rail(net(cur_net))) {

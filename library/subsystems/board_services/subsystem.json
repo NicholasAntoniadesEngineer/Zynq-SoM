@@ -11,23 +11,23 @@
       "ref": "C1",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {"ref": "U2", "part": "RV-3028-C7-32.768kHz-1ppm-TA-QC"},
     {
       "ref": "R1",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
     {
       "ref": "C2",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {"ref": "BT1", "part": "KH-CR1220-2"},
     {"ref": "J1", "symbol": "Connector_Generic:Conn_01x03", "value": "Header_1x03_2.54mm", "footprint": "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical", "fields": {"LCSC": "C49257"}},
@@ -35,23 +35,23 @@
       "ref": "R3",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
     {"ref": "U3", "part": "TPS3823-33DBVR"},
     {
       "ref": "C3",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {
       "ref": "R2",
       "symbol": "Device:R",
       "value": "1k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C21190"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C11702"}
     }
   ],
   "nets": [

@@ -12,8 +12,8 @@
       "ref": "C1",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "R1",

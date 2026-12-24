@@ -1,0 +1,12 @@
+MICROSCOPIC DFM AUDIT: FAIL
+  inspected: vias=486 pads=895 segments=1590
+  mask_dam_slivers=0 clean_vip=139 shallow_vip=0 pad_straddles=0
+  acute_angles=2 zero_len_segments=0 micro_stubs=0
+  silk_over_via=0 silk_over_pad=0 silk_over_edge=0 refdes_overlaps=0
+  hs_return_via_far=1 cap_gnd_via_far=0
+  annular_ring_fails=0 hole_to_hole_fails=0
+  ERRORS (2):
+    ERROR: acute copper angle (88.4 deg) on F.Cu net=+VIN @99.120,39.977
+    ERROR: acute copper angle (88.0 deg) on F.Cu net=Net-(U4002-CBOOT) @125.435,69.570
+  WARNINGS (1):
+    WARN: signal layer-transition via(ZYNQ_PS_UART0_CTS_N) @76.250,102.100 nearest GND return=2.130mm > 2.000mm

@@ -1,0 +1,33 @@
+ROUTE READY verdict reached when the power plan accepted this exact board text, with this project and route setup; the board was not judged again
+ROUTE READY: what can be known of the planned, unrouted board before it is routed; A and B fail the board, C and D are figures
+A. differential pairs whose two pins in a row of crowded pins are not neighbours: 9, of which 0 fail the board, being in different rows or with more than 1 pin between them, so the pair cannot leave the part coupled
+  ZYNQ_HDMI_TX_TMDS_2_P / ZYNQ_HDMI_TX_TMDS_2_N on J14001: pins 1 and 3, 1.000 mm apart, 1 pins between them in their row; reported and not failed, the router lays a pair across this many pins
+  ZYNQ_HDMI_TX_TMDS_1_P / ZYNQ_HDMI_TX_TMDS_1_N on J14001: pins 4 and 6, 1.000 mm apart, 1 pins between them in their row; reported and not failed, the router lays a pair across this many pins
+  ZYNQ_HDMI_TX_TMDS_0_P / ZYNQ_HDMI_TX_TMDS_0_N on J14001: pins 7 and 9, 1.000 mm apart, 1 pins between them in their row; reported and not failed, the router lays a pair across this many pins
+  ZYNQ_HDMI_TX_TMDS_CLK_P / ZYNQ_HDMI_TX_TMDS_CLK_N on J14001: pins 10 and 12, 1.000 mm apart, 1 pins between them in their row; reported and not failed, the router lays a pair across this many pins
+  FMC_LA09_P / FMC_LA09_N on J24001: pins 80 and 84, 0.800 mm apart, 1 pins between them in their row; reported and not failed, the router lays a pair across this many pins
+  HDMI_RX_D2_P / HDMI_RX_D2_N on J12001: pins 1 and 3, 1.000 mm apart, 1 pins between them in their row; reported and not failed, the router lays a pair across this many pins
+  HDMI_RX_D1_P / HDMI_RX_D1_N on J12001: pins 4 and 6, 1.000 mm apart, 1 pins between them in their row; reported and not failed, the router lays a pair across this many pins
+  HDMI_RX_D0_P / HDMI_RX_D0_N on J12001: pins 7 and 9, 1.000 mm apart, 1 pins between them in their row; reported and not failed, the router lays a pair across this many pins
+  HDMI_RX_CLK_P / HDMI_RX_CLK_N on J12001: pins 10 and 12, 1.000 mm apart, 1 pins between them in their row; reported and not failed, the router lays a pair across this many pins
+B. pin groups the router must join that have no way out at the narrowest track to another pad of their net (or, on a plane net, to a via to the plane), searched with no lane closed once the exit stubs and coupled pairs are laid, as the router has them before it lays any other net: 0 of 1691 searched in 10.9 s
+  pin groups with a way out only across the exit lane the router keeps in front of another pin's stub until that pin is routed (lanes of coupled pairs open), reported and not failed: 6
+    J25002.62 on IO_L7_P_13; met track planned track on +5V, track of the router on IO_L7_N_13, track of the router on IO_L8_N_13, track of the router on HDMI_RX_D2_P, track of the router on ZYNQ_HDMI_TX_TMDS_0_P, track of the router on ZYNQ_HDMI_TX_TMDS_CLK_P
+    J25002.60 on IO_L8_N_13; met track planned track on +5V, track of the router on IO_L7_P_13, track of the router on IO_L8_P_13, track of the router on HDMI_RX_D2_P, track of the router on ZYNQ_HDMI_TX_TMDS_0_P, track of the router on ZYNQ_HDMI_TX_TMDS_CLK_P
+    J25002.52 on ZYNQ_HDMI_TX_SDA; met track planned track on +5V, track of the router on ZYNQ_HDMI_TX_HPD, track of the router on IO_L9_DQS_P_13, track of the router on HDMI_RX_D2_P, track of the router on ZYNQ_HDMI_TX_TMDS_0_N, track of the router on ZYNQ_HDMI_TX_TMDS_0_P
+    J25002.70 on ZYNQ_HDMI_TX_TMDS_1_P; met track planned track on +5V, track of the router on HDMI_RX_D2_P, track of the router on IO_L7_N_13, track of the router on HDMI_RX_D0_P, track of the router on HDMI_RX_D0_N, pad C3003.1 on +3V3_AUX
+    J25002.74 on ZYNQ_HDMI_TX_TMDS_2_N; met track planned track on +5V, track of the router on HDMI_RX_D2_P, track of the router on IO_L7_N_13, track of the router on HDMI_RX_D0_P, track of the router on HDMI_RX_D0_N, pad C3003.1 on +3V3_AUX
+    J25002.72 on ZYNQ_HDMI_TX_TMDS_2_P; met track planned track on +5V, track of the router on HDMI_RX_D2_P, track of the router on IO_L7_N_13, track of the router on HDMI_RX_D0_P, track of the router on HDMI_RX_D0_N, pad C3003.1 on +3V3_AUX
+  not settled within the search budget either way: 0
+C. pairs coupled by the pairs stage alone: 30 of 41 in 751.6 s; global plan overuse left 563.9 track widths and via sites; most crowded cells: B.Cu at 167.1, 120.8 (9.4 over), B.Cu at 170.7, 123.2 (7.8 over), F.Cu at 105.9, 130.3 (6.2 over), F.Cu at 60.3, 145.9 (6.1 over), B.Cu at 161.1, 99.2 (6.0 over), B.Cu at 162.3, 100.3 (6.0 over), F.Cu at 145.5, 81.2 (5.8 over), B.Cu at 167.1, 119.5 (5.0 over), F.Cu at 104.7, 52.4 (4.8 over), F.Cu at 144.3, 82.3 (4.5 over), F.Cu at 186.3, 113.5 (4.5 over), B.Cu at 162.3, 106.3 (4.5 over)
+D. nets off their plane with stated current: each branch of the shortest tree between their current-carrying pins, times the track the current through that branch needs on outer copper (IPC-2221; the current through a branch is the sum of the pin currents on one side of it), against the 17794.000 mm2 of the board's bounding box: 19 nets, 31.365 mm2 in all, 0.18 % of the board
+  +3V3_CAM: 0.304 A, 0.058 mm widest track, 130.680 mm between 5 pins, 6.358 mm2 charged branch by branch, 0.04 % of the board
+  Net-(U20001-SW): 2.864 A, 1.282 mm widest track, 3.950 mm between 2 pins, 5.066 mm2 charged branch by branch, 0.03 % of the board
+  +5V_LCD: 0.453 A, 0.101 mm widest track, 84.587 mm between 4 pins, 4.641 mm2 charged branch by branch, 0.03 % of the board
+  Net-(U20002-SW): 2.245 A, 0.916 mm widest track, 3.950 mm between 2 pins, 3.620 mm2 charged branch by branch, 0.02 % of the board
+  Net-(U22004-SW): 1.854 A, 0.704 mm widest track, 3.950 mm between 2 pins, 2.780 mm2 charged branch by branch, 0.02 % of the board
+  +2V5_VADJ: 0.400 A, 0.085 mm widest track, 34.684 mm between 5 pins, 2.604 mm2 charged branch by branch, 0.01 % of the board
+  Net-(D15001-A): 1.500 A, 0.525 mm widest track, 4.709 mm between 2 pins, 2.474 mm2 charged branch by branch, 0.01 % of the board
+  +3V3_PMOD: 0.204 A, 0.034 mm widest track, 63.539 mm between 6 pins, 1.504 mm2 charged branch by branch, 0.01 % of the board
+ROUTE READY: PASS
+

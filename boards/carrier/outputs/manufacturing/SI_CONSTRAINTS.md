@@ -7,7 +7,7 @@ Source of targets: `carrier/research/si_spec.json` (researched, standard-cited);
 
 ## Stackup
 
-JLCPCB JLC08161H-3313, 8-layer 1.6 mm (Sig / GND / Sig / PWR / PWR / Sig / GND / Sig). Diff-pair trace geometry (width/gap) per class lives in the `.kicad_pro` net_settings + `.kicad_dru`: 90R = 0.1455/0.2032 mm, 100R = 0.1148/0.2032 mm (field solve on JLCPCB's published calculation parameters, checked against its calculator on JLC04161H-7628).
+JLCPCB JLC10161H-2116, 10-layer 1.6 mm (Sig / GND / Sig / Sig / PWR / GND / Sig / Sig / GND / Sig). Diff-pair trace geometry (width/gap) per class lives in the `.kicad_pro` net_settings + `.kicad_dru`: 90R = 0.1838/0.2032 mm, 100R = 0.1458/0.2032 mm (field solve on JLCPCB's published calculation parameters; the 4.5 mil pressed outer 2116 thickness is inferred from the 1 mil outer reduction JLCPCB publishes for 7628 and 3313, not published itself; confirm against the fabricator's calculator before release).
 
 ## Differential pairs
 

@@ -2339,7 +2339,7 @@
 		)
 		(property
 			"Footprint"
-			"Capacitor_SMD:C_0805_2012Metric"
+			"Capacitor_SMD:C_0603_1608Metric"
 			(at 45.72 114.3 0)
 			(effects
 				(font
@@ -2361,7 +2361,7 @@
 		)
 		(property
 			"LCSC"
-			"C15850"
+			"C962136"
 			(at 45.72 114.3 0)
 			(effects
 				(font

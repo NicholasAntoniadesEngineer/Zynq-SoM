@@ -10,22 +10,22 @@
       "ref": "D1",
       "symbol": "Device:LED",
       "value": "red",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
-      "fields": {"LCSC": "C2286"}
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {"LCSC": "C3646923"}
     },
     {
       "ref": "R1",
       "symbol": "Device:R",
       "value": "1k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C21190"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C11702"}
     },
     {
       "ref": "D2",
       "symbol": "Device:LED",
       "value": "green",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
-      "fields": {"LCSC": "C12624"}
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {"LCSC": "C52675907"}
     },
     {
       "ref": "R2",
@@ -66,40 +66,40 @@
       "ref": "C1",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
-    {"ref": "SW1", "part": "TS-1187A-B-A-B", "value": "USER"},
+    {"ref": "SW1", "part": "TS-2030-2-C", "value": "USER"},
     {
       "ref": "R5",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
-    {"ref": "SW2", "part": "TS-1187A-B-A-B", "value": "USER"},
+    {"ref": "SW2", "part": "TS-2030-2-C", "value": "USER"},
     {
       "ref": "R6",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
-    {"ref": "SW3", "part": "TS-1187A-B-A-B", "value": "USER"},
+    {"ref": "SW3", "part": "TS-2030-2-C", "value": "USER"},
     {
       "ref": "R7",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
-    {"ref": "SW4", "part": "TS-1187A-B-A-B", "value": "USER"},
+    {"ref": "SW4", "part": "TS-2030-2-C", "value": "USER"},
     {
       "ref": "R8",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     }
   ],
   "nets": [
@@ -145,12 +145,12 @@
     },
     {
       "name": "GND",
-      "pins": ["C1.2", "SW1.3", "SW1.4", "SW2.3", "SW2.4", "SW3.3", "SW3.4", "SW4.3", "SW4.4"]
+      "pins": ["C1.2", "SW1.2", "SW2.2", "SW3.2", "SW4.2"]
     },
     {
       "name": "IO_L15_P_13",
       "class": "port",
-      "pins": ["SW1.1", "SW1.2", "R5.2"]
+      "pins": ["SW1.1", "R5.2"]
     },
     {
       "name": "+3V3",
@@ -159,17 +159,17 @@
     {
       "name": "IO_L19_P_13",
       "class": "port",
-      "pins": ["SW2.1", "SW2.2", "R6.2"]
+      "pins": ["SW2.1", "R6.2"]
     },
     {
       "name": "IO_L21_P_13",
       "class": "port",
-      "pins": ["SW3.1", "SW3.2", "R7.2"]
+      "pins": ["SW3.1", "R7.2"]
     },
     {
       "name": "IO_L22_P_13",
       "class": "port",
-      "pins": ["SW4.1", "SW4.2", "R8.2"]
+      "pins": ["SW4.1", "R8.2"]
     }
   ],
   "unconnected": [],

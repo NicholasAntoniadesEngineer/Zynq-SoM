@@ -843,14 +843,39 @@ void Placer::edge_seat() {
         if (!b)
             continue;
         auto p = pos.at(r);
-        if (edge == "N")
+        std::optional<Box4> body;
+        if (ctx.in.floorplan.project.daughter_mode && mod(r)->body) {
+            const Box4 &raw = *mod(r)->body;
+            const double ang = rot(r);
+            const std::array<std::pair<double, double>, 4> corners{
+                turn_point(raw.x0, raw.y0, ang), turn_point(raw.x1, raw.y0, ang),
+                turn_point(raw.x1, raw.y1, ang), turn_point(raw.x0, raw.y1, ang)};
+            Box4 rotated{corners[0].first, corners[0].second, corners[0].first, corners[0].second};
+            for (const auto &[cx, cy] : corners) {
+                rotated.x0 = std::min(rotated.x0, cx);
+                rotated.y0 = std::min(rotated.y0, cy);
+                rotated.x1 = std::max(rotated.x1, cx);
+                rotated.y1 = std::max(rotated.y1, cy);
+            }
+            body = rotated;
+        }
+        if (edge == "N") {
             p.second = .4 - b->y0;
-        else if (edge == "S")
+            if (body)
+                p.second = std::max(p.second, -body->y0);
+        } else if (edge == "S") {
             p.second = height - .4 - b->y1;
-        else if (edge == "W")
+            if (body)
+                p.second = std::min(p.second, height - body->y1);
+        } else if (edge == "W") {
             p.first = .4 - b->x0;
-        else if (edge == "E")
+            if (body)
+                p.first = std::max(p.first, -body->x0);
+        } else if (edge == "E") {
             p.first = width - .4 - b->x1;
+            if (body)
+                p.first = std::min(p.first, width - body->x1);
+        }
         pos[r] = {placement_edge_seat_precision4dp(p.first, &ctx.quantization), placement_edge_seat_precision4dp(p.second, &ctx.quantization)};
         grid_placed.insert(r);
     }

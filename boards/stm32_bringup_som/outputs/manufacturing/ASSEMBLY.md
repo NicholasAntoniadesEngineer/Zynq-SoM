@@ -1,6 +1,6 @@
 # Assembly order — stm32_bringup_som
 
-Board 50 x 42 mm. 113 placed parts (77 top / 36 bottom); 3 fiducials are bare-copper marks, excluded from every phase and step.
+Board 50 x 42 mm. 113 placed parts (76 top / 37 bottom); 3 fiducials are bare-copper marks, excluded from every phase and step.
 Section A is the staged hand-assembly + bring-up order; section B is the PCBA process order. Every part appears in exactly one phase and exactly one step.
 
 ## A. Incremental bring-up order
@@ -65,7 +65,7 @@ Section A is the staged hand-assembly + bring-up order; section B is the PCBA pr
 
 ![phase 5](../renders/assembly/phase_05_stm32_power_load.png)
 
-14 parts (13 top / 1 bottom)
+14 parts (12 top / 2 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -90,7 +90,7 @@ CHECKPOINT: verify +3V3_SC at TP1001
 
 ![phase 6](../renders/assembly/phase_06_stm32_rail_sense.png)
 
-33 parts (13 top / 20 bottom)
+33 parts (11 top / 22 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -166,7 +166,7 @@ CHECKPOINT: verify +VIN at TP6002
 
 ![phase 9](../renders/assembly/phase_09_stm32_debug_io.png)
 
-27 parts (23 top / 4 bottom)
+27 parts (25 top / 2 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -244,7 +244,7 @@ CHECKPOINT: verify +VIN at TP6002
 
 ![step 1](../renders/assembly/step_1_bottom_smd.png)
 
-33 parts (0 top / 33 bottom)
+34 parts (0 top / 34 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -257,15 +257,15 @@ CHECKPOINT: verify +VIN at TP6002
 | C2007 | 100n | C_0402_1005Metric | stm32_rail_sense |
 | C3005 | 10u | C_0603_1608Metric | stm32_h7_mcu |
 | C5001 | 10u | C_0603_1608Metric | stm32_usb_port |
-| C6004 | 100n | C_0402_1005Metric | stm32_power_or |
+| C6003 | 100n | C_0402_1005Metric | stm32_power_or |
 | C6005 | 100n | C_0402_1005Metric | stm32_power_or |
-| C7022 | 100n | C_0402_1005Metric | stm32_debug_io |
-| C7024 | 100n | C_0402_1005Metric | stm32_debug_io |
 | C8023 | 100n | C_0402_1005Metric | stm32_buttons |
+| R1002 | 1k | R_0402_1005Metric | stm32_power_load |
 | R1004 | 10R | R_0603_1608Metric | stm32_power_load |
 | R2001 | 10k | R_0402_1005Metric | stm32_rail_sense |
 | R2002 | 10k | R_0402_1005Metric | stm32_rail_sense |
 | R2003 | 10k | R_0402_1005Metric | stm32_rail_sense |
+| R2004 | 10k | R_0402_1005Metric | stm32_rail_sense |
 | R2005 | 10k | R_0402_1005Metric | stm32_rail_sense |
 | R2006 | 10k | R_0402_1005Metric | stm32_rail_sense |
 | R2007 | 10k | R_0402_1005Metric | stm32_rail_sense |
@@ -276,6 +276,7 @@ CHECKPOINT: verify +VIN at TP6002
 | R2012 | 10k | R_0402_1005Metric | stm32_rail_sense |
 | R2013 | 10k | R_0402_1005Metric | stm32_rail_sense |
 | R2014 | 10k | R_0402_1005Metric | stm32_rail_sense |
+| R2017 | 330R | R_0402_1005Metric | stm32_rail_sense |
 | R5001 | 5.1k | R_0603_1608Metric | stm32_usb_port |
 | R7007 | 4k7 | R_0402_1005Metric | stm32_debug_io |
 | R7008 | 4k7 | R_0402_1005Metric | stm32_debug_io |
@@ -286,7 +287,7 @@ CHECKPOINT: verify +VIN at TP6002
 
 ![step 2](../renders/assembly/step_2_top_smd.png)
 
-74 parts (74 top / 0 bottom)
+73 parts (73 top / 0 bottom)
 
 | ref | value | package | sheet |
 |---|---|---|---|
@@ -303,8 +304,10 @@ CHECKPOINT: verify +VIN at TP6002
 | C4021 | 16p | C_0402_1005Metric | stm32_h7_clock |
 | C6001 | 100n | C_0402_1005Metric | stm32_power_or |
 | C6002 | 100n | C_0402_1005Metric | stm32_power_or |
-| C6003 | 100n | C_0402_1005Metric | stm32_power_or |
+| C6004 | 100n | C_0402_1005Metric | stm32_power_or |
 | C6006 | 100n | C_0402_1005Metric | stm32_power_or |
+| C7022 | 100n | C_0402_1005Metric | stm32_debug_io |
+| C7024 | 100n | C_0402_1005Metric | stm32_debug_io |
 | D1001 | green | LED_0201_0603Metric | stm32_power_load |
 | D2001 | green | LED_0201_0603Metric | stm32_rail_sense |
 | D2002 | green | LED_0201_0603Metric | stm32_rail_sense |
@@ -320,12 +323,9 @@ CHECKPOINT: verify +VIN at TP6002
 | Q6002 | Si2318CDS-T1-GE3 | Si2318CDS-T1-GE3 | stm32_power_or |
 | Q6003 | Si2318CDS-T1-GE3 | Si2318CDS-T1-GE3 | stm32_power_or |
 | R1001 | 100k | R_0402_1005Metric | stm32_power_load |
-| R1002 | 1k | R_0402_1005Metric | stm32_power_load |
 | R1003 | 100k | R_0402_1005Metric | stm32_power_load |
-| R2004 | 10k | R_0402_1005Metric | stm32_rail_sense |
 | R2015 | 1k | R_0402_1005Metric | stm32_rail_sense |
 | R2016 | 330R | R_0402_1005Metric | stm32_rail_sense |
-| R2017 | 330R | R_0402_1005Metric | stm32_rail_sense |
 | R5002 | 5.1k | R_0603_1608Metric | stm32_usb_port |
 | R7001 | 10k | R_0402_1005Metric | stm32_debug_io |
 | R7003 | 330R | R_0402_1005Metric | stm32_debug_io |

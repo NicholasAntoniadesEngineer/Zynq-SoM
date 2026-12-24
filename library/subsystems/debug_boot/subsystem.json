@@ -9,20 +9,20 @@
     {"ref": "J1", "part": "878311420"},
     {"ref": "J2", "part": "HX_JN1.27-2x5_TP_H4.9", "value": "HX_JN1.27-2x5"},
     {"ref": "SW1", "part": "DSHP04TSGER", "value": "DIP-4"},
-    {"ref": "SW2", "part": "TS-1187A-B-A-B", "value": "RESET"},
+    {"ref": "SW2", "part": "TS-2030-2-C", "value": "RESET"},
     {
       "ref": "R1",
       "symbol": "Device:R",
       "value": "4k7",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23162"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25900"}
     },
     {
       "ref": "R2",
       "symbol": "Device:R",
       "value": "4k7",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23162"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25900"}
     },
     {
       "ref": "R3",
@@ -35,28 +35,28 @@
       "ref": "R4",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
     {
       "ref": "R5",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
     {
       "ref": "R6",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     }
   ],
   "nets": [
     {
       "name": "GND",
-      "pins": ["J1.1", "J1.3", "J1.5", "J1.7", "J1.9", "J1.11", "J1.13", "J2.3", "J2.5", "J2.9", "SW2.3", "SW2.4", "SW1.7", "SW1.6", "SW1.5"]
+      "pins": ["J1.1", "J1.3", "J1.5", "J1.7", "J1.9", "J1.11", "J1.13", "J2.3", "J2.5", "J2.9", "SW2.2", "SW1.7", "SW1.6", "SW1.5"]
     },
     {
       "name": "+3V3",
@@ -99,7 +99,7 @@
     {
       "name": "STM32_NRST",
       "class": "port",
-      "pins": ["J2.10", "SW2.1", "SW2.2"]
+      "pins": ["J2.10", "SW2.1"]
     },
     {
       "name": "STM32_BOOT0",

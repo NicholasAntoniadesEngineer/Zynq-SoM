@@ -1,4 +1,4 @@
-BOARD DEFINITION motor_carrier: 102 rows; 95 present, 0 missing, 0 invalid, 7 absent (optional), 0 blocked
+BOARD DEFINITION motor_carrier: 104 rows; 95 present, 0 missing, 0 invalid, 9 absent (optional), 0 blocked
 status | file | item | message
 present | board.json | file | 
 present | board.json | schema | 
@@ -9,6 +9,8 @@ present | board.json | root_readme |
 present | board.json | owned_groups | 
 present | board.json | module | 
 present | board.json | module.folder | 
+absent | board.json | module.role | 
+absent | board.json | module.connector_part | 
 present | board.json | module.pairs | 
 present | board.json | module.loads | 
 present | board.json | power | 

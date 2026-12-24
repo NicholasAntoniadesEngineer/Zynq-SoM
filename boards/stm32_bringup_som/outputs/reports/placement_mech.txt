@@ -1,6 +1,6 @@
 LAW-6 PLACEMENT (mechanical) GATE: PASS (board 50 x 42 mm)
   off-board connectors: 1 (0 mis-placed)
-    OK  J5001     TYPE-C-31-M-12   edge=W rot=270 mouth->(-1, 0) flush=-1.3mm
+    OK  J5001     TYPE-C-31-M-12   edge=W rot=270 mouth->(-1, 0) flush=0.0mm
   non-passive parts under SoM core: 0
   controls under SoM core: 0
   carrier TOP parts under SoM core (keepout): 0

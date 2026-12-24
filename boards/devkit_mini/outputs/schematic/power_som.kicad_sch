@@ -3285,7 +3285,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 96.52 66.04 0)
 			(effects
 				(font
@@ -3307,7 +3307,7 @@
 		)
 		(property
 			"LCSC"
-			"C21190"
+			"C11702"
 			(at 96.52 66.04 0)
 			(effects
 				(font
@@ -3447,7 +3447,7 @@
 		)
 		(property
 			"Footprint"
-			"LED_SMD:LED_0603_1608Metric"
+			"LED_SMD:LED_0201_0603Metric"
 			(at 207.01 67.31 0)
 			(effects
 				(font
@@ -3469,7 +3469,7 @@
 		)
 		(property
 			"LCSC"
-			"C2286"
+			"C3646923"
 			(at 207.01 67.31 0)
 			(effects
 				(font
@@ -3528,7 +3528,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 207.01 74.93 0)
 			(effects
 				(font
@@ -3550,7 +3550,7 @@
 		)
 		(property
 			"LCSC"
-			"C21190"
+			"C11702"
 			(at 207.01 74.93 0)
 			(effects
 				(font

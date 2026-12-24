@@ -1,4 +1,4 @@
-LAW-6 PLACEMENT (mechanical) GATE: PASS (board 88 x 131.75 mm)
+LAW-6 PLACEMENT (mechanical) GATE: PASS (board 105 x 122.25 mm)
   SoM module-body core: (78.8,82.9)..(130.2,126.1) mm — bottom-passives-only, TOP keepout
   off-board connectors: 5 (0 mis-placed)
     OK  J10001    TYPE-C-31-M-12   edge=N rot=180 mouth->(0, -1) flush=-1.3mm

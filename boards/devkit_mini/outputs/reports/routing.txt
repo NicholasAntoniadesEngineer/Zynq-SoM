@@ -1,28 +1,50 @@
 ROUTING: COMPLETE; KiCad on the routed board with its pours filled: 0 errors, 0 unconnected
-route: 6 copper layers (3 planes), 268 nets in 6 classes, 170 footprints, 889 pads, 15 tracks and 32 vias already on the board, 0 keep-outs
-  approximated: J12001.A1B12 (custom pad taken as the rectangle around its 16 outline points)
-  approximated: J12001.B1A12 (custom pad taken as the rectangle around its 16 outline points)
-  approximated: J12001.B4A9 (custom pad taken as the rectangle around its 16 outline points)
-  approximated: J12001.A4B9 (custom pad taken as the rectangle around its 16 outline points)
-  approximated: J3001.A1B12 (custom pad taken as the rectangle around its 16 outline points)
-  approximated: J3001.B1A12 (custom pad taken as the rectangle around its 16 outline points)
-  approximated: J3001.B4A9 (custom pad taken as the rectangle around its 16 outline points)
-  approximated: J3001.A4B9 (custom pad taken as the rectangle around its 16 outline points)
-ROUTE: 193 exit stubs laid at crowded pins first, 76 of them turned inward to a via under the part, 24 given a via at their outer end
-  crowded pins whose straight way out is shut by a fixed item: 1
-    U6004.12 (via via)
-445 of 445 connections made (440 before any net was pulled out, 5 nets pulled out and routed again over 2 rounds); 2356 mm of track, 404 vias; 51246275 lattice points opened
-  open nets at the start of each round: 5 0
-  pins between the two pads of a pair given their via before the pair was laid: 2
-  layer changes of coupled pairs given a return via on each side: 0
-  nets joined at last by lifting every other net within 3.000000 mm of them, then within 6.000000 mm, and laying them first: 0
-  differential pairs: 0 of 2 routed as coupled pairs, 0 mm coupled and 0 mm of breakout, laid in 1 orders
-    routed as two single tracks: USB_UART_DM: no way from U11001.4 (walled in) to 110.600000,68.824350 on B.Cu, its end of the coupled run
-    routed as two single tracks: STM32_USB_D_N: no room for the coupled run (no clear point within reach and in straight sight of its far pads)
-  nets made shorter or given fewer vias when routed again alone: 60, saving the equal of 62 mm
-  open nets that joined more when tried once more after that: 0
-  nets with a neck narrower than their class width: 1
-ROUTE CHECK: PASS (2544 copper items, 268 nets joined)
+route: 6 copper layers (3 planes), 268 nets in 6 classes, 170 footprints, 895 pads, 428 tracks and 60 vias already on the board, 0 keep-outs
+  approximated: J12001.A1B12 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J12001.B1A12 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J12001.B4A9 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J12001.A4B9 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J3001.A1B12 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J3001.B1A12 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J3001.B4A9 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J3001.A4B9 (custom pad inscribed rectangle with non-polygon primitives guarded)
+ROUTE: 156 exit stubs laid at crowded pins first, 55 of them turned inward to a via under the part, 30 given a via at their outer end
+  crowded pins whose straight way out is shut by a fixed item: 5
+    U3001.1 (pad C3001.2)
+    U5001.2 (pad C5003.2)
+    U5001.3 (via U5001.2)
+    U5001.16 (track U5001.14)
+    U5002.12 (track U5002.11)
+RESUMED: 572 items of copper already on the board kept as the routed copper of 16 nets; the copper of 0 nets lifted and laid again:
+427 of 427 connections made (424 before any net was pulled out, 1 nets pulled out and routed again over 1 rounds); 1968 mm of track, 378 vias; 28673711 lattice points opened
+  open nets at the start of each round: 2
+  pins between the two pads of a pair given their via before the pair was laid: 4
+  pins whose last way out an exit stub, a pair, its return vias or the via of a pin between its pads would have shut, that way held open while the copper was laid again elsewhere: 1 (855499 lattice points opened looking for the ways out, not counted above)
+    C3004.1 on +3V3_SC, against copper of STM32_USB_D_N STM32_USB_D_P
+  layer changes of coupled pairs given a return via on each side: 8
+  layer changes of single-ended bound signals stitched with return vias: 1
+  layer changes of general signals stitched with return vias: 41
+GLOBAL PLAN: 77 nets (360 connections) planned on a grid of 77 x 52 cells of 1.2 mm over 3 signal layers, each cell side measured for the tracks it still carries and each cell for the vias it still takes; 24 rounds of negotiation, round 16 kept
+  overuse after each round, in track widths and via sites (a pin's way out of its own cell is not counted against the cell): 963.4 582.5 464.5 397.2 334.4 254.5 283.1 246.2 317.2 221.2 297.4 248.0 288.5 242.8 236.4 196.1 245.1 275.1 259.1 223.0 271.8 249.8 230.0 213.0
+  planned 1889.0 mm of track and 246 vias
+  STILL OVERUSED in 120 cells; the most crowded: B.Cu at 105.2, 86.5 (6.5 over), F.Cu at 118.5, 61.2 (5.0 over), B.Cu at 83.7, 68.5 (4.2 over), B.Cu at 106.5, 86.5 (4.2 over), F.Cu at 44.0, 74.5 (4.1 over), B.Cu at 101.7, 50.5 (4.0 over), B.Cu at 112.5, 58.9 (3.8 over), F.Cu at 117.2, 69.7 (3.2 over), B.Cu at 99.2, 51.6 (3.2 over), B.Cu at 99.2, 52.9 (3.2 over), B.Cu at 113.7, 61.2 (3.2 over), F.Cu at 95.7, 39.6 (3.0 over)
+  differential pairs: 4 of 4 routed as coupled pairs, 50 mm coupled and 22 mm of breakout, laid in 1 orders
+  track lengths of each coupled pair, the least equal first (exit stubs counted, vias not):
+    /usb_uart_connector/USB_UART_DM_CONN 12.43 mm, /usb_uart_connector/USB_UART_DP_CONN 14.70 mm, apart by 2.26 mm after 2 bumps on the shorter track (was 2.94 mm)
+    /pd_input/PD_USB_DN_CONN 11.51 mm, /pd_input/PD_USB_DP_CONN 11.05 mm, apart by 0.46 mm
+    STM32_USB_D_P 17.34 mm, STM32_USB_D_N 17.72 mm, apart by 0.38 mm after 4 bumps on the shorter track (was 1.56 mm)
+    USB_UART_DP 25.96 mm, USB_UART_DM 26.24 mm, apart by 0.29 mm
+  nets made shorter or given fewer vias when routed again alone: 33, saving the equal of 18 mm
+  nets with a neck narrower than their class width: 5
+SETUP PART exit stubs: 1.391774 s, 0 lattice points
+SETUP PART pairs: 9.652544 s, 3068495 lattice points
+SETUP PART global plan: 0.590434 s, 0 lattice points
+SETUP PART sense tracks: 0.000406 s, 0 lattice points
+STAGE setup, stubs, pairs, global plan and sense tracks: 11.635159 s, 75 connections joined in it, 75 joined after it
+STAGE first pass: 7.092014 s, 349 connections joined in it, 424 joined after it
+STAGE negotiation rounds: 4.078856 s, 3 connections joined in it, 427 joined after it
+STAGE tidy: 3.470097 s, 0 connections joined in it, 427 joined after it
+ROUTE CHECK: PASS (3039 copper items, 268 nets joined)
   shorts: 0
   clearance: 0
   holes: 0
@@ -34,5 +56,138 @@ ROUTE CHECK: PASS (2544 copper items, 268 nets joined)
   pins whose copper is too little for their current: 0
   sense pins not taken to the pad they sense at: 0
   pours too narrow for the current they carry, or not measured: 0
-  vias standing in a pad of their own net, where the fabricator does not fill and cap them: 0
+  vias standing in a pad of their own net, which the fabricator fills and caps: 125
+    via at 70.850050,40.498300 on +VBUS_IN in J3001.B4A9
+    via at 75.650150,40.498150 on +VBUS_IN in J3001.A4B9
+    via at 90.519800,47.014652 on +VBUS_IN in C3001.1
+    via at 61.404900,39.560000 on +3V3_SC in J1002.1
+    via at 113.789997,55.645100 on GND in U5001.17
+    via at 86.900200,69.129997 on GND in U5002.17
+    via at 87.550200,69.529997 on GND in U5002.17
+    via at 86.445097,70.235100 on GND in U5002.17
+    via planned track at 109.450000,51.650000 on +5V in RS5002.2
+    via at 80.250200,39.998200 on +VBUS_IN in D3001.1
+    via at 79.850000,39.350000 on +VBUS_IN in D3001.1
+    via at 119.010200,70.140000 on GND in C4029.2
+    via at 79.130000,53.395000 on GND in C7015.2
+    via at 77.000000,48.500000 on +VBUS_IN in TP3001.1
+    via at 125.485000,62.884700 on +3V3_REG in C4023.1
+    via at 126.035000,64.884700 on +3V3_REG in R4004.1
+    via at 125.272500,71.772300 on +3V3_REG in R4013.1
+    via at 108.851500,57.223900 on +3V3_REG in RS5003.1
+    via at 104.585000,83.204900 on +5V_REG in C4027.1
+    via at 105.360000,78.389900 on +5V_REG in R4001.1
+    via at 104.997500,86.177500 on +5V_REG in R4011.1
+    via at 112.723900,51.101500 on +5V_REG in RS5002.1
+    via at 78.170000,53.395000 on +3V3_SC in C7015.1
+    via at 77.130000,53.395000 on +3V3_SC in C7016.1
+    via at 77.670000,52.395000 on +3V3_SC in C7018.1
+    via at 52.160000,38.570000 on +3V3_SC in R1003.1
+    via at 62.628203,79.670000 on +3V3 in C11001.1
+    via at 62.673203,80.920000 on +3V3 in C11002.1
+    via at 66.898303,75.150100 on +3V3 in C11004.1
+    via at 86.800000,88.000000 on +3V3 in C7007.1
+    via at 87.700000,86.000000 on +3V3 in C7008.1
+    via at 102.000000,81.730000 on +3V3 in C7010.1
+    via at 88.730000,94.500000 on +3V3 in C7011.1
+    via at 73.270000,88.500000 on +3V3 in C7012.1
+    via at 77.000000,74.000000 on +3V3 in TP4002.1
+    via at 111.989600,61.527500 on +3V3 in U4003.1
+    via at 61.668203,79.670000 on GND in C11001.2
+    via at 61.123203,80.920000 on GND in C11002.2
+    via at 67.878303,76.170000 on GND in C11003.2
+    via at 66.898303,74.190100 on GND in C11004.2
+    via at 45.998200,68.722700 on GND in C12001.2
+    via at 69.780000,81.358700 on GND in C13001.2
+    via at 72.475000,79.326300 on GND in C13002.2
+    via at 88.844800,47.196400 on GND in C3001.2
+    via at 86.894800,36.700000 on GND in C3002.2
+    via at 71.250100,46.377300 on GND in C3004.2
+    via at 111.955000,78.094900 on GND in C4001.2
+    via at 112.635000,75.789800 on GND in C4002.2
+    via at 113.430000,90.075000 on GND in C4003.2
+    via at 125.940000,85.389900 on GND in C4005.2
+    via at 125.940000,81.489900 on GND in C4006.2
+    via at 119.140000,61.889600 on GND in C4008.2
+    via at 104.880000,68.609700 on GND in C4010.2
+    via at 104.880000,64.959700 on GND in C4011.2
+    via at 106.385000,81.514900 on GND in C4024.2
+    via at 111.955000,84.870000 on GND in C4025.2
+    via at 125.940000,78.589900 on GND in C4026.2
+    via at 105.085000,84.690000 on GND in C4028.2
+    via at 119.140000,74.210100 on GND in C4030.2
+    via at 124.435000,66.934700 on GND in C4031.2
+    via at 123.710000,72.134800 on GND in C4032.2
+    via at 87.470200,66.441500 on GND in C5002.2
+    via at 110.850000,54.850000 on GND in C5003.2
+    via at 99.730000,56.145000 on GND in C6014.2
+    via at 97.730000,57.095000 on GND in C6015.2
+    via at 99.755000,60.120000 on GND in C6016.2
+    via at 101.990000,38.800000 on GND in C6018.2
+    via at 104.740000,38.800000 on GND in C6019.2
+    via at 104.505000,59.219900 on GND in C6022.2
+    via at 101.455000,58.120000 on GND in C6023.2
+    via at 107.180100,49.369900 on GND in C6025.2
+    via at 70.400000,60.700000 on GND in C7001.2
+    via at 69.650000,52.300000 on GND in C7002.2
+    via at 75.880000,59.500000 on GND in C7004.2
+    via at 88.700000,88.000000 on GND in C7007.2
+    via at 85.800000,86.000000 on GND in C7008.2
+    via at 96.000000,67.230000 on GND in C7009.2
+    via at 87.770000,94.500000 on GND in C7011.2
+    via at 74.230000,88.500000 on GND in C7012.2
+    via at 77.200000,60.145000 on GND in C7013.2
+    via at 75.950000,62.145000 on GND in C7014.2
+    via at 76.170000,53.395000 on GND in C7016.2
+    via at 81.130000,53.395000 on GND in C7017.2
+    via at 78.630000,52.395000 on GND in C7018.2
+    via at 83.925200,39.423200 on GND in D3001.2
+    via at 85.175200,39.423200 on GND in D3001.2
+    via at 83.925200,40.573200 on GND in D3001.2
+    via at 85.175200,40.573200 on GND in D3001.2
+    via at 84.550200,39.998200 on GND in D3001.2
+    via at 61.404900,44.640000 on GND in J1002.9
+    via at 61.404900,42.100000 on GND in J1002.5
+    via at 61.404900,40.830000 on GND in J1002.3
+    via at 109.705000,94.340100 on GND in J13001.6
+    via at 109.705000,89.139900 on GND in J13001.5
+    via at 82.522500,79.080000 on GND in Q13001.2
+    via at 64.940800,81.957500 on GND in R11003.2
+    via at 44.498200,68.922600 on GND in R12001.2
+    via at 44.498200,79.572600 on GND in R12002.2
+    via at 68.300000,81.901300 on GND in R13001.2
+    via at 95.550750,47.169774 on GND in R3004.2
+    via at 94.570000,35.625000 on GND in R3005.2
+    via at 121.485100,62.134800 on GND in R4014.2
+    via at 101.905000,62.120000 on GND in R6015.2
+    via at 97.980000,60.445000 on GND in R6018.2
+    via at 55.775000,40.320000 on GND in SW1001.6
+    via at 54.505000,40.320000 on GND in SW1001.7
+    via at 57.045000,40.320000 on GND in SW1001.5
+    via at 62.473504,75.757501 on GND in U11001.25
+    via at 63.823502,75.757501 on GND in U11001.25
+    via at 62.473504,77.107499 on GND in U11001.25
+    via at 63.823502,77.107499 on GND in U11001.25
+    via at 92.050000,41.150000 on GND in U3001.21
+    via at 111.760000,82.940000 on GND in U4001.11
+    via at 111.760000,80.039800 on GND in U4001.9
+    via at 119.060000,68.359800 on GND in U4002.11
+    via at 119.060000,65.459600 on GND in U4002.9
+    via at 111.039600,61.527500 on GND in U4003.2
+    via at 114.030002,54.780002 on GND in U5001.17
+    via at 115.109998,54.780002 on GND in U5001.17
+    via at 115.109998,55.859998 on GND in U5001.17
+    via at 87.250000,70.250000 on GND in U5002.17
+    via at 104.430100,52.544900 on GND in U6004.11
+    via at 101.529900,52.544900 on GND in U6004.9
+    via at 106.150000,58.950000 on Net-(U6004-FB) in R6014.2
+    via at 66.918303,76.170000 on +3V3 in C11003.1
+
+MICROSCOPIC DFM AUDIT: PASS
+  inspected: vias=493 pads=895 segments=1719
+  mask_dam_slivers=0 clean_vip=125 shallow_vip=0 pad_straddles=0
+  acute_angles=0 zero_len_segments=0 micro_stubs=0
+  silk_over_via=0 silk_over_pad=0 silk_over_edge=0 refdes_overlaps=0
+  hs_return_via_far=0 cap_gnd_via_far=0
+  annular_ring_fails=0 hole_to_hole_fails=0
 

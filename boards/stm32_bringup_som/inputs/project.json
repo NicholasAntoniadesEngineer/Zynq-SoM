@@ -33,6 +33,13 @@
       "35": "+3V3_VCCO35"
     }
   },
+  "silk_labels": {
+    "switches": {
+      "SW7001": "RST",
+      "SW8002": "BOOT",
+      "SW8003": "USR"
+    }
+  },
   "escape": {
     "genuine_pairs": 4
   }

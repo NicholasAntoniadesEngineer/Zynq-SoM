@@ -1,13 +1,13 @@
-LAW-5 RATSNEST GATE: PASS (board 72.75 x 75 mm)
+LAW-5 RATSNEST GATE: PASS (board 91.25 x 61.75 mm)
   off-board parts: 0
   dispersed subsystems: 0 (threshold 9x)
-  cross-subsystem airwire: 1419.4 mm (advisory reference 1773 mm, OK; 114 edges; 1419.4/2891.6 mm = 49.1% of total)
+  cross-subsystem airwire: 1105.1 mm (advisory reference 1802 mm, OK; 104 edges; 1105.1/2451.6 mm = 45.1% of total)
   per-subsystem clusters (n, bbox mm, dispersion):
-    power_mon              n=13  bbox_area=    1299 disp=  9.2
-    debug_boot             n=13  bbox_area=    3119 disp=  8.0
-    power                  n=53  bbox_area=    2304 disp=  4.7
-    uart_bridge            n=10  bbox_area=     334 disp=  4.6
-    power_som              n=20  bbox_area=     931 disp=  4.5
-    fan                    n=10  bbox_area=     430 disp=  4.2
-    pd_input               n=14  bbox_area=     535 disp=  2.1
-    usb_uart_connector     n=5   bbox_area=     155 disp=  1.2
+    power_mon              n=13  bbox_area=    1169 disp=  8.9
+    fan                    n=10  bbox_area=     747 disp=  8.3
+    power_som              n=20  bbox_area=     876 disp=  4.5
+    debug_boot             n=13  bbox_area=    1496 disp=  4.3
+    power                  n=53  bbox_area=    1813 disp=  4.0
+    uart_bridge            n=10  bbox_area=     240 disp=  4.0
+    pd_input               n=14  bbox_area=     525 disp=  2.1
+    usb_uart_connector     n=5   bbox_area=     172 disp=  1.4

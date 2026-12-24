@@ -1,23 +1,23 @@
 test_points	order=sheet,ref
 ref	net	sheet	face	x	y
-TP1001	SDIO_CLK	debug_boot	bottom	36.250	10.000
-TP1002	SDIO_CMD	debug_boot	bottom	40.000	10.500
-TP1003	VBUS_OUT_EN	debug_boot	bottom	36.500	22.750
-TP13001	+5V_FAN	fan	bottom	30.000	59.250
-TP3001	+VBUS_IN	pd_input	bottom	31.500	56.750
-TP3002	+VIN	pd_input	bottom	20.250	57.750
-TP4001	+5V	power	bottom	34.000	56.000
-TP4002	+3V3	power	bottom	34.120	33.090
-TP4003	+1V8	power	bottom	31.500	36.750
-TP4005	EN_5V0	power	top	56.250	60.000
-TP4006	EN_3V3	power	top	33.500	66.750
-TP4007	EN_1V8	power	bottom	63.750	39.500
-TP5001	+3V3_SC	power_mon	bottom	31.500	32.750
-TP5002	STM32_I2C2_SCL	power_mon	bottom	30.000	34.750
-TP5003	STM32_I2C2_SDA	power_mon	bottom	29.500	31.250
-TP6001	+5V_SOM	power_som	bottom	46.250	9.750
-TP11001	ZYNQ_PS_UART0_TXD	uart_bridge	bottom	42.500	25.500
-TP11002	ZYNQ_PS_UART0_RXD	uart_bridge	bottom	38.750	24.250
+TP1001	SDIO_CLK	debug_boot	bottom	46.750	18.750
+TP1002	SDIO_CMD	debug_boot	bottom	49.500	18.750
+TP1003	VBUS_OUT_EN	debug_boot	bottom	40.750	30.250
+TP13001	+5V_FAN	fan	bottom	40.750	52.250
+TP3001	+VBUS_IN	pd_input	bottom	40.750	14.250
+TP3002	+VIN	pd_input	bottom	50.750	9.500
+TP4001	+5V	power	bottom	45.500	39.750
+TP4002	+3V3	power	bottom	40.750	39.750
+TP4003	+1V8	power	bottom	53.000	39.750
+TP4005	EN_5V0	power	top	70.320	42.250
+TP4006	EN_3V3	power	bottom	85.250	29.000
+TP4007	EN_1V8	power	bottom	71.750	25.500
+TP5001	+3V3_SC	power_mon	bottom	41.000	37.000
+TP5002	STM32_I2C2_SCL	power_mon	bottom	43.500	31.750
+TP5003	STM32_I2C2_SDA	power_mon	bottom	43.750	37.250
+TP6001	+5V_SOM	power_som	top	71.740	20.000
+TP11001	ZYNQ_PS_UART0_TXD	uart_bridge	bottom	38.500	35.250
+TP11002	ZYNQ_PS_UART0_RXD	uart_bridge	bottom	35.000	39.500
 waived	order=net,sheet
 net	sheet	reason
 +1V8_REG	power_mon	reg-side of RS4 — probe across the shunt (the +1V8 TP is the post-shunt/load side)

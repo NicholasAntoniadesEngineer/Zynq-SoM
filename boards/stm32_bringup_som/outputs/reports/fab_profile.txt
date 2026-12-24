@@ -13,10 +13,10 @@ FAB PROFILE GATE  (JLCPCB standard 6-layer (1oz))
   min NPTH drill                0.7500 mm    0.5000 mm   PASS
   min plated slot width         0.6000 mm    0.3500 mm   PASS
   min plated slot ratio          2.3333 x    2.0000 x   PASS
-  min silk text height                n/a    1.0000 mm   PASS
+  min silk text height          1.0000 mm    1.0000 mm   PASS
   min silk stroke               0.1500 mm    0.1500 mm   PASS
 
-  segments 3057, vias 609, drilled holes 618
+  segments 2630, vias 506, drilled holes 515
   (.kicad_pro min_via_annular_width DRC floor: 0.0500 mm — permissive rule, not what the board emits)
 
   VERDICT: PASS — every demanded feature is at or above the fab floor

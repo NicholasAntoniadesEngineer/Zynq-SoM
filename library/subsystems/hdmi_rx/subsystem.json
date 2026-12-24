@@ -27,8 +27,8 @@
       "ref": "R1",
       "symbol": "Device:R",
       "value": "1k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C21190"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C11702"}
     },
     {
       "ref": "R2",
@@ -41,8 +41,8 @@
       "ref": "R3",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
     {
       "ref": "R4",
@@ -55,8 +55,8 @@
       "ref": "C1",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {"ref": "U2", "part": "TPD4E02B04DQAR"},
     {"ref": "U3", "part": "TPD4E02B04DQAR"},

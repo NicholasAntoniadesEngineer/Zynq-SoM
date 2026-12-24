@@ -1064,11 +1064,13 @@ std::optional<DescriptorSeat> seat_descriptor_with_fallbacks(
     const Box4 &b, std::string &text, bool size_by_length, double min_text_height,
     int preferred_dir, const SilkBoxIndex &occupied, const Box4 &bounds,
     const std::vector<PartBody> &part_bodies, const std::string &self_ref,
-    QuantizationCounts *counts) {
+    QuantizationCounts *counts, bool compact = false) {
     const double strict_guard = labels::constant_mm(labels::constants::part_body_guard);
     const double tight_guard = labels::constant_mm(labels::constants::part_body_guard_tight);
     const double short_reach = labels::constants::descriptor_short_reach.value;
     const auto pref_size_for = [&](const std::string &s) {
+        if (compact && min_text_height > 0)
+            return min_text_height;
         return std::max(size_by_length ? label_size(s) : labels::constants::descriptor_height.value,
                         min_text_height);
     };
@@ -1585,6 +1587,7 @@ std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const 
         for (std::size_t n = 0; n < refs.size(); ++n)
             ordinal[refs[n]] = label + std::to_string(n);
     }
+    if (p.labels)
     for (const auto &i : m.insts) {
         if (!connector_fact(p.connectors, i.value))
             continue;
@@ -1654,11 +1657,12 @@ std::vector<Sexpr> descriptors(const PcbModel &m, const PcbEmitPolicy &p, const 
             continue;
         auto b = courtyard(i);
         std::string text = *label;
-        double size = std::max(label_size(text), min_text_height);
+        double size = (m.daughter_mode && min_text_height > 0) ? min_text_height : std::max(label_size(text), min_text_height);
         ClearLabel seat{};
         if (p.silk_to_floor) {
             auto seated = seat_descriptor_with_fallbacks(b, text, true, min_text_height, 0,
-                                                         occupied, bounds, part_bodies, i.ref, counts);
+                                                         occupied, bounds, part_bodies, i.ref, counts,
+                                                         m.daughter_mode);
             if (!seated)
                 continue;
             occupied.add(seated->box, counts);
@@ -2029,7 +2033,8 @@ void sanitize_silk_graphics(const PcbModel &m, const PcbEmitPolicy &p, Sexpr &do
 }
 std::string refresh_routed_silkscreen(const PcbModel &base_model, const PcbEmitPolicy &policy,
                                       const std::string &routed_board_text) {
-    if (!policy.silk_to_floor || !policy.labels || routed_board_text.empty())
+    const bool want_descriptors = policy.labels || !policy.switch_descriptions.empty() || !policy.header_descriptions.empty();
+    if (!policy.silk_to_floor || !want_descriptors || routed_board_text.empty())
         return routed_board_text;
     Sexpr doc = sexpr_loads(routed_board_text);
     auto *root_ptr = std::get_if<SexprList>(&doc.v);
@@ -2086,8 +2091,11 @@ std::string refresh_routed_silkscreen(const PcbModel &base_model, const PcbEmitP
         }
         routed_model.copper.push_back(std::move(via));
     }
-    const labels::LabelSeating new_seats = labels::seat_labels(routed_model, policy);
-    seat_references(routed_model, policy, doc, new_seats);
+    std::optional<labels::LabelSeating> new_seats;
+    if (policy.labels) {
+        new_seats = labels::seat_labels(routed_model, policy);
+        seat_references(routed_model, policy, doc, *new_seats);
+    }
     const bool have_stem = !policy.board_stem.empty();
     const std::string board_uid =
         have_stem ? schematic_stable_uuid({policy.board_stem, "pcb"}) : std::string();
@@ -2129,7 +2137,7 @@ std::string refresh_routed_silkscreen(const PcbModel &base_model, const PcbEmitP
                    ? schematic_stable_uuid({board_uid, "pcb-id", key, std::to_string(seqs[key]++)})
                    : key + ":" + std::to_string(seqs[key]++);
     };
-    auto fresh_descriptors = descriptors(routed_model, policy, uid, doc, nullptr, &new_seats);
+    auto fresh_descriptors = descriptors(routed_model, policy, uid, doc, nullptr, new_seats ? &*new_seats : nullptr);
     root_ptr->insert(root_ptr->end(), fresh_descriptors.begin(), fresh_descriptors.end());
     sanitize_silk_graphics(routed_model, policy, doc);
     return sexpr_dumps(doc) + "\n";

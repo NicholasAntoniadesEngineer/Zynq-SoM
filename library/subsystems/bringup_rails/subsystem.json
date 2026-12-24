@@ -14,87 +14,87 @@
       "ref": "C1",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {
       "ref": "R1",
       "symbol": "Device:R",
       "value": "100k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25803"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25741"}
     },
     {
       "ref": "R2",
       "symbol": "Device:R",
       "value": "100k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25803"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25741"}
     },
     {
       "ref": "R3",
       "symbol": "Device:R",
       "value": "100k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25803"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25741"}
     },
     {
       "ref": "R4",
       "symbol": "Device:R",
       "value": "4k7",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23162"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25900"}
     },
     {
       "ref": "R5",
       "symbol": "Device:R",
       "value": "4k7",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23162"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25900"}
     },
     {
       "ref": "R6",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
-    {"ref": "SW3", "part": "TS-1187A-B-A-B"},
+    {"ref": "SW3", "part": "TS-2030-2-C"},
     {
       "ref": "C2",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {
       "ref": "R7",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
-    {"ref": "SW4", "part": "TS-1187A-B-A-B"},
+    {"ref": "SW4", "part": "TS-2030-2-C"},
     {
       "ref": "C3",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {
       "ref": "R8",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
     {
       "ref": "R9",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
     {
       "ref": "TP1",
@@ -195,7 +195,7 @@
     },
     {
       "name": "GND",
-      "pins": ["C1.2", "U1.12", "U1.2", "U1.3", "U1.21", "R1.2", "R2.2", "R3.2", "SW3.3", "SW3.4", "C2.2", "SW4.3", "SW4.4", "C3.2", "R9.1"]
+      "pins": ["C1.2", "U1.12", "U1.2", "U1.3", "U1.21", "R1.2", "R2.2", "R3.2", "SW3.2", "C2.2", "SW4.2", "C3.2", "R9.1"]
     },
     {
       "name": "BU_OVR_HDMI_TX",
@@ -293,7 +293,7 @@
     {
       "name": "PL_BTN0",
       "class": "port",
-      "pins": ["SW3.1", "SW3.2", "C2.1", "R7.2"]
+      "pins": ["SW3.1", "C2.1", "R7.2"]
     },
     {
       "name": "+3V3",
@@ -302,7 +302,7 @@
     {
       "name": "PL_BTN1",
       "class": "port",
-      "pins": ["SW4.1", "SW4.2", "C3.1", "R8.2"]
+      "pins": ["SW4.1", "C3.1", "R8.2"]
     },
     {
       "name": "PUDC_34",

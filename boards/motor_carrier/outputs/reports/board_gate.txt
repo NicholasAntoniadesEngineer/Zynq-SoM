@@ -198,7 +198,7 @@ board netlist gate
   ok   port 'STM32_GPIO8': 1 net, 3 pins across 2 sheet(s) [debug_boot, som_j1]
   ok   port 'STM32_I2C2_SCL': 1 net, 7 pins across 4 sheet(s) [board_control, esc_power_and_control.3, power_mon, som_j1]
   ok   port 'STM32_I2C2_SDA': 1 net, 7 pins across 4 sheet(s) [board_control, esc_power_and_control.3, power_mon, som_j1]
-  ok   port 'STM32_NRST': 1 net, 4 pins across 2 sheet(s) [debug_boot, som_j1]
+  ok   port 'STM32_NRST': 1 net, 3 pins across 2 sheet(s) [debug_boot, som_j1]
   ok   port 'STM32_RAIL_EN_1V8': 1 net, 3 pins across 2 sheet(s) [bringup_en, som_j1]
   ok   port 'STM32_RAIL_EN_3V3': 1 net, 3 pins across 2 sheet(s) [bringup_en, som_j1]
   ok   port 'STM32_RAIL_EN_5V0': 1 net, 3 pins across 2 sheet(s) [bringup_en, som_j1]
@@ -252,7 +252,7 @@ board netlist gate
   ok   rail '+VIN_PD': 1 net, 10 pins across 2 sheet(s) [pd_input, vbat_supply.3]
   ok   rail '+VIN_SYS': 1 net, 15 pins across 3 sheet(s) [power, power_mon, power_som]
   ok   rail '+VPRE': 1 net, 12 pins across 2 sheet(s) [vbat_supply.1, vbat_supply.3]
-  ok   rail 'GND': 1 net, 310 pins across 25 sheet(s) [board_control, bringup_en, can_bus, debug_boot, esc_power_and_control.1, esc_power_and_control.2, esc_power_and_control.3, ethernet, fan, mechanical, microsd, pd_input, power, power_mon, power_som, rj45_connector, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_uart_connector, vbat_supply.1, vbat_supply.2, vbat_supply.3]
+  ok   rail 'GND': 1 net, 308 pins across 25 sheet(s) [board_control, bringup_en, can_bus, debug_boot, esc_power_and_control.1, esc_power_and_control.2, esc_power_and_control.3, ethernet, fan, mechanical, microsd, pd_input, power, power_mon, power_som, rj45_connector, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_uart_connector, vbat_supply.1, vbat_supply.2, vbat_supply.3]
   ok   rail 'GND_MOTOR': 1 net, 47 pins across 4 sheet(s) [can_bus, esc_power_and_control.1, esc_power_and_control.2, esc_power_and_control.4]
   (info) undriven-input PORT check: 10 input-bearing PORT nets examined (75 expect-deferred)
 BOARD GATE: PASS — every linked net merged across sheets

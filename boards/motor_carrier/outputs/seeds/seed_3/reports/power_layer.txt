@@ -1,0 +1,224 @@
+POWER SEEDS: kept power seed 2, the first of the 4 asked for whose plane is wide enough everywhere, whose rails left to tracks are laid and whose board is route ready (3 tried), after 1 rails the power layer could not carry were moved to tracks on outer copper
+  power seed 0 is the reference planner; a power seed above 0 draws the order the rails are laid and settled in (A9), the order they are given a power layer and offered another (A10), the growth of the sharing charge (A11) and how much dearer a tight cell is (A12), each a SplitMix64 draw of the power seed and the axis; seeds are tried from 0 up and the first plane wide enough everywhere, whose rails left to tracks are laid on it and whose board is then route ready, is kept; else the one with the least copper missing, one whose rails are laid and route ready before one that is not, the lower seed on a tie
+  constant splitmix_gamma = 11400714819323198485: SplitMix64 increment (Steele, Lea, Flood 2014, the golden-ratio odd constant)
+  constant splitmix_first = 13787848793156543929: SplitMix64 first finaliser multiplier (Stafford variant 13)
+  constant splitmix_second = 10723151780598845931: SplitMix64 second finaliser multiplier (Stafford variant 13)
+  constant splitmix_shift_a = 30: SplitMix64 first xor-shift (Stafford variant 13)
+  constant splitmix_shift_b = 27: SplitMix64 second xor-shift (Stafford variant 13)
+  constant splitmix_shift_c = 31: SplitMix64 final xor-shift (Stafford variant 13)
+  constant axis_lay = 9: search axis A9, the order a power seed lays the rails of one power layer in every round and settles them in, rails that need more than the least width first
+  constant axis_offer = 10: search axis A10, the order a power seed gives the rails a power layer in and offers them another
+  constant axis_press = 11: search axis A11, the growth of the sharing charge a power seed draws
+  constant axis_pinch = 12: search axis A12, how much dearer a tight cell is under a power seed
+  constant press_spread = 1.500: a power seed above 0 draws the growth of the sharing charge between the reference growth divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from four thirds to three, every draw still growing the charge each round
+  constant pinch_spread = 4.000: a power seed above 0 draws how much dearer a tight cell is between the reference ratio divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from two, where a rail squeezes through a tight place unless the wide way is under twice as long, to thirty-two, where it goes round almost any tight place
+sweep 0: every rail on the power layer but those left to tracks
+power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready
+0 | 2.000 | 8.000 | 2.842 | TOO NARROW: +VBAT_D on In3.Cu 2.500 mm where 4.126 mm is needed at 143.900, 90.982; +5V_SOM on In3.Cu 3.000 mm where 4.216 mm is needed at 116.850, 66.100 | not laid, as the plane is too narrow | not checked
+1 | 1.351 | 10.088 | 0.632 | TOO NARROW: +VIN_SYS on In3.Cu 2.000 mm where 2.500 mm is needed at 130.850, 82.650; +VBUS_IN on In4.Cu 3.600 mm where 3.732 mm is needed at 76.072, 63.494 | not laid, as the plane is too narrow | not checked (kept)
+2 | 2.329 | 21.705 | 3.312 | TOO NARROW: +VBUS_IN on In3.Cu 1.600 mm where 3.732 mm is needed at 83.013, 47.962; +VIN_SYS on In3.Cu 3.500 mm where 3.732 mm is needed at 133.400, 83.850; +5V on In3.Cu 0.000 mm where 0.947 mm is needed at 131.149, 73.516 | not laid, as the plane is too narrow | not checked
+3 | 2.215 | 6.364 | 2.132 | TOO NARROW: +VBUS_IN on In3.Cu 1.600 mm where 3.732 mm is needed at 83.013, 47.962 | not laid, as the plane is too narrow | not checked
+sweep 1: with the rails moved to tracks and given a pour in the sweeps before
+power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready
+0 | 2.000 | 8.000 | 2.132 | TOO NARROW: +VBUS_IN on In3.Cu 1.600 mm where 3.732 mm is needed at 83.013, 47.962 | not laid, as the plane is too narrow | not checked
+1 | 1.351 | 10.088 | 2.132 | TOO NARROW: +VBUS_IN on In3.Cu 1.600 mm where 3.732 mm is needed at 83.013, 47.962 | not laid, as the plane is too narrow | not checked
+2 | 2.329 | 21.705 | 0.000 | wide enough everywhere | laid | ready (kept)
+RAILS LEFT TO TRACKS: a rail whose stated current is all drawn at one pin carries it along one path, where a pour divides nothing; where its pour would have to be wider than a track sized for the same current by the same IPC-2221 table on outer copper, or than its class width, it gets no power layer and its tracks are laid here, on the planned board, before any other net, and kept as planned copper the router does not move; a rail whose tracks cannot be laid is given a pour
+  +3V3_REG: 0.360 A drawn at RS12003.1, 0.440 mm of pour against a 0.400 mm track
+  +5V_REG: 0.628 A drawn at RS12002.1, 0.947 mm of pour against a 0.400 mm track
+  +VESC_F: 6.828 A drawn at the pins that draw from it, 25.461 mm of pour against a 4.250 mm track
+  +VESC_IN: 6.828 A drawn at F6001.1, 25.461 mm of pour against a 4.250 mm track
+  +VESC_MID: 5.003 A drawn at Q6002.2, 16.580 mm of pour against a 2.768 mm track
+  +VESC_P: 5.003 A drawn at RS6001.1, 16.580 mm of pour against a 2.768 mm track
+  +VIN: 1.697 A drawn at RS12001.1, 3.732 mm of pour against a 0.623 mm track
+  +VIN_PD: 1.697 A drawn at Q21001.2, 3.732 mm of pour against a 0.623 mm track
+RAILS MOVED TO OUTER COPPER: of the rails that the kept power seed of a sweep leaves narrower on their power layer than their current needs there, the one with the most width missing, if its whole current, the larger of what its pins feed and what they draw, which bounds the current along any stretch of a track tree between them, needs a narrower track on outer copper by the same IPC-2221 table (or its class width, when wider), gets no power layer; its tracks are laid here with the rails left to tracks, the route check measures them, and the power seeds are planned again without it
+  +VIN_SYS (sweep 0): 2.000 mm on In3.Cu where 2.500 mm is needed; 1.697 A from the pins that draw from it needs a 0.623 mm track on outer copper
+PLANNED RAIL COPPER: the tracks and vias of the rails off the power layer, with their sense tracks, then the sense tracks of every other net, each taken on its own track to the pad it senses at, laid by the router on the planned board of the kept power seed with its pours and pin drops in place, before any other net, the rails needing the widest track first, each track as wide as its current needs; the router keeps this copper as it is, and the route check finds no fault in it, open nets aside, that the bare planned board does not have
+  +1V8_REG: 1 of 1 sense tracks, its other connections left to the router, 3.0 mm of track, 0 vias
+  +1V8: 1 of 1 sense tracks, its other connections left to the router, 4.7 mm of track, 2 vias
+  +VPRE: 1 of 1 sense tracks, its other connections left to the router, 5.2 mm of track, 0 vias
+  +5V: 1 of 1 sense tracks, its other connections left to the router, 7.2 mm of track, 1 vias
+  +3V3: 1 of 1 sense tracks, its other connections left to the router, 7.2 mm of track, 1 vias
+  +VESC: 2 of 2 sense tracks, its other connections left to the router, 62.3 mm of track, 0 vias
+  +VESC_IN: 2 of 2 connections, 5.7 mm of track, 0 vias
+  +3V3_REG: 7 of 7 connections, 49.1 mm of track, 6 vias
+  +VIN_PD: 8 of 8 connections, 133.2 mm of track, 1 vias
+  +5V_REG: 8 of 8 connections, 81.5 mm of track, 2 vias
+  +VIN: 4 of 4 connections, 49.5 mm of track, 3 vias
+  +VESC_MID: 2 of 2 connections, 97.4 mm of track, 18 vias
+  +VIN_SYS: 13 of 13 connections, 230.7 mm of track, 11 vias
+  +VESC_P: 5 of 5 connections, 127.8 mm of track, 9 vias
+  +VESC_F: 8 of 8 connections, 175.2 mm of track, 36 vias
+POWER LAYER In3.Cu: 5 rails in 5 regions over 10937.6 mm2 (84.7% of the board)
+  136 of 141 rail pins over their own copper; cells two rails wanted, round by round: 217 224 179 159 210 158 199 180 250 195 143 168 202 174 202 337 218 165 275 156 657 1444 140 825
+  each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, against the width its current needs
+  +VPRE: 1095.0 mm2 in 1 regions, 11 of 12 pins over its copper; up to 1.703 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U21004.6
+  +VESC: 1196.6 mm2 in 1 regions, 9 of 11 pins over its copper; up to 5.002 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U6001.9 U6002.19
+  +5V_SOM: 962.0 mm2 in 1 regions, 28 of 28 pins over its copper; up to 1.854 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +5V: 1779.4 mm2 in 1 regions, 24 of 25 pins over its copper; up to 0.624 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U12001.14
+  +3V3: 5904.6 mm2 in 1 regions, 64 of 65 pins over its copper; up to 0.360 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U12001.1
+POWER LAYER In4.Cu: 4 rails in 4 regions over 11080.3 mm2 (85.9% of the board)
+  68 of 85 rail pins over their own copper; cells two rails wanted, round by round: 2463 1666 1861 1651 2203 2894 148 287 65 87 405 282 74 79 279 143 76 212 361 284 431 166 228 245
+  each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, against the width its current needs
+  +VBAT_D: 548.9 mm2 in 1 regions, 9 of 9 pins over its copper; up to 1.825 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +VBAT_SW: 613.1 mm2 in 1 regions, 13 of 13 pins over its copper; up to 1.825 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +VBUS_IN: 4106.1 mm2 in 1 regions, 11 of 11 pins over its copper; up to 3.197 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +3V3_SC: 5812.2 mm2 in 1 regions, 35 of 52 pins over its copper; up to 0.016 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C10004.1 C12001.1 C12003.1 C15013.1 C15014.1 C15015.1 C15016.1 C15017.1 C15018.1 J16001.37 R10006.1 R12001.1 R21005.1 U10002.5 U12001.4 U12001.16 U12002.16
+PLANNED PIN DROPS: 1 pins whose vias, dropped beside the pad, would leave their pour too narrow or could not land on it at all take their current along outer copper sized for it to vias within the width that current needs of the pad, where the pour has more room; the router keeps this copper as it is, and the plan above is measured from these vias
+  RS6001.2 (+VESC): 6 vias from 120.625, 159.375 along 4.335 mm of B.Cu copper 2.768 mm wide; when chosen, 16.574 mm of the power layer around them where 16.574 mm is needed
+RAILS MOVED BETWEEN POWER LAYERS: a rail whose pour came out too narrow, or a neighbour over the same ground, is tried on another power layer and stays there when less copper is missing
+  +3V3 moved from In4.Cu to In3.Cu because +VBUS_IN was too narrow on In4.Cu: copper short by 0.632128 mm in all before, 0.432128 mm after, with no fewer pins over their copper
+  +VBAT_SW moved from In3.Cu to In4.Cu because +VPRE was too narrow on In3.Cu: copper short by 0.432128 mm in all before, 0.000000 mm after, with no fewer pins over their copper
+ROUTE READINESS OF THE KEPT POWER SEED, with its pours, pin drops and rail copper in place: ROUTE READY: PASS
+RAIL PIN CURRENTS, from the power tree (324 pins)
+  +1V8, 0.006 A in all
+    feeds 0.006 A: RS12004 (series element from +1V8_REG), over 1 pads
+    draws 0.005 A: sheet microsd, shared equally by 1 pads of 1 parts
+    draws 0.001 A: sheet power, shared equally by 1 pads of 1 parts
+  +1V8_REG, 0.006 A in all
+    feeds 0.006 A: U11003 (regulator output), over 1 pads
+    draws 0.006 A: RS12004 (series element to +1V8), over 1 pads
+  +3V3, 0.360 A in all
+    draws 0.006 A: U11003 (regulator input), over 1 pads
+    feeds 0.360 A: RS12003 (series element from +3V3_REG), over 1 pads
+    draws 0.002 A: sheet debug_boot, shared equally by 3 pads of 3 parts
+    draws 0.010 A: sheet esc_power_and_control, shared equally by 7 pads of 5 parts
+    draws 0.250 A: sheet microsd, shared equally by 10 pads of 9 parts
+    draws 0.009 A: sheet power, shared equally by 1 pads of 1 parts
+    draws 0.008 A: sheet rj45_connector, shared equally by 2 pads of 2 parts
+    draws 0.030 A: sheet som_j2, shared equally by 6 pads of 1 parts
+    draws 0.030 A: sheet som_j3, shared equally by 5 pads of 1 parts
+    draws 0.015 A: sheet uart_bridge, shared equally by 4 pads of 2 parts
+    reconciled feeder quantization drift: 0.360 A -> 0.360 A
+  +3V3_REG, 0.360 A in all
+    feeds 0.360 A: L11002 (inductor of a regulator), over 1 pads
+    switching node Net-(U11002-SW): 0.360 A from U11002 (1 pads) to L11002 (1 pads)
+    draws 0.360 A: RS12003 (series element to +3V3), over 1 pads
+  +3V3_SC, 0.016 A in all
+    draws 0.006 A: sheet board_control, shared equally by 11 pads of 8 parts
+    draws 0.002 A: sheet bringup_en, shared equally by 6 pads of 6 parts
+    draws 0.004 A: sheet debug_boot, shared equally by 5 pads of 5 parts
+    draws 0.002 A: sheet esc_power_and_control, shared equally by 4 pads of 3 parts
+    draws 0.002 A: sheet power_mon, shared equally by 6 pads of 3 parts
+    feeds 0.016 A: J16001 (the one module connector on a rail no regulator feeds), over 1 pads
+    reconciled feeder quantization drift: 0.016 A -> 0.016 A
+  +5V_MOTOR_IO, 0.000 A in all
+  +5V_FAN, 0.200 A in all
+    feeds 0.200 A: U22001 (regulator output), over 1 pads
+    draws 0.200 A: sheet fan, shared equally by 1 pads of 1 parts
+  +5V, 0.628 A in all
+    draws 0.200 A: U22001 (regulator input), over 2 pads
+    draws 0.264 A: U11002 (regulator input), over 2 pads
+    feeds 0.628 A: RS12002 (series element from +5V_REG), over 1 pads
+    draws 0.080 A: sheet can_bus, shared equally by 1 pads of 1 parts
+    draws 0.080 A: sheet esc_power_and_control, shared equally by 9 pads of 8 parts
+    the draw declared on sheet power has no pin to stand at
+  +5V_REG, 0.628 A in all
+    feeds 0.628 A: L11001 (inductor of a regulator), over 1 pads
+    switching node Net-(U11001-SW): 0.628 A from U11001 (1 pads) to L11001 (1 pads)
+    draws 0.628 A: RS12002 (series element to +5V), over 1 pads
+  +5V_SOM, 1.854 A in all
+    feeds 1.854 A: L13003 (inductor of a regulator), over 1 pads
+    switching node Net-(U13004-SW): 1.854 A from U13004 (1 pads) to L13003 (1 pads)
+    draws 0.004 A: sheet power_som, shared equally by 3 pads of 3 parts
+    draws 1.850 A: sheet som_j1, shared equally by 14 pads of 1 parts
+    reconciled feeder quantization drift: 1.854 A -> 1.854 A
+  +VIN_SYS, 1.697 A in all
+    draws 0.453 A: U11001 (regulator input), over 2 pads
+    draws 1.244 A: U13004 (regulator input), over 3 pads
+    feeds 1.697 A: RS12001 (series element from +VIN), over 1 pads
+    reconciled feeder quantization drift: 1.697 A -> 1.697 A
+  +VIN, 1.697 A in all
+    draws 1.697 A: RS12001 (series element to +VIN_SYS), over 1 pads
+    feeds 1.697 A: Q21001 (series element from +VIN_PD), over 1 pads
+    feeds 1.697 A: Q21002 (series element from +VPRE), over 1 pads
+  +VPRE, 1.704 A in all
+    feeds 1.704 A: L21001 (inductor of a regulator), over 1 pads
+    switching node Net-(U21002-SW): 1.704 A from U21002 (1 pads) to L21001 (1 pads)
+    draws 1.697 A: Q21002 (series element to +VIN), over 1 pads
+    draws 0.007 A: sheet vbat_supply, shared equally by 5 pads of 4 parts
+    reconciled feeder quantization drift: 1.704 A -> 1.704 A
+  +VBAT_SW, 1.825 A in all
+    feeds 1.825 A: U21001 (regulator output), over 3 pads
+    draws 1.825 A: U21002 (regulator input), over 3 pads
+    reconciled feeder quantization drift: 1.825 A -> 1.825 A
+  +VBAT_D, 1.825 A in all
+    draws 1.825 A: U21001 (regulator input), over 4 pads
+    feeds 1.825 A: D21002 (series element from +VESC_F), over 1 pads
+  +VIN_PD, 1.697 A in all
+    feeds 1.697 A: U10001 (regulator output), over 3 pads
+    draws 1.697 A: Q21001 (series element to +VIN), over 1 pads
+  +VBUS_IN, 1.697 A in all
+    draws 1.697 A: U10001 (regulator input), over 5 pads
+    feeds 1.697 A: J10001 (the one connector on a rail no regulator feeds), over 2 pads
+  +VESC, 5.003 A in all
+    feeds 5.003 A: RS6001 (series element from +VESC_P), over 1 pads
+    draws 5.000 A: J6002, the part the draw on sheet esc_power_and_control names, over 1 pads
+    draws 0.003 A: sheet esc_power_and_control, shared equally by 5 pads of 5 parts
+    reconciled feeder quantization drift: 5.003 A -> 5.003 A
+  +VESC_P, 5.003 A in all
+    feeds 5.003 A: Q6002 (series element from +VESC_MID), over 1 pads
+    draws 5.003 A: RS6001 (series element to +VESC), over 1 pads
+  +VESC_MID, 5.003 A in all
+    feeds 5.003 A: Q6001 (series element from +VESC_F), over 1 pads
+    draws 5.003 A: Q6002 (series element to +VESC_P), over 1 pads
+  +VESC_F, 6.828 A in all
+    feeds 6.828 A: F6001 (series element from +VESC_IN), over 1 pads
+    draws 5.003 A: Q6001 (series element to +VESC_MID), over 1 pads
+    draws 1.825 A: D21002 (series element to +VBAT_D), over 1 pads
+  +VESC_IN, 6.828 A in all
+    draws 6.828 A: F6001 (series element to +VESC_F), over 1 pads
+    feeds 6.828 A: J6001 (the one connector on a rail no regulator feeds), over 1 pads
+  GND, the return of every part: what a part draws from its rails, less what it feeds, comes back through its pads on GND
+    returns 1.697 A: J10001, over 6 pads
+    returns 1.834 A: J16001, over 20 pads
+    returns 0.030 A: J17002, over 22 pads
+    returns 0.030 A: J18003, over 21 pads
+    returns 0.200 A: J22001, over 3 pads
+    returns 0.001 A: J4001, over 7 pads
+    returns 0.001 A: J4002, over 3 pads
+    returns 0.025 A: J9001, over 5 pads
+    returns 0.001 A: U1001, over 4 pads
+    returns 0.175 A: U11001, over 3 pads
+    returns 0.096 A: U11002, over 3 pads
+    returns 0.001 A: U12001, over 3 pads
+    returns 0.001 A: U12002, over 6 pads
+    returns 0.610 A: U13004, over 3 pads
+    returns 0.011 A: U19001, over 2 pads
+    returns 0.000 A: U2001, over 1 pads
+    returns 0.000 A: U2002, over 1 pads
+    returns 0.000 A: U2003, over 1 pads
+    returns 0.000 A: U21001, over 4 pads
+    returns 0.121 A: U21002, over 3 pads
+    returns 0.003 A: U21004, over 1 pads
+    returns 0.080 A: U3001, over 2 pads
+    returns 0.002 A: U6001, over 2 pads
+    returns 0.018 A: U6003, over 1 pads
+    returns 0.009 A: U6004, over 1 pads
+    returns 0.001 A: U6005, over 5 pads
+    returns 0.001 A: U6006, over 5 pads
+    returns 0.003 A: U6007, over 1 pads
+    returns 0.003 A: U6008, over 1 pads
+    returns 0.055 A: U9001, over 4 pads
+    returns 0.025 A: U9002, over 1 pads
+  sense pins: a part with a pin on each side of a series element measures across it, and each such pin is taken to the element's own pad
+    U6002.15 senses +VESC_MID at Q6002.2
+    U6002.2 senses +VESC_MID at Q6002.2
+    U6002.24 senses +VESC_P at Q6002.3
+    U6001.10 senses +VESC_P at RS6001.1
+    U6001.9 senses +VESC at RS6001.2
+    U6002.24 senses +VESC_P at RS6001.1
+    U6002.19 senses +VESC at RS6001.2
+    U12001.12 senses +VIN at RS12001.1
+    U12001.11 senses +VIN_SYS at RS12001.2
+    U12001.15 senses +5V_REG at RS12002.1
+    U12001.14 senses +5V at RS12002.2
+    U12001.2 senses +3V3_REG at RS12003.1
+    U12001.1 senses +3V3 at RS12003.2
+    U12002.12 senses +1V8_REG at RS12004.1
+    U12002.11 senses +1V8 at RS12004.2
+    U21003.6 senses +VIN_PD at Q21001.2
+    U21003.4 senses +VIN at Q21001.3
+    U21004.6 senses +VPRE at Q21002.2
+    U21004.4 senses +VIN at Q21002.3

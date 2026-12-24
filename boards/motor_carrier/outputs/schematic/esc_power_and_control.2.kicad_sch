@@ -6367,7 +6367,7 @@
 	(wire
 		(pts
 			(xy 82.55 198.12)
-			(xy 177.8 198.12)
+			(xy 82.55 199.39)
 		)
 		(stroke
 			(width 0)
@@ -6377,14 +6377,25 @@
 	)
 	(wire
 		(pts
-			(xy 177.8 198.12)
-			(xy 177.8 259.08)
+			(xy 82.55 199.39)
+			(xy 177.8 199.39)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "31120753-29ba-5fa8-92e2-72ce8e011cc4")
+	)
+	(wire
+		(pts
+			(xy 177.8 199.39)
+			(xy 177.8 259.08)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7c4748ff-5afb-5fd5-8f6b-810a4c4811f7")
 	)
 	(wire
 		(pts
@@ -6395,7 +6406,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7c4748ff-5afb-5fd5-8f6b-810a4c4811f7")
+		(uuid "c1f8c8a8-739c-5d07-b444-149ee4c5e3f3")
 	)
 	(wire
 		(pts
@@ -6406,7 +6417,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c1f8c8a8-739c-5d07-b444-149ee4c5e3f3")
+		(uuid "ab1004f6-5004-5e17-b83e-a6470956192b")
 	)
 	(wire
 		(pts
@@ -6417,7 +6428,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ab1004f6-5004-5e17-b83e-a6470956192b")
+		(uuid "dc76f075-ff34-5ca4-a915-affec72c638c")
 	)
 	(wire
 		(pts
@@ -6428,7 +6439,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "dc76f075-ff34-5ca4-a915-affec72c638c")
+		(uuid "401b7717-77b1-52d0-807b-407ab3d316b0")
 	)
 	(wire
 		(pts
@@ -6439,7 +6450,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "401b7717-77b1-52d0-807b-407ab3d316b0")
+		(uuid "5917c09a-d19a-5796-85e3-09170a4a38ed")
 	)
 	(wire
 		(pts
@@ -6450,7 +6461,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5917c09a-d19a-5796-85e3-09170a4a38ed")
+		(uuid "05bebc97-a08e-5e3b-a756-d50bcad485ca")
 	)
 	(wire
 		(pts
@@ -6461,7 +6472,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "05bebc97-a08e-5e3b-a756-d50bcad485ca")
+		(uuid "4d86dcf7-bc24-5df8-b32d-dcb4352b0bb9")
 	)
 	(wire
 		(pts
@@ -6472,7 +6483,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "4d86dcf7-bc24-5df8-b32d-dcb4352b0bb9")
+		(uuid "0419dffa-b971-5f4c-894a-cac855f55c2f")
 	)
 	(wire
 		(pts
@@ -6483,7 +6494,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0419dffa-b971-5f4c-894a-cac855f55c2f")
+		(uuid "d56cf95b-6914-5969-a4ee-19430293502f")
 	)
 	(wire
 		(pts
@@ -6494,7 +6505,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "d56cf95b-6914-5969-a4ee-19430293502f")
+		(uuid "b814d53f-eca3-5af0-b76e-b52433d88b70")
 	)
 	(wire
 		(pts
@@ -6505,7 +6516,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b814d53f-eca3-5af0-b76e-b52433d88b70")
+		(uuid "e9573b95-fa2a-5d16-b739-9ed33d246128")
 	)
 	(wire
 		(pts
@@ -6516,7 +6527,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e9573b95-fa2a-5d16-b739-9ed33d246128")
+		(uuid "50736c8a-47d5-59ea-8774-c9caafbb2241")
 	)
 	(wire
 		(pts
@@ -6527,7 +6538,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "50736c8a-47d5-59ea-8774-c9caafbb2241")
+		(uuid "a6507a98-50f6-542e-b644-960edb9882dd")
 	)
 	(wire
 		(pts
@@ -6538,7 +6549,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a6507a98-50f6-542e-b644-960edb9882dd")
+		(uuid "54de2a24-9c94-5a6a-b2af-44c6b2d8b181")
 	)
 	(wire
 		(pts
@@ -6549,7 +6560,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "54de2a24-9c94-5a6a-b2af-44c6b2d8b181")
+		(uuid "336260a9-52af-570b-85f8-d89a467a56bd")
 	)
 	(junction
 		(at 107.95 44.45)
@@ -7549,7 +7560,7 @@
 		(property
 			"Reference"
 			"C6003"
-			(at 307.696 43.18 90)
+			(at 307.696 43.18 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -7559,7 +7570,7 @@
 		(property
 			"Value"
 			"470u"
-			(at 308.903 45.72 90)
+			(at 308.903 45.72 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -7630,7 +7641,7 @@
 		(property
 			"Reference"
 			"C6004"
-			(at 321.666 43.18 90)
+			(at 321.666 43.18 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -7640,7 +7651,7 @@
 		(property
 			"Value"
 			"470u"
-			(at 322.873 45.72 90)
+			(at 322.873 45.72 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -7792,7 +7803,7 @@
 		(property
 			"Reference"
 			"D6005"
-			(at 354.687 44.45 90)
+			(at 354.687 44.45 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -7802,7 +7813,7 @@
 		(property
 			"Value"
 			"SMBJ36A-13-F"
-			(at 360.719 46.99 90)
+			(at 360.719 46.99 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8297,7 +8308,7 @@
 		(property
 			"Reference"
 			"R6009"
-			(at 167.997 96.52 90)
+			(at 167.997 96.52 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8307,7 +8318,7 @@
 		(property
 			"Value"
 			"10k"
-			(at 168.6 99.06 90)
+			(at 168.6 99.06 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8316,7 +8327,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 163.83 97.79 0)
 			(effects
 				(font
@@ -8338,7 +8349,7 @@
 		)
 		(property
 			"LCSC"
-			"C25804"
+			"C25744"
 			(at 163.83 97.79 0)
 			(effects
 				(font
@@ -8478,7 +8489,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 123.19 106.68 0)
 			(effects
 				(font
@@ -8500,7 +8511,7 @@
 		)
 		(property
 			"LCSC"
-			"C25803"
+			"C25741"
 			(at 123.19 106.68 0)
 			(effects
 				(font
@@ -8721,7 +8732,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 240.03 71.12 0)
 			(effects
 				(font
@@ -8743,7 +8754,7 @@
 		)
 		(property
 			"LCSC"
-			"C25804"
+			"C25744"
 			(at 240.03 71.12 0)
 			(effects
 				(font
@@ -9219,7 +9230,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 74.93 130.81 0)
 			(effects
 				(font
@@ -9241,7 +9252,7 @@
 		)
 		(property
 			"LCSC"
-			"C25804"
+			"C25744"
 			(at 74.93 130.81 0)
 			(effects
 				(font
@@ -9281,7 +9292,7 @@
 		(property
 			"Reference"
 			"R6029"
-			(at 69.54 135.89 90)
+			(at 64.77 134.874 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9291,7 +9302,7 @@
 		(property
 			"Value"
 			"1k"
-			(at 68.936 138.43 90)
+			(at 64.77 139.446 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9300,7 +9311,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 64.77 137.16 0)
 			(effects
 				(font
@@ -9322,7 +9333,7 @@
 		)
 		(property
 			"LCSC"
-			"C21190"
+			"C11702"
 			(at 64.77 137.16 0)
 			(effects
 				(font
@@ -9818,7 +9829,7 @@
 		)
 		(property
 			"Footprint"
-			"Capacitor_SMD:C_0603_1608Metric"
+			"Capacitor_SMD:C_0402_1005Metric"
 			(at 69.85 201.93 0)
 			(effects
 				(font
@@ -9840,7 +9851,7 @@
 		)
 		(property
 			"LCSC"
-			"C14663"
+			"C307331"
 			(at 69.85 201.93 0)
 			(effects
 				(font
@@ -9899,7 +9910,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 82.55 201.93 0)
 			(effects
 				(font
@@ -9921,7 +9932,7 @@
 		)
 		(property
 			"LCSC"
-			"C25804"
+			"C25744"
 			(at 82.55 201.93 0)
 			(effects
 				(font
@@ -9980,7 +9991,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 41.91 201.93 0)
 			(effects
 				(font
@@ -10002,7 +10013,7 @@
 		)
 		(property
 			"LCSC"
-			"C25804"
+			"C25744"
 			(at 41.91 201.93 0)
 			(effects
 				(font
@@ -10061,7 +10072,7 @@
 		)
 		(property
 			"Footprint"
-			"Capacitor_SMD:C_0603_1608Metric"
+			"Capacitor_SMD:C_0402_1005Metric"
 			(at 167.64 166.37 0)
 			(effects
 				(font
@@ -10083,7 +10094,7 @@
 		)
 		(property
 			"LCSC"
-			"C14663"
+			"C307331"
 			(at 167.64 166.37 0)
 			(effects
 				(font
@@ -10123,7 +10134,7 @@
 		(property
 			"Reference"
 			"D6003"
-			(at 33.377 226.06 90)
+			(at 33.377 226.06 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10133,7 +10144,7 @@
 		(property
 			"Value"
 			"SS54"
-			(at 34.583 228.6 90)
+			(at 34.583 228.6 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10204,7 +10215,7 @@
 		(property
 			"Reference"
 			"RT6001"
-			(at 51.76 227.33 90)
+			(at 51.76 227.33 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10214,7 +10225,7 @@
 		(property
 			"Value"
 			"0.5mR"
-			(at 52.966 229.87 90)
+			(at 52.966 229.87 0)
 			(effects
 				(font
 					(size 1.27 1.27)

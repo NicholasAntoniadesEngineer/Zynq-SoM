@@ -1,101 +1,96 @@
-CONVERGENCE: 16 breaches of staged rules (connector spacing, plug paths, face pairs, protection orders) handed over by the placer; 68 repair steps kept of 95 tried; 0 left
+HEAVY-CURRENT PATHS: 20 links in 3 paths, each composed as one unit on a cleared board and set in: its surface-mount parts on one face (the face any part is held to, else the face holding more of their courtyard area as handed over, top on a tie); composed outward from the parts that stay in place, the link whose current needs the widest track first, each part at the seat that first keeps every link within its reach and then shortens the track-weighted links; the parts each part owns seated by rule beside it; parts of the board in the way step aside. A path held at connectors on different edges is cut at the link whose current needs the narrowest track between them; a part its own subsystem's spread holds elsewhere leaves the unit with the links that join it
+    cut F6001 -> D21002: isolating protected heavy-current link after path composition failed
+    cut D21002 -> Q6001: isolating protected heavy-current link after path composition failed
+    cut F6001 -> Q6001: isolating protected heavy-current link after path composition failed
+    cut Q6001 -> Q6002: isolating protected heavy-current link after path composition failed
+    cut RS6001 -> Q6002: isolating protected heavy-current link after path composition failed
+    cut RS6001 -> U6001: isolating protected heavy-current link after path composition failed
+    cut Q6002 -> U6002: isolating protected heavy-current link after path composition failed
+    cut RS6001 -> U6002: isolating protected heavy-current link after path composition failed
+    cut D21002 -> U21001: isolating protected heavy-current link after path composition failed
+  path through L13003 (2 parts) on the top face, composed in the order L13003
+    U13004 -> L13003: 0.9 mm pad to pad (reach 3.0 mm)
+  path through L21001 (8 parts) on the top face, composed in the order L21001, Q21002, U21004, Q21001, U21003
+    cut Q21001 -> RS12001: RS12001 is held to its own subsystem (power_mon) by the spread allowed to a subsystem, so it stays where that subsystem placed it
+    cut Q21002 -> RS12001: RS12001 is held to its own subsystem (power_mon) by the spread allowed to a subsystem, so it stays where that subsystem placed it
+    cut RS12001 -> U12001: U12001 is held to its own subsystem (power_mon) by the spread allowed to a subsystem, so it stays where that subsystem placed it
+    L21001 -> Q21002: 0.6 mm pad to pad (reach 3.0 mm)
+    U21002 -> L21001: 1.3 mm pad to pad (reach 3.0 mm)
+    Q21002 -> Q21001: 2.8 mm pad to pad (reach 3.0 mm)
+    Q21001 -> U21003: 1.7 mm pad to pad (reach 6.0 mm)
+    Q21002 -> U21004: 1.7 mm pad to pad (reach 6.0 mm)
+  path through F6001 (2 parts) on the top face, composed in the order F6001
+    J6001 -> F6001: 0.8 mm pad to pad (reach 3.0 mm)
+  path through J6002 (2 parts) on the top face, composed in the order RS6001
+    J6002 -> RS6001: 1.0 mm pad to pad (reach 3.0 mm)
+CONVERGENCE: 2 breaches of staged rules (connector spacing, plug paths, face pairs, protection orders) handed over by the placer; 56 repair steps kept of 65 tried; 0 left
 level | rule | subject | action | breaches before>after | kept
-0 | connector access and envelope | J3001 / J3002 | slide J3002 along its edge | 3>2 | yes
-0 | connector access and envelope | J6001 / J6002 | slide J6002 along its edge; 131 overlap J6001; 95 overlap J6004; 35 contract C6005; 29 connector_gap J6001 | 2>2 | no
-0 | connector access and envelope | J6001 / J6002 | slide J6001 along its edge; 131 overlap J6002; 127 contract RT6001; 34 overlap J6004; 32 overlap H8004 | 2>2 | no
-1 | connector access and envelope | J6001 / J6002 | slide J6002 with the parts tied to it; 131 overlap J6002/J6001; 95 overlap J6002/J6004; 54 off_board C6003/board; 28 connector_gap J6002/J6001 | 2>2 | no
-1 | connector access and envelope | J6001 / J6002 | slide J6001 with the parts tied to it; 131 overlap J6001/J6002; 47 overlap RT6001/D6004; 43 overlap RT6001/F6001; 34 overlap J6001/J6004 | 2>2 | no
-2 | connector access and envelope | J6001 / J6002 | push J6002 along its edge with the parts in its way | 2>1 | yes
-0 | connector access and envelope | J6002 / J6004 | slide J6004 along its edge | 1>0 | yes
-0 | owner of C13014 | C13014 -> U13004 | reseat at the pin on its face | 13>12 | yes
-0 | owner of C13022 | C13022 -> U13004 | reseat at the pin on its face | 12>11 | yes
-0 | owner of C13025 | C13025 -> U13004 | reseat at the pin on its face | 11>11 | no
-1 | owner of C13025 | C13025 -> U13004 | reseat after moving small parts aside | 11>11 | no
-1 | owner of C13025 | C13025 -> U13004 | reseat in the wide ring | 11>11 | no
-1 | owner of C13025 | C13025 -> U13004 | reseat together with the parts tied to it | 11>11 | no
-1 | owner of C13025 | C13025 -> U13004 | take the seat at the pin and reseat the parts in it by their own rules | 11>10 | yes
-0 | owner of C21005 | C21005 -> U21002 | reseat at the pin on its face | 10>10 | no
-1 | owner of C21005 | C21005 -> U21002 | reseat after moving small parts aside | 10>10 | no
-1 | owner of C21005 | C21005 -> U21002 | reseat in the wide ring | 10>10 | no
-1 | owner of C21005 | C21005 -> U21002 | reseat together with the parts tied to it | 10>10 | no
-1 | owner of C21005 | C21005 -> U21002 | take the seat at the pin and reseat the parts in it by their own rules | 10>9 | yes
-0 | owner of C21006 | C21006 -> U21002 | reseat at the pin on its face | 9>9 | no
-1 | owner of C21006 | C21006 -> U21002 | reseat after moving small parts aside | 9>9 | no
-1 | owner of C21006 | C21006 -> U21002 | reseat in the wide ring | 9>9 | no
-1 | owner of C21006 | C21006 -> U21002 | reseat together with the parts tied to it | 9>9 | no
-1 | owner of C21006 | C21006 -> U21002 | take the seat at the pin and reseat the parts in it by their own rules | 9>8 | yes
-0 | owner of C21016 | C21016 -> U21003 | reseat at the pin on its face | 8>7 | yes
-0 | owner of R13018 | R13018 -> U13004 | reseat at the pin on its face | 7>6 | yes
-0 | owner of R13019 | R13019 -> U13004 | reseat at the pin on its face | 6>5 | yes
-0 | owner of R21007 | R21007 -> U21002 | reseat at the pin on its face | 5>5 | no
-1 | owner of R21007 | R21007 -> U21002 | reseat after moving small parts aside | 5>5 | no
-1 | owner of R21007 | R21007 -> U21002 | reseat in the wide ring | 5>5 | no
-1 | owner of R21007 | R21007 -> U21002 | reseat together with the parts tied to it | 5>5 | no
-1 | owner of R21007 | R21007 -> U21002 | take the seat at the pin and reseat the parts in it by their own rules | 5>5 | no
-1 | owner of R21007 | R21007 -> U21002 | seat every part owned by U21002 again by rule, face-bound parts first | 5>4 | yes
-0 | owner of C13018 | C13018 -> L13003 | reseat at the pin on its face | 4>3 | yes
-0 | owner of C13019 | C13019 -> L13003 | reseat at the pin on its face | 3>2 | yes
-0 | owner of D6001 | D6001 -> F6001 | reseat at the pin on its face | 2>2 | no
-1 | owner of D6001 | D6001 -> F6001 | reseat after moving small parts aside | 2>2 | no
-1 | owner of D6001 | D6001 -> F6001 | reseat in the wide ring | 2>2 | no
-1 | owner of D6001 | D6001 -> F6001 | reseat together with the parts tied to it | 2>1 | yes
-1 | protection order | U9002 -> J9001 | seat the protection part first and move the parts nearer than it back; 7274 seats nearer the pin than every other part on the net; 4640 overlap against J9001; 1324 overlap against C9002; 522 overlap against C9003; 235 fanout against J9001; 169 exit against C9002; 151 overlap against R9006; 83 overlap against C9001; 49 exit against C9003 | 1>1 | no
-2 | protection order | U9002 -> J9001 | move the parts that crowd the pin back with the parts tied to them and seat the protection part | 1>1 | no
-4 | protection order | U9002 -> J9001 | widen every side one step at a time and reorder | 1>1 | no
-2 | exit | C10002 / U10001 | move C10002 to the nearest legal seat | 9>8 | yes
-2 | exit | C19001 / U19001 | move C19001 to the nearest legal seat | 8>7 | yes
-2 | exit | C19002 / U19001 | move C19002 to the nearest legal seat | 7>6 | yes
-2 | exit | C19003 / U19001 | move C19003 to the nearest legal seat | 6>5 | yes
-2 | exit | C9001 / U9001 | move C9001 to the nearest legal seat | 5>4 | yes
-2 | exit | R7002 / T7001 | move R7002 to the nearest legal seat | 4>3 | yes
-2 | exit | R7003 / T7001 | move R7003 to the nearest legal seat | 3>2 | yes
-2 | exit | R7004 / T7001 | move R7004 to the nearest legal seat | 2>1 | yes
-2 | exit | R9004 / U9001 | move R9004 to the nearest legal seat | 1>0 | yes
-2 | test point on +VBUS_IN | TP10001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +VIN_PD | TP10002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on VBAT_KILL | TP1001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+0 | owner of C6008 | C6008 -> R6004 | reseat at the pin on its face | 2>1 | yes
+0 | owner of C13025 | C13025 -> U13004 | reseat at the pin on its face | 1>1 | no
+1 | owner of C13025 | C13025 -> U13004 | reseat after moving small parts aside | 1>1 | no
+1 | owner of C13025 | C13025 -> U13004 | reseat in the wide ring | 1>1 | no
+1 | owner of C13025 | C13025 -> U13004 | reseat together with the parts tied to it | 1>1 | no
+1 | owner of C13025 | C13025 -> U13004 | take the seat at the pin and reseat the parts in it by their own rules | 1>1 | no
+1 | owner of C13025 | C13025 -> U13004 | seat every part owned by U13004 again by rule, face-bound parts first | 1>1 | no
+2 | owner of C13025 | C13025 -> U13004 | move U13004 and its face-tied set to the other face | 1>1 | no
+2 | owner of C13025 | C13025 -> U13004 | move U13004 to the face of C13025 at the nearest free seat and reseat | 1>1 | no
+3 | owner of C13025 | C13025 -> U13004 | re-home the cluster of U13004 and reseat | 1>1 | no
+3 | owner of C13025 | C13025 -> U13004 | place U13004 afresh with every part it owns, each seated by rule | 1>0 | yes
+2 | exit | C19001 / U19001 | move C19001 to the nearest legal seat | 11>10 | yes
+2 | exit | C9001 / U9001 | move C9001 to the nearest legal seat | 10>9 | yes
+2 | exit | C9002 / U9001 | move C9002 to the nearest legal seat | 9>8 | yes
+2 | exit | C9003 / U9001 | move C9003 to the nearest legal seat | 8>7 | yes
+2 | off_board | J6004 | move J6004 to the nearest legal seat | 7>6 | yes
+2 | exit | R11005 / U11002 | move R11005 to the nearest legal seat | 6>5 | yes
+2 | exit | R11012 / U11001 | move R11012 to the nearest legal seat | 5>4 | yes
+2 | exit | R9006 / U9001 | move R9006 to the nearest legal seat | 4>3 | yes
+2 | overlap | RS12001 / U12002 | move RS12001 to the nearest legal seat | 3>2 | yes
+2 | overlap | J14001 / R14001 | move R14001 to the nearest legal seat | 2>1 | yes
+2 | overlap | J14001 / R14002 | move R14002 to the nearest legal seat | 1>0 | yes
+2 | test point on fast net SDIO_CMD | TP9001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on fast net SDIO_CLK | TP9002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on /board_control/XP17 | TP1002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on STM32_I2C2_SCL | TP1005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on STM32_I2C2_SDA | TP1006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +3V3_SC | TP1007 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on SC_INT_N | TP1008 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on VBUS_OUT_EN | TP4001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on PUDC_34 | TP1009 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on ESC_PWR_REQ | TP1011 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +5V | TP11001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +3V3 | TP11002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +1V8 | TP11003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +5V_SOM | TP13001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on ZYNQ_PS_UART0_TXD | TP19001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on ZYNQ_PS_UART0_RXD | TP19002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on EN_5V0 | TP2001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on EN_3V3 | TP2002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on EN_1V8 | TP2003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +VBAT_SW | TP21001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +VPRE | TP21002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +VIN | TP21003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +VBAT_D | TP21004 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on VBAT_SHDN | TP21005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on VBAT_KILL | TP21006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +5V_FAN | TP22001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on /can_bus/CAN_H | TP3001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on /can_bus/CAN_L | TP3002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on VBUS_OUT_EN | TP4001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on +VESC_IN | TP6001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +VESC | TP6002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on GND_MOTOR | TP6003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +5V_MOTOR_IO | TP6004 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +VESC_F | TP6005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +VESC_MID | TP6006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on +VESC_P | TP6007 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on SC_INT_N | TP1008 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on ESC_PWR_REQ | TP1011 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +5V_FAN | TP22001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on ESC_PWR_EN | TP6008 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on /esc_power_and_control/PROT_IMON | TP6009 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on VBAT_KILL | TP1001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on VBAT_KILL | TP21006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VESC_MID | TP6006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on /esc_power_and_control/VSENSE_DIV | TP6010 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on /esc_power_and_control/ESC_BIAS | TP6011 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +1V8 | TP11003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on /can_bus/CAN_H | TP3001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on /can_bus/CAN_L | TP3002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
 2 | test point on /esc_power_and_control/OE_BUF_N | TP6012 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on fast net SDIO_CMD | TP9001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-2 | test point on fast net SDIO_CLK | TP9002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
-1 | protection order | U9002 -> J9001 | seat the protection part first and move the parts nearer than it back; the test points it left behind seated again on their nets | 1>0 | yes
-ILLEGAL handed over: exit:C10002/U10001 exit:C19001/U19001 exit:C19002/U19001 exit:C19003/U19001 exit:C9001/U9001 exit:C9002/U9001 off_board:J6004/J6004 under_inductor:L13003/R13014 under_inductor:L13003/R13015 under_inductor:L13003/R13019 exit:R7002/T7001 exit:R7003/T7001 (17)
-ILLEGAL after connector separation: exit:C10002/U10001 exit:C19001/U19001 exit:C19002/U19001 exit:C19003/U19001 exit:C9001/U9001 exit:C9002/U9001 under_inductor:L13003/R13014 under_inductor:L13003/R13015 under_inductor:L13003/R13019 exit:R7002/T7001 exit:R7003/T7001 exit:R7004/T7001 (13)
+2 | test point on STM32_I2C2_SCL | TP1005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on STM32_I2C2_SDA | TP1006 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VIN | TP21003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VBAT_D | TP21004 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VIN_PD | TP10002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on /esc_power_and_control/ESC_BIAS | TP6011 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VBUS_IN | TP10001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +5V_MOTOR_IO | TP6004 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VBAT_SW | TP21001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VESC_F | TP6005 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VESC_P | TP6007 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VESC | TP6002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +VPRE | TP21002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +5V | TP11001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +5V_SOM | TP13001 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +3V3_SC | TP1007 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on GND_MOTOR | TP6003 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+2 | test point on +3V3 | TP11002 | move the test point to a pad of its net or onto the path between two | 0>0 | yes
+ILLEGAL handed over: exit:C12001/U12002 overlap:C12002/U12002 overlap:C12003/U12001 exit:C19001/U19001 exit:C19003/U19001 fanout:C2002/RN6001 exit:C9001/U9001 exit:C9002/U9001 exit:C9003/U9001 off_board:J6004/J6004 exit:R11005/U11002 exit:R11012/U11001 (21)
+ILLEGAL after connector separation: exit:C12001/U12002 overlap:C12002/U12002 overlap:C12003/U12001 exit:C19001/U19001 exit:C19003/U19001 fanout:C2002/RN6001 exit:C9001/U9001 exit:C9002/U9001 exit:C9003/U9001 off_board:J6004/J6004 exit:R11005/U11002 exit:R11012/U11001 (21)
 ILLEGAL after repair: (0)
 

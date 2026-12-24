@@ -11,15 +11,15 @@
       "ref": "R1",
       "symbol": "Device:R",
       "value": "330R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23138"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25104"}
     },
     {
       "ref": "R2",
       "symbol": "Device:R",
       "value": "330R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23138"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25104"}
     }
   ],
   "nets": [

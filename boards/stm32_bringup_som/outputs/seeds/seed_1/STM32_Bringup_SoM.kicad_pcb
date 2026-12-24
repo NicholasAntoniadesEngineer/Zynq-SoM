@@ -505,7 +505,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 33.2853 31.435 180)
+		(at 36.565 47.2853 270)
 		(descr
 			"Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -592,7 +592,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.775 0 180)
+			(at -0.775 0 270)
 			(size 0.9 0.95)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -603,7 +603,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.775 0 180)
+			(at 0.775 0 270)
 			(size 0.9 0.95)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -630,7 +630,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 31.0353 26.835 180)
+		(at 42.665 49.0353 90)
 		(descr
 			"Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -717,7 +717,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.775 0 180)
+			(at -0.775 0 90)
 			(size 0.9 0.95)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -728,7 +728,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.775 0 180)
+			(at 0.775 0 90)
 			(size 0.9 0.95)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -755,7 +755,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 32.0353 28.585 270)
+		(at 39.415 46.0353 180)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -842,7 +842,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 270)
+			(at -0.48 0 180)
 			(size 0.56 0.62)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -853,7 +853,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 270)
+			(at 0.48 0 180)
 			(size 0.56 0.62)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -880,7 +880,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 29.495 62.235 270)
+		(at 51.765 35.495 180)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -971,7 +971,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 270)
+			(at -0.48 0 180)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -982,7 +982,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 270)
+			(at 0.48 0 180)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -1009,7 +1009,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 30.745 50.265 270)
+		(at 50.305 32.475 90)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -1100,7 +1100,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 270)
+			(at -0.48 0 90)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -1111,7 +1111,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 270)
+			(at 0.48 0 90)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -1138,7 +1138,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 37.305 47.405 270)
+		(at 57.405 34.695 90)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -1229,7 +1229,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 270)
+			(at -0.48 0 90)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -1240,7 +1240,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 270)
+			(at 0.48 0 90)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -1267,7 +1267,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 30.805 55.545 90)
+		(at 49.455 43.305)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -1358,7 +1358,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 90)
+			(at -0.48 0)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -1369,7 +1369,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 90)
+			(at 0.48 0)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -1396,7 +1396,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 31.475 53.225 270)
+		(at 55.725 44.525)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -1487,7 +1487,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 270)
+			(at -0.48 0)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -1498,7 +1498,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 270)
+			(at 0.48 0)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -1525,7 +1525,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 30.125 59.235 270)
+		(at 59.235 42.875)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -1616,7 +1616,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 270)
+			(at -0.48 0)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -1627,7 +1627,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 270)
+			(at 0.48 0)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -1654,7 +1654,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 27.685 49.765 270)
+		(at 60.015 40.065)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -1745,7 +1745,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 270)
+			(at -0.48 0)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -1756,7 +1756,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 270)
+			(at 0.48 0)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -2033,7 +2033,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 54.585 32.7849)
+		(at 54.585 32.7849 90)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -2120,7 +2120,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0)
+			(at -0.48 0 90)
 			(size 0.56 0.62)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -2131,7 +2131,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0)
+			(at 0.48 0 90)
 			(size 0.56 0.62)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -2662,7 +2662,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 56.312503 31.62995)
+		(at 60.835 31.5349)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -2787,7 +2787,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 40.962503 47.50495 180)
+		(at 54.630003 30.922399 90)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -2874,7 +2874,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 180)
+			(at -0.48 0 90)
 			(size 0.56 0.62)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -2885,7 +2885,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 180)
+			(at 0.48 0 90)
 			(size 0.56 0.62)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -2912,7 +2912,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 33.4982 42.33 270)
+		(at 33.5681 39.58 90)
 		(descr
 			"Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -3003,7 +3003,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.775 0 270)
+			(at -0.775 0 90)
 			(size 0.9 0.95)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -3014,7 +3014,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.775 0 270)
+			(at 0.775 0 90)
 			(size 0.9 0.95)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -3041,7 +3041,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 72.5259 29.695 180)
+		(at 31.4741 32.305)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -3128,7 +3128,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 180)
+			(at -0.48 0)
 			(size 0.56 0.62)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -3139,7 +3139,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 180)
+			(at 0.48 0)
 			(size 0.56 0.62)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -3166,7 +3166,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 68.2759 30.295)
+		(at 34.4741 34.205)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -3290,8 +3290,8 @@
 		"Capacitor_SMD:C_0402_1005Metric"
 		(version 20260206)
 		(generator "kicad-footprint-generator")
-		(layer "F.Cu")
-		(at 42.05 38.6009 270)
+		(layer "B.Cu")
+		(at 34.3991 28.8 90)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -3301,12 +3301,13 @@
 			"C6003"
 			(hide yes)
 			(at 0 -1.16 0)
-			(layer "F.SilkS")
+			(layer "B.SilkS")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 			(uuid "94e1e026-fe33-5d95-9158-89fb314d5057")
 		)
@@ -3314,12 +3315,13 @@
 			"Value"
 			"100n"
 			(at 0 1.16 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 			(uuid "72cb264c-494a-5740-b3f5-f0a618317d2c")
 		)
@@ -3327,13 +3329,14 @@
 			"KiLib_Generator"
 			"SMD_2terminal_chip_molded"
 			(at 0 0 0)
-			(layer "F.SilkS")
+			(layer "B.SilkS")
 			(hide yes)
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 			(uuid "1f432bba-ac7a-5271-94ef-b3bf27d72308")
 		)
@@ -3347,7 +3350,7 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "F.CrtYd")
+			(layer "B.CrtYd")
 			(uuid "818adac0-9a87-54c7-9745-4e965dff9807")
 		)
 		(fp_rect
@@ -3358,19 +3361,20 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(uuid "be43e026-2694-5df8-ab7f-ea53b83a7e34")
 		)
 		(fp_text
 			user
 			"${REFERENCE}"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(effects
 				(font
 					(size 0.25 0.25)
 					(thickness 0.04)
 				)
+				(justify mirror)
 			)
 			(uuid "0167f2cf-8b9b-5af0-a37f-431cb549f7c7")
 		)
@@ -3378,9 +3382,9 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 270)
+			(at -0.48 0 90)
 			(size 0.56 0.62)
-			(layers "F.Cu" "F.Mask" "F.Paste")
+			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
 			(net 54 "GND")
 			(uuid "2e21d288-0579-5f3c-b49c-13dacc0c8921")
@@ -3389,9 +3393,9 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 270)
+			(at 0.48 0 90)
 			(size 0.56 0.62)
-			(layers "F.Cu" "F.Mask" "F.Paste")
+			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
 			(net 11 "+USB_VBUS")
 			(uuid "535670db-8875-5ad6-a870-76c3351de57f")
@@ -3415,8 +3419,8 @@
 		"Capacitor_SMD:C_0402_1005Metric"
 		(version 20260206)
 		(generator "kicad-footprint-generator")
-		(layer "B.Cu")
-		(at 43.8 39.8991)
+		(layer "F.Cu")
+		(at 31.6009 27.55 90)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -3426,13 +3430,12 @@
 			"C6004"
 			(hide yes)
 			(at 0 -1.16 0)
-			(layer "B.SilkS")
+			(layer "F.SilkS")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
-				(justify mirror)
 			)
 			(uuid "1a2a3d6a-1c04-526e-b908-3c09f0281209")
 		)
@@ -3440,13 +3443,12 @@
 			"Value"
 			"100n"
 			(at 0 1.16 0)
-			(layer "B.Fab")
+			(layer "F.Fab")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
-				(justify mirror)
 			)
 			(uuid "8731d766-926e-5822-9f00-65d0cbb0fcfa")
 		)
@@ -3454,14 +3456,13 @@
 			"KiLib_Generator"
 			"SMD_2terminal_chip_molded"
 			(at 0 0 0)
-			(layer "B.SilkS")
+			(layer "F.SilkS")
 			(hide yes)
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
-				(justify mirror)
 			)
 			(uuid "a2ce70b8-792f-5bfc-8a39-fd729836929b")
 		)
@@ -3475,7 +3476,7 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "B.CrtYd")
+			(layer "F.CrtYd")
 			(uuid "9acb104d-3a9a-51a5-89bb-4b9e1a3072d9")
 		)
 		(fp_rect
@@ -3486,20 +3487,19 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "B.Fab")
+			(layer "F.Fab")
 			(uuid "d316f56b-19cf-5b6d-bb56-55055b5acb54")
 		)
 		(fp_text
 			user
 			"${REFERENCE}"
 			(at 0 0 0)
-			(layer "B.Fab")
+			(layer "F.Fab")
 			(effects
 				(font
 					(size 0.25 0.25)
 					(thickness 0.04)
 				)
-				(justify mirror)
 			)
 			(uuid "9b9b07c9-d37e-578b-971c-74f090954296")
 		)
@@ -3507,9 +3507,9 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0)
+			(at -0.48 0 90)
 			(size 0.56 0.62)
-			(layers "B.Cu" "B.Mask" "B.Paste")
+			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
 			(net 11 "+USB_VBUS")
 			(uuid "dffa456f-ab3c-5d26-87d9-b61058786154")
@@ -3518,9 +3518,9 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0)
+			(at 0.48 0 90)
 			(size 0.56 0.62)
-			(layers "B.Cu" "B.Mask" "B.Paste")
+			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
 			(net 214 "Net-(U6002-VCAP)")
 			(uuid "a29f1181-2e51-5aae-af1b-644babcdffbe")
@@ -3545,7 +3545,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 67.3842 27.045 90)
+		(at 27.6158 50.955 270)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -3636,7 +3636,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 90)
+			(at -0.48 0 270)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -3647,7 +3647,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 90)
+			(at 0.48 0 270)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -3674,7 +3674,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 64.586 26.545)
+		(at 30.414 51.455 180)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -3761,7 +3761,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0)
+			(at -0.48 0 180)
 			(size 0.56 0.62)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -3772,7 +3772,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0)
+			(at 0.48 0 180)
 			(size 0.56 0.62)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -3798,8 +3798,8 @@
 		"Capacitor_SMD:C_0402_1005Metric"
 		(version 20260206)
 		(generator "kicad-footprint-generator")
-		(layer "B.Cu")
-		(at 36.025 60.63 90)
+		(layer "F.Cu")
+		(at 38.12 57.275 270)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -3809,13 +3809,12 @@
 			"C7022"
 			(hide yes)
 			(at 0 -1.16 0)
-			(layer "B.SilkS")
+			(layer "F.SilkS")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
-				(justify mirror)
 			)
 			(uuid "62e360c5-f049-559a-a6c9-0aafae760188")
 		)
@@ -3823,13 +3822,12 @@
 			"Value"
 			"100n"
 			(at 0 1.16 0)
-			(layer "B.Fab")
+			(layer "F.Fab")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
-				(justify mirror)
 			)
 			(uuid "7d08a03b-a931-51c1-8aa5-4c4c4ddae141")
 		)
@@ -3837,14 +3835,13 @@
 			"KiLib_Generator"
 			"SMD_2terminal_chip_molded"
 			(at 0 0 0)
-			(layer "B.SilkS")
+			(layer "F.SilkS")
 			(hide yes)
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
-				(justify mirror)
 			)
 			(uuid "1c43c696-c367-5321-a776-19d3f9164e7d")
 		)
@@ -3858,7 +3855,7 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "B.CrtYd")
+			(layer "F.CrtYd")
 			(uuid "52c4d7c2-3414-514c-8527-a8205772dbd2")
 		)
 		(fp_rect
@@ -3869,20 +3866,19 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "B.Fab")
+			(layer "F.Fab")
 			(uuid "4018b0be-cb1e-5302-b4a1-c6774ec42887")
 		)
 		(fp_text
 			user
 			"${REFERENCE}"
 			(at 0 0 0)
-			(layer "B.Fab")
+			(layer "F.Fab")
 			(effects
 				(font
 					(size 0.25 0.25)
 					(thickness 0.04)
 				)
-				(justify mirror)
 			)
 			(uuid "1982b553-9cd7-52e1-a543-a9aa349fe022")
 		)
@@ -3890,9 +3886,9 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 90)
+			(at -0.48 0 270)
 			(size 0.56 0.62)
-			(layers "B.Cu" "B.Mask" "B.Paste")
+			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
 			(net 232 "STM32_NRST")
 			(uuid "c125dc62-ef20-5ba8-8e16-2c3f44b8f092")
@@ -3901,9 +3897,9 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 90)
+			(at 0.48 0 270)
 			(size 0.56 0.62)
-			(layers "B.Cu" "B.Mask" "B.Paste")
+			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
 			(net 54 "GND")
 			(uuid "8914ff37-75f7-5976-981c-ad31f3fc8002")
@@ -3927,8 +3923,8 @@
 		"Capacitor_SMD:C_0402_1005Metric"
 		(version 20260206)
 		(generator "kicad-footprint-generator")
-		(layer "B.Cu")
-		(at 36.005 63.88 180)
+		(layer "F.Cu")
+		(at 38.12 55.255 90)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -3938,13 +3934,12 @@
 			"C7024"
 			(hide yes)
 			(at 0 -1.16 0)
-			(layer "B.SilkS")
+			(layer "F.SilkS")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
-				(justify mirror)
 			)
 			(uuid "75ee8e3e-b124-5092-b69d-ed72ace4c98f")
 		)
@@ -3952,13 +3947,12 @@
 			"Value"
 			"100n"
 			(at 0 1.16 0)
-			(layer "B.Fab")
+			(layer "F.Fab")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
-				(justify mirror)
 			)
 			(uuid "6e2227c1-0a08-5034-8c65-c04ebd11fbed")
 		)
@@ -3966,14 +3960,13 @@
 			"KiLib_Generator"
 			"SMD_2terminal_chip_molded"
 			(at 0 0 0)
-			(layer "B.SilkS")
+			(layer "F.SilkS")
 			(hide yes)
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
-				(justify mirror)
 			)
 			(uuid "1bdcd006-5e45-5e66-84a0-1af8303ad3d8")
 		)
@@ -3987,7 +3980,7 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "B.CrtYd")
+			(layer "F.CrtYd")
 			(uuid "66d46986-83a6-565a-bf6a-99358042fe47")
 		)
 		(fp_rect
@@ -3998,20 +3991,19 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "B.Fab")
+			(layer "F.Fab")
 			(uuid "06c9fa96-abce-5c2c-9dea-5b9ccef8f270")
 		)
 		(fp_text
 			user
 			"${REFERENCE}"
 			(at 0 0 0)
-			(layer "B.Fab")
+			(layer "F.Fab")
 			(effects
 				(font
 					(size 0.25 0.25)
 					(thickness 0.04)
 				)
-				(justify mirror)
 			)
 			(uuid "9fbadf59-35c7-5fa4-be61-038271f3961e")
 		)
@@ -4019,9 +4011,9 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0 180)
+			(at -0.48 0 90)
 			(size 0.56 0.62)
-			(layers "B.Cu" "B.Mask" "B.Paste")
+			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
 			(net 3 "+3V3_SC")
 			(uuid "49723d3c-6dea-5599-bbce-b6ca474ad0be")
@@ -4030,9 +4022,9 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0 180)
+			(at 0.48 0 90)
 			(size 0.56 0.62)
-			(layers "B.Cu" "B.Mask" "B.Paste")
+			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
 			(net 54 "GND")
 			(uuid "d412e59d-d3de-5b8d-9cb3-485a847fb3cf")
@@ -4057,7 +4049,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 52.155 59.985)
+		(at 64.845 45.015 180)
 		(descr
 			"Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -4148,7 +4140,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.48 0)
+			(at -0.48 0 180)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -4159,7 +4151,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.48 0)
+			(at 0.48 0 180)
 			(size 0.56 0.62)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -4186,7 +4178,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 41.385 31.575 270)
+		(at 40.115 44.735 270)
 		(descr
 			"LED SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)"
 		)
@@ -4364,7 +4356,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 35.525 46.975 90)
+		(at 51.475 31.025 270)
 		(descr
 			"LED SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)"
 		)
@@ -4482,7 +4474,7 @@
 			""
 			smd
 			roundrect
-			(at -0.345 0 90)
+			(at -0.345 0 270)
 			(size 0.318 0.36)
 			(layers "F.Paste")
 			(roundrect_rratio 0.25)
@@ -4493,7 +4485,7 @@
 			""
 			smd
 			roundrect
-			(at 0.345 0 90)
+			(at 0.345 0 270)
 			(size 0.318 0.36)
 			(layers "F.Paste")
 			(roundrect_rratio 0.25)
@@ -4504,7 +4496,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.32 0 90)
+			(at -0.32 0 270)
 			(size 0.46 0.4)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
@@ -4515,7 +4507,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.32 0 90)
+			(at 0.32 0 270)
 			(size 0.46 0.4)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
@@ -4542,7 +4534,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 26.125 50.225 270)
+		(at 49.875 30.275 90)
 		(descr
 			"LED SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)"
 		)
@@ -4660,7 +4652,7 @@
 			""
 			smd
 			roundrect
-			(at -0.345 0 270)
+			(at -0.345 0 90)
 			(size 0.318 0.36)
 			(layers "F.Paste")
 			(roundrect_rratio 0.25)
@@ -4671,7 +4663,7 @@
 			""
 			smd
 			roundrect
-			(at 0.345 0 270)
+			(at 0.345 0 90)
 			(size 0.318 0.36)
 			(layers "F.Paste")
 			(roundrect_rratio 0.25)
@@ -4682,7 +4674,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.32 0 270)
+			(at -0.32 0 90)
 			(size 0.46 0.4)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
@@ -4693,7 +4685,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.32 0 270)
+			(at 0.32 0 90)
 			(size 0.46 0.4)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
@@ -4720,7 +4712,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 30.075 51.975 90)
+		(at 54.075 26.975)
 		(descr
 			"LED SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)"
 		)
@@ -4838,7 +4830,7 @@
 			""
 			smd
 			roundrect
-			(at -0.345 0 90)
+			(at -0.345 0)
 			(size 0.318 0.36)
 			(layers "F.Paste")
 			(roundrect_rratio 0.25)
@@ -4849,7 +4841,7 @@
 			""
 			smd
 			roundrect
-			(at 0.345 0 90)
+			(at 0.345 0)
 			(size 0.318 0.36)
 			(layers "F.Paste")
 			(roundrect_rratio 0.25)
@@ -4860,7 +4852,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.32 0 90)
+			(at -0.32 0)
 			(size 0.46 0.4)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
@@ -4871,7 +4863,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.32 0 90)
+			(at 0.32 0)
 			(size 0.46 0.4)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
@@ -4898,7 +4890,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 49.135 64.575)
+		(at 44.635 49.575)
 		(descr
 			"LED SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)"
 		)
@@ -5076,7 +5068,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 45.385 57.375 180)
+		(at 44.625 51.615 270)
 		(descr
 			"LED SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)"
 		)
@@ -5194,7 +5186,7 @@
 			""
 			smd
 			roundrect
-			(at -0.345 0 180)
+			(at -0.345 0 270)
 			(size 0.318 0.36)
 			(layers "F.Paste")
 			(roundrect_rratio 0.25)
@@ -5205,7 +5197,7 @@
 			""
 			smd
 			roundrect
-			(at 0.345 0 180)
+			(at 0.345 0 270)
 			(size 0.318 0.36)
 			(layers "F.Paste")
 			(roundrect_rratio 0.25)
@@ -5216,7 +5208,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.32 0 180)
+			(at -0.32 0 270)
 			(size 0.46 0.4)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
@@ -5227,7 +5219,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.32 0 180)
+			(at 0.32 0 270)
 			(size 0.46 0.4)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
@@ -5254,7 +5246,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 47.225 62.675)
+		(at 35.325 41.225 270)
 		(descr
 			"LED SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)"
 		)
@@ -5372,7 +5364,7 @@
 			""
 			smd
 			roundrect
-			(at -0.345 0)
+			(at -0.345 0 270)
 			(size 0.318 0.36)
 			(layers "F.Paste")
 			(roundrect_rratio 0.25)
@@ -5383,7 +5375,7 @@
 			""
 			smd
 			roundrect
-			(at 0.345 0)
+			(at 0.345 0 270)
 			(size 0.318 0.36)
 			(layers "F.Paste")
 			(roundrect_rratio 0.25)
@@ -5394,7 +5386,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.32 0)
+			(at -0.32 0 270)
 			(size 0.46 0.4)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
@@ -5405,7 +5397,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.32 0)
+			(at 0.32 0 270)
 			(size 0.46 0.4)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
@@ -5432,7 +5424,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 51.335 59.975)
+		(at 34.975 38.415 270)
 		(descr
 			"LED SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)"
 		)
@@ -5550,7 +5542,7 @@
 			""
 			smd
 			roundrect
-			(at -0.345 0)
+			(at -0.345 0 270)
 			(size 0.318 0.36)
 			(layers "F.Paste")
 			(roundrect_rratio 0.25)
@@ -5561,7 +5553,7 @@
 			""
 			smd
 			roundrect
-			(at 0.345 0)
+			(at 0.345 0 270)
 			(size 0.318 0.36)
 			(layers "F.Paste")
 			(roundrect_rratio 0.25)
@@ -5572,7 +5564,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.32 0)
+			(at -0.32 0 270)
 			(size 0.46 0.4)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
@@ -5583,7 +5575,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.32 0)
+			(at 0.32 0 270)
 			(size 0.46 0.4)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
@@ -5610,7 +5602,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 45.685 60.725 180)
+		(at 35.685 36.725 180)
 		(descr
 			"LED SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)"
 		)
@@ -5788,7 +5780,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 53.135 61.275)
+		(at 33.135 50.275)
 		(descr
 			"LED SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)"
 		)
@@ -11939,7 +11931,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 28.7741 42.48 270)
+		(at 30.094 42.48 270)
 		(descr
 			"USB-C_SMD-TYPE-C-31-M-12_1 — TYPE-C-31-M-12 (USB-C_SMD-TYPE-C-31-M-12_1) (EasyEDA/LCSC C165948, faithful conversion)"
 		)
@@ -12151,6 +12143,16 @@
 			(uuid "ff4c6101-c58b-5255-8393-f18166bd627a")
 		)
 		(fp_line
+			(start -4.469 4.697)
+			(end -4.469 3.671098)
+			(stroke
+				(width 0.254)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "5ebfd84c-22cf-5e22-89f1-87c49609cb11")
+		)
+		(fp_line
 			(start 4.471 1.277102)
 			(end 4.471 -0.408702)
 			(stroke
@@ -12159,6 +12161,16 @@
 			)
 			(layer "F.SilkS")
 			(uuid "d109a877-b656-5ff5-a8eb-a371a4324198")
+		)
+		(fp_line
+			(start 4.471 4.697)
+			(end 4.471 3.671098)
+			(stroke
+				(width 0.254)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "ab4e9fd8-478f-598a-836b-dd422b8ab921")
 		)
 		(pad
 			"B8"
@@ -12474,7 +12486,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 35.775 63.245 180)
+		(at 40.755 56.775 270)
 		(descr
 			"Tag-Connect programming header; http://www.tag-connect.com/Materials/TC2030-IDC-NL.pdf"
 		)
@@ -12608,7 +12620,7 @@
 			""
 			np_thru_hole
 			circle
-			(at -2.54 0 180)
+			(at -2.54 0 270)
 			(size 0.9906 0.9906)
 			(drill 0.9906)
 			(layers "*.Cu" "*.Mask")
@@ -12618,7 +12630,7 @@
 			""
 			np_thru_hole
 			circle
-			(at 2.54 -1.016 180)
+			(at 2.54 -1.016 270)
 			(size 0.9906 0.9906)
 			(drill 0.9906)
 			(layers "*.Cu" "*.Mask")
@@ -12628,7 +12640,7 @@
 			""
 			np_thru_hole
 			circle
-			(at 2.54 1.016 180)
+			(at 2.54 1.016 270)
 			(size 0.9906 0.9906)
 			(drill 0.9906)
 			(layers "*.Cu" "*.Mask")
@@ -12638,7 +12650,7 @@
 			"1"
 			connect
 			circle
-			(at -1.27 0.635 180)
+			(at -1.27 0.635 270)
 			(size 0.7874 0.7874)
 			(layers "F.Cu" "F.Mask")
 			(net 3 "+3V3_SC")
@@ -12648,7 +12660,7 @@
 			"2"
 			connect
 			circle
-			(at -1.27 -0.635 180)
+			(at -1.27 -0.635 270)
 			(size 0.7874 0.7874)
 			(layers "F.Cu" "F.Mask")
 			(net 227 "STM32_GPIO6")
@@ -12658,7 +12670,7 @@
 			"3"
 			connect
 			circle
-			(at 0 0.635 180)
+			(at 0 0.635 270)
 			(size 0.7874 0.7874)
 			(layers "F.Cu" "F.Mask")
 			(net 232 "STM32_NRST")
@@ -12668,7 +12680,7 @@
 			"4"
 			connect
 			circle
-			(at 0 -0.635 180)
+			(at 0 -0.635 270)
 			(size 0.7874 0.7874)
 			(layers "F.Cu" "F.Mask")
 			(net 226 "STM32_GPIO5")
@@ -12678,7 +12690,7 @@
 			"5"
 			connect
 			circle
-			(at 1.27 0.635 180)
+			(at 1.27 0.635 270)
 			(size 0.7874 0.7874)
 			(layers "F.Cu" "F.Mask")
 			(net 54 "GND")
@@ -12688,7 +12700,7 @@
 			"6"
 			connect
 			circle
-			(at 1.27 -0.635 180)
+			(at 1.27 -0.635 270)
 			(size 0.7874 0.7874)
 			(layers "F.Cu" "F.Mask")
 			(uuid "6ed5467d-1ce3-5744-ad90-01c8008873f3")
@@ -12735,7 +12747,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 37.855 54.985)
+		(at 41.985 32.145 90)
 		(descr
 			"HDR-SMD_8P-P2.54-V-M-R2-C4-LS7.4 — 2.54-2*4P立贴针 (HDR-SMD_8P-P2.54-V-M-R2-C4-LS7.4) (EasyEDA/LCSC C192300, faithful conversion)"
 		)
@@ -13049,7 +13061,7 @@
 			"6"
 			smd
 			rect
-			(at 1.27 -2.8001)
+			(at 1.27 -2.8001 90)
 			(size 1.27 2.799994)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 231 "STM32_I2C2_SDA")
@@ -13059,7 +13071,7 @@
 			"5"
 			smd
 			rect
-			(at 1.27 2.8001)
+			(at 1.27 2.8001 90)
 			(size 1.27 2.799994)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 230 "STM32_I2C2_SCL")
@@ -13069,7 +13081,7 @@
 			"4"
 			smd
 			rect
-			(at -1.27 -2.8001)
+			(at -1.27 -2.8001 90)
 			(size 1.27 2.799994)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 57 "HDR_UART_RX")
@@ -13079,7 +13091,7 @@
 			"3"
 			smd
 			rect
-			(at -1.27 2.8001)
+			(at -1.27 2.8001 90)
 			(size 1.27 2.799994)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 58 "HDR_UART_TX")
@@ -13089,7 +13101,7 @@
 			"2"
 			smd
 			rect
-			(at -3.81 -2.8001)
+			(at -3.81 -2.8001 90)
 			(size 1.27 2.799994)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 54 "GND")
@@ -13099,7 +13111,7 @@
 			"1"
 			smd
 			rect
-			(at -3.81 2.8001)
+			(at -3.81 2.8001 90)
 			(size 1.27 2.799994)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 3 "+3V3_SC")
@@ -13109,7 +13121,7 @@
 			"7"
 			smd
 			rect
-			(at 3.81 2.8001)
+			(at 3.81 2.8001 90)
 			(size 1.27 2.799994)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 55 "HDR_GPIO1")
@@ -13119,7 +13131,7 @@
 			"8"
 			smd
 			rect
-			(at 3.81 -2.794)
+			(at 3.81 -2.794 90)
 			(size 1.27 2.799994)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 56 "HDR_GPIO2")
@@ -16130,7 +16142,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 28 34 180)
+		(at 44.75 45 90)
 		(descr
 			"SOT, 3 Pin (JEDEC TO-236 Var AB https://www.jedec.org/document_search?search_api_views_fulltext=TO-236)"
 		)
@@ -16435,7 +16447,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.9375 -0.95 180)
+			(at -0.9375 -0.95 90)
 			(size 1.475 0.6)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -16446,7 +16458,7 @@
 			"2"
 			smd
 			roundrect
-			(at -0.9375 0.95 180)
+			(at -0.9375 0.95 90)
 			(size 1.475 0.6)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -16457,7 +16469,7 @@
 			"3"
 			smd
 			roundrect
-			(at 0.9375 0 180)
+			(at 0.9375 0 90)
 			(size 1.475 0.6)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -16485,7 +16497,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 45 31.5 90)
+		(at 32 54.5 90)
 		(descr
 			"SOT-23_L2.9-W1.3-P1.90-LS2.4-BR — SI2318CDS (EasyEDA/LCSC C14498, faithful conversion)"
 		)
@@ -16775,7 +16787,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 44.75 37.5 270)
+		(at 27.25 55.5 90)
 		(descr
 			"SOT-23_L2.9-W1.3-P1.90-LS2.4-BR — SI2318CDS (EasyEDA/LCSC C14498, faithful conversion)"
 		)
@@ -17019,7 +17031,7 @@
 			"2"
 			smd
 			rect
-			(at 1.15 -0.95 90)
+			(at 1.15 -0.95 270)
 			(size 0.999998 0.599999)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 11 "+USB_VBUS")
@@ -17029,7 +17041,7 @@
 			"3"
 			smd
 			rect
-			(at -1.15 0 90)
+			(at -1.15 0 270)
 			(size 0.999998 0.599999)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 12 "+VIN")
@@ -17039,7 +17051,7 @@
 			"1"
 			smd
 			rect
-			(at 1.15 0.95 90)
+			(at 1.15 0.95 270)
 			(size 0.999998 0.599999)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 13 "/stm32_power_or/OR_J1_GATE")
@@ -17065,7 +17077,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 35.5 37.5 90)
+		(at 32.5 59.25 180)
 		(descr
 			"SOT-23_L2.9-W1.3-P1.90-LS2.4-BR — SI2318CDS (EasyEDA/LCSC C14498, faithful conversion)"
 		)
@@ -17309,7 +17321,7 @@
 			"2"
 			smd
 			rect
-			(at 1.15 -0.95 270)
+			(at 1.15 -0.95 0)
 			(size 0.999998 0.599999)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 9 "+5V_SOM")
@@ -17319,7 +17331,7 @@
 			"3"
 			smd
 			rect
-			(at -1.15 0 270)
+			(at -1.15 0 0)
 			(size 0.999998 0.599999)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 12 "+VIN")
@@ -17329,7 +17341,7 @@
 			"1"
 			smd
 			rect
-			(at 1.15 0.95 270)
+			(at 1.15 0.95 0)
 			(size 0.999998 0.599999)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 14 "/stm32_power_or/OR_SOM_GATE")
@@ -17354,7 +17366,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 35.4347 31.435 90)
+		(at 36.565 49.4347)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -17441,7 +17453,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 90)
+			(at -0.51 0)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -17452,7 +17464,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 90)
+			(at 0.51 0)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -17478,8 +17490,8 @@
 		"Resistor_SMD:R_0402_1005Metric"
 		(version 20260206)
 		(generator "kicad-footprint-generator")
-		(layer "F.Cu")
-		(at 40.065 30.575 180)
+		(layer "B.Cu")
+		(at 41.115 44.665)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -17489,12 +17501,13 @@
 			"R1002"
 			(hide yes)
 			(at 0 -1.17 0)
-			(layer "F.SilkS")
+			(layer "B.SilkS")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 			(uuid "61ca3360-1215-5f3f-9b47-9caed65fa2e4")
 		)
@@ -17502,12 +17515,13 @@
 			"Value"
 			"1k"
 			(at 0 1.17 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 			(uuid "7f1751d2-49fe-5818-981b-ac493486bde8")
 		)
@@ -17515,13 +17529,14 @@
 			"KiLib_Generator"
 			"SMD_2terminal_chip_molded"
 			(at 0 0 0)
-			(layer "F.SilkS")
+			(layer "B.SilkS")
 			(hide yes)
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 			(uuid "106f1503-fdf5-568e-91fa-95ffbc1c9d09")
 		)
@@ -17535,7 +17550,7 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "F.CrtYd")
+			(layer "B.CrtYd")
 			(uuid "742db84e-4348-5563-a664-0aa60b57510b")
 		)
 		(fp_rect
@@ -17546,19 +17561,20 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(uuid "4072cb0f-f733-5050-a90a-58d8f444afc3")
 		)
 		(fp_text
 			user
 			"${REFERENCE}"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(effects
 				(font
 					(size 0.26 0.26)
 					(thickness 0.04)
 				)
+				(justify mirror)
 			)
 			(uuid "93ead567-c2cb-5c51-a7eb-fe32dbb634f0")
 		)
@@ -17566,9 +17582,9 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 180)
+			(at -0.51 0)
 			(size 0.54 0.64)
-			(layers "F.Cu" "F.Mask" "F.Paste")
+			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
 			(net 199 "Net-(D1001-K)")
 			(uuid "6c3479ae-def6-5340-8980-3f5b1b3f115c")
@@ -17577,9 +17593,9 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 180)
+			(at 0.51 0)
 			(size 0.54 0.64)
-			(layers "F.Cu" "F.Mask" "F.Paste")
+			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
 			(net 54 "GND")
 			(uuid "d8edef38-8842-57d2-8de1-883534346826")
@@ -17604,7 +17620,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 30.842449 35.274952 90)
+		(at 45.142449 47.559947)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -17691,7 +17707,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 90)
+			(at -0.51 0)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -17702,7 +17718,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 90)
+			(at 0.51 0)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -17729,7 +17745,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 28 34.9375 90)
+		(at 45 44.5625 90)
 		(descr
 			"Resistor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -17878,7 +17894,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 28.495 62.745 90)
+		(at 51.255 34.495)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -17969,7 +17985,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 90)
+			(at -0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -17980,7 +17996,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 90)
+			(at 0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -18007,7 +18023,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 27.495 62.235 270)
+		(at 53.615 38.065)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -18098,7 +18114,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 270)
+			(at -0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -18109,7 +18125,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 270)
+			(at 0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -18136,7 +18152,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 32.995 52.525 270)
+		(at 45.995 34.525 270)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -18264,8 +18280,8 @@
 		"Resistor_SMD:R_0402_1005Metric"
 		(version 20260206)
 		(generator "kicad-footprint-generator")
-		(layer "F.Cu")
-		(at 30.745 54.265 270)
+		(layer "B.Cu")
+		(at 49.125 32.415 90)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -18275,12 +18291,13 @@
 			"R2004"
 			(hide yes)
 			(at 0 -1.17 0)
-			(layer "F.SilkS")
+			(layer "B.SilkS")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 			(uuid "41e22eca-5edd-5902-81bb-3770b93b643f")
 		)
@@ -18288,12 +18305,13 @@
 			"Value"
 			"10k"
 			(at 0 1.17 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 			(uuid "1f3abb3b-a570-5e18-89a6-f73acf0f4248")
 		)
@@ -18301,13 +18319,14 @@
 			"KiLib_Generator"
 			"SMD_2terminal_chip_molded"
 			(at 0 0 0)
-			(layer "F.SilkS")
+			(layer "B.SilkS")
 			(hide yes)
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 			(uuid "e21a78ef-1f01-5976-b30c-ab11eddd045e")
 		)
@@ -18321,7 +18340,7 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "F.CrtYd")
+			(layer "B.CrtYd")
 			(uuid "87174a7f-25eb-57fd-af6e-549899eebad1")
 		)
 		(fp_rect
@@ -18332,19 +18351,20 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(uuid "357d41bb-0d29-55a0-9451-80b0c3f4c4f5")
 		)
 		(fp_text
 			user
 			"${REFERENCE}"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(effects
 				(font
 					(size 0.26 0.26)
 					(thickness 0.04)
 				)
+				(justify mirror)
 			)
 			(uuid "044ae1f1-f678-5b02-80cd-f749a95627a1")
 		)
@@ -18352,9 +18372,9 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 270)
+			(at -0.51 0 90)
 			(size 0.54 0.64)
-			(layers "F.Cu" "F.Mask" "F.Paste")
+			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
 			(net 19 "ADC_3V3")
 			(uuid "4e860f5b-7cef-5905-8129-59d876d189c9")
@@ -18363,9 +18383,9 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 270)
+			(at 0.51 0 90)
 			(size 0.54 0.64)
-			(layers "F.Cu" "F.Mask" "F.Paste")
+			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
 			(net 54 "GND")
 			(uuid "3bca3ecf-3503-5a95-9942-0eba5fa52b04")
@@ -18390,7 +18410,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 32.995 47.305 90)
+		(at 57.305 39.005)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -18481,7 +18501,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 90)
+			(at -0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -18492,7 +18512,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 90)
+			(at 0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -18519,7 +18539,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 33.745 45.795)
+		(at 55.795 38.255 90)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -18610,7 +18630,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0)
+			(at -0.51 0 90)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -18621,7 +18641,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0)
+			(at 0.51 0 90)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -18648,7 +18668,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 28.435 57.385 90)
+		(at 47.615 40.935)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -18739,7 +18759,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 90)
+			(at -0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -18750,7 +18770,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 90)
+			(at 0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -18777,7 +18797,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 29.625 55.525 90)
+		(at 49.475 42.125)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -18868,7 +18888,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 90)
+			(at -0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -18879,7 +18899,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 90)
+			(at 0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -18906,7 +18926,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 27.935 53.165 90)
+		(at 55.665 48.065 180)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -18997,7 +19017,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 90)
+			(at -0.51 0 180)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -19008,7 +19028,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 90)
+			(at 0.51 0 180)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -19035,7 +19055,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 26.935 52.655 270)
+		(at 55.155 49.065)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -19126,7 +19146,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 270)
+			(at -0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -19137,7 +19157,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 270)
+			(at 0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -19164,7 +19184,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 29.125 59.745 270)
+		(at 59.745 43.875 180)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -19255,7 +19275,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 270)
+			(at -0.51 0 180)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -19266,7 +19286,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 270)
+			(at 0.51 0 180)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -19293,7 +19313,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 26.745 57.635 90)
+		(at 57.635 46.255 180)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -19384,7 +19404,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 90)
+			(at -0.51 0 180)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -19395,7 +19415,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 90)
+			(at 0.51 0 180)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -19422,7 +19442,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 28.935 47.525 270)
+		(at 60.525 39.065 180)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -19513,7 +19533,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 270)
+			(at -0.51 0 180)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -19524,7 +19544,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 270)
+			(at 0.51 0 180)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -19551,7 +19571,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 28.935 49.765 270)
+		(at 58.165 41.005 180)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -19642,7 +19662,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 270)
+			(at -0.51 0 180)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -19653,7 +19673,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 270)
+			(at 0.51 0 180)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -19680,7 +19700,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 35.275 48.295 180)
+		(at 51.725 29.705)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -19767,7 +19787,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 180)
+			(at -0.51 0)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -19778,7 +19798,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 180)
+			(at 0.51 0)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -19805,7 +19825,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 27.125 50.045 270)
+		(at 61.875 26.955)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -19892,7 +19912,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 270)
+			(at -0.51 0)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -19903,7 +19923,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 270)
+			(at 0.51 0)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -19929,8 +19949,8 @@
 		"Resistor_SMD:R_0402_1005Metric"
 		(version 20260206)
 		(generator "kicad-footprint-generator")
-		(layer "F.Cu")
-		(at 29.075 52.045 90)
+		(layer "B.Cu")
+		(at 56.375 32.135 270)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -19940,12 +19960,13 @@
 			"R2017"
 			(hide yes)
 			(at 0 -1.17 0)
-			(layer "F.SilkS")
+			(layer "B.SilkS")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 			(uuid "e5653952-4772-5f9c-94d6-26def6ed7563")
 		)
@@ -19953,12 +19974,13 @@
 			"Value"
 			"330R"
 			(at 0 1.17 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 			(uuid "58d406dd-5f6c-5652-b1ea-eb0b791d91b2")
 		)
@@ -19966,13 +19988,14 @@
 			"KiLib_Generator"
 			"SMD_2terminal_chip_molded"
 			(at 0 0 0)
-			(layer "F.SilkS")
+			(layer "B.SilkS")
 			(hide yes)
 			(effects
 				(font
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 			(uuid "0c84f6a0-3215-5b12-80a9-0b789e9132e1")
 		)
@@ -19986,7 +20009,7 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "F.CrtYd")
+			(layer "B.CrtYd")
 			(uuid "4aadad9f-0f65-58f4-8018-2cf1b202f75b")
 		)
 		(fp_rect
@@ -19997,19 +20020,20 @@
 				(type solid)
 			)
 			(fill no)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(uuid "bd3d3a90-a639-5417-915a-3d6f1fde0ab4")
 		)
 		(fp_text
 			user
 			"${REFERENCE}"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(effects
 				(font
 					(size 0.26 0.26)
 					(thickness 0.04)
 				)
+				(justify mirror)
 			)
 			(uuid "7872a2e4-d4e1-5624-90bc-1dbb7ecb214e")
 		)
@@ -20017,9 +20041,9 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 90)
+			(at -0.51 0 270)
 			(size 0.54 0.64)
-			(layers "F.Cu" "F.Mask" "F.Paste")
+			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
 			(net 202 "Net-(D2003-K)")
 			(uuid "6197b5cb-a6c4-5aa3-a526-4ef4a768dcd8")
@@ -20028,9 +20052,9 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 90)
+			(at 0.51 0 270)
 			(size 0.54 0.64)
-			(layers "F.Cu" "F.Mask" "F.Paste")
+			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
 			(net 54 "GND")
 			(uuid "97534e54-eb58-5053-a80c-ccfd54e23952")
@@ -20055,7 +20079,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 43.095 37.78)
+		(at 34.5681 43.7301 270)
 		(descr
 			"Resistor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -20166,7 +20190,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.825 0)
+			(at -0.825 0 270)
 			(size 0.8 0.95)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -20177,7 +20201,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.825 0)
+			(at 0.825 0 270)
 			(size 0.8 0.95)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -20204,7 +20228,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 33.2482 45.7301 270)
+		(at 34.5681 45.7301 270)
 		(descr
 			"Resistor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -20349,7 +20373,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 35.775 65.88 180)
+		(at 37.12 57.275 90)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -20436,7 +20460,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 180)
+			(at -0.51 0 90)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -20447,7 +20471,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 180)
+			(at 0.51 0 90)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -20474,7 +20498,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 51.955 65.075 180)
+		(at 45.955 50.075 270)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -20561,7 +20585,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 180)
+			(at -0.51 0 270)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -20572,7 +20596,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 180)
+			(at 0.51 0 270)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -20599,7 +20623,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 45.455 56.375 180)
+		(at 43.625 52.045 270)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -20686,7 +20710,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 180)
+			(at -0.51 0 270)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -20697,7 +20721,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 180)
+			(at 0.51 0 270)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -20724,7 +20748,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 48.545 62.425 270)
+		(at 35.575 42.545 180)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -20811,7 +20835,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 270)
+			(at -0.51 0 180)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -20822,7 +20846,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 270)
+			(at 0.51 0 180)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -20849,7 +20873,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 39.185 45.525 270)
+		(at 45.275 40.565 270)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -20978,7 +21002,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 45.865 50.245)
+		(at 38.185 44.025)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -21107,7 +21131,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 50.905 60.975)
+		(at 36.225 39.095 90)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -21194,7 +21218,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0)
+			(at -0.51 0 90)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -21205,7 +21229,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0)
+			(at 0.51 0 90)
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
@@ -21232,7 +21256,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 45.755 59.725 180)
+		(at 35.755 35.725 180)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -21357,7 +21381,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "F.Cu")
-		(at 54.455 60.775 270)
+		(at 34.455 49.775 270)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -21482,7 +21506,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 47.455 59.995 180)
+		(at 61.995 42.545)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -21573,7 +21597,7 @@
 			"1"
 			smd
 			roundrect
-			(at -0.51 0 180)
+			(at -0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -21584,7 +21608,7 @@
 			"2"
 			smd
 			roundrect
-			(at 0.51 0 180)
+			(at 0.51 0)
 			(size 0.54 0.64)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
@@ -21611,7 +21635,7 @@
 		(version 20260206)
 		(generator "kicad-footprint-generator")
 		(layer "B.Cu")
-		(at 49.815 59.745)
+		(at 64.745 47.185)
 		(descr
 			"Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)"
 		)
@@ -21741,7 +21765,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 40.75 64 270)
+		(at 40.75 63 270)
 		(descr
 			"KEY-SMD_L3.0-W2.0-LS3.5 — TS-2030-2-C (KEY-SMD_L3.0-W2.0-LS3.5) (EasyEDA/LCSC C318878, faithful conversion)"
 		)
@@ -21991,7 +22015,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 65.6499 61.25 180)
+		(at 58.1499 60.75 180)
 		(descr
 			"KEY-SMD_L3.0-W2.0-LS3.5 — TS-2030-2-C (KEY-SMD_L3.0-W2.0-LS3.5) (EasyEDA/LCSC C318878, faithful conversion)"
 		)
@@ -22241,7 +22265,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 61.8351 62.0349 270)
+		(at 65.8351 62.0349 270)
 		(descr
 			"KEY-SMD_L3.0-W2.0-LS3.5 — TS-2030-2-C (KEY-SMD_L3.0-W2.0-LS3.5) (EasyEDA/LCSC C318878, faithful conversion)"
 		)
@@ -22491,7 +22515,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 33.5 33.75)
+		(at 35.25 54)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -22607,7 +22631,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 41.5 35.75 180)
+		(at 42 45)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -22708,7 +22732,7 @@
 			"1"
 			smd
 			circle
-			(at 0 0 180)
+			(at 0 0)
 			(size 1 1)
 			(layers "F.Cu" "F.Mask")
 			(net 198 "LOAD_EN")
@@ -22723,7 +22747,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 39.25 33.25)
+		(at 36.75 51.5)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -22839,7 +22863,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 38.775 35.925)
+		(at 39.425 51.475 90)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -22940,7 +22964,7 @@
 			"1"
 			smd
 			circle
-			(at 0 0)
+			(at 0 0 90)
 			(size 1 1)
 			(layers "F.Cu" "F.Mask")
 			(net 54 "GND")
@@ -22955,7 +22979,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 35.75 44.75)
+		(at 48.25 31.25 90)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -23056,7 +23080,7 @@
 			"1"
 			smd
 			circle
-			(at 0 0)
+			(at 0 0 90)
 			(size 1 1)
 			(layers "F.Cu" "F.Mask")
 			(net 2 "+3V3")
@@ -23071,7 +23095,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 49.5 27.75)
+		(at 61.5 29.5)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -23187,7 +23211,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 28.5 55)
+		(at 45.25 57)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -23303,7 +23327,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 56.5 61)
+		(at 57.5 64.5)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -23419,7 +23443,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 28.5 57.75)
+		(at 72.25 59.5)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -23535,7 +23559,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 29.25 49.5)
+		(at 65.75 32.25)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -23651,7 +23675,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 39.5 38.5)
+		(at 28.5 36)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -23767,7 +23791,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 49 30.5 90)
+		(at 35.25 32 180)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -23868,7 +23892,7 @@
 			"1"
 			smd
 			circle
-			(at 0 0 90)
+			(at 0 0 180)
 			(size 1 1)
 			(layers "F.Cu" "F.Mask")
 			(net 11 "+USB_VBUS")
@@ -23883,7 +23907,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 70.75 32)
+		(at 35 26.5)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -23999,7 +24023,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 39.185 45.525)
+		(at 45.275 40.315 90)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -24100,7 +24124,7 @@
 			"1"
 			smd
 			circle
-			(at 0 0)
+			(at 0 0 90)
 			(size 1 1)
 			(layers "F.Cu" "F.Mask")
 			(net 230 "STM32_I2C2_SCL")
@@ -24115,7 +24139,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 46.685 51.525)
+		(at 38.185 44.025)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -24231,7 +24255,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 49 59)
+		(at 48.75 59.75)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -24347,7 +24371,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 52.5 27 180)
+		(at 59.25 26.5)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -24448,7 +24472,7 @@
 			"1"
 			smd
 			circle
-			(at 0 0 180)
+			(at 0 0)
 			(size 1 1)
 			(layers "F.Cu" "F.Mask")
 			(net 4 "+3V3_SC_EXT")
@@ -24463,7 +24487,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 57.75 27 180)
+		(at 51 27.5)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -24564,7 +24588,7 @@
 			"1"
 			smd
 			circle
-			(at 0 0 180)
+			(at 0 0)
 			(size 1 1)
 			(layers "F.Cu" "F.Mask")
 			(net 219 "SDIO_CLK")
@@ -24579,7 +24603,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 60.5 27 90)
+		(at 56.5 27)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -24680,7 +24704,7 @@
 			"1"
 			smd
 			circle
-			(at 0 0 90)
+			(at 0 0)
 			(size 1 1)
 			(layers "F.Cu" "F.Mask")
 			(net 220 "SDIO_CMD")
@@ -24695,7 +24719,7 @@
 		(generator "pcbnew")
 		(generator_version "10.0")
 		(layer "F.Cu")
-		(at 56 29.5 90)
+		(at 48.25 28)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property
@@ -24796,7 +24820,7 @@
 			"1"
 			smd
 			circle
-			(at 0 0 90)
+			(at 0 0)
 			(size 1 1)
 			(layers "F.Cu" "F.Mask")
 			(net 246 "VBUS_OUT_EN")
@@ -24811,7 +24835,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 34.235 28.385)
+		(at 39.615 48.235 270)
 		(descr
 			"SOT-25-5_L2.9-W1.6-P0.95-LS2.8-BL — AP2112K-3.3TRG1 (SOT-25-5_L2.9-W1.6-P0.95-LS2.8-BL) (EasyEDA/LCSC C51118, faithful conversion)"
 		)
@@ -25046,7 +25070,7 @@
 			"4"
 			smd
 			rect
-			(at 0.9497 -1.3)
+			(at 0.9497 -1.3 270)
 			(size 0.6223 1.1049)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(uuid "bdf26c93-0e57-5c54-94de-0dba1d5ce602")
@@ -25055,7 +25079,7 @@
 			"5"
 			smd
 			rect
-			(at -0.9497 -1.3)
+			(at -0.9497 -1.3 270)
 			(size 0.6223 1.1049)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 3 "+3V3_SC")
@@ -25065,7 +25089,7 @@
 			"1"
 			smd
 			rect
-			(at -0.9497 1.3)
+			(at -0.9497 1.3 270)
 			(size 0.6223 1.1049)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 12 "+VIN")
@@ -25075,7 +25099,7 @@
 			"2"
 			smd
 			rect
-			(at -0.0005 1.3)
+			(at -0.0005 1.3 270)
 			(size 0.6223 1.1049)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 54 "GND")
@@ -25085,7 +25109,7 @@
 			"3"
 			smd
 			rect
-			(at 0.9497 1.3)
+			(at 0.9497 1.3 270)
 			(size 0.6223 1.1049)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 212 "Net-(U1001-EN)")
@@ -26910,7 +26934,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 39.2482 42.2301 270)
+		(at 40.3181 40.4801 270)
 		(descr
 			"SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL — USBLC6-2SC6 (EasyEDA/LCSC C7519, faithful conversion)"
 		)
@@ -27211,7 +27235,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 72.425 27.495 90)
+		(at 31.575 34.505 270)
 		(descr
 			"SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL — LM74700QDBVRQ1 (SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL) (EasyEDA/LCSC C2941042, faithful conversion)"
 		)
@@ -27436,7 +27460,7 @@
 			"1"
 			smd
 			rect
-			(at -0.95 1.1491 90)
+			(at -0.95 1.1491 270)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 213 "Net-(U6001-VCAP)")
@@ -27446,7 +27470,7 @@
 			"2"
 			smd
 			rect
-			(at 0 1.1491 90)
+			(at 0 1.1491 270)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 54 "GND")
@@ -27456,7 +27480,7 @@
 			"3"
 			smd
 			rect
-			(at 0.95 1.1491 90)
+			(at 0.95 1.1491 270)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 10 "+USBC_VBUS")
@@ -27466,7 +27490,7 @@
 			"4"
 			smd
 			rect
-			(at 0.95 -1.1491 90)
+			(at 0.95 -1.1491 270)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 12 "+VIN")
@@ -27476,7 +27500,7 @@
 			"5"
 			smd
 			rect
-			(at 0 -1.1491 90)
+			(at 0 -1.1491 270)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 15 "/stm32_power_or/OR_USBC_GATE")
@@ -27486,7 +27510,7 @@
 			"6"
 			smd
 			rect
-			(at -0.95 -1.1491 90)
+			(at -0.95 -1.1491 270)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 10 "+USBC_VBUS")
@@ -27512,7 +27536,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 44.75 42.5)
+		(at 34.5 29.25 270)
 		(descr
 			"SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL — LM74700QDBVRQ1 (SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL) (EasyEDA/LCSC C2941042, faithful conversion)"
 		)
@@ -27737,7 +27761,7 @@
 			"1"
 			smd
 			rect
-			(at -0.95 1.1491)
+			(at -0.95 1.1491 270)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 214 "Net-(U6002-VCAP)")
@@ -27747,7 +27771,7 @@
 			"2"
 			smd
 			rect
-			(at 0 1.1491)
+			(at 0 1.1491 270)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 54 "GND")
@@ -27757,7 +27781,7 @@
 			"3"
 			smd
 			rect
-			(at 0.95 1.1491)
+			(at 0.95 1.1491 270)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 11 "+USB_VBUS")
@@ -27767,7 +27791,7 @@
 			"4"
 			smd
 			rect
-			(at 0.95 -1.1491)
+			(at 0.95 -1.1491 270)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 12 "+VIN")
@@ -27777,7 +27801,7 @@
 			"5"
 			smd
 			rect
-			(at 0 -1.1491)
+			(at 0 -1.1491 270)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 13 "/stm32_power_or/OR_J1_GATE")
@@ -27787,7 +27811,7 @@
 			"6"
 			smd
 			rect
-			(at -0.95 -1.1491)
+			(at -0.95 -1.1491 270)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 11 "+USB_VBUS")
@@ -27813,7 +27837,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 67.4851 27.495 270)
+		(at 27.5149 50.505 90)
 		(descr
 			"SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL — LM74700QDBVRQ1 (SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL) (EasyEDA/LCSC C2941042, faithful conversion)"
 		)
@@ -28038,7 +28062,7 @@
 			"1"
 			smd
 			rect
-			(at -0.95 1.1491 270)
+			(at -0.95 1.1491 90)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 215 "Net-(U6003-VCAP)")
@@ -28048,7 +28072,7 @@
 			"2"
 			smd
 			rect
-			(at 0 1.1491 270)
+			(at 0 1.1491 90)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 54 "GND")
@@ -28058,7 +28082,7 @@
 			"3"
 			smd
 			rect
-			(at 0.95 1.1491 270)
+			(at 0.95 1.1491 90)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 9 "+5V_SOM")
@@ -28068,7 +28092,7 @@
 			"4"
 			smd
 			rect
-			(at 0.95 -1.1491 270)
+			(at 0.95 -1.1491 90)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 12 "+VIN")
@@ -28078,7 +28102,7 @@
 			"5"
 			smd
 			rect
-			(at 0 -1.1491 270)
+			(at 0 -1.1491 90)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 14 "/stm32_power_or/OR_SOM_GATE")
@@ -28088,7 +28112,7 @@
 			"6"
 			smd
 			rect
-			(at -0.95 -1.1491 270)
+			(at -0.95 -1.1491 90)
 			(size 0.532003 1.072007)
 			(layers "F.Cu" "F.Paste" "F.Mask")
 			(net 9 "+5V_SOM")
@@ -28114,7 +28138,7 @@
 		(generator "schgen_part_gen")
 		(generator_version "1.0")
 		(layer "F.Cu")
-		(at 44.25 47.5 180)
+		(at 57.585 30.5349 180)
 		(descr
 			"CRYSTAL-SMD_4P-L3.2-W2.5-BL-1 — DSX321G 8MHz (CRYSTAL-SMD_4P-L3.2-W2.5-BL-1) (EasyEDA/LCSC C57131, faithful conversion)"
 		)
@@ -28316,7 +28340,7 @@
 		)
 		(fp_line
 			(start -2.2861 1.6787)
-			(end -2.2861 -1.6512)
+			(end -2.2861 -0.4438)
 			(stroke
 				(width 0.1524)
 				(type solid)
@@ -28336,7 +28360,7 @@
 		)
 		(fp_line
 			(start 2.2859 -1.6512)
-			(end 2.2859 -0.56115)
+			(end 2.2859 -0.0002)
 			(stroke
 				(width 0.1524)
 				(type solid)
@@ -28345,7 +28369,7 @@
 			(uuid "28e1ac19-2d8b-583d-8231-deafbedac905")
 		)
 		(fp_line
-			(start 2.2859 0.55125)
+			(start 2.2859 -0.0002)
 			(end 2.2859 1.6508)
 			(stroke
 				(width 0.1524)
@@ -28726,6 +28750,42 @@
 		(embedded_fonts no)
 		(uuid "01f787e0-e1b1-5eef-8f7b-64f9567fc192")
 	)
+	(gr_text
+		"RST"
+		(at 43.225 63 90)
+		(layer "F.SilkS")
+		(uuid "0a79a1e0-c477-57f5-bef4-baea80ebd328")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.16)
+			)
+		)
+	)
+	(gr_text
+		"BOOT"
+		(at 54.575 60.75 90)
+		(layer "F.SilkS")
+		(uuid "118193d0-c748-5380-845c-41b512c0cdb9")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.16)
+			)
+		)
+	)
+	(gr_text
+		"USR"
+		(at 65.835 65.61 0)
+		(layer "F.SilkS")
+		(uuid "704f82b3-a1e9-5c72-a307-42105c90b251")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.16)
+			)
+		)
+	)
 	(via
 		(at 61.8 28.5)
 		(size 0.45)
@@ -28979,164 +29039,254 @@
 		)
 		(polygon
 			(pts
-				(xy 31.250000 57.250000)
-				(xy 31.500000 57.250000)
-				(xy 31.500000 56.750000)
-				(xy 31.750000 56.750000)
-				(xy 31.750000 56.250000)
-				(xy 32.000000 56.250000)
-				(xy 32.000000 55.750000)
-				(xy 32.250000 55.750000)
-				(xy 32.250000 55.250000)
-				(xy 32.500000 55.250000)
-				(xy 32.500000 54.750000)
-				(xy 32.750000 54.750000)
-				(xy 32.750000 54.250000)
-				(xy 33.000000 54.250000)
-				(xy 33.000000 53.750000)
-				(xy 33.250000 53.750000)
-				(xy 33.250000 53.250000)
-				(xy 33.500000 53.250000)
-				(xy 33.500000 52.750000)
-				(xy 33.750000 52.750000)
-				(xy 33.750000 52.500000)
-				(xy 34.250000 52.500000)
-				(xy 34.250000 52.250000)
-				(xy 34.750000 52.250000)
-				(xy 34.750000 52.500000)
-				(xy 36.750000 52.500000)
-				(xy 36.750000 52.250000)
-				(xy 37.250000 52.250000)
-				(xy 37.250000 52.000000)
-				(xy 37.750000 52.000000)
-				(xy 37.750000 51.750000)
-				(xy 38.250000 51.750000)
-				(xy 38.250000 46.750000)
-				(xy 38.000000 46.750000)
-				(xy 38.000000 46.250000)
-				(xy 37.750000 46.250000)
-				(xy 37.750000 45.750000)
-				(xy 37.500000 45.750000)
-				(xy 37.500000 44.250000)
-				(xy 37.750000 44.250000)
-				(xy 37.750000 43.750000)
-				(xy 38.000000 43.750000)
-				(xy 38.000000 43.250000)
-				(xy 38.250000 43.250000)
-				(xy 38.250000 42.750000)
-				(xy 38.500000 42.750000)
-				(xy 38.500000 42.500000)
-				(xy 39.000000 42.500000)
-				(xy 39.000000 42.250000)
-				(xy 39.500000 42.250000)
-				(xy 39.500000 42.000000)
-				(xy 44.250000 42.000000)
-				(xy 44.250000 41.750000)
-				(xy 44.500000 41.750000)
-				(xy 44.500000 40.000000)
-				(xy 46.250000 40.000000)
-				(xy 46.250000 39.500000)
-				(xy 46.500000 39.500000)
-				(xy 46.500000 39.000000)
-				(xy 46.750000 39.000000)
-				(xy 46.750000 38.250000)
-				(xy 47.000000 38.250000)
-				(xy 47.000000 37.750000)
-				(xy 47.250000 37.750000)
-				(xy 47.250000 37.250000)
-				(xy 47.500000 37.250000)
-				(xy 47.500000 35.500000)
-				(xy 47.250000 35.500000)
-				(xy 47.250000 34.750000)
-				(xy 47.500000 34.750000)
-				(xy 47.500000 34.250000)
-				(xy 48.000000 34.250000)
-				(xy 48.000000 34.000000)
-				(xy 48.500000 34.000000)
-				(xy 48.500000 33.750000)
-				(xy 49.000000 33.750000)
-				(xy 49.000000 33.500000)
-				(xy 50.000000 33.500000)
-				(xy 50.000000 33.250000)
-				(xy 50.500000 33.250000)
-				(xy 50.500000 33.000000)
-				(xy 51.000000 33.000000)
-				(xy 51.000000 32.750000)
-				(xy 51.500000 32.750000)
-				(xy 51.500000 32.500000)
-				(xy 52.000000 32.500000)
-				(xy 52.000000 32.250000)
+				(xy 25.500000 31.500000)
+				(xy 26.000000 31.500000)
+				(xy 26.000000 31.750000)
+				(xy 26.250000 31.750000)
+				(xy 26.250000 32.250000)
+				(xy 26.500000 32.250000)
+				(xy 26.500000 32.750000)
+				(xy 26.750000 32.750000)
+				(xy 26.750000 33.250000)
+				(xy 27.000000 33.250000)
+				(xy 27.000000 33.750000)
+				(xy 27.250000 33.750000)
+				(xy 27.250000 34.250000)
+				(xy 27.500000 34.250000)
+				(xy 27.500000 34.750000)
+				(xy 29.250000 34.750000)
+				(xy 29.250000 35.000000)
+				(xy 29.500000 35.000000)
+				(xy 29.500000 35.250000)
+				(xy 29.750000 35.250000)
+				(xy 29.750000 35.500000)
+				(xy 30.000000 35.500000)
+				(xy 30.000000 35.750000)
+				(xy 33.500000 35.750000)
+				(xy 33.500000 36.000000)
+				(xy 33.750000 36.000000)
+				(xy 33.750000 36.250000)
+				(xy 34.000000 36.250000)
+				(xy 34.000000 36.500000)
+				(xy 34.250000 36.500000)
+				(xy 34.250000 36.750000)
+				(xy 34.500000 36.750000)
+				(xy 34.500000 37.000000)
+				(xy 34.750000 37.000000)
+				(xy 34.750000 37.250000)
+				(xy 35.000000 37.250000)
+				(xy 35.000000 37.500000)
+				(xy 35.250000 37.500000)
+				(xy 35.250000 37.750000)
+				(xy 35.500000 37.750000)
+				(xy 35.500000 38.000000)
+				(xy 35.750000 38.000000)
+				(xy 35.750000 38.250000)
+				(xy 37.500000 38.250000)
+				(xy 37.500000 38.500000)
+				(xy 38.000000 38.500000)
+				(xy 38.000000 38.750000)
+				(xy 38.250000 38.750000)
+				(xy 38.250000 39.250000)
+				(xy 38.500000 39.250000)
+				(xy 38.500000 39.500000)
+				(xy 38.750000 39.500000)
+				(xy 38.750000 39.750000)
+				(xy 39.000000 39.750000)
+				(xy 39.000000 40.000000)
+				(xy 39.250000 40.000000)
+				(xy 39.250000 40.250000)
+				(xy 39.500000 40.250000)
+				(xy 39.500000 40.500000)
+				(xy 39.750000 40.500000)
+				(xy 39.750000 40.750000)
+				(xy 40.000000 40.750000)
+				(xy 40.000000 41.000000)
+				(xy 40.250000 41.000000)
+				(xy 40.250000 41.250000)
+				(xy 40.500000 41.250000)
+				(xy 40.500000 41.750000)
+				(xy 40.750000 41.750000)
+				(xy 40.750000 42.250000)
+				(xy 41.000000 42.250000)
+				(xy 41.000000 42.500000)
+				(xy 41.250000 42.500000)
+				(xy 41.250000 42.750000)
+				(xy 41.500000 42.750000)
+				(xy 41.500000 43.000000)
+				(xy 41.750000 43.000000)
+				(xy 41.750000 43.250000)
+				(xy 42.000000 43.250000)
+				(xy 42.000000 43.750000)
+				(xy 42.250000 43.750000)
+				(xy 42.250000 45.500000)
+				(xy 42.500000 45.500000)
+				(xy 42.500000 45.750000)
+				(xy 42.750000 45.750000)
+				(xy 42.750000 46.000000)
+				(xy 43.000000 46.000000)
+				(xy 43.000000 46.250000)
+				(xy 43.250000 46.250000)
+				(xy 43.250000 46.750000)
+				(xy 43.500000 46.750000)
+				(xy 43.500000 49.750000)
+				(xy 43.250000 49.750000)
+				(xy 43.250000 50.500000)
+				(xy 42.000000 50.500000)
+				(xy 42.000000 50.250000)
+				(xy 41.750000 50.250000)
+				(xy 41.750000 50.000000)
+				(xy 41.500000 50.000000)
+				(xy 41.500000 49.750000)
+				(xy 41.250000 49.750000)
+				(xy 41.250000 49.500000)
+				(xy 41.000000 49.500000)
+				(xy 41.000000 49.250000)
+				(xy 40.250000 49.250000)
+				(xy 40.250000 49.000000)
+				(xy 39.750000 49.000000)
+				(xy 39.750000 48.750000)
+				(xy 39.250000 48.750000)
+				(xy 39.250000 48.500000)
+				(xy 38.000000 48.500000)
+				(xy 38.000000 48.250000)
+				(xy 37.750000 48.250000)
+				(xy 37.750000 48.000000)
+				(xy 36.250000 48.000000)
+				(xy 36.250000 48.250000)
+				(xy 34.750000 48.250000)
+				(xy 34.750000 48.500000)
+				(xy 33.000000 48.500000)
+				(xy 33.000000 48.750000)
+				(xy 27.500000 48.750000)
+				(xy 27.500000 49.000000)
+				(xy 27.250000 49.000000)
+				(xy 27.250000 49.250000)
+				(xy 27.000000 49.250000)
+				(xy 27.000000 50.250000)
+				(xy 27.750000 50.250000)
+				(xy 27.750000 54.500000)
+				(xy 27.500000 54.500000)
+				(xy 27.500000 54.750000)
+				(xy 27.250000 54.750000)
+				(xy 27.250000 55.000000)
+				(xy 27.000000 55.000000)
+				(xy 27.000000 55.250000)
+				(xy 26.750000 55.250000)
+				(xy 26.750000 55.500000)
+				(xy 26.500000 55.500000)
+				(xy 26.500000 57.500000)
+				(xy 28.250000 57.500000)
+				(xy 28.250000 58.000000)
+				(xy 28.500000 58.000000)
+				(xy 28.500000 58.250000)
+				(xy 29.250000 58.250000)
+				(xy 29.250000 58.500000)
+				(xy 29.500000 58.500000)
+				(xy 29.500000 62.000000)
+				(xy 33.250000 62.000000)
+				(xy 33.250000 60.250000)
+				(xy 34.500000 60.250000)
+				(xy 34.500000 57.500000)
+				(xy 34.750000 57.500000)
+				(xy 34.750000 57.250000)
+				(xy 35.000000 57.250000)
+				(xy 35.000000 57.000000)
+				(xy 35.250000 57.000000)
+				(xy 35.250000 56.750000)
+				(xy 36.000000 56.750000)
+				(xy 36.000000 56.500000)
+				(xy 36.250000 56.500000)
+				(xy 36.250000 56.250000)
+				(xy 36.500000 56.250000)
+				(xy 36.500000 56.000000)
+				(xy 36.750000 56.000000)
+				(xy 36.750000 55.750000)
+				(xy 37.750000 55.750000)
+				(xy 37.750000 55.250000)
+				(xy 38.000000 55.250000)
+				(xy 38.000000 55.000000)
+				(xy 38.250000 55.000000)
+				(xy 38.250000 54.750000)
+				(xy 38.500000 54.750000)
+				(xy 38.500000 54.500000)
+				(xy 40.000000 54.500000)
+				(xy 40.000000 55.000000)
+				(xy 40.500000 55.000000)
+				(xy 40.500000 55.250000)
+				(xy 41.000000 55.250000)
+				(xy 41.000000 55.000000)
+				(xy 41.500000 55.000000)
+				(xy 41.500000 54.500000)
+				(xy 42.500000 54.500000)
+				(xy 42.500000 54.250000)
+				(xy 43.000000 54.250000)
+				(xy 43.000000 54.000000)
+				(xy 45.250000 54.000000)
+				(xy 45.250000 53.750000)
+				(xy 45.500000 53.750000)
+				(xy 45.500000 53.500000)
+				(xy 45.750000 53.500000)
+				(xy 45.750000 53.250000)
+				(xy 46.500000 53.250000)
+				(xy 46.500000 53.000000)
+				(xy 46.750000 53.000000)
+				(xy 46.750000 52.750000)
+				(xy 47.000000 52.750000)
+				(xy 47.000000 52.250000)
+				(xy 47.250000 52.250000)
+				(xy 47.250000 49.250000)
+				(xy 47.500000 49.250000)
+				(xy 47.500000 48.750000)
+				(xy 47.750000 48.750000)
+				(xy 47.750000 47.750000)
+				(xy 48.000000 47.750000)
+				(xy 48.000000 47.250000)
+				(xy 48.250000 47.250000)
+				(xy 48.250000 45.250000)
+				(xy 48.000000 45.250000)
+				(xy 48.000000 44.000000)
+				(xy 48.250000 44.000000)
+				(xy 48.250000 38.750000)
+				(xy 48.000000 38.750000)
+				(xy 48.000000 37.500000)
+				(xy 48.250000 37.500000)
+				(xy 48.250000 36.500000)
+				(xy 48.500000 36.500000)
+				(xy 48.500000 36.000000)
+				(xy 48.750000 36.000000)
+				(xy 48.750000 35.500000)
+				(xy 49.000000 35.500000)
+				(xy 49.000000 35.250000)
+				(xy 51.500000 35.250000)
+				(xy 51.500000 34.750000)
+				(xy 51.750000 34.750000)
+				(xy 51.750000 34.500000)
+				(xy 52.000000 34.500000)
+				(xy 52.000000 32.750000)
+				(xy 52.250000 32.750000)
+				(xy 52.250000 32.500000)
+				(xy 52.500000 32.500000)
 				(xy 52.500000 32.250000)
-				(xy 52.500000 32.000000)
-				(xy 53.500000 32.000000)
+				(xy 53.000000 32.250000)
+				(xy 53.000000 32.000000)
+				(xy 53.250000 32.000000)
+				(xy 53.250000 31.750000)
 				(xy 53.500000 31.750000)
-				(xy 61.750000 31.750000)
-				(xy 61.750000 32.000000)
-				(xy 62.250000 32.000000)
-				(xy 62.250000 32.250000)
-				(xy 62.750000 32.250000)
-				(xy 62.750000 32.500000)
-				(xy 63.000000 32.500000)
-				(xy 63.000000 32.750000)
-				(xy 63.250000 32.750000)
-				(xy 63.250000 33.000000)
-				(xy 68.500000 33.000000)
-				(xy 68.500000 33.250000)
-				(xy 69.000000 33.250000)
-				(xy 69.000000 33.500000)
-				(xy 69.500000 33.500000)
-				(xy 69.500000 33.750000)
-				(xy 70.000000 33.750000)
-				(xy 70.000000 34.000000)
-				(xy 74.500000 34.000000)
+				(xy 53.500000 31.500000)
+				(xy 53.750000 31.500000)
+				(xy 53.750000 31.250000)
+				(xy 54.000000 31.250000)
+				(xy 54.000000 25.500000)
+				(xy 74.500000 25.500000)
 				(xy 74.500000 66.500000)
-				(xy 31.500000 66.500000)
-				(xy 31.500000 66.000000)
-				(xy 31.750000 66.000000)
-				(xy 31.750000 65.500000)
-				(xy 32.000000 65.500000)
-				(xy 32.000000 65.250000)
-				(xy 32.250000 65.250000)
-				(xy 32.250000 65.000000)
-				(xy 33.000000 65.000000)
-				(xy 33.000000 65.250000)
-				(xy 33.500000 65.250000)
-				(xy 33.500000 65.000000)
-				(xy 34.000000 65.000000)
-				(xy 34.000000 64.500000)
-				(xy 34.250000 64.500000)
-				(xy 34.250000 64.000000)
-				(xy 34.000000 64.000000)
-				(xy 34.000000 63.500000)
-				(xy 33.500000 63.500000)
-				(xy 33.500000 63.000000)
-				(xy 34.000000 63.000000)
-				(xy 34.000000 62.500000)
-				(xy 34.250000 62.500000)
-				(xy 34.250000 62.000000)
-				(xy 34.000000 62.000000)
-				(xy 34.000000 61.500000)
-				(xy 33.500000 61.500000)
-				(xy 33.500000 61.250000)
-				(xy 32.750000 61.250000)
-				(xy 32.750000 61.000000)
-				(xy 32.500000 61.000000)
-				(xy 32.500000 60.500000)
-				(xy 32.250000 60.500000)
-				(xy 32.250000 60.000000)
-				(xy 32.000000 60.000000)
-				(xy 32.000000 59.500000)
-				(xy 31.750000 59.500000)
-				(xy 31.750000 59.000000)
-				(xy 31.500000 59.000000)
-				(xy 31.500000 58.500000)
-				(xy 31.250000 58.500000)
+				(xy 25.500000 66.500000)
 			)
 		)
 	)
 	(zone
-		(net 12)
-		(net_name "+VIN")
+		(net 9)
+		(net_name "+5V_SOM")
 		(layer "In3.Cu")
 		(uuid "5c68656e-726f-4575-9003-000000000002")
 		(hatch edge 0.5)
@@ -29153,328 +29303,258 @@
 		)
 		(polygon
 			(pts
-				(xy 25.500000 42.750000)
-				(xy 28.000000 42.750000)
-				(xy 28.000000 42.500000)
-				(xy 29.250000 42.500000)
-				(xy 29.250000 42.250000)
-				(xy 29.500000 42.250000)
-				(xy 29.500000 41.750000)
-				(xy 29.750000 41.750000)
-				(xy 29.750000 41.250000)
-				(xy 30.000000 41.250000)
-				(xy 30.000000 41.000000)
-				(xy 30.250000 41.000000)
-				(xy 30.250000 40.750000)
-				(xy 30.500000 40.750000)
-				(xy 30.500000 40.000000)
-				(xy 30.750000 40.000000)
-				(xy 30.750000 39.250000)
-				(xy 31.250000 39.250000)
-				(xy 31.250000 39.000000)
-				(xy 31.500000 39.000000)
-				(xy 31.500000 38.750000)
-				(xy 31.750000 38.750000)
-				(xy 31.750000 38.500000)
-				(xy 32.500000 38.500000)
-				(xy 32.500000 38.250000)
-				(xy 32.750000 38.250000)
-				(xy 32.750000 38.000000)
-				(xy 34.750000 38.000000)
-				(xy 34.750000 37.750000)
-				(xy 35.500000 37.750000)
-				(xy 35.500000 37.500000)
-				(xy 36.000000 37.500000)
-				(xy 36.000000 34.500000)
-				(xy 35.750000 34.500000)
-				(xy 35.750000 34.000000)
-				(xy 35.500000 34.000000)
-				(xy 35.500000 33.500000)
-				(xy 34.750000 33.500000)
-				(xy 34.750000 33.250000)
-				(xy 34.250000 33.250000)
-				(xy 34.250000 33.000000)
-				(xy 34.000000 33.000000)
-				(xy 34.000000 32.750000)
-				(xy 33.500000 32.750000)
-				(xy 33.500000 32.500000)
-				(xy 33.250000 32.500000)
-				(xy 33.250000 32.250000)
-				(xy 33.000000 32.250000)
-				(xy 33.000000 32.000000)
-				(xy 32.750000 32.000000)
-				(xy 32.750000 31.250000)
-				(xy 32.500000 31.250000)
-				(xy 32.500000 30.750000)
-				(xy 32.250000 30.750000)
-				(xy 32.250000 30.500000)
-				(xy 32.000000 30.500000)
-				(xy 32.000000 30.250000)
-				(xy 31.500000 30.250000)
-				(xy 31.500000 30.000000)
-				(xy 31.250000 30.000000)
-				(xy 31.250000 29.750000)
-				(xy 31.000000 29.750000)
-				(xy 31.000000 29.250000)
-				(xy 31.250000 29.250000)
-				(xy 31.250000 29.000000)
-				(xy 31.750000 29.000000)
-				(xy 31.750000 28.750000)
-				(xy 32.000000 28.750000)
-				(xy 32.000000 28.500000)
-				(xy 32.250000 28.500000)
-				(xy 32.250000 28.250000)
-				(xy 34.000000 28.250000)
-				(xy 34.000000 28.500000)
-				(xy 34.500000 28.500000)
-				(xy 34.500000 28.750000)
-				(xy 35.000000 28.750000)
-				(xy 35.000000 29.000000)
-				(xy 37.250000 29.000000)
-				(xy 37.250000 29.250000)
-				(xy 37.750000 29.250000)
-				(xy 37.750000 29.500000)
-				(xy 38.250000 29.500000)
-				(xy 38.250000 29.750000)
-				(xy 38.750000 29.750000)
-				(xy 38.750000 30.000000)
-				(xy 39.000000 30.000000)
-				(xy 39.000000 30.750000)
-				(xy 38.750000 30.750000)
-				(xy 38.750000 31.000000)
-				(xy 38.500000 31.000000)
-				(xy 38.500000 31.500000)
-				(xy 38.250000 31.500000)
-				(xy 38.250000 32.000000)
-				(xy 38.000000 32.000000)
-				(xy 38.000000 32.500000)
-				(xy 37.750000 32.500000)
-				(xy 37.750000 34.250000)
-				(xy 38.000000 34.250000)
-				(xy 38.000000 35.750000)
-				(xy 38.250000 35.750000)
-				(xy 38.250000 36.250000)
-				(xy 38.500000 36.250000)
-				(xy 38.500000 36.750000)
-				(xy 41.750000 36.750000)
-				(xy 41.750000 36.500000)
-				(xy 42.250000 36.500000)
-				(xy 42.250000 36.250000)
-				(xy 42.500000 36.250000)
-				(xy 42.500000 36.000000)
-				(xy 42.750000 36.000000)
-				(xy 42.750000 34.500000)
-				(xy 43.000000 34.500000)
-				(xy 43.000000 34.250000)
-				(xy 43.250000 34.250000)
-				(xy 43.250000 33.750000)
-				(xy 43.500000 33.750000)
-				(xy 43.500000 32.000000)
-				(xy 43.750000 32.000000)
-				(xy 43.750000 31.750000)
-				(xy 44.500000 31.750000)
-				(xy 44.500000 31.500000)
-				(xy 45.750000 31.500000)
-				(xy 45.750000 31.250000)
-				(xy 47.500000 31.250000)
-				(xy 47.500000 31.000000)
-				(xy 48.000000 31.000000)
-				(xy 48.000000 30.750000)
-				(xy 48.250000 30.750000)
-				(xy 48.250000 30.250000)
-				(xy 48.500000 30.250000)
-				(xy 48.500000 29.750000)
-				(xy 48.750000 29.750000)
-				(xy 48.750000 29.500000)
-				(xy 49.000000 29.500000)
-				(xy 49.000000 29.250000)
-				(xy 49.250000 29.250000)
-				(xy 49.250000 29.000000)
-				(xy 49.500000 29.000000)
-				(xy 49.500000 28.750000)
-				(xy 60.250000 28.750000)
-				(xy 60.250000 29.000000)
-				(xy 60.500000 29.000000)
-				(xy 60.500000 29.250000)
-				(xy 61.000000 29.250000)
-				(xy 61.000000 29.000000)
-				(xy 61.500000 29.000000)
-				(xy 61.500000 29.250000)
-				(xy 62.000000 29.250000)
-				(xy 62.000000 29.000000)
-				(xy 62.250000 29.000000)
-				(xy 62.250000 28.750000)
-				(xy 63.250000 28.750000)
-				(xy 63.250000 29.000000)
-				(xy 64.250000 29.000000)
-				(xy 64.250000 29.250000)
-				(xy 64.750000 29.250000)
-				(xy 64.750000 29.500000)
-				(xy 65.250000 29.500000)
-				(xy 65.250000 29.750000)
-				(xy 70.250000 29.750000)
-				(xy 70.250000 28.000000)
-				(xy 73.000000 28.000000)
-				(xy 73.000000 25.500000)
-				(xy 74.500000 25.500000)
-				(xy 74.500000 33.750000)
-				(xy 70.250000 33.750000)
-				(xy 70.250000 33.500000)
-				(xy 69.750000 33.500000)
-				(xy 69.750000 33.250000)
-				(xy 69.250000 33.250000)
-				(xy 69.250000 33.000000)
-				(xy 68.750000 33.000000)
-				(xy 68.750000 32.750000)
-				(xy 63.500000 32.750000)
-				(xy 63.500000 32.500000)
-				(xy 63.250000 32.500000)
-				(xy 63.250000 32.250000)
-				(xy 63.000000 32.250000)
-				(xy 63.000000 32.000000)
-				(xy 62.500000 32.000000)
-				(xy 62.500000 31.750000)
-				(xy 62.000000 31.750000)
-				(xy 62.000000 31.500000)
-				(xy 53.250000 31.500000)
-				(xy 53.250000 31.750000)
-				(xy 52.250000 31.750000)
-				(xy 52.250000 32.000000)
-				(xy 51.750000 32.000000)
-				(xy 51.750000 32.250000)
-				(xy 51.250000 32.250000)
-				(xy 51.250000 32.500000)
-				(xy 50.750000 32.500000)
-				(xy 50.750000 32.750000)
-				(xy 50.250000 32.750000)
-				(xy 50.250000 33.000000)
-				(xy 49.750000 33.000000)
-				(xy 49.750000 33.250000)
-				(xy 48.750000 33.250000)
-				(xy 48.750000 33.500000)
-				(xy 48.250000 33.500000)
-				(xy 48.250000 33.750000)
-				(xy 47.750000 33.750000)
-				(xy 47.750000 34.000000)
-				(xy 47.250000 34.000000)
-				(xy 47.250000 34.500000)
-				(xy 47.000000 34.500000)
-				(xy 47.000000 35.750000)
-				(xy 47.250000 35.750000)
-				(xy 47.250000 37.000000)
-				(xy 47.000000 37.000000)
-				(xy 47.000000 37.500000)
-				(xy 46.750000 37.500000)
-				(xy 46.750000 38.000000)
-				(xy 46.500000 38.000000)
-				(xy 46.500000 38.750000)
-				(xy 46.250000 38.750000)
-				(xy 46.250000 39.250000)
-				(xy 46.000000 39.250000)
-				(xy 46.000000 39.750000)
-				(xy 44.250000 39.750000)
-				(xy 44.250000 41.500000)
-				(xy 44.000000 41.500000)
-				(xy 44.000000 41.750000)
-				(xy 39.250000 41.750000)
-				(xy 39.250000 42.000000)
-				(xy 38.750000 42.000000)
-				(xy 38.750000 42.250000)
-				(xy 38.250000 42.250000)
-				(xy 38.250000 42.500000)
-				(xy 38.000000 42.500000)
-				(xy 38.000000 43.000000)
-				(xy 37.750000 43.000000)
-				(xy 37.750000 43.500000)
-				(xy 37.500000 43.500000)
-				(xy 37.500000 44.000000)
-				(xy 37.250000 44.000000)
-				(xy 37.250000 46.000000)
-				(xy 37.500000 46.000000)
-				(xy 37.500000 46.500000)
-				(xy 37.750000 46.500000)
-				(xy 37.750000 47.000000)
-				(xy 38.000000 47.000000)
-				(xy 38.000000 51.500000)
-				(xy 37.500000 51.500000)
-				(xy 37.500000 51.750000)
-				(xy 37.000000 51.750000)
-				(xy 37.000000 52.000000)
-				(xy 36.500000 52.000000)
-				(xy 36.500000 52.250000)
-				(xy 35.000000 52.250000)
-				(xy 35.000000 52.000000)
-				(xy 34.000000 52.000000)
-				(xy 34.000000 52.250000)
-				(xy 33.500000 52.250000)
-				(xy 33.500000 52.500000)
-				(xy 33.250000 52.500000)
-				(xy 33.250000 53.000000)
-				(xy 33.000000 53.000000)
-				(xy 33.000000 53.500000)
-				(xy 32.750000 53.500000)
-				(xy 32.750000 54.000000)
-				(xy 32.500000 54.000000)
-				(xy 32.500000 54.500000)
-				(xy 32.250000 54.500000)
-				(xy 32.250000 55.000000)
-				(xy 32.000000 55.000000)
-				(xy 32.000000 55.500000)
-				(xy 31.750000 55.500000)
-				(xy 31.750000 56.000000)
-				(xy 31.500000 56.000000)
-				(xy 31.500000 56.500000)
+				(xy 25.500000 25.500000)
+				(xy 51.500000 25.500000)
+				(xy 51.500000 26.500000)
+				(xy 51.250000 26.500000)
+				(xy 51.250000 26.750000)
+				(xy 51.000000 26.750000)
+				(xy 51.000000 27.000000)
+				(xy 50.750000 27.000000)
+				(xy 50.750000 27.250000)
+				(xy 50.500000 27.250000)
+				(xy 50.500000 27.500000)
+				(xy 50.250000 27.500000)
+				(xy 50.250000 27.750000)
+				(xy 50.000000 27.750000)
+				(xy 50.000000 28.000000)
+				(xy 49.750000 28.000000)
+				(xy 49.750000 28.250000)
+				(xy 49.500000 28.250000)
+				(xy 49.500000 28.500000)
+				(xy 49.250000 28.500000)
+				(xy 49.250000 30.000000)
+				(xy 49.000000 30.000000)
+				(xy 49.000000 30.500000)
+				(xy 48.750000 30.500000)
+				(xy 48.750000 30.750000)
+				(xy 48.500000 30.750000)
+				(xy 48.500000 31.250000)
+				(xy 48.250000 31.250000)
+				(xy 48.250000 31.750000)
+				(xy 48.000000 31.750000)
+				(xy 48.000000 32.000000)
+				(xy 47.500000 32.000000)
+				(xy 47.500000 32.250000)
+				(xy 47.250000 32.250000)
+				(xy 47.250000 32.500000)
+				(xy 47.000000 32.500000)
+				(xy 47.000000 32.750000)
+				(xy 46.250000 32.750000)
+				(xy 46.250000 33.000000)
+				(xy 46.000000 33.000000)
+				(xy 46.000000 33.500000)
+				(xy 45.750000 33.500000)
+				(xy 45.750000 34.000000)
+				(xy 45.500000 34.000000)
+				(xy 45.500000 34.500000)
+				(xy 45.250000 34.500000)
+				(xy 45.250000 36.000000)
+				(xy 45.500000 36.000000)
+				(xy 45.500000 40.000000)
+				(xy 45.750000 40.000000)
+				(xy 45.750000 40.250000)
+				(xy 46.000000 40.250000)
+				(xy 46.000000 46.000000)
+				(xy 45.250000 46.000000)
+				(xy 45.250000 50.750000)
+				(xy 45.000000 50.750000)
+				(xy 45.000000 51.000000)
+				(xy 44.250000 51.000000)
+				(xy 44.250000 51.500000)
+				(xy 39.250000 51.500000)
+				(xy 39.250000 52.250000)
+				(xy 39.000000 52.250000)
+				(xy 39.000000 52.500000)
+				(xy 36.500000 52.500000)
+				(xy 36.500000 52.750000)
+				(xy 36.000000 52.750000)
+				(xy 36.000000 53.000000)
+				(xy 35.750000 53.000000)
+				(xy 35.750000 53.250000)
+				(xy 34.500000 53.250000)
+				(xy 34.500000 53.000000)
+				(xy 34.000000 53.000000)
+				(xy 34.000000 52.750000)
+				(xy 32.500000 52.750000)
+				(xy 32.500000 53.000000)
+				(xy 32.000000 53.000000)
+				(xy 32.000000 53.250000)
+				(xy 31.750000 53.250000)
+				(xy 31.750000 53.500000)
+				(xy 31.500000 53.500000)
+				(xy 31.500000 53.750000)
+				(xy 31.250000 53.750000)
+				(xy 31.250000 54.250000)
+				(xy 31.000000 54.250000)
+				(xy 31.000000 54.750000)
+				(xy 30.750000 54.750000)
+				(xy 30.750000 55.750000)
+				(xy 31.000000 55.750000)
+				(xy 31.000000 56.000000)
+				(xy 31.250000 56.000000)
 				(xy 31.250000 56.500000)
-				(xy 31.250000 57.000000)
-				(xy 31.000000 57.000000)
-				(xy 31.000000 58.750000)
-				(xy 31.250000 58.750000)
-				(xy 31.250000 59.250000)
-				(xy 31.500000 59.250000)
-				(xy 31.500000 59.750000)
-				(xy 31.750000 59.750000)
-				(xy 31.750000 60.250000)
-				(xy 32.000000 60.250000)
+				(xy 32.000000 56.500000)
+				(xy 32.000000 56.750000)
+				(xy 32.250000 56.750000)
+				(xy 32.250000 58.500000)
+				(xy 32.000000 58.500000)
 				(xy 32.000000 60.750000)
-				(xy 32.250000 60.750000)
-				(xy 32.250000 61.250000)
-				(xy 32.500000 61.250000)
-				(xy 32.500000 62.000000)
-				(xy 32.250000 62.000000)
-				(xy 32.250000 62.500000)
-				(xy 32.500000 62.500000)
-				(xy 32.500000 63.000000)
-				(xy 33.000000 63.000000)
-				(xy 33.000000 63.500000)
-				(xy 32.500000 63.500000)
-				(xy 32.500000 64.000000)
-				(xy 32.250000 64.000000)
-				(xy 32.250000 64.750000)
-				(xy 32.000000 64.750000)
-				(xy 32.000000 65.000000)
-				(xy 31.750000 65.000000)
-				(xy 31.750000 65.250000)
-				(xy 31.500000 65.250000)
-				(xy 31.500000 65.750000)
-				(xy 31.250000 65.750000)
-				(xy 31.250000 66.500000)
-				(xy 25.500000 66.500000)
-				(xy 25.500000 47.750000)
-				(xy 27.250000 47.750000)
-				(xy 27.250000 47.500000)
-				(xy 27.500000 47.500000)
-				(xy 27.500000 46.250000)
-				(xy 27.250000 46.250000)
-				(xy 27.250000 46.000000)
-				(xy 27.000000 46.000000)
-				(xy 27.000000 45.750000)
-				(xy 25.500000 45.750000)
+				(xy 30.750000 60.750000)
+				(xy 30.750000 57.250000)
+				(xy 30.500000 57.250000)
+				(xy 30.500000 57.000000)
+				(xy 29.750000 57.000000)
+				(xy 29.750000 56.750000)
+				(xy 29.500000 56.750000)
+				(xy 29.500000 56.000000)
+				(xy 29.250000 56.000000)
+				(xy 29.250000 55.750000)
+				(xy 29.000000 55.750000)
+				(xy 29.000000 55.500000)
+				(xy 28.750000 55.500000)
+				(xy 28.750000 55.250000)
+				(xy 28.500000 55.250000)
+				(xy 28.500000 55.000000)
+				(xy 28.250000 55.000000)
+				(xy 28.250000 54.500000)
+				(xy 28.000000 54.500000)
+				(xy 28.000000 50.000000)
+				(xy 27.250000 50.000000)
+				(xy 27.250000 49.500000)
+				(xy 27.500000 49.500000)
+				(xy 27.500000 49.250000)
+				(xy 27.750000 49.250000)
+				(xy 27.750000 49.000000)
+				(xy 33.250000 49.000000)
+				(xy 33.250000 48.750000)
+				(xy 35.000000 48.750000)
+				(xy 35.000000 48.500000)
+				(xy 36.500000 48.500000)
+				(xy 36.500000 48.250000)
+				(xy 37.500000 48.250000)
+				(xy 37.500000 48.500000)
+				(xy 37.750000 48.500000)
+				(xy 37.750000 48.750000)
+				(xy 39.000000 48.750000)
+				(xy 39.000000 49.000000)
+				(xy 39.500000 49.000000)
+				(xy 39.500000 49.250000)
+				(xy 40.000000 49.250000)
+				(xy 40.000000 49.500000)
+				(xy 40.750000 49.500000)
+				(xy 40.750000 49.750000)
+				(xy 41.000000 49.750000)
+				(xy 41.000000 50.000000)
+				(xy 41.250000 50.000000)
+				(xy 41.250000 50.250000)
+				(xy 41.500000 50.250000)
+				(xy 41.500000 50.500000)
+				(xy 41.750000 50.500000)
+				(xy 41.750000 50.750000)
+				(xy 43.500000 50.750000)
+				(xy 43.500000 50.000000)
+				(xy 43.750000 50.000000)
+				(xy 43.750000 49.750000)
+				(xy 44.000000 49.750000)
+				(xy 44.000000 49.000000)
+				(xy 43.750000 49.000000)
+				(xy 43.750000 46.500000)
+				(xy 43.500000 46.500000)
+				(xy 43.500000 46.000000)
+				(xy 43.250000 46.000000)
+				(xy 43.250000 45.750000)
+				(xy 43.000000 45.750000)
+				(xy 43.000000 45.500000)
+				(xy 42.750000 45.500000)
+				(xy 42.750000 45.250000)
+				(xy 42.500000 45.250000)
+				(xy 42.500000 43.500000)
+				(xy 42.250000 43.500000)
+				(xy 42.250000 43.000000)
+				(xy 42.000000 43.000000)
+				(xy 42.000000 42.750000)
+				(xy 41.750000 42.750000)
+				(xy 41.750000 42.500000)
+				(xy 41.500000 42.500000)
+				(xy 41.500000 42.250000)
+				(xy 41.250000 42.250000)
+				(xy 41.250000 42.000000)
+				(xy 41.000000 42.000000)
+				(xy 41.000000 41.500000)
+				(xy 40.750000 41.500000)
+				(xy 40.750000 41.000000)
+				(xy 40.500000 41.000000)
+				(xy 40.500000 40.750000)
+				(xy 40.250000 40.750000)
+				(xy 40.250000 40.500000)
+				(xy 40.000000 40.500000)
+				(xy 40.000000 40.250000)
+				(xy 39.750000 40.250000)
+				(xy 39.750000 40.000000)
+				(xy 39.500000 40.000000)
+				(xy 39.500000 39.750000)
+				(xy 39.250000 39.750000)
+				(xy 39.250000 39.500000)
+				(xy 39.000000 39.500000)
+				(xy 39.000000 39.250000)
+				(xy 38.750000 39.250000)
+				(xy 38.750000 39.000000)
+				(xy 38.500000 39.000000)
+				(xy 38.500000 38.500000)
+				(xy 38.250000 38.500000)
+				(xy 38.250000 38.250000)
+				(xy 37.750000 38.250000)
+				(xy 37.750000 38.000000)
+				(xy 36.000000 38.000000)
+				(xy 36.000000 37.750000)
+				(xy 35.750000 37.750000)
+				(xy 35.750000 37.500000)
+				(xy 35.500000 37.500000)
+				(xy 35.500000 37.250000)
+				(xy 35.250000 37.250000)
+				(xy 35.250000 37.000000)
+				(xy 35.000000 37.000000)
+				(xy 35.000000 36.750000)
+				(xy 34.750000 36.750000)
+				(xy 34.750000 36.500000)
+				(xy 34.500000 36.500000)
+				(xy 34.500000 36.250000)
+				(xy 34.250000 36.250000)
+				(xy 34.250000 36.000000)
+				(xy 34.000000 36.000000)
+				(xy 34.000000 35.750000)
+				(xy 33.750000 35.750000)
+				(xy 33.750000 35.500000)
+				(xy 30.250000 35.500000)
+				(xy 30.250000 35.250000)
+				(xy 30.000000 35.250000)
+				(xy 30.000000 35.000000)
+				(xy 29.750000 35.000000)
+				(xy 29.750000 34.750000)
+				(xy 29.500000 34.750000)
+				(xy 29.500000 34.500000)
+				(xy 27.750000 34.500000)
+				(xy 27.750000 34.000000)
+				(xy 27.500000 34.000000)
+				(xy 27.500000 33.500000)
+				(xy 27.250000 33.500000)
+				(xy 27.250000 33.000000)
+				(xy 27.000000 33.000000)
+				(xy 27.000000 32.500000)
+				(xy 26.750000 32.500000)
+				(xy 26.750000 32.000000)
+				(xy 26.500000 32.000000)
+				(xy 26.500000 31.500000)
+				(xy 26.250000 31.500000)
+				(xy 26.250000 31.250000)
+				(xy 25.500000 31.250000)
 			)
 		)
 	)
 	(zone
-		(net 9)
-		(net_name "+5V_SOM")
+		(net 12)
+		(net_name "+VIN")
 		(layer "In3.Cu")
 		(uuid "5c68656e-726f-4575-9003-000000000003")
 		(hatch edge 0.5)
@@ -29491,701 +29571,883 @@
 		)
 		(polygon
 			(pts
-				(xy 25.500000 25.500000)
-				(xy 67.000000 25.500000)
-				(xy 67.000000 28.000000)
-				(xy 70.000000 28.000000)
-				(xy 70.000000 29.500000)
-				(xy 65.500000 29.500000)
-				(xy 65.500000 29.250000)
-				(xy 65.000000 29.250000)
-				(xy 65.000000 29.000000)
-				(xy 64.500000 29.000000)
-				(xy 64.500000 28.750000)
-				(xy 63.500000 28.750000)
-				(xy 63.500000 28.500000)
-				(xy 62.500000 28.500000)
-				(xy 62.500000 28.250000)
-				(xy 62.250000 28.250000)
-				(xy 62.250000 28.000000)
-				(xy 62.000000 28.000000)
-				(xy 62.000000 27.750000)
-				(xy 61.500000 27.750000)
-				(xy 61.500000 28.000000)
-				(xy 61.000000 28.000000)
-				(xy 61.000000 27.750000)
-				(xy 60.500000 27.750000)
-				(xy 60.500000 28.000000)
-				(xy 60.250000 28.000000)
-				(xy 60.250000 28.500000)
-				(xy 49.250000 28.500000)
-				(xy 49.250000 28.750000)
-				(xy 49.000000 28.750000)
-				(xy 49.000000 29.000000)
-				(xy 48.750000 29.000000)
-				(xy 48.750000 29.250000)
-				(xy 48.500000 29.250000)
-				(xy 48.500000 29.500000)
-				(xy 48.250000 29.500000)
-				(xy 48.250000 30.000000)
-				(xy 48.000000 30.000000)
-				(xy 48.000000 30.500000)
-				(xy 47.750000 30.500000)
-				(xy 47.750000 30.750000)
-				(xy 47.250000 30.750000)
-				(xy 47.250000 31.000000)
-				(xy 45.500000 31.000000)
-				(xy 45.500000 31.250000)
-				(xy 44.250000 31.250000)
-				(xy 44.250000 31.500000)
-				(xy 43.500000 31.500000)
-				(xy 43.500000 31.750000)
-				(xy 43.250000 31.750000)
-				(xy 43.250000 33.500000)
-				(xy 43.000000 33.500000)
-				(xy 43.000000 34.000000)
-				(xy 42.750000 34.000000)
-				(xy 42.750000 34.250000)
-				(xy 42.500000 34.250000)
-				(xy 42.500000 35.750000)
-				(xy 42.250000 35.750000)
-				(xy 42.250000 36.000000)
-				(xy 42.000000 36.000000)
-				(xy 42.000000 36.250000)
-				(xy 41.500000 36.250000)
-				(xy 41.500000 36.500000)
-				(xy 38.750000 36.500000)
-				(xy 38.750000 36.000000)
-				(xy 38.500000 36.000000)
-				(xy 38.500000 35.500000)
-				(xy 38.250000 35.500000)
-				(xy 38.250000 34.000000)
-				(xy 38.000000 34.000000)
-				(xy 38.000000 32.750000)
-				(xy 38.250000 32.750000)
-				(xy 38.250000 32.250000)
-				(xy 38.500000 32.250000)
-				(xy 38.500000 31.750000)
-				(xy 38.750000 31.750000)
-				(xy 38.750000 31.250000)
-				(xy 39.000000 31.250000)
-				(xy 39.000000 31.000000)
-				(xy 39.250000 31.000000)
-				(xy 39.250000 29.750000)
-				(xy 39.000000 29.750000)
-				(xy 39.000000 29.500000)
-				(xy 38.500000 29.500000)
-				(xy 38.500000 29.250000)
-				(xy 38.000000 29.250000)
-				(xy 38.000000 29.000000)
-				(xy 37.500000 29.000000)
-				(xy 37.500000 28.750000)
-				(xy 35.250000 28.750000)
-				(xy 35.250000 28.500000)
-				(xy 34.750000 28.500000)
-				(xy 34.750000 28.250000)
-				(xy 34.250000 28.250000)
-				(xy 34.250000 28.000000)
-				(xy 32.000000 28.000000)
-				(xy 32.000000 28.250000)
-				(xy 31.750000 28.250000)
-				(xy 31.750000 28.500000)
-				(xy 31.500000 28.500000)
-				(xy 31.500000 28.750000)
-				(xy 31.000000 28.750000)
-				(xy 31.000000 29.000000)
-				(xy 30.750000 29.000000)
-				(xy 30.750000 30.000000)
-				(xy 31.000000 30.000000)
-				(xy 31.000000 30.250000)
-				(xy 31.250000 30.250000)
-				(xy 31.250000 30.500000)
-				(xy 31.750000 30.500000)
-				(xy 31.750000 30.750000)
-				(xy 32.000000 30.750000)
-				(xy 32.000000 31.000000)
-				(xy 32.250000 31.000000)
-				(xy 32.250000 31.500000)
-				(xy 32.500000 31.500000)
-				(xy 32.500000 32.250000)
-				(xy 32.750000 32.250000)
-				(xy 32.750000 32.500000)
-				(xy 33.000000 32.500000)
-				(xy 33.000000 32.750000)
-				(xy 33.250000 32.750000)
-				(xy 33.250000 33.000000)
-				(xy 33.750000 33.000000)
-				(xy 33.750000 33.250000)
-				(xy 34.000000 33.250000)
-				(xy 34.000000 33.500000)
-				(xy 34.500000 33.500000)
-				(xy 34.500000 33.750000)
-				(xy 35.250000 33.750000)
-				(xy 35.250000 34.250000)
-				(xy 35.500000 34.250000)
-				(xy 35.500000 34.750000)
-				(xy 35.750000 34.750000)
-				(xy 35.750000 37.250000)
-				(xy 35.250000 37.250000)
-				(xy 35.250000 37.500000)
-				(xy 34.500000 37.500000)
-				(xy 34.500000 37.750000)
-				(xy 32.500000 37.750000)
-				(xy 32.500000 38.000000)
-				(xy 31.750000 38.000000)
-				(xy 31.750000 37.500000)
-				(xy 31.500000 37.500000)
-				(xy 31.500000 37.250000)
-				(xy 31.000000 37.250000)
-				(xy 31.000000 37.000000)
-				(xy 30.000000 37.000000)
-				(xy 30.000000 37.250000)
-				(xy 29.500000 37.250000)
-				(xy 29.500000 37.500000)
-				(xy 29.250000 37.500000)
-				(xy 29.250000 37.750000)
-				(xy 29.000000 37.750000)
-				(xy 29.000000 38.500000)
-				(xy 29.250000 38.500000)
-				(xy 29.250000 40.000000)
-				(xy 29.500000 40.000000)
-				(xy 29.500000 40.250000)
-				(xy 30.000000 40.250000)
-				(xy 30.000000 40.750000)
-				(xy 29.750000 40.750000)
-				(xy 29.750000 41.000000)
-				(xy 29.500000 41.000000)
-				(xy 29.500000 41.500000)
-				(xy 29.250000 41.500000)
-				(xy 29.250000 42.000000)
-				(xy 29.000000 42.000000)
-				(xy 29.000000 42.250000)
-				(xy 27.750000 42.250000)
-				(xy 27.750000 42.500000)
-				(xy 25.500000 42.500000)
-				(xy 25.500000 39.250000)
-				(xy 27.000000 39.250000)
-				(xy 27.000000 39.000000)
-				(xy 27.250000 39.000000)
-				(xy 27.250000 38.750000)
-				(xy 27.500000 38.750000)
-				(xy 27.500000 37.500000)
-				(xy 27.250000 37.500000)
-				(xy 27.250000 37.250000)
-				(xy 25.500000 37.250000)
+				(xy 26.750000 55.750000)
+				(xy 27.000000 55.750000)
+				(xy 27.000000 55.500000)
+				(xy 27.250000 55.500000)
+				(xy 27.250000 55.250000)
+				(xy 27.500000 55.250000)
+				(xy 27.500000 55.000000)
+				(xy 28.000000 55.000000)
+				(xy 28.000000 55.250000)
+				(xy 28.250000 55.250000)
+				(xy 28.250000 55.500000)
+				(xy 28.500000 55.500000)
+				(xy 28.500000 55.750000)
+				(xy 28.750000 55.750000)
+				(xy 28.750000 56.000000)
+				(xy 29.000000 56.000000)
+				(xy 29.000000 56.250000)
+				(xy 29.250000 56.250000)
+				(xy 29.250000 57.000000)
+				(xy 29.500000 57.000000)
+				(xy 29.500000 57.250000)
+				(xy 30.250000 57.250000)
+				(xy 30.250000 57.500000)
+				(xy 30.500000 57.500000)
+				(xy 30.500000 61.000000)
+				(xy 32.250000 61.000000)
+				(xy 32.250000 58.750000)
+				(xy 32.500000 58.750000)
+				(xy 32.500000 56.500000)
+				(xy 32.250000 56.500000)
+				(xy 32.250000 56.250000)
+				(xy 31.500000 56.250000)
+				(xy 31.500000 55.750000)
+				(xy 31.250000 55.750000)
+				(xy 31.250000 55.500000)
+				(xy 31.000000 55.500000)
+				(xy 31.000000 55.000000)
+				(xy 31.250000 55.000000)
+				(xy 31.250000 54.500000)
+				(xy 31.500000 54.500000)
+				(xy 31.500000 54.000000)
+				(xy 31.750000 54.000000)
+				(xy 31.750000 53.750000)
+				(xy 32.000000 53.750000)
+				(xy 32.000000 53.500000)
+				(xy 32.250000 53.500000)
+				(xy 32.250000 53.250000)
+				(xy 32.750000 53.250000)
+				(xy 32.750000 53.000000)
+				(xy 33.750000 53.000000)
+				(xy 33.750000 53.250000)
+				(xy 34.250000 53.250000)
+				(xy 34.250000 53.500000)
+				(xy 36.000000 53.500000)
+				(xy 36.000000 53.250000)
+				(xy 36.250000 53.250000)
+				(xy 36.250000 53.000000)
+				(xy 36.750000 53.000000)
+				(xy 36.750000 52.750000)
+				(xy 39.250000 52.750000)
+				(xy 39.250000 52.500000)
+				(xy 39.500000 52.500000)
+				(xy 39.500000 51.750000)
+				(xy 44.500000 51.750000)
+				(xy 44.500000 51.250000)
+				(xy 45.250000 51.250000)
+				(xy 45.250000 51.000000)
+				(xy 45.500000 51.000000)
+				(xy 45.500000 46.250000)
+				(xy 46.250000 46.250000)
+				(xy 46.250000 40.000000)
+				(xy 46.000000 40.000000)
+				(xy 46.000000 39.750000)
+				(xy 45.750000 39.750000)
+				(xy 45.750000 35.750000)
+				(xy 45.500000 35.750000)
+				(xy 45.500000 34.750000)
+				(xy 45.750000 34.750000)
+				(xy 45.750000 34.250000)
+				(xy 46.000000 34.250000)
+				(xy 46.000000 33.750000)
+				(xy 46.250000 33.750000)
+				(xy 46.250000 33.250000)
+				(xy 46.500000 33.250000)
+				(xy 46.500000 33.000000)
+				(xy 47.250000 33.000000)
+				(xy 47.250000 32.750000)
+				(xy 47.500000 32.750000)
+				(xy 47.500000 32.500000)
+				(xy 47.750000 32.500000)
+				(xy 47.750000 32.250000)
+				(xy 48.250000 32.250000)
+				(xy 48.250000 32.000000)
+				(xy 48.500000 32.000000)
+				(xy 48.500000 31.500000)
+				(xy 48.750000 31.500000)
+				(xy 48.750000 31.000000)
+				(xy 49.000000 31.000000)
+				(xy 49.000000 30.750000)
+				(xy 49.250000 30.750000)
+				(xy 49.250000 30.250000)
+				(xy 49.500000 30.250000)
+				(xy 49.500000 28.750000)
+				(xy 49.750000 28.750000)
+				(xy 49.750000 28.500000)
+				(xy 50.000000 28.500000)
+				(xy 50.000000 28.250000)
+				(xy 50.250000 28.250000)
+				(xy 50.250000 28.000000)
+				(xy 50.500000 28.000000)
+				(xy 50.500000 27.750000)
+				(xy 50.750000 27.750000)
+				(xy 50.750000 27.500000)
+				(xy 51.000000 27.500000)
+				(xy 51.000000 27.250000)
+				(xy 51.250000 27.250000)
+				(xy 51.250000 27.000000)
+				(xy 51.500000 27.000000)
+				(xy 51.500000 26.750000)
+				(xy 51.750000 26.750000)
+				(xy 51.750000 25.500000)
+				(xy 53.750000 25.500000)
+				(xy 53.750000 31.000000)
+				(xy 53.500000 31.000000)
+				(xy 53.500000 31.250000)
+				(xy 53.250000 31.250000)
+				(xy 53.250000 31.500000)
+				(xy 53.000000 31.500000)
+				(xy 53.000000 31.750000)
+				(xy 52.750000 31.750000)
+				(xy 52.750000 32.000000)
+				(xy 52.250000 32.000000)
+				(xy 52.250000 32.250000)
+				(xy 52.000000 32.250000)
+				(xy 52.000000 32.500000)
+				(xy 51.750000 32.500000)
+				(xy 51.750000 34.250000)
+				(xy 51.500000 34.250000)
+				(xy 51.500000 34.500000)
+				(xy 51.250000 34.500000)
+				(xy 51.250000 35.000000)
+				(xy 48.750000 35.000000)
+				(xy 48.750000 35.250000)
+				(xy 48.500000 35.250000)
+				(xy 48.500000 35.750000)
+				(xy 48.250000 35.750000)
+				(xy 48.250000 36.250000)
+				(xy 48.000000 36.250000)
+				(xy 48.000000 37.250000)
+				(xy 47.750000 37.250000)
+				(xy 47.750000 39.000000)
+				(xy 48.000000 39.000000)
+				(xy 48.000000 43.750000)
+				(xy 47.750000 43.750000)
+				(xy 47.750000 45.500000)
+				(xy 48.000000 45.500000)
+				(xy 48.000000 47.000000)
+				(xy 47.750000 47.000000)
+				(xy 47.750000 47.500000)
+				(xy 47.500000 47.500000)
+				(xy 47.500000 48.500000)
+				(xy 47.250000 48.500000)
+				(xy 47.250000 49.000000)
+				(xy 47.000000 49.000000)
+				(xy 47.000000 52.000000)
+				(xy 46.750000 52.000000)
+				(xy 46.750000 52.500000)
+				(xy 46.500000 52.500000)
+				(xy 46.500000 52.750000)
+				(xy 46.250000 52.750000)
+				(xy 46.250000 53.000000)
+				(xy 45.500000 53.000000)
+				(xy 45.500000 53.250000)
+				(xy 45.250000 53.250000)
+				(xy 45.250000 53.500000)
+				(xy 45.000000 53.500000)
+				(xy 45.000000 53.750000)
+				(xy 42.750000 53.750000)
+				(xy 42.750000 54.000000)
+				(xy 42.250000 54.000000)
+				(xy 42.250000 54.250000)
+				(xy 41.750000 54.250000)
+				(xy 41.750000 54.000000)
+				(xy 41.500000 54.000000)
+				(xy 41.500000 53.500000)
+				(xy 41.000000 53.500000)
+				(xy 41.000000 53.250000)
+				(xy 40.500000 53.250000)
+				(xy 40.500000 53.500000)
+				(xy 40.000000 53.500000)
+				(xy 40.000000 54.000000)
+				(xy 39.750000 54.000000)
+				(xy 39.750000 54.250000)
+				(xy 38.250000 54.250000)
+				(xy 38.250000 54.500000)
+				(xy 38.000000 54.500000)
+				(xy 38.000000 54.750000)
+				(xy 37.750000 54.750000)
+				(xy 37.750000 55.000000)
+				(xy 37.500000 55.000000)
+				(xy 37.500000 55.500000)
+				(xy 36.500000 55.500000)
+				(xy 36.500000 55.750000)
+				(xy 36.250000 55.750000)
+				(xy 36.250000 56.000000)
+				(xy 36.000000 56.000000)
+				(xy 36.000000 56.250000)
+				(xy 35.750000 56.250000)
+				(xy 35.750000 56.500000)
+				(xy 35.000000 56.500000)
+				(xy 35.000000 56.750000)
+				(xy 34.750000 56.750000)
+				(xy 34.750000 57.000000)
+				(xy 34.500000 57.000000)
+				(xy 34.500000 57.250000)
+				(xy 34.250000 57.250000)
+				(xy 34.250000 60.000000)
+				(xy 33.000000 60.000000)
+				(xy 33.000000 61.750000)
+				(xy 29.750000 61.750000)
+				(xy 29.750000 58.250000)
+				(xy 29.500000 58.250000)
+				(xy 29.500000 58.000000)
+				(xy 28.750000 58.000000)
+				(xy 28.750000 57.750000)
+				(xy 28.500000 57.750000)
+				(xy 28.500000 57.250000)
+				(xy 26.750000 57.250000)
 			)
 		)
 	)
 	(segment
-		(start 44.000000 41.150900)
-		(end 44.000000 40.600000)
+		(start 26.365800 51.455000)
+		(end 26.755400 51.844600)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 11)
+		(net 9)
 		(uuid "5c68656e-726f-4575-c000-000000000001")
 	)
 	(segment
-		(start 44.000000 40.600000)
-		(end 44.700000 39.900000)
+		(start 26.755400 51.844600)
+		(end 26.600000 52.000000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 11)
+		(net 9)
 		(uuid "5c68656e-726f-4575-c000-000000000002")
 	)
 	(segment
-		(start 44.700000 39.900000)
-		(end 44.700000 39.400000)
+		(start 26.600000 52.000000)
+		(end 26.600000 52.900000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 11)
+		(net 9)
 		(uuid "5c68656e-726f-4575-c000-000000000003")
 	)
 	(segment
-		(start 44.700000 39.400000)
-		(end 45.000000 39.100000)
+		(start 26.600000 52.900000)
+		(end 25.800000 53.700000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 11)
+		(net 9)
 		(uuid "5c68656e-726f-4575-c000-000000000004")
 	)
 	(segment
-		(start 45.000000 39.100000)
-		(end 45.500000 39.100000)
+		(start 25.800000 53.700000)
+		(end 25.800000 55.000000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 11)
+		(net 9)
 		(uuid "5c68656e-726f-4575-c000-000000000005")
 	)
 	(segment
-		(start 71.055000 26.545000)
-		(end 69.400000 28.200000)
+		(start 25.800000 55.000000)
+		(end 26.700000 55.900000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 12)
+		(net 9)
 		(uuid "5c68656e-726f-4575-c000-000000000006")
 	)
 	(segment
-		(start 69.400000 28.200000)
-		(end 69.400000 28.800000)
+		(start 26.700000 55.900000)
+		(end 27.600000 55.900000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 12)
+		(net 9)
 		(uuid "5c68656e-726f-4575-c000-000000000007")
 	)
 	(segment
-		(start 69.400000 28.800000)
-		(end 68.500000 29.700000)
+		(start 27.600000 55.900000)
+		(end 31.625000 59.925000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 12)
+		(net 9)
 		(uuid "5c68656e-726f-4575-c000-000000000008")
 	)
 	(segment
-		(start 68.500000 29.700000)
-		(end 56.800000 29.700000)
+		(start 32.200000 35.700000)
+		(end 32.200000 36.100000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000009")
 	)
 	(segment
-		(start 56.800000 29.700000)
-		(end 55.600000 30.900000)
+		(start 32.200000 36.100000)
+		(end 30.500000 37.800000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-00000000000a")
 	)
 	(segment
-		(start 55.600000 30.900000)
-		(end 55.100000 30.900000)
+		(start 30.500000 37.800000)
+		(end 30.500000 50.500000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-00000000000b")
 	)
 	(segment
-		(start 55.100000 30.900000)
-		(end 54.600000 30.400000)
+		(start 30.500000 50.500000)
+		(end 30.900000 50.900000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-00000000000c")
 	)
 	(segment
-		(start 54.600000 30.400000)
-		(end 50.100000 30.400000)
+		(start 30.900000 50.900000)
+		(end 31.200000 50.900000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-00000000000d")
 	)
 	(segment
-		(start 50.100000 30.400000)
-		(end 47.300000 33.200000)
+		(start 31.200000 50.900000)
+		(end 32.300000 52.000000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-00000000000e")
 	)
 	(segment
-		(start 47.300000 33.200000)
-		(end 45.300000 33.200000)
+		(start 32.300000 52.000000)
+		(end 32.300000 55.100000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-00000000000f")
 	)
 	(segment
-		(start 45.300000 33.200000)
-		(end 45.000000 32.900000)
+		(start 32.300000 55.100000)
+		(end 32.000000 55.400000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000010")
 	)
 	(segment
-		(start 45.700000 41.100000)
-		(end 46.400000 40.400000)
+		(start 35.400000 30.200000)
+		(end 32.600000 33.000000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000011")
 	)
 	(segment
-		(start 46.400000 40.400000)
-		(end 47.700000 40.400000)
+		(start 32.600000 33.000000)
+		(end 32.100000 33.000000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000012")
 	)
 	(segment
-		(start 47.700000 40.400000)
-		(end 47.800000 40.300000)
+		(start 32.100000 33.000000)
+		(end 31.200000 33.900000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000013")
 	)
 	(segment
-		(start 47.800000 40.300000)
-		(end 47.800000 39.400000)
+		(start 31.200000 33.900000)
+		(end 31.200000 36.700000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000014")
 	)
 	(segment
-		(start 47.800000 39.400000)
-		(end 46.300000 37.900000)
+		(start 31.200000 36.700000)
+		(end 26.900000 41.000000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000015")
 	)
 	(segment
-		(start 46.300000 37.900000)
-		(end 44.800000 37.900000)
+		(start 26.900000 41.000000)
+		(end 26.900000 46.000000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000016")
 	)
 	(segment
-		(start 44.800000 37.900000)
-		(end 44.400000 37.500000)
+		(start 26.900000 46.000000)
+		(end 26.500000 46.400000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000017")
 	)
 	(segment
-		(start 44.400000 37.500000)
-		(end 44.400000 36.900000)
+		(start 26.500000 46.400000)
+		(end 26.500000 48.300000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000018")
 	)
 	(segment
-		(start 44.400000 36.900000)
-		(end 44.750000 36.550000)
+		(start 26.500000 48.300000)
+		(end 25.600000 49.200000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000019")
 	)
 	(segment
-		(start 68.355000 28.445000)
-		(end 67.400000 29.400000)
+		(start 25.600000 49.200000)
+		(end 25.600000 53.500000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-00000000001a")
 	)
 	(segment
-		(start 67.400000 29.400000)
-		(end 56.900000 29.400000)
+		(start 25.600000 53.500000)
+		(end 25.500000 53.600000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-00000000001b")
 	)
 	(segment
-		(start 56.900000 29.400000)
-		(end 56.300000 28.800000)
+		(start 25.500000 53.600000)
+		(end 25.500000 55.100000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-00000000001c")
 	)
 	(segment
-		(start 56.300000 28.800000)
-		(end 45.100000 28.800000)
+		(start 25.500000 55.100000)
+		(end 27.050000 56.650000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-00000000001d")
 	)
 	(segment
-		(start 45.100000 28.800000)
-		(end 44.300000 29.600000)
+		(start 26.655000 49.555000)
+		(end 27.900000 50.800000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-00000000001e")
 	)
 	(segment
-		(start 44.300000 29.600000)
-		(end 43.700000 29.600000)
+		(start 27.900000 50.800000)
+		(end 27.900000 53.200000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-00000000001f")
 	)
 	(segment
-		(start 43.700000 29.600000)
-		(end 41.800000 31.500000)
+		(start 27.900000 53.200000)
+		(end 28.300000 53.600000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000020")
 	)
 	(segment
-		(start 41.800000 31.500000)
-		(end 41.800000 32.200000)
+		(start 28.300000 53.600000)
+		(end 28.600000 53.600000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000021")
 	)
 	(segment
-		(start 41.800000 32.200000)
-		(end 38.800000 35.200000)
+		(start 28.600000 53.600000)
+		(end 33.950000 58.950000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 12)
 		(uuid "5c68656e-726f-4575-c000-000000000022")
 	)
 	(segment
-		(start 38.800000 35.200000)
-		(end 38.500000 35.200000)
+		(start 32.445000 33.555000)
+		(end 31.800000 34.200000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 12)
+		(net 10)
 		(uuid "5c68656e-726f-4575-c000-000000000023")
 	)
 	(segment
-		(start 38.500000 35.200000)
-		(end 37.000000 36.700000)
+		(start 31.800000 34.200000)
+		(end 34.600000 37.000000)
 		(width 0.100000)
-		(layer "F.Cu")
-		(net 12)
+		(layer "B.Cu")
+		(net 10)
 		(uuid "5c68656e-726f-4575-c000-000000000024")
 	)
 	(segment
-		(start 37.000000 36.700000)
-		(end 37.000000 36.900000)
+		(start 34.600000 37.000000)
+		(end 34.600000 41.700000)
 		(width 0.100000)
-		(layer "F.Cu")
-		(net 12)
+		(layer "B.Cu")
+		(net 10)
 		(uuid "5c68656e-726f-4575-c000-000000000025")
 	)
 	(segment
-		(start 37.000000 36.900000)
-		(end 35.500000 38.400000)
+		(start 34.600000 41.700000)
+		(end 34.500000 41.800000)
 		(width 0.100000)
-		(layer "F.Cu")
-		(net 12)
+		(layer "B.Cu")
+		(net 10)
 		(uuid "5c68656e-726f-4575-c000-000000000026")
 	)
 	(segment
-		(start 71.555000 28.445000)
-		(end 72.100000 27.900000)
+		(start 34.500000 41.800000)
+		(end 33.300000 41.800000)
 		(width 0.100000)
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(net 10)
 		(uuid "5c68656e-726f-4575-c000-000000000027")
 	)
 	(segment
-		(start 72.100000 27.900000)
-		(end 72.100000 26.200000)
+		(start 33.300000 41.800000)
+		(end 28.900000 46.200000)
 		(width 0.100000)
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(net 10)
 		(uuid "5c68656e-726f-4575-c000-000000000028")
 	)
 	(segment
-		(start 72.100000 26.200000)
-		(end 71.900000 26.000000)
+		(start 28.900000 46.200000)
+		(end 28.900000 46.500000)
 		(width 0.100000)
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(net 10)
 		(uuid "5c68656e-726f-4575-c000-000000000029")
 	)
 	(segment
-		(start 71.900000 26.000000)
-		(end 56.300000 26.000000)
+		(start 28.900000 46.500000)
+		(end 28.800000 46.600000)
 		(width 0.100000)
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(net 10)
 		(uuid "5c68656e-726f-4575-c000-00000000002a")
 	)
 	(segment
-		(start 56.300000 26.000000)
-		(end 54.000000 28.300000)
+		(start 28.800000 46.600000)
+		(end 28.800000 49.200000)
 		(width 0.100000)
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(net 10)
 		(uuid "5c68656e-726f-4575-c000-00000000002b")
 	)
 	(segment
-		(start 54.000000 28.300000)
-		(end 53.700000 28.600000)
+		(start 28.800000 49.200000)
+		(end 29.800000 50.200000)
 		(width 0.100000)
-		(layer "In2.Cu")
+		(layer "B.Cu")
 		(net 10)
 		(uuid "5c68656e-726f-4575-c000-00000000002c")
 	)
 	(segment
-		(start 53.700000 28.600000)
-		(end 53.700000 29.300000)
+		(start 29.800000 50.200000)
+		(end 29.800000 51.300000)
 		(width 0.100000)
-		(layer "In2.Cu")
+		(layer "B.Cu")
 		(net 10)
 		(uuid "5c68656e-726f-4575-c000-00000000002d")
 	)
 	(segment
-		(start 53.700000 29.300000)
-		(end 53.300000 29.700000)
+		(start 29.800000 51.300000)
+		(end 31.700000 53.200000)
 		(width 0.100000)
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(net 10)
 		(uuid "5c68656e-726f-4575-c000-00000000002e")
 	)
 	(segment
-		(start 53.300000 29.700000)
-		(end 46.400000 29.700000)
+		(start 31.700000 53.200000)
+		(end 31.300000 53.600000)
 		(width 0.100000)
 		(layer "F.Cu")
 		(net 10)
 		(uuid "5c68656e-726f-4575-c000-00000000002f")
 	)
-	(segment
-		(start 46.400000 29.700000)
-		(end 46.300000 29.600000)
-		(width 0.100000)
-		(layer "F.Cu")
+	(via
+		(at 31.800000 34.200000)
+		(size 0.450000)
+		(drill 0.300000)
+		(layers "F.Cu" "B.Cu")
 		(net 10)
 		(uuid "5c68656e-726f-4575-c000-000000000030")
 	)
-	(segment
-		(start 46.300000 29.600000)
-		(end 44.700000 29.600000)
-		(width 0.100000)
-		(layer "F.Cu")
+	(via
+		(at 31.700000 53.200000)
+		(size 0.450000)
+		(drill 0.300000)
+		(layers "F.Cu" "B.Cu")
 		(net 10)
 		(uuid "5c68656e-726f-4575-c000-000000000031")
 	)
 	(segment
-		(start 44.700000 29.600000)
-		(end 44.050000 30.250000)
+		(start 35.649100 28.449100)
+		(end 35.900000 28.700000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 10)
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-000000000032")
 	)
-	(via
-		(at 54.000000 28.300000)
-		(size 0.450000)
-		(drill 0.300000)
-		(layers "F.Cu" "B.Cu")
-		(net 10)
+	(segment
+		(start 35.900000 28.700000)
+		(end 36.200000 28.700000)
+		(width 0.100000)
+		(layer "F.Cu")
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-000000000033")
 	)
-	(via
-		(at 53.700000 29.300000)
-		(size 0.450000)
-		(drill 0.300000)
-		(layers "F.Cu" "B.Cu")
-		(net 10)
+	(segment
+		(start 36.200000 28.700000)
+		(end 36.400000 28.900000)
+		(width 0.100000)
+		(layer "F.Cu")
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-000000000034")
 	)
 	(segment
-		(start 68.355000 26.545000)
-		(end 67.100000 27.800000)
+		(start 36.400000 28.900000)
+		(end 36.400000 35.000000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 9)
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-000000000035")
 	)
 	(segment
-		(start 67.100000 27.800000)
-		(end 67.100000 28.800000)
+		(start 36.400000 35.000000)
+		(end 36.800000 35.400000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 9)
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-000000000036")
 	)
 	(segment
-		(start 67.100000 28.800000)
-		(end 66.800000 29.100000)
+		(start 36.800000 35.400000)
+		(end 36.800000 39.600000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 9)
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-000000000037")
 	)
 	(segment
-		(start 66.800000 29.100000)
-		(end 57.300000 29.100000)
+		(start 36.800000 39.600000)
+		(end 36.900000 39.700000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 9)
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-000000000038")
 	)
 	(segment
-		(start 57.300000 29.100000)
-		(end 57.100000 28.900000)
+		(start 36.900000 39.700000)
+		(end 36.900000 44.300000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 9)
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-000000000039")
 	)
 	(segment
-		(start 57.100000 28.900000)
-		(end 49.100000 36.900000)
+		(start 36.900000 44.300000)
+		(end 36.700000 44.500000)
 		(width 0.100000)
-		(layer "In2.Cu")
-		(net 9)
+		(layer "F.Cu")
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-00000000003a")
 	)
 	(segment
-		(start 49.100000 36.900000)
-		(end 37.700000 36.900000)
+		(start 36.700000 44.500000)
+		(end 35.800000 44.500000)
 		(width 0.100000)
-		(layer "In2.Cu")
-		(net 9)
+		(layer "F.Cu")
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-00000000003b")
 	)
 	(segment
-		(start 37.700000 36.900000)
-		(end 36.200000 35.400000)
+		(start 35.800000 44.500000)
+		(end 35.700000 44.600000)
 		(width 0.100000)
-		(layer "In2.Cu")
-		(net 9)
+		(layer "F.Cu")
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-00000000003c")
 	)
 	(segment
-		(start 36.200000 35.400000)
-		(end 34.900000 36.700000)
+		(start 35.700000 44.600000)
+		(end 35.700000 45.000000)
 		(width 0.100000)
 		(layer "F.Cu")
-		(net 9)
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-00000000003d")
 	)
 	(segment
-		(start 34.900000 36.700000)
-		(end 34.550000 36.350000)
+		(start 35.700000 45.000000)
+		(end 35.700000 46.600000)
 		(width 0.100000)
-		(layer "F.Cu")
-		(net 9)
+		(layer "In2.Cu")
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-00000000003e")
 	)
-	(via
-		(at 57.100000 28.900000)
-		(size 0.450000)
-		(drill 0.300000)
-		(layers "F.Cu" "B.Cu")
-		(net 9)
+	(segment
+		(start 35.700000 46.600000)
+		(end 35.000000 47.300000)
+		(width 0.100000)
+		(layer "F.Cu")
+		(net 11)
 		(uuid "5c68656e-726f-4575-c000-00000000003f")
 	)
+	(segment
+		(start 35.000000 47.300000)
+		(end 35.000000 50.600000)
+		(width 0.100000)
+		(layer "F.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-000000000040")
+	)
+	(segment
+		(start 35.000000 50.600000)
+		(end 34.300000 51.300000)
+		(width 0.100000)
+		(layer "F.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-000000000041")
+	)
+	(segment
+		(start 34.300000 51.300000)
+		(end 33.400000 51.300000)
+		(width 0.100000)
+		(layer "F.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-000000000042")
+	)
+	(segment
+		(start 33.400000 51.300000)
+		(end 32.800000 51.900000)
+		(width 0.100000)
+		(layer "F.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-000000000043")
+	)
+	(segment
+		(start 32.800000 51.900000)
+		(end 32.100000 51.900000)
+		(width 0.100000)
+		(layer "In2.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-000000000044")
+	)
+	(segment
+		(start 32.100000 51.900000)
+		(end 31.800000 52.200000)
+		(width 0.100000)
+		(layer "In2.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-000000000045")
+	)
+	(segment
+		(start 31.800000 52.200000)
+		(end 31.500000 52.500000)
+		(width 0.100000)
+		(layer "F.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-000000000046")
+	)
+	(segment
+		(start 31.500000 52.500000)
+		(end 29.800000 52.500000)
+		(width 0.100000)
+		(layer "F.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-000000000047")
+	)
+	(segment
+		(start 29.800000 52.500000)
+		(end 29.000000 53.300000)
+		(width 0.100000)
+		(layer "F.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-000000000048")
+	)
+	(segment
+		(start 29.000000 53.300000)
+		(end 27.400000 54.900000)
+		(width 0.100000)
+		(layer "B.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-000000000049")
+	)
+	(segment
+		(start 27.400000 54.900000)
+		(end 27.000000 54.900000)
+		(width 0.100000)
+		(layer "B.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-00000000004a")
+	)
+	(segment
+		(start 27.000000 54.900000)
+		(end 26.450000 54.350000)
+		(width 0.100000)
+		(layer "F.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-00000000004b")
+	)
 	(via
-		(at 36.200000 35.400000)
+		(at 35.700000 45.000000)
 		(size 0.450000)
 		(drill 0.300000)
 		(layers "F.Cu" "B.Cu")
-		(net 9)
-		(uuid "5c68656e-726f-4575-c000-000000000040")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-00000000004c")
+	)
+	(via
+		(at 35.700000 46.600000)
+		(size 0.450000)
+		(drill 0.300000)
+		(layers "F.Cu" "B.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-00000000004d")
+	)
+	(via
+		(at 32.800000 51.900000)
+		(size 0.450000)
+		(drill 0.300000)
+		(layers "F.Cu" "B.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-00000000004e")
+	)
+	(via
+		(at 31.800000 52.200000)
+		(size 0.450000)
+		(drill 0.300000)
+		(layers "F.Cu" "B.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-00000000004f")
+	)
+	(via
+		(at 29.000000 53.300000)
+		(size 0.450000)
+		(drill 0.300000)
+		(layers "F.Cu" "B.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-000000000050")
+	)
+	(via
+		(at 27.000000 54.900000)
+		(size 0.450000)
+		(drill 0.300000)
+		(layers "F.Cu" "B.Cu")
+		(net 11)
+		(uuid "5c68656e-726f-4575-c000-000000000051")
 	)
 )

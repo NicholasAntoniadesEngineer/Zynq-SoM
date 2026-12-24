@@ -10,10 +10,12 @@ model: FAIL when rail_current > n_contacts x 0.3 A x 0.8 derate
   +5V_SOM         4.65        14      1.850    3.360   0.55    +1.510  ok  [J1:14]
   +3V3            3.30        11      0.060    2.640   0.02    +2.580  ok  [J2:6+J3:5]
   +3V3_SC         3.30         1      0.000    0.240   0.00    +0.240  ok  [J1:1]
+  USB_VBUS           ?         1      0.000    0.240   0.00    +0.240  ok  [J1:1]
 
-findings (1):
+findings (2):
   + +3V3_SC: 1 DF40 contact(s) assigned but no SoM-side draw declared on the som_j* sheets — capacity proven, load unbooked (no ampacity risk until a draw is declared)
+  + USB_VBUS: 1 DF40 contact(s) assigned but no SoM-side draw declared on the som_j* sheets — capacity proven, load unbooked (no ampacity risk until a draw is declared)
 
 errors: none
 
-RAIL AMPACITY: PASS (3 delivery rails, 0 under-contacted, 1 unbooked)
+RAIL AMPACITY: PASS (4 delivery rails, 0 under-contacted, 2 unbooked)

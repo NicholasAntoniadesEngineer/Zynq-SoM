@@ -18,29 +18,29 @@
       "ref": "C1",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "C2",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {
       "ref": "D1",
       "symbol": "Device:LED",
       "value": "red",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
-      "fields": {"LCSC": "C2286"}
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {"LCSC": "C3646923"}
     },
     {
       "ref": "R2",
       "symbol": "Device:R",
       "value": "330R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23138"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25104"}
     },
     {"ref": "U2", "part": "SY6280AAC"},
     {
@@ -54,29 +54,29 @@
       "ref": "C3",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "C4",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "D2",
       "symbol": "Device:LED",
       "value": "red",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
-      "fields": {"LCSC": "C2286"}
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {"LCSC": "C3646923"}
     },
     {
       "ref": "R4",
       "symbol": "Device:R",
       "value": "330R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23138"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25104"}
     },
     {"ref": "U3", "part": "SY6280AAC"},
     {
@@ -90,29 +90,29 @@
       "ref": "C5",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "C6",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {
       "ref": "D3",
       "symbol": "Device:LED",
       "value": "red",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
-      "fields": {"LCSC": "C2286"}
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {"LCSC": "C3646923"}
     },
     {
       "ref": "R6",
       "symbol": "Device:R",
       "value": "330R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23138"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25104"}
     },
     {"ref": "U4", "part": "SY6280AAC"},
     {
@@ -126,29 +126,29 @@
       "ref": "C7",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "C8",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {
       "ref": "D4",
       "symbol": "Device:LED",
       "value": "red",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
-      "fields": {"LCSC": "C2286"}
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {"LCSC": "C3646923"}
     },
     {
       "ref": "R8",
       "symbol": "Device:R",
       "value": "330R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23138"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25104"}
     },
     {"ref": "U5", "part": "SY6280AAC"},
     {
@@ -162,29 +162,29 @@
       "ref": "C9",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "C10",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {
       "ref": "D5",
       "symbol": "Device:LED",
       "value": "red",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
-      "fields": {"LCSC": "C2286"}
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {"LCSC": "C3646923"}
     },
     {
       "ref": "R10",
       "symbol": "Device:R",
       "value": "330R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23138"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25104"}
     },
     {"ref": "U6", "part": "SY6280AAC"},
     {
@@ -198,29 +198,29 @@
       "ref": "C11",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "C12",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "D6",
       "symbol": "Device:LED",
       "value": "red",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
-      "fields": {"LCSC": "C2286"}
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {"LCSC": "C3646923"}
     },
     {
       "ref": "R12",
       "symbol": "Device:R",
       "value": "1k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C21190"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C11702"}
     },
     {"ref": "U7", "part": "SY6280AAC"},
     {
@@ -234,29 +234,29 @@
       "ref": "C13",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "C14",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {
       "ref": "D7",
       "symbol": "Device:LED",
       "value": "red",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
-      "fields": {"LCSC": "C2286"}
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {"LCSC": "C3646923"}
     },
     {
       "ref": "R14",
       "symbol": "Device:R",
       "value": "330R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23138"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25104"}
     },
     {"ref": "U8", "part": "SY6280AAC"},
     {
@@ -270,29 +270,29 @@
       "ref": "C15",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "C16",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "D8",
       "symbol": "Device:LED",
       "value": "red",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
-      "fields": {"LCSC": "C2286"}
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {"LCSC": "C3646923"}
     },
     {
       "ref": "R16",
       "symbol": "Device:R",
       "value": "330R",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C23138"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25104"}
     },
     {"ref": "U9", "part": "SY6280AAC"},
     {
@@ -306,29 +306,29 @@
       "ref": "C17",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "C18",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "D9",
       "symbol": "Device:LED",
       "value": "red",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
-      "fields": {"LCSC": "C2286"}
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {"LCSC": "C3646923"}
     },
     {
       "ref": "R18",
       "symbol": "Device:R",
       "value": "1k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C21190"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C11702"}
     },
     {"ref": "U10", "part": "SY6280AAC"},
     {
@@ -342,36 +342,36 @@
       "ref": "C19",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
-      "fields": {"LCSC": "C15850"}
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
+      "fields": {"LCSC": "C962136"}
     },
     {
       "ref": "C20",
       "symbol": "Device:C",
       "value": "100n",
-      "footprint": "Capacitor_SMD:C_0603_1608Metric",
-      "fields": {"LCSC": "C14663"}
+      "footprint": "Capacitor_SMD:C_0402_1005Metric",
+      "fields": {"LCSC": "C307331"}
     },
     {
       "ref": "D10",
       "symbol": "Device:LED",
       "value": "red",
-      "footprint": "LED_SMD:LED_0603_1608Metric",
-      "fields": {"LCSC": "C2286"}
+      "footprint": "LED_SMD:LED_0201_0603Metric",
+      "fields": {"LCSC": "C3646923"}
     },
     {
       "ref": "R20",
       "symbol": "Device:R",
       "value": "1k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C21190"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C11702"}
     },
     {
       "ref": "R21",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
-      "fields": {"LCSC": "C25804"}
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
+      "fields": {"LCSC": "C25744"}
     },
     {
       "ref": "TP1",

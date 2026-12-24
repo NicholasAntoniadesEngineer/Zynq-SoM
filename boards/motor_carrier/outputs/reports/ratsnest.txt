@@ -1,21 +1,21 @@
-LAW-5 RATSNEST GATE: PASS (board 88 x 131.75 mm)
+LAW-5 RATSNEST GATE: PASS (board 105 x 122.25 mm)
   off-board parts: 0
   dispersed subsystems: 0 (threshold 9x)
-  cross-subsystem airwire: 4442.8 mm (advisory reference 5168 mm, OK; 222 edges; 4442.8/9224.3 mm = 48.2% of total)
+  cross-subsystem airwire: 3939.4 mm (advisory reference 5438 mm, OK; 228 edges; 3939.4/8510.2 mm = 46.3% of total)
   per-subsystem clusters (n, bbox mm, dispersion):
-    bringup_en             n=15  bbox_area=    1058 disp= 10.6
-    pd_input               n=14  bbox_area=    2258 disp=  8.7
-    board_control          n=22  bbox_area=    2254 disp=  8.1
-    power                  n=50  bbox_area=    3695 disp=  7.9
-    fan                    n=10  bbox_area=     576 disp=  5.7
-    esc_power_and_control  n=91  bbox_area=    9200 disp=  3.6
-    power_mon              n=10  bbox_area=     420 disp=  3.4
-    vbat_supply            n=59  bbox_area=    2598 disp=  3.3
-    debug_boot             n=11  bbox_area=    1237 disp=  3.3
-    can_bus                n=11  bbox_area=     700 disp=  3.0
-    power_som              n=20  bbox_area=     564 disp=  2.8
-    uart_bridge            n=10  bbox_area=     159 disp=  2.2
-    microsd                n=15  bbox_area=     724 disp=  1.9
-    ethernet               n=11  bbox_area=     525 disp=  1.5
-    usb_uart_connector     n=5   bbox_area=     183 disp=  1.4
-    rj45_connector         n=3   bbox_area=     360 disp=  1.0
+    uart_bridge            n=10  bbox_area=     937 disp= 15.5
+    bringup_en             n=15  bbox_area=     638 disp=  8.4
+    can_bus                n=11  bbox_area=    1644 disp=  7.4
+    pd_input               n=14  bbox_area=    1826 disp=  7.2
+    power                  n=50  bbox_area=    2911 disp=  6.8
+    debug_boot             n=11  bbox_area=    2138 disp=  6.3
+    board_control          n=22  bbox_area=    1148 disp=  5.3
+    fan                    n=10  bbox_area=     464 disp=  5.2
+    vbat_supply            n=59  bbox_area=    2860 disp=  3.8
+    power_som              n=20  bbox_area=     713 disp=  3.6
+    power_mon              n=10  bbox_area=     363 disp=  3.2
+    microsd                n=15  bbox_area=     847 disp=  2.3
+    esc_power_and_control  n=91  bbox_area=    4938 disp=  2.0
+    ethernet               n=11  bbox_area=     553 disp=  1.6
+    rj45_connector         n=3   bbox_area=     465 disp=  1.4
+    usb_uart_connector     n=5   bbox_area=     164 disp=  1.3

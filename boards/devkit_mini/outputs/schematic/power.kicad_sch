@@ -5518,7 +5518,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 137.16 77.47 0)
 			(effects
 				(font
@@ -5540,7 +5540,7 @@
 		)
 		(property
 			"LCSC"
-			"C25804"
+			"C25744"
 			(at 137.16 77.47 0)
 			(effects
 				(font
@@ -5599,7 +5599,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 127 73.66 0)
 			(effects
 				(font
@@ -5621,7 +5621,7 @@
 		)
 		(property
 			"LCSC"
-			"C21190"
+			"C11702"
 			(at 127 73.66 0)
 			(effects
 				(font
@@ -5761,7 +5761,7 @@
 		)
 		(property
 			"Footprint"
-			"LED_SMD:LED_0603_1608Metric"
+			"LED_SMD:LED_0201_0603Metric"
 			(at 247.65 74.93 0)
 			(effects
 				(font
@@ -5783,7 +5783,7 @@
 		)
 		(property
 			"LCSC"
-			"C2286"
+			"C3646923"
 			(at 247.65 74.93 0)
 			(effects
 				(font
@@ -5842,7 +5842,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 247.65 82.55 0)
 			(effects
 				(font
@@ -5864,7 +5864,7 @@
 		)
 		(property
 			"LCSC"
-			"C21190"
+			"C11702"
 			(at 247.65 82.55 0)
 			(effects
 				(font
@@ -6538,7 +6538,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 137.16 143.51 0)
 			(effects
 				(font
@@ -6560,7 +6560,7 @@
 		)
 		(property
 			"LCSC"
-			"C25804"
+			"C25744"
 			(at 137.16 143.51 0)
 			(effects
 				(font
@@ -6619,7 +6619,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 127 139.7 0)
 			(effects
 				(font
@@ -6641,7 +6641,7 @@
 		)
 		(property
 			"LCSC"
-			"C21190"
+			"C11702"
 			(at 127 139.7 0)
 			(effects
 				(font
@@ -6781,7 +6781,7 @@
 		)
 		(property
 			"Footprint"
-			"LED_SMD:LED_0603_1608Metric"
+			"LED_SMD:LED_0201_0603Metric"
 			(at 237.49 140.97 0)
 			(effects
 				(font
@@ -6803,7 +6803,7 @@
 		)
 		(property
 			"LCSC"
-			"C2286"
+			"C3646923"
 			(at 237.49 140.97 0)
 			(effects
 				(font
@@ -6862,7 +6862,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 237.49 148.59 0)
 			(effects
 				(font
@@ -6884,7 +6884,7 @@
 		)
 		(property
 			"LCSC"
-			"C23138"
+			"C25104"
 			(at 237.49 148.59 0)
 			(effects
 				(font
@@ -7305,7 +7305,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 262.89 38.1 0)
 			(effects
 				(font
@@ -7327,7 +7327,7 @@
 		)
 		(property
 			"LCSC"
-			"C21190"
+			"C11702"
 			(at 262.89 38.1 0)
 			(effects
 				(font
@@ -7386,7 +7386,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 262.89 45.72 0)
 			(effects
 				(font
@@ -7408,7 +7408,7 @@
 		)
 		(property
 			"LCSC"
-			"C25803"
+			"C25741"
 			(at 262.89 45.72 0)
 			(effects
 				(font
@@ -7467,7 +7467,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 280.67 33.02 0)
 			(effects
 				(font
@@ -7489,7 +7489,7 @@
 		)
 		(property
 			"LCSC"
-			"C23138"
+			"C25104"
 			(at 280.67 33.02 0)
 			(effects
 				(font
@@ -7548,7 +7548,7 @@
 		)
 		(property
 			"Footprint"
-			"LED_SMD:LED_0603_1608Metric"
+			"LED_SMD:LED_0201_0603Metric"
 			(at 280.67 25.4 0)
 			(effects
 				(font
@@ -7570,7 +7570,7 @@
 		)
 		(property
 			"LCSC"
-			"C2286"
+			"C3646923"
 			(at 280.67 25.4 0)
 			(effects
 				(font
@@ -8439,7 +8439,7 @@
 		)
 		(property
 			"Footprint"
-			"Capacitor_SMD:C_0603_1608Metric"
+			"Capacitor_SMD:C_0402_1005Metric"
 			(at 157.48 259.08 0)
 			(effects
 				(font
@@ -8461,7 +8461,7 @@
 		)
 		(property
 			"LCSC"
-			"C14663"
+			"C307331"
 			(at 157.48 259.08 0)
 			(effects
 				(font
@@ -8520,7 +8520,7 @@
 		)
 		(property
 			"Footprint"
-			"Capacitor_SMD:C_0603_1608Metric"
+			"Capacitor_SMD:C_0402_1005Metric"
 			(at 167.64 259.08 0)
 			(effects
 				(font
@@ -8542,7 +8542,7 @@
 		)
 		(property
 			"LCSC"
-			"C14663"
+			"C307331"
 			(at 167.64 259.08 0)
 			(effects
 				(font

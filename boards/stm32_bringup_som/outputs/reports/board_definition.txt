@@ -1,4 +1,4 @@
-BOARD DEFINITION stm32_bringup_som: 82 rows; 74 present, 0 missing, 0 invalid, 8 absent (optional), 0 blocked
+BOARD DEFINITION stm32_bringup_som: 82 rows; 76 present, 0 missing, 0 invalid, 6 absent (optional), 0 blocked
 status | file | item | message
 present | board.json | file | 
 present | board.json | schema | 
@@ -36,9 +36,9 @@ present | project.json | placement_requirements.applicable |
 present | project.json | placement_requirements.statement | 
 present | project.json | fpga | 
 present | project.json | fpga.bank_rails | 
-absent | project.json | silk_labels | 
+present | project.json | silk_labels | 
 absent | project.json | silk_labels.headers | 
-absent | project.json | silk_labels.switches | 
+present | project.json | silk_labels.switches | 
 present | project.json | escape | 
 present | project.json | escape.genuine_pairs | 
 present | run config | file | 

@@ -2,18 +2,18 @@ LAYOUT DENSITY: board level 8 of 1 to 10; 0 subsystems state their own level
   a lower level only adds a gap between courtyards on the same face; every other rule keeps its limit
   two parts of different subsystems keep the larger of their two gaps; two fixed parts keep none
 SUBSYSTEMS (level, gap added, parts, pairs limited by another rule, smallest gap measured where the full gap applies):
-    mechanical: level 8 (board level), 0.5 mm, 3 parts, 0 limited pairs, smallest 0.66079 mm (C1002 / FID1)
-    som_j1: level 8 (board level), 0.5 mm, 1 parts, 12 limited pairs, smallest 1.1649 mm (C3005 / J9001)
-    som_j2: level 8 (board level), 0.5 mm, 1 parts, 3 limited pairs, smallest 0.895 mm (J10002 / R8002)
-    som_j3: level 8 (board level), 0.5 mm, 1 parts, 2 limited pairs, smallest 6.80062 mm (C6005 / J11003)
-    stm32_buttons: level 8 (board level), 0.5 mm, 5 parts, 30 limited pairs, smallest 0.5 mm (C8023 / R8006)
-    stm32_debug_io: level 8 (board level), 0.5 mm, 27 parts, 52 limited pairs, smallest 0.5 mm (TP7010 / TP7012)
-    stm32_h7_clock: level 8 (board level), 0.5 mm, 3 parts, 39 limited pairs, smallest 0.51995 mm (C4021 / TP7001)
-    stm32_h7_mcu: level 8 (board level), 0.5 mm, 8 parts, 95 limited pairs, smallest 0.5901 mm (C3018 / R7004)
-    stm32_power_load: level 8 (board level), 0.5 mm, 14 parts, 68 limited pairs, smallest 0.525 mm (Q6002 / TP1002)
-    stm32_power_or: level 8 (board level), 0.5 mm, 14 parts, 33 limited pairs, smallest 0.525 mm (Q6002 / TP1002)
-    stm32_rail_sense: level 8 (board level), 0.5 mm, 33 parts, 40 limited pairs, smallest 0.5 mm (C2004 / C2005)
-    stm32_usb_port: level 8 (board level), 0.5 mm, 6 parts, 17 limited pairs, smallest 0.5499 mm (TP7001 / U5001)
+    mechanical: level 8 (board level), 0.5 mm, 3 parts, 0 limited pairs, smallest 0.625658 mm (Q6003 / FID3)
+    som_j1: level 8 (board level), 0.5 mm, 1 parts, 12 limited pairs, smallest 0.565 mm (J9001 / R2017)
+    som_j2: level 8 (board level), 0.5 mm, 1 parts, 3 limited pairs, smallest 11.825 mm (J10002 / R2010)
+    som_j3: level 8 (board level), 0.5 mm, 1 parts, 2 limited pairs, smallest 4.105 mm (C8023 / J11003)
+    stm32_buttons: level 8 (board level), 0.5 mm, 5 parts, 30 limited pairs, smallest 0.551543 mm (R2011 / R8002)
+    stm32_debug_io: level 8 (board level), 0.5 mm, 27 parts, 52 limited pairs, smallest 0.5 mm (J7001 / R7004)
+    stm32_h7_clock: level 8 (board level), 0.5 mm, 3 parts, 39 limited pairs, smallest 0.5299 mm (TP7011 / Y4001)
+    stm32_h7_mcu: level 8 (board level), 0.5 mm, 8 parts, 95 limited pairs, smallest 0.5 mm (TP2006 / U3001)
+    stm32_power_load: level 8 (board level), 0.5 mm, 14 parts, 68 limited pairs, smallest 0.5 mm (TP1001 / TP1003)
+    stm32_power_or: level 8 (board level), 0.5 mm, 14 parts, 33 limited pairs, smallest 0.525 mm (Q6001 / TP1001)
+    stm32_rail_sense: level 8 (board level), 0.5 mm, 33 parts, 40 limited pairs, smallest 0.5 mm (TP2006 / U3001)
+    stm32_usb_port: level 8 (board level), 0.5 mm, 6 parts, 17 limited pairs, smallest 0.5369 mm (C1001 / R5002)
 GAPS NOT KEPT: 0
 TABLE (level: gap added between courtyards on one face):
     10: 0 mm  (the densest level and the stated default: courtyards may touch and nothing is added. PCB Libraries, Footprint Expert Guideline edition 1.8 (2026-11-09), section 10.0: 'In the average case, courtyards can be bumped next to each other')
@@ -86,5 +86,5 @@ PAIRS WHERE ANOTHER RULE LIMITS THE GAP: 269 in 51 rules (the rule wins: parts i
     tied cluster of Q1001: 3 pairs keep 0 mm
     tied cluster of R7007: R7007 / TP7001 keep 0 mm instead of 0.5 mm
     tied cluster of R7008: R7008 / TP7002 keep 0 mm instead of 0.5 mm
-OPENING: 86 gaps were closed in the placement handed over; 36 cluster moves opened them, and the outline was opened 0 times by 0.5 mm a side, from 50 x 42 mm to 50 x 42 mm, before the squeeze closed it to 50 x 42 mm
+OPENING: 94 gaps were closed in the placement handed over; 36 cluster moves opened them, and the outline was opened 0 times by 0.5 mm a side, from 50 x 42 mm to 50 x 42 mm, before the squeeze closed it to 50 x 42 mm
 

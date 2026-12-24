@@ -3,7 +3,7 @@ schgen per-part rule engine (ratings vs netlist usage)
 
 enforced: CAP_VOLTAGE (MLCC 2x / C0G 1.5x / elec 1.5x rail), IC_VIN (abs-max >= input rail). advisory: RES_POWER (2x).
 enforced: FUSE_CURRENT (power-tree current into its downstream rail <= i_max x continuous x re-rating at 50 C ambient), FUSE_VOLTAGE (rating >= highest rail on its pins).
-164 part-checks evaluated; ratings from schgen/ratings.py (LCSC-keyed).
+165 part-checks evaluated; ratings from schgen/ratings.py (LCSC-keyed).
 
 author waivers, verbatim (1):
   lcd:C2                 MLCC 50V on LCD_VLED_P: the 30V is the rare open-LED OVP-clamp transient, not continuous (string ~9.6V); 50V/X7R dossier-sized for it (lcd_backlight.md). 2x derate targets continuous DC bias, not a fault clamp
@@ -11,7 +11,7 @@ author waivers, verbatim (1):
 notes / advisory (1):
   + WAIVED CAP_V lcd:C2 (2.2u, LCSC C125847): 50V X7R on a 30V rail — needs >= 2x = 60V (margin 1.7x). Pick a higher-V part or c.waive_part_rule('C2', reason) [MLCC 50V on LCD_VLED_P: the 30V is the rare open-LED OVP-clamp transient, not continuous (string ~9.6V); 50V/X7R dossier-sized for it (lcd_backlight.md). 2x derate targets continuous DC bias, not a fault clamp]
 
-UNSPEC — reported, NOT failing (68):
+UNSPEC — reported, NOT failing (66):
   ? board_aux:C5 (100p) — cap rail unresolved
   ? board_aux:SW1 (DSHP04TSGER, LCSC C3293144) — no ratings row
   ? board_qwiic:J1 (ZX-SH1.0-4PLT, LCSC C7430453) — no ratings row
@@ -21,14 +21,14 @@ UNSPEC — reported, NOT failing (68):
   ? bringup_rails:C3 (100n) — cap rail unresolved
   ? bringup_rails:SW1 (DSHP04TSGER, LCSC C3293144) — no ratings row
   ? bringup_rails:SW2 (DSHP08TSGER, LCSC C3293147) — no ratings row
-  ? bringup_rails:SW3 (TS-1187A-B-A-B, LCSC C318884) — no ratings row
-  ? bringup_rails:SW4 (TS-1187A-B-A-B, LCSC C318884) — no ratings row
+  ? bringup_rails:SW3 (TS-2030-2-C, LCSC C318878) — no ratings row
+  ? bringup_rails:SW4 (TS-2030-2-C, LCSC C318878) — no ratings row
   ? bringup_rails:SW6 (DSHP04TSGER, LCSC C3293144) — no ratings row
   ? camera:J1 (SFW15R-1STE1LF, LCSC C3168538) — no ratings row
   ? debug_boot:J1 (878311420, LCSC C240854) — no ratings row
   ? debug_boot:J2 (HX_JN1.27-2x5, LCSC C42372555) — no ratings row
   ? debug_boot:SW1 (DIP-4, LCSC C3293144) — no ratings row
-  ? debug_boot:SW2 (RESET, LCSC C318884) — no ratings row
+  ? debug_boot:SW2 (RESET, LCSC C318878) — no ratings row
   ? ethernet:C1 (1n) — cap rail unresolved
   ? ethernet:C2 (1n) — cap rail unresolved
   ? ethernet:C3 (1n) — cap rail unresolved
@@ -63,24 +63,22 @@ UNSPEC — reported, NOT failing (68):
   ? som_j1:J1 (DF40C-100DP-0.4V(51), LCSC C531031) — no ratings row
   ? som_j2:J2 (DF40C-100DP-0.4V(51), LCSC C531031) — no ratings row
   ? som_j3:J3 (DF40C-100DP-0.4V(51), LCSC C531031) — no ratings row
-  ? usb_jtag:C5 (16p, LCSC C327125) — no ratings row
-  ? usb_jtag:C6 (16p, LCSC C327125) — no ratings row
+  ? usb_jtag:C5 (16p) — cap rail unresolved
+  ? usb_jtag:C6 (16p) — cap rail unresolved
   ? usb_jtag:SW1 (DSHP04TSGER, LCSC C3293144) — no ratings row
   ? usb_jtag:U1 (CH347T, LCSC C5122332) — no ratings row
   ? usb_jtag:U2 (SN74LVC125ADR, LCSC C7661) — no ratings row
-  ? usb_jtag:U4 (AP2112K-3.3TRG1) — no vin_max rating
-  ? usb_jtag:U4 (AP2112K-3.3TRG1, LCSC C51118) — no ratings row
   ? usb_jtag:Y1 (8MHz, LCSC C57131) — no ratings row
   ? usb_jtag_connector:J1 (TYPE-C-31-M-12, LCSC C165948) — no ratings row
   ? usb_pd:C4 (200p) — cap rail unresolved
   ? usb_pd:C5 (200p) — cap rail unresolved
   ? usb_uart_connector:J1 (TYPE-C-31-M-12, LCSC C165948) — no ratings row
   ? usbc_otg:J2 (TYPE-C-31-M-12, LCSC C165948) — no ratings row
-  ? user_io:SW1 (USER, LCSC C318884) — no ratings row
-  ? user_io:SW2 (USER, LCSC C318884) — no ratings row
-  ? user_io:SW3 (USER, LCSC C318884) — no ratings row
-  ? user_io:SW4 (USER, LCSC C318884) — no ratings row
+  ? user_io:SW1 (USER, LCSC C318878) — no ratings row
+  ? user_io:SW2 (USER, LCSC C318878) — no ratings row
+  ? user_io:SW3 (USER, LCSC C318878) — no ratings row
+  ? user_io:SW4 (USER, LCSC C318878) — no ratings row
 
 errors: none
 
-PART RULES: PASS (164 checks, 0 findings, 68 unspeced, 1 waived)
+PART RULES: PASS (165 checks, 0 findings, 66 unspeced, 1 waived)

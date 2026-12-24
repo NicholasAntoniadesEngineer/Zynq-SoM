@@ -1406,10 +1406,6 @@ void emit_iso_bridge_pair_layers(const IsoBoxInfo& info_a, const IsoBoxInfo& inf
         if (bridge_nets.count(pad.net) != 0 || is_bridge_ref_pad(pad)) return false;
         return pad.owner.rfind(prefix_a, 0) != 0 && pad.owner.rfind(prefix_b, 0) != 0;
     };
-    const std::string emitted_prefix = "ethernet_isolation_keepout_bridge_" + info_a.ref + "_" + info_b.ref + "_";
-    for (const Item& existing : board.fixed)
-        if (existing.kind == ItemKind::keepout && existing.owner.rfind(emitted_prefix, 0) == 0)
-            board.iso_allowed[existing.owner] = allowed_for_layer(existing.first);
     for (std::size_t layer = 0; layer < board.rules.layers.size(); ++layer) {
         if (board.rules.layers[layer].kind != LayerKind::signal) continue;
         Nm layer_keep_lo = 0, layer_keep_hi = 0;

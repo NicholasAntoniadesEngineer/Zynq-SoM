@@ -1001,7 +1001,7 @@
 		)
 		(property
 			"Footprint"
-			"LED_SMD:LED_0603_1608Metric"
+			"LED_SMD:LED_0201_0603Metric"
 			(at 129.54 83.82 0)
 			(effects
 				(font
@@ -1023,7 +1023,7 @@
 		)
 		(property
 			"LCSC"
-			"C2286"
+			"C3646923"
 			(at 129.54 83.82 0)
 			(effects
 				(font

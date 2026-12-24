@@ -1,9 +1,9 @@
 bom value gate (LCSC actual value == declared value)
 ============================================================
-catalog: 103 LCSC codes; 351 inline-passive checks
+catalog: 116 LCSC codes; 353 inline-passive checks
 mismatches: none
 
-UNVERIFIED — reported, NOT failing (10):
+UNVERIFIED — reported, NOT failing (8):
   board_qwiic:J1 'ZX-SH1.0-4PLT' LCSC C7430453 (not in catalog)
   board_services:J1 'Header_1x03_2.54mm' LCSC C49257 (not in catalog)
   fan:J1 'ZX-SH1.0-4PLT' LCSC C7430453 (not in catalog)
@@ -11,6 +11,4 @@ UNVERIFIED — reported, NOT failing (10):
   som_j1:J1 'DF40C-100DP-0.4V(51)' LCSC C531031 (not in catalog)
   som_j2:J2 'DF40C-100DP-0.4V(51)' LCSC C531031 (not in catalog)
   som_j3:J3 'DF40C-100DP-0.4V(51)' LCSC C531031 (not in catalog)
-  usb_jtag:C5 '16p' LCSC C327125 (not in catalog)
-  usb_jtag:C6 '16p' LCSC C327125 (not in catalog)
   usbc_otg:C3 '100u' LCSC C970684 (not in catalog)

@@ -4743,7 +4743,6 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
         result.exhausted = result.exhausted || found.exhausted;
         result.blockers.insert(result.blockers.end(), found.blockers.begin(), found.blockers.end());
         result.crossed.insert(result.crossed.end(), found.crossed.begin(), found.crossed.end());
-        if (found.opened == 0) --tried;
         if (!found.path) {
             if (setup.soft_from > 0) {
                 for (const Item& p : found.pour_probes) {
@@ -4785,16 +4784,16 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
             return require_dam && deferred.size() >= site_limit &&
                    std::all_of(quad_fails.begin(), quad_fails.end(), [&](std::size_t count) { return count >= quad_cap; });
         };
-        for (Nm ring = 0; ring * pitch <= reach && tried < site_limit && !all_quads_capped(); ++ring) {
+        for (Nm ring = 0; ring * pitch <= reach && tried < site_limit && result.opened < setup.budget && !all_quads_capped(); ++ring) {
             const std::vector<std::pair<Nm, Nm>>& offsets = ring_offsets(ring);
             for (const auto& [across, down] : offsets) {
-                if (tried >= site_limit || all_quads_capped()) break;
+                if (tried >= site_limit || result.opened >= setup.budget || all_quads_capped()) break;
                 const Point at{board.outline.x0 + (column + across) * pitch, board.outline.y0 + (row + down) * pitch};
                 if (auto found = consider(at, require_dam, vip_inset, force_narrow, require_dam, site_limit, quad_fails, deferred)) return found;
             }
         }
         for (const Point at : deferred) {
-            if (tried >= site_limit) break;
+            if (tried >= site_limit || result.opened >= setup.budget) break;
             if (auto found = consider(at, require_dam, vip_inset, force_narrow, false, site_limit, quad_fails, deferred)) return found;
         }
         if (best_soft) {
@@ -4859,8 +4858,16 @@ SearchResult find_plane_drop(const World& world, const SearchSetup& setup, int n
             if (auto direct = consider(centre, require_dam, vip_inset, false, false, 1, direct_fails, direct_deferred)) return *direct;
         }
         if (auto found = run_pass(require_dam, vip_inset, false)) return *found;
+        if (result.opened >= setup.budget) {
+            result.exhausted = true;
+            break;
+        }
         if (require_dam && !result.exhausted && !setup.narrowest) {
             if (auto found = run_pass(true, vip_inset, true)) return *found;
+            if (result.opened >= setup.budget) {
+                result.exhausted = true;
+                break;
+            }
         }
     }
     if (!pour_probes.empty()) result.pour_probes = std::move(pour_probes);

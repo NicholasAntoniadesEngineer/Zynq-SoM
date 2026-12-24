@@ -527,7 +527,8 @@ PcbEmissionResult render_pcb(const PcbModel &m, const PcbEmitPolicy &p, Quantiza
         result.hidden_bottom_references = hidden.second;
     }
     // Reacquire the list after the value-returning hide transform.
-    auto labels = p.labels ? descriptors(m, p, uid, doc, counts, seats) : std::vector<Sexpr>{};
+    const bool emit_descriptors = p.labels || !p.switch_descriptions.empty() || !p.header_descriptions.empty();
+    auto labels = emit_descriptors ? descriptors(m, p, uid, doc, counts, seats) : std::vector<Sexpr>{};
     auto &final = std::get<SexprList>(doc.v);
     final.insert(final.end(), labels.begin(), labels.end());
     if (!seats)

@@ -191,8 +191,8 @@ bringup_rails        parts= 21  structured=  0  free= 0  UNGATED= 21  (no contra
     UNGATED R9     -> R7009    10k                    nets: GND, PUDC_34
     UNGATED SW1    -> SW7001   DSHP04TSGER            nets: +3V3_SC, BU_DIP_1V8, BU_DIP_3V3, BU_DIP_5V0, BU_DIP_USER_LED
     UNGATED SW2    -> SW7002   DSHP08TSGER            nets: +3V3_SC, BU_DIP_CAM, BU_DIP_HDMI_RX, BU_DIP_HDMI_TX, BU_DIP_LCD, BU_DIP_PMOD (+3 more)
-    UNGATED SW3    -> SW7003   TS-1187A-B-A-B         nets: GND, PL_BTN0
-    UNGATED SW4    -> SW7004   TS-1187A-B-A-B         nets: GND, PL_BTN1
+    UNGATED SW3    -> SW7003   TS-2030-2-C            nets: GND, PL_BTN0
+    UNGATED SW4    -> SW7004   TS-2030-2-C            nets: GND, PL_BTN1
     UNGATED SW6    -> SW7006   DSHP04TSGER            nets: +3V3_SC, BU_DIP_HDMI_TX_5V, BU_DIP_LCD_5V
     UNGATED TP1    -> TP7001   +3V3_SC                nets: +3V3_SC
     UNGATED TP2    -> TP7002   STM32_I2C2_SDA         nets: STM32_I2C2_SDA

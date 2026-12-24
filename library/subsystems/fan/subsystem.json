@@ -33,18 +33,18 @@
       "ref": "C1",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
       "fields": {
-        "LCSC": "C15850"
+        "LCSC": "C962136"
       }
     },
     {
       "ref": "C2",
       "symbol": "Device:C",
       "value": "10u",
-      "footprint": "Capacitor_SMD:C_0805_2012Metric",
+      "footprint": "Capacitor_SMD:C_0603_1608Metric",
       "fields": {
-        "LCSC": "C15850"
+        "LCSC": "C962136"
       }
     },
     {
@@ -66,27 +66,27 @@
       "ref": "R2",
       "symbol": "Device:R",
       "value": "100k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C25803"
+        "LCSC": "C25741"
       }
     },
     {
       "ref": "R3",
       "symbol": "Device:R",
       "value": "10k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C25804"
+        "LCSC": "C25744"
       }
     },
     {
       "ref": "R4",
       "symbol": "Device:R",
       "value": "1k",
-      "footprint": "Resistor_SMD:R_0603_1608Metric",
+      "footprint": "Resistor_SMD:R_0402_1005Metric",
       "fields": {
-        "LCSC": "C21190"
+        "LCSC": "C11702"
       }
     },
     {

@@ -6,11 +6,11 @@
 # these rules pin the geometry KiCad's DRC enforces.
 
 (rule "minimum_clearance"
-  (constraint clearance (min 0.15mm))
+  (constraint clearance (min 0.1mm))
 )
 
 (rule "minimum_track"
-  (constraint track_width (min 0.2032mm))
+  (constraint track_width (min 0.1mm))
 )
 
 (rule "POWER_track"

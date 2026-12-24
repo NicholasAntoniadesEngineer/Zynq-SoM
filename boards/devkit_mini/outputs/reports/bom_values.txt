@@ -1,6 +1,6 @@
 bom value gate (LCSC actual value == declared value)
 ============================================================
-catalog: 103 LCSC codes; 111 inline-passive checks
+catalog: 116 LCSC codes; 111 inline-passive checks
 mismatches: none
 
 UNVERIFIED — reported, NOT failing (4):

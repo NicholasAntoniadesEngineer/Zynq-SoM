@@ -1,4 +1,4 @@
-POWER SEEDS: kept power seed 1, the first of the 4 asked for whose plane is wide enough everywhere, whose rails left to tracks are laid and whose board is route ready (2 tried)
+POWER SEEDS: kept power seed 0, the first of the 4 asked for whose plane is wide enough everywhere, whose rails left to tracks are laid and whose board is route ready (1 tried)
   power seed 0 is the reference planner; a power seed above 0 draws the order the rails are laid and settled in (A9), the order they are given a power layer and offered another (A10), the growth of the sharing charge (A11) and how much dearer a tight cell is (A12), each a SplitMix64 draw of the power seed and the axis; seeds are tried from 0 up and the first plane wide enough everywhere, whose rails left to tracks are laid on it and whose board is then route ready, is kept; else the one with the least copper missing, one whose rails are laid and route ready before one that is not, the lower seed on a tie
   constant splitmix_gamma = 11400714819323198485: SplitMix64 increment (Steele, Lea, Flood 2014, the golden-ratio odd constant)
   constant splitmix_first = 13787848793156543929: SplitMix64 first finaliser multiplier (Stafford variant 13)
@@ -13,19 +13,18 @@ POWER SEEDS: kept power seed 1, the first of the 4 asked for whose plane is wide
   constant press_spread = 1.500: a power seed above 0 draws the growth of the sharing charge between the reference growth divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from four thirds to three, every draw still growing the charge each round
   constant pinch_spread = 4.000: a power seed above 0 draws how much dearer a tight cell is between the reference ratio divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from two, where a rail squeezes through a tight place unless the wide way is under twice as long, to thirty-two, where it goes round almost any tight place
 power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready
-0 | 2.000 | 8.000 | 0.000 | wide enough everywhere | laid | NOT READY: 1 findings: TP7012.1 on VBUS_OUT_EN shut in by track planned sense track on +VIN, track planned sense track on +USBC_VBUS, via planned sense track on +USBC_VBUS; a pin shut in by planned copper needs exit room beside it in the layout
-1 | 1.351 | 10.088 | 0.000 | wide enough everywhere | laid | ready (kept)
+0 | 2.000 | 8.000 | 0.000 | wide enough everywhere | laid | ready (kept)
 PLANNED RAIL COPPER: the tracks and vias of the rails off the power layer, with their sense tracks, then the sense tracks of every other net, each taken on its own track to the pad it senses at, laid by the router on the planned board of the kept power seed with its pours and pin drops in place, before any other net, the rails needing the widest track first, each track as wide as its current needs; the router keeps this copper as it is, and the route check finds no fault in it, open nets aside, that the bare planned board does not have
-  +USB_VBUS: 1 of 1 sense tracks, its other connections left to the router, 3.0 mm of track, 0 vias
-  +VIN: 3 of 3 sense tracks, its other connections left to the router, 76.3 mm of track, 0 vias
-  +USBC_VBUS: 1 of 1 sense tracks, its other connections left to the router, 32.9 mm of track, 2 vias
-  +5V_SOM: 1 of 1 sense tracks, its other connections left to the router, 40.2 mm of track, 2 vias
-POWER LAYER In3.Cu: 3 rails in 3 regions over 1906.8 mm2 (90.8% of the board)
-  58 of 67 rail pins over their own copper; cells two rails wanted, round by round: 354 146 154 143 104 90 76 179 186 170 105 47 47 47 51 17 17 21 17 17 21 17 17 17
+  +5V_SOM: 1 of 1 sense tracks, its other connections left to the router, 12.0 mm of track, 0 vias
+  +VIN: 3 of 3 sense tracks, its other connections left to the router, 65.5 mm of track, 0 vias
+  +USBC_VBUS: 1 of 1 sense tracks, its other connections left to the router, 25.9 mm of track, 2 vias
+  +USB_VBUS: 1 of 1 sense tracks, its other connections left to the router, 34.7 mm of track, 6 vias
+POWER LAYER In3.Cu: 3 rails in 3 regions over 1910.9 mm2 (91.0% of the board)
+  56 of 67 rail pins over their own copper; cells two rails wanted, round by round: 114 130 50 68 70 100 62 45 42 42 75 72 60 30 30 30 30 30 30 30 30 30 30 30
   each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, against the width its current needs
-  +5V_SOM: 266.7 mm2 in 1 regions, 20 of 21 pins over its copper; up to 0.629 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U6003.6
-  +3V3_SC: 1209.8 mm2 in 1 regions, 29 of 34 pins over its copper; up to 0.151 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C1002.1 C1003.1 D1001.2 TP1001.1 U1001.5
-  +VIN: 430.4 mm2 in 1 regions, 9 of 12 pins over its copper; up to 0.159 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U6001.4 U6002.4 U6003.4
+  +5V_SOM: 361.2 mm2 in 1 regions, 20 of 21 pins over its copper; up to 0.629 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U6003.6
+  +VIN: 124.2 mm2 in 1 regions, 5 of 12 pins over its copper; up to 0.318 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C1001.1 R1001.1 TP6002.1 U1001.1; copper kept clear of the sense pins: U6001.4 U6002.4 U6003.4
+  +3V3_SC: 1425.4 mm2 in 1 regions, 31 of 34 pins over its copper; up to 0.151 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: J7002.1 R7007.1 TP1001.1
 ROUTE READINESS OF THE KEPT POWER SEED, with its pours, pin drops and rail copper in place: ROUTE READY: PASS
 RAIL PIN CURRENTS, from the power tree (172 pins)
   +1V8, 0.002 A in all

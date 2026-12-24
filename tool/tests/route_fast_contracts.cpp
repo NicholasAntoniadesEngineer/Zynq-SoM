@@ -5586,6 +5586,10 @@ void isolation_bridge_corridor_moat_synthesized() {
                 "In2.Cu must block unrelated GND trace across bridge corridor");
         require(slit_world.conflict(track(slit_board, 0, 5, right_a, right_b)).has_value(),
                 "B.Cu must block unrelated GND trace across bridge corridor");
+        require(!slit_board.iso_allows("ethernet_isolation_keepout_bridge_J1_T1_In2", 1),
+                "Emitted KiCad In2.Cu bridge keepout must never exempt isolated nets from KiCad DRC");
+        require(slit_world.conflict(via(slit_board, 1, {27 * unit, 25 * unit})).has_value(),
+                "Through-hole via on ETH_LINE_P must be blocked inside emitted In2.Cu bridge keepout");
     }
 }
 

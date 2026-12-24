@@ -186,7 +186,7 @@ board netlist gate
   ok   port 'STM32_GPIO8': 1 net, 3 pins across 2 sheet(s) [debug_boot, som_j1]
   ok   port 'STM32_I2C2_SCL': 1 net, 5 pins across 3 sheet(s) [debug_boot, power_mon, som_j1]
   ok   port 'STM32_I2C2_SDA': 1 net, 5 pins across 3 sheet(s) [debug_boot, power_mon, som_j1]
-  ok   port 'STM32_NRST': 1 net, 4 pins across 2 sheet(s) [debug_boot, som_j1]
+  ok   port 'STM32_NRST': 1 net, 3 pins across 2 sheet(s) [debug_boot, som_j1]
   ok   port 'STM32_USB_CC1': 1 net, 2 pins across 2 sheet(s) [pd_input, som_j1]
   ok   port 'STM32_USB_CC2': 1 net, 2 pins across 2 sheet(s) [pd_input, som_j1]
   ok   port 'STM32_USB_D_N': 1 net, 2 pins across 2 sheet(s) [pd_input, som_j1]
@@ -224,7 +224,7 @@ board netlist gate
   ok   rail '+VBUS_IN': 1 net, 11 pins across 1 sheet(s) [pd_input]
   ok   rail '+VIN': 1 net, 7 pins across 2 sheet(s) [pd_input, power_mon]
   ok   rail '+VIN_SYS': 1 net, 15 pins across 3 sheet(s) [power, power_mon, power_som]
-  ok   rail 'GND': 1 net, 204 pins across 13 sheet(s) [debug_boot, fan, mechanical, pd_input, power, power_mon, power_som, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_uart_connector]
+  ok   rail 'GND': 1 net, 203 pins across 13 sheet(s) [debug_boot, fan, mechanical, pd_input, power, power_mon, power_som, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_uart_connector]
   (info) undriven-input PORT check: 2 input-bearing PORT nets examined (29 expect-deferred)
 BOARD GATE: PASS — every linked net merged across sheets
   (info) root ERC errors: 0

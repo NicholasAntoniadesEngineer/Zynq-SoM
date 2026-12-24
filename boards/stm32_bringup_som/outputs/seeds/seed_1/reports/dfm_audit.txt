@@ -1,89 +1,21 @@
-MICROSCOPIC DFM AUDIT: FAIL
-  inspected: vias=609 pads=719 segments=3057
-  mask_dam_slivers=0 clean_vip=38 shallow_vip=0 pad_straddles=0
+MICROSCOPIC DFM AUDIT: PASS
+  inspected: vias=506 pads=719 segments=2630
+  mask_dam_slivers=0 clean_vip=41 shallow_vip=0 pad_straddles=0
   acute_angles=0 zero_len_segments=0 micro_stubs=0
-  silk_over_via=59 silk_over_pad=0 silk_over_edge=0 refdes_overlaps=0
-  hs_return_via_far=21 cap_gnd_via_far=0
+  silk_over_via=0 silk_over_pad=0 silk_over_edge=0 refdes_overlaps=0
+  hs_return_via_far=13 cap_gnd_via_far=0
   annular_ring_fails=0 hole_to_hole_fails=0
-  ERRORS (59):
-    ERROR: silk over via: D2003:fp_circle hits via(STM32_USB_D_P) @30.000,53.000
-    ERROR: silk over via: D7003:fp_circle hits via(ZYNQ_PS_UART0_CTS_N) @46.200,62.655
-    ERROR: silk over via: D7005:fp_circle hits via(GND) @46.500,61.200
-    ERROR: silk over via: D7006:fp_circle hits via(GND) @52.300,60.800
-    ERROR: silk over via: J10002:fp_line hits via(ESC_PWR_EN) @42.600,63.000
-    ERROR: silk over via: J11003:fp_line hits via(+3V3_VCCO34) @70.400,56.400
-    ERROR: silk over via: J11003:fp_line hits via(CAN_TX) @70.500,57.200
-    ERROR: silk over via: J7002:fp_line hits via(ESC_IDLE_SEL) @42.700,57.800
-    ERROR: silk over via: J7002:fp_line hits via(LED_PASS) @43.000,55.700
-    ERROR: silk over via: J7002:fp_line hits via(GND) @42.700,52.100
-    ERROR: silk over via: J7002:fp_line hits via(ADC_VIN) @35.100,57.800
-    ERROR: silk over via: J7002:fp_line hits via(HDR_UART_RX) @40.200,52.900
-    ERROR: silk over via: J7002:fp_line hits via(STM32_NRST) @38.100,57.800
-    ERROR: silk over via: J7002:fp_line hits via(ADC_VCCO33) @35.100,52.600
-    ERROR: silk over via: J7002:fp_line hits via(ADC_3V3) @32.200,52.400
-    ERROR: silk over via: J7002:fp_line hits via(STM32_USB_D_P) @32.300,54.200
-    ERROR: silk over via: J9001:fp_line hits via(STM32_I2C2_SDA) @42.900,28.900
-    ERROR: silk over via: J9001:fp_line hits via(+5V_SOM) @64.300,27.200
-    ERROR: silk over via: J9001:fp_line hits via(+5V_SOM) @65.500,28.000
-    ERROR: silk over via: Q1001:fp_line hits via(+5V_SOM) @28.000,35.763
-    ERROR: silk over via: Q1001:fp_line hits via(GND) @27.100,34.800
-    ERROR: silk over via: Q6001:fp_line hits via(+USBC_VBUS) @43.500,31.875
-    ERROR: silk over via: Q6001:fp_line hits via(+USBC_VBUS) @43.500,31.125
-    ERROR: silk over via: Q6001:fp_line hits via(STM32_I2C2_SCL) @45.300,31.000
-    ERROR: silk over via: Q6001:fp_line hits via(GND) @47.000,30.735
-    ERROR: silk over via: Q6002:fp_line hits via(STM32_I2C2_SDA) @45.500,36.400
-    ERROR: silk over via: Q6003:fp_line hits via(+USBC_VBUS) @34.500,38.375
-    ERROR: silk over via: Q6003:fp_line hits via(+USBC_VBUS) @34.500,38.375
-    ERROR: silk over via: Q6003:fp_line hits via(LOAD_EN) @36.400,38.300
-    ERROR: silk over via: R1004:fp_line hits via(GND) @27.100,34.800
-    ERROR: silk over via: R5001:fp_line hits via(GND) @42.700,38.600
-    ERROR: silk over via: SW7001:fp_line hits via(GND) @42.034,63.566
-    ERROR: silk over via: SW8002:fp_line hits via(ESC_TLM_RX) @64.800,59.800
-    ERROR: silk over via: SW8002:fp_gfx hits via(+3V3_SC) @64.900,61.300
-    ERROR: silk over via: SW8003:fp_line hits via(ESC_PWM1) @60.600,61.060
-    ERROR: silk over via: SW8003:fp_gfx hits via(ESC_PWM3) @62.200,62.655
-    ERROR: silk over via: U3001:fp_line hits via(STM32_BOOT0) @70.000,35.300
-    ERROR: silk over via: U3001:fp_line hits via(+3V3_SC) @68.835,55.290
-    ERROR: silk over via: U3001:fp_line hits via(ZYNQ_PS_UART0_CTS_N) @50.500,55.800
-    ERROR: silk over via: U3001:fp_line hits via(ZYNQ_PS_UART0_CTS_N) @50.500,55.800
-    ERROR: silk over via: U3001:fp_line hits via(LOAD_EN) @50.600,36.100
-    ERROR: silk over via: U3001:fp_line hits via(LOAD_EN) @50.600,36.100
-    ERROR: silk over via: U3001:fp_line hits via(ZYNQ_PS_UART0_CTS_N) @50.500,55.800
-    ERROR: silk over via: U3001:fp_line hits via(+3V3_VCCO35) @49.600,35.600
-    ERROR: silk over via: U3001:fp_line hits via(LOAD_EN) @50.600,36.100
-    ERROR: silk over via: U3001:fp_circle hits via(STM32_BOOT0) @70.000,35.300
-    ERROR: silk over via: U3001:fp_circle hits via(+3V3_SC) @69.540,37.585
-    ERROR: silk over via: U5001:fp_line hits via(STM32_I2C2_SDA) @39.200,43.500
-    ERROR: silk over via: U5001:fp_line hits via(+USBC_VBUS) @39.200,40.400
-    ERROR: silk over via: U6001:fp_line hits via(+USBC_VBUS) @72.600,26.300
-    ERROR: silk over via: U6001:fp_line hits via(+USBC_VBUS) @72.200,29.000
-    ERROR: silk over via: U6002:fp_line hits via(+USB_VBUS) @46.400,43.200
-    ERROR: silk over via: U6003:fp_line hits via(GND) @68.400,29.100
-    ERROR: silk over via: Y4001:fp_line hits via(GND) @47.000,45.400
-    ERROR: silk over via: Y4001:fp_line hits via(HDR_GPIO2) @46.100,45.600
-    ERROR: silk over via: Y4001:fp_line hits via(GND) @42.264,49.464
-    ERROR: silk over via: Y4001:fp_line hits via(+1V8) @42.400,45.600
-    ERROR: silk over via: Y4001:fp_line hits via(STM32_USB_D_N) @43.734,45.566
-    ERROR: silk over via: Y4001:fp_line hits via(HDR_GPIO2) @46.100,45.600
-  WARNINGS (21):
-    WARN: signal layer-transition via(ESC_VBAT_SENSE) @56.335,36.380 nearest GND return=2.402mm > 2.000mm
-    WARN: signal layer-transition via(STM32_GPIO8) @50.630,46.585 nearest GND return=2.571mm > 2.000mm
-    WARN: signal layer-transition via(ESC_PWM1) @60.600,61.060 nearest GND return=2.233mm > 2.000mm
-    WARN: signal layer-transition via(STM32_USB_D_N) @43.734,45.566 nearest GND return=2.791mm > 2.000mm
-    WARN: signal layer-transition via(STM32_USB_D_P) @44.266,45.034 nearest GND return=2.688mm > 2.000mm
-    WARN: signal layer-transition via(STM32_USB_D_P) @48.100,56.400 nearest GND return=2.500mm > 2.000mm
-    WARN: signal layer-transition via(STM32_USB_D_P) @49.900,57.500 nearest GND return=2.195mm > 2.000mm
-    WARN: signal layer-transition via(STM32_USB_D_P) @63.900,59.200 nearest GND return=2.419mm > 2.000mm
-    WARN: signal layer-transition via(STM32_USB_D_P) @64.900,58.000 nearest GND return=3.100mm > 2.000mm
-    WARN: signal layer-transition via(STM32_GPIO8) @49.100,36.200 nearest GND return=2.309mm > 2.000mm
-    WARN: signal layer-transition via(LED_FAIL) @47.900,51.000 nearest GND return=3.841mm > 2.000mm
-    WARN: signal layer-transition via(VBUS_OUT_EN) @56.600,33.700 nearest GND return=2.079mm > 2.000mm
-    WARN: signal layer-transition via(ESC_IDLE_SEL) @47.000,49.500 nearest GND return=4.100mm > 2.000mm
-    WARN: signal layer-transition via(ADC_VCCO13) @47.900,37.600 nearest GND return=3.256mm > 2.000mm
-    WARN: signal layer-transition via(STM32_I2C2_SDA) @45.800,51.300 nearest GND return=2.561mm > 2.000mm
-    WARN: signal layer-transition via(STM32_I2C2_SDA) @45.200,40.000 nearest GND return=2.433mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_PS_UART0_CTS_N) @48.900,56.300 nearest GND return=2.921mm > 2.000mm
-    WARN: signal layer-transition via(ESC_PWM3) @66.200,58.700 nearest GND return=2.349mm > 2.000mm
-    WARN: signal layer-transition via(ADC_VCCO33) @47.900,38.500 nearest GND return=3.453mm > 2.000mm
-    WARN: signal layer-transition via(HDR_UART_RX) @48.400,55.200 nearest GND return=2.594mm > 2.000mm
-    WARN: signal layer-transition via(ZYNQ_PS_UART0_RX) @55.000,33.500 nearest GND return=2.257mm > 2.000mm
+  WARNINGS (13):
+    WARN: signal layer-transition via(ESC_PWM3) @51.230,52.085 nearest GND return=2.838mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM2) @51.830,51.585 nearest GND return=2.225mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_D_N) @43.934,41.566 nearest GND return=2.300mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_D_P) @44.466,41.034 nearest GND return=2.300mm > 2.000mm
+    WARN: signal layer-transition via(Net-(Q1001-D)) @44.300,43.000 nearest GND return=2.001mm > 2.000mm
+    WARN: signal layer-transition via(Net-(J5001-CC1)) @33.800,42.300 nearest GND return=2.193mm > 2.000mm
+    WARN: signal layer-transition via(HDR_GPIO1) @40.600,29.600 nearest GND return=2.102mm > 2.000mm
+    WARN: signal layer-transition via(LED_USR1) @47.100,43.000 nearest GND return=3.311mm > 2.000mm
+    WARN: signal layer-transition via(LED_USR2) @44.500,37.800 nearest GND return=2.263mm > 2.000mm
+    WARN: signal layer-transition via(HDR_GPIO2) @45.300,37.000 nearest GND return=2.200mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SCL) @44.200,40.300 nearest GND return=2.092mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SCL) @43.000,37.900 nearest GND return=3.138mm > 2.000mm
+    WARN: signal layer-transition via(HDR_UART_TX) @47.900,49.300 nearest GND return=2.335mm > 2.000mm

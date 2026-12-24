@@ -5,8 +5,8 @@ FAN-OUT CLEARANCE GATE (D13, report-first ratchet): PASS
   OFFENDERS (starved, worst slack first):
     (none)
   (tightest PASSING subjects:)
-    ok      U3001     stm32_h7_mcu     144pin clr=2.037 need=2.00 slack=+0.037
-    ok      U6001     stm32_power_or     6pin clr=1.570 need=1.50 slack=+0.070
-    ok      U6003     stm32_power_or     6pin clr=1.570 need=1.50 slack=+0.070
-    ok      U5001     stm32_usb_port     6pin clr=1.621 need=1.50 slack=+0.121
-    ok      Q6002     stm32_power_or     3pin clr=1.665 need=1.50 slack=+0.165
+    ok      U1001     stm32_power_load   5pin clr=1.500 need=1.50 slack=+0.000
+    ok      U3001     stm32_h7_mcu     144pin clr=2.010 need=2.00 slack=+0.010
+    ok      J7002     stm32_debug_io     8pin clr=1.550 need=1.50 slack=+0.050
+    ok      J5001     stm32_usb_port    16pin clr=1.557 need=1.50 slack=+0.057
+    ok      U6001     stm32_power_or     6pin clr=1.587 need=1.50 slack=+0.087

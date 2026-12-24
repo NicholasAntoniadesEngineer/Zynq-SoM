@@ -1,14 +1,14 @@
-authoring_purity: PASS — PASS native authoring source purity: 19 units, 369 bodies, 24381 references, 0 findings
+authoring_purity: PASS — PASS native authoring source purity: 19 units, 372 bodies, 24879 references, 0 findings
 compiler: Apple clang version 21.0.0 (clang-2100.3.34.2)
 native context: actual callback targets/owner verified
-capability: native/include/schgen/authoring.hpp::schgen::AuthoringContext::part | std::function<schgen::CatalogPart (const std::string &)> -> native/src/catalog.cpp::schgen::lookup_part_catalog | schgen::CatalogPart (const std::string &)
-capability: native/include/schgen/authoring.hpp::schgen::AuthoringContext::pins | std::function<std::optional<std::set<std::string>> (const std::string &)> -> native/src/authoring_context.cpp::schgen::NativeAuthoringPinResolver::operator() | std::optional<std::set<std::string>> (const std::string &) const
+capability: tool/include/schgen/authoring.hpp::schgen::AuthoringContext::part | std::function<schgen::CatalogPart (const std::string &)> -> tool/src/catalog/catalog.cpp::schgen::lookup_part_catalog | schgen::CatalogPart (const std::string &)
+capability: tool/include/schgen/authoring.hpp::schgen::AuthoringContext::pins | std::function<std::optional<std::set<std::string>> (const std::string &)> -> tool/src/schematic/authoring_context.cpp::schgen::NativeAuthoringPinResolver::operator() | std::optional<std::set<std::string>> (const std::string &) const
 
 inputs: PASS — live C++ factories authored once; canonical snapshots published; actual IR retained
 layout_intent: PASS — LAYOUT INTENT GATE: PASS
   generic support parts: 255; declarations: 271 serving a pin or net, 49 released with a reason; undeclared: 0
 
-board_definition: PASS — BOARD DEFINITION motor_carrier: 102 rows; 95 present, 0 missing, 0 invalid, 7 absent (optional), 0 blocked
+board_definition: PASS — BOARD DEFINITION motor_carrier: 104 rows; 95 present, 0 missing, 0 invalid, 9 absent (optional), 0 blocked
 subsystem_structure: PASS — schgen subsystem-structure gate (NATIVE HARD)
 ============================================================
 
@@ -74,6 +74,22 @@ rj45_connector: OK
   interface (11): +VLED, GND, CHASSIS_GND, RJ45_MDI0_P, RJ45_MDI0_N, RJ45_MDI1_P, RJ45_MDI1_N, RJ45_MDI2_P, RJ45_MDI2_N, RJ45_MDI3_P, RJ45_MDI3_N
 som_decoupling: OK
   interface (4): +5V_SOM, GND, +3V3, +3V3_SC
+stm32_buttons: OK
+  interface (4): +3V3_SC, GND, STM32_BOOT0, USER_BTN1
+stm32_debug_io: OK
+  interface (18): +3V3_SC, GND, STM32_NRST, LED_PASS, LED_FAIL, LED_HB, LED_USR1, LED_USR2, LED_USR3, STM32_GPIO6, STM32_GPIO5, STM32_I2C2_SCL, STM32_I2C2_SDA, ESC_PWR_EN, HDR_UART_TX, HDR_UART_RX, HDR_GPIO1, HDR_GPIO2
+stm32_h7_clock: OK
+  interface (3): GND, HSE_OSC_IN, HSE_OSC_OUT
+stm32_h7_mcu: OK
+  interface (67): +3V3_SC, GND, STM32_NRST, STM32_BOOT0, USER_BTN1, LED_PASS, LED_FAIL, LED_HB, LED_USR1, LED_USR2, LED_USR3, STM32_GPIO6, STM32_GPIO5, ADC_VIN, ADC_3V3, ADC_1V8, ADC_VCCO13, ADC_VCCO33, ADC_VCCO34, ADC_VCCO35, LOAD_EN, STM32_RAIL_EN_5V0, STM32_RAIL_EN_3V3, STM32_RAIL_EN_1V8, ESC_FAULT_N, ESC_PWR_EN, STM32_I2C2_SCL, STM32_I2C2_SDA, FAN_PWM, FAN_TACH, ESC_PWM0, ESC_PWM1, ESC_PWM2, ESC_PWM3, ESC_PWM4, ESC_PWM5, ESC_PWM6, ESC_PWM7, ZYNQ_PS_UART0_TX, ZYNQ_PS_UART0_RX, STM32_USB_D_N, STM32_USB_D_P, CAN_RX, CAN_TX, HSE_OSC_IN, HSE_OSC_OUT, STM32_VCAP1, STM32_VCAP2, SC_INT_N, WATCHDOG_KICK, WATCHDOG_RST_N, ESC_BUF_OE_N, PL_BTN0, VBUS_OUT_EN, HDR_GPIO1, HDR_GPIO2, ESC_VBAT_SENSE, ESC_IMON, ESC_IDLE_SEL, STM32_GPIO7, STM32_GPIO8, PUDC_34, ZYNQ_PS_UART0_CTS_N, ZYNQ_PS_UART0_RTS_N, ESC_TLM_RX, HDR_UART_TX, HDR_UART_RX
+stm32_power_load: OK
+  interface (5): +VIN, +5V_SOM, +3V3_SC, GND, LOAD_EN
+stm32_power_or: OK
+  interface (5): +USBC_VBUS, +USB_VBUS, +5V_SOM, +VIN, GND
+stm32_rail_sense: OK
+  interface (15): +VIN, +3V3, +1V8, +VCCO_13, +VCCO_33, +VCCO_34, +VCCO_35, GND, ADC_VIN, ADC_3V3, ADC_1V8, ADC_VCCO13, ADC_VCCO33, ADC_VCCO34, ADC_VCCO35
+stm32_usb_port: OK
+  interface (5): +USBC_VBUS, GND, CHASSIS_GND, STM32_USB_D_P, STM32_USB_D_N
 uart_bridge: OK
   interface (9): +VDD_IO, GND, USB_VBUS, USB_DP, USB_DM, UART_TXD, UART_RXD, UART_RTS_N, UART_CTS_N
 usb_jtag: OK
@@ -91,7 +107,7 @@ user_io: OK
 vbat_supply: OK
   interface (11): +VBAT, +VBAT_D, FLT_N, +VDD_LOGIC, +VBAT_SW, GND, +VPRE, +VIN_USB, +VIN, BAT_KILL, BAT_SHDN
 
-SUBSYSTEM STRUCTURE: 37/37 package(s) complete (PASS)
+SUBSYSTEM STRUCTURE: 45/45 package(s) complete (PASS)
 carrier_structure: PASS — schgen carrier-structure gate (NATIVE HARD)
 ============================================================
 
@@ -590,7 +606,7 @@ errors: none
 LINK: PASS (0 errors, 2 warnings)
 constraints: PASS — layout rules and net-class CSV published
 diagram: PASS — block diagram published
-board_schematic: PASS — board: emitted /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/motor_carrier/Zynq_Motor_Carrier.kicad_sch (+26 sub-sheets, root labels bind ports by canonical name)
+board_schematic: PASS — board: emitted /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/Zynq_Motor_Carrier.kicad_sch (+26 sub-sheets, root labels bind ports by canonical name)
 board netlist gate
 ============================================================
   ok   port 'BU_DIP_1V8': 1 net, 4 pins across 2 sheet(s) [board_control, bringup_en]
@@ -791,7 +807,7 @@ board netlist gate
   ok   port 'STM32_GPIO8': 1 net, 3 pins across 2 sheet(s) [debug_boot, som_j1]
   ok   port 'STM32_I2C2_SCL': 1 net, 7 pins across 4 sheet(s) [board_control, esc_power_and_control.3, power_mon, som_j1]
   ok   port 'STM32_I2C2_SDA': 1 net, 7 pins across 4 sheet(s) [board_control, esc_power_and_control.3, power_mon, som_j1]
-  ok   port 'STM32_NRST': 1 net, 4 pins across 2 sheet(s) [debug_boot, som_j1]
+  ok   port 'STM32_NRST': 1 net, 3 pins across 2 sheet(s) [debug_boot, som_j1]
   ok   port 'STM32_RAIL_EN_1V8': 1 net, 3 pins across 2 sheet(s) [bringup_en, som_j1]
   ok   port 'STM32_RAIL_EN_3V3': 1 net, 3 pins across 2 sheet(s) [bringup_en, som_j1]
   ok   port 'STM32_RAIL_EN_5V0': 1 net, 3 pins across 2 sheet(s) [bringup_en, som_j1]
@@ -845,13 +861,13 @@ board netlist gate
   ok   rail '+VIN_PD': 1 net, 10 pins across 2 sheet(s) [pd_input, vbat_supply.3]
   ok   rail '+VIN_SYS': 1 net, 15 pins across 3 sheet(s) [power, power_mon, power_som]
   ok   rail '+VPRE': 1 net, 12 pins across 2 sheet(s) [vbat_supply.1, vbat_supply.3]
-  ok   rail 'GND': 1 net, 310 pins across 25 sheet(s) [board_control, bringup_en, can_bus, debug_boot, esc_power_and_control.1, esc_power_and_control.2, esc_power_and_control.3, ethernet, fan, mechanical, microsd, pd_input, power, power_mon, power_som, rj45_connector, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_uart_connector, vbat_supply.1, vbat_supply.2, vbat_supply.3]
+  ok   rail 'GND': 1 net, 308 pins across 25 sheet(s) [board_control, bringup_en, can_bus, debug_boot, esc_power_and_control.1, esc_power_and_control.2, esc_power_and_control.3, ethernet, fan, mechanical, microsd, pd_input, power, power_mon, power_som, rj45_connector, som_decoupling, som_j1, som_j2, som_j3, uart_bridge, usb_uart_connector, vbat_supply.1, vbat_supply.2, vbat_supply.3]
   ok   rail 'GND_MOTOR': 1 net, 47 pins across 4 sheet(s) [can_bus, esc_power_and_control.1, esc_power_and_control.2, esc_power_and_control.4]
   (info) undriven-input PORT check: 10 input-bearing PORT nets examined (75 expect-deferred)
 BOARD GATE: PASS — every linked net merged across sheets
   (info) root ERC errors: 0
 root_erc: PASS (advisory) — root ERC informational; see board.erc.rpt
-bom_footprints: PASS — 92 line items; missing footprints: ; missing LCSC (advisory): 
+bom_footprints: PASS — 96 line items; missing footprints: ; missing LCSC (advisory): 
 power_tree: PASS — schgen power-tree budget gate
 ================================================================
 
@@ -952,13 +968,15 @@ model: FAIL when rail_current > n_contacts x 0.3 A x 0.8 derate
   +5V_SOM         4.65        14      1.850    3.360   0.55    +1.510  ok  [J1:14]
   +3V3            3.30        11      0.060    2.640   0.02    +2.580  ok  [J2:6+J3:5]
   +3V3_SC         3.30         1      0.000    0.240   0.00    +0.240  ok  [J1:1]
+  USB_VBUS           ?         1      0.000    0.240   0.00    +0.240  ok  [J1:1]
 
-findings (1):
+findings (2):
   + +3V3_SC: 1 DF40 contact(s) assigned but no SoM-side draw declared on the som_j* sheets — capacity proven, load unbooked (no ampacity risk until a draw is declared)
+  + USB_VBUS: 1 DF40 contact(s) assigned but no SoM-side draw declared on the som_j* sheets — capacity proven, load unbooked (no ampacity risk until a draw is declared)
 
 errors: none
 
-RAIL AMPACITY: PASS (3 delivery rails, 0 under-contacted, 1 unbooked)
+RAIL AMPACITY: PASS (4 delivery rails, 0 under-contacted, 2 unbooked)
 testpoints: PASS — schgen test-point coverage gate
 ================================================================
 
@@ -1066,14 +1084,14 @@ enforced: FUSE_CURRENT (power-tree current into its downstream rail <= i_max x c
 
 UNSPEC — reported, NOT failing (53):
   ? board_control:SW1 (DIP-4, LCSC C3293144) — no ratings row
-  ? board_control:SW2 (USER, LCSC C318884) — no ratings row
+  ? board_control:SW2 (USER, LCSC C318878) — no ratings row
   ? can_bus:J1 (ZX-SH1.0-4PLT, LCSC C7430453) — no ratings row
   ? can_bus:J2 (ZX-SH1.0-4PLT, LCSC C7430453) — no ratings row
   ? can_bus:SW1 (DIP-4, LCSC C3293144) — no ratings row
   ? debug_boot:J1 (878311420, LCSC C240854) — no ratings row
   ? debug_boot:J2 (HX_JN1.27-2x5, LCSC C42372555) — no ratings row
   ? debug_boot:SW1 (DIP-4, LCSC C3293144) — no ratings row
-  ? debug_boot:SW2 (RESET, LCSC C318884) — no ratings row
+  ? debug_boot:SW2 (RESET, LCSC C318878) — no ratings row
   ? esc_power_and_control:C10 (100n) — cap rail unresolved
   ? esc_power_and_control:C11 (100n/100V) — cap rail unresolved
   ? esc_power_and_control:C7 (1u) — cap rail unresolved
@@ -1124,7 +1142,7 @@ errors: none
 PART RULES: PASS (103 checks, 0 findings, 53 unspeced, 0 waived)
 bom_values: PASS — bom value gate (LCSC actual value == declared value)
 ============================================================
-catalog: 103 LCSC codes; 220 inline-passive checks
+catalog: 116 LCSC codes; 220 inline-passive checks
 mismatches: none
 
 UNVERIFIED — reported, NOT failing (58):
@@ -1334,14 +1352,26 @@ checks (19):
 errors: none
 
 SPICE GATE: PASS (19 checks)
+xdc: PASS — J1: all 100 contract pins match the live SoM netlist verbatim
+J2: all 100 contract pins match the live SoM netlist verbatim
+J3: all 100 contract pins match the live SoM netlist verbatim
+emitted pin count 156 == live J1/J2/J3-to-PL net population 156
+156 unique balls, 156 unique ports (no double-claims)
+156 set_property lines for 156 pins
+power_sequence: PASS — power sequence published
+model3d: PASS — 3D model coverage gate (custom footprints reference a stock KiCad 3D model that EXISTS on disk)
+========================================================================
+STATUS: SOFT — gaps are reported, never fail the board (some bespoke parts have no faithful stock body)
+81/81 custom footprints have a resolving 3D model
+unmatched: none — every custom footprint has a model
+i2c_bus_map: PASS — 4 devices on 1 buses; 0 bridged lines; 2 pull-ups
+module_pin_map: PASS — 300 pins on 3 connectors; 7 without a board net
+connector_pinout: PASS — 138 pins on 13 connectors; 13 unconnected; 9 protecting parts shown
+assembly_codes: PASS — 95 BOM lines, 95 codes, facts rows read from 2026-11-22T16:59:01Z; no failures; ADVISORY: out of stock today: 2 lines
+bom_ratings: PASS — 96 lines; 103 checks of 103 evaluated; 0 failing of 0 findings; 16 unrated
 native_policy: PASS — NATIVE BOARD POLICY: PROVIDERS COMPLETE — 92 declarations, 0 missing providers; source audit still required
-power_layer: FAIL — POWER LAYER: layout seed 0 is published with TOO NARROW with every power seed (1 tried); power seed 0 kept, 113.974 mm missing in all
-POWER SEEDS: each layout seed tried, in the order of the objective, has its power plane planned with power seeds 0 to 0 in turn (search.power_seeds 1); the first plane wide enough everywhere is kept, else the one with the least copper missing; seeds/seed_N/reports/power_layer.txt lists every variant of a layout seed passed over
-layout seed | power seeds tried | plane
-0 | 1 | TOO NARROW with every power seed (1 tried); power seed 0 kept, 113.974 mm missing in all
-NO layout seed tried has a plane wide enough everywhere with any power seed; layout seed 0, the best by objective, is published with power seed 0, the one with the least copper missing, and the power_layer gate fails
-POWER SEEDS: none of the 1 power seeds asked for gives a plane wide enough everywhere; kept power seed 0, the one with the least copper missing (113.974 mm in all)
-  power seed 0 is the reference planner; a power seed above 0 draws the order the rails are laid and settled in (A9), the order they are given a power layer and offered another (A10), the growth of the sharing charge (A11) and how much dearer a tight cell is (A12), each a SplitMix64 draw of the power seed and the axis; seeds are tried from 0 up and the first plane wide enough everywhere is kept, else the one with the least copper missing, the lower seed on a tie
+power_layer: PASS — POWER SEEDS: kept power seed 3, the first of the 4 asked for whose plane is wide enough everywhere, whose rails left to tracks are laid and whose board is route ready (4 tried)
+  power seed 0 is the reference planner; a power seed above 0 draws the order the rails are laid and settled in (A9), the order they are given a power layer and offered another (A10), the growth of the sharing charge (A11) and how much dearer a tight cell is (A12), each a SplitMix64 draw of the power seed and the axis; seeds are tried from 0 up and the first plane wide enough everywhere, whose rails left to tracks are laid on it and whose board is then route ready, is kept; else the one with the least copper missing, one whose rails are laid and route ready before one that is not, the lower seed on a tie
   constant splitmix_gamma = 11400714819323198485: SplitMix64 increment (Steele, Lea, Flood 2014, the golden-ratio odd constant)
   constant splitmix_first = 13787848793156543929: SplitMix64 first finaliser multiplier (Stafford variant 13)
   constant splitmix_second = 10723151780598845931: SplitMix64 second finaliser multiplier (Stafford variant 13)
@@ -1354,34 +1384,57 @@ POWER SEEDS: none of the 1 power seeds asked for gives a plane wide enough every
   constant axis_pinch = 12: search axis A12, how much dearer a tight cell is under a power seed
   constant press_spread = 1.500: a power seed above 0 draws the growth of the sharing charge between the reference growth divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from four thirds to three, every draw still growing the charge each round
   constant pinch_spread = 4.000: a power seed above 0 draws how much dearer a tight cell is between the reference ratio divided and multiplied by this, evenly on a logarithmic scale, so that the reference stays the centre: from two, where a rail squeezes through a tight place unless the wide way is under twice as long, to thirty-two, where it goes round almost any tight place
-power seed | sharing growth | tight cell | copper missing mm | outcome
-0 | 2.000 | 8.000 | 113.974 | TOO NARROW: +VBAT_D on In3.Cu 0.000 mm where 4.126 mm is needed at 129.425, 150.923; +VBAT_SW on In3.Cu 3.200 mm where 5.426 mm is needed at 142.316, 141.732; +VBUS_IN on In3.Cu 1.700 mm where 2.735 mm is needed at 120.369, 43.877; +VPRE on In3.Cu 2.300 mm where 5.032 mm is needed at 137.550, 111.500; +VESC_MID on In3.Cu 0.000 mm where 16.580 mm is needed at 130.993, 148.298; +VIN on In3.Cu 0.000 mm where 3.732 mm is needed at 108.770, 106.620; +VIN_SYS on In3.Cu 0.000 mm where 3.732 mm is needed at 137.021, 106.090; +VIN_PD on In3.Cu 0.000 mm where 3.732 mm is needed at 107.820, 108.920; +VESC_IN on In3.Cu 0.000 mm where 25.461 mm is needed at 101.670, 50.600; +VESC_P on In3.Cu 0.000 mm where 16.580 mm is needed at 124.117, 160.707; +VESC_F on In3.Cu 8.000 mm where 25.461 mm is needed at 98.902, 50.943; +VESC on In3.Cu 0.000 mm where 16.580 mm is needed at 89.875, 52.350 (kept)
-POWER LAYER In3.Cu: 22 rails in 17 regions over 9973.0 mm2 (86.0% of the board)
-  110 of 328 rail pins over their own copper; cells two rails wanted, round by round: 284086 318708 333990 301657 306880 312710 298684 293946 285521 301242 308555 295642 301318 305512 278351 282011 297336 298098 305126 281505 291952 297246 295869 286391
-  each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, and a rail whose current needs more than the narrowest copper keeps 1.3 mm more in every crossing for the hole one via of another net cuts there (largest via pad, the pour clearance on each side, and the narrowest copper)
-  +5V_FAN: 0.0 mm2 in 0 regions, 0 of 4 pins over its copper; 0.200 A stated, none of it laid across its copper, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C22002.1 J22001.2 TP22001.1 U22001.1
-  +VBAT_D: 187.8 mm2 in 1 regions, 3 of 9 pins over its copper; up to 0.456 A in one place; TOO NARROW at 129.425, 150.923: 0.000 mm where 4.126 mm is needed; In3.Cu: D21002.1 carry 1.825000 A, which needs 3 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; left for tracks: C21002.1 D21002.1 TP21004.1 U21001.1 U21001.2 U21001.3
-  +1V8_REG: 0.0 mm2 in 0 regions, 0 of 4 pins over its copper; 0.006 A stated, none of it laid across its copper, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C11013.1 RS12004.1 U11003.5; copper kept clear of the sense pins: U12002.12
-  +VBAT_SW: 208.5 mm2 in 1 regions, 9 of 13 pins over its copper; up to 1.825 A in one place; TOO NARROW at 142.316, 141.732: 3.200 mm where 5.426 mm is needed; +VBAT_SW on In3.Cu: 1.825000 A between the pins that feed it and those that draw from it crosses copper 3.200000 mm wide where 4.125545 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; In3.Cu: 0.608336 A from U21002.12 through 1 vias at 145.600000,129.900000, where its vias can land, crosses copper 0.900000 mm wide within 0.653269 mm of them where 0.906537 mm is needed; left for tracks: TP21001.1 U21001.20 U21001.19 U21001.18
-  +5V_MOTOR_IO: 149.6 mm2 in 1 regions, 9 of 11 pins over its copper; no pin current stated, corridors at the least width; left for tracks: C6014.1 U6004.1
-  +VBUS_IN: 529.0 mm2 in 1 regions, 10 of 11 pins over its copper; up to 1.697 A in one place; TOO NARROW at 120.369, 43.877: 1.700 mm where 2.735 mm is needed; +VBUS_IN on In3.Cu: 1.697100 A between the pins that feed it and those that draw from it crosses copper 4.900000 mm wide where 3.732128 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VBUS_IN on In3.Cu: 0.848550 A from J10001.B4A9 crosses copper 1.700000 mm wide where 1.434640 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; left for tracks: TP10001.1
-  +5V_SOM: 24.2 mm2 in 1 regions, 2 of 28 pins over its copper; up to 0.001 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C13018.1 C13021.1 C15001.1 C15002.1 C15003.1 C15004.1 C15005.1 C15006.1 D13004.2 J16001.1 J16001.2 J16001.3 J16001.4 J16001.5 J16001.6 J16001.7 J16001.8 J16001.9 J16001.10 J16001.11 J16001.12 J16001.13 J16001.14 L13003.2 R13014.1 TP13001.1
-  +VPRE: 369.4 mm2 in 1 regions, 5 of 12 pins over its copper; up to 1.700 A in one place; TOO NARROW at 137.550, 111.500: 2.300 mm where 5.032 mm is needed; +VPRE on In3.Cu: 1.697100 A to Q21002.2 crosses copper 2.300000 mm wide where 3.732128 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; In3.Cu: 1.701300 A from L21001.2 through 3 vias at 140.500000,121.000000, where its vias can land, crosses copper 3.700000 mm wide within 2.072437 mm of them where 3.744874 mm is needed; left for tracks: C21010.1 C21017.2 L21001.2 R21006.1 TP21002.1; copper kept clear of the sense pins: U21004.3 U21004.6
-  +VESC_MID: 0.0 mm2 in 0 regions, 0 of 5 pins over its copper; 5.003 A stated, none of it laid across its copper; TOO NARROW at 130.993, 148.298: 0.000 mm where 16.580 mm is needed; In3.Cu: Q6001.2 carry 5.003000 A, which needs 6 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; In3.Cu: Q6002.2 carry 5.003000 A, which needs 6 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; left for tracks: Q6001.2 Q6002.2 TP6006.1; copper kept clear of the sense pins: U6002.2 U6002.15
-  +5V_REG: 66.0 mm2 in 1 regions, 4 of 10 pins over its copper; 0.628 A stated, none of it laid across its copper, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C11027.1 D11001.2 R11001.1 R11011.1 RS12002.1; copper kept clear of the sense pins: U12001.15
-  +VIN: 139.6 mm2 in 1 regions, 2 of 8 pins over its copper; up to 1.697 A in one place; TOO NARROW at 108.770, 106.620: 0.000 mm where 3.732 mm is needed; In3.Cu: Q21001.3 carry 1.697100 A, which needs 3 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; In3.Cu: Q21002.3 carry 1.697100 A, which needs 3 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; +VIN on In3.Cu: 1.697100 A between the pins that feed it and those that draw from it crosses copper 2.900000 mm wide where 3.732128 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VIN on In3.Cu: 1.697100 A from Q21001.3, Q21002.3 crosses copper 2.900000 mm wide where 3.732128 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VIN on In3.Cu: 1.697100 A to RS12001.1 crosses copper 2.900000 mm wide where 3.732128 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; left for tracks: Q21001.3 Q21002.3 TP21003.1; copper kept clear of the sense pins: U12001.12 U21003.4 U21004.4
-  +VIN_SYS: 356.6 mm2 in 1 regions, 9 of 15 pins over its copper; up to 0.868 A in one place; TOO NARROW at 137.021, 106.090: 0.000 mm where 3.732 mm is needed; In3.Cu: RS12001.2 carry 1.697100 A, which needs 3 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; +VIN_SYS on In3.Cu: 1.697100 A between the pins that feed it and those that draw from it crosses copper 4.000000 mm wide where 3.732128 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VIN_SYS on In3.Cu: 1.697100 A from RS12001.2 crosses copper 4.000000 mm wide where 3.732128 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VIN_SYS on In3.Cu: 0.414675 A to U13004.7 crosses copper 0.500000 mm wide where 0.534343 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VIN_SYS on In3.Cu: 0.414675 A to U13004.12 crosses copper 0.500000 mm wide where 0.534343 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VIN_SYS on In3.Cu: 0.414675 A to U13004.8 crosses copper 0.500000 mm wide where 0.534343 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; left for tracks: C13014.1 C13015.1 RS12001.2 U13004.7 U13004.8; copper kept clear of the sense pins: U12001.11
-  +3V3_REG: 204.6 mm2 in 1 regions, 4 of 9 pins over its copper; 0.360 A stated, none of it laid across its copper, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C11023.1 D11002.2 R11013.1 RS12003.1; copper kept clear of the sense pins: U12001.2
-  +VIN_PD: 57.6 mm2 in 1 regions, 4 of 10 pins over its copper; up to 1.131 A in one place; TOO NARROW at 107.820, 108.920: 0.000 mm where 3.732 mm is needed; In3.Cu: Q21001.2 carry 1.697100 A, which needs 3 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; +VIN_PD on In3.Cu: 1.697100 A between the pins that feed it and those that draw from it crosses copper 3.000000 mm wide where 3.732128 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VIN_PD on In3.Cu: 1.697100 A to Q21001.2 crosses copper 3.000000 mm wide where 3.732128 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; left for tracks: C21015.2 C21016.1 Q21001.2 TP10002.1; copper kept clear of the sense pins: U21003.3 U21003.6
-  +1V8: 0.0 mm2 in 0 regions, 0 of 6 pins over its copper; 0.006 A stated, none of it laid across its copper, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C9001.1 R11007.1 RS12004.2 TP11003.1 U9001.5; copper kept clear of the sense pins: U12002.11
-  +VESC_IN: 0.0 mm2 in 0 regions, 0 of 3 pins over its copper; 6.828 A stated, none of it laid across its copper; TOO NARROW at 101.670, 50.600: 0.000 mm where 25.461 mm is needed; In3.Cu: F6001.1 carry 6.828000 A, which needs 9 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; In3.Cu: J6001.2 carry 6.828000 A, which needs 9 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; left for tracks: F6001.1 J6001.2 TP6001.1
-  +VESC_P: 25.7 mm2 in 1 regions, 3 of 8 pins over its copper; 5.003 A stated, none of it laid across its copper; TOO NARROW at 124.117, 160.707: 0.000 mm where 16.580 mm is needed; In3.Cu: Q6002.3 carry 5.003000 A, which needs 6 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; In3.Cu: RS6001.1 carry 5.003000 A, which needs 6 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; +VESC_P on In3.Cu: 5.003000 A between the pins that feed it and those that draw from it crosses copper 1.500000 mm wide where 16.579620 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VESC_P on In3.Cu: 5.003000 A from Q6002.3 crosses copper 1.500000 mm wide where 16.579620 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VESC_P on In3.Cu: 5.003000 A to RS6001.1 crosses copper 1.500000 mm wide where 16.579620 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; left for tracks: Q6002.3 RS6001.1 TP6007.1; copper kept clear of the sense pins: U6001.10 U6002.24
-  +VESC_F: 5026.9 mm2 in 1 regions, 9 of 9 pins over its copper; up to 6.828 A in one place; TOO NARROW at 98.902, 50.943: 8.000 mm where 25.461 mm is needed; +VESC_F on In3.Cu: 6.828000 A between the pins that feed it and those that draw from it crosses copper 10.600000 mm wide where 25.460584 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VESC_F on In3.Cu: 6.828000 A from F6001.2 crosses copper 10.600000 mm wide where 25.460584 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VESC_F on In3.Cu: 5.003000 A to Q6001.3 crosses copper 10.600000 mm wide where 16.579620 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; In3.Cu: 6.828000 A from F6001.2 through 9 vias at 98.800000,51.500000, where its vias can land, crosses copper 8.000000 mm wide within 12.930292 mm of them where 25.460584 mm is needed; In3.Cu: 5.003000 A from Q6001.3 through 6 vias at 127.400000,154.300000, where its vias can land, crosses copper 6.400000 mm wide within 8.489810 mm of them where 16.579620 mm is needed
-  +VESC: 535.9 mm2 in 1 regions, 6 of 11 pins over its copper; up to 5.001 A in one place; TOO NARROW at 89.875, 52.350: 0.000 mm where 16.580 mm is needed; In3.Cu: RS6001.2 carry 5.003000 A, which needs 6 vias into their pour, and none can land within 1.500000 mm of them, so the router would take that current along a track to a place the plan cannot foresee; +VESC on In3.Cu: 5.001800 A between the pins that feed it and those that draw from it crosses copper 3.500000 mm wide where 16.574135 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VESC on In3.Cu: 5.001800 A from RS6001.2 crosses copper 3.500000 mm wide where 16.574135 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; +VESC on In3.Cu: 5.000000 A to J6002.3 crosses copper 3.500000 mm wide where 16.565908 mm is needed and 1.300000 mm more is kept for the hole of one via of another net; left for tracks: D6004.2 RS6001.2 TP6002.1; copper kept clear of the sense pins: U6001.9 U6002.19
-  +3V3_SC: 298.8 mm2 in 1 regions, 8 of 52 pins over its copper; up to 0.004 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C10004.1 C1001.1 C12002.1 C15013.1 C15014.1 C15015.1 C15016.1 C15017.1 C15018.1 C2001.1 C2002.1 C2003.1 C6002.1 J16001.37 R10006.1 R1001.1 R1002.1 R1003.1 R1005.1 R1006.1 R1007.1 R12001.1 R2002.1 R2004.1 R2006.1 R21005.1 R6001.1 R6010.1 SW1001.6 SW1001.7 SW1001.8 SW1001.5 TP1007.1 U10002.5 U1001.24 U12001.16 U12002.4 U12002.5 U12002.16 U2001.5 U2002.5 U2003.5 U6001.1 U6001.6
-  +3V3: 202.2 mm2 in 1 regions, 8 of 65 pins over its copper; up to 0.029 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C11012.1 C15007.1 C15008.1 C15010.1 C15011.1 C15012.1 C19001.1 C19002.1 C19003.1 C19004.1 C3002.1 C6015.1 C6016.1 C6017.1 C6018.1 C9002.1 C9003.1 C9004.1 J17002.1 J17002.2 J17002.3 J17002.98 J17002.99 J17002.100 J18003.97 J18003.99 J9001.4 R1008.1 R14001.1 R14002.1 R19001.1 R22003.1 R3001.1 R6030.1 R9001.1 R9002.1 R9003.1 R9004.1 R9005.1 R9006.1 RS12003.2 TP11002.1 U11003.1 U19001.5 U19001.6 U19001.7 U3001.5 U6005.14 U6006.14 U6007.2 U6007.5 U6008.2 U6008.5 U9001.17 U9001.21 U9002.10; copper kept clear of the sense pins: U12001.1
-  +5V: 1590.8 mm2 in 1 regions, 15 of 25 pins over its copper; up to 0.251 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C11007.1 C11008.1 C11029.1 C11030.1 RS12002.2 SW6001.7 TP11001.1 U11002.12 U11002.8; copper kept clear of the sense pins: U12001.14
-RAIL PIN CURRENTS, from the power tree (312 pins)
+power seed | sharing growth | tight cell | copper missing mm | outcome | rails left to tracks | route ready
+0 | 2.000 | 8.000 | 0.000 | wide enough everywhere | NOT LAID: +VESC_F: 1 of 8 connections open: no path between Q6001.3 and C6001.1, where any layer change of its 5.003000 A needs 6 vias side by side, shut in by the copper of +VESC_IN; moving +VESC_IN did not join it; moving +VESC_MID did not join it; no way is left through copper that can move; an order question between +VESC_F and +VESC_IN: with +VESC_F laid first, +VESC_F fails: 7 of 8 connections open: the copper already joined at F6001.2 cannot leave toward D21002.2, its search ending where it is enclosed, where any layer change of its 1.825000 A needs 3 vias side by side, shut in by parts and fixed copper alone | not checked
+1 | 1.351 | 10.088 | 3.126 | TOO NARROW: +VBAT_SW on In4.Cu 1.000 mm where 4.126 mm is needed at 140.150, 121.400 | not laid, as the plane is too narrow | not checked
+2 | 2.329 | 21.705 | 0.000 | wide enough everywhere | NOT LAID: +VESC_F: 1 of 8 connections open: no path between Q6001.3 and C6001.1, where any layer change of its 5.003000 A needs 6 vias side by side, and no way found even through routed copper before the budget was spent; moving +VESC_MID +VESC_P +VESC_IN did not join it; no way is left through copper that can move | not checked
+3 | 2.215 | 6.364 | 0.000 | wide enough everywhere | laid | ready (kept)
+RAILS LEFT TO TRACKS: a rail whose stated current is all drawn at one pin carries it along one path, where a pour divides nothing; where its pour would have to be wider than a track sized for the same current by the same IPC-2221 table on outer copper, or than its class width, it gets no power layer and its tracks are laid here, on the planned board, before any other net, and kept as planned copper the router does not move; a rail whose tracks cannot be laid is given a pour
+  +3V3_REG: 0.360 A drawn at RS12003.1, 0.440 mm of pour against a 0.400 mm track
+  +5V_REG: 0.628 A drawn at RS12002.1, 0.947 mm of pour against a 0.400 mm track
+  +VESC_F: 6.828 A drawn at the pins that draw from it, 25.461 mm of pour against a 4.250 mm track
+  +VESC_IN: 6.828 A drawn at F6001.1, 25.461 mm of pour against a 4.250 mm track
+  +VESC_MID: 5.003 A drawn at Q6002.2, 16.580 mm of pour against a 2.768 mm track
+  +VESC_P: 5.003 A drawn at RS6001.1, 16.580 mm of pour against a 2.768 mm track
+  +VIN: 1.697 A drawn at RS12001.1, 3.732 mm of pour against a 0.623 mm track
+  +VIN_PD: 1.697 A drawn at Q21001.2, 3.732 mm of pour against a 0.623 mm track
+PLANNED RAIL COPPER: the tracks and vias of the rails off the power layer, with their sense tracks, then the sense tracks of every other net, each taken on its own track to the pad it senses at, laid by the router on the planned board of the kept power seed with its pours and pin drops in place, before any other net, the rails needing the widest track first, each track as wide as its current needs; the router keeps this copper as it is, and the route check finds no fault in it, open nets aside, that the bare planned board does not have
+  +1V8_REG: 1 of 1 sense tracks, its other connections left to the router, 5.5 mm of track, 1 vias
+  +VPRE: 1 of 1 sense tracks, its other connections left to the router, 5.0 mm of track, 0 vias
+  +5V: 1 of 1 sense tracks, its other connections left to the router, 7.8 mm of track, 2 vias
+  +3V3: 1 of 1 sense tracks, its other connections left to the router, 8.3 mm of track, 1 vias
+  +1V8: 1 of 1 sense tracks, its other connections left to the router, 7.1 mm of track, 1 vias
+  +VIN_SYS: 1 of 1 sense tracks, its other connections left to the router, 16.8 mm of track, 1 vias
+  +VESC: 2 of 2 sense tracks, its other connections left to the router, 82.2 mm of track, 3 vias
+  +VESC_F: 8 of 8 connections, 167.4 mm of track, 13 vias
+  +VESC_IN: 2 of 2 connections, 8.6 mm of track, 2 vias
+  +VESC_MID: 2 of 2 connections, 94.5 mm of track, 1 vias
+  +5V_REG: 8 of 8 connections, 89.9 mm of track, 0 vias
+  +VESC_P: 5 of 5 connections, 80.1 mm of track, 11 vias
+  +VIN: 4 of 4 connections, 73.4 mm of track, 15 vias
+  +3V3_REG: 7 of 7 connections, 86.4 mm of track, 6 vias
+  +VIN_PD: 8 of 8 connections, 112.9 mm of track, 1 vias
+POWER LAYER In3.Cu: 6 rails in 6 regions over 10893.8 mm2 (84.9% of the board)
+  128 of 140 rail pins over their own copper; cells two rails wanted, round by round: 337 172 311 215 311 334 519 207 574 403 239 295 437 377 244 384 450 346 363 1002 679 645 447 482
+  each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, against the width its current needs
+  +VPRE: 493.4 mm2 in 1 regions, 11 of 12 pins over its copper; up to 1.703 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U21004.6
+  +VIN_SYS: 458.3 mm2 in 1 regions, 14 of 15 pins over its copper; up to 1.697 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U12001.11
+  +5V_SOM: 767.4 mm2 in 1 regions, 24 of 28 pins over its copper; up to 1.854 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C13021.1 R13014.1 R13017.1 TP13001.1
+  +VBAT_D: 1502.2 mm2 in 1 regions, 9 of 9 pins over its copper; up to 1.825 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +VESC: 1836.9 mm2 in 1 regions, 9 of 11 pins over its copper; up to 5.002 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U6001.9 U6002.19
+  +3V3: 5835.6 mm2 in 1 regions, 61 of 65 pins over its copper; up to 0.360 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C15009.1 J18003.1 U6006.14; copper kept clear of the sense pins: U12001.1
+POWER LAYER In4.Cu: 4 rails in 4 regions over 10902.1 mm2 (84.9% of the board)
+  97 of 101 rail pins over their own copper; cells two rails wanted, round by round: 790 252 73 517 321 98 431 382 668 122 506 240 88 587 126 147 293 132 128 216 165 179 122 302
+  each rail is measured as the route check measures routed copper, from the vias the router will drop at its pins, against the width its current needs
+  +VBUS_IN: 1888.5 mm2 in 1 regions, 11 of 11 pins over its copper; up to 3.197 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +VBAT_SW: 380.8 mm2 in 1 regions, 13 of 13 pins over its copper; up to 1.825 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land
+  +3V3_SC: 6776.4 mm2 in 1 regions, 49 of 52 pins over its copper; up to 0.016 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; left for tracks: C10004.1 R10006.1 U10002.5
+  +5V: 1856.4 mm2 in 1 regions, 24 of 25 pins over its copper; up to 0.624 A in one place, copper wide enough for it everywhere, measured as the check measures routed copper from where its pins' vias can land; copper kept clear of the sense pins: U12001.14
+PLANNED PIN DROPS: 2 pins whose vias, dropped beside the pad, would leave their pour too narrow or could not land on it at all take their current along outer copper sized for it to vias within the width that current needs of the pad, where the pour has more room; the router keeps this copper as it is, and the plan above is measured from these vias
+  RS6001.2 (+VESC): 6 vias from 92.518, 151.118 along 4.482 mm of B.Cu copper 2.768 mm wide; when chosen, 16.574 mm of the power layer around them where 16.574 mm is needed
+  L13003.2 (+5V_SOM): 3 vias from 135.050, 91.250 along 6.250 mm of B.Cu copper 0.704 mm wide; when chosen, 4.300 mm of the power layer around them where 4.216 mm is needed
+ROUTE READINESS OF THE KEPT POWER SEED, with its pours, pin drops and rail copper in place: ROUTE READY: PASS
+RAIL PIN CURRENTS, from the power tree (324 pins)
   +1V8, 0.006 A in all
     feeds 0.006 A: RS12004 (series element from +1V8_REG), over 1 pads
     draws 0.005 A: sheet microsd, shared equally by 1 pads of 1 parts
@@ -1400,8 +1453,10 @@ RAIL PIN CURRENTS, from the power tree (312 pins)
     draws 0.030 A: sheet som_j2, shared equally by 6 pads of 1 parts
     draws 0.030 A: sheet som_j3, shared equally by 5 pads of 1 parts
     draws 0.015 A: sheet uart_bridge, shared equally by 4 pads of 2 parts
+    reconciled feeder quantization drift: 0.360 A -> 0.360 A
   +3V3_REG, 0.360 A in all
     feeds 0.360 A: L11002 (inductor of a regulator), over 1 pads
+    switching node Net-(U11002-SW): 0.360 A from U11002 (1 pads) to L11002 (1 pads)
     draws 0.360 A: RS12003 (series element to +3V3), over 1 pads
   +3V3_SC, 0.016 A in all
     draws 0.006 A: sheet board_control, shared equally by 11 pads of 8 parts
@@ -1410,6 +1465,7 @@ RAIL PIN CURRENTS, from the power tree (312 pins)
     draws 0.002 A: sheet esc_power_and_control, shared equally by 4 pads of 3 parts
     draws 0.002 A: sheet power_mon, shared equally by 6 pads of 3 parts
     feeds 0.016 A: J16001 (the one module connector on a rail no regulator feeds), over 1 pads
+    reconciled feeder quantization drift: 0.016 A -> 0.016 A
   +5V_MOTOR_IO, 0.000 A in all
   +5V_FAN, 0.200 A in all
     feeds 0.200 A: U22001 (regulator output), over 1 pads
@@ -1423,26 +1479,33 @@ RAIL PIN CURRENTS, from the power tree (312 pins)
     the draw declared on sheet power has no pin to stand at
   +5V_REG, 0.628 A in all
     feeds 0.628 A: L11001 (inductor of a regulator), over 1 pads
+    switching node Net-(U11001-SW): 0.628 A from U11001 (1 pads) to L11001 (1 pads)
     draws 0.628 A: RS12002 (series element to +5V), over 1 pads
   +5V_SOM, 1.854 A in all
     feeds 1.854 A: L13003 (inductor of a regulator), over 1 pads
+    switching node Net-(U13004-SW): 1.854 A from U13004 (1 pads) to L13003 (1 pads)
     draws 0.004 A: sheet power_som, shared equally by 3 pads of 3 parts
     draws 1.850 A: sheet som_j1, shared equally by 14 pads of 1 parts
+    reconciled feeder quantization drift: 1.854 A -> 1.854 A
   +VIN_SYS, 1.697 A in all
     draws 0.453 A: U11001 (regulator input), over 2 pads
     draws 1.244 A: U13004 (regulator input), over 3 pads
     feeds 1.697 A: RS12001 (series element from +VIN), over 1 pads
+    reconciled feeder quantization drift: 1.697 A -> 1.697 A
   +VIN, 1.697 A in all
     draws 1.697 A: RS12001 (series element to +VIN_SYS), over 1 pads
     feeds 1.697 A: Q21001 (series element from +VIN_PD), over 1 pads
     feeds 1.697 A: Q21002 (series element from +VPRE), over 1 pads
   +VPRE, 1.704 A in all
     feeds 1.704 A: L21001 (inductor of a regulator), over 1 pads
+    switching node Net-(U21002-SW): 1.704 A from U21002 (1 pads) to L21001 (1 pads)
     draws 1.697 A: Q21002 (series element to +VIN), over 1 pads
     draws 0.007 A: sheet vbat_supply, shared equally by 5 pads of 4 parts
+    reconciled feeder quantization drift: 1.704 A -> 1.704 A
   +VBAT_SW, 1.825 A in all
     feeds 1.825 A: U21001 (regulator output), over 3 pads
     draws 1.825 A: U21002 (regulator input), over 3 pads
+    reconciled feeder quantization drift: 1.825 A -> 1.825 A
   +VBAT_D, 1.825 A in all
     draws 1.825 A: U21001 (regulator input), over 4 pads
     feeds 1.825 A: D21002 (series element from +VESC_F), over 1 pads
@@ -1456,6 +1519,7 @@ RAIL PIN CURRENTS, from the power tree (312 pins)
     feeds 5.003 A: RS6001 (series element from +VESC_P), over 1 pads
     draws 5.000 A: J6002, the part the draw on sheet esc_power_and_control names, over 1 pads
     draws 0.003 A: sheet esc_power_and_control, shared equally by 5 pads of 5 parts
+    reconciled feeder quantization drift: 5.003 A -> 5.003 A
   +VESC_P, 5.003 A in all
     feeds 5.003 A: Q6002 (series element from +VESC_MID), over 1 pads
     draws 5.003 A: RS6001 (series element to +VESC), over 1 pads
@@ -1488,6 +1552,7 @@ RAIL PIN CURRENTS, from the power tree (312 pins)
     returns 0.000 A: U2001, over 1 pads
     returns 0.000 A: U2002, over 1 pads
     returns 0.000 A: U2003, over 1 pads
+    returns 0.000 A: U21001, over 4 pads
     returns 0.121 A: U21002, over 3 pads
     returns 0.003 A: U21004, over 1 pads
     returns 0.080 A: U3001, over 2 pads
@@ -1516,39 +1581,685 @@ RAIL PIN CURRENTS, from the power tree (312 pins)
     U12001.1 senses +3V3 at RS12003.2
     U12002.12 senses +1V8_REG at RS12004.1
     U12002.11 senses +1V8 at RS12004.2
-    U21003.3 senses +VIN_PD at Q21001.2
     U21003.6 senses +VIN_PD at Q21001.2
     U21003.4 senses +VIN at Q21001.3
-    U21004.3 senses +VPRE at Q21002.2
     U21004.6 senses +VPRE at Q21002.2
     U21004.4 senses +VIN at Q21002.3
 
 pcb: PASS — 388 footprints; deferred: 
 placement_requirements: PASS — NOT APPLICABLE: motor_carrier lists no owned group (board.json owned_groups is empty), so it has no reviewed ownership declaration to check. No qualitative placement approval implied.
 pcb_drc: PASS — 0 non-unrouted errors; 499 unrouted (expected); 
-routing: PASS — not asked for in this run
-ratsnest: PASS — LAW-5 RATSNEST GATE: PASS (board 88 x 131.75 mm)
+route_ready: PASS — ROUTE READY verdict reached when the power plan accepted this exact board text, with this project and route setup; the board was not judged again
+ROUTE READY: what can be known of the planned, unrouted board before it is routed; A and B fail the board, C and D are figures
+A. differential pairs whose two pins in a row of crowded pins are not neighbours: 0, of which 0 fail the board, being in different rows or with more than 1 pin between them, so the pair cannot leave the part coupled
+B. pin groups the router must join that have no way out at the narrowest track to another pad of their net (or, on a plane net, to a via to the plane), searched with no lane closed once the exit stubs and coupled pairs are laid, as the router has them before it lays any other net: 0 of 1140 searched in 11.1 s
+  pin groups with a way out only across the exit lane the router keeps in front of another pin's stub until that pin is routed (lanes of coupled pairs open), reported and not failed: 0
+  not settled within the search budget either way: 0
+C. pairs coupled by the pairs stage alone: 11 of 12 in 56.4 s; global plan overuse left 466.1 track widths and via sites; most crowded cells: F.Cu at 116.4, 119.8 (5.8 over), B.Cu at 127.2, 76.5 (5.1 over), B.Cu at 128.4, 76.5 (5.1 over), F.Cu at 139.2, 115.0 (4.8 over), F.Cu at 140.4, 117.3 (4.8 over), B.Cu at 102.0, 129.3 (4.8 over), F.Cu at 135.6, 70.5 (4.5 over), B.Cu at 109.2, 63.4 (4.5 over), B.Cu at 138.0, 81.3 (4.5 over), B.Cu at 147.6, 85.0 (4.5 over), F.Cu at 140.4, 129.3 (4.2 over), B.Cu at 117.6, 144.9 (4.2 over)
+D. nets off their plane with stated current: each branch of the shortest tree between their current-carrying pins, times the track the current through that branch needs on outer copper (IPC-2221; the current through a branch is the sum of the pin currents on one side of it), against the 12836.250 mm2 of the board's bounding box: 7 nets, 13.041 mm2 in all, 0.10 % of the board
+  Net-(U13004-SW): 1.854 A, 0.704 mm widest track, 7.106 mm between 2 pins, 5.002 mm2 charged branch by branch, 0.04 % of the board
+  Net-(U21002-SW): 1.704 A, 0.627 mm widest track, 5.876 mm between 2 pins, 3.682 mm2 charged branch by branch, 0.03 % of the board
+  Net-(U11001-SW): 1.500 A, 0.525 mm widest track, 3.950 mm between 2 pins, 2.076 mm2 charged branch by branch, 0.02 % of the board
+  Net-(U11002-SW): 1.500 A, 0.525 mm widest track, 3.950 mm between 2 pins, 2.076 mm2 charged branch by branch, 0.02 % of the board
+  +5V_FAN: 0.200 A, 0.033 mm widest track, 5.998 mm between 2 pins, 0.196 mm2 charged branch by branch, 0.00 % of the board
+  +1V8: 0.006 A, 0.000 mm widest track, 40.111 mm between 3 pins, 0.009 mm2 charged branch by branch, 0.00 % of the board
+  +1V8_REG: 0.006 A, 0.000 mm widest track, 5.596 mm between 2 pins, 0.001 mm2 charged branch by branch, 0.00 % of the board
+ROUTE READY: PASS
+
+routing: PASS — ROUTING: COMPLETE; KiCad on the routed board with its pours filled: 0 errors, 0 unconnected
+route: 8 copper layers (4 planes), 381 nets in 6 classes, 388 footprints, 1732 pads, 635 tracks and 111 vias already on the board, 4 keep-outs
+  approximated: J10001.A1B12 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J10001.B1A12 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J10001.B4A9 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J10001.A4B9 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J20001.A1B12 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J20001.B1A12 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J20001.B4A9 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: J20001.A4B9 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: Q6001.3 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: Q6001.2 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: Q6002.3 (custom pad inscribed rectangle with non-polygon primitives guarded)
+  approximated: Q6002.2 (custom pad inscribed rectangle with non-polygon primitives guarded)
+ROUTE: 345 exit stubs laid at crowded pins first, 104 of them turned inward to a via under the part, 77 given a via at their outer end
+  crowded pins whose straight way out is shut by a fixed item: 6
+    U12001.16 (track U12001.15)
+    U6001.6 (track U6001.9)
+    U6001.7 (track U6001.9)
+    U6001.8 (track U6001.9)
+    U6002.16 (track U6002.15)
+    U6002.18 (track U6002.15)
+RESUMED: 1264 items of copper already on the board kept as the routed copper of 41 nets; the copper of 0 nets lifted and laid again:
+1005 of 1005 connections made (996 before any net was pulled out, 11 nets pulled out and routed again over 1 rounds); 7990 mm of track, 1030 vias; 68663412 lattice points opened
+  open nets at the start of each round: 9
+  pins between the two pads of a pair given their via before the pair was laid: 4
+  pins whose last way out an exit stub, a pair, its return vias or the via of a pin between its pads would have shut, that way held open while the copper was laid again elsewhere: 0 (5166160 lattice points opened looking for the ways out, not counted above)
+  layer changes of coupled pairs given a return via on each side: 15
+  layer changes of single-ended bound signals stitched with return vias: 8
+  layer changes of general signals stitched with return vias: 134
+GLOBAL PLAN: 214 nets (937 connections) planned on a grid of 88 x 102 cells of 1.2 mm over 4 signal layers, each cell side measured for the tracks it still carries and each cell for the vias it still takes; 49 rounds of negotiation, round 41 kept
+  overuse after each round, in track widths and via sites (a pin's way out of its own cell is not counted against the cell): 3221.4 1524.0 1219.6 991.0 851.9 730.2 693.1 636.5 631.6 601.9 624.0 560.5 609.2 585.9 624.0 619.5 577.9 586.9 604.1 538.4 525.8 544.5 598.8 550.0 524.9 550.9 582.6 605.5 581.6 502.4 554.4 555.6 549.2 560.6 493.9 492.2 475.1 512.6 513.5 474.2 466.1 485.6 552.4 529.5 555.1 486.2 535.1 568.4 484.9
+  planned 7263.4 mm of track and 624 vias
+  STILL OVERUSED in 292 cells; the most crowded: F.Cu at 116.4, 119.8 (5.8 over), B.Cu at 127.2, 76.5 (5.1 over), B.Cu at 128.4, 76.5 (5.1 over), F.Cu at 139.2, 115.0 (4.8 over), F.Cu at 140.4, 117.3 (4.8 over), B.Cu at 102.0, 129.3 (4.8 over), F.Cu at 135.6, 70.5 (4.5 over), B.Cu at 109.2, 63.4 (4.5 over), B.Cu at 138.0, 81.3 (4.5 over), B.Cu at 147.6, 85.0 (4.5 over), F.Cu at 140.4, 129.3 (4.2 over), B.Cu at 117.6, 144.9 (4.2 over)
+  differential pairs: 11 of 12 routed as coupled pairs, 402 mm coupled and 87 mm of breakout, laid in 2 orders
+    routed as two single tracks: /pd_input/PD_USB_DP_CONN: no way from U10002.3 (uncoupled breakout detour exceeds limit), its end of the coupled run
+  track lengths of each coupled pair, the least equal first (exit stubs counted, vias not):
+    /usb_uart_connector/USB_UART_DP_CONN 19.62 mm, /usb_uart_connector/USB_UART_DM_CONN 20.67 mm, apart by 1.05 mm after 2 bumps on the shorter track (was 1.90 mm)
+    ETH_LINE_MDI_0_P 56.57 mm, ETH_LINE_MDI_0_N 57.57 mm, apart by 1.00 mm after 20 bumps on the shorter track (was 5.74 mm)
+    ETH_LINE_MDI_2_N 34.04 mm, ETH_LINE_MDI_2_P 34.43 mm, apart by 0.39 mm after 15 bumps on the shorter track (was 2.85 mm)
+    ETH_LINE_MDI_3_P 27.57 mm, ETH_LINE_MDI_3_N 27.28 mm, apart by 0.29 mm after 11 bumps on the shorter track (was 1.55 mm)
+    STM32_USB_D_N 42.34 mm, STM32_USB_D_P 42.59 mm, apart by 0.25 mm after 3 bumps on the shorter track (was 0.61 mm)
+    ETH_PHY_MDI0_P 59.95 mm, ETH_PHY_MDI0_N 60.20 mm, apart by 0.25 mm after 22 bumps on the shorter track (was 3.79 mm)
+    ETH_LINE_MDI_1_N 45.19 mm, ETH_LINE_MDI_1_P 45.43 mm, apart by 0.24 mm after 12 bumps on the shorter track (was 1.78 mm)
+    ETH_PHY_MDI1_P 54.42 mm, ETH_PHY_MDI1_N 54.18 mm, apart by 0.24 mm
+    USB_UART_DM 18.72 mm, USB_UART_DP 18.93 mm, apart by 0.21 mm
+    ETH_PHY_MDI2_P 52.02 mm, ETH_PHY_MDI2_N 51.89 mm, apart by 0.13 mm
+    ETH_PHY_MDI3_P 51.61 mm, ETH_PHY_MDI3_N 51.56 mm, apart by 0.04 mm
+  bus length matching: 1 of 3 groups within tolerance, 14 meander waves adding 36.59 mm
+    PAIR_BUS:Gigabit Ethernet (MDI, line-side) (4 members): skew 29.65 mm (limit 1.27 mm); OVER tolerance
+    PAIR_BUS:Gigabit Ethernet (MDI, PHY-side) (4 members): skew 5.77 mm (limit 1.27 mm) after 6 meander waves (was 8.49 mm); OVER tolerance
+    BUS:SDIO (6 members): skew 0.25 mm (limit 2.50 mm) after 8 meander waves (was 5.08 mm)
+  nets made shorter or given fewer vias when routed again alone: 122, saving the equal of 136 mm
+  nets with a neck narrower than their class width: 11
+SETUP PART exit stubs: 12.651478 s, 0 lattice points
+SETUP PART pairs: 30.886004 s, 9325646 lattice points
+SETUP PART global plan: 19.937567 s, 0 lattice points
+SETUP PART sense tracks: 0.001024 s, 0 lattice points
+STAGE setup, stubs, pairs, global plan and sense tracks: 63.476075 s, 128 connections joined in it, 128 joined after it
+STAGE first pass: 121.565720 s, 868 connections joined in it, 996 joined after it
+STAGE negotiation rounds: 14.592240 s, 9 connections joined in it, 1005 joined after it
+STAGE tidy: 213.037197 s, 0 connections joined in it, 1005 joined after it
+STAGE bus match: 7.088417 s, 0 connections joined in it, 1005 joined after it
+ROUTE CHECK: PASS (9586 copper items, 381 nets joined)
+  shorts: 0
+  clearance: 0
+  holes: 0
+  board edge: 0
+  keep-outs: 0
+  open nets: 0
+  stray copper: 0
+  tracks that cross a split in their reference plane: 0
+  pins whose copper is too little for their current: 0
+  sense pins not taken to the pad they sense at: 0
+  pours too narrow for the current they carry, or not measured: 0
+  vias standing in a pad of their own net, which the fabricator fills and caps: 256
+    via at 158.790000,96.595000 on +3V3_SC in SW1001.6
+    via at 158.790000,95.325000 on +3V3_SC in SW1001.7
+    via at 158.790000,94.055000 on +3V3_SC in SW1001.8
+    via at 158.790000,97.865000 on +3V3_SC in SW1001.5
+    via at 97.261000,50.702200 on +3V3 in J9001.4
+    via at 102.205000,109.089900 on +3V3 in U3001.5
+    via at 91.830000,124.490000 on +3V3 in U6005.14
+    via at 72.405000,118.980000 on +5V in SW6001.7
+    via at 100.935000,103.890100 on +5V in U3001.3
+    via at 112.539997,66.645100 on GND in U12001.17
+    via at 120.129997,65.995100 on GND in U12002.17
+    via at 121.129997,66.645100 on GND in U12002.17
+    via at 99.245893,57.006900 on GND in U9001.25
+    via at 100.945600,58.706107 on GND in U9001.25
+    via at 119.934128,83.884128 on GND in C13023.2
+    via planned track at 109.200000,150.150000 on +VESC_IN in F6001.1
+    via planned track at 85.000000,134.375000 on +VESC_P in Q6002.3
+    via planned track at 85.750000,134.375000 on +VESC_P in Q6002.3
+    via planned track at 86.500000,134.375000 on +VESC_P in Q6002.3
+    via planned track at 85.000000,135.125000 on +VESC_P in Q6002.3
+    via planned track at 85.750000,135.125000 on +VESC_P in Q6002.3
+    via planned track at 86.500000,135.125000 on +VESC_P in Q6002.3
+    via planned track at 147.000000,102.750000 on +VIN in C21018.1
+    via at 122.641300,44.998200 on +VBUS_IN in D10001.1
+    via at 122.100000,44.450000 on +VBUS_IN in D10001.1
+    via at 122.000000,45.450000 on +VBUS_IN in D10001.1
+    via at 113.241150,44.998300 on +VBUS_IN in J10001.B4A9
+    via at 118.041250,44.998150 on +VBUS_IN in J10001.A4B9
+    via at 128.478800,74.840000 on +VIN_SYS in RS12001.2
+    via at 150.700000,109.400000 on +VPRE in Q21002.2
+    via at 107.740000,107.300000 on +VBAT_D in D21002.1
+    via at 107.200000,107.850000 on +VBAT_D in D21002.1
+    via at 107.200000,106.750000 on +VBAT_D in D21002.1
+    via at 124.730400,67.685000 on GND in C11012.2
+    via at 120.285900,60.946400 on +VBUS_IN in C10001.1
+    via at 117.750000,63.000000 on +VBUS_IN in TP10001.1
+    via at 139.725100,74.115000 on +VIN_SYS in C11001.1
+    via at 142.030200,74.835000 on +VIN_SYS in C11002.1
+    via at 127.995000,71.090000 on +VIN_SYS in C11003.1
+    via at 132.950000,74.115000 on +VIN_SYS in C11025.1
+    via at 124.100000,85.250000 on +VIN_SYS in C13025.1
+    via at 157.000000,113.800000 on +VPRE in C21010.1
+    via at 157.000000,112.200000 on +VPRE in C21011.1
+    via at 138.600000,119.925000 on +VPRE in C21012.1
+    via at 148.925000,100.350900 on +VPRE in C21017.2
+    via at 139.100000,115.325000 on +VPRE in R21006.1
+    via at 141.600000,121.225000 on +VPRE in R21008.1
+    via at 143.125000,112.650000 on +VBAT_SW in C21004.1
+    via at 143.625000,115.150000 on +VBAT_SW in C21006.1
+    via at 144.589900,144.200000 on +VBAT_SW in C21014.1
+    via at 137.750000,122.000000 on +VBAT_SW in TP21001.1
+    via at 81.800000,153.650000 on +VESC in C6003.1
+    via at 116.379800,143.750000 on +VESC in C6004.1
+    via at 97.904900,150.000000 on +VESC in C6005.1
+    via at 95.000000,149.610700 on +VESC in D6005.1
+    via at 104.700000,148.750000 on +VESC in TP6002.1
+    via at 138.000000,86.700000 on +5V_SOM in C13018.1
+    via at 137.550000,83.000000 on +5V_SOM in C13019.1
+    via at 96.900000,89.300000 on +5V_SOM in C15001.1
+    via at 97.350000,84.500000 on +5V_SOM in C15002.1
+    via at 137.800000,131.750000 on +VBAT_D in C21002.1
+    via at 151.967500,129.210000 on +VBAT_D in R21012.1
+    via at 111.000000,107.250000 on +VBAT_D in TP21004.1
+    via at 109.600000,66.350000 on +3V3_SC in C12003.1
+    via at 109.350000,82.395000 on +3V3_SC in C15013.1
+    via at 100.100000,82.350000 on +3V3_SC in C15014.1
+    via at 105.920000,83.895000 on +3V3_SC in C15015.1
+    via at 104.880000,83.895000 on +3V3_SC in C15016.1
+    via at 107.920000,83.895000 on +3V3_SC in C15017.1
+    via at 105.170000,82.895000 on +3V3_SC in C15018.1
+    via at 116.507500,94.700000 on +3V3_SC in C2003.1
+    via at 113.730000,130.639900 on +3V3_SC in C6002.1
+    via at 111.180000,72.910000 on +3V3_SC in R4003.1
+    via at 109.900000,102.750000 on +3V3_SC in TP1007.1
+    via at 143.930800,81.112500 on +3V3_SC in U2002.5
+    via at 116.737500,93.450000 on +3V3_SC in U2003.5
+    via at 116.200000,118.500000 on +3V3 in C15007.1
+    via at 101.050000,117.500000 on +3V3 in C15008.1
+    via at 100.770000,119.000000 on +3V3 in C15011.1
+    via at 116.230000,125.000000 on +3V3 in C15012.1
+    via at 71.010100,59.760000 on +3V3 in C19001.1
+    via at 69.760100,59.805000 on +3V3 in C19002.1
+    via at 74.510100,64.050100 on +3V3 in C19003.1
+    via at 75.530000,64.030100 on +3V3 in C19004.1
+    via at 101.725000,110.839900 on +3V3 in C3002.1
+    via at 90.060000,123.990000 on +3V3 in C6015.1
+    via at 105.420000,125.632500 on +3V3 in C6017.1
+    via at 116.033750,135.200000 on +3V3 in C6018.1
+    via at 99.465500,53.966500 on +3V3 in C9002.1
+    via at 96.261000,53.502200 on +3V3 in C9003.1
+    via at 104.872700,66.245100 on +3V3 in RS12003.2
+    via at 112.300000,104.350000 on +3V3 in TP11002.1
+    via at 103.220000,127.637500 on +3V3 in U6007.2
+    via at 104.170000,125.362500 on +3V3 in U6007.5
+    via at 113.988750,133.000000 on +3V3 in U6008.2
+    via at 116.263750,133.950000 on +3V3 in U6008.5
+    via at 143.110000,86.340000 on +5V in C11008.1
+    via at 153.260500,87.170000 on +5V in C11029.1
+    via at 155.430400,86.340000 on +5V in C11030.1
+    via at 105.690000,57.621300 on +5V in C22001.1
+    via at 101.165000,102.140100 on +5V in C3001.1
+    via at 138.855100,150.951000 on +5V in C6012.1
+    via at 121.981300,123.640000 on +5V in C6013.1
+    via at 100.042500,146.230000 on +5V in D6007.5
+    via at 104.500000,102.500000 on +5V in TP11001.1
+    via at 118.735900,60.946400 on GND in C10001.2
+    via at 119.035900,49.950000 on GND in C10002.2
+    via at 127.700000,57.350000 on GND in C10003.2
+    via at 117.141200,51.127300 on GND in C10004.2
+    via at 139.725100,72.565000 on GND in C11001.2
+    via at 142.030200,71.885000 on GND in C11002.2
+    via at 130.945000,71.090000 on GND in C11003.2
+    via at 132.430100,58.580000 on GND in C11005.2
+    via at 136.330100,58.580000 on GND in C11006.2
+    via at 146.800300,85.790000 on GND in C11007.2
+    via at 151.980100,72.080000 on GND in C11010.2
+    via at 148.080100,72.080000 on GND in C11011.2
+    via at 126.230400,61.397500 on GND in C11013.2
+    via at 136.305100,78.135000 on GND in C11024.2
+    via at 132.950000,72.565000 on GND in C11025.2
+    via at 140.230100,58.580000 on GND in C11026.2
+    via at 133.130000,79.435000 on GND in C11028.2
+    via at 153.260500,86.210000 on GND in C11029.2
+    via at 157.330400,86.340000 on GND in C11030.2
+    via at 150.055100,91.635000 on GND in C11031.2
+    via at 155.255200,90.910000 on GND in C11032.2
+    via at 109.601500,68.025100 on GND in C12001.2
+    via at 121.500000,77.450000 on GND in C13014.2
+    via at 129.975000,77.250000 on GND in C13016.2
+    via at 138.000000,84.800000 on GND in C13018.2
+    via at 139.450000,83.000000 on GND in C13019.2
+    via at 119.500000,79.225000 on GND in C13022.2
+    via at 125.775000,85.250000 on GND in C13025.2
+    via at 96.900000,91.200000 on GND in C15001.2
+    via at 95.450000,84.500000 on GND in C15002.2
+    via at 98.400000,89.980000 on GND in C15006.2
+    via at 114.300000,118.500000 on GND in C15007.2
+    via at 102.950000,117.500000 on GND in C15008.2
+    via at 123.500000,97.730000 on GND in C15009.2
+    via at 129.500000,111.270000 on GND in C15010.2
+    via at 101.730000,119.000000 on GND in C15011.2
+    via at 115.270000,125.000000 on GND in C15012.2
+    via at 107.450000,82.395000 on GND in C15013.2
+    via at 98.200000,82.395000 on GND in C15014.2
+    via at 106.880000,83.895000 on GND in C15015.2
+    via at 103.920000,83.895000 on GND in C15016.2
+    via at 108.880000,83.895000 on GND in C15017.2
+    via at 106.130000,82.895000 on GND in C15018.2
+    via at 71.010100,58.800000 on GND in C19001.2
+    via at 69.760100,58.255000 on GND in C19002.2
+    via at 74.510100,65.010100 on GND in C19003.2
+    via at 81.235900,46.998200 on GND in C20001.2
+    via at 117.467500,94.700000 on GND in C2003.2
+    via at 140.851800,138.075100 on GND in C21001.2
+    via at 143.125000,124.400000 on GND in C21003.2
+    via at 146.075000,112.650000 on GND in C21004.2
+    via at 142.075000,115.150000 on GND in C21006.2
+    via at 140.400000,114.850000 on GND in C21007.2
+    via at 139.825000,113.400000 on GND in C21008.2
+    via at 157.000000,115.700000 on GND in C21010.2
+    via at 157.000000,110.300000 on GND in C21011.2
+    via at 149.350000,121.175000 on GND in C21013.2
+    via at 156.190100,144.200000 on GND in C21014.2
+    via at 134.465000,104.202500 on GND in C21020.2
+    via at 101.700000,61.750000 on GND in C22002.2
+    via at 100.205000,102.140100 on GND in C3001.2
+    via at 102.685000,110.839900 on GND in C3002.2
+    via at 114.690000,130.639900 on GND in C6002.2
+    via at 102.254900,149.480000 on GND in C6010.2
+    via at 138.855100,149.991000 on GND in C6012.2
+    via at 123.531300,123.640000 on GND in C6013.2
+    via at 119.496300,124.365000 on GND in C6014.2
+    via at 89.100000,123.990000 on GND in C6015.2
+    via at 136.950000,124.120000 on GND in C6016.2
+    via at 105.420000,126.592500 on GND in C6017.2
+    via at 116.993750,135.200000 on GND in C6018.2
+    via at 86.435000,78.225000 on GND in C7005.2
+    via at 96.425900,59.485500 on GND in C9001.2
+    via at 98.505500,53.966500 on GND in C9002.2
+    via at 96.261000,55.402200 on GND in C9003.2
+    via at 94.340900,56.812200 on GND in C9004.2
+    via at 126.316300,44.423200 on GND in D10001.2
+    via at 127.566300,44.423200 on GND in D10001.2
+    via at 126.316300,45.573200 on GND in D10001.2
+    via at 127.566300,45.573200 on GND in D10001.2
+    via at 126.941300,44.998200 on GND in D10001.2
+    via at 145.142500,127.460000 on GND in D21003.2
+    via at 107.909900,60.705000 on GND in J22001.6
+    via at 113.110100,60.705000 on GND in J22001.5
+    via at 142.900000,97.350000 on GND in J4002.9
+    via at 140.400000,97.935100 on GND in J4002.5
+    via at 139.100000,98.550000 on GND in J4002.3
+    via at 99.460900,50.702200 on GND in J9001.6
+    via at 103.960900,49.851800 on GND in J9001.10
+    via at 89.280900,49.851800 on GND in J9001.13
+    via at 88.440900,40.150000 on GND in J9001.12
+    via at 103.960900,40.150000 on GND in J9001.11
+    via at 117.867900,72.660000 on GND in Q11001.2
+    via at 118.350000,58.067500 on GND in Q22001.2
+    via at 126.691850,60.419774 on GND in R10004.2
+    via at 125.711100,48.875000 on GND in R10005.2
+    via at 141.105000,77.685100 on GND in R11010.2
+    via at 145.255200,88.685100 on GND in R11014.2
+    via at 118.000000,79.175000 on GND in R13015.2
+    via at 123.825000,76.000000 on GND in R13018.2
+    via at 68.722599,62.072597 on GND in R19003.2
+    via at 81.135800,48.498200 on GND in R20001.2
+    via at 73.060800,51.323200 on GND in R20002.2
+    via at 137.728426,138.241849 on GND in R21003.2
+    via at 146.800000,139.035000 on GND in R21004.2
+    via at 137.550000,114.485000 on GND in R21011.2
+    via at 125.321300,128.540000 on GND in R6018.2
+    via at 120.793900,143.439002 on GND in RT6001.2
+    via at 119.065900,145.188998 on GND in RT6001.2
+    via at 120.793900,145.188998 on GND in RT6001.2
+    via at 109.700000,76.450000 on GND in SW4001.6
+    via at 109.400000,75.250000 on GND in SW4001.7
+    via at 134.880000,72.760000 on GND in U11001.11
+    via at 137.780200,72.760000 on GND in U11001.9
+    via at 151.480200,86.260000 on GND in U11002.11
+    via at 148.580000,86.260000 on GND in U11002.9
+    via at 113.320000,66.320000 on GND in U12001.17
+    via at 120.900000,65.850000 on GND in U12002.17
+    via at 125.075100,82.200100 on GND in U13004.11
+    via at 73.572601,59.605301 on GND in U19001.25
+    via at 74.922599,59.605301 on GND in U19001.25
+    via at 73.572601,60.955299 on GND in U19001.25
+    via at 74.922599,60.955299 on GND in U19001.25
+    via at 142.030800,83.387500 on GND in U2002.3
+    via at 114.462500,91.550000 on GND in U2003.3
+    via at 146.675100,117.199900 on GND in U21002.11
+    via at 146.675100,120.100100 on GND in U21002.9
+    via at 98.395000,109.089900 on GND in U3001.8
+    via at 99.665000,103.890100 on GND in U3001.2
+    via at 91.830000,129.570000 on GND in U6005.10
+    via at 97.068000,132.110000 on GND in U6005.7
+    via at 97.068000,128.300000 on GND in U6005.4
+    via at 97.068000,124.490000 on GND in U6005.1
+    via at 135.200000,120.020000 on GND in U6006.10
+    via at 135.200000,123.830000 on GND in U6006.13
+    via at 129.962000,117.480000 on GND in U6006.7
+    via at 129.962000,121.290000 on GND in U6006.4
+    via at 129.962000,125.100000 on GND in U6006.1
+    via at 102.270000,127.637500 on GND in U6007.3
+    via at 113.988750,132.050000 on GND in U6008.3
+    via at 100.826399,57.126201 on GND in U9001.25
+    via at 99.576401,58.376199 on GND in U9001.25
+    via at 129.400000,66.950000 on +1V8 in RS12004.2
+    via at 71.800000,63.950000 on /uart_bridge/CP2102N_VBUS_SNS in R19002.2
+    via at 82.000000,75.150000 on /ethernet/MCT3 in C7003.1
+    via at 92.300000,71.950000 on /ethernet/MCT1 in C7001.1
+    via at 128.300000,132.150000 on /esc_power_and_control/PROT_VS in C6007.2
+    via at 141.400000,85.750000 on EN_3V3 in TP2002.1
+    via at 90.800000,76.350000 on /ethernet/BS_COMMON in R7001.2
+    via at 140.500000,152.050000 on Net-(D6009-A) in D6009.2
+    via at 106.800000,104.650000 on STM32_I2C2_SCL in TP1005.1
+  pair via asymmetry: 1
+    /pd_input/PD_USB_DN_CONN (2 vias) and /pd_input/PD_USB_DP_CONN (0 vias) have mismatched transition via counts
+
+MICROSCOPIC DFM AUDIT: FAIL
+  inspected: vias=1327 pads=1732 segments=6642
+  mask_dam_slivers=0 clean_vip=258 shallow_vip=0 pad_straddles=0
+  acute_angles=1 zero_len_segments=0 micro_stubs=1
+  silk_over_via=191 silk_over_pad=0 silk_over_edge=0 refdes_overlaps=0
+  hs_return_via_far=93 cap_gnd_via_far=1
+  annular_ring_fails=0 hole_to_hole_fails=0
+  ERRORS (193):
+    ERROR: acute copper angle (88.2 deg) on F.Cu net=/microsd/SD_CARD_D0 @103.900,55.850
+    ERROR: dangling micro-stub on In2.Cu net=+3V3_REG @113.125,78.500
+    ERROR: silk over via: gr_line hits via(STM32_USB_CC1) @103.700,83.050
+    ERROR: silk over via: gr_line hits via(GND) @130.130,101.100
+    ERROR: silk over via: gr_line hits via(/esc_power_and_control/ESC_SIG0) @98.200,126.250
+    ERROR: silk over via: gr_line hits via(+3V3) @78.400,98.750
+    ERROR: silk over via: C13015:fp_line hits via(+VIN) @128.250,78.750
+    ERROR: silk over via: C13016:fp_line hits via(+VIN) @128.250,78.000
+    ERROR: silk over via: C13019:fp_line hits via(ZYNQ_TMS) @138.600,82.450
+    ERROR: silk over via: C15013:fp_line hits via(SDIO_D0) @108.300,81.450
+    ERROR: silk over via: C21004:fp_line hits via(+3V3_SC) @144.200,110.950
+    ERROR: silk over via: C21014:fp_line hits via(Net-(U21001-ILIM)) @145.900,137.150
+    ERROR: silk over via: C21014:fp_line hits via(Net-(U21001-ILIM)) @145.900,137.150
+    ERROR: silk over via: C6004:fp_line hits via(+VESC_F) @117.650,137.250
+    ERROR: silk over via: C6004:fp_line hits via(ESC_PWM_IN6) @129.000,140.750
+    ERROR: silk over via: C6004:fp_line hits via(+VESC_F) @117.650,137.250
+    ERROR: silk over via: C7002:fp_line hits via(/ethernet/BS_COMMON) @89.200,76.650
+    ERROR: silk over via: C7004:fp_line hits via(ETH_LINE_MDI_1_N) @75.776,76.150
+    ERROR: silk over via: D11001:fp_circle hits via(STM32_I2C2_SDA) @112.800,75.350
+    ERROR: silk over via: D13004:fp_circle hits via(GND) @104.200,81.550
+    ERROR: silk over via: D21002:fp_line hits via(ESC_PWR_REQ) @105.700,109.650
+    ERROR: silk over via: D21003:fp_line hits via(GND) @149.300,126.850
+    ERROR: silk over via: D21003:fp_line hits via(/vbat_supply/LATCH_L) @147.600,128.650
+    ERROR: silk over via: D21003:fp_line hits via(/vbat_supply/LATCH_E) @148.200,126.450
+    ERROR: silk over via: D21004:fp_line hits via(/vbat_supply/LATCH_L) @152.900,127.450
+    ERROR: silk over via: D6001:fp_line hits via(+5V) @110.200,144.250
+    ERROR: silk over via: D6001:fp_line hits via(+VESC_P) @106.000,142.150
+    ERROR: silk over via: D6001:fp_line hits via(+VESC_P) @106.000,142.150
+    ERROR: silk over via: D6002:fp_line hits via(/esc_power_and_control/ESC_OUT1) @112.300,147.150
+    ERROR: silk over via: D6002:fp_line hits via(+VESC) @116.380,143.750
+    ERROR: silk over via: D6002:fp_line hits via(GND) @113.000,143.850
+    ERROR: silk over via: D6002:fp_line hits via(+VESC) @116.380,143.750
+    ERROR: silk over via: D6002:fp_line hits via(GND) @113.000,143.850
+    ERROR: silk over via: D6003:fp_line hits via(/esc_power_and_control/PROT_VS) @128.300,132.150
+    ERROR: silk over via: D6003:fp_line hits via(GND) @125.000,130.950
+    ERROR: silk over via: D6005:fp_line hits via(GND_MOTOR) @93.500,144.350
+    ERROR: silk over via: D6005:fp_line hits via(GND_MOTOR) @93.500,144.350
+    ERROR: silk over via: D6006:fp_line hits via(GND_MOTOR) @110.200,147.550
+    ERROR: silk over via: D6006:fp_line hits via(+5V) @110.200,144.250
+    ERROR: silk over via: D6006:fp_gfx hits via(GND_MOTOR) @110.200,147.550
+    ERROR: silk over via: D6007:fp_line hits via(/esc_power_and_control/ESC_OUT7) @101.300,147.350
+    ERROR: silk over via: D6007:fp_line hits via(/esc_power_and_control/ESC_OUT4) @101.400,144.350
+    ERROR: silk over via: D6008:fp_line hits via(GND_MOTOR) @79.200,143.650
+    ERROR: silk over via: D6008:fp_line hits via(+5V) @82.800,142.250
+    ERROR: silk over via: D6008:fp_gfx hits via(GND) @78.634,144.216
+    ERROR: silk over via: D6009:fp_line hits via(GND) @141.066,152.616
+    ERROR: silk over via: J14001:fp_line hits via(Net-(J14001-LED-R+)) @75.000,86.650
+    ERROR: silk over via: J17002:fp_line hits via(/esc_power_and_control/OE_BUF_N) @97.700,123.050
+    ERROR: silk over via: J17002:fp_line hits via(ESC_FB5) @119.100,121.750
+    ERROR: silk over via: J17002:fp_circle hits via(+3V3) @99.100,119.970
+    ERROR: silk over via: J18003:fp_line hits via(+3V3) @126.100,93.350
+    ERROR: silk over via: J22001:fp_line hits via(GND) @108.400,58.250
+    ERROR: silk over via: J22001:fp_circle hits via(GND) @108.400,58.250
+    ERROR: silk over via: J3001:fp_line hits via(GND_MOTOR) @60.100,109.550
+    ERROR: silk over via: J4002:fp_line hits via(Net-(D1001-K)) @147.000,97.850
+    ERROR: silk over via: J4002:fp_line hits via(+VIN) @134.250,98.750
+    ERROR: silk over via: J4002:fp_line hits via(+VIN) @134.250,98.750
+    ERROR: silk over via: J4002:fp_circle hits via(+VIN) @134.250,98.750
+    ERROR: silk over via: J6001:fp_gfx hits via(GND) @109.300,151.250
+    ERROR: silk over via: J6001:fp_gfx hits via(/esc_power_and_control/ESC_OUT5) @123.200,152.650
+    ERROR: silk over via: J6002:fp_line hits via(+VESC) @93.048,151.648
+    ERROR: silk over via: J6003:fp_rect hits via(/esc_power_and_control/ESC_OUT7) @94.600,141.350
+    ERROR: silk over via: J6003:fp_rect hits via(ESC_VBAT_SENSE) @106.000,132.950
+    ERROR: silk over via: J6003:fp_rect hits via(GND) @112.500,136.050
+    ERROR: silk over via: J6004:fp_line hits via(+5V) @82.800,142.250
+    ERROR: silk over via: J6004:fp_line hits via(+5V) @82.800,142.250
+    ERROR: silk over via: L11002:fp_circle hits via(GND) @145.600,83.450
+    ERROR: silk over via: L11002:fp_line hits via(ZYNQ_TMS) @146.200,75.350
+    ERROR: silk over via: L11002:fp_line hits via(GND) @145.600,83.450
+    ERROR: silk over via: L11002:fp_line hits via(ZYNQ_TMS) @146.200,75.350
+    ERROR: silk over via: L13003:fp_line hits via(+VIN) @128.750,82.000
+    ERROR: silk over via: Q11001:fp_line hits via(Net-(Q11001-G)) @116.900,73.450
+    ERROR: silk over via: Q11001:fp_gfx hits via(+VIN) @118.500,71.450
+    ERROR: silk over via: Q21001:fp_line hits via(+VIN_PD) @155.400,106.750
+    ERROR: silk over via: Q21002:fp_line hits via(+VPRE) @151.700,108.950
+    ERROR: silk over via: Q21002:fp_line hits via(+VPRE) @149.500,109.150
+    ERROR: silk over via: Q21003:fp_gfx hits via(GND) @149.300,126.850
+    ERROR: silk over via: Q21004:fp_line hits via(+3V3_SC) @132.900,106.550
+    ERROR: silk over via: Q21005:fp_gfx hits via(GND) @130.300,111.250
+    ERROR: silk over via: Q22001:fp_line hits via(FAN_PWM) @119.300,57.950
+    ERROR: silk over via: Q22001:fp_gfx hits via(FAN_PWM) @119.300,57.950
+    ERROR: silk over via: Q6001:fp_line hits via(ESC_PWR_EN) @73.700,121.450
+    ERROR: silk over via: Q6001:fp_line hits via(ESC_PWR_EN) @73.700,121.450
+    ERROR: silk over via: Q6001:fp_circle hits via(/esc_power_and_control/PROT_HGATE) @74.900,131.450
+    ERROR: silk over via: R11001:fp_line hits via(PMON_ALERT_N) @138.200,79.950
+    ERROR: silk over via: R11011:fp_line hits via(GND) @130.700,78.950
+    ERROR: silk over via: R11014:fp_line hits via(/power/RT_3V3) @144.500,88.850
+    ERROR: silk over via: R19002:fp_line hits via(GND) @71.380,63.006
+    ERROR: silk over via: R19003:fp_line hits via(/uart_bridge/CP2102N_VBUS_SNS) @69.600,62.250
+    ERROR: silk over via: R21001:fp_line hits via(+VBAT_D) @137.100,132.550
+    ERROR: silk over via: R21006:fp_line hits via(GND) @138.427,116.377
+    ERROR: silk over via: R4003:fp_line hits via(STM32_I2C2_SCL) @112.100,73.750
+    ERROR: silk over via: R6003:fp_line hits via(+VESC) @104.700,148.750
+    ERROR: silk over via: R6004:fp_line hits via(/esc_power_and_control/PROT_IMON) @136.100,128.950
+    ERROR: silk over via: R6005:fp_line hits via(GND) @129.651,129.501
+    ERROR: silk over via: R6007:fp_line hits via(/esc_power_and_control/PROT_HGATE) @133.400,128.650
+    ERROR: silk over via: R6015:fp_line hits via(+VESC_F) @135.000,137.950
+    ERROR: silk over via: R6016:fp_line hits via(Net-(U6002-OV)) @127.300,130.350
+    ERROR: silk over via: RN6001:fp_line hits via(GND) @137.986,158.907
+    ERROR: silk over via: RN6002:fp_line hits via(/esc_power_and_control/ESC_OUT6) @129.100,155.450
+    ERROR: silk over via: RN6002:fp_line hits via(/esc_power_and_control/ESC_OUT4) @132.500,155.450
+    ERROR: silk over via: RN6002:fp_line hits via(/esc_power_and_control/ESC_BIAS) @132.700,157.450
+    ERROR: silk over via: RS6001:fp_line hits via(+VESC) @92.518,151.118
+    ERROR: silk over via: RS6001:fp_line hits via(+VESC) @92.518,151.118
+    ERROR: silk over via: RT6001:fp_line hits via(GND) @119.900,151.050
+    ERROR: silk over via: SW1001:fp_line hits via(BU_DIP_3V3) @152.200,95.950
+    ERROR: silk over via: SW1001:fp_line hits via(BU_DIP_3V3) @152.200,95.950
+    ERROR: silk over via: SW1001:fp_line hits via(BU_DIP_3V3) @152.200,95.950
+    ERROR: silk over via: SW1001:fp_line hits via(BU_DIP_3V3) @152.200,95.950
+    ERROR: silk over via: SW4001:fp_circle hits via(SD_CARD_DETECT) @101.800,72.450
+    ERROR: silk over via: SW4001:fp_line hits via(SDIO_CMD) @105.600,78.350
+    ERROR: silk over via: SW4001:fp_line hits via(STM32_BOOT0) @103.100,77.050
+    ERROR: silk over via: SW4001:fp_line hits via(SDIO_CMD) @106.500,75.050
+    ERROR: silk over via: SW4001:fp_line hits via(SDIO_CMD) @106.500,75.050
+    ERROR: silk over via: SW4001:fp_line hits via(SDIO_CMD) @106.500,75.050
+    ERROR: silk over via: SW4001:fp_line hits via(SDIO_CMD) @106.500,75.050
+    ERROR: silk over via: SW4001:fp_line hits via(SDIO_CLK) @105.600,75.950
+    ERROR: silk over via: SW4001:fp_line hits via(SDIO_CLK) @105.600,75.950
+    ERROR: silk over via: SW4001:fp_line hits via(SDIO_CLK) @105.600,75.950
+    ERROR: silk over via: SW4001:fp_line hits via(+1V8) @102.600,73.150
+    ERROR: silk over via: SW4001:fp_line hits via(STM32_BOOT0) @103.100,77.050
+    ERROR: silk over via: SW4001:fp_line hits via(STM32_USB_CC2) @106.700,72.550
+    ERROR: silk over via: SW4001:fp_line hits via(+1V8) @102.600,73.150
+    ERROR: silk over via: SW4001:fp_line hits via(GND) @105.800,79.674
+    ERROR: silk over via: SW4001:fp_line hits via(GND) @105.000,77.450
+    ERROR: silk over via: SW4001:fp_line hits via(+1V8) @104.400,76.950
+    ERROR: silk over via: SW4001:fp_line hits via(+1V8) @104.400,76.950
+    ERROR: silk over via: SW4001:fp_line hits via(+1V8) @104.400,76.950
+    ERROR: silk over via: SW4001:fp_line hits via(+1V8) @104.400,76.950
+    ERROR: silk over via: SW4001:fp_line hits via(GND) @105.000,77.450
+    ERROR: silk over via: SW4001:fp_line hits via(GND) @105.000,77.450
+    ERROR: silk over via: SW4001:ON hits via(Net-(D11002-K)) @107.000,78.250
+    ERROR: silk over via: SW4001:ON hits via(SDIO_CMD) @106.500,75.050
+    ERROR: silk over via: SW4002:fp_line hits via(+5V_SOM) @135.050,91.250
+    ERROR: silk over via: SW6001:fp_line hits via(/can_bus/CAN_L) @74.700,112.150
+    ERROR: silk over via: SW6001:fp_line hits via(/can_bus/CAN_L) @74.700,112.150
+    ERROR: silk over via: SW6001:fp_line hits via(/can_bus/CAN_L) @74.700,112.150
+    ERROR: silk over via: SW6001:fp_line hits via(/esc_power_and_control/SERVO_SW_EN) @74.400,113.050
+    ERROR: silk over via: SW6001:fp_line hits via(/esc_power_and_control/SERVO_SW_EN) @74.400,113.050
+    ERROR: silk over via: T7001:fp_line hits via(ETH_PHY_MDI0_N) @90.934,58.216
+    ERROR: silk over via: T7001:fp_line hits via(ETH_PHY_MDI3_N) @90.934,66.016
+    ERROR: silk over via: T7001:fp_line hits via(ZYNQ_PS_UART0_TXD) @77.000,59.450
+    ERROR: silk over via: U10001:fp_line hits via(+VBUS_IN) @120.361,56.928
+    ERROR: silk over via: U10001:fp_line hits via(GND) @126.600,53.750
+    ERROR: silk over via: U10001:fp_circle hits via(+VBUS_IN) @120.361,56.928
+    ERROR: silk over via: U1001:fp_line hits via(GND) @137.975,103.537
+    ERROR: silk over via: U1001:fp_line hits via(+3V3_SC) @145.125,107.243
+    ERROR: silk over via: U1001:fp_gfx hits via(GND) @144.475,103.937
+    ERROR: silk over via: U11001:fp_circle hits via(Net-(C11027-Pad2)) @134.900,77.150
+    ERROR: silk over via: U11003:fp_line hits via(+VBUS_IN) @123.600,61.850
+    ERROR: silk over via: U11003:fp_line hits via(EN_1V8) @122.600,62.850
+    ERROR: silk over via: U11003:fp_gfx hits via(+3V3) @125.400,64.350
+    ERROR: silk over via: U12001:fp_line hits via(Net-(Q11001-D)) @115.700,64.750
+    ERROR: silk over via: U12001:fp_line hits via(+3V3_SC) @111.818,64.352
+    ERROR: silk over via: U12002:fp_line hits via(+3V3_SC) @119.400,64.150
+    ERROR: silk over via: U12002:fp_line hits via(+3V3_SC) @119.000,68.450
+    ERROR: silk over via: U12002:fp_line hits via(+3V3_SC) @118.500,67.850
+    ERROR: silk over via: U19001:fp_circle hits via(ZYNQ_PS_UART0_RXD) @76.100,62.450
+    ERROR: silk over via: U19001:fp_line hits via(ZYNQ_PS_UART0_CTS_N) @76.600,58.550
+    ERROR: silk over via: U19001:fp_line hits via(ZYNQ_PS_UART0_RTS_N) @76.000,57.950
+    ERROR: silk over via: U19001:fp_line hits via(ZYNQ_PS_UART0_RXD) @76.100,62.450
+    ERROR: silk over via: U19001:fp_line hits via(ZYNQ_PS_UART0_RXD) @76.100,62.450
+    ERROR: silk over via: U20001:fp_line hits via(USB_UART_VBUS) @77.400,49.350
+    ERROR: silk over via: U2001:fp_line hits via(+5V_SOM) @135.050,92.750
+    ERROR: silk over via: U2001:fp_line hits via(EN_5V0) @134.600,96.350
+    ERROR: silk over via: U2001:fp_gfx hits via(STM32_RAIL_EN_5V0) @136.600,92.250
+    ERROR: silk over via: U2002:fp_line hits via(EN_3V3) @141.800,82.150
+    ERROR: silk over via: U2003:fp_line hits via(GND) @115.900,90.650
+    ERROR: silk over via: U21001:fp_line hits via(+VBAT_D) @141.045,130.725
+    ERROR: silk over via: U21001:fp_circle hits via(+VBAT_D) @141.045,130.725
+    ERROR: silk over via: U22001:fp_line hits via(+5V) @104.800,57.350
+    ERROR: silk over via: U22001:fp_line hits via(+5V) @103.100,57.950
+    ERROR: silk over via: U6001:fp_circle hits via(ESC_FAULT_N) @118.400,126.850
+    ERROR: silk over via: U6001:fp_line hits via(STM32_I2C2_SDA) @117.700,126.550
+    ERROR: silk over via: U6001:fp_gfx hits via(ESC_FAULT_N) @116.100,127.550
+    ERROR: silk over via: U6001:fp_circle hits via(STM32_I2C2_SDA) @117.700,126.550
+    ERROR: silk over via: U6002:fp_circle hits via(ESC_PWM_IN5) @130.200,134.750
+    ERROR: silk over via: U6002:fp_line hits via(ESC_PWM_IN5) @130.200,134.750
+    ERROR: silk over via: U6002:fp_line hits via(ESC_PWR_FLT_N) @134.500,130.650
+    ERROR: silk over via: U6002:fp_line hits via(ESC_PWR_FLT_N) @134.500,130.650
+    ERROR: silk over via: U6002:fp_line hits via(Net-(U6002-ISCP)) @130.500,130.350
+    ERROR: silk over via: U6002:fp_line hits via(Net-(U6002-ISCP)) @130.500,130.350
+    ERROR: silk over via: U6003:fp_line hits via(+5V) @137.605,151.505
+    ERROR: silk over via: U6003:fp_line hits via(GND) @131.755,148.195
+    ERROR: silk over via: U6004:fp_line hits via(+5V) @121.300,124.550
+    ERROR: silk over via: U6004:fp_line hits via(ESC_PWM_IN3) @122.400,127.650
+    ERROR: silk over via: U6006:fp_circle hits via(/esc_power_and_control/ESC_SIG4) @132.000,124.550
+    ERROR: silk over via: U6006:fp_circle hits via(/esc_power_and_control/ESC_SIG4) @132.000,124.550
+    ERROR: silk over via: U6007:fp_line hits via(ESC_PWR_EN) @104.900,127.150
+    ERROR: silk over via: U6007:fp_gfx hits via(ESC_FB2) @105.000,128.050
+    ERROR: silk over via: U6008:fp_line hits via(GND) @116.200,131.050
+    ERROR: silk over via: U9001:fp_line hits via(GND) @97.866,59.484
+    ERROR: silk over via: U9001:fp_line hits via(GND) @97.866,59.484
+  WARNINGS (94):
+    WARN: signal layer-transition via(Net-(U6002-ILIM)) @135.380,131.715 nearest GND return=2.302mm > 2.000mm
+    WARN: signal layer-transition via(SDIO_CLK) @99.945,60.751 nearest GND return=2.020mm > 2.000mm
+    WARN: signal layer-transition via(/microsd/SD_CARD_CLK) @101.446,54.751 nearest GND return=2.455mm > 2.000mm
+    WARN: signal layer-transition via(ESC_IDLE_SEL) @115.900,119.765 nearest GND return=2.010mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FAULT_N) @141.225,105.837 nearest GND return=2.084mm > 2.000mm
+    WARN: signal layer-transition via(Net-(U6002-CS+)) @129.400,131.850 nearest GND return=2.362mm > 2.000mm
+    WARN: signal layer-transition via(/vbat_supply/OR_USB_GATE) @157.400,105.250 nearest GND return=3.225mm > 2.000mm
+    WARN: signal layer-transition via(/vbat_supply/OR_BAT_GATE) @149.700,105.450 nearest GND return=3.612mm > 2.000mm
+    WARN: signal layer-transition via(/vbat_supply/OR_BAT_GATE) @149.000,108.550 nearest GND return=2.600mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/MCT3) @83.000,73.950 nearest GND return=3.228mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/MCT3) @82.000,75.150 nearest GND return=2.333mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/MCT1) @90.800,71.950 nearest GND return=5.173mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/MCT1) @92.300,71.950 nearest GND return=5.207mm > 2.000mm
+    WARN: signal layer-transition via(Net-(J20001-CC2)) @73.800,48.250 nearest GND return=2.265mm > 2.000mm
+    WARN: signal layer-transition via(Net-(J20001-CC2)) @75.700,43.950 nearest GND return=2.922mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/PROT_VS) @128.300,132.150 nearest GND return=2.973mm > 2.000mm
+    WARN: signal layer-transition via(Net-(D11001-K)) @114.000,73.850 nearest GND return=2.843mm > 2.000mm
+    WARN: signal layer-transition via(/microsd/SD_CARD_D3) @95.300,51.850 nearest GND return=3.239mm > 2.000mm
+    WARN: signal layer-transition via(/microsd/SD_CARD_CLK) @97.100,51.850 nearest GND return=2.541mm > 2.000mm
+    WARN: signal layer-transition via(/microsd/SD_CARD_CMD) @102.100,55.150 nearest GND return=2.351mm > 2.000mm
+    WARN: signal layer-transition via(/microsd/SD_CARD_CMD) @96.100,51.850 nearest GND return=3.204mm > 2.000mm
+    WARN: signal layer-transition via(/microsd/SD_CARD_D2) @104.900,55.250 nearest GND return=3.202mm > 2.000mm
+    WARN: signal layer-transition via(STM32_GPIO5) @138.500,92.150 nearest GND return=2.341mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG5) @135.900,131.150 nearest GND return=2.460mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/TLM_CONN) @112.200,139.950 nearest GND return=2.309mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT6) @105.600,145.550 nearest GND return=2.417mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT6) @105.000,147.350 nearest GND return=2.062mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_CC1) @103.100,71.050 nearest GND return=2.702mm > 2.000mm
+    WARN: signal layer-transition via(STM32_USB_CC1) @113.900,56.150 nearest GND return=2.280mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_TMS) @136.600,82.450 nearest GND return=2.735mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_TMS) @146.200,75.350 nearest GND return=3.772mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_L) @71.800,132.650 nearest GND return=2.847mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_L) @74.700,112.150 nearest GND return=8.806mm > 2.000mm
+    WARN: signal layer-transition via(ESC_IMON) @126.000,124.550 nearest GND return=2.121mm > 2.000mm
+    WARN: signal layer-transition via(ESC_IMON) @122.300,114.250 nearest GND return=2.171mm > 2.000mm
+    WARN: signal layer-transition via(USB_UART_VBUS) @78.600,48.150 nearest GND return=2.435mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SDA) @105.300,104.450 nearest GND return=2.029mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/ETH_TCT) @81.000,53.350 nearest GND return=3.691mm > 2.000mm
+    WARN: signal layer-transition via(Net-(J14001-LED-R+)) @79.700,97.450 nearest GND return=6.096mm > 2.000mm
+    WARN: signal layer-transition via(Net-(J14001-LED-R+)) @75.000,86.650 nearest GND return=3.962mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FB7) @132.600,121.350 nearest GND return=2.639mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/BS_COMMON) @89.200,76.650 nearest GND return=3.182mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/BS_COMMON) @90.800,76.350 nearest GND return=4.751mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/BS_COMMON) @77.400,78.350 nearest GND return=2.349mm > 2.000mm
+    WARN: signal layer-transition via(BU_DIP_5V0) @149.800,95.750 nearest GND return=2.900mm > 2.000mm
+    WARN: signal layer-transition via(EN_5V0) @134.600,96.350 nearest GND return=2.110mm > 2.000mm
+    WARN: signal layer-transition via(BU_DIP_3V3) @152.200,95.950 nearest GND return=4.793mm > 2.000mm
+    WARN: signal layer-transition via(BU_DIP_3V3) @140.100,101.150 nearest GND return=2.686mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG4) @132.000,124.550 nearest GND return=2.111mm > 2.000mm
+    WARN: signal layer-transition via(VBAT_KILL) @147.800,125.450 nearest GND return=2.052mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN5) @133.000,145.150 nearest GND return=2.193mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN6) @126.700,121.850 nearest GND return=3.310mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN3) @122.400,127.650 nearest GND return=2.081mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN3) @130.900,146.250 nearest GND return=2.125mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT1) @110.600,142.750 nearest GND return=2.640mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT2) @110.700,143.650 nearest GND return=2.309mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT2) @117.000,145.550 nearest GND return=2.097mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN0) @122.200,126.750 nearest GND return=2.404mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN0) @136.200,145.550 nearest GND return=2.625mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT4) @117.800,148.250 nearest GND return=3.312mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_PS_UART0_TXD) @77.000,59.450 nearest GND return=2.083mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FAULT_N) @105.900,119.950 nearest GND return=2.136mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FAULT_N) @131.700,123.150 nearest GND return=2.546mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/PROT_HGATE) @74.900,131.450 nearest GND return=5.146mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_H) @70.800,132.650 nearest GND return=2.270mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_H) @64.900,104.350 nearest GND return=5.224mm > 2.000mm
+    WARN: signal layer-transition via(PD_FLT_N) @145.600,77.450 nearest GND return=4.501mm > 2.000mm
+    WARN: signal layer-transition via(PD_FLT_N) @145.600,73.150 nearest GND return=2.701mm > 2.000mm
+    WARN: signal layer-transition via(PD_FLT_N) @125.300,51.450 nearest GND return=2.602mm > 2.000mm
+    WARN: signal layer-transition via(SD_CARD_DETECT) @102.500,70.550 nearest GND return=2.823mm > 2.000mm
+    WARN: signal layer-transition via(SD_CARD_DETECT) @102.200,115.050 nearest GND return=2.562mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/SERVO_SW_EN) @83.700,115.850 nearest GND return=9.768mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/SERVO_SW_EN) @83.300,115.050 nearest GND return=10.657mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/SERVO_SW_EN) @75.300,112.650 nearest GND return=8.448mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/SERVO_SW_EN) @74.400,113.050 nearest GND return=7.868mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG3) @134.500,156.150 nearest GND return=2.247mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG3) @93.500,126.850 nearest GND return=3.106mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWR_REQ) @73.900,109.650 nearest GND return=6.843mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWR_REQ) @75.000,109.650 nearest GND return=6.420mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWR_REQ) @105.700,109.650 nearest GND return=3.241mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWR_EN) @135.000,135.050 nearest GND return=2.625mm > 2.000mm
+    WARN: signal layer-transition via(GND_MOTOR) @131.500,126.750 nearest GND return=2.256mm > 2.000mm
+    WARN: signal layer-transition via(GND_MOTOR) @129.100,127.150 nearest GND return=2.224mm > 2.000mm
+    WARN: signal layer-transition via(GND_MOTOR) @93.500,144.350 nearest GND return=4.031mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SCL) @112.100,73.750 nearest GND return=2.102mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SCL) @106.800,104.650 nearest GND return=2.652mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/PROT_IMON) @136.100,128.950 nearest GND return=2.500mm > 2.000mm
+    WARN: signal layer-transition via(STM32_GPIO8) @98.800,78.350 nearest GND return=2.285mm > 2.000mm
+    WARN: signal layer-transition via(BU_DIP_1V8) @149.700,96.950 nearest GND return=2.102mm > 2.000mm
+    WARN: signal layer-transition via(BU_DIP_1V8) @140.800,100.750 nearest GND return=2.780mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/PROT_DGATE) @94.300,128.250 nearest GND return=2.768mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG1) @134.900,154.150 nearest GND return=2.452mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG1) @115.100,137.650 nearest GND return=2.128mm > 2.000mm
+    WARN: decoupling cap C2001 (+3V3_SC) GND pad nearest GND return=3.135mm > 2.500mm
+
+ratsnest: PASS — LAW-5 RATSNEST GATE: PASS (board 105 x 122.25 mm)
   off-board parts: 0
   dispersed subsystems: 0 (threshold 9x)
-  cross-subsystem airwire: 4442.8 mm (advisory reference 5168 mm, OK; 222 edges; 4442.8/9224.3 mm = 48.2% of total)
+  cross-subsystem airwire: 3939.4 mm (advisory reference 5438 mm, OK; 228 edges; 3939.4/8510.2 mm = 46.3% of total)
   per-subsystem clusters (n, bbox mm, dispersion):
-    bringup_en             n=15  bbox_area=    1058 disp= 10.6
-    pd_input               n=14  bbox_area=    2258 disp=  8.7
-    board_control          n=22  bbox_area=    2254 disp=  8.1
-    power                  n=50  bbox_area=    3695 disp=  7.9
-    fan                    n=10  bbox_area=     576 disp=  5.7
-    esc_power_and_control  n=91  bbox_area=    9200 disp=  3.6
-    power_mon              n=10  bbox_area=     420 disp=  3.4
-    vbat_supply            n=59  bbox_area=    2598 disp=  3.3
-    debug_boot             n=11  bbox_area=    1237 disp=  3.3
-    can_bus                n=11  bbox_area=     700 disp=  3.0
-    power_som              n=20  bbox_area=     564 disp=  2.8
-    uart_bridge            n=10  bbox_area=     159 disp=  2.2
-    microsd                n=15  bbox_area=     724 disp=  1.9
-    ethernet               n=11  bbox_area=     525 disp=  1.5
-    usb_uart_connector     n=5   bbox_area=     183 disp=  1.4
-    rj45_connector         n=3   bbox_area=     360 disp=  1.0
-placement_mech: PASS — LAW-6 PLACEMENT (mechanical) GATE: PASS (board 88 x 131.75 mm)
+    uart_bridge            n=10  bbox_area=     937 disp= 15.5
+    bringup_en             n=15  bbox_area=     638 disp=  8.4
+    can_bus                n=11  bbox_area=    1644 disp=  7.4
+    pd_input               n=14  bbox_area=    1826 disp=  7.2
+    power                  n=50  bbox_area=    2911 disp=  6.8
+    debug_boot             n=11  bbox_area=    2138 disp=  6.3
+    board_control          n=22  bbox_area=    1148 disp=  5.3
+    fan                    n=10  bbox_area=     464 disp=  5.2
+    vbat_supply            n=59  bbox_area=    2860 disp=  3.8
+    power_som              n=20  bbox_area=     713 disp=  3.6
+    power_mon              n=10  bbox_area=     363 disp=  3.2
+    microsd                n=15  bbox_area=     847 disp=  2.3
+    esc_power_and_control  n=91  bbox_area=    4938 disp=  2.0
+    ethernet               n=11  bbox_area=     553 disp=  1.6
+    rj45_connector         n=3   bbox_area=     465 disp=  1.4
+    usb_uart_connector     n=5   bbox_area=     164 disp=  1.3
+placement_mech: PASS — LAW-6 PLACEMENT (mechanical) GATE: PASS (board 105 x 122.25 mm)
   SoM module-body core: (78.8,82.9)..(130.2,126.1) mm — bottom-passives-only, TOP keepout
   off-board connectors: 5 (0 mis-placed)
     OK  J10001    TYPE-C-31-M-12   edge=N rot=180 mouth->(0, -1) flush=-1.3mm
@@ -1575,102 +2286,102 @@ connector_model: PASS — LAW-6 CONNECTOR-MODEL ORIENTATION GATE: PASS
   non-zero model-Z (flipped opening): 0
   geometry-cross-checked (through-shell): 2 -> 0 conflict(s)
   reviewed geometry exceptions: 7
-connector_spacing: PASS — CONNECTOR OVERMOLD SPACING GATE: PASS (board 88 x 131.75 mm)
+connector_spacing: PASS — CONNECTOR OVERMOLD SPACING GATE: PASS (board 105 x 122.25 mm)
   same-edge overmold connector pairs: 45 (0 too tight)
-    OK  J10001    <-> J9001     envelope+access gap=  5.00mm along x (need >= 5mm)
-    OK  J14001    <-> J3001     envelope+access gap=  5.07mm along y (need >= 5mm)
-    OK  J20001    <-> J9001     envelope+access gap=  5.14mm along x (need >= 5mm)
-    OK  J3002     <-> J6004     envelope+access gap=  5.20mm along y (need >= 5mm)
-    OK  J14001    <-> J20001    envelope+access gap=  5.24mm along y (need >= 5mm)
-    OK  J6001     <-> J6002     envelope+access gap=  5.25mm along x (need >= 5mm)
-    OK  J14001    <-> J9001     envelope+access gap=  9.73mm along x (need >= 5mm)
-    OK  J22001    <-> J6004     envelope+access gap= 13.89mm along x (need >= 5mm)
-    OK  J3001     <-> J3002     envelope+access gap= 21.36mm along y (need >= 5mm)
-    OK  J22001    <-> J3002     envelope+access gap= 21.39mm along y (need >= 5mm)
-    OK  J3001     <-> J9001     envelope+access gap= 23.91mm along y (need >= 5mm)
-    OK  J22001    <-> J6001     envelope+access gap= 24.11mm along y (need >= 5mm)
-    OK  J22001    <-> J6002     envelope+access gap= 24.32mm along y (need >= 5mm)
-    OK  J10001    <-> J20001    envelope+access gap= 27.86mm along x (need >= 5mm)
-    OK  J20001    <-> J3001     envelope+access gap= 29.62mm along y (need >= 5mm)
-    OK  J14001    <-> J3002     envelope+access gap= 31.60mm along y (need >= 5mm)
-    OK  J10001    <-> J14001    envelope+access gap= 32.46mm along x (need >= 5mm)
-    OK  J3001     <-> J6004     envelope+access gap= 33.98mm along y (need >= 5mm)
-    OK  J6001     <-> J6004     envelope+access gap= 38.05mm along y (need >= 5mm)
-    OK  J6002     <-> J6004     envelope+access gap= 38.27mm along y (need >= 5mm)
-    OK  J10001    <-> J3001     envelope+access gap= 39.02mm along x (need >= 5mm)
-    OK  J14001    <-> J6004     envelope+access gap= 44.22mm along y (need >= 5mm)
-    OK  J22001    <-> J3001     envelope+access gap= 50.17mm along y (need >= 5mm)
-    OK  J3002     <-> J9001     envelope+access gap= 50.44mm along y (need >= 5mm)
-    OK  J3002     <-> J6001     envelope+access gap= 50.67mm along y (need >= 5mm)
-    OK  J3002     <-> J6002     envelope+access gap= 50.88mm along y (need >= 5mm)
-    OK  J10001    <-> J3002     envelope+access gap= 56.15mm along y (need >= 5mm)
-    OK  J20001    <-> J3002     envelope+access gap= 56.15mm along y (need >= 5mm)
-    OK  J14001    <-> J22001    envelope+access gap= 60.41mm along y (need >= 5mm)
-    OK  J6004     <-> J9001     envelope+access gap= 63.06mm along y (need >= 5mm)
-    OK  J10001    <-> J6004     envelope+access gap= 68.76mm along y (need >= 5mm)
-    OK  J20001    <-> J6004     envelope+access gap= 68.76mm along y (need >= 5mm)
-    OK  J22001    <-> J9001     envelope+access gap= 79.25mm along y (need >= 5mm)
-    OK  J3001     <-> J6001     envelope+access gap= 79.45mm along y (need >= 5mm)
-    OK  J3001     <-> J6002     envelope+access gap= 79.66mm along y (need >= 5mm)
-    OK  J10001    <-> J22001    envelope+access gap= 84.96mm along y (need >= 5mm)
-    OK  J20001    <-> J22001    envelope+access gap= 84.96mm along y (need >= 5mm)
-    OK  J14001    <-> J6001     envelope+access gap= 89.69mm along y (need >= 5mm)
-    OK  J14001    <-> J6002     envelope+access gap= 89.90mm along y (need >= 5mm)
-    OK  J6001     <-> J9001     envelope+access gap=108.53mm along y (need >= 5mm)
-    OK  J6002     <-> J9001     envelope+access gap=108.74mm along y (need >= 5mm)
-    OK  J10001    <-> J6001     envelope+access gap=114.24mm along y (need >= 5mm)
-    OK  J20001    <-> J6001     envelope+access gap=114.24mm along y (need >= 5mm)
-    OK  J10001    <-> J6002     envelope+access gap=114.45mm along y (need >= 5mm)
-    OK  J20001    <-> J6002     envelope+access gap=114.45mm along y (need >= 5mm)
-plug_path: PASS — PLUG PATH GATE: PASS (board 88 x 131.75 mm)
+    OK  J20001    <-> J9001     envelope+access gap=  5.10mm along x (need >= 5mm)
+    OK  J10001    <-> J9001     envelope+access gap=  5.15mm along x (need >= 5mm)
+    OK  J22001    <-> J9001     envelope+access gap=  5.19mm along y (need >= 5mm)
+    OK  J6002     <-> J6004     envelope+access gap=  5.23mm along y (need >= 5mm)
+    OK  J14001    <-> J3001     envelope+access gap=  5.88mm along y (need >= 5mm)
+    OK  J6001     <-> J6002     envelope+access gap=  6.25mm along x (need >= 5mm)
+    OK  J3002     <-> J6004     envelope+access gap=  7.36mm along x (need >= 5mm)
+    OK  J10001    <-> J22001    envelope+access gap= 10.90mm along y (need >= 5mm)
+    OK  J3002     <-> J6002     envelope+access gap= 13.40mm along y (need >= 5mm)
+    OK  J6001     <-> J6004     envelope+access gap= 18.08mm along x (need >= 5mm)
+    OK  J3001     <-> J3002     envelope+access gap= 22.78mm along y (need >= 5mm)
+    OK  J20001    <-> J22001    envelope+access gap= 24.56mm along x (need >= 5mm)
+    OK  J14001    <-> J9001     envelope+access gap= 27.53mm along y (need >= 5mm)
+    OK  J10001    <-> J20001    envelope+access gap= 27.97mm along x (need >= 5mm)
+    OK  J3001     <-> J6004     envelope+access gap= 30.94mm along y (need >= 5mm)
+    OK  J14001    <-> J22001    envelope+access gap= 31.54mm along x (need >= 5mm)
+    OK  J3002     <-> J6001     envelope+access gap= 32.86mm along x (need >= 5mm)
+    OK  J14001    <-> J20001    envelope+access gap= 33.24mm along y (need >= 5mm)
+    OK  J14001    <-> J3002     envelope+access gap= 33.83mm along y (need >= 5mm)
+    OK  J10001    <-> J14001    envelope+access gap= 34.95mm along x (need >= 5mm)
+    OK  J3001     <-> J6001     envelope+access gap= 41.14mm along y (need >= 5mm)
+    OK  J3001     <-> J6002     envelope+access gap= 41.35mm along y (need >= 5mm)
+    OK  J14001    <-> J6004     envelope+access gap= 41.99mm along y (need >= 5mm)
+    OK  J22001    <-> J3001     envelope+access gap= 42.36mm along y (need >= 5mm)
+    OK  J14001    <-> J6001     envelope+access gap= 52.19mm along y (need >= 5mm)
+    OK  J14001    <-> J6002     envelope+access gap= 52.40mm along y (need >= 5mm)
+    OK  J3001     <-> J9001     envelope+access gap= 52.72mm along y (need >= 5mm)
+    OK  J10001    <-> J3001     envelope+access gap= 58.43mm along y (need >= 5mm)
+    OK  J20001    <-> J3001     envelope+access gap= 58.43mm along y (need >= 5mm)
+    OK  J22001    <-> J3002     envelope+access gap= 70.31mm along y (need >= 5mm)
+    OK  J22001    <-> J6004     envelope+access gap= 78.47mm along y (need >= 5mm)
+    OK  J3002     <-> J9001     envelope+access gap= 80.67mm along y (need >= 5mm)
+    OK  J10001    <-> J3002     envelope+access gap= 86.38mm along y (need >= 5mm)
+    OK  J20001    <-> J3002     envelope+access gap= 86.38mm along y (need >= 5mm)
+    OK  J22001    <-> J6001     envelope+access gap= 88.67mm along y (need >= 5mm)
+    OK  J6004     <-> J9001     envelope+access gap= 88.84mm along y (need >= 5mm)
+    OK  J22001    <-> J6002     envelope+access gap= 88.88mm along y (need >= 5mm)
+    OK  J10001    <-> J6004     envelope+access gap= 94.54mm along y (need >= 5mm)
+    OK  J20001    <-> J6004     envelope+access gap= 94.54mm along y (need >= 5mm)
+    OK  J6001     <-> J9001     envelope+access gap= 99.03mm along y (need >= 5mm)
+    OK  J6002     <-> J9001     envelope+access gap= 99.24mm along y (need >= 5mm)
+    OK  J10001    <-> J6001     envelope+access gap=104.74mm along y (need >= 5mm)
+    OK  J20001    <-> J6001     envelope+access gap=104.74mm along y (need >= 5mm)
+    OK  J10001    <-> J6002     envelope+access gap=104.95mm along y (need >= 5mm)
+    OK  J20001    <-> J6002     envelope+access gap=104.95mm along y (need >= 5mm)
+plug_path: PASS — PLUG PATH GATE: PASS (board 105 x 122.25 mm)
   parts entered from the side: 0 (0 blocked)
 test_point_stubs: PASS — TEST POINT GATE: PASS
   a test point sits within its limit of another pad of its net, or adds no more than its limit to the path between two of them, on either face;
   beside a module connector pin the limit counts from the edge of the area kept clear for that connector (the module on top, its escape corridor on the rear)
-  test points on routed nets: 43 (0 over their limit, 38 on the rear face); test points on plane nets connect by a via and are not listed
-    OK   TP10001 (rear) on +VBUS_IN: stub 4.1017 mm to J10001, detour 2.97513 mm, limit 3 mm
-    OK   TP10002 (rear) on +VIN_PD: stub 20.9991 mm to Q21001, detour 2.57555 mm, limit 3 mm
-    OK   TP1001 (rear) on VBAT_KILL: stub 1.98239 mm to U1001, detour 7.08681 mm, limit 3 mm
+  test points on routed nets: 43 (0 over their limit, 41 on the rear face); test points on plane nets connect by a via and are not listed
+    OK   TP10001 (rear) on +VBUS_IN: stub 1.57201 mm to C10001, detour 4.38616 mm, limit 3 mm
+    OK   TP10002 (rear) on +VIN_PD: stub 17.5801 mm to Q21001, detour 2.91553 mm, limit 3 mm
+    OK   TP1001 (rear) on VBAT_KILL: stub 2.84727 mm to U1001, detour 8.91683 mm, limit 3 mm
     OK   TP1002 (rear) on /board_control/XP17: stub 0 mm to U1001, limit 3 mm
-    OK   TP1005 (rear) on STM32_I2C2_SCL: stub 18.887 mm to J16001, detour 0.88404 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP1006 (rear) on STM32_I2C2_SDA: stub 18.0157 mm to J16001, detour 0.345938 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP1007 (rear) on +3V3_SC: stub 12.1994 mm to U2002, detour 0.00760275 mm, limit 3 mm
-    OK   TP1008 (rear) on SC_INT_N: stub 20.0252 mm to J16001, detour 1.20914 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP1009 (rear) on PUDC_34: stub 1.89935 mm to R1008, detour 6.4703 mm, limit 3 mm
-    OK   TP1011 (rear) on ESC_PWR_REQ: stub 3.04718 mm to R1009, detour 2.89257 mm, limit 3 mm
-    OK   TP11001 (rear) on +5V: stub 31.0223 mm to U22001, detour 0.00133299 mm, limit 3 mm
-    OK   TP11002 (rear) on +3V3: stub 2.99701 mm to R9004, detour 2.30593e-05 mm, limit 3 mm
-    OK   TP11003 (rear) on +1V8: stub 3.36949 mm to U9001, detour 0.00142659 mm, limit 3 mm
-    OK   TP13001 (rear) on +5V_SOM: stub 6.12808 mm to R13014, detour 1.77681 mm, limit 3 mm
-    OK   TP19001 (rear) on ZYNQ_PS_UART0_TXD: stub 5.21467 mm to U19001, detour 0.501999 mm, limit 3 mm
-    OK   TP19002 (rear) on ZYNQ_PS_UART0_RXD: stub 5.15225 mm to U19001, detour 0.636185 mm, limit 3 mm
-    OK   TP2001 (rear) on EN_5V0: stub 6.83026 mm to U2001, detour 2.83059 mm, limit 3 mm
-    OK   TP2002 (rear) on EN_3V3: stub 2.87272 mm to U2002, detour 8.21948 mm, limit 3 mm
-    OK   TP2003 (rear) on EN_1V8: stub 3.0404 mm to U11003, detour 2.92913 mm, limit 3 mm
-    OK   TP21001 (rear) on +VBAT_SW: stub 2.98469 mm to C21014, detour 4.80029 mm, limit 3 mm
-    OK   TP21002 (rear) on +VPRE: stub 8.48104 mm to U21004, detour 1.87743 mm, limit 3 mm
-    OK   TP21003 (rear) on +VIN: stub 1.93 mm to Q21001, detour 0.00514457 mm, limit 3 mm
-    OK   TP21004 (rear) on +VBAT_D: stub 2.92337 mm to D21002, detour 6.77114 mm, limit 3 mm
-    OK   TP21005 (rear) on VBAT_SHDN: stub 2.85 mm to Q21005, detour 6.86002 mm, limit 3 mm
-    OK   TP21006 (rear) on VBAT_KILL: stub 2.91793 mm to U1001, detour 8.62995 mm, limit 3 mm
-    OK   TP22001 (rear) on +5V_FAN: stub 2.97077 mm to C22002, detour 8.74752 mm, limit 3 mm
-    OK   TP3001 (rear) on /can_bus/CAN_H: stub 9.48886 mm to U3001, detour 2.9718 mm, limit 3 mm
-    OK   TP3002 (rear) on /can_bus/CAN_L: stub 10.5681 mm to SW3001, detour 2.97351 mm, limit 3 mm
-    OK   TP4001 (rear) on VBUS_OUT_EN: stub 5.56511 mm to J16001, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
-    OK   TP6001 (rear) on +VESC_IN: stub 53.5514 mm to F6001, detour 0.278446 mm, limit 3 mm
-    OK   TP6002 (top) on +VESC: stub 10.7666 mm to U6002, detour 0.109944 mm, limit 3 mm
-    OK   TP6003 (rear) on GND_MOTOR: stub 6.79556 mm to R6003, detour 0.0171855 mm, limit 3 mm
-    OK   TP6004 (rear) on +5V_MOTOR_IO: stub 2.98709 mm to J6003, detour 3.63175 mm, limit 3 mm
-    OK   TP6005 (top) on +VESC_F: stub 13.112 mm to D6003, detour 2.21668 mm, limit 3 mm
-    OK   TP6006 (top) on +VESC_MID: stub 10.5967 mm to U6002, detour 0.11987 mm, limit 3 mm
-    OK   TP6007 (rear) on +VESC_P: stub 30.4339 mm to C6006, detour 1.07603 mm, limit 3 mm
-    OK   TP6008 (rear) on ESC_PWR_EN: stub 3.75283 mm to U6002, detour 2.74503 mm, limit 3 mm
-    OK   TP6009 (top) on /esc_power_and_control/PROT_IMON: stub 2.87911 mm to R6008, detour 8.93994 mm, limit 3 mm
-    OK   TP6010 (rear) on /esc_power_and_control/VSENSE_DIV: stub 2.78371 mm to R6013, detour 6.10548 mm, limit 3 mm
-    OK   TP6011 (rear) on /esc_power_and_control/ESC_BIAS: stub 7.97209 mm to U6007, detour 0.186821 mm, limit 3 mm
-    OK   TP6012 (top) on /esc_power_and_control/OE_BUF_N: stub 11.5068 mm to SW6001, detour 2.26157 mm, limit 3 mm
-    OK   TP9001 (rear) on SDIO_CMD: stub 8.61729 mm to U9001, detour 0.326633 mm, limit 1 mm
-    OK   TP9002 (rear) on SDIO_CLK: stub 9.10086 mm to U9001, detour 0.997236 mm, limit 1 mm
+    OK   TP1005 (rear) on STM32_I2C2_SCL: stub 17.8289 mm to J16001, detour 1.62301 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP1006 (rear) on STM32_I2C2_SDA: stub 18.7561 mm to J16001, detour 2.98759 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP1007 (rear) on +3V3_SC: stub 9.03683 mm to C2003, detour 0.000191018 mm, limit 3 mm
+    OK   TP1008 (rear) on SC_INT_N: stub 11.5284 mm to U1001, detour 0.244275 mm, limit 3 mm
+    OK   TP1009 (rear) on PUDC_34: stub 0.88 mm to R1008, detour 3.28136 mm, limit 3 mm
+    OK   TP1011 (rear) on ESC_PWR_REQ: stub 2.08759 mm to U1001, detour 4.94999 mm, limit 3 mm
+    OK   TP11001 (rear) on +5V: stub 2.305 mm to C3001, detour 0.000416134 mm, limit 3 mm
+    OK   TP11002 (rear) on +3V3: stub 9.46895 mm to U3001, detour 1.06814e-05 mm, limit 3 mm
+    OK   TP11003 (rear) on +1V8: stub 9.98475 mm to R11007, detour 2.59299 mm, limit 3 mm
+    OK   TP13001 (top) on +5V_SOM: stub 2.73061 mm to C13021, detour 2.94322 mm, limit 3 mm
+    OK   TP19001 (rear) on ZYNQ_PS_UART0_TXD: stub 7.12193 mm to J16001, detour 0.0585922 mm, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP19002 (rear) on ZYNQ_PS_UART0_RXD: stub 5.82989 mm to U19001, detour 2.90425 mm, limit 3 mm
+    OK   TP2001 (rear) on EN_5V0: stub 2.97321 mm to U2001, detour 7.72493 mm, limit 3 mm
+    OK   TP2002 (rear) on EN_3V3: stub 3.475 mm to U2002, detour 2.981 mm, limit 3 mm
+    OK   TP2003 (rear) on EN_1V8: stub 7.54855 mm to U2003, detour 2.94396 mm, limit 3 mm
+    OK   TP21001 (rear) on +VBAT_SW: stub 5.66237 mm to U21002, detour 2.43068 mm, limit 3 mm
+    OK   TP21002 (rear) on +VPRE: stub 0 mm to U21004, detour 7.4533e-05 mm, limit 3 mm
+    OK   TP21003 (rear) on +VIN: stub 9.825 mm to C21018, detour 2.73991 mm, limit 3 mm
+    OK   TP21004 (rear) on +VBAT_D: stub 1.61 mm to D21002, detour 0.385333 mm, limit 3 mm
+    OK   TP21005 (rear) on VBAT_SHDN: stub 10.921 mm to U21001, detour 0.087901 mm, limit 3 mm
+    OK   TP21006 (rear) on VBAT_KILL: stub 2.9249 mm to U1001, detour 5.52802 mm, limit 3 mm
+    OK   TP22001 (rear) on +5V_FAN: stub 0.8213 mm to C22002, detour 3.20961 mm, limit 3 mm
+    OK   TP3001 (rear) on /can_bus/CAN_H: stub 4.58753 mm to R3002, detour 1.05498 mm, limit 3 mm
+    OK   TP3002 (rear) on /can_bus/CAN_L: stub 3.8305 mm to U3001, detour 0.419558 mm, limit 3 mm
+    OK   TP4001 (rear) on VBUS_OUT_EN: stub 2.86539 mm to J16001, limit 3 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP6001 (rear) on +VESC_IN: stub 2.9845 mm to F6001, detour 7.71974 mm, limit 3 mm
+    OK   TP6002 (top) on +VESC: stub 2.58008 mm to D6004, detour 0.000342393 mm, limit 3 mm
+    OK   TP6003 (rear) on GND_MOTOR: stub 7.598 mm to J6003, detour 0.0125079 mm, limit 3 mm
+    OK   TP6004 (rear) on +5V_MOTOR_IO: stub 3.338 mm to J6003, detour 2.47785 mm, limit 3 mm
+    OK   TP6005 (rear) on +VESC_F: stub 0.95 mm to D21002, detour 0.0290348 mm, limit 3 mm
+    OK   TP6006 (rear) on +VESC_MID: stub 24.5825 mm to Q6002, detour 0.00876396 mm, limit 3 mm
+    OK   TP6007 (rear) on +VESC_P: stub 11.3 mm to RS6001, detour 0.0447923 mm, limit 3 mm
+    OK   TP6008 (rear) on ESC_PWR_EN: stub 25.5165 mm to U6002, detour 0.00104998 mm, limit 3 mm
+    OK   TP6009 (rear) on /esc_power_and_control/PROT_IMON: stub 2.9998 mm to R6008, detour 8.21369 mm, limit 3 mm
+    OK   TP6010 (rear) on /esc_power_and_control/VSENSE_DIV: stub 2.10525 mm to C6010, detour 6.66551 mm, limit 3 mm
+    OK   TP6011 (rear) on /esc_power_and_control/ESC_BIAS: stub 2.20035 mm to U6007, detour 2.73292 mm, limit 3 mm
+    OK   TP6012 (rear) on /esc_power_and_control/OE_BUF_N: stub 32.8282 mm to SW6001, detour 2.464 mm, limit 3 mm
+    OK   TP9001 (rear) on SDIO_CMD: stub 9.21295 mm to J16001, detour 0.986557 mm, limit 1 mm plus 2.65 mm to leave the module connector's keep-out
+    OK   TP9002 (rear) on SDIO_CLK: stub 10.9732 mm to J16001, detour 0.468872 mm, limit 1 mm plus 2.65 mm to leave the module connector's keep-out
 
 refdes_silk: PASS — emitted-board refdes overlaps checked: top=0 bottom=0
 placement_contract: PASS — PLACEMENT-CONTRACT GATE (can_bus): PASS (contract=none, 0 structures)
@@ -1732,22 +2443,22 @@ PLACEMENT-CONTRACT GATE (vbat_supply): PASS (contract=none, 0 structures)
   fails: hot_loop=0 same_side=0 bulk=0 bulk_out=0 sw_node=0 fb=0 boot=0 vcc=0 bias=0 rt=0 ldo=0 proximity=0 unknown=0
   unresolved refs: 0
   violations: 0
-placement_flow: PASS — PLACEMENT-FLOW GATE: PASS (3 external contract(s); board_area=11594mm^2, flow_budget=104.9mm)
+placement_flow: PASS — PLACEMENT-FLOW GATE: PASS (3 external contract(s); board_area=12836mm^2, flow_budget=106.9mm)
   fails: flow=0/1 facing=0/1 far=0/2 near_max=0/2
   unresolved: 0
   n/a (subsystem not in this project): 1
     flow usb_pd->power: n/a — usb_pd not a subsystem of this project
   violations: 0
   advisory preferences (not hardware qualification): 2
-    ADVISORY facing power->power_som: preference NOT satisfied (angle=93.2deg; not hardware qualification) [Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.]
-    ADVISORY flow power->power_som: 12.15mm / 104.9mm heuristic reference; preference satisfied; not a trace-length or hardware limit
+    ADVISORY facing power->power_som: preference NOT satisfied (angle=131.7deg; not hardware qualification) [Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.]
+    ADVISORY flow power->power_som: 12.41mm / 106.9mm heuristic reference; preference satisfied; not a trace-length or hardware limit
   detail: 6
-    facing power->power_som: dot=-6.15 angle=93.2deg (output@(132.332, 64.6418) zone@(131.3048, 73.6659) down@(119.1795, 72.9675))
-    far ethernet vs power: 26.65mm / >= 10mm
-    far power vs ethernet.line_side: 26.65mm / >= 10mm
-    flow power->power_som: 12.15mm / 104.9mm budget
-    near_max ethernet to rj45_connector: 0.80mm gap / <= 20mm
-    near_max uart_bridge to usb_uart_connector: 20.92mm gap / <= 40mm
+    facing power->power_som: dot=-123.13 angle=131.7deg (output@(141.8101, 64.93) zone@(134.6014, 78.001) down@(122.5044, 80.7499))
+    far ethernet vs power: 49.74mm / >= 10mm
+    far power vs ethernet.line_side: 49.74mm / >= 10mm
+    flow power->power_som: 12.41mm / 106.9mm budget
+    near_max ethernet to rj45_connector: 0.77mm gap / <= 20mm
+    near_max uart_bridge to usb_uart_connector: 6.08mm gap / <= 40mm
 contract_coverage: PASS (advisory) — CONTRACT COVERAGE: 6 wired(gated) / 0 inert-met / 0 inert-VIOLATED  (authored SI/PI intent not yet placer-enforced)
   ethernet               WIRED-gated      6 chk  0 viol  
   microsd                WIRED-gated      9 chk  0 viol  
@@ -1756,43 +2467,44 @@ contract_coverage: PASS (advisory) — CONTRACT COVERAGE: 6 wired(gated) / 0 ine
   uart_bridge            WIRED-gated      6 chk  0 viol  
   usb_uart_connector     WIRED-gated      4 chk  0 viol  
 floorplan_composition: FAIL (advisory) — FLOORPLAN COMPOSITION (T1): 4 hard / 2 soft terms; hard RED 0, soft RED 1 (advisory)
-  hard margins (mm): measured 4, unresolved 0, sum 71.58, min 16.65 (informational)
+  hard margins (mm): measured 4, unresolved 0, sum 132.63, min 19.23 (informational)
   hard margins (degrees): measured 0, unresolved 0, sum 0.0, min unavailable (informational)
   hard terms:
-    HARD far_min ethernet->power: 26.65 vs 10.00 (margin +16.65) ok [judgment:10.0 — buck switching node vs Ethernet media/magnetics analog line side]
-    HARD far_min power->ethernet.line_side: 26.65 vs 10.00 (margin +16.65) ok [judgment:10.0 — buck switching node vs Ethernet MDI/magnetics analog line side; datasheet silent on inter-subsystem spacing (SNVSBD5D covers intra-stage only)]
-    HARD near_max ethernet->rj45_connector: 0.80 vs 20.00 (margin +19.20) ok [Pulse v7 p.1 <=25mm part-to-part|judgment:20.0 edge-gap proxy (D11)]
-    HARD near_max uart_bridge->usb_uart_connector: 20.92 vs 40.00 (margin +19.08) ok [judgment:10.0 (D11 edge-gap) — CP2102N's USB DP/DM pair terminates at the UART USB-C; measured 365mm of cross-board airwire (avg 122mm) with the block anchored mid-board and a STALE floorplan near-intent pointing at rj45_connector]
+    HARD far_min ethernet->power: 49.74 vs 10.00 (margin +39.74) ok [judgment:10.0 — buck switching node vs Ethernet media/magnetics analog line side]
+    HARD far_min power->ethernet.line_side: 49.74 vs 10.00 (margin +39.74) ok [judgment:10.0 — buck switching node vs Ethernet MDI/magnetics analog line side; datasheet silent on inter-subsystem spacing (SNVSBD5D covers intra-stage only)]
+    HARD near_max ethernet->rj45_connector: 0.77 vs 20.00 (margin +19.23) ok [Pulse v7 p.1 <=25mm part-to-part|judgment:20.0 edge-gap proxy (D11)]
+    HARD near_max uart_bridge->usb_uart_connector: 6.08 vs 40.00 (margin +33.92) ok [judgment:10.0 (D11 edge-gap) — CP2102N's USB DP/DM pair terminates at the UART USB-C; measured 365mm of cross-board airwire (avg 122mm) with the block anchored mid-board and a STALE floorplan near-intent pointing at rj45_connector]
   soft terms (advisory ledger — repair triggers, never gates):
-    soft facing power->power_som: 93.20 vs 90.00 (margin -3.20) RED [ADVISORY centroid preference: Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.] dot=-6.15
-    soft flow_hop power->power_som: 12.15 vs 104.94 (margin +92.80) ok [ADVISORY board-size-derived flow preference [placement/v2]]
+    soft facing power->power_som: 131.68 vs 90.00 (margin -41.68) RED [ADVISORY centroid preference: Reviewed 2026-10-18: all-component centroid direction changes when unrelated test points move; it is a placement preference, not a hardware limit. SNVSBD5D Rev. D section 11.1 requires local loop/layout and power-path quality, not a 90-degree subsystem-centroid cutoff. See native/benchmarks/2026-10-18-facing-centroid-review.json; routing and parasitics remain unverified.] dot=-123.13
+    soft flow_hop power->power_som: 12.41 vs 106.91 (margin +94.51) ok [ADVISORY board-size-derived flow preference [placement/v2]]
   n/a terms (endpoint subsystem not instantiated by this project — project-scoped resolution):
     n/a flow_hop usb_pd->power [ADVISORY board-size-derived flow preference [placement/v2]]
-  T2 escape corridors (D13 never-close): 6 loaded, 17 UNMANAGED part intrusion(s), 0 T2-coexistence-managed
-    UNMANAGED INTRUSION C15003 (som_decoupling) in escape:J1:N
-    UNMANAGED INTRUSION C15004 (som_decoupling) in escape:J1:S
-    UNMANAGED INTRUSION C15005 (som_decoupling) in escape:J1:S
-    UNMANAGED INTRUSION C15006 (som_decoupling) in escape:J1:N
-    UNMANAGED INTRUSION C15007 (som_decoupling) in escape:J2:S
-    UNMANAGED INTRUSION C15008 (som_decoupling) in escape:J2:N
+  T2 escape corridors (D13 never-close): 6 loaded, 19 UNMANAGED part intrusion(s), 0 T2-coexistence-managed
+    UNMANAGED INTRUSION C15003 (som_decoupling) in escape:J1:S
+    UNMANAGED INTRUSION C15004 (som_decoupling) in escape:J1:N
+    UNMANAGED INTRUSION C15005 (som_decoupling) in escape:J1:N
+    UNMANAGED INTRUSION C15006 (som_decoupling) in escape:J1:S
+    UNMANAGED INTRUSION C15007 (som_decoupling) in escape:J2:N
     UNMANAGED INTRUSION C15009 (som_decoupling) in escape:J3:S
     UNMANAGED INTRUSION C15010 (som_decoupling) in escape:J3:N
-    UNMANAGED INTRUSION C15011 (som_decoupling) in escape:J2:S
+    UNMANAGED INTRUSION C15011 (som_decoupling) in escape:J2:N
     UNMANAGED INTRUSION C15012 (som_decoupling) in escape:J2:S
     UNMANAGED INTRUSION C15015 (som_decoupling) in escape:J1:N
     UNMANAGED INTRUSION C15016 (som_decoupling) in escape:J1:N
-    UNMANAGED INTRUSION C15017 (som_decoupling) in escape:J1:S
-    UNMANAGED INTRUSION C15018 (som_decoupling) in escape:J1:S
-    UNMANAGED INTRUSION Q11001 (power) in escape:J3:N
-    UNMANAGED INTRUSION R13016 (power_som) in escape:J1:N
-    UNMANAGED INTRUSION TP10002 (pd_input) in escape:J3:N
+    UNMANAGED INTRUSION C15017 (som_decoupling) in escape:J1:N
+    UNMANAGED INTRUSION R13014 (power_som) in escape:J1:N
+    UNMANAGED INTRUSION R21016 (vbat_supply) in escape:J3:N
+    UNMANAGED INTRUSION TP1009 (board_control) in escape:J3:N
+    UNMANAGED INTRUSION TP2003 (bringup_en) in escape:J1:N
+    UNMANAGED INTRUSION TP6003 (esc_power_and_control) in escape:J2:S
+    UNMANAGED INTRUSION TP6012 (esc_power_and_control) in escape:J2:S
+    UNMANAGED INTRUSION U6007 (esc_power_and_control) in escape:J2:S
   D13 channel hotspots (>= 6 cross-airwires; corridor = 2 + 0.2/net mm):
-    board_control | vbat_supply: 9 airwires (110.2 mm) -> corridor >= 3.8 mm
-    ethernet | rj45_connector: 9 airwires (304.5 mm) -> corridor >= 3.8 mm
-    pd_input | power: 7 airwires (23.8 mm) -> corridor >= 3.4 mm
-    board_control | esc_power_and_control: 6 airwires (116.1 mm) -> corridor >= 3.2 mm
-    power | power_mon: 6 airwires (147.9 mm) -> corridor >= 3.2 mm
-    power_mon | vbat_supply: 6 airwires (75.5 mm) -> corridor >= 3.2 mm
+    power | power_mon: 15 airwires (182.1 mm) -> corridor >= 5.0 mm
+    board_control | vbat_supply: 11 airwires (88.9 mm) -> corridor >= 4.2 mm
+    ethernet | rj45_connector: 9 airwires (241.8 mm) -> corridor >= 3.8 mm
+    board_control | esc_power_and_control: 7 airwires (253.9 mm) -> corridor >= 3.4 mm
+    board_control | bringup_en: 6 airwires (78.9 mm) -> corridor >= 3.2 mm
 return_stitch: PASS — RETURN-STITCH GATE (return-path v2): PASS (radius 2.0 mm, HARD, class-blind)
   remediation set (v1-failing contacts): 29
   covered by som_escape GND vias        : 29
@@ -1886,148 +2598,147 @@ escape_lanes: PASS — ESCAPE-LANE GATE (Tier-2 plan): PASS
   GENUINE pair count 4: no stated expectation (project.json escape.genuine_pairs) — not guarded against drift; state 4 there to arm the alarm
 placement_integrity: PASS — PLACEMENT INTEGRITY GATE: PASS
   mechanical/module-mating: checked 300, findings 0 [GATE]
-  mechanical/land-spacing: checked 19358, findings 0 [GATE]
-  mechanical/module-clearance: checked 144, findings 0 [GATE]
-  mechanical/module-escape-corridor: checked 738, findings 0 [GATE]
-  mechanical/tall-part-beside-module: checked 153, findings 0 [MEASURED]
-  high_speed/controlled-net-needs-ground: checked 6, findings 0 [GATE]
-  high_speed/termination-distance-report: checked 24, findings 1 [MEASURED]
+  mechanical/land-spacing: checked 19352, findings 0 [GATE]
+  mechanical/module-clearance: checked 164, findings 0 [GATE]
+  mechanical/module-escape-corridor: checked 678, findings 0 [GATE]
+  mechanical/tall-part-beside-module: checked 173, findings 0 [MEASURED]
+  high_speed/controlled-net-needs-ground: checked 8, findings 0 [GATE]
+  high_speed/termination-distance-report: checked 24, findings 2 [MEASURED]
   power/regulator-loop-one-face: checked 4, findings 0 [GATE]
   power/regulator-over-ground: checked 8, findings 0 [GATE]
-  power/input-capacitor-nearest: checked 8, findings 1 [MEASURED]
+  power/input-capacitor-nearest: checked 8, findings 2 [MEASURED]
   power/nothing-sensitive-under-inductor: checked 144, findings 0 [GATE]
   protection/protect-first-after-connector: checked 9, findings 0 [GATE]
   decoupling/bypass-on-pin-face-or-under: checked 60, findings 0 [GATE]
   sensing/sense-distance-report: checked 16, findings 0 [MEASURED]
   timing/timing-parts-on-crystal-face: checked 0, findings 0 [GATE]
-    FOUND termination-distance-report: D6003 (esc_power_and_control) is 4.22499 mm from U6002.22; the reach of a series part is 4 mm
-    FOUND input-capacitor-nearest: U21002 (vbat_supply) input pin VIN2 (pad 12): the nearest authored part is R21006 (vbat_supply) at 0 mm, nearer than its input capacitor C21006 at 1.025 mm
+    FOUND termination-distance-report: D21002 (vbat_supply) is 35.593 mm from U21001.2; the reach of a series part is 4 mm
+    FOUND termination-distance-report: R6009 (esc_power_and_control) is 4.6659 mm from U6002.10; the reach of a series part is 4 mm
+    FOUND input-capacitor-nearest: U13004 (power_som) input pin VIN2 (pad 12): the nearest authored part is C13017 (power_som) at 0.524904 mm, nearer than its input capacitor C13025 at 2.0749 mm
+    FOUND input-capacitor-nearest: U21002 (vbat_supply) input pin VIN2 (pad 12): the nearest authored part is C21009 (vbat_supply) at 0.574901 mm, nearer than its input capacitor C21006 at 1.50271 mm
     NOTE module-mating: J16001 mates module J1: worst pad error 8.15239e-15 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
     NOTE module-mating: J17002 mates module J2: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
     NOTE module-mating: J18003 mates module J3: worst pad error 1.58882e-14 mm over 100 pins, mate-to-receptacle row inset 0.185 mm (the module's own land patterns; self-alignment 0.33 mm)
+    NOTE land-spacing: D11001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D11002 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D11003 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D13004 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D21001 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
+    NOTE land-spacing: D6004 (XL-0201SURC): land gap 0.18 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: KiCad 10 footprint LED_SMD:LED_0201_0603Metric, IPC-7351 nominal 0201 land: copper pads 0.46 x 0.40 mm at x = +/-0.32 mm, land gap 0.18 mm; body size source Vishay CRCW0201E3 https://www.vishay.com/docs/20052/crcw0201e3.pdf
     NOTE land-spacing: J16001 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
     NOTE land-spacing: J17002 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
     NOTE land-spacing: J18003 (DF40C-100DP-0.4V_51): land gap 0.17 mm below its net-class clearance 0.2 mm; fabricator minimum 0.09 mm; B2 15-30 V (voltage unknown, highest board voltage used); required 0.1 mm; PASS: Hirose DF40 catalogue (2013.11) p.10, DF40C-xxDP header recommended PCB layout: pad 0.23+-0.02 on pitch 0.4+-0.02, end pads 0.35+-0.02
-    NOTE tall-part-beside-module: U3001 (can_bus) TCAN1042HGVDR is 1.70002 mm tall, 0.200022 mm above the module underside at 1.5 mm, and 3.01 mm from the module body (integrated_circuit; highest point of the 3D model ${KIPRJMOD}/../parts/TCAN1042HGVDR/TCAN1042HGVDR.wrl)
-    NOTE tall-part-beside-module: J3002 (can_bus) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 3.03 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: SW4001 (debug_boot) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3.01 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
     NOTE tall-part-beside-module: SW3001 (can_bus) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: C21014 (vbat_supply) 470u is 13.511 mm tall, 12.011 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (capacitor; highest point of the 3D model ${KIPRJMOD}/../parts/RVT1H471M1213/RVT1H471M1213.wrl)
-    NOTE tall-part-beside-module: U2003 (bringup_en) SN74LVC1G08 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (integrated_circuit; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step)
-    NOTE tall-part-beside-module: J4001 (debug_boot) 878311420 is 5.89991 mm tall, 4.39991 mm above the module underside at 1.5 mm, and 3.07 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/878311420/878311420.wrl)
-    NOTE tall-part-beside-module: J3001 (can_bus) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 3.07467 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
-    NOTE tall-part-beside-module: C7004 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 3.0899 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: J22001 (fan) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 3.11 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
-    NOTE tall-part-beside-module: L21001 (vbat_supply) 10uH is 4.21005 mm tall, 2.71005 mm above the module underside at 1.5 mm, and 3.125 mm from the module body (inductor; highest point of the 3D model ${KIPRJMOD}/../parts/SWPA8040S100MT/SWPA8040S100MT.wrl)
-    NOTE tall-part-beside-module: J6004 (esc_power_and_control) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 3.135 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
-    NOTE tall-part-beside-module: C13016 (power_som) 10u is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 3.1449 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: SW4001 (debug_boot) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3.54 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: T7001 (ethernet) HX5008NLT is 6.37997 mm tall, 4.87997 mm above the module underside at 1.5 mm, and 4.855 mm from the module body (transformer; highest point of the 3D model ${KIPRJMOD}/../parts/HX5008NLT/HX5008NLT.wrl)
-    NOTE tall-part-beside-module: U6005 (esc_power_and_control) SN74LVC125ADR is 1.99949 mm tall, 0.499488 mm above the module underside at 1.5 mm, and 5.47 mm from the module body (integrated_circuit; highest point of the 3D model ${KIPRJMOD}/../parts/SN74LVC125ADR/SN74LVC125ADR.wrl)
-    NOTE tall-part-beside-module: U6007 (esc_power_and_control) SN74LVC1G08 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 5.54 mm from the module body (integrated_circuit; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step)
-    NOTE tall-part-beside-module: D6008 (esc_power_and_control) SRV05-4 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 5.55 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-6.step)
-    NOTE tall-part-beside-module: C13015 (power_som) 10u is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 6.3949 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: U6006 (esc_power_and_control) SN74LVC125ADR is 1.99949 mm tall, 0.499488 mm above the module underside at 1.5 mm, and 6.88 mm from the module body (integrated_circuit; highest point of the 3D model ${KIPRJMOD}/../parts/SN74LVC125ADR/SN74LVC125ADR.wrl)
-    NOTE tall-part-beside-module: L11001 (power) 10uH is 4.21005 mm tall, 2.71005 mm above the module underside at 1.5 mm, and 7.1101 mm from the module body (inductor; highest point of the 3D model ${KIPRJMOD}/../parts/SWPA8040S100MT/SWPA8040S100MT.wrl)
-    NOTE tall-part-beside-module: C7003 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 8.06 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: U2001 (bringup_en) SN74LVC1G08 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 8.3 mm from the module body (integrated_circuit; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step)
-    NOTE tall-part-beside-module: C11003 (power) 10u is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 9.88426 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: C7005 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 10.41 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: J4002 (debug_boot) HX_JN1.27-2x5 is 5.19989 mm tall, 3.69989 mm above the module underside at 1.5 mm, and 10.92 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/HX_JN1.27-2x5_TP_H4.9/HX_JN1.27-2x5_TP_H4.9.wrl)
-    NOTE tall-part-beside-module: SW4002 (debug_boot) RESET is 1.54991 mm tall, 0.049908 mm above the module underside at 1.5 mm, and 11.2 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/TS-1187A-B-A-B/TS-1187A-B-A-B.wrl)
-    NOTE tall-part-beside-module: L13003 (power_som) 10uH is 4.21005 mm tall, 2.71005 mm above the module underside at 1.5 mm, and 12.5 mm from the module body (inductor; highest point of the 3D model ${KIPRJMOD}/../parts/SWPA8040S100MT/SWPA8040S100MT.wrl)
-    NOTE tall-part-beside-module: J14001 (rj45_connector) KH-5224-8P8C-D is 16.3001 mm tall, 14.8001 mm above the module underside at 1.5 mm, and 13.3 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/KH-5224-8P8C-D/KH-5224-8P8C-D.wrl)
-    NOTE tall-part-beside-module: SW1002 (board_control) USER is 1.54991 mm tall, 0.049908 mm above the module underside at 1.5 mm, and 14.01 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/TS-1187A-B-A-B/TS-1187A-B-A-B.wrl)
-    NOTE tall-part-beside-module: C7002 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 15.03 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: U21003 (vbat_supply) LM74700QDBVRQ1 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 15.2551 mm from the module body (integrated_circuit; highest point of the 3D model ${KIPRJMOD}/../parts/LM74700QDBVRQ1/LM74700QDBVRQ1.wrl)
-    NOTE tall-part-beside-module: J6003 (esc_power_and_control) HX PZ2.54-3x8P ZZ is 8.54 mm tall, 7.04 mm above the module underside at 1.5 mm, and 16.09 mm from the module body (header; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x08_P2.54mm_Vertical.step)
-    NOTE tall-part-beside-module: SW6001 (esc_power_and_control) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 16.335 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: C21004 (vbat_supply) 4u7/100V is 2.5 mm tall, 1 mm above the module underside at 1.5 mm, and 16.9751 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1210_3225Metric.step)
-    NOTE tall-part-beside-module: Q6001 (esc_power_and_control) IPT007N06N is 2.30988 mm tall, 0.809876 mm above the module underside at 1.5 mm, and 17.075 mm from the module body (transistor; highest point of the 3D model ${KIPRJMOD}/../parts/IPT007N06N/IPT007N06N.wrl)
-    NOTE tall-part-beside-module: C21003 (vbat_supply) 4u7/100V is 2.5 mm tall, 1 mm above the module underside at 1.5 mm, and 17.9034 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1210_3225Metric.step)
-    NOTE tall-part-beside-module: C11002 (power) 10u is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 18.3573 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: U21004 (vbat_supply) LM74700QDBVRQ1 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 18.45 mm from the module body (integrated_circuit; highest point of the 3D model ${KIPRJMOD}/../parts/LM74700QDBVRQ1/LM74700QDBVRQ1.wrl)
-    NOTE tall-part-beside-module: C7001 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 18.6 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
-    NOTE tall-part-beside-module: C21013 (vbat_supply) 4u7/100V is 2.5 mm tall, 1 mm above the module underside at 1.5 mm, and 19.4604 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1210_3225Metric.step)
-    NOTE tall-part-beside-module: U6008 (esc_power_and_control) SN74LVC1G08 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 20.365 mm from the module body (integrated_circuit; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step)
-    NOTE tall-part-beside-module: C10002 (pd_input) 10u is 2.5 mm tall, 1 mm above the module underside at 1.5 mm, and 20.3831 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1210_3225Metric.step)
-    NOTE tall-part-beside-module: D6005 (esc_power_and_control) SMBJ36A-13-F is 2.10007 mm tall, 0.600072 mm above the module underside at 1.5 mm, and 25.11 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/SMBJ36A-13-F/SMBJ36A-13-F.wrl)
-    NOTE tall-part-beside-module: D6007 (esc_power_and_control) SRV05-4 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 26.8101 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-6.step)
-    NOTE tall-part-beside-module: SW1001 (board_control) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 27.2053 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
-    NOTE tall-part-beside-module: D6006 (esc_power_and_control) SRV05-4 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 27.39 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-6.step)
-    NOTE tall-part-beside-module: Q6002 (esc_power_and_control) IPT007N06N is 2.30988 mm tall, 0.809876 mm above the module underside at 1.5 mm, and 28.905 mm from the module body (transistor; highest point of the 3D model ${KIPRJMOD}/../parts/IPT007N06N/IPT007N06N.wrl)
-    NOTE tall-part-beside-module: U20001 (usb_uart_connector) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 30.6609 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: J9001 (microsd) TF-01A is 1.94991 mm tall, 0.449906 mm above the module underside at 1.5 mm, and 32.1439 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TF-01A/TF-01A.wrl)
-    NOTE tall-part-beside-module: J6001 (esc_power_and_control) XT60PW-M is 8.10005 mm tall, 6.60005 mm above the module underside at 1.5 mm, and 32.39 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/XT60PW-M/XT60PW-M.wrl)
-    NOTE tall-part-beside-module: U10002 (pd_input) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 32.4109 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
-    NOTE tall-part-beside-module: J6002 (esc_power_and_control) XT60PW-F is 8.60003 mm tall, 7.10003 mm above the module underside at 1.5 mm, and 32.6 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/XT60PW-F/XT60PW-F.wrl)
-    NOTE tall-part-beside-module: J10001 (pd_input) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 37.8459 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
-    NOTE tall-part-beside-module: J20001 (usb_uart_connector) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 37.8459 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
-    NOTE tall-part-beside-module: D10001 (pd_input) SMBJ22A is 2.15 mm tall, 0.65 mm above the module underside at 1.5 mm, and 38.5018 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Diode_SMD.3dshapes/D_SMB.step)
-    NOTE termination-distance-report: D6003 (esc_power_and_control) is 4.22499 mm from U6002.22; the reach of a series part is 4 mm
-    NOTE termination-distance-report: RN6001 (esc_power_and_control) is 3.87896 mm from U6003.17; the reach of a series part is 4 mm
-    NOTE termination-distance-report: C7004 (ethernet) is 2.95354 mm from T7001.15; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: D21002 (vbat_supply) is 2.3285 mm from U21001.2; the reach of a series part is 4 mm
-    NOTE termination-distance-report: R21016 (vbat_supply) is 2.325 mm from Q21005.1; the reach of a series part is 4 mm
-    NOTE termination-distance-report: R11007 (power) is 2.2875 mm from Q11001.1; the reach of a series part is 4 mm
-    NOTE termination-distance-report: R6014 (esc_power_and_control) is 2.275 mm from R6012.2; the reach of a series part is 4 mm
-    NOTE termination-distance-report: C7001 (ethernet) is 1.64618 mm from T7001.24; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R7004 (ethernet) is 1.28346 mm from T7001.15; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: C7002 (ethernet) is 1.26626 mm from T7001.21; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: C7003 (ethernet) is 1.26626 mm from T7001.18; the reach of a terminate part is 3 mm
+    NOTE tall-part-beside-module: J4002 (debug_boot) HX_JN1.27-2x5 is 5.19989 mm tall, 3.69989 mm above the module underside at 1.5 mm, and 3.05 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/HX_JN1.27-2x5_TP_H4.9/HX_JN1.27-2x5_TP_H4.9.wrl)
+    NOTE tall-part-beside-module: Q6002 (esc_power_and_control) IPT007N06N is 2.30988 mm tall, 0.809876 mm above the module underside at 1.5 mm, and 3.07 mm from the module body (transistor; highest point of the 3D model ${KIPRJMOD}/../parts/IPT007N06N/IPT007N06N.wrl)
+    NOTE tall-part-beside-module: C7005 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 3.125 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: SW6001 (esc_power_and_control) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 3.14 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: J14001 (rj45_connector) KH-5224-8P8C-D is 16.3001 mm tall, 14.8001 mm above the module underside at 1.5 mm, and 3.24 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/KH-5224-8P8C-D/KH-5224-8P8C-D.wrl)
+    NOTE tall-part-beside-module: C7003 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 3.3 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: Q6001 (esc_power_and_control) IPT007N06N is 2.30988 mm tall, 0.809876 mm above the module underside at 1.5 mm, and 3.59 mm from the module body (transistor; highest point of the 3D model ${KIPRJMOD}/../parts/IPT007N06N/IPT007N06N.wrl)
+    NOTE tall-part-beside-module: C7002 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 4.05 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: J6003 (esc_power_and_control) HX PZ2.54-3x8P ZZ is 8.54 mm tall, 7.04 mm above the module underside at 1.5 mm, and 6.34 mm from the module body (header; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x08_P2.54mm_Vertical.step)
+    NOTE tall-part-beside-module: C7004 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 6.46639 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: C7001 (ethernet) 1n is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 6.55 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: C6008 (esc_power_and_control) 1u/100V is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 6.7732 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: J3002 (can_bus) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 6.86435 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: T7001 (ethernet) HX5008NLT is 6.37997 mm tall, 4.87997 mm above the module underside at 1.5 mm, and 8.8876 mm from the module body (transformer; highest point of the 3D model ${KIPRJMOD}/../parts/HX5008NLT/HX5008NLT.wrl)
+    NOTE tall-part-beside-module: C6004 (esc_power_and_control) 470u is 13.511 mm tall, 12.011 mm above the module underside at 1.5 mm, and 10.25 mm from the module body (capacitor; highest point of the 3D model ${KIPRJMOD}/../parts/RVT1H471M1213/RVT1H471M1213.wrl)
+    NOTE tall-part-beside-module: C11003 (power) 10u is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 10.26 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: J3001 (can_bus) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 11.05 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: L11001 (power) 10uH is 4.21005 mm tall, 2.71005 mm above the module underside at 1.5 mm, and 11.2515 mm from the module body (inductor; highest point of the 3D model ${KIPRJMOD}/../parts/SWPA8040S100MT/SWPA8040S100MT.wrl)
+    NOTE tall-part-beside-module: C21003 (vbat_supply) 4u7/100V is 2.5 mm tall, 1 mm above the module underside at 1.5 mm, and 11.8 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1210_3225Metric.step)
+    NOTE tall-part-beside-module: C21004 (vbat_supply) 4u7/100V is 2.5 mm tall, 1 mm above the module underside at 1.5 mm, and 11.8 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1210_3225Metric.step)
+    NOTE tall-part-beside-module: C11002 (power) 10u is 1.6 mm tall, 0.1 mm above the module underside at 1.5 mm, and 12.4312 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1206_3216Metric.step)
+    NOTE tall-part-beside-module: J6004 (esc_power_and_control) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 14.195 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: D6008 (esc_power_and_control) SRV05-4 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 14.85 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-6.step)
+    NOTE tall-part-beside-module: C21014 (vbat_supply) 470u is 13.511 mm tall, 12.011 mm above the module underside at 1.5 mm, and 15.4031 mm from the module body (capacitor; highest point of the 3D model ${KIPRJMOD}/../parts/RVT1H471M1213/RVT1H471M1213.wrl)
+    NOTE tall-part-beside-module: U21004 (vbat_supply) LM74700QDBVRQ1 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 16.78 mm from the module body (integrated_circuit; highest point of the 3D model ${KIPRJMOD}/../parts/LM74700QDBVRQ1/LM74700QDBVRQ1.wrl)
+    NOTE tall-part-beside-module: L21001 (vbat_supply) 10uH is 4.21005 mm tall, 2.71005 mm above the module underside at 1.5 mm, and 17 mm from the module body (inductor; highest point of the 3D model ${KIPRJMOD}/../parts/SWPA8040S100MT/SWPA8040S100MT.wrl)
+    NOTE tall-part-beside-module: D6005 (esc_power_and_control) SMBJ36A-13-F is 2.10007 mm tall, 0.600072 mm above the module underside at 1.5 mm, and 17.11 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/SMBJ36A-13-F/SMBJ36A-13-F.wrl)
+    NOTE tall-part-beside-module: C21013 (vbat_supply) 4u7/100V is 2.5 mm tall, 1 mm above the module underside at 1.5 mm, and 17.25 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1210_3225Metric.step)
+    NOTE tall-part-beside-module: D6006 (esc_power_and_control) SRV05-4 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 17.74 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-6.step)
+    NOTE tall-part-beside-module: D6007 (esc_power_and_control) SRV05-4 is 1.55 mm tall, 0.05 mm above the module underside at 1.5 mm, and 18.03 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-6.step)
+    NOTE tall-part-beside-module: SW1001 (board_control) DIP-4 is 2.35001 mm tall, 0.850008 mm above the module underside at 1.5 mm, and 19.65 mm from the module body (switch; highest point of the 3D model ${KIPRJMOD}/../parts/DSHP04TSGER/DSHP04TSGER.wrl)
+    NOTE tall-part-beside-module: C6003 (esc_power_and_control) 470u is 13.511 mm tall, 12.011 mm above the module underside at 1.5 mm, and 20 mm from the module body (capacitor; highest point of the 3D model ${KIPRJMOD}/../parts/RVT1H471M1213/RVT1H471M1213.wrl)
+    NOTE tall-part-beside-module: J22001 (fan) ZX-SH1.0-4PLT is 4.42011 mm tall, 2.92011 mm above the module underside at 1.5 mm, and 20.28 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/ZX-SH1.0-4PLT/ZX-SH1.0-4PLT.wrl)
+    NOTE tall-part-beside-module: J4001 (debug_boot) 878311420 is 5.89991 mm tall, 4.39991 mm above the module underside at 1.5 mm, and 23.63 mm from the module body (header; highest point of the 3D model ${KIPRJMOD}/../parts/878311420/878311420.wrl)
+    NOTE tall-part-beside-module: J6001 (esc_power_and_control) XT60PW-M is 8.10005 mm tall, 6.60005 mm above the module underside at 1.5 mm, and 24.39 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/XT60PW-M/XT60PW-M.wrl)
+    NOTE tall-part-beside-module: J6002 (esc_power_and_control) XT60PW-F is 8.60003 mm tall, 7.10003 mm above the module underside at 1.5 mm, and 24.6 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/XT60PW-F/XT60PW-F.wrl)
+    NOTE tall-part-beside-module: U21003 (vbat_supply) LM74700QDBVRQ1 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 27.06 mm from the module body (integrated_circuit; highest point of the 3D model ${KIPRJMOD}/../parts/LM74700QDBVRQ1/LM74700QDBVRQ1.wrl)
+    NOTE tall-part-beside-module: J9001 (microsd) TF-01A is 1.94991 mm tall, 0.449906 mm above the module underside at 1.5 mm, and 30.6439 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TF-01A/TF-01A.wrl)
+    NOTE tall-part-beside-module: C10002 (pd_input) 10u is 2.5 mm tall, 1 mm above the module underside at 1.5 mm, and 30.95 mm from the module body (capacitor; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_1210_3225Metric.step)
+    NOTE tall-part-beside-module: U20001 (usb_uart_connector) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 31.3153 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: U10002 (pd_input) USBLC6-2SC6 is 1.64897 mm tall, 0.148968 mm above the module underside at 1.5 mm, and 31.5618 mm from the module body (diode; highest point of the 3D model ${KIPRJMOD}/../parts/USBLC6-2SC6/USBLC6-2SC6.wrl)
+    NOTE tall-part-beside-module: D10001 (pd_input) SMBJ22A is 2.15 mm tall, 0.65 mm above the module underside at 1.5 mm, and 35.2518 mm from the module body (diode; highest point of the 3D model ${KICAD10_3DMODEL_DIR}/Diode_SMD.3dshapes/D_SMB.step)
+    NOTE tall-part-beside-module: J10001 (pd_input) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 36.3459 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
+    NOTE tall-part-beside-module: J20001 (usb_uart_connector) TYPE-C-31-M-12 is 3.25108 mm tall, 1.75108 mm above the module underside at 1.5 mm, and 36.3459 mm from the module body (connector; highest point of the 3D model ${KIPRJMOD}/../parts/TYPE-C-31-M-12/TYPE-C-31-M-12.wrl)
+    NOTE termination-distance-report: D21002 (vbat_supply) is 35.593 mm from U21001.2; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R6009 (esc_power_and_control) is 4.6659 mm from U6002.10; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R11007 (power) is 3.53691 mm from Q11001.1; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R21014 (vbat_supply) is 3.2875 mm from Q21004.1; the reach of a series part is 4 mm
+    NOTE termination-distance-report: RN6001 (esc_power_and_control) is 2.929 mm from U6003.17; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R6004 (esc_power_and_control) is 2.58884 mm from U6002.14; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R7004 (ethernet) is 2.58066 mm from T7001.15; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C7004 (ethernet) is 2.4665 mm from T7001.15; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R6014 (esc_power_and_control) is 2.42475 mm from R6012.2; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R6032 (esc_power_and_control) is 2.29672 mm from U6003.19; the reach of a series part is 4 mm
+    NOTE termination-distance-report: C7001 (ethernet) is 2.28 mm from T7001.24; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: RN6002 (esc_power_and_control) is 2.24566 mm from U6003.13; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R3002 (can_bus) is 2.23099 mm from U3001.7; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: D6003 (esc_power_and_control) is 2.07501 mm from U6002.22; the reach of a series part is 4 mm
+    NOTE termination-distance-report: C7003 (ethernet) is 1.68846 mm from T7001.18; the reach of a terminate part is 3 mm
     NOTE termination-distance-report: R7001 (ethernet) is 1.0833 mm from T7001.24; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: RN6002 (esc_power_and_control) is 0.928997 mm from U6003.13; the reach of a series part is 4 mm
-    NOTE termination-distance-report: R7002 (ethernet) is 0.8225 mm from T7001.21; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C7002 (ethernet) is 1.08035 mm from T7001.21; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R21018 (vbat_supply) is 0.955 mm from D21004.2; the reach of a series part is 4 mm
     NOTE termination-distance-report: R7003 (ethernet) is 0.8225 mm from T7001.18; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R21018 (vbat_supply) is 0.75208 mm from D21004.2; the reach of a series part is 4 mm
-    NOTE termination-distance-report: R21014 (vbat_supply) is 0.742988 mm from Q21004.1; the reach of a series part is 4 mm
     NOTE termination-distance-report: C7005 (ethernet) is 0.7 mm from R7003.2; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R6032 (esc_power_and_control) is 0.342997 mm from U6003.19; the reach of a series part is 4 mm
-    NOTE termination-distance-report: R3002 (can_bus) is 0 mm from U3001.7; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: R6004 (esc_power_and_control) is 0 mm from U6002.14; the reach of a series part is 4 mm
-    NOTE termination-distance-report: R6009 (esc_power_and_control) is 0 mm from U6002.10; the reach of a series part is 4 mm
-    NOTE termination-distance-report: C7006 (ethernet) is 0 mm from T7001.1; the reach of a terminate part is 3 mm
-    NOTE termination-distance-report: D21004 (vbat_supply) is 0 mm from Q21003.3; the reach of a series part is 4 mm
+    NOTE termination-distance-report: R7002 (ethernet) is 0.608096 mm from T7001.21; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: C7006 (ethernet) is 0.4875 mm from T7001.1; the reach of a terminate part is 3 mm
+    NOTE termination-distance-report: R21016 (vbat_supply) is 0.474032 mm from Q21005.1; the reach of a series part is 4 mm
+    NOTE termination-distance-report: D21004 (vbat_supply) is 0.225 mm from Q21003.3; the reach of a series part is 4 mm
     NOTE input-capacitor-nearest: U11001 (power) VIN2 (pad 12): input capacitor C11025 at 0.955001 mm
-    NOTE input-capacitor-nearest: U11001 (power) VIN1 (pad 8): input capacitor C11001 at 0.955001 mm
-    NOTE input-capacitor-nearest: U11002 (power) VIN2 (pad 12): input capacitor C11029 at 0.955001 mm
-    NOTE input-capacitor-nearest: U11002 (power) VIN1 (pad 8): input capacitor C11007 at 0.955001 mm
-    NOTE input-capacitor-nearest: U13004 (power_som) VIN2 (pad 12): input capacitor C13025 at 0.525001 mm
-    NOTE input-capacitor-nearest: U13004 (power_som) VIN1 (pad 8): input capacitor C13015 at 0.950001 mm
-    NOTE input-capacitor-nearest: U21002 (vbat_supply) VIN2 (pad 12): input capacitor C21006 at 1.025 mm
-    NOTE input-capacitor-nearest: U21002 (vbat_supply) VIN1 (pad 8): input capacitor C21005 at 0.525001 mm
-    NOTE nothing-sensitive-under-inductor: inductor L11001 (power): nearest sense or timing part is R10003 (pd_input), 20.4742 mm centre to centre
-    NOTE nothing-sensitive-under-inductor: inductor L11002 (power): nearest sense or timing part is R10004 (pd_input), 9.81307 mm centre to centre
-    NOTE nothing-sensitive-under-inductor: inductor L13003 (power_som): nearest sense or timing part is R19002 (uart_bridge), 15.0205 mm centre to centre
-    NOTE nothing-sensitive-under-inductor: inductor L21001 (vbat_supply): nearest sense or timing part is RS12004 (power_mon), 12.9432 mm centre to centre
-    NOTE protect-first-after-connector: D3001 (can_bus) is 3.675 mm from J3001.2 on net /can_bus/CAN_H
+    NOTE input-capacitor-nearest: U11001 (power) VIN1 (pad 8): input capacitor C11001 at 0.969901 mm
+    NOTE input-capacitor-nearest: U11002 (power) VIN2 (pad 12): input capacitor C11029 at 0.970301 mm
+    NOTE input-capacitor-nearest: U11002 (power) VIN1 (pad 8): input capacitor C11007 at 1.0415 mm
+    NOTE input-capacitor-nearest: U13004 (power_som) VIN2 (pad 12): input capacitor C13025 at 2.0749 mm
+    NOTE input-capacitor-nearest: U13004 (power_som) VIN1 (pad 8): input capacitor C13014 at 0.826421 mm
+    NOTE input-capacitor-nearest: U21002 (vbat_supply) VIN2 (pad 12): input capacitor C21006 at 1.50271 mm
+    NOTE input-capacitor-nearest: U21002 (vbat_supply) VIN1 (pad 8): input capacitor C21005 at 0.826421 mm
+    NOTE nothing-sensitive-under-inductor: inductor L11001 (power): nearest sense or timing part is RS12004 (power_mon), 8.17216 mm centre to centre
+    NOTE nothing-sensitive-under-inductor: inductor L11002 (power): nearest sense or timing part is RS12001 (power_mon), 23.5603 mm centre to centre
+    NOTE nothing-sensitive-under-inductor: inductor L13003 (power_som): nearest sense or timing part is RS12001 (power_mon), 12.5904 mm centre to centre
+    NOTE nothing-sensitive-under-inductor: inductor L21001 (vbat_supply): nearest sense or timing part is R21001 (vbat_supply), 22.2654 mm centre to centre
+    NOTE protect-first-after-connector: D3001 (can_bus) is 1.86162 mm from J3001.2 on net /can_bus/CAN_H
     NOTE protect-first-after-connector: D6001 (esc_power_and_control) protects F6001.2, which is not a connector pin; its order is not judged
     NOTE protect-first-after-connector: D6002 (esc_power_and_control) protects D6001.2, which is not a connector pin; its order is not judged
     NOTE protect-first-after-connector: D6005 (esc_power_and_control) is 0.965557 mm from J6002.3 on net +VESC
-    NOTE protect-first-after-connector: D6006 (esc_power_and_control) is 6.21453 mm from J6003.2 on net /esc_power_and_control/ESC_OUT1
-    NOTE protect-first-after-connector: D6007 (esc_power_and_control) is 3.78394 mm from J6003.6 on net /esc_power_and_control/ESC_OUT5
-    NOTE protect-first-after-connector: D6008 (esc_power_and_control) is 5.4 mm from J6004.2 on net /esc_power_and_control/TLM_CONN
-    NOTE protect-first-after-connector: U9002 (microsd) is 5.64808 mm from J9001.5 on net /microsd/SD_CARD_CLK
-    NOTE protect-first-after-connector: D10001 (pd_input) is 3.34552 mm from J10001.A4B9 on net +VBUS_IN
-    NOTE protect-first-after-connector: U10002 (pd_input) is 4.65155 mm from J10001.A6 on net /pd_input/PD_USB_DP_CONN
-    NOTE protect-first-after-connector: U20001 (usb_uart_connector) is 5.90629 mm from J20001.A6 on net /usb_uart_connector/USB_UART_DP_CONN
+    NOTE protect-first-after-connector: D6006 (esc_power_and_control) is 4.26322 mm from J6003.2 on net /esc_power_and_control/ESC_OUT1
+    NOTE protect-first-after-connector: D6007 (esc_power_and_control) is 5.18834 mm from J6003.6 on net /esc_power_and_control/ESC_OUT5
+    NOTE protect-first-after-connector: D6008 (esc_power_and_control) is 5.54848 mm from J6004.2 on net /esc_power_and_control/TLM_CONN
+    NOTE protect-first-after-connector: U9002 (microsd) is 4.39384 mm from J9001.5 on net /microsd/SD_CARD_CLK
+    NOTE protect-first-after-connector: D10001 (pd_input) is 3.3 mm from J10001.A4B9 on net +VBUS_IN
+    NOTE protect-first-after-connector: U10002 (pd_input) is 1.6649 mm from J10001.A6 on net /pd_input/PD_USB_DP_CONN
+    NOTE protect-first-after-connector: U20001 (usb_uart_connector) is 1.9149 mm from J20001.A6 on net /usb_uart_connector/USB_UART_DP_CONN
     NOTE protect-first-after-connector: D21003 (vbat_supply) protects Q21003.2, which is not a connector pin; its order is not judged
-    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 60 capacitors: least 0 mm, median 0.567186 mm, greatest 3.39999 mm; 3 beyond the 2 mm bypass reach; 24 on the pin's face, 36 directly under
-    NOTE sense-distance-report: R21003 (vbat_supply) is 15.6626 mm from U21001.8 (opposite face)
-    NOTE sense-distance-report: R6013 (esc_power_and_control) is 5.09098 mm from R6012.2 (same face)
-    NOTE sense-distance-report: RS12001 (power_mon) is 5.08545 mm from U12001.12 (opposite face)
-    NOTE sense-distance-report: RS12004 (power_mon) is 3.92545 mm from U12002.12 (opposite face)
-    NOTE sense-distance-report: R19003 (uart_bridge) is 3.88701 mm from U19001.8 (same face)
-    NOTE sense-distance-report: RS12003 (power_mon) is 3.85434 mm from U12001.2 (opposite face)
-    NOTE sense-distance-report: R19002 (uart_bridge) is 3.39689 mm from U19001.8 (same face)
-    NOTE sense-distance-report: RS6001 (esc_power_and_control) is 2.40001 mm from U6001.10 (opposite face)
-    NOTE sense-distance-report: R6012 (esc_power_and_control) is 2.15784 mm from J6002.3 (opposite face)
-    NOTE sense-distance-report: R10004 (pd_input) is 2.1035 mm from U10001.8 (same face)
-    NOTE sense-distance-report: R10003 (pd_input) is 1.24162 mm from U10001.8 (same face)
-    NOTE sense-distance-report: RT6001 (esc_power_and_control) is 0.696771 mm from J6001.1 (opposite face)
-    NOTE sense-distance-report: R21002 (vbat_supply) is 0.603499 mm from U21001.7 (opposite face)
-    NOTE sense-distance-report: RS12002 (power_mon) is 0.548139 mm from U12001.15 (opposite face)
-    NOTE sense-distance-report: R6005 (esc_power_and_control) is 0.399994 mm from U6002.20 (opposite face)
-    NOTE sense-distance-report: R21001 (vbat_supply) is 0 mm from U21001.7 (opposite face)
+    NOTE bypass-on-pin-face-or-under: bypass distance to the served pin over 60 capacitors: least 0.005 mm, median 1.01501 mm, greatest 4.225 mm; 5 beyond the 2 mm bypass reach; 45 on the pin's face, 15 directly under
+    NOTE sense-distance-report: RS6001 (esc_power_and_control) is 25.1195 mm from U6001.10 (same face)
+    NOTE sense-distance-report: RS12001 (power_mon) is 12.4161 mm from U12001.12 (opposite face)
+    NOTE sense-distance-report: RS12002 (power_mon) is 4.21828 mm from U12001.15 (same face)
+    NOTE sense-distance-report: RS12004 (power_mon) is 2.72794 mm from U12002.12 (opposite face)
+    NOTE sense-distance-report: RS12003 (power_mon) is 2.37395 mm from U12001.2 (opposite face)
+    NOTE sense-distance-report: R19002 (uart_bridge) is 2.13499 mm from U19001.8 (same face)
+    NOTE sense-distance-report: R19003 (uart_bridge) is 1.16851 mm from U19001.8 (same face)
+    NOTE sense-distance-report: R6012 (esc_power_and_control) is 1.125 mm from J6002.3 (opposite face)
+    NOTE sense-distance-report: R6005 (esc_power_and_control) is 1.08166 mm from U6002.20 (opposite face)
+    NOTE sense-distance-report: R21003 (vbat_supply) is 1.05739 mm from U21001.8 (same face)
+    NOTE sense-distance-report: R10003 (pd_input) is 0.975548 mm from U10001.8 (same face)
+    NOTE sense-distance-report: R21001 (vbat_supply) is 0.888249 mm from U21001.7 (opposite face)
+    NOTE sense-distance-report: RT6001 (esc_power_and_control) is 0.814008 mm from J6001.1 (opposite face)
+    NOTE sense-distance-report: R10004 (pd_input) is 0.625122 mm from U10001.8 (same face)
+    NOTE sense-distance-report: R21002 (vbat_supply) is 0.556748 mm from U21001.7 (same face)
+    NOTE sense-distance-report: R6013 (esc_power_and_control) is 0.455 mm from R6012.2 (same face)
 
 return_path: FAIL (advisory) — REPORT-ONLY: fixed SoM interface; remediation judged by return_stitch.
 RETURN-PATH GATE (HS pairs): FAIL (K=2 contact steps)
@@ -2081,18 +2792,18 @@ fanout: PASS — FAN-OUT CLEARANCE GATE (D13, report-first ratchet): PASS
   OFFENDERS (starved, worst slack first):
     (none)
   (tightest PASSING subjects:)
-    ok      Q6001     esc_power_and_control   3pin clr=1.503 need=1.50 slack=+0.003
-    ok      U6008     esc_power_and_control   5pin clr=1.503 need=1.50 slack=+0.003
-    ok      U10001    pd_input          21pin clr=1.521 need=1.50 slack=+0.021
-    ok      U6001     esc_power_and_control  10pin clr=1.525 need=1.50 slack=+0.025
-    ok      U2003     bringup_en         5pin clr=1.535 need=1.50 slack=+0.035
+    ok      U1001     board_control     24pin clr=2.005 need=2.00 slack=+0.005
+    ok      J3002     can_bus            6pin clr=1.517 need=1.50 slack=+0.017
+    ok      Q6001     esc_power_and_control   3pin clr=1.517 need=1.50 slack=+0.017
+    ok      Q21004    vbat_supply        3pin clr=1.525 need=1.50 slack=+0.025
+    ok      Q21005    vbat_supply        3pin clr=1.525 need=1.50 slack=+0.025
 pcb_geometry: PASS — independent final-board gates complete
 testpoint_map: PASS — 43 test points; 4 waived nets
 decoupling_report: PASS — 96 rows; 0 failing
-assembly: PASS — ASSEMBLY: 4 steps + 17 phases, 383 parts -> manufacturing/ASSEMBLY.md + renders/assembly (21 PNGs)
+assembly: PASS — ASSEMBLY: 4 steps + 18 phases, 383 parts -> manufacturing/ASSEMBLY.md + renders/assembly (22 PNGs)
 ratsnest_images: PASS (advisory) — ratsnest: renders/ratsnest_top.png + renders/ratsnest_bottom.png + docs/RATSNEST.svg
-  board 88 x 131.75 mm  (top 156 / bottom 232)
-  airwires: 9224.3 mm total, 4442.8 mm cross-subsystem (222 edges, 48.2% of length)
+  board 105 x 122.25 mm  (top 176 / bottom 212)
+  airwires: 8510.2 mm total, 3939.4 mm cross-subsystem (228 edges, 46.3% of length)
 
 thermal: PASS — schgen per-device thermal (Tj) gate
 ==============================================================================
@@ -2101,7 +2812,7 @@ model: Tj = Ta + Pd*RthJA ; Ta = 50 C ; FAIL when Tj > Tj_max - 10 C margin
   Pd(LDO) = (Vin-Vout)*Iout ; Pd(buck) = (1/eff-1)*Vout*Iout, eff=0.85 ; Pd(switch/eFuse) = Iout^2*Rds_on
   RthJA = bare JEDEC, unless '*' = pour-aware effective RthJA (EP/power pads -> GND copper + vias; basis cited below)
   pour credits are granted ONLY against copper VERIFIED in the emitted board
-  emitted-copper evidence source: /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/motor_carrier/Zynq_Motor_Carrier.kicad_pcb
+  emitted-copper evidence source: boards/motor_carrier/outputs/Zynq_Motor_Carrier.kicad_pcb
 
   device                 package                  kind        in->out               Iout/A   Pd/mW   RthJA    Tj/C   limit   mgn/C  verdict
   -----------------------------------------------------------------------------------------------------------------------------------------
@@ -2123,7 +2834,7 @@ datasheet provenance (every RthJA / Tj_max / Rds_on cited):
 
 pour-aware effective RthJA (* rows) — basis, per part (bare->credited, cited; conservative, bench-verify at bring-up):
   LM61460AANRJRR   bare 58.7 -> eff 35 C/W ; DS 7.3: bare 58.7 C/W (JESD51-7) vs 25 C/W on a 4-layer PCB (DS note + LM61460-Q1 EVM). Credit gated on EMITTED copper, verified in the .kicad_pcb per build: In1.Cu GND plane + 8-via PGND field + local F.Cu/B.Cu pours (SNVSBD5D 11.1.1). Credited 35 C/W — 10 C/W above the DS 4-layer 25, ~30% of the bare->4L delta held back (0.5-oz inner plane, modest pours vs the EVM, 3-buck mutual heating)
-                   emitted-copper evidence (verified in the board file): In1 GND plane + U11001: 8/6 GND vias<=5.2mm, local F+B pour YES; U11002: 8/6 GND vias<=5.2mm, local B+F pour YES; U13004: 8/6 GND vias<=5.2mm, local F+B pour YES; U21002: 8/6 GND vias<=5.2mm, local F+B pour YES
+                   emitted-copper evidence (verified in the board file): In1 GND plane + U11001: 8/6 GND vias<=5.2mm, local F+B pour YES; U11002: 8/6 GND vias<=5.2mm, local B+F pour YES; U13004: 8/6 GND vias<=5.2mm, local B+F pour YES; U21002: 8/6 GND vias<=5.2mm, local F+B pour YES
 
 errors: none
 
@@ -2136,7 +2847,7 @@ measured against emitted board copper. REPORT-ONLY copper debt; thermal
 credits remain HARD-gated. 'where' identifies native claim metadata; missing
 components, connections or inconsistent policies FAIL provenance verification.
 
-emitted copper inventory: 27 fill zones (with In1.Cu GND plane), 7 rule areas, 40 vias (40 GND), 15 segments
+emitted copper inventory: 20 fill zones (with In1.Cu GND plane), 15 rule areas, 111 vias (40 GND), 635 segments
 
 CD-01  LM61460 pour-aware effective RthJA (58.7 -> 35 C/W)   [EMITTED]
   assumes: full-board In1.Cu GND plane + per-buck thermal-via field (>=6 x 0.6/0.3) at PGND1/PGND2 + local F.Cu/B.Cu GND pours (TI SNVSBD5D 7.3 bare 58.7 C/W vs 25 C/W on a 4-layer board; 11.1.1 layout)
@@ -2171,31 +2882,31 @@ CD-05  Bob-Smith trunk copper (BS_COMMON island)   [NOTHING]
 CD-06  Ethernet isolation moat (In1 plane voids)   [PARTIAL]
   assumes: NO GND plane under the ethernet magnetics line side / RJ45 media pins (Pulse HX5008 layout guidance; the 2kV isolation moat) — the full-board In1 plane must be VOIDED there
   where:   subsystems/copper_claims.json#CD-06
-  emits:   plane rule-area voids: ethernet_isolation_void_J14001, ethernet_isolation_void_J14001_In3, ethernet_isolation_void_J14001_In4, ethernet_isolation_void_T7001, ethernet_isolation_void_T7001_In3, ethernet_isolation_void_T7001_In4; corridor between them: NOT voided (debt)
+  emits:   plane rule-area voids: ethernet_isolation_void_J14001, ethernet_isolation_void_J14001_In3, ethernet_isolation_void_J14001_In4, ethernet_isolation_void_J14001_In6, ethernet_isolation_void_T7001, ethernet_isolation_void_T7001_In3, ethernet_isolation_void_T7001_In4, ethernet_isolation_void_T7001_In6; corridor between them: NOT voided (debt)
   risk:    a continuous plane under the magnetics bridges the isolation barrier capacitively and violates the 2kV creepage intent; the RJ45<->magnetics media CORRIDOR void remains routing-wave debt
 
 CD-07  DP90/DP100 L2 reference plane   [EMITTED]
   assumes: the DP90_USB / DP100_TMDS trace geometry (widths/gaps in the .kicad_dru + net classes) is an OUTER-layer microstrip referenced to a CONTINUOUS L2 GND plane through one 7628 prepreg sheet
   where:   subsystems/copper_claims.json#CD-07
-  emits:   In1.Cu GND plane zone 65.5,37.75 -> 152.5,168.5 mm (unfilled-on-disk, DRC-refilled); ethernet voids punch it locally (CD-06)
+  emits:   In1.Cu GND plane zone 57.5,39.25 -> 161.5,160.5 mm (unfilled-on-disk, DRC-refilled); ethernet voids punch it locally (CD-06)
   risk:    without the L2 plane every impedance number in the dru is unmoored (return path undefined, impedance wrong by design); with the plane emitted the residual risk is fill VOIDS/splits under a future route path (checked at the routing wave)
 
 CD-08  Under-SoM decoupling fanout vias   [PARTIAL]
   assumes: the under-SoM bottom-side rail-entry decoupling (som_decoupling) reaches the rails/planes through fanout vias directly beneath the DF40 mezzanine
   where:   subsystems/copper_claims.json#CD-08
-  emits:   GND vias inside the SoM body zone: 8 (SoM zone found); rail fanout vias: none emitted
+  emits:   GND vias inside the SoM body zone: 11 (SoM zone found); rail fanout vias: none emitted
   risk:    until those vias land the 18 bottom caps decouple nothing (no path from B.Cu pads to the rails) — a routing-wave item, but the prose reads as if the path exists
 
 COPPER DEBT: 8 entries — 4 emitted, 3 partial, 1 unemitted, 0 unmeasured (report-only)
-order_files: PASS — BOM 91 lines, 336 designators; CPL 336 rows, 336 designators; 52 declared not placed; no failures; ADVISORY: rotation offsets: not verified; the CPL rotation is KiCad's footprint rotation, and the per-footprint offset table that JLCPCB's placement preview must confirm does not exist yet
-assembly_parts: PASS — 91 BOM lines, 91 codes, facts rows read from 2026-11-22T16:59:01Z; no failures; ADVISORY: out of stock today: 2 lines
-fab_profile: PASS — FAB PROFILE GATE  (JLCPCB standard 6-layer (1oz))
+order_files: PASS — BOM 95 lines, 336 designators; CPL 336 rows, 336 designators; 52 declared not placed; no failures; ADVISORY: rotation offsets: not verified; the CPL rotation is KiCad's footprint rotation, and the per-footprint offset table that JLCPCB's placement preview must confirm does not exist yet
+assembly_parts: PASS — 95 BOM lines, 95 codes, facts rows read from 2026-11-22T16:59:01Z; no failures; ADVISORY: out of stock today: 2 lines
+fab_profile: PASS — FAB PROFILE GATE  (JLCPCB standard 8-layer (1oz))
   source: https://jlcpcb.com/capabilities/pcb-capabilities, read 2026-11-21T12:50:04Z
 
   metric                    board demands    fab floor   verdict
   ----------------------------------------------------------------
-  min trace width               0.1148 mm    0.0900 mm   PASS
-  min clearance                 0.1500 mm    0.0900 mm   PASS
+  min trace width               0.1000 mm    0.0900 mm   PASS
+  min clearance                 0.1000 mm    0.0900 mm   PASS
   min drill                     0.3000 mm    0.1500 mm   PASS
   min via diameter              0.4500 mm    0.2500 mm   PASS
   min via annular               0.0750 mm    0.0750 mm   PASS
@@ -2207,31 +2918,16 @@ fab_profile: PASS — FAB PROFILE GATE  (JLCPCB standard 6-layer (1oz))
   min silk text height          1.0000 mm    1.0000 mm   PASS
   min silk stroke               0.1500 mm    0.1500 mm   PASS
 
-  segments 15, vias 40, drilled holes 128
+  segments 6642, vias 1327, drilled holes 1415
   (.kicad_pro min_via_annular_width DRC floor: 0.0500 mm — permissive rule, not what the board emits)
 
   VERDICT: PASS — every demanded feature is at or above the fab floor
 stage_movement: PASS — complete native movement tracker; frozen stages unchanged
-xdc: PASS — J1: all 100 contract pins match the live SoM netlist verbatim
-J2: all 100 contract pins match the live SoM netlist verbatim
-J3: all 100 contract pins match the live SoM netlist verbatim
-emitted pin count 156 == live J1/J2/J3-to-PL net population 156
-156 unique balls, 156 unique ports (no double-claims)
-156 set_property lines for 156 pins
-power_sequence: PASS — power sequence published
 floorplan: PASS — existing solved plan documents published; no additional counts
-model3d: PASS — 3D model coverage gate (custom footprints reference a stock KiCad 3D model that EXISTS on disk)
-========================================================================
-STATUS: SOFT — gaps are reported, never fail the board (some bespoke parts have no faithful stock body)
-77/77 custom footprints have a resolving 3D model
-unmatched: none — every custom footprint has a model
-render3d: PASS (advisory) — 3D RENDERS: 8 view(s) -> /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/motor_carrier/renders/3d_top.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/motor_carrier/renders/3d_bottom.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/motor_carrier/renders/3d_left.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/motor_carrier/renders/3d_right.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/motor_carrier/renders/3d_front.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/motor_carrier/renders/3d_back.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/motor_carrier/renders/3d_persp.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/motor_carrier/renders/3d_persp_rear.png (VISUAL-verify: LAW 1)
-gallery: PASS — GALLERY: 21 sheets -> motor_carrier/README.md (motor_carrier/README.md)
+render3d: PASS (advisory) — 3D RENDERS: 8 view(s) -> /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/3d_top.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/3d_bottom.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/3d_left.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/3d_right.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/3d_front.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/3d_back.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/3d_persp.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/3d_persp_rear.png (VISUAL-verify: LAW 1)
+render_layers: PASS (advisory) — LAYER RENDERS: 11 image(s) -> /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/layers/layer_01_F_Cu.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/layers/layer_02_In1_Cu.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/layers/layer_03_In2_Cu.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/layers/layer_04_In3_Cu.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/layers/layer_05_In4_Cu.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/layers/layer_06_In5_Cu.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/layers/layer_07_In6_Cu.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/layers/layer_08_B_Cu.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/layers/all_layers_combined.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/layers/all_signal_layers.png, /Users/nicholasantoniades/Documents/GitHub/Zynq-SoM/boards/motor_carrier/outputs/renders/layers/all_power_layers.png
+gallery: PASS — GALLERY: 21 sheets -> boards/motor_carrier/outputs/README.md (boards/motor_carrier/outputs/README.md)
 si: PASS — SI constraints: 11 diff pairs, 5 length-match groups emitted — every declared pair covered.
-i2c_bus_map: PASS — 4 devices on 1 buses; 0 bridged lines; 2 pull-ups
-module_pin_map: PASS — 300 pins on 3 connectors; 7 without a board net
-connector_pinout: PASS — 138 pins on 13 connectors; 13 unconnected; 9 protecting parts shown
-bom_ratings: PASS — 92 lines; 103 checks of 103 evaluated; 0 failing of 0 findings; 16 unrated
 manifest: PASS — artifacts hashed after SI; final reports rehashed at publication
 golden: FAIL (advisory) — golden renders: DRIFT (explicit --bless to accept):
 no golden baseline; explicit --bless required
@@ -2562,7 +3258,7 @@ SEARCH EFFORT: observational, no acceptance ceiling; counts include rejected wor
   bottom_variant_contract_reject: 0
   cand_cap_truncated: 18
   contract_group_orientation_retry: 0
-  corridor_evict_moved: 20
+  corridor_evict_moved: 8
   edge_geometry_replan_retry: 0
   edge_run_translation: 0
   facing_replan_retry: 0
@@ -2605,9 +3301,9 @@ SEARCH EFFORT: observational, no acceptance ceiling; counts include rejected wor
   punch_free_plan_rejected: 1
   screened_incumbent_retained: 0
   seat_node_budget: 0
-  thermal_repair_moved: 0
-  thermal_repair_rejected: 0
-  thermal_repair_trial: 0
+  thermal_repair_moved: 7
+  thermal_repair_rejected: 533
+  thermal_repair_trial: 540
 ledger_import: PASS — actual floorplan decisions imported once; no geometry replay
 quantize_census: PASS — NATIVE POLICY AUDIT: PASS — 69 C++ files, 77 constants, 156 registered transforms
 ledger: PASS — NATIVE POLICY AUDIT: PASS — 69 C++ files, 77 constants, 156 registered transforms
@@ -2616,75 +3312,74 @@ pipeline_doc: PASS — updated
 === board native exclusive timing (wall s; audits included) ===
 Nested scopes pause parents; parallel batches use launch/join wall time, never summed worker spans.
 Scope: pipeline entry through build-ledger publication; excludes final summary publications and caller/process setup. Mixed stages remain mixed; not a generation-only total.
-pipeline_setup_and_other: 0.010376
-inputs: 0.013341
-authoring_audit: 16.295199
-authoring_guard_reporting_and_recheck: 0.000728
-input_factory_generation_and_ir_conversion: 0.021465
-input_circuit_validation: 0.005366
-input_publication: 0.014915
-board_definition: 0.069660
-subsystem_structure: 0.032892
-carrier_structure: 0.018819
-sheet_prepare_other: 0.010302
-sheet_electrical_validation: 0.005256
-sheet_place_route_with_internal_checks: 25.130136
-sheet_cc_validation: 0.010822
-sheet_emit_and_publish: 0.076156
-sheet_visual_validation: 0.030832
-sheet_parallel_checks_and_render_wall: 48.609501
-symbol_law: 0.000290
-link: 0.002690
-constraints: 0.002147
-diagram: 0.001763
-board_schematic: 10.113720
-bom_footprints: 0.000903
-power_tree: 0.005181
-rail_ampacity: 0.000370
-testpoints: 0.000678
-design_rules: 0.002422
-part_rules: 0.001554
-bom_values: 0.001967
-footprint_pads: 0.014214
-pin_completeness: 0.001430
-spice: 0.336007
-pcb: 0.023994
-pcb_input_loading_and_netlist_validation: 2.784917
-pcb_build_model_with_internal_checks: 1.663973
-pcb_layout_squeeze: 2844.229845
-pcb_power_seeds: 72.603763
-pcb_render: 0.043321
-placement_requirements: 0.003265
-pcb_drc: 4.846313
-routing: 0.000298
-pcb_geometry: 0.204115
-testpoint_map: 0.000863
-decoupling_report: 0.003451
-assembly: 0.490205
-ratsnest_images: 0.937696
-thermal: 0.045983
-copper_debt: 0.099078
-order_files: 0.006882
-fab_profile: 0.052870
-stage_movement: 0.000003
-xdc: 2.315416
-power_sequence: 0.001626
-floorplan: 0.000855
-model3d: 9.331513
-render3d: 65.007855
-gallery: 0.001089
-si: 0.001591
-i2c_bus_map: 0.001289
-module_pin_map: 2.463692
-connector_pinout: 0.001606
-bom_ratings: 0.001409
-manifest: 0.081567
-golden: 2.398717
-contract_coverage_lint: 0.002256
-fallbacks: 0.000833
-ledger_import: 0.001709
-quantize_census: 0.000378
-source_audit: 0.023486
-pipeline_doc: 0.000618
-MEASURED SCOPE TOTAL (not process wall): 3110.519439
-BOARD: FAIL (21 sheets)
+pipeline_setup_and_other: 0.007900
+inputs: 0.010961
+authoring_audit: 10.644968
+authoring_guard_reporting_and_recheck: 0.000809
+input_factory_generation_and_ir_conversion: 0.017409
+input_circuit_validation: 0.003616
+input_publication: 0.018400
+board_definition: 0.054787
+subsystem_structure: 0.025388
+carrier_structure: 0.011947
+sheet_prepare_other: 0.003553
+sheet_place_route_with_internal_checks: 6.251435
+sheet_parallel_checks_and_render_wall: 27.625958
+symbol_law: 0.000488
+link: 0.002162
+constraints: 0.001324
+diagram: 0.001479
+board_schematic: 6.610688
+bom_footprints: 0.000743
+power_tree: 0.003734
+rail_ampacity: 0.000282
+testpoints: 0.000494
+design_rules: 0.001789
+part_rules: 0.001505
+bom_values: 0.001477
+footprint_pads: 0.012654
+pin_completeness: 0.001007
+spice: 0.249790
+xdc: 1.484654
+power_sequence: 0.001254
+model3d: 5.159837
+i2c_bus_map: 0.001145
+module_pin_map: 1.472380
+connector_pinout: 0.001143
+assembly_codes: 0.003324
+bom_ratings: 0.001171
+pcb: 0.034316
+pcb_input_loading_and_netlist_validation: 1.890917
+pcb_build_model_with_internal_checks: 27.448306
+pcb_layout_squeeze: 310.254695
+pcb_seed_routing: 4321.807932
+pcb_render: 0.036373
+placement_requirements: 0.002960
+pcb_drc: 5.041488
+routing: 0.006988
+pcb_routing: 0.010440
+pcb_geometry: 0.169149
+testpoint_map: 0.000854
+decoupling_report: 0.002288
+assembly: 0.415270
+ratsnest_images: 0.789745
+thermal: 0.035119
+copper_debt: 0.086210
+order_files: 0.007573
+fab_profile: 0.064190
+stage_movement: 0.000006
+floorplan: 0.000816
+render3d: 55.928672
+render_layers: 10.712835
+gallery: 0.001796
+si: 0.001527
+manifest: 0.070857
+golden: 1.710921
+contract_coverage_lint: 0.001812
+fallbacks: 0.000632
+ledger_import: 0.001418
+quantize_census: 0.001075
+source_audit: 14.167021
+pipeline_doc: 0.001883
+MEASURED SCOPE TOTAL (not process wall): 4810.397737
+BOARD: PASS (21 sheets)

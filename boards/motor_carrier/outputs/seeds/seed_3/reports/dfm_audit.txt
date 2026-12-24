@@ -1,0 +1,339 @@
+MICROSCOPIC DFM AUDIT: FAIL
+  inspected: vias=1500 pads=1732 segments=7369
+  mask_dam_slivers=0 clean_vip=255 shallow_vip=0 pad_straddles=0
+  acute_angles=0 zero_len_segments=0 micro_stubs=0
+  silk_over_via=208 silk_over_pad=0 silk_over_edge=0 refdes_overlaps=0
+  hs_return_via_far=122 cap_gnd_via_far=0
+  annular_ring_fails=0 hole_to_hole_fails=0
+  ERRORS (208):
+    ERROR: silk over via: gr_line hits via(GND) @99.150,82.800
+    ERROR: silk over via: gr_line hits via(+VIN_SYS) @130.500,86.750
+    ERROR: silk over via: gr_line hits via(CAN_RX) @102.150,126.450
+    ERROR: silk over via: C10002:fp_line hits via(GND) @111.950,63.350
+    ERROR: silk over via: C10002:fp_line hits via(GND) @110.450,66.050
+    ERROR: silk over via: C15002:fp_line hits via(+5V_SOM) @99.950,83.850
+    ERROR: silk over via: C15007:fp_line hits via(ESC_FAULT_N) @115.350,117.850
+    ERROR: silk over via: C21014:fp_line hits via(+VBAT_SW) @144.950,77.450
+    ERROR: silk over via: C21014:fp_line hits via(+VBAT_SW) @145.550,77.950
+    ERROR: silk over via: C6004:fp_line hits via(GND) @142.750,158.550
+    ERROR: silk over via: C6004:fp_line hits via(/esc_power_and_control/PROT_HGATE) @138.250,145.350
+    ERROR: silk over via: C6004:fp_line hits via(/esc_power_and_control/PROT_HGATE) @136.150,146.950
+    ERROR: silk over via: C6004:fp_line hits via(/esc_power_and_control/PROT_HGATE) @136.150,146.950
+    ERROR: silk over via: C6008:fp_line hits via(/esc_power_and_control/PROT_HGATE) @136.150,146.950
+    ERROR: silk over via: C9003:fp_line hits via(GND) @77.440,152.798
+    ERROR: silk over via: D10001:fp_line hits via(STM32_USB_CC2) @86.250,49.150
+    ERROR: silk over via: D10001:fp_line hits via(STM32_USB_CC2) @86.250,49.150
+    ERROR: silk over via: D1001:fp_circle hits via(+3V3_SC) @146.050,117.450
+    ERROR: silk over via: D21002:fp_line hits via(EN_1V8) @145.350,103.750
+    ERROR: silk over via: D21004:fp_line hits via(/vbat_supply/LATCH_L) @157.650,89.550
+    ERROR: silk over via: D21004:fp_line hits via(GND) @158.450,89.550
+    ERROR: silk over via: D6003:fp_line hits via(Net-(U6002-CS+)) @139.750,138.250
+    ERROR: silk over via: D6003:fp_line hits via(Net-(U6002-CS+)) @139.750,138.250
+    ERROR: silk over via: D6003:fp_line hits via(GND) @142.850,137.750
+    ERROR: silk over via: D6006:fp_line hits via(/esc_power_and_control/ESC_OUT1) @131.950,146.550
+    ERROR: silk over via: D6008:fp_line hits via(SD_CARD_DETECT) @76.050,139.850
+    ERROR: silk over via: D6009:fp_line hits via(Net-(D6009-A)) @114.050,128.650
+    ERROR: silk over via: D6009:fp_line hits via(STM32_I2C2_SCL) @115.750,127.750
+    ERROR: silk over via: J14001:fp_line hits via(Net-(J14001-LED-R+)) @79.150,79.050
+    ERROR: silk over via: J16001:fp_line hits via(+5V_SOM) @98.150,87.050
+    ERROR: silk over via: J16001:fp_line hits via(SDIO_CMD) @119.250,86.250
+    ERROR: silk over via: J16001:fp_circle hits via(+5V_SOM) @99.150,84.700
+    ERROR: silk over via: J18003:fp_line hits via(STM32_I2C2_SCL) @127.750,93.550
+    ERROR: silk over via: J18003:fp_line hits via(ESC_PWM_IN4) @126.550,115.550
+    ERROR: silk over via: J18003:fp_circle hits via(+3V3) @128.530,94.700
+    ERROR: silk over via: J22001:fp_line hits via(Net-(J22001-Pad3)) @113.050,54.750
+    ERROR: silk over via: J22001:fp_line hits via(Net-(J22001-Pad3)) @113.050,54.750
+    ERROR: silk over via: J3002:fp_line hits via(GND_MOTOR) @99.450,140.150
+    ERROR: silk over via: J3002:fp_line hits via(+3V3_SC) @94.615,144.205
+    ERROR: silk over via: J3002:fp_line hits via(+3V3_SC) @94.615,144.205
+    ERROR: silk over via: J3002:fp_circle hits via(GND) @101.025,144.600
+    ERROR: silk over via: J4001:fp_line hits via(+3V3) @150.950,137.850
+    ERROR: silk over via: J4001:fp_line hits via(GND) @151.550,142.000
+    ERROR: silk over via: J4001:fp_line hits via(GND) @150.416,131.716
+    ERROR: silk over via: J4002:fp_line hits via(STM32_RAIL_EN_3V3) @134.650,111.650
+    ERROR: silk over via: J4002:fp_line hits via(GND) @133.550,110.450
+    ERROR: silk over via: J4002:fp_line hits via(STM32_GPIO6) @137.150,106.650
+    ERROR: silk over via: J6002:fp_line hits via(+VESC) @120.376,160.082
+    ERROR: silk over via: J6003:fp_circle hits via(ESC_IMON) @134.550,144.250
+    ERROR: silk over via: J6003:fp_rect hits via(/can_bus/CAN_L) @115.850,143.750
+    ERROR: silk over via: J6003:fp_rect hits via(+5V_MOTOR_IO) @113.350,137.650
+    ERROR: silk over via: J6003:fp_rect hits via(ESC_FB5) @120.050,136.650
+    ERROR: silk over via: J6003:fp_rect hits via(ESC_PWR_EN) @134.850,137.850
+    ERROR: silk over via: J6004:fp_line hits via(GND) @82.860,146.460
+    ERROR: silk over via: L11001:fp_line hits via(VBAT_KILL) @142.850,99.250
+    ERROR: silk over via: L11001:fp_line hits via(+VIN_SYS) @142.150,90.450
+    ERROR: silk over via: L13003:fp_line hits via(+VIN_PD) @114.050,68.250
+    ERROR: silk over via: Q11001:fp_line hits via(GND) @157.550,114.350
+    ERROR: silk over via: Q21001:fp_line hits via(GND) @141.300,50.750
+    ERROR: silk over via: Q21002:fp_line hits via(+VPRE) @145.550,52.450
+    ERROR: silk over via: Q21002:fp_line hits via(+VIN) @144.000,51.000
+    ERROR: silk over via: Q21002:fp_line hits via(+VIN) @144.000,51.000
+    ERROR: silk over via: Q21003:fp_line hits via(Net-(D21004-A)) @155.250,86.850
+    ERROR: silk over via: Q21003:fp_line hits via(VBAT_SHDN) @155.950,88.650
+    ERROR: silk over via: Q21004:fp_line hits via(GND) @137.750,101.250
+    ERROR: silk over via: Q21004:fp_line hits via(GND) @137.750,99.850
+    ERROR: silk over via: Q21004:fp_gfx hits via(GND) @137.750,101.250
+    ERROR: silk over via: Q21005:fp_line hits via(GND) @155.750,98.050
+    ERROR: silk over via: Q21005:fp_gfx hits via(GND) @155.750,98.050
+    ERROR: silk over via: Q22001:fp_line hits via(GND) @106.349,53.830
+    ERROR: silk over via: Q22001:fp_line hits via(GND) @106.450,51.750
+    ERROR: silk over via: Q22001:fp_gfx hits via(Net-(U10001-dVdT)) @105.550,52.250
+    ERROR: silk over via: Q6001:fp_line hits via(ESC_PWR_EN) @134.850,137.850
+    ERROR: silk over via: Q6001:fp_line hits via(ESC_PWR_EN) @134.850,137.850
+    ERROR: silk over via: Q6001:fp_line hits via(+VESC_F) @147.750,135.250
+    ERROR: silk over via: Q6002:fp_line hits via(+1V8) @84.150,129.450
+    ERROR: silk over via: Q6002:fp_circle hits via(GND) @91.950,139.850
+    ERROR: silk over via: R10004:fp_line hits via(+VBUS_IN) @105.850,54.650
+    ERROR: silk over via: R11001:fp_line hits via(Net-(U11001-FB)) @152.250,92.450
+    ERROR: silk over via: R11004:fp_line hits via(Net-(U11002-VCC)) @122.650,47.050
+    ERROR: silk over via: R11004:fp_line hits via(GND) @120.975,46.150
+    ERROR: silk over via: R11011:fp_line hits via(+3V3) @152.500,101.115
+    ERROR: silk over via: R11011:fp_line hits via(GND) @152.450,99.550
+    ERROR: silk over via: R11014:fp_line hits via(/power/RT_3V3) @118.250,50.750
+    ERROR: silk over via: R13017:fp_line hits via(GND) @102.450,71.150
+    ERROR: silk over via: R13018:fp_line hits via(/power_som/RT_5V_SOM) @104.950,75.450
+    ERROR: silk over via: R19002:fp_line hits via(USB_UART_VBUS) @149.750,112.250
+    ERROR: silk over via: R20001:fp_line hits via(GND) @151.150,109.950
+    ERROR: silk over via: R20001:fp_line hits via(GND) @150.250,109.950
+    ERROR: silk over via: R21001:fp_line hits via(+VBAT_D) @147.150,87.350
+    ERROR: silk over via: R21001:fp_line hits via(+VBAT_D) @148.150,87.350
+    ERROR: silk over via: R22001:fp_line hits via(GND) @112.350,67.450
+    ERROR: silk over via: R6003:fp_line hits via(Net-(R6002-Pad2)) @100.750,151.950
+    ERROR: silk over via: R6003:fp_line hits via(GND) @99.950,151.950
+    ERROR: silk over via: R6005:fp_line hits via(/esc_power_and_control/PROT_HGATE) @137.250,139.650
+    ERROR: silk over via: R6005:fp_line hits via(+VESC_P) @139.050,139.350
+    ERROR: silk over via: R6007:fp_line hits via(/esc_power_and_control/PROT_IMON) @136.350,143.450
+    ERROR: silk over via: R6015:fp_line hits via(Net-(U6002-OV)) @146.150,140.150
+    ERROR: silk over via: R6016:fp_line hits via(GND_MOTOR) @146.650,146.550
+    ERROR: silk over via: RN6001:fp_line hits via(ESC_FB6) @115.750,135.050
+    ERROR: silk over via: RN6001:fp_line hits via(/esc_power_and_control/OE_BUF_N) @115.050,131.250
+    ERROR: silk over via: RN6001:fp_line hits via(/esc_power_and_control/ESC_SIG0) @118.050,131.150
+    ERROR: silk over via: RN6002:fp_line hits via(/esc_power_and_control/ESC_SIG7) @110.750,143.050
+    ERROR: silk over via: RS6001:fp_line hits via(+VESC_P) @123.350,151.250
+    ERROR: silk over via: RS6001:fp_line hits via(GND) @123.189,159.311
+    ERROR: silk over via: RS6001:fp_line hits via(+VESC) @120.625,159.375
+    ERROR: silk over via: SW1001:fp_circle hits via(ZYNQ_TDO) @138.750,119.450
+    ERROR: silk over via: SW1001:fp_line hits via(ZYNQ_PS_UART0_RTS_N) @140.650,123.650
+    ERROR: silk over via: SW1001:fp_line hits via(ZYNQ_TDO) @140.450,121.150
+    ERROR: silk over via: SW1001:fp_line hits via(ZYNQ_TDO) @140.450,121.150
+    ERROR: silk over via: SW1001:fp_line hits via(ZYNQ_TDO) @140.450,121.150
+    ERROR: silk over via: SW1001:fp_line hits via(ZYNQ_TDO) @140.450,121.150
+    ERROR: silk over via: SW1001:fp_line hits via(/board_control/XP17) @140.450,120.150
+    ERROR: silk over via: SW1001:fp_line hits via(ZYNQ_PS_UART0_RTS_N) @140.650,123.650
+    ERROR: silk over via: SW1001:fp_line hits via(/board_control/XP17) @140.450,120.150
+    ERROR: silk over via: SW1001:fp_line hits via(GND) @142.350,123.650
+    ERROR: silk over via: SW1001:fp_line hits via(GND) @142.350,123.650
+    ERROR: silk over via: SW1001:fp_line hits via(ZYNQ_PS_UART0_RTS_N) @142.350,121.350
+    ERROR: silk over via: SW1001:fp_line hits via(ZYNQ_PS_UART0_RTS_N) @142.350,121.350
+    ERROR: silk over via: SW1001:fp_line hits via(GND) @142.350,123.650
+    ERROR: silk over via: SW1001:fp_line hits via(GND) @142.450,120.150
+    ERROR: silk over via: SW1001:fp_line hits via(GND) @142.450,120.150
+    ERROR: silk over via: SW1001:fp_line hits via(ZYNQ_PS_UART0_RTS_N) @142.350,121.350
+    ERROR: silk over via: SW1001:fp_line hits via(GND) @142.350,123.650
+    ERROR: silk over via: SW1001:fp_line hits via(GND) @142.350,123.650
+    ERROR: silk over via: SW1001:ON hits via(GND) @143.850,120.750
+    ERROR: silk over via: SW1002:fp_line hits via(Net-(D1002-K)) @139.950,115.250
+    ERROR: silk over via: SW3001:fp_line hits via(/can_bus/CAN_TERM) @99.850,137.750
+    ERROR: silk over via: SW3001:fp_line hits via(/can_bus/CAN_TERM) @99.850,137.750
+    ERROR: silk over via: SW3001:fp_line hits via(/can_bus/CAN_TERM) @99.850,137.750
+    ERROR: silk over via: SW3001:fp_line hits via(/can_bus/CAN_TERM) @99.850,137.750
+    ERROR: silk over via: SW3001:fp_line hits via(STM32_I2C2_SCL) @100.150,139.850
+    ERROR: silk over via: SW3001:fp_line hits via(STM32_I2C2_SCL) @100.150,139.850
+    ERROR: silk over via: SW3001:fp_line hits via(GND) @99.450,138.450
+    ERROR: silk over via: SW3001:fp_line hits via(GND) @99.450,138.450
+    ERROR: silk over via: SW3001:fp_line hits via(GND) @99.450,138.450
+    ERROR: silk over via: SW3001:ON hits via(SDIO_D2) @95.050,136.250
+    ERROR: silk over via: SW4001:fp_line hits via(ZYNQ_PS_UART0_CTS_N) @153.550,119.750
+    ERROR: silk over via: SW4001:fp_line hits via(ZYNQ_PS_UART0_TXD) @153.712,118.522
+    ERROR: silk over via: SW4001:fp_line hits via(ZYNQ_PS_UART0_RXD) @152.350,118.550
+    ERROR: silk over via: SW4001:fp_line hits via(GND) @154.350,119.750
+    ERROR: silk over via: SW4001:fp_line hits via(ZYNQ_PS_UART0_CTS_N) @153.550,119.750
+    ERROR: silk over via: SW4001:fp_line hits via(ZYNQ_PS_UART0_CTS_N) @153.550,119.750
+    ERROR: silk over via: SW4001:fp_line hits via(ZYNQ_PS_UART0_CTS_N) @153.550,119.750
+    ERROR: silk over via: SW4002:fp_line hits via(EN_1V8) @132.550,101.550
+    ERROR: silk over via: SW4002:fp_gfx hits via(EN_3V3) @133.450,101.850
+    ERROR: silk over via: T7001:fp_line hits via(/ethernet/MCT4) @86.050,64.650
+    ERROR: silk over via: U10001:fp_line hits via(+VBUS_IN) @110.030,57.022
+    ERROR: silk over via: U10001:fp_line hits via(GND) @103.750,60.550
+    ERROR: silk over via: U10001:fp_circle hits via(+VBUS_IN) @110.030,57.022
+    ERROR: silk over via: U1001:fp_line hits via(GND) @132.137,115.325
+    ERROR: silk over via: U1001:fp_line hits via(+3V3_SC) @134.043,122.475
+    ERROR: silk over via: U1001:fp_gfx hits via(GND) @130.737,121.825
+    ERROR: silk over via: U11003:fp_line hits via(Net-(Q11001-D)) @150.750,103.750
+    ERROR: silk over via: U11003:fp_line hits via(GND) @154.216,105.484
+    ERROR: silk over via: U12001:fp_line hits via(GND) @124.350,80.150
+    ERROR: silk over via: U12001:fp_line hits via(+3V3_SC) @128.950,77.050
+    ERROR: silk over via: U12002:fp_line hits via(STM32_I2C2_SDA) @124.650,92.150
+    ERROR: silk over via: U12002:fp_line hits via(STM32_I2C2_SDA) @124.650,92.150
+    ERROR: silk over via: U12002:fp_line hits via(GND) @129.028,87.728
+    ERROR: silk over via: U12002:fp_line hits via(+3V3_SC) @128.350,88.050
+    ERROR: silk over via: U12002:fp_circle hits via(+3V3_SC) @128.350,88.050
+    ERROR: silk over via: U13004:fp_circle hits via(GND) @106.250,70.750
+    ERROR: silk over via: U19001:fp_line hits via(+3V3) @150.750,113.750
+    ERROR: silk over via: U19001:fp_line hits via(+3V3) @150.750,113.750
+    ERROR: silk over via: U19001:fp_gfx hits via(GND) @149.950,116.850
+    ERROR: silk over via: U20001:fp_line hits via(+1V8_REG) @151.150,104.650
+    ERROR: silk over via: U2001:fp_line hits via(ESC_IMON) @119.050,111.350
+    ERROR: silk over via: U2001:fp_gfx hits via(ESC_IMON) @118.950,108.950
+    ERROR: silk over via: U2002:fp_line hits via(+3V3_SC) @138.050,113.150
+    ERROR: silk over via: U2002:fp_gfx hits via(GND) @135.457,113.157
+    ERROR: silk over via: U21001:fp_line hits via(+VBAT_D) @144.275,83.955
+    ERROR: silk over via: U21001:fp_line hits via(GND) @150.450,84.050
+    ERROR: silk over via: U21001:fp_circle hits via(+VBAT_D) @144.275,83.955
+    ERROR: silk over via: U21003:fp_line hits via(Net-(U21003-VCAP)) @134.250,50.150
+    ERROR: silk over via: U21004:fp_line hits via(+VPRE) @142.950,46.250
+    ERROR: silk over via: U22001:fp_line hits via(GND) @110.450,66.050
+    ERROR: silk over via: U22001:fp_line hits via(+5V) @108.050,64.750
+    ERROR: silk over via: U3001:fp_line hits via(SDIO_D2) @100.350,130.350
+    ERROR: silk over via: U3001:fp_line hits via(CAN_RX) @100.350,127.650
+    ERROR: silk over via: U3001:fp_circle hits via(/can_bus/CAN_L) @99.550,129.950
+    ERROR: silk over via: U3001:fp_gfx hits via(SDIO_D2) @100.050,129.350
+    ERROR: silk over via: U6001:fp_gfx hits via(+3V3_SC) @94.615,144.205
+    ERROR: silk over via: U6002:fp_circle hits via(+VESC_P) @143.550,140.250
+    ERROR: silk over via: U6002:fp_line hits via(+VESC_P) @143.550,140.250
+    ERROR: silk over via: U6002:fp_line hits via(/can_bus/CAN_H) @143.350,144.550
+    ERROR: silk over via: U6002:fp_line hits via(/can_bus/CAN_H) @143.350,144.550
+    ERROR: silk over via: U6003:fp_line hits via(+5V) @105.935,131.220
+    ERROR: silk over via: U6003:fp_line hits via(Net-(R6029-Pad2)) @105.850,137.450
+    ERROR: silk over via: U6003:fp_circle hits via(+5V) @105.935,131.220
+    ERROR: silk over via: U6004:fp_line hits via(+5V) @110.650,109.850
+    ERROR: silk over via: U6005:fp_line hits via(ESC_FB2) @129.450,130.850
+    ERROR: silk over via: U6006:fp_circle hits via(STM32_I2C2_SDA) @106.250,141.850
+    ERROR: silk over via: U6006:fp_circle hits via(STM32_I2C2_SDA) @106.250,141.850
+    ERROR: silk over via: U6006:fp_line hits via(GND) @104.950,141.250
+    ERROR: silk over via: U6007:fp_line hits via(/esc_power_and_control/ESC_BIAS) @123.950,123.750
+    ERROR: silk over via: U6007:fp_line hits via(ZYNQ_PS_UART0_CTS_N) @123.650,122.050
+    ERROR: silk over via: U6007:fp_line hits via(/esc_power_and_control/ESC_SIG0) @122.750,120.250
+    ERROR: silk over via: U6008:fp_line hits via(+3V3) @101.650,142.650
+    ERROR: silk over via: U6008:fp_line hits via(/can_bus/CAN_H) @103.050,143.750
+    ERROR: silk over via: U6008:fp_line hits via(GND) @104.950,141.250
+    ERROR: silk over via: U6008:fp_gfx hits via(GND) @101.550,141.550
+    ERROR: silk over via: U9001:fp_circle hits via(/microsd/SD_CARD_D1) @85.050,152.150
+    ERROR: silk over via: U9001:fp_line hits via(/microsd/SD_CARD_D1) @85.050,152.150
+    ERROR: silk over via: U9001:fp_line hits via(SDIO_D0) @84.550,147.950
+    ERROR: silk over via: U9001:fp_line hits via(SDIO_D0) @84.550,147.950
+    ERROR: silk over via: U9001:fp_line hits via(/microsd/SD_CARD_D0) @80.850,152.150
+    ERROR: silk over via: U9001:fp_line hits via(/microsd/SD_CARD_D0) @80.850,152.150
+  WARNINGS (122):
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG3) @109.245,134.470 nearest GND return=4.430mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN4) @105.935,134.470 nearest GND return=3.763mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG1) @116.156,132.770 nearest GND return=2.913mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG1) @109.245,133.170 nearest GND return=3.412mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN3) @116.700,119.765 nearest GND return=2.244mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT0) @116.266,131.970 nearest GND return=3.343mm > 2.000mm
+    WARN: signal layer-transition via(ESC_IDLE_SEL) @115.900,119.765 nearest GND return=2.040mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN2) @105.935,133.170 nearest GND return=3.487mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT1) @117.961,132.770 nearest GND return=2.351mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG5) @107.461,140.620 nearest GND return=2.589mm > 2.000mm
+    WARN: signal layer-transition via(Net-(U6002-OV)) @144.148,143.431 nearest GND return=2.157mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG2) @113.050,133.350 nearest GND return=2.506mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWR_EN) @145.750,144.650 nearest GND return=2.435mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_BIAS) @112.250,137.550 nearest GND return=2.195mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_BIAS) @106.150,139.150 nearest GND return=2.419mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_BIAS) @115.150,129.850 nearest GND return=3.526mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FB6) @116.750,127.450 nearest GND return=2.862mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FB6) @113.250,140.750 nearest GND return=2.470mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FB6) @112.650,142.050 nearest GND return=2.921mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FB6) @111.450,147.850 nearest GND return=2.268mm > 2.000mm
+    WARN: signal layer-transition via(Net-(U10001-dVdT)) @104.150,54.550 nearest GND return=2.314mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN0) @112.050,124.050 nearest GND return=2.183mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWR_REQ) @136.450,118.050 nearest GND return=2.648mm > 2.000mm
+    WARN: signal layer-transition via(/microsd/SD_CARD_D2) @82.650,157.050 nearest GND return=2.617mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SCL) @108.450,133.050 nearest GND return=3.712mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SCL) @115.750,127.750 nearest GND return=2.110mm > 2.000mm
+    WARN: signal layer-transition via(ESC_BUF_OE_SENSE_N) @116.250,130.550 nearest GND return=3.225mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/MCT4) @86.050,64.650 nearest GND return=4.347mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/MCT4) @86.450,72.450 nearest GND return=4.803mm > 2.000mm
+    WARN: signal layer-transition via(SD_CARD_DETECT) @76.050,139.850 nearest GND return=9.192mm > 2.000mm
+    WARN: signal layer-transition via(SD_CARD_DETECT) @76.150,140.850 nearest GND return=8.682mm > 2.000mm
+    WARN: signal layer-transition via(Net-(R6029-Pad2)) @105.850,137.450 nearest GND return=3.170mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT4) @123.150,147.950 nearest GND return=2.663mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT4) @122.150,148.950 nearest GND return=2.475mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT4) @120.650,144.950 nearest GND return=3.982mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT4) @121.450,144.950 nearest GND return=3.397mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT3) @122.350,135.450 nearest GND return=2.163mm > 2.000mm
+    WARN: signal layer-transition via(SDIO_CMD) @97.500,139.850 nearest GND return=2.401mm > 2.000mm
+    WARN: signal layer-transition via(Net-(C11027-Pad2)) @149.150,90.450 nearest GND return=2.266mm > 2.000mm
+    WARN: signal layer-transition via(Net-(D6009-A)) @114.050,128.650 nearest GND return=2.150mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/OE_BUF_N) @115.050,131.250 nearest GND return=3.437mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/OE_BUF_N) @114.950,128.550 nearest GND return=2.239mm > 2.000mm
+    WARN: signal layer-transition via(/microsd/SD_CARD_D3) @75.450,151.450 nearest GND return=2.404mm > 2.000mm
+    WARN: signal layer-transition via(Net-(U21001-UVLO)) @148.550,86.650 nearest GND return=2.500mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT6) @116.350,144.450 nearest GND return=3.517mm > 2.000mm
+    WARN: signal layer-transition via(CAN_RX) @102.150,126.450 nearest GND return=2.385mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG6) @109.050,137.250 nearest GND return=3.041mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG6) @107.550,137.450 nearest GND return=4.118mm > 2.000mm
+    WARN: signal layer-transition via(CAN_TX) @103.250,129.450 nearest GND return=2.200mm > 2.000mm
+    WARN: signal layer-transition via(CAN_TX) @102.450,129.450 nearest GND return=2.983mm > 2.000mm
+    WARN: signal layer-transition via(/microsd/SD_CARD_D1) @76.050,150.550 nearest GND return=2.643mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FB0) @113.550,129.850 nearest GND return=2.102mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_H) @112.750,138.150 nearest GND return=2.062mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_H) @124.650,138.850 nearest GND return=3.711mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_H) @154.750,146.150 nearest GND return=5.240mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_H) @155.550,145.950 nearest GND return=5.622mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_H) @101.550,129.450 nearest GND return=2.907mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_H) @103.050,143.750 nearest GND return=2.196mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG0) @113.950,132.550 nearest GND return=2.811mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_L) @157.150,148.150 nearest GND return=8.209mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_L) @160.550,142.250 nearest GND return=6.307mm > 2.000mm
+    WARN: signal layer-transition via(/microsd/SD_CARD_CMD) @78.150,157.050 nearest GND return=3.314mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT1) @131.450,145.750 nearest GND return=3.713mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT1) @131.950,146.550 nearest GND return=3.075mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT1) @126.650,138.250 nearest GND return=5.104mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG5) @108.750,136.050 nearest GND return=4.162mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG5) @106.850,145.750 nearest GND return=2.267mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT2) @128.250,145.750 nearest GND return=2.812mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT2) @128.350,146.550 nearest GND return=2.295mm > 2.000mm
+    WARN: signal layer-transition via(Net-(J22001-Pad3)) @113.850,57.450 nearest GND return=2.261mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/PROT_VS) @140.750,138.550 nearest GND return=2.176mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/PROT_VS) @145.750,143.250 nearest GND return=3.365mm > 2.000mm
+    WARN: signal layer-transition via(/vbat_supply/OR_USB_GATE) @137.550,51.950 nearest GND return=3.937mm > 2.000mm
+    WARN: signal layer-transition via(/vbat_supply/OR_USB_GATE) @139.150,51.350 nearest GND return=2.232mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_SIG4) @107.050,136.050 nearest GND return=4.465mm > 2.000mm
+    WARN: signal layer-transition via(STM32_I2C2_SDA) @112.250,135.950 nearest GND return=2.505mm > 2.000mm
+    WARN: signal layer-transition via(Net-(J14001-LED-R+)) @79.150,79.050 nearest GND return=3.178mm > 2.000mm
+    WARN: signal layer-transition via(SDIO_D3) @118.350,91.750 nearest GND return=2.193mm > 2.000mm
+    WARN: signal layer-transition via(Net-(U6002-OV)) @146.650,144.950 nearest GND return=2.625mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FB4) @115.950,137.250 nearest GND return=2.363mm > 2.000mm
+    WARN: signal layer-transition via(/microsd/SD_CARD_D2) @76.850,150.650 nearest GND return=2.076mm > 2.000mm
+    WARN: signal layer-transition via(STM32_GPIO6) @137.150,106.650 nearest GND return=2.419mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FB7) @107.750,133.750 nearest GND return=4.418mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FB7) @108.550,137.850 nearest GND return=3.053mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_L) @107.450,144.950 nearest GND return=2.285mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_L) @115.850,143.750 nearest GND return=3.312mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_L) @119.150,141.350 nearest GND return=4.730mm > 2.000mm
+    WARN: signal layer-transition via(/can_bus/CAN_L) @102.750,127.650 nearest GND return=2.865mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWR_EN) @103.450,130.450 nearest GND return=2.469mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_TDO) @140.450,121.150 nearest GND return=2.236mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_PS_UART0_RTS_N) @155.750,116.950 nearest GND return=2.231mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_PS_UART0_RTS_N) @102.150,124.050 nearest GND return=2.219mm > 2.000mm
+    WARN: signal layer-transition via(Net-(U19001-RSTb)) @152.950,112.850 nearest GND return=2.066mm > 2.000mm
+    WARN: signal layer-transition via(Net-(D1001-K)) @136.950,115.950 nearest GND return=2.949mm > 2.000mm
+    WARN: signal layer-transition via(/board_control/DIP_USER) @136.450,115.350 nearest GND return=2.407mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN7) @106.650,137.450 nearest GND return=3.965mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN7) @121.150,140.850 nearest GND return=3.053mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN7) @121.050,138.550 nearest GND return=3.934mm > 2.000mm
+    WARN: signal layer-transition via(STM32_NRST) @131.950,99.450 nearest GND return=2.571mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_PS_UART0_CTS_N) @123.650,122.050 nearest GND return=2.202mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_PS_UART0_CTS_N) @124.950,122.550 nearest GND return=2.159mm > 2.000mm
+    WARN: signal layer-transition via(SDIO_D2) @95.050,136.250 nearest GND return=3.701mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_PS_UART0_TXD) @111.950,98.650 nearest GND return=2.062mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/ETH_TCT) @92.650,50.850 nearest GND return=3.035mm > 2.000mm
+    WARN: signal layer-transition via(/ethernet/ETH_TCT) @93.950,50.850 nearest GND return=3.338mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN6) @112.550,124.750 nearest GND return=2.305mm > 2.000mm
+    WARN: signal layer-transition via(ESC_PWM_IN6) @106.150,132.050 nearest GND return=3.226mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT2) @117.950,133.550 nearest GND return=2.161mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/ESC_OUT2) @123.650,137.350 nearest GND return=3.701mm > 2.000mm
+    WARN: signal layer-transition via(SDIO_D0) @84.550,147.950 nearest GND return=2.132mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/TLM_CONN) @83.550,140.650 nearest GND return=2.879mm > 2.000mm
+    WARN: signal layer-transition via(SDIO_CMD) @116.750,80.150 nearest GND return=2.052mm > 2.000mm
+    WARN: signal layer-transition via(ZYNQ_TDI) @115.700,109.600 nearest GND return=2.455mm > 2.000mm
+    WARN: signal layer-transition via(ESC_VBAT_SENSE) @105.150,99.750 nearest GND return=3.202mm > 2.000mm
+    WARN: signal layer-transition via(ESC_VBAT_SENSE) @108.550,134.850 nearest GND return=5.140mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FB5) @113.950,131.750 nearest GND return=2.508mm > 2.000mm
+    WARN: signal layer-transition via(ESC_FB5) @121.750,141.450 nearest GND return=2.236mm > 2.000mm
+    WARN: signal layer-transition via(STM32_BOOT0) @121.150,90.450 nearest GND return=2.948mm > 2.000mm
+    WARN: signal layer-transition via(Net-(U6002-ISCP)) @138.350,142.150 nearest GND return=3.397mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/PROT_HGATE) @135.050,136.450 nearest GND return=2.759mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/PROT_DGATE) @109.250,141.250 nearest GND return=2.617mm > 2.000mm
+    WARN: signal layer-transition via(/esc_power_and_control/PROT_HGATE) @138.250,143.750 nearest GND return=2.377mm > 2.000mm

@@ -34,15 +34,15 @@
             "ref": "R7",
             "symbol": "Device:R",
             "value": "4k7",
-            "footprint": "Resistor_SMD:R_0603_1608Metric",
-            "fields": {"LCSC": "C23162"}
+            "footprint": "Resistor_SMD:R_0402_1005Metric",
+            "fields": {"LCSC": "C25900"}
           },
           {
             "ref": "R8",
             "symbol": "Device:R",
             "value": "4k7",
-            "footprint": "Resistor_SMD:R_0603_1608Metric",
-            "fields": {"LCSC": "C23162"}
+            "footprint": "Resistor_SMD:R_0402_1005Metric",
+            "fields": {"LCSC": "C25900"}
           },
           {
             "ref": "TP1",

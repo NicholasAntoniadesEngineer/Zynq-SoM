@@ -5,8 +5,8 @@ FAN-OUT CLEARANCE GATE (D13, report-first ratchet): PASS
   OFFENDERS (starved, worst slack first):
     (none)
   (tightest PASSING subjects:)
-    ok      Q6001     esc_power_and_control   3pin clr=1.503 need=1.50 slack=+0.003
-    ok      U6008     esc_power_and_control   5pin clr=1.503 need=1.50 slack=+0.003
-    ok      U10001    pd_input          21pin clr=1.521 need=1.50 slack=+0.021
-    ok      U6001     esc_power_and_control  10pin clr=1.525 need=1.50 slack=+0.025
-    ok      U2003     bringup_en         5pin clr=1.535 need=1.50 slack=+0.035
+    ok      U1001     board_control     24pin clr=2.005 need=2.00 slack=+0.005
+    ok      J3002     can_bus            6pin clr=1.517 need=1.50 slack=+0.017
+    ok      Q6001     esc_power_and_control   3pin clr=1.517 need=1.50 slack=+0.017
+    ok      Q21004    vbat_supply        3pin clr=1.525 need=1.50 slack=+0.025
+    ok      Q21005    vbat_supply        3pin clr=1.525 need=1.50 slack=+0.025

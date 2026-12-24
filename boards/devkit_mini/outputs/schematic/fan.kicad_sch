@@ -2546,7 +2546,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 88.9 73.66 0)
 			(effects
 				(font
@@ -2568,7 +2568,7 @@
 		)
 		(property
 			"LCSC"
-			"C25803"
+			"C25741"
 			(at 88.9 73.66 0)
 			(effects
 				(font
@@ -2724,7 +2724,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 138.43 88.9 0)
 			(effects
 				(font
@@ -2746,7 +2746,7 @@
 		)
 		(property
 			"LCSC"
-			"C21190"
+			"C11702"
 			(at 138.43 88.9 0)
 			(effects
 				(font
@@ -2805,7 +2805,7 @@
 		)
 		(property
 			"Footprint"
-			"Resistor_SMD:R_0603_1608Metric"
+			"Resistor_SMD:R_0402_1005Metric"
 			(at 138.43 96.52 0)
 			(effects
 				(font
@@ -2827,7 +2827,7 @@
 		)
 		(property
 			"LCSC"
-			"C25804"
+			"C25744"
 			(at 138.43 96.52 0)
 			(effects
 				(font
@@ -3060,7 +3060,7 @@
 		)
 		(property
 			"Footprint"
-			"Capacitor_SMD:C_0805_2012Metric"
+			"Capacitor_SMD:C_0603_1608Metric"
 			(at 63.5 100.33 0)
 			(effects
 				(font
@@ -3082,7 +3082,7 @@
 		)
 		(property
 			"LCSC"
-			"C15850"
+			"C962136"
 			(at 63.5 100.33 0)
 			(effects
 				(font
@@ -3141,7 +3141,7 @@
 		)
 		(property
 			"Footprint"
-			"Capacitor_SMD:C_0805_2012Metric"
+			"Capacitor_SMD:C_0603_1608Metric"
 			(at 73.66 100.33 0)
 			(effects
 				(font
@@ -3163,7 +3163,7 @@
 		)
 		(property
 			"LCSC"
-			"C15850"
+			"C962136"
 			(at 73.66 100.33 0)
 			(effects
 				(font
